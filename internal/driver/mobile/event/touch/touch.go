@@ -29,6 +29,11 @@ type Event struct {
 
 	// Type is the touch type.
 	Type Type
+
+	// Precise is set for a contact whose position is exact: a mouse, a
+	// trackpad's pointer or a stylus. A finger's is not, and the driver moves
+	// it up to make up for where the fingertip covers the screen (#1532).
+	Precise bool
 }
 
 // Sequence identifies a sequence of touch events.

@@ -76,3 +76,32 @@ func TestTouchpadScroll(t *testing.T) {
 		assert.Zero(t, ended.DY)
 	}
 }
+
+// Only a finger on the screen is not exact (#1532). A mouse is, and so is a
+// touchpad's tap or click, which Android reports from the mouse source with a
+// finger as its tool, and so is a stylus or its eraser, wherever it comes from.
+func TestPointerPrecise(t *testing.T) {
+	const (
+		touchscreen       = 0x00001002 // AINPUT_SOURCE_TOUCHSCREEN
+		stylusTouchscreen = 0x00005002 // AINPUT_SOURCE_TOUCHSCREEN | AINPUT_SOURCE_STYLUS
+		stylus            = 0x00004002 // AINPUT_SOURCE_STYLUS
+	)
+	for _, tc := range []struct {
+		name         string
+		source, tool int32
+		want         bool
+	}{
+		{"finger", touchscreen, motionToolFinger, false},
+		{"finger, unknown tool", touchscreen, 0, false},
+		{"finger on a stylus screen", stylusTouchscreen, motionToolFinger, false},
+		{"mouse", inputSourceMouse, motionToolMouse, true},
+		{"touchpad tap", inputSourceMouse, motionToolFinger, true},
+		{"stylus on its screen", stylusTouchscreen, motionToolStylus, true},
+		{"stylus", stylus, motionToolStylus, true},
+		{"eraser", stylus, motionToolEraser, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, pointerPrecise(tc.source, tc.tool))
+		})
+	}
+}

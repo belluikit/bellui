@@ -203,9 +203,12 @@ var touchIDs touchSlots
 //export touchesFresh
 func touchesFresh() { sendTouchEvents(touchIDs.reset()) }
 
+// sendTouch reports one UITouch. precise is set for a pointer (a mouse or a
+// trackpad) or the Pencil, whose position is exact, unlike a finger's (#1532).
+//
 //export sendTouch
-func sendTouch(cTouch, cTouchType uintptr, x, y float32) {
-	sendTouchEvents(touchIDs.events(cTouch, touch.Type(cTouchType), x, y))
+func sendTouch(cTouch, cTouchType uintptr, x, y float32, precise uintptr) {
+	sendTouchEvents(touchIDs.events(cTouch, touch.Type(cTouchType), x, y, precise != 0))
 }
 
 //export sendScroll

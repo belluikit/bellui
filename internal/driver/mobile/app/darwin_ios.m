@@ -743,7 +743,13 @@ static void sendTouches(int change, NSSet* touches, UIEvent* event) {
 	}
 	for (UITouch* touch in touches) {
 		CGPoint p = [touch locationInView:touch.view];
-		sendTouch((GoUintptr)touch, (GoUintptr)change, p.x*scale, p.y*scale);
+		// A pointer (a mouse or a trackpad) and the Pencil are exact; only a
+		// finger gets the driver's fingertip shift (#1532).
+		BOOL precise = touch.type == UITouchTypePencil;
+		if (@available(iOS 13.4, *)) {
+			precise = precise || touch.type == UITouchTypeIndirectPointer;
+		}
+		sendTouch((GoUintptr)touch, (GoUintptr)change, p.x*scale, p.y*scale, (GoUintptr)precise);
 	}
 }
 

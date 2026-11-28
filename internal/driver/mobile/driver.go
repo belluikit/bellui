@@ -1422,6 +1422,7 @@ type tbPassthrough struct {
 	dispatched     bool           // stream qualified; events flow to the canvas
 	startX, startY float32
 	lastX, lastY   float32
+	precise        bool // the stream's events are precise (touch.Event.Precise)
 	win            *window
 	gen            int // arm generation for the hold-qualify timer
 }
@@ -1459,6 +1460,7 @@ func (d *driver) exploreTouch(w *window, e touch.Event) {
 		t.seq = e.Sequence
 		t.startX, t.startY = e.X, e.Y
 		t.lastX, t.lastY = e.X, e.Y
+		t.precise = e.Precise
 		t.win = w
 		t.gen++
 		gen := t.gen
@@ -1470,7 +1472,7 @@ func (d *driver) exploreTouch(w *window, e touch.Event) {
 	// any other touch (#392): the current window may have changed since.
 	case touch.TypeMove:
 		if t.dispatched && e.Sequence == t.seq {
-			d.tapMoveCanvas(t.win, e.X, e.Y, e.Sequence)
+			d.tapMoveCanvas(t.win, e.X, e.Y, e.Sequence, t.precise)
 			return
 		}
 		if !t.tracking || e.Sequence != t.seq {
@@ -1484,15 +1486,15 @@ func (d *driver) exploreTouch(w *window, e touch.Event) {
 		// the accumulated delta is preserved, then continue live.
 		t.tracking = false
 		t.dispatched = true
-		d.tapDownCanvas(t.win, t.startX, t.startY, t.seq)
-		d.tapMoveCanvas(t.win, e.X, e.Y, e.Sequence)
+		d.tapDownCanvas(t.win, t.startX, t.startY, t.seq, t.precise)
+		d.tapMoveCanvas(t.win, e.X, e.Y, e.Sequence, t.precise)
 	case touch.TypeEnd, touch.TypeCancel:
 		if t.dispatched && e.Sequence == t.seq {
 			t.dispatched = false
 			if e.Type == touch.TypeCancel {
-				d.tapCancelCanvas(t.win, e.X, e.Y, e.Sequence)
+				d.tapCancelCanvas(t.win, e.X, e.Y, e.Sequence, t.precise)
 			} else {
-				d.tapUpCanvas(t.win, e.X, e.Y, e.Sequence)
+				d.tapUpCanvas(t.win, e.X, e.Y, e.Sequence, t.precise)
 			}
 			return
 		}
@@ -1513,9 +1515,9 @@ func (d *driver) tbHoldQualify(gen int) {
 	}
 	t.tracking = false
 	t.dispatched = true
-	d.tapDownCanvas(t.win, t.startX, t.startY, t.seq)
+	d.tapDownCanvas(t.win, t.startX, t.startY, t.seq, t.precise)
 	if t.lastX != t.startX || t.lastY != t.startY {
-		d.tapMoveCanvas(t.win, t.lastX, t.lastY, t.seq)
+		d.tapMoveCanvas(t.win, t.lastX, t.lastY, t.seq, t.precise)
 	}
 }
 
@@ -1565,7 +1567,7 @@ func (d *driver) handleTouch(current *window, e touch.Event) {
 			d.touchWindows = make(map[touch.Sequence]*window)
 		}
 		d.touchWindows[e.Sequence] = current
-		d.tapDownCanvas(current, e.X, e.Y, e.Sequence)
+		d.tapDownCanvas(current, e.X, e.Y, e.Sequence, e.Precise)
 		return
 	}
 
@@ -1581,11 +1583,11 @@ func (d *driver) handleTouch(current *window, e touch.Event) {
 	}
 	switch e.Type {
 	case touch.TypeMove:
-		d.tapMoveCanvas(w, e.X, e.Y, e.Sequence)
+		d.tapMoveCanvas(w, e.X, e.Y, e.Sequence, e.Precise)
 	case touch.TypeEnd:
-		d.tapUpCanvas(w, e.X, e.Y, e.Sequence)
+		d.tapUpCanvas(w, e.X, e.Y, e.Sequence, e.Precise)
 	case touch.TypeCancel:
-		d.tapCancelCanvas(w, e.X, e.Y, e.Sequence)
+		d.tapCancelCanvas(w, e.X, e.Y, e.Sequence, e.Precise)
 	}
 }
 
@@ -1628,34 +1630,39 @@ func (d *driver) cancelWindowTouches(w *window) {
 }
 
 // canvasPos converts a touch position in device pixels to a position on w's
-// canvas.
-func canvasPos(w *window, x, y float32) geo.Position {
+// canvas. A finger's is moved up by tapYOffset, for where the fingertip
+// covers the screen; a precise one, a mouse's, a trackpad's or a stylus's,
+// is where its tip is (#1532).
+func canvasPos(w *window, x, y float32, precise bool) geo.Position {
 	tapX := scale.ToBelluiCoordinate(w.canvas, int(x))
 	tapY := scale.ToBelluiCoordinate(w.canvas, int(y))
+	if precise {
+		return geo.NewPos(tapX, tapY)
+	}
 	return geo.NewPos(tapX, tapY+tapYOffset)
 }
 
 // tapCancelCanvas ends a touch the system took away: no tap, long press or
 // drag completes (#392).
-func (d *driver) tapCancelCanvas(w *window, x, y float32, tapID touch.Sequence) {
-	w.canvas.TapCancel(canvasPos(w, x, y), int(tapID))
+func (d *driver) tapCancelCanvas(w *window, x, y float32, tapID touch.Sequence, precise bool) {
+	w.canvas.TapCancel(canvasPos(w, x, y, precise), int(tapID))
 }
 
-func (d *driver) tapDownCanvas(w *window, x, y float32, tapID touch.Sequence) {
+func (d *driver) tapDownCanvas(w *window, x, y float32, tapID touch.Sequence, precise bool) {
 	if d.coast.Stop() { // a new touch stops a coasting drag dead (#751)
 		w.canvas.CatchCoast(int(tapID)) // and only stops it (#792)
 	}
-	w.canvas.TapDown(canvasPos(w, x, y), int(tapID))
+	w.canvas.TapDown(canvasPos(w, x, y, precise), int(tapID))
 }
 
-func (d *driver) tapMoveCanvas(w *window, x, y float32, tapID touch.Sequence) {
-	w.canvas.TapMove(canvasPos(w, x, y), int(tapID), func(wid event.Draggable, ev *event.DragEvent) {
+func (d *driver) tapMoveCanvas(w *window, x, y float32, tapID touch.Sequence, precise bool) {
+	w.canvas.TapMove(canvasPos(w, x, y, precise), int(tapID), func(wid event.Draggable, ev *event.DragEvent) {
 		wid.Dragged(ev)
 	})
 }
 
-func (d *driver) tapUpCanvas(w *window, x, y float32, tapID touch.Sequence) {
-	w.canvas.TapUp(canvasPos(w, x, y), int(tapID), func(wid event.Tappable, ev *event.PointEvent) {
+func (d *driver) tapUpCanvas(w *window, x, y float32, tapID touch.Sequence, precise bool) {
+	w.canvas.TapUp(canvasPos(w, x, y, precise), int(tapID), func(wid event.Tappable, ev *event.PointEvent) {
 		wid.Tapped(ev)
 		if co, ok := wid.(core.CanvasObject); ok {
 			core.NotifyActivation(co, false)
