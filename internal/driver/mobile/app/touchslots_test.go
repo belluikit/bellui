@@ -12,7 +12,7 @@ import (
 // failing if the table had to reclaim anything to make room.
 func (s *touchSlots) id(t *testing.T, ptr uintptr, typ touch.Type) int {
 	t.Helper()
-	out := s.events(ptr, typ, 0, 0)
+	out := s.events(ptr, typ, 0, 0, false)
 	if !assert.Len(t, out, 1, "no id was reclaimed") {
 		return -1
 	}
@@ -39,7 +39,7 @@ func TestTouchSlots_SurvivingTouchKeepsItsID(t *testing.T) {
 func TestTouchSlots_EventCarriesTypeAndPosition(t *testing.T) {
 	var s touchSlots
 	assert.Equal(t, []touch.Event{{X: 3, Y: 4, Sequence: 0, Type: touch.TypeBegin}},
-		s.events(0xa0, touch.TypeBegin, 3, 4))
+		s.events(0xa0, touch.TypeBegin, 3, 4, false))
 }
 
 // A touch whose end UIKit never reported must not hold its slot forever: that
@@ -56,7 +56,7 @@ func TestTouchSlots_LostEndsAreReclaimed(t *testing.T) {
 	}
 	assert.Equal(t, -1, s.find(0), "every slot is taken")
 	assert.NotPanics(t, func() {
-		out := s.events(0xffff, touch.TypeBegin, 0, 0)
+		out := s.events(0xffff, touch.TypeBegin, 0, 0, false)
 		assert.Equal(t, touch.TypeBegin, out[len(out)-1].Type)
 		assert.Equal(t, touch.Sequence(0), out[len(out)-1].Sequence, "a full table is reclaimed, not a panic")
 	})
@@ -82,7 +82,7 @@ func TestTouchSlots_ReclaimedIDsAreCancelled(t *testing.T) {
 	for i := range len(s) {
 		s.id(t, uintptr(0x100+i), touch.TypeBegin)
 	}
-	out := s.events(0xffff, touch.TypeBegin, 0, 0)
+	out := s.events(0xffff, touch.TypeBegin, 0, 0, false)
 	if assert.Len(t, out, len(s)+1, "a cancel per reclaimed id, then the begin") {
 		for i, e := range out[:len(s)] {
 			assert.Equal(t, touch.Event{Sequence: touch.Sequence(i), Type: touch.TypeCancel}, e)
@@ -103,4 +103,14 @@ func TestTouchSlots_TwoFingersLandingTogether(t *testing.T) {
 	assert.NotEqual(t, a, b)
 	assert.Equal(t, a, s.id(t, 0xa0, touch.TypeMove), "A keeps its id")
 	assert.Equal(t, b, s.id(t, 0xb0, touch.TypeMove), "B keeps its id")
+}
+
+// A pointer's or the Pencil's touch says so on its event (#1532), so the
+// driver does not shift it as it shifts a finger's.
+func TestTouchSlots_EventCarriesPrecise(t *testing.T) {
+	var s touchSlots
+	out := s.events(0xa0, touch.TypeBegin, 3, 4, true)
+	assert.Equal(t, []touch.Event{{X: 3, Y: 4, Sequence: 0, Type: touch.TypeBegin, Precise: true}}, out)
+	out = s.events(0xb0, touch.TypeBegin, 3, 4, false)
+	assert.False(t, out[0].Precise)
 }

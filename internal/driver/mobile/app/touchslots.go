@@ -38,9 +38,10 @@ func (s *touchSlots) reset() []touch.Event {
 }
 
 // events returns what to deliver for an event of type t on the touch ptr at
-// (x, y): a cancel for each id reclaimed to make room for it, then the event
-// itself under the touch's id. An ended or cancelled touch's slot is freed.
-func (s *touchSlots) events(ptr uintptr, t touch.Type, x, y float32) []touch.Event {
+// (x, y), precise if it is a pointer's or the Pencil's: a cancel for each id
+// reclaimed to make room for it, then the event itself under the touch's id.
+// An ended or cancelled touch's slot is freed.
+func (s *touchSlots) events(ptr uintptr, t touch.Type, x, y float32, precise bool) []touch.Event {
 	var out []touch.Event
 	id := s.find(ptr)
 	if id < 0 {
@@ -57,7 +58,7 @@ func (s *touchSlots) events(ptr uintptr, t touch.Type, x, y float32) []touch.Eve
 	if t == touch.TypeEnd || t == touch.TypeCancel {
 		s[id] = 0
 	}
-	return append(out, touch.Event{X: x, Y: y, Sequence: touch.Sequence(id), Type: t})
+	return append(out, touch.Event{X: x, Y: y, Sequence: touch.Sequence(id), Type: t, Precise: precise})
 }
 
 func (s *touchSlots) find(ptr uintptr) int {

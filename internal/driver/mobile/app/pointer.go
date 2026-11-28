@@ -24,6 +24,12 @@ const (
 	motionActionButtonPress   = 11   // AMOTION_EVENT_ACTION_BUTTON_PRESS
 	motionActionButtonRelease = 12   // AMOTION_EVENT_ACTION_BUTTON_RELEASE
 
+	inputSourceMouse = 0x00002002 // AINPUT_SOURCE_MOUSE
+	motionToolFinger = 1          // AMOTION_EVENT_TOOL_TYPE_FINGER
+	motionToolStylus = 2          // AMOTION_EVENT_TOOL_TYPE_STYLUS
+	motionToolMouse  = 3          // AMOTION_EVENT_TOOL_TYPE_MOUSE
+	motionToolEraser = 4          // AMOTION_EVENT_TOOL_TYPE_ERASER
+
 	// MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE (API 34): a touchpad
 	// two-finger scroll, sent as one fake finger moving from the pointer.
 	motionClassTwoFingerSwipe = 3
@@ -59,6 +65,22 @@ func classifyMotion(action, classification int32) motionKind {
 		return motionTouchpad
 	}
 	return motionTouch
+}
+
+// pointerPrecise reports whether a pointer of a motion event from source,
+// using tool, is at an exact position (#1532): a mouse, or a stylus or eraser
+// tip. A mouse click is a DOWN and UP as a finger's is, and so is a touchpad's
+// tap or click, which comes from the mouse source with a finger as its tool.
+// Only a finger on the screen is not exact.
+func pointerPrecise(source, tool int32) bool {
+	if source&inputSourceMouse == inputSourceMouse {
+		return true
+	}
+	switch tool {
+	case motionToolStylus, motionToolMouse, motionToolEraser:
+		return true
+	}
+	return false
 }
 
 // wheelScroll converts an ACTION_SCROLL event's axes into a scroll event.

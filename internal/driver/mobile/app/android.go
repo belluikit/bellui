@@ -857,6 +857,7 @@ func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 			cancelled = true
 		}
 
+		source := int32(C.AInputEvent_getSource(e))
 		for i, n := C.size_t(0), C.AMotionEvent_getPointerCount(e); i < n; i++ {
 			t := touch.TypeMove
 			if cancelled {
@@ -869,6 +870,7 @@ func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 				Y:        float32(C.AMotionEvent_getY(e, i)),
 				Sequence: touch.Sequence(C.AMotionEvent_getPointerId(e, i)),
 				Type:     t,
+				Precise:  pointerPrecise(source, int32(C.AMotionEvent_getToolType(e, i))),
 			}
 		}
 	default:
@@ -900,6 +902,11 @@ var (
 	_ [motionActionHoverExit - C.AMOTION_EVENT_ACTION_HOVER_EXIT]struct{}         = [0]struct{}{}
 	_ [motionActionButtonPress - C.AMOTION_EVENT_ACTION_BUTTON_PRESS]struct{}     = [0]struct{}{}
 	_ [motionActionButtonRelease - C.AMOTION_EVENT_ACTION_BUTTON_RELEASE]struct{} = [0]struct{}{}
+	_ [inputSourceMouse - C.AINPUT_SOURCE_MOUSE]struct{}                          = [0]struct{}{}
+	_ [motionToolFinger - C.AMOTION_EVENT_TOOL_TYPE_FINGER]struct{}               = [0]struct{}{}
+	_ [motionToolStylus - C.AMOTION_EVENT_TOOL_TYPE_STYLUS]struct{}               = [0]struct{}{}
+	_ [motionToolMouse - C.AMOTION_EVENT_TOOL_TYPE_MOUSE]struct{}                 = [0]struct{}{}
+	_ [motionToolEraser - C.AMOTION_EVENT_TOOL_TYPE_ERASER]struct{}               = [0]struct{}{}
 )
 
 var (
