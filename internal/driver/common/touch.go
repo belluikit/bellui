@@ -124,6 +124,12 @@ type TouchHandler struct {
 	scrolling    bool
 	scrollingID  int
 	scrollOrigin geo.Position
+	// scrollSession counts the scroll gestures begun: a one-finger scroll
+	// latched or a two-finger pan started. A driver takes the scrollables a
+	// gesture scrolls at its first step and keeps them while this stays the
+	// same (ScrollSession, #416). Another finger landing does not start a new
+	// one, since the gesture goes on (#1529).
+	scrollSession int
 
 	// LongPressCallback, when set by the driver, enables hold-fire long-press
 	// (pre-rebrand tracker #758): a stationary touch dispatches LongPressed at TapSecondaryDelay
@@ -164,6 +170,13 @@ type TouchHandler struct {
 	// set it to drive release speeds deterministically.
 	now func() time.Time
 }
+
+// ScrollSession identifies the scroll gesture in progress: it changes when a
+// new one begins, and only then. A driver keys the scrollables it took at a
+// gesture's first step on it, so that a finger landing mid-scroll, which keeps
+// the scroll going, does not make it look them up again under the origin,
+// where content has since scrolled in (#416, #1529).
+func (h *TouchHandler) ScrollSession() int { return h.scrollSession }
 
 // SetClock sets the clock the velocity samples are stamped with; nil is
 // time.Now. A driver's tests step it, so whether a release coasts does not
@@ -251,9 +264,18 @@ func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 	h.LastTapDown[tapID] = time.Now()
 	h.LastTapDownPos[tapID] = pos
 	h.trackVelocity(tapID, pos, true)
-	h.Dragging = nil
-	h.scrolling = false
-	h.scrollingID = 0
+	// A drag or scroll belongs to the finger that started it (#1529): another
+	// finger landing leaves it going. One whose finger is no longer down is
+	// dropped, as is one this same id started, which shows its release was
+	// lost.
+	if h.Dragging != nil && !h.otherDown(h.draggingID, tapID) {
+		h.Dragging = nil
+		h.draggingID = 0
+	}
+	if h.scrolling && !h.otherDown(h.scrollingID, tapID) {
+		h.scrolling = false
+		h.scrollingID = 0
+	}
 
 	// Tap-through overlays (pre-rebrand tracker #472/#569): when the top overlay opted in and the
 	// press lands outside its content, dismiss it now so the hit tests below
@@ -314,6 +336,32 @@ func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 	if !h.caught[tapID] {
 		h.armLongPress(pos, tapID)
 	}
+}
+
+// otherDown reports whether owner, the contact a drag or scroll belongs to, is
+// still down and is not tapID.
+func (h *TouchHandler) otherDown(owner, tapID int) bool {
+	_, down := h.contacts[owner]
+	return down && owner != tapID
+}
+
+// spendContact makes tapID, a finger that moved while another finger drags,
+// spent (#1529): only one drag runs at a time, and this one is the other
+// finger's. Whatever the finger had started on its own ends, and like a
+// pinch's fingers it starts nothing until it lifts, and its release taps and
+// presses nothing.
+func (h *TouchHandler) spendContact(tapID int, pos geo.Position) {
+	h.hideToolTip()
+	h.cancelLongPress(tapID)
+	delete(h.unfocusOnTap, tapID)
+	if wid := h.Touched[tapID]; wid != nil {
+		touchEv := &mobile.TouchEvent{}
+		touchEv.Position = pos
+		touchEv.AbsolutePosition = pos
+		wid.TouchCancel(touchEv)
+		h.Touched[tapID] = nil
+	}
+	h.pinchSpent[tapID] = true
 }
 
 // cancelTouched sends TouchCancel to the Touchable contact tapID went down
@@ -432,7 +480,12 @@ func (h *TouchHandler) TapMove(pos geo.Position, tapID int,
 	deltaY := pos.Y - previousPos.Y
 
 	scrollingThis := h.scrolling && h.scrollingID == tapID
-	if h.Dragging == nil && !scrollingThis && (math.Abs(float64(deltaX)) < TapMoveThreshold && math.Abs(float64(deltaY)) < TapMoveThreshold) {
+	draggingThis := h.Dragging != nil && h.draggingID == tapID
+	if !draggingThis && !scrollingThis && (math.Abs(float64(deltaX)) < TapMoveThreshold && math.Abs(float64(deltaY)) < TapMoveThreshold) {
+		return
+	}
+	if h.Dragging != nil && !draggingThis {
+		h.spendContact(tapID, pos) // another finger's drag: this one neither moves it nor starts one (#1529)
 		return
 	}
 
@@ -551,6 +604,7 @@ func (h *TouchHandler) tryLatchScroll(origin geo.Position, offset geo.Delta, tap
 	h.scrolling = true
 	h.scrollingID = tapID
 	h.scrollOrigin = origin
+	h.scrollSession++
 	h.ScrollCallback(origin, offset)
 }
 
@@ -599,7 +653,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return // a scroll gesture's release is not a tap
 	}
 
-	if h.Dragging != nil {
+	if h.Dragging != nil && h.draggingID == tapID {
 		// The release's Dragged is not a move — the last move was dispatched
 		// already — but the momentum seed for a driver that coasts the drag
 		// (DragCoast): the finger's speed at release, not its last move (#751).

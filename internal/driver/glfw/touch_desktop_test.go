@@ -390,6 +390,39 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 	})
 }
 
+// A finger tapping while another one scrolls leaves the scroll going, on the
+// scrollables it took at its first step (#1529). The tap used to end the
+// scroll, and the scrolling finger's next move started a new one, taken under
+// the finger where the widget had slid in by then.
+func TestWindow_TouchScrollSurvivesATapBesideIt(t *testing.T) {
+	w := createWindow("Test")
+	prop := canvas.NewRectangle(color.White)
+	prop.SetMinSize(geo.NewSize(100, 100))
+	above := canvas.NewRectangle(color.White)
+	above.SetMinSize(geo.NewSize(100, 95)) // the taker starts just below the finger
+	taker := &touchScrollTaker{}
+	taker.SetMinSize(geo.NewSize(100, 200))
+	below := canvas.NewRectangle(color.White)
+	below.SetMinSize(geo.NewSize(100, 2000))
+	scroll := container.NewVScroll(container.NewVBox(above, taker, below))
+	w.SetContent(container.NewStack(prop, scroll))
+	repaintWindow(w)
+
+	runOnMain(func() {
+		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 90)
+		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 80)
+		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 60) // the taker slides up under the finger
+		w.touchEvent(w.viewport, 2, glfw.TouchBegin, 80, 20)
+		w.touchEvent(w.viewport, 2, glfw.TouchEnd, 80, 20)
+		for y := 50; y >= 20; y -= 10 {
+			w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, float64(y))
+		}
+		assert.Equal(t, float32(70), scroll.Offset.Y, "the page follows the scrolling finger past the tap")
+		assert.Zero(t, taker.taken, "the widget that slid under the finger took nothing")
+		w.touchEvent(w.viewport, 1, glfw.TouchCancel, 50, 20) // no momentum
+	})
+}
+
 // positionTaker takes touch scrolls and records where each one landed in its
 // own coordinates.
 type positionTaker struct {

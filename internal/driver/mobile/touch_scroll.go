@@ -30,9 +30,9 @@ import (
 
 // touchScrollLatch is the chain of scrollables one gesture scrolls.
 type touchScrollLatch struct {
-	gen   int // the touchScrollGen it was taken in; a new contact starts a new gesture
-	ok    bool
-	chain []intdriver.ObjectAtPosition
+	session int // the touch handler's ScrollSession it was taken in
+	ok      bool
+	chain   []intdriver.ObjectAtPosition
 }
 
 // initTouchScroll opts the canvas into touch-sourced scrolling.
@@ -60,8 +60,8 @@ func (c *canvas) TapDown(pos geo.Position, tapID int) {
 // whether a scrollable consumed the step.
 func (c *canvas) dispatchTouchScroll(origin geo.Position, delta geo.Delta) bool {
 	l := &c.touchScroll
-	if !l.ok || l.gen != c.touchScrollGen {
-		*l = touchScrollLatch{gen: c.touchScrollGen, ok: true, chain: c.scrollablesAt(origin)}
+	if !l.ok || l.session != c.ScrollSession() {
+		*l = touchScrollLatch{session: c.ScrollSession(), ok: true, chain: c.scrollablesAt(origin)}
 	}
 	return c.dispatchScrollChain(l.chain, origin, delta)
 }
