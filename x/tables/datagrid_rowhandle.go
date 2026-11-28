@@ -210,6 +210,13 @@ func (g *DataGrid) LongPressed(e *event.PointEvent) {
 		g.Tapped(e)
 		return
 	}
+	if g.holdHasResult(e.Position) {
+		// The finger also armed the tooltip of a cut-off cell, which shows
+		// after the toolkit's delay, later than this. A hold that does
+		// something answers with that alone, as Android's long-press does
+		// (#1550): the bubble covered the lifted row.
+		core.NotifyToolTip(nil, nil)
+	}
 	if !g.rowsReorderable() {
 		return
 	}
@@ -223,6 +230,23 @@ func (g *DataGrid) LongPressed(e *event.PointEvent) {
 	g.lift.held = true
 	g.rowLiftLayer.holdCover.Show()
 	g.rowLiftLayer.Refresh()
+}
+
+// holdHasResult reports whether a touch held at pos, in the grid's
+// coordinates, on a body cell, does something: it lifts the row there, or its
+// release opens a menu (TappedSecondary: the consumer's OnCellSecondaryTapped,
+// or the row's swipe actions). A hold that does none of these is left the
+// tooltip of the cell under it, which is then the only way to read a cut-off
+// cell on touch (#1550).
+func (g *DataGrid) holdHasResult(pos geo.Position) bool {
+	id := g.cellAtPosition(pos)
+	if id.Row < 0 || id.Col < 0 {
+		return false
+	}
+	if g.rowsReorderable() || g.OnCellSecondaryTapped != nil {
+		return true
+	}
+	return len(g.RowSwipeMenuItems(g.sourceRow(id.Row))) > 0
 }
 
 // putHeldRowBack ends a lift that a hold started and no drag moved: its
