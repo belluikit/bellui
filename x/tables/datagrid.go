@@ -123,6 +123,12 @@ type DataGrid struct {
 	// and a disabled grid do not swipe, and a mouse drag never does: on the
 	// desktop the actions are in the context menu (see RowSwipeAction).
 	//
+	// A finger held still before it moves does not swipe either, as in iOS
+	// and Android lists. A hold lifts the row to be moved
+	// (GridOptions.RowDragEnabled), or, released, opens the context menu. A
+	// drag after a hold moves the lifted row, and never swipes it, whether
+	// rows can move or not (owner, 2026-11-28, #1514).
+	//
 	// Since: 1.7
 	LeadingSwipeActions  func(sourceRow int) []RowSwipeAction
 	TrailingSwipeActions func(sourceRow int) []RowSwipeAction
