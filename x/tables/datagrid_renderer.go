@@ -345,6 +345,11 @@ func (r *dataGridRenderer) rebuildObjects() {
 }
 
 // ShowTooltip shows a tooltip popup near the given position.
+//
+// Deprecated: the DataGrid no longer uses it. Its tooltips are the toolkit's
+// hover tooltips (core.ToolTipable), which take neither the keyboard focus nor
+// clicks; this plain PopUp takes both while it shows (#1546). Give a widget
+// tooltip text with widget.BaseWidget.SetToolTipText instead.
 func ShowTooltip(text string, pos geo.Position, c core.Canvas) *widget.PopUp {
 	if text == "" || c == nil {
 		return nil

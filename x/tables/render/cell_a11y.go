@@ -112,6 +112,23 @@ func (h *cellHost) AccessibleIdentity() any {
 	return h.grid.AccessibleCellIdentity(h.row, h.col)
 }
 
+// CellToolTipper is what a grid with hover tooltips adds to GridAccess
+// (#1546): the tooltip text of a cell, by display row and absolute column, ""
+// for none. A cell's host offers it as its core.ToolTipable text, so the
+// driver shows it in its own bubble, which takes neither focus nor clicks.
+type CellToolTipper interface {
+	CellToolTipText(row, col int) string
+}
+
+// ToolTip is the cell's hover tooltip (core.ToolTipable), from the grid when
+// it is a CellToolTipper.
+func (h *cellHost) ToolTip() string {
+	if t, ok := h.grid.(CellToolTipper); ok && h.row >= 0 && h.col >= 0 {
+		return t.CellToolTipText(h.row, h.col)
+	}
+	return ""
+}
+
 // RowActioner is what a grid with actions on its rows adds to GridAccess: the
 // actions a touch user reaches by swiping a row sideways (#1483), and moving
 // the row up or down (#1512). Every cell
