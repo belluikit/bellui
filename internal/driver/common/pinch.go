@@ -226,6 +226,7 @@ func (h *TouchHandler) movePinch(tapID int) bool {
 			p.mode = twoFingerPinch
 		case p.target != nil || movedTogether(p.down[0], a, p.down[1], b):
 			p.mode = twoFingerPan
+			h.scrollSession++
 			if p.target == nil {
 				h.takeContact(p.ids[0], a)
 				h.takeContact(p.ids[1], b)

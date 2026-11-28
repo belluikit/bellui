@@ -89,17 +89,17 @@ func (w *window) ensureTouchHandler() {
 // page scrolled, take the rest of the gesture: two fingers scrolling a page
 // past a DAG canvas started panning the graph instead (#416).
 type touchScrollLatch struct {
-	gen   int // the touchScrollGen it was taken in; a new contact starts a new gesture
-	ok    bool
-	chain []driver.ObjectAtPosition
+	session int // the touch handler's ScrollSession it was taken in
+	ok      bool
+	chain   []driver.ObjectAtPosition
 }
 
 // dispatchTouchScroll delivers one step of a touch scroll to the gesture's
 // latched chain, taking the chain on the gesture's first step.
 func (w *window) dispatchTouchScroll(origin geo.Position, delta geo.Delta) bool {
 	l := &w.touchScroll
-	if !l.ok || l.gen != w.touchScrollGen {
-		*l = touchScrollLatch{gen: w.touchScrollGen, ok: true, chain: w.scrollablesAt(origin)}
+	if !l.ok || l.session != w.touch.ScrollSession() {
+		*l = touchScrollLatch{session: w.touch.ScrollSession(), ok: true, chain: w.scrollablesAt(origin)}
 	}
 	return w.dispatchScrollChain(l.chain, origin, delta, event.ScrollSourceTouch, true)
 }
