@@ -479,6 +479,11 @@ func TestDataGrid_GreyGripHintOncePerShowing(t *testing.T) {
 	g.Tapped(&event.PointEvent{Position: p})
 	assert.Same(t, first, g.reorderHint, "one click showed one hint")
 
+	g.reorderHintAt = time.Now().Add(-2900 * time.Millisecond) // about to go
+	g.MouseDown(pressAt(p, 0))
+	assert.Same(t, first, g.reorderHint, "a press while it still shows leaves it up")
+	g.MouseUp(pressAt(p, 0))
+
 	g.reorderHintAt = g.reorderHintAt.Add(-3 * time.Second) // it has gone
 	g.MouseDown(pressAt(p, 0))
 	assert.NotSame(t, first, g.reorderHint, "a press after the hint went shows it again")
@@ -490,4 +495,19 @@ func TestDataGrid_GreyGripHintOncePerShowing(t *testing.T) {
 	g.showReorderHint()
 	assert.NotSame(t, second, g.reorderHint, "a different reason replaced the hint")
 	assert.Equal(t, "Remove the grouping to reorder rows", g.reorderHint.Text)
+}
+
+// A grip has no hover tooltip: it shows no value. Its "value" was the whole
+// row printed, too long for the column, so hovering a grip popped a tooltip
+// over the grid, which took the keyboard focus and the next click (seen on a
+// Mac). A text cell cut short still has its tooltip.
+func TestDataGrid_GripHasNoTooltip(t *testing.T) {
+	hg := newHandleGrid(t, true)
+	g := hg.g
+	assert.Empty(t, g.truncatedCellTooltip(2, 0), "a grip offered a tooltip")
+
+	g.ColumnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
+	g.ResolveColumns()
+	layOut(t, g)
+	assert.NotEmpty(t, g.truncatedCellTooltip(2, 1), "a cut-short text cell keeps its tooltip")
 }

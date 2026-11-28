@@ -3177,7 +3177,10 @@ func (g *DataGrid) truncatedCellTooltip(row, col int) string {
 	if col >= 0 && col < len(layout.all) {
 		rc = layout.all[col]
 	}
-	if rc == nil {
+	// A grip shows no value, so it has no text to cut short. Its "value" was
+	// the whole row printed, and hovering a grip popped a tooltip up over the
+	// grid (#1512).
+	if rc == nil || rc.def.RowDragHandle {
 		return ""
 	}
 

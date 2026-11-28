@@ -116,15 +116,15 @@ func (g *DataGrid) showReorderHint() {
 	g.reorderHintAt = time.Now()
 }
 
-// hintShowing is how long after it appears a toast still counts as showing:
-// its duration (the toolkit's default, 3s, when unset), less a margin so a
-// press just as it fades shows a fresh one rather than none.
+// hintShowing is how long after it appears a toast is still showing: its
+// duration, the toolkit's default of 3s when unset. Replacing it any earlier
+// put a second toast up before the first one's timer took it down, and the
+// two overlapped (seen on a Mac).
 func hintShowing(t *widget.Toast) time.Duration {
-	d := t.Duration
-	if d <= 0 {
-		d = 3 * time.Second
+	if t.Duration > 0 {
+		return t.Duration
 	}
-	return d - 300*time.Millisecond
+	return 3 * time.Second
 }
 
 // onRowDragHandle reports whether pos, in the grid's coordinates, is in a
