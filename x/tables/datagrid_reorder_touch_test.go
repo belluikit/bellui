@@ -378,8 +378,8 @@ func TestDataGrid_GreyGripTapShowsTheHint(t *testing.T) {
 	overlays := func() int { return len(bellui.CurrentApp().Driver().CanvasForObject(g).Overlays().List()) }
 	shown := overlays()
 	tap(3)
-	assert.NotSame(t, first, g.reorderHint, "a second tap replaced the hint")
-	assert.Equal(t, shown, overlays(), "the second hint replaced the first, not stacked on it")
+	assert.Same(t, first, g.reorderHint, "a second tap while the hint shows leaves it up")
+	assert.Equal(t, shown, overlays(), "no second hint stacked on the first")
 	assert.Len(t, clicked, 1, "a tap on a grey grip is only the hint")
 }
 
@@ -457,4 +457,57 @@ func TestDataGrid_MousePressOnAGripReachesTheGrid(t *testing.T) {
 		return false
 	})
 	assert.Same(t, hg.g, o, "a press on a grip went to %T, not the grid", o)
+}
+
+// A mouse press on a grey grip shows the hint by itself: a click that moves a
+// little becomes a drag and sends no tap. The press, its long-press and its
+// tap all ask for the hint, and it appears once and stays up, rather than
+// blinking out and back each time (seen on a Mac). Once it has had its time,
+// a press shows it again, and a different reason replaces it at once.
+func TestDataGrid_GreyGripHintOncePerShowing(t *testing.T) {
+	hg := newHandleGrid(t, true)
+	g := hg.g
+	dismissHint(t, g)
+	g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
+	p := hg.at(2, 20, 0.5)
+
+	g.MouseDown(pressAt(p, 0))
+	require.NotNil(t, g.reorderHint, "the press alone showed the hint")
+	first := g.reorderHint
+	g.LongPressed(&event.PointEvent{Position: p})
+	g.MouseUp(pressAt(p, 0))
+	g.Tapped(&event.PointEvent{Position: p})
+	assert.Same(t, first, g.reorderHint, "one click showed one hint")
+
+	g.reorderHintAt = time.Now().Add(-2900 * time.Millisecond) // about to go
+	g.MouseDown(pressAt(p, 0))
+	assert.Same(t, first, g.reorderHint, "a press while it still shows leaves it up")
+	g.MouseUp(pressAt(p, 0))
+
+	g.reorderHintAt = g.reorderHintAt.Add(-3 * time.Second) // it has gone
+	g.MouseDown(pressAt(p, 0))
+	assert.NotSame(t, first, g.reorderHint, "a press after the hint went shows it again")
+	g.MouseUp(pressAt(p, 0))
+
+	second := g.reorderHint
+	g.API().ClearSort()
+	g.API().SetRowGroupColumn("n")
+	g.showReorderHint()
+	assert.NotSame(t, second, g.reorderHint, "a different reason replaced the hint")
+	assert.Equal(t, "Remove the grouping to reorder rows", g.reorderHint.Text)
+}
+
+// A grip has no hover tooltip: it shows no value. Its "value" was the whole
+// row printed, too long for the column, so hovering a grip popped a tooltip
+// over the grid, which took the keyboard focus and the next click (seen on a
+// Mac). A text cell cut short still has its tooltip.
+func TestDataGrid_GripHasNoTooltip(t *testing.T) {
+	hg := newHandleGrid(t, true)
+	g := hg.g
+	assert.Empty(t, g.truncatedCellTooltip(2, 0), "a grip offered a tooltip")
+
+	g.ColumnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
+	g.ResolveColumns()
+	layOut(t, g)
+	assert.NotEmpty(t, g.truncatedCellTooltip(2, 1), "a cut-short text cell keeps its tooltip")
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"sort"
+	"time"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -152,6 +153,7 @@ type DataGrid struct {
 	lift              rowLift
 	liftGen           int                       // counts lifts, so a late callback knows its own
 	reorderHint       *widget.Toast             // the grey grips' hint on screen (#1512)
+	reorderHintAt     time.Time                 // when the hint appeared
 	liftCancelled     bool                      // the gesture's lift was cancelled (Escape): its moves lift nothing
 	floatingFilterRow *render.FloatingFilterRow // set by the renderer when floating filters are enabled
 	gridTheme         *gridTheme.GridTheme
@@ -2268,6 +2270,12 @@ func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
 	g.lastModifier = e.Modifier
 	g.mousePressed = true
 	g.liftCancelled = false
+	// A press on a grey grip says why it is grey at once: a click that moves
+	// a little becomes a drag, which sends no tap, so the hint waited on the
+	// tap rarely showed (seen on a Mac).
+	if !g.rowsReorderable() && g.onRowDragHandle(e.Position) {
+		g.showReorderHint()
+	}
 	g.pressDragged = false
 
 	// Check for column resize or reorder drag start. The header shares the body's
@@ -3169,7 +3177,10 @@ func (g *DataGrid) truncatedCellTooltip(row, col int) string {
 	if col >= 0 && col < len(layout.all) {
 		rc = layout.all[col]
 	}
-	if rc == nil {
+	// A grip shows no value, so it has no text to cut short. Its "value" was
+	// the whole row printed, and hovering a grip popped a tooltip up over the
+	// grid (#1512).
+	if rc == nil || rc.def.RowDragHandle {
 		return ""
 	}
 

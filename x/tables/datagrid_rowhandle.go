@@ -101,10 +101,30 @@ func (g *DataGrid) showReorderHint() {
 	if c == nil {
 		return
 	}
+	// One hint at a time, and the same one left up while it shows: a press
+	// asked twice (the press and its click, or a held mouse's long-press),
+	// and replacing the toast each time made it blink out and back (seen on
+	// a Mac). A different message, or one after the last has gone, replaces
+	// it.
 	if g.reorderHint != nil {
+		if g.reorderHint.Text == msg && time.Since(g.reorderHintAt) < hintShowing(g.reorderHint) {
+			return
+		}
 		g.reorderHint.Dismiss()
 	}
 	g.reorderHint = widget.ShowToast(msg, c)
+	g.reorderHintAt = time.Now()
+}
+
+// hintShowing is how long after it appears a toast is still showing: its
+// duration, the toolkit's default of 3s when unset. Replacing it any earlier
+// put a second toast up before the first one's timer took it down, and the
+// two overlapped (seen on a Mac).
+func hintShowing(t *widget.Toast) time.Duration {
+	if t.Duration > 0 {
+		return t.Duration
+	}
+	return 3 * time.Second
 }
 
 // onRowDragHandle reports whether pos, in the grid's coordinates, is in a
