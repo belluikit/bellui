@@ -197,7 +197,6 @@ type DataGrid struct {
 	expandedDetails expandedDetails           // source-row keyed expansion set
 	detailContent   map[int]core.CanvasObject // source-row keyed detail content cache
 	loadingOverlay  *render.LoadingOverlay
-	activeTooltip   *widget.PopUp
 
 	dragCol          int
 	dragRow          int     // for row drag reorder (-1 = none)
@@ -2370,46 +2369,36 @@ func (g *DataGrid) HoverMoved(e *event.HoverEvent) {
 
 	id := g.cellAtPosition(e.Position)
 	if id.Row >= 0 && id.Col >= 0 {
-		prevHover := g.hoveredCell
 		g.hoveredCell = &id
-
-		// Dismiss tooltip when moving to a different cell
-		if prevHover == nil || prevHover.Row != id.Row || prevHover.Col != id.Col {
-			g.dismissTooltip()
-		}
-
-		// Show tooltip: explicit TooltipGetter, or truncated cell content
-		if g.activeTooltip == nil {
-			tip := g.CellTooltip(id.Row, id.Col)
-			if tip == "" {
-				tip = g.truncatedCellTooltip(id.Row, id.Col)
-			}
-			if tip != "" {
-				c := bellui.CurrentApp().Driver().CanvasForObject(g)
-				if c != nil {
-					g.activeTooltip = ShowTooltip(tip, e.AbsolutePosition, c)
-				}
-			}
-		}
 	} else {
 		g.hoveredCell = nil
-		g.dismissTooltip()
 	}
 	g.Refresh()
 }
 
 func (g *DataGrid) HoverOut() {
 	g.hoveredCell = nil
-	g.dismissTooltip()
 	g.Refresh()
 }
 
-func (g *DataGrid) dismissTooltip() {
-	if g.activeTooltip != nil {
-		g.activeTooltip.Hide()
-		g.activeTooltip = nil
+// CellToolTipText is the hover tooltip of the cell at display row row and
+// absolute column col (render.CellToolTipper): the column's TooltipGetter, or
+// the cell's own text when it is cut short. The cell's host offers it to the
+// driver as a core.ToolTipable, so the toolkit shows it after its delay in a
+// bubble that takes neither the keyboard focus nor clicks (#1546). The grid
+// used to open a plain PopUp itself, which took both while it showed. A
+// disabled grid offers none.
+func (g *DataGrid) CellToolTipText(row, col int) string {
+	if g.disabled {
+		return ""
 	}
+	if tip := g.CellTooltip(row, col); tip != "" {
+		return tip
+	}
+	return g.truncatedCellTooltip(row, col)
 }
+
+var _ render.CellToolTipper = (*DataGrid)(nil)
 
 func (g *DataGrid) Cursor() desktop.Cursor {
 	if g.disabled {

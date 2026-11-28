@@ -41,7 +41,6 @@ func (g *DataGrid) Disable() {
 
 	editor := g.clearEdit()
 
-	g.dismissTooltip()
 	g.hoveredCell = nil
 	g.nearResizeBorder = false
 	g.mousePressed = false
