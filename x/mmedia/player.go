@@ -284,9 +284,24 @@ func (mp *MediaPlayer) Duration() time.Duration {
 	return mp.pipe.Duration()
 }
 
-// CurrentTime returns the current playback position.
+// CurrentTime returns the current playback position: the one the listener
+// hears, what has been handed to the sound device less the device's delay
+// (OutputDelay). A highlight or a picture shown at it keeps time with what
+// is heard, as closely as the platform reports that delay. Where the platform does not report that delay (Windows today) it is
+// what has been handed to the device, ahead of the sound by the delay.
 func (mp *MediaPlayer) CurrentTime() time.Duration {
 	return mp.pipe.CurrentTime()
+}
+
+// OutputDelay is how far the sound lags what has been handed to the sound
+// device: what the device has queued and not yet sounded, as the platform
+// reports it. CurrentTime, and the picture paced on it, have already taken it off; it is here for callers
+// that schedule against the device themselves, or show it. It is zero before
+// the device starts and where the platform does not report it (Windows
+// today). Over Bluetooth it is often 100 to 300 ms or more, and it varies by
+// headset.
+func (mp *MediaPlayer) OutputDelay() time.Duration {
+	return mp.pipe.OutputDelay()
 }
 
 // IsPlaying returns true if playback is active.

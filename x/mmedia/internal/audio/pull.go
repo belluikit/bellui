@@ -8,10 +8,13 @@ import (
 )
 
 // heldCounter is what the puller asks of oto's player: how many bytes it
-// holds, pulled and not yet played. An interface so a test can stand in a
-// player and hold a pull where oto's goroutine can be preempted.
+// holds, pulled and not yet played, and how many it has not yet been heard,
+// those and what it has mixed into the device's queue. An interface so a test
+// can stand in a player and hold a pull where oto's goroutine can be
+// preempted.
 type heldCounter interface {
 	BufferedSize() int
+	UnplayedSize() int
 }
 
 // puller is the reader oto's player pulls from. It reads the ring and records
@@ -77,8 +80,10 @@ type pull struct {
 
 // pullHistory is how many pulls are remembered. The player holds at most two
 // chunks (it pulls one when it holds less than one), so the bytes it holds lie
-// within the last three pulls; the rest is margin.
-const pullHistory = 8
+// within the last three pulls. What is heard lies further back by the device's
+// delay (heard): 150 ms on a phone speaker, past 300 ms over Bluetooth, two or
+// three chunks more. 16 is 2.4 s.
+const pullHistory = 16
 
 // newPuller reads ring, whose audio plays at bytesPerSec.
 func newPuller(ring *RingBuffer, bytesPerSec int) *puller {
@@ -173,10 +178,57 @@ func (p *puller) heldNow() (int, bool) {
 	return 0, false
 }
 
+// queuedNow is what the player holds and the device's delay: the bytes the
+// player has mixed into the device's queue that are not yet heard,
+// UnplayedSize less BufferedSize. Both are read twice over, so the delay is
+// not off by a block the device took between the two reads. Where the
+// platform does not report what it has played (Windows today), UnplayedSize is
+// what the player holds, and the delay is zero.
+func (p *puller) queuedNow() (held, delay int) {
+	pl := p.held.Load()
+	if pl == nil {
+		return 0, 0
+	}
+	for range 4 {
+		held = pl.BufferedSize()
+		unplayed := pl.UnplayedSize()
+		if pl.BufferedSize() == held {
+			return held, max(0, unplayed-held)
+		}
+	}
+	return held, 0 // the player is pulling and mixing as fast as it is asked
+}
+
 // setPlayer starts asking h what it holds. Called before the player plays,
 // so its first pull already sees it.
 func (p *puller) setPlayer(h heldCounter) {
 	p.held.Store(&player{h})
+}
+
+// heard is how many bytes of audio the listener has heard: what the player
+// has played (played) less what of it is still in the device's queue, delay
+// bytes of playing, padding included (#1530). delay is that queue.
+func (p *puller) heard() (heard int64, delay int) {
+	for range 4 {
+		p.mu.Lock()
+		seq := p.seq
+		p.mu.Unlock()
+		held, queue := p.queuedNow()
+		p.mu.Lock()
+		if p.seq != seq {
+			p.mu.Unlock()
+			continue // a pull returned meanwhile: held may or may not count it
+		}
+		heard = p.playedAtLocked(p.doneLocked(held) - int64(queue))
+		p.mu.Unlock()
+		return heard, queue
+	}
+	// As played does, take the player as holding what it held at the last
+	// pull: the position lags rather than leads.
+	_, delay = p.queuedNow()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.playedAtLocked(p.doneLocked(p.heldAtPull+p.pendingLen) - int64(delay)), delay
 }
 
 // played is how many bytes of audio the player has played, and how many it
@@ -225,8 +277,12 @@ func (p *puller) doneLocked(held int) int64 {
 }
 
 func (p *puller) playedLocked(held int) int64 {
-	done := p.doneLocked(held)
+	return p.playedAtLocked(p.doneLocked(held))
+}
 
+// playedAtLocked is how much of the pulled audio lies before done, a place
+// in the pulled bytes, padding included.
+func (p *puller) playedAtLocked(done int64) int64 {
 	// Walk back from the newest pull, taking off its audio not yet played.
 	played := p.audio
 	for i := 0; i < min(p.n, pullHistory); i++ {

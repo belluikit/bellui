@@ -540,15 +540,31 @@ func (o *Output) PlayingVolume() float64 {
 	return o.player.Volume()
 }
 
-// PlaybackPosition returns the current audio playback position: the audio
-// the player has played, counted by the puller, so neither what it holds
-// unplayed nor the silence it pads an empty buffer with reads as played.
+// PlaybackPosition returns the current audio playback position, the one the
+// listener hears: the audio the player has played, counted by the puller, less
+// what of it the device has not yet sounded (OutputDelay). Neither what the
+// player holds unplayed nor the silence it pads an empty buffer with reads as
+// played. It used to count what was mixed as heard, and ran ahead of the sound
+// by the device's delay, 123 to 152 ms on a Mac's speakers (#1530).
+//
+// It does not go below its base, where a seek or a start put it: after a seek
+// the device still sounds what it queued from before it, and the position
+// holds at the seek's target until that has played.
 func (o *Output) PlaybackPosition() time.Duration {
 	o.mu.Lock()
 	posBase, playedBase := o.posBase, o.playedBase
 	o.mu.Unlock()
-	played, _ := o.pull.played()
-	return posBase + o.bytesDuration(max(0, played-playedBase))
+	heard, _ := o.pull.heard()
+	return posBase + o.bytesDuration(max(0, heard-playedBase))
+}
+
+// OutputDelay is how far the sound lags what has been handed to the device:
+// what the player has mixed into the device's queue that is not yet heard, as
+// the platform reports it. It is zero where the platform does not report
+// what it has played (Windows today), and before the device has started.
+func (o *Output) OutputDelay() time.Duration {
+	_, delay := o.pull.heard()
+	return o.bytesDuration(int64(delay))
 }
 
 // Unplayed is how much audio, in bytes, is still to be played: in the buffer,
@@ -623,8 +639,8 @@ func (o *Output) Level() float32 {
 		volume = float32(o.player.Volume())
 	}
 	o.mu.Unlock()
-	played, _ := o.pull.played()
+	heard, _ := o.pull.heard() // what is sounding, not what was mixed (#1530)
 	o.pull.mu.Lock()
 	defer o.pull.mu.Unlock()
-	return o.pull.level.at(played) * volume
+	return o.pull.level.at(heard) * volume
 }

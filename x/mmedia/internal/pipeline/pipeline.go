@@ -548,6 +548,13 @@ func (p *Pipeline) followAudio() {
 	if p.srcGen.Load() != p.seekGen.Load() {
 		return // a seek is on its way; its target is the clock's
 	}
+	if p.state.IsStopped() {
+		// The end is reported, and reportEnd rested the clock at the
+		// duration. The device is still sounding what it queued, so the
+		// heard position is short of it, and set now it would take the clock
+		// back off the end (#1530).
+		return
+	}
 	p.clock.SetAudioTime(p.audioOutput.PlaybackPosition())
 }
 
@@ -1172,11 +1179,15 @@ func (p *Pipeline) reportEnd() {
 	}
 	// Rest the clock at the end and report it. Time updates come every 100 ms,
 	// so the last one fell short of the end and a progress bar stopped there;
-	// and with nothing to stop it the clock ran on past the duration.
+	// and with nothing to stop it the clock ran on past the duration. Under
+	// audioMu, so a followAudio in flight, which reads the heard position
+	// still short of the end, lands before it and not after (#1530).
+	p.audioMu.Lock()
 	p.clock.Pause()
 	if p.duration > 0 {
 		p.clock.Seek(p.duration)
 	}
+	p.audioMu.Unlock()
 	p.reportTime()
 	if p.onEnd != nil {
 		p.onEnd()
@@ -1391,9 +1402,20 @@ func (p *Pipeline) Volume() float64 {
 	return 0
 }
 
-// CurrentTime returns the current playback position.
+// CurrentTime returns the current playback position, the heard one: the clock
+// follows the audio output's PlaybackPosition.
 func (p *Pipeline) CurrentTime() time.Duration {
 	return p.clock.Time()
+}
+
+// OutputDelay is how far the sound lags what has been handed to the audio
+// device, as the platform reports it; zero with no audio, or where it is not
+// reported.
+func (p *Pipeline) OutputDelay() time.Duration {
+	if p.audioOutput != nil {
+		return p.audioOutput.OutputDelay()
+	}
+	return 0
 }
 
 // Stats returns current playback performance metrics.

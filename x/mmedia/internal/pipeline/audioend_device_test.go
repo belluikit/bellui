@@ -69,7 +69,9 @@ func TestAudioSeekAfterTheDecoderReachedTheEnd(t *testing.T) {
 // a track with no picture was reported when the buffer emptied, with up to two
 // of the device player's chunks still to play. The position then read
 // 2.70 s of 3 s, and whatever the app did next, a Close or the next track, cut
-// that last 0.3 s off.
+// that last 0.3 s off. The end comes once the device has been handed all of
+// it; the position is the heard one (#1530), behind that by the device's
+// delay, whose tail a pause or a close lets play out (settle, #1228).
 func TestAudioEndsWhenItHasPlayed(t *testing.T) {
 	p, ended := playCoverMP3(t)
 	select {
@@ -80,8 +82,35 @@ func TestAudioEndsWhenItHasPlayed(t *testing.T) {
 	if left := p.audioOutput.Unplayed(); left != 0 {
 		t.Errorf("%d bytes of the track still to play when its end was reported", left)
 	}
-	if pos := p.audioOutput.PlaybackPosition(); pos < p.Duration()-50*time.Millisecond {
-		t.Errorf("the device had played %v of %v when the end was reported", pos, p.Duration())
+	delay := p.audioOutput.OutputDelay()
+	if pos := p.audioOutput.PlaybackPosition() + delay; pos < p.Duration()-50*time.Millisecond {
+		t.Errorf("the device had played %v of %v when the end was reported (heard %v, delay %v)", pos, p.Duration(), pos-delay, delay)
+	}
+	if got := p.CurrentTime(); got != p.Duration() {
+		t.Errorf("time %v after the end; want the %v duration", got, p.Duration())
+	}
+}
+
+// TestTheTimeIsWhatIsHeard measures #1530 on the real device: the platform
+// reports a delay for the sound (123 to 152 ms on a Mac's speakers), and the
+// time is the heard position, behind what has been handed to the device by
+// it. It skips where the platform reports no delay, as on Windows.
+func TestTheTimeIsWhatIsHeard(t *testing.T) {
+	p, _ := playCoverMP3(t)
+	time.Sleep(time.Second)
+	delay := p.audioOutput.OutputDelay()
+	if delay == 0 {
+		t.Skip("the device reports no delay: nothing to measure")
+	}
+	heard := p.audioOutput.PlaybackPosition()
+	now := p.CurrentTime()
+	t.Logf("delay %v, heard position %v, time %v", delay, heard, now)
+	if delay < 5*time.Millisecond || delay > time.Second {
+		t.Errorf("delay %v; want a device's, a few to a few hundred ms", delay)
+	}
+	// The clock follows the heard position, slewing to it.
+	if d := now - heard; d < -60*time.Millisecond || d > 60*time.Millisecond {
+		t.Errorf("time %v and heard position %v are %v apart; want the clock to follow it", now, heard, d)
 	}
 }
 
