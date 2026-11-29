@@ -357,6 +357,11 @@ type Entry struct {
 	// pressedWord is the word a long-press selected, which a drag extends a
 	// word at a time (#1267).
 	pressedWord pressedWord
+	// touchDownAt is where, in content coordinates, the last touch landed.
+	// touchDownInSelection notes that it landed while a selection showed and
+	// so left the caret where it was, for Tapped to move (#1564).
+	touchDownAt          geo.Position
+	touchDownInSelection bool
 
 	// OnSelectChanged is called whenever the text selection changes.
 	// The callback receives the currently selected text (empty string when
@@ -1687,6 +1692,12 @@ func (e *Entry) Tapped(ev *event.PointEvent) {
 	if bellui.CurrentDevice().IsMobile() && e.sel.selecting {
 		e.sel.selecting = false
 	}
+	if e.touchDownInSelection {
+		// The touch-down left the selection alone (TouchDown); the caret goes
+		// where the finger landed now that the tap has collapsed it.
+		e.touchDownInSelection = false
+		e.updateMousePointer(e.touchDownAt, false)
+	}
 	// A tap that collapsed a selection re-reveals the caret handle armed by
 	// the preceding TouchDown (pre-rebrand tracker #943); a no-op when no handle is armed.
 	e.updateCaretHandle()
@@ -1784,7 +1795,19 @@ func (e *Entry) TouchDown(ev *mobile.TouchEvent) {
 
 	// Like MouseDown, translate the entry-relative touch position into content
 	// coordinates so the caret lands correctly in a scrolled entry.
-	e.updateMousePointer(ev.Position.Add(e.scroll.Offset), false)
+	at := ev.Position.Add(e.scroll.Offset)
+	e.touchDownAt = at
+	e.touchDownInSelection = e.sel.selecting && bellui.CurrentDevice().IsMobile()
+	if e.touchDownInSelection {
+		// A touch has no Shift: moving the caret here would stretch the
+		// selection to the finger, as a shift-click does. It stays until the
+		// tap or long-press that follows decides: Tapped collapses it to here,
+		// LongPressed selects the word here (#1564). Mobile only, as is
+		// Tapped's collapse.
+		e.showCaretHandle()
+		return
+	}
+	e.updateMousePointer(at, false)
 
 	// A plain touch tap placing the caret summons the draggable caret
 	// handle (pre-rebrand tracker #943); a tap that grows into a drag-select or long-press
