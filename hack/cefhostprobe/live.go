@@ -255,6 +255,16 @@ func xdotoolInput(w bellui.Window) error {
 		// nowhere and the check would blame the toolkit.
 		return fmt.Errorf("the seat belongs to a Wayland compositor, which does not route synthetic X input — run the Xvfb leg (xvfb-run … -live) for the OS input path")
 	}
+	if xwayland() {
+		// The same session reached another way: a probe started over SSH
+		// with DISPLAY pointing at the compositor's Xwayland sees
+		// XDG_SESSION_TYPE=tty. Measured on GNOME Shell 50.1 with Xwayland
+		// 24.1.10 (#1219): an xev window mapped and activated there gets no
+		// MotionNotify, EnterNotify or ButtonPress from xdotool, while the
+		// server's pointer position moves. So no X client receives XTEST
+		// pointer input, and the check would blame the toolkit.
+		return fmt.Errorf("DISPLAY is the compositor's Xwayland (it has the XWAYLAND extension), whose XTEST input reaches no X client — run the Xvfb leg (xvfb-run … -live) for the OS input path")
+	}
 	if _, err := exec.LookPath("xdotool"); err != nil {
 		return fmt.Errorf("xdotool is not installed")
 	}
@@ -293,6 +303,22 @@ func xdotoolInput(w bellui.Window) error {
 		fmt.Printf("  [dbg] X active window after key: %q\n", strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// xwayland reports whether DISPLAY's X server is a Wayland compositor's
+// Xwayland, which lists the XWAYLAND extension. Without xdpyinfo it cannot
+// tell, and reports false, as the probe did before #1219.
+func xwayland() bool {
+	out, err := exec.Command("xdpyinfo", "-queryExtensions").Output()
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(line); len(f) > 0 && f[0] == "XWAYLAND" {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- helpers (live mode never pumps; these only sleep and DoAndWait) -----
