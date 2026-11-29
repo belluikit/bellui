@@ -34,7 +34,7 @@ const liveLabel = "live"
 // phone the hardware buttons do not move the slider, and the slider does not
 // move the device volume. That is deliberate (#1095).
 type TransportControls struct {
-	widget.BaseWidget
+	widget.DisableableWidget
 
 	OnPlay   func()
 	OnPause  func()
@@ -76,6 +76,10 @@ type TransportControls struct {
 	// so unmuting returns to the previous volume rather than to full.
 	muted   bool
 	preMute float64
+
+	// unseekable is SetSeekable(false): a live source. The seek bar stays
+	// disabled for it when the controls are enabled again (#1278).
+	unseekable bool
 }
 
 // NewTransportControls creates a new transport controls widget.
@@ -303,8 +307,11 @@ func (tc *TransportControls) setMuted(muted bool) {
 // endless stream — reports no duration and cannot be sought, so the control is
 // disabled rather than left inviting an operation that cannot work.
 func (tc *TransportControls) SetSeekable(seekable bool) {
+	tc.unseekable = !seekable
 	if seekable {
-		tc.seekBar.Enable()
+		if !tc.Disabled() {
+			tc.seekBar.Enable()
+		}
 		return
 	}
 	tc.seekBar.Disable()
