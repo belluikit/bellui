@@ -20,8 +20,9 @@
 // a flick must keep scrolling after the release (decaying offsets, stopped
 // dead by touching again), and dragging the scrollbar thumb must still work.
 // A MOUSE drag over the list must NOT scroll it — only the wheel does. On
-// X11/macOS (emulated mouse) the list therefore does not touch-scroll, which
-// is the expected outcome there.
+// macOS (emulated mouse) the list therefore does not touch-scroll, which is
+// the expected outcome there. X11 delivers real touch since #1515, so there
+// it scrolls as on Windows and Wayland.
 //
 // The "open-multiple dialog" button forces the canvas file dialog
 // (UseNativeFileDialogs(false)) in open-multiple mode — the #259 acceptance:

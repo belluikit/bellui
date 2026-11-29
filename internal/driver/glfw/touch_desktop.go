@@ -11,8 +11,10 @@ import (
 
 // Desktop touchscreen gesture dispatch (#266). The glfw fork's touch callback
 // (belluikit/glfw#1, v1.10.0) reports touchscreen contacts independently of
-// the emulated mouse on Windows (WM_POINTER) and Wayland (wl_touch); on X11
-// and macOS it never fires and touch keeps arriving as an emulated mouse.
+// the emulated mouse on Windows (WM_POINTER), Wayland (wl_touch) and, since
+// belluikit/glfw#16 (#1515), X11 with XInput 2.2. On macOS, and on an X server
+// older than XInput 2.2, it never fires and touch keeps arriving as an
+// emulated mouse.
 // The contacts feed the same common.TouchHandler the mobile driver runs, so
 // desktop touch gets mobile's gesture vocabulary — slop-cancelled taps,
 // origin-latched drags, double-tap, and hold-fire long-press (pre-rebrand tracker #758), the
@@ -23,6 +25,9 @@ import (
 //     mouse emulation for touches (tap-to-left-click and press-and-hold
 //     right-click promotion) — bellui now owns those gestures: tap → Tapped,
 //     hold-fire → LongPressed with the release offering TappedSecondary.
+//     On X11 it does the same to the server's emulated mouse, and X11 never
+//     reports a touch cancel: a touch a window manager's grab takes never
+//     reaches the window.
 //   - Touch dispatches the mobile vocabulary, not the desktop-mouse one:
 //     no Hoverable, no desktop.Mouseable, no cursor updates — exactly like
 //     the mobile driver. Widgets needing raw contacts implement
