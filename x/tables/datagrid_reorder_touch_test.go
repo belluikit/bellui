@@ -130,6 +130,18 @@ func TestDataGrid_TouchHandleOnlyFromTheGrip(t *testing.T) {
 	assert.True(t, disabled, "a sorted grid draws its grips disabled")
 }
 
+// gripDrag is a mouse drag on grip h that has reached point p in the grid, as
+// the desktop driver gives it: Position from where the grip was when the drag
+// began, which here is where it is.
+func gripDrag(g *DataGrid, h *rowHandle, p geo.Position) *event.DragEvent {
+	d := bellui.CurrentApp().Driver()
+	grip := d.AbsolutePositionForObject(h).Subtract(d.AbsolutePositionForObject(g))
+	return &event.DragEvent{
+		PointEvent: event.PointEvent{Position: p.Subtract(grip), AbsolutePosition: d.AbsolutePositionForObject(g).Add(p)},
+		Dragged:    geo.NewDelta(0, 10),
+	}
+}
+
 // handleIn finds display row row's grip.
 func (hg *handleGrid) handleIn(t *testing.T, row int) *rowHandle {
 	t.Helper()
@@ -151,10 +163,8 @@ func TestDataGrid_MouseWithAHandle(t *testing.T) {
 	g.MouseUp(pressAt(hg.at(1, 100, 0.5), 0))
 
 	h := hg.handleIn(t, 1)
-	abs := bellui.CurrentApp().Driver().AbsolutePositionForObject(g)
 	for _, y := range []float32{0.6, 0.8} {
-		p := hg.at(3, 20, y)
-		h.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: abs.Add(p)}, Dragged: geo.NewDelta(0, 10)})
+		h.Dragged(gripDrag(g, h, hg.at(3, 20, y)))
 	}
 	h.DragEnd()
 	assert.Equal(t, [][2]int{{1, 3}}, hg.moved, "row 1 went after row 3")
@@ -231,8 +241,7 @@ func TestDataGrid_NothingLiftsWhileSorted(t *testing.T) {
 	hg = newHandleGrid(t, true)
 	hg.g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 	h := hg.handleIn(t, 1)
-	abs := bellui.CurrentApp().Driver().AbsolutePositionForObject(hg.g)
-	h.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: abs.Add(hg.at(3, 20, 0.8))}, Dragged: geo.NewDelta(0, 10)})
+	h.Dragged(gripDrag(hg.g, h, hg.at(3, 20, 0.8)))
 	assert.False(t, hg.g.lift.active, "a mouse drag on a sorted grid's grip lifted a row")
 	h.DragEnd()
 	assert.Empty(t, hg.moved)
@@ -414,10 +423,7 @@ func TestDataGrid_EscapeOnAGripDragStaysCancelled(t *testing.T) {
 	hg := newHandleGrid(t, true)
 	g := hg.g
 	h := hg.handleIn(t, 1)
-	abs := bellui.CurrentApp().Driver().AbsolutePositionForObject(g)
-	drag := func(row int, frac float32) {
-		h.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: abs.Add(hg.at(row, 20, frac))}, Dragged: geo.NewDelta(0, 10)})
-	}
+	drag := func(row int, frac float32) { h.Dragged(gripDrag(g, h, hg.at(row, 20, frac))) }
 	press := hg.at(1, 20, 0.5)
 	g.MouseDown(pressAt(press, 0))
 	drag(2, 0.5)
