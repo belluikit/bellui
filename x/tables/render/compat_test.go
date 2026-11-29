@@ -9,7 +9,7 @@ import (
 // module, and a minor release may not take that away. A func field added for
 // #779 did, and gorelease caught it before v1.7.0.
 func TestCellsWidgetComparable(t *testing.T) {
-	if !reflect.TypeFor[CellsWidget]().Comparable() {
+	if !reflect.TypeOf((*CellsWidget)(nil)).Elem().Comparable() {
 		t.Error("CellsWidget is not comparable: a field holds a func, map or slice; hold it through a pointer")
 	}
 }
