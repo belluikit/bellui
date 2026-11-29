@@ -106,6 +106,7 @@ func sendTouch(t touch.Type, x, y float32) {
 		Y:        y,
 		Sequence: 0, // TODO: button??
 		Type:     t,
+		Time:     time.Now(),
 	}
 }
 

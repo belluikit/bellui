@@ -27,6 +27,7 @@ import "C"
 import (
 	"log"
 	"runtime"
+	"time"
 
 	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
@@ -149,6 +150,7 @@ func sendTouch(t touch.Type, x, y float32) {
 		Y:        windowHeightPx - y,
 		Sequence: 0,
 		Type:     t,
+		Time:     time.Now(),
 	}
 }
 

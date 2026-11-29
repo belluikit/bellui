@@ -211,6 +211,48 @@ func TestCarousel_FlickPages(t *testing.T) {
 	assert.Equal(t, 0, c.CurrentItem)
 }
 
+// A flick still pages when the app's main loop stalls in the middle of it
+// (#752). The platform saw three 10pt moves 10ms apart (1000pt/s), but the
+// app handled nothing for 173ms, then those moves and the release together,
+// as measured on the pixel143 emulator in #686. Measured by when the moves
+// were handled, the finger looked stopped and the flick snapped back.
+func TestCarousel_FlickPagesThroughAStall(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		stamped bool // the moves carry the platform's time (DragEvent.Time)
+		want    int
+	}{
+		{"stamped moves page", true, 1},
+		{"unstamped moves look stopped", false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, _, clock := newCarouselBench(t, true)
+			start := carouselNow()
+			*clock += 30*time.Millisecond + 173*time.Millisecond // all handled after the stall
+			for i := 1; i <= 3; i++ {
+				e := &event.DragEvent{PointEvent: event.PointEvent{Position: carouselMid}, Dragged: geo.NewDelta(-10, 0)}
+				if tc.stamped {
+					e.Time = start.Add(time.Duration(i) * 10 * time.Millisecond)
+				}
+				c.Dragged(e)
+			}
+			c.DragEnd()
+			assert.Equal(t, tc.want, c.CurrentItem)
+		})
+	}
+
+	// Stamped moves handled on time, then a finger held still for 50ms
+	// before lifting: still a stop, not a flick.
+	c, _, _, clock := newCarouselBench(t, true)
+	for i := 0; i < 3; i++ {
+		*clock += 10 * time.Millisecond
+		c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: carouselMid}, Dragged: geo.NewDelta(-10, 0), Time: carouselNow()})
+	}
+	*clock += 50 * time.Millisecond
+	c.DragEnd()
+	assert.Equal(t, 0, c.CurrentItem, "a flick that stopped before release snaps back")
+}
+
 // The flick threshold sits at carouselFlickVelocity: just under it snaps back,
 // at it pages.
 func TestCarousel_FlickThreshold(t *testing.T) {

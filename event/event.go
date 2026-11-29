@@ -10,7 +10,11 @@
 //	func (b *MyButton) Tapped(ev *event.PointEvent) { /* handle tap */ }
 package event
 
-import "github.com/belluikit/bellui/geo"
+import (
+	"time"
+
+	"github.com/belluikit/bellui/geo"
+)
 
 // --- Event types ---
 
@@ -124,6 +128,17 @@ type ScrollEvent struct {
 type DragEvent struct {
 	PointEvent
 	Dragged geo.Delta
+
+	// Time is when the platform reported the move, read from the platform
+	// event where it has one: Android's MotionEvent event time and iOS's
+	// UITouch timestamp. The desktop and web drivers report when they
+	// handled the move. A drag's speed measured from Time is not slowed by
+	// the app's main loop stalling between two moves, which delivers both
+	// late and together (#752). It is the zero time for an event the
+	// toolkit did not deliver, such as one built by an app or a test.
+	//
+	// Since: 1.7
+	Time time.Time
 }
 
 // HoverEvent describes a pointer hovering over or entering/leaving a

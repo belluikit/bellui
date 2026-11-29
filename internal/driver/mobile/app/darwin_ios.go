@@ -205,10 +205,17 @@ func touchesFresh() { sendTouchEvents(touchIDs.reset()) }
 
 // sendTouch reports one UITouch. precise is set for a pointer (a mouse or a
 // trackpad) or the Pencil, whose position is exact, unlike a finger's (#1532).
+// age is how long ago, in seconds, UIKit saw the touch change: the system
+// uptime less the touch's timestamp, which counts on that clock (#752).
 //
 //export sendTouch
-func sendTouch(cTouch, cTouchType uintptr, x, y float32, precise uintptr) {
-	sendTouchEvents(touchIDs.events(cTouch, touch.Type(cTouchType), x, y, precise != 0))
+func sendTouch(cTouch, cTouchType uintptr, x, y float32, precise uintptr, age float64) {
+	events := touchIDs.events(cTouch, touch.Type(cTouchType), x, y, precise != 0)
+	at := eventTime(time.Now(), time.Duration(age*float64(time.Second)))
+	for i := range events {
+		events[i].Time = at
+	}
+	sendTouchEvents(events)
 }
 
 //export sendScroll

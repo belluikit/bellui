@@ -169,6 +169,9 @@ type TouchHandler struct {
 	// now is the clock the velocity samples read; nil is time.Now. Tests
 	// set it to drive release speeds deterministically.
 	now func() time.Time
+	// eventAt is when the platform saw the event being handled, while
+	// WithEventTime runs it; zero otherwise (#752).
+	eventAt time.Time
 }
 
 // ScrollSession identifies the scroll gesture in progress: it changes when a
@@ -183,8 +186,13 @@ func (h *TouchHandler) ScrollSession() int { return h.scrollSession }
 // depend on how fast the test machine hands the driver its events (#786).
 func (h *TouchHandler) SetClock(now func() time.Time) { h.now = now }
 
-// clock reads the time the velocity samples are stamped with.
+// clock reads the time the velocity samples and drag events are stamped
+// with: the platform's time for the event being handled when the driver gave
+// one, else the handler's clock.
 func (h *TouchHandler) clock() time.Time {
+	if !h.eventAt.IsZero() {
+		return h.eventAt
+	}
 	if h.now != nil {
 		return h.now()
 	}
@@ -246,6 +254,19 @@ func (h *TouchHandler) CatchCoast(tapID int) {
 		h.caught = make(map[int]bool)
 	}
 	h.caught[tapID] = true
+}
+
+// WithEventTime runs f, which hands the handler one event (a TapDown,
+// TapMove or TapUp, through whatever wraps them), as an event the platform
+// saw at at. A driver whose platform stamps its touches (Android, iOS) passes
+// that time, so a drag's speed and its DragEvent.Time are measured on it
+// rather than on when the app got round to the event (#752). A zero at is
+// the handler's clock, as without it. It wraps a call instead of adding
+// timed variants of the three, so that a canvas's own TapDown still runs.
+func (h *TouchHandler) WithEventTime(at time.Time, f func()) {
+	h.eventAt = at
+	defer func() { h.eventAt = time.Time{} }()
+	f()
 }
 
 // TapDown handles a pointer-down event.
@@ -553,7 +574,7 @@ func (h *TouchHandler) TapMove(pos geo.Position, tapID int,
 		}
 	}
 
-	ev := &event.DragEvent{}
+	ev := &event.DragEvent{Time: h.clock()}
 	draggedObjDelta := h.DragStart.Subtract(h.Dragging.(core.CanvasObject).Position())
 	ev.Position = pos.Subtract(h.DragOffset).Add(draggedObjDelta)
 	ev.AbsolutePosition = pos // the glfw driver sets it on mouse drags too
@@ -657,7 +678,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		// The release's Dragged is not a move — the last move was dispatched
 		// already — but the momentum seed for a driver that coasts the drag
 		// (DragCoast): the finger's speed at release, not its last move (#751).
-		ev := &event.DragEvent{Dragged: h.releaseSeed(tapID, pos)}
+		ev := &event.DragEvent{Dragged: h.releaseSeed(tapID, pos), Time: h.clock()}
 		draggedObjDelta := h.DragStart.Subtract(h.Dragging.(core.CanvasObject).Position())
 		ev.Position = pos.Subtract(h.DragOffset).Add(draggedObjDelta)
 		ev.AbsolutePosition = pos

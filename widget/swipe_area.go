@@ -225,7 +225,7 @@ func (s *SwipeArea) Dragged(e *event.DragEvent) {
 		}
 	}
 	along := s.along(s.dx, s.dy)
-	s.speed.add(swipeNow(), along)
+	s.speed.add(swipeNow(), e.Time, along)
 	to := s.base + along
 	if s.Directions[s.directionAt(to)] == SwipeIgnore {
 		// Held at rest: once there, nothing more to place or report.

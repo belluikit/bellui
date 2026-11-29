@@ -43,6 +43,7 @@ char* createEGLSurface(ANativeWindow* window);
 char* destroyEGLSurface();
 int32_t getKeyRune(JNIEnv* env, AInputEvent* e);
 int32_t motionClassification(AInputEvent* e);
+int64_t motionAge(AInputEvent* e);
 extern float scroll_factor_v, scroll_factor_h;
 
 void showKeyboard(JNIEnv* env, int keyboardType);
@@ -846,6 +847,7 @@ func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 		}
 		flags := int32(C.AMotionEvent_getFlags(e))
 		source := int32(C.AInputEvent_getSource(e))
+		at := eventTime(time.Now(), time.Duration(C.motionAge(e)))
 		for i, n := C.size_t(0), C.AMotionEvent_getPointerCount(e); i < n; i++ {
 			t := motionTouchType(action, flags, int(i))
 			theApp.events.In() <- touch.Event{
@@ -854,6 +856,7 @@ func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 				Sequence: touch.Sequence(C.AMotionEvent_getPointerId(e, i)),
 				Type:     t,
 				Precise:  pointerPrecise(source, int32(C.AMotionEvent_getToolType(e, i))),
+				Time:     at,
 			}
 		}
 	default:

@@ -741,6 +741,7 @@ static void sendTouches(int change, NSSet* touches, UIEvent* event) {
 			touchesFresh();
 		}
 	}
+	NSTimeInterval uptime = [[NSProcessInfo processInfo] systemUptime];
 	for (UITouch* touch in touches) {
 		CGPoint p = [touch locationInView:touch.view];
 		// A pointer (a mouse or a trackpad) and the Pencil are exact; only a
@@ -749,7 +750,9 @@ static void sendTouches(int change, NSSet* touches, UIEvent* event) {
 		if (@available(iOS 13.4, *)) {
 			precise = precise || touch.type == UITouchTypeIndirectPointer;
 		}
-		sendTouch((GoUintptr)touch, (GoUintptr)change, p.x*scale, p.y*scale, (GoUintptr)precise);
+		// UITouch.timestamp counts in seconds of system uptime, so its age
+		// against the uptime now is how long ago the touch changed (#752).
+		sendTouch((GoUintptr)touch, (GoUintptr)change, p.x*scale, p.y*scale, (GoUintptr)precise, uptime - touch.timestamp);
 	}
 }
 

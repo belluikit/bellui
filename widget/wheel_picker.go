@@ -241,7 +241,7 @@ func (w *WheelPicker) Dragged(e *event.DragEvent) {
 	}
 	w.drag += w.along(e.Dragged)
 
-	w.speed.add(wheelNow(), w.drag)
+	w.speed.add(wheelNow(), e.Time, w.drag)
 
 	if p := w.pitch(); p > 0 {
 		// Moving the items towards the start reveals later items.

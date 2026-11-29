@@ -526,7 +526,7 @@ func (w *window) processMouseMoved(xpos float64, ypos float64) {
 	if mouseDragged != nil && w.mouseButton != desktop.MouseButtonSecondary {
 		if w.mouseButton > 0 {
 			draggedObjDelta := w.mouseDraggedObjStart.Subtract(mouseDragged.(core.CanvasObject).Position())
-			ev := &event.DragEvent{}
+			ev := &event.DragEvent{Time: time.Now()} // GLFW gives no event time (#752)
 			ev.AbsolutePosition = mousePos
 			ev.Position = mousePos.Subtract(w.mouseDraggedOffset).Add(draggedObjDelta)
 			ev.Dragged = geo.NewDelta(mousePos.X-mouseDragPos.X, mousePos.Y-mouseDragPos.Y)
