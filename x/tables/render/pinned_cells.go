@@ -252,6 +252,10 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 			// Shows in the strip the GroupRowOverlay leaves for the scroll bars.
 			rowBg.FillColor = tc.GroupRowBg
 		}
+		gap := rowIsGap(grid, row)
+		if gap {
+			rowBg.FillColor = tc.Background // an empty slot, never selected (#1593)
+		}
 		rowBg.Move(geo.NewPos(0, visY))
 		rowBg.Resize(geo.NewSize(size.Width, visH))
 		objects = append(objects, rowBg)
@@ -260,7 +264,7 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 		// are drawn once at the DataGrid level by the GroupRowOverlay spanning
 		// all bands — a per-band copy here would collide with the main copy at
 		// the band boundary, since canvas.Text does not clip (#110).
-		if grid.IsGroupRow(row) {
+		if grid.IsGroupRow(row) || gap {
 			continue
 		}
 

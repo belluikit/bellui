@@ -55,7 +55,7 @@ func (g *DataGrid) takeHold(row int, pressY float32) {
 	g.rowLiftLayer.holdCover.Show()
 	g.rowLiftLayer.Show()
 	g.rowLiftLayer.Refresh()
-	g.layoutHoldTint(g.Size().Width)
+	g.layoutRowTint(g.Size().Width)
 }
 
 // endHold lets go of the held row: the tint and the cover go, and the layer
@@ -69,7 +69,7 @@ func (g *DataGrid) endHold() {
 	if !g.lift.active {
 		g.rowLiftLayer.Hide()
 	}
-	g.layoutHoldTint(g.Size().Width)
+	g.layoutRowTint(g.Size().Width)
 }
 
 // releaseUndecidedHold ends a hold no drag has decided yet: its touch ended
@@ -99,7 +99,7 @@ func (g *DataGrid) decideHold(c *liftCover, e *event.DragEvent) {
 	default:
 		h.mode = holdScroll
 	}
-	g.layoutHoldTint(g.Size().Width)
+	g.layoutRowTint(g.Size().Width)
 }
 
 // startHeldSwipe starts the row swipe on the held row, as a quick sideways
@@ -119,28 +119,42 @@ func (g *DataGrid) startHeldSwipe() bool {
 	return true
 }
 
-// newHoldTint makes the tint a held row shows until its drag decides.
-func newHoldTint() *canvas.Rectangle {
+// newRowTint makes the tint over a held row, or one that just landed.
+func newRowTint() *canvas.Rectangle {
 	r := canvas.NewRectangle(nil)
 	r.Hide()
 	return r
 }
 
-// layoutHoldTint places the tint over the held row, across every band, while
-// a hold is undecided, and hides it otherwise.
-func (g *DataGrid) layoutHoldTint(width float32) {
-	r := g.holdTint
+// tintedRow is the display row the tint is over: a held row while its drag
+// has not decided (#1590), else one that just landed after a move (#1593),
+// else -1.
+func (g *DataGrid) tintedRow() int {
+	switch {
+	case g.hold.active && g.hold.mode == holdUndecided:
+		return g.hold.row
+	case g.landed >= 0:
+		return g.landed
+	}
+	return -1
+}
+
+// layoutRowTint places the tint over tintedRow, across every band, and
+// hides it when there is none.
+func (g *DataGrid) layoutRowTint(width float32) {
+	r := g.rowTint
 	if r == nil {
 		return
 	}
-	if !g.hold.active || g.hold.mode != holdUndecided || g.hold.row >= g.RowCount() {
+	row := g.tintedRow()
+	if row < 0 || row >= g.RowCount() {
 		r.Hide()
 		return
 	}
-	y, h := g.viewport.RowY(g.hold.row)
+	y, h := g.viewport.RowY(row)
 	r.FillColor = theme.Color(theme.ColorNamePressed)
 	r.Move(geo.NewPos(0, g.bodyTop()+y-g.offset.Y))
-	r.Resize(geo.NewSize(width, h-g.DetailBandHeight(g.hold.row)))
+	r.Resize(geo.NewSize(width, h-g.DetailBandHeight(row)))
 	r.Show()
 	r.Refresh()
 }

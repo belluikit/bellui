@@ -52,9 +52,9 @@ func TestDataGrid_TouchInsetGripDropsWhereTheFingerIs(t *testing.T) {
 	rowTop := hg.onCanvas(hg.at(1, 20, 0))
 	assert.Equal(t, from.Y-rowTop.Y, hg.g.lift.grab, "the copy keeps the point of the row the finger took under it")
 	assert.Equal(t, to.Y-hg.g.Position().Y-hg.g.bodyTop(), hg.g.lift.pointerY, "the grid has the finger where it is")
-	assert.Equal(t, 4, hg.g.lift.insert, "the line went under the row the finger is in the upper half of")
+	assert.Equal(t, 5, hg.g.lift.insert, "the copy, held by its middle, has its bottom edge past row 4's middle (#1593)")
 	hg.release(1, to)
-	assert.Equal(t, [][2]int{{1, 3}}, hg.moved, "row 1 went before row 4")
+	assert.Equal(t, [][2]int{{1, 4}}, hg.moved, "row 1 went after row 4")
 }
 
 func TestDataGrid_TouchInsetHoldDragDropsWhereTheFingerIs(t *testing.T) {
@@ -66,9 +66,9 @@ func TestDataGrid_TouchInsetHoldDragDropsWhereTheFingerIs(t *testing.T) {
 	hg.drag(3, from, to)
 	hg.later[0]()
 	assert.Equal(t, to.Y-hg.g.Position().Y-hg.g.bodyTop(), hg.g.lift.pointerY, "the grid has the finger where it is")
-	assert.Equal(t, 4, hg.g.lift.insert, "the line went under the row the finger is in the upper half of")
+	assert.Equal(t, 5, hg.g.lift.insert, "the copy, held by its middle, has its bottom edge past row 4's middle (#1593)")
 	hg.release(3, to)
-	assert.Equal(t, [][2]int{{1, 3}}, hg.moved, "row 1 went before row 4")
+	assert.Equal(t, [][2]int{{1, 4}}, hg.moved, "row 1 went after row 4")
 }
 
 func TestDataGrid_TouchInsetHoldReleaseMenuIsTheHeldRow(t *testing.T) {

@@ -74,22 +74,23 @@ func TestDataGrid_HoldThenSidewaysSwipes(t *testing.T) {
 func TestDataGrid_HoldTintsTheRow(t *testing.T) {
 	hg := newHandleGrid(t, false).withActions()
 	g := hg.g
+	g.Options.RowDragEnabled = false // the drag below scrolls: no row lands, so no landing tint
 	p := hg.at(3, 150, 0.5)
-	require.False(t, g.holdTint.Visible())
+	require.False(t, g.rowTint.Visible())
 
 	hg.hold(t, 1, p)
-	require.True(t, g.holdTint.Visible(), "the hold tinted its row")
+	require.True(t, g.rowTint.Visible(), "the hold tinted its row")
 	y, h := g.viewport.RowY(3)
-	assert.InDelta(t, g.bodyTop()+y-g.offset.Y, g.holdTint.Position().Y, 0.5, "over row 3")
-	assert.InDelta(t, h, g.holdTint.Size().Height, 0.5)
+	assert.InDelta(t, g.bodyTop()+y-g.offset.Y, g.rowTint.Position().Y, 0.5, "over row 3")
+	assert.InDelta(t, h, g.rowTint.Size().Height, 0.5)
 	hg.drag(1, p, p.SubtractXY(0, 60))
-	assert.False(t, g.holdTint.Visible(), "the drag took the tint away")
+	assert.False(t, g.rowTint.Visible(), "the drag took the tint away")
 	hg.release(1, p.SubtractXY(0, 60))
 
 	hg.hold(t, 2, p)
-	require.True(t, g.holdTint.Visible())
+	require.True(t, g.rowTint.Visible())
 	hg.release(2, p)
-	assert.False(t, g.holdTint.Visible(), "so did the release")
+	assert.False(t, g.rowTint.Visible(), "so did the release")
 }
 
 // Where rows can't move, a hold and then a drag up or down scrolls the body,
@@ -118,7 +119,7 @@ func TestDataGrid_HoldWithNothingToDoTakesNoRow(t *testing.T) {
 	p := hg.at(2, 150, 0.5)
 	hg.hold(t, 1, p)
 	assert.False(t, hg.g.hold.active)
-	assert.False(t, hg.g.holdTint.Visible())
+	assert.False(t, hg.g.rowTint.Visible())
 	hg.release(1, p)
 }
 
@@ -157,7 +158,7 @@ func TestDataGrid_DisableLetsTheHeldRowGo(t *testing.T) {
 	require.True(t, hg.g.hold.active)
 	hg.g.Disable()
 	assert.False(t, hg.g.hold.active)
-	assert.False(t, hg.g.holdTint.Visible())
+	assert.False(t, hg.g.rowTint.Visible())
 	assert.False(t, hg.g.rowLiftLayer.Visible())
 	hg.g.Enable()
 	hg.release(1, p)

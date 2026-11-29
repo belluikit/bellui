@@ -14,10 +14,13 @@ import (
 // A row being moved by a drag (#1512). A mouse press arms the drag (dragRow,
 // in MouseDown); the press's first move lifts the row. A copy of it then
 // follows the pointer, drawn whole across the bands by a rowSwipeLayer in its
-// lift mode, and a line between two rows shows where it will land: over the
-// upper half of a row means before it, the lower half after it (owner
-// decision 4). The body scrolls while the pointer is near its top or bottom
-// edge, so a row can move past the rows on screen. Escape puts it back.
+// lift mode, and the rows make room where it will land (the gap,
+// datagrid_liftgap.go, #1593). Where it lands follows the copy's leading
+// edge: its bottom edge passing a row's middle below where it started, its
+// top edge above (owner, 2026-11-29; this replaced #1512's decision 4, which
+// went by the pointer). The body scrolls while the pointer is near its top or
+// bottom edge, so a row can move past the rows on screen. Escape puts it
+// back.
 
 // rowLift is the state of a lifted row.
 type rowLift struct {
@@ -80,31 +83,12 @@ func (g *DataGrid) moveLift(y float32) {
 		return
 	}
 	l.pointerY = y - g.bodyTop()
-	l.insert = g.insertionAt(l.pointerY)
+	l.insert = g.liftInsertion() // the Refresh below redraws the bands with the gap (#1593)
 	if g.edgeScrollSpeed() != 0 {
 		g.startEdgeScroll()
 	}
 	g.rowLiftLayer.Refresh()
 	g.Refresh()
-}
-
-// insertionAt is the display row a row dropped at height y in the body goes
-// before: the row under y when y is in its upper half, the next one when it
-// is in its lower half. Above the first row it is 0, below the last
-// RowCount.
-func (g *DataGrid) insertionAt(y float32) int {
-	n := g.RowCount()
-	if n == 0 {
-		return 0
-	}
-	contentY := y + g.offset.Y
-	for r := max(g.viewport.RowAtY(contentY)-1, 0); r < n; r++ {
-		rowY, rowH := g.viewport.RowY(r)
-		if contentY < rowY+(rowH-g.DetailBandHeight(r))/2 {
-			return r
-		}
-	}
-	return n
 }
 
 // liftTarget is where the lifted row lands, as MoveRow's toDisplayRow: the
@@ -118,7 +102,7 @@ func (g *DataGrid) liftTarget() int {
 	return to
 }
 
-// dropLift ends the drag: the row moves to where the line shows.
+// dropLift ends the drag: the row moves to where the gap shows.
 func (g *DataGrid) dropLift() {
 	if !g.lift.active {
 		return
@@ -129,6 +113,7 @@ func (g *DataGrid) dropLift() {
 		g.MoveRow(from, to)
 		g.currentFocus.Row = to
 		g.focusSrcRow = g.sourceRow(to)
+		g.tintLanded(to) // where it went, for a moment (#1593)
 	}
 }
 
@@ -179,15 +164,15 @@ func (g *DataGrid) edgeScrollSpeed() float32 {
 }
 
 // edgeScrollStep scrolls the body one step, and reports whether it should go
-// on. The pointer has not moved, but the rows under it have, so the line
-// moves with them.
+// on. The pointer has not moved, but the rows under it have, so where the
+// row will land moves with them.
 func (g *DataGrid) edgeScrollStep() bool {
 	d := g.edgeScrollSpeed()
 	if d == 0 {
 		return false
 	}
 	g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -d)})
-	g.lift.insert = g.insertionAt(g.lift.pointerY)
+	g.lift.insert = g.liftInsertion()
 	g.rowLiftLayer.Refresh()
 	g.Refresh()
 	return true
@@ -243,10 +228,11 @@ func (g *DataGrid) stopEdgeScroll() {
 }
 
 // layoutDropLine places the line that shows where a lifted row will land,
-// between two rows, across the body, or hides it.
+// between two rows, across the body, or hides it. It shows only where row
+// heights vary, which the gap can't shift (#1593); elsewhere the gap does.
 func (g *DataGrid) layoutDropLine(line *canvas.Rectangle, width float32) {
 	l := &g.lift
-	if !l.active {
+	if !l.active || g.liftGap() { // the gap shows where it lands (#1593)
 		line.Hide()
 		return
 	}

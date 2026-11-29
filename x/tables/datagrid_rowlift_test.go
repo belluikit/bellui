@@ -1,11 +1,15 @@
 package tables
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
@@ -32,62 +36,184 @@ func release(g *DataGrid, p geo.Position) {
 	g.DragEnd()
 }
 
-// The drop rule (#1512, owner decision 4): over the upper half of a row the
-// dragged row goes before it, over the lower half after it, and OnRowMoved
-// gets the place it ends up at.
+// copyEdgeAt is the point, in the grid, at which the lifted copy of display
+// row from, pressed at press, has its bottom edge (down) or its top edge (up)
+// at height edge in the body's content.
+func copyEdgeAt(g *DataGrid, from int, press geo.Position, down bool, edge float32) geo.Position {
+	y, h := g.viewport.RowY(from)
+	grab := press.Y - g.bodyTop() - (y - g.offset.Y)
+	top := edge
+	if down {
+		top = edge - h
+	}
+	return geo.NewPos(press.X, g.bodyTop()+top-g.offset.Y+grab)
+}
+
+// rowMid is the middle of display row r's cells, in the body's content.
+func rowMid(g *DataGrid, r int) float32 {
+	y, h := g.viewport.RowY(r)
+	return y + h/2
+}
+
+// shownText is the text the main band draws in column a of display row r.
+func shownText(g *DataGrid, r int) string {
+	c := g.CreateCell(0).(*canvas.Text)
+	g.UpdateCell(r, 0, c)
+	return c.Text
+}
+
+// The drop rule (owner, 2026-11-29, #1593): the copy's leading edge decides.
+// Moving down, the row goes after each row whose middle the copy's bottom
+// edge has passed; moving up, before each row whose middle its top edge has
+// passed. It replaces #1512's decision 4, which went by the pointer: held by
+// its middle, the copy had already covered a row's upper half before the
+// pointer reached it. OnRowMoved gets the place the row ends up at.
 func TestDataGrid_LiftDropsBetweenRows(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		from     int
-		over     int
-		frac     float32
+		down     bool
+		mid      int     // the row whose middle the leading edge is near
+		by       float32 // how far past that middle (negative: short of it)
 		wantMove [][2]int
 	}{
-		{"down, upper half: before row 4", 1, 4, 0.25, [][2]int{{1, 3}}},
-		{"down, lower half: after row 4", 1, 4, 0.75, [][2]int{{1, 4}}},
-		{"up, upper half: before row 0", 3, 0, 0.25, [][2]int{{3, 0}}},
-		{"up, lower half: after row 0", 3, 0, 0.75, [][2]int{{3, 1}}},
-		{"back on itself: no move", 2, 2, 0.25, [][2]int{}},
-		{"just below itself: no move", 2, 2, 0.75, [][2]int{}},
+		{"down, bottom edge short of row 4's middle", 1, true, 4, -1, [][2]int{{1, 3}}},
+		{"down, bottom edge past row 4's middle", 1, true, 4, 1, [][2]int{{1, 4}}},
+		{"up, top edge past row 0's middle", 3, false, 0, 1, [][2]int{{3, 0}}},
+		{"up, top edge short of row 0's middle", 3, false, 0, -1, [][2]int{{3, 1}}},
+		{"down, not past the next row's middle: no move", 2, true, 3, -1, [][2]int{}},
+		{"up, not past the row above's middle: no move", 2, false, 1, -1, [][2]int{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g, moved := pressGrid(t)
-			p := rowEdge(g, tc.over, tc.frac)
+			edge := rowMid(g, tc.mid) + tc.by // down: past means lower
+			if !tc.down {
+				edge = rowMid(g, tc.mid) - tc.by // up: past means higher
+			}
+			p := copyEdgeAt(g, tc.from, rowAt(g, tc.from), tc.down, edge)
 			mouseDragRow(g, tc.from, p)
 			require.True(t, g.lift.active, "the drag lifted the row")
 			release(g, p)
 			assert.Equal(t, tc.wantMove, *moved)
 			assert.False(t, g.lift.active)
 			assert.False(t, g.rowLiftLayer.Visible(), "the copy went away with the drag")
-			assert.False(t, g.dropLine.Visible())
 		})
 	}
 }
 
-// While a row is lifted, a copy of it follows the pointer, keeping the point
-// the press took it by under it, and a line shows where it will land.
-func TestDataGrid_LiftFollowsThePointer(t *testing.T) {
-	g, _ := pressGrid(t)
+// While a row is lifted a copy of it follows the pointer, keeping the point
+// the press took it by under it, and the rows make room where it will land:
+// they show the order the drop would give, with an empty slot (#1593). No
+// line is drawn.
+func TestDataGrid_LiftOpensAGap(t *testing.T) {
+	g, moved := pressGrid(t)
 	press := rowAt(g, 1)
 	y1, _ := g.viewport.RowY(1)
 	grab := press.Y - g.bodyTop() - y1
 
-	p := rowEdge(g, 4, 0.25)
+	p := copyEdgeAt(g, 1, press, true, rowMid(g, 4)+1) // lands after row 4
 	mouseDragRow(g, 1, p)
 	require.True(t, g.rowLiftLayer.Visible())
 	r, ok := test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
 	require.True(t, ok)
-	// The copy's top is grab above the pointer, in the body.
-	assert.InDelta(t, p.Y-g.bodyTop()-grab, r.band.Position().Y+r.clip.Position().Y, 0.5)
+	assert.InDelta(t, p.Y-g.bodyTop()-grab, r.band.Position().Y+r.clip.Position().Y, 0.5, "the copy's top is grab above the pointer")
 
-	require.True(t, g.dropLine.Visible())
-	assert.Equal(t, 4, g.lift.insert)
-	lineMid := g.dropLine.Position().Y + g.dropLine.Size().Height/2
-	y3, h3 := g.viewport.RowY(3)
-	y4, _ := g.viewport.RowY(4)
-	require.Greater(t, y4, y3+h3, "rows have a gap between them")
-	assert.InDelta(t, g.bodyTop()+(y3+h3+y4)/2, lineMid, 0.5, "the line is in the middle of the gap between rows 3 and 4")
+	require.Equal(t, 4, g.liftTarget())
+	assert.Equal(t, []string{"a0", "a2", "a3", "a4", "", "a5"},
+		[]string{shownText(g, 0), shownText(g, 1), shownText(g, 2), shownText(g, 3), "", shownText(g, 5)},
+		"rows 2-4 moved up one, the rest stayed")
+	assert.True(t, g.RowIsGap(4), "row 4's place is the empty slot")
+	for _, row := range []int{0, 1, 2, 3, 5} {
+		assert.False(t, g.RowIsGap(row), "row %d", row)
+	}
+	assert.False(t, g.dropLine.Visible(), "the gap replaces the line")
+
+	// The copy draws the lifted row itself.
+	assert.Equal(t, "a1", rawText(g, 1))
+
 	release(g, p)
+	assert.Equal(t, [][2]int{{1, 4}}, *moved, "the row went where the slot was")
+	assert.False(t, g.RowIsGap(4), "the drop closed the gap")
+	assert.Equal(t, "a4", shownText(g, 4), "and the bands show the data's own order again (this app reorders nothing)")
+}
+
+// rawText is the text the lifted copy draws in column a of display row r.
+func rawText(g *DataGrid, r int) string {
+	c := g.CreateCell(0).(*canvas.Text)
+	rawRowAccess{g}.UpdateCell(r, 0, c)
+	return c.Text
+}
+
+// Moving up, the rows between shift down and the slot opens above.
+func TestDataGrid_LiftOpensAGapAbove(t *testing.T) {
+	g, _ := pressGrid(t)
+	p := copyEdgeAt(g, 5, rowAt(g, 5), false, rowMid(g, 2)-1) // its top past row 2's middle
+	mouseDragRow(g, 5, p)
+	require.Equal(t, 2, g.liftTarget())
+	assert.Equal(t, []string{"a1", "", "a2", "a3", "a4", "a6"},
+		[]string{shownText(g, 1), "", shownText(g, 3), shownText(g, 4), shownText(g, 5), shownText(g, 6)})
+	assert.True(t, g.RowIsGap(2))
+	release(g, p)
+}
+
+// Escape closes the gap: the rows go back to their order.
+func TestDataGrid_LiftEscapeClosesTheGap(t *testing.T) {
+	g, moved := pressGrid(t)
+	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1)
+	mouseDragRow(g, 1, p)
+	require.True(t, g.RowIsGap(4))
+	g.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
+	for row := 0; row < 6; row++ {
+		assert.False(t, g.RowIsGap(row))
+		assert.Equal(t, fmt.Sprintf("a%d", row), shownText(g, row))
+	}
+	release(g, p)
+	assert.Empty(t, *moved)
+}
+
+// Where row heights vary the rows can't be shifted by content alone, so the
+// line stays, placed by the same leading-edge rule just outside the copy.
+func TestDataGrid_LiftWithVaryingHeightsKeepsTheLine(t *testing.T) {
+	g, moved := pressGrid(t)
+	g.Options.RowHeightFunc = func(src int) float32 {
+		if src == 7 {
+			return 60
+		}
+		return 0
+	}
+	g.updateViewportGeometry()
+	require.NotNil(t, g.viewport.RowHeights)
+	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1)
+	mouseDragRow(g, 1, p)
+	assert.False(t, g.RowIsGap(4))
+	assert.Equal(t, "a2", shownText(g, 2), "the rows stay where they are")
+	require.True(t, g.dropLine.Visible())
+	y4, h4 := g.viewport.RowY(4)
+	y5, _ := g.viewport.RowY(5)
+	lineMid := g.dropLine.Position().Y + g.dropLine.Size().Height/2
+	assert.InDelta(t, g.bodyTop()+(y4+h4+y5)/2-g.offset.Y, lineMid, 0.5, "the line is between rows 4 and 5")
+	release(g, p)
+	assert.Equal(t, [][2]int{{1, 4}}, *moved)
+}
+
+// After a drop the moved row is tinted at its new place, then the tint goes.
+func TestDataGrid_LandedRowIsTinted(t *testing.T) {
+	var later []func()
+	old := afterLandedTint
+	afterLandedTint = func(f func()) { later = append(later, f) }
+	t.Cleanup(func() { afterLandedTint = old })
+
+	g, _ := pressGrid(t)
+	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1)
+	mouseDragRow(g, 1, p)
+	assert.False(t, g.rowTint.Visible(), "no tint while it moves")
+	release(g, p)
+	require.True(t, g.rowTint.Visible(), "the landed row is tinted")
+	y4, _ := g.viewport.RowY(4)
+	assert.InDelta(t, g.bodyTop()+y4-g.offset.Y, g.rowTint.Position().Y, 0.5, "at row 4, where it landed")
+	require.Len(t, later, 1)
+	later[0]()
+	assert.False(t, g.rowTint.Visible(), "then it goes")
 }
 
 // Escape puts the lifted row back: the drag's end then moves nothing.
@@ -188,4 +314,97 @@ func TestDataGrid_LiftEndsOnDisableAndOnANewPress(t *testing.T) {
 	g.MouseUp(pressAt(rowAt(g, 6), 0))
 	assert.Equal(t, -1, g.dragRow, "the new press was a plain click")
 	assert.Empty(t, *moved)
+}
+
+// A pinned column shows the same order as the main band while a row is
+// lifted: the row slides as one piece of the order, pinned cells and all.
+func TestDataGrid_LiftGapInThePinnedBand(t *testing.T) {
+	g, _ := pressGrid(t)
+	g.ColumnDefs[0].Pinned = PinLeft
+	g.ResolveColumns()
+	layOut(t, g)
+	require.Equal(t, 1, g.PinnedLeftCount())
+	pinnedText := func(r int) string {
+		c := g.PinnedCreateCell(0).(*canvas.Text)
+		g.PinnedUpdateCell(r, 0, c)
+		return c.Text
+	}
+	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 3)+1) // lands after row 3
+	mouseDragRow(g, 1, p)
+	require.Equal(t, 3, g.liftTarget())
+	assert.Equal(t, []string{"a0", "a2", "a3", "a4"},
+		[]string{pinnedText(0), pinnedText(1), pinnedText(2), pinnedText(4)}, "the pinned column shifted with the rows")
+	assert.True(t, g.RowIsGap(3))
+	release(g, p)
+}
+
+// drawnTexts is what the main band has drawn in column a, by display row: the
+// text of each cell host it holds, placed by its height. It reads the band as
+// drawn, not the grid's answers, so it sees a band that was not redrawn.
+func drawnTexts(t *testing.T, g *DataGrid) map[int]string {
+	t.Helper()
+	out := map[int]string{}
+	var walk func(o core.CanvasObject, y float32)
+	walk = func(o core.CanvasObject, y float32) {
+		if !o.Visible() {
+			return
+		}
+		switch v := o.(type) {
+		case *canvas.Text:
+			if v.Text != "" && strings.HasPrefix(v.Text, "a") {
+				for r := 0; r < g.RowCount(); r++ {
+					ry, rh := g.viewport.RowY(r)
+					if y >= ry && y < ry+rh {
+						out[r] = v.Text
+					}
+				}
+			}
+		case core.Widget:
+			for _, c := range test.TempWidgetRenderer(t, v).Objects() {
+				walk(c, y+c.Position().Y)
+			}
+		}
+	}
+	for _, o := range test.TempWidgetRenderer(t, g.cellsWidget).Objects() {
+		walk(o, o.Position().Y)
+	}
+	return out
+}
+
+// The band itself is redrawn as the gap moves and when it closes: what it
+// holds, not only what the grid answers, follows the lift.
+func TestDataGrid_LiftRedrawsTheBand(t *testing.T) {
+	g, _ := pressGrid(t)
+	require.Equal(t, "a2", drawnTexts(t, g)[2])
+	press := rowAt(g, 1)
+	mouseDragRow(g, 1, copyEdgeAt(g, 1, press, true, rowMid(g, 2)+1))
+	require.Equal(t, 2, g.liftTarget())
+	drawn := drawnTexts(t, g)
+	assert.Equal(t, "a2", drawn[1], "row 2 moved up into the lifted row's place")
+	assert.Empty(t, drawn[2], "the gap is empty")
+
+	g.Dragged(dragTo(copyEdgeAt(g, 1, press, true, rowMid(g, 4)+1), geo.Delta{DY: 10}))
+	require.Equal(t, 4, g.liftTarget())
+	drawn = drawnTexts(t, g)
+	assert.Equal(t, "a4", drawn[3], "the gap moved down: the band was redrawn")
+	assert.Empty(t, drawn[4])
+
+	g.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
+	drawn = drawnTexts(t, g)
+	assert.Equal(t, "a1", drawn[1], "Escape closed the gap in the band")
+	assert.Equal(t, "a4", drawn[4])
+	release(g, rowAt(g, 4))
+}
+
+// A selected row's selection follows it while the rows make room: it is
+// drawn where the row is shown, not where it was.
+func TestDataGrid_LiftGapKeepsTheSelectionOnItsRow(t *testing.T) {
+	g, _ := pressGrid(t)
+	g.SelectionMode = SelectionMultiRow
+	mouseDragRow(g, 1, copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1))
+	require.Equal(t, 4, g.liftTarget())
+	g.selectedRows = map[int]bool{3: true} // after the press, which selects the row it presses
+	assert.True(t, g.IsSelected(2, -1), "row 3, shown in place 2, is still selected")
+	assert.False(t, g.IsSelected(3, -1), "place 3 shows row 4, which is not")
+	release(g, rowAt(g, 4))
 }

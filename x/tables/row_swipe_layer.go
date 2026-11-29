@@ -51,10 +51,11 @@ type rowSwipeLayer struct {
 func newRowSwipeLayer(g *DataGrid) *rowSwipeLayer {
 	l := &rowSwipeLayer{grid: g, vp: &render.Viewport{}}
 	pool := render.NewCellPool()
-	l.cells = render.NewCellsWidget(g, l.vp, pool)
+	raw := rawRowAccess{g} // its row as itself, not as the bands draw it during a lift (#1593)
+	l.cells = render.NewCellsWidget(raw, l.vp, pool)
 	l.cells.OmitDetail()
-	l.pinnedLeft = render.NewPinnedCellsWidget(g, render.PinnedLeft, pool, l.vp)
-	l.pinnedRight = render.NewPinnedCellsWidget(g, render.PinnedRight, pool, l.vp)
+	l.pinnedLeft = render.NewPinnedCellsWidget(raw, render.PinnedLeft, pool, l.vp)
+	l.pinnedRight = render.NewPinnedCellsWidget(raw, render.PinnedRight, pool, l.vp)
 	l.cover = &swipeCover{grid: g}
 	l.cover.ExtendBaseWidget(l.cover)
 	l.ExtendBaseWidget(l)
@@ -142,7 +143,7 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	// The row's cell band, in the layer's coordinates (the layer covers the
 	// body), cut to the body.
 	rowY, rowH := g.viewport.RowY(row)
-	cellH := rowH - g.DetailBandHeight(row)
+	cellH := rowH - g.liftBand(row)
 	y := rowY - g.offset.Y
 	if l.lifting && !held {
 		y = g.lift.pointerY - g.lift.grab // the copy follows the pointer
