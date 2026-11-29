@@ -42,6 +42,59 @@ func TestClassifyMotion(t *testing.T) {
 	}
 }
 
+// A touchpad swipe ends at its device's next UP or CANCEL, classified or not
+// (#1556): the Android 14 emulator ends one with a classified UP, a moto g on
+// Android 15 with an unclassified CANCEL. A finger on another device, the
+// screen, is still a finger meanwhile, and after the end the device's events
+// are what they say they are again.
+func TestTouchpadSwipeEnd(t *testing.T) {
+	const pad, screen = 7, 2
+	type step struct {
+		action, class, device int32
+		want                  motionKind
+	}
+	for _, tc := range []struct {
+		name  string
+		steps []step
+	}{
+		{"classified up (Android 14)", []step{
+			{motionActionDown, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionMove, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionUp, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionCancel, 0, pad, motionTouch},
+		}},
+		{"unclassified cancel (Android 15)", []step{
+			{motionActionDown, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionMove, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionCancel, 0, pad, motionTouchpad},
+			{motionActionCancel, 0, pad, motionTouch},
+		}},
+		{"unclassified up", []step{
+			{motionActionDown, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionUp, 0, pad, motionTouchpad},
+			{motionActionUp, 0, pad, motionTouch},
+		}},
+		{"a finger on the screen meanwhile", []step{
+			{motionActionDown, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionDown, 0, screen, motionTouch},
+			{motionActionUp, 0, screen, motionTouch},
+			{motionActionMove, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionCancel, 0, pad, motionTouchpad},
+		}},
+		{"a swipe seen from its first move", []step{
+			{motionActionMove, motionClassTwoFingerSwipe, pad, motionTouchpad},
+			{motionActionCancel, 0, pad, motionTouchpad},
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var s touchpadSwipes
+			for i, st := range tc.steps {
+				assert.Equal(t, st.want, s.classify(st.action, st.class, st.device), "step %d", i)
+			}
+		})
+	}
+}
+
 // A wheel notch toward the user (AXIS_VSCROLL -1) scrolls down, a negative DY
 // as on the desktop, and a notch to the right (AXIS_HSCROLL +1) is a negative
 // DX. Each notch scrolls the device's own step.
