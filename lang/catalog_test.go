@@ -152,3 +152,53 @@ func TestCatalog_PlaceholdersMatchSource(t *testing.T) {
 	assert.Greater(t, checked, 1000, "the bundled catalogs were read")
 	t.Logf("checked %d messages in %d catalogs", checked, len(entries))
 }
+
+// ReadCatalog is the reader the toolkit loads catalogs with (#667): what it
+// returns is what go-i18n is given, for a valid catalog and an invalid one.
+func TestReadCatalog_IsTheLoadersReader(t *testing.T) {
+	for _, src := range []string{
+		`messages = {
+  OK: "OK"
+  "file.count": {
+    one = "{Count} Datei"
+    other = "{Count} Dateien"
+  }
+  profile: { female: "Sie" }
+}`,
+		``,
+		"messages = {\n  OK: \"a\"\n  OK: \"b\"\n}",
+		`messages = "x"`,
+		`other = {}`,
+	} {
+		got, err := ReadCatalog([]byte(src))
+		var loaded any
+		loadErr := unmarshalCatalog([]byte(src), &loaded)
+		if err != nil || loadErr != nil {
+			assert.EqualError(t, err, loadErr.Error(), "source %q", src)
+			continue
+		}
+		assert.Equal(t, loaded, got, "source %q", src)
+	}
+
+	m, err := ReadCatalog([]byte(`messages = {
+  OK: "OK"
+  "file.count": {
+    one = "{Count} Datei"
+    other = "{Count} Dateien"
+  }
+  profile: { female: "Sie" }
+}`))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{
+		"OK":         "OK",
+		"file.count": map[string]any{"one": "{Count} Datei", "other": "{Count} Dateien"},
+		"profile":    map[string]any{"female": "Sie"},
+	}, m)
+
+	m, err = ReadCatalog(nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{}, m, "no messages map reads as an empty catalog")
+
+	_, err = ReadCatalog([]byte("messages = {\n  OK: \"a\"\n  OK: \"b\"\n}"))
+	assert.ErrorContains(t, err, `"OK" is set twice`)
+}
