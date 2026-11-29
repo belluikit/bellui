@@ -412,11 +412,10 @@ func rawRun(device string, index int, options string) bool {
 	fmt.Printf("[RAW] AudioInfo: %d Hz, %d ch\n", ai.SampleRate, ai.Channels)
 	fmt.Printf("[RAW] Duration: %.3fs\n", dec.Duration())
 
-	// x/mmedia decides hasVideo from the declared dimensions at open time, so
-	// report that verdict explicitly — a device that declares nothing until the
-	// first frame would be routed down the audio-only path.
-	fmt.Printf("[RAW] would x/mmedia see video? %v (needs Width>0 && Height>0 at open)\n",
-		vi.Width > 0 && vi.Height > 0)
+	// x/mmedia decides hasVideo from VideoInfo.Stream at open, whatever the
+	// size (#1165): a device that declares 0x0 takes the first frame's size.
+	fmt.Printf("[RAW] would x/mmedia see video? %v (VideoInfo.Stream at open; size %dx%d)\n",
+		vi.Stream, vi.Width, vi.Height)
 
 	deadline := time.Now().Add(10 * time.Second)
 	var video, audio, none int

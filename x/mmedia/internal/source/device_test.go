@@ -26,7 +26,7 @@ type fakeDecoder struct {
 }
 
 func (f *fakeDecoder) VideoInfo() goffmpeg.VideoInfo {
-	return goffmpeg.VideoInfo{Width: 16, Height: 16, Framerate: 30}
+	return goffmpeg.VideoInfo{Width: 16, Height: 16, Framerate: 30, Stream: true}
 }
 func (f *fakeDecoder) AudioInfo() goffmpeg.AudioInfo { return goffmpeg.AudioInfo{} }
 func (f *fakeDecoder) Position() float64             { return 0 }
