@@ -80,3 +80,13 @@ func (v *velocityTracker) seed(pos geo.Position, at time.Time) geo.Delta {
 	f := float32(coastStep) / float32(span)
 	return geo.Delta{DX: (pos.X - oldest.pos.X) * f, DY: (pos.Y - oldest.pos.Y) * f}
 }
+
+// shifted is a copy of v with every sample moved by d: a two-finger pan's
+// midpoint samples, as the finger that carries the pan on would have made
+// them (#418).
+func (v velocityTracker) shifted(d geo.Delta) velocityTracker {
+	for i := 0; i < v.n; i++ {
+		v.samples[i].pos = v.samples[i].pos.Add(d)
+	}
+	return v
+}
