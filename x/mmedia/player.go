@@ -53,9 +53,14 @@ type MediaPlayer struct {
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
+// WithoutAudio leaves the sound out, and the device closed.
 func NewMediaPlayer(r io.Reader, opts ...Option) (*MediaPlayer, error) {
 	o := buildOptions(opts)
-	pipe, err := pipeline.NewPipeline(r)
+	open := pipeline.NewPipeline
+	if o.withoutAudio {
+		open = pipeline.NewPipelineWithoutAudio
+	}
+	pipe, err := open(r)
 	if err != nil {
 		return nil, err
 	}
@@ -98,9 +103,14 @@ func reopenableURL(r io.Reader) string {
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
+// WithoutAudio leaves the sound out, and the device closed.
 func NewMediaPlayerURL(url string, opts ...Option) (*MediaPlayer, error) {
 	o := buildOptions(opts)
-	pipe, err := pipeline.NewPipelineURL(url)
+	open := pipeline.NewPipelineURL
+	if o.withoutAudio {
+		open = pipeline.NewPipelineWithoutAudioURL
+	}
+	pipe, err := open(url)
 	if err != nil {
 		return nil, err
 	}

@@ -292,6 +292,17 @@ func (s *FFmpegSource) IgnoreVideo() {
 	s.videoCallback = nil
 }
 
+// IgnoreAudio makes the source video-only: it reports no audio, and Decode
+// skips audio packets without converting them, so a pipeline built on it
+// opens no audio device and its clock runs on the video (#1102). For a video
+// shown muted beside other sound. Call it before the source is handed to a
+// pipeline.
+func (s *FFmpegSource) IgnoreAudio() {
+	s.hasAudio = false
+	s.aInfo = goffmpeg.AudioInfo{}
+	s.audioCallback = nil
+}
+
 // Decode decodes one unit of media per call: for video streams it decodes
 // up to the next video frame (dispatching any interleaved audio along the
 // way); for audio-only streams it decodes one audio packet. The pipeline's
@@ -364,6 +375,9 @@ func (s *FFmpegSource) Decode(_ time.Duration) {
 			}
 			return // one video frame per call
 		case goffmpeg.MediaTypeAudio:
+			if !s.hasAudio {
+				continue // IgnoreAudio
+			}
 			// Converted even with no one to hand it to, so what is decoded
 			// from the start calibrates the seeks (audioFrame).
 			if data := s.audioFrame(); len(data) > 0 && s.audioCallback != nil {
@@ -713,7 +727,9 @@ func (s *FFmpegSource) preferFastSeek() bool {
 		if s.hasVideo {
 			s.vInfo = dec.VideoInfo()
 		}
-		s.aInfo = dec.AudioInfo()
+		if s.hasAudio {
+			s.aInfo = dec.AudioInfo()
+		}
 		s.place.restart() // the new decoder is at the start
 	}
 	return !again
@@ -836,7 +852,9 @@ func (s *FFmpegSource) reopenIfInterrupted() bool {
 	if s.hasVideo {
 		s.vInfo = dec.VideoInfo()
 	}
-	s.aInfo = dec.AudioInfo()
+	if s.hasAudio {
+		s.aInfo = dec.AudioInfo()
+	}
 	s.ended, s.err = false, nil
 	s.place.restart() // opened at the start: what was counted towards k was of the old decoder
 	return !again

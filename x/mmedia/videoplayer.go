@@ -37,13 +37,18 @@ type VideoPlayer struct {
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
+// WithoutAudio leaves the sound out, and the device closed.
 //
 // Close the player when it is no longer needed; nothing else does. Taking it
 // out of a window, or bellui destroying its renderer, leaves it playing
 // (#1145).
 func NewVideoPlayer(r io.Reader, opts ...Option) (*VideoPlayer, error) {
 	o := buildOptions(opts)
-	pipe, err := pipeline.NewPipeline(r)
+	open := pipeline.NewPipeline
+	if o.withoutAudio {
+		open = pipeline.NewPipelineWithoutAudio
+	}
+	pipe, err := open(r)
 	if err != nil {
 		return nil, err
 	}
@@ -63,13 +68,18 @@ func NewVideoPlayer(r io.Reader, opts ...Option) (*VideoPlayer, error) {
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
+// WithoutAudio leaves the sound out, and the device closed.
 //
 // Close the player when it is no longer needed; nothing else does. Taking it
 // out of a window, or bellui destroying its renderer, leaves it playing
 // (#1145).
 func NewVideoPlayerURL(url string, opts ...Option) (*VideoPlayer, error) {
 	o := buildOptions(opts)
-	pipe, err := pipeline.NewPipelineURL(url)
+	open := pipeline.NewPipelineURL
+	if o.withoutAudio {
+		open = pipeline.NewPipelineWithoutAudioURL
+	}
+	pipe, err := open(url)
 	if err != nil {
 		return nil, err
 	}
