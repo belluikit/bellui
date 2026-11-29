@@ -1,6 +1,9 @@
 package mmedia
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 // Option configures a player.
 type Option func(*options)
@@ -20,6 +23,8 @@ type options struct {
 	// needs a second decoder, so it is only honourable for a source FFmpeg can
 	// reopen; see WithScrubPreview.
 	scrubPreview bool
+	// withoutAudio leaves the sound track out; see WithoutAudio.
+	withoutAudio bool
 }
 
 // buildOptions applies the functional options over the defaults.
@@ -96,6 +101,36 @@ func WithScrubPreview() Option {
 	return func(o *options) {
 		o.scrubPreview = true
 	}
+}
+
+// WithoutAudio opens a video without its sound track (#1102). The audio is
+// not converted, the audio device is not opened, and playback is paced by
+// the video alone. A clip shown muted beside other sound plays this way
+// without opening a second audio output, and plays where the device would
+// not open. WithVolume(0) only silences the track: the device is still
+// opened, and a player still fails when it will not open.
+//
+// It is for the video constructors: NewVideoPlayer, NewVideoPlayerURL,
+// NewMediaPlayer and NewMediaPlayerURL. Media with no video stream then fails
+// to open, since nothing would play. The audio and capture constructors
+// refuse it with an error rather than ignoring it.
+//
+// FFmpeg still decodes the track's packets as it reads them; only the
+// conversion and the output are left out.
+func WithoutAudio() Option {
+	return func(o *options) {
+		o.withoutAudio = true
+	}
+}
+
+// refuseWithoutAudio is the error of a constructor that cannot honour
+// WithoutAudio: an audio player has nothing left to play without it, and a
+// capture player does not support it. Nil when the option was not given.
+func (o *options) refuseWithoutAudio(constructor string) error {
+	if !o.withoutAudio {
+		return nil
+	}
+	return fmt.Errorf("mmedia: %s does not take WithoutAudio; it is for the video players", constructor)
 }
 
 // WithVolume sets the initial playback volume (0.0 to 1.0).

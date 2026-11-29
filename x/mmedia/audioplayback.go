@@ -39,21 +39,29 @@ type AudioPlayback struct {
 // It fails when the audio device will not open or the stream cannot be
 // converted to its format; see the package documentation.
 func NewAudioPlayback(r io.Reader, opts ...Option) (*AudioPlayback, error) {
+	o := buildOptions(opts)
+	if err := o.refuseWithoutAudio("NewAudioPlayback"); err != nil {
+		return nil, err
+	}
 	pipe, err := pipeline.NewAudioPipeline(r)
 	if err != nil {
 		return nil, err
 	}
-	return newAudioPlaybackFromPipeline(pipe, buildOptions(opts)), nil
+	return newAudioPlaybackFromPipeline(pipe, o), nil
 }
 
 // NewAudioPlaybackURL opens a file path or network URL for playback with no
 // widget. What it can open is what [NewAudioPlayerURL] can.
 func NewAudioPlaybackURL(url string, opts ...Option) (*AudioPlayback, error) {
+	o := buildOptions(opts)
+	if err := o.refuseWithoutAudio("NewAudioPlaybackURL"); err != nil {
+		return nil, err
+	}
 	pipe, err := pipeline.NewAudioPipelineURL(url)
 	if err != nil {
 		return nil, err
 	}
-	return newAudioPlaybackFromPipeline(pipe, buildOptions(opts)), nil
+	return newAudioPlaybackFromPipeline(pipe, o), nil
 }
 
 // Layer is one file of a layered playback (NewAudioPlaybackLayers): a song's
@@ -102,6 +110,10 @@ func NewAudioPlaybackLayers(layers []Layer, opts ...Option) (*AudioPlayback, err
 	if len(layers) == 0 {
 		return nil, errors.New("mmedia: NewAudioPlaybackLayers needs a layer")
 	}
+	o := buildOptions(opts)
+	if err := o.refuseWithoutAudio("NewAudioPlaybackLayers"); err != nil {
+		return nil, err
+	}
 	inputs := make([]pipeline.LayerInput, len(layers))
 	names := make([]string, len(layers))
 	for i, l := range layers {
@@ -120,7 +132,7 @@ func NewAudioPlaybackLayers(layers []Layer, opts ...Option) (*AudioPlayback, err
 	if err != nil {
 		return nil, err
 	}
-	pb := newAudioPlaybackFromPipeline(pipe, buildOptions(opts))
+	pb := newAudioPlaybackFromPipeline(pipe, o)
 	pb.layers = names
 	return pb, nil
 }

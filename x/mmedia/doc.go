@@ -33,7 +33,8 @@
 // as on a headless machine, or one that refuses the format), or when the
 // stream's decoder cannot convert it to the device's format. The device is
 // opened once per process, so once it has failed to open, every later player
-// with audio gets the same error.
+// with audio gets the same error. A video player given [WithoutAudio] leaves
+// its sound track out and does not open the device at all.
 //
 // The audio device plays 48 kHz stereo, whatever the stream: each stream's
 // decoder converts to it, so 5.1 and 7.1 are downmixed to stereo and mono plays

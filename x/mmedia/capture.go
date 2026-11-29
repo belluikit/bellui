@@ -241,6 +241,9 @@ func NewCapturePlayerIndex(index int, opts ...Option) (*MediaPlayer, error) {
 
 func newCapturePlayer(format, url string, opts []Option) (*MediaPlayer, error) {
 	o := buildOptions(opts)
+	if err := o.refuseWithoutAudio("a capture player"); err != nil {
+		return nil, err
+	}
 	src, err := openCaptureSource(format, url, o.captureOptions)
 	if err != nil {
 		return nil, err

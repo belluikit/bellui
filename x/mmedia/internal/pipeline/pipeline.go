@@ -250,6 +250,40 @@ func NewAudioPipelineURL(url string) (*Pipeline, error) {
 	return newOwnedPipeline(src)
 }
 
+// ErrNoVideoToShow is NewPipelineWithoutAudio's error for media with no video
+// stream: with its sound left out, nothing would play.
+var ErrNoVideoToShow = errors.New("mmedia: the media has no video stream, and its sound was left out (WithoutAudio)")
+
+// NewPipelineWithoutAudio is NewPipeline with the sound track left out: the
+// audio is not converted, no audio device is opened, and the clock runs on
+// the video (#1102). Media with no video stream is ErrNoVideoToShow.
+func NewPipelineWithoutAudio(r io.Reader) (*Pipeline, error) {
+	src, err := openReader(r)
+	if err != nil {
+		return nil, err
+	}
+	return newVideoOnlyPipeline(src)
+}
+
+// NewPipelineWithoutAudioURL is NewPipelineURL with the sound track left
+// out; see NewPipelineWithoutAudio.
+func NewPipelineWithoutAudioURL(url string) (*Pipeline, error) {
+	src, err := source.NewFFmpegSourceURL(url)
+	if err != nil {
+		return nil, err
+	}
+	return newVideoOnlyPipeline(src)
+}
+
+func newVideoOnlyPipeline(src *source.FFmpegSource) (*Pipeline, error) {
+	src.IgnoreAudio()
+	if !src.HasVideo() {
+		src.Close()
+		return nil, ErrNoVideoToShow
+	}
+	return newOwnedPipeline(src)
+}
+
 // LayerInput is one layer of NewLayeredAudioPipeline: a file path or URL, or
 // a reader, and the volume it starts at.
 type LayerInput struct {
