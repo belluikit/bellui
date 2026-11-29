@@ -188,7 +188,9 @@ func newFFmpegSource(dec goffmpeg.IDecoder) *FFmpegSource {
 		vInfo: dec.VideoInfo(),
 		aInfo: dec.AudioInfo(),
 	}
-	s.hasVideo = s.vInfo.Width > 0 && s.vInfo.Height > 0
+	// Stream, not the size: a capture device can open at 0x0 and take its
+	// size from the first frame, which the bridge then reports (#1165).
+	s.hasVideo = s.vInfo.Stream
 	s.hasAudio = s.aInfo.SampleRate > 0
 	s.place.fromStart = true
 	return s
@@ -340,6 +342,12 @@ func (s *FFmpegSource) Decode(_ time.Duration) {
 		case goffmpeg.MediaTypeVideo:
 			if !s.hasVideo {
 				continue // IgnoreVideo
+			}
+			if s.vInfo.Width <= 0 || s.vInfo.Height <= 0 {
+				// A stream that opened with no size has the first frame's
+				// now: the bridge adopts it, and GetRGBA converts at it
+				// (#1165).
+				s.vInfo = s.dec.VideoInfo()
 			}
 			if s.videoCallback != nil {
 				// Converted into the callback's buffer, not one of ours: the

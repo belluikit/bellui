@@ -6,8 +6,8 @@ github.com/belluikit/fsnotify v1.10.2 h1:Kbop0VxWluUIAKunk+4op1v0KCkHfAFnAGAmVrD
 github.com/belluikit/fsnotify v1.10.2/go.mod h1:Zn9GYvdu+eJ1E+cDTkxZNY53ykn9kVXly2SAPLfPpLk=
 github.com/belluikit/gl-js v0.2.1 h1:DWtRW7ztetpAfztJ3msW9YWFWVaydmMlfT2sa6GrAEY=
 github.com/belluikit/gl-js v0.2.1/go.mod h1:2/qoK/hK1zTuTBiZ7DYdMS6vapNN3KoYhAfpUb2vh1k=
-github.com/belluikit/goffmpeg v0.13.2 h1:Q0ua7+OnMkrtCJ9zlT2DhepP/2KQ0+NoOfh9hpFbNS8=
-github.com/belluikit/goffmpeg v0.13.2/go.mod h1:HJ8Y8ynANn7qOe+a+jfmnhBt/brBi+3iwotMU5ENuAQ=
+github.com/belluikit/goffmpeg v0.14.0 h1:DQPcenxfIPfub68qhC3mZLOtfeXwl0zbu4IfqUwpZ0o=
+github.com/belluikit/goffmpeg v0.14.0/go.mod h1:HJ8Y8ynANn7qOe+a+jfmnhBt/brBi+3iwotMU5ENuAQ=
 github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.1 h1:bMZAwcLnpmo6mgHjZ8k03ETWh4FyHoCut34Okhb0hUA=
 github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.1/go.mod h1:7ixvLucbYVV9YE+1zYmoB7UWsehbEGuwtgWjTqiIwqA=
 github.com/belluikit/goffmpeg-libs/android_arm v0.10.1 h1:o4MK4nxYnVEOl6c4Nm4suWymcM0dTUC0IMtEGba8NOk=
