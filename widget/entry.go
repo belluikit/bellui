@@ -1281,6 +1281,7 @@ func (e *Entry) IntrinsicSize() geo.Size {
 // update the existing selection (if shift is held), or start a selection dragging operation.
 func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 	e.touchPointer = false
+	e.touchDownInSelection = false // a touch that never tapped; the mouse decides now
 	e.pressedWord.clear()
 
 	// Detect clicks in the gutter area BEFORE focus/selection to avoid side effects.
@@ -1693,9 +1694,11 @@ func (e *Entry) Tapped(ev *event.PointEvent) {
 		e.sel.selecting = false
 	}
 	if e.touchDownInSelection {
-		// The touch-down left the selection alone (TouchDown); the caret goes
-		// where the finger landed now that the tap has collapsed it.
+		// The touch-down left the selection alone (TouchDown). The tap
+		// collapses it, on any device (#1567), and the caret goes where the
+		// finger landed.
 		e.touchDownInSelection = false
+		e.sel.selecting = false
 		e.updateMousePointer(e.touchDownAt, false)
 	}
 	// A tap that collapsed a selection re-reveals the caret handle armed by
@@ -1797,13 +1800,13 @@ func (e *Entry) TouchDown(ev *mobile.TouchEvent) {
 	// coordinates so the caret lands correctly in a scrolled entry.
 	at := ev.Position.Add(e.scroll.Offset)
 	e.touchDownAt = at
-	e.touchDownInSelection = e.sel.selecting && bellui.CurrentDevice().IsMobile()
+	e.touchDownInSelection = e.sel.selecting
 	if e.touchDownInSelection {
 		// A touch has no Shift: moving the caret here would stretch the
 		// selection to the finger, as a shift-click does. It stays until the
 		// tap or long-press that follows decides: Tapped collapses it to here,
-		// LongPressed selects the word here (#1564). Mobile only, as is
-		// Tapped's collapse.
+		// LongPressed selects the word here (#1564). The same on a desktop
+		// touchscreen, where a mouse press collapses it too (#1567).
 		e.showCaretHandle()
 		return
 	}
