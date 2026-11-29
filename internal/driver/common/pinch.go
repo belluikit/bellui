@@ -92,10 +92,11 @@ func (h *TouchHandler) trackContact(tapID int, pos geo.Position) {
 
 // endPinchOf ends the two-finger gesture in progress if tapID is one of its
 // fingers. Both fingers stop counting as down; they stay spent until they are
-// released. A pan seeds momentum only if released is set: a system cancel, or
-// a down that shows a release was lost, ends it where it stands (see
-// ScrollEndCallback). A tentative gesture is simply dropped — its fingers were
-// single contacts all along.
+// released. A pan whose finger tapID lifted (released) goes on under the
+// other finger (panSurvives). A system cancel, or a down that shows a release
+// was lost, ends a pan where it stands, with no momentum (see
+// ScrollEndCallback). A tentative gesture is simply dropped — its fingers
+// were single contacts all along.
 func (h *TouchHandler) endPinchOf(tapID int, released bool) {
 	p := h.pinch
 	if p == nil || (tapID != p.ids[0] && tapID != p.ids[1]) {
@@ -105,16 +106,48 @@ func (h *TouchHandler) endPinchOf(tapID int, released bool) {
 	if p.tentative() {
 		return
 	}
+	if p.mode == twoFingerPan && released {
+		h.panSurvives(p, tapID)
+		return
+	}
 	delete(h.contacts, p.ids[0])
 	delete(h.contacts, p.ids[1])
-	switch p.mode {
-	case twoFingerPinch:
+	if p.mode == twoFingerPinch {
 		p.target.PinchEnded()
-	case twoFingerPan:
-		if released && h.ScrollEndCallback != nil {
-			h.ScrollEndCallback(p.start, p.vel.seed(p.lastMid, h.clock()))
-		}
 	}
+}
+
+// panSurvives hands a two-finger pan, one of whose fingers (lifted) just
+// lifted, to the other finger as a one-finger scroll (#418, owner decision):
+// the page keeps following the finger that is still down, and momentum starts
+// at its own release, the scroll's only ScrollEndCallback. Starting momentum
+// at the first lift made the page coast away from under the finger still on
+// it.
+//
+// The scroll keeps the pan's origin and scroll session, so a driver keeps the
+// scrollables it took. The survivor inherits the pan's recent movement, moved
+// from the midpoint to where the survivor is: two fingers flung together lift
+// a few milliseconds apart, and the second lift must still fling.
+func (h *TouchHandler) panSurvives(p *pinchState, lifted int) {
+	survivor := p.ids[0]
+	if survivor == lifted {
+		survivor = p.ids[1]
+	}
+	pos, down := h.contacts[survivor]
+	delete(h.contacts, lifted)
+	if !down {
+		return // its release was handled first: nothing left to scroll with
+	}
+	delete(h.pinchSpent, survivor)
+	h.LastTapDownPos[survivor] = pos
+	h.scrolling = true
+	h.scrollingID = survivor
+	h.scrollOrigin = p.start
+	if h.velocity == nil {
+		h.velocity = make(map[int]*velocityTracker)
+	}
+	v := p.vel.shifted(geo.Delta{DX: pos.X - p.lastMid.X, DY: pos.Y - p.lastMid.Y})
+	h.velocity[survivor] = &v
 }
 
 // within reports whether pos lies inside the rectangle at origin with size.
