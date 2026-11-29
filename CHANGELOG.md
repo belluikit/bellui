@@ -19,6 +19,631 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.7.0 — 2026-11-29
+
+Touch, trackpad and the DataGrid. DataGrid rows swipe sideways to reveal
+actions and can be moved by drag, touch, keyboard and screen reader.
+Trackpad gestures reach widgets on the desktop, and a trackpad pinch reaches
+them in the browser and on Wayland. Touchscreens work on X11, and a second finger no longer
+takes over the first. x/mmedia plays several files as one song with a volume
+each, can open a video without its sound, and reports the sound device's delay.
+iOS apps can receive remote push notifications. Right-to-left layouts mirror in
+many more places. The API additions are all backwards-compatible (checked with
+gorelease against v1.6.0).
+
+Among the changes, these are the most likely to be noticed outside the
+DataGrid:
+- A swipe is told from a scroll after 10 points of movement, not 4.
+- On a phone or tablet, every canvas position counts from the top of the
+  screen.
+- x/mmedia's `CurrentTime` is the position the listener hears.
+- Right to left, a scroll bar is on the left.
+
+x/mmedia now requires goffmpeg v0.14.0. The x/ modules and the `bellui`
+command carry the version. The release check for this version was the macOS
+probe only, not the hand check on each platform.
+
+### Added
+
+* **Trackpad pinch on Wayland**
+  ([#1584](https://github.com/belluikit/bellui/issues/1584)). A two-finger
+  pinch now reaches the `Pinchable` under the pointer, as it already did on
+  macOS, where the compositor offers `zwp_pointer_gestures_v1`. It comes with
+  belluikit/glfw v1.13.0 (belluikit/glfw#14).
+* **x/mmedia plays several files as one song, in step, a volume each**
+  ([#1544](https://github.com/belluikit/bellui/issues/1544)).
+  `NewAudioPlaybackLayers` opens a song's layers, such as an instrumental and
+  its vocal track, from URLs or readers, as one `AudioPlayback`: one position,
+  seek, pause, level and end. The first layer is the song and sets the length.
+  A seek lands every layer on the same sample, MP3 and AAC alike, where two
+  playbacks of the same file landed 32 ms apart. A layer whose read stalls
+  holds the others, and one that fails stops the playback with its name.
+  `SetLayerVolume` changes a layer's level as it plays, without a click, taking
+  effect about 0.2 s later (measured on a Mac). Layers start at their own first sample.
+  A file that does not record its encoder delay starts that much late: 25 ms
+  for an MP3 with no LAME header, 23 ms for raw `.aac`.
+* **x/mmedia: `OutputDelay` reports the sound device's delay**
+  ([#1530](https://github.com/belluikit/bellui/issues/1530)), on
+  `AudioPlayback`, `AudioPlayer`, `MediaPlayer` and `VideoPlayer`. It is how
+  far the sound lags what has been handed to the device, as the platform
+  reports it. `CurrentTime` has already taken it off. Over Bluetooth it is
+  often 100 to 300 ms or more, and it varies by headset.
+* **iOS apps can receive remote push notifications**
+  ([#1517](https://github.com/belluikit/bellui/issues/1517)). The new
+  `bellui.PushApp` (iOS only) asks for notification permission and reports
+  the answer, registers with APNs and reports the device token as hex, and
+  delivers a tapped push's payload to `SetOnPushOpened`, whether the tap
+  launched the app or it was running. A tap that arrives before the callback
+  is set is held for it. A push that arrives while the app is open goes to
+  `SetOnPushReceived`, whose result decides whether iOS shows it; with no
+  callback it is shown, as before. Elsewhere the free functions report
+  `bellui.ErrPushNotSupported`. The app delegate now stays the notification
+  delegate for the app's whole life; a rich local notification used to
+  replace it, which also lost a tap that launched the app.
+* **Touchscreens work on X11 as they do on Windows and Wayland**
+  ([#1515](https://github.com/belluikit/bellui/issues/1515)). A finger drag
+  scrolls, a hold is a long-press, and DataGrid rows swipe. Before, bellui got
+  no touch events on X11: a touchscreen worked as a mouse at best, and under
+  Xwayland a touch did nothing. It needs an X server with XInput 2.2. An older
+  one still treats touch as a mouse. A touch that the window manager takes for
+  its own gesture never reaches the app, and X11 never reports a touch as
+  cancelled.
+* **x/tables: DataGrid rows can be moved from the keyboard and by screen
+  readers** ([#1512](https://github.com/belluikit/bellui/issues/1512)). With
+  `RowDragEnabled`, Alt+Up and Alt+Down (Option on a Mac) move the focused
+  row one place, and the cursor stays on it. Each row offers "Move up" and
+  "Move down" to screen readers, without the one past the first or last row.
+  Before, only a mouse drag could move a row.
+* **x/tables: a DataGrid row being dragged shows where it will land**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). With
+  `RowDragEnabled`, a mouse drag on a row lifts it: an outlined copy follows
+  the pointer, drawn whole across pinned columns, and a line between two rows
+  shows where it will go: over the upper half of a row, before it; over the
+  lower half, after it. Near the top or bottom edge the grid scrolls, faster
+  closer to the edge, so a row can move past the rows on screen. Escape puts
+  it back. Before, nothing was drawn while dragging, the grid did not scroll,
+  and the row went onto the row under the pointer.
+* **x/tables: DataGrid rows can be moved by touch**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). A column with
+  `ColumnDef.RowDragHandle` draws a grip on each row: dragging a grip moves
+  its row at once, by finger or mouse, and with a grip column the mouse moves
+  rows only from it. Holding a row still and then dragging moves it from
+  anywhere; holding and lifting still opens the context menu. The grips are
+  drawn disabled while a sort, grouping, pivot or tree data orders the rows.
+  A plain swipe still scrolls.
+* **x/tables: a grey DataGrid grip says why it is grey**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). While a sort, a
+  grouping, a pivot or tree data orders the rows, tapping or holding a grip
+  shows a toast with the reason and the way out, such as "Clear the sort to
+  reorder rows". Screen readers announce it. Before, the grips just turned
+  grey, and the only clue was the header's sort arrow.
+* **A trackpad pinch reaches widgets in the browser**
+  ([#1488](https://github.com/belluikit/bellui/pull/1488), part of [#391](https://github.com/belluikit/bellui/issues/391)). In a web build,
+  pinching on a trackpad over a `Pinchable` widget such as a chart now pinches
+  it, in Chrome and Safari, and so does ctrl+wheel. Browsers send a pinch as
+  ctrl+wheel, and the steps multiply back to the browser's own pinch scale; a
+  100 px mouse notch zooms by a tenth. Elsewhere ctrl+wheel still scrolls.
+* **Trackpad gestures reach widgets on the desktop**
+  ([#1487](https://github.com/belluikit/bellui/pull/1487), part of
+  [#391](https://github.com/belluikit/bellui/issues/391)). A trackpad pinch on
+  macOS now reaches `Pinchable` widgets such as charts, and so does ctrl+wheel
+  over one, which is how Windows precision touchpads and browsers send a pinch.
+  Elsewhere ctrl+wheel still scrolls. `ScrollEvent.Phase` says whether a scroll
+  starts a touchpad gesture, continues it, or is the coast after the fingers
+  lift; a widget that also implements the new `event.ScrollEnder` is told when
+  they lift. macOS reports all of these, Wayland all but the coast. A mouse
+  wheel, and Windows and X11, report none, and their scrolls keep
+  `ScrollSourceMouseWheel`.
+* **A blocked-contact icon in the theme**
+  ([#1485](https://github.com/belluikit/bellui/issues/1485)): `AccountCancelIcon`
+  and `IconNameAccountCancel`, the account icon's person with the ⊘ sign
+  (Pictogrammers' Material Design Icons `account-cancel`), for a contact that
+  is blocked or will be. Themed like the rest of the set.
+* **x/tables: DataGrid rows swipe sideways to reveal actions**
+  ([#1483](https://github.com/belluikit/bellui/issues/1483)). Set
+  `LeadingSwipeActions` and `TrailingSwipeActions` and a finger swiping a row
+  slides it to uncover its buttons, as a mail app's rows uncover Archive or
+  Delete; released past half of them, or flicked, the row stays open. A
+  `RowSwipeAction` with `FullSwipe` also runs when the row is swiped most of
+  the way across. A sideways drag still scrolls a grid wider than the screen
+  while it can, and swipes only when it starts at the edge. The whole row
+  slides, pinned columns included, and the leading actions are on the right in
+  a right-to-left layout. The same actions are each cell's actions for a screen
+  reader, and the context menu on a secondary tap or the Menu key lists them
+  when the app shows none of its own (`RowSwipeMenuItems` adds them to one it
+  does). Trackpad swipes are not in this change: they wait on the desktop
+  drivers telling a trackpad from a mouse wheel
+  ([#391](https://github.com/belluikit/bellui/issues/391)).
+* **A table's columns and rows can be resized on a touch screen**
+  ([#1293](https://github.com/belluikit/bellui/issues/1293)). Long-press a
+  header divider, then drag: the column or row follows the finger, as it
+  follows a mouse dragging the divider. A finger never hovers, so a touch
+  had no way to find the divider. A plain swipe over the header still
+  resizes nothing. A long-press elsewhere on a header taps what is under it,
+  so a slow click on a button in a header still presses it.
+* **x/mmedia: AudioPlayer and TransportControls can be disabled**
+  ([#1278](https://github.com/belluikit/bellui/issues/1278)). `Disable`,
+  `Enable` and `Disabled`, so Player can bind `disabled` to them. Disabled,
+  the play, stop and mute buttons and the seek and volume bars take no input
+  and look disabled, and a scrub preview showing is taken down. Playback the
+  app drives goes on: `Play`, `Pause`, `Seek` and `SetVolume` from code still
+  work, and the seek bar and time still follow the position. A live source's
+  seek bar stays disabled when the controls are enabled again.
+  `VideoPlayer` is deliberately not disableable: it has no controls and takes
+  no input, so there is nothing for disabled to stop.
+* **NavigationDrawer can be disabled**
+  ([#1277](https://github.com/belluikit/bellui/issues/1277)). `Disable`,
+  `Enable` and `Disabled`, as other widgets have, so Player can bind
+  `disabled` to it. A disabled drawer's destinations take no tap and no
+  screen-reader action, `OnChanged` doesn't fire, its list doesn't scroll, and
+  the rows are dimmed. It can still be opened and closed, from code and by the
+  user: a tap on the scrim or Escape still closes it, so it never traps
+  anyone. The widgets in its `Header` are disabled with it, and `Enable`
+  brings back only those, so a widget the app disabled itself stays disabled.
+  It is safe to call before the drawer is first shown.
+* **x/mmedia: `WithoutAudio` opens a video without its sound track**
+  ([#1102](https://github.com/belluikit/bellui/issues/1102)). `NewVideoPlayer`,
+  `NewVideoPlayerURL`, `NewMediaPlayer` and `NewMediaPlayerURL` take it. The
+  audio is not converted, the audio device is not opened, and the picture is
+  paced by the video alone. A clip shown muted beside a song no longer opens a
+  second audio output, and it plays where the device would not open, which
+  `WithVolume(0)` did not avoid. Media with no video fails to open with it. The
+  audio and capture constructors refuse it with an error. FFmpeg still decodes
+  the track's packets as it reads them.
+* **Greyscale, cICP and Exif-tagged images, clipboard images and window icons
+  are drawn in their declared colours**
+  ([#813](https://github.com/belluikit/bellui/issues/813)). #802 converted
+  images with an RGB colour profile; these were still drawn as if they were
+  sRGB. Greyscale ICC profiles are now converted, as are PNG `cICP` chunks
+  with standard-range BT.709/sRGB, BT.2020 or Display P3 colours, which take
+  precedence over `iCCP` as in macOS. A JPEG with no ICC profile whose Exif
+  data marks it Adobe RGB the way cameras do (DCF interoperability index
+  `R03`) is drawn as Adobe RGB, which macOS Preview and Safari do not do.
+  Images read from the clipboard, window icons and colour bitmap glyphs go
+  through the same conversion. HDR (PQ, HLG) `cICP` images are still drawn
+  as sRGB ([#1575](https://github.com/belluikit/bellui/issues/1575)), as are
+  lookup-table and CMYK profiles.
+* **`event.DragEvent.Time`: when the platform saw a drag move**
+  ([#752](https://github.com/belluikit/bellui/issues/752)). On Android and
+  iOS it comes from the touch's own timestamp; the desktop and web drivers
+  report when they handled the move. A flick on a Carousel, a SwipeArea or a
+  WheelPicker is now measured on it, and so is the speed a released touch
+  scroll or drag coasts at. Before, a pause in the app's
+  main loop mid-swipe handed the moves behind it over late and all at once,
+  so the finger looked slow or stopped and a flick could snap back instead
+  of paging. Events an app builds itself carry no time and are measured
+  when they are handled, as before.
+
+### Changed
+
+* **x/tables: grids whose row heights vary make room for a moved row too**
+  ([#1596](https://github.com/belluikit/bellui/issues/1596)). With a row
+  height function or an expanded detail row, the rows a moved row passes now
+  shift with their own heights, and the empty slot is the moved row's height,
+  detail band included; an expanded row's detail goes with it. Before, those
+  grids kept the line between rows. The copy being dragged is drawn at its
+  own height, not at the height of the place it was lifted from.
+* **x/tables: while a DataGrid row is moved, the other rows make room where
+  it will land** ([#1593](https://github.com/belluikit/bellui/issues/1593)).
+  The rows between its old and new place shift by one and an empty slot
+  opens, in pinned and main columns alike. Before, a line between two rows
+  showed where the row would land, and the copy of the row being dragged
+  often covered it. Where it lands now follows the copy's leading edge:
+  moving down, a row moves up once the copy's bottom edge passes its
+  middle; moving up, the same with the copy's top edge. It used to follow
+  the pointer, and a row held by its middle had already covered half the
+  next row before that row moved. After the drop, the row is tinted at its
+  new place for a moment.
+* **x/tables: on touch, a hold on a DataGrid row tints it, and what you do
+  next decides the rest** ([#1590](https://github.com/belluikit/bellui/issues/1590)).
+  After a hold, a sideways drag swipes the row to its actions, as a quick
+  swipe does. Up or down lifts the row and moves it where rows can be
+  reordered, and scrolls the grid where they can't. Releasing without
+  moving opens the context menu, as before. A held row used to lift at once,
+  and a hold followed by a sideways drag never swiped. People rest a finger
+  before swiping, especially once the row answers the touch, so swipes were
+  hard to start. A hold with nothing to do (no reordering, no actions, no
+  menu) still leaves a cut-off cell's tooltip.
+* **Touch: a swipe is told from a scroll after 10 points of movement, not
+  4** ([#1589](https://github.com/belluikit/bellui/issues/1589)). A
+  fingertip often drifts up a few points as it lands. Read from the first 4
+  points, a sideways swipe went to the vertical scroll under it: 9 of 31
+  recorded DataGrid row swipes on an iPad, against 1 of 31 at 10 points.
+  Carousels and horizontal lists inside a vertical scroll decide the same
+  way. A drag or scroll now starts 10 points from where the finger landed,
+  with the whole movement so far, so nothing jumps. A touch that moves 4
+  points is still no longer a hold, and one that lifts before 10 points ends
+  as it did before: a scroll over something that scrolls, a tap over
+  something that does not.
+* **On a phone or tablet, every position on the canvas now counts from the top
+  of the screen** ([#1555](https://github.com/belluikit/bellui/issues/1555)).
+  Event positions already did. `Driver.AbsolutePositionForObject`,
+  `AbsolutePositionForPoint`, `PositionForAbsolutePoint` and
+  `driver.ObjectAtPosition` counted from below the status bar (and below a
+  child window's title bar), so code that took one position from the other was
+  one bar off: a slider's value bubble sat one status bar too high, and a
+  selectable label's Copy menu opened one bar below the finger. Overlays now
+  cover the whole canvas, and menus and completion lists keep themselves
+  inside `Canvas.InteractiveArea()`. Nothing changes on the desktop. **If your
+  app converts by hand**, adding or subtracting the `InteractiveArea()` origin
+  between an event position and `AbsolutePositionForObject`, or before calling
+  `driver.ObjectAtPosition`, remove the conversion.
+* **x/mmedia: `CurrentTime` is the position the listener hears**
+  ([#1530](https://github.com/belluikit/bellui/issues/1530)). It counted
+  audio as played once it was handed to the sound device, so it ran ahead
+  of the sound by the device's delay: 123 to 152 ms on a Mac's speakers,
+  more over Bluetooth. A karaoke highlight lit a word before it was sung.
+  Now it takes off the delay the platform reports, on `AudioPlayback`,
+  `AudioPlayer`, `MediaPlayer` and `VideoPlayer`, and a video's picture,
+  paced on the same clock, follows. After a seek it holds at the target
+  until the sound from before the seek has played. `Level` is the loudness
+  of what is sounding too. Windows reports no delay yet, so it is unchanged
+  there. `OnEnd` still fires once the device has been handed the end of the
+  track.
+* **x/tables: a DataGrid moves no rows while it orders them itself**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). While a sort,
+  a row grouping, a pivot or tree data is active, row reordering is off,
+  because a dropped row would jump straight back to where the grid puts it.
+  A filter or pagination leaves it on. When a row moves, the selection,
+  the keyboard cursor and expanded detail rows now stay on their records;
+  they used to stay at the old source positions. `OnRowMoved`'s meaning is
+  now documented: the app removes the row at `from` and inserts it at
+  `to`'s place.
+* **x/tables: Tab moves between a DataGrid's cells**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). Tab moves the
+  keyboard cursor to the next cell and Shift+Tab to the previous one,
+  wrapping across rows, as in a spreadsheet. Ctrl+Tab, or Escape then Tab,
+  leaves the grid. Before, Tab left the grid at once, and the grid's own Tab
+  handling never ran.
+* **Right-to-left, a `Scroll`'s vertical scroll bar is on the left**
+  ([#1496](https://github.com/belluikit/bellui/issues/1496), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). This applies to
+  every scroller, so also `List`, `Tree`, `TreeView`, `Table`, a scrolling
+  `RichText` or multi-line `Entry`, and anything else built on `Scroll`. On
+  desktop, the strip a scroller keeps free for the bar (`ReserveBarSpace`)
+  moves to the left with it, and the content still ends at the scroller's
+  right edge. Flutter and Android place the bar the same way. In a `Table`
+  the bar used to sit between the cells and the header column; it is now at
+  the table's outer edge. `List`, `Tree`, `TreeView` and a scrolling
+  `RichText` lay their rows out across their whole width, under the bar's
+  strip, so right-to-left they now reach under it on the left. x/editor's
+  hover layer leaves the strip free on the left, so the bar still widens
+  under the pointer there. Content of your own that lays itself out across
+  the scroller's width rather than its own runs past the right edge by the
+  strip under right-to-left; lay it out across its own width. Left-to-right
+  is unchanged.
+* **Right-to-left, 15 more theme icons mirror, following Material**
+  ([#1495](https://github.com/belluikit/bellui/pull/1495), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). An icon now
+  mirrors when Material Symbols marks the same symbol `autoMirrored`. That
+  adds copy, redo, undo, list, login, logout, send, help, question, the three
+  volume icons, receipt-long, file and file-text to the arrows, chevron,
+  reply and forward that already mirrored. Media controls keep their
+  orientation.
+
+### Fixed
+
+* **x/tables: an open DataGrid row closes as soon as the grid starts to
+  scroll** ([#1590](https://github.com/belluikit/bellui/issues/1590)). It
+  stayed open where it was until the scroll stopped: each step of the
+  scroll restarted its closing animation.
+* **A high-resolution mouse wheel scrolls smoothly on Wayland**
+  ([#1584](https://github.com/belluikit/bellui/issues/1584)). A wheel's steps
+  finer than a notch used to arrive as whole 25 pt notches, so scrolling
+  jumped. A quarter-notch step is now about 6 pt. This also covers a Mac
+  trackpad passed into a Linux VM, which the guest sees as such a wheel.
+  It comes with belluikit/glfw v1.13.0.
+* **A multi-line Entry with a selection takes taps, clicks and long-presses
+  where they land** ([#1564](https://github.com/belluikit/bellui/issues/1564)).
+  While text was selected, input over it went to the selection layer, which
+  moved only one end of the selection. On a phone or tablet, a second
+  long-press stretched the old selection to the finger instead of selecting
+  the new word. A click into selected text cleared the selection but left
+  the caret where it was. The input now reaches the Entry. A finger landing
+  in a selection also no longer stretches it while the long-press is
+  pending.
+* **x/mmedia: after a seek, sound starts at the position the player shows**
+  ([#1560](https://github.com/belluikit/bellui/issues/1560)). A seek used to
+  start the audio after the target, while the position read the target:
+  measured 43 ms late for AAC and 12.5 ms for MP3. A video's picture
+  therefore ran that far ahead of its sound after every seek, and a rewind or
+  a loop cut the first 46 ms off an AAC song. Audio now starts on the target's
+  sample. With goffmpeg v0.13.2, an audio-only M4A no longer fades its first
+  23 ms in after a seek to its start
+  ([goffmpeg#108](https://github.com/belluikit/goffmpeg/issues/108)). That
+  release also makes a decoder's seek to the start give back exactly what the
+  open decoded for Opus, WebM and HE-AAC
+  ([goffmpeg#109](https://github.com/belluikit/goffmpeg/issues/109)).
+* **Android: a touchpad two-finger swipe ends when the fingers lift, on
+  Android 15 too** ([#1556](https://github.com/belluikit/bellui/issues/1556)).
+  An Android 15 phone ends the swipe with an event Android doesn't mark as
+  part of it, so bellui never saw the swipe end. Code waiting for the fingers
+  to lift (`event.ScrollEnder`) heard nothing until the next swipe began. The
+  swipe now ends at the next lift or cancel from the same touchpad.
+* **x/tables: holding a cut-off DataGrid cell on touch no longer shows its
+  tooltip on top of what the hold does**
+  ([#1550](https://github.com/belluikit/bellui/issues/1550)). Since cells
+  offer their tooltip to the toolkit (#1546), a hold armed it, and it showed
+  half a second in over the lifted row. Now a hold that lifts the row, or
+  whose release opens a menu, shows no tooltip, as on Android. A hold that does
+  neither still shows it: on touch, that is how a cut-off cell is read.
+* **x/tables: a DataGrid tooltip no longer takes the keyboard focus or the
+  next click** ([#1546](https://github.com/belluikit/bellui/issues/1546)).
+  The grid opened its own pop-up for a cell with a `TooltipGetter` or text
+  cut short. While it showed, keys meant for the grid went nowhere and the
+  next click only closed it. Cells now offer their tooltip to the toolkit
+  (`core.ToolTipable`), which shows it after its usual delay in a bubble that
+  lets input through. `ShowTooltip` is deprecated.
+* **iOS and Android: `App.Quit` no longer leaves a dead screen**
+  ([#1537](https://github.com/belluikit/bellui/issues/1537)). Quit closed
+  every window and then did nothing, because a mobile app can't simply exit,
+  so the app stayed up showing nothing and looked crashed. On Android, Quit
+  now leaves the app the way Back does on its root screen, and the app comes
+  back with its windows when reopened. On iOS, where an app may not quit
+  itself, Quit keeps the app running and logs why.
+* **A word drawn as two `RichText` segments wraps whole**
+  ([#1536](https://github.com/belluikit/bellui/issues/1536)). With word
+  wrap, a word split across two inline segments, such as "Twink" in one
+  colour and "le" in another, could break at the split: "Twinkle t" ended
+  one row and "winkle" started the next. Now the word wraps as it does in
+  one segment, however many segments it spans. Splits at a space, CJK text
+  and segments other than text wrap as before.
+* **On Android and iPad, a mouse, trackpad or stylus click lands at the
+  pointer's tip** ([#1532](https://github.com/belluikit/bellui/issues/1532)).
+  The mobile driver moves every touch up by 8dp to make up for where a
+  fingertip covers the screen, and a click arrives as a touch, so it was moved
+  too: a click near the edge of a small target could hit the widget beside
+  it. A finger's touch keeps the shift. The PinePhone build (`wayland` tag),
+  whose X11 input cannot tell a mouse from a finger, still shifts both.
+* **On a touchscreen, a second finger no longer takes over or ends the first
+  finger's drag** ([#1529](https://github.com/belluikit/bellui/issues/1529)).
+  Two fingers over a widget that drags but does not pinch both moved its one
+  drag, so it jumped between them, and when they lifted the widget got a
+  long-press or secondary tap as if it had been held still. A finger landing
+  beside a drag or a one-finger scroll also cut it off. A drag or scroll now
+  belongs to the finger that started it: another finger can still tap beside
+  it, and one that moves is ignored until it lifts.
+* **x/tables: a DataGrid draws exactly what is selected**
+  ([#1524](https://github.com/belluikit/bellui/issues/1524)). With the
+  default single-cell selection (and with multi-cell selection), a selected
+  cell was drawn only when it was in the first column, which painted its
+  whole row; anywhere else, a click selected the cell and nothing showed. Each
+  selected cell is now highlighted by itself, in any column and band, in both
+  directions. With whole-row selection, a row deselected by a click, or by
+  its checkbox, stayed highlighted and its checkbox stayed ticked, because
+  the last-clicked cell still counted as selected; it no longer does, and
+  `IsSelected` now agrees with `GetSelectedRows` in the row modes.
+* **An `Entry`'s selection highlight covers its text when the text is not at
+  the left** ([#1523](https://github.com/belluikit/bellui/issues/1523)).
+  Right to left, and with a centered or trailing alignment, the highlight was
+  drawn from the left edge while the text sat in the middle or on the right:
+  selecting the whole text highlighted empty space. The highlight now covers
+  the selected text, a partial selection, and each row of a multi-line
+  entry, and it follows the text when the entry is resized while text is
+  selected. `RichEntry` was not affected.
+* **x/tables: a DataGrid edit ends when you click elsewhere, and its editor
+  stays inside the body while you scroll**
+  ([#1522](https://github.com/belluikit/bellui/issues/1522)). Clicking
+  another cell, the header, a column border or anything outside the grid now
+  ends the edit and keeps what was typed, as moving to another cell by
+  double-click already did. Switching to another app keeps the edit open, and
+  Escape still cancels. While scrolling, the editor used to be drawn over the
+  header, the pinned columns and the status bar until its whole cell had left
+  the body; it is now cut off at the body's edges, and clicks there reach
+  what is drawn. The built-in text and date editors now create a
+  `cell.Entry`, a `widget.Entry` that reports losing focus; an app's own
+  editor factory can return one to get the same behaviour.
+* **A notification sent while the permission prompt is up is no longer lost
+  on iOS or macOS** ([#1519](https://github.com/belluikit/bellui/issues/1519)).
+  Each send asked for permission itself, and the answer a request gets is not
+  always the user's. On iOS, two pending requests and a tap on Allow lost one
+  notification entirely. On macOS, the second request was refused at once and
+  that notification was shown through AppleScript instead, under another
+  app's name and with no click callback or actions. The same happened when
+  the user answered from System Settings. Now one request is made at a time,
+  sends made meanwhile wait for its answer, and the permission the system
+  stored decides, including one turned on in System Settings within a minute.
+  Both plain and rich notifications now ask for alerts and sounds.
+* **macOS: the plain notification fallback no longer leaves a process
+  behind.** When an app cannot ask for notification permission (unbundled, or
+  signed under another identifier), bellui shows the notification with
+  `osascript`, and never collected the process when it exited. Each such
+  notification left a zombie entry in the process table until the app quit.
+* **x/tables: a tap on a `DataGrid` header no longer sorts with a drag's
+  modifiers** ([#1518](https://github.com/belluikit/bellui/pull/1518)). A
+  mouse press that ended in a drag on the header left its modifiers for the
+  next tap, and a finger's tap, which sends no press of its own, took them:
+  after a Shift-drag on the header, a tap added its column to the sort
+  instead of sorting by it alone.
+* **x/tables: hiding or moving a DataGrid column no longer hands its cells to
+  another column** ([#1512](https://github.com/belluikit/bellui/issues/1512)).
+  A visible cell was reused by its row and column alone, and pooled under
+  whatever column then stood there. A column whose cells are another kind of
+  object (a custom `CellRenderer`, or a grip column) could then give its
+  cell to a text column, whose renderer panicked on it. Cells are now reused
+  and pooled only as the type they were made for.
+* **x/tables: a DataGrid shows where its keyboard cursor is**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). While the grid
+  has keyboard focus, the cursor's cell is outlined, in the main columns or
+  a pinned band. The cursor was announced to screen readers but never drawn,
+  so Tab into the grid, the arrow keys and Option+Up/Down (moving a row)
+  showed nothing on screen.
+* **x/tables: a grey grip's hint shows on every click, without flickering**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). The hint
+  waited for a click's tap, and a click that moved a little counted as a drag
+  and sent none, so on a Mac it rarely showed. One click also asked for it
+  twice, and each ask replaced the toast, so it blinked. It now appears on
+  the press, once, and stays up for its time however often the grip is
+  clicked.
+* **x/tables: on a phone, a row being reordered drops where the finger is**
+  ([#1512](https://github.com/belluikit/bellui/issues/1512)). Dragging a grip,
+  or holding a row and then dragging it, put the drop line about one row below
+  the finger, and the row landed there. Holding a row and letting go opened the
+  menu of the row below it. The grid measured the finger from the top of the
+  screen and itself from below the status bar, so everything was off by the
+  bar's height. The desktop has no such bar and was not affected.
+* **x/tables: a click on a `DataGrid` leaves no row drag or column resize
+  behind** ([#1511](https://github.com/belluikit/bellui/issues/1511)). A
+  mouse click on a row (with `Options.RowDragEnabled`), on a header or on a
+  column border armed a row drag, column move or resize that only the end of
+  a drag cleared, and a click has none. The next drag finished it, and on a
+  screen with a mouse and a touchscreen that drag could be a finger
+  scrolling the grid: it did not scroll, and the clicked row moved to where
+  the finger lifted, or the column was resized. The release of a click now
+  disarms what the press armed; mouse drags move rows and columns and resize
+  as before.
+* **Android and iPad: a mouse wheel and a touchpad scroll reach widgets**
+  ([#1510](https://github.com/belluikit/bellui/issues/1510)). On Android a
+  wheel notch scrolled nothing, and moving a mouse with no button held
+  dragged whatever had last been touched, because every mouse event arrived
+  as a finger. A touchpad's two-finger scroll (Android 14 and later) dragged
+  the widget under the pointer instead of scrolling it. Now a wheel notch
+  scrolls as far as it does in the device's other apps, hovering does
+  nothing, and a two-finger scroll is a touchpad scroll with its beginning
+  and end (`ScrollEvent.Phase`, `event.ScrollEnder`), as on macOS. On an iPad
+  the driver read no trackpad or wheel scroll at all; it now reads both
+  through UIKit's scroll gestures and delivers them the same way.
+* **Right-to-left, a selected `List` row's accent bar is on the right**
+  ([#1506](https://github.com/belluikit/bellui/issues/1506), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). The short bar the
+  modern look draws beside a selected row stayed at the row's left edge,
+  away from the right-aligned text it marks. It is now at the leading edge
+  in both directions. Left-to-right is unchanged.
+* **x/tables: a `DataGrid` row's checkbox toggles its row**
+  ([#1504](https://github.com/belluikit/bellui/issues/1504)). With
+  `Options.CheckboxSelection`, a click on a row's checkbox selected the row,
+  then showed the box unchecked; on a touch screen a tap on the box selected
+  nothing at all. A click or tap on the box now toggles that row, as in AG
+  Grid: with `SelectionMultiRow` it adds or removes the row and keeps the
+  others (before, it replaced the selection), and with `SelectionSingleRow`
+  it selects the row or, if it was the selected one, clears it. The box shows
+  the row's state. Its accessible toggle action does the same. In a cell
+  selection mode the box selects the row's first cell, as before.
+* **x/tables: right-to-left, `DataGrid` mirrors**
+  ([#1501](https://github.com/belluikit/bellui/pull/1501), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). Column 0 is at the
+  right, pinned-left columns at the right edge and pinned-right ones at the
+  left. A grid wider than its window opens at column 0 instead of scrolled
+  away from it. Taps, hovers, header resize drags, column moves, disclosure
+  taps, a row's select checkbox and the arrow keys follow the mirrored
+  layout, and so do the checkbox column with its select-all box, the
+  floating filters, group rows, row details, the inline editor and a swiped
+  row.
+  Left-to-right is unchanged.
+* **x/tables: a `DataGrid`'s status bar shows from the start**
+  ([#1500](https://github.com/belluikit/bellui/issues/1500)). With
+  `Options.ShowStatusBar`, the bar was an empty strip, with no background and
+  no row count, until something refreshed the grid (new data, a sort, a
+  filter). It now draws its row count as soon as the grid is shown.
+* **x/tables: resizing a column in a `DataGrid` that scrolls sideways**
+  ([#1499](https://github.com/belluikit/bellui/issues/1499)). When the
+  columns were wider than the grid, dragging any header border collapsed that
+  column to its minimum width, whichever way the drag went. A drag now changes
+  the column by its distance, within `MinWidth`, `MaxWidth` and the width of
+  the header's text. A column that scrolls may now also be dragged wider than
+  the grid, which then scrolls sideways; before, the drag stopped where the
+  columns filled the grid. A pinned column still stops where the pinned
+  columns fill the grid, since it does not scroll.
+* **x/tables: the checkbox column of a `DataGrid` is a real column**
+  ([#1498](https://github.com/belluikit/bellui/issues/1498)). With
+  `Options.CheckboxSelection`, every column's header and floating filter sat
+  32 px to the left of its cells, a tap on the right part of a cell landed on
+  the next column, and when the grid scrolled sideways the last 32 px of the
+  last column could not be scrolled into view. The checkbox column is now the
+  first column of the scrolling band: headers, filters, taps, the resize
+  borders and the content width all count it, and it scrolls sideways with the
+  other columns. With `SelectionMultiRow`, its header holds a select-all box.
+  As AG Grid's does by default, it selects every row of the grid, including
+  rows a filter hides and rows on other pages, or clears them all.
+  (`GridAPI.SelectAll` still selects only the displayed rows.) A tap on a
+  row's checkbox no longer reports a cell click through `OnCellClicked`.
+* **Right-to-left, `Table` mirrors**
+  ([#1497](https://github.com/belluikit/bellui/pull/1497), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). The header column
+  and sticky columns are at the right, column 0 next to them, and an
+  overflowing table opens there instead of scrolled to its last columns.
+  Taps, header-divider drags and the arrow keys follow the mirrored layout.
+  `ScrollToOffset`'s X counts from the right edge. Left-to-right is
+  unchanged.
+* **Right-to-left, `Tree`, `FileTree` and `TreeView` rows indent from the
+  right** ([#1494](https://github.com/belluikit/bellui/pull/1494), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). Labels used to
+  move right while the expand arrow stayed left and the indent was lost.
+  Now the arrow, indent, guide lines and load-more indicators mirror, and
+  TreeView's hover buttons move to the left end. Right closes a branch or
+  goes to the parent, and Left opens one. Left-to-right is unchanged.
+* **Right-to-left, a leading-aligned button and an Accordion header start
+  at the right** ([#1493](https://github.com/belluikit/bellui/pull/1493),
+  part of [#779](https://github.com/belluikit/bellui/issues/779)).
+  `ButtonAlignLeading` and `ButtonAlignTrailing` now follow the layout
+  direction, as text alignment does. Before, the icon and text swapped order
+  but stayed at the left edge. Centred buttons and left-to-right layouts are
+  unchanged.
+* **Right-to-left, a horizontal `Split` and `Paned` put the leading pane on
+  the right** ([#1492](https://github.com/belluikit/bellui/pull/1492), part
+  of [#779](https://github.com/belluikit/bellui/issues/779)). The text inside
+  the panes flipped, but the panes did not, so `Leading` stayed on the left.
+  Dividers drag the way the layout now reads, and `Split.Offset` is still
+  `Leading`'s share. Vertical splits and left-to-right layouts are unchanged.
+* **Right-to-left, sliders and progress bars run from the right**
+  ([#1490](https://github.com/belluikit/bellui/pull/1490), part of
+  [#779](https://github.com/belluikit/bellui/issues/779)). A horizontal
+  `Slider`, `RangeSlider`, `ProgressBar` and `ProgressBarInfinite` kept their
+  left-to-right shape. Now the minimum is at the right end and a bar fills
+  leftwards. A click maps to the mirrored track, and the Left arrow raises a
+  slider's value. Wrap a widget in `container.DirectionScope` with
+  `DirectionLTR` to keep it left-to-right, as a media scrubber may want.
+  Left-to-right layouts are unchanged.
+* **x/tables: with floating filters on, a tap reaches the row tapped**
+  ([#1484](https://github.com/belluikit/bellui/pull/1484)). The grid measured
+  body rows from the bottom of the header and left out the filter row below
+  it, so every tap landed on the row below the one tapped, and screen-reader
+  bounds and the keyboard context menu were one filter row off. A row scrolled
+  into view from below also stopped a header height short of the body's
+  bottom edge; it now comes to rest on it.
+* **x/mmedia: a capture device that reports no frame size when it opens now
+  shows its picture** ([#1165](https://github.com/belluikit/bellui/issues/1165)).
+  Such a device used to play with no picture: the player decided whether there
+  was video from the size alone, saw 0x0, and dropped every frame. It now asks
+  goffmpeg whether a video stream opened (`VideoInfo.Stream`,
+  [goffmpeg#107](https://github.com/belluikit/goffmpeg/issues/107)), and the
+  frames take the first one's size. The scrub-preview thumbnailer still
+  refuses a 0x0 stream; it serves files, not devices.
+* **x/: pop-ups, drags and drops follow a transformed parent**
+  ([#1010](https://github.com/belluikit/bellui/issues/1010)). Under a transform
+  on a parent, such as a swiped card, these used the position from layout
+  instead of where the widget is drawn:
+  - x/editor's completion list and popovers;
+  - x/tables' keyboard context menu and sparkline tooltip;
+  - x/dag's connection drags, connector handles, palette drops and keyboard
+    menus.
+
+  So they opened, or tracked the pointer, away from it. They now map points
+  through the transform with `bellui.AbsolutePositionForPoint` and
+  `PositionForAbsolutePoint`.
+* **Carousel: tapping Next or Previous while a finger drags it no longer
+  makes the held item jump**
+  ([#762](https://github.com/belluikit/bellui/issues/762)). A second finger
+  tapping a button mid-drag moved to the next item under the held finger.
+  The finger's next move then snapped the content back by up to a page, and
+  the release went back to the held item anyway. While a finger drags the
+  carousel sideways, Next, Previous and the buttons now do nothing; the
+  finger decides. A vertical drag doesn't hold them back.
+* **Android: a palm the system rejects no longer taps**
+  ([#425](https://github.com/belluikit/bellui/issues/425)). On Android 13
+  and later, when a palm or a gripping hand touches the screen while a
+  finger is down, the system cancels that touch when it lifts. Bellui still
+  took it as an ordinary release, so it could press the button under the
+  palm. It now ends that touch without a tap, a long-press or the end of a
+  drag. The finger that stays down is not affected.
+* **Touch: lifting one finger of a two-finger scroll no longer flings the
+  page from under the other**
+  ([#418](https://github.com/belluikit/bellui/issues/418)). The finger left
+  on the screen now carries on scrolling the page by itself, and the page
+  coasts only when that finger lifts too. Before, the page started coasting
+  at the first lift and ignored the finger that was still down. Two fingers
+  flung together still fling.
+
 ## v1.6.0 — 2026-11-26
 
 A share icon for the theme, and SVG drawing that matches a browser in three

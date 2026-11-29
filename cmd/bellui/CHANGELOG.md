@@ -17,6 +17,31 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.7.0 — 2026-11-29
+
+Cut with toolkit v1.7.0. iOS push notifications: the `aps-environment`
+entitlement follows the build kind, and simulator builds keep their
+entitlements. Built against bellui v1.7.0.
+
+### Added
+
+* **`aps-environment` follows the build kind**
+  ([#1517](https://github.com/belluikit/bellui/issues/1517)). Write
+  `$(APS_ENVIRONMENT)` in `ios/Entitlements.plist` and `bellui package`
+  signs in `development`, `bellui release` `production`. `bellui release`
+  refuses any other literal value, since a store build with development push
+  gets sandbox tokens that production pushes never reach.
+
+### Fixed
+
+* **iOS simulator builds keep their entitlements**
+  ([#1517](https://github.com/belluikit/bellui/issues/1517)). A
+  `-os iossimulator` package was re-signed ad hoc, which dropped every
+  entitlement, so registering for push failed with "no valid
+  aps-environment entitlement string". The entitlements are now linked into
+  the binary's `__TEXT,__entitlements` section, where the simulator reads
+  them, as Xcode does.
+
 ## v1.6.0 — 2026-11-26
 
 Cut with toolkit v1.6.0. No changes of its own. Built against bellui
