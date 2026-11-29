@@ -417,6 +417,18 @@ func (s *selectable) TouchDown(m *mobile.TouchEvent) {
 func (s *selectable) TouchUp(*mobile.TouchEvent) {
 }
 
+// RetainsFocus keeps a touch on an editor's selection from unfocusing the
+// editor (#1614). While an Entry or RichEntry is focused with a selection,
+// this layer is the object under the finger, deeper than the editor, and the
+// driver's TouchHandler took a touch on it for one away from the focused
+// widget: the tap's release unfocused the editor, and an Entry's Tapped does
+// not take the focus back. The touch is the editor's, which it passes on to
+// (TouchDown), and the editor takes the focus itself when it lacks it, so it
+// never moves the focus away. A selectable Label or RichText has no host.
+func (s *selectable) RetainsFocus() bool {
+	return s.host != nil
+}
+
 func (s *selectable) TypedShortcut(sh core.Shortcut) {
 	switch sh.(type) {
 	case *bellui.ShortcutCopy:
