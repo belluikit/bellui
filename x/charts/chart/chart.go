@@ -476,6 +476,10 @@ func (c *Chart) captureImage() image.Image {
 	sx := float32(fb.Dx()) / cvSize.Width
 	sy := float32(fb.Dy()) / cvSize.Height
 
+	// The layout position, not AbsolutePositionForPoint, on purpose (#1010):
+	// the crop below is an axis-aligned rectangle of the drawn canvas, which
+	// cannot follow a rotated or scaled chart anyway, and the clip it is
+	// intersected with is a layout rectangle too.
 	pos := d.AbsolutePositionForObject(c)
 	size := c.Size()
 	// A scroll or clipping container above the chart hides part of it, and

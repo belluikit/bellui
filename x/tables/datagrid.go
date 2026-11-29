@@ -1943,8 +1943,9 @@ func (g *DataGrid) contextMenuFocusedCell() {
 		return
 	}
 	pos, size := g.cellWidgetRect(id)
-	abs := bellui.CurrentApp().Driver().AbsolutePositionForObject(g)
-	anchor := abs.Add(geo.NewPos(pos.X, pos.Y+size.Height))
+	// Where the cell's bottom-left corner is drawn, through any transform on
+	// the grid or above it (#1010).
+	anchor := bellui.AbsolutePositionForPoint(g, geo.NewPos(pos.X, pos.Y+size.Height))
 	if g.OnCellContextMenu == nil {
 		// Without the app's own menu, list the row's swipe actions (#1483).
 		g.showRowSwipeMenu(id.Row, anchor)

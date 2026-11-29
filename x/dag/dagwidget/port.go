@@ -120,13 +120,10 @@ func (p *PortWidget) DragEnd() {
 
 // screenCenter returns this port's center in screen coordinates relative to the DAGCanvas.
 func (p *PortWidget) screenCenter() geo.Position {
-	driver := bellui.CurrentApp().Driver()
-	absPort := driver.AbsolutePositionForObject(p)
-	absCanvas := driver.AbsolutePositionForObject(p.dagCanvas)
-	return geo.NewPos(
-		absPort.X-absCanvas.X+p.Size().Width/2,
-		absPort.Y-absCanvas.Y+p.Size().Height/2,
-	)
+	// The port's centre, mapped onto the canvas and into the DAGCanvas, so a
+	// transform on either moves it with the drawing (#1010).
+	centre := geo.NewPos(p.Size().Width/2, p.Size().Height/2)
+	return bellui.PositionForAbsolutePoint(p.dagCanvas, bellui.AbsolutePositionForPoint(p, centre))
 }
 
 func (p *PortWidget) zoom() float32 {

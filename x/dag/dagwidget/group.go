@@ -1,6 +1,7 @@
 package dagwidget
 
 import (
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
@@ -376,13 +377,10 @@ func (h *groupConnectorHandle) DragEnd() {
 // screenCenter returns the handle's center in screen coordinates relative to
 // the DAGCanvas.
 func (h *groupConnectorHandle) screenCenter() geo.Position {
-	driver := fyneDriver()
-	absSelf := driver.AbsolutePositionForObject(h)
-	absCanvas := driver.AbsolutePositionForObject(h.gw.dagCanvas)
-	return geo.NewPos(
-		absSelf.X-absCanvas.X+h.Size().Width/2,
-		absSelf.Y-absCanvas.Y+h.Size().Height/2,
-	)
+	// The handle's centre, mapped onto the canvas and into the DAGCanvas, so
+	// a transform on either moves it with the drawing (#1010).
+	centre := geo.NewPos(h.Size().Width/2, h.Size().Height/2)
+	return bellui.PositionForAbsolutePoint(h.gw.dagCanvas, bellui.AbsolutePositionForPoint(h, centre))
 }
 
 func (h *groupConnectorHandle) CreateRenderer() core.WidgetRenderer {

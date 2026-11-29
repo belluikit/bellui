@@ -1227,17 +1227,18 @@ func (e *Editor) popoverBounds() geo.Rectangle {
 	if cs.Width <= 0 || cs.Height <= 0 {
 		return fallback
 	}
-	// Canvas origin expressed in editor-local coordinates is -off; the canvas
-	// extends cs from there.
-	off := d.AbsolutePositionForObject(e.entry)
-	bounds := geo.NewRectangle(-off.X, -off.Y, cs.Width, cs.Height)
+	// The canvas's origin in editor-local coordinates, through any transform
+	// (#1010); the canvas extends cs from there.
+	origin := bellui.PositionForAbsolutePoint(e.entry, geo.Position{})
+	bounds := geo.NewRectangle(origin.X, origin.Y, cs.Width, cs.Height)
 
 	// If an ancestor clips the editor — e.g. a host that wraps it in a
 	// container.Scroll — prefer that clip region so the popover isn't positioned
 	// into an area the scroll then clips (pre-rebrand tracker #73). Clip bounds are absolute canvas
 	// coordinates; translate into editor-local space (− off) and intersect.
 	if clip, ok := driver.ClipBoundsForObject(c, e.entry); ok {
-		clipLocal := geo.NewRectangle(clip.Pos.X-off.X, clip.Pos.Y-off.Y, clip.Size.Width, clip.Size.Height)
+		at := bellui.PositionForAbsolutePoint(e.entry, clip.Pos)
+		clipLocal := geo.NewRectangle(at.X, at.Y, clip.Size.Width, clip.Size.Height)
 		bounds = intersectRect(bounds, clipLocal)
 	}
 	return bounds

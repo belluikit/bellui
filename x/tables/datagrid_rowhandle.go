@@ -198,9 +198,11 @@ func (h *rowHandle) DragEnd() {
 // status bar, so subtracting one from the other put a finger one status bar
 // lower than it was (seen on a moto g: the drop line sat a row under the
 // finger, and a hold released on a row opened the next row's menu).
+//
+// It maps p onto the canvas from o and back into the grid, so a transform on
+// either, or above them, moves the point with the drawing (#1010).
 func (g *DataGrid) pointIn(o core.CanvasObject, p geo.Position) geo.Position {
-	d := bellui.CurrentApp().Driver()
-	return p.Add(d.AbsolutePositionForObject(o)).Subtract(d.AbsolutePositionForObject(g))
+	return bellui.PositionForAbsolutePoint(g, bellui.AbsolutePositionForPoint(o, p))
 }
 
 // LongPressed lifts the row under a held finger (#1512), so the drag that

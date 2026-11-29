@@ -191,11 +191,11 @@ func (item *paletteItem) DragEnd() {
 	}
 
 	// Check if the drop position is within the DAGCanvas bounds
-	driver := bellui.CurrentApp().Driver()
-	canvasAbs := driver.AbsolutePositionForObject(dc)
 	canvasSize := dc.Size()
 
-	rel := geo.NewPos(item.lastAbsPos.X-canvasAbs.X, item.lastAbsPos.Y-canvasAbs.Y)
+	// The drop point in the DAGCanvas's own coordinates, through any transform
+	// on it or above it (#1010).
+	rel := bellui.PositionForAbsolutePoint(dc, item.lastAbsPos)
 	if rel.X < 0 || rel.Y < 0 || rel.X > canvasSize.Width || rel.Y > canvasSize.Height {
 		return // dropped outside canvas
 	}

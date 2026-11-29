@@ -952,9 +952,9 @@ func (c *DAGCanvas) updatePendingConnection(absPos geo.Position) {
 	if c.pendingEdge == nil {
 		return
 	}
-	driver := bellui.CurrentApp().Driver()
-	canvasAbs := driver.AbsolutePositionForObject(c)
-	screenPos := geo.NewPos(absPos.X-canvasAbs.X, absPos.Y-canvasAbs.Y)
+	// The pointer in the canvas's own coordinates, through any transform on
+	// it or above it (#1010).
+	screenPos := bellui.PositionForAbsolutePoint(c, absPos)
 	c.pendingEdge.currentPos = screenPos
 	c.pendingEdge.snapTarget = nil
 
@@ -1061,9 +1061,7 @@ func (c *DAGCanvas) updatePendingGroupEdge(absPos geo.Position) {
 	if c.pendingGroupLink == nil {
 		return
 	}
-	driver := fyneDriver()
-	canvasAbs := driver.AbsolutePositionForObject(c)
-	screenPos := geo.NewPos(absPos.X-canvasAbs.X, absPos.Y-canvasAbs.Y)
+	screenPos := bellui.PositionForAbsolutePoint(c, absPos) // #1010
 	c.pendingGroupLink.currentPos = screenPos
 
 	prevTarget := c.pendingGroupLink.snapTarget
@@ -1133,9 +1131,7 @@ func (c *DAGCanvas) updatePendingLinkEdge(absPos geo.Position) {
 	if c.pendingNodeLink == nil {
 		return
 	}
-	driver := fyneDriver()
-	canvasAbs := driver.AbsolutePositionForObject(c)
-	screenPos := geo.NewPos(absPos.X-canvasAbs.X, absPos.Y-canvasAbs.Y)
+	screenPos := bellui.PositionForAbsolutePoint(c, absPos) // #1010
 	c.pendingNodeLink.currentPos = screenPos
 
 	prevTarget := c.pendingNodeLink.snapTarget
@@ -1667,10 +1663,9 @@ func (c *DAGCanvas) contextMenuSelection() {
 // canvas's own absolute position plus the anchor, so
 // widget.ShowPopUpMenuAtPosition anchors on the element like a real tap.
 func (c *DAGCanvas) keyboardPointEvent(anchor, origin geo.Position) *event.PointEvent {
-	abs := bellui.CurrentApp().Driver().AbsolutePositionForObject(c)
 	return &event.PointEvent{
 		Position:         anchor.Subtract(origin),
-		AbsolutePosition: abs.Add(anchor),
+		AbsolutePosition: bellui.AbsolutePositionForPoint(c, anchor), // where it is drawn (#1010)
 	}
 }
 
