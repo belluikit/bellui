@@ -61,6 +61,11 @@ type puller struct {
 	pulledAt   time.Time
 
 	restored int64 // audio given back to the ring by Seek, until takeRestored
+
+	// mix folds a layered source's frames as they are pulled; nil for one
+	// that is not layered (Output.SetLayers). The ring then holds mix.layers
+	// bytes for each byte pulled, and every count here is of pulled bytes.
+	mix *mixer
 }
 
 // pull is one read by the player: where in the pulled bytes it ended, and
@@ -88,7 +93,7 @@ func (p *puller) Read(b []byte) (int, error) {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	n := p.ring.read(b)
+	n := p.readRing(b)
 	p.level.add(p.audio, b[:n])
 	p.pulled += int64(len(b))
 	p.audio += int64(n)
@@ -100,6 +105,30 @@ func (p *puller) Read(b []byte) (int, error) {
 	// would, a pull is played as soon as it is taken.
 	p.pending, p.pendingLen, p.heldAtPull, p.pulledAt = holding, len(b), held, p.now()
 	return len(b), nil
+}
+
+// readRing reads b from the ring, folding a layered source's frames.
+func (p *puller) readRing(b []byte) int {
+	if p.mix != nil {
+		return p.mix.read(p.ring, b)
+	}
+	return p.ring.read(b)
+}
+
+// ringBytes is how many bytes of the ring n pulled bytes are.
+func (p *puller) ringBytes(n int) int {
+	if p.mix != nil {
+		return n * p.mix.layers
+	}
+	return n
+}
+
+// pulledBytes is how many pulled bytes n bytes of the ring are.
+func (p *puller) pulledBytes(n int) int {
+	if p.mix != nil {
+		return n / p.mix.layers
+	}
+	return n
 }
 
 // Seek is called by Player.Seek, which empties the player, once no pull is in
@@ -115,7 +144,7 @@ func (p *puller) Seek(offset int64, whence int) (int64, error) {
 	if offset != 0 || whence != io.SeekCurrent {
 		return p.ring.Seek(offset, whence)
 	}
-	n := p.ring.unreadAll()
+	n := p.pulledBytes(p.ring.unreadAll())
 	p.mu.Lock()
 	p.restored += int64(n)
 	p.pending = false // a pull in flight was discarded, and the player holds nothing

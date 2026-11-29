@@ -202,6 +202,47 @@ func newOutput(ctx otoContext, channels int) *Output {
 	}
 }
 
+// SetLayers makes the Output play a layered source (#1544): each frame
+// written holds len(gains) frames of Channels samples side by side, and they
+// are added up as the device pulls them, layer i at gains[i] (0 to 1) until
+// SetLayerVolume moves it. The ring holds as much time as before, so it is
+// len(gains) times the size. Call it before anything is written or played;
+// it discards what the ring holds.
+func (o *Output) SetLayers(gains []float64) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.pull.mu.Lock()
+	defer o.pull.mu.Unlock()
+	o.buffer = NewRingBuffer(audioBytes(o.sampleRate, o.channels*len(gains), ringDuration))
+	o.pull.ring = o.buffer
+	o.pull.mix = newMixer(o.channels, gains)
+}
+
+// SetLayerVolume moves layer i's volume to v (0 to 1), over fadeTime as it
+// plays, so a change does not click. It takes effect once the device has
+// played what its player holds: 150 to 300 ms. It does nothing on an Output
+// that is not layered, or for a layer it does not have.
+func (o *Output) SetLayerVolume(i int, v float64) {
+	if m := o.layerMixer(); m != nil {
+		m.set(i, v)
+	}
+}
+
+// LayerVolume is the volume layer i is set to, or 0 when there is no such
+// layer.
+func (o *Output) LayerVolume(i int) float64 {
+	if m := o.layerMixer(); m != nil {
+		return m.gain(i)
+	}
+	return 0
+}
+
+func (o *Output) layerMixer() *mixer {
+	o.pull.mu.Lock()
+	defer o.pull.mu.Unlock()
+	return o.pull.mix
+}
+
 // WriteSamples writes PCM audio data, at SampleRate and Channels, to the
 // buffer for playback. It is written as decoded: the volume is applied as it
 // plays (SetVolume).
@@ -227,7 +268,7 @@ func (o *Output) WriteSamples(data []byte) {
 // in pieces smaller than a chunk. Emptying it dropped that too, unheard but
 // counted as played (#1336), so puller.Seek puts it back in the ring.
 func (o *Output) flushPlayer() {
-	if o.buffer.Available() < playerBufferBytes(o.sampleRate, o.channels) {
+	if o.buffer.Available() < o.pull.ringBytes(playerBufferBytes(o.sampleRate, o.channels)) {
 		return
 	}
 	o.flushNow()
@@ -516,7 +557,7 @@ func (o *Output) PlaybackPosition() time.Duration {
 // empties up to two of the player's chunks before that (#882).
 func (o *Output) Unplayed() int {
 	played, pulled := o.pull.played()
-	return o.buffer.Available() + int(pulled-played)
+	return o.pull.pulledBytes(o.buffer.Available()) + int(pulled-played)
 }
 
 // bytesDuration is n bytes of audio at the Output's format, in whole sample
