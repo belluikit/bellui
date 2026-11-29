@@ -171,12 +171,16 @@ func (h *rowHandle) Dragged(e *event.DragEvent) {
 	if !g.rowsReorderable() || h.row < 0 || g.liftCancelled {
 		return
 	}
-	y := g.gridY(e.AbsolutePosition)
 	if !g.lift.active {
+		// e.Position is from where the grip was when the drag began. Its cell
+		// moves when the body scrolls, so that place is kept rather than
+		// asked again on each move.
+		top := g.pointIn(h, geo.Position{}).Y
 		g.dragRow = h.row
-		g.liftRow(y - e.Dragged.DY)
+		g.liftRow(top + e.Position.Y - e.Dragged.DY)
+		g.lift.dragTop = top
 	}
-	g.moveLift(y)
+	g.moveLift(g.lift.dragTop + e.Position.Y)
 }
 
 // DragEnd drops the row where the line shows.
@@ -187,9 +191,16 @@ func (h *rowHandle) DragEnd() {
 	g.liftCancelled = false
 }
 
-// gridY is the height in the grid of a point on the canvas.
-func (g *DataGrid) gridY(abs geo.Position) float32 {
-	return abs.Y - bellui.CurrentApp().Driver().AbsolutePositionForObject(g).Y
+// pointIn is point p in object o's own coordinates (an event's Position) in
+// the grid's. It goes through the two objects' places in the driver's frame,
+// never through an event's AbsolutePosition: the mobile driver counts that
+// from the top of the screen, but AbsolutePositionForObject from below the
+// status bar, so subtracting one from the other put a finger one status bar
+// lower than it was (seen on a moto g: the drop line sat a row under the
+// finger, and a hold released on a row opened the next row's menu).
+func (g *DataGrid) pointIn(o core.CanvasObject, p geo.Position) geo.Position {
+	d := bellui.CurrentApp().Driver()
+	return p.Add(d.AbsolutePositionForObject(o)).Subtract(d.AbsolutePositionForObject(g))
 }
 
 // LongPressed lifts the row under a held finger (#1512), so the drag that
@@ -325,8 +336,14 @@ func (c *liftCover) CreateRenderer() core.WidgetRenderer {
 
 func (c *liftCover) Dragged(e *event.DragEvent) {
 	g := c.grid
+	if g.lift.held {
+		// The drag's first move. The cover rides on the lifted row, which
+		// moves with the finger, and every e.Position of this drag counts
+		// from where the cover is now.
+		g.lift.dragTop = g.pointIn(c, geo.Position{}).Y
+	}
 	g.lift.held, g.lift.cancelPending = false, false // a drag moves it now
-	g.moveLift(g.gridY(e.AbsolutePosition))
+	g.moveLift(g.lift.dragTop + e.Position.Y)
 }
 
 func (c *liftCover) DragEnd() {
@@ -341,8 +358,8 @@ func (c *liftCover) DragEnd() {
 // back, and the grid opens its context menu as for any hold.
 func (c *liftCover) TappedSecondary(e *event.PointEvent) {
 	g := c.grid
+	pos := g.pointIn(c, e.Position) // while the cover shows: the driver finds no hidden object
 	c.Hide()
 	g.cancelLift()
-	pos := e.AbsolutePosition.Subtract(bellui.CurrentApp().Driver().AbsolutePositionForObject(g))
 	g.TappedSecondary(&event.PointEvent{Position: pos, AbsolutePosition: e.AbsolutePosition})
 }

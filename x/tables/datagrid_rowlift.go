@@ -27,6 +27,10 @@ type rowLift struct {
 	grab float32
 	// pointerY is the pointer's height in the body.
 	pointerY float32
+	// dragTop is the height in the grid of the object a drag of the row
+	// began on, a grip or the cover a hold put over it, where it was then. A
+	// drag event's Position is from there (rowHandle.Dragged).
+	dragTop float32
 	// insert is the display row the lifted row goes before, from 0 to
 	// RowCount (after the last row).
 	insert int
