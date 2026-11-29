@@ -2382,9 +2382,9 @@ func (t *RichText) updateRowBoundsInner() bool {
 	record := t.denseIncrEligible()
 	var cps []denseCheckpoint
 	if record {
-		cps = ctx.iterate(t.Segments, make([]denseCheckpoint, 0, len(t.Segments)), true)
+		cps = ctx.iterate(t.Segments, 0, len(t.Segments), make([]denseCheckpoint, 0, len(t.Segments)), true)
 	} else {
-		ctx.iterate(t.Segments, nil, false)
+		ctx.iterate(t.Segments, 0, len(t.Segments), nil, false)
 	}
 	t.rowBounds = ctx.bounds
 	if record {
@@ -3764,6 +3764,65 @@ func splitsWord(text []rune, i int) bool {
 
 // firstBreakableSpace returns the index of the first breakable space in text,
 // or len(text) when it has none: the end of its first word.
+// lastBreakableSpace is the index of the last space a row may break at in
+// text, or -1 when there is none.
+func lastBreakableSpace(text []rune) int {
+	for i := len(text) - 1; i >= 0; i-- {
+		if breakableSpace(text[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// hasCJK reports whether text holds a CJK rune, after which a row may break
+// without a space.
+func hasCJK(text []rune) bool {
+	for _, r := range text {
+		if isCJK(r) {
+			return true
+		}
+	}
+	return false
+}
+
+// wordCarry is the width the segments after segs[i] add to the word segs[i]
+// ends inside of: their text up to the first place a row may break (a space,
+// a newline or CJK text). Zero when segs[i] ends at such a place, when it is
+// not inline text, or when what follows is not text. lineBoundsCarry wraps the
+// segment's last row with it, so a word split across two segments, "Twink" in
+// one colour and "le" in another, wraps as one word (#1536).
+func wordCarry(segs []RichTextSegment, i int) float32 {
+	seg, ok := segs[i].(*TextSegment)
+	if !ok || !seg.Inline() || seg.Text == "" {
+		return 0
+	}
+	runes := []rune(seg.Text)
+	if last := runes[len(runes)-1]; breakableSpace(last) || isCJK(last) {
+		return 0
+	}
+	var carry float32
+	for _, next := range segs[i+1:] {
+		ts, ok := next.(*TextSegment)
+		if !ok {
+			break // an image or a link: the word ends there
+		}
+		r := []rune(ts.Text)
+		n := 0
+		for n < len(r) && !breakableSpace(r[n]) && !isCJK(r[n]) {
+			n++
+		}
+		if n > 0 {
+			m, _ := bellui.MeasureTextFull(string(r[:n]), ts.size(), ts.Style.TextStyle, ts.Style.FontSource)
+			carry += m.Width
+		}
+		if n < len(r) || !ts.Inline() {
+			break // the word ends in this segment, or its row does
+		}
+	}
+	return carry
+}
+
 func firstBreakableSpace(text []rune) int {
 	for i, r := range text {
 		if breakableSpace(r) {
@@ -3791,6 +3850,15 @@ func lineBounds(seg *TextSegment, wrap bellui.TextWrap, trunc bellui.TextTruncat
 // blockquote's left padding, has nothing before it, so it keeps what fits
 // (#1435). lineBounds guesses continues from a narrowed firstWidth.
 func lineBoundsAfter(seg *TextSegment, wrap bellui.TextWrap, trunc bellui.TextTruncation, firstWidth float32, max geo.Size, measurer func([]rune) geo.Size, continues bool) ([]rowBoundary, float32) {
+	return lineBoundsCarry(seg, wrap, trunc, firstWidth, max, measurer, continues, 0)
+}
+
+// lineBoundsCarry is lineBoundsAfter told how wide the rest of the word is
+// that seg ends inside of, in the segments after it (carry, see wordCarry).
+// A word-wrapped last row that has room for its own part of that word but not
+// for the rest breaks before the word instead, so a word cut in two by a style
+// change wraps whole, as it does in one segment (#1536).
+func lineBoundsCarry(seg *TextSegment, wrap bellui.TextWrap, trunc bellui.TextTruncation, firstWidth float32, max geo.Size, measurer func([]rune) geo.Size, continues bool, carry float32) ([]rowBoundary, float32) {
 	lines := splitLines(seg)
 
 	if wrap == bellui.TextWrap(bellui.TextTruncateClip) {
@@ -3806,7 +3874,7 @@ func lineBoundsAfter(seg *TextSegment, wrap bellui.TextWrap, trunc bellui.TextTr
 
 	measureWidth := float32(math.Min(float64(firstWidth), float64(max.Width)))
 	text := []rune(seg.Text)
-	st := lineWrapState{measureWidth: measureWidth, continues: continues}
+	st := lineWrapState{measureWidth: measureWidth, continues: continues, carry: carry}
 	// The checker must read the live st.measureWidth: after the first row the
 	// wrap width resets from firstWidth (the leftover after preceding inline
 	// segments) to the full max.Width, and a checker frozen at the narrow first
@@ -3858,6 +3926,9 @@ type lineWrapState struct {
 	// continues: the first row already holds earlier segments' content, so
 	// it may be left empty to start this segment on the next row.
 	continues bool
+	// carry is the width the following segments add to the word this
+	// segment ends inside of; zero when it ends where a row may break.
+	carry float32
 }
 
 // mayLeaveRowEmpty reports whether the row being filled may be closed with
@@ -3911,6 +3982,38 @@ func lineBoundsBreak(seg *TextSegment, text []rune, low, high, lineEnd int, trun
 	return false, nil, 0
 }
 
+// wordCarryRow settles a segment's last row, [low, high), which fits, when
+// the word it ends inside of runs on into the next segment (st.carry) and the
+// rest of that word does not fit the row too. The word then moves down whole,
+// as it would in one segment, if it fits a row of its own (#1536): the row
+// ends at its last space instead, or, when the row holds nothing of this
+// segment yet, it is left to the earlier content and place is false (the row
+// is appended here, and low starts the next). Otherwise the row is returned
+// as it came, to be placed.
+func (st *lineWrapState) wordCarryRow(seg *TextSegment, text []rune, low, high int, measured geo.Size, max geo.Size, measurer func([]rune) geo.Size) (int, int, geo.Size, bool) {
+	if high != len(text) || st.carry <= 0 || measured.Width+st.carry <= st.measureWidth {
+		return low, high, measured, true
+	}
+	sub := text[low:high]
+	if s := lastBreakableSpace(sub); s > 0 {
+		if word := sub[s+1:]; !hasCJK(word) && measurer(word).Width+st.carry <= max.Width {
+			return low, low + s, measurer(text[low : low+s]), true
+		}
+		return low, high, measured, true
+	}
+	if !st.mayLeaveRowEmpty(max) || hasCJK(sub) || measured.Width+st.carry > max.Width {
+		return low, high, measured, true
+	}
+	st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low, false})
+	st.reuse++
+	if breakableSpace(text[low]) {
+		low++
+	}
+	st.measureWidth = max.Width
+	st.yPos += measured.Height
+	return low, high, measured, false
+}
+
 // lineBoundsWord handles bellui.TextWrapWord wrapping for a single logical line.
 // It mutates st and, if the height limit forces an early return from lineBounds,
 // returns done=true with the bounds slice and yPos to return.
@@ -3924,6 +4027,10 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 
 		subWidth := measured.Width
 		if subWidth <= st.measureWidth {
+			var place bool
+			if low, high, measured, place = st.wordCarryRow(seg, text, low, high, measured, max, measurer); !place {
+				continue
+			}
 			st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, false})
 			st.reuse++
 			low = high

@@ -53,7 +53,7 @@ func (t *RichText) shapeBlock(segs []RichTextSegment, maxWidth, innerPadding flo
 	var currentBound *rowBoundary
 	wrapWidth := maxWidth
 	bigHeight := geo.NewSize(maxWidth, float32(math.MaxInt32))
-	for _, seg := range segs {
+	for i, seg := range segs {
 		if _, ok := seg.(*TextSegment); !ok {
 			// A block (non-inline) segment fills the whole line width, so it cannot
 			// share a row with a trailing inline run not terminated by a newline
@@ -91,10 +91,14 @@ func (t *RichText) shapeBlock(segs []RichTextSegment, maxWidth, innerPadding flo
 			leftPad = blockquoteIndent(t.Theme())
 			rowSize.Width -= leftPad
 		}
-		retBounds, _ := lineBoundsAfter(textSeg, t.Wrapping, bellui.TextTruncateOff, wrapWidth-leftPad, rowSize, func(text []rune) geo.Size {
+		var carry float32
+		if t.Wrapping == bellui.TextWrapWord {
+			carry = wordCarry(segs, i) // as the dense build does (#1536)
+		}
+		retBounds, _ := lineBoundsCarry(textSeg, t.Wrapping, bellui.TextTruncateOff, wrapWidth-leftPad, rowSize, func(text []rune) geo.Size {
 			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
 			return m
-		}, currentBound != nil)
+		}, currentBound != nil, carry)
 		if currentBound != nil {
 			if len(retBounds) > 0 {
 				bounds[len(bounds)-1].end = retBounds[0].end
