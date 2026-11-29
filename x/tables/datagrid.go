@@ -118,16 +118,18 @@ type DataGrid struct {
 	// that fits its width, swipes the row under the finger instead; a drag
 	// that scrolls into the edge stays a scroll. Released past half its
 	// actions, or flicked open, the row stays open; otherwise it slides back.
-	// A tap anywhere on the grid, a scroll or new data close an open row,
+	// A tap anywhere on the grid, a scroll (at once, before the body moves)
+	// or new data close an open row,
 	// and a sideways drag on it moves it again. Group headers, detail bands
 	// and a disabled grid do not swipe, and a mouse drag never does: on the
 	// desktop the actions are in the context menu (see RowSwipeAction).
 	//
-	// A finger held still before it moves does not swipe either, as in iOS
-	// and Android lists. A hold lifts the row to be moved
-	// (GridOptions.RowDragEnabled), or, released, opens the context menu. A
-	// drag after a hold moves the lifted row, and never swipes it, whether
-	// rows can move or not (owner, 2026-11-28, #1514).
+	// A finger held still before it moves tints the row, and the drag that
+	// follows decides what the hold does (owner, 2026-11-29, #1590): sideways
+	// it swipes the row as above; up or down it lifts the row and moves it
+	// where rows can be reordered (GridOptions.RowDragEnabled), and scrolls
+	// the body where they can't. Released without a drag, a hold opens the
+	// context menu.
 	//
 	// Since: 1.7
 	LeadingSwipeActions  func(sourceRow int) []RowSwipeAction
@@ -158,6 +160,9 @@ type DataGrid struct {
 	dropLine          *canvas.Rectangle // where a moved row will land (#1512)
 	lift              rowLift
 	liftGen           int                       // counts lifts, so a late callback knows its own
+	hold              rowHold                   // a row a hold took (#1590)
+	holdGen           int                       // counts holds, so a late callback knows its own
+	holdTint          *canvas.Rectangle         // the held row's tint (#1590)
 	reorderHint       *widget.Toast             // the grey grips' hint on screen (#1512)
 	reorderHintAt     time.Time                 // when the hint appeared
 	liftCancelled     bool                      // the gesture's lift was cancelled (Escape): its moves lift nothing
@@ -318,6 +323,7 @@ func (g *DataGrid) init() {
 	g.rowLiftLayer = newRowLiftLayer(g)
 	g.dropLine = canvas.NewRectangle(color.Transparent)
 	g.dropLine.Hide()
+	g.holdTint = newHoldTint()
 	g.scrollContent = render.NewScrollContainer(g.cellsWidget)
 	g.scrollContent.SetOnScrolled(g.onScrolled)
 
@@ -507,16 +513,18 @@ func (g *DataGrid) cellPadding() float32 {
 }
 
 func (g *DataGrid) onScrolled(pos geo.Position) {
-	// A scroll closes an open row; the row a finger is swiping does not
-	// scroll.
+	// A scroll closes an open row at once, before the body moves (owner,
+	// #1590): animated, the close restarted on every step of the scroll, so
+	// the open row stayed put until the scroll stopped. The row a finger is
+	// swiping does not scroll.
 	if g.swipe.gesture != gestureSwipe {
-		g.closeSwipe(true)
+		g.closeSwipe(false)
 	}
-	// A row a hold lifted that no drag moves goes back when the body
+	// A row a hold took that no drag has decided is let go when the body
 	// scrolls: its touch went to the scroll, or ended where the grid could
 	// not see it (a Touchable cell took it).
-	if g.lift.held && pos.Y != g.offset.Y {
-		g.putHeldRowBack()
+	if pos.Y != g.offset.Y {
+		g.releaseUndecidedHold()
 	}
 	g.offset = geo.NewPos(g.flipScrollX(pos.X), pos.Y) // from the leading edge (#779)
 	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())

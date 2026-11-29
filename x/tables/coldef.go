@@ -146,7 +146,8 @@ type ColumnDef struct {
 	// grouping, pivot or tree data orders the rows (the grip is drawn
 	// disabled then). With a handle the mouse moves rows only from it; without
 	// one, a mouse drag anywhere on a row does. On touch a row can also be
-	// held and then dragged from anywhere. The column shows no value, so it
+	// held and then dragged up or down from anywhere (a sideways drag after
+	// a hold swipes the row, #1590). The column shows no value, so it
 	// needs no Field; give it a narrow Width.
 	RowDragHandle bool
 

@@ -36,7 +36,8 @@ type rowSwipeLayer struct {
 	// datagrid_rowlift.go) rather than swiped: the copy follows the pointer
 	// up and down, with no actions behind it and no cover over it.
 	lifting bool
-	// holdCover takes the drag after a hold that lifted the row (lift mode).
+	// holdCover takes the drag after a hold that took a row (lift mode,
+	// #1590). Until the drag lifts the row, the layer draws the cover alone.
 	holdCover *liftCover
 
 	// vp is a copy of the grid's viewport with only the swiped row visible,
@@ -122,10 +123,13 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	g := l.grid
 	s := &g.swipe
 	row, dx := -1, s.offset
+	held := false // a hold took the row and no drag lifted it yet: only the cover
 	switch {
 	case l.lifting:
 		if g.lift.active {
 			row, dx = g.dragRow, 0
+		} else if g.hold.active {
+			row, dx, held = g.hold.row, 0, true
 		}
 	case s.src >= 0:
 		row = g.displayRowForSource(s.src)
@@ -140,7 +144,7 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	rowY, rowH := g.viewport.RowY(row)
 	cellH := rowH - g.DetailBandHeight(row)
 	y := rowY - g.offset.Y
-	if l.lifting {
+	if l.lifting && !held {
 		y = g.lift.pointerY - g.lift.grab // the copy follows the pointer
 	}
 	top, bottom := geo.Max(y, 0), geo.Min(y+cellH, size.Height)
@@ -164,7 +168,11 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	r.row.Resize(geo.NewSize(width, cellH))
 	colors := render.ResolveThemeColors()
 	r.bg.FillColor = colors.Background
-	if l.lifting {
+	if held {
+		r.bg.FillColor = color.Transparent // the row shows through, under its tint
+	}
+	r.outline.Hide()
+	if l.lifting && !held {
 		// Outlined above its cells, so the lifted copy reads as picked up.
 		r.outline.StrokeColor, r.outline.StrokeWidth = colors.Primary, 1
 		r.outline.Move(geo.NewPos(0, 0))
@@ -227,6 +235,14 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 		l.holdCover.Resize(geo.NewSize(width, cellH))
 	}
 	g.mirrorPlaced(width, l.pinnedLeft, r.mainClip, l.pinnedRight) // as the bands are (#779)
+	r.mainClip.Show()
+	if held {
+		// The row is drawn by the bands, under its tint; the layer only
+		// holds the cover over it until the drag lifts it.
+		l.pinnedLeft.Hide()
+		l.pinnedRight.Hide()
+		r.mainClip.Hide()
+	}
 
 	r.objects = []core.CanvasObject{r.clip}
 	// Made after any theme override around the grid, so they take its scope

@@ -51,6 +51,7 @@ func (g *DataGrid) Disable() {
 	if g.lift.active {
 		g.endLift() // a disabled grid moves no row (#1512)
 	}
+	g.endHold() // nor keeps one a hold took (#1590)
 	g.liftCancelled = false
 	g.swipe.gesture = gestureUndecided
 	g.closeSwipe(false)
