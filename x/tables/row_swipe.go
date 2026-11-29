@@ -308,7 +308,7 @@ func (g *DataGrid) moveSwipe(dx float32) {
 // scroll that way. The swipe then keeps every scroll of the gesture until the
 // fingers lift (ScrollEnded), and the coast after it moves nothing. A wheel,
 // and a gesture from a platform that reports none, are left to the Scroll.
-func (g *DataGrid) RowScrolled(ev *event.ScrollEvent) bool {
+func (g *DataGrid) RowScrolled(from core.CanvasObject, ev *event.ScrollEvent) bool {
 	if g.disabled || ev.Source != event.ScrollSourceTouchpad {
 		return false
 	}
@@ -317,7 +317,7 @@ func (g *DataGrid) RowScrolled(ev *event.ScrollEvent) bool {
 	case event.ScrollPhaseBegan:
 		// The driver has told the grid that any gesture before this one ended.
 		s.padCoast = false
-		s.pad = g.startPadGesture(ev)
+		s.pad = g.startPadGesture(g.pointIn(from, ev.Position), ev.Scrolled)
 	case event.ScrollPhaseChanged:
 	case event.ScrollPhaseMomentum:
 		return s.padCoast
@@ -331,13 +331,13 @@ func (g *DataGrid) RowScrolled(ev *event.ScrollEvent) bool {
 	return true
 }
 
-// startPadGesture decides what a touchpad gesture whose first scroll is ev
-// does, as startSwipeGesture decides a touch drag. The pointer stays where
-// the gesture began, so the row under it is the one swiped.
-func (g *DataGrid) startPadGesture(ev *event.ScrollEvent) swipeGesture {
+// startPadGesture decides what a touchpad gesture whose first scroll moves
+// by d, with the pointer at at in the grid, does, as startSwipeGesture
+// decides a touch drag. The pointer stays where the gesture began, so the
+// row under it is the one swiped.
+func (g *DataGrid) startPadGesture(at geo.Position, d geo.Delta) swipeGesture {
 	s := &g.swipe
-	d := ev.Scrolled
-	src := g.swipeRowAt(g.gridPosition(ev.AbsolutePosition))
+	src := g.swipeRowAt(at)
 	if s.src >= 0 {
 		if sideways(d) && src == s.src {
 			g.continueSwipe()
@@ -368,15 +368,6 @@ func (g *DataGrid) scrollCanMoveBy(d geo.Delta) bool {
 		d.DX = -d.DX
 	}
 	return scrollCanMove(g.scrollContent.Scroll, d)
-}
-
-// gridPosition maps a canvas position to the grid's own coordinates.
-func (g *DataGrid) gridPosition(abs geo.Position) geo.Position {
-	app := bellui.CurrentApp()
-	if app == nil {
-		return abs
-	}
-	return abs.Subtract(app.Driver().AbsolutePositionForObject(g))
 }
 
 // ScrollEnded is told when the fingers of a touchpad gesture over the grid

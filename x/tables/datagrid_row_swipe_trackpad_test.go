@@ -302,3 +302,21 @@ func TestRowSwipe_TrackpadVerticalAtTheEnd(t *testing.T) {
 	sg.padGesture(sg.rowCenter(g.RowCount()-2, 100), steps)
 	assert.Equal(t, -1, g.swipe.src)
 }
+
+// On a phone or tablet the canvas starts under the status bar, and a
+// scroll's AbsolutePosition counts from the top of the screen while
+// AbsolutePositionForObject counts from below the bar. A swipe that took one
+// from the other opened the row under the one the pointer was on (seen on an
+// iPad with a trackpad, #1483). The test canvas has a 3 point inset at the
+// top, so the pointer here is 1.5 points above the boundary between rows 3
+// and 4, on the canvas as the driver gives it.
+func TestRowSwipe_TrackpadInsetSwipesTheRowUnderThePointer(t *testing.T) {
+	sg := newSwipeGrid(t)
+	g := sg.g
+	inset, _ := sg.w.Canvas().InteractiveArea()
+	require.NotZero(t, inset.Y, "the test canvas has no inset, so this proves nothing")
+	y4, _ := g.viewport.RowY(4)
+	pos := geo.NewPos(100, g.scrollContent.Scroll.Position().Y+y4-g.offset.Y-1.5).Add(g.Position())
+	sg.padSwipe(pos, -100, 10)
+	assert.Equal(t, 3, g.swipe.src, "the row under the pointer opened")
+}
