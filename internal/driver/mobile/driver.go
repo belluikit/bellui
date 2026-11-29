@@ -339,8 +339,25 @@ func (d *driver) GoBack() {
 	app.GoBack()
 }
 
+// Quit does what the platform lets an app do to quit itself (#1537). On
+// Android that is what Back does on the root screen (finishActivity). iOS does
+// not let an app quit itself, and Apple advises against exit, which looks like
+// a crash to the user, so Quit only says so; the same holds for the desktop
+// mobile simulation, which has nothing to go back to. The windows stay either
+// way: see QuitKeepsWindows.
 func (d *driver) Quit() {
-	// Android and iOS guidelines say this should not be allowed!
+	if runtime.GOOS == "android" {
+		app.GoBack()
+		return
+	}
+	bellui.LogError("Quit: this platform does not let an app quit itself; the app keeps running", nil)
+}
+
+// QuitKeepsWindows tells the app not to close its windows on Quit: the
+// process outlives Quit here, and an app brought back with its windows closed
+// shows nothing (#1537).
+func (d *driver) QuitKeepsWindows() bool {
+	return true
 }
 
 func (d *driver) Run() {

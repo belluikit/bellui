@@ -46,8 +46,15 @@ type App interface {
 
 	// Calling Quit on the application will cause the application to exit
 	// cleanly, closing all open windows.
-	// This function does no thing on a mobile device as the application lifecycle is
-	// managed by the operating system.
+	//
+	// On a phone or tablet the operating system owns the app's lifecycle, so
+	// Quit keeps the windows and does what the platform allows:
+	//   - Android: Quit leaves the app the way Back does on its root screen.
+	//     The system decides whether the process ends; brought back, the app
+	//     shows its windows as they were.
+	//   - iOS: an app cannot quit itself (Apple advises against exit, which
+	//     looks like a crash to the user). Quit logs that and the app keeps
+	//     running.
 	Quit()
 
 	// Driver returns the driver that is rendering this application.
