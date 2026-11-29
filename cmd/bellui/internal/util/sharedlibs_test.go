@@ -69,3 +69,44 @@ func TestSharedLibs_FindsFrameworks(t *testing.T) {
 	assert.Equal(t, "libavutil-goffmpeg.framework", SharedLib{Name: name}.Framework())
 	assert.Empty(t, SharedLib{Name: "libavutil-goffmpeg.so"}.Framework())
 }
+
+// An app testing an unreleased goffmpeg-libs build replaces the module with a
+// local directory. Its build info then names the directory as the
+// replacement's path and "(devel)" as its version, and the libraries come
+// from that directory (#1167).
+func TestSharedLibDirs_LocalReplace(t *testing.T) {
+	root := t.TempDir()
+	libs := filepath.Join(root, "goffmpeg-libs", "fake_arm64")
+	for _, set := range []string{"shared", "shared-audio"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(libs, set), 0o755))
+	}
+	const libsModule = goffmpegLibsPrefix + "fake_arm64"
+	require.NoError(t, os.WriteFile(filepath.Join(libs, "go.mod"), []byte("module "+libsModule+"\n\ngo 1.25\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(libs, "libs.go"), []byte("package fake_arm64\n\nconst Name = \"fake\"\n"), 0o644))
+
+	app := filepath.Join(root, "app")
+	require.NoError(t, os.MkdirAll(app, 0o755))
+	gomod := "module example.com/app\n\ngo 1.25\n\nrequire " + libsModule + " v0.1.0\n\nreplace " + libsModule + " => " + libs + "\n"
+	require.NoError(t, os.WriteFile(filepath.Join(app, "go.mod"), []byte(gomod), 0o644))
+	main := "package main\n\nimport libs \"" + libsModule + "\"\n\nfunc main() { println(libs.Name) }\n"
+	require.NoError(t, os.WriteFile(filepath.Join(app, "main.go"), []byte(main), 0o644))
+
+	exe := filepath.Join(root, "app.bin")
+	cmd := exec.Command("go", "build", "-o", exe, ".")
+	cmd.Dir = app
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	dirs, err := SharedLibDirs(exe)
+	require.NoError(t, err)
+	assert.Equal(t, []string{filepath.Join(libs, "shared"), filepath.Join(libs, "shared-audio")}, dirs)
+}
+
+func TestModuleDir_LocalDirectory(t *testing.T) {
+	for _, version := range []string{"", "(devel)"} {
+		dir, err := ModuleDir("/some/checkout/android_arm64", version)
+		require.NoError(t, err, "version %q", version)
+		assert.Equal(t, "/some/checkout/android_arm64", dir, "version %q", version)
+	}
+}
