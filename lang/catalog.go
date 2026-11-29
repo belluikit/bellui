@@ -37,38 +37,51 @@ func checkCatalogName(name string) error {
 	return fmt.Errorf("lang: %s: a translation catalog is a .pxf file named [prefix.]locale.pxf", name)
 }
 
-// unmarshalCatalog is go-i18n's reader for PXF catalogs. It stores in v,
-// which go-i18n passes as a *any, the nested map of strings the JSON reader
-// gave go-i18n, so go-i18n reads the messages the same way.
-func unmarshalCatalog(data []byte, v any) error {
-	out, ok := v.(*any)
-	if !ok {
-		return fmt.Errorf("lang: catalog reader needs a *any, got %T", v)
-	}
+// ReadCatalog reads a PXF translation catalog, the contents of a
+// [prefix.]locale.pxf file, into the nested map go-i18n reads: each message ID
+// maps to its translation (a string), to its plural forms and other fields (a
+// map of strings), or, for a namespace, to a map of IDs. A catalog with no
+// messages map reads as an empty map. A key set twice, or anything but one
+// messages = { … } map, is an error.
+//
+// It is the reader the toolkit loads catalogs with, exported so a tool that
+// edits catalogs reads them exactly as an app will (#667).
+//
+// Since: 1.8
+func ReadCatalog(data []byte) (map[string]any, error) {
 	doc, err := pxf.Parse(data)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var messages *pxf.BlockVal
 	for _, e := range doc.Entries {
 		a, ok := e.(*pxf.Assignment)
 		if !ok || a.Key != "messages" {
-			return fmt.Errorf("lang: catalog: unexpected %s; a catalog holds one messages = { … } map", entryName(e))
+			return nil, fmt.Errorf("lang: catalog: unexpected %s; a catalog holds one messages = { … } map", entryName(e))
 		}
 		if messages != nil {
-			return errors.New("lang: catalog: messages is set twice")
+			return nil, errors.New("lang: catalog: messages is set twice")
 		}
 		block, ok := a.Value.(*pxf.BlockVal)
 		if !ok {
-			return errors.New("lang: catalog: messages must be a { … } map")
+			return nil, errors.New("lang: catalog: messages must be a { … } map")
 		}
 		messages = block
 	}
 	if messages == nil {
-		*out = map[string]any{}
-		return nil
+		return map[string]any{}, nil
 	}
-	m, err := catalogMap(messages.Entries, "messages")
+	return catalogMap(messages.Entries, "messages")
+}
+
+// unmarshalCatalog is go-i18n's reader for PXF catalogs: ReadCatalog, storing
+// the map in v, which go-i18n passes as a *any, as the JSON reader did.
+func unmarshalCatalog(data []byte, v any) error {
+	out, ok := v.(*any)
+	if !ok {
+		return fmt.Errorf("lang: catalog reader needs a *any, got %T", v)
+	}
+	m, err := ReadCatalog(data)
 	if err != nil {
 		return err
 	}
