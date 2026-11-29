@@ -250,6 +250,67 @@ func NewAudioPipelineURL(url string) (*Pipeline, error) {
 	return newOwnedPipeline(src)
 }
 
+// LayerInput is one layer of NewLayeredAudioPipeline: a file path or URL, or
+// a reader, and the volume it starts at.
+type LayerInput struct {
+	Name   string
+	URL    string
+	Reader io.Reader
+	Volume float64
+}
+
+// NewLayeredAudioPipeline plays layers as one: one source, decoding a file per
+// layer, kept to the same sample (source.LayeredSource), and one output that
+// adds them up as it plays, each at its own volume (audio.Output.SetLayers).
+// The first layer is the song, whose length is the pipeline's. Each layer is
+// audio only, as NewAudioPipeline's stream is.
+func NewLayeredAudioPipeline(layers []LayerInput) (*Pipeline, error) {
+	srcs := make([]*source.FFmpegSource, 0, len(layers))
+	closeAll := func() {
+		for _, s := range srcs {
+			s.Close()
+		}
+	}
+	names := make([]string, len(layers))
+	gains := make([]float64, len(layers))
+	for i, in := range layers {
+		var src *source.FFmpegSource
+		var err error
+		if in.Reader != nil {
+			src, err = openReader(in.Reader)
+		} else {
+			src, err = source.NewFFmpegSourceURL(in.URL)
+		}
+		if err != nil {
+			closeAll()
+			return nil, fmt.Errorf("mmedia: layer %q: %w", in.Name, err)
+		}
+		srcs = append(srcs, src)
+		names[i], gains[i] = in.Name, in.Volume
+	}
+	src, err := source.NewLayeredSource(srcs, names)
+	if err != nil {
+		closeAll()
+		return nil, err
+	}
+	p, err := newPipelineForSource(src)
+	if err != nil {
+		src.Close()
+		return nil, err
+	}
+	p.audioOutput.SetLayers(gains)
+	return p, nil
+}
+
+// layersOf is how many layers src plays, or 0 for a source that is not
+// layered.
+func layersOf(src source.Source) int {
+	if l, ok := src.(source.Layered); ok {
+		return l.Layers()
+	}
+	return 0
+}
+
 // openReader opens r, handing an *os.File's path to FFmpeg directly, which
 // avoids bouncing every byte through a Go callback.
 func openReader(r io.Reader) (*source.FFmpegSource, error) {
@@ -1007,6 +1068,12 @@ func (p *Pipeline) SwapSource(src source.Source) error {
 			ErrSwapMedia, describeMedia(p.hasVideo, p.hasAudio),
 			describeMedia(src.HasVideo(), src.HasAudio()))
 	}
+	// The output's ring holds as many layers as the source it was built for
+	// (audio.Output.SetLayers), and cannot change its shape under playback.
+	if layersOf(src) != layersOf(p.src) {
+		return fmt.Errorf("%w: this pipeline plays %d layers and the replacement %d",
+			ErrSwapMedia, max(1, layersOf(p.src)), max(1, layersOf(src)))
+	}
 	if err := p.convertAudio(src); err != nil {
 		return err
 	}
@@ -1298,6 +1365,22 @@ func (p *Pipeline) SetVolume(v float64) {
 	if p.audioOutput != nil {
 		p.audioOutput.SetVolume(v)
 	}
+}
+
+// SetLayerVolume sets layer i's volume (0.0 to 1.0) in a layered pipeline
+// (NewLayeredAudioPipeline); it does nothing in another.
+func (p *Pipeline) SetLayerVolume(i int, v float64) {
+	if p.audioOutput != nil {
+		p.audioOutput.SetLayerVolume(i, v)
+	}
+}
+
+// LayerVolume is layer i's volume in a layered pipeline, and 0 in another.
+func (p *Pipeline) LayerVolume(i int) float64 {
+	if p.audioOutput != nil {
+		return p.audioOutput.LayerVolume(i)
+	}
+	return 0
 }
 
 // Volume returns the current audio volume.

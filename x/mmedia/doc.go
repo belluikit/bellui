@@ -44,6 +44,9 @@
 // [NewAudioPlayback] plays audio with no user interface, so playback can
 // outlive the screen that started it; [NewAudioPlayerFor] shows one with
 // transport controls, and closing that widget leaves it playing.
+// [NewAudioPlaybackLayers] plays several files as one such playback, kept to
+// the same sample, each at its own volume: a song's instrumental and its vocal
+// track, say.
 //
 // [NewVideoPlayer] and [NewAudioPlayer] expose the single-medium widgets, and
 // [NewSubtitleOverlay] renders SRT or WebVTT tracks over a player;

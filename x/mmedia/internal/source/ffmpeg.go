@@ -493,6 +493,20 @@ func (s *FFmpegSource) release() {
 // so this is a no-op for one. The transport controls disable the seek bar for a
 // live source as well; this is the floor under that.
 func (s *FFmpegSource) Seek(pos time.Duration) {
+	s.seek(pos, true)
+}
+
+// SeekBefore moves to a point at or before pos, and the next Decode delivers
+// audio from there: the packets before pos are not dropped, as Seek drops
+// them. It is for a caller that trims to the exact sample itself, from each
+// frame's timestamp (LayeredSource): Seek stops at the first packet at or
+// past pos, so where its audio starts depends on the encoding.
+func (s *FFmpegSource) SeekBefore(pos time.Duration) {
+	s.seek(pos, false)
+}
+
+// seek is Seek, or with discard false SeekBefore.
+func (s *FFmpegSource) seek(pos time.Duration, discard bool) {
 	if s.live {
 		return
 	}
@@ -527,6 +541,9 @@ func (s *FFmpegSource) Seek(pos time.Duration) {
 	// is only the stale frames this avoids.
 	if s.hasAudio && s.wantRate != 0 {
 		_ = s.dec.SetAudioSampleRate(s.wantRate)
+	}
+	if !discard {
+		return
 	}
 
 	// av_seek_frame lands on the keyframe at or before the target (which
@@ -610,6 +627,14 @@ func (s *FFmpegSource) preferFastSeek() bool {
 	}
 	return !again
 }
+
+// DisableFastSeek keeps an http(s) MP3 from being reopened with FFmpeg's fast
+// seek (preferFastSeek). Fast seek finds a CBR file's frame from its byte
+// position, quickly, but stamps it with the time it estimated rather than the
+// frame's: measured on a 64 kbit/s CBR MP3, a seek to 3.5 s or later came out
+// a whole frame (1152 samples) off. A source that places audio by its
+// timestamps, as LayeredSource does, needs them exact.
+func (s *FFmpegSource) DisableFastSeek() { s.fastOpen = nil }
 
 // seekError says why a seek failed. A stream that cannot seek there fails with
 // ENOSYS, which FFmpeg returns for a server that ignores Range, and that is

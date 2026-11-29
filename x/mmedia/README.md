@@ -15,6 +15,7 @@ go get github.com/belluikit/bellui/x/mmedia
 | `VideoPlayer` | `NewVideoPlayer` / `NewVideoPlayerURL` | video only |
 | `AudioPlayer` | `NewAudioPlayer` / `NewAudioPlayerURL` | audio only, with transport controls |
 | `AudioPlayback` | `NewAudioPlayback` / `NewAudioPlaybackURL` | audio with no UI; show it with `NewAudioPlayerFor`, so playback outlives a screen |
+| `AudioPlayback` | `NewAudioPlaybackLayers` | several files played as one song, kept to the same sample, a volume each (karaoke stems) |
 | `SubtitleOverlay` | `NewSubtitleOverlay` | SRT / WebVTT rendered over a player |
 | `TransportControls` | `NewTransportControls` | play/pause, seek, mute, volume, time display |
 
@@ -43,6 +44,25 @@ if err != nil {
 }
 pb.Play()
 w.SetContent(mmedia.NewAudioPlayerFor(pb)) // on each screen that shows it
+```
+
+A song in layers, such as an instrumental with its vocal track under it, is
+one `AudioPlayback` over several files
+([#1544](https://github.com/belluikit/bellui/issues/1544)). The first layer is
+the song and sets the length. One seek, pause, position, level and end cover
+every layer, and a seek lands each on the same sample whatever its encoding.
+A layer's volume can change as it plays, and takes effect about 0.2 s later:
+
+```go
+pb, err := mmedia.NewAudioPlaybackLayers([]mmedia.Layer{
+	{Name: "song", URL: instrumentalURL, Volume: 1},
+	{Name: "vocals", Reader: bytes.NewReader(vocals), Volume: 0.3},
+})
+if err != nil {
+	return err
+}
+pb.Play()
+pb.SetLayerVolume("vocals", 0.8) // as the listener moves a slider
 ```
 
 A stream with audio fails its constructor when the audio device will not open
