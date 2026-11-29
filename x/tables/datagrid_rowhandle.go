@@ -184,7 +184,7 @@ func (h *rowHandle) Dragged(e *event.DragEvent) {
 	g.moveLift(g.lift.dragTop + e.Position.Y)
 }
 
-// DragEnd drops the row where the line shows.
+// DragEnd drops the row where the gap shows (#1593).
 func (h *rowHandle) DragEnd() {
 	g := h.grid
 	g.dropLift()

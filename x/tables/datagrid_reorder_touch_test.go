@@ -105,7 +105,10 @@ func TestDataGrid_TouchHandleMovesTheRow(t *testing.T) {
 	require.True(t, hg.g.lift.active, "the grip lifted the row")
 	assert.False(t, hg.g.focused, "a touch lift does not focus the grid, which would raise the keyboard")
 	hg.release(1, to)
-	assert.Equal(t, [][2]int{{1, 3}}, hg.moved, "row 1 went before row 4")
+	// The finger is over row 4's upper half, and the copy, held by its
+	// middle, has its bottom edge past row 4's middle: the row goes after
+	// row 4 (#1593).
+	assert.Equal(t, [][2]int{{1, 4}}, hg.moved, "row 1 went after row 4")
 	assert.Zero(t, hg.g.scrollContent.Offset().Y, "the body did not scroll")
 	assert.False(t, hg.g.lift.active)
 }
@@ -130,12 +133,19 @@ func TestDataGrid_TouchHandleOnlyFromTheGrip(t *testing.T) {
 	assert.True(t, disabled, "a sorted grid draws its grips disabled")
 }
 
-// gripDrag is a mouse drag on grip h that has reached point p in the grid, as
-// the desktop driver gives it: Position from where the grip was when the drag
-// began, which here is where it is.
-func gripDrag(g *DataGrid, h *rowHandle, p geo.Position) *event.DragEvent {
+// gripAt is where grip h is in the grid now. Take it before a drag starts:
+// a drag's events count from there.
+func gripAt(g *DataGrid, h *rowHandle) geo.Position {
 	d := bellui.CurrentApp().Driver()
-	grip := d.AbsolutePositionForObject(h).Subtract(d.AbsolutePositionForObject(g))
+	return d.AbsolutePositionForObject(h).Subtract(d.AbsolutePositionForObject(g))
+}
+
+// gripDrag is a mouse drag on a grip that was at grip in the grid when the
+// drag began, and has reached point p, as the desktop driver gives it:
+// Position from where the grip was then, whatever has moved it since (the
+// body scrolling, or the bands drawing the row's gap, #1593).
+func gripDrag(g *DataGrid, grip, p geo.Position) *event.DragEvent {
+	d := bellui.CurrentApp().Driver()
 	return &event.DragEvent{
 		PointEvent: event.PointEvent{Position: p.Subtract(grip), AbsolutePosition: d.AbsolutePositionForObject(g).Add(p)},
 		Dragged:    geo.NewDelta(0, 10),
@@ -163,8 +173,9 @@ func TestDataGrid_MouseWithAHandle(t *testing.T) {
 	g.MouseUp(pressAt(hg.at(1, 100, 0.5), 0))
 
 	h := hg.handleIn(t, 1)
-	for _, y := range []float32{0.6, 0.8} {
-		h.Dragged(gripDrag(g, h, hg.at(3, 20, y)))
+	grip := gripAt(g, h)
+	for _, p := range []geo.Position{hg.at(1, 20, 0.5).AddXY(0, 10), hg.at(3, 20, 0.6), hg.at(3, 20, 0.8)} {
+		h.Dragged(gripDrag(g, grip, p))
 	}
 	h.DragEnd()
 	assert.Equal(t, [][2]int{{1, 3}}, hg.moved, "row 1 went after row 3")
@@ -186,7 +197,7 @@ func TestDataGrid_TouchHoldThenDragMovesTheRow(t *testing.T) {
 	hg.later[0]()
 	require.True(t, hg.g.lift.active, "the drag kept its row")
 	hg.release(3, to)
-	assert.Equal(t, [][2]int{{1, 4}}, hg.moved, "row 1 went before row 5")
+	assert.Equal(t, [][2]int{{1, 5}}, hg.moved, "the copy's bottom edge passed row 5's middle: after row 5 (#1593)")
 	assert.Zero(t, hg.menus, "a hold that dragged opens no menu")
 	assert.Zero(t, hg.g.scrollContent.Offset().Y)
 }
@@ -249,7 +260,7 @@ func TestDataGrid_NothingLiftsWhileSorted(t *testing.T) {
 	hg = newHandleGrid(t, true)
 	hg.g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 	h := hg.handleIn(t, 1)
-	h.Dragged(gripDrag(hg.g, h, hg.at(3, 20, 0.8)))
+	h.Dragged(gripDrag(hg.g, gripAt(hg.g, h), hg.at(3, 20, 0.8)))
 	assert.False(t, hg.g.lift.active, "a mouse drag on a sorted grid's grip lifted a row")
 	h.DragEnd()
 	assert.Empty(t, hg.moved)
@@ -269,7 +280,7 @@ func TestDataGrid_TouchHoldCancelledPutsTheRowBack(t *testing.T) {
 	hg.later[0]()
 	assert.False(t, hg.g.hold.active, "the cancelled hold kept the row")
 	assert.False(t, hg.g.rowLiftLayer.Visible())
-	assert.False(t, hg.g.holdTint.Visible(), "nor its tint")
+	assert.False(t, hg.g.rowTint.Visible(), "nor its tint")
 	assert.Empty(t, hg.moved)
 	assert.Zero(t, hg.menus, "a cancelled touch opens no menu")
 }
@@ -435,9 +446,11 @@ func TestDataGrid_EscapeOnAGripDragStaysCancelled(t *testing.T) {
 	hg := newHandleGrid(t, true)
 	g := hg.g
 	h := hg.handleIn(t, 1)
-	drag := func(row int, frac float32) { h.Dragged(gripDrag(g, h, hg.at(row, 20, frac))) }
+	grip := gripAt(g, h)
+	drag := func(row int, frac float32) { h.Dragged(gripDrag(g, grip, hg.at(row, 20, frac))) }
 	press := hg.at(1, 20, 0.5)
 	g.MouseDown(pressAt(press, 0))
+	drag(1, 0.5+10/hg.rowH()) // the first move, from the grip
 	drag(2, 0.5)
 	drag(3, 0.5)
 	require.True(t, g.lift.active)
@@ -452,6 +465,7 @@ func TestDataGrid_EscapeOnAGripDragStaysCancelled(t *testing.T) {
 
 	// The next drag lifts and moves as usual.
 	g.MouseDown(pressAt(press, 0))
+	drag(1, 0.5+10/hg.rowH())
 	drag(2, 0.5)
 	drag(3, 0.8)
 	require.True(t, g.lift.active, "the drag after a cancelled one lifts")
@@ -528,4 +542,10 @@ func TestDataGrid_GripHasNoTooltip(t *testing.T) {
 	g.ResolveColumns()
 	layOut(t, g)
 	assert.NotEmpty(t, g.truncatedCellTooltip(2, 1), "a cut-short text cell keeps its tooltip")
+}
+
+// rowH is a display row's height in hg's grid.
+func (hg *handleGrid) rowH() float32 {
+	_, h := hg.g.viewport.RowY(0)
+	return h
 }

@@ -51,6 +51,7 @@ func (g *DataGrid) isRowMaster(sourceRow int) bool {
 // ToggleDetail toggles the detail expansion for the given DISPLAY row. The row is
 // resolved to its source identity so the expansion survives re-sort/filter.
 func (g *DataGrid) ToggleDetail(displayRow int) {
+	displayRow = g.shownRow(displayRow) // as drawn while a row is lifted (#1593)
 	g.toggleDetailSource(g.sourceRow(displayRow))
 }
 

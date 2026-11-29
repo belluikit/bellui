@@ -378,6 +378,10 @@ func (r *CellsRenderer) refreshCells() {
 		bgIdx++
 
 		rowBg.FillColor = rowBgColor(grid, row, tc)
+		gap := rowIsGap(grid, row)
+		if gap {
+			rowBg.FillColor = tc.Background // an empty slot, never selected (#1593)
+		}
 		rowBgW := totalW
 		if grid.IsGroupRow(row) {
 			// The GroupRowOverlay leaves the scroll bar strip uncovered, so the
@@ -416,8 +420,9 @@ func (r *CellsRenderer) refreshCells() {
 
 		// Group header row: no cells. Its visuals and accessible RoleTableRow
 		// node are drawn once at the DataGrid level by the GroupRowOverlay,
-		// spanning the full row across every band (#110, #111).
-		if grid.IsGroupRow(row) {
+		// spanning the full row across every band (#110, #111). A moved row's
+		// gap has none either: it is empty until the row lands (#1593).
+		if grid.IsGroupRow(row) || gap {
 			continue
 		}
 

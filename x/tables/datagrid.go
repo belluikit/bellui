@@ -162,7 +162,10 @@ type DataGrid struct {
 	liftGen           int                       // counts lifts, so a late callback knows its own
 	hold              rowHold                   // a row a hold took (#1590)
 	holdGen           int                       // counts holds, so a late callback knows its own
-	holdTint          *canvas.Rectangle         // the held row's tint (#1590)
+	rowTint           *canvas.Rectangle         // a held or just-landed row's tint (#1590, #1593)
+	landed            int                       // the display row a move just landed on, -1 for none (#1593)
+	landedGen         int                       // counts landings, so a late callback knows its own
+	liftRaw           int                       // > 0 while the lifted copy reads its row as is (rawRowAccess)
 	reorderHint       *widget.Toast             // the grey grips' hint on screen (#1512)
 	reorderHintAt     time.Time                 // when the hint appeared
 	liftCancelled     bool                      // the gesture's lift was cancelled (Escape): its moves lift nothing
@@ -323,7 +326,8 @@ func (g *DataGrid) init() {
 	g.rowLiftLayer = newRowLiftLayer(g)
 	g.dropLine = canvas.NewRectangle(color.Transparent)
 	g.dropLine.Hide()
-	g.holdTint = newHoldTint()
+	g.rowTint = newRowTint()
+	g.landed = -1
 	g.scrollContent = render.NewScrollContainer(g.cellsWidget)
 	g.scrollContent.SetOnScrolled(g.onScrolled)
 
@@ -660,6 +664,7 @@ func (g *DataGrid) CreateCell(col int) core.CanvasObject {
 
 // UpdateCell updates a cell for a main-column index (used by CellsRenderer).
 func (g *DataGrid) UpdateCell(row, col int, obj core.CanvasObject) {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	rc := g.mainCol(col)
 	if rc == nil {
 		return
@@ -713,6 +718,7 @@ func (g *DataGrid) ColumnWidths() []float32 {
 }
 
 func (g *DataGrid) IsSelected(row, col int) bool {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.isCellSelected(row, col)
 }
 
@@ -723,6 +729,7 @@ func (g *DataGrid) IsSelected(row, col int) bool {
 // with AccessibleActiveDescendant (both gate on g.focused and a live cursor). A
 // cleared cursor ({-1,-1}) or an unfocused grid matches nothing.
 func (g *DataGrid) IsFocused(row, col int) bool {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.focused && row >= 0 && col >= 0 &&
 		g.currentFocus.Row == row && g.currentFocus.Col == col
 }
@@ -732,6 +739,7 @@ func (g *DataGrid) IsFocused(row, col int) bool {
 // action (render.cellHost); a negative column — the checkbox host's sentinel —
 // selects the row via its first column.
 func (g *DataGrid) SelectCell(row, col int) {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	if col < 0 {
 		col = 0
 	}
@@ -753,6 +761,7 @@ func (g *DataGrid) ScrollToRow(displayRow int) {
 }
 
 func (g *DataGrid) IsHovered(row, col int) bool {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.isCellHovered(row, col)
 }
 
@@ -814,6 +823,7 @@ func (g *DataGrid) selectionColumnWidth() float32 {
 // it if it was the selected one. In a cell mode the box stands for the row's
 // first cell, and a click selects that cell as a press on it does.
 func (g *DataGrid) ToggleRowSelected(row int) {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	src := g.sourceRow(row)
 	if g.disabled || src < 0 {
 		g.Refresh() // the box toggled itself: show the row's state again
@@ -897,6 +907,7 @@ func (g *DataGrid) DetailToggleWidth() float32 {
 
 // IsMasterRow reports whether the given display row is an expandable master row.
 func (g *DataGrid) IsMasterRow(row int) bool {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	if !g.masterDetailActive() || g.IsGroupRow(row) {
 		return false
 	}
@@ -907,6 +918,7 @@ func (g *DataGrid) IsMasterRow(row int) bool {
 // given display row's cells (0 when the row is not an expanded master row). The
 // row's data cells occupy vp.RowY height minus this band.
 func (g *DataGrid) DetailBandHeight(row int) float32 {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	if !g.masterDetailActive() {
 		return 0
 	}
@@ -920,6 +932,7 @@ func (g *DataGrid) DetailBandHeight(row int) float32 {
 // row's band, or nil when the row is not expanded. Content is created lazily and
 // cached by source row so it keeps its state across scroll/refresh.
 func (g *DataGrid) DetailContent(row int) core.CanvasObject {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	if g.DetailBandHeight(row) <= 0 {
 		return nil
 	}
@@ -939,6 +952,7 @@ func (g *DataGrid) DetailContent(row int) core.CanvasObject {
 }
 
 func (g *DataGrid) ColSpanAt(row, col int) int {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.colSpanAt(row, col)
 }
 
@@ -970,6 +984,7 @@ func (g *DataGrid) PinnedCreateCell(displayCol int) core.CanvasObject {
 }
 
 func (g *DataGrid) PinnedUpdateCell(row, displayCol int, obj core.CanvasObject) {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	rc := g.visibleCol(displayCol)
 	if rc == nil {
 		return
@@ -1474,6 +1489,7 @@ func (g *DataGrid) AccessibleGridDimensions() (rows, cols int) {
 // AccessibleCellPosition and AccessibleGridDimensions. Returns "" for an
 // out-of-range cell.
 func (g *DataGrid) AccessibleCellText(row, col int) string {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	rc := g.visibleCol(col)
 	if rc == nil {
 		return ""
@@ -1516,6 +1532,7 @@ type cellA11yID struct {
 // display row and absolute column, or nil for a synthetic row (group header)
 // that has no source identity. See core.AccessibleIdentified.
 func (g *DataGrid) AccessibleCellIdentity(row, col int) any {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	src := g.sourceRow(row)
 	if src < 0 {
 		return nil
@@ -2238,7 +2255,7 @@ func (g *DataGrid) DragEnd() {
 		g.reorderFromCol = -1
 	}
 
-	// Finalize row drag reorder: the row goes where the line showed.
+	// Finalize row drag reorder: the row goes where the gap showed.
 	if g.dragRow >= 0 {
 		g.dropLift()
 		g.dragRow = -1
@@ -2412,6 +2429,7 @@ func (g *DataGrid) HoverOut() {
 // used to open a plain PopUp itself, which took both while it showed. A
 // disabled grid offers none.
 func (g *DataGrid) CellToolTipText(row, col int) string {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	if g.disabled {
 		return ""
 	}

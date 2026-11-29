@@ -567,6 +567,7 @@ const (
 // AccessibleRowActions returns display row row's swipe actions as actions a
 // screen reader offers on each of its cells (render.RowActioner).
 func (g *DataGrid) AccessibleRowActions(row int) []core.AccessibleAction {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	src := g.sourceRow(row)
 	if src < 0 || g.disabled {
 		return nil
@@ -589,6 +590,7 @@ func (g *DataGrid) AccessibleRowActions(row int) []core.AccessibleAction {
 // PerformAccessibleRowAction runs the swipe action of display row row that
 // name, from AccessibleRowActions, names.
 func (g *DataGrid) PerformAccessibleRowAction(row int, name string) {
+	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	src := g.sourceRow(row)
 	if src < 0 || g.disabled {
 		return
