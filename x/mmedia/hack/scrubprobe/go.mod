@@ -17,18 +17,18 @@ require (
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.10.1 // indirect
 	github.com/belluikit/glfw-js v1.0.4 // indirect
-	github.com/belluikit/goffmpeg v0.13.1 // indirect
-	github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/android_arm v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/android_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/darwin_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/darwin_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/ios_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/iossimulator_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/linux_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/linux_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/windows_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.10.0 // indirect
+	github.com/belluikit/goffmpeg v0.13.2 // indirect
+	github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/android_arm v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/android_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/darwin_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/darwin_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/ios_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/iossimulator_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/linux_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/linux_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/windows_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.10.1 // indirect
 	github.com/belluikit/oto/v3 v3.6.0-bellui.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.3.6 // indirect

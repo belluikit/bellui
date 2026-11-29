@@ -26,10 +26,6 @@ import (
 // end: placed this way, the audio matches the stream's decode from the start
 // at lag 0, or 1 sample where the 44.1-to-48 kHz ratio rounds the other way.
 //
-// One case is placed right but not decoded the same: a seek to the very start
-// of an audio-only M4A lands past its priming packet, so the first 23 ms fade
-// in (belluikit/goffmpeg#108, pinned in TestASeekLandsOnTheTargetsSample).
-//
 // Each stream's time starts at its own first decoded sample. FFmpeg removes an
 // MP3's encoder delay and an AAC's priming only when the file says how long
 // they are (a LAME header, an MP4 edit list), so a file that does not say
