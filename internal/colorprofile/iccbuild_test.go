@@ -79,10 +79,7 @@ func (p testProfile) icc() []byte {
 	}
 	m = mul(bradford(xyToXYZ(p.white), d50), m)
 	col := func(c int) [3]float64 { return [3]float64{m[0][c], m[1][c], m[2][c]} }
-	tags := []struct {
-		sig  string
-		body []byte
-	}{
+	return buildICC("RGB ", []iccTag{
 		{"wtpt", xyzTag(d50)},
 		{"rXYZ", xyzTag(col(0))},
 		{"gXYZ", xyzTag(col(1))},
@@ -90,11 +87,47 @@ func (p testProfile) icc() []byte {
 		{"rTRC", p.trc},
 		{"gTRC", p.trc},
 		{"bTRC", p.trc},
+	})
+}
+
+// grayICC encodes a version 4 greyscale display profile with tone curve trc.
+// ColorSync ignores a greyscale profile without a description and copyright,
+// so it carries both.
+func grayICC(trc []byte) []byte {
+	return buildICC("GRAY", []iccTag{
+		{"desc", mlucTag("Bellui test grey")},
+		{"cprt", mlucTag("No copyright")},
+		{"wtpt", xyzTag(d50)},
+		{"kTRC", trc},
+	})
+}
+
+// mlucTag is a multiLocalizedUnicodeType holding s in US English.
+func mlucTag(s string) []byte {
+	t := []byte("mluc\x00\x00\x00\x00")
+	t = binary.BigEndian.AppendUint32(t, 1)  // one record
+	t = binary.BigEndian.AppendUint32(t, 12) // of 12 bytes
+	t = append(t, "enUS"...)
+	t = binary.BigEndian.AppendUint32(t, uint32(2*len(s)))
+	t = binary.BigEndian.AppendUint32(t, 28) // the string follows the record
+	for _, r := range s {
+		t = binary.BigEndian.AppendUint16(t, uint16(r))
 	}
+	return t
+}
+
+type iccTag struct {
+	sig  string
+	body []byte
+}
+
+// buildICC encodes a version 4 display profile of colour space space with an
+// XYZ connection space.
+func buildICC(space string, tags []iccTag) []byte {
 	header := make([]byte, 128)
 	copy(header[8:], []byte{4, 0x30, 0, 0})
 	copy(header[12:], "mntr")
-	copy(header[16:], "RGB ")
+	copy(header[16:], space)
 	copy(header[20:], "XYZ ")
 	copy(header[36:], "acsp")
 	copy(header[68:], s15(d50[0]))
@@ -173,4 +206,73 @@ func withJPEGProfile(img image.Image, profile []byte, segMax int) []byte {
 	}
 	b := buf.Bytes()
 	return append(append(append([]byte(nil), b[:2]...), segs...), b[2:]...)
+}
+
+// exifSegment is a JPEG APP1 Exif segment whose Exif IFD holds ColorSpace cs
+// and, unless index is empty, an interoperability IFD with that
+// InteroperabilityIndex. macOS ImageIO reads the ColorSpace these segments
+// carry as written (65535, 2 and 1 checked, 2026-11-28).
+func exifSegment(bo binary.AppendByteOrder, cs uint16, index string) []byte {
+	t := []byte("MM\x00\x2a")
+	if bo == binary.AppendByteOrder(binary.LittleEndian) {
+		t = []byte("II\x2a\x00")
+	}
+	entry := func(t []byte, tag, typ uint16, count uint32, value []byte) []byte {
+		t = bo.AppendUint16(t, tag)
+		t = bo.AppendUint16(t, typ)
+		t = bo.AppendUint32(t, count)
+		return append(t, append(value, make([]byte, 4-len(value))...)...)
+	}
+	const ifd0 = 8
+	exifIFD := ifd0 + 2 + 12 + 4
+	n := 1
+	if index != "" {
+		n = 2
+	}
+	interop := exifIFD + 2 + 12*n + 4
+	t = bo.AppendUint32(t, ifd0)
+	t = bo.AppendUint16(t, 1)
+	t = entry(t, 0x8769, 4, 1, bo.AppendUint32(nil, uint32(exifIFD)))
+	t = bo.AppendUint32(t, 0)
+	t = bo.AppendUint16(t, uint16(n))
+	t = entry(t, 0xa001, 3, 1, bo.AppendUint16(nil, cs))
+	if index != "" {
+		t = entry(t, 0xa005, 4, 1, bo.AppendUint32(nil, uint32(interop)))
+	}
+	t = bo.AppendUint32(t, 0)
+	if index != "" {
+		t = bo.AppendUint16(t, 1)
+		t = entry(t, 0x0001, 2, 4, append([]byte(index), 0))
+		t = bo.AppendUint32(t, 0)
+	}
+	return app1(append([]byte("Exif\x00\x00"), t...))
+}
+
+// app1 is a JPEG APP1 segment holding body.
+func app1(body []byte) []byte {
+	seg := []byte{0xff, 0xe1}
+	seg = binary.BigEndian.AppendUint16(seg, uint16(len(body)+2))
+	return append(seg, body...)
+}
+
+// withJPEGSegments encodes img as a JPEG with segs inserted after SOI.
+func withJPEGSegments(img image.Image, segs ...[]byte) []byte {
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 100}); err != nil {
+		panic(err)
+	}
+	b := buf.Bytes()
+	out := append([]byte(nil), b[:2]...)
+	for _, s := range segs {
+		out = append(out, s...)
+	}
+	return append(out, b[2:]...)
+}
+
+// profileSegment is profile in a single APP2 ICC_PROFILE segment.
+func profileSegment(profile []byte) []byte {
+	body := append([]byte("ICC_PROFILE\x00\x01\x01"), profile...)
+	seg := []byte{0xff, 0xe2}
+	seg = binary.BigEndian.AppendUint16(seg, uint16(len(body)+2))
+	return append(seg, body...)
 }

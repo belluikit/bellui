@@ -62,10 +62,26 @@ func (c *converter) out(v float32) uint8 {
 }
 
 // ToSRGB returns img converted from profile p to sRGB. A palette image keeps
-// its pixels and gets a converted palette; anything else becomes an
+// its pixels and gets a converted palette, and an *image.Gray with a
+// greyscale profile stays an *image.Gray; anything else becomes an
 // *image.NRGBA, at 8 bits per channel, the precision Bellui draws at.
 func ToSRGB(img image.Image, p *Profile) image.Image {
 	c := newConverter(p)
+	if g, ok := img.(*image.Gray); ok && p.gray {
+		var lut [256]uint8
+		for v := range lut {
+			lut[v], _, _ = c.rgb(uint8(v), uint8(v), uint8(v))
+		}
+		out := image.NewGray(g.Bounds())
+		for y := 0; y < g.Rect.Dy(); y++ {
+			src := g.Pix[y*g.Stride : y*g.Stride+g.Rect.Dx()]
+			dst := out.Pix[y*out.Stride:]
+			for x, v := range src {
+				dst[x] = lut[v]
+			}
+		}
+		return out
+	}
 	if pal, ok := img.(*image.Paletted); ok {
 		out := *pal
 		out.Palette = make(color.Palette, len(pal.Palette))
