@@ -30,6 +30,11 @@ func newCanvasPainter(c core.Canvas, w *window) gpu.Painter {
 // otherwise show the GL surface unmatched (macOS, #373).
 func tagSRGBSurface(w *window) { tagSRGBWindow(w) }
 
+// releaseCanvasPainter has nothing to release: the GL context, and every GL
+// object the painter made in it, goes with the glfw window that owns it. The
+// WebGPU backends release their device here (#1621).
+func releaseCanvasPainter(*window) {}
+
 // presentWindow swaps the GL double buffer to present the frame.
 func presentWindow(w *window) {
 	w.viewport.SwapBuffers()

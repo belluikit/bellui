@@ -206,19 +206,20 @@ jobs:
 
       # Real-window surface configure → present → Canvas().Capture() coverage on
       # the default WebGPU backend (Metal on macOS, Vulkan/lavapipe on Linux).
+      # With it, that closing a window releases its GPU device (#1621).
       # Every other WebGPU GPU test is offscreen readback and never creates a
       # surface or presents; this is the only standing net for that path (pre-rebrand tracker #329).
       # No ci/gl/no_glfw tags so it builds WebGPU on a real window; the test
       # self-skips if no window/adapter is available. ./.github/scripts/xvfb-run-safe
       # supplies the Linux display.
       - name: WebGPU windowed present + Capture (#329)
-        run: ${{ matrix.runner }} go test -v -run TestWindowedSurfaceCapture -count=1 -timeout 120s ./internal/driver/glfw/
+        run: ${{ matrix.runner }} go test -v -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
       # The same with partial repaint off (#496). It is on by default on
       # desktop, so this keeps the full-repaint paint path, which mobile and the
       # web use, covered too.
       - name: WebGPU windowed present + Capture, nopartialrepaint (#496)
-        run: ${{ matrix.runner }} go test -v -tags nopartialrepaint -run TestWindowedSurfaceCapture -count=1 -timeout 120s ./internal/driver/glfw/
+        run: ${{ matrix.runner }} go test -v -tags nopartialrepaint -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
 
   windows_tests:
@@ -293,7 +294,7 @@ jobs:
           CGO_LDFLAGS: ""
           CGO_CFLAGS: ""
           BELLUI_REQUIRE_WEBGPU: "1"
-        run: go test -v -run TestWindowedSurfaceCapture -count=1 -timeout 120s ./internal/driver/glfw/
+        run: go test -v -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
 
   # Windows on ARM64, the second mingw flavor. The x64 job builds the UIA cgo
@@ -395,4 +396,4 @@ jobs:
           CGO_LDFLAGS: ""
           CGO_CFLAGS: ""
           BELLUI_REQUIRE_WEBGPU: "1"
-        run: go test -v -run TestWindowedSurfaceCapture -count=1 -timeout 120s ./internal/driver/glfw/
+        run: go test -v -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/

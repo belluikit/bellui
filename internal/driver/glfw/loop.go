@@ -267,6 +267,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	w.visible = false
 	w.releaseModal() // re-enable a natively-blocked parent before teardown (pre-rebrand tracker #498)
 	w.cleanupAccessibilityForWindow()
+	releaseCanvasPainter(w) // before the native window its surface presents to (#1621)
 	w.viewport.Destroy()
 	w.destroy(d)
 
