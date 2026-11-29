@@ -28,10 +28,11 @@ import (
 //
 // A hold goes through LongPressed: the touch handler fires it while the finger
 // is still down, and then gives the drag that follows to the topmost Draggable
-// under the finger without asking ClaimsDrag. The lifted row's cover
-// (liftCover) is that Draggable. A hold released without a drag ends in
-// TappedSecondary, as before, which puts the row back and opens the context
-// menu: the iOS rule.
+// under the finger without asking ClaimsDrag. The held row's cover
+// (liftCover) is that Draggable, and its first move decides what the hold
+// does (datagrid_rowhold.go, #1590): up or down lifts the row and moves it. A
+// hold released without a drag ends in TappedSecondary, as before, which
+// opens the context menu: the iOS rule.
 
 // hasRowDragHandle reports whether a visible column is the rows' drag handle.
 func (g *DataGrid) hasRowDragHandle() bool {
@@ -205,8 +206,8 @@ func (g *DataGrid) pointIn(o core.CanvasObject, p geo.Position) geo.Position {
 	return bellui.PositionForAbsolutePoint(g, bellui.AbsolutePositionForPoint(o, p))
 }
 
-// LongPressed lifts the row under a held finger (#1512), so the drag that
-// follows moves it.
+// LongPressed takes the row under a held finger and tints it (#1590): the
+// drag that follows decides what the hold does (datagrid_rowhold.go).
 //
 // The desktop fires a long-press for a mouse held still too, and then sends
 // no tap for its release. A held click is a click: the grid answers it with
@@ -223,32 +224,26 @@ func (g *DataGrid) LongPressed(e *event.PointEvent) {
 		g.Tapped(e)
 		return
 	}
-	if g.holdHasResult(e.Position) {
-		// The finger also armed the tooltip of a cut-off cell, which shows
-		// after the toolkit's delay, later than this. A hold that does
-		// something answers with that alone, as Android's long-press does
-		// (#1550): the bubble covered the lifted row.
-		core.NotifyToolTip(nil, nil)
+	if !g.holdHasResult(e.Position) {
+		return // nothing for it to do: the cut-off cell's tooltip shows (#1550)
 	}
-	if !g.rowsReorderable() {
-		return
-	}
+	// The finger also armed the tooltip of a cut-off cell, which shows after
+	// the toolkit's delay, later than this. A hold that does something answers
+	// with that alone, as Android's long-press does (#1550): the bubble
+	// covered the lifted row.
+	core.NotifyToolTip(nil, nil)
 	id := g.cellAtPosition(e.Position)
 	if id.Row < 0 {
 		return
 	}
-	g.closeSwipe(true)
-	g.dragRow = id.Row
-	g.liftRow(e.Position.Y)
-	g.lift.held = true
-	g.rowLiftLayer.holdCover.Show()
-	g.rowLiftLayer.Refresh()
+	g.closeSwipe(false)
+	g.takeHold(id.Row, e.Position.Y)
 }
 
 // holdHasResult reports whether a touch held at pos, in the grid's
-// coordinates, on a body cell, does something: it lifts the row there, or its
-// release opens a menu (TappedSecondary: the consumer's OnCellSecondaryTapped,
-// or the row's swipe actions). A hold that does none of these is left the
+// coordinates, on a body cell, does something: the drag after it can lift the
+// row there or swipe it, or its release opens a menu (TappedSecondary: the
+// consumer's OnCellSecondaryTapped, or the row's swipe actions). A hold that does none of these is left the
 // tooltip of the cell under it, which is then the only way to read a cut-off
 // cell on touch (#1550).
 func (g *DataGrid) holdHasResult(pos geo.Position) bool {
@@ -262,16 +257,6 @@ func (g *DataGrid) holdHasResult(pos geo.Position) bool {
 	return len(g.RowSwipeMenuItems(g.sourceRow(id.Row))) > 0
 }
 
-// putHeldRowBack ends a lift that a hold started and no drag moved: its
-// touch ended or was cancelled without one, a new touch landed, or the body
-// scrolled under it. Before, the line and the lifted copy stayed on screen
-// after a cancelled touch (#1512, seen on an iPad).
-func (g *DataGrid) putHeldRowBack() {
-	if g.lift.active && g.lift.held {
-		g.cancelLift()
-	}
-}
-
 // holdCancelWait is how long a cancelled hold's touch waits for the drag
 // that may have caused the cancel before the row goes back, and
 // afterHoldCancel runs f on the main goroutine after it; tests replace it.
@@ -281,40 +266,43 @@ var afterHoldCancel = func(f func()) {
 	time.AfterFunc(holdCancelWait, func() { bellui.Do(f) })
 }
 
-// TouchDown starts a new touch: a hold-lifted row from an earlier one goes
-// back.
+// TouchDown starts a new touch: a row an earlier hold took and no drag
+// decided is let go.
 func (g *DataGrid) TouchDown(*mobile.TouchEvent) {
-	g.putHeldRowBack()
+	g.releaseUndecidedHold()
 	g.liftCancelled = false
 }
 
-// TouchUp ends the touch: a row its hold lifted and no drag moved goes back.
+// TouchUp ends the touch: a row its hold took and no drag decided is let go.
 // The context menu still opens, through TappedSecondary.
 func (g *DataGrid) TouchUp(*mobile.TouchEvent) {
-	g.putHeldRowBack()
+	g.releaseUndecidedHold()
 }
 
 // TouchCancel ends the touch without a release. Either the system took it,
-// and the row goes back, or a drag is latching the lifted row's cover: the
+// and the held row is let go, or a drag is latching the held row's cover: the
 // touch handler cancels the touch on the grid at the drag's first move, just
-// before it picks the cover. The row waits briefly for that drag, which
-// clears the wait (liftCover.Dragged), before it goes back.
+// before it picks the cover. The hold waits briefly for that drag, which
+// decides it (liftCover.Dragged), before it is let go. Before, the line and
+// the lifted copy stayed on screen after a cancelled touch (#1512, seen on an
+// iPad).
 func (g *DataGrid) TouchCancel(*mobile.TouchEvent) {
-	if !g.lift.active || !g.lift.held {
+	if !g.hold.active || g.hold.mode != holdUndecided {
 		return
 	}
-	g.lift.cancelPending = true
-	gen := g.liftGen
+	g.hold.cancelPending = true
+	gen := g.holdGen
 	afterHoldCancel(func() {
-		if g.liftGen == gen && g.lift.cancelPending {
-			g.cancelLift()
+		if g.holdGen == gen && g.hold.cancelPending {
+			g.endHold()
 		}
 	})
 }
 
-// liftCover lies over a row lifted by a hold, and takes the drag that
-// follows (a drag after a hold-fired long-press goes to the topmost
-// Draggable under the finger).
+// liftCover lies over a row a hold took, and takes the drag that follows (a
+// drag after a hold-fired long-press goes to the topmost Draggable under the
+// finger). Its first move decides the hold (decideHold); the rest of the drag
+// does what that decided.
 type liftCover struct {
 	widget.BaseWidget
 	grid *DataGrid
@@ -338,30 +326,47 @@ func (c *liftCover) CreateRenderer() core.WidgetRenderer {
 
 func (c *liftCover) Dragged(e *event.DragEvent) {
 	g := c.grid
-	if g.lift.held {
-		// The drag's first move. The cover rides on the lifted row, which
-		// moves with the finger, and every e.Position of this drag counts
-		// from where the cover is now.
-		g.lift.dragTop = g.pointIn(c, geo.Position{}).Y
+	if !g.hold.active {
+		return
 	}
-	g.lift.held, g.lift.cancelPending = false, false // a drag moves it now
-	g.moveLift(g.lift.dragTop + e.Position.Y)
+	if g.hold.mode == holdUndecided {
+		g.decideHold(c, e)
+	}
+	switch g.hold.mode {
+	case holdLift:
+		if g.lift.active { // Escape put it back: the rest of the drag does nothing
+			g.moveLift(g.lift.dragTop + e.Position.Y)
+		}
+	case holdSwipe:
+		g.moveSwipe(e.Dragged.DX)
+	case holdScroll:
+		g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{
+			PointEvent: e.PointEvent,
+			Scrolled:   e.Dragged,
+			Source:     event.ScrollSourceTouch,
+		})
+	}
 }
 
 func (c *liftCover) DragEnd() {
 	g := c.grid
-	c.Hide()
-	g.dropLift()
-	g.dragRow = -1
+	mode := g.hold.mode
+	g.endHold()
+	switch mode {
+	case holdLift:
+		g.dropLift()
+		g.dragRow = -1
+	case holdSwipe:
+		g.endSwipeGesture()
+	}
 	g.liftCancelled = false
 }
 
-// TappedSecondary is the release of a hold that did not drag: the row goes
-// back, and the grid opens its context menu as for any hold.
+// TappedSecondary is the release of a hold that did not drag: the hold ends,
+// and the grid opens its context menu as for any hold.
 func (c *liftCover) TappedSecondary(e *event.PointEvent) {
 	g := c.grid
 	pos := g.pointIn(c, e.Position) // while the cover shows: the driver finds no hidden object
-	c.Hide()
-	g.cancelLift()
+	g.endHold()
 	g.TappedSecondary(&event.PointEvent{Position: pos, AbsolutePosition: e.AbsolutePosition})
 }

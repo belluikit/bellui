@@ -48,7 +48,7 @@ func TestDataGrid_HoldShowsTooltipOnlyWhenItDoesNothingElse(t *testing.T) {
 		reorder, menu, actions bool
 		want                   bool
 	}{
-		{name: "reorder on: the row lifts", reorder: true},
+		{name: "reorder on: the hold takes the row", reorder: true},
 		{name: "a menu on release", menu: true},
 		{name: "swipe actions on release", actions: true},
 		{name: "nothing else: the tooltip shows", want: true},
@@ -86,7 +86,8 @@ func TestDataGrid_HoldShowsTooltipOnlyWhenItDoesNothingElse(t *testing.T) {
 			case <-time.After(2 * time.Second):
 				t.Fatal("the hold never fired")
 			}
-			assert.Equal(t, tc.reorder, g.lift.active)
+			assert.Equal(t, !tc.want, g.hold.active, "a hold with something to do takes the row (#1590)")
+			assert.False(t, g.lift.active, "and lifts it only when a drag moves it")
 
 			if tc.want {
 				assert.Eventually(t, func() bool { return toolTipShowing(c) }, 2*time.Second, 20*time.Millisecond,

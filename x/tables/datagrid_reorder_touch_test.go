@@ -176,8 +176,10 @@ func TestDataGrid_TouchHoldThenDragMovesTheRow(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	from, to := hg.at(1, 100, 0.5), hg.at(5, 100, 0.25)
 	hg.hold(t, 3, from)
-	require.True(t, hg.g.lift.active, "the hold lifted the row")
+	require.True(t, hg.g.hold.active, "the hold took the row")
+	require.False(t, hg.g.lift.active, "and lifts it only when a drag moves it up or down (#1590)")
 	hg.drag(3, from, to)
+	require.True(t, hg.g.lift.active, "the drag down lifted it")
 	// The drag's latch cancelled the hold's touch on the grid; the wait it
 	// started must find the drag under way and leave the row up.
 	require.Len(t, hg.later, 1, "the latch cancelled the grid's touch")
@@ -195,11 +197,12 @@ func TestDataGrid_TouchHoldReleaseOpensTheMenu(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	p := hg.at(2, 100, 0.5)
 	hg.hold(t, 4, p)
-	require.True(t, hg.g.lift.active)
+	require.True(t, hg.g.hold.active)
 	hg.release(4, p)
 	assert.Equal(t, 1, hg.menus, "the release opened the menu")
 	assert.Empty(t, hg.moved)
-	assert.False(t, hg.g.lift.active, "the row went back")
+	assert.False(t, hg.g.hold.active, "the hold let the row go")
+	assert.False(t, hg.g.lift.active)
 }
 
 // The desktop fires a long-press for a mouse held still and sends no tap for
@@ -229,14 +232,19 @@ func TestDataGrid_HiddenHandleColumn(t *testing.T) {
 	hg.g.MouseUp(pressAt(p, 0))
 }
 
-// While the rows are sorted nothing lifts: not a hold, and not a mouse drag
-// on a grip, which the desktop gives the grip without asking ClaimsDrag.
+// While the rows are sorted nothing lifts: not a hold and a drag up or down
+// after it, which scrolls the body instead, and not a mouse drag on a grip,
+// which the desktop gives the grip without asking ClaimsDrag.
 func TestDataGrid_NothingLiftsWhileSorted(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	hg.g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
-	hg.hold(t, 5, hg.at(2, 100, 0.5))
+	from := hg.at(4, 100, 0.5)
+	hg.hold(t, 5, from)
+	hg.drag(5, from, from.SubtractXY(0, 120))
 	assert.False(t, hg.g.lift.active, "a hold on a sorted grid lifted a row")
-	hg.release(5, hg.at(2, 100, 0.5))
+	assert.Positive(t, hg.g.scrollContent.Offset().Y, "the drag up after the hold scrolled the body")
+	hg.release(5, from.SubtractXY(0, 120))
+	assert.Empty(t, hg.moved)
 
 	hg = newHandleGrid(t, true)
 	hg.g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
@@ -254,35 +262,39 @@ func TestDataGrid_TouchHoldCancelledPutsTheRowBack(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	p := hg.at(2, 100, 0.5)
 	hg.hold(t, 6, p)
-	require.True(t, hg.g.lift.active)
+	require.True(t, hg.g.hold.active)
 	hg.h.TapCancel(p, 6)
 	require.Len(t, hg.later, 1, "the cancel waits for a drag that may follow")
-	assert.True(t, hg.g.lift.active, "until then the row stays up")
+	assert.True(t, hg.g.hold.active, "until then the row stays held")
 	hg.later[0]()
-	assert.False(t, hg.g.lift.active, "the cancelled hold left the row lifted")
+	assert.False(t, hg.g.hold.active, "the cancelled hold kept the row")
 	assert.False(t, hg.g.rowLiftLayer.Visible())
-	assert.False(t, hg.g.dropLine.Visible())
+	assert.False(t, hg.g.holdTint.Visible(), "nor its tint")
 	assert.Empty(t, hg.moved)
 	assert.Zero(t, hg.menus, "a cancelled touch opens no menu")
 }
 
-// A row a hold lifted goes back when the body scrolls under it, whatever
-// took the touch, and when a new touch lands on the grid.
+// A row a hold took and no drag decided is let go when the body scrolls
+// under it, whatever took the touch, and when a new touch lands on the grid.
 func TestDataGrid_TouchHoldLeftoversGoBack(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	g := hg.g
-	g.dragRow = 2
-	g.liftRow(hg.at(2, 100, 0.5).Y)
-	g.lift.held = true
+	g.takeHold(2, hg.at(2, 100, 0.5).Y)
 	g.scrollContent.ScrollTo(geo.NewPos(0, 40))
 	g.onScrolled(geo.NewPos(0, 40))
-	assert.False(t, g.lift.active, "a scroll under a held row put it back")
+	assert.False(t, g.hold.active, "a scroll under a held row let it go")
 
-	g.dragRow = 2
-	g.liftRow(hg.at(2, 100, 0.5).Y)
-	g.lift.held = true
+	g.takeHold(2, hg.at(2, 100, 0.5).Y)
 	g.TouchDown(nil)
-	assert.False(t, g.lift.active, "a new touch put the held row back")
+	assert.False(t, g.hold.active, "a new touch let the held row go")
+
+	// A hold a drag decided is not a leftover.
+	g.takeHold(2, hg.at(2, 100, 0.5).Y)
+	g.hold.mode = holdScroll
+	g.onScrolled(geo.NewPos(0, 80))
+	g.TouchDown(nil)
+	assert.True(t, g.hold.active, "a decided hold was let go")
+	g.endHold()
 
 	// A row a drag is moving is not a leftover: neither a scroll nor a
 	// second finger landing drops it.
@@ -295,7 +307,7 @@ func TestDataGrid_TouchHoldLeftoversGoBack(t *testing.T) {
 	g.cancelLift()
 }
 
-// A cancelled hold's wait that ends during a later lift leaves that lift
+// A cancelled hold's wait that ends during a later hold leaves that hold
 // alone: it belongs to the hold it came from.
 func TestDataGrid_TouchHoldOldWaitLeavesANewLift(t *testing.T) {
 	hg := newHandleGrid(t, false)
@@ -303,16 +315,16 @@ func TestDataGrid_TouchHoldOldWaitLeavesANewLift(t *testing.T) {
 	hg.hold(t, 7, p)
 	hg.h.TapCancel(p, 7)
 	require.Len(t, hg.later, 1)
-	hg.g.TouchDown(nil) // the next touch puts the first row back
-	require.False(t, hg.g.lift.active)
+	hg.g.TouchDown(nil) // the next touch lets the first row go
+	require.False(t, hg.g.hold.active)
 
 	hg.hold(t, 8, hg.at(4, 100, 0.5))
-	require.True(t, hg.g.lift.active)
+	require.True(t, hg.g.hold.active)
 	hg.g.TouchCancel(nil)
 	hg.later[0]() // the first hold's wait
-	assert.True(t, hg.g.lift.active, "an old wait put a newer held row back")
+	assert.True(t, hg.g.hold.active, "an old wait let a newer held row go")
 	hg.later[1]()
-	assert.False(t, hg.g.lift.active, "its own wait did")
+	assert.False(t, hg.g.hold.active, "its own wait did")
 }
 
 // The hint a grey grip gives says what turned reordering off; there is none
