@@ -80,21 +80,6 @@ func TestASeekLandsOnTheTargetsSample(t *testing.T) {
 						target, lag, float64(lag)/48, corr)
 				}
 				c := corrAt(got[:480], ref, at)
-				if target == 0 && path == layerAAC {
-					// Pinned divergence (belluikit/goffmpeg#108): a seek to
-					// the start of an audio-only M4A lands on its first
-					// packet, past the priming one a decode from the open
-					// begins with, so the first frame is decoded with nothing
-					// to overlap and fades in. In place, but not the same
-					// 23 ms. (A file with video seeks by its keyframe at 0,
-					// before the priming packet, and matches.) When this
-					// fails, the seek reaches the priming packet: drop the
-					// exception.
-					if c >= 0.6 {
-						t.Errorf("seek to 0: the first 10 ms of AAC now match at %.3f; goffmpeg#108 is fixed, drop this exception", c)
-					}
-					continue
-				}
 				if c < 0.6 {
 					t.Errorf("seek to %v: the first 10 ms match at %.3f; want above 0.6, not a gap", target, c)
 				}
