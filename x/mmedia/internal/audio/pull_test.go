@@ -8,10 +8,12 @@ import (
 
 // fakePlayer is oto's player as the puller sees it: what it holds, set by the
 // test, so a pull can be held between our returning it and oto adding it,
-// where oto's goroutine can be preempted.
-type fakePlayer struct{ held int }
+// where oto's goroutine can be preempted, and what it has mixed into the
+// device's queue that is not yet heard (queued).
+type fakePlayer struct{ held, queued int }
 
 func (f *fakePlayer) BufferedSize() int { return f.held }
+func (f *fakePlayer) UnplayedSize() int { return f.held + f.queued }
 
 // pullerOutput is a detached Output whose player is f, on a clock the test
 // moves.

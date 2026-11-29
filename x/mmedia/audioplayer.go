@@ -182,10 +182,20 @@ func (ap *AudioPlayer) Duration() time.Duration {
 	return 0
 }
 
-// CurrentTime returns the current playback position, or 0 once detached.
+// CurrentTime returns the current playback position, the heard one (see
+// [AudioPlayback.CurrentTime]), or 0 once detached.
 func (ap *AudioPlayer) CurrentTime() time.Duration {
 	if pb := ap.Playback(); pb != nil {
 		return pb.CurrentTime()
+	}
+	return 0
+}
+
+// OutputDelay is how far the sound lags what has been handed to the sound
+// device (see [AudioPlayback.OutputDelay]), or 0 once detached.
+func (ap *AudioPlayer) OutputDelay() time.Duration {
+	if pb := ap.Playback(); pb != nil {
+		return pb.OutputDelay()
 	}
 	return 0
 }

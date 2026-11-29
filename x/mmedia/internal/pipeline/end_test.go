@@ -45,3 +45,26 @@ func TestEndReportsTheFullDuration(t *testing.T) {
 		t.Errorf("time %v after the end; want it to rest at %v", now, clip.Duration())
 	}
 }
+
+// TestAfterTheEndTheTimeStaysAtTheDuration pins #1530's race: the decoder
+// follows the audio every 10 ms while it waits at the end, and one call can
+// land just after reportEnd has rested the clock at the duration. The
+// position is the heard one, short of the end while the device sounds what it
+// queued, so set then it took the clock back off the end: 3.98 s of a 4 s
+// video on a Mac. Once the end is reported, following the audio leaves the
+// clock where it is.
+func TestAfterTheEndTheTimeStaysAtTheDuration(t *testing.T) {
+	p := newTestPipeline(t, &shortSong{})
+	defer p.Close()
+	if p.audioOutput == nil || p.Duration() == 0 {
+		t.Fatal("the song has no audio or no duration: the test measures nothing")
+	}
+	p.reportEnd()
+	if heard := p.audioOutput.PlaybackPosition(); heard == p.Duration() {
+		t.Fatalf("the audio position is the %v duration: following it would not move the clock, and the test measures nothing", heard)
+	}
+	p.followAudio() // the decoder's, landing after the end
+	if now := p.CurrentTime(); now != p.Duration() {
+		t.Errorf("time %v after following the audio at the end; want it to stay at %v", now, p.Duration())
+	}
+}
