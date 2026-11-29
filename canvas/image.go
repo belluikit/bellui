@@ -602,33 +602,12 @@ func renderDeferredImage(o core.CanvasObject) {
 
 // decodeImage decodes an encoded image and converts it to sRGB from the colour
 // profile it declares, so a Display P3 or Adobe RGB photo is drawn in its own
-// colours rather than as if it were sRGB (#802). An image that declares no
-// profile, or sRGB, is drawn as decoded. One whose profile Bellui does not
-// convert (CMYK, greyscale, Lab, lookup tables) or cannot read is drawn as
-// sRGB too, and logged once per kind.
+// colours rather than as if it were sRGB (#802, #813). colorprofile.Decode
+// says which images are drawn as decoded.
 func decodeImage(r io.Reader) (image.Image, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
-	img, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	p, ok, perr := colorprofile.FromImageFile(data)
-	if perr != nil {
-		logProfileOnce(perr)
-	}
-	if !ok {
-		return img, nil
-	}
-	return colorprofile.ToSRGB(img, p), nil
-}
-
-var loggedProfileErrors sync.Map // error text -> struct{}
-
-func logProfileOnce(err error) {
-	if _, seen := loggedProfileErrors.LoadOrStore(err.Error(), struct{}{}); !seen {
-		bellui.LogError("Image colour profile not applied, drawing the image as sRGB", err)
-	}
+	return colorprofile.Decode(data)
 }

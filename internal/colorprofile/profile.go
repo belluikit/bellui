@@ -3,9 +3,10 @@
 //
 // It handles RGB matrix/TRC profiles: three primaries and a tone curve per
 // channel, the shape of Display P3, Adobe RGB, ProPhoto RGB, sRGB and nearly
-// every camera and display profile. Lookup-table profiles (A2B0 without the
-// primaries), CMYK, greyscale and Lab profiles are not read: such an image is
-// drawn as if it were sRGB, as it was before.
+// every camera and display profile. It handles greyscale profiles too, which
+// are a single tone curve (#813). Lookup-table profiles (A2B0 without the
+// primaries), CMYK and Lab profiles are not read: such an image is drawn as
+// if it were sRGB, as it was before.
 //
 // The conversion is relative colorimetric. Both the source profile's primaries
 // and sRGB's are adapted to the D50 white of the profile connection space, so
@@ -18,17 +19,23 @@ import (
 	"math"
 )
 
-// Profile is an RGB matrix/TRC colour profile: what a pixel's R, G and B mean.
+// Profile is an RGB matrix/TRC or a greyscale colour profile: what a pixel's
+// R, G and B, or its grey level, mean.
 type Profile struct {
 	// toXYZ maps linear RGB to CIE XYZ (D50); its columns are the primaries.
 	toXYZ [3][3]float64
 	// trc linearises each channel, from encoded [0,1] to linear [0,1].
 	trc [3]curve
+	// gray marks a greyscale profile. Its one tone curve gives luminance,
+	// which is neutral grey in every RGB space, so it is stored as sRGB's
+	// primaries with that curve on all three channels.
+	gray bool
 }
 
 var (
 	// ErrUnsupported is returned for a valid profile Bellui does not convert:
-	// not RGB, a Lab connection space, or no primaries and tone curves.
+	// not RGB or greyscale, a Lab connection space, or no primaries and tone
+	// curves.
 	ErrUnsupported = errors.New("colorprofile: unsupported profile")
 	errMalformed   = errors.New("colorprofile: malformed profile")
 )
@@ -44,12 +51,13 @@ var srgbToXYZ = [3][3]float64{
 var srgbCurve = curve{kind: curveParametric, fn: 3, p: [7]float64{2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045}}
 
 // ParseICC reads an ICC profile. It returns ErrUnsupported for a valid profile
-// that is not an RGB matrix/TRC one.
+// that is neither an RGB matrix/TRC one nor a greyscale one.
 func ParseICC(data []byte) (*Profile, error) {
 	if len(data) < 132 || string(data[36:40]) != "acsp" {
 		return nil, errMalformed
 	}
-	if string(data[16:20]) != "RGB " || string(data[20:24]) != "XYZ " {
+	space := string(data[16:20])
+	if (space != "RGB " && space != "GRAY") || string(data[20:24]) != "XYZ " {
 		return nil, ErrUnsupported
 	}
 	tags := map[string][]byte{}
@@ -66,6 +74,9 @@ func ParseICC(data []byte) (*Profile, error) {
 		tags[string(e[:4])] = data[off : off+size]
 	}
 
+	if space == "GRAY" {
+		return grayProfile(tags)
+	}
 	p := &Profile{}
 	for col, sig := range []string{"rXYZ", "gXYZ", "bXYZ"} {
 		t, ok := tags[sig]
@@ -97,17 +108,37 @@ func ParseICC(data []byte) (*Profile, error) {
 	return p, nil
 }
 
+// grayProfile reads a greyscale profile's kTRC. With an XYZ connection space
+// the curve gives Y, luminance relative to white, as the ICC specification's
+// monochrome model defines it.
+func grayProfile(tags map[string][]byte) (*Profile, error) {
+	t, ok := tags["kTRC"]
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	c, err := parseCurve(t)
+	if err != nil {
+		return nil, err
+	}
+	return &Profile{toXYZ: srgbToXYZ, trc: [3]curve{c, c, c}, gray: true}, nil
+}
+
 // FromChromaticities builds a profile from a white point and primaries given
 // as CIE xy chromaticities, and a pure power-law decoding exponent, as a PNG's
 // cHRM and gAMA chunks declare them.
 func FromChromaticities(white, red, green, blue [2]float64, gamma float64) (*Profile, error) {
+	return fromPrimaries(white, red, green, blue, curve{kind: curveGamma, p: [7]float64{gamma}})
+}
+
+// fromPrimaries builds a profile from xy chromaticities and one tone curve for
+// all three channels.
+func fromPrimaries(white, red, green, blue [2]float64, c curve) (*Profile, error) {
 	m, err := primariesToXYZ(white, red, green, blue)
 	if err != nil {
 		return nil, err
 	}
 	// Adapt from the declared white to D50, as an ICC profile's primaries are.
 	m = mul(bradford(xyToXYZ(white), d50), m)
-	c := curve{kind: curveGamma, p: [7]float64{gamma}}
 	return &Profile{toXYZ: m, trc: [3]curve{c, c, c}}, nil
 }
 

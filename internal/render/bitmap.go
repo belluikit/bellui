@@ -1,7 +1,6 @@
 package render
 
 import (
-	"bytes"
 	"image"
 	"image/color"
 	"image/draw"
@@ -12,6 +11,8 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	scale "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff" // load image formats for users of the API
+
+	"github.com/belluikit/bellui/internal/colorprofile"
 )
 
 func (r *Renderer) drawBitmap(g shaping.Glyph, bitmap font.GlyphBitmap, img draw.Image, x, y float32) error {
@@ -31,7 +32,7 @@ func (r *Renderer) drawBitmap(g shaping.Glyph, bitmap font.GlyphBitmap, img draw
 		rect := image.Rect(int(x), int(top), int(right), int(bottom))
 		scale.NearestNeighbor.Scale(img, rect, sub, sub.Bounds(), draw.Over, nil)
 	case font.JPG, font.PNG, font.TIFF:
-		pix, _, err := image.Decode(bytes.NewReader(bitmap.Data))
+		pix, err := colorprofile.Decode(bitmap.Data)
 		if err != nil {
 			return err
 		}
