@@ -31,8 +31,9 @@ var (
 // current item otherwise; a flick back towards the current item returns to it
 // however far the content was moved. With animations turned off in the app settings
 // it snaps instantly. Past the first or last item the drag meets resistance and
-// always snaps back. Under a right-to-left layout the order, buttons and swipe
-// direction are mirrored.
+// always snaps back. While a finger drags sideways the finger decides: Next,
+// Previous and the buttons do nothing until it lifts. Under a right-to-left
+// layout the order, buttons and swipe direction are mirrored.
 //
 // It does not implement MD3's carousel layouts (multi-browse, hero,
 // uncontained, keylines); see #744.
@@ -100,26 +101,33 @@ func (c *Carousel) Disable() {
 	})
 }
 
-// Next advances to the next item.
+// Next advances to the next item. It does nothing while a finger drags the
+// carousel sideways.
 func (c *Carousel) Next() { c.page(1) }
 
-// Previous goes to the previous item.
+// Previous goes to the previous item. It does nothing while a finger drags the
+// carousel sideways.
 func (c *Carousel) Previous() { c.page(-1) }
 
 // page moves CurrentItem by one. While the content is in motion (a release or
 // an earlier tap still settling) the offset is rebased onto the new item, so the
 // settle animation retargets from where the content is rather than jumping.
+//
+// While a finger drags the content sideways the finger decides, and a page
+// does nothing (#762). Moving the item under a held finger pushed the content
+// past the drag's one-pitch clamp, so the finger's next move snapped it back
+// by the overshoot, and the release then paged back to the held item anyway.
 func (c *Carousel) page(by int) {
+	if c.dragging && c.axis == carouselAxisHorizontal {
+		return
+	}
 	to := c.CurrentItem + by
 	if to < 0 || to >= len(c.Items) {
 		return
 	}
 	c.CurrentItem = to
-	if shift := float32(by) * c.dirSign() * c.pitch(); c.dragging && c.axis == carouselAxisHorizontal {
-		c.offset += shift // a tap during a drag: keep the finger's content in place
-		c.dragBase = c.unresisted(c.offset) - c.drag.DX
-	} else if c.offset != 0 {
-		c.offset += shift
+	if c.offset != 0 {
+		c.offset += float32(by) * c.dirSign() * c.pitch()
 		c.settle()
 	}
 	if c.OnChanged != nil {
