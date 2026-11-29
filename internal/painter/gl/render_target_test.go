@@ -1,4 +1,4 @@
-//go:build (gl || (!darwin && !linux && !windows && !wasm)) && !wasm
+//go:build gl || (!darwin && !linux && !windows && !wasm)
 
 package gl
 
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/geo"
 )
@@ -36,7 +37,10 @@ func TestRenderTargetStack(t *testing.T) {
 	ctx := &recordingContext{}
 	p := &painter{ctx: ctx}
 
-	canvasFBO, boundaryFBO := Framebuffer(7), Framebuffer(9)
+	canvasFBO, boundaryFBO := testFramebuffer(7), testFramebuffer(9)
+	require.NotEqual(t, canvasFBO, boundaryFBO, "precondition: distinct handles")
+	require.NotEqual(t, defaultFramebuffer, canvasFBO, "precondition: not the default framebuffer")
+	require.NotEqual(t, defaultFramebuffer, boundaryFBO, "precondition: not the default framebuffer")
 
 	p.pushRenderTarget(canvasFBO, 100, 200, geo.Size{})
 	assert.Equal(t, []Framebuffer{canvasFBO}, ctx.binds)
@@ -59,13 +63,13 @@ func TestRenderTargetStack(t *testing.T) {
 	// Popping the last target falls back to the default framebuffer and the
 	// caller-provided viewport.
 	p.popRenderTarget(640, 480)
-	assert.Equal(t, Framebuffer(0), ctx.binds[len(ctx.binds)-1])
+	assert.Equal(t, defaultFramebuffer, ctx.binds[len(ctx.binds)-1])
 	assert.Equal(t, [2]int{640, 480}, ctx.viewports[len(ctx.viewports)-1])
 
 	// Empty stack + zero fallback: bind default framebuffer but leave the
 	// viewport alone (the caller restores it explicitly).
 	nViewports := len(ctx.viewports)
 	p.rebindRenderTarget(0, 0)
-	assert.Equal(t, Framebuffer(0), ctx.binds[len(ctx.binds)-1])
+	assert.Equal(t, defaultFramebuffer, ctx.binds[len(ctx.binds)-1])
 	assert.Len(t, ctx.viewports, nViewports, "zero fallback must not set a 0x0 viewport")
 }

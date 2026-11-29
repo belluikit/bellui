@@ -96,6 +96,28 @@ jobs:
             go vet -tags "$tags" ./...
           done
 
+      # The browser leg below runs -tags ci, which leaves out the GL painter,
+      # the WebGL fallback. Its tests that need no WebGL context run here in
+      # Node, so a wasm-only break in the render-target stack fails CI rather
+      # than only compiling (#557).
+      - name: GL painter tests under WebAssembly (Node)
+        env:
+          GOOS: js
+          GOARCH: wasm
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          node --version
+          go test -count=1 -tags gl -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -v ./internal/painter/gl/ | tee gl-wasm.log
+          # Positive marker: the tests this step exists for ran and passed.
+          for name in TestRenderTargetStack TestStartClippingFlipsAgainstTarget; do
+            awk -v n="$name" '$1 == "---" && $2 == "PASS:" && $3 == n { found = 1 } END { exit !found }' gl-wasm.log || {
+              echo "::error::$name did not run and pass under wasm"
+              exit 1
+            }
+          done
+          rm -f gl-wasm.log
+
       # wasmbrowsertest drives a headless browser through chromedp, which finds
       # it as `chromium` on PATH. The runner image ships Google Chrome; a shim
       # named `chromium` launches it with --no-sandbox, because Ubuntu 24.04's
