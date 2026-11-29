@@ -144,6 +144,20 @@ type selectableRef struct {
 // Tab/Shift+Tab traverse elements instead of moving window focus.
 func (c *DAGCanvas) AcceptsTab() bool { return true }
 
+// HandlesEscape keeps Escape on the canvas while anything is selected
+// (event.EscapeHandler). That Escape clears the selection (TypedKey), so it
+// neither closes a dialog around the canvas nor frees the next Tab to leave
+// it: the Tab after it moves through the elements again. Once nothing is
+// selected, the next Escape does both (owner, 2026-11-07, #423). A disabled
+// canvas ignores keys, so it claims none.
+func (c *DAGCanvas) HandlesEscape() bool {
+	if c.inert() {
+		return false
+	}
+	_, ok := c.currentSelection()
+	return ok
+}
+
 // traversalOrder returns every currently reachable element in the stable
 // traversal order: by kind (elementKind order), then by ID within each kind.
 // Elements hidden by a collapsed group — member nodes, edges and link edges
