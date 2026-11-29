@@ -18,6 +18,7 @@ import (
 
 	"github.com/belluikit/bellui"
 	internalclipboard "github.com/belluikit/bellui/internal/clipboard"
+	"github.com/belluikit/bellui/internal/colorprofile"
 	"github.com/belluikit/bellui/storage"
 )
 
@@ -74,7 +75,7 @@ func (c clipboard) Image() (image.Image, bool) {
 
 	switch format {
 	case 1:
-		img, err := png.Decode(bytes.NewReader(data))
+		img, err := colorprofile.Decode(data)
 		if err != nil {
 			bellui.LogError("Failed to decode clipboard image", err)
 			return nil, false

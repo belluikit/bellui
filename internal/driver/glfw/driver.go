@@ -4,7 +4,6 @@ package glfw
 
 import (
 	"bytes"
-	"image"
 	"os"
 	"runtime"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"github.com/belluikit/bellui/internal/accessibility"
 	"github.com/belluikit/bellui/internal/animation"
 	intapp "github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/internal/colorprofile"
 	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/driver/common"
 	"github.com/belluikit/bellui/internal/painter"
@@ -119,7 +119,7 @@ func toOSIcon(icon []byte) ([]byte, error) {
 		return icon, nil
 	}
 
-	img, _, err := image.Decode(bytes.NewReader(icon))
+	img, err := colorprofile.Decode(icon)
 	if err != nil {
 		return nil, err
 	}

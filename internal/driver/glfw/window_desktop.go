@@ -3,7 +3,6 @@
 package glfw
 
 import (
-	"bytes"
 	"context"
 	"image"
 	_ "image/png" // for the icon
@@ -23,6 +22,7 @@ import (
 	"github.com/belluikit/bellui/internal/async"
 	"github.com/belluikit/bellui/internal/build"
 	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/internal/colorprofile"
 	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/driver/common"
 	"github.com/belluikit/bellui/internal/painter"
@@ -581,7 +581,7 @@ func (w *window) SetIcon(icon bellui.Resource) {
 		if svg.IsResourceSVG(w.icon) {
 			img = painter.PaintImage(&canvas.Image{Resource: w.icon}, nil, windowIconSize, windowIconSize)
 		} else {
-			pix, _, err := image.Decode(bytes.NewReader(w.icon.Content()))
+			pix, err := colorprofile.Decode(w.icon.Content())
 			if err != nil {
 				bellui.LogError("Failed to decode image for window icon", err)
 				return

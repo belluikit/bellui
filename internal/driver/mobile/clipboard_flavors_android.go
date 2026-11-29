@@ -21,6 +21,7 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/colorprofile"
 	"github.com/belluikit/bellui/internal/driver/mobile/app"
 )
 
@@ -135,7 +136,7 @@ func (c mobileClipboard) Image() (image.Image, bool) {
 		bellui.LogError("Failed to read clipboard image", err)
 		return nil, false
 	}
-	img, err := png.Decode(bytes.NewReader(data))
+	img, err := colorprofile.Decode(data)
 	if err != nil {
 		bellui.LogError("Failed to decode clipboard image", err)
 		return nil, false

@@ -9,6 +9,7 @@ import (
 	"syscall/js"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/colorprofile"
 )
 
 // Declare conformity with the optional clipboard flavor interfaces (pre-rebrand tracker #513).
@@ -132,7 +133,7 @@ func (c clipboard) Image() (image.Image, bool) {
 	if len(data) == 0 {
 		return nil, false
 	}
-	img, err := png.Decode(bytes.NewReader(data))
+	img, err := colorprofile.Decode(data)
 	if err != nil {
 		bellui.LogError("Failed to decode clipboard image", err)
 		return nil, false

@@ -8,10 +8,15 @@ import (
 	"github.com/nfnt/resize"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/colorprofile"
 )
 
+// ScaleIcon returns the icon data scaled down to size pixels square, or data
+// itself when it is no larger. A scaled icon is converted to sRGB first from
+// the colour profile it declares, since the PNG it is written to carries none
+// (#813).
 func ScaleIcon(data bellui.Resource, size int) bellui.Resource {
-	img, err := png.Decode(bytes.NewReader(data.Content()))
+	img, err := colorprofile.Decode(data.Content())
 	if err != nil {
 		bellui.LogError("Failed to decode app icon", err)
 		return data
