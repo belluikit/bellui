@@ -123,6 +123,12 @@ type DataGrid struct {
 	// and a disabled grid do not swipe, and a mouse drag never does: on the
 	// desktop the actions are in the context menu (see RowSwipeAction).
 	//
+	// A swipe must start off the body's vertical scroll bar. A drag that
+	// starts on the bar's strip, theme.SizeNameScrollBar wide at the body's
+	// trailing edge, never reaches the grid, so the row under it does not
+	// swipe. This is left as it is on purpose (owner, 2026-11-29, #1568).
+	// It is measured on a desktop touchscreen; phones are not checked.
+	//
 	// A finger held still before it moves tints the row, and the drag that
 	// follows decides what the hold does (owner, 2026-11-29, #1590): sideways
 	// it swipes the row as above; up or down it lifts the row and moves it
