@@ -67,6 +67,37 @@ func classifyMotion(action, classification int32) motionKind {
 	return motionTouch
 }
 
+// touchpadSwipes is the input devices that are in the middle of a touchpad
+// two-finger swipe (#1556). A swipe's last event is not always classified as
+// one: the Android 14 emulator ends it with a classified UP, but a moto g on
+// Android 15 with an unclassified CANCEL, which classifyMotion alone takes for
+// a finger, so the swipe never ended. A device's swipe ends at its next UP or
+// CANCEL instead. Keying on the device leaves a finger lifting off the
+// screen, another device, a finger.
+type touchpadSwipes struct {
+	active map[int32]bool
+}
+
+// classify is classifyMotion for an event from device.
+func (s *touchpadSwipes) classify(action, classification, device int32) motionKind {
+	k := classifyMotion(action, classification)
+	switch action & motionActionMask {
+	case motionActionUp, motionActionCancel:
+		if s.active[device] {
+			delete(s.active, device)
+			return motionTouchpad
+		}
+		return k
+	}
+	if k == motionTouchpad {
+		if s.active == nil {
+			s.active = map[int32]bool{}
+		}
+		s.active[device] = true
+	}
+	return k
+}
+
 // pointerPrecise reports whether a pointer of a motion event from source,
 // using tool, is at an exact position (#1532): a mouse, or a stylus or eraser
 // tip. A mouse click is a DOWN and UP as a finger's is, and so is a touchpad's

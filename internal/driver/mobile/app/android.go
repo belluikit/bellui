@@ -816,13 +816,18 @@ func processEvents(env *C.JNIEnv, q *C.AInputQueue) {
 	}
 }
 
+// touchpads is the touchpad swipes under way, which processEvent tracks to end
+// each one at its device's UP or CANCEL (#1556). Input events are processed
+// one at a time on the input queue's thread.
+var touchpads touchpadSwipes
+
 func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 	switch C.AInputEvent_getType(e) {
 	case C.AINPUT_EVENT_TYPE_KEY:
 		processKey(env, e)
 	case C.AINPUT_EVENT_TYPE_MOTION:
 		action := int32(C.AMotionEvent_getAction(e))
-		switch classifyMotion(action, int32(C.motionClassification(e))) {
+		switch touchpads.classify(action, int32(C.motionClassification(e)), int32(C.AInputEvent_getDeviceId(e))) {
 		case motionIgnore:
 			return
 		case motionWheel:
