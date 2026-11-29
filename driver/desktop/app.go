@@ -43,7 +43,9 @@ type App interface {
 	SetSystemTrayWindow(bellui.Window)
 
 	// SetSystemTrayTooltip sets the hover tooltip text shown for the system tray icon.
-	// It may be called before the tray has started; the value is applied once it does.
+	// If the tray is not running, the call starts it, and the tooltip is applied once
+	// it is up. An app that may not want a tray should not call it until it knows
+	// (#358).
 	// Not every platform renders a tray tooltip (notably it is unreliable on some Linux
 	// desktops), so treat it as a best-effort hint.
 	//
@@ -52,6 +54,9 @@ type App interface {
 
 	// SetSystemTrayOnTapped sets a custom handler for a left-click (primary tap) on the
 	// system tray icon, for actions other than showing a window. Pass nil to clear it.
+	// If the tray is not running, the call starts it, nil included, as
+	// SetSystemTrayTooltip does (#358). So a tray can be an icon and a tap handler
+	// alone, with no menu or window.
 	//
 	// This shares the single underlying tap slot with SetSystemTrayWindow, so the two are
 	// mutually exclusive: whichever was set last wins. On macOS, when a menu is set the

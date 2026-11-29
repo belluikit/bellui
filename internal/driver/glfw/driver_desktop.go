@@ -309,9 +309,10 @@ func (d *gLDriver) SetSystemTrayTooltip(text string) {
 	systray.SetTooltip(text)
 }
 
-// SetSystemTrayOnTapped sets a custom primary-tap handler for the tray icon.
-// It shares the single underlying tap slot with SetSystemTrayWindow (last set
-// wins).
+// SetSystemTrayOnTapped sets a custom primary-tap handler for the tray icon,
+// starting the tray if needed (nil included) and applying the handler
+// immediately when it is already running. It shares the single underlying tap
+// slot with SetSystemTrayWindow (last set wins).
 func (d *gLDriver) SetSystemTrayOnTapped(fn func()) {
 	var wrapped func()
 	if fn != nil {

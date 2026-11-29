@@ -35,7 +35,8 @@ func (a *belluiApp) SetSystemTrayWindow(w bellui.Window) {
 	}
 }
 
-// SetSystemTrayTooltip sets the hover text of the system tray icon.
+// SetSystemTrayTooltip sets the hover text of the system tray icon. It starts
+// the tray if it is not running (desktop.App).
 func (a *belluiApp) SetSystemTrayTooltip(text string) {
 	if desk, ok := a.Driver().(desktop.App); ok {
 		desk.SetSystemTrayTooltip(text)
@@ -43,7 +44,8 @@ func (a *belluiApp) SetSystemTrayTooltip(text string) {
 }
 
 // SetSystemTrayOnTapped sets the function run when the system tray icon is
-// tapped (left-clicked).
+// tapped (left-clicked). It starts the tray if it is not running
+// (desktop.App).
 func (a *belluiApp) SetSystemTrayOnTapped(fn func()) {
 	if desk, ok := a.Driver().(desktop.App); ok {
 		desk.SetSystemTrayOnTapped(fn)
