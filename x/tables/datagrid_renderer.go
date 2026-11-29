@@ -202,7 +202,6 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	g.rowSwipeLayer.Resize(geo.NewSize(size.Width, contentH))
 	g.rowLiftLayer.Move(geo.NewPos(0, yOffset))
 	g.rowLiftLayer.Resize(geo.NewSize(size.Width, contentH))
-	g.layoutDropLine(g.dropLine, size.Width)
 	g.layoutRowTint(size.Width)
 
 	// Status bar
@@ -326,7 +325,6 @@ func (r *dataGridRenderer) rebuildObjects() {
 		// The swiped row and its actions, drawn whole across the bands.
 		g.rowSwipeLayer,
 		// The line where a moved row will land, and the row itself above it.
-		g.dropLine,
 		g.rowTint,
 		g.rowLiftLayer,
 	)

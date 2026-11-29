@@ -4,11 +4,8 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
-
-	"github.com/belluikit/bellui/x/tables/render"
 )
 
 // A row being moved by a drag (#1512). A mouse press arms the drag (dragRow,
@@ -58,6 +55,10 @@ func (g *DataGrid) liftRow(pressY float32) {
 	if l.active || g.dragRow < 0 {
 		return
 	}
+	// The rows' geometry in their own order, before the bands draw the gap
+	// with heights in the shown order: where the row lands is decided
+	// against it, and the copy is drawn at its own row's height (#1596).
+	g.liftVP = *g.viewport
 	rowY, _ := g.viewport.RowY(g.dragRow)
 	g.liftGen++
 	l.active = true
@@ -138,7 +139,6 @@ func (g *DataGrid) endLift() {
 	g.lift = rowLift{}
 	g.rowLiftLayer.holdCover.Hide()
 	g.rowLiftLayer.Hide()
-	g.dropLine.Hide()
 	g.Refresh()
 }
 
@@ -225,46 +225,4 @@ func (g *DataGrid) stopEdgeScroll() {
 		close(l.stop)
 	}
 	l.ticking, l.stop = false, nil
-}
-
-// layoutDropLine places the line that shows where a lifted row will land,
-// between two rows, across the body, or hides it. It shows only where row
-// heights vary, which the gap can't shift (#1593); elsewhere the gap does.
-func (g *DataGrid) layoutDropLine(line *canvas.Rectangle, width float32) {
-	l := &g.lift
-	if !l.active || g.liftGap() { // the gap shows where it lands (#1593)
-		line.Hide()
-		return
-	}
-	y := g.insertionY(l.insert) - g.offset.Y
-	h := g.bodyHeight(g.Size().Height)
-	if y < 0 || y > h {
-		line.Hide()
-		return
-	}
-	const thick = 2
-	line.FillColor = render.ResolveThemeColors().Primary
-	line.Move(geo.NewPos(0, g.bodyTop()+y-thick/2))
-	line.Resize(geo.NewSize(width, thick))
-	line.Show()
-	line.Refresh()
-}
-
-// insertionY is the height in the body's content between display row ins-1
-// and ins: the middle of the gap above row ins, or just below the last row.
-func (g *DataGrid) insertionY(ins int) float32 {
-	n := g.RowCount()
-	if n == 0 {
-		return 0
-	}
-	if ins >= n {
-		y, h := g.viewport.RowY(n - 1)
-		return y + h
-	}
-	y, _ := g.viewport.RowY(ins)
-	if ins == 0 {
-		return y
-	}
-	py, ph := g.viewport.RowY(ins - 1)
-	return (py + ph + y) / 2
 }

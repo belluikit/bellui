@@ -2,7 +2,6 @@ package tables
 
 import (
 	"fmt"
-	"image/color"
 	"sort"
 	"time"
 
@@ -155,9 +154,8 @@ type DataGrid struct {
 	pinnedLeftCells   *render.PinnedCellsWidget
 	pinnedRightCells  *render.PinnedCellsWidget
 	groupRowOverlay   *render.GroupRowOverlay
-	rowSwipeLayer     *rowSwipeLayer    // draws the swiped row (#1483)
-	rowLiftLayer      *rowSwipeLayer    // draws a row being moved (#1512)
-	dropLine          *canvas.Rectangle // where a moved row will land (#1512)
+	rowSwipeLayer     *rowSwipeLayer // draws the swiped row (#1483)
+	rowLiftLayer      *rowSwipeLayer // draws a row being moved (#1512)
 	lift              rowLift
 	liftGen           int                       // counts lifts, so a late callback knows its own
 	hold              rowHold                   // a row a hold took (#1590)
@@ -166,6 +164,7 @@ type DataGrid struct {
 	landed            int                       // the display row a move just landed on, -1 for none (#1593)
 	landedGen         int                       // counts landings, so a late callback knows its own
 	liftRaw           int                       // > 0 while the lifted copy reads its row as is (rawRowAccess)
+	liftVP            render.Viewport           // the rows' geometry in their own order, kept when a row lifts (#1596)
 	reorderHint       *widget.Toast             // the grey grips' hint on screen (#1512)
 	reorderHintAt     time.Time                 // when the hint appeared
 	liftCancelled     bool                      // the gesture's lift was cancelled (Escape): its moves lift nothing
@@ -324,8 +323,6 @@ func (g *DataGrid) init() {
 	g.groupRowOverlay = render.NewGroupRowOverlay(g, g.viewport)
 	g.rowSwipeLayer = newRowSwipeLayer(g)
 	g.rowLiftLayer = newRowLiftLayer(g)
-	g.dropLine = canvas.NewRectangle(color.Transparent)
-	g.dropLine.Hide()
 	g.rowTint = newRowTint()
 	g.landed = -1
 	g.scrollContent = render.NewScrollContainer(g.cellsWidget)
@@ -481,7 +478,7 @@ func (g *DataGrid) buildRowHeights() {
 	idx := g.pipe.Index()
 	var heights map[int]float32
 	for d := 0; d < n; d++ {
-		src := idx.SourceRow(d)
+		src := idx.SourceRow(g.shownRow(d)) // in the order shown while a row is lifted (#1596)
 		if src < 0 {
 			continue
 		}
@@ -918,7 +915,11 @@ func (g *DataGrid) IsMasterRow(row int) bool {
 // given display row's cells (0 when the row is not an expanded master row). The
 // row's data cells occupy vp.RowY height minus this band.
 func (g *DataGrid) DetailBandHeight(row int) float32 {
-	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
+	return g.detailBand(g.shownRow(row)) // as drawn while a row is lifted (#1593)
+}
+
+// detailBand is DetailBandHeight for display row row in the rows' own order.
+func (g *DataGrid) detailBand(row int) float32 {
 	if !g.masterDetailActive() {
 		return 0
 	}
@@ -932,8 +933,11 @@ func (g *DataGrid) DetailBandHeight(row int) float32 {
 // row's band, or nil when the row is not expanded. Content is created lazily and
 // cached by source row so it keeps its state across scroll/refresh.
 func (g *DataGrid) DetailContent(row int) core.CanvasObject {
-	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
-	if g.DetailBandHeight(row) <= 0 {
+	// As drawn while a row is lifted (#1593): the empty slot shows none
+	// (#1596). The row is mapped once: asking DetailBandHeight here mapped it
+	// a second time, onto the next row.
+	row, gap := g.liftShown(row)
+	if gap || g.detailBand(row) <= 0 {
 		return nil
 	}
 	src := g.sourceRow(row)

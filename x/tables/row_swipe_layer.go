@@ -143,6 +143,12 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	// The row's cell band, in the layer's coordinates (the layer covers the
 	// body), cut to the body.
 	rowY, rowH := g.viewport.RowY(row)
+	lifted := l.lifting && g.lift.active
+	if lifted {
+		// The lifted row's own place and height: the bands draw others in
+		// it while it is lifted, at their heights (#1596).
+		rowY, rowH = g.liftVP.RowY(row)
+	}
 	cellH := rowH - g.liftBand(row)
 	y := rowY - g.offset.Y
 	if l.lifting && !held {
@@ -186,6 +192,10 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	r.bg.Refresh()
 
 	*l.vp = *g.viewport
+	if lifted {
+		l.vp.RowHeights = g.liftVP.RowHeights
+		l.vp.RecomputeRowPositions()
+	}
 	l.vp.VisibleRows = render.Range{Min: row, Max: row}
 
 	layout := g.visibleLayout()

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
 )
@@ -59,5 +60,49 @@ func TestBands_DrawAMovedRowsGapEmpty(t *testing.T) {
 	}
 	if !pinnedRows[1] || !pinnedRows[3] {
 		t.Errorf("the pinned rows around the gap lost their cells: %v", pinnedRows)
+	}
+}
+
+// detailGapGrid gives the gap row a detail band and content, as an expanded
+// master row being moved has.
+type detailGapGrid struct {
+	gapGrid
+	content core.CanvasObject
+}
+
+func (g detailGapGrid) DetailContent(row int) core.CanvasObject {
+	if row == g.gap {
+		return g.content
+	}
+	return nil
+}
+
+// A moved row with an expanded detail band leaves an empty slot as tall as
+// it, band included, and the band's content does not show in it (#1596).
+func TestBands_DrawAGapWithADetailBandEmpty(t *testing.T) {
+	test.NewTempApp(t)
+	fg := &fakeGrid{rows: 10, cols: 3, masterActive: true, masterExpanded: map[int]bool{2: true}}
+	content := canvas.NewText("detail of the moved row", nil)
+	g := detailGapGrid{gapGrid: gapGrid{fakeGrid: fg, gap: 2}, content: content}
+	vp := newOverlayViewport(fg, 400, 300)
+	tc := ResolveThemeColors()
+
+	cw := NewCellsWidget(g, vp, NewCellPool())
+	cr := NewCellsRenderer(cw)
+	cr.Refresh()
+	for _, o := range cr.objects {
+		if o == core.CanvasObject(content) {
+			t.Fatal("the gap shows the moved row's detail content")
+		}
+	}
+	y2, h2 := vp.RowY(2)
+	var full bool
+	for _, o := range cr.objects {
+		if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.Position().Y == y2 && r.FillColor == tc.Background {
+			full = full || r.Size().Height == h2
+		}
+	}
+	if !full {
+		t.Error("the gap's background does not cover the row's full height, band included")
 	}
 }
