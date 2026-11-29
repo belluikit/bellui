@@ -126,7 +126,6 @@ func TestDataGrid_LiftOpensAGap(t *testing.T) {
 	for _, row := range []int{0, 1, 2, 3, 5} {
 		assert.False(t, g.RowIsGap(row), "row %d", row)
 	}
-	assert.False(t, g.dropLine.Visible(), "the gap replaces the line")
 
 	// The copy draws the lifted row itself.
 	assert.Equal(t, "a1", rawText(g, 1))
@@ -171,27 +170,184 @@ func TestDataGrid_LiftEscapeClosesTheGap(t *testing.T) {
 	assert.Empty(t, *moved)
 }
 
-// Where row heights vary the rows can't be shifted by content alone, so the
-// line stays, placed by the same leading-edge rule just outside the copy.
-func TestDataGrid_LiftWithVaryingHeightsKeepsTheLine(t *testing.T) {
+// Where row heights vary the gap shifts heights too (#1596): each place takes
+// the height of the row shown in it, the empty slot the lifted row's own, and
+// where the row lands is measured in the rows' own geometry.
+func TestDataGrid_LiftWithVaryingHeightsOpensAGap(t *testing.T) {
 	g, moved := pressGrid(t)
 	g.Options.RowHeightFunc = func(src int) float32 {
-		if src == 7 {
+		if src == 3 {
 			return 60
 		}
 		return 0
 	}
 	g.updateViewportGeometry()
 	require.NotNil(t, g.viewport.RowHeights)
+	_, def := g.viewport.RowY(1)
+	_, tall := g.viewport.RowY(3)
+	require.Equal(t, float32(60), tall)
+	require.Less(t, def, tall)
+
+	// Measured before the lift: the bottom edge just past row 4's middle.
+	press := rowAt(g, 1)
+	p := copyEdgeAt(g, 1, press, true, rowMid(g, 4)+1)
+	back := copyEdgeAt(g, 1, press, true, rowMid(g, 3)+1)
+	mouseDragRow(g, 1, p)
+	require.Equal(t, 4, g.liftTarget())
+	assert.True(t, g.RowIsGap(4))
+	heights := func() []float32 {
+		var hs []float32
+		for r := 0; r < 6; r++ {
+			_, h := g.viewport.RowY(r)
+			hs = append(hs, h)
+		}
+		return hs
+	}
+	assert.Equal(t, []float32{def, def, tall, def, def, def}, heights(),
+		"row 3 (60 high) moved up into place 2 with its height, and the slot at 4 is the lifted row's height")
+	assert.Equal(t, "a3", shownText(g, 2))
+
+	r, ok := test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
+	require.True(t, ok)
+	assert.Equal(t, def, r.band.Size().Height, "the copy keeps its own row's height")
+	assert.Equal(t, "a1", rawText(g, 1))
+
+	// Back up, with the gap open: the bottom edge just past row 3's own
+	// middle, which the shifted heights draw lower down (the tall row moved
+	// up above it). Measured in the rows' own places, the slot is 3.
+	g.Dragged(dragTo(back, geo.Delta{DY: -1}))
+	assert.Equal(t, 3, g.liftTarget(), "decided against the rows' own places, not the shifted ones")
+	g.Dragged(dragTo(p, geo.Delta{DY: 1}))
+	require.Equal(t, 4, g.liftTarget())
+
+	release(g, p)
+	assert.Equal(t, [][2]int{{1, 4}}, *moved)
+	assert.Equal(t, []float32{def, def, def, tall, def, def}, heights(), "the heights went back with the order")
+
+	// The tall row itself, lifted: its copy and its slot are 60 high, while
+	// its old place shows a row of the default height.
+	*moved = nil
+	press = rowAt(g, 3)
+	p = copyEdgeAt(g, 3, press, true, rowMid(g, 5)+1)
+	mouseDragRow(g, 3, p)
+	require.Equal(t, 5, g.liftTarget())
+	// A second move, with the gap open and the heights shifted: still
+	// measured against the rows' own places, so the slot stays.
+	p.Y++
+	g.Dragged(dragTo(p, geo.Delta{DY: 1}))
+	require.Equal(t, 5, g.liftTarget(), "a move with the gap open keeps the slot")
+	assert.Equal(t, []float32{def, def, def, def, def, tall}, heights(), "the slot at 5 is the tall row's height")
+	r, ok = test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
+	require.True(t, ok)
+	assert.Equal(t, tall, r.band.Size().Height, "the copy is drawn at its own row's height, not its old place's")
+	release(g, p)
+	assert.Equal(t, [][2]int{{3, 5}}, *moved)
+}
+
+// Moving up past a taller row: the rows between shift down with their
+// heights, and Escape puts the heights back with the order (#1596).
+func TestDataGrid_LiftUpWithVaryingHeightsOpensAGap(t *testing.T) {
+	g, moved := pressGrid(t)
+	g.Options.RowHeightFunc = func(src int) float32 {
+		if src == 2 {
+			return 60
+		}
+		return 0
+	}
+	g.updateViewportGeometry()
+	_, def := g.viewport.RowY(0)
+	_, tall := g.viewport.RowY(2)
+	require.Equal(t, float32(60), tall)
+	heights := func() []float32 {
+		var hs []float32
+		for r := 0; r < 6; r++ {
+			_, h := g.viewport.RowY(r)
+			hs = append(hs, h)
+		}
+		return hs
+	}
+	before := heights()
+
+	// The top edge just short of row 1's own middle: the row goes before row 1.
+	press := rowAt(g, 4)
+	p := copyEdgeAt(g, 4, press, false, rowMid(g, 1)-1)
+	mouseDragRow(g, 4, p)
+	require.Equal(t, 1, g.liftTarget())
+	assert.True(t, g.RowIsGap(1))
+	var shown []string
+	for r := 0; r < 6; r++ {
+		shown = append(shown, shownText(g, r))
+	}
+	assert.Equal(t, "a0", shownText(g, 0))
+	assert.Equal(t, []string{"a1", "a2", "a3"}, shown[2:5], "rows 1-3 shifted down one place")
+	assert.Equal(t, []float32{def, def, def, tall, def, def}, heights(),
+		"the tall row 2 moved down into place 3 with its height; the slot at 1 is the lifted row's")
+
+	g.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
+	assert.Equal(t, before, heights(), "Escape puts the heights back")
+	release(g, p)
+	assert.Empty(t, *moved)
+}
+
+// Moving an expanded detail row up: its band goes with it into the slot
+// above, and the rows it passes shift down without one (#1596).
+func TestDataGrid_LiftUpCarriesADetailBand(t *testing.T) {
+	g, moved := pressGrid(t)
+	g.MasterDetail = defaultDetailCfg(40)
+	g.toggleDetailSource(4)
+	band := g.DetailBandHeight(4)
+	require.Equal(t, float32(40), band)
+	detail := g.DetailContent(4)
+	require.NotNil(t, detail)
+	_, def := g.viewport.RowY(0)
+
+	// Pressed on the row's cells: rowAt's middle of the whole row is in the band.
+	y4, _ := g.viewport.RowY(4)
+	press := geo.NewPos(40, g.bodyTop()+y4+def/2)
+	p := copyEdgeAt(g, 4, press, false, rowMid(g, 2)-1)
+	g.MouseDown(pressAt(press, 0))
+	g.Dragged(dragTo(p, geo.Delta{DY: -10}))
+	require.Equal(t, 2, g.liftTarget())
+	assert.True(t, g.RowIsGap(2))
+	assert.Nil(t, g.DetailContent(2), "the slot shows no detail")
+	assert.Equal(t, band, g.DetailBandHeight(2), "the slot keeps the band's height, drawn empty")
+	for r := 0; r < 6; r++ {
+		if r != 2 {
+			assert.Zero(t, g.DetailBandHeight(r), "row %d: only the lifted row has a band", r)
+		}
+	}
+	_, h2 := g.viewport.RowY(2)
+	assert.Equal(t, def+band, h2, "the slot is as tall as the row with its band")
+	_, h4 := g.viewport.RowY(4)
+	assert.Equal(t, def, h4, "place 4 shows row 3, at its own height")
+	release(g, p)
+	assert.Equal(t, [][2]int{{4, 2}}, *moved)
+	assert.Equal(t, band, g.DetailBandHeight(2), "after the drop the band is on the moved row")
+	assert.NotNil(t, g.DetailContent(2), "rebuilt: a drop refreshes the data, which drops the cached content")
+}
+
+// An expanded detail row moves with its row, detail band and all, and the
+// empty slot shows none (#1596).
+func TestDataGrid_LiftGapCarriesADetailBand(t *testing.T) {
+	g, moved := pressGrid(t)
+	g.MasterDetail = defaultDetailCfg(40)
+	g.toggleDetailSource(3)
+	require.True(t, g.IsDetailExpanded(3))
+	band := g.DetailBandHeight(3)
+	require.Equal(t, float32(40), band)
+	detail := g.DetailContent(3)
+	require.NotNil(t, detail)
+
 	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1)
 	mouseDragRow(g, 1, p)
-	assert.False(t, g.RowIsGap(4))
-	assert.Equal(t, "a2", shownText(g, 2), "the rows stay where they are")
-	require.True(t, g.dropLine.Visible())
-	y4, h4 := g.viewport.RowY(4)
-	y5, _ := g.viewport.RowY(5)
-	lineMid := g.dropLine.Position().Y + g.dropLine.Size().Height/2
-	assert.InDelta(t, g.bodyTop()+(y4+h4+y5)/2-g.offset.Y, lineMid, 0.5, "the line is between rows 4 and 5")
+	require.Equal(t, 4, g.liftTarget())
+	assert.Equal(t, band, g.DetailBandHeight(2), "place 2 shows row 3, with its detail band")
+	assert.Same(t, detail, g.DetailContent(2), "and its own detail content")
+	assert.Zero(t, g.DetailBandHeight(3), "place 3 shows row 4, which has none")
+	assert.Nil(t, g.DetailContent(4), "the empty slot shows no detail")
+	_, h2 := g.viewport.RowY(2)
+	_, h1 := g.viewport.RowY(1)
+	assert.Equal(t, h1+band, h2, "place 2 is as tall as row 3 with its band")
 	release(g, p)
 	assert.Equal(t, [][2]int{{1, 4}}, *moved)
 }

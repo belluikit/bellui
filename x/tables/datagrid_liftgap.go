@@ -23,14 +23,14 @@ import (
 // for the row shown in that place (shownRow). The lifted copy reads its own
 // row through rawRowAccess, which turns the mapping off.
 //
-// With row heights that vary (Options.RowHeightFunc, or an expanded detail
-// row), a gap would also have to move the rows' heights, and it does not: such
-// a grid keeps the line, placed by the same leading-edge rule, just outside
-// the copy.
+// Row heights may vary (Options.RowHeightFunc, or an expanded detail row):
+// the bands' heights are built in the shown order too (buildRowHeights), the
+// gap takes the lifted row's own height, and the copy is drawn at that height
+// from the rows' own geometry, kept when the row lifted (liftVP, #1596).
 
 // liftGap reports whether the bands draw a lifted row's gap now.
 func (g *DataGrid) liftGap() bool {
-	return g.lift.active && g.dragRow >= 0 && g.liftRaw == 0 && g.viewport.RowHeights == nil
+	return g.lift.active && g.dragRow >= 0 && g.liftRaw == 0
 }
 
 // liftShown maps display row visual, as the bands draw it, to the display row
@@ -169,20 +169,21 @@ func (a rawRowAccess) RowIsGap(int) bool { return false }
 // the copy's bottom edge decides: each row below the slot it takes whose
 // middle that edge has passed moves up to make room. Above, its top edge
 // does the same with the rows above. The row compared is always the first
-// one past the slot, which is drawn where it was before the lift, gap or no
-// gap.
+// one past the slot, which is drawn where it was before the lift, so it is
+// measured in the rows' own geometry (liftVP), whatever heights the rows
+// shifted for the gap have (#1596).
 func (g *DataGrid) liftInsertion() int {
 	l := &g.lift
 	from, n := g.dragRow, g.RowCount()
 	if from < 0 || n == 0 {
 		return 0
 	}
-	fromY, fromH := g.viewport.RowY(from)
+	fromY, fromH := g.liftVP.RowY(from)
 	cellH := fromH - g.liftBand(from)
 	top := l.pointerY - l.grab + g.offset.Y // the copy, in the body's content
 	bottom := top + cellH
 	mid := func(r int) float32 {
-		y, h := g.viewport.RowY(r)
+		y, h := g.liftVP.RowY(r)
 		return y + (h-g.liftBand(r))/2
 	}
 	if top >= fromY {
@@ -205,7 +206,7 @@ func (g *DataGrid) liftInsertion() int {
 // liftBand is row's detail band height in the rows' own order, not as the
 // bands draw them during a lift.
 func (g *DataGrid) liftBand(row int) float32 {
-	return rawRowAccess{g}.DetailBandHeight(row)
+	return g.detailBand(row)
 }
 
 // landedTint is how long a moved row stays tinted at its new place after the

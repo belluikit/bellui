@@ -390,7 +390,11 @@ func (r *CellsRenderer) refreshCells() {
 			rowBgW = geo.Max(totalW, r.cells.Size().Width)
 		}
 		rowBg.Move(geo.NewPos(0, y))
-		rowBg.Resize(geo.NewSize(rowBgW, cellH))
+		bgH := cellH
+		if gap {
+			bgH = rowH // the slot is empty to its foot, detail band and all (#1596)
+		}
+		rowBg.Resize(geo.NewSize(rowBgW, bgH))
 		rowBg.Show()
 		objects = append(objects, rowBg)
 		// A selected cell's highlight goes here, just above the row's
@@ -398,7 +402,8 @@ func (r *CellsRenderer) refreshCells() {
 		selAt := len(objects)
 
 		// Detail band: a background panel plus the consumer's detail content.
-		if bandH > 0 {
+		// A moved row's gap has none: its detail moves with it (#1596).
+		if bandH > 0 && !gap {
 			if detailIdx >= len(r.detailBgs) {
 				r.detailBgs = append(r.detailBgs, canvas.NewRectangle(color.Transparent))
 			}
