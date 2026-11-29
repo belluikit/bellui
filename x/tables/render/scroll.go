@@ -22,7 +22,7 @@ func NewScrollContainer(cells *CellsWidget) *ScrollContainer {
 		Scroll: scroll,
 		cells:  cells,
 	}
-	cells.resized = sc.keepLeadingOffset
+	cells.scroller = sc
 	return sc
 }
 
