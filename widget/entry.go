@@ -3677,9 +3677,16 @@ func (e *Entry) syncSegments() {
 	}
 }
 
+// contentUnscrolled reports whether the Entry lays its content out directly,
+// with no scroll around it: unwrapped text that does not scroll.
+func (e *Entry) contentUnscrolled() bool {
+	return e.Wrapping == bellui.TextWrapOff && e.Scroll == widget.ScrollNone
+}
+
 func (e *Entry) syncSelectable() {
 	if e.sel == nil {
 		e.sel = &selectable{theme: e.Theme(), provider: e.textProvider(), focus: e, password: e.Password, style: e.TextStyle}
+		e.sel.host = entrySelectionHost{e: e} // pointer input over the text is the Entry's (#1564)
 		e.sel.ExtendBaseWidget(e.sel)
 	}
 
@@ -4158,7 +4165,7 @@ func (r *entryRenderer) Layout(size geo.Size) {
 	r.entry.cursorMu.Unlock()
 	textPos := textPosFromRowCol(curRow, curCol, prov)
 	selectPos := textPosFromRowCol(r.entry.sel.selectRow, r.entry.sel.selectColumn, prov)
-	if r.entry.Wrapping == bellui.TextWrapOff && r.entry.Scroll == widget.ScrollNone {
+	if r.entry.contentUnscrolled() {
 		r.entry.content.Resize(entrySize)
 		r.entry.content.Move(entryPos)
 	} else {
