@@ -767,6 +767,8 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 
 	c := l.gw.scroller.Content.(*bellui.Container)
 	oldObjLen := len(c.Objects)
+	before := c.Objects // read before each append overwrites it, for replaced
+	replaced := false
 	c.Objects = c.Objects[:0]
 	y := offY
 	curItemID := minItem
@@ -797,12 +799,18 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 			item.Resize(l.gw.itemMin)
 
 			l.visible = append(l.visible, gridItemAndID{item: item, id: curItemID})
+			if n := len(c.Objects); n >= oldObjLen || before[n] != item {
+				replaced = true
+			}
 			c.Objects = append(c.Objects, item)
 			curItemID++
 		}
 		y += l.gw.itemMin.Height + padding
 	}
 	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
+	if replaced || len(c.Objects) != oldObjLen {
+		childrenReplaced(c)
+	}
 
 	for _, old := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, old.id); !ok {
