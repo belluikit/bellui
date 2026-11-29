@@ -47,11 +47,13 @@ def blockers_of(repo, num):
 
 # --limit must stay ahead of the board size: gh silently truncates past it,
 # which made freshly-triaged items vanish from the plan once the board passed
-# 200 items. Fail loudly when we hit the ceiling instead.
+# 200 items, and stopped the plan altogether at 1000 (2026-11-28). Fail loudly
+# when we hit the ceiling instead.
+LIMIT = 5000
 items = gh("project", "item-list", PROJECT, "--owner", OWNER,
-           "--format", "json", "--limit", "1000")["items"]
-if len(items) >= 1000:
-    sys.exit("board has >= 1000 items; raise the --limit in plan.py")
+           "--format", "json", "--limit", str(LIMIT))["items"]
+if len(items) >= LIMIT:
+    sys.exit(f"board has >= {LIMIT} items; raise LIMIT in plan.py")
 
 rows = []
 for it in items:
