@@ -32,9 +32,11 @@ type CellsWidget struct {
 	// outside a layout, are placed the same way.
 	rtl bool
 
-	// resized, when set, runs after the widget changes size. The
-	// ScrollContainer holding it uses it to keep its scroll position (#779).
-	resized func()
+	// scroller, when set, is the ScrollContainer holding the widget, told
+	// after the widget changes size so it can keep its scroll position
+	// (#779). A pointer and not a func field: a func would make CellsWidget
+	// values incomparable, which v1.6.0's were (TestCellsWidgetComparable).
+	scroller *ScrollContainer
 }
 
 // OmitDetail makes the widget leave the content of an expanded master row's
@@ -212,8 +214,8 @@ func (c *CellsWidget) HoldsFocusable(o any) bool {
 // Resize resizes the cells and tells the scroll holding them.
 func (c *CellsWidget) Resize(s geo.Size) {
 	c.BaseWidget.Resize(s)
-	if c.resized != nil {
-		c.resized()
+	if c.scroller != nil {
+		c.scroller.keepLeadingOffset()
 	}
 }
 

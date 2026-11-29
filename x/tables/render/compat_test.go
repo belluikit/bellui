@@ -1,0 +1,15 @@
+package render
+
+import (
+	"reflect"
+	"testing"
+)
+
+// CellsWidget values compare with ==, as v1.6.0's did: x/tables is a v1
+// module, and a minor release may not take that away. A func field added for
+// #779 did, and gorelease caught it before v1.7.0.
+func TestCellsWidgetComparable(t *testing.T) {
+	if !reflect.TypeFor[CellsWidget]().Comparable() {
+		t.Error("CellsWidget is not comparable: a field holds a func, map or slice; hold it through a pointer")
+	}
+}
