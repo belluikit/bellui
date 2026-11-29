@@ -74,6 +74,10 @@ func (*SpinBox) DrawsDisabledLook() bool        { return true }
 func (*ThemeSelector) DrawsDisabledLook() bool  { return true }
 func (*TopAppBar) DrawsDisabledLook() bool      { return true }
 
+// A disabled NavigationDrawer's header box leaves its look to what it holds: a
+// widget there draws its own, and the walk dims the rest (#1277, #1393).
+func (*drawerHeaderBox) DrawsDisabledLook() bool { return true }
+
 // focusSelectable, a selectable Label's selection layer, reports itself
 // disabled so that Tab skips it. It isn't disabled, and must not be dimmed:
 // the walk dimmed a selectable Label's selection to 38% on desktop.

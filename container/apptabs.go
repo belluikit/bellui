@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	intWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -67,7 +68,7 @@ type AppTabs struct {
 	isTransitioning bool
 
 	popUpMenu *widget.PopUpMenu
-	cascade   disableCascade
+	cascade   intWidget.DisableCascade
 }
 
 // NewAppTabs creates a new tab container that allows the user to choose between different areas of an app.
@@ -236,9 +237,9 @@ func (t *AppTabs) Show() {
 }
 
 // syncDisabled brings the widgets inside the tabs' content to the tabs'
-// state (disableCascade).
+// state (intWidget.DisableCascade).
 func (t *AppTabs) syncDisabled() {
-	t.cascade.sync(t.Disabled(), tabsContent(t)...)
+	t.cascade.Sync(t.Disabled(), tabsContent(t)...)
 }
 
 func (t *AppTabs) onUnselected() func(*TabItem) {

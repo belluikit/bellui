@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	intWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -51,7 +52,7 @@ type DocTabs struct {
 	isTransitioning bool
 
 	popUpMenu *widget.PopUpMenu
-	cascade   disableCascade
+	cascade   intWidget.DisableCascade
 }
 
 // NewDocTabs creates a new tab container that allows the user to choose between various pieces of content.
@@ -241,9 +242,9 @@ func (t *DocTabs) close(item *TabItem) {
 }
 
 // syncDisabled brings the widgets inside the tabs' content to the tabs'
-// state (disableCascade).
+// state (intWidget.DisableCascade).
 func (t *DocTabs) syncDisabled() {
-	t.cascade.sync(t.Disabled(), tabsContent(t)...)
+	t.cascade.Sync(t.Disabled(), tabsContent(t)...)
 }
 
 func (t *DocTabs) onUnselected() func(*TabItem) {

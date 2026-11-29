@@ -56,7 +56,7 @@ type InnerWindow struct {
 	title     string
 	content   *bellui.Container
 	maximized bool
-	cascade   disableCascade
+	cascade   intWidget.DisableCascade
 }
 
 // NewInnerWindow creates a new window border around the given `content`, displaying the `title` along the top.
@@ -93,9 +93,9 @@ func (w *InnerWindow) Enable() {
 }
 
 // syncDisabled brings the widgets inside the content to the window's state
-// (disableCascade).
+// (intWidget.DisableCascade).
 func (w *InnerWindow) syncDisabled() {
-	w.cascade.sync(w.Disabled(), w.content)
+	w.cascade.Sync(w.Disabled(), w.content)
 }
 
 func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {

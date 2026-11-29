@@ -45,6 +45,15 @@ const (
 )
 
 // NavigationDrawer is an MD3 slide-out side panel with destinations.
+//
+// A disabled drawer (Disable) can still be shown and hidden, from code and by
+// the user: a tap on the scrim, Escape and the accessibility dismiss close it,
+// so a disabled drawer never traps the user (owner, #1277). Its destinations
+// take no taps and no accessibility action, OnChanged does not fire, and its
+// list does not scroll. The rows are dimmed to MD3's 38%. The Header is the
+// app's: its disableable widgets are disabled with the drawer and enabled again
+// with it, as a disabled container's content is (belluikit/player#641), and
+// what it draws is dimmed.
 type NavigationDrawer struct {
 	Items     []*NavigationDrawerItem
 	Header    core.CanvasObject // optional header content
@@ -85,6 +94,57 @@ type NavigationDrawer struct {
 
 	inset     *bellui.Container // keeps the destinations clear of the system insets
 	placedFor drawerPlacement   // what the shown drawer's geometry was worked out from
+
+	disabled bool
+	rows     []*drawerItemWidget // the shown drawer's destinations
+	header   *drawerHeaderBox    // holds Header in the shown drawer
+	cascade  internalWidget.DisableCascade
+}
+
+var _ core.Disableable = (*NavigationDrawer)(nil)
+
+// Disable makes the drawer's destinations inert and disables the widgets in its
+// Header. It is safe before the drawer is first shown and while it is open.
+// The drawer can still be shown, hidden and toggled.
+//
+// Since: 1.7
+func (d *NavigationDrawer) Disable() {
+	d.disabled = true
+	d.syncDisabled()
+}
+
+// Enable makes the destinations take input again, and enables the Header's
+// widgets that Disable disabled: one the app disabled itself stays disabled.
+//
+// Since: 1.7
+func (d *NavigationDrawer) Enable() {
+	d.disabled = false
+	d.syncDisabled()
+}
+
+// Disabled reports whether the drawer is disabled.
+//
+// Since: 1.7
+func (d *NavigationDrawer) Disabled() bool { return d.disabled }
+
+// syncDisabled gives the shown drawer's rows and header the drawer's state,
+// and runs the header's cascade. Show runs it too, for the rows it builds and
+// a Header the app replaced.
+func (d *NavigationDrawer) syncDisabled() {
+	set := func(w core.Disableable) {
+		if d.disabled {
+			w.Disable()
+		} else {
+			w.Enable()
+		}
+	}
+	for _, row := range d.rows {
+		set(row)
+	}
+	if d.header != nil {
+		set(d.header)
+	}
+	d.cascade.Sync(d.disabled, d.Header)
 }
 
 // NewNavigationDrawer creates a navigation drawer.
@@ -102,8 +162,11 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 
 	var objects []core.CanvasObject
 
+	d.rows, d.header = nil, nil
 	if d.Header != nil {
-		objects = append(objects, d.Header)
+		d.header = &drawerHeaderBox{content: d.Header}
+		d.header.ExtendBaseWidget(d.header)
+		objects = append(objects, d.header)
 	}
 
 	for i, item := range d.Items {
@@ -158,8 +221,10 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 			},
 		}
 		row.ExtendBaseWidget(row)
+		d.rows = append(d.rows, row)
 		objects = append(objects, row)
 	}
+	d.syncDisabled()
 
 	atRight := d.opensAtRight(c)
 	d.atRight = atRight
@@ -169,6 +234,7 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 	x, top, size := d.place(c)
 	// Scroll so destination lists taller than the canvas remain reachable.
 	scroll := internalWidget.NewScroll(d.inset)
+	scroll.Inert = d.Disabled // a disabled drawer's list does not scroll
 
 	if d.Modal {
 		d.popUp = NewModalPopUp(scroll, c)
@@ -394,8 +460,10 @@ func (d *NavigationDrawer) Toggle(c core.Canvas) {
 
 // --- internal drawer item ---
 
+// drawerItemWidget is one destination. It is disabled with its drawer, and
+// the paint walk dims it, its selection pill included.
 type drawerItemWidget struct {
-	BaseWidget
+	DisableableWidget
 	pressTarget
 	bg       *canvas.Rectangle
 	icon     *canvas.Image
@@ -405,7 +473,7 @@ type drawerItemWidget struct {
 }
 
 func (w *drawerItemWidget) Tapped(ev *event.PointEvent) {
-	if w.onTap != nil {
+	if w.onTap != nil && !w.Disabled() {
 		internalWidget.TapPress(&w.pressTarget, ev)
 		w.onTap()
 	}
@@ -426,7 +494,7 @@ func (w *drawerItemWidget) HoverOut() {
 // pressShape is the whole item, a pill like its selection, in its label's
 // colour.
 func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
-	if w.onTap == nil {
+	if w.onTap == nil || w.Disabled() {
 		return internalWidget.PressShape{}, false
 	}
 	return internalWidget.PressShape{
@@ -443,12 +511,17 @@ func (w *drawerItemWidget) AccessibleRole() core.AccessibleRole { return core.Ro
 // AccessibleLabel returns the destination's label.
 func (w *drawerItemWidget) AccessibleLabel() string { return w.label.Text }
 
-// AccessibleState reports whether the destination is selected.
+// AccessibleState reports whether the destination is selected, and whether
+// its drawer is disabled.
 func (w *drawerItemWidget) AccessibleState() core.AccessibleState {
+	var s core.AccessibleState
 	if w.selected {
-		return core.StateSelected
+		s |= core.StateSelected
 	}
-	return 0
+	if w.Disabled() {
+		s |= core.StateDisabled
+	}
+	return s
 }
 
 // AccessibleActions returns the "select" action.
@@ -507,4 +580,18 @@ func (r *drawerItemRenderer) Layout(size geo.Size) {
 func (r *drawerItemRenderer) Refresh() {
 	r.Layout(r.item.Size())
 	canvas.Refresh(r.item.super())
+}
+
+// drawerHeaderBox holds the app's Header in the drawer. Disabled with the
+// drawer, it makes what the Header draws inert, so the paint walk dims a label
+// or an image there, and leaves a widget that draws its own disabled look,
+// such as a Button the cascade disabled, alone (#1393).
+type drawerHeaderBox struct {
+	DisableableWidget
+	content core.CanvasObject
+}
+
+func (b *drawerHeaderBox) CreateRenderer() core.WidgetRenderer {
+	b.ExtendBaseWidget(b)
+	return NewSimpleRenderer(b.content)
 }
