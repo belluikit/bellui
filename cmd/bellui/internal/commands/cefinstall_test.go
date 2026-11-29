@@ -20,6 +20,13 @@ import (
 // and uutils' have it, so the probe tries the flag rather than read a name.
 func needsInstallD(t *testing.T) {
 	t.Helper()
+	switch runtime.GOOS {
+	case "linux", "freebsd", "openbsd", "netbsd", "dragonfly":
+	default:
+		// The Makefile ships in Linux and BSD packages only. Windows runners
+		// have make and a GNU install, but not the paths it is written for.
+		t.Skip("the generated Makefile is for Linux and BSD")
+	}
 	if _, err := exec.LookPath("make"); err != nil {
 		t.Skip("needs make")
 	}
