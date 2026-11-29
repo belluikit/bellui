@@ -401,7 +401,8 @@ func (c *completionController) placement() (geo.Position, bool) {
 	}
 	bounds := c.e.popoverBounds()
 	pos, _ := popoverPositionIn(anchor, c.popup.MinSize(), bounds, c.e.popoverFlipBounds(bounds), false)
-	return pos.Add(app.Driver().AbsolutePositionForObject(c.e.entry)), true
+	// Where that editor-local point is drawn, through any transform (#1010).
+	return bellui.AbsolutePositionForPoint(c.e.entry, pos), true
 }
 
 // reposition re-anchors a visible popup after a scroll or resize, dismissing
@@ -459,8 +460,7 @@ func (c *completionController) onPopupMoved(r geo.Rectangle) {
 		return
 	}
 	if app := bellui.CurrentApp(); app != nil && app.Driver() != nil {
-		off := app.Driver().AbsolutePositionForObject(c.e.entry)
-		r.Pos = r.Pos.Subtract(off)
+		r.Pos = bellui.PositionForAbsolutePoint(c.e.entry, r.Pos) // #1010
 	}
 	c.rect = r
 	c.e.repositionPopover()

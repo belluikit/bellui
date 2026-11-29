@@ -258,10 +258,8 @@ func (s *Sparkline) showTooltip(idx int, pos geo.Position) {
 
 	popup := widget.NewPopUp(content, c)
 
-	// Position above the hover point
-	absPos := bellui.CurrentApp().Driver().AbsolutePositionForObject(s)
-	tooltipPos := geo.NewPos(absPos.X+pos.X+10, absPos.Y+pos.Y-20)
-	popup.ShowAtPosition(tooltipPos)
+	// Above and right of the hover point, where it is drawn (#1010).
+	popup.ShowAtPosition(bellui.AbsolutePositionForPoint(s, pos.AddXY(10, -20)))
 	s.tooltipPopup = popup
 }
 
