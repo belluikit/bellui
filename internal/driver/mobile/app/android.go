@@ -844,32 +844,10 @@ func processEvent(env *C.JNIEnv, e *C.AInputEvent) {
 				float32(C.AMotionEvent_getAxisValue(e, motionAxisGestureScrollY, 0)))
 			return
 		}
-		// At most one of the events in this batch is an up or down event; get its index and change.
-		upDownIndex := C.size_t(C.AMotionEvent_getAction(e)&C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT
-		upDownType := touch.TypeMove
-		cancelled := false
-		switch C.AMotionEvent_getAction(e) & C.AMOTION_EVENT_ACTION_MASK {
-		case C.AMOTION_EVENT_ACTION_DOWN, C.AMOTION_EVENT_ACTION_POINTER_DOWN:
-			upDownType = touch.TypeBegin
-		case C.AMOTION_EVENT_ACTION_UP, C.AMOTION_EVENT_ACTION_POINTER_UP:
-			upDownType = touch.TypeEnd
-		case C.AMOTION_EVENT_ACTION_CANCEL:
-			// The system took the whole gesture (another window opened on
-			// top, focus was taken): every pointer in it ends without
-			// completing. It
-			// used to fall through to a move, so the release was never seen
-			// (#392).
-			cancelled = true
-		}
-
+		flags := int32(C.AMotionEvent_getFlags(e))
 		source := int32(C.AInputEvent_getSource(e))
 		for i, n := C.size_t(0), C.AMotionEvent_getPointerCount(e); i < n; i++ {
-			t := touch.TypeMove
-			if cancelled {
-				t = touch.TypeCancel
-			} else if i == upDownIndex {
-				t = upDownType
-			}
+			t := motionTouchType(action, flags, int(i))
 			theApp.events.In() <- touch.Event{
 				X:        float32(C.AMotionEvent_getX(e, i)),
 				Y:        float32(C.AMotionEvent_getY(e, i)),
@@ -896,22 +874,26 @@ const (
 // keyaction.go mirrors the NDK's key actions so its conversion is tested off
 // Android. These fail to compile if a mirrored value differs from the NDK's.
 var (
-	_ [motionActionMask - C.AMOTION_EVENT_ACTION_MASK]struct{}                    = [0]struct{}{}
-	_ [motionActionDown - C.AMOTION_EVENT_ACTION_DOWN]struct{}                    = [0]struct{}{}
-	_ [motionActionUp - C.AMOTION_EVENT_ACTION_UP]struct{}                        = [0]struct{}{}
-	_ [motionActionMove - C.AMOTION_EVENT_ACTION_MOVE]struct{}                    = [0]struct{}{}
-	_ [motionActionCancel - C.AMOTION_EVENT_ACTION_CANCEL]struct{}                = [0]struct{}{}
-	_ [motionActionHoverMove - C.AMOTION_EVENT_ACTION_HOVER_MOVE]struct{}         = [0]struct{}{}
-	_ [motionActionScroll - C.AMOTION_EVENT_ACTION_SCROLL]struct{}                = [0]struct{}{}
-	_ [motionActionHoverEnter - C.AMOTION_EVENT_ACTION_HOVER_ENTER]struct{}       = [0]struct{}{}
-	_ [motionActionHoverExit - C.AMOTION_EVENT_ACTION_HOVER_EXIT]struct{}         = [0]struct{}{}
-	_ [motionActionButtonPress - C.AMOTION_EVENT_ACTION_BUTTON_PRESS]struct{}     = [0]struct{}{}
-	_ [motionActionButtonRelease - C.AMOTION_EVENT_ACTION_BUTTON_RELEASE]struct{} = [0]struct{}{}
-	_ [inputSourceMouse - C.AINPUT_SOURCE_MOUSE]struct{}                          = [0]struct{}{}
-	_ [motionToolFinger - C.AMOTION_EVENT_TOOL_TYPE_FINGER]struct{}               = [0]struct{}{}
-	_ [motionToolStylus - C.AMOTION_EVENT_TOOL_TYPE_STYLUS]struct{}               = [0]struct{}{}
-	_ [motionToolMouse - C.AMOTION_EVENT_TOOL_TYPE_MOUSE]struct{}                 = [0]struct{}{}
-	_ [motionToolEraser - C.AMOTION_EVENT_TOOL_TYPE_ERASER]struct{}               = [0]struct{}{}
+	_ [motionActionMask - C.AMOTION_EVENT_ACTION_MASK]struct{}                             = [0]struct{}{}
+	_ [motionActionDown - C.AMOTION_EVENT_ACTION_DOWN]struct{}                             = [0]struct{}{}
+	_ [motionActionUp - C.AMOTION_EVENT_ACTION_UP]struct{}                                 = [0]struct{}{}
+	_ [motionActionMove - C.AMOTION_EVENT_ACTION_MOVE]struct{}                             = [0]struct{}{}
+	_ [motionActionCancel - C.AMOTION_EVENT_ACTION_CANCEL]struct{}                         = [0]struct{}{}
+	_ [motionActionPointerDown - C.AMOTION_EVENT_ACTION_POINTER_DOWN]struct{}              = [0]struct{}{}
+	_ [motionActionPointerUp - C.AMOTION_EVENT_ACTION_POINTER_UP]struct{}                  = [0]struct{}{}
+	_ [motionActionPointerIndexMask - C.AMOTION_EVENT_ACTION_POINTER_INDEX_MASK]struct{}   = [0]struct{}{}
+	_ [motionActionPointerIndexShift - C.AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT]struct{} = [0]struct{}{}
+	_ [motionActionHoverMove - C.AMOTION_EVENT_ACTION_HOVER_MOVE]struct{}                  = [0]struct{}{}
+	_ [motionActionScroll - C.AMOTION_EVENT_ACTION_SCROLL]struct{}                         = [0]struct{}{}
+	_ [motionActionHoverEnter - C.AMOTION_EVENT_ACTION_HOVER_ENTER]struct{}                = [0]struct{}{}
+	_ [motionActionHoverExit - C.AMOTION_EVENT_ACTION_HOVER_EXIT]struct{}                  = [0]struct{}{}
+	_ [motionActionButtonPress - C.AMOTION_EVENT_ACTION_BUTTON_PRESS]struct{}              = [0]struct{}{}
+	_ [motionActionButtonRelease - C.AMOTION_EVENT_ACTION_BUTTON_RELEASE]struct{}          = [0]struct{}{}
+	_ [inputSourceMouse - C.AINPUT_SOURCE_MOUSE]struct{}                                   = [0]struct{}{}
+	_ [motionToolFinger - C.AMOTION_EVENT_TOOL_TYPE_FINGER]struct{}                        = [0]struct{}{}
+	_ [motionToolStylus - C.AMOTION_EVENT_TOOL_TYPE_STYLUS]struct{}                        = [0]struct{}{}
+	_ [motionToolMouse - C.AMOTION_EVENT_TOOL_TYPE_MOUSE]struct{}                          = [0]struct{}{}
+	_ [motionToolEraser - C.AMOTION_EVENT_TOOL_TYPE_ERASER]struct{}                        = [0]struct{}{}
 )
 
 var (

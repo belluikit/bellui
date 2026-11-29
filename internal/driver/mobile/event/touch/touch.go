@@ -70,7 +70,9 @@ const (
 	// completes: no tap, no long press.
 	//
 	// On Android, this is a AMOTION_EVENT_ACTION_CANCEL, which cancels every
-	// pointer of the gesture. On iOS, this is a call to touchesCancelled.
+	// pointer of the gesture, or a POINTER_UP the system flagged
+	// FLAG_CANCELED (palm rejection, Android 13+), which cancels that pointer
+	// only. On iOS, this is a call to touchesCancelled.
 	TypeCancel
 )
 

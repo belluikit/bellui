@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
 )
 
 // A mouse or touchpad on Android is not a finger (#1510): its hovers and
@@ -156,5 +157,34 @@ func TestPointerPrecise(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, pointerPrecise(tc.source, tc.tool))
 		})
+	}
+}
+
+// Each pointer of a finger motion event gets its own touch type. Only the
+// pointer the action names went down or up; an ACTION_CANCEL cancels them
+// all; and a POINTER_UP flagged FLAG_CANCELED, the system rejecting a palm on
+// Android 13+, cancels that pointer alone (#425). Android documents the flag
+// only there, and an UP carrying it is read the same way.
+func TestMotionTouchType(t *testing.T) {
+	const pointer1 = 1 << motionActionPointerIndexShift
+	for _, tc := range []struct {
+		name   string
+		action int32
+		flags  int32
+		want   [2]touch.Type // pointers 0 and 1
+	}{
+		{"move", motionActionMove, 0, [2]touch.Type{touch.TypeMove, touch.TypeMove}},
+		{"first down", motionActionDown, 0, [2]touch.Type{touch.TypeBegin, touch.TypeMove}},
+		{"second down", motionActionPointerDown | pointer1, 0, [2]touch.Type{touch.TypeMove, touch.TypeBegin}},
+		{"second up", motionActionPointerUp | pointer1, 0, [2]touch.Type{touch.TypeMove, touch.TypeEnd}},
+		{"second rejected", motionActionPointerUp | pointer1, motionFlagCanceled, [2]touch.Type{touch.TypeMove, touch.TypeCancel}},
+		{"first rejected", motionActionPointerUp, motionFlagCanceled, [2]touch.Type{touch.TypeCancel, touch.TypeMove}},
+		{"last up", motionActionUp, 0, [2]touch.Type{touch.TypeEnd, touch.TypeMove}},
+		{"last rejected", motionActionUp, motionFlagCanceled, [2]touch.Type{touch.TypeCancel, touch.TypeMove}},
+		{"other flags", motionActionUp, 0x1 | 0x2, [2]touch.Type{touch.TypeEnd, touch.TypeMove}},
+		{"gesture cancelled", motionActionCancel, 0, [2]touch.Type{touch.TypeCancel, touch.TypeCancel}},
+	} {
+		got := [2]touch.Type{motionTouchType(tc.action, tc.flags, 0), motionTouchType(tc.action, tc.flags, 1)}
+		assert.Equal(t, tc.want, got, tc.name)
 	}
 }

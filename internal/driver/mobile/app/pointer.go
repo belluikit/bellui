@@ -1,6 +1,9 @@
 package app
 
-import "github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
+import (
+	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+)
 
 // Android motion events that are not fingers on the screen (#1510). They used
 // to all become touch moves: hovering a mouse dragged whatever had last been
@@ -17,12 +20,25 @@ const (
 	motionActionUp            = 1    // AMOTION_EVENT_ACTION_UP
 	motionActionMove          = 2    // AMOTION_EVENT_ACTION_MOVE
 	motionActionCancel        = 3    // AMOTION_EVENT_ACTION_CANCEL
+	motionActionPointerDown   = 5    // AMOTION_EVENT_ACTION_POINTER_DOWN
+	motionActionPointerUp     = 6    // AMOTION_EVENT_ACTION_POINTER_UP
 	motionActionHoverMove     = 7    // AMOTION_EVENT_ACTION_HOVER_MOVE
 	motionActionScroll        = 8    // AMOTION_EVENT_ACTION_SCROLL
 	motionActionHoverEnter    = 9    // AMOTION_EVENT_ACTION_HOVER_ENTER
 	motionActionHoverExit     = 10   // AMOTION_EVENT_ACTION_HOVER_EXIT
 	motionActionButtonPress   = 11   // AMOTION_EVENT_ACTION_BUTTON_PRESS
 	motionActionButtonRelease = 12   // AMOTION_EVENT_ACTION_BUTTON_RELEASE
+
+	motionActionPointerIndexMask  = 0xff00 // AMOTION_EVENT_ACTION_POINTER_INDEX_MASK
+	motionActionPointerIndexShift = 8      // AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT
+
+	// MotionEvent.FLAG_CANCELED (API 33, 32 in android-33.jar and later),
+	// which NDK r26's and r30's headers do not have for motion events (only
+	// AKEY_EVENT_FLAG_CANCELED, the same bit for keys). Its Javadoc: "only
+	// set for events with ACTION_POINTER_UP and ACTION_CANCEL. It indicates
+	// that the pointer going up was an unintentional user touch", such as a
+	// grip or a palm on the screen. Older versions never set it.
+	motionFlagCanceled = 0x20
 
 	inputSourceMouse = 0x00002002 // AINPUT_SOURCE_MOUSE
 	motionToolFinger = 1          // AMOTION_EVENT_TOOL_TYPE_FINGER
@@ -96,6 +112,37 @@ func (s *touchpadSwipes) classify(action, classification, device int32) motionKi
 		s.active[device] = true
 	}
 	return k
+}
+
+// motionTouchType is the touch type of pointer index of a finger motion
+// event with action and flags. One event carries every pointer that is down;
+// at most one of them, the one the action's pointer index names, went down or
+// up, and the others moved.
+//
+// An ACTION_CANCEL cancels every pointer of the gesture (#392), which is
+// also how the system rejects a palm that is the only touch. A POINTER_UP
+// with FLAG_CANCELED cancels its own pointer only (#425): the system rejected
+// it as a palm or an accidental touch while other fingers stay down, so its
+// release must not tap what is under it. Android documents the flag only on
+// POINTER_UP and CANCEL; an UP carrying it would mean the same and is
+// cancelled too.
+func motionTouchType(action, flags int32, index int) touch.Type {
+	if action&motionActionMask == motionActionCancel {
+		return touch.TypeCancel
+	}
+	if index != int((action&motionActionPointerIndexMask)>>motionActionPointerIndexShift) {
+		return touch.TypeMove
+	}
+	switch action & motionActionMask {
+	case motionActionDown, motionActionPointerDown:
+		return touch.TypeBegin
+	case motionActionUp, motionActionPointerUp:
+		if flags&motionFlagCanceled != 0 {
+			return touch.TypeCancel
+		}
+		return touch.TypeEnd
+	}
+	return touch.TypeMove
 }
 
 // pointerPrecise reports whether a pointer of a motion event from source,
