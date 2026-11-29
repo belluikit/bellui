@@ -303,17 +303,18 @@ func (p *CompletionPopup) Reposition(caret geo.Rectangle) {
 // typed.
 func (p *CompletionPopup) placeAt(caret geo.Rectangle) {
 	size := p.Size()
-	_, area := p.canvas.InteractiveArea()
+	areaPos, area := p.canvas.InteractiveArea()
 
 	y := caret.Pos.Y + caret.Size.Height // below the caret
-	if y+size.Height > area.Height && caret.Pos.Y-size.Height >= 0 {
+	if y+size.Height > areaPos.Y+area.Height && caret.Pos.Y-size.Height >= areaPos.Y {
 		y = caret.Pos.Y - size.Height // not enough room below: flip above
 	}
 	p.Move(geo.NewPos(caret.Pos.X, y))
 }
 
-// Move positions the popup. The position is absolute within the canvas overlay
-// and is clamped so the popup stays on-screen. [CompletionPopup.Position]
+// Move positions the popup. The position counts from the canvas's top-left
+// corner, as an event's AbsolutePosition does, and is clamped so the popup stays
+// inside the canvas's interactive area. [CompletionPopup.Position]
 // reports the final, clamped placement.
 func (p *CompletionPopup) Move(pos geo.Position) {
 	p.BaseWidget.Move(p.adjustedPosition(pos, p.Size()))
@@ -774,19 +775,7 @@ func (p *CompletionPopup) rowAt(pos geo.Position) int {
 }
 
 func (p *CompletionPopup) adjustedPosition(pos geo.Position, size geo.Size) geo.Position {
-	x, y := pos.X, pos.Y
-	_, area := p.canvas.InteractiveArea()
-	if x+size.Width > area.Width {
-		if x = area.Width - size.Width; x < 0 {
-			x = 0
-		}
-	}
-	if y+size.Height > area.Height {
-		if y = area.Height - size.Height; y < 0 {
-			y = 0
-		}
-	}
-	return geo.NewPos(x, y)
+	return fitInArea(p.canvas, pos, size)
 }
 
 // popupMetrics holds the resolved sizing used by both layout and hit-testing.

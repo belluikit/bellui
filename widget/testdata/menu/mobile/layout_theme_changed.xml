@@ -3,7 +3,7 @@
 		<rectangle size="500x300"/>
 	</content>
 	<overlay>
-		<widget pos="2,3" size="496x295" type="*widget.OverlayContainer">
+		<widget size="500x300" type="*widget.OverlayContainer">
 			<widget pos="10,10" size="64x110" type="*widget.Menu">
 				<widget size="64x110" type="*widget.Shadow">
 					<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="64x110"/>

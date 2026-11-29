@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/app"
 	"github.com/belluikit/bellui/internal/dirhook"
 	"github.com/belluikit/bellui/internal/uidir"
@@ -36,15 +37,14 @@ func (s *OverlayStack) Add(overlay core.CanvasObject) {
 	s.mu.Unlock()
 	dirhook.Changed() // the direction cache must see the new tree (#749)
 
-	// TODO this should probably apply to all once pre-rebrand tracker #707 is addressed
-	//
-	// Sized after the lock is released: the layout asks for the overlay's
-	// direction, which lists this stack (#749).
+	// A menu or completion overlay covers the whole canvas from its top-left,
+	// so what it places counts from there, as events and
+	// Driver.AbsolutePositionForObject do (#1555). It keeps itself inside the
+	// interactive area. Sized after the lock is released: the layout asks for
+	// the overlay's direction, which lists this stack (#749).
 	if _, ok := overlay.(*widget.OverlayContainer); ok {
-		safePos, safeSize := s.Canvas.InteractiveArea()
-
-		overlay.Resize(safeSize)
-		overlay.Move(safePos)
+		overlay.Resize(s.Canvas.Size())
+		overlay.Move(geo.Position{})
 	}
 
 	if s.OnChange != nil {

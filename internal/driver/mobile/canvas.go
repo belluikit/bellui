@@ -343,8 +343,12 @@ func (c *canvas) sizeContent(size geo.Size) {
 			// “Notifies” the PopUp of the canvas size change.
 			p.Refresh()
 		} else {
-			overlay.Resize(areaSize)
-			overlay.Move(areaPos)
+			// Every overlay covers the canvas from its top-left, so what it
+			// places counts from there, as events and
+			// AbsolutePositionForObject do (#1555). What must stay clear of
+			// the status bar keeps itself inside InteractiveArea.
+			overlay.Resize(size)
+			overlay.Move(geo.Position{})
 		}
 	}
 

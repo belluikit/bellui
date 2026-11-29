@@ -76,7 +76,10 @@ func (p *PopUpMenu) Hide() {
 }
 
 // Move moves the pop-up menu.
-// The position is absolute because pop-up menus are shown in an overlay which covers the whole canvas.
+// The position counts from the canvas's top-left corner, as an event's
+// AbsolutePosition and Driver.AbsolutePositionForObject do: pop-up menus are
+// shown in an overlay that covers the whole canvas. The menu is kept inside the
+// canvas's interactive area.
 func (p *PopUpMenu) Move(pos geo.Position) {
 	p.BaseWidget.Move(p.adjustedPosition(pos, p.Size()))
 }
@@ -138,20 +141,5 @@ func (p *PopUpMenu) TypedKey(e *event.KeyEvent) {
 func (p *PopUpMenu) TypedRune(rune) {}
 
 func (p *PopUpMenu) adjustedPosition(pos geo.Position, size geo.Size) geo.Position {
-	x := pos.X
-	y := pos.Y
-	_, areaSize := p.canvas.InteractiveArea()
-	if x+size.Width > areaSize.Width {
-		x = areaSize.Width - size.Width
-		if x < 0 {
-			x = 0 // wider than the canvas: pin to the left; the menu scrolls horizontally
-		}
-	}
-	if y+size.Height > areaSize.Height {
-		y = areaSize.Height - size.Height
-		if y < 0 {
-			y = 0 // taller than the canvas: pin to the top; the menu scrolls vertically
-		}
-	}
-	return geo.NewPos(x, y)
+	return fitInArea(p.canvas, pos, size)
 }

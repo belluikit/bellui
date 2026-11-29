@@ -161,18 +161,22 @@ func TestMenu_Dragging(t *testing.T) {
 	defer c.Overlays().Remove(o)
 	m.Move(geo.NewPos(10, 10))
 	m.Resize(m.MinSize())
-	maxDragDistance := m.MinSize().Height - 90
+	// The menu shows down to the interactive area's bottom edge, which counts
+	// from the canvas's top-left, as the menu's position does (#1555).
+	areaPos, areaSize := c.InteractiveArea()
+	maxDragDistance := m.MinSize().Height - (areaPos.Y + areaSize.Height - 10)
+	at := geo.NewPos(15, 20) // in the menu, left of its scroll bar
 	test.AssertRendersToMarkup(t, "menu/mobile/drag_top.xml", w.Canvas())
 
-	test.Drag(c, geo.NewPos(20, 20), 0, -50)
+	test.Drag(c, at, 0, -50)
 	test.AssertRendersToMarkup(t, "menu/mobile/drag_middle.xml", w.Canvas())
 
-	test.Drag(c, geo.NewPos(20, 20), 0, -maxDragDistance)
+	test.Drag(c, at, 0, -maxDragDistance)
 	test.AssertRendersToMarkup(t, "menu/mobile/drag_bottom.xml", w.Canvas())
 
-	test.Drag(c, geo.NewPos(20, 20), 0, maxDragDistance-50)
+	test.Drag(c, at, 0, maxDragDistance-50)
 	test.AssertRendersToMarkup(t, "menu/mobile/drag_middle.xml", w.Canvas())
 
-	test.Drag(c, geo.NewPos(20, 20), 0, 50)
+	test.Drag(c, at, 0, 50)
 	test.AssertRendersToMarkup(t, "menu/mobile/drag_top.xml", w.Canvas())
 }

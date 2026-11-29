@@ -49,7 +49,12 @@ type KeyEvent struct {
 // PointEvent describes a pointer input event. The position is relative to the
 // top-left of the CanvasObject this is triggered on.
 type PointEvent struct {
-	AbsolutePosition geo.Position // The absolute position of the event
+	// AbsolutePosition is where the event happened on the canvas, counted
+	// from its top-left corner: the origin of
+	// Driver.AbsolutePositionForObject, of the pop-ups and menus placed with
+	// it, and of InteractiveArea (#1555). On a phone that corner is the top
+	// of the screen, above the status bar.
+	AbsolutePosition geo.Position
 	Position         geo.Position // The relative position of the event
 }
 

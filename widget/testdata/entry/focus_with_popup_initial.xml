@@ -15,8 +15,8 @@
 		</widget>
 	</content>
 	<overlay>
-		<widget pos="2,3" size="146x195" type="*widget.OverlayContainer">
-			<widget pos="9,8" size="72x141" type="*widget.PopUpMenu">
+		<widget size="150x200" type="*widget.OverlayContainer">
+			<widget pos="11,11" size="72x141" type="*widget.PopUpMenu">
 				<widget size="72x141" type="*widget.Shadow">
 					<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="72x141"/>
 				</widget>

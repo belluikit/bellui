@@ -21,11 +21,9 @@ import (
 // one walk must answer exactly what the separate calls answered, since
 // widget.NativeViewHost swapped them for it on a per-frame path.
 //
-// Position is checked against Driver.AbsolutePositionForObject *plus* the
-// interactive-area inset, because the driver subtracts that inset and this
-// helper deliberately does not — it reports position and clip in one space so
-// that intersecting them is meaningful. The test canvas has a non-zero inset,
-// so this is a live assertion rather than a tautology.
+// Position is checked against Driver.AbsolutePositionForObject directly: both
+// count from the canvas's top-left (#1555). The test canvas has a non-zero
+// interactive-area inset, so a driver that took it off again would fail here.
 func TestGeometryForObject_AgreesWithTheHelpersItReplaces(t *testing.T) {
 	test.NewTempApp(t)
 
@@ -55,10 +53,11 @@ func TestGeometryForObject_AgreesWithTheHelpersItReplaces(t *testing.T) {
 			_, wantOK := driver.AncestorsOfObject(c, tt.obj)
 			wantClip, wantClipped := driver.ClipBoundsForObject(c, tt.obj)
 			inset, _ := c.InteractiveArea()
-			wantPos := d.AbsolutePositionForObject(tt.obj).Add(inset)
+			require.NotZero(t, inset, "the test canvas has no inset, so this proves nothing")
+			wantPos := d.AbsolutePositionForObject(tt.obj)
 
 			assert.Equal(t, wantOK, ok, "found-ness must match AncestorsOfObject")
-			assert.Equal(t, wantPos, pos, "position must be the driver's, un-inset")
+			assert.Equal(t, wantPos, pos, "position must be the driver's")
 			assert.Equal(t, wantClipped, isClipped, "clipped-ness must match ClipBoundsForObject")
 			assert.Equal(t, wantClip, clip, "clip bounds must match ClipBoundsForObject")
 		})

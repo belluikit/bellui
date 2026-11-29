@@ -115,8 +115,8 @@ func (h *entrySelectionHandles) showOn(cnv core.Canvas) {
 		h.hide()
 		h.cnv = cnv
 		cnv.Overlays().Add(h)
-		// The mobile canvas re-seats overlays to its interactive area on the
-		// next size change; seed a full-canvas geometry for the first frame.
+		// Overlays cover the whole canvas from its top-left (#1555); the canvas
+		// sizes them on its next size change, so seed that for the first frame.
 		h.Resize(cnv.Size())
 	}
 	h.sync()
@@ -154,8 +154,8 @@ func (h *entrySelectionHandles) sync() {
 		}
 
 		// Centered below the caret, where the host draws the caret's foot
-		// (canvas-absolute, so through its transforms and the display inset
-		// — see hostPointAbsolute), in overlay coordinates.
+		// (on the canvas, so through its transforms — see hostPointAbsolute),
+		// in overlay coordinates.
 		size := hd.desiredSize()
 		foot := hostPointAbsolute(hostObj, anchor.AddXY(0, rect.Size.Height)).Subtract(h.Position())
 		pos := foot.AddXY(-size.Width/2, 0)

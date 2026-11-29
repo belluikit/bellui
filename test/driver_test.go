@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui"
 	belluicanvas "github.com/belluikit/bellui/canvas"
@@ -21,14 +22,22 @@ func Test_driver_AbsolutePositionForObject(t *testing.T) {
 	w.SetContent(o)
 	w.Resize(geo.NewSize(320, 200))
 
+	// It counts from the canvas's top-left, as event positions do, whatever
+	// the canvas's interactive area: the test canvas's is (2,3) in, as a
+	// phone's starts below its status bar (#1555). Subtracting that inset put
+	// a pointer one status bar off wherever code took one position from the
+	// other.
+	inset, _ := w.Canvas().InteractiveArea()
+	require.NotZero(t, inset, "the test canvas has no inset, so this proves nothing")
+
 	t.Run("for padded window", func(t *testing.T) {
 		w.SetPadded(true)
-		assert.Equal(t, geo.NewPos(2, 1), d.AbsolutePositionForObject(o), "safe area offset (2,3) is subtracted")
+		assert.Equal(t, geo.NewPos(4, 4), d.AbsolutePositionForObject(o), "the window padding, and no inset taken off")
 	})
 
 	t.Run("for non-padded window", func(t *testing.T) {
 		w.SetPadded(false)
-		assert.Equal(t, geo.NewPos(-2, -3), d.AbsolutePositionForObject(o), "safe area offset (2,3) is subtracted")
+		assert.Equal(t, geo.NewPos(0, 0), d.AbsolutePositionForObject(o), "no inset taken off")
 	})
 }
 

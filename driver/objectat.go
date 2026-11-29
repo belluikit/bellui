@@ -20,21 +20,15 @@ import (
 //
 // # Coordinate space
 //
-// pos and the returned bounds are both in the space of
-// [bellui.Driver.AbsolutePositionForObject]: relative to the canvas's
-// interactive area ([core.Canvas.InteractiveArea]), not to the raw canvas
-// tree. To go the other way — highlight a known object — compose
-// [bellui.Driver.AbsolutePositionForObject] with the object's size; the
-// result matches the bounds returned here (#235). The raw-tree helpers
-// [GeometryForObject] and [ClipBoundsForObject] report the other space; the
-// two differ by the interactive-area inset, which is non-zero only on mobile
-// and the test canvas.
-//
-// Event positions are in the raw-tree space as well: the tap dispatcher feeds
-// this same hit-walk the position it later delivers as
-// [event.PointEvent].AbsolutePosition, so a probe taken from an event must
-// subtract the [core.Canvas.InteractiveArea] inset before calling here — a
-// no-op on desktop, where the inset is zero.
+// pos and the returned bounds count from the canvas's top-left corner, as
+// [bellui.Driver.AbsolutePositionForObject] and event positions
+// ([event.PointEvent].AbsolutePosition) do, on every driver (#1555). So a
+// position from an event can be passed here as it is, and the bounds compose
+// with [bellui.Driver.AbsolutePositionForObject] and the raw-tree helpers
+// [GeometryForObject] and [ClipBoundsForObject] without a conversion. Before
+// #1555 this space was the interactive area's (#235), and a probe taken from an
+// event had to subtract the [core.Canvas.InteractiveArea] inset first; it must
+// not any more.
 //
 // Since: 1.0
 func ObjectAtPosition(c core.Canvas, pos geo.Position) (core.CanvasObject, geo.Rectangle, bool) {
@@ -64,13 +58,10 @@ func ObjectAtPositionMatching(c core.Canvas, pos geo.Position, matches func(core
 		return nil, geo.Rectangle{}, false
 	}
 
-	// The hit-walk itself runs in raw canvas-tree coordinates, but the public
-	// contract is the [bellui.Driver.AbsolutePositionForObject] space, so the
-	// probe translates in by the interactive-area inset and the bounds
-	// translate back out (#235). A zero inset — every desktop driver — makes
-	// both a no-op.
-	inset, _ := c.InteractiveArea()
-	treePos := pos.Add(inset)
+	// The hit-walk runs in canvas coordinates, from the top of the canvas,
+	// which is also the space of [bellui.Driver.AbsolutePositionForObject] and
+	// of event positions (#1555).
+	treePos := pos
 
 	var obj core.CanvasObject
 	var trees []core.CanvasObject
@@ -86,6 +77,6 @@ func ObjectAtPositionMatching(c core.Canvas, pos geo.Position, matches func(core
 		return nil, geo.Rectangle{}, false
 	}
 
-	origin := idriver.AbsolutePositionForObject(obj, trees).Subtract(inset)
+	origin := idriver.AbsolutePositionForObject(obj, trees)
 	return obj, geo.Rectangle{Pos: origin, Size: obj.Size()}, true
 }

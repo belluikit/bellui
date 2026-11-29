@@ -89,7 +89,8 @@ func TestSelectEntry_DropDownMove(t *testing.T) {
 	entrySize := e.MinSize()
 	w.Resize(entrySize.Add(geo.NewSize(100, 100)))
 	e.Resize(entrySize)
-	inset, _ := w.Canvas().InteractiveArea()
+	// The pop-up is placed from the canvas's top-left, as the entry is
+	// (#1555): the test canvas's (2,3) inset no longer comes off.
 
 	// open the popup
 	test.Tap(e.ActionItem.(event.Tappable))
@@ -99,7 +100,7 @@ func TestSelectEntry_DropDownMove(t *testing.T) {
 	assert.Equal(t, geo.NewPos(10, 10), e.Entry.Position())
 	assert.Equal(
 		t,
-		geo.NewPos(10, 10+entrySize.Height-theme.InputBorderSize()).Subtract(inset),
+		geo.NewPos(10, 10+entrySize.Height-theme.InputBorderSize()),
 		e.popUp.Position(),
 	)
 
@@ -108,7 +109,7 @@ func TestSelectEntry_DropDownMove(t *testing.T) {
 	assert.Equal(t, geo.NewPos(30, 27), e.Entry.Position())
 	assert.Equal(
 		t,
-		geo.NewPos(30, 27+entrySize.Height-theme.InputBorderSize()).Subtract(inset),
+		geo.NewPos(30, 27+entrySize.Height-theme.InputBorderSize()),
 		e.popUp.Position(),
 	)
 }
