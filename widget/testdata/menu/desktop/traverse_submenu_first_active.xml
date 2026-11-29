@@ -29,7 +29,7 @@
 						</container>
 					</widget>
 				</widget>
-				<widget pos="14,41" size="49x68" type="*widget.Menu">
+				<widget pos="12,41" size="49x68" type="*widget.Menu">
 					<widget size="49x68" type="*widget.Shadow">
 						<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="49x68"/>
 					</widget>

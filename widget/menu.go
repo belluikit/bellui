@@ -251,9 +251,11 @@ func (r *menuRenderer) Layout(s geo.Size) {
 
 	driver := bellui.CurrentApp().Driver()
 	if c := driver.CanvasForObject(r.m.super()); c != nil {
+		// The menu ends at the interactive area's bottom edge, both counted
+		// from the canvas's top-left (#1555).
 		ap := driver.AbsolutePositionForObject(r.m.super())
-		_, areaSize := c.InteractiveArea()
-		if ah := areaSize.Height - ap.Y; ah < scrollSize.Height {
+		areaPos, areaSize := c.InteractiveArea()
+		if ah := areaPos.Y + areaSize.Height - ap.Y; ah < scrollSize.Height {
 			scrollSize.Height = ah
 		}
 		// Only clamp width for the top-level popup (customSized). Submenus
@@ -261,7 +263,7 @@ func (r *menuRenderer) Layout(s geo.Size) {
 		// parent, so clamping them would shrink a flipped submenu into a tiny
 		// horizontally-scrolling strip instead of showing it at full width.
 		if r.m.customSized {
-			if aw := areaSize.Width - ap.X; aw < scrollSize.Width {
+			if aw := areaPos.X + areaSize.Width - ap.X; aw < scrollSize.Width {
 				scrollSize.Width = aw
 			}
 		}

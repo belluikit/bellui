@@ -209,7 +209,12 @@ func TestCompletionPopup_Renders(t *testing.T) {
 		{Text: "fmt.Sprintf", Detail: "func(format string, a ...any) string"},
 		{Text: "fmt.Errorf"},
 	}
-	p := NewCompletionPopup(test.Canvas(), items)
+	// The look, not the placement: on a canvas with room for it, the popup is
+	// not pinned inside the interactive area, which starts at (2,3) on the
+	// test canvas (#1555).
+	c := test.NewCanvas()
+	c.Resize(geo.NewSize(400, 400))
+	p := NewCompletionPopup(c, items)
 	p.SetTitle("Completions")
 	p.Resize(p.MinSize())
 	test.AssertObjectRendersToImage(t, "completion_popup.png", p)

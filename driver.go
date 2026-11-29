@@ -26,6 +26,13 @@ type Driver interface {
 	// AbsolutePositionForObject returns the position of a given [core.CanvasObject] relative to the top/left of a canvas.
 	// It is the position from layout and ignores transforms ([core.Transformable]); to find where a point of
 	// an object is drawn, use [AbsolutePositionForPoint].
+	//
+	// It counts from the canvas's top-left corner on every platform, as an event's
+	// AbsolutePosition (event.PointEvent) does and as pop-ups and menus are placed, so
+	// a position can be taken from another without a conversion. On a phone or tablet
+	// that corner is the top of the screen, above the status bar: the part of the
+	// canvas clear of system bars is [core.Canvas.InteractiveArea]. Before #1555 the
+	// mobile and test drivers counted from the interactive area's corner instead.
 	AbsolutePositionForObject(core.CanvasObject) geo.Position
 
 	// Device returns the device that the application is currently running on.
@@ -83,8 +90,9 @@ type ReleasingDriver interface {
 // PositionMappingDriver is an optional interface that a [Driver] can implement
 // to map positions between an object's own coordinates and its canvas through
 // the object's world transform, the one it is drawn and hit with
-// ([core.Transformable]). Positions on the canvas are measured from the same
-// origin as [Driver.AbsolutePositionForObject]. Use [AbsolutePositionForPoint]
+// ([core.Transformable]). Positions on the canvas are measured from the
+// canvas's top-left corner, the origin of [Driver.AbsolutePositionForObject]
+// and of event positions. Use [AbsolutePositionForPoint]
 // and [PositionForAbsolutePoint], which fall back when the driver does not
 // implement it.
 type PositionMappingDriver interface {

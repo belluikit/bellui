@@ -3,7 +3,7 @@
 		<rectangle fillColor="rgba(0,150,150,255)" pos="4,4" size="792x592"/>
 	</content>
 	<overlay>
-		<widget pos="2,3" size="796x595" type="*widget.OverlayContainer">
+		<widget size="800x600" type="*widget.OverlayContainer">
 			<widget pos="13,45" size="89x68" type="*widget.PopUpMenu">
 				<widget size="89x68" type="*widget.Shadow">
 					<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="89x68"/>

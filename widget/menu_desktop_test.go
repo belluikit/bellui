@@ -228,19 +228,23 @@ func TestMenu_Scrolling(t *testing.T) {
 	defer c.Overlays().Remove(o)
 	m.Move(geo.NewPos(10, 10))
 	m.Resize(m.MinSize())
-	maxScrollDistance := m.MinSize().Height - 90
+	// The menu shows down to the interactive area's bottom edge, which counts
+	// from the canvas's top-left, as the menu's position does (#1555).
+	areaPos, areaSize := c.InteractiveArea()
+	maxScrollDistance := m.MinSize().Height - (areaPos.Y + areaSize.Height - 10)
+	at := geo.NewPos(15, 20) // in the menu, left of its scroll bar
 	test.AssertRendersToMarkup(t, "menu/desktop/scroll_top.xml", w.Canvas())
 
-	test.Scroll(c, geo.NewPos(20, 20), 0, -50)
+	test.Scroll(c, at, 0, -50)
 	test.AssertRendersToMarkup(t, "menu/desktop/scroll_middle.xml", w.Canvas())
 
-	test.Scroll(c, geo.NewPos(20, 20), 0, -maxScrollDistance)
+	test.Scroll(c, at, 0, -maxScrollDistance)
 	test.AssertRendersToMarkup(t, "menu/desktop/scroll_bottom.xml", w.Canvas())
 
-	test.Scroll(c, geo.NewPos(20, 20), 0, maxScrollDistance-50)
+	test.Scroll(c, at, 0, maxScrollDistance-50)
 	test.AssertRendersToMarkup(t, "menu/desktop/scroll_middle.xml", w.Canvas())
 
-	test.Scroll(c, geo.NewPos(20, 20), 0, 50)
+	test.Scroll(c, at, 0, 50)
 	test.AssertRendersToMarkup(t, "menu/desktop/scroll_top.xml", w.Canvas())
 }
 

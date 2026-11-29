@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	belluicanvas "github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/container"
@@ -107,8 +108,15 @@ func Test_mobileDriver_AbsolutePositionForObject(t *testing.T) {
 			w.SetContent(widget.NewLabel("fourth child"))
 			w.Resize(size)
 
+			// From the canvas's top-left (#1555): a child window's head, which
+			// displaces the content and is part of the interactive area's
+			// inset, is counted, where it used to be taken off.
+			areaPos, _ := d.CanvasForObject(o).InteractiveArea()
+			if tt.windowIsChild {
+				require.Positive(t, areaPos.Y, "the child window shows no head, so this proves nothing")
+			}
 			got := d.AbsolutePositionForObject(o)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, areaPos.Add(tt.want), got)
 		})
 	}
 }

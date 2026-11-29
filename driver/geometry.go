@@ -26,15 +26,11 @@ import (
 //
 // # Coordinate space
 //
-// pos is the raw walked position, matching [ClipBoundsForObject]. It is
-// deliberately *not* [bellui.Driver.AbsolutePositionForObject], which
-// additionally subtracts the canvas [core.Canvas.InteractiveArea] inset and so
-// reports a position relative to the interactive area rather than the canvas
-// tree — the space [ObjectAtPosition] also lives in (#235). The two differ
-// only where that inset is non-zero (mobile, and the test canvas). Reporting
-// position and clip in one space is the point: a caller
-// that intersects them — as [widget.NativeViewHost] does to place an OS view —
-// gets a meaningless rectangle if they come from different origins.
+// pos and clip both count from the canvas's top-left corner, as
+// [bellui.Driver.AbsolutePositionForObject], [ObjectAtPosition] and event
+// positions do (#1555). Reporting position and clip in one space is the point:
+// a caller that intersects them — as [widget.NativeViewHost] does to place an
+// OS view — gets a meaningless rectangle if they come from different origins.
 //
 // Like [AncestorsOfObject], the walk covers the canvas content and its
 // overlays; objects inside a window's menu bar are not reached.

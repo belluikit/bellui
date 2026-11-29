@@ -135,5 +135,12 @@ type Canvas interface {
 	Capture() image.Image
 
 	PixelCoordinateForPosition(geo.Position) (int, int)
+	// InteractiveArea returns the part of the canvas clear of system bars, a
+	// notch or a displacing window head, as a position from the canvas's
+	// top-left corner and a size. Positions on the canvas, from events,
+	// Driver.AbsolutePositionForObject and the pop-ups and menus placed with
+	// them, count from that same corner (#1555); something that must stay
+	// clear of the bars keeps itself inside this area. On a desktop it is the
+	// whole canvas.
 	InteractiveArea() (geo.Position, geo.Size)
 }

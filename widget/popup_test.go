@@ -81,8 +81,9 @@ func TestShowPopUpAtRelativePosition(t *testing.T) {
 	if assert.NotNil(t, pop) {
 		assert.True(t, pop.Visible())
 		assert.Len(t, w.Canvas().Overlays().List(), 1)
-		areaPos, _ := w.Canvas().InteractiveArea()
-		assert.Equal(t, pos.Add(parent2.Position()).Add(geo.NewPos(theme.Padding()*2, theme.Padding()*2)).Subtract(areaPos), pop.(*PopUp).Content.Position())
+		// Counted from the canvas's top-left, as the parent's position is
+		// (#1555): the test canvas's (2,3) inset no longer comes off.
+		assert.Equal(t, pos.Add(parent2.Position()).Add(geo.NewPos(theme.Padding()*2, theme.Padding()*2)), pop.(*PopUp).Content.Position())
 	}
 }
 

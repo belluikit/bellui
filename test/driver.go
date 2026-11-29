@@ -122,8 +122,7 @@ func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {
 
 	tc := c.(*memcanvas.Canvas)
 	pos := intdriver.AbsolutePositionForObject(co, tc.ObjectTrees())
-	inset, _ := c.InteractiveArea()
-	return pos.Subtract(inset)
+	return pos
 }
 
 // AbsolutePositionForPoint implements bellui.PositionMappingDriver.
@@ -132,8 +131,7 @@ func (d *driver) AbsolutePositionForPoint(co core.CanvasObject, pos geo.Position
 	if c == nil {
 		return pos
 	}
-	inset, _ := c.InteractiveArea()
-	return intdriver.AbsolutePositionForPoint(co, pos, c.(*memcanvas.Canvas).ObjectTrees()).Subtract(inset)
+	return intdriver.AbsolutePositionForPoint(co, pos, c.(*memcanvas.Canvas).ObjectTrees())
 }
 
 // PositionForAbsolutePoint implements bellui.PositionMappingDriver.
@@ -142,8 +140,7 @@ func (d *driver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Position
 	if c == nil {
 		return abs, false
 	}
-	inset, _ := c.InteractiveArea()
-	return intdriver.PositionForAbsolutePoint(co, abs.Add(inset), c.(*memcanvas.Canvas).ObjectTrees())
+	return intdriver.PositionForAbsolutePoint(co, abs, c.(*memcanvas.Canvas).ObjectTrees())
 }
 
 // AllWindows returns a copy, as the real drivers do: a caller that closes

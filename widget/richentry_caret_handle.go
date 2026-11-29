@@ -160,8 +160,8 @@ func (h *richEntryCaretHandle) showOn(cnv core.Canvas) {
 		h.hide()
 		h.cnv = cnv
 		cnv.Overlays().Add(h)
-		// The mobile canvas re-seats overlays to its interactive area on the
-		// next size change; seed a full-canvas geometry for the first frame.
+		// Overlays cover the whole canvas from its top-left (#1555); the canvas
+		// sizes them on its next size change, so seed that for the first frame.
 		h.Resize(cnv.Size())
 	}
 	h.sync()
@@ -196,8 +196,8 @@ func (h *richEntryCaretHandle) sync() {
 	}
 
 	// Centered below the caret, where the editor draws the caret's foot
-	// (canvas-absolute, so through its transforms and the display inset —
-	// see hostPointAbsolute), in overlay coordinates.
+	// (on the canvas, so through its transforms — see hostPointAbsolute),
+	// in overlay coordinates.
 	size := h.grab.desiredSize()
 	foot := hostPointAbsolute(e.super(), pos.AddXY(0, csize.Height)).Subtract(h.Position())
 	gpos := foot.AddXY(-size.Width/2, 0)
