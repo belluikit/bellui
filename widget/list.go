@@ -934,10 +934,14 @@ func (l *listLayout) updateList(newOnly bool) {
 
 	c := l.list.scroller.Content.(*bellui.Container)
 	oldObjLen := len(c.Objects)
+	replaced := !objectsAre(c.Objects, l.children, l.separators)
 	c.Objects = c.Objects[:0]
 	c.Objects = append(c.Objects, l.children...)
 	c.Objects = append(c.Objects, l.separators...)
 	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
+	if replaced {
+		childrenReplaced(c)
+	}
 
 	if newOnly {
 		for _, vis := range l.visible {

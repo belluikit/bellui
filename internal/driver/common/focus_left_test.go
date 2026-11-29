@@ -1,6 +1,7 @@
 package common
 
 import (
+	"fmt"
 	"image/color"
 	"testing"
 
@@ -11,6 +12,9 @@ import (
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/geo"
+	intdriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/test"
 	"github.com/belluikit/bellui/widget"
 )
@@ -138,38 +142,190 @@ func TestHiddenFocusedObjectKeepsFocus(t *testing.T) {
 // recycles the row's widget for another item, which a kept focus would type
 // into. Keeping it would need the List to hold its focused row out of the
 // pool. Selecting another tab still keeps it, as the row stays in the trees.
+//
+// It holds for both kinds of frame after the scroll (scrollFrame). Which one a
+// frame is used to depend on the row pool, so the test failed about once in
+// 3,600 runs under load, whenever the pool handed back a used row (#1175).
 func TestListRowScrolledAwayLosesFocus(t *testing.T) {
-	test.NewTempApp(t)
-	var made []*widget.Entry
-	list := widget.NewList(func() int { return 200 },
-		func() core.CanvasObject { e := widget.NewEntry(); made = append(made, e); return e },
-		func(widget.ListItemID, core.CanvasObject) {})
-	tabs := container.NewAppTabs(container.NewTabItem("L", list), container.NewTabItem("O", widget.NewLabel("o")))
-	c := walkedCanvas(tabs)
+	for _, partial := range []bool{true, false} {
+		t.Run(walkName(partial), func(t *testing.T) {
+			test.NewTempApp(t)
+			var made []*widget.Entry
+			list := widget.NewList(func() int { return 200 },
+				func() core.CanvasObject { e := widget.NewEntry(); made = append(made, e); return e },
+				func(widget.ListItemID, core.CanvasObject) {})
+			tabs := container.NewAppTabs(container.NewTabItem("L", list), container.NewTabItem("O", widget.NewLabel("o")))
+			c := walkedCanvas(tabs)
+			idleFrame(c)
+			row := placedEntry(c, made)
+			require.NotNil(t, row, "precondition: a placed row")
+			c.Focus(row)
+			idleFrame(c)
+
+			tabs.SelectIndex(1)
+			c.Refresh(tabs)
+			idleFrame(c)
+			assert.Equal(t, row, c.Focused(), "selecting another tab took the row's focus")
+			tabs.SelectIndex(0)
+			c.Refresh(tabs)
+			idleFrame(c)
+
+			list.ScrollToBottom()
+			scrollFrame(t, c, partial)
+			assert.Nil(t, c.Focused(), "the row scrolled away kept the focus")
+			assertPlacedAsShown(t, c, list, made)
+			list.ScrollToTop()
+			scrollFrame(t, c, partial)
+			assert.Nil(t, c.Focused(), "the row got the focus back")
+			assertPlacedAsShown(t, c, list, made)
+		})
+	}
+}
+
+// TestGridWrapItemScrolledAwayLosesFocus: a GridWrap replaces its children
+// the way a List does, and the same holds (#1175).
+func TestGridWrapItemScrolledAwayLosesFocus(t *testing.T) {
+	for _, partial := range []bool{true, false} {
+		t.Run(walkName(partial), func(t *testing.T) {
+			test.NewTempApp(t)
+			var made []*widget.Entry
+			grid := widget.NewGridWrap(func() int { return 600 },
+				func() core.CanvasObject { e := widget.NewEntry(); made = append(made, e); return e },
+				func(widget.GridWrapItemID, core.CanvasObject) {})
+			c := walkedCanvas(grid)
+			idleFrame(c)
+			item := placedEntry(c, made)
+			require.NotNil(t, item, "precondition: a placed item")
+			c.Focus(item)
+			idleFrame(c)
+
+			grid.ScrollToBottom()
+			scrollFrame(t, c, partial)
+			assert.Nil(t, c.Focused(), "the item scrolled away kept the focus")
+			assertPlacedAsShown(t, c, grid, made)
+		})
+	}
+}
+
+func walkName(partial bool) string {
+	if partial {
+		return "walk of changed paths"
+	}
+	return "full walk"
+}
+
+// scrollFrame runs the frame after a scroll as a walk of changed paths
+// (partial), or as a full walk. A real frame is a full walk when something was
+// shown or hidden since the last one. A fresh row's renderer hides objects as
+// it is built; a row reused from the pool does not. So which kind the frame is
+// depends on the pool.
+func scrollFrame(t *testing.T, c *Canvas, partial bool) {
+	t.Helper()
+	full := c.lastFullMinSize
+	if partial {
+		c.measuredEpoch = layoutgen.Epoch() // as if the rows shown came from the pool
+	} else {
+		c.minSizeFull.Store(true)
+	}
 	idleFrame(c)
-	var row *widget.Entry
+	if partial {
+		require.Equal(t, full, c.lastFullMinSize, "precondition: the frame walks only changed paths")
+	}
+}
+
+// placedEntry returns the first of made a walk placed: not the template entry
+// a collection measures with.
+func placedEntry(c *Canvas, made []*widget.Entry) *widget.Entry {
 	for _, e := range made {
 		if _, ok := c.nodeMap.Load(core.CanvasObject(e)); ok {
-			row = e // not the template entry List measures with
-			break
+			return e
 		}
 	}
-	require.NotNil(t, row, "precondition: a placed row")
-	c.Focus(row)
-	idleFrame(c)
+	return nil
+}
 
-	tabs.SelectIndex(1)
-	c.Refresh(tabs)
-	idleFrame(c)
-	assert.Equal(t, row, c.Focused(), "selecting another tab took the row's focus")
-	tabs.SelectIndex(0)
-	c.Refresh(tabs)
-	idleFrame(c)
+// assertPlacedAsShown checks that the canvas has a node for each of made the
+// collection shows, and none for the others.
+func assertPlacedAsShown(t *testing.T, c *Canvas, collection core.CanvasObject, made []*widget.Entry) {
+	t.Helper()
+	shown := map[core.CanvasObject]bool{}
+	intdriver.WalkVisibleObjectTree(collection, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
+		shown[o] = true
+		return false
+	}, nil)
+	placed, stale := 0, 0
+	for _, e := range made {
+		_, ok := c.nodeMap.Load(core.CanvasObject(e))
+		switch {
+		case shown[e] && ok:
+			placed++
+		case shown[e]:
+			t.Errorf("a shown entry has no node")
+		case ok:
+			stale++
+		}
+	}
+	assert.Zero(t, stale, "entries the collection no longer shows kept their nodes")
+	assert.NotZero(t, placed, "precondition: the collection shows entries")
+}
 
-	list.ScrollToBottom()
-	idleFrame(c)
-	assert.Nil(t, c.Focused(), "the row scrolled away kept the focus")
-	list.ScrollToTop()
-	idleFrame(c)
-	assert.Nil(t, c.Focused(), "the row got the focus back")
+// TestTableCellScrolledAwayLosesFocus: a Table recycles its cells, and the
+// same holds (#1175).
+func TestTableCellScrolledAwayLosesFocus(t *testing.T) {
+	for _, partial := range []bool{true, false} {
+		t.Run(walkName(partial), func(t *testing.T) {
+			test.NewTempApp(t)
+			var made []*widget.Entry
+			table := widget.NewTable(func() (int, int) { return 300, 2 },
+				func() core.CanvasObject { e := widget.NewEntry(); made = append(made, e); return e },
+				func(widget.TableCellID, core.CanvasObject) {})
+			c := walkedCanvas(table)
+			idleFrame(c)
+			cell := placedEntry(c, made)
+			require.NotNil(t, cell, "precondition: a placed cell")
+			c.Focus(cell)
+			idleFrame(c)
+
+			table.ScrollToBottom()
+			scrollFrame(t, c, partial)
+			assert.Nil(t, c.Focused(), "the cell scrolled away kept the focus")
+			assertPlacedAsShown(t, c, table, made)
+		})
+	}
+}
+
+// TestTreeNodeScrolledAwayLosesFocus: a Tree recycles its nodes, and the same
+// holds (#1175).
+func TestTreeNodeScrolledAwayLosesFocus(t *testing.T) {
+	for _, partial := range []bool{true, false} {
+		t.Run(walkName(partial), func(t *testing.T) {
+			test.NewTempApp(t)
+			var made []*widget.Entry
+			leaves := make([]widget.TreeNodeID, 300)
+			for i := range leaves {
+				leaves[i] = fmt.Sprint(i)
+			}
+			tree := widget.NewTree(
+				func(id widget.TreeNodeID) []widget.TreeNodeID {
+					if id == "" {
+						return leaves
+					}
+					return nil
+				},
+				func(id widget.TreeNodeID) bool { return id == "" },
+				func(bool) core.CanvasObject { e := widget.NewEntry(); made = append(made, e); return e },
+				func(widget.TreeNodeID, bool, core.CanvasObject) {})
+			c := walkedCanvas(tree)
+			idleFrame(c)
+			node := placedEntry(c, made)
+			require.NotNil(t, node, "precondition: a placed node")
+			c.Focus(node)
+			idleFrame(c)
+
+			tree.ScrollToBottom()
+			scrollFrame(t, c, partial)
+			assert.Nil(t, c.Focused(), "the node scrolled away kept the focus")
+			assertPlacedAsShown(t, c, tree, made)
+		})
+	}
 }

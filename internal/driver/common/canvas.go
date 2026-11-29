@@ -826,7 +826,9 @@ func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
 		// yet. It joins the tree through a container or widget that was
 		// refreshed (marking that path), resized, or shown (counted by
 		// layoutgen), or with new content or overlays, which walk everything;
-		// so its own refresh needs no walk. A tiles screen refreshes ~200
+		// so its own refresh needs no walk. A List or GridWrap that assigns
+		// its container's children marks the container (childrenReplaced in
+		// package widget, #1175). A tiles screen refreshes ~200
 		// such objects a second (#490), which would otherwise make every pass
 		// a full walk.
 		return
