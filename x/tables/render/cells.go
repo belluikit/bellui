@@ -55,8 +55,6 @@ type GroupAggregate struct {
 	Label string
 }
 
-// GridAccess is the interface the CellsWidget needs from the DataGrid.
-// This avoids a circular dependency between the render and root packages.
 // RowGapper is a grid that can show an empty slot where a row being moved
 // will land (#1593). It is optional: the bands draw that row's background
 // alone, unselected, and nothing else.
@@ -70,6 +68,8 @@ func rowIsGap(grid GridAccess, row int) bool {
 	return ok && g.RowIsGap(row)
 }
 
+// GridAccess is the interface the CellsWidget needs from the DataGrid.
+// This avoids a circular dependency between the render and root packages.
 type GridAccess interface {
 	// ColumnCount returns the number of visible columns.
 	ColumnCount() int
