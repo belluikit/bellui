@@ -663,6 +663,16 @@ func (h *TouchHandler) tryLatchScroll(origin geo.Position, offset geo.Delta, tap
 	h.ScrollCallback(origin, offset)
 }
 
+// decideAtRelease chooses the drag or scroll of a contact that lifts before
+// TapDecideDistance, from the movement it made, as the tap slop alone used to
+// choose it, so the rest of TapUp ends what that started (#1589). A contact
+// already decided, or one that never left the tap slop, is left alone.
+func (h *TouchHandler) decideAtRelease(pos geo.Position, tapID int) {
+	if h.undecided[tapID] {
+		h.tapMove(pos, tapID, func(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }, true)
+	}
+}
+
 // TapUp handles a pointer-up event (tap, secondary tap, long-press, or drag end).
 func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 	tapCallback func(event.Tappable, *event.PointEvent),
@@ -674,12 +684,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 	if h.pinchRelease(tapID, true) {
 		return
 	}
-	if h.undecided[tapID] {
-		// It lifted before TapDecideDistance: its drag or scroll is chosen
-		// now, from the movement it made, as the tap slop alone used to
-		// choose it, so the release below ends what that started (#1589).
-		h.tapMove(pos, tapID, func(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }, true)
-	}
+	h.decideAtRelease(pos, tapID)
 	// The gesture is over: dismiss any long-press tooltip it summoned (pre-rebrand tracker #827)
 	// and cancel any pending hold-fire, whatever kind of tap/drag it turns
 	// out to be.
