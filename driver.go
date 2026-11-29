@@ -33,7 +33,8 @@ type Driver interface {
 	// Run starts the main event loop of the driver.
 	Run()
 	// Quit closes the driver and open windows, then exit the application.
-	// On some operating systems this does nothing, for example iOS and Android.
+	// On Android it leaves the app as Back does on the root screen, and on iOS
+	// it only logs that an app cannot quit itself; see [App.Quit].
 	Quit()
 
 	// StartAnimation registers a new animation with this driver and requests it be started.

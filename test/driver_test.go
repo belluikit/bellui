@@ -117,3 +117,18 @@ func TestDriver_DoRunsInline(t *testing.T) {
 	bellui.Do(func() { ran = true })
 	assert.True(t, ran, "the call ran before Do returned, as DoRunsInline says")
 }
+
+// Closing every window while ranging over AllWindows, as App.Quit does,
+// must close each one. The result used to be the driver's own slice, which
+// shifted under the loop and handed it a nil window.
+func TestDriver_AllWindowsSurvivesClosingWhileRanging(t *testing.T) {
+	d := NewDriver()
+	d.CreateWindow("a")
+	d.CreateWindow("b")
+
+	for _, w := range d.AllWindows() {
+		w.Close()
+	}
+
+	assert.Empty(t, d.AllWindows())
+}

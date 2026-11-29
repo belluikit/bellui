@@ -117,7 +117,20 @@ func (a *belluiApp) Run() {
 	a.driver.Run()
 }
 
+// windowKeepingQuitter is a driver for a platform that owns the app's
+// lifecycle (Android, iOS). Its Quit does only what the platform allows, and
+// the app keeps its windows, because the process may stay alive and come back
+// to the front: closed windows would leave it showing nothing (#1537).
+type windowKeepingQuitter interface {
+	QuitKeepsWindows() bool
+}
+
 func (a *belluiApp) Quit() {
+	if q, ok := a.driver.(windowKeepingQuitter); ok && q.QuitKeepsWindows() {
+		a.driver.Quit()
+		return
+	}
+
 	for _, window := range a.driver.AllWindows() {
 		window.Close()
 	}
