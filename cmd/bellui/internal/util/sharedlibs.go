@@ -36,11 +36,14 @@ func SharedLibDirs(bin string) ([]string, error) {
 	}
 	var dirs []string
 	for _, dep := range info.Deps {
-		if dep.Replace != nil {
-			dep = dep.Replace
-		}
+		// The prefix names the module, so it is checked on the module's own
+		// path. A replacement by a local directory has the directory as its
+		// path (#1167).
 		if !strings.HasPrefix(dep.Path, goffmpegLibsPrefix) {
 			continue
+		}
+		if dep.Replace != nil {
+			dep = dep.Replace
 		}
 		root, err := ModuleDir(dep.Path, dep.Version)
 		if err != nil {
@@ -56,9 +59,10 @@ func SharedLibDirs(bin string) ([]string, error) {
 }
 
 // ModuleDir is where the module cache holds path@version, or path itself for
-// a replacement by a local directory (no version).
+// a replacement by a local directory. go.mod gives such a replacement no
+// version, and a binary's build info records it as "(devel)" (#1167).
 func ModuleDir(path, version string) (string, error) {
-	if version == "" {
+	if version == "" || version == "(devel)" {
 		return path, nil
 	}
 	cache, err := exec.Command("go", "env", "GOMODCACHE").Output()
