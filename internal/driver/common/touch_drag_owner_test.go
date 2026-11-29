@@ -150,11 +150,11 @@ func TestTouchHandler_SingleFingerDragEndsAsADrag(t *testing.T) {
 	h, _, _ := newScrollTestHandler(pad)
 
 	h.TapDown(geo.NewPos(50, 50), 0)
-	for i := 1; i <= 5; i++ {
-		h.TapMove(geo.NewPos(50+float32(i*5), 50), 0, dispatchDrag)
+	for i := 1; i <= 5; i++ { // steps of TapDecideDistance: each one is a drag event (#1589)
+		h.TapMove(geo.NewPos(50+float32(i*10), 50), 0, dispatchDrag)
 	}
 	heldFor(h, 0, time.Second)
-	release(h, geo.NewPos(75, 50), 0)
+	release(h, geo.NewPos(100, 50), 0)
 	assert.Len(t, pad.dragged, 5)
 	assert.Equal(t, 1, pad.ends)
 	assert.Zero(t, pad.long+pad.second+pad.tap)

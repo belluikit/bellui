@@ -16,11 +16,18 @@ import (
 
 // Tap handling constants shared by mobile and embedded drivers.
 const (
-	TapMoveDecay        = 0.92                   // scroll continue decay per frame
-	TapMoveEndThreshold = 2.0                    // offset threshold to stop decay
-	TapMoveThreshold    = 4.0                    // movement before drag begins
-	TapSecondaryDelay   = 300 * time.Millisecond // long-press for secondary tap
-	TapDoubleDelay      = 500 * time.Millisecond // max gap between double-tap
+	TapMoveDecay        = 0.92 // scroll continue decay per frame
+	TapMoveEndThreshold = 2.0  // offset threshold to stop decay
+	TapMoveThreshold    = 4.0  // movement before a touch is no longer a tap or a hold
+	// TapDecideDistance is how far, on either axis, a finger moves from
+	// where it landed before the drag or scroll it starts is chosen, from
+	// the whole movement (#1589). A fingertip's first few points often drift
+	// up as it settles: read from the first TapMoveThreshold, a sideways
+	// swipe on an iPad went to the scroll under it in 9 of 31 recorded
+	// swipes, and 1 of 31 at this distance.
+	TapDecideDistance = 10.0
+	TapSecondaryDelay = 300 * time.Millisecond // long-press for secondary tap
+	TapDoubleDelay    = 500 * time.Millisecond // max gap between double-tap
 )
 
 // ObjectFinder locates objects at a position on a canvas. This abstracts
@@ -158,6 +165,10 @@ type TouchHandler struct {
 	// keyboard, but only once it ends as a tap: a drag or scroll keeps it, so
 	// the content the keyboard covers can be scrolled into view (#654).
 	unfocusOnTap map[int]bool
+	// undecided holds the contacts that moved past the tap slop but not yet
+	// TapDecideDistance, so no drag or scroll has been chosen for them
+	// (#1589). One that lifts like that is decided at its release.
+	undecided map[int]bool
 
 	contacts   map[int]geo.Position
 	pinch      *pinchState
@@ -240,6 +251,7 @@ func (h *TouchHandler) InitTouchHandler(finder ObjectFinder) {
 	h.pinchSpent = make(map[int]bool)
 	h.caught = make(map[int]bool)
 	h.unfocusOnTap = make(map[int]bool)
+	h.undecided = make(map[int]bool)
 	h.velocity = make(map[int]*velocityTracker)
 }
 
@@ -493,6 +505,15 @@ func (h *TouchHandler) hideToolTip() {
 func (h *TouchHandler) TapMove(pos geo.Position, tapID int,
 	dragCallback func(event.Draggable, *event.DragEvent),
 ) {
+	h.tapMove(pos, tapID, dragCallback, false)
+}
+
+// tapMove is TapMove. decideNow chooses the contact's drag or scroll from
+// the movement so far, however short: its release does so for a contact that
+// lifted before TapDecideDistance (#1589).
+func (h *TouchHandler) tapMove(pos geo.Position, tapID int,
+	dragCallback func(event.Draggable, *event.DragEvent), decideNow bool,
+) {
 	if h.pinchMove(pos, tapID) {
 		return
 	}
@@ -509,6 +530,19 @@ func (h *TouchHandler) TapMove(pos geo.Position, tapID int,
 		h.spendContact(tapID, pos) // another finger's drag: this one neither moves it nor starts one (#1529)
 		return
 	}
+	if !draggingThis && !scrollingThis && !decideNow &&
+		math.Abs(float64(deltaX)) < TapDecideDistance && math.Abs(float64(deltaY)) < TapDecideDistance {
+		// Past the tap slop: no longer a hold or a tooltip, but which way it
+		// goes waits for TapDecideDistance. LastTapDownPos stays where the
+		// finger landed, so the first drag or scroll step carries the whole
+		// movement and decides from it (#1589).
+		h.hideToolTip()
+		h.cancelLongPress(tapID)
+		delete(h.unfocusOnTap, tapID)
+		h.undecided[tapID] = true
+		return
+	}
+	delete(h.undecided, tapID)
 
 	// The finger moved past the tap slop — this is a drag/scroll, not a
 	// press-and-hold, so cancel any pending tooltip and hold-fire long-press.
@@ -629,6 +663,16 @@ func (h *TouchHandler) tryLatchScroll(origin geo.Position, offset geo.Delta, tap
 	h.ScrollCallback(origin, offset)
 }
 
+// decideAtRelease chooses the drag or scroll of a contact that lifts before
+// TapDecideDistance, from the movement it made, as the tap slop alone used to
+// choose it, so the rest of TapUp ends what that started (#1589). A contact
+// already decided, or one that never left the tap slop, is left alone.
+func (h *TouchHandler) decideAtRelease(pos geo.Position, tapID int) {
+	if h.undecided[tapID] {
+		h.tapMove(pos, tapID, func(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }, true)
+	}
+}
+
 // TapUp handles a pointer-up event (tap, secondary tap, long-press, or drag end).
 func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 	tapCallback func(event.Tappable, *event.PointEvent),
@@ -640,6 +684,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 	if h.pinchRelease(tapID, true) {
 		return
 	}
+	h.decideAtRelease(pos, tapID)
 	// The gesture is over: dismiss any long-press tooltip it summoned (pre-rebrand tracker #827)
 	// and cancel any pending hold-fire, whatever kind of tap/drag it turns
 	// out to be.
@@ -815,6 +860,7 @@ func (h *TouchHandler) TapCancel(pos geo.Position, tapID int) {
 func (h *TouchHandler) forgetTouch(tapID int) {
 	delete(h.caught, tapID)
 	delete(h.unfocusOnTap, tapID)
+	delete(h.undecided, tapID)
 	delete(h.LastTapDown, tapID)
 	delete(h.LastTapDownPos, tapID)
 	delete(h.LastTapDelta, tapID)

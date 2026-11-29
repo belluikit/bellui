@@ -62,7 +62,7 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 
 	dragged := false
 	c.TapDown(geo.NewPos(23, 13), 0)
-	c.TapMove(geo.NewPos(30, 13), 0, func(wid event.Draggable, ev *event.DragEvent) {
+	c.TapMove(geo.NewPos(35, 13), 0, func(wid event.Draggable, ev *event.DragEvent) { // past TapDecideDistance (#1589)
 		assert.Equal(t, slider, wid)
 		wid.Dragged(ev)
 		dragged = true

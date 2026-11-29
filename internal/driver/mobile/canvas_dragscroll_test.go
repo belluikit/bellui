@@ -33,7 +33,9 @@ func Test_canvas_Dragged(t *testing.T) {
 	// content we want to fling-scroll.
 	// Upward first: a drag pushing against the top is left to whatever is
 	// around the Scroll (event.DragClaimer, #662).
-	c.TapDown(geo.NewPos(10, 10), 0)
+	// The first move goes TapDecideDistance, which is when a drag is
+	// chosen (#1589).
+	c.TapDown(geo.NewPos(10, 14), 0)
 	c.TapMove(geo.NewPos(10, 3), 0, func(wid event.Draggable, ev *event.DragEvent) {
 		wid.Dragged(ev)
 		dragged = true
@@ -42,8 +44,9 @@ func Test_canvas_Dragged(t *testing.T) {
 
 	assert.True(t, dragged)
 	assert.Equal(t, scroll, draggedObj)
+	assert.Equal(t, geo.NewPos(0, 11), scroll.Offset)
 	dragged = false
-	c.TapMove(geo.NewPos(10, 5), 0, func(wid event.Draggable, ev *event.DragEvent) {
+	c.TapMove(geo.NewPos(10, 9), 0, func(wid event.Draggable, ev *event.DragEvent) {
 		wid.Dragged(ev)
 		dragged = true
 	})
