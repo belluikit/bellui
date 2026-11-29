@@ -61,11 +61,38 @@ jobs:
       - name: Get dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libxkbcommon-dev xorg-dev
+          sudo apt-get install -y --no-install-recommends clang lld libegl1-mesa-dev libgles2-mesa-dev libx11-dev libwayland-dev libxkbcommon-dev xorg-dev mesa-vulkan-drivers libvulkan1
+
+      # Positive marker that each run builds the painter it is meant to: the
+      # driver test binaries link painter/webgpu in the default build and
+      # painter/gl in the fallback, never both (#1617).
+      - name: Painter each build links
+        run: |
+          bash .github/scripts/painter-linked webgpu mobile,ci,migrated_belluido
+          bash .github/scripts/painter-linked gl gl,mobile,ci,migrated_belluido
+
+      # The suite in the default build, WebGPU, which is what apps ship
+      # (#1617). Built for this desktop host, the mobile driver has no native
+      # surface (backend_webgpu_other.go), so its tests cover the driver's
+      # logic in this build but never paint; painting is checked on devices.
+      # The WebGPU painter's own tests do run, on lavapipe, and
+      # BELLUI_REQUIRE_WEBGPU makes a missing adapter fail rather than skip.
+      # The clean CGO env is for the wgpu-native link, which fails under
+      # -fuse-ld=lld.
+      - name: Tests (WebGPU, default)
+        env:
+          CC: ""
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+          BELLUI_REQUIRE_WEBGPU: "1"
+        run: ./.github/scripts/xvfb-run-safe go test -race -tags mobile,ci,migrated_belluido ./...
 
       # WebGPU is the default mobile backend (Phase 5, pre-rebrand tracker #204); GLES is the fallback
-      # behind -tags gl. This comprehensive leg exercises the GLES fallback path.
+      # behind -tags gl. This deliberate second run keeps the GLES fallback
+      # from rotting while it is supported, and runs even when the WebGPU run
+      # failed, so one CI round reports both.
       - name: Tests (GLES fallback)
+        if: ${{ !cancelled() }}
         run: ./.github/scripts/xvfb-run-safe go test -race -tags gl,mobile,ci,migrated_belluido ./...
 
       # Apps' own tests run without migrated_belluido, and there the mobile
@@ -94,8 +121,13 @@ jobs:
       # tests compile in the host slice under -tags accessibility, mirroring
       # the desktop legs in platform_tests. The android/ios cgo bridges need a
       # device toolchain (NDK / Xcode) and are cross-compile-verified locally.
+      # In the default build, as the apps that enable it ship.
       - name: Accessibility tagged tests
-        run: ./.github/scripts/xvfb-run-safe go test -race -tags accessibility,gl,mobile,ci,migrated_belluido ./internal/driver/mobile/ ./internal/accessibility/...
+        env:
+          CC: ""
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+        run: ./.github/scripts/xvfb-run-safe go test -race -tags accessibility,mobile,ci,migrated_belluido ./internal/driver/mobile/ ./internal/accessibility/...
 
       - name: Compile (GLES fallback)
         working-directory: cmd/bellui_settings
