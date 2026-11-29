@@ -73,11 +73,6 @@ func (p *Packager) packageUNIX() error {
 	if err != nil {
 		return fmt.Errorf("failed to copy application binary file: %w", err)
 	}
-	bundledLibs, err := bundleUnixLibs(p.exe, binName, filepath.Join(prefixDir, "lib", appIDOrName), "$ORIGIN/../lib/"+appIDOrName)
-	if err != nil {
-		return fmt.Errorf("failed to bundle the shared libraries the executable needs: %w", err)
-	}
-
 	// A binary that links the CEF binding needs the engine beside it — on
 	// Linux the application bundles CEF, unlike every other webview backend
 	// (#107). Without the payload the shipped app's web views degrade to
@@ -92,6 +87,11 @@ func (p *Packager) packageUNIX() error {
 			bundledCEF = true
 			log.Printf("bundled CEF %s under bin/cef — the sandbox helper needs setuid root, which `make install` sets up; without it the app runs sandbox-disabled with a notice", version)
 		}
+	}
+
+	bundledLibs, err := bundleUnixLibs(p.exe, binName, filepath.Join(prefixDir, "lib", appIDOrName), unixLibsRpath(appIDOrName, bundledCEF))
+	if err != nil {
+		return fmt.Errorf("failed to bundle the shared libraries the executable needs: %w", err)
 	}
 
 	iconDir := util.EnsureSubDir(shareDir, "pixmaps")
@@ -249,6 +249,20 @@ func dedupeStrings(items []string) []string {
 		out = append(out, item)
 	}
 	return out
+}
+
+// unixLibsRpath is the rpath the binary finds its bundled libraries through.
+// They are in lib/<AppID>, and the archive keeps the binary in bin, so the
+// path is $ORIGIN/../lib/<AppID>. `make install` moves a binary that bundles
+// CEF into lib/<AppID> itself, with a link to it in bin (#432). The loader
+// takes $ORIGIN from the binary's real path, past the link, so that binary
+// also needs $ORIGIN.
+func unixLibsRpath(appIDOrName string, bundlesCEF bool) string {
+	rpath := "$ORIGIN/../lib/" + appIDOrName
+	if bundlesCEF {
+		rpath += ":$ORIGIN"
+	}
+	return rpath
 }
 
 // makefileData adapts the desktop-entry data for the Makefile template, whose

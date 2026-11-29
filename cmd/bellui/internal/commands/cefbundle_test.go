@@ -83,10 +83,15 @@ func TestMakefileTemplate_CEFBlocks(t *testing.T) {
 	}
 
 	with := render(true)
-	assert.Contains(t, with, "bin/cef")
-	assert.Contains(t, with, "chmod 4755", "install must set up the sandbox helper")
+	assert.Contains(t, with, "cp -r usr/bin/cef/. $(DESTDIR)$(PREFIX)/lib/$(AppID)/cef/")
+	assert.Contains(t, with, "cp -r usr/bin/cef/. $(DESTDIR)$(HOME)/.local/lib/$(AppID)/cef/")
+	assert.Contains(t, with, "ln -sf ../lib/$(AppID)/$(Exec) $(DESTDIR)$(PREFIX)/bin/$(Exec)")
+	assert.Contains(t, with, "chmod 4755 $(DESTDIR)$(PREFIX)/lib/$(AppID)/cef/chrome-sandbox", "install must set up the sandbox helper")
+	assert.NotContains(t, with, "$(PREFIX)/bin/cef", "a payload in the shared bin/cef is another app's too (#432)")
+	assert.NotContains(t, with, ".local/bin/cef")
 
 	without := render(false)
 	assert.NotContains(t, without, "bin/cef")
 	assert.NotContains(t, without, "chrome-sandbox")
+	assert.NotContains(t, without, "ln -sf", "an app without CEF keeps its binary in bin")
 }
