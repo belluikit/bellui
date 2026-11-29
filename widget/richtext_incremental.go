@@ -128,19 +128,22 @@ type denseBuildCtx struct {
 	flat      bool // no RichTextBlock encountered (checkpoint eligibility)
 }
 
-// iterate processes segList exactly as the dense build always has, appending
-// rows to c.bounds. When record is true (top level only) it appends a
-// checkpoint before each segment to cps and returns the extended slice.
-func (c *denseBuildCtx) iterate(segList []RichTextSegment, cps []denseCheckpoint, record bool) []denseCheckpoint {
+// iterate processes segList[from:to] exactly as the dense build always has,
+// appending rows to c.bounds. The segments after to are read, never laid out:
+// a segment's last row depends on the word the next one continues (#1536).
+// When record is true (top level only) it appends a checkpoint before each
+// segment to cps and returns the extended slice.
+func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []denseCheckpoint, record bool) []denseCheckpoint {
 	t := c.t
-	for _, seg := range segList {
+	for i := from; i < to; i++ {
+		seg := segList[i]
 		if record {
 			cps = append(cps, c.checkpoint())
 		}
 		if parent, ok := seg.(RichTextBlock); ok {
 			c.flat = false
 			segs := parent.Segments()
-			c.iterate(segs, nil, false)
+			c.iterate(segs, 0, len(segs), nil, false)
 			if len(segs) > 0 && !segs[len(segs)-1].Inline() {
 				c.wrapWidth = c.maxWidth
 				c.open = false
@@ -185,10 +188,14 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, cps []denseCheckpoint
 		}
 		// Every row of a blockquote is drawn indented, so every row wraps at
 		// the indented width, not only the first (#1437).
-		retBounds, height := lineBoundsAfter(textSeg, t.Wrapping, t.Truncation, c.wrapWidth-leftPad, geo.NewSize(c.maxWidth-leftPad, c.fitSize.Height), func(text []rune) geo.Size {
+		var carry float32
+		if t.Wrapping == bellui.TextWrapWord {
+			carry = wordCarry(segList, i)
+		}
+		retBounds, height := lineBoundsCarry(textSeg, t.Wrapping, t.Truncation, c.wrapWidth-leftPad, geo.NewSize(c.maxWidth-leftPad, c.fitSize.Height), func(text []rune) geo.Size {
 			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
 			return m
-		}, c.open)
+		}, c.open, carry)
 		if c.open {
 			if len(retBounds) > 0 {
 				last := len(c.bounds) - 1
@@ -440,7 +447,7 @@ func (t *RichText) denseIncrConverge(e *denseIncrEdit) bool {
 	if st.scratchCps == nil {
 		st.scratchCps = make([]denseCheckpoint, 0, 8)
 	}
-	e.cps = e.ctx.iterate(e.segs[e.i0:e.ni], st.scratchCps[:0], true)
+	e.cps = e.ctx.iterate(e.segs, e.i0, e.ni, st.scratchCps[:0], true)
 	e.k = e.ni // one past the last new segment processed
 	for {
 		if !e.ctx.flat {
@@ -457,7 +464,7 @@ func (t *RichText) denseIncrConverge(e *denseIncrEdit) bool {
 		if e.k >= len(e.segs) || e.oi >= len(st.snaps) {
 			return false // never converged — full rebuild
 		}
-		e.cps = e.ctx.iterate(e.segs[e.k:e.k+1], e.cps, true)
+		e.cps = e.ctx.iterate(e.segs, e.k, e.k+1, e.cps, true)
 		e.k++
 		e.oi++
 	}
@@ -611,6 +618,25 @@ func (t *RichText) denseIncrRebaseMerged(e *denseIncrEdit, rowDelta, regionSegs 
 	}
 }
 
+// wordCarryStart moves the start of an incremental rebuild back over the
+// unchanged segments whose last row depends on segs[i0]: under word wrap a
+// segment's last row is wrapped with the word the next one continues
+// (wordCarry, #1536). That is the segment before i0, and further back while a
+// segment is all one word.
+func wordCarryStart(segs []RichTextSegment, i0 int) int {
+	for i0 > 0 {
+		prev, ok := segs[i0-1].(*TextSegment)
+		if !ok || !prev.Inline() {
+			return i0
+		}
+		i0--
+		if lastBreakableSpace([]rune(prev.Text)) >= 0 || hasCJK([]rune(prev.Text)) {
+			return i0
+		}
+	}
+	return i0
+}
+
 // denseIncrRebuild attempts the edit-incremental dense rebuild: diff the
 // segment list against the last build's snapshot, re-run the dense iterate
 // over only the changed range from its checkpoint, and splice the resulting
@@ -626,6 +652,9 @@ func (t *RichText) denseIncrRebuild(width float32) bool {
 	e.i0, e.oi, e.ni, ok = denseIncrDiff(st.snaps, e.segs)
 	if !ok {
 		return false
+	}
+	if t.Wrapping == bellui.TextWrapWord {
+		e.i0 = wordCarryStart(e.segs, e.i0)
 	}
 	if !t.denseIncrPrepare(e) {
 		t.denseIncr = nil
