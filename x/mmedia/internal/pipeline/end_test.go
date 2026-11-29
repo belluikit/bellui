@@ -54,6 +54,7 @@ func TestEndReportsTheFullDuration(t *testing.T) {
 // video on a Mac. Once the end is reported, following the audio leaves the
 // clock where it is.
 func TestAfterTheEndTheTimeStaysAtTheDuration(t *testing.T) {
+	withAudioOutput(t, detachedDevice) // no sound card on a CI runner
 	p := newTestPipeline(t, &shortSong{})
 	defer p.Close()
 	if p.audioOutput == nil || p.Duration() == 0 {
