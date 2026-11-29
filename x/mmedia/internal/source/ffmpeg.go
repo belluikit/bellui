@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -79,6 +80,12 @@ type FFmpegSource struct {
 	fastOpen    func() (goffmpeg.IDecoder, error)
 	fastChecked bool
 	stopSniff   context.CancelFunc
+
+	// place puts the audio on the target's sample after a seek (#1560), and
+	// seeked is what of it a Seek decoded, for the next Decode to deliver:
+	// the pipeline drops audio delivered while a seek is in flight.
+	place  audioPlace
+	seeked []byte
 }
 
 // NewFFmpegSource decodes from r. Container and codec are probed by
@@ -183,6 +190,7 @@ func newFFmpegSource(dec goffmpeg.IDecoder) *FFmpegSource {
 	}
 	s.hasVideo = s.vInfo.Width > 0 && s.vInfo.Height > 0
 	s.hasAudio = s.aInfo.SampleRate > 0
+	s.place.fromStart = true
 	return s
 }
 
@@ -288,6 +296,19 @@ func (s *FFmpegSource) IgnoreVideo() {
 // decode-ahead loop provides pacing through frame-queue and audio-buffer
 // back-pressure, so the elapsed argument is ignored.
 func (s *FFmpegSource) Decode(_ time.Duration) {
+	// What the last Seek decoded from its target goes first. A video file
+	// goes on to its next frame in the same call, so a Decode after a seek
+	// still brings a picture, as a paused seek's needs (showPausedSeek).
+	if len(s.seeked) > 0 && !s.interrupted.Load() {
+		data := s.seeked
+		s.seeked = nil
+		if s.audioCallback != nil {
+			s.audioCallback(data)
+		}
+		if !s.hasVideo {
+			return // audio-only: that was the unit
+		}
+	}
 	// An interrupted source is nowhere in particular until a Seek or Rewind
 	// reopens it; see Interrupt.
 	if s.ended || s.interrupted.Load() {
@@ -335,10 +356,10 @@ func (s *FFmpegSource) Decode(_ time.Duration) {
 			}
 			return // one video frame per call
 		case goffmpeg.MediaTypeAudio:
-			if s.audioCallback != nil {
-				if data, err := s.dec.GetAudio(); err == nil && len(data) > 0 {
-					s.audioCallback(data)
-				}
+			// Converted even with no one to hand it to, so what is decoded
+			// from the start calibrates the seeks (audioFrame).
+			if data := s.audioFrame(); len(data) > 0 && s.audioCallback != nil {
+				s.audioCallback(data)
 			}
 			if !s.hasVideo {
 				return // audio-only: one packet per call
@@ -493,20 +514,13 @@ func (s *FFmpegSource) release() {
 // so this is a no-op for one. The transport controls disable the seek bar for a
 // live source as well; this is the floor under that.
 func (s *FFmpegSource) Seek(pos time.Duration) {
-	s.seek(pos, true)
+	s.seek(pos)
 }
 
-// SeekBefore moves to a point at or before pos, and the next Decode delivers
-// audio from there: the packets before pos are not dropped, as Seek drops
-// them. It is for a caller that trims to the exact sample itself, from each
-// frame's timestamp (LayeredSource): Seek stops at the first packet at or
-// past pos, so where its audio starts depends on the encoding.
-func (s *FFmpegSource) SeekBefore(pos time.Duration) {
-	s.seek(pos, false)
-}
-
-// seek is Seek, or with discard false SeekBefore.
-func (s *FFmpegSource) seek(pos time.Duration, discard bool) {
+// The audio starts on the target's sample (audioPlace): the stream is moved
+// to before pos, and what it decodes is trimmed to pos. The first Decode after
+// it delivers that.
+func (s *FFmpegSource) seek(pos time.Duration) {
 	if s.live {
 		return
 	}
@@ -516,10 +530,24 @@ func (s *FFmpegSource) seek(pos time.Duration, discard bool) {
 	if s.dec == nil {
 		return
 	}
+	// Calibrated before the fast-seek reopen, on the decoder that has read
+	// only the start: k is the stream's, so it holds for the new one, and
+	// that one seeks from where it opened. Decoding on it first left an
+	// http connection to a server that ignores Range unable to seek, one
+	// time in ten (TestURLSeekInCBRAsksForTheTarget).
+	exact := s.hasAudio
+	if exact && !s.calibrate() {
+		return
+	}
 	if !s.preferFastSeek() {
 		return
 	}
-	if err := s.dec.Seek(pos.Seconds()); err != nil {
+	s.seeked = nil
+	from := pos
+	if exact {
+		from = max(0, pos-s.place.lead(s.hasVideo))
+	}
+	if err := s.dec.Seek(from.Seconds()); err != nil {
 		if s.interrupted.Load() {
 			return // asked to stop, not a failure; the next Seek reopens
 		}
@@ -542,15 +570,18 @@ func (s *FFmpegSource) seek(pos time.Duration, discard bool) {
 	if s.hasAudio && s.wantRate != 0 {
 		_ = s.dec.SetAudioSampleRate(s.wantRate)
 	}
-	if !discard {
-		return
+	s.place.fromStart = false
+	if exact {
+		s.place.start(int64(math.Round(pos.Seconds() * float64(s.aInfo.SampleRate))))
 	}
 
-	// av_seek_frame lands on the keyframe at or before the target (which
-	// can be several seconds earlier depending on the GOP size). Decode and
-	// discard until the stream reaches the requested position so the next
-	// Decode call delivers frames from the seek target onward. Position()
-	// is only meaningful after a decode, so always decode at least once.
+	// av_seek_frame lands on the keyframe at or before from (which can be
+	// several seconds earlier depending on the GOP size). Decode until the
+	// stream reaches the requested position so the next Decode call delivers
+	// frames from the seek target onward: video frames before it are
+	// dropped, and audio is placed and trimmed to it, and kept for the next
+	// Decode. Position() is only meaningful after a decode, so always decode
+	// at least once.
 	target := pos.Seconds()
 	for {
 		mt, err := s.dec.Next()
@@ -564,10 +595,61 @@ func (s *FFmpegSource) seek(pos time.Duration, discard bool) {
 			s.ended = true
 			return
 		}
+		if mt == goffmpeg.MediaTypeAudio && exact {
+			s.seeked = append(s.seeked, s.audioFrame()...)
+		}
 		if s.dec.Position() >= target {
 			return
 		}
 	}
+}
+
+// frameBytes is one sample frame of the audio as it comes out.
+func (s *FFmpegSource) frameBytes() int { return 2 * max(1, s.aInfo.Channels) }
+
+// audioFrame converts the audio frame just decoded and returns what of it is
+// to be played: all of it, but after a seek only from the target on
+// (audioPlace). Decoded from the start, it also counts the frame towards
+// calibrating the timestamps.
+func (s *FFmpegSource) audioFrame() []byte {
+	data, err := s.dec.GetAudio()
+	if err != nil {
+		return nil
+	}
+	pts, rate, fb := s.dec.Position(), s.aInfo.SampleRate, s.frameBytes()
+	if !s.live {
+		s.place.observe(pts, len(data)/fb, rate)
+	}
+	return s.place.add(data, pts, rate, fb)
+}
+
+// calibrate measures the timestamps' offset (audioPlace) before the first
+// seek, if playing from the start has not yet: it decodes on to the stream's
+// first few frames. Nothing seeks before it has, so decoding is still where
+// it started. What it decodes is not played; the seek moves on from there.
+// It reports false when Interrupt came meanwhile.
+func (s *FFmpegSource) calibrate() bool {
+	if s.place.calibrated || s.live {
+		return true
+	}
+	if !s.place.fromStart {
+		s.place.finish() // not reached: every decoder change restarts the count
+		return true
+	}
+	for !s.place.calibrated {
+		mt, err := s.dec.Next()
+		if s.interrupted.Load() {
+			return false
+		}
+		if err != nil || mt == goffmpeg.MediaTypeNone {
+			s.place.finish() // a short or broken stream; the seek reports which
+			break
+		}
+		if mt == goffmpeg.MediaTypeAudio {
+			s.audioFrame()
+		}
+	}
+	return true
 }
 
 // preferFastSeek opens an http(s) MP3 again with fast seek, once, at its first
@@ -624,6 +706,7 @@ func (s *FFmpegSource) preferFastSeek() bool {
 			s.vInfo = dec.VideoInfo()
 		}
 		s.aInfo = dec.AudioInfo()
+		s.place.restart() // the new decoder is at the start
 	}
 	return !again
 }
@@ -632,8 +715,9 @@ func (s *FFmpegSource) preferFastSeek() bool {
 // seek (preferFastSeek). Fast seek finds a CBR file's frame from its byte
 // position, quickly, but stamps it with the time it estimated rather than the
 // frame's: measured on a 64 kbit/s CBR MP3, a seek to 3.5 s or later came out
-// a whole frame (1152 samples) off. A source that places audio by its
-// timestamps, as LayeredSource does, needs them exact.
+// a whole frame (1152 samples) off, though Seek places the audio by them
+// (audioPlace). One file played alone is a frame out against its position;
+// layers that must stay together (LayeredSource) cannot be.
 func (s *FFmpegSource) DisableFastSeek() { s.fastOpen = nil }
 
 // seekError says why a seek failed. A stream that cannot seek there fails with
@@ -676,7 +760,10 @@ func (s *FFmpegSource) Rewind() {
 	s.Seek(0)
 }
 
-func (s *FFmpegSource) HasEnded() bool { return s.ended }
+// HasEnded reports whether the source has been fully consumed: a seek that
+// reached the end has not, until the next Decode has delivered what it
+// decoded after the target.
+func (s *FFmpegSource) HasEnded() bool { return s.ended && len(s.seeked) == 0 }
 
 // Interrupt implements Interruptible: it makes the decoder abandon the I/O it
 // is blocked in, a far seek on a network stream above all, so the pipeline
@@ -743,6 +830,7 @@ func (s *FFmpegSource) reopenIfInterrupted() bool {
 	}
 	s.aInfo = dec.AudioInfo()
 	s.ended, s.err = false, nil
+	s.place.restart() // opened at the start: what was counted towards k was of the old decoder
 	return !again
 }
 
