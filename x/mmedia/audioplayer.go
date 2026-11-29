@@ -23,7 +23,9 @@ import (
 // playback that outlives a screen, the app opens the AudioPlayback itself and
 // shows it with [NewAudioPlayerFor]; that widget's Close only detaches it.
 type AudioPlayer struct {
-	widget.DisableableWidget
+	widget.BaseWidget
+
+	disabled bool // see Disable
 
 	controls *TransportControls
 

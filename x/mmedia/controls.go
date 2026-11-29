@@ -34,7 +34,9 @@ const liveLabel = "live"
 // phone the hardware buttons do not move the slider, and the slider does not
 // move the device volume. That is deliberate (#1095).
 type TransportControls struct {
-	widget.DisableableWidget
+	widget.BaseWidget
+
+	disabled bool // see Disable
 
 	OnPlay   func()
 	OnPause  func()

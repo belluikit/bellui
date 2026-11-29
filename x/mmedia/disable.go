@@ -1,6 +1,9 @@
 package mmedia
 
-import "github.com/belluikit/bellui/core"
+import (
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/core"
+)
 
 // Disabled means visible but inert (belluikit/player#641): the controls take
 // no tap, drag, key or focus, and draw MD3's disabled look, while playback the
@@ -10,6 +13,15 @@ import "github.com/belluikit/bellui/core"
 // affected.
 //
 // VideoPlayer is not disableable: it takes no input (#1278, see its doc).
+//
+// Both types embed widget.BaseWidget and keep their own disabled flag, as
+// widget.NavigationDrawer does, rather than embedding widget.DisableableWidget:
+// that moved BaseWidget a level down, and a struct literal naming it stops
+// compiling, which a v1 module's minor release may not do (gorelease caught it
+// before v1.7.0; TestDisableableKeepBaseWidget pins it). What
+// DisableableWidget's Disable adds besides the flag is dropping a focus held
+// inside the widget. Neither type takes focus itself, and every part that can
+// is disabled here and drops its own.
 
 var (
 	_ core.Disableable  = (*TransportControls)(nil)
@@ -23,7 +35,7 @@ var (
 //
 // Since: 1.7
 func (tc *TransportControls) Disable() {
-	tc.DisableableWidget.Disable()
+	setDisabled(&tc.disabled, tc, true)
 	for _, c := range tc.parts() {
 		c.Disable()
 	}
@@ -37,7 +49,7 @@ func (tc *TransportControls) Disable() {
 //
 // Since: 1.7
 func (tc *TransportControls) Enable() {
-	tc.DisableableWidget.Enable()
+	setDisabled(&tc.disabled, tc, false)
 	for _, c := range tc.parts() {
 		if c == core.Disableable(tc.seekBar) && tc.unseekable {
 			continue
@@ -59,7 +71,7 @@ func (*TransportControls) DrawsDisabledLook() bool { return true }
 //
 // Since: 1.7
 func (ap *AudioPlayer) Disable() {
-	ap.DisableableWidget.Disable()
+	setDisabled(&ap.disabled, ap, true)
 	ap.controls.Disable()
 }
 
@@ -67,10 +79,32 @@ func (ap *AudioPlayer) Disable() {
 //
 // Since: 1.7
 func (ap *AudioPlayer) Enable() {
-	ap.DisableableWidget.Enable()
+	setDisabled(&ap.disabled, ap, false)
 	ap.controls.Enable()
 }
 
 // DrawsDisabledLook reports that the controls draw their own disabled look;
 // the paint walk dims the title with the rest (#1393).
 func (*AudioPlayer) DrawsDisabledLook() bool { return true }
+
+// Disabled reports whether the controls are disabled.
+//
+// Since: 1.7
+func (tc *TransportControls) Disabled() bool { return tc.disabled }
+
+// Disabled reports whether the player is disabled.
+//
+// Since: 1.7
+func (ap *AudioPlayer) Disabled() bool { return ap.disabled }
+
+// setDisabled sets a widget's flag on the main goroutine and redraws it when
+// the flag changed, as widget.DisableableWidget does.
+func setDisabled(flag *bool, w core.Widget, to bool) {
+	bellui.RunOnMain(func() {
+		if *flag == to {
+			return
+		}
+		*flag = to
+		w.Refresh()
+	})
+}
