@@ -14,6 +14,11 @@ import (
 // VideoPlayer is a Bellui widget that displays video frames.
 // Decoding is handled by FFmpeg, so any container and codec the bundled
 // libraries support will play.
+//
+// It has no controls and takes no input, so it is deliberately not
+// core.Disableable: there is nothing for disabled to make inert, and dimming
+// the picture is not a disabled look (owner decision on #1278). Put
+// TransportControls beside it for controls that can be disabled.
 type VideoPlayer struct {
 	widget.BaseWidget
 

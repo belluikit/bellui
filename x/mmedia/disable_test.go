@@ -6,6 +6,8 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
@@ -236,4 +238,34 @@ func TestAudioPlayerDisable(t *testing.T) {
 		t.Error("Enable left the player or its controls disabled")
 	}
 	ap.Pause()
+}
+
+// VideoPlayer is deliberately not core.Disableable because it takes no input
+// (owner decision on #1278). This fails the day it gains an input handler or a
+// Disable method: then whether disabled should reach it is a question again.
+func TestVideoPlayerTakesNoInputSoIsNotDisableable(t *testing.T) {
+	var vp any = (*VideoPlayer)(nil)
+	for name, has := range map[string]bool{
+		"core.Disableable":        is[core.Disableable](vp),
+		"event.Tappable":          is[event.Tappable](vp),
+		"event.SecondaryTappable": is[event.SecondaryTappable](vp),
+		"event.DoubleTappable":    is[event.DoubleTappable](vp),
+		"event.LongPressable":     is[event.LongPressable](vp),
+		"event.Draggable":         is[event.Draggable](vp),
+		"event.Scrollable":        is[event.Scrollable](vp),
+		"event.Focusable":         is[event.Focusable](vp),
+		"desktop.Mouseable":       is[desktop.Mouseable](vp),
+		"event.Hoverable":         is[event.Hoverable](vp),
+		"desktop.Keyable":         is[desktop.Keyable](vp),
+		"mobile.Touchable":        is[mobile.Touchable](vp),
+	} {
+		if has {
+			t.Errorf("VideoPlayer is %s now: revisit #1278's decision that it is not disableable", name)
+		}
+	}
+}
+
+func is[T any](v any) bool {
+	_, ok := v.(T)
+	return ok
 }

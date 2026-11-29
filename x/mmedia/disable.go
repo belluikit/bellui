@@ -8,6 +8,8 @@ import "github.com/belluikit/bellui/core"
 // work, and the seek bar and time still follow the position (#1278). The OS's
 // media controls (lock screen, headset) are not the widget's and are not
 // affected.
+//
+// VideoPlayer is not disableable: it takes no input (#1278, see its doc).
 
 var (
 	_ core.Disableable  = (*TransportControls)(nil)
