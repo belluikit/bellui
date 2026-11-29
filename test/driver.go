@@ -146,10 +146,13 @@ func (d *driver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Position
 	return intdriver.PositionForAbsolutePoint(co, abs.Add(inset), c.(*memcanvas.Canvas).ObjectTrees())
 }
 
+// AllWindows returns a copy, as the real drivers do: a caller that closes
+// windows while ranging over the result (App.Quit does) would otherwise see
+// the slice shift under it and reach a nil entry.
 func (d *driver) AllWindows() []bellui.Window {
 	d.windowsMutex.RLock()
 	defer d.windowsMutex.RUnlock()
-	return d.windows
+	return append([]bellui.Window(nil), d.windows...)
 }
 
 func (d *driver) CanvasForObject(core.CanvasObject) core.Canvas {
