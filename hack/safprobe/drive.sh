@@ -30,6 +30,21 @@ cd "$(dirname "$0")"
 note() { printf '%s\n' "$*" >&2; }
 
 # ---- uiautomator helpers ----------------------------------------------------
+# tap_bounds taps the centre of a uiautomator bounds="[x1,y1][x2,y2]" string.
+# It parses with a bash regex rather than `read < <(... | tr ...)`: tr leaves no
+# trailing newline, so read returns 1 at EOF even though it filled every
+# variable, and under set -e that ended the run at the first tap with no
+# message at all (#314).
+tap_bounds() {
+	[[ $1 =~ \[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\] ]] || {
+		note "  unparseable bounds: $1"
+		return 1
+	}
+	local x=$(((BASH_REMATCH[1] + BASH_REMATCH[3]) / 2))
+	local y=$(((BASH_REMATCH[2] + BASH_REMATCH[4]) / 2))
+	adb shell input tap "$x" "$y"
+}
+
 # dismiss_anr taps "Wait" on an Application Not Responding dialog. A 50 MB Go
 # binary on a loaded host ANRs SystemUI and DocumentsUI routinely, and the
 # dialog steals focus from whatever the flow was driving; left alone it reads
@@ -43,8 +58,7 @@ dismiss_anr() {
 		grep -iE 'text="Wait"' |
 		grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
 	[ -n "$b" ] || return 0
-	read -r x1 y1 x2 y2 < <(printf '%s' "$b" | tr -cs '0-9' ' ')
-	adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+	tap_bounds "$b"
 	anr_count=$((anr_count + 1))
 	note "  dismissed an ANR dialog ($anr_count)"
 	# A device ANRing this persistently is starved, not slow. Carrying on
@@ -60,7 +74,10 @@ dismiss_anr() {
 
 # DocumentsUI is an ordinary view hierarchy, so the picker can be driven by
 # text rather than by coordinates. tap_text dumps the tree, finds the node
-# whose text or content-desc matches, and taps the centre of its bounds.
+# whose text or content-desc IS the label (whole string, any case), and taps
+# the centre of its bounds. Whole-string, because a substring match let "ALLOW"
+# hit the dialog's title "Allow Safprobe to access files in Documents?", which
+# sits above the button in the tree, so the tap landed on dead text (#314).
 # The dump goes to /data/local/tmp, not /sdcard: scoped storage makes the
 # latter unreadable to the shell user, so `cat` answers "Permission denied"
 # and every tap_text reads as "the button never appeared".
@@ -75,11 +92,10 @@ tap_text() {
 		dismiss_anr
 		xml=$(dump_ui || true)
 		bounds=$(printf '%s' "$xml" | tr '>' '\n' |
-			grep -iE "(text|content-desc)=\"[^\"]*${want}[^\"]*\"" |
+			grep -iE "(text|content-desc)=\"${want}\"" |
 			grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1)
 		if [ -n "$bounds" ]; then
-			read -r x1 y1 x2 y2 < <(printf '%s' "$bounds" | tr -cs '0-9' ' ')
-			adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+			tap_bounds "$bounds"
 			note "  tapped '$want'"
 			return 0
 		fi
