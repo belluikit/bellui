@@ -51,7 +51,9 @@ func TestASeekLandsOnTheTargetsSample(t *testing.T) {
 		path   string
 		maxLag int
 	}{
-		{layerMP3, 3000}, {layerAAC, 3000}, {avNoise, 3000},
+		{layerMP3, 3000},
+		{layerAAC, 3000},
+		{avNoise, 3000},
 		// An 8 kHz MP3, whose frames are 72 ms: a lead of seekLead is under
 		// four of them, short of what its decoder needs after a seek. It is a
 		// 440 Hz tone, so a lag is only told apart within half its period.
