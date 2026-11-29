@@ -8,7 +8,6 @@ import (
 
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
 	"github.com/belluikit/bellui/event"
 	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/test"
@@ -76,13 +75,15 @@ func TestHandlesEscape(t *testing.T) {
 
 // TestEscapeInDialogClearsSelectionFirst is the side effect the owner accepted
 // on #423: in a dialog, the first Escape clears the selection and leaves the
-// dialog open; the next one closes it.
+// dialog open; the next one closes it. The dialog is a modal pop-up, which is
+// what every canvas dialog is: package dialog would pull its Linux portal
+// dependencies into this module's go.sum.
 func TestEscapeInDialogClearsSelectionFirst(t *testing.T) {
 	c := fullCanvas(t)
 	w := test.NewTempWindow(t, widget.NewLabel("behind"))
-	d := dialog.NewCustom("Graph", "Close", c, w)
-	d.Show()
 	cv := w.Canvas()
+	widget.NewModalPopUp(c, cv).Show()
+	require.NotNil(t, cv.Overlays().Top(), "precondition: the dialog is open")
 	var way intdriver.TabEscape
 	cv.Focus(c)
 	c.SelectNode("a")
