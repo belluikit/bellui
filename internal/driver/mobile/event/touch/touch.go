@@ -14,6 +14,7 @@ package touch // import "github.com/belluikit/bellui/internal/driver/mobile/even
 
 import (
 	"fmt"
+	"time"
 )
 
 // Event is a touch event.
@@ -34,6 +35,10 @@ type Event struct {
 	// trackpad's pointer or a stylus. A finger's is not, and the driver moves
 	// it up to make up for where the fingertip covers the screen (#1532).
 	Precise bool
+
+	// Time is when the touch happened, from the platform event's own
+	// timestamp where it has one, or when it was handled (#752).
+	Time time.Time
 }
 
 // Sequence identifies a sequence of touch events.

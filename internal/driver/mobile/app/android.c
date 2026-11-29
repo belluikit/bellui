@@ -11,6 +11,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
+#include <time.h>
 #include "_cgo_export.h"
 
 #define LOG_INFO(...) __android_log_print(ANDROID_LOG_INFO, "Bellui", __VA_ARGS__)
@@ -148,6 +149,15 @@ int32_t motionClassification(AInputEvent* e) {
 		get = dlsym(RTLD_DEFAULT, "AMotionEvent_getClassification");
 	}
 	return get ? get(e) : 0;
+}
+
+// motionAge is how long ago the motion event e happened, in nanoseconds: now
+// on CLOCK_MONOTONIC, the time base of AMotionEvent_getEventTime
+// (System.nanoTime's), less the event's own time (#752).
+int64_t motionAge(AInputEvent* e) {
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec - AMotionEvent_getEventTime(e);
 }
 
 static int main_running = 0;

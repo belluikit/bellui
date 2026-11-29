@@ -429,7 +429,12 @@ func TestWindow_HandleDragging(t *testing.T) {
 		assert.Nil(t, d2.popDragEvent())
 
 		// drag start and drag event with pressed mouse button
+		before := time.Now()
 		w.mouseMoved(w.viewport, 8, 8)
+		after := time.Now()
+		require.Len(t, d1.times, 1)
+		assert.False(t, d1.times[0].Before(before) || d1.times[0].After(after),
+			"a mouse drag is stamped when it is handled: GLFW has no event time (#752)")
 		assert.Equal(
 			t,
 			&event.DragEvent{
@@ -2346,10 +2351,14 @@ var _ event.Draggable = (*draggable)(nil)
 type draggable struct {
 	events    []any
 	endEvents []any
+	times     []time.Time // each event's Time, which events leaves out (#752)
 }
 
 func (d *draggable) Dragged(e *event.DragEvent) {
-	d.events = append(d.events, e)
+	d.times = append(d.times, e.Time)
+	c := *e
+	c.Time = time.Time{} // a wall-clock time: compared on its own
+	d.events = append(d.events, &c)
 }
 
 func (d *draggable) DragEnd() {

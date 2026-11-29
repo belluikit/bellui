@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
 )
@@ -187,4 +189,22 @@ func touchpadScroll(action int32, x, y, distX, distY float32) scroll.Event {
 		e.DX, e.DY = -distX, -distY
 	}
 	return e
+}
+
+// maxEventAge is the oldest a touch's platform timestamp is believed. A
+// stall longer than this is far past any gesture's speed window anyway, and
+// an age outside [0, maxEventAge] means the two clocks were not the ones
+// assumed, so the event is stamped with its handling time, as before #752.
+const maxEventAge = time.Second
+
+// eventTime is when a touch the platform reports as having happened age ago,
+// read at now, happened (#752). The platforms stamp a touch on their own
+// monotonic clocks (Android's System.nanoTime, iOS's system uptime); its age
+// against that clock carries over to Go's, so a stall between the platform
+// and the app does not shift the touch's time.
+func eventTime(now time.Time, age time.Duration) time.Time {
+	if age < 0 || age > maxEventAge {
+		return now
+	}
+	return now.Add(-age)
 }

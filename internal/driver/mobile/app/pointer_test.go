@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -187,4 +188,16 @@ func TestMotionTouchType(t *testing.T) {
 		got := [2]touch.Type{motionTouchType(tc.action, tc.flags, 0), motionTouchType(tc.action, tc.flags, 1)}
 		assert.Equal(t, tc.want, got, tc.name)
 	}
+}
+
+// A touch's age on the platform's clock carries over to Go's (#752); an age
+// that cannot be right (negative, or older than maxEventAge) is ignored, and
+// the touch counts as happening when it was handled.
+func TestEventTime(t *testing.T) {
+	now := time.Unix(1000, 0)
+	assert.Equal(t, now.Add(-15*time.Millisecond), eventTime(now, 15*time.Millisecond))
+	assert.Equal(t, now, eventTime(now, 0))
+	assert.Equal(t, now, eventTime(now, -time.Millisecond), "a touch from the future")
+	assert.Equal(t, now.Add(-maxEventAge), eventTime(now, maxEventAge))
+	assert.Equal(t, now, eventTime(now, maxEventAge+time.Millisecond), "older than any gesture window")
 }

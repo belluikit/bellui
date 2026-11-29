@@ -3,11 +3,16 @@
 package mobile
 
 import (
+	"image/color"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
+	bcanvas "github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
 	"github.com/belluikit/bellui/widget"
@@ -201,4 +206,37 @@ func Test_driver_CancelledPointerLeavesTheOtherFinger(t *testing.T) {
 	d.handleTouch(w, touch.Event{X: m + 20, Y: m + 20, Sequence: 1, Type: touch.TypeEnd})
 	assert.Equal(t, int32(3), taps.Load(), "an unflagged palm release taps")
 	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeEnd})
+}
+
+// timedDrag records the time of each drag event it gets.
+type timedDrag struct {
+	widget.BaseWidget
+	times []time.Time
+}
+
+func (d *timedDrag) CreateRenderer() core.WidgetRenderer {
+	return widget.NewSimpleRenderer(bcanvas.NewRectangle(color.Black))
+}
+func (d *timedDrag) Dragged(e *event.DragEvent) { d.times = append(d.times, e.Time) }
+func (d *timedDrag) DragEnd()                   {}
+
+// A touch's platform time (touch.Event.Time, from the MotionEvent's or the
+// UITouch's own timestamp) reaches the widget as DragEvent.Time (#752).
+func Test_driver_TouchTimeReachesDragEvent(t *testing.T) {
+	d := &driver{}
+	w := d.CreateWindow("timed").(*window)
+	pad := &timedDrag{}
+	pad.ExtendBaseWidget(pad)
+	w.SetContent(pad)
+	w.Show()
+	w.canvas.Resize(geo.NewSize(200, 200))
+	closeOnCleanup(t, w)
+	m := middle(w)
+	t0 := time.Unix(1000, 0)
+
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeBegin, Time: t0})
+	d.handleTouch(w, touch.Event{X: m + 40, Y: m, Sequence: 0, Type: touch.TypeMove, Time: t0.Add(10 * time.Millisecond)})
+	d.handleTouch(w, touch.Event{X: m + 80, Y: m, Sequence: 0, Type: touch.TypeMove, Time: t0.Add(20 * time.Millisecond)})
+	d.handleTouch(w, touch.Event{X: m + 80, Y: m, Sequence: 0, Type: touch.TypeEnd, Time: t0.Add(25 * time.Millisecond)})
+	assert.Equal(t, []time.Time{t0.Add(10 * time.Millisecond), t0.Add(20 * time.Millisecond)}, pad.times)
 }

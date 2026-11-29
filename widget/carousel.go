@@ -221,7 +221,7 @@ func (c *Carousel) Dragged(e *event.DragEvent) {
 		return
 	}
 
-	c.speed.add(carouselNow(), c.drag.DX)
+	c.speed.add(carouselNow(), e.Time, c.drag.DX)
 
 	c.followFinger()
 }
