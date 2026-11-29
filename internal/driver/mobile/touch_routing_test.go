@@ -171,3 +171,34 @@ func Test_driver_TouchKeepsItsPathWhenExplorationToggles(t *testing.T) {
 	assert.True(t, d.tbPass.tracking, "a touch that begins under the screen reader is gated")
 	assert.Empty(t, d.touchWindows)
 }
+
+// A palm the system rejects mid-gesture (Android 13+: a POINTER_UP flagged
+// FLAG_CANCELED, #425) arrives as a cancel of that pointer alone. It
+// taps nothing, and the finger that is still down is untouched by it.
+func Test_driver_CancelledPointerLeavesTheOtherFinger(t *testing.T) {
+	d := &driver{}
+	w, taps := buttonWindow(t, d, "palm")
+	closeOnCleanup(t, w)
+	m := middle(w)
+
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeBegin})
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeEnd})
+	assert.Equal(t, int32(1), taps.Load(), "a finger alone taps")
+
+	// The palm lands first and the finger beside it; the palm is rejected.
+	d.handleTouch(w, touch.Event{X: m + 20, Y: m + 20, Sequence: 1, Type: touch.TypeBegin})
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeBegin})
+	d.handleTouch(w, touch.Event{X: m + 20, Y: m + 20, Sequence: 1, Type: touch.TypeCancel})
+	assert.Equal(t, int32(1), taps.Load(), "the rejected palm tapped nothing")
+	assert.Contains(t, d.touchWindows, touch.Sequence(0), "the finger is still down")
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeEnd})
+	assert.Equal(t, int32(2), taps.Load(), "the finger still taps")
+
+	// The same palm reported as an ordinary release, as before #425, taps:
+	// the check above can fail.
+	d.handleTouch(w, touch.Event{X: m + 20, Y: m + 20, Sequence: 1, Type: touch.TypeBegin})
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeBegin})
+	d.handleTouch(w, touch.Event{X: m + 20, Y: m + 20, Sequence: 1, Type: touch.TypeEnd})
+	assert.Equal(t, int32(3), taps.Load(), "an unflagged palm release taps")
+	d.handleTouch(w, touch.Event{X: m, Y: m, Sequence: 0, Type: touch.TypeEnd})
+}
