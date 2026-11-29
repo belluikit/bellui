@@ -7,16 +7,16 @@ module github.com/belluikit/bellui/x/mmedia/hack/captureprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.6.0
+	github.com/belluikit/bellui v1.7.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
-	github.com/belluikit/goffmpeg v0.13.2
+	github.com/belluikit/goffmpeg v0.14.0
 )
 
 require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
-	github.com/belluikit/glfw v1.10.1 // indirect
+	github.com/belluikit/glfw v1.13.0 // indirect
 	github.com/belluikit/glfw-js v1.0.4 // indirect
 	github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.1 // indirect
 	github.com/belluikit/goffmpeg-libs/android_arm v0.10.1 // indirect

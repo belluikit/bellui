@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/tables/hack/a11yprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.6.0
+	github.com/belluikit/bellui v1.7.0
 	github.com/belluikit/bellui/x/tables v0.0.0
 )
 
@@ -15,7 +15,7 @@ require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
-	github.com/belluikit/glfw v1.10.1 // indirect
+	github.com/belluikit/glfw v1.13.0 // indirect
 	github.com/belluikit/glfw-js v1.0.4 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.3.6 // indirect
