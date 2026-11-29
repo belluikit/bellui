@@ -300,6 +300,43 @@ func TestCarousel_FlickAgainstCaughtSettle(t *testing.T) {
 	assert.Equal(t, 1, c.CurrentItem, "a forward flick does not page back")
 }
 
+// A Next or Previous while a finger drags sideways does nothing (#762): the
+// item under the finger stays there and follows the next move, and nothing is
+// reported changed. Moving to the next item used to push the content past
+// the drag's clamp, so the next move snapped the held item back by the
+// overshoot (50 here), and the release paged back to it anyway.
+func TestCarousel_ButtonDuringHorizontalDragDoesNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tap  func(c *Carousel)
+	}{
+		{"next", (*Carousel).Next},
+		{"previous", (*Carousel).Previous},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, _, _ := newCarouselBench(t, true)
+			c.Next() // item 1, with neighbours on both sides
+			var changed []int
+			c.OnChanged = func(i int) { changed = append(changed, i) }
+			drag := func(dx float32) {
+				c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: carouselMid}, Dragged: geo.NewDelta(dx, 0)})
+			}
+			drag(25)
+			drag(25)
+			require.Equal(t, float32(50), c.Items[1].Position().X)
+
+			tc.tap(c)
+			assert.Equal(t, 1, c.CurrentItem)
+			assert.Equal(t, float32(50), c.Items[1].Position().X)
+			drag(1)
+			assert.Equal(t, float32(51), c.Items[1].Position().X, "the held item follows the finger, no jump")
+			c.DragEnd()
+			assert.Equal(t, 1, c.CurrentItem)
+			assert.Empty(t, changed)
+		})
+	}
+}
+
 // A Next or Previous during a gesture that is not horizontal moves the content
 // to the new item; it is not held for a finger the carousel does not follow.
 func TestCarousel_ButtonDuringVerticalDrag(t *testing.T) {
