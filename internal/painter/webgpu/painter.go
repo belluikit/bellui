@@ -253,6 +253,28 @@ func (p *painter) beginFrame() {
 // with the new device draws the whole canvas, as the canvas FBO starts empty.
 func (p *painter) dropLostDevice(err error) {
 	bellui.LogError("webgpu: making a new GPU device", err)
+	p.releaseDevice()
+}
+
+// Release frees the painter's GPU device and everything made with it, for a
+// window that is closing (#1621). The driver calls it on the main thread
+// before it destroys the native window, so the surface goes before the window
+// it presents to. Nothing else releases the device: left to Go's finalizers,
+// it was freed later on the finalizer goroutine, and a surface still holding
+// a texture from an unpresented frame aborted the process inside wgpu-native.
+// The painter makes no new device afterwards: it forgets the surface
+// descriptor, which names a window that is gone.
+func (p *painter) Release() {
+	p.sd = nil
+	if p.dev == nil {
+		return
+	}
+	p.releaseDevice()
+}
+
+// releaseDevice releases the device and every texture made with it, and
+// leaves the painter without one. Device.Destroy discards an open frame.
+func (p *painter) releaseDevice() {
 	for id, tex := range p.textures {
 		tex.Release()
 		delete(p.textures, id)

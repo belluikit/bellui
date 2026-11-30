@@ -3,9 +3,12 @@
 package glfw
 
 import (
+	"fmt"
+
 	"github.com/belluikit/glfw-js"
 	"github.com/belluikit/webgpu/wgpu"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/internal/gpu"
 	"github.com/belluikit/bellui/internal/painter/webgpu"
@@ -47,4 +50,23 @@ func presentWindow(w *window) {
 		pr.Present()
 	}
 	w.viewport.SwapBuffers()
+}
+
+// releaseCanvasPainter frees the window's GPU device and surface as the
+// window closes, on the main thread and before its native window is destroyed
+// (#1621). Nothing else releases them: Go's finalizers did, later and off the
+// main thread, and a surface still holding a texture from an unpresented frame
+// (a hidden window paints without presenting) aborted the process inside
+// wgpu-native.
+func releaseCanvasPainter(w *window) {
+	p := w.canvas.Painter()
+	if p == nil {
+		return // the window never made one
+	}
+	r, ok := p.(interface{ Release() })
+	if !ok {
+		bellui.LogError(fmt.Sprintf("webgpu: the %T painter of a closing window cannot release its GPU device", p), nil)
+		return
+	}
+	r.Release()
 }

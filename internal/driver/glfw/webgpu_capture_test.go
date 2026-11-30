@@ -4,6 +4,7 @@ package glfw
 
 import (
 	"image/color"
+	"runtime"
 	"testing"
 	"time"
 
@@ -241,4 +242,79 @@ func TestCapture_NilWhenNoFrameBegins(t *testing.T) {
 	runOnMain(func() { w.canvas.SetPainter(unbegunPainter{real}) })
 	defer runOnMain(func() { w.canvas.SetPainter(real) })
 	assert.Nil(t, w.Canvas().Capture(), "a capture whose frame never began")
+}
+
+// TestWindowCloseReleasesGPUDevice pins #1621: closing a window releases its
+// WebGPU device on the main thread, an open frame included. Nothing released
+// it on close, so Go's finalizers freed it later off the main thread. A hidden
+// window paints without presenting, which on Linux leaves its frame open,
+// holding a surface texture; the finalizer's release of that surface aborted
+// the process inside wgpu-native (lavapipe, every nightly run). The canvas FBO
+// is the device's: it goes when the device does. The collections at the end
+// are what used to run the finalizers.
+func TestWindowCloseReleasesGPUDevice(t *testing.T) {
+	type gpuState interface {
+		FrameOpen() bool
+		HasCanvasFBO() bool
+	}
+	state := func(w *safeWindow) (p gpuState, open, fbo bool) {
+		runOnMain(func() {
+			if p, _ = w.canvas.Painter().(gpuState); p != nil {
+				open, fbo = p.FrameOpen(), p.HasCanvasFBO()
+			}
+		})
+		return p, open, fbo
+	}
+	for _, shown := range []bool{true, false} {
+		name := "shown"
+		if !shown {
+			name = "hidden, frame open"
+		}
+		t.Run(name, func(t *testing.T) {
+			w := createWindow("WebGPU release on close")
+			windowOrSkip(t, w)
+			w.SetPadded(false)
+			w.SetContent(canvas.NewRectangle(color.NRGBA{R: 200, A: 255}))
+			size := geo.NewSize(120, 90)
+			if shown {
+				runOnMain(func() { w.window.Show() })
+				w.Resize(size)
+				ensureCanvasSizeOrSkip(t, w, size)
+			} else {
+				w.Resize(size)
+			}
+			repaintWindow(w)
+			repaintWindow(w)
+
+			p, open, fbo := state(w)
+			switch {
+			case p == nil:
+				w.Close()
+				t.Skip("not the WebGPU painter (-tags gl)")
+			case !fbo:
+				w.Close()
+				noWindowGPU(t, "the window painted without a GPU device")
+			case !shown && !open:
+				w.Close()
+				t.Skip("this platform begins no frame for a hidden window, so none is left open")
+			}
+
+			w.Close()
+			deadline := time.Now().Add(2 * time.Second)
+			for {
+				runOnMain(func() { open, fbo = p.FrameOpen(), p.HasCanvasFBO() })
+				if !open && !fbo {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("2s after Close the painter still holds its device: frame open %v, canvas FBO %v", open, fbo)
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			for range 3 {
+				runtime.GC()
+				time.Sleep(50 * time.Millisecond)
+			}
+		})
+	}
 }

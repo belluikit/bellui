@@ -2382,7 +2382,13 @@ func (d *Device) captureTextureToImage(srcTex *wgpu.Texture, w, h int) *image.RG
 }
 
 // Destroy releases every GPU resource. Safe to call on a partially-built Device.
+// An open frame is discarded first: a surface released while a texture
+// acquired from it is still held makes wgpu-native panic in a function that
+// cannot unwind, which aborts the process (#1621).
 func (d *Device) Destroy() {
+	if d.HasOpenFrame() {
+		d.DiscardFrame()
+	}
 	if d.pipelines != nil {
 		d.pipelines.Release(func(p *wgpu.RenderPipeline) { p.Release() })
 	}
