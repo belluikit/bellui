@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
 )
@@ -65,11 +66,11 @@ func (s *LineSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex in
 		if math.IsNaN(v) {
 			continue
 		}
-		pos := coordSys.DataToPixel(float64(i), v)
+		base := barlayout.BaseOf(coordSys, i)
 		points = append(points, HitPoint{
 			DataIndex: i,
-			PixelPos:  pos,
-			Value:     HitValue{X: float64(i), Y: v},
+			PixelPos:  coordSys.DataToPixel(float64(i), v+base),
+			Value:     HitValue{X: float64(i), Y: v, StackBase: base},
 		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeLine, points)

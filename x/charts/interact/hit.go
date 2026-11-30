@@ -25,6 +25,11 @@ type DataValue struct {
 	X     float64 // X coordinate in data space
 	Y     float64 // Y coordinate in data space
 	Label string  // optional label (e.g. pie slice name)
+	// StackBase is the total a stacked series has under the value: the point
+	// is drawn at Y+StackBase on the axis. 0 when not stacked.
+	//
+	// Since: 1.8
+	StackBase float64
 }
 
 // TriggerMode controls how hit testing behaves.
@@ -197,7 +202,7 @@ func (ht *HitTester) AddHitPoints(seriesIndex int, name string, sType series.Typ
 		e.points[i] = hitPoint{
 			dataIndex: p.DataIndex,
 			pixelPos:  p.PixelPos,
-			value:     DataValue{X: p.Value.X, Y: p.Value.Y, Label: p.Value.Label},
+			value:     DataValue{X: p.Value.X, Y: p.Value.Y, Label: p.Value.Label, StackBase: p.Value.StackBase},
 		}
 	}
 	ht.entries = append(ht.entries, e)
@@ -218,7 +223,7 @@ func (ht *HitTester) AddHitBars(seriesIndex int, name string, sType series.Type,
 			dataIndex: b.DataIndex,
 			rect:      barRect{x: b.Rect[0], y: b.Rect[1], w: b.Rect[2], h: b.Rect[3]},
 			pixelPos:  b.PixelPos,
-			value:     DataValue{X: b.Value.X, Y: b.Value.Y, Label: b.Value.Label},
+			value:     DataValue{X: b.Value.X, Y: b.Value.Y, Label: b.Value.Label, StackBase: b.Value.StackBase},
 		}
 	}
 	ht.entries = append(ht.entries, e)
@@ -426,6 +431,8 @@ func (ht *HitTester) FindNearest(pos geo.Position, threshold float32) *HitResult
 	bestDist := float32(math.MaxFloat32)
 
 	// First pass: check pie, heatmap, and bar entries (these don't use the spatial grid).
+	// Of bars that overlap, the one drawn last is on top, and is the one hit.
+	var barHit *HitResult
 	for _, e := range ht.entries {
 		if e.seriesType == series.TypePie {
 			if r := ht.hitTestPie(e, pos); r != nil {
@@ -446,7 +453,7 @@ func (ht *HitTester) FindNearest(pos geo.Position, threshold float32) *HitResult
 		for _, b := range e.bars {
 			if pos.X >= b.rect.x && pos.X <= b.rect.x+b.rect.w &&
 				pos.Y >= b.rect.y && pos.Y <= b.rect.y+b.rect.h {
-				return &HitResult{
+				barHit = &HitResult{
 					SeriesIndex: e.seriesIndex,
 					DataIndex:   b.dataIndex,
 					SeriesName:  e.seriesName,
@@ -454,8 +461,12 @@ func (ht *HitTester) FindNearest(pos geo.Position, threshold float32) *HitResult
 					PixelPos:    b.pixelPos,
 					Distance:    0,
 				}
+				break
 			}
 		}
+	}
+	if barHit != nil {
+		return barHit
 	}
 
 	// Second pass: point-based series via spatial grid.

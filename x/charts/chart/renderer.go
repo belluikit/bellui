@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"math"
 	"reflect"
+	"slices"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -16,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/x/charts/component"
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/heatgrid"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
 	"github.com/belluikit/bellui/x/charts/series"
@@ -884,6 +886,7 @@ func (r *chartRenderer) renderCartesian(
 
 	// Shared stack offsets for stacked bar/line series
 	stackOffsets := make(map[string][]float64)
+	slots := r.barSlots(seriesList)
 
 	// Render series
 	for _, s := range seriesList {
@@ -905,7 +908,17 @@ func (r *chartRenderer) renderCartesian(
 		if renderer == nil {
 			continue
 		}
+		// Where the series is drawn, for its renderer and its hit areas. The
+		// base is copied, as the totals move on below.
+		placed := barlayout.Coord{System: coordSys}
 		ctx := r.seriesRenderContext(s, coordSys, plotRect, c, idx, animActive, animProgress)
+		if slot, ok := slots[s]; ok {
+			placed.Slot = &slot
+			ctx.Coord = placed // the others, an app's own among them, get the plain one
+		}
+		if st, ok := s.(series.Stackable); ok && st.StackGroup() != "" {
+			placed.Base = slices.Clone(stackOffsets[st.StackGroup()])
+		}
 		ctx.StackOffsets = stackOffsets
 		objects = append(objects, renderer.Render(ctx)...)
 
@@ -914,24 +927,49 @@ func (r *chartRenderer) renderCartesian(
 			group := st.StackGroup()
 			data := st.StackData()
 			if group != "" && len(data) > 0 {
-				if _, exists := stackOffsets[group]; !exists {
-					stackOffsets[group] = make([]float64, len(data))
-				}
-				for i, v := range data {
-					if i < len(stackOffsets[group]) {
-						stackOffsets[group][i] += v
-					}
-				}
+				stackOffsets[group] = addToStack(stackOffsets[group], data)
 			}
 		}
 
 		// Register hit areas via HitRegistrar interface
 		if hr, ok := s.(series.HitRegistrar); ok {
-			hr.RegisterHitAreas(hitTester, idx, coordSys, plotRect)
+			hr.RegisterHitAreas(hitTester, idx, placed, plotRect)
 		}
 	}
 
 	return objects, coordSystems
+}
+
+// addToStack adds a series' values to its stack's totals, which grow to the
+// longest series. A missing value (NaN) adds nothing.
+func addToStack(totals, data []float64) []float64 {
+	if n := len(data) - len(totals); n > 0 {
+		totals = append(totals, make([]float64, n)...)
+	}
+	for i, v := range data {
+		if !math.IsNaN(v) {
+			totals[i] += v
+		}
+	}
+	return totals
+}
+
+// barSlots places the visible bar series side by side in their category. One
+// the legend hides leaves its room to the others.
+func (r *chartRenderer) barSlots(seriesList []series.Series) map[series.Series]barlayout.Slot {
+	var shown []series.Series
+	var bars []barlayout.Bar
+	for _, s := range seriesList {
+		if b, ok := s.(*series.BarSeries); ok && r.chart.IsSeriesVisible(b.SeriesName) {
+			shown = append(shown, s)
+			bars = append(bars, barlayout.Bar{Stack: b.Stack, Width: b.BarWidth, Gap: b.BarGap})
+		}
+	}
+	slots := make(map[series.Series]barlayout.Slot, len(shown))
+	for i, slot := range barlayout.Slots(bars, series.DefaultBarWidth) {
+		slots[shown[i]] = slot
+	}
+	return slots
 }
 
 func (r *chartRenderer) renderSelfLayout(
@@ -1497,31 +1535,26 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, numYAxe
 		yrs[i] = yRange{math.Inf(1), math.Inf(-1)}
 	}
 	stackTotals := make(map[string][]float64)
+	stackAxis := make(map[string]int)
 
 	for _, s := range seriesList {
 		if !r.chart.IsSeriesVisible(s.Name()) {
 			continue
+		}
+		yIdx := seriesYAxisIndex(s)
+		if yIdx >= numYAxes {
+			yIdx = 0
 		}
 		// Stack totals
 		if st, ok := s.(series.Stackable); ok {
 			group := st.StackGroup()
 			data := st.StackData()
 			if group != "" && len(data) > 0 {
-				if _, exists := stackTotals[group]; !exists {
-					stackTotals[group] = make([]float64, len(data))
-				}
-				for i, v := range data {
-					if i < len(stackTotals[group]) {
-						stackTotals[group][i] += v
-					}
-				}
+				stackTotals[group] = addToStack(stackTotals[group], data)
+				stackAxis[group] = yIdx
 			}
 		}
 		// Data ranges
-		yIdx := seriesYAxisIndex(s)
-		if yIdx >= numYAxes {
-			yIdx = 0
-		}
 		if dr, ok := s.(series.DataRanger); ok {
 			sxMin, sxMax, syMin, syMax := dr.DataRange()
 			updateRange(&xMin, &xMax, sxMin)
@@ -1531,10 +1564,11 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, numYAxe
 		}
 	}
 
-	// Include stack totals in Y range
-	for _, totals := range stackTotals {
+	// Include stack totals in the Y range of the axis the stack is on
+	for group, totals := range stackTotals {
+		yr := &yrs[stackAxis[group]]
 		for _, t := range totals {
-			updateRange(&yrs[0].min, &yrs[0].max, t)
+			updateRange(&yr.min, &yr.max, t)
 		}
 	}
 

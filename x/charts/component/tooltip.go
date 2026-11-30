@@ -324,10 +324,14 @@ func renderAxisTags(state *TooltipState, cfg *TooltipConfig, crosshairMode Cross
 		tagFontSize float32 = 10
 	)
 
-	xLabel := fmt.Sprintf("%.1f", state.Hits[0].Value.X)
-	yLabel := fmt.Sprintf("%.2f", state.Hits[0].Value.Y)
+	// The tag names the axis at the crosshair, which for a stacked series is
+	// the stack's total there, not the series' own value.
+	v := state.Hits[0].Value
+	axisY := v.Y + v.StackBase
+	xLabel := fmt.Sprintf("%.1f", v.X)
+	yLabel := fmt.Sprintf("%.2f", axisY)
 	if cfg.AxisTagFormatter != nil {
-		xLabel, yLabel = cfg.AxisTagFormatter(state.Hits[0].Value.X, state.Hits[0].Value.Y)
+		xLabel, yLabel = cfg.AxisTagFormatter(v.X, axisY)
 	}
 
 	tag := func(label string, x, y, w float32, align bellui.TextAlign) []core.CanvasObject {
