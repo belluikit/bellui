@@ -24,6 +24,13 @@ type ZoomConfig struct {
 	MinSpan         float64 // minimum window size (fraction), default 0.01
 	MaxSpan         float64 // maximum window size (fraction), default 1.0
 	ZoomSensitivity float64 // scroll wheel multiplier, default 0.05
+
+	// RescaleY makes the Y axes fit the data in view when zoomed in. By
+	// default they keep the range of all the data. A Min or Max that an axis
+	// sets for itself stays.
+	//
+	// Since: 1.8
+	RescaleY bool
 }
 
 // DefaultZoomConfig returns a ZoomConfig with sensible defaults.

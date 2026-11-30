@@ -953,7 +953,15 @@ func (r *chartRenderer) renderCartesian(
 	zoomedXMax := xMin + zoomWindow.End*fullXSpan
 	xScale.SetRange(zoomedXMin, zoomedXMax)
 
+	fullRanges := yRanges
+	rescaled := opt.DataZoom != nil && opt.DataZoom.RescaleY && zoomWindow != interact.FullWindow()
+	if rescaled {
+		yRanges = r.rangesInView(seriesList, yRanges, xScale.NormalizedToData(0), xScale.NormalizedToData(1))
+	}
 	for i, yr := range yRanges {
+		if rescaled {
+			yr = withinBounds(yr, fullRanges[i], yConfigs[i])
+		}
 		if math.IsInf(yr.min, 1) {
 			yr.min, yr.max = 0, 1
 		}
