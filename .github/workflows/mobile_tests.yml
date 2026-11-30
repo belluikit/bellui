@@ -68,7 +68,7 @@ jobs:
       # painter/gl in the fallback, never both (#1617).
       - name: Painter each build links
         run: |
-          bash .github/scripts/painter-linked webgpu mobile,ci,migrated_belluido
+          bash .github/scripts/painter-linked webgpu mobile,ci
           bash .github/scripts/painter-linked gl gl,mobile,ci,migrated_belluido
 
       # The suite in the default build, WebGPU, which is what apps ship
@@ -79,13 +79,20 @@ jobs:
       # BELLUI_REQUIRE_WEBGPU makes a missing adapter fail rather than skip.
       # The clean CGO env is for the wgpu-native link, which fails under
       # -fuse-ld=lld.
+      #
+      # Without migrated_belluido, as apps' own tests run: the tag turns off
+      # the bellui.Do thread checks, and every run with it hid #625, where the
+      # mobile build counts every goroutine as main until one is registered
+      # (#646). The test driver must still serialize bellui.Do under that rule
+      # (#639), and the embedded driver's loop registers itself (#1132). The GL
+      # run below keeps the tag.
       - name: Tests (WebGPU, default)
         env:
           CC: ""
           CGO_LDFLAGS: ""
           CGO_CFLAGS: ""
           BELLUI_REQUIRE_WEBGPU: "1"
-        run: ./.github/scripts/xvfb-run-safe go test -race -tags mobile,ci,migrated_belluido ./...
+        run: ./.github/scripts/xvfb-run-safe go test -race -tags mobile,ci ./...
 
       # WebGPU is the default mobile backend (Phase 5, pre-rebrand tracker #204); GLES is the fallback
       # behind -tags gl. This deliberate second run keeps the GLES fallback
@@ -94,16 +101,6 @@ jobs:
       - name: Tests (GLES fallback)
         if: ${{ !cancelled() }}
         run: ./.github/scripts/xvfb-run-safe go test -race -tags gl,mobile,ci,migrated_belluido ./...
-
-      # Apps' own tests run without migrated_belluido, and there the mobile
-      # build reports every goroutine as main until one is registered. The test
-      # driver must still serialize bellui.Do under that rule (#639); the leg
-      # above sets the tag and so never sees it. The embedded driver's loop
-      # registers itself as main under the same rule (#1132).
-      - name: Test driver threading without migrated_belluido
-        run: |
-          go test -race -tags mobile,ci ./test/ ./storage/repository/ ./internal/driver/embedded/
-          go test -race -tags mobile,ci -run 'TestFileTree_' ./widget/
 
       - name: Partial-repaint build + region logic
         run: |

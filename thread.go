@@ -6,7 +6,9 @@ import "github.com/belluikit/bellui/internal/thread"
 //
 // The desktop and mobile drivers register the main goroutine during app
 // initialization, so this is meaningful in the real run path. When no main
-// goroutine has been registered (e.g. in some unit-test setups), it reports true.
+// goroutine has been registered, as under the test driver, it reports true for
+// every goroutine in a mobile build and false in any other: a test can't use it
+// to check that its work ran on main (see [RunOnMain]).
 //
 // Use this to branch between running work inline and marshalling it onto the main
 // goroutine with [Do] or [DoAndWait]. [RunOnMain] composes the two for the common
@@ -27,6 +29,12 @@ func IsMainGoroutine() bool {
 // diagnostic or re-runs fn on a fresh goroutine. Prefer it when a single entry point
 // is reached both from UI event handlers (already on main) and from background
 // goroutines.
+//
+// Under the test driver fn runs on the goroutine that called, serialized with
+// every other [Do], [DoAndWait] and RunOnMain, as there is no main goroutine to
+// run it on. So a test can't assert which goroutine fn ran on. Assert what fn
+// did, and run the tests with -race: a change made outside fn then shows as a
+// race.
 //
 // Since: 1.0
 func RunOnMain(fn func()) {

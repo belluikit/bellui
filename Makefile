@@ -60,8 +60,8 @@ test-gl: ## Main module with the GL painter, under Xvfb when there is no display
 	$(XVFB) go test -race -tags gl,ci ./...
 
 .PHONY: test-mobile
-test-mobile: ## Main module as the mobile driver: -tags mobile,ci,migrated_belluido
-	$(XVFB) go test -race -tags mobile,ci,migrated_belluido ./...
+test-mobile: ## Main module as the mobile driver: -tags mobile,ci
+	$(XVFB) go test -race -tags mobile,ci ./...
 
 .PHONY: test-a11y
 test-a11y: ## The accessibility bridge packages, as CI runs them
