@@ -686,7 +686,7 @@ func TestReportsPlacement_ListedTypesReport(t *testing.T) {
 		"canvas.BackdropBlur": &canvas.BackdropBlur{},
 		"canvas.BoxShadow":    &canvas.BoxShadow{},
 		"canvas.Circle":       &canvas.Circle{},
-		//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
+		//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 		"canvas.GLView":         &canvas.GLView{},
 		"canvas.Image":          &canvas.Image{},
 		"canvas.Line":           &canvas.Line{},

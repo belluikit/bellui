@@ -232,8 +232,9 @@ var _ core.CanvasObject = (*GLView)(nil)
 // [Scene3D], a streaming [Raster] and the built-in GPU effects cover the
 // ground between them.
 //
-// Deprecated: GLView works only under the GL painter, which is deprecated. Use
-// [Scene3D], or a streaming [Raster], which draw under every painter.
+// Deprecated: GLView works only under the GL painter, which is deprecated
+// everywhere but on the BSDs. Use [Scene3D], or a streaming [Raster], which
+// draw under every painter.
 type GLView struct {
 	baseObject
 
@@ -247,8 +248,9 @@ type GLView struct {
 //
 // Experimental: see [GLView].
 //
-// Deprecated: GLView works only under the GL painter, which is deprecated. Use
-// [Scene3D], or a streaming [Raster], which draw under every painter.
+// Deprecated: GLView works only under the GL painter, which is deprecated
+// everywhere but on the BSDs. Use [Scene3D], or a streaming [Raster], which
+// draw under every painter.
 func NewGLView(render func(ctx GLContext, width, height int, pixelScale float32)) *GLView {
 	return &GLView{Render: render}
 }
