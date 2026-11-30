@@ -2,6 +2,7 @@ package chart
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/belluikit/bellui"
 
@@ -24,33 +25,28 @@ var drawingColors = []color.Color{
 // --- Public API ---
 
 // SetDrawingTool activates a drawing tool. Pass DrawingToolNone to deactivate.
+// The tool draws one drawing and the chart goes back to DrawingToolNone, unless
+// Option.KeepDrawingTool is set.
+//
 // A change emits interact.EventDrawingToolChanged, which keeps a drawing-tools
 // UI in sync (DrawingToolbar, or an app's own). The event is delivered on the
 // main goroutine, so a subscriber can update widgets even when SetDrawingTool
 // is called from another goroutine (#800).
 func (c *Chart) SetDrawingTool(tool interact.DrawingToolMode) {
 	c.mu.Lock()
-	// Finalize any in-progress text label before switching tools.
-	if c.drawingGesture.Active && c.drawingGesture.Tool == interact.DrawingToolTextLabel && c.drawingGesture.TextBuf != "" {
-		c.finalizeTextLabel()
-	}
-	previous := c.drawingTool
-	c.drawingTool = tool
+	// Switching tools finishes a text label in progress.
+	label := c.typedLabel()
 	c.drawingGesture.Reset()
+	c.setTool(tool)
+	if label != nil {
+		c.addDrawn(label)
+	}
 	c.mu.Unlock()
 	c.refreshDirty(dirtyFull)
 	if isMobile() {
 		c.syncMobileFocus() // no text input is pending any more
 	}
-	if tool != previous {
-		bellui.RunOnMain(func() {
-			c.Events.Emit(interact.DrawingToolEvent{
-				Event:    interact.Event{Type: interact.EventDrawingToolChanged},
-				Tool:     tool,
-				Previous: previous,
-			})
-		})
-	}
+	c.flushEvents()
 }
 
 // DrawingTool returns the currently active drawing tool.
@@ -60,12 +56,17 @@ func (c *Chart) DrawingTool() interact.DrawingToolMode {
 	return c.drawingTool
 }
 
-// AddDrawing programmatically adds a drawing.
+// AddDrawing programmatically adds a drawing. Like a drawing the user
+// finishes, it emits interact.EventDrawingCreated, on the main goroutine. An app
+// that saves its drawings on that event saves them again while it loads them
+// back with AddDrawing, unless it ignores the event then.
 func (c *Chart) AddDrawing(d interact.Drawing) {
 	c.mu.Lock()
 	c.drawingStore.Add(d)
+	c.queueDrawingEvent(interact.EventDrawingCreated, d)
 	c.mu.Unlock()
 	c.refreshDirty(dirtyFull)
+	c.flushEvents()
 }
 
 // RemoveDrawing removes a drawing by ID.
@@ -191,21 +192,15 @@ func (c *Chart) handleDrawingTap(pos geo.Position) bool {
 
 	switch c.drawingTool {
 	case interact.DrawingToolHLine:
-		id := c.drawingStore.NextID()
-		d := &interact.HLineDrawing{DrawingBase: interact.DrawingBase{ID_: id, Color_: c.nextDrawingColor()}, Y: y}
-		c.drawingStore.Add(d)
-		c.selectedID = id
-		c.pendingDirty |= dirtyFull
-		c.emitDrawingCreated(id, d)
+		c.finishDrawing(&interact.HLineDrawing{
+			DrawingBase: interact.DrawingBase{ID_: c.drawingStore.NextID(), Color_: c.nextDrawingColor()}, Y: y,
+		})
 		return true
 
 	case interact.DrawingToolVLine:
-		id := c.drawingStore.NextID()
-		d := &interact.VLineDrawing{DrawingBase: interact.DrawingBase{ID_: id, Color_: c.nextDrawingColor()}, X: x}
-		c.drawingStore.Add(d)
-		c.selectedID = id
-		c.pendingDirty |= dirtyFull
-		c.emitDrawingCreated(id, d)
+		c.finishDrawing(&interact.VLineDrawing{
+			DrawingBase: interact.DrawingBase{ID_: c.drawingStore.NextID(), Color_: c.nextDrawingColor()}, X: x,
+		})
 		return true
 
 	case interact.DrawingToolTrendLine, interact.DrawingToolRay, interact.DrawingToolFibRetracement:
@@ -279,11 +274,7 @@ func (c *Chart) handleTwoClickTool(dp interact.DataPoint) bool {
 		}
 	}
 
-	c.drawingStore.Add(d)
-	c.selectedID = id
-	c.drawingGesture.Reset()
-	c.pendingDirty |= dirtyFull
-	c.emitDrawingCreated(id, d)
+	c.finishDrawing(d)
 	return true
 }
 
@@ -328,11 +319,7 @@ func (c *Chart) handleChannelTool(dp interact.DataPoint) bool {
 		Line1End:    c.drawingGesture.Points[1],
 		OffsetY:     offsetY,
 	}
-	c.drawingStore.Add(d)
-	c.selectedID = id
-	c.drawingGesture.Reset()
-	c.pendingDirty |= dirtyFull
-	c.emitDrawingCreated(id, d)
+	c.finishDrawing(d)
 	return true
 }
 
@@ -344,11 +331,7 @@ func (c *Chart) finalizeRectangle(dp interact.DataPoint) bool {
 		Corner1:     c.drawingGesture.Points[0],
 		Corner2:     dp,
 	}
-	c.drawingStore.Add(d)
-	c.selectedID = id
-	c.drawingGesture.Reset()
-	c.pendingDirty |= dirtyFull
-	c.emitDrawingCreated(id, d)
+	c.finishDrawing(d)
 	return true
 }
 
@@ -367,29 +350,69 @@ func (c *Chart) handleTextLabelTap(dp interact.DataPoint) bool {
 		return true
 	}
 	// Already in text input mode — second tap finalizes.
-	return c.finalizeTextLabel()
+	c.finalizeTextLabel()
+	return true
 }
 
-// finalizeTextLabel creates the text label drawing from accumulated text.
-func (c *Chart) finalizeTextLabel() bool {
-	text := c.drawingGesture.TextBuf
-	if text == "" {
-		c.drawingGesture.Reset()
-		c.pendingDirty |= dirtyDrawing
-		return true
+// typedLabel is the text label typed so far, or nil when there is none. Must be
+// called with c.mu held.
+func (c *Chart) typedLabel() interact.Drawing {
+	g := &c.drawingGesture
+	if !g.Active || g.Tool != interact.DrawingToolTextLabel || g.TextBuf == "" {
+		return nil
 	}
-	id := c.drawingStore.NextID()
-	d := &interact.TextLabelDrawing{
-		DrawingBase: interact.DrawingBase{ID_: id, Color_: c.drawingGesture.Color},
-		Pos:         c.drawingGesture.Points[0],
-		Text:        text,
+	return &interact.TextLabelDrawing{
+		DrawingBase: interact.DrawingBase{ID_: c.drawingStore.NextID(), Color_: g.Color},
+		Pos:         g.Points[0],
+		Text:        g.TextBuf,
 	}
-	c.drawingStore.Add(d)
-	c.selectedID = id
+}
+
+// finalizeTextLabel creates the text label drawing from accumulated text. With
+// no text it drops the label, and the tool stays active. Must be called with
+// c.mu held.
+func (c *Chart) finalizeTextLabel() {
+	if label := c.typedLabel(); label != nil {
+		c.finishDrawing(label)
+		return
+	}
 	c.drawingGesture.Reset()
+	c.pendingDirty |= dirtyDrawing
+}
+
+// finishDrawing adds a drawing the user made with the active tool, and goes
+// back to Select unless the tool is kept. Must be called with c.mu held.
+func (c *Chart) finishDrawing(d interact.Drawing) {
+	c.drawingGesture.Reset()
+	if !c.option.KeepDrawingTool {
+		// Before the created event, so that a handler of that one which picks
+		// a tool is not followed by the news of this change.
+		c.setTool(interact.DrawingToolNone)
+	}
+	c.addDrawn(d)
+}
+
+// addDrawn adds and selects a drawing the user made. Must be called with c.mu
+// held.
+func (c *Chart) addDrawn(d interact.Drawing) {
+	c.drawingStore.Add(d)
+	c.selectedID = d.ID()
 	c.pendingDirty |= dirtyFull
-	c.emitDrawingCreated(id, d)
-	return true
+	c.queueDrawingEvent(interact.EventDrawingCreated, d)
+}
+
+// setTool makes tool the active one. Must be called with c.mu held.
+func (c *Chart) setTool(tool interact.DrawingToolMode) {
+	previous := c.drawingTool
+	if tool == previous {
+		return
+	}
+	c.drawingTool = tool
+	c.queuedEvents = append(c.queuedEvents, interact.DrawingToolEvent{
+		Event:    interact.Event{Type: interact.EventDrawingToolChanged},
+		Tool:     tool,
+		Previous: previous,
+	})
 }
 
 // handleDrawingSelect tries to select an existing drawing at the click position.
@@ -412,7 +435,10 @@ func (c *Chart) handleDrawingSelect(pos geo.Position) bool {
 	if hit != nil {
 		c.selectedID = hit.DrawingID
 		c.pendingDirty |= dirtyFull
-		c.emitDrawingSelected(hit.DrawingID)
+		c.queuedEvents = append(c.queuedEvents, interact.DrawingEvent{
+			Event:     interact.Event{Type: interact.EventDrawingSelected},
+			DrawingID: hit.DrawingID,
+		})
 		return true
 	}
 
@@ -538,7 +564,10 @@ func (c *Chart) handleDrawingDragEnd() bool {
 		c.pendingDirty |= dirtyDrawing
 		return true
 	}
-	if c.drawingGesture.DragDrawingID != "" {
+	if id := c.drawingGesture.DragDrawingID; id != "" {
+		if d := c.drawingStore.Get(id); d != nil && !slices.Equal(d.DataPoints(), c.drawingGesture.DragOrigPts) {
+			c.queueDrawingEvent(interact.EventDrawingMoved, d)
+		}
 		c.drawingGesture.DragDrawingID = ""
 		c.drawingGesture.DragOrigPts = nil
 		c.pendingDirty |= dirtyFull
@@ -547,24 +576,32 @@ func (c *Chart) handleDrawingDragEnd() bool {
 	return false
 }
 
-// --- Event helpers (must be called without lock held for emitting) ---
+// --- Event helpers ---
 
-func (c *Chart) emitDrawingCreated(id interact.DrawingID, d interact.Drawing) {
-	// Schedule on the Fyne main thread so subscribers can safely update UI.
-	bellui.Do(func() {
-		c.Events.Emit(interact.DrawingEvent{
-			Event:     interact.Event{Type: interact.EventDrawingCreated},
-			DrawingID: id,
-			Drawing:   d,
-		})
+// queueDrawingEvent queues an event about d, for flushEvents. Must be called
+// with c.mu held.
+func (c *Chart) queueDrawingEvent(t interact.EventType, d interact.Drawing) {
+	c.queuedEvents = append(c.queuedEvents, interact.DrawingEvent{
+		Event:     interact.Event{Type: t},
+		DrawingID: d.ID(),
+		Drawing:   d,
 	})
 }
 
-func (c *Chart) emitDrawingSelected(id interact.DrawingID) {
-	bellui.Do(func() {
-		c.Events.Emit(interact.DrawingEvent{
-			Event:     interact.Event{Type: interact.EventDrawingSelected},
-			DrawingID: id,
-		})
+// flushEvents emits the events queued under c.mu, on the main goroutine, so
+// that a subscriber can update widgets and call the chart. Must be called
+// without c.mu held.
+func (c *Chart) flushEvents() {
+	c.mu.Lock()
+	events := c.queuedEvents
+	c.queuedEvents = nil
+	c.mu.Unlock()
+	if len(events) == 0 {
+		return
+	}
+	bellui.RunOnMain(func() {
+		for _, evt := range events {
+			c.Events.Emit(evt)
+		}
 	})
 }

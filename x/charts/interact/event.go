@@ -25,6 +25,12 @@ const (
 	EventDrawingSelected                     // existing drawing clicked/selected
 	EventDrawingDeleted                      // drawing removed
 	EventDrawingToolChanged                  // active drawing tool changed (DrawingToolEvent)
+
+	// EventDrawingMoved fires when the user has dragged a drawing to another
+	// place, once, at the end of the drag.
+	//
+	// Since: 1.8
+	EventDrawingMoved
 )
 
 // Event is the base payload for all chart events.
@@ -99,11 +105,12 @@ type KeyPressEvent struct {
 	Rune    rune          // typed character (0 if not a printable key)
 }
 
-// DrawingEvent fires when a drawing is created, selected, or deleted.
+// DrawingEvent fires when a drawing is created, by the user or by
+// Chart.AddDrawing, selected, moved, or deleted.
 type DrawingEvent struct {
 	Event
 	DrawingID DrawingID
-	Drawing   Drawing // nil for delete events
+	Drawing   Drawing // for created and moved events; nil otherwise
 }
 
 // EventHandler is a callback for chart events.

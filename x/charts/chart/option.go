@@ -32,6 +32,14 @@ type Option struct {
 	// Decal (accessibility hatch patterns) is not applied by any renderer yet
 	// (#343). component.RenderDecalOverlay draws a pattern when called by hand.
 	Decal *component.DecalConfig
+
+	// KeepDrawingTool leaves the drawing tool active after a drawing, for
+	// drawing several in a row. By default the chart goes back to Select, where
+	// a tap selects a drawing. The Measure tool draws nothing that stays, so it
+	// is left active either way.
+	//
+	// Since: 1.8
+	KeepDrawingTool bool
 }
 
 // DrilldownConfig configures hierarchical data navigation.

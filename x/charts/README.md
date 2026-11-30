@@ -444,6 +444,14 @@ c.Events.On(interact.EventDrawingToolChanged, func(evt any) {
 })
 ```
 
+A tool draws one drawing and the chart goes back to Select, where a tap selects
+a drawing and a drag moves it. Set `Option.KeepDrawingTool` to leave the tool
+active for the next drawing.
+
+To save the drawings, follow `EventDrawingCreated`, `EventDrawingMoved` and
+`EventDrawingDeleted` (a `DrawingEvent`). `AddDrawing` emits the created event
+too, so an app that loads drawings back with it ignores the event while it does.
+
 ## Interactions
 
 | Interaction | How | Requirements |
