@@ -3,8 +3,11 @@
 package mobile
 
 import (
+	"fmt"
+
 	"github.com/belluikit/webgpu/wgpu"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/gpu"
@@ -92,4 +95,22 @@ func (d *driver) presentPainter(c *canvas) {
 func (d *driver) setPainterOutputSize(c *canvas, w, h int) {
 	syncNativeSurfaceSize(w, h)
 	c.Painter().SetOutputSize(w, h)
+}
+
+// releaseCanvasPainter frees a closing window's GPU device and surface on the
+// main thread, as the desktop drivers do (#1623, #1621). Nothing else releases
+// them: Go's finalizers did, later and off the main thread. The painter makes
+// no new device afterwards, so a frame already under way for the window (an
+// animation's tick closed it) draws nothing.
+func releaseCanvasPainter(w *window) {
+	p := w.canvas.Painter()
+	if p == nil {
+		return // the window never made one
+	}
+	r, ok := p.(interface{ Release() })
+	if !ok {
+		bellui.LogError(fmt.Sprintf("webgpu: the %T painter of a closing window cannot release its GPU device", p), nil)
+		return
+	}
+	r.Release()
 }

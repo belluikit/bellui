@@ -212,6 +212,11 @@ func (w *window) Close() {
 		w.onClosed()
 	}
 
+	// The GPU device goes before the native surface it presents to: on iOS the
+	// detach below removes the CAMetalLayer. On Android it releases the surface
+	// of the window that owns it, which this has then already done (#1623).
+	releaseCanvasPainter(w)
+
 	// Closing the top window pops back to the one beneath it. Detach this
 	// window's native surface layer (else it keeps covering the revealed window)
 	// and mark the newly-current window dirty (the paint loop only repaints a
