@@ -172,6 +172,11 @@ type DataAppender interface {
 type HitValue struct {
 	X, Y  float64
 	Label string
+	// StackBase is the total a stacked series has under the value: the point
+	// is drawn at Y+StackBase. 0 when not stacked.
+	//
+	// Since: 1.8
+	StackBase float64
 }
 
 // HitPoint describes a point-based hit area (line, scatter).

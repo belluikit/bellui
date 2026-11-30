@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 )
 
@@ -19,11 +20,18 @@ type BarSeries struct {
 	XAxisIndex int
 	YAxisIndex int
 
-	// BarWidth as a fraction of category spacing (0-1). 0 = auto.
+	// BarWidth as a fraction of category spacing (0-1). 0 = auto: the bar
+	// series side by side in a category share 0.6 of it. Series too wide for
+	// the category together are narrowed to fit it.
 	BarWidth float32
-	// BarGap as a fraction of bar width between bars in same category. 0 = no gap.
+	// BarGap is the space between bars side by side in a category, as a
+	// fraction of the bar width. 0 = no gap. A negative gap overlaps them: -1
+	// draws them on top of each other, each centred on the category, as every
+	// bar series was before 1.8. The last bar series that sets a gap sets it
+	// for the chart.
 	BarGap float32
-	// Stack group name. Bars with the same Stack value are stacked.
+	// Stack group name. Bars with the same Stack value are stacked, and the
+	// others stand side by side.
 	Stack string
 
 	// BarStyle
@@ -62,17 +70,15 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 	if n == 0 {
 		return
 	}
-	barWidth := ResolveFloat32(s.BarWidth, DefaultBarWidth)
+	slot := barlayout.SlotOf(coordSys, ResolveFloat32(s.BarWidth, DefaultBarWidth))
 	categoryWidth := categoryWidthOf(coordSys, n)
-	bw := categoryWidth * barWidth
-
-	baselinePos := coordSys.DataToPixel(0, 0)
-	baseY := baselinePos.Y
+	bw := categoryWidth * slot.Width
 
 	bars := make([]HitBar, n)
 	for i, v := range s.Data {
-		pos := coordSys.DataToPixel(float64(i), v)
-		bx := pos.X - bw/2
+		base := barlayout.BaseOf(coordSys, i)
+		pos := coordSys.DataToPixel(float64(i), v+base)
+		baseY := coordSys.DataToPixel(float64(i), base).Y
 		by := pos.Y
 		bh := baseY - pos.Y
 		if bh < 0 {
@@ -81,9 +87,11 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 		}
 		bars[i] = HitBar{
 			DataIndex: i,
-			Rect:      [4]float32{bx, by, bw, bh},
-			PixelPos:  pos,
-			Value:     HitValue{X: float64(i), Y: v},
+			Rect:      [4]float32{pos.X + slot.Offset*categoryWidth - bw/2, by, bw, bh},
+			// The category's middle, not the bar's: the axis tooltip finds
+			// every series of a category by it, side by side or not.
+			PixelPos: pos,
+			Value:    HitValue{X: float64(i), Y: v, StackBase: base},
 		}
 	}
 	collector.AddHitBars(seriesIndex, s.SeriesName, TypeBar, bars)
@@ -127,10 +135,9 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	n := len(bs.Data)
 
 	// Compute bar geometry
-	barWidth := ResolveFloat32(bs.BarWidth, DefaultBarWidth)
-
+	slot := barlayout.SlotOf(ctx.Coord, ResolveFloat32(bs.BarWidth, DefaultBarWidth))
 	categoryWidth := categoryWidthOf(ctx.Coord, n)
-	bw := categoryWidth * barWidth
+	bw := categoryWidth * slot.Width
 
 	fillColor := ResolveColor(bs.Color, ctx.Color)
 
@@ -154,7 +161,7 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		pos := ctx.Coord.DataToPixel(float64(i), v+offset)
 		basePos := ctx.Coord.DataToPixel(float64(i), offset)
 
-		barX := pos.X - bw/2
+		barX := pos.X + slot.Offset*categoryWidth - bw/2
 		barY := pos.Y
 		barH := basePos.Y - pos.Y
 
