@@ -76,7 +76,6 @@ type probe struct {
 	toggle *widget.Button
 	status *widget.Label
 	phase  string
-	last   counters
 }
 
 // counters is what the page and bellui counted.
