@@ -309,9 +309,10 @@ func (ab *AnnotationBuilder) Color(c color.Color) *AnnotationBuilder { ab.a.Colo
 func (ab *AnnotationBuilder) Arrow() *AnnotationBuilder              { ab.a.Arrow = true; return ab }
 func (ab *AnnotationBuilder) Done() *ChartBuilder                    { return ab.parent }
 
-// VisualMap adds a visual map configuration that maps data values to colors/sizes.
+// VisualMap adds a visual map configuration that maps data values to
+// colors/sizes, for all series unless ForSeries names one.
 func (b *ChartBuilder) VisualMap(min, max float64) *VisualMapBuilder {
-	vm := component.VisualMapConfig{Min: min, Max: max}
+	vm := component.VisualMapConfig{Min: min, Max: max, SeriesIndex: -1}
 	b.opt.VisualMap = append(b.opt.VisualMap, vm)
 	return &VisualMapBuilder{parent: b, idx: len(b.opt.VisualMap) - 1}
 }

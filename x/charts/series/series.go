@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
 	"github.com/belluikit/bellui/x/charts/internal/ripple"
 )
@@ -137,6 +138,12 @@ type RenderContext struct {
 	//
 	// Since: 1.8
 	Ripples *ripple.Set
+
+	// Items styles the series' single items, by Option.VisualMap and
+	// Option.Decal. Nil styles nothing. Set by the chart renderer.
+	//
+	// Since: 1.8
+	Items *itemstyle.Items
 
 	// Invalidate requests another full render of the chart. Renderers that load
 	// data asynchronously (the choropleth's GeoJSON) hand it to their loader so

@@ -28,7 +28,8 @@ type HeatmapSeries struct {
 	// Min/Max for color mapping. If both zero, auto-computed from data.
 	Min, Max float64
 
-	// ColorStops defines the gradient. If nil, a default blue-red gradient is used.
+	// ColorStops defines the gradient. If nil, the chart's VisualMap colours the
+	// cells, or a default blue-red gradient does.
 	ColorStops []HeatmapColorStop
 }
 
@@ -85,6 +86,7 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	}
 
 	stops := hs.ColorStops
+	mapped := len(stops) == 0 && ctx.Items.MapsColor()
 	if len(stops) == 0 {
 		stops = defaultHeatmapStops()
 	}
@@ -102,7 +104,12 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				if dMax > dMin {
 					norm = (v - dMin) / (dMax - dMin)
 				}
-				c := interpolateColor(stops, norm)
+				var c color.Color
+				if mapped {
+					c = ctx.Items.Color(float64(col), v, color.Transparent)
+				} else {
+					c = interpolateColor(stops, norm)
+				}
 
 				x0 := int(float64(col) * cellW)
 				y0 := int(float64(row) * cellH)

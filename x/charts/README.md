@@ -12,7 +12,8 @@ A native Go charting library inspired by [Apache ECharts](https://echarts.apache
 - **Overlays**: ReferenceLine, ReferenceBand, and Annotation overlays with data-space positioning
 - **Drilldown**: Hierarchical data navigation with breadcrumb trail and back button
 - **3D charts**: Bar, Scatter, Surface and Line charts rendered via Bellui's `canvas.Scene3D` with orbit rotation and scroll zoom
-- **VisualMap helpers**: `VisualMapConfig.MapColor` and `MapSize` map a value to a gradient colour or a symbol size. `Option.VisualMap` itself is not applied by any renderer yet ([#343](https://github.com/belluikit/bellui/issues/343)); call the helpers by hand
+- **VisualMap**: Maps data to a gradient colour for bars, points, line symbols and heatmap cells, and to a symbol size
+- **Decal patterns**: Patterns over bars, pie slices and legend swatches, to tell them apart without colour
 - **Toolbox**: Save-as-image and magic type (chart type switching) toolbar buttons
 - **Dataset with transforms**: Column-oriented data storage, Encode mapping, Filter/Sort transforms, and Pipeline chaining
 - **Animation**: Entrance animations (400ms ease-decelerate) and data transition animations (300ms ease-standard)
@@ -211,7 +212,7 @@ Maps data-space `(x, y)` to pixel-space `bellui.Position` and back.
 | Zoom Buttons | `zoombuttons.go` | +/-/Reset buttons for zoom control |
 | Overlay | `overlay.go` | ReferenceLine, ReferenceBand, and Annotation rendering |
 | Breadcrumb | `breadcrumb.go` | Drilldown navigation trail with back button and clickable crumbs |
-| VisualMap | `visualmap.go` | Data-to-color gradient and data-to-size mapping helpers (not applied by the renderer yet, #343) |
+| VisualMap | `visualmap.go` | Data-to-color gradient and data-to-size mapping |
 | Toolbox | `toolbox.go` | Save-as-image and magic type (chart switching) buttons |
 
 #### `builder/` -- Fluent API
@@ -276,7 +277,7 @@ type Option struct {
     Brush     *interact.BrushConfig       // drag-to-select configuration
     Drilldown *DrilldownConfig            // hierarchical data navigation
     Toolbox   *component.ToolboxConfig    // save, magic type buttons
-    VisualMap []component.VisualMapConfig  // not applied by any renderer yet (#343)
+    VisualMap []component.VisualMapConfig  // maps data to colors and sizes
     Overlays  []Overlay                   // ReferenceLine, ReferenceBand, Annotation
     Grid      *Grid                       // plot area margins (Left, Right, Top, Bottom)
     XAxis     []axis.Config               // X axis configurations
@@ -284,7 +285,7 @@ type Option struct {
     Series    []series.Series             // data series to render
     Color     []color.Color               // palette override
     Animation bool                        // enable entrance animation on first render
-    Decal     *component.DecalConfig      // not applied by any renderer yet (#343)
+    Decal     *component.DecalConfig      // patterns over bars, pie slices and legend swatches
 }
 ```
 
@@ -421,10 +422,16 @@ type DrilldownConfig struct {
 type VisualMapConfig struct {
     Min, Max    float64          // data range (values outside are clamped)
     InRange     VisualMapRange   // color gradient stops and/or symbol size range
-    Dimension   int              // data dimension to map (default 0 = Y value)
-    SeriesIndex int              // restrict to specific series (-1 = all)
+    Dimension   int              // data dimension to map: 0 = the value (default), 1 = X
+    SeriesIndex int              // restrict to a series (-1 = all; 0, the zero value, = the first)
 }
 ```
+
+A VisualMap colours the bars of bar series, the points of scatter and effect
+scatter series, the symbols of line series and the cells of heatmaps without
+`ColorStops` of their own, and sizes the points and symbols. A mapped colour wins
+over the series' `Color`, which the legend keeps. The builder's `VisualMap` maps
+all series unless `ForSeries` names one.
 
 ### Toolbox Config
 

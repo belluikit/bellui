@@ -99,16 +99,10 @@ func (r *effectScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		return nil
 	}
 
-	size := ResolveFloat32(es.SymbolSize, DefaultScatterSize)
-	half := size / 2
-
+	symbolSize := ResolveFloat32(es.SymbolSize, DefaultScatterSize)
 	rippleScale := ResolveFloat32(es.RippleScale, DefaultRippleScale)
 
-	fillColor := ResolveColor(es.Color, ctx.Color)
-
-	// Ripple color: same hue, lower alpha
-	cr, cg, cb, _ := fillColor.RGBA()
-	rippleColor := color.NRGBA{R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8), A: 60}
+	seriesColor := ResolveColor(es.Color, ctx.Color)
 
 	// Use animation progress to vary ripple size (if animating)
 	ripplePhase := float32(1.0)
@@ -121,6 +115,12 @@ func (r *effectScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	for i := 0; i < es.PointCount(); i++ {
 		x, y := es.Point(i)
 		pos := ctx.Coord.DataToPixel(x, y)
+		half := ctx.Items.Size(x, y, symbolSize) / 2
+		fillColor := ctx.Items.Color(x, y, seriesColor)
+
+		// Ripple color: same hue, lower alpha
+		cr, cg, cb, _ := fillColor.RGBA()
+		rippleColor := color.NRGBA{R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8), A: 60}
 
 		// Ripple ring
 		rippleR := half * rippleScale * ripplePhase

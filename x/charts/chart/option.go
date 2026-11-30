@@ -18,9 +18,8 @@ type Option struct {
 	Brush     *interact.BrushConfig
 	Drilldown *DrilldownConfig
 	Toolbox   *component.ToolboxConfig
-	// VisualMap is not applied by any renderer yet (#343): series draw in
-	// their own colours whatever it says. VisualMapConfig.MapColor and
-	// MapSize work when called by hand.
+	// VisualMap maps data to the colours and sizes of series' items: see
+	// component.VisualMapConfig.
 	VisualMap []component.VisualMapConfig
 	Overlays  []Overlay
 	Grid      *Grid
@@ -29,8 +28,8 @@ type Option struct {
 	Series    []series.Series
 	Color     []color.Color // palette override
 	Animation bool          // enable entrance animation on first render
-	// Decal (accessibility hatch patterns) is not applied by any renderer yet
-	// (#343). component.RenderDecalOverlay draws a pattern when called by hand.
+	// Decal draws a pattern over bars, pie slices and bar series' legend
+	// swatches, so that they can be told apart without their colours.
 	Decal *component.DecalConfig
 
 	// KeepDrawingTool leaves the drawing tool active after a drawing, for

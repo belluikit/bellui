@@ -9,6 +9,7 @@ import (
 
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/barlayout"
+	"github.com/belluikit/bellui/x/charts/internal/decal"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 )
 
@@ -182,11 +183,12 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			}
 		}
 
+		fill := ctx.Items.Color(float64(i), v, fillColor)
 		var rect *canvas.Rectangle
 		if ctx.Pool != nil {
-			rect = ctx.Pool.Rect(geo.NewPos(barX, barY), geo.NewSize(bw, barH), fillColor)
+			rect = ctx.Pool.Rect(geo.NewPos(barX, barY), geo.NewSize(bw, barH), fill)
 		} else {
-			rect = canvas.NewRectangle(fillColor)
+			rect = canvas.NewRectangle(fill)
 			rect.Move(geo.NewPos(barX, barY))
 			rect.Resize(geo.NewSize(bw, barH))
 		}
@@ -198,5 +200,22 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		objects = append(objects, rect)
 	}
 
-	return clipX(objects, ctx.Viewport) // #1396
+	return withDecals(ctx, clipX(objects, ctx.Viewport)) // #1396
+}
+
+// withDecals is bars with the series' pattern over each.
+func withDecals(ctx RenderContext, bars []core.CanvasObject) []core.CanvasObject {
+	pattern := ctx.Items.Decal(ctx.SeriesIndex)
+	if pattern == decal.None {
+		return bars
+	}
+	out := make([]core.CanvasObject, 0, 2*len(bars))
+	for _, o := range bars {
+		out = append(out, o)
+		rect := o.(*canvas.Rectangle)
+		if over := decal.Rect(pattern, rect.Position(), rect.Size(), rect.CornerRadius, decal.Over(rect.FillColor)); over != nil {
+			out = append(out, over)
+		}
+	}
+	return out
 }
