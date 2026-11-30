@@ -2763,6 +2763,12 @@ public class GoNativeActivity extends NativeActivity {
         if (host == null || !host.isAttachedToWindow()) {
             return;
         }
+        // Android throws "Accessibility off" for an event sent while no
+        // service is on (#1653): the setup's first snapshot sent one at
+        // every start of an app built with accessibility, and crashed it.
+        if (!isAccessibilityEnabled()) {
+            return;
+        }
         ev.setPackageName(goNativeActivity.getPackageName());
         if (nodeId == AccessibilityNodeProvider.HOST_VIEW_ID) {
             ev.setSource(host);
