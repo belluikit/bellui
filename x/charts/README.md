@@ -416,6 +416,10 @@ type DrilldownConfig struct {
 }
 ```
 
+`hit.Value` is the data that was hit. On a map, a choropleth region has its name
+as `Label`, its value as `Y` and its index as `X`; a geo scatter point has its
+longitude as `X` and its latitude as `Y`.
+
 ### VisualMap Config
 
 ```go

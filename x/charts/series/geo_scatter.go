@@ -2,6 +2,7 @@ package series
 
 import (
 	"image/color"
+	"strconv"
 
 	"github.com/belluikit/bellui/core"
 
@@ -41,6 +42,40 @@ func (s *GeoScatterSeries) Point(i int) (float64, float64) {
 	return s.Data[idx], s.Data[idx+1]
 }
 
+// RegisterHitAreas registers a hit point per point of the series, labelled
+// "Point" and its index. The point's value is its longitude as X and its
+// latitude as Y.
+//
+// Since: 1.8
+func (s *GeoScatterSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int, coordSys coord.System, plotRect coord.Rect) {
+	n := s.PointCount()
+	if n == 0 {
+		return
+	}
+	gc := s.geoCoord(coordSys, plotRect)
+	points := make([]HitPoint, n)
+	for i := range points {
+		lon, lat := s.Point(i)
+		points[i] = HitPoint{
+			DataIndex: i,
+			PixelPos:  gc.DataToPixel(lon, lat),
+			Value:     HitValue{X: lon, Y: lat, Label: "Point " + strconv.Itoa(i)},
+		}
+	}
+	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeGeoScatter, points)
+}
+
+// geoCoord is the projection the points are placed by: shared, which a map
+// series lays out, or the series' own in rect when no map shares one.
+func (s *GeoScatterSeries) geoCoord(shared coord.System, rect coord.Rect) *coord.GeoCoord {
+	if gc, ok := shared.(*coord.GeoCoord); ok {
+		return gc
+	}
+	gc := coord.NewGeoCoord(s.MapCenter[0], s.MapCenter[1], s.MapZoom)
+	gc.SetBounds(rect)
+	return gc
+}
+
 func init() {
 	RegisterRenderer(TypeGeoScatter, func() Renderer { return &geoScatterRenderer{} })
 }
@@ -53,12 +88,7 @@ func (r *geoScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		return nil
 	}
 
-	// Use the shared GeoCoord from ctx.Coord if available, otherwise create one
-	gc, ok2 := ctx.Coord.(*coord.GeoCoord)
-	if !ok2 {
-		gc = coord.NewGeoCoord(gs.MapCenter[0], gs.MapCenter[1], gs.MapZoom)
-		gc.SetBounds(ctx.Viewport)
-	}
+	gc := gs.geoCoord(ctx.Coord, ctx.Viewport)
 
 	size := gs.SymbolSize
 	if size <= 0 {
