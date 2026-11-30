@@ -213,6 +213,37 @@ left as the app set it ([#1188](https://github.com/belluikit/bellui/issues/1188)
 Before this, iOS refused the change to Playback while the capture ran, and the
 first song failed to open.
 
+That move doesn't let the song out over Bluetooth: in PlayAndRecord iOS plays to
+Bluetooth headphones or a car only with the `AllowBluetoothA2DP` option, so a song
+opened during a recording plays from the device's own speaker until the recording
+ends ([#1642](https://github.com/belluikit/bellui/issues/1642)). x/mmedia doesn't
+add the option there: when belluikit/player added it as a recording started, the
+recording began about 3 s late and the song stalled for about 1 s (measured on an
+iPad, belluikit/player#904; x/mmedia's own move was not).
+
+**An app that records and plays should set PlayAndRecord itself, before it opens
+its first song or starts its first recording, and keep it.** x/mmedia then leaves
+the session as it is, so nothing changes when a recording starts or ends, and the
+song stays on Bluetooth:
+
+```objc
+#import <AVFoundation/AVFoundation.h>
+
+// The app's microphone code must not set another category after this.
+NSError *err = nil;
+[[AVAudioSession sharedInstance]
+    setCategory:AVAudioSessionCategoryPlayAndRecord
+    withOptions:AVAudioSessionCategoryOptionDefaultToSpeaker |    // not the earpiece
+                AVAudioSessionCategoryOptionAllowBluetoothA2DP |
+                AVAudioSessionCategoryOptionAllowAirPlay
+          error:&err];
+```
+
+`AllowBluetoothA2DP` is for output only: the recording still uses the device's own
+microphone. belluikit/player does this for an app that records
+(belluikit/player#905); measured there on an iPad with a Bluetooth device, not on
+an iPhone or with AirPlay.
+
 On **Android**, playback continued in the background and on the lock screen
 with no extra setup on the one tablet measured (2026-10-27). Android may still
 freeze an app that sits in the background without playing.
