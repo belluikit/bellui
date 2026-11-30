@@ -100,3 +100,20 @@ func TestLegend_HidesSelfLayoutSeries(t *testing.T) {
 		t.Errorf("hiding a gauge left %d of %d objects", len(r.objects), before)
 	}
 }
+
+// A hidden pie is not hit either.
+func TestLegend_HiddenPieIsNotHit(t *testing.T) {
+	c, r := legendChart(t,
+		&series.PieSeries{SeriesName: "pie", Data: []series.PieDataItem{{Name: "a", Value: 1}, {Name: "b", Value: 2}}},
+		&series.LineSeries{SeriesName: "line", Data: []float64{1, 2}})
+	p := c.renderSnap.plotRect
+	// Off the pie's middle, clear of the line's points.
+	at := geo.NewPos(p.X+p.W/2+20, p.Y+p.H/2+10)
+	if h := c.renderSnap.hitTester.FindNearest(at, 1); h == nil || h.SeriesName != "pie" {
+		t.Fatalf("hovering the pie hit %+v", h)
+	}
+	tapLegend(t, c, r, "pie")
+	if h := c.renderSnap.hitTester.FindNearest(at, 1); h != nil {
+		t.Errorf("hovering where the hidden pie was hit %+v", h)
+	}
+}
