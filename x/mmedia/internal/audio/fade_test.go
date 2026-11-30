@@ -360,7 +360,7 @@ func TestEdgesFade(t *testing.T) {
 				waitFor(t, what, 5*time.Second, func() bool {
 					c.mu.Lock()
 					defer c.mu.Unlock()
-					return c.suspends >= n
+					return c.suspends >= n && c.flushes >= n // idle flushes after it suspends
 				})
 			}
 

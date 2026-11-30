@@ -175,3 +175,59 @@ func TestSuspendsWhenIdlePlatforms(t *testing.T) {
 		t.Errorf("suspendWhenIdle = %v on %s", suspendWhenIdle, runtime.GOOS)
 	}
 }
+
+// refillingPlayer is a paused player with sound still queued in the device,
+// which oto refills between the two sizes a caller reads.
+type refillingPlayer struct {
+	seekPlayer
+	mu                  sync.Mutex
+	held, queued, reads int
+}
+
+// refill adds a buffer's worth before every second size read, until the queue
+// is played. Called under p.mu.
+func (p *refillingPlayer) refill() {
+	if p.reads++; p.reads%2 == 0 && p.queued > 0 {
+		p.held += 4096
+	}
+}
+
+func (p *refillingPlayer) BufferedSize() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refill()
+	return p.held
+}
+
+func (p *refillingPlayer) UnplayedSize() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.refill()
+	return p.held + p.queued
+}
+
+// TestSettleWaitsThroughARefill pins #1627: oto goes on refilling a paused
+// player, and a refill between settle's two size reads must not pass for the
+// device having played what is queued. It suspended the device with the
+// fade-out still queued, which cut it off.
+func TestSettleWaitsThroughARefill(t *testing.T) {
+	suspendingWhenIdle(t, true)
+	dev := &recordSuspender{}
+	o := &Output{idle: &idleSuspend{dev: dev, playing: 1}, active: true}
+	p := &refillingPlayer{queued: 1024}
+	o.mu.Lock()
+	o.settle(p, false)
+	o.mu.Unlock()
+
+	reads := func() int { p.mu.Lock(); defer p.mu.Unlock(); return p.reads }
+	waitFor(t, "settle to read the sizes a few times", settleWait/2, func() bool { return reads() >= 8 || len(dev.recorded()) > 0 })
+	if calls := dev.recorded(); len(calls) > 0 {
+		t.Fatalf("device calls %v after %d size reads, with sound still queued; want none", calls, reads())
+	}
+
+	// Refilled no more, with the queue played: settled.
+	p.mu.Lock()
+	p.queued = 0
+	p.mu.Unlock()
+	waitFor(t, "the device to be suspended once the queue is played", settleWait/2, func() bool { return slices.Equal(dev.recorded(), []string{"suspend", "flush"}) })
+}
