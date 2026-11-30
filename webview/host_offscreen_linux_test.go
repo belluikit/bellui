@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/belluikit/bellui/container"
+	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/test"
 	"github.com/belluikit/bellui/widget"
@@ -121,4 +122,27 @@ func TestUTF16Units(t *testing.T) {
 	assert.Equal(t, 1, utf16Units("に", 5), "past-the-end clamps to the string's units")
 	assert.Equal(t, 2, utf16Units("😀", 1), "an astral rune is a surrogate pair")
 	assert.Equal(t, 3, utf16Units("😀a", 2))
+}
+
+// A press in a live page gives it the keyboard: bellui owns it on this
+// backend, and no driver focuses a widget at a click. A host with no engine
+// has no page to type into and leaves the focus where it is.
+func TestOffscreenHostClickTakesTheKeyboard(t *testing.T) {
+	test.NewTempApp(t)
+
+	v := New("")
+	h := newOffscreenHost(v)
+	entry := widget.NewEntry()
+	w := test.NewTempWindow(t, container.NewVBox(entry, h))
+	press := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+
+	w.Canvas().Focus(entry)
+	h.MouseDown(press)
+	assert.True(t, w.Canvas().Focused() == event.Focusable(entry), "no engine: the entry keeps the focus")
+
+	v.eng.browser = &gocef.Browser{}
+	defer func() { v.eng.browser = nil }()
+	h.MouseDown(press)
+	assert.True(t, w.Canvas().Focused() == event.Focusable(h), "a live page takes it")
+	assert.True(t, v.HasFocus())
 }
