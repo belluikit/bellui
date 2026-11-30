@@ -50,6 +50,8 @@ func (w *WebView) loadHTMLRaw(string, string) {}
 
 func (w *WebView) navRaw(navOp) bool { return false }
 
+func (w *WebView) setInputRaw(bool) {}
+
 // SetGeometry is a no-op without a platform view.
 func (w *WebView) SetGeometry(rect, clip geo.Rectangle, scale float32) {}
 

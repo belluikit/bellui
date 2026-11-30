@@ -160,6 +160,11 @@ func (w *WebView) SetGeometry(rect, clip geo.Rectangle, scale float32) {
 		C.double(float64(rect.Size.Width)*s), C.double(float64(rect.Size.Height)*s))
 }
 
+// setInputRaw lets the user's input reach the page, or keeps it from it.
+func (w *WebView) setInputRaw(on bool) {
+	C.belluiWebViewSetInput(w.handle, C.bool(on))
+}
+
 // SetVisible shows or hides the native view.
 func (w *WebView) SetVisible(visible bool) {
 	if w.handle == nil {
@@ -177,7 +182,7 @@ func (w *WebView) SetVisible(visible bool) {
 // bellui's own focus by [widget.NativeViewHost], which drives these three
 // methods; call them directly only on an unhosted view.
 func (w *WebView) TakeFocus() bool {
-	if w.handle == nil {
+	if w.handle == nil || w.inputOff {
 		return false
 	}
 	return bool(C.belluiWebViewTakeFocus(w.handle))

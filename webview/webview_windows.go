@@ -241,6 +241,9 @@ func (w *WebView) onControllerCreated(hr int32, ctrl comObject) {
 
 	w.ctrl.putBounds(w.bounds)
 	w.ctrl.putBool(ctrlPutIsVisible, w.visible)
+	if w.inputOff {
+		w.setInputRaw(false) // the browser's window exists only now
+	}
 
 	deferred := w.deferred
 	w.deferred = nil
@@ -351,6 +354,7 @@ func (w *WebView) teardown() {
 		w.env = 0
 	}
 	if w.clip != 0 {
+		inertClips.Delete(w.clip)
 		procDestroyWindow.Call(w.clip)
 		w.clip = 0
 	}
@@ -651,6 +655,31 @@ func (w *WebView) SetVisible(visible bool) {
 	}
 }
 
+// setInputRaw lets the user's input reach the page, or keeps it from it, by
+// enabling or disabling the browser's window inside the clip. Windows gives a
+// disabled child's mouse and touch input to its parent, the clip, which
+// swallows what it would pass on to the bellui window; and a disabled window
+// takes no focus.
+func (w *WebView) setInputRaw(on bool) {
+	if w.clip == 0 {
+		return
+	}
+	if on {
+		inertClips.Delete(w.clip)
+	} else {
+		inertClips.Store(w.clip, struct{}{})
+	}
+	enable := uintptr(0)
+	if on {
+		enable = 1
+	}
+	child, _, _ := procGetWindow.Call(w.clip, gwChild)
+	for child != 0 {
+		procEnableWindow.Call(child, enable)
+		child, _, _ = procGetWindow.Call(child, gwHwndNext)
+	}
+}
+
 // TakeFocus gives the web engine keyboard focus, as a click inside it would.
 //
 // Keyboard focus is arbitrated by the OS, not by bellui: while the web view
@@ -659,7 +688,7 @@ func (w *WebView) SetVisible(visible bool) {
 // bellui's own focus by [widget.NativeViewHost], which drives these three
 // methods; call them directly only on an unhosted view.
 func (w *WebView) TakeFocus() bool {
-	if w.state != winReady {
+	if w.state != winReady || w.inputOff {
 		return false
 	}
 	return w.ctrl.call(ctrlMoveFocus, moveFocusProgrammatic) >= 0
@@ -730,6 +759,8 @@ var (
 	procSetWindowPos    = moduser32.NewProc("SetWindowPos")
 	procShowWindow      = moduser32.NewProc("ShowWindow")
 	procSetFocus        = moduser32.NewProc("SetFocus")
+	procGetWindow       = moduser32.NewProc("GetWindow")
+	procEnableWindow    = moduser32.NewProc("EnableWindow")
 	procGetWindowLong   = moduser32.NewProc("GetWindowLongW")
 	procSetWindowLong   = moduser32.NewProc("SetWindowLongW")
 
@@ -746,6 +777,15 @@ const (
 
 	swHide           = 0
 	swShowNoActivate = 4
+
+	gwHwndNext = 2
+	gwChild    = 5
+
+	wmContextMenu = 0x007B
+	wmXButtonUp   = 0x020C
+	wmMouseWheel  = 0x020A
+	wmMouseHWheel = 0x020E
+	wmAppCommand  = 0x0319
 
 	coinitApartmentThreaded = 0x2
 
@@ -802,7 +842,19 @@ func registerClipClass() {
 	clipClassName = name
 }
 
+// inertClips holds the clip windows whose browser window setInputRaw disabled.
+var inertClips sync.Map
+
 func clipWndProc(hwnd, msg, wparam, lparam uintptr) uintptr {
+	switch msg {
+	case wmMouseWheel, wmMouseHWheel, wmContextMenu, wmXButtonUp, wmAppCommand:
+		// DefWindowProc passes these to the parent. They are the clip's own
+		// only while its browser window is disabled; otherwise they are what
+		// the page left unhandled, and go on up.
+		if _, inert := inertClips.Load(hwnd); inert {
+			return 0
+		}
+	}
 	ret, _, _ := procDefWindowProc.Call(hwnd, msg, wparam, lparam)
 	return ret
 }

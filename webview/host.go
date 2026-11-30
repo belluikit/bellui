@@ -49,7 +49,11 @@ type hostImpl interface {
 	object() core.CanvasObject
 }
 
-var _ core.Widget = (*Host)(nil)
+var (
+	_ core.Widget       = (*Host)(nil)
+	_ core.Disableable  = (*Host)(nil)
+	_ core.DisabledLook = (*Host)(nil)
+)
 
 // NewHost returns a [Host] embedding a new web view for url, and the view for
 // driving it. It is the one-call form of wrapping [New] in a host.
@@ -102,4 +106,52 @@ func (h *Host) NativeViewFocused() bool {
 // other), so both counters stay zero there.
 func (h *Host) SyncStats() (syncs, applies uint64) {
 	return h.impl.syncStats()
+}
+
+// Disable keeps the user's input from the page: taps, clicks, hover, scrolls,
+// keys, drops and focus. The page goes on loading, rendering and running
+// script, [WebView.Eval] and the bridge keep working, and it looks as it did.
+// Input over it goes nowhere, as over a disabled [widget.List]: a wheel or a
+// drag does not move what is around the host either. A page that has the
+// keyboard gives it up, and [Host.FocusNativeView] reports false.
+//
+// A screen reader does not reach the page either, as for HTML's inert
+// attribute; on Windows its elements are still listed. A press under way when
+// the host is disabled may still end in the page.
+//
+// Since: 1.8
+func (h *Host) Disable() {
+	if h.Disabled() {
+		return
+	}
+	h.view.setInput(false)
+	h.Refresh()
+}
+
+// Enable lets the user's input reach the page again after [Host.Disable]. It
+// does not give the page the keyboard back.
+//
+// Since: 1.8
+func (h *Host) Enable() {
+	if !h.Disabled() {
+		return
+	}
+	h.view.setInput(true)
+	h.Refresh()
+}
+
+// Disabled reports whether the page is kept from the user's input.
+//
+// Since: 1.8
+func (h *Host) Disabled() bool {
+	return h.view.inputOff
+}
+
+// DrawsDisabledLook reports true, so the paint does not dim a disabled page:
+// on most platforms nothing bellui draws reaches it, so the page keeps its
+// look on every one.
+//
+// Since: 1.8
+func (h *Host) DrawsDisabledLook() bool {
+	return true
 }

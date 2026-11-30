@@ -36,6 +36,7 @@ static jmethodID webviewEvalMethod;
 static jmethodID webviewNavMethod;
 static jmethodID webviewHasFocusMethod;
 static jmethodID webviewSetFocusMethod;
+static jmethodID webviewSetInputMethod;
 
 // belluiWebViewInit caches the activity class and its methods. ctx is the
 // activity object handed out by RunNative, so its class is looked up directly
@@ -84,6 +85,9 @@ bool belluiWebViewInit(uintptr_t jniEnv, uintptr_t ctx) {
         (*env)->GetStaticMethodID(env, webviewClass, "webviewHasFocus", "(I)Z");
     webviewSetFocusMethod =
         (*env)->GetStaticMethodID(env, webviewClass, "webviewSetFocus", "(IZ)Z");
+    (*env)->ExceptionClear(env);
+    webviewSetInputMethod =
+        (*env)->GetStaticMethodID(env, webviewClass, "webviewSetInput", "(IZ)V");
     (*env)->ExceptionClear(env);
     return true;
 }
@@ -186,6 +190,16 @@ bool belluiWebViewSetFocus(uintptr_t jniEnv, int id, bool take) {
     }
     return (*env)->CallStaticBooleanMethod(env, webviewClass, webviewSetFocusMethod, (jint)id,
                                            take ? JNI_TRUE : JNI_FALSE) == JNI_TRUE;
+}
+
+// belluiWebViewSetInput does nothing in an app whose embedded dex predates it.
+void belluiWebViewSetInput(uintptr_t jniEnv, int id, bool on) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    if (webviewClass == NULL || webviewSetInputMethod == NULL) {
+        return;
+    }
+    (*env)->CallStaticVoidMethod(env, webviewClass, webviewSetInputMethod, (jint)id,
+                                 on ? JNI_TRUE : JNI_FALSE);
 }
 
 // ---- up-calls: the native methods GoNativeActivity declares ----

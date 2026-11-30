@@ -151,7 +151,7 @@ func (h *offscreenHost) screenScale() float32 {
 // host, which FocusGained then forwards to Blink.
 func (h *offscreenHost) focusSelf() bool {
 	c := h.canvas()
-	if c == nil {
+	if c == nil || h.view.inputOff {
 		return false
 	}
 	c.Focus(h)
@@ -358,6 +358,9 @@ func (h *offscreenHost) engineCursorChange(cursor int) {
 }
 
 func (h *offscreenHost) Cursor() desktop.Cursor {
+	if h.view.inputOff {
+		return desktop.DefaultCursor
+	}
 	return h.cursor
 }
 
@@ -388,8 +391,40 @@ func cefCursorToStandard(t int) desktop.StandardCursor {
 // ---------------------------------------------------------------------------
 // Pointer input. Positions are already in points, which is what CEF wants.
 
-func (h *offscreenHost) MouseDown(ev *desktop.MouseEvent) {
+// input is the browser the user's input goes to: none while the host is
+// disabled (#1279), or before there is an engine. The drivers drop most input
+// inside a disabled widget themselves; the wheel they don't, and a disabled
+// page swallows it, as a disabled List does (#1251).
+func (h *offscreenHost) input() *gocef.Browser {
+	if h.view.inputOff {
+		return nil
+	}
+	return h.view.eng.browser
+}
+
+// releaseInput ends the input under way when the host is disabled: the page
+// must not be left with a button held down or the pointer hovering. The focus
+// was given up before.
+func (h *offscreenHost) releaseInput() {
 	b := h.view.eng.browser
+	if b == nil {
+		return
+	}
+	x, y := int(h.lastPos.X), int(h.lastPos.Y)
+	for _, btn := range []gocef.MouseButton{gocef.MouseLeft, gocef.MouseMiddle, gocef.MouseRight} {
+		if flag := cefButtonFlag(btn); h.buttonMask&flag != 0 {
+			h.buttonMask &^= flag
+			b.SendMouseClick(x, y, h.eventFlags(0), btn, true, h.clickCount)
+		}
+	}
+	if h.hovered {
+		h.hovered = false
+		b.SendMouseMove(x, y, h.eventFlags(0), true)
+	}
+}
+
+func (h *offscreenHost) MouseDown(ev *desktop.MouseEvent) {
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -403,7 +438,7 @@ func (h *offscreenHost) MouseDown(ev *desktop.MouseEvent) {
 }
 
 func (h *offscreenHost) MouseUp(ev *desktop.MouseEvent) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -457,7 +492,7 @@ func (h *offscreenHost) Dragged(ev *event.DragEvent) {
 func (h *offscreenHost) DragEnd() {}
 
 func (h *offscreenHost) sendMove(pos geo.Position, leave bool) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -466,7 +501,7 @@ func (h *offscreenHost) sendMove(pos geo.Position, leave bool) {
 }
 
 func (h *offscreenHost) Scrolled(ev *event.ScrollEvent) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -530,7 +565,7 @@ func (h *offscreenHost) eventFlags(mod event.KeyModifier) uint32 {
 
 func (h *offscreenHost) FocusGained() {
 	h.focused = true
-	if b := h.view.eng.browser; b != nil {
+	if b := h.input(); b != nil {
 		b.SetFocus(true)
 	}
 }
@@ -553,7 +588,7 @@ func (h *offscreenHost) FocusLost() {
 // with the rune — and sending only one of them is the classic reason a page
 // sees modifiers but no text, or text that no keydown handler saw.
 func (h *offscreenHost) TypedRune(r rune) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -578,7 +613,7 @@ func (h *offscreenHost) TypedRune(r rune) {
 // native browser would. CursorPos arrives in runes and CEF speaks UTF-16, so
 // the caret converts; nil underlines let gocef draw the standard solid one.
 func (h *offscreenHost) Compose(ev *event.PreeditEvent) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -596,7 +631,7 @@ func (h *offscreenHost) Compose(ev *event.PreeditEvent) {
 // driver never calls it (committed text arrives via TypedRune there); the
 // wasm and mobile drivers do, and the interface requires it.
 func (h *offscreenHost) ComposeCommit(s string) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -664,7 +699,7 @@ func utf16Units(text string, runeIdx int) int {
 // (no engine, e.g. missing CEF payload) stays an ordinary Tab stop; capturing
 // Tab with nothing to give it to would be a mini keyboard trap.
 func (h *offscreenHost) AcceptsTab() bool {
-	return h.view.eng.browser != nil
+	return h.input() != nil
 }
 
 // HandlesEscape claims Escape for the page (event.EscapeHandler) while one is
@@ -675,7 +710,7 @@ func (h *offscreenHost) AcceptsTab() bool {
 // means Escape doesn't close a dialog around a focused web view. An inert host
 // has no page to own the key, so there Escape keeps its default meaning.
 func (h *offscreenHost) HandlesEscape() bool {
-	return h.view.eng.browser != nil
+	return h.input() != nil
 }
 
 // TypedKey forwards Tab as the char event Chromium needs for in-page focus
@@ -689,7 +724,7 @@ func (h *offscreenHost) TypedKey(ev *event.KeyEvent) {
 	if ev.Name != event.KeyTab {
 		return
 	}
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}
@@ -733,7 +768,7 @@ func (h *offscreenHost) KeyUp(ev *event.KeyEvent) {
 }
 
 func (h *offscreenHost) sendKey(ev *event.KeyEvent, t gocef.KeyEventType) {
-	b := h.view.eng.browser
+	b := h.input()
 	if b == nil {
 		return
 	}

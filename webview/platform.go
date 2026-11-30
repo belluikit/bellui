@@ -21,6 +21,15 @@ package webview
 //	loadURLRaw(url string)               navigate to url
 //	loadHTMLRaw(html, baseURL string)    load literal content
 //	navRaw(op navOp) bool                history and load control
+//	setInputRaw(on bool)                 let the user's input reach the page, or
+//	                                     keep it from it: taps, hover, scrolls,
+//	                                     keys, drops and focus, and what a
+//	                                     screen reader does. The input is
+//	                                     swallowed, not passed to what is under
+//	                                     the view. Loading, rendering and eval
+//	                                     go on. Called with a live view only;
+//	                                     w.inputOff is set already, and TakeFocus
+//	                                     reports false while it is.
 //
 // plus the geometry, visibility and focus methods of the widget.NativeView and
 // widget.NativeViewFocuser contracts, and the exported field w.url, which the

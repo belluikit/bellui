@@ -146,3 +146,47 @@ func TestOffscreenHostClickTakesTheKeyboard(t *testing.T) {
 	assert.True(t, w.Canvas().Focused() == event.Focusable(h), "a live page takes it")
 	assert.True(t, v.HasFocus())
 }
+
+// A disabled host gives the page no input (#1279): every handler reads the
+// browser through input(), and the host claims neither Tab nor Escape. What
+// reaches the page itself is checked by hack/webdisableprobe.
+func TestOffscreenHostDisabledTakesNoInput(t *testing.T) {
+	test.NewTempApp(t)
+
+	host, v := NewHost("about:blank")
+	h := host.impl.(*offscreenHost)
+	live := &gocef.Browser{}
+	v.eng.browser = live
+	assert.Same(t, live, h.input())
+	h.cursor = desktop.PointerCursor
+
+	v.inputOff = true // Disable itself calls into the live browser
+	assert.True(t, host.Disabled())
+	assert.Nil(t, h.input())
+	assert.False(t, h.AcceptsTab(), "a disabled page does not keep Tab")
+	assert.False(t, h.HandlesEscape(), "a disabled page does not keep Escape")
+	assert.Equal(t, desktop.DefaultCursor, h.Cursor(), "the page's cursor goes with its input")
+	assert.False(t, h.focusSelf())
+
+	press := &desktop.MouseEvent{Button: desktop.MouseButtonPrimary}
+	h.MouseDown(press)
+	h.MouseUp(press)
+	h.HoverIn(&event.HoverEvent{})
+	h.HoverMoved(&event.HoverEvent{})
+	h.HoverOut()
+	h.Dragged(&event.DragEvent{})
+	h.Scrolled(&event.ScrollEvent{})
+	h.TypedRune('a')
+	h.TypedKey(&event.KeyEvent{Name: event.KeyTab})
+	h.KeyDown(&event.KeyEvent{Name: event.KeyA})
+	h.KeyUp(&event.KeyEvent{Name: event.KeyA})
+	h.Compose(&event.PreeditEvent{Text: "a"})
+	h.ComposeCommit("a")
+	assert.Zero(t, h.buttonMask)
+	assert.False(t, h.composing, "an input method's text does not reach it")
+	assert.False(t, h.focused, "a press does not give it the keyboard")
+
+	v.inputOff = false
+	assert.Same(t, live, h.input())
+	v.eng.browser = nil
+}

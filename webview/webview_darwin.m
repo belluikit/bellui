@@ -210,21 +210,119 @@ static NSString *belluiJSONOf(id value) {
 
 @end
 
+// BelluiWKWebView refuses the keyboard while inputOff is set: the first
+// responder, and key equivalents, which AppKit offers to every view in the
+// window whatever the first responder is.
+@interface BelluiWKWebView : WKWebView
+@property(assign) BOOL inputOff;
+@end
+
+@implementation BelluiWKWebView
+
+- (BOOL)acceptsFirstResponder {
+    return self.inputOff ? NO : [super acceptsFirstResponder];
+}
+
+// makeFirstResponder: asks this one only, and a page's script can focus a
+// field itself. A refusal leaves the window its own first responder, where
+// keys reach nothing, so the GLFW content view gets them back.
+- (BOOL)becomeFirstResponder {
+    if (!self.inputOff) {
+        return [super becomeFirstResponder];
+    }
+    NSWindow *window = [self window];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if ([window firstResponder] == window) {
+            [window makeFirstResponder:[window contentView]];
+        }
+    });
+    return NO;
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    return self.inputOff ? NO : [super performKeyEquivalent:event];
+}
+
+@end
+
 // BelluiWebViewClip is the hole-punch container: a flipped, layer-backed view
 // whose masksToBounds turns the host's bellui clip bounds into a real clip, so
 // a web view inside a container.Scroll is cut off at the scroll's edge instead
 // of overflowing it. Flipping gives it a top-left origin, so the web view's
 // frame inside it needs no second coordinate conversion.
 @interface BelluiWebViewClip : NSView
-@property(assign) WKWebView *webView;
+@property(assign) BelluiWKWebView *webView;
 @property(assign) BelluiWebViewDelegate *navDelegate;
 @property(assign) uint64_t token;
+@property(assign) BOOL inputOff;
+// What the web view registered for, held while inputOff keeps it from it:
+// neither goes by hit testing.
+@property(retain) NSArray *heldTracking;
+@property(retain) NSArray *heldDragTypes;
 @end
 
 @implementation BelluiWebViewClip
 
 - (BOOL)isFlipped {
     return YES;
+}
+
+- (void)dealloc {
+    [_heldTracking release];
+    [_heldDragTypes release];
+    [super dealloc];
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+    NSView *hit = [super hitTest:point];
+    return (hit && self.inputOff) ? self : hit;
+}
+
+// The clip is hit only while inputOff (the web view covers it otherwise, and
+// what it doesn't cover has nothing to press). An NSView passes an event it
+// doesn't handle to its superview, the GLFW content view, so each is swallowed
+// here.
+- (void)mouseDown:(NSEvent *)event {
+}
+- (void)mouseUp:(NSEvent *)event {
+}
+- (void)mouseDragged:(NSEvent *)event {
+}
+- (void)rightMouseDown:(NSEvent *)event {
+}
+- (void)rightMouseUp:(NSEvent *)event {
+}
+- (void)rightMouseDragged:(NSEvent *)event {
+}
+- (void)otherMouseDown:(NSEvent *)event {
+}
+- (void)otherMouseUp:(NSEvent *)event {
+}
+- (void)otherMouseDragged:(NSEvent *)event {
+}
+- (void)scrollWheel:(NSEvent *)event {
+}
+- (void)magnifyWithEvent:(NSEvent *)event {
+}
+- (void)smartMagnifyWithEvent:(NSEvent *)event {
+}
+- (void)rotateWithEvent:(NSEvent *)event {
+}
+- (void)swipeWithEvent:(NSEvent *)event {
+}
+- (void)pressureChangeWithEvent:(NSEvent *)event {
+}
+- (void)quickLookWithEvent:(NSEvent *)event {
+}
+
+// VoiceOver presses a page's elements through the accessibility tree, past
+// hit testing, so the page leaves the tree with the rest of the input.
+- (NSArray *)accessibilityChildren {
+    return self.inputOff ? @[] : [super accessibilityChildren];
+}
+
+- (id)accessibilityHitTest:(NSPoint)point {
+    return self.inputOff ? NSAccessibilityUnignoredAncestor(self) : [super accessibilityHitTest:point];
 }
 
 @end
@@ -261,7 +359,7 @@ void *belluiWebViewCreate(uintptr_t nsWindow, uint64_t token, const char *bridge
         [script release];
     }
 
-    WKWebView *web = [[WKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+    BelluiWKWebView *web = [[BelluiWKWebView alloc] initWithFrame:NSZeroRect configuration:config];
     [config release];
 
     BelluiWebViewDelegate *delegate = [[BelluiWebViewDelegate alloc] init];
@@ -447,6 +545,51 @@ bool belluiWebViewResignFocus(void *handle) {
         return true;
     }
     return [window makeFirstResponder:nil] ? true : false;
+}
+
+void belluiWebViewSetInput(void *handle, bool on) {
+    if (!handle) {
+        return;
+    }
+    BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
+    BelluiWKWebView *web = [clip webView];
+    if (!web || [clip inputOff] == !on) {
+        return;
+    }
+    [clip setInputOff:!on];
+    [web setInputOff:!on];
+    if (on) {
+        for (NSTrackingArea *area in [clip heldTracking]) {
+            [web addTrackingArea:area];
+        }
+        if ([[clip heldDragTypes] count] > 0) {
+            [web registerForDraggedTypes:[clip heldDragTypes]];
+        }
+        [clip setHeldTracking:nil];
+        [clip setHeldDragTypes:nil];
+    } else {
+        // Let go of what the pointer hovers before its moves stop coming.
+        NSEvent *exit = [NSEvent enterExitEventWithType:NSEventTypeMouseExited
+                                               location:NSMakePoint(-1, -1)
+                                          modifierFlags:0
+                                              timestamp:[[NSProcessInfo processInfo] systemUptime]
+                                           windowNumber:[[clip window] windowNumber]
+                                                context:nil
+                                            eventNumber:0
+                                         trackingNumber:0
+                                               userData:NULL];
+        [clip setHeldTracking:[[[web trackingAreas] copy] autorelease]];
+        for (NSTrackingArea *area in [clip heldTracking]) {
+            if (([area options] & NSTrackingMouseEnteredAndExited) &&
+                [[area owner] respondsToSelector:@selector(mouseExited:)]) {
+                [[area owner] mouseExited:exit];
+            }
+            [web removeTrackingArea:area];
+        }
+        [clip setHeldDragTypes:[web registeredDraggedTypes]];
+        [web unregisterDraggedTypes];
+    }
+    [[clip window] invalidateCursorRectsForView:clip];
 }
 
 void belluiWebViewDestroy(void *handle) {
