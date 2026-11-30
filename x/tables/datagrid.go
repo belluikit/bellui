@@ -2,6 +2,7 @@ package tables
 
 import (
 	"fmt"
+	"maps"
 	"sort"
 	"time"
 
@@ -150,6 +151,7 @@ type DataGrid struct {
 	api               *GridAPI
 	pipe              *pipeline.Pipeline
 	resolvedCols      []*resolvedColumn
+	knownCols         map[string]*resolvedColumn // by ID, those of the last resolution and any a collapsed group leaves out, for their widths
 	viewport          *render.Viewport
 	reportedRows      render.Range // last range OnVisibleRowsChanged was given
 	rowsReported      bool         // whether it has been given one
@@ -360,6 +362,7 @@ func (g *DataGrid) ResolveColumns() {
 
 func (g *DataGrid) resolveColumns() {
 	old := make(map[string]*resolvedColumn)
+	maps.Copy(old, g.knownCols)
 	for _, col := range g.resolvedCols {
 		old[col.def.ID()] = col
 	}
@@ -382,11 +385,25 @@ func (g *DataGrid) resolveColumns() {
 			col.width, col.userSized = o.width, o.userSized
 		}
 	}
+	g.knownCols = make(map[string]*resolvedColumn)
+	g.keepKnown(g.ColumnDefs, old)
 
 	// Register any new column types in the pool.
 	if g.pool != nil {
 		for _, col := range g.resolvedCols {
 			g.pool.RegisterType(col.typeName, col.renderer.CreateCell)
+		}
+	}
+}
+
+// keepKnown notes in knownCols the columns of old that are still among defs,
+// in a collapsed group or not.
+func (g *DataGrid) keepKnown(defs []*ColumnDef, old map[string]*resolvedColumn) {
+	for _, def := range defs {
+		if def.IsGroup() {
+			g.keepKnown(def.Children, old)
+		} else if col, ok := old[def.ID()]; ok {
+			g.knownCols[def.ID()] = col
 		}
 	}
 }
