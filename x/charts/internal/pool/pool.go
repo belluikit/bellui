@@ -15,11 +15,13 @@ type ObjectPool struct {
 	lines     []*canvas.Line
 	rects     []*canvas.Rectangle
 	circles   []*canvas.Circle
+	polygons  []*canvas.Polygon
 	texts     []*canvas.Text
 	mu        sync.Mutex
 	lineIdx   int
 	rectIdx   int
 	circleIdx int
+	polyIdx   int
 	textIdx   int
 }
 
@@ -34,6 +36,7 @@ func (p *ObjectPool) Reset() {
 	p.lineIdx = 0
 	p.rectIdx = 0
 	p.circleIdx = 0
+	p.polyIdx = 0
 	p.textIdx = 0
 	p.mu.Unlock()
 }
@@ -116,6 +119,33 @@ func (p *ObjectPool) Circle(center geo.Position, radius float32, fill color.Colo
 	return c
 }
 
+// Polygon returns a reusable regular Polygon object with the given number of
+// sides, filling the square box of the given size centred on center. Its
+// first vertex points up.
+func (p *ObjectPool) Polygon(center geo.Position, size float32, sides uint, fill color.Color) *canvas.Polygon {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	var poly *canvas.Polygon
+	if p.polyIdx < len(p.polygons) {
+		poly = p.polygons[p.polyIdx]
+		poly.StrokeColor = nil
+		poly.StrokeWidth = 0
+		poly.CornerRadius = 0
+		poly.Angle = 0
+		poly.Hidden = false
+	} else {
+		poly = &canvas.Polygon{}
+		p.polygons = append(p.polygons, poly)
+	}
+	p.polyIdx++
+	poly.FillColor = fill
+	poly.Sides = sides
+	poly.Move(geo.NewPos(center.X-size/2, center.Y-size/2))
+	poly.Resize(geo.NewSize(size, size))
+	return poly
+}
+
 // Text returns a reusable Text object.
 func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text {
 	p.mu.Lock()
@@ -139,8 +169,8 @@ func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text
 }
 
 // Stats returns the current pool utilization.
-func (p *ObjectPool) Stats() (lines, rects, circles, texts int) {
+func (p *ObjectPool) Stats() (lines, rects, circles, polygons, texts int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return len(p.lines), len(p.rects), len(p.circles), len(p.texts)
+	return len(p.lines), len(p.rects), len(p.circles), len(p.polygons), len(p.texts)
 }

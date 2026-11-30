@@ -13,9 +13,9 @@ func TestNew(t *testing.T) {
 	if p == nil {
 		t.Fatal("New() returned nil")
 	}
-	lines, rects, circles, texts := p.Stats()
-	if lines != 0 || rects != 0 || circles != 0 || texts != 0 {
-		t.Errorf("new pool Stats = (%d,%d,%d,%d), want all zeros", lines, rects, circles, texts)
+	lines, rects, circles, polygons, texts := p.Stats()
+	if lines != 0 || rects != 0 || circles != 0 || polygons != 0 || texts != 0 {
+		t.Errorf("new pool Stats = (%d,%d,%d,%d,%d), want all zeros", lines, rects, circles, polygons, texts)
 	}
 }
 
@@ -108,19 +108,20 @@ func TestReset(t *testing.T) {
 	p.Line(pos, pos, c, 1)
 	p.Rect(pos, geo.NewSize(10, 10), c)
 	p.Circle(pos, 5, c)
+	p.Polygon(pos, 10, 3, c)
 	p.Text("x", c, 10)
 
-	lines, rects, circles, texts := p.Stats()
-	if lines != 2 || rects != 1 || circles != 1 || texts != 1 {
-		t.Fatalf("Stats before Reset = (%d,%d,%d,%d), want (2,1,1,1)", lines, rects, circles, texts)
+	lines, rects, circles, polygons, texts := p.Stats()
+	if lines != 2 || rects != 1 || circles != 1 || polygons != 1 || texts != 1 {
+		t.Fatalf("Stats before Reset = (%d,%d,%d,%d,%d), want (2,1,1,1,1)", lines, rects, circles, polygons, texts)
 	}
 
 	p.Reset()
 
 	// Capacity should be preserved (Stats returns len of slices, not indices)
-	lines2, rects2, circles2, texts2 := p.Stats()
-	if lines2 != 2 || rects2 != 1 || circles2 != 1 || texts2 != 1 {
-		t.Errorf("Stats after Reset = (%d,%d,%d,%d), want capacity preserved (2,1,1,1)", lines2, rects2, circles2, texts2)
+	lines2, rects2, circles2, polygons2, texts2 := p.Stats()
+	if lines2 != 2 || rects2 != 1 || circles2 != 1 || polygons2 != 1 || texts2 != 1 {
+		t.Errorf("Stats after Reset = (%d,%d,%d,%d,%d), want capacity preserved (2,1,1,1,1)", lines2, rects2, circles2, polygons2, texts2)
 	}
 }
 
@@ -137,12 +138,13 @@ func TestConcurrent(t *testing.T) {
 			p.Line(pos, pos, c, 1)
 			p.Rect(pos, geo.NewSize(5, 5), c)
 			p.Circle(pos, 3, c)
+			p.Polygon(pos, 6, 4, c)
 			p.Text("t", c, 10)
 		}()
 	}
 	wg.Wait()
 
-	lines, rects, circles, texts := p.Stats()
+	lines, rects, circles, polygons, texts := p.Stats()
 	if lines != 100 {
 		t.Errorf("concurrent Lines = %d, want 100", lines)
 	}
@@ -152,7 +154,36 @@ func TestConcurrent(t *testing.T) {
 	if circles != 100 {
 		t.Errorf("concurrent Circles = %d, want 100", circles)
 	}
+	if polygons != 100 {
+		t.Errorf("concurrent Polygons = %d, want 100", polygons)
+	}
 	if texts != 100 {
 		t.Errorf("concurrent Texts = %d, want 100", texts)
+	}
+}
+
+// A reused polygon comes back reset: what an earlier render set on it does
+// not leak into the next.
+func TestPolygon_NewAndReuse(t *testing.T) {
+	p := New()
+	first := p.Polygon(geo.NewPos(20, 20), 10, 3, color.White)
+	if first.Sides != 3 || first.Position() != geo.NewPos(15, 15) || first.Size() != geo.NewSize(10, 10) {
+		t.Fatalf("Polygon = %d sides at %v size %v, want 3 at (15,15) size 10x10", first.Sides, first.Position(), first.Size())
+	}
+	first.StrokeColor = color.Black
+	first.StrokeWidth = 2
+	first.Angle = 30
+	first.Hide()
+
+	p.Reset()
+	again := p.Polygon(geo.NewPos(50, 50), 8, 4, color.Black)
+	if again != first {
+		t.Fatal("Polygon after Reset did not reuse the pooled object")
+	}
+	if again.Sides != 4 || again.FillColor != color.Black || again.Position() != geo.NewPos(46, 46) || again.Size() != geo.NewSize(8, 8) {
+		t.Errorf("reused Polygon = %d sides, fill %v, at %v size %v", again.Sides, again.FillColor, again.Position(), again.Size())
+	}
+	if again.StrokeColor != nil || again.StrokeWidth != 0 || again.Angle != 0 || again.Hidden {
+		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor, again.StrokeWidth, again.Angle, again.Hidden)
 	}
 }
