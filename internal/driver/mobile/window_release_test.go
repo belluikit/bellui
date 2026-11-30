@@ -27,6 +27,13 @@ func (p *releasePainter) Release() {
 // Hiding one does not: a hidden window can be shown again. The device itself
 // needs a phone, where hack/multiwindowprobe -auto checks it.
 func TestWindowCloseReleasesPainter(t *testing.T) {
+	// On main, as an app does it: a scroll another test left coasting refreshes
+	// the driver's current window there, whichever test made that.
+	d.DoFromGoroutine(func() { windowCloseReleasesPainter(t) }, true)
+}
+
+func windowCloseReleasesPainter(t *testing.T) {
+	t.Helper()
 	open := func() (*window, *releasePainter) {
 		w := d.CreateWindow("Release").(*window)
 		w.SetContent(bcanvas.NewRectangle(nil))
