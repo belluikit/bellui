@@ -1,7 +1,6 @@
 package series
 
 import (
-	"fmt"
 	"math"
 	"sort"
 
@@ -10,7 +9,8 @@ import (
 )
 
 // RegisterHitAreas registers one hit point per region that has data, at the
-// centre of the region's largest polygon, labelled "name: value". The chart
+// centre of the region's largest polygon. The point's value is the region's
+// index among them as X, its value as Y and its name as the label. The chart
 // used to place them from a built-in list of about 25 countries, so every
 // other region had no tooltip (#343). Until URL-backed GeoJSON has loaded
 // there is nothing to register; the repaint that follows the load registers
@@ -36,11 +36,10 @@ func (s *ChoroplethSeries) RegisterHitAreas(collector HitAreaCollector, seriesIn
 	points := make([]HitPoint, 0, len(names))
 	for _, name := range names {
 		c := centres[name]
-		val := s.RegionData[name]
 		points = append(points, HitPoint{
 			DataIndex: len(points),
 			PixelPos:  gc.DataToPixel(c[0], c[1]),
-			Value:     HitValue{X: c[0], Y: c[1], Label: fmt.Sprintf("%s: %.1f", name, val)},
+			Value:     HitValue{X: float64(len(points)), Y: s.RegionData[name], Label: name},
 		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeChoropleth, points)

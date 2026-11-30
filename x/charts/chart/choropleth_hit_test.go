@@ -38,7 +38,7 @@ func TestChoropleth_TooltipFindsEveryRegion(t *testing.T) {
 
 	gc := coord.NewGeoCoord(cs.MapCenter[0], cs.MapCenter[1], cs.MapZoom)
 	gc.SetBounds(c.renderSnap.plotRect)
-	for name, centre := range map[string][2]float64{"Atlantis: 3.0": {10, 10}, "Lemuria: 7.0": {-20, -15}} {
+	for name, centre := range map[string][2]float64{"Atlantis": {10, 10}, "Lemuria": {-20, -15}} {
 		hit := c.renderSnap.hitTester.FindNearest(gc.DataToPixel(centre[0], centre[1]), 2)
 		if hit == nil || hit.Value.Label != name {
 			t.Errorf("hovering the centre of %q hit %+v", name, hit)

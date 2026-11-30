@@ -1142,18 +1142,9 @@ func (r *chartRenderer) renderSelfLayout(
 			cs.RegisterHitAreas(hitTester, idx, coordSys, plotRect)
 		}
 
-		// Register geo scatter points for hit testing (tooltips)
-		if gs, ok := s.(*series.GeoScatterSeries); ok && sharedGeo != nil {
-			// Project all points and register as scatter for proximity hit testing
-			scatterData := make([]float64, gs.PointCount()*2)
-			for pi := 0; pi < gs.PointCount(); pi++ {
-				lon, lat := gs.Point(pi)
-				pos := sharedGeo.DataToPixel(lon, lat)
-				scatterData[pi*2] = float64(pos.X)
-				scatterData[pi*2+1] = float64(pos.Y)
-			}
-			// Use a custom hit entry with pre-computed pixel positions
-			hitTester.AddGeoPoints(idx, gs.SeriesName, scatterData)
+		// So do a geo scatter's points, at their longitude and latitude.
+		if gs, ok := s.(*series.GeoScatterSeries); ok {
+			gs.RegisterHitAreas(hitTester, idx, coordSys, plotRect)
 		}
 
 		// Capture shared GeoCoord for pan/zoom interaction

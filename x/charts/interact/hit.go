@@ -20,11 +20,14 @@ type HitResult struct {
 	Distance    float32      // pixel distance from the query position
 }
 
-// DataValue holds the resolved data at a hit point.
+// DataValue holds the resolved data at a hit point. Where the series has no X
+// axis, X and Y are not a place on axes: a pie slice's Y is its value, a heatmap
+// cell's X is its column and Y its value, a choropleth region's X is its index
+// and Y its value, and a geo point's are its longitude and latitude.
 type DataValue struct {
 	X     float64 // X coordinate in data space
 	Y     float64 // Y coordinate in data space
-	Label string  // optional label (e.g. pie slice name)
+	Label string  // optional label (e.g. pie slice or region name)
 	// StackBase is the total a stacked series has under the value: the point
 	// is drawn at Y+StackBase on the axis. 0 when not stacked.
 	//
@@ -336,7 +339,9 @@ func (ht *HitTester) AddCandlestickBars(seriesIndex int, name string, coordSys c
 }
 
 // AddGeoPoints registers pre-projected pixel positions for geo scatter hit testing.
-// pixelData is [px0, py0, px1, py1, ...] in widget pixel coordinates.
+// pixelData is [px0, py0, px1, py1, ...] in widget pixel coordinates, which are
+// what the hits have as X and Y: a chart registers a GeoScatterSeries with its
+// RegisterHitAreas instead, whose hits have the points' longitude and latitude.
 func (ht *HitTester) AddGeoPoints(seriesIndex int, name string, pixelData []float64) {
 	n := len(pixelData) / 2
 	e := hitEntry{
