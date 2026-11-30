@@ -659,7 +659,8 @@ func (w *WebView) SetVisible(visible bool) {
 // enabling or disabling the browser's window inside the clip. Windows gives a
 // disabled child's mouse and touch input to its parent, the clip, which
 // swallows what it would pass on to the bellui window; and a disabled window
-// takes no focus.
+// takes no focus. UI Automation goes past the window, to the tree the browser
+// process serves, so a screen reader can still press the page (#1641).
 func (w *WebView) setInputRaw(on bool) {
 	if w.clip == 0 {
 		return

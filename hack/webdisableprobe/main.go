@@ -4,6 +4,10 @@
 // that count what falls through.
 //
 //	go run ./hack/webdisableprobe          by hand: the button toggles
+//	go run ./hack/webdisableprobe -disabled
+//	                                       disabled from before the page
+//	                                       exists; -auto leaves out the first
+//	                                       phase
 //	go run ./hack/webdisableprobe -auto    three phases, with injected input
 //	                                       where the probe can inject it
 //
@@ -88,6 +92,7 @@ type counters struct {
 
 func main() {
 	auto := flag.Bool("auto", false, "run the three phases, inject input and exit")
+	start := flag.Bool("disabled", false, "disable the host before it is attached, and leave it so")
 	flag.Parse()
 
 	a := app.NewWithID("com.trendvidia.webdisableprobe")
@@ -108,6 +113,10 @@ func main() {
 		container.NewVBox(p.toggle, p.entry, p.status), nil, nil, nil, p.scroll))
 	w.Resize(geo.NewSize(420, 620))
 
+	if *start {
+		p.set(true)
+	}
+
 	mobile := runtime.GOOS == "android" || runtime.GOOS == "ios"
 	go func() {
 		time.Sleep(2 * time.Second)
@@ -119,7 +128,7 @@ func main() {
 				p.read()
 			}
 		}
-		ok := p.phases()
+		ok := p.phases(*start)
 		fmt.Printf("webdisableprobe: end ok=%v\n", ok)
 		if *auto {
 			if !ok {
@@ -175,19 +184,28 @@ func (p *probe) read() counters {
 		}
 		p.status.SetText(p.phase)
 	})
-	fmt.Printf("webdisableprobe: %s page=%s under=%d scroll=%.0f focus=%s\n", p.phase, raw, c.under, c.scroll, c.focus)
+	name := p.phase
+	if name == "by hand" {
+		name = fmt.Sprintf("by hand disabled=%v", p.host.Disabled())
+	}
+	fmt.Printf("webdisableprobe: %s page=%s under=%d scroll=%.0f focus=%s\n", name, raw, c.under, c.scroll, c.focus)
 	return c
 }
 
 // phases runs enabled, disabled and enabled again. It judges what it injected
 // itself; on a phone the driver of the taps judges the printed lines.
-func (p *probe) phases() bool {
+func (p *probe) phases(startDisabled bool) bool {
 	ok := true
 	inputs := []string{"down", "move", "click", "wheel", "touch", "key", "focusin", "scroll"}
-	for _, ph := range []struct {
+	type phase struct {
 		name     string
 		disabled bool
-	}{{"enabled", false}, {"disabled", true}, {"re-enabled", false}} {
+	}
+	phases := []phase{{"enabled", false}, {"disabled", true}, {"re-enabled", false}}
+	if startDisabled {
+		phases = phases[1:]
+	}
+	for _, ph := range phases {
 		p.phase = ph.name
 		bellui.DoAndWait(func() {
 			p.set(ph.disabled)

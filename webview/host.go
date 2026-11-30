@@ -116,8 +116,8 @@ func (h *Host) SyncStats() (syncs, applies uint64) {
 // keyboard gives it up, and [Host.FocusNativeView] reports false.
 //
 // A screen reader does not reach the page either, as for HTML's inert
-// attribute; on Windows its elements are still listed. A press under way when
-// the host is disabled may still end in the page.
+// attribute, except on Windows, where it can still read and press the page.
+// A press under way when the host is disabled may still end in the page.
 //
 // Since: 1.8
 func (h *Host) Disable() {

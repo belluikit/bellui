@@ -19,6 +19,7 @@ var (
 	procKeybdEvent   = user32.NewProc("keybd_event")
 	procClientToScr  = user32.NewProc("ClientToScreen")
 	procSetForegr    = user32.NewProc("SetForegroundWindow")
+	procGetFocus     = user32.NewProc("GetFocus")
 )
 
 // inject drives the real pointer and keyboard, so it wants a desktop of its
@@ -56,6 +57,9 @@ func inject(w bellui.Window, r geo.Rectangle, view *webview.WebView) map[string]
 	move(100, 110)
 	button(0x0002, 0x0004)
 	key('1')
+	move(150, 200)
+	button(0x0008, 0x0010) // right: the page's menu, or nothing
+	key(0x1B)              // Escape closes it
 	move(100, 250)
 	for range 3 {
 		wheel := int32(-120)
@@ -68,5 +72,14 @@ func inject(w bellui.Window, r geo.Rectangle, view *webview.WebView) map[string]
 	return map[string]bool{"down": true, "move": true, "click": true, "wheel": true, "key": true, "scroll": true}
 }
 
-// belluiHasKeys isn't known here.
-func belluiHasKeys(bellui.Window) bool { return true }
+// belluiHasKeys reports whether a key pressed now reaches bellui: whether the
+// window it listens on has the focus.
+func belluiHasKeys(w bellui.Window) (has bool) {
+	bellui.DoAndWait(func() {
+		w.(driver.NativeWindow).RunNative(func(ctx any) {
+			f, _, _ := procGetFocus.Call()
+			has = f == ctx.(driver.WindowsWindowContext).HWND
+		})
+	})
+	return has
+}
