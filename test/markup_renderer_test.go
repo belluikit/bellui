@@ -627,6 +627,7 @@ func Test_snapshot(t *testing.T) {
 				"</canvas>\n",
 		},
 		"glView": {
+			//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 			content: belluicanvas.NewGLView(func(_ belluicanvas.GLContext, _, _ int, _ float32) {}),
 			want: "<canvas size=\"100x100\">\n" +
 				"\t<content>\n" +

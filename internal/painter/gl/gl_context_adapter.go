@@ -10,6 +10,7 @@ type glContextAdapter struct {
 	ctx context
 }
 
+//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 var _ canvas.GLContext = (*glContextAdapter)(nil)
 
 // Texture operations

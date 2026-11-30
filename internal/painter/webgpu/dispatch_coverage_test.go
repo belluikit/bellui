@@ -94,6 +94,7 @@ func TestDrawTextOnPath_DegenerateInput(t *testing.T) {
 // The report never touches the GPU, so a device-less painter is enough: the
 // op must NOT reach the texture path (unlike its drawable peers).
 func TestDrawObject_GLViewReportsInsteadOfSkipping(t *testing.T) {
+	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 	v := canvas.NewGLView(func(canvas.GLContext, int, int, float32) {})
 	v.Resize(geo.NewSize(80, 60))
 

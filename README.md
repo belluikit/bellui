@@ -7,7 +7,7 @@ Bellui began as a fork of the [Fyne](https://fyne.io) toolkit and diverges
 substantially from it; it is not intended to merge back. Highlights: a Material Design 3 theme system and component set, a
 reworked package architecture (`geo`/`event`/`core` as the source of truth for
 fundamental types), goroutine-safe widget APIs, and WebGPU rendering by default (Metal, Vulkan,
-D3D12, browser WebGPU) with an OpenGL fallback behind the `gl` build tag. See `docs/notes/`
+D3D12, browser WebGPU) with a deprecated OpenGL fallback behind the `gl` build tag. See `docs/notes/`
 (per-area design detail) and `ROADMAP.md` for details.
 Module path: `github.com/belluikit/bellui`
 
@@ -33,8 +33,8 @@ If you're not sure if that's all installed or you don't know how then check out 
 [Getting Started](https://bellui.com/develop/) document.
 
 > **Rendering backend:** Bellui renders with **WebGPU** by default (Metal /
-> Vulkan / D3D12 / browser WebGPU). The legacy OpenGL/GLES/WebGL backend remains
-> available with the `gl` build tag (`go build -tags gl ...`). See
+> Vulkan / D3D12 / browser WebGPU). The legacy OpenGL/GLES/WebGL backend, behind
+> the `gl` build tag (`go build -tags gl ...`), is deprecated. See
 > [docs/webgpu.md](docs/webgpu.md) for build requirements and the platform matrix.
 
 Using the standard go tools you can install Bellui's core library using:

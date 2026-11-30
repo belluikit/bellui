@@ -66,6 +66,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 		p.drawTextOnPath(obj, pos, frame)
 	case *canvas.Scene3D:
 		p.drawScene3D(obj, pos, frame)
+	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 	case *canvas.GLView:
 		p.reportGLViewUnsupported(obj)
 	case *canvas.BoxShadow:
@@ -702,6 +703,8 @@ var glViewWarned sync.Map
 //
 // Saying so is the point: a silent skip is what made the same defect in
 // TextOnPath (#210) cost a bug report and a bisect to find.
+//
+//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
 func (p *painter) reportGLViewUnsupported(v *canvas.GLView) {
 	if _, seen := glViewWarned.LoadOrStore(v, true); seen {
 		return
