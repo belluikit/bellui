@@ -182,6 +182,9 @@ func TestChartBuilder_MultipleVisualMaps(t *testing.T) {
 	if opt.VisualMap[0].Max != 50 {
 		t.Errorf("VisualMap[0].Max = %v, want 50", opt.VisualMap[0].Max)
 	}
+	if opt.VisualMap[0].SeriesIndex != -1 {
+		t.Errorf("VisualMap[0].SeriesIndex = %d, want -1, all series", opt.VisualMap[0].SeriesIndex)
+	}
 	if opt.VisualMap[1].SeriesIndex != 1 {
 		t.Errorf("VisualMap[1].SeriesIndex = %d, want 1", opt.VisualMap[1].SeriesIndex)
 	}

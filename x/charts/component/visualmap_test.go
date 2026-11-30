@@ -2,8 +2,29 @@ package component
 
 import (
 	"image/color"
+	"math"
 	"testing"
 )
+
+// A missing value maps to nothing: it is not a place on the gradient.
+func TestVisualMap_NaN(t *testing.T) {
+	vm := &VisualMapConfig{Max: 1, InRange: VisualMapRange{Colors: []color.Color{color.White, color.Black}, SymbolSizeMin: 4, SymbolSizeMax: 9}}
+	if c := vm.MapColor(math.NaN()); c != nil {
+		t.Errorf("MapColor(NaN) = %v", c)
+	}
+	if s := vm.MapSize(math.NaN()); s != 0 {
+		t.Errorf("MapSize(NaN) = %v", s)
+	}
+}
+
+// See-through stops keep their colour in between; it came out darker.
+func TestVisualMap_TranslucentStops(t *testing.T) {
+	stop := color.NRGBA{R: 200, G: 100, B: 50, A: 128}
+	vm := &VisualMapConfig{Max: 1, InRange: VisualMapRange{Colors: []color.Color{stop, stop}}}
+	if c := vm.MapColor(0.5); c != stop {
+		t.Errorf("between two stops of %v: %v", stop, c)
+	}
+}
 
 func TestVisualMap_MapColor(t *testing.T) {
 	vm := &VisualMapConfig{

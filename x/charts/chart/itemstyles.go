@@ -1,0 +1,57 @@
+package chart
+
+import (
+	"image/color"
+	"math"
+
+	"github.com/belluikit/bellui/x/charts/component"
+	"github.com/belluikit/bellui/x/charts/internal/decal"
+	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
+	"github.com/belluikit/bellui/x/charts/series"
+)
+
+// itemStyles is what the option's VisualMap and Decal make of the items of the
+// series at idx, or nil when they make nothing of them.
+func (r *chartRenderer) itemStyles(idx int) *itemstyle.Items {
+	var items itemstyle.Items
+	for i := range r.visualMap {
+		vm := &r.visualMap[i]
+		if vm.SeriesIndex != -1 && vm.SeriesIndex != idx {
+			continue
+		}
+		var value func(x, y float64) float64
+		switch vm.Dimension {
+		case 0:
+			value = func(_, y float64) float64 { return y }
+		case 1:
+			value = func(x, _ float64) float64 { return x }
+		default:
+			continue
+		}
+		if len(vm.InRange.Colors) > 0 {
+			items.MapColor = func(x, y float64) color.Color { return vm.MapColor(value(x, y)) }
+		}
+		if vm.InRange.SymbolSizeMin != 0 || vm.InRange.SymbolSizeMax != 0 {
+			items.MapSize = func(x, y float64) (float32, bool) {
+				v := value(x, y)
+				return vm.MapSize(v), !math.IsNaN(v)
+			}
+		}
+	}
+	if d := r.decal; d != nil {
+		items.DecalAt = func(i int) decal.Pattern { return decal.Pattern(d.PatternForSeries(i)) }
+	}
+	if items.MapColor == nil && items.MapSize == nil && items.DecalAt == nil {
+		return nil
+	}
+	return &items
+}
+
+// legendDecal is the pattern over e's swatch: the one a bar series is drawn
+// with. Each slice of a pie has its own, and the other series have none.
+func legendDecal(opt Option, e legendEntry) component.DecalPattern {
+	if _, ok := opt.Series[e.series].(*series.BarSeries); !ok {
+		return component.DecalNone
+	}
+	return opt.Decal.PatternForSeries(e.series) // nil-safe
+}

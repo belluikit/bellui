@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/decal"
 )
 
 // PieDataItem represents a single slice in a pie chart.
@@ -135,6 +136,8 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	arcSize := geo.NewSize(arcDiameter, arcDiameter)
 
 	objects := make([]core.CanvasObject, 0, len(ps.Data)*2)
+	sectors := make([]decal.Sector, 0, len(ps.Data))
+	var labels []core.CanvasObject
 
 	for i, d := range ps.Data {
 		fraction := math.Abs(d.Value) / total
@@ -164,6 +167,9 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		arc.Move(geo.NewPos(centerX-outerR, centerY-outerR))
 		arc.Resize(arcSize)
 		objects = append(objects, arc)
+		sectors = append(sectors, decal.Sector{
+			Start: actualStart, End: actualEnd, Pattern: ctx.Items.Decal(i), Color: decal.Over(sliceColor),
+		})
 
 		// Labels
 		if ps.ShowLabels && d.Name != "" {
@@ -188,13 +194,16 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				label.Move(geo.NewPos(lx, ly-7))
 			}
 			label.Resize(geo.NewSize(labelW, 14))
-			objects = append(objects, label)
+			labels = append(labels, label)
 		}
 
 		startAngle += sweepAngle
 	}
 
-	return objects
+	if over := decal.Pie(sectors, geo.NewPos(centerX, centerY), outerR, outerR*cutoutRatio); over != nil {
+		objects = append(objects, over)
+	}
+	return append(objects, labels...)
 }
 
 func (r *pieRenderer) paletteColor(ctx RenderContext, sliceIndex int) color.Color {

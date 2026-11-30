@@ -246,16 +246,18 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	// Draw symbols at data points (skip nulls, skip if too dense, clip to viewport)
 	if ls.Symbol != SymbolNone && len(points) <= 200 {
-		half := symbolSize / 2
 		for di, pos := range points {
 			if isNull[di] {
 				continue
 			}
+			x, y := float64(dataIndices[di]), data[di]
+			size := ctx.Items.Size(x, y, symbolSize)
+			half := size / 2
 			if pos.X+half < clipMinX || pos.X-half > clipMaxX ||
 				pos.Y+half < clipMinY || pos.Y-half > clipMaxY {
 				continue
 			}
-			sym := CreatePooledSymbol(ctx.Pool, ls.Symbol, symbolSize, pos, lineColor)
+			sym := CreatePooledSymbol(ctx.Pool, ls.Symbol, size, pos, ctx.Items.Color(x, y, lineColor))
 			if sym != nil {
 				objects = append(objects, sym)
 			}

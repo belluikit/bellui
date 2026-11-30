@@ -5,7 +5,12 @@ import (
 	"math"
 )
 
-// VisualMapConfig maps a data dimension to visual properties (color, size).
+// VisualMapConfig maps a data dimension to visual properties (color, size). It
+// colours the bars of bar series, the points of scatter and effect scatter
+// series, the symbols of line series, and the cells of heatmaps that set no
+// ColorStops, and sizes the points and symbols. A mapped colour wins over a
+// colour the series sets, which the legend shows. When several apply to a
+// series, the last one that sets a colour, or a size, wins.
 type VisualMapConfig struct {
 	// Min and Max define the data range. Values outside are clamped.
 	Min, Max float64
@@ -13,10 +18,13 @@ type VisualMapConfig struct {
 	// InRange defines the visual mapping for values within [Min, Max].
 	InRange VisualMapRange
 
-	// Dimension selects which data dimension to map (default 0 = Y value).
+	// Dimension selects which data dimension to map: 0, the default, is the
+	// value, and 1 is X, which for a series without X values is the item's
+	// index, and for a heatmap its column. Any other maps nothing.
 	Dimension int
 
-	// SeriesIndex restricts the mapping to specific series (-1 = all).
+	// SeriesIndex restricts the mapping to the series at this index in
+	// Option.Series. -1 maps all of them; 0, the zero value, only the first.
 	SeriesIndex int
 }
 
@@ -29,9 +37,10 @@ type VisualMapRange struct {
 	SymbolSizeMin, SymbolSizeMax float32
 }
 
-// MapColor maps a data value to a color using the VisualMap configuration.
+// MapColor maps a data value to a color using the VisualMap configuration. It
+// returns nil when it sets no colors, or for a missing value (NaN).
 func (v *VisualMapConfig) MapColor(value float64) color.Color {
-	if len(v.InRange.Colors) == 0 {
+	if len(v.InRange.Colors) == 0 || math.IsNaN(value) {
 		return nil
 	}
 	norm := v.normalize(value)
@@ -39,8 +48,9 @@ func (v *VisualMapConfig) MapColor(value float64) color.Color {
 }
 
 // MapSize maps a data value to a symbol size using the VisualMap configuration.
+// It returns 0 when it sets no sizes, or for a missing value (NaN).
 func (v *VisualMapConfig) MapSize(value float64) float32 {
-	if v.InRange.SymbolSizeMin == 0 && v.InRange.SymbolSizeMax == 0 {
+	if v.InRange.SymbolSizeMin == 0 && v.InRange.SymbolSizeMax == 0 || math.IsNaN(value) {
 		return 0
 	}
 	norm := v.normalize(value)
@@ -74,12 +84,8 @@ func interpolateGradient(colors []color.Color, norm float64) color.Color {
 	}
 	t := pos - float64(idx)
 
-	r1, g1, b1, a1 := colors[idx].RGBA()
-	r2, g2, b2, a2 := colors[idx+1].RGBA()
-	return color.NRGBA{
-		R: uint8(float64(r1>>8) + t*float64(int(r2>>8)-int(r1>>8))),
-		G: uint8(float64(g1>>8) + t*float64(int(g2>>8)-int(g1>>8))),
-		B: uint8(float64(b1>>8) + t*float64(int(b2>>8)-int(b1>>8))),
-		A: uint8(float64(a1>>8) + t*float64(int(a2>>8)-int(a1>>8))),
-	}
+	a := color.NRGBAModel.Convert(colors[idx]).(color.NRGBA)
+	b := color.NRGBAModel.Convert(colors[idx+1]).(color.NRGBA)
+	mix := func(a, b uint8) uint8 { return uint8(float64(a) + t*(float64(b)-float64(a))) }
+	return color.NRGBA{R: mix(a.R, b.R), G: mix(a.G, b.G), B: mix(a.B, b.B), A: mix(a.A, b.A)}
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 
+	"github.com/belluikit/bellui/x/charts/internal/decal"
 	"github.com/belluikit/bellui/x/charts/style"
 )
 
@@ -30,6 +31,10 @@ type LegendItem struct {
 	Name    string
 	Color   color.Color
 	Visible bool
+	// Decal is the pattern drawn over the swatch.
+	//
+	// Since: 1.8
+	Decal DecalPattern
 }
 
 // LegendLayout holds the computed legend layout for hit testing legend clicks.
@@ -98,6 +103,9 @@ func RenderLegend(items []LegendItem, cfg *LegendConfig, x, y, maxWidth float32,
 		swatch.Move(geo.NewPos(currentX, currentY+2))
 		swatch.Resize(geo.NewSize(swatchSize, swatchSize))
 		objects = append(objects, swatch)
+		if over := decal.Rect(decal.Pattern(item.Decal), swatch.Position(), swatch.Size(), swatch.CornerRadius, decal.Over(swatchColor)); over != nil {
+			objects = append(objects, over)
+		}
 
 		// Label
 		textColor := resolver.LegendTextColor()

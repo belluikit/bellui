@@ -94,6 +94,10 @@ type chartRenderer struct {
 	builtVariant bellui.ThemeVariant
 	hasBuiltLook bool
 
+	// visualMap and decal are the option's, of the rebuild under way.
+	visualMap []component.VisualMapConfig
+	decal     *component.DecalConfig
+
 	// ripples are the rings of the last full rebuild, which rippleTick moves
 	// while there are any (EffectScatterSeries.AnimateRipple).
 	ripples     *ripple.Set
@@ -141,6 +145,7 @@ func (r *chartRenderer) seriesRenderContext(s series.Series, coordSys coord.Syst
 		Pool:         r.pool,
 		TextColor:    r.textColor,
 		Ripples:      r.ripples,
+		Items:        r.itemStyles(idx),
 		Invalidate:   r.invalidate,
 	}
 }
@@ -400,6 +405,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	objects = append(objects, bg)
 
 	// Classify series: cartesian (line, bar, scatter, candlestick) vs self-layout (pie, radar, gauge) vs 3D
+	r.visualMap, r.decal = opt.VisualMap, opt.Decal
 	var cartesianSeries []series.Series
 	var selfLayoutSeries []series.Series
 	var threeDSeries []series.Series
@@ -877,6 +883,7 @@ func (r *chartRenderer) buildLegendItems(opt Option, resolver *style.Resolver) [
 			Name:    e.name,
 			Color:   c,
 			Visible: r.chart.IsSeriesVisible(e.name),
+			Decal:   legendDecal(opt, e),
 		})
 	}
 	return items

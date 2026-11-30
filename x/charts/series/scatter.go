@@ -123,8 +123,7 @@ func (r *scatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	if sym == SymbolNone {
 		sym = SymbolCircle
 	}
-	size := ResolveFloat32(ss.SymbolSize, DefaultScatterSize)
-	half := size / 2
+	symbolSize := ResolveFloat32(ss.SymbolSize, DefaultScatterSize)
 
 	fillColor := ResolveColor(ss.Color, ctx.Color)
 
@@ -135,7 +134,9 @@ func (r *scatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		x, y := ss.Point(i)
 		pos := ctx.Coord.DataToPixel(x, y)
 
-		obj := CreatePooledSymbol(ctx.Pool, sym, size, pos, fillColor)
+		size := ctx.Items.Size(x, y, symbolSize)
+		half := size / 2
+		obj := CreatePooledSymbol(ctx.Pool, sym, size, pos, ctx.Items.Color(x, y, fillColor))
 		if obj == nil {
 			continue
 		}
