@@ -3,6 +3,9 @@
 Fork-specific design detail for this area. Issue numbers refer to the Bellui
 Backlog.
 
+### Two GPU painters
+Both GPU painters are maintained: WebGPU, the default, and GL (`-tags gl`, and the BSDs with no tag). GL is deprecated but its removal isn't planned (#1625): targets with no usable WebGPU still need it. So a rendering change goes into both, and CI runs the suites in both builds.
+
 ### Text-Along-Path
 `canvas.TextOnPath` and `canvas.NewTextOnPath(text, color, buildPath)` — renders text along an arbitrary path with per-glyph positioning and rotation. Path construction via `MoveTo`/`LineTo`/`QuadTo`/`CubicTo`/`Close` (same API as `canvas.Path`). Arc-length parameterized glyph placement via `PathSampler`. Configurable `Offset` (starting distance along path) and `BaselineShift` (perpendicular offset from path). Per-glyph rendering: each glyph is shaped via HarfBuzz, rendered to a temp image, then affine-transformed (rotated + translated) onto the output. GL and software painter support.
 
