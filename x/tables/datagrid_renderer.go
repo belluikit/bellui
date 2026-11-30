@@ -81,6 +81,10 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	// The layout direction is known here, inside a layout or a widget's
 	// refresh; the swipe handlers read it later (#1483).
 	g.rtl = lang.IsRTLDirection()
+	// Flex columns take the width the others leave, at this size (#1659).
+	if g.applyFlex(size) {
+		g.updateViewportGeometry()
+	}
 	headerH := g.HeaderHeight()
 	layout := g.visibleLayout()
 	padding := g.cellPadding()

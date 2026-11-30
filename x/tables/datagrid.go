@@ -275,6 +275,7 @@ type resolvedColumn struct {
 	width        float32
 	defWidth     float32 // the width its def asked for when it was resolved
 	userSized    bool    // width is one the user dragged the column to
+	appSized     bool    // width is one the app set with SetColumnWidth
 	renderer     cell.RendererFactory
 	typeName     string
 	// builtin marks a renderer the grid picked from the column type. A
@@ -382,7 +383,7 @@ func (g *DataGrid) resolveColumns() {
 	// as long as the def asks for the width it asked for before (#1655).
 	for _, col := range g.resolvedCols {
 		if o, ok := old[col.def.ID()]; ok && (o.userSized || o.defWidth == col.defWidth) {
-			col.width, col.userSized = o.width, o.userSized
+			col.width, col.userSized, col.appSized = o.width, o.userSized, o.appSized
 		}
 	}
 	g.knownCols = make(map[string]*resolvedColumn)

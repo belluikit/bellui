@@ -55,7 +55,11 @@ type ColumnDef struct {
 	MinWidth float32
 	// MaxWidth is the maximum allowed column width. Zero means no max.
 	MaxWidth float32
-	// Flex is the flex grow factor. Zero means no flex.
+	// Flex is the flex grow factor. Zero means no flex. A main-band column
+	// with Flex takes a share of the width the band's other columns leave, by
+	// its factor, within MinWidth and MaxWidth; when even the minimums don't
+	// fit, the band scrolls. A column the user drags, or the app sizes with
+	// SetColumnWidth, stops flexing. Pinned columns don't flex (#1659).
 	Flex float32
 
 	// Sortable controls whether this column can be sorted. Nil inherits from DefaultColumnDef.

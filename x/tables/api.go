@@ -77,11 +77,12 @@ func (a *GridAPI) ScrollToCell(id CellID) {
 
 // SetColumnWidth changes the width of a column by its ID. The column keeps it
 // until its def asks for another width than before: a width set here is the
-// app's, like the def's, not one the user dragged the column to.
+// app's, like the def's, not one the user dragged the column to. A flex column
+// set here stops flexing until then (#1659).
 func (a *GridAPI) SetColumnWidth(colID string, width float32) {
 	for _, col := range a.grid.resolvedCols {
 		if col.def.ID() == colID {
-			col.width, col.userSized = width, false
+			col.width, col.userSized, col.appSized = width, false, true
 			break
 		}
 	}
