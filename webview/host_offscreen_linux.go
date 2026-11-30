@@ -664,6 +664,17 @@ func (h *offscreenHost) AcceptsTab() bool {
 	return h.view.eng.browser != nil
 }
 
+// HandlesEscape claims Escape for the page (event.EscapeHandler) while one is
+// live: a page uses it for states bellui can't see, such as an in-page modal
+// or editor. So an Escape typed into the page never arms the Escape-then-Tab
+// way out (#423), which would take the next Tab from the page after it had
+// already been sent that Tab's key-down. Ctrl+Tab stays the exit. It also
+// means Escape doesn't close a dialog around a focused web view. An inert host
+// has no page to own the key, so there Escape keeps its default meaning.
+func (h *offscreenHost) HandlesEscape() bool {
+	return h.view.eng.browser != nil
+}
+
 // TypedKey forwards Tab as the char event Chromium needs for in-page focus
 // traversal — the RawDown/Up pair alone (from KeyDown/KeyUp) moves nothing.
 // Shift arrives in the modifier flags and makes Blink traverse backwards.

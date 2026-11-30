@@ -53,6 +53,7 @@ import (
 	"github.com/belluikit/bellui/internal/build"
 	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/webview"
+	"github.com/belluikit/bellui/widget"
 	"github.com/belluikit/gocef"
 )
 
@@ -64,11 +65,14 @@ const livePage = `<!doctype html>
 <option>alpha</option><option>bravo</option><option>charlie</option>
 <option>delta</option><option>echo</option><option>foxtrot</option>
 </select>
+<input id="next" style="position:absolute;top:300px;left:8px;width:80px">
 <script>
 window.downs = [];
 window.keys = [];
+window.trail = []; // key-downs and key-ups, for [live/escape]
 document.addEventListener('mousedown', function (e) { window.downs.push([e.clientX, e.clientY]); });
-document.addEventListener('keydown', function (e) { window.keys.push(e.key); });
+document.addEventListener('keydown', function (e) { window.keys.push(e.key); window.trail.push('down ' + e.key); });
+document.addEventListener('keyup', function (e) { window.trail.push('up ' + e.key); });
 window.n = 0;
 (function tick() { window.n++; setTimeout(tick, 5); })();
 </script>
@@ -96,7 +100,12 @@ func runLive() {
 	badge := canvas.NewRectangle(overlayColor)
 	badge.Resize(geo.NewSize(160, 60))
 	badge.Move(geo.NewPos(liveW-200, liveH-100))
-	content := container.NewWithoutLayout(host, badge)
+	// A second Tab stop outside the page: without one, focus leaving the host
+	// wraps straight back to it and [live/escape] could not tell.
+	outside := widget.NewButton("x", func() {})
+	outside.Resize(geo.NewSize(40, 30))
+	outside.Move(geo.NewPos(300, liveH-35))
+	content := container.NewWithoutLayout(host, badge, outside)
 	w.SetContent(content)
 	w.Resize(geo.NewSize(liveW, liveH))
 	host.Resize(geo.NewSize(liveW, liveH))
@@ -236,12 +245,44 @@ func liveChecks(w bellui.Window, view *webview.WebView) {
 			res, err = liveEval(view, "document.activeElement.id", 10*time.Second)
 			check(err == nil && strings.Contains(string(res), "sel"),
 				fmt.Sprintf("Tab reached the page's first tab stop (activeElement %s)", res))
+			liveEscapeChecks(w, view)
 		} else {
 			fmt.Println("  SKIP — the keystroke needs the seat's keyboard focus, which the compositor withholds from a synthetically activated window; run the Xvfb leg or type on the real session once")
 		}
 	}
 
 	time.Sleep(300 * time.Millisecond)
+}
+
+// liveEscapeChecks types Escape, then Tab, into the page through the OS (#423).
+// The page owns Escape, so it does not arm the Escape-then-Tab way out: the
+// host keeps the focus, the Tab moves on inside the page, and the page sees
+// both halves of every press. Ctrl+Tab then still leaves.
+func liveEscapeChecks(w bellui.Window, view *webview.WebView) {
+	fmt.Println("\n[live/escape] Escape then Tab stays in the page; Ctrl+Tab leaves it")
+	onHost := func() (ok bool) {
+		bellui.DoAndWait(func() { _, ok = w.Canvas().Focused().(event.Composable) })
+		return ok
+	}
+	check(onHost(), "the host has the focus to begin with")
+	_, _ = liveEval(view, "window.trail = []", 10*time.Second)
+	_ = exec.Command("xdotool", "key", "Escape", "sleep", "0.3", "key", "Tab").Run()
+	time.Sleep(700 * time.Millisecond)
+	check(onHost(), "the host still has the focus after Escape, Tab")
+	var trail []string
+	res, err := liveEval(view, "window.trail", 10*time.Second)
+	if err == nil {
+		err = json.Unmarshal(res, &trail)
+	}
+	check(err == nil && strings.Join(trail, ", ") == "down Escape, up Escape, down Tab, up Tab",
+		fmt.Sprintf("the page saw both halves of both presses (%q, err %v)", trail, err))
+	res, err = liveEval(view, "document.activeElement.id", 10*time.Second)
+	check(err == nil && strings.Contains(string(res), "next"),
+		fmt.Sprintf("the Tab moved on inside the page (activeElement %s)", res))
+
+	_ = exec.Command("xdotool", "key", "ctrl+Tab").Run()
+	time.Sleep(500 * time.Millisecond)
+	check(!onHost(), "Ctrl+Tab still leaves the page")
 }
 
 // xdotoolInput synthesizes a click into the page and a keystroke through the

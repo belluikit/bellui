@@ -28,6 +28,20 @@ func TestOffscreenHostAcceptsTab(t *testing.T) {
 	assert.True(t, h.AcceptsTab(), "live page: the host owns plain Tab")
 }
 
+// A live page owns Escape, so the Escape-then-Tab way out never arms on the
+// host (#423); an inert host leaves Escape its default meaning, so it doesn't
+// keep a dialog open.
+func TestOffscreenHostHandlesEscape(t *testing.T) {
+	test.NewTempApp(t)
+
+	v := New("about:blank")
+	var h event.EscapeHandler = newOffscreenHost(v)
+	assert.False(t, h.HandlesEscape(), "no engine: Escape belongs to whatever is around the host")
+
+	v.eng.browser = &gocef.Browser{}
+	assert.True(t, h.HandlesEscape(), "live page: Escape is the page's")
+}
+
 func TestOffscreenHostTabEscape(t *testing.T) {
 	assert.True(t, tabEscape(&event.KeyEvent{Name: event.KeyTab, Modifier: event.KeyModifierControl}))
 	assert.True(t, tabEscape(&event.KeyEvent{
