@@ -156,3 +156,6 @@ func inject(w bellui.Window, r geo.Rectangle, view *webview.WebView) map[string]
 	// input keeps the page's own focus between the phases.
 	return map[string]bool{"down": true, "move": true, "click": true, "key": true, "scroll": true}
 }
+
+// hits is known on iOS only.
+func hits() string { return "" }

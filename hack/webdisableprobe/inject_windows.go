@@ -83,3 +83,6 @@ func belluiHasKeys(w bellui.Window) (has bool) {
 	})
 	return has
 }
+
+// hits is known on iOS only.
+func hits() string { return "" }

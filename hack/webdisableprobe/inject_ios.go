@@ -7,6 +7,7 @@ package main
 #cgo LDFLAGS: -framework UIKit -framework WebKit
 
 #import <UIKit/UIKit.h>
+#import <UIKit/UIGestureRecognizerSubclass.h>
 #import <stdlib.h>
 #import <string.h>
 
@@ -16,6 +17,22 @@ static UIView *findClip(UIView *v) {
 	return nil;
 }
 
+// ProbeFingers counts the fingers that land over the page, whoever gets them:
+// a page that counted none says nothing unless some were there.
+@interface ProbeFingers : UIGestureRecognizer
+@property(assign) UIView *clip;
+@property(assign) int count;
+@end
+@implementation ProbeFingers
+- (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
+	for (UITouch *t in touches) {
+		if (self.clip && CGRectContainsPoint(self.clip.bounds, [t locationInView:self.clip])) { self.count++; }
+	}
+	self.state = UIGestureRecognizerStateFailed; // it claims nothing
+}
+@end
+static ProbeFingers *fingers;
+
 // What UIKit would give a touch in the middle of the page.
 static char *probeHit(void) {
 	__block char *out = NULL;
@@ -23,9 +40,16 @@ static char *probeHit(void) {
 		for (UIWindow *w in [UIApplication sharedApplication].windows) {
 			UIView *clip = findClip(w);
 			if (!clip) { continue; }
+			if (!fingers) {
+				fingers = [[ProbeFingers alloc] init];
+				fingers.cancelsTouchesInView = NO;
+				fingers.delaysTouchesEnded = NO;
+				[w addGestureRecognizer:fingers];
+			}
+			fingers.clip = clip;
 			CGPoint p = [clip convertPoint:CGPointMake(CGRectGetMidX(clip.bounds), CGRectGetMidY(clip.bounds)) toView:w];
 			UIView *hit = [w hitTest:p withEvent:nil];
-			NSString *s = [NSString stringWithFormat:@"%@ axHidden=%d", NSStringFromClass([hit class]), clip.accessibilityElementsHidden];
+			NSString *s = [NSString stringWithFormat:@"%@ axHidden=%d fingers=%d", NSStringFromClass([hit class]), clip.accessibilityElementsHidden, fingers.count];
 			out = strdup([s UTF8String]);
 			return;
 		}
@@ -37,7 +61,6 @@ static char *probeHit(void) {
 import "C"
 
 import (
-	"fmt"
 	"unsafe"
 
 	"github.com/belluikit/bellui"
@@ -45,14 +68,15 @@ import (
 	"github.com/belluikit/bellui/webview"
 )
 
-// inject can't touch the screen from here. It prints what UIKit would hit in
-// the page, and leaves the touching to a finger.
-func inject(bellui.Window, geo.Rectangle, *webview.WebView) map[string]bool {
+// hits is what UIKit would give a touch in the middle of the page.
+func hits() string {
 	s := C.probeHit()
 	defer C.free(unsafe.Pointer(s))
-	fmt.Println("webdisableprobe: UIKit hits", C.GoString(s))
-	return nil
+	return "hits " + C.GoString(s)
 }
+
+// inject can't touch the screen from here, and leaves it to a finger.
+func inject(bellui.Window, geo.Rectangle, *webview.WebView) map[string]bool { return nil }
 
 // belluiHasKeys isn't known here.
 func belluiHasKeys(bellui.Window) bool { return true }
