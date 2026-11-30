@@ -9,8 +9,8 @@ import (
 	"github.com/belluikit/bellui/geo"
 )
 
-// EffectScatterSeries configures an animated scatter chart with visual effects.
-// Each point renders with a pulsing ring effect.
+// EffectScatterSeries configures a scatter chart with a ring around each point,
+// which AnimateRipple makes grow and fade over and over.
 type EffectScatterSeries struct {
 	SeriesName string
 	// Data as [x, y] pairs stored flat: [x0, y0, x1, y1, ...]
@@ -24,6 +24,14 @@ type EffectScatterSeries struct {
 
 	// RippleScale controls the size of the ripple ring relative to the symbol (default 2.5).
 	RippleScale float32
+
+	// AnimateRipple makes the rings grow out of their points and fade, over
+	// and over, while the chart is on screen. That draws the window again on
+	// every frame, so it is off by default and the rings stand still. They
+	// also stand still when the user has animations turned off.
+	//
+	// Since: 1.8
+	AnimateRipple bool
 }
 
 func (s *EffectScatterSeries) SeriesType() Type { return TypeEffectScatter }
@@ -122,6 +130,9 @@ func (r *effectScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			ripple.StrokeWidth = 1.5
 			ripple.Position1 = geo.NewPos(pos.X-rippleR, pos.Y-rippleR)
 			ripple.Position2 = geo.NewPos(pos.X+rippleR, pos.Y+rippleR)
+			if es.AnimateRipple && ctx.Ripples != nil {
+				ctx.Ripples.Add(ripple, pos, half, half*rippleScale)
+			}
 			objects = append(objects, ripple)
 		}
 
