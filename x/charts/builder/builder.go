@@ -152,7 +152,7 @@ type LineBuilder struct {
 	s      *series.LineSeries
 }
 
-// Smooth enables line smoothing (placeholder for future implementation).
+// Smooth draws a curve through the points instead of straight lines.
 func (lb *LineBuilder) Smooth() *LineBuilder { lb.s.Smooth = true; return lb }
 
 // Symbol sets the data point symbol type.

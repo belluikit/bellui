@@ -3,6 +3,7 @@ package series
 import (
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
@@ -24,7 +25,7 @@ type LineSeries struct {
 
 	Symbol     SymbolType
 	SymbolSize float32
-	Smooth     bool
+	Smooth     bool // a curve through the points instead of straight lines; not with Step
 	Step       StepType
 	Stack      string // stack group name
 
@@ -166,60 +167,79 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	clipMaxX := ctx.Viewport.X + ctx.Viewport.W
 	clipMaxY := ctx.Viewport.Y + ctx.Viewport.H
 
-	// Draw area fill if configured (clipped to viewport)
-	if ls.AreaStyle != nil {
-		objects = append(objects, r.renderArea(ctx, ls, points, lineColor, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
-	}
-
-	// Draw line segments (clipped to viewport, handling null gaps)
-	for i := 1; i < len(points); i++ {
-		prevNull := isNull[i-1]
-		curNull := isNull[i]
-
-		if prevNull && curNull {
-			continue // both null, skip
-		}
-		if prevNull || curNull {
-			// One end is null: if ConnectNulls, find the next/prev non-null
-			// and draw a dashed line; otherwise skip this segment
-			if ls.ConnectNulls && !prevNull {
-				// Find next non-null point to connect to
-				for j := i; j < len(points); j++ {
-					if !isNull[j] {
-						// Draw dashed line from points[i-1] to points[j]
-						dashObjs := renderDashedLineClipped(points[i-1], points[j],
-							lineColor, lineWidth, 6, 4,
-							clipMinX, clipMinY, clipMaxX, clipMaxY)
-						objects = append(objects, dashObjs...)
-						break
-					}
-				}
-			}
+	// The edge is drawn run by run: a null ends one.
+	type run struct{ from, to int } // indices into points, to excluded
+	var runs []run
+	for i := 0; i < len(points); i++ {
+		if isNull[i] {
 			continue
 		}
-
-		p1 := points[i-1]
-		p2 := points[i]
-
+		from := i
+		for i < len(points) && !isNull[i] {
+			i++
+		}
+		runs = append(runs, run{from, i})
+	}
+	edge := func(pts []geo.Position) []geo.Position {
 		if ls.Step != StepNone {
-			mid := r.stepMidpoint(ls.Step, p1, p2)
-			if dashed {
-				objects = append(objects, renderDashedLineClipped(p1, mid, lineColor, lineWidth, dashLen, gapLen, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
-				objects = append(objects, renderDashedLineClipped(mid, p2, lineColor, lineWidth, dashLen, gapLen, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
-			} else {
-				if seg := newPooledClippedLine(ctx.Pool, p1, mid, lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
-					objects = append(objects, seg)
-				}
-				if seg := newPooledClippedLine(ctx.Pool, mid, p2, lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
+			return stepLine(pts, ls.Step)
+		}
+		if ls.Smooth {
+			return smoothLine(pts)
+		}
+		return pts
+	}
+
+	// Area fill: from the edge down to what is under it, which is the rest of
+	// its stack, or the axis's zero.
+	if ls.AreaStyle != nil {
+		fill := areaColor(ls.AreaStyle, lineColor)
+		under := func(di int) geo.Position {
+			base := 0.0
+			if i := dataIndices[di]; i < len(stackBase) {
+				base = stackBase[i]
+			}
+			pos := ctx.Coord.DataToPixel(float64(dataIndices[di]), base)
+			if ctx.Animate && ctx.AnimProgress < 1 { // it rises with the edge
+				pos.Y = mathutil.LerpF32(ctx.Coord.DataToPixel(float64(dataIndices[di]), 0).Y, pos.Y, ctx.AnimProgress)
+			}
+			return pos
+		}
+		for _, r := range runs {
+			bottom := make([]geo.Position, 0, r.to-r.from)
+			for di := r.from; di < r.to; di++ {
+				bottom = append(bottom, under(di))
+			}
+			if stackBase != nil {
+				bottom = edge(bottom)
+			}
+			shape := slices.Clone(edge(points[r.from:r.to]))
+			slices.Reverse(bottom)
+			if path := filledPolygon(append(shape, bottom...), fill, ctx.Viewport); path != nil {
+				objects = append(objects, path)
+			}
+		}
+	}
+
+	// Line segments, clipped to the viewport
+	for ri, r := range runs {
+		line := edge(points[r.from:r.to])
+		switch {
+		case dashed:
+			objects = append(objects, dashedPolyline(line, lineColor, lineWidth, dashLen, gapLen, ctx.Viewport)...)
+		case ls.Smooth && ls.Step == StepNone:
+			objects = append(objects, strokedPolylines(line, lineColor, lineWidth, ctx.Viewport)...)
+		default:
+			for i := 1; i < len(line); i++ {
+				if seg := newPooledClippedLine(ctx.Pool, line[i-1], line[i], lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
 					objects = append(objects, seg)
 				}
 			}
-		} else if dashed {
-			objects = append(objects, renderDashedLineClipped(p1, p2, lineColor, lineWidth, dashLen, gapLen, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
-		} else {
-			if seg := newPooledClippedLine(ctx.Pool, p1, p2, lineColor, lineWidth, clipMinX, clipMinY, clipMaxX, clipMaxY); seg != nil {
-				objects = append(objects, seg)
-			}
+		}
+		// Across a gap, a dashed line to the next run
+		if ls.ConnectNulls && ri+1 < len(runs) {
+			objects = append(objects, renderDashedLineClipped(points[r.to-1], points[runs[ri+1].from],
+				lineColor, lineWidth, 6, 4, clipMinX, clipMinY, clipMaxX, clipMaxY)...)
 		}
 	}
 
@@ -244,81 +264,55 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	return objects
 }
 
-func (r *lineRenderer) renderArea(_ RenderContext, ls *LineSeries, points []geo.Position, baseColor color.Color, clipMinX, clipMinY, clipMaxX, clipMaxY float32) []core.CanvasObject {
-	if len(points) < 2 || ls.AreaStyle == nil {
-		return nil
+// areaColor is the colour an area is filled with: its own, or the line's, at
+// its opacity.
+func areaColor(style *AreaStyle, line color.Color) color.Color {
+	c := style.Color
+	if c == nil {
+		c = line
 	}
-
-	opacity := ResolveFloat32(ls.AreaStyle.Opacity, DefaultAreaOpacity)
-
-	areaColor := ls.AreaStyle.Color
-	if areaColor == nil {
-		areaColor = baseColor
-	}
-
-	cr, cg, cb, _ := areaColor.RGBA()
-	fillColor := color.NRGBA{
-		R: uint8(cr >> 8),
-		G: uint8(cg >> 8),
-		B: uint8(cb >> 8),
-		A: uint8(opacity * 255),
-	}
-
-	var objects []core.CanvasObject
-
-	maxY := clipMaxY // use viewport bottom as baseline
-
-	for i := 1; i < len(points); i++ {
-		p1 := points[i-1]
-		p2 := points[i]
-
-		// Clip X to viewport
-		x1 := p1.X
-		x2 := p2.X
-		if x2 < clipMinX || x1 > clipMaxX {
-			continue
-		}
-		if x1 < clipMinX {
-			x1 = clipMinX
-		}
-		if x2 > clipMaxX {
-			x2 = clipMaxX
-		}
-		w := x2 - x1
-		if w <= 0 {
-			continue
-		}
-
-		topY := p1.Y
-		if p2.Y < topY {
-			topY = p2.Y
-		}
-		// Clip Y to viewport
-		if topY < clipMinY {
-			topY = clipMinY
-		}
-
-		rect := canvas.NewRectangle(fillColor)
-		rect.Move(geo.NewPos(x1, topY))
-		rect.Resize(geo.NewSize(w, maxY-topY))
-		objects = append(objects, rect)
-	}
-
-	return objects
+	r, g, b, _ := c.RGBA()
+	opacity := ResolveFloat32(style.Opacity, DefaultAreaOpacity)
+	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(opacity * 255)}
 }
 
-func (r *lineRenderer) stepMidpoint(step StepType, p1, p2 geo.Position) geo.Position {
-	switch step {
-	case StepStart:
-		return geo.NewPos(p1.X, p2.Y)
-	case StepEnd:
-		return geo.NewPos(p2.X, p1.Y)
-	case StepMiddle:
-		midX := (p1.X + p2.X) / 2
-		return geo.NewPos(midX, p1.Y)
-	default:
-		return p2
+// dashedPolyline draws a dashed line along pts, the dashes running on through
+// its corners.
+func dashedPolyline(pts []geo.Position, c color.Color, width, dashLen, gapLen float32, vp coord.Rect) []core.CanvasObject {
+	var objects []core.CanvasObject
+	const tiny = 1e-3 // too short to draw, and to move on by in a float32
+	if dashLen < 2*tiny {
+		dashLen, gapLen = 1, 1 // no dash to see; a dotted line
 	}
+	period := dashLen + gapLen
+	var along float32 // into the period
+	for i := 1; i < len(pts); i++ {
+		p, q := pts[i-1], pts[i]
+		length := float32(math.Hypot(float64(q.X-p.X), float64(q.Y-p.Y)))
+		for pos := float32(0); length-pos > tiny; {
+			rest := length - pos
+			if along < dashLen-tiny {
+				n := min(rest, dashLen-along)
+				a, b := pos/length, (pos+n)/length
+				if seg := newClippedLine(
+					geo.NewPos(p.X+(q.X-p.X)*a, p.Y+(q.Y-p.Y)*a),
+					geo.NewPos(p.X+(q.X-p.X)*b, p.Y+(q.Y-p.Y)*b),
+					c, width, vp.X, vp.Y, vp.X+vp.W, vp.Y+vp.H); seg != nil {
+					objects = append(objects, seg)
+				}
+				pos, along = pos+n, along+n
+				continue
+			}
+			along = max(along, dashLen)
+			if period-along <= tiny {
+				along = 0
+				continue
+			}
+			n := min(rest, period-along)
+			pos, along = pos+n, along+n
+		}
+	}
+	return objects
 }
 
 func newClippedLine(p1, p2 geo.Position, c color.Color, width, clipMinX, clipMinY, clipMaxX, clipMaxY float32) *canvas.Line {
