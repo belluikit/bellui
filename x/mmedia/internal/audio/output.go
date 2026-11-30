@@ -403,8 +403,16 @@ func (o *Output) settle(p devicePlayer, close bool) {
 	o.settling++
 	gen := o.settling
 	go func() {
-		for end := time.Now().Add(settleWait); p.UnplayedSize() > p.BufferedSize() && time.Now().Before(end); {
-			time.Sleep(5 * time.Millisecond)
+		for end := time.Now().Add(settleWait); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			// What the player holds is read first. oto goes on refilling a
+			// paused player, and a refill between the two reads, the other
+			// way round, made the player seem to hold all that is unplayed:
+			// the device was suspended with the fade still queued (#1627).
+			// This way round it costs one more wait.
+			held := p.BufferedSize()
+			if p.UnplayedSize() <= held {
+				break
+			}
 		}
 		o.mu.Lock()
 		defer o.mu.Unlock()
