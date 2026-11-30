@@ -11,6 +11,7 @@ import (
 
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 	"github.com/belluikit/bellui/x/charts/style"
 )
 
@@ -78,12 +79,18 @@ func renderDrawing(d interact.Drawing, selected bool, cs coord.System, plotRect 
 	case *interact.FibRetracementDrawing:
 		objects = renderFibRetracement(dt, c, w, cs, plotRect)
 	case *interact.TextLabelDrawing:
-		objects = renderTextLabel(dt, c, cs, plotRect, resolver)
+		return append(renderTextLabel(dt, c, cs, plotRect, resolver), renderMarks(d, selected, cs, plotRect, c)...)
 	}
+	return append(clipToPlot(objects, plotRect), renderMarks(d, selected, cs, plotRect, c)...)
+}
+
+// renderMarks draws a drawing's handles, when it is selected, and its label.
+func renderMarks(d interact.Drawing, selected bool, cs coord.System, plotRect coord.Rect, c color.Color) []core.CanvasObject {
+	var objects []core.CanvasObject
 
 	// Draw drag handles for selected drawings.
 	if selected {
-		objects = append(objects, renderHandles(d, cs, c)...)
+		objects = append(objects, renderHandles(d, cs, plotRect, c)...)
 	}
 
 	// Draw label if set.
@@ -91,6 +98,9 @@ func renderDrawing(d interact.Drawing, selected bool, cs coord.System, plotRect 
 		pts := d.DataPoints()
 		if len(pts) > 0 {
 			pos := cs.DataToPixel(pts[0].X, pts[0].Y)
+			if !inPlot(pos, plotRect) {
+				return objects
+			}
 			label := canvas.NewText(lbl, c)
 			label.TextSize = 10
 			label.Move(geo.NewPos(pos.X+4, pos.Y-14))
@@ -155,32 +165,12 @@ func renderRay(d *interact.RayDrawing, c color.Color, w float32, cs coord.System
 		return nil
 	}
 
-	// Find t where the ray exits the plot rect.
-	tMax := float32(100000) // large default
-	if dx > 0 {
-		t := (pr.X + pr.W - p1.X) / dx
-		if t < tMax {
-			tMax = t
-		}
-	} else if dx < 0 {
-		t := (pr.X - p1.X) / dx
-		if t < tMax {
-			tMax = t
-		}
-	}
-	if dy > 0 {
-		t := (pr.Y + pr.H - p1.Y) / dy
-		if t < tMax {
-			tMax = t
-		}
-	} else if dy < 0 {
-		t := (pr.Y - p1.Y) / dy
-		if t < tMax {
-			tMax = t
-		}
-	}
-	endX := p1.X + dx*tMax
-	endY := p1.Y + dy*tMax
+	// Far enough to be out of the plot whatever the direction; the part in
+	// the plot is what is drawn.
+	reach := max(abs32(p1.X-pr.X), abs32(p1.X-pr.X-pr.W)) + max(abs32(p1.Y-pr.Y), abs32(p1.Y-pr.Y-pr.H))
+	t := reach / max(abs32(dx), abs32(dy))
+	endX := p1.X + dx*t
+	endY := p1.Y + dy*t
 
 	line := &canvas.Line{
 		Position1:   p1,
@@ -305,7 +295,7 @@ func renderFibRetracement(d *interact.FibRetracementDrawing, c color.Color, w fl
 
 func renderTextLabel(d *interact.TextLabelDrawing, c color.Color, cs coord.System, pr coord.Rect, resolver *style.Resolver) []core.CanvasObject {
 	pos := cs.DataToPixel(d.Pos.X, d.Pos.Y)
-	if pos.X < pr.X || pos.X > pr.X+pr.W || pos.Y < pr.Y || pos.Y > pr.Y+pr.H {
+	if !inPlot(pos, pr) {
 		return nil
 	}
 
@@ -335,13 +325,16 @@ func renderTextLabel(d *interact.TextLabelDrawing, c color.Color, cs coord.Syste
 
 // --- Selection handles ---
 
-func renderHandles(d interact.Drawing, cs coord.System, c color.Color) []core.CanvasObject {
+func renderHandles(d interact.Drawing, cs coord.System, pr coord.Rect, c color.Color) []core.CanvasObject {
 	pts := d.DataPoints()
 	var objects []core.CanvasObject
 	half := handleSize / 2
 
 	for _, pt := range pts {
 		pos := cs.DataToPixel(pt.X, pt.Y)
+		if !inPlot(pos, pr) {
+			continue
+		}
 		handle := canvas.NewRectangle(c)
 		handle.Move(geo.NewPos(pos.X-half, pos.Y-half))
 		handle.Resize(geo.NewSize(handleSize, handleSize))
@@ -528,6 +521,56 @@ func RenderMeasureOverlay(
 }
 
 // --- Helpers ---
+
+// inPlot reports whether pos is inside the plot pr, edges included.
+func inPlot(pos geo.Position, pr coord.Rect) bool {
+	return pos.X >= pr.X && pos.X <= pr.X+pr.W && pos.Y >= pr.Y && pos.Y <= pr.Y+pr.H
+}
+
+// clipToPlot keeps the lines and rectangles of a drawing inside the plot. A
+// zoom moves what it shows out of the plot, where a drawing went on over the
+// axis labels and the title.
+func clipToPlot(objects []core.CanvasObject, pr coord.Rect) []core.CanvasObject {
+	var kept []core.CanvasObject
+	addLine := func(a, b geo.Position, c color.Color, w float32) {
+		x1, y1, x2, y2, visible := mathutil.ClipLineToRect(a.X, a.Y, b.X, b.Y, pr.X, pr.Y, pr.X+pr.W, pr.Y+pr.H)
+		if visible {
+			kept = append(kept, &canvas.Line{
+				Position1: geo.NewPos(x1, y1), Position2: geo.NewPos(x2, y2), StrokeColor: c, StrokeWidth: w,
+			})
+		}
+	}
+	for _, o := range objects {
+		switch v := o.(type) {
+		case *canvas.Line:
+			addLine(v.Position1, v.Position2, v.StrokeColor, v.StrokeWidth)
+		case *canvas.Rectangle:
+			x0, y0 := v.Position().X, v.Position().Y
+			x1, y1 := x0+v.Size().Width, y0+v.Size().Height
+			if inPlot(geo.NewPos(x0, y0), pr) && inPlot(geo.NewPos(x1, y1), pr) {
+				kept = append(kept, v)
+				continue
+			}
+			if v.StrokeWidth > 0 { // a border: its sides, where they are in the plot
+				a, b, c, d := geo.NewPos(x0, y0), geo.NewPos(x1, y0), geo.NewPos(x1, y1), geo.NewPos(x0, y1)
+				for _, side := range [4][2]geo.Position{{a, b}, {b, c}, {c, d}, {d, a}} {
+					addLine(side[0], side[1], v.StrokeColor, v.StrokeWidth)
+				}
+				continue
+			}
+			x0, y0 = max(x0, pr.X), max(y0, pr.Y)
+			x1, y1 = min(x1, pr.X+pr.W), min(y1, pr.Y+pr.H)
+			if x1 > x0 && y1 > y0 {
+				v.Move(geo.NewPos(x0, y0))
+				v.Resize(geo.NewSize(x1-x0, y1-y0))
+				kept = append(kept, v)
+			}
+		default:
+			kept = append(kept, o)
+		}
+	}
+	return kept
+}
 
 func min32(a, b float32) float32 {
 	if a < b {
