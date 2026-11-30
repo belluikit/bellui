@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
+	"github.com/belluikit/bellui/x/charts/internal/ripple"
 )
 
 // Type identifies the chart series type.
@@ -130,6 +131,12 @@ type RenderContext struct {
 	//
 	// Since: 1.3
 	TextColor color.Color
+
+	// Ripples collects the rings the chart animates. Nil means they stand
+	// still. Set by the chart renderer.
+	//
+	// Since: 1.8
+	Ripples *ripple.Set
 
 	// Invalidate requests another full render of the chart. Renderers that load
 	// data asynchronously (the choropleth's GeoJSON) hand it to their loader so

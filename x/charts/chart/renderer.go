@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"time"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -20,6 +21,7 @@ import (
 	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/heatgrid"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
+	"github.com/belluikit/bellui/x/charts/internal/ripple"
 	"github.com/belluikit/bellui/x/charts/series"
 	"github.com/belluikit/bellui/x/charts/style"
 )
@@ -91,6 +93,12 @@ type chartRenderer struct {
 	builtTheme   bellui.Theme
 	builtVariant bellui.ThemeVariant
 	hasBuiltLook bool
+
+	// ripples are the rings of the last full rebuild, which rippleTick moves
+	// while there are any (EffectScatterSeries.AnimateRipple).
+	ripples     *ripple.Set
+	rippleTick  *bellui.Animation
+	rippleStart time.Time
 }
 
 func newChartRenderer(c *Chart) *chartRenderer {
@@ -132,6 +140,7 @@ func (r *chartRenderer) seriesRenderContext(s series.Series, coordSys coord.Syst
 		AnimProgress: animProgress,
 		Pool:         r.pool,
 		TextColor:    r.textColor,
+		Ripples:      r.ripples,
 		Invalidate:   r.invalidate,
 	}
 }
@@ -300,7 +309,42 @@ func (r *chartRenderer) refreshInteractive() {
 	canvas.Refresh(r.chart)
 }
 
-func (r *chartRenderer) Destroy() {}
+func (r *chartRenderer) Destroy() { r.stopRipple() }
+
+// syncRipple starts or stops the ripple for the rings just drawn, and puts them
+// where it has got to, so a rebuild doesn't jump.
+func (r *chartRenderer) syncRipple() {
+	if r.ripples.Len() == 0 || !bellui.CurrentApp().Settings().ShowAnimations() {
+		r.stopRipple()
+		return
+	}
+	if r.rippleTick == nil {
+		r.rippleStart = time.Now()
+		r.rippleTick = &bellui.Animation{
+			Duration:    time.Second, // irrelevant: it ticks on every frame
+			RepeatCount: bellui.AnimationRepeatForever,
+			Curve:       bellui.AnimationLinear,
+			Tick:        func(float32) { r.tickRipple() },
+		}
+		r.rippleTick.Start()
+	}
+	r.ripples.Place(ripple.Phase(r.rippleStart, time.Now()), nil)
+}
+
+// tickRipple moves the rings, and only them: the chart is not drawn again.
+func (r *chartRenderer) tickRipple() {
+	if r.rebuilding || !bellui.IsOnScreen(r.chart) {
+		return
+	}
+	r.ripples.Place(ripple.Phase(r.rippleStart, time.Now()), func(c *canvas.Circle) { canvas.Refresh(c) })
+}
+
+func (r *chartRenderer) stopRipple() {
+	if r.rippleTick != nil {
+		r.rippleTick.Stop()
+		r.rippleTick = nil
+	}
+}
 
 func (r *chartRenderer) fullRebuild(size geo.Size) {
 	if size.Width <= 0 || size.Height <= 0 {
@@ -312,6 +356,8 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	r.rebuilding = true
 	defer func() { r.rebuilding = false }()
 	r.pool.Reset()
+	r.ripples = &ripple.Set{}
+	defer r.syncRipple()
 
 	r.chart.mu.RLock()
 	opt := r.chart.option
