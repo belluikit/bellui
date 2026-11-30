@@ -24,7 +24,8 @@ type RadarSeries struct {
 	Indicators []RadarIndicator // one per spoke
 	Data       [][]float64      // each inner slice is one data series (len must match Indicators)
 
-	// Names for each data series (for legend/tooltip).
+	// DataNames names the data series in the legend, which then lists them in
+	// place of the RadarSeries and can hide each.
 	DataNames []string
 
 	// Visual options

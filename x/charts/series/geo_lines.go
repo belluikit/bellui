@@ -15,7 +15,7 @@ import (
 // GeoLine represents a directional line between two geographic points.
 type GeoLine struct {
 	From, To [2]float64 // [lon, lat]
-	Value    float64    // optional weight
+	Value    float64    // optional weight, for the app's own use: the line is drawn the same
 }
 
 // GeoLinesSeries renders directional lines between geographic points.
