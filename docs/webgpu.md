@@ -34,18 +34,17 @@ The selection is purely a compile-time build tag; there is no runtime switch.
 
 ### The GL backend is deprecated
 
-Build without the `gl` tag. The GL backend still works and CI still runs its
-tests, but the tag will be removed on the platforms in the matrix below. When
-isn't decided
+Build without the `gl` tag, for WebGPU, unless a target needs GL. The GL backend
+is deprecated but stays: it is maintained and tested alongside WebGPU, and its
+removal isn't planned
 ([#1625](https://github.com/belluikit/bellui/issues/1625)).
 
 - The GL-only API is deprecated with it: `canvas.GLView`, `canvas.GLContext` and
   their types and constants. `canvas.Scene3D` and a streaming `canvas.Raster`
   draw under every backend.
-- **The BSDs keep GL.** They have no WebGPU backend, so they build the GL one
-  with no tag, and that stays.
-- If your app needs GL because a target has no usable WebGPU (an old driver, a
-  VM, a browser without it), say so on [#1625](https://github.com/belluikit/bellui/issues/1625).
+- **The BSDs** have no WebGPU backend, so they build the GL one with no tag.
+- **Targets with no usable WebGPU** (an old driver, a VM, a browser without it)
+  can keep using `-tags gl`.
 
 ## Platform support matrix
 
