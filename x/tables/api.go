@@ -75,11 +75,13 @@ func (a *GridAPI) ScrollToCell(id CellID) {
 
 // --- Columns ---
 
-// SetColumnWidth changes the width of a column by its ID.
+// SetColumnWidth changes the width of a column by its ID. The column keeps it
+// until its def asks for another width than before: a width set here is the
+// app's, like the def's, not one the user dragged the column to.
 func (a *GridAPI) SetColumnWidth(colID string, width float32) {
 	for _, col := range a.grid.resolvedCols {
 		if col.def.ID() == colID {
-			col.width = width
+			col.width, col.userSized = width, false
 			break
 		}
 	}
@@ -89,6 +91,7 @@ func (a *GridAPI) SetColumnWidth(colID string, width float32) {
 
 // SizeColumnsToFit adjusts main (non-pinned) column widths to fill the
 // available scroll viewport width. Pinned columns keep their current widths.
+// Like SetColumnWidth, it lasts until a column's def asks for another width.
 func (a *GridAPI) SizeColumnsToFit() {
 	g := a.grid
 	layout := g.visibleLayout()
@@ -123,7 +126,7 @@ func (a *GridAPI) SizeColumnsToFit() {
 		if col.def.MaxWidth > 0 && w > col.def.MaxWidth {
 			w = col.def.MaxWidth
 		}
-		col.width = w
+		col.width, col.userSized = w, false
 	}
 	g.updateViewportGeometry()
 	g.Refresh()
@@ -495,7 +498,9 @@ func (a *GridAPI) GetGridState() *GridState {
 	return state
 }
 
-// SetGridState restores the grid state from a previous save.
+// SetGridState restores the grid state from a previous save. A saved width
+// other than the one the column's def asks for counts as the user's, and later
+// ColumnDefs don't change it.
 func (a *GridAPI) SetGridState(state *GridState) {
 	if state == nil {
 		return
@@ -503,7 +508,7 @@ func (a *GridAPI) SetGridState(state *GridState) {
 	for _, cs := range state.Columns {
 		for _, col := range a.grid.resolvedCols {
 			if col.def.ID() == cs.ColID {
-				col.width = cs.Width
+				col.width, col.userSized = cs.Width, cs.Width != col.defWidth
 				col.def.Pinned = cs.Pinned
 				col.def.Hidden = cs.Hidden
 				break
