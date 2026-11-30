@@ -73,28 +73,7 @@ func (r *choroplethRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	}
 	gc.SetBounds(vp)
 
-	// Compute data range
-	dMin, dMax := cs.Min, cs.Max
-	if dMin == 0 && dMax == 0 {
-		dMin = math.Inf(1)
-		dMax = math.Inf(-1)
-		for _, v := range cs.RegionData {
-			if v < dMin {
-				dMin = v
-			}
-			if v > dMax {
-				dMax = v
-			}
-		}
-	}
-	if dMax <= dMin {
-		dMax = dMin + 1
-	}
-
-	stops := cs.ColorStops
-	if len(stops) == 0 {
-		stops = defaultChoroplethStops()
-	}
+	dMin, dMax, stops := cs.colorScale()
 
 	if cs.raster == nil {
 		cs.raster = &choroplethRaster{}
@@ -135,16 +114,7 @@ func (r *choroplethRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 			var fillColor color.NRGBA
 			if hasData {
-				norm := (val - dMin) / (dMax - dMin)
-				if norm < 0 {
-					norm = 0
-				}
-				if norm > 1 {
-					norm = 1
-				}
-				c := interpolateColor(stops, norm)
-				cr, cg, cb, ca := c.RGBA()
-				fillColor = color.NRGBA{R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8), A: uint8(ca >> 8)}
+				fillColor = regionColor(val, dMin, dMax, stops)
 			} else {
 				fillColor = color.NRGBA{R: 60, G: 60, B: 60, A: 100} // no data
 			}
@@ -185,6 +155,45 @@ func (r *choroplethRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	raster.ScaleMode = canvas.ImageScaleSmooth
 
 	return []core.CanvasObject{raster}
+}
+
+// colorScale is what the regions' colours are read from: the range of the data
+// and the gradient over it.
+func (s *ChoroplethSeries) colorScale() (dMin, dMax float64, stops []HeatmapColorStop) {
+	dMin, dMax = s.Min, s.Max
+	if dMin == 0 && dMax == 0 {
+		dMin = math.Inf(1)
+		dMax = math.Inf(-1)
+		for _, v := range s.RegionData {
+			if v < dMin {
+				dMin = v
+			}
+			if v > dMax {
+				dMax = v
+			}
+		}
+	}
+	if dMax <= dMin {
+		dMax = dMin + 1
+	}
+	stops = s.ColorStops
+	if len(stops) == 0 {
+		stops = defaultChoroplethStops()
+	}
+	return dMin, dMax, stops
+}
+
+// regionColor is the colour a region with data is drawn in.
+func regionColor(val, dMin, dMax float64, stops []HeatmapColorStop) color.NRGBA {
+	norm := (val - dMin) / (dMax - dMin)
+	if norm < 0 {
+		norm = 0
+	}
+	if norm > 1 {
+		norm = 1
+	}
+	cr, cg, cb, ca := interpolateColor(stops, norm).RGBA()
+	return color.NRGBA{R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8), A: uint8(ca >> 8)}
 }
 
 // getGeoJSON resolves the series' boundary data. Inline GeoJSON is parsed on

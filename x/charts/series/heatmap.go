@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/heatgrid"
+	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
 )
 
 // HeatmapSeries configures a heatmap chart series.
@@ -56,6 +57,37 @@ func (s *HeatmapSeries) Value(row, col int) float64 {
 	return 0
 }
 
+// cellColor is the colour a cell in a column is drawn in, by its value.
+func (s *HeatmapSeries) cellColor(items *itemstyle.Items) func(col int, v float64) color.Color {
+	if len(s.ColorStops) == 0 && items.MapsColor() {
+		return func(col int, v float64) color.Color { return items.Color(float64(col), v, color.Transparent) }
+	}
+	stops := s.ColorStops
+	if len(stops) == 0 {
+		stops = defaultHeatmapStops()
+	}
+	dMin, dMax := s.Min, s.Max
+	if dMin == 0 && dMax == 0 {
+		dMin = math.Inf(1)
+		dMax = math.Inf(-1)
+		for _, v := range s.Data {
+			if v < dMin {
+				dMin = v
+			}
+			if v > dMax {
+				dMax = v
+			}
+		}
+	}
+	return func(_ int, v float64) color.Color {
+		norm := 0.0
+		if dMax > dMin {
+			norm = (v - dMin) / (dMax - dMin)
+		}
+		return interpolateColor(stops, norm)
+	}
+}
+
 func init() {
 	RegisterRenderer(TypeHeatmap, func() Renderer { return &heatmapRenderer{} })
 }
@@ -70,26 +102,7 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	vp := ctx.Viewport
 
-	// Compute data range for color mapping
-	dMin, dMax := hs.Min, hs.Max
-	if dMin == 0 && dMax == 0 {
-		dMin = math.Inf(1)
-		dMax = math.Inf(-1)
-		for _, v := range hs.Data {
-			if v < dMin {
-				dMin = v
-			}
-			if v > dMax {
-				dMax = v
-			}
-		}
-	}
-
-	stops := hs.ColorStops
-	mapped := len(stops) == 0 && ctx.Items.MapsColor()
-	if len(stops) == 0 {
-		stops = defaultHeatmapStops()
-	}
+	cellColor := hs.cellColor(ctx.Items)
 
 	// Render as a single Raster image for efficiency
 	raster := canvas.NewRaster(func(w, h int) image.Image {
@@ -100,16 +113,7 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		for row := 0; row < hs.Rows; row++ {
 			for col := 0; col < hs.Cols; col++ {
 				v := hs.Value(row, col)
-				norm := 0.0
-				if dMax > dMin {
-					norm = (v - dMin) / (dMax - dMin)
-				}
-				var c color.Color
-				if mapped {
-					c = ctx.Items.Color(float64(col), v, color.Transparent)
-				} else {
-					c = interpolateColor(stops, norm)
-				}
+				c := cellColor(col, v)
 
 				x0 := int(float64(col) * cellW)
 				y0 := int(float64(row) * cellH)
