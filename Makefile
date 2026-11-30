@@ -53,19 +53,19 @@ build: ## Build every package of the main module
 
 .PHONY: test
 test: ## Main module, as CI's Linux leg: -race -tags ci (see restore-goldens)
-	go test -race -tags ci ./...
+	$(XVFB) go test -race -tags ci ./...
 
 .PHONY: test-gl
 test-gl: ## Main module with the GL painter, under Xvfb when there is no display
 	$(XVFB) go test -race -tags gl,ci ./...
 
 .PHONY: test-mobile
-test-mobile: ## Main module as the mobile driver: -tags gl,mobile,ci,migrated_belluido
-	$(XVFB) go test -race -tags gl,mobile,ci,migrated_belluido ./...
+test-mobile: ## Main module as the mobile driver: -tags mobile,ci,migrated_belluido
+	$(XVFB) go test -race -tags mobile,ci,migrated_belluido ./...
 
 .PHONY: test-a11y
 test-a11y: ## The accessibility bridge packages, as CI runs them
-	$(XVFB) go test -race -tags accessibility,gl,ci ./internal/accessibility/... ./core/... ./internal/driver/glfw/
+	$(XVFB) go test -race -tags accessibility,ci ./internal/accessibility/... ./core/... ./internal/driver/glfw/
 
 .PHONY: test-pkg
 test-pkg: ## One package set: make test-pkg PKG=./lang/ RUN=TestLocale
