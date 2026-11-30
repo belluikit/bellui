@@ -5,6 +5,7 @@
 package glfw
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,8 +19,8 @@ import (
 	"github.com/belluikit/bellui/widget"
 )
 
-// canvasApp is the test app with a driver that places every object on one
-// canvas. The test driver knows only its own windows, so an Entry asking it
+// canvasApp is the test app with a driver that places the window's objects on
+// its canvas. The test driver knows only its own windows, so an Entry asking it
 // for its canvas, to take the focus there, would find none.
 type canvasApp struct {
 	bellui.App
@@ -30,10 +31,19 @@ func (a canvasApp) Driver() bellui.Driver { return a.d }
 
 type canvasDriver struct {
 	bellui.Driver
-	c core.Canvas
+	c    core.Canvas
+	objs []core.CanvasObject
 }
 
-func (d canvasDriver) CanvasForObject(core.CanvasObject) core.Canvas { return d.c }
+// CanvasForObject is the canvas for the window's own objects alone. Answering
+// it for every object gave this canvas to what another test had left running,
+// on another goroutine.
+func (d canvasDriver) CanvasForObject(o core.CanvasObject) core.Canvas {
+	if slices.Contains(d.objs, o) {
+		return d.c
+	}
+	return nil
+}
 
 // touchEntryWindow is a window holding a multi-line Entry, with the touch
 // handler set up as the first contact would set it up. The hold-fire timer is
@@ -49,9 +59,10 @@ func touchEntryWindow(t *testing.T, other core.CanvasObject) (*window, *widget.E
 	}
 	w := keyWindow(objs...)
 	w.canvas.Resize(geo.NewSize(400, 300))
-	bellui.SetCurrentApp(canvasApp{App: a, d: canvasDriver{Driver: a.Driver(), c: w.canvas}})
+	bellui.SetCurrentApp(canvasApp{App: a, d: canvasDriver{Driver: a.Driver(), c: w.canvas, objs: objs}})
 	w.ensureTouchHandler()
 	w.touch.LongPressCallback = nil
+	t.Cleanup(w.touch.CancelPendingTap) // a tap waits for a second one past the test's end
 	return w, e
 }
 

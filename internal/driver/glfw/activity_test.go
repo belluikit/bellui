@@ -39,6 +39,8 @@ func TestWindow_InputStampsUserActivity(t *testing.T) {
 			w := keyWindow(widget.NewLabel("idle"))
 			activity.Reset()
 			t.Cleanup(activity.Reset)
+			// A finger left down would fire its long-press in a later test.
+			t.Cleanup(func() { w.handleTouch(1, touchCancel, geo.NewPos(10, 10)) })
 
 			tc.input(w)
 
