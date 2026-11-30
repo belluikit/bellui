@@ -350,6 +350,7 @@ type ZoomConfig struct {
     MinSpan         float64 // minimum zoom window (fraction), default 0.01
     MaxSpan         float64 // maximum zoom window (fraction), default 1.0
     ZoomSensitivity float64 // scroll wheel multiplier, default 0.05
+    RescaleY        bool    // fit the Y axes to the data in view; an axis keeps its own Min/Max
 }
 ```
 
