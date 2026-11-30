@@ -120,9 +120,12 @@ func TestLineRenderer_AreaStyle(t *testing.T) {
 		Color:    color.White,
 	}
 	objs := r.Render(ctx)
-	// Should have area fill rectangles + line segments
-	if len(objs) < 4 {
-		t.Errorf("expected at least 4 objects (area + lines), got %d", len(objs))
+	// One filled shape, then the two line segments over it.
+	if len(objs) != 3 {
+		t.Fatalf("expected the area and 2 lines, got %d objects", len(objs))
+	}
+	if _, ok := objs[0].(*canvas.Path); !ok {
+		t.Errorf("the area is a %T, want a *canvas.Path", objs[0])
 	}
 }
 

@@ -8,6 +8,8 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+
+	"github.com/belluikit/bellui/x/charts/coord"
 )
 
 // RadarIndicator defines one axis of a radar chart.
@@ -154,7 +156,7 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			pts[i] = geo.NewPos(px, py)
 		}
 
-		// Area fill (approximated with triangles from center to each edge)
+		// Area fill
 		if rs.ShowArea {
 			opacity := rs.Opacity
 			if opacity <= 0 {
@@ -165,11 +167,8 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8),
 				A: uint8(opacity * 255),
 			}
-			// Draw filled triangles from center to each edge pair
-			for i := 0; i < nAxes; i++ {
-				next := (i + 1) % nAxes
-				tri := r.fillTriangle(centerX, centerY, pts[i], pts[next], fillColor)
-				objects = append(objects, tri...)
+			if fill := filledPolygon(pts, fillColor, coord.Rect{}); fill != nil {
+				objects = append(objects, fill)
 			}
 		}
 
@@ -194,27 +193,5 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 	}
 
-	return objects
-}
-
-// fillTriangle renders a filled triangle using thin horizontal rectangles.
-func (r *radarRenderer) fillTriangle(cx, cy float32, p1, p2 geo.Position, c color.Color) []core.CanvasObject {
-	// Use line strips from center to the two points to approximate the fill
-	// This is a simple approach; for a proper fill we'd use canvas.Raster
-	steps := 12
-	var objects []core.CanvasObject
-	for s := 0; s <= steps; s++ {
-		t := float32(s) / float32(steps)
-		// Interpolate between p1 and p2
-		ex := p1.X + t*(p2.X-p1.X)
-		ey := p1.Y + t*(p2.Y-p1.Y)
-		line := &canvas.Line{
-			Position1:   geo.NewPos(cx, cy),
-			Position2:   geo.NewPos(ex, ey),
-			StrokeColor: c,
-			StrokeWidth: 2,
-		}
-		objects = append(objects, line)
-	}
 	return objects
 }
