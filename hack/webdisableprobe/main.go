@@ -11,10 +11,10 @@
 //	go run ./hack/webdisableprobe -auto    three phases, with injected input
 //	                                       where the probe can inject it
 //
-// Phones run the three phases by themselves, 12 s each, for a finger or adb to
-// drive. Every second, and at the end of each phase, it prints
+// Phones run the three phases by themselves, 12 s each from the first tap, for
+// a finger or adb to drive. Every second, and at the end of each phase, it prints
 //
-//	webdisableprobe: <phase> page={...} under=N scroll=Y focus=<who>
+//	webdisableprobe: <phase> disabled=B page={...} under=N scroll=Y focus=<who>
 //
 // PASS: in the disabled phase the page's counters of input stand still while
 // "ticks" goes on (its script runs), "evals" goes on (Eval is answered), and
@@ -184,11 +184,10 @@ func (p *probe) read() counters {
 		}
 		p.status.SetText(p.phase)
 	})
-	name := p.phase
-	if name == "by hand" {
-		name = fmt.Sprintf("by hand disabled=%v", p.host.Disabled())
-	}
-	fmt.Printf("webdisableprobe: %s page=%s under=%d scroll=%.0f focus=%s\n", name, raw, c.under, c.scroll, c.focus)
+	// The host's own state on every line: what a phase means to be isn't
+	// evidence of what it was.
+	name := fmt.Sprintf("%s disabled=%v", p.phase, p.host.Disabled())
+	fmt.Printf("webdisableprobe: %s page=%s under=%d scroll=%.0f focus=%s %s\n", name, raw, c.under, c.scroll, c.focus, hits())
 	return c
 }
 
@@ -196,6 +195,7 @@ func (p *probe) read() counters {
 // itself; on a phone the driver of the taps judges the printed lines.
 func (p *probe) phases(startDisabled bool) bool {
 	ok := true
+	bellui.DoAndWait(p.toggle.Hide) // a tap on it would undo the phase
 	inputs := []string{"down", "move", "click", "wheel", "touch", "key", "focusin", "scroll"}
 	type phase struct {
 		name     string
@@ -223,6 +223,11 @@ func (p *probe) phases(startDisabled bool) bool {
 			ph.name, r.Pos.X, r.Pos.Y, r.Size.Width, r.Size.Height, p.w.Canvas().Scale())
 		kinds := inject(p.w, r, p.view)
 		if kinds == nil {
+			// The first phase waits for the first tap, so whoever drives it
+			// has time to pick the device up.
+			for i := 0; i < 60 && ph.name == "enabled" && p.read().page["down"] == before.page["down"]; i++ {
+				time.Sleep(time.Second)
+			}
 			for range 12 {
 				time.Sleep(time.Second)
 				p.read()

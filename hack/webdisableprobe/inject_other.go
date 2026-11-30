@@ -14,3 +14,6 @@ func inject(bellui.Window, geo.Rectangle, *webview.WebView) map[string]bool { re
 
 // belluiHasKeys isn't known here.
 func belluiHasKeys(bellui.Window) bool { return true }
+
+// hits is known on iOS only.
+func hits() string { return "" }
