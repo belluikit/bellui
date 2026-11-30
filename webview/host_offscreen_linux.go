@@ -393,6 +393,9 @@ func (h *offscreenHost) MouseDown(ev *desktop.MouseEvent) {
 	if b == nil {
 		return
 	}
+	// No driver focuses a widget at a click, so the host asks, as Entry does;
+	// without it a clicked page never got a key.
+	h.focusSelf()
 	btn := cefMouseButton(ev.Button)
 	x, y := int(ev.Position.X), int(ev.Position.Y)
 	h.buttonMask |= cefButtonFlag(btn)
