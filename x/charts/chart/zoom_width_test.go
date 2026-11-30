@@ -79,7 +79,10 @@ func TestCategoryShapesWidenWithZoom(t *testing.T) {
 					}
 					col := &barCollector{}
 					reg.RegisterHitAreas(col, 0, cs, cs.Bounds())
-					return drawn, col.bars[0].Rect[2]
+					for _, b := range col.bars { // one at the edge is cut
+						hit = max(hit, b.Rect[2])
+					}
+					return drawn, hit
 				}
 
 				fullDrawn, fullHit := width()

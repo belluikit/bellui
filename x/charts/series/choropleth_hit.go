@@ -4,12 +4,15 @@ import (
 	"math"
 	"sort"
 
+	"github.com/belluikit/bellui/geo"
+
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/geojson"
 )
 
-// RegisterHitAreas registers one hit point per region that has data, at the
-// centre of the region's largest polygon. The point's value is the region's
+// RegisterHitAreas registers one hit point per region that has data and is in
+// view, at the centre of the region's largest polygon, or of the part of it in
+// view when the centre isn't. The point's value is the region's
 // index among them as X, its value as Y and its name as the label. The chart
 // used to place them from a built-in list of about 25 countries, so every
 // other region had no tooltip (#343). Until URL-backed GeoJSON has loaded
@@ -34,12 +37,16 @@ func (s *ChoroplethSeries) RegisterHitAreas(collector HitAreaCollector, seriesIn
 	centres := s.regionCentres(fc)
 	names := s.hitRegions(fc)
 	points := make([]HitPoint, 0, len(names))
-	for _, name := range names {
+	for i, name := range names {
 		c := centres[name]
+		pos, ok := c.inView(gc, plotRect)
+		if !ok {
+			continue
+		}
 		points = append(points, HitPoint{
-			DataIndex: len(points),
-			PixelPos:  gc.DataToPixel(c[0], c[1]),
-			Value:     HitValue{X: float64(len(points)), Y: s.RegionData[name], Label: name},
+			DataIndex: i,
+			PixelPos:  pos,
+			Value:     HitValue{X: float64(i), Y: s.RegionData[name], Label: name},
 		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeChoropleth, points)
@@ -62,18 +69,18 @@ func (s *ChoroplethSeries) hitRegions(fc *geojson.FeatureCollection) []string {
 // regionCentres maps each feature's name and ID to the centre (lon, lat) of
 // its largest polygon, caching the result for the collection: the country data
 // set has thousands of rings.
-func (s *ChoroplethSeries) regionCentres(fc *geojson.FeatureCollection) map[string][2]float64 {
+func (s *ChoroplethSeries) regionCentres(fc *geojson.FeatureCollection) map[string]regionCentre {
 	if s.centres != nil && s.centres.fc == fc {
 		return s.centres.byName
 	}
-	byName := make(map[string][2]float64, 2*len(fc.Features))
+	byName := make(map[string]regionCentre, 2*len(fc.Features))
 	for i := range fc.Features {
 		f := &fc.Features[i]
 		polygons, err := f.Geometry.Polygons()
 		if err != nil {
 			continue
 		}
-		c, ok := largestRingCentre(polygons)
+		c, ok := largestRing(polygons)
 		if !ok {
 			continue
 		}
@@ -93,14 +100,40 @@ func (s *ChoroplethSeries) regionCentres(fc *geojson.FeatureCollection) map[stri
 // regionCentres caches ChoroplethSeries.regionCentres for one collection.
 type regionCentres struct {
 	fc     *geojson.FeatureCollection
-	byName map[string][2]float64
+	byName map[string]regionCentre
 }
 
-// largestRingCentre is the area centroid of the ring with the largest area:
-// the mainland rather than an outlying island, so a country's tooltip sits
-// over the bulk of it.
-func largestRingCentre(rings [][][2]float64) ([2]float64, bool) {
-	var best [2]float64
+// regionCentre is a region's largest polygon and its centre (lon, lat).
+type regionCentre struct {
+	centre [2]float64
+	ring   [][2]float64
+}
+
+// inView is where the region's hit point is drawn: its centre, or the centre
+// of the part of it in the plot. A region with nothing in the plot has none.
+func (c regionCentre) inView(gc *coord.GeoCoord, plot coord.Rect) (geo.Position, bool) {
+	pos := gc.DataToPixel(c.centre[0], c.centre[1])
+	if inView(pos, hitSlack, plot) {
+		return pos, true
+	}
+	pts := make([]geo.Position, len(c.ring))
+	for i, p := range c.ring {
+		pts[i] = gc.DataToPixel(p[0], p[1])
+	}
+	part := clipPolygon(pts, plot)
+	ring := make([][2]float64, len(part))
+	for i, p := range part {
+		ring[i] = [2]float64{float64(p.X), float64(p.Y)}
+	}
+	left, ok := largestRing([][][2]float64{ring})
+	return geo.NewPos(float32(left.centre[0]), float32(left.centre[1])), ok
+}
+
+// largestRing is the ring with the largest area and its area centroid: the
+// mainland rather than an outlying island, so a country's tooltip sits over the
+// bulk of it.
+func largestRing(rings [][][2]float64) (regionCentre, bool) {
+	var best regionCentre
 	bestArea := 0.0
 	for _, ring := range rings {
 		var a, cx, cy float64
@@ -113,7 +146,7 @@ func largestRingCentre(rings [][][2]float64) ([2]float64, bool) {
 		}
 		if area := math.Abs(a / 2); area > bestArea {
 			bestArea = area
-			best = [2]float64{cx / (3 * a), cy / (3 * a)}
+			best = regionCentre{centre: [2]float64{cx / (3 * a), cy / (3 * a)}, ring: ring}
 		}
 	}
 	return best, bestArea > 0

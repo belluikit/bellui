@@ -88,6 +88,10 @@ type Coord struct {
 	coord.System
 	Slot *Slot     // nil for a series that is no bar
 	Base []float64 // per data index, the total the stack has under the series
+
+	// Size is the size an item's symbol is drawn in, by its data and the
+	// series' own size; nil for the series' own.
+	Size func(x, y float64, own float32) float32
 }
 
 // SlotOf is the slot cs carries, or the one a bar of width alone has.
@@ -96,6 +100,15 @@ func SlotOf(cs coord.System, width float32) Slot {
 		return *c.Slot
 	}
 	return Slot{Width: width}
+}
+
+// SizeOf is the size the symbol of the item at x, y of the series cs is for is
+// drawn in, own being the series' own.
+func SizeOf(cs coord.System, x, y float64, own float32) float32 {
+	if c, ok := cs.(Coord); ok && c.Size != nil {
+		return c.Size(x, y, own)
+	}
+	return own
 }
 
 // BaseOf is what the stack has under data index i of the series cs is for.

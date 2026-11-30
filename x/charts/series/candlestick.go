@@ -55,7 +55,7 @@ func (s *CandlestickSeries) RegisterHitAreas(collector HitAreaCollector, seriesI
 	categoryWidth := categoryWidthOf(coordSys, n)
 	bw := categoryWidth * barWidth
 
-	bars := make([]HitBar, n)
+	bars := make([]HitBar, 0, n)
 	for i, d := range s.Data {
 		highPos := coordSys.DataToPixel(float64(i), d.High)
 		lowPos := coordSys.DataToPixel(float64(i), d.Low)
@@ -65,11 +65,14 @@ func (s *CandlestickSeries) RegisterHitAreas(collector HitAreaCollector, seriesI
 		if top > bot {
 			top, bot = bot, top
 		}
-		bars[i] = HitBar{
+		bar := HitBar{
 			DataIndex: i,
 			Rect:      [4]float32{cx - bw/2, top, bw, bot - top},
 			PixelPos:  geo.NewPos(cx, (top+bot)/2),
 			Value:     HitValue{X: float64(i), Y: d.Close, Label: fmt.Sprintf("O:%.0f H:%.0f L:%.0f C:%.0f", d.Open, d.High, d.Low, d.Close)},
+		}
+		if barInView(&bar, plotRect) {
+			bars = append(bars, bar)
 		}
 	}
 	collector.AddHitBars(seriesIndex, s.SeriesName, TypeCandlestick, bars)

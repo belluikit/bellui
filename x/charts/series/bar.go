@@ -75,7 +75,7 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 	categoryWidth := categoryWidthOf(coordSys, n)
 	bw := categoryWidth * slot.Width
 
-	bars := make([]HitBar, n)
+	bars := make([]HitBar, 0, n)
 	for i, v := range s.Data {
 		base := barlayout.BaseOf(coordSys, i)
 		pos := coordSys.DataToPixel(float64(i), v+base)
@@ -86,13 +86,16 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 			by = baseY
 			bh = -bh
 		}
-		bars[i] = HitBar{
+		bar := HitBar{
 			DataIndex: i,
 			Rect:      [4]float32{pos.X + slot.Offset*categoryWidth - bw/2, by, bw, bh},
 			// The category's middle, not the bar's: the axis tooltip finds
 			// every series of a category by it, side by side or not.
 			PixelPos: pos,
 			Value:    HitValue{X: float64(i), Y: v, StackBase: base},
+		}
+		if barInView(&bar, plotRect) {
+			bars = append(bars, bar)
 		}
 	}
 	collector.AddHitBars(seriesIndex, s.SeriesName, TypeBar, bars)
