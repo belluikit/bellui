@@ -218,6 +218,9 @@ type HitAreaCollector interface {
 // HitRegistrar is implemented by series that can register their own hit-test areas.
 // This eliminates type switches in the renderer for hit-test registration.
 type HitRegistrar interface {
+	// RegisterHitAreas registers what the series draws in plotRect. What is out
+	// of view, zoomed or panned, has no hit area. A plotRect without size
+	// registers everything.
 	RegisterHitAreas(collector HitAreaCollector, seriesIndex int, coordSys coord.System, plotRect coord.Rect)
 }
 

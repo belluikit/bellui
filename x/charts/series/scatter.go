@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 )
 
 // ScatterSeries configures a scatter chart series.
@@ -49,15 +50,24 @@ func (s *ScatterSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex
 	if n == 0 {
 		return
 	}
-	points := make([]HitPoint, n)
+	size := ResolveFloat32(s.SymbolSize, DefaultScatterSize)
+	points := make([]HitPoint, 0, n)
 	for i := 0; i < n; i++ {
 		x, y := s.Point(i)
 		pos := coordSys.DataToPixel(x, y)
-		points[i] = HitPoint{
+		// clipX cuts a square, and draws any other symbol by its middle.
+		reach := float32(hitSlack)
+		if s.Symbol == SymbolRect {
+			reach = barlayout.SizeOf(coordSys, x, y, size) / 2
+		}
+		if !inViewX(pos.X, reach, plotRect) {
+			continue
+		}
+		points = append(points, HitPoint{
 			DataIndex: i,
 			PixelPos:  pos,
 			Value:     HitValue{X: x, Y: y},
-		}
+		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeScatter, points)
 }

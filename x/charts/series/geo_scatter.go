@@ -53,16 +53,27 @@ func (s *GeoScatterSeries) RegisterHitAreas(collector HitAreaCollector, seriesIn
 		return
 	}
 	gc := s.geoCoord(coordSys, plotRect)
-	points := make([]HitPoint, n)
-	for i := range points {
+	points := make([]HitPoint, 0, n)
+	for i := range n {
 		lon, lat := s.Point(i)
-		points[i] = HitPoint{
-			DataIndex: i,
-			PixelPos:  gc.DataToPixel(lon, lat),
-			Value:     HitValue{X: lon, Y: lat, Label: "Point " + strconv.Itoa(i)},
+		pos := gc.DataToPixel(lon, lat)
+		if !inView(pos, s.symbolSize()/2, plotRect) {
+			continue
 		}
+		points = append(points, HitPoint{
+			DataIndex: i,
+			PixelPos:  pos,
+			Value:     HitValue{X: lon, Y: lat, Label: "Point " + strconv.Itoa(i)},
+		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeGeoScatter, points)
+}
+
+func (s *GeoScatterSeries) symbolSize() float32 {
+	if s.SymbolSize <= 0 {
+		return 6
+	}
+	return s.SymbolSize
 }
 
 // geoCoord is the projection the points are placed by: shared, which a map
@@ -90,10 +101,7 @@ func (r *geoScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	gc := gs.geoCoord(ctx.Coord, ctx.Viewport)
 
-	size := gs.SymbolSize
-	if size <= 0 {
-		size = 6
-	}
+	size := gs.symbolSize()
 	half := size / 2
 
 	c := ResolveColor(gs.Color, ctx.Color)

@@ -1021,6 +1021,7 @@ func (r *chartRenderer) renderCartesian(
 		// base is copied, as the totals move on below.
 		placed := barlayout.Coord{System: coordSys}
 		ctx := r.seriesRenderContext(s, coordSys, plotRect, c, idx, animActive, animProgress)
+		placed.Size = ctx.Items.Size
 		if slot, ok := slots[s]; ok {
 			placed.Slot = &slot
 			ctx.Coord = placed // the others, an app's own among them, get the plain one

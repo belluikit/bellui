@@ -62,15 +62,26 @@ func (s *LineSeries) StackData() []float64 { return s.Data }
 
 // RegisterHitAreas registers point-based hit areas for the line series.
 func (s *LineSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int, coordSys coord.System, plotRect coord.Rect) {
+	size := ResolveFloat32(s.SymbolSize, DefaultLineSymbolSize)
+	reach := func(i int, v float64) float32 {
+		if s.Symbol == SymbolNone {
+			return hitSlack
+		}
+		return barlayout.SizeOf(coordSys, float64(i), v, size) / 2
+	}
 	points := make([]HitPoint, 0, len(s.Data))
 	for i, v := range s.Data {
 		if math.IsNaN(v) {
 			continue
 		}
 		base := barlayout.BaseOf(coordSys, i)
+		pos := coordSys.DataToPixel(float64(i), v+base)
+		if !inView(pos, reach(i, v), plotRect) {
+			continue
+		}
 		points = append(points, HitPoint{
 			DataIndex: i,
-			PixelPos:  coordSys.DataToPixel(float64(i), v+base),
+			PixelPos:  pos,
 			Value:     HitValue{X: float64(i), Y: v, StackBase: base},
 		})
 	}
