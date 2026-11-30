@@ -49,6 +49,8 @@ func TestChart_FirstTextLabelStays(t *testing.T) {
 	t.Cleanup(func() { isMobile = old })
 	test.NewTempApp(t)
 	c := New(Option{
+		KeepDrawingTool: true,
+
 		Tooltip:  &component.TooltipConfig{Trigger: component.TooltipTriggerAxis, Crosshair: component.CrosshairBoth},
 		DataZoom: &interact.ZoomConfig{Enabled: true, MinSpan: 0.1, MaxSpan: 1.0, ZoomSensitivity: 0.1},
 		Grid:     &Grid{Left: 50, Right: 20, Top: 50, Bottom: 40},

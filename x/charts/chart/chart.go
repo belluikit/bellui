@@ -66,6 +66,7 @@ type Chart struct {
 	drawingTool    interact.DrawingToolMode
 	selectedID     interact.DrawingID
 	drawingGesture interact.DrawingGestureState
+	queuedEvents   []any // emitted by flushEvents once mu is released; protected by mu
 
 	// Cached data ranges — invalidated by SetOption, legend toggles, drilldown.
 	rangeCache *cachedRanges
@@ -782,6 +783,7 @@ var isMobile = func() bool { return bellui.CurrentDevice().IsMobile() }
 
 // Tapped handles tap/click events on the chart for zoom buttons, legend toggles, and data points.
 func (c *Chart) Tapped(e *event.PointEvent) {
+	defer c.flushEvents()
 	if isMobile() {
 		// The mobile driver opens the on-screen keyboard for whatever has the
 		// focus, so a tap focuses the chart only when it leaves the Text tool
@@ -1278,6 +1280,7 @@ type dragEndResult struct {
 // DragEnd completes a drag operation, finalizing brush selection if active.
 func (c *Chart) DragEnd() {
 	result := c.resolveDragEnd()
+	c.flushEvents()
 	if !result.active {
 		return
 	}
@@ -1434,6 +1437,7 @@ func (c *Chart) TypedKey(e *event.KeyEvent) {
 			c.finalizeTextLabel()
 			c.mu.Unlock()
 			c.Refresh()
+			c.flushEvents()
 			return
 		}
 		c.mu.Unlock()

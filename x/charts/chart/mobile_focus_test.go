@@ -57,6 +57,7 @@ func TestChart_MobileFocusOnlyForText(t *testing.T) {
 		t.Errorf("%d drawings after typing a label, want 1", n)
 	}
 
+	c.SetDrawingTool(interact.DrawingToolTextLabel) // the first label put it back to Select
 	tapAt(c, 300, 300)
 	if !focused() {
 		t.Fatal("a second label's first tap left the chart without the focus")
