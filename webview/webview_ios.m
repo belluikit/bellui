@@ -294,6 +294,7 @@ void belluiWebViewNavigateDecided(uintptr_t decision, bool allow) {
 @property(assign) WKWebView *webView;
 @property(assign) BelluiWebViewDelegate *navDelegate;
 @property(assign) uint64_t token;
+@property(assign) BOOL inputOff;
 @end
 
 @implementation BelluiWebViewClip
@@ -334,7 +335,14 @@ static void belluiRefreshShadows(BelluiWebViewHandle *h) {
         [h setShadowCanGoForward:NO];
         return;
     }
-    [h setShadowFocus:belluiFindFirstResponder(web) != nil];
+    UIView *responder = belluiFindFirstResponder(web);
+    if (responder && [clip inputOff]) {
+        // A page's script can focus a field itself, and UIKit lets a view that
+        // takes no touches have the keyboard.
+        [responder resignFirstResponder];
+        responder = belluiFindFirstResponder(web);
+    }
+    [h setShadowFocus:responder != nil];
     [h setShadowCanGoBack:[web canGoBack]];
     [h setShadowCanGoForward:[web canGoForward]];
 }
@@ -631,6 +639,28 @@ bool belluiWebViewResignFocus(void *handle) {
         belluiRefreshShadows(h);
     });
     return true;
+}
+
+void belluiWebViewSetInput(void *handle, bool on) {
+    if (!handle) {
+        return;
+    }
+    BelluiWebViewHandle *h = (BelluiWebViewHandle *)handle;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        BelluiWebViewClip *clip = [h clip];
+        WKWebView *web = [clip webView];
+        if (!web) {
+            return;
+        }
+        // Off, the web view is skipped by hit testing and the touch stops at
+        // the clip, which handles none. VoiceOver activates a page's elements
+        // past hit testing, so the page leaves its tree as well.
+        // The refresh below takes the keyboard back.
+        [clip setInputOff:!on];
+        [web setUserInteractionEnabled:on];
+        [clip setAccessibilityElementsHidden:!on];
+        belluiRefreshShadows(h);
+    });
 }
 
 void belluiWebViewDestroy(void *handle) {

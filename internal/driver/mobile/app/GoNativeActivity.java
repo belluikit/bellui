@@ -4119,6 +4119,9 @@ public class GoNativeActivity extends NativeActivity {
         // root view sees every gesture before any child can claim it.
         @Override
         public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+            if (host != null && host.inputOff) {
+                return true; // swallowed: neither the page nor bellui gets it
+            }
             if (host != null) {
                 if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN) {
                     // Promote as early as possible: window focus needs to
@@ -4166,6 +4169,34 @@ public class GoNativeActivity extends NativeActivity {
                 }
             }
             return super.dispatchTouchEvent(ev);
+        }
+
+        // A mouse's hover and wheel, and TalkBack's explore by touch.
+        @Override
+        public boolean dispatchGenericMotionEvent(android.view.MotionEvent ev) {
+            return (host != null && host.inputOff) || super.dispatchGenericMotionEvent(ev);
+        }
+
+        @Override
+        protected boolean dispatchHoverEvent(android.view.MotionEvent ev) {
+            return (host != null && host.inputOff) || super.dispatchHoverEvent(ev);
+        }
+
+        @Override
+        public boolean dispatchKeyEvent(android.view.KeyEvent ev) {
+            // The panel takes no window focus while the input is off, so a key
+            // gets here only in the moment before the demotion lands. Back is
+            // let through, as it is the app's.
+            if (host != null && host.inputOff
+                    && ev.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) {
+                return true;
+            }
+            return super.dispatchKeyEvent(ev);
+        }
+
+        @Override
+        public boolean dispatchDragEvent(android.view.DragEvent ev) {
+            return (host == null || !host.inputOff) && super.dispatchDragEvent(ev);
         }
 
         @Override
@@ -4254,6 +4285,9 @@ public class GoNativeActivity extends NativeActivity {
         volatile boolean canGoBack;
         volatile boolean canGoForward;
         volatile boolean hasFocus;
+
+        // Keeps the user's input from the page (webviewSetInput). UI thread.
+        boolean inputOff;
 
         BelluiWebViewHost(long token) {
             this.token = token;
@@ -4440,6 +4474,10 @@ public class GoNativeActivity extends NativeActivity {
     // an equivalent gesture is synthesized at the same spot — inside a
     // focused window this time. UI thread only.
     static void webviewReplayTapForIME(BelluiWebViewHost host) {
+        if (host != null && host.inputOff) {
+            webviewTrace("replayTap skipped: input is off");
+            return;
+        }
         if (host == null || host.clip == null || host.web == null
                 || host.clip.getParent() == null) {
             webviewTrace("replayTap skipped: panel gone");
@@ -4541,6 +4579,10 @@ public class GoNativeActivity extends NativeActivity {
         GoNativeActivity activity = goNativeActivity;
         if (activity == null || host == null || host.lp == null || host.clip == null
                 || host.clip.getParent() == null) {
+            return;
+        }
+        if (focusable && host.inputOff) {
+            webviewTrace("panelFocusable refused: input is off");
             return;
         }
         boolean isFocusable =
@@ -4687,6 +4729,48 @@ public class GoNativeActivity extends NativeActivity {
                 if (host != null && host.clip != null) {
                     host.clip.setVisibility(visible ? View.VISIBLE : View.GONE);
                 }
+            }
+        });
+    }
+
+    // webviewSetInput lets the user's input reach the page, or keeps it from it
+    // while the page goes on running. The panel swallows touches, hover and
+    // the wheel (BelluiWebViewPanel), and takes no window focus, which is
+    // where keys and the IME go. TalkBack clicks a page's elements past the
+    // touch path, so the page leaves its tree as well.
+    static void webviewSetInput(final int id, final boolean on) {
+        final GoNativeActivity activity = goNativeActivity;
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                BelluiWebViewHost host = webviewHost(id);
+                if (host == null || host.clip == null || host.web == null
+                        || host.inputOff == !on) {
+                    return;
+                }
+                webviewTrace("setInput on=" + on);
+                // Without this the panel gives the web view its view focus back
+                // after clearFocus, and the page reads as holding the keyboard.
+                host.clip.setDescendantFocusability(on
+                        ? android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
+                        : android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+                if (!on) {
+                    // End a gesture under way, so the page isn't left pressed.
+                    long now = android.os.SystemClock.uptimeMillis();
+                    android.view.MotionEvent cancel = android.view.MotionEvent.obtain(
+                            now, now, android.view.MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                    host.web.dispatchTouchEvent(cancel);
+                    cancel.recycle();
+                    host.web.clearFocus();
+                    webviewPanelFocusable(host, false);
+                }
+                host.inputOff = !on;
+                host.clip.setImportantForAccessibility(on
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             }
         });
     }

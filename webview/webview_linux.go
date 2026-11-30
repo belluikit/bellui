@@ -182,6 +182,14 @@ func (w *WebView) SetVisible(visible bool) {
 	}
 }
 
+// setInputRaw ends the input under way when it is turned off. The host reads
+// inputOff itself for what comes after.
+func (w *WebView) setInputRaw(on bool) {
+	if h := w.eng.host; h != nil && !on {
+		h.releaseInput()
+	}
+}
+
 // TakeFocus focuses the composited host in bellui's own canvas — on this
 // backend bellui owns the keyboard, so "native focus" is canvas focus on the
 // widget that forwards keys to the page. Unhosted views just tell Blink.
@@ -189,7 +197,7 @@ func (w *WebView) TakeFocus() bool {
 	if h := w.eng.host; h != nil {
 		return h.focusSelf()
 	}
-	if b := w.eng.browser; b != nil {
+	if b := w.eng.browser; b != nil && !w.inputOff {
 		b.SetFocus(true)
 		w.eng.rawFocus = true
 		return true

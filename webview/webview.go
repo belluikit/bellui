@@ -212,6 +212,9 @@ type WebView struct {
 	eval   evalState
 	load   LoadState
 
+	// inputOff keeps the user's input from the page; see setInput.
+	inputOff bool
+
 	// evalHook replaces the platform eval call in tests, so the whole bridge
 	// is exercisable on a target with no web engine.
 	evalHook func(js string, callID uint64, wantResult bool)
@@ -244,10 +247,30 @@ func (w *WebView) Attach(win bellui.Window) error {
 	if err := w.attachRaw(win); err != nil {
 		return err
 	}
+	if w.inputOff {
+		w.setInputRaw(false)
+	}
 	if w.url != "" {
 		w.loadURLRaw(w.url)
 	}
 	return nil
+}
+
+// setInput lets the user's input reach the page, or keeps it from the page
+// while it goes on loading, rendering and running script. It is the half of
+// [Host.Disable] each backend carries out, and it holds across a Destroy and
+// a new Attach.
+func (w *WebView) setInput(on bool) {
+	if w.inputOff == !on {
+		return
+	}
+	if !on {
+		w.ResignFocus() // TakeFocus refuses from here on
+	}
+	w.inputOff = !on
+	if w.attachedRaw() {
+		w.setInputRaw(on)
+	}
 }
 
 // Destroy removes the native view from the window and releases it.

@@ -255,6 +255,62 @@ func TestWasm_FocusBridge(t *testing.T) {
 
 // TestWasm_CanGoBackIsHonestlyFalse records the documented platform limit: an
 // iframe shares the top-level session history, so this cannot be answered.
+// TestWasm_DisabledInputStopsAtTheClip pins #1279 on the web: an inert frame is
+// not hit, and the clip that is hit in its place keeps the event from the
+// document, where the driver listens. Script in the page goes on.
+func TestWasm_DisabledInputStopsAtTheClip(t *testing.T) {
+	w := newDOMView(t, false)
+	w.SetGeometry(geo.NewRectangle(0, 0, 200, 100), geo.NewRectangle(0, 0, 200, 100), 1)
+	w.SetVisible(true)
+	loadAndWait(t, w, `<input id=i autofocus style="width:150px;height:80px">`)
+
+	doc := js.Global().Get("document")
+	hit := func() js.Value {
+		r := w.clip.Call("getBoundingClientRect")
+		return doc.Call("elementFromPoint", r.Get("left").Float()+20, r.Get("top").Float()+20)
+	}
+	reached := 0
+	onDoc := js.FuncOf(func(js.Value, []js.Value) any { reached++; return nil })
+	defer onDoc.Release()
+	doc.Call("addEventListener", "mousedown", onDoc)
+	defer doc.Call("removeEventListener", "mousedown", onDoc)
+	wheeled := 0
+	onWheel := js.FuncOf(func(js.Value, []js.Value) any { wheeled++; return nil })
+	defer onWheel.Release()
+	doc.Call("addEventListener", "wheel", onWheel)
+	defer doc.Call("removeEventListener", "wheel", onWheel)
+	press := func(el js.Value) {
+		opts := map[string]any{"bubbles": true, "cancelable": true}
+		el.Call("dispatchEvent", js.Global().Get("MouseEvent").New("mousedown", opts))
+		el.Call("dispatchEvent", js.Global().Get("WheelEvent").New("wheel", opts))
+	}
+
+	require.True(t, hit().Equal(w.frame), "an enabled frame is hit")
+	require.True(t, w.TakeFocus())
+
+	w.setInput(false)
+	assert.False(t, w.HasFocus(), "a disabled page lets the keyboard go")
+	assert.False(t, w.TakeFocus())
+	w.frame.Call("focus")
+	assert.False(t, w.HasFocus(), "an inert frame takes no focus")
+	require.True(t, hit().Equal(w.clip), "the clip is hit in the inert frame's place")
+	press(hit())
+	assert.Zero(t, reached, "a press stops at the clip")
+	assert.Zero(t, wheeled, "a wheel stops at the clip")
+	v, err := w.evalIn("6*7")
+	require.NoError(t, err)
+	assert.Equal(t, 42, v.Int(), "Eval goes on")
+
+	w.setInput(true)
+	assert.True(t, hit().Equal(w.frame))
+	assert.True(t, w.TakeFocus())
+
+	// The control: the same press, on an element that swallows nothing.
+	press(doc.Get("body"))
+	assert.Equal(t, 1, reached)
+	assert.Equal(t, 1, wheeled)
+}
+
 func TestWasm_CanGoBackIsHonestlyFalse(t *testing.T) {
 	w := newDOMView(t, false)
 	loadAndWait(t, w, "<html><body></body></html>")

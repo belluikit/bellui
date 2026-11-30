@@ -1,0 +1,6 @@
+details {
+  name = "webdisableprobe"
+  id = "com.trendvidia.webdisableprobe"
+  version = "1.0.0"
+  build = 1
+}

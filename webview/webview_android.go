@@ -21,6 +21,7 @@ void belluiWebViewEval(uintptr_t jniEnv, int id, const char *js, uint64_t callID
 bool belluiWebViewNav(uintptr_t jniEnv, int id, int op);
 bool belluiWebViewHasFocus(uintptr_t jniEnv, int id);
 bool belluiWebViewSetFocus(uintptr_t jniEnv, int id, bool take);
+void belluiWebViewSetInput(uintptr_t jniEnv, int id, bool on);
 */
 import "C"
 
@@ -306,6 +307,13 @@ func (w *WebView) SetVisible(visible bool) {
 	})
 }
 
+// setInputRaw lets the user's input reach the page, or keeps it from it.
+func (w *WebView) setInputRaw(on bool) {
+	withJNI(func(env uintptr) {
+		C.belluiWebViewSetInput(C.uintptr_t(env), C.int(w.id), C.bool(on))
+	})
+}
+
 // TakeFocus gives the web engine keyboard focus, as a tap inside it would.
 //
 // While the web view holds it, keystrokes and input-method composition go to
@@ -325,7 +333,7 @@ func (w *WebView) ResignFocus() bool {
 }
 
 func (w *WebView) setFocus(take bool) bool {
-	if w.id == 0 {
+	if w.id == 0 || (take && w.inputOff) {
 		return false
 	}
 	var ok bool

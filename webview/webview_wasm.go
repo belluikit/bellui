@@ -67,6 +67,7 @@ type webView struct {
 
 	onLoad    js.Func
 	onMessage js.Func
+	onInput   js.Func // swallows the events an inert frame leaves to the clip
 
 	// shim is the page-side bridge script, empty when the bridge is disabled.
 	// It is captured at attach because that is when the bridge is installed.
@@ -124,6 +125,24 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 	})
 	w.frame.Call("addEventListener", "load", w.onLoad)
 
+	// With the frame inert (setInputRaw) its events go to the clip under it,
+	// and from there to the document, where the driver listens. The page's own
+	// events never reach this document, so these are only ever an inert
+	// frame's.
+	w.onInput = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) == 0 {
+			return nil
+		}
+		args[0].Call("stopPropagation")
+		if args[0].Get("cancelable").Truthy() {
+			args[0].Call("preventDefault") // no scrolling of the page around it
+		}
+		return nil
+	})
+	for _, name := range clipEvents {
+		w.clip.Call("addEventListener", name, w.onInput, map[string]any{"passive": false})
+	}
+
 	if w.shim != "" {
 		w.onMessage = js.FuncOf(func(_ js.Value, args []js.Value) any {
 			if len(args) > 0 {
@@ -144,6 +163,10 @@ func (w *WebView) destroyRaw() {
 	}
 	w.frame.Call("removeEventListener", "load", w.onLoad)
 	w.onLoad.Release()
+	for _, name := range clipEvents {
+		w.clip.Call("removeEventListener", name, w.onInput)
+	}
+	w.onInput.Release()
 	if w.onMessage.Truthy() {
 		js.Global().Call("removeEventListener", "message", w.onMessage)
 		w.onMessage.Release()
@@ -430,6 +453,27 @@ func (w *WebView) SetVisible(visible bool) {
 	w.clip.Get("style").Call("setProperty", "display", display)
 }
 
+// clipEvents are the input events the clip swallows; see attachRaw.
+var clipEvents = []string{
+	"mousedown", "mouseup", "mousemove", "click", "dblclick", "auxclick", "contextmenu", "wheel",
+	"pointerdown", "pointerup", "pointermove", "pointercancel",
+	"touchstart", "touchmove", "touchend", "touchcancel",
+	"dragenter", "dragover", "drop",
+}
+
+// setInputRaw lets the user's input reach the page, or keeps it from it. inert
+// keeps clicks, focus and a screen reader out of the frame, and
+// pointer-events the pointer in a browser without inert.
+func (w *WebView) setInputRaw(on bool) {
+	if on {
+		w.frame.Call("removeAttribute", "inert")
+		w.frame.Get("style").Call("removeProperty", "pointer-events")
+		return
+	}
+	w.frame.Call("setAttribute", "inert", "")
+	setStyle(w.frame, map[string]string{"pointer-events": "none"})
+}
+
 // TakeFocus gives the page keyboard focus, as a click inside it would.
 //
 // While the frame holds the focus, keystrokes and input-method composition go
@@ -437,7 +481,7 @@ func (w *WebView) SetVisible(visible bool) {
 // step with bellui's own focus by [widget.NativeViewHost], which drives these
 // three methods; call them directly only on an unhosted view.
 func (w *WebView) TakeFocus() bool {
-	if !w.frame.Truthy() {
+	if !w.frame.Truthy() || w.inputOff {
 		return false
 	}
 	w.frame.Call("focus")

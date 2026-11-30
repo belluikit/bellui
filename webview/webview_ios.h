@@ -85,6 +85,11 @@ bool belluiWebViewResignFocus(void *handle);
 // web engine rather than to bellui.
 bool belluiWebViewHasFocus(void *handle);
 
+// belluiWebViewSetInput lets the user's input reach the page, or keeps it from
+// it. Kept out, it stops at the clip view, which is no descendant of the
+// GLKView, so bellui does not get it either.
+void belluiWebViewSetInput(void *handle, bool on);
+
 // belluiWebViewDestroy removes the views from the window and releases them.
 // Passing NULL, or the same handle twice, is safe.
 void belluiWebViewDestroy(void *handle);
