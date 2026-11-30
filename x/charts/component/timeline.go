@@ -11,7 +11,8 @@ import (
 type TimelineConfig struct {
 	// Interval between auto-advance steps (default 2s).
 	Interval time.Duration
-	// AutoPlay starts playback automatically (default false).
+	// AutoPlay starts playback when the timeline's TimelineControls are first
+	// shown (default false). A timeline without controls starts with Play.
 	AutoPlay bool
 	// Loop restarts from the beginning after reaching the end (default false).
 	Loop bool
@@ -26,6 +27,28 @@ type TimelineState struct {
 	ticker  *time.Ticker
 	stopCh  chan struct{}
 	onStep  func(index int) // callback to apply step
+
+	autoPlayed  bool           // AutoPlay has started playback, once
+	watchers    map[int]func() // called when Current or Playing has changed
+	nextWatcher int
+}
+
+// watch has f called when Current or Playing has changed, until the returned
+// function is called.
+func (ts *TimelineState) watch(f func()) (stop func()) {
+	if ts.watchers == nil {
+		ts.watchers = make(map[int]func())
+	}
+	id := ts.nextWatcher
+	ts.nextWatcher++
+	ts.watchers[id] = f
+	return func() { delete(ts.watchers, id) }
+}
+
+func (ts *TimelineState) changed() {
+	for _, f := range ts.watchers {
+		f()
+	}
 }
 
 // NewTimelineState creates a timeline state with the given step count and callback.
@@ -50,6 +73,7 @@ func (ts *TimelineState) Play() {
 	ticker := time.NewTicker(ts.Config.Interval)
 	stop := make(chan struct{})
 	ts.ticker, ts.stopCh = ticker, stop
+	ts.changed()
 	go func() {
 		for {
 			select {
@@ -75,7 +99,10 @@ func (ts *TimelineState) Play() {
 
 // Stop halts auto-advance.
 func (ts *TimelineState) Stop() {
-	ts.Playing = false
+	if ts.Playing {
+		ts.Playing = false
+		defer ts.changed()
+	}
 	if ts.ticker != nil {
 		ts.ticker.Stop()
 		ts.ticker = nil
@@ -90,6 +117,9 @@ func (ts *TimelineState) Stop() {
 
 // Next advances to the next step.
 func (ts *TimelineState) Next() {
+	if ts.Total <= 0 {
+		return
+	}
 	ts.Current++
 	if ts.Current >= ts.Total {
 		if ts.Config.Loop {
@@ -99,24 +129,33 @@ func (ts *TimelineState) Next() {
 			return
 		}
 	}
-	if ts.onStep != nil {
-		ts.onStep(ts.Current)
-	}
+	ts.stepped()
 }
 
 // Prev goes back one step.
 func (ts *TimelineState) Prev() {
+	if ts.Total <= 0 {
+		return
+	}
 	ts.Current--
 	if ts.Current < 0 {
 		ts.Current = 0
 	}
+	ts.stepped()
+}
+
+func (ts *TimelineState) stepped() {
 	if ts.onStep != nil {
 		ts.onStep(ts.Current)
 	}
+	ts.changed()
 }
 
 // GoTo jumps to a specific step.
 func (ts *TimelineState) GoTo(index int) {
+	if ts.Total <= 0 {
+		return
+	}
 	if index < 0 {
 		index = 0
 	}
@@ -124,7 +163,5 @@ func (ts *TimelineState) GoTo(index int) {
 		index = ts.Total - 1
 	}
 	ts.Current = index
-	if ts.onStep != nil {
-		ts.onStep(ts.Current)
-	}
+	ts.stepped()
 }

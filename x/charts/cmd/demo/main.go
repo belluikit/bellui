@@ -1,6 +1,6 @@
 // Command demo showcases the x/charts capabilities: its chart types organized in
-// 9 tabbed categories (Basic, Financial, Hierarchical, Specialized, Advanced,
-// Drilldown, 3D, Trading, Geo) with interactions, overlays, builder API, dataset,
+// 10 tabbed categories (Basic, Financial, Hierarchical, Specialized, Advanced,
+// Timeline, Drilldown, 3D, Trading, Geo) with interactions, overlays, builder API, dataset,
 // animation, and real-time trading chart features.
 package main
 
@@ -930,6 +930,26 @@ func main() {
 		drawChart,
 	)
 
+	// Timeline: one chart option per year, stepped by the controls. AutoPlay
+	// starts when the tab is first shown.
+	years := []string{"2021", "2022", "2023", "2024", "2025", "2026"}
+	yearOption := func(i int) chart.Option {
+		return chart.Option{
+			Title: &chart.Title{Text: "Units by Product", SubText: years[i]},
+			XAxis: []axis.Config{{Type: axis.TypeCategory, Data: []string{"A", "B", "C", "D"}}},
+			YAxis: []axis.Config{{Type: axis.TypeValue, Min: bellui.Ptr(0.0), Max: bellui.Ptr(100.0)}},
+			Series: []series.Series{&series.BarSeries{
+				SeriesName: "Units", Data: []float64{20 + 12*float64(i), 80 - 9*float64(i), 40 + 4*float64(i), 30 + 10*math.Sin(float64(i))},
+				CornerRadius: 4,
+			}},
+			Animation: true,
+		}
+	}
+	yearChart := chart.New(yearOption(0))
+	timeline := component.NewTimelineState(len(years), component.TimelineConfig{AutoPlay: true, Loop: true},
+		func(i int) { yearChart.SetOption(yearOption(i)) })
+	timelineChart := container.NewBorder(nil, component.NewTimelineControls(timeline, years...), nil, nil, yearChart)
+
 	// Tabbed layout — grouped by category, 2x2 grids per tab
 	tabs := container.NewAppTabs(
 		container.NewTabItem("Basic",
@@ -942,6 +962,7 @@ func main() {
 			container.NewGridWithColumns(2, radarChart, gaugeChart, funnelChart, graphChart)),
 		container.NewTabItem("Advanced",
 			container.NewGridWithColumns(2, pictorialChart, effectChart, customChart, builderChart)),
+		container.NewTabItem("Timeline", timelineChart),
 		container.NewTabItem("Drilldown",
 			container.NewGridWithColumns(1, barChart)),
 		container.NewTabItem("3D",

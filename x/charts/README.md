@@ -203,6 +203,7 @@ Maps data-space `(x, y)` to pixel-space `bellui.Position` and back.
 
 | Component | File | Description |
 |-----------|------|-------------|
+| Timeline | `timeline.go`, `timeline_controls.go` | Playback through a sequence of chart states, and its controls |
 | Title | `title.go` | Chart title + subtitle with theme-aware styling |
 | Legend | `legend.go` | Color swatches + labels, click-to-toggle, dimmed hidden series |
 | Tooltip | `tooltip.go` | Hover tooltip with series markers, crosshair lines, edge clamping |
@@ -386,6 +387,23 @@ type Annotation struct {
     Arrow      bool            // draw arrow from label to data point
 }
 ```
+
+### Timeline
+
+A timeline steps a chart through a sequence of states: one `Option` per year,
+say. `component.TimelineState` holds the current step and plays through them, and
+`component.NewTimelineControls` is a widget to step, play and pause it
+(Experimental, #343). Place it anywhere, usually under the chart.
+
+```go
+years := []string{"2021", "2022", "2023"}
+c := chart.New(optionFor(0))
+ts := component.NewTimelineState(len(years), component.TimelineConfig{AutoPlay: true, Loop: true},
+    func(i int) { c.SetOption(optionFor(i)) })
+content := container.NewBorder(nil, component.NewTimelineControls(ts, years...), nil, nil, c)
+```
+
+`AutoPlay` starts playback when the controls are first shown.
 
 ### Drilldown Config
 
