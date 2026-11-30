@@ -32,18 +32,10 @@ func (s *ChoroplethSeries) RegisterHitAreas(collector HitAreaCollector, seriesIn
 	}
 
 	centres := s.regionCentres(fc)
-	names := make([]string, 0, len(s.RegionData))
-	for name := range s.RegionData {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-
+	names := s.hitRegions(fc)
 	points := make([]HitPoint, 0, len(names))
 	for _, name := range names {
-		c, ok := centres[name]
-		if !ok {
-			continue // no region of that name or ID in the GeoJSON
-		}
+		c := centres[name]
 		val := s.RegionData[name]
 		points = append(points, HitPoint{
 			DataIndex: len(points),
@@ -52,6 +44,20 @@ func (s *ChoroplethSeries) RegisterHitAreas(collector HitAreaCollector, seriesIn
 		})
 	}
 	collector.AddHitPoints(seriesIndex, s.SeriesName, TypeChoropleth, points)
+}
+
+// hitRegions is the regions with data that the GeoJSON has, by name or ID, in
+// the order of their hit points' DataIndex.
+func (s *ChoroplethSeries) hitRegions(fc *geojson.FeatureCollection) []string {
+	centres := s.regionCentres(fc)
+	names := make([]string, 0, len(s.RegionData))
+	for name := range s.RegionData {
+		if _, ok := centres[name]; ok {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // regionCentres maps each feature's name and ID to the centre (lon, lat) of

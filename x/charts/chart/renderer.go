@@ -304,7 +304,7 @@ func (r *chartRenderer) refreshInteractive() {
 	if !capturing { // as in fullRebuild
 		tooltipObjs := component.RenderTooltip(
 			&tooltipState, r.cachedTooltipCfg, resolver,
-			r.cachedSeriesColors, r.cachedSize,
+			r.hitColors(tooltipState.Hits, r.cachedSeriesColors), r.cachedSize,
 			pointerPlotArea(r.cachedPlotArea, r.cachedYAxisSeries, &tooltipState),
 		)
 		objects = append(objects, tooltipObjs...)
@@ -513,7 +513,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	}
 	objects = append(objects, renderBrushOverlay(&brushState)...)
 	if !capturing { // a saved image leaves the tooltip and axis pointer out
-		tooltipObjs := component.RenderTooltip(&tooltipState, opt.Tooltip, resolver, seriesColors, size,
+		tooltipObjs := component.RenderTooltip(&tooltipState, opt.Tooltip, resolver, r.hitColors(tooltipState.Hits, seriesColors), size,
 			pointerPlotArea(plotArea, ySeries, &tooltipState))
 		objects = append(objects, tooltipObjs...)
 	}

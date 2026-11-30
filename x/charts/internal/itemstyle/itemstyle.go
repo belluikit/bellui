@@ -49,3 +49,9 @@ func (it *Items) Decal(i int) decal.Pattern {
 	}
 	return it.DecalAt(i)
 }
+
+// DrawnColor is the colour that item i of a series, which a tooltip shows at x, y,
+// is drawn in: its own, the series', or the one items maps it to. A line's is the
+// line's, whose symbols may be mapped, or not drawn at all. It is palette, the
+// series' colour in the palette, when nothing else says. Set by package series.
+var DrawnColor func(series any, i int, x, y float64, palette color.Color, items *Items) color.Color

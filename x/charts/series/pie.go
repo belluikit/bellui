@@ -149,10 +149,7 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 
 		// Determine color
-		sliceColor := d.Color
-		if sliceColor == nil {
-			sliceColor = r.paletteColor(ctx, i)
-		}
+		sliceColor := ps.sliceColor(i)
 
 		actualStart := startAngle + padAngle/2
 		actualEnd := startAngle + sweepAngle - padAngle/2
@@ -206,6 +203,7 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	return append(objects, labels...)
 }
 
-func (r *pieRenderer) paletteColor(ctx RenderContext, sliceIndex int) color.Color {
-	return DefaultPalette[sliceIndex%len(DefaultPalette)]
+// sliceColor is the colour slice i is drawn in.
+func (s *PieSeries) sliceColor(i int) color.Color {
+	return ResolveColor(s.Data[i].Color, DefaultPalette[i%len(DefaultPalette)])
 }

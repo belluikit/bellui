@@ -98,6 +98,14 @@ func (s *CandlestickSeries) DataRange() (xMin, xMax, yMin, yMax float64) {
 	return
 }
 
+// candleColor is the colour d is drawn in.
+func (s *CandlestickSeries) candleColor(d CandlestickData) color.Color {
+	if d.Close >= d.Open {
+		return ResolveColor(s.UpColor, color.NRGBA{R: 38, G: 186, B: 121, A: 255}) // green
+	}
+	return ResolveColor(s.DownColor, color.NRGBA{R: 239, G: 83, B: 80, A: 255}) // red
+}
+
 func init() {
 	RegisterRenderer(TypeCandlestick, func() Renderer { return &candlestickRenderer{} })
 }
@@ -117,15 +125,6 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	bw := categoryWidth * barWidth
 	wickWidth := float32(1)
 
-	upColor := cs.UpColor
-	if upColor == nil {
-		upColor = color.NRGBA{R: 38, G: 186, B: 121, A: 255} // green
-	}
-	downColor := cs.DownColor
-	if downColor == nil {
-		downColor = color.NRGBA{R: 239, G: 83, B: 80, A: 255} // red
-	}
-
 	clipMinX := ctx.Viewport.X
 	clipMaxX := ctx.Viewport.X + ctx.Viewport.W
 
@@ -144,11 +143,7 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		highPos := ctx.Coord.DataToPixel(float64(i), d.High)
 		lowPos := ctx.Coord.DataToPixel(float64(i), d.Low)
 
-		isUp := d.Close >= d.Open
-		c := downColor
-		if isUp {
-			c = upColor
-		}
+		c := cs.candleColor(d)
 
 		// Body rectangle (between open and close). Take the top and bottom
 		// from the pixels, not from the candle's direction: on an Inverse Y

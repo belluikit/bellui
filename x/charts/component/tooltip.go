@@ -98,7 +98,7 @@ type PlotArea struct {
 }
 
 // RenderTooltip produces canvas objects for a tooltip near the given hits.
-// seriesColors maps series index to its display color.
+// seriesColors maps the series index of each hit to the color of its marker.
 func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Resolver, seriesColors map[int]color.Color, widgetSize geo.Size, plotArea PlotArea) []core.CanvasObject {
 	if state == nil || !state.Visible || len(state.Hits) == 0 {
 		return nil

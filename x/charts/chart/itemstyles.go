@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/belluikit/bellui/x/charts/component"
+	"github.com/belluikit/bellui/x/charts/interact"
 	"github.com/belluikit/bellui/x/charts/internal/decal"
 	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
 	"github.com/belluikit/bellui/x/charts/series"
@@ -45,6 +46,24 @@ func (r *chartRenderer) itemStyles(idx int) *itemstyle.Items {
 		return nil
 	}
 	return &items
+}
+
+// hitColors is the colours of the tooltip's markers: for each series with a hit,
+// the colour its value is drawn in. A tooltip has one hit of a series at most.
+// palette is every series' colour in the palette.
+func (r *chartRenderer) hitColors(hits []interact.HitResult, palette map[int]color.Color) map[int]color.Color {
+	colors := make(map[int]color.Color, len(hits))
+	r.chart.mu.RLock()
+	list := r.chart.option.Series
+	r.chart.mu.RUnlock()
+	for _, h := range hits {
+		c := palette[h.SeriesIndex]
+		if h.SeriesIndex >= 0 && h.SeriesIndex < len(list) {
+			c = itemstyle.DrawnColor(list[h.SeriesIndex], h.DataIndex, h.Value.X, h.Value.Y, c, r.itemStyles(h.SeriesIndex))
+		}
+		colors[h.SeriesIndex] = c
+	}
+	return colors
 }
 
 // legendDecal is the pattern over e's swatch: the one a bar series is drawn

@@ -44,4 +44,8 @@ func TestChoropleth_TooltipFindsEveryRegion(t *testing.T) {
 			t.Errorf("hovering the centre of %q hit %+v", name, hit)
 		}
 	}
+	// "Nowhere" has data but no region, so it is nowhere to hover.
+	if hit := c.renderSnap.hitTester.FindNearest(gc.DataToPixel(0, 0), 2); hit != nil {
+		t.Errorf("hovering where no region is hit %+v", hit)
+	}
 }
