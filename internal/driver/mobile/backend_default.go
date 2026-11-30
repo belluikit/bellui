@@ -42,6 +42,11 @@ func (d *driver) recreateSurface(*canvas, *window) {}
 // per-window CAMetalLayer that must be detached on Close (pre-rebrand tracker #645).
 func (d *driver) detachWindowSurface(*window) {}
 
+// releaseCanvasPainter has nothing to release: every window paints through the
+// one GL context, which outlives it, and Close frees the textures the window
+// made in it. The WebGPU backend releases its device here (#1623).
+func releaseCanvasPainter(*window) {}
+
 // claimNativeSurface is a no-op for GL: gomobile owns the single EGL surface and
 // every window's canvas paints through the shared GL context, so there is no
 // per-window swapchain contention on the native window (pre-rebrand tracker #753 is WebGPU-only).
