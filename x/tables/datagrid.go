@@ -271,6 +271,8 @@ type resolvedColumn struct {
 	index        int // original index in ColumnDefs
 	displayIndex int // index in display order (after pinning/reordering)
 	width        float32
+	defWidth     float32 // the width its def asked for when it was resolved
+	userSized    bool    // width is one the user dragged the column to
 	renderer     cell.RendererFactory
 	typeName     string
 	// builtin marks a renderer the grid picked from the column type. A
@@ -349,16 +351,17 @@ func (g *DataGrid) init() {
 
 // ResolveColumns re-resolves column definitions after ColumnDefs is modified.
 // Call this after changing ColumnDefs to update the grid's internal column state.
+// A column keeps its width unless its def asks for another one than before. A
+// width the user dragged the column to is kept even then.
 func (g *DataGrid) ResolveColumns() {
 	g.resolveColumns()
 	g.refreshAfterColumnChange()
 }
 
 func (g *DataGrid) resolveColumns() {
-	// Preserve existing column widths so resize state survives re-resolution.
-	oldWidths := make(map[string]float32)
+	old := make(map[string]*resolvedColumn)
 	for _, col := range g.resolvedCols {
-		oldWidths[col.def.ID()] = col.width
+		old[col.def.ID()] = col
 	}
 
 	g.resolvedCols = nil
@@ -372,10 +375,11 @@ func (g *DataGrid) resolveColumns() {
 		idx++
 	}
 
-	// Restore preserved widths.
+	// A column's width survives: one the user dragged always, and any other
+	// as long as the def asks for the width it asked for before (#1655).
 	for _, col := range g.resolvedCols {
-		if w, ok := oldWidths[col.def.ID()]; ok {
-			col.width = w
+		if o, ok := old[col.def.ID()]; ok && (o.userSized || o.defWidth == col.defWidth) {
+			col.width, col.userSized = o.width, o.userSized
 		}
 	}
 
@@ -416,6 +420,7 @@ func (g *DataGrid) resolveColumn(def *ColumnDef, index int) *resolvedColumn {
 	if col.width == 0 {
 		col.width = 100 // default column width
 	}
+	col.defWidth = col.width
 
 	// Resolve renderer
 	switch {
@@ -1200,7 +1205,7 @@ func (g *DataGrid) OnResizeDrag(posX float32) {
 		}
 	}
 
-	rc.width = newWidth
+	rc.width, rc.userSized = newWidth, true
 	g.refreshAfterColumnChange()
 }
 
@@ -2159,7 +2164,7 @@ func (g *DataGrid) Dragged(e *event.DragEvent) {
 		if maxW > 0 && newWidth > maxW {
 			newWidth = maxW
 		}
-		rc.width = newWidth
+		rc.width, rc.userSized = newWidth, true
 		g.updateViewportGeometry()
 		g.Refresh()
 		return
