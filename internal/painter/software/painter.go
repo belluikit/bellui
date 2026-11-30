@@ -183,6 +183,7 @@ func drawObject(c core.Canvas, obj core.CanvasObject, pos geo.Position, wt geo.M
 		drawStyledText(c, o, pos, base, clip)
 	case *canvas.TextOnPath:
 		drawTextOnPath(c, o, pos, base, clip)
+	//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 	case *canvas.GLView:
 		// GLView requires a GL context; no-op in software painter.
 	}

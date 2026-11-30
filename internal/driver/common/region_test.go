@@ -681,11 +681,12 @@ func TestReportsPlacement_ListedTypesReport(t *testing.T) {
 	test.NewTempApp(t)
 
 	examples := map[string]core.CanvasObject{
-		"bellui.Container":      container.NewWithoutLayout(),
-		"canvas.Arc":            &canvas.Arc{},
-		"canvas.BackdropBlur":   &canvas.BackdropBlur{},
-		"canvas.BoxShadow":      &canvas.BoxShadow{},
-		"canvas.Circle":         &canvas.Circle{},
+		"bellui.Container":    container.NewWithoutLayout(),
+		"canvas.Arc":          &canvas.Arc{},
+		"canvas.BackdropBlur": &canvas.BackdropBlur{},
+		"canvas.BoxShadow":    &canvas.BoxShadow{},
+		"canvas.Circle":       &canvas.Circle{},
+		//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 		"canvas.GLView":         &canvas.GLView{},
 		"canvas.Image":          &canvas.Image{},
 		"canvas.Line":           &canvas.Line{},

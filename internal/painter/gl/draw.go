@@ -152,6 +152,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 		p.drawBackdropBlur(obj, pos, frame)
 	case *canvas.Scene3D:
 		p.drawScene3D(obj, pos, frame)
+	//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 	case *canvas.GLView:
 		p.drawGLView(obj, pos, frame)
 	case *canvas.Path:
@@ -163,6 +164,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 	}
 }
 
+//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 func (p *painter) drawGLView(view *canvas.GLView, pos geo.Position, frame geo.Size) {
 	if view.Render == nil {
 		return

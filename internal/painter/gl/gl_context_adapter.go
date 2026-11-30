@@ -10,6 +10,7 @@ type glContextAdapter struct {
 	ctx context
 }
 
+//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 var _ canvas.GLContext = (*glContextAdapter)(nil)
 
 // Texture operations

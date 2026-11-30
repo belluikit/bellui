@@ -2,7 +2,8 @@
 
 As of the Phase 5 migration (pre-rebrand tracker #204), **WebGPU is the default GPU rendering backend**
 on every platform this fork targets. The legacy OpenGL / OpenGL&nbsp;ES / WebGL
-backend is still fully supported and is selected with the **`gl`** build tag.
+backend is selected with the **`gl`** build tag and is **deprecated**: see
+[The GL backend is deprecated](#the-gl-backend-is-deprecated).
 
 WebGPU is implemented on top of [`oliverbestmann/webgpu`](https://github.com/oliverbestmann/webgpu)
 (forked as `github.com/belluikit/webgpu`), which binds the native
@@ -27,9 +28,23 @@ only two platform slices upstream does not ship (iOS Simulator and windows/arm64
 | Build | Backend | How |
 | --- | --- | --- |
 | default (no tag) | **WebGPU** | `go build ./...` |
-| fallback | OpenGL / GLES / WebGL | `go build -tags gl ./...` |
+| fallback (deprecated) | OpenGL / GLES / WebGL | `go build -tags gl ./...` |
 
 The selection is purely a compile-time build tag; there is no runtime switch.
+
+### The GL backend is deprecated
+
+Build without the `gl` tag. The GL backend still works and CI still runs its
+tests, but it will be removed. When isn't decided
+([#1625](https://github.com/belluikit/bellui/issues/1625)).
+
+- The GL-only API goes with it: `canvas.GLView`, `canvas.GLContext` and their
+  types and constants. `canvas.Scene3D` and a streaming `canvas.Raster` draw
+  under every backend.
+- **The BSDs are not affected.** They have no WebGPU backend, so they build the
+  GL one with no tag.
+- If your app needs GL because a target has no usable WebGPU (an old driver, a
+  VM, a browser without it), say so on [#1625](https://github.com/belluikit/bellui/issues/1625).
 
 ## Platform support matrix
 

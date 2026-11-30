@@ -58,6 +58,7 @@ func reportsPlacement(obj core.CanvasObject) bool {
 		return true
 	case *bellui.Container,
 		*canvas.Arc, *canvas.BackdropBlur, *canvas.BoxShadow, *canvas.Circle,
+		//lint:ignore SA1019 GLView is handled until the GL painter is removed (#1625)
 		*canvas.GLView, *canvas.Image, *canvas.Line, *canvas.LinearGradient,
 		*canvas.Path, *canvas.Polygon, *canvas.RadialGradient, *canvas.Raster,
 		*canvas.Rectangle, *canvas.Ripple, *canvas.Scene3D, *canvas.StyledText,
