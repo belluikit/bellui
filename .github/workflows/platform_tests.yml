@@ -22,14 +22,18 @@ jobs:
         go-version: ["stable"]
         platform: [linux, linux-x64, macos]
         include:
+          # Each leg runs the suite twice (#1617). First in the default build,
+          # WebGPU, which is what every app ships: `tags` has no `gl`, coverage
+          # and the 62% floor are measured there, and BELLUI_REQUIRE_WEBGPU
+          # makes a test that finds no adapter fail rather than skip. Linux
+          # gets one from Mesa's lavapipe, macOS from Metal. Then in the GL
+          # fallback build (`gl_tags`), a deliberate second run that keeps the
+          # -tags gl path from rotting while it is supported.
           - platform: linux
             runs-on: ubuntu-24.04-arm
             runner: ./.github/scripts/xvfb-run-safe
-            # WebGPU is the default backend; the legacy GL/GLES path is now opt-in
-            # via -tags gl. This comprehensive leg exercises the GL fallback (pure
-            # Go link, no GPU) and holds the coverage gate; the webgpu_tests job
-            # below covers the default WebGPU backend.
-            tags: gl,ci,migrated_belluido
+            tags: ci,migrated_belluido
+            gl_tags: gl,ci,migrated_belluido
             coverage: true
           # Same suite on x86_64. The other Linux legs in this workflow are ARM64,
           # so this is what catches amd64-specific breakage: assembly and SIMD
@@ -39,13 +43,19 @@ jobs:
           - platform: linux-x64
             runs-on: ubuntu-24.04
             runner: ./.github/scripts/xvfb-run-safe
-            tags: gl,ci,migrated_belluido
+            tags: ci,migrated_belluido
+            gl_tags: gl,ci,migrated_belluido
             # The ARM64 leg owns the coverage gate; running it twice would just
             # spend minutes to assert the same number.
             coverage: false
+          # The WebGPU run keeps the glfw driver's tests (no no_glfw): the
+          # hosted image has a window server, which the windowed WebGPU test
+          # in webgpu_tests already relies on. The GL run keeps no_glfw, as
+          # before.
           - platform: macos
             runs-on: macos-15
-            tags: gl,no_glfw,ci,migrated_belluido
+            tags: ci,migrated_belluido
+            gl_tags: gl,no_glfw,ci,migrated_belluido
             coverage: false
           # The oldest Go an app may build Bellui with: the toolchain go.mod's
           # `go` directive pins (#719). Without it, a change that uses a newer
@@ -61,12 +71,17 @@ jobs:
             go-version-file: go.mod
             gotoolchain: local
             runner: ./.github/scripts/xvfb-run-safe
-            tags: gl,ci,migrated_belluido
+            tags: ci,migrated_belluido
+            gl_tags: gl,ci,migrated_belluido
             coverage: false
 
     env:
       # Empty on the stable legs, which leaves the go command's default.
       GOTOOLCHAIN: ${{ matrix.gotoolchain }}
+      # Both platforms have an adapter (lavapipe, Metal), so a WebGPU test
+      # that cannot get one fails instead of skipping (#449, #1617). The GL
+      # steps never ask for one.
+      BELLUI_REQUIRE_WEBGPU: "1"
 
     steps:
       - uses: actions/checkout@v7
@@ -91,20 +106,37 @@ jobs:
             fi
           fi
 
+      # mesa-vulkan-drivers is lavapipe, the WebGPU run's adapter. clang and
+      # lld are the GL run's toolchain, set on its steps only: the wgpu-native
+      # link fails under -fuse-ld=lld (see webgpu_tests).
       - name: Get dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc clang lld libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev xvfb language-pack-en
-          echo "CC=clang" >> "$GITHUB_ENV"
-          echo "CGO_LDFLAGS=-fuse-ld=lld" >> "$GITHUB_ENV"
+          sudo apt-get install -y --no-install-recommends bc clang lld libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev xvfb language-pack-en mesa-vulkan-drivers libvulkan1
         if: ${{ runner.os == 'Linux' }}
 
       - name: Set environment variable LANG
         run: export LANG=en_EN.UTF-8
         if: ${{ runner.os == 'Linux' }}
 
-      - name: Tests
+      # Positive marker that each run builds the painter it is meant to: the
+      # driver test binaries link painter/webgpu in the default build and
+      # painter/gl in the fallback, never both (#1617).
+      - name: Painter each build links
+        run: |
+          bash .github/scripts/painter-linked webgpu "${{ matrix.tags }}"
+          bash .github/scripts/painter-linked gl "${{ matrix.gl_tags }}"
+
+      - name: Tests (WebGPU, default)
         run: ${{ matrix.runner }} go test -race -tags "${{ matrix.tags }}" -covermode=atomic -coverprofile=coverage.out ./...
+
+      # Runs even when the WebGPU run failed, so one CI round reports both.
+      - name: Tests (GL fallback)
+        if: ${{ !cancelled() }}
+        env:
+          CC: ${{ runner.os == 'Linux' && 'clang' || '' }}
+          CGO_LDFLAGS: ${{ runner.os == 'Linux' && '-fuse-ld=lld' || '' }}
+        run: ${{ matrix.runner }} go test -race -tags "${{ matrix.gl_tags }}" ./...
 
       # Accessibility semantic layer (pre-rebrand tracker #484) + platform backends (pre-rebrand tracker #485): the
       # tree walker and the NSAccessibility bridge only compile under
@@ -135,7 +167,7 @@ jobs:
         if: ${{ runner.os == 'macOS' }}
 
       - name: Wayland Tests
-        run: go test -race -tags gl,no_glfw,ci,wayland ./...
+        run: go test -race -tags no_glfw,ci,wayland ./...
         if: ${{ runner.os == 'Linux' }}
 
       # The default build now selects X11/Wayland at runtime (pre-rebrand tracker #542), so the
@@ -232,13 +264,50 @@ jobs:
         with:
           go-version: stable
 
-      # cgo (and so -race) uses the image's MinGW-w64 gcc, which is on PATH.
-      - name: Tests (GL fallback)
+      # The suite runs in the default build (WebGPU on D3D12, the image's WARP
+      # adapter) and then in the GL fallback build, as on the other platforms
+      # (#1617). cgo (and so -race) uses the image's MinGW-w64 gcc, which is on
+      # PATH. The wgpu-native link needs the clean CGO env.
+      - name: Painter each build links
         shell: bash
+        run: |
+          bash .github/scripts/painter-linked webgpu ci,migrated_belluido
+          bash .github/scripts/painter-linked gl gl,ci,migrated_belluido
+
+      - name: Tests (WebGPU, default)
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+          BELLUI_REQUIRE_WEBGPU: "1"
         run: |
           # Resolve the package set, and refuse to proceed on a collapsed list:
           # an inline $(go list ...) that fails prints nothing to stdout, and a
           # near-empty test run would otherwise read as green (pre-rebrand tracker #565).
+          pkgs=$(go list -tags ci,no_glfw,migrated_belluido ./... || true)
+          n=$(printf '%s\n' "$pkgs" | grep -c . || true)
+          echo "Resolved ${n} packages to test"
+          if [ "${n}" -lt 50 ]; then
+            echo "::error::go list resolved only ${n} packages — refusing to green-light a near-empty test run (#565)"
+            exit 1
+          fi
+          go test -race -tags ci,no_glfw,migrated_belluido ${pkgs}
+
+      # ./... above leaves the glfw driver out (no_glfw); its CI-safe tests
+      # run here in the default build, in the job's desktop session.
+      - name: glfw driver tests (WebGPU, default)
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+          BELLUI_REQUIRE_WEBGPU: "1"
+        run: go test -race -tags ci,migrated_belluido ./internal/driver/glfw/
+
+      - name: Tests (GL fallback)
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          # Same collapsed-package-list guard as above (pre-rebrand tracker #565).
           pkgs=$(go list -tags gl,ci,no_glfw,migrated_belluido ./... || true)
           n=$(printf '%s\n' "$pkgs" | grep -c . || true)
           echo "Resolved ${n} packages to test"
@@ -339,18 +408,53 @@ jobs:
       # No -race anywhere in this job: the race detector has no windows/arm64
       # support (`go build -race` fails outright with "-race is not supported on
       # windows/arm64"), so race coverage stays the x64 job's.
+      #
+      # internal/driver/mobile and .../mobile/app are excluded from both runs
+      # on this arch only: app's package init downloads an ANGLE prebuilt
+      # keyed on GOARCH, and Google never published a windows/arm64 one, so
+      # gl.NewContext() panics before any test runs (mobile's test binary
+      # inits app too). The default build links the same GL bindings
+      # (internal/driver/mobile/gl) there, so it is not only a -tags gl
+      # matter. Upstream gomobile code, works on amd64 — see #17. app is
+      # listed since it grew its first test file (#272); the other mobile
+      # subpackages have no tests, so no binary ever inits app there. Same
+      # collapsed-package-list guard as the x64 leg (pre-rebrand tracker #565).
+      - name: Painter each build links
+        shell: bash
+        run: |
+          bash .github/scripts/painter-linked webgpu ci,migrated_belluido
+          bash .github/scripts/painter-linked gl gl,ci,migrated_belluido
+
+      - name: Tests (WebGPU, default)
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+          BELLUI_REQUIRE_WEBGPU: "1"
+        run: |
+          go env CC
+          pkgs=$(go list -tags ci,no_glfw,migrated_belluido ./... | grep -vE '/internal/driver/mobile(/app)?$' || true)
+          n=$(printf '%s\n' "$pkgs" | grep -c . || true)
+          echo "Resolved ${n} packages to test"
+          if [ "${n}" -lt 50 ]; then
+            echo "::error::go list resolved only ${n} packages — refusing to green-light a near-empty test run (#565)"
+            exit 1
+          fi
+          go test -tags ci,no_glfw,migrated_belluido ${pkgs}
+
+      - name: glfw driver tests (WebGPU, default)
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+          BELLUI_REQUIRE_WEBGPU: "1"
+        run: go test -tags ci,migrated_belluido ./internal/driver/glfw/
+
       - name: Tests (GL fallback)
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           go env CC
-          # internal/driver/mobile and .../mobile/app are excluded on this arch
-          # only: app's package init downloads an ANGLE prebuilt keyed on
-          # GOARCH, and Google never published a windows/arm64 one, so
-          # gl.NewContext() panics before any test runs (mobile's test binary
-          # inits app too). Upstream gomobile code, works on amd64 — see #17.
-          # app is listed since it grew its first test file (#272); the other
-          # mobile subpackages have no tests, so no binary ever inits app there.
-          # Same collapsed-package-list guard as the x64 leg (pre-rebrand tracker #565).
           pkgs=$(go list -tags gl,ci,no_glfw,migrated_belluido ./... | grep -vE '/internal/driver/mobile(/app)?$' || true)
           n=$(printf '%s\n' "$pkgs" | grep -c . || true)
           echo "Resolved ${n} packages to test"

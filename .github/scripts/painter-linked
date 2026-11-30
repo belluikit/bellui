@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# painter-linked WANT TAGS
+#
+# Fails unless the driver test binaries built with TAGS link the real painter
+# WANT (gl or webgpu), and only that one. It is the positive marker that a CI
+# run tests the build it says it tests (#1617): every widget test draws with
+# the test driver's software painter whatever the tags, so only these
+# binaries, the drivers', show which painter a build selects.
+set -euo pipefail
+
+want=$1
+tags=$2
+for pkg in ./internal/driver/glfw ./internal/driver/mobile; do
+	got=$(go list -tags "$tags" -test -deps "$pkg" |
+		sed -nE 's#^github\.com/belluikit/bellui/internal/painter/(gl|webgpu)( .*)?$#\1#p' |
+		sort -u | tr '\n' ' ')
+	echo "$pkg [-tags $tags] links: ${got:-no real painter}"
+	if [ "$got" != "$want " ]; then
+		echo "::error::$pkg built with -tags $tags links '${got% }', want '$want' only"
+		exit 1
+	fi
+done

@@ -167,12 +167,16 @@ when no WebGPU adapter is available):
 CGO_LDFLAGS='' CGO_CFLAGS='' go test ./internal/painter/webgpu/...
 ```
 
-CI runs **both** backends (see `.github/workflows/`):
+CI runs every suite in **both** builds (see `.github/workflows/`):
 
-- a **GL leg** (`-tags gl`) — pure-Go link, no GPU, holds the coverage gate and
-  proves the fallback still builds, on every runner;
-- a **WebGPU leg** — builds the default `./...` and runs the painter readback
-  tests on Metal (macOS), Vulkan/lavapipe (Linux) and D3D12 (Windows).
+- the **default build** first, WebGPU on Metal (macOS), Vulkan/lavapipe (Linux)
+  and D3D12 (Windows). It holds the coverage gate, and
+  `BELLUI_REQUIRE_WEBGPU=1` makes a test that finds no adapter fail rather
+  than skip;
+- then the **GL fallback** (`-tags gl`), to keep it working.
+
+`.github/scripts/painter-linked` checks that each run links the painter it is
+meant to. The x/ modules' tests run with `-tags gl`.
 
 ## Visual baselines
 
