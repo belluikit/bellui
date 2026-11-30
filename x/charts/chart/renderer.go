@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"math"
 	"reflect"
+	"slices"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -539,7 +540,7 @@ func (r *chartRenderer) computeLayout(
 	var legendObjs []core.CanvasObject
 	var legendLayout *component.LegendLayout
 
-	showLegend := opt.Legend != nil || len(opt.Series) > 1
+	showLegend := opt.Legend != nil || len(opt.Series) > 1 || len(legendItems) > 1
 	if showLegend && len(legendItems) > 0 {
 		legendY := size.Height - grid.Bottom
 		// The first pass only measures the legend's height.
@@ -782,28 +783,76 @@ func (r *chartRenderer) renderOverlaysAndControls(
 	return objects, zoomButtonsLayout, toolboxLayout
 }
 
-func (r *chartRenderer) buildLegendItems(opt Option, resolver *style.Resolver) []component.LegendItem {
-	items := make([]component.LegendItem, 0, len(opt.Series))
+// legendEntry is a legend item: a series, or a data row of a radar that names
+// its rows.
+type legendEntry struct {
+	name   string
+	series int // index in Option.Series
+	row    int // of a RadarSeries' Data, or -1
+}
+
+// legendEntries lists what the legend shows, in order: every named series, with
+// a radar's named data rows in its place.
+func legendEntries(opt Option) []legendEntry {
+	var entries []legendEntry
 	for i, s := range opt.Series {
-		name := s.Name()
-		if name == "" {
+		if rs, ok := s.(*series.RadarSeries); ok && len(rs.DataNames) > 0 {
+			for row, name := range rs.DataNames {
+				if name != "" && row < len(rs.Data) {
+					entries = append(entries, legendEntry{name: name, series: i, row: row})
+				}
+			}
 			continue
 		}
+		if name := s.Name(); name != "" {
+			entries = append(entries, legendEntry{name: name, series: i, row: -1})
+		}
+	}
+	return entries
+}
+
+func (r *chartRenderer) buildLegendItems(opt Option, resolver *style.Resolver) []component.LegendItem {
+	entries := legendEntries(opt)
+	items := make([]component.LegendItem, 0, len(entries))
+	for _, e := range entries {
 		// A colour the series sets for itself is the one it is drawn in, so
 		// the legend shows it too; it used to show the palette colour (#343).
-		c := resolver.SeriesColor(i)
-		if cs, ok := s.(series.ColoredSeries); ok {
+		c := resolver.SeriesColor(e.series)
+		if cs, ok := opt.Series[e.series].(series.ColoredSeries); ok {
 			if own := cs.SeriesColor(); own != nil {
 				c = own
 			}
 		}
+		if e.row >= 0 {
+			c = series.DefaultPalette[e.row%len(series.DefaultPalette)] // the radar's
+		}
 		items = append(items, component.LegendItem{
-			Name:    name,
+			Name:    e.name,
 			Color:   c,
-			Visible: r.chart.IsSeriesVisible(name),
+			Visible: r.chart.IsSeriesVisible(e.name),
 		})
 	}
 	return items
+}
+
+// shownSeries is s without what the legend hides of it: nil for a hidden
+// series, and a radar without its hidden data rows.
+func (r *chartRenderer) shownSeries(s series.Series) series.Series {
+	rs, ok := s.(*series.RadarSeries)
+	if !ok || len(rs.DataNames) == 0 {
+		if !r.chart.IsSeriesVisible(s.Name()) {
+			return nil
+		}
+		return s
+	}
+	shown := *rs
+	shown.Data = slices.Clone(rs.Data)
+	for row := range shown.Data {
+		if row < len(rs.DataNames) && rs.DataNames[row] != "" && !r.chart.IsSeriesVisible(rs.DataNames[row]) {
+			shown.Data[row] = nil // keeps the others' places in the palette
+		}
+	}
+	return &shown
 }
 
 // seriesYAxisIndex returns the YAxisIndex for a series.
@@ -962,8 +1011,9 @@ func (r *chartRenderer) renderSelfLayout(
 		c := resolver.SeriesColor(idx)
 		seriesColors[idx] = c
 
+		shown := r.shownSeries(s)
 		renderer := series.NewRenderer(s.SeriesType())
-		if renderer == nil {
+		if renderer == nil || shown == nil {
 			continue
 		}
 		// Use shared GeoCoord for geo series so they align with the map tiles
@@ -975,7 +1025,7 @@ func (r *chartRenderer) renderSelfLayout(
 			}
 		}
 
-		ctx := r.seriesRenderContext(s, coordSys, plotRect, c, idx, animActive, animProgress)
+		ctx := r.seriesRenderContext(shown, coordSys, plotRect, c, idx, animActive, animProgress)
 		rendered := renderer.Render(ctx)
 		objects = append(objects, rendered...)
 
@@ -1235,6 +1285,35 @@ func axisColors(cfg axis.Config, resolver *style.Resolver) (line, label color.Co
 
 // tickNorm is a tick's position along its axis in [0, 1], reversed for an
 // Inverse axis.
+// fittingTicks is every n-th tick of a category axis w wide, n the smallest
+// that keeps its labels from running into each other. Which ones stay goes by
+// the category, not by what is in view, so panning doesn't swap them.
+func fittingTicks(ticks []axis.Tick, w, labelSize float32) []axis.Tick {
+	if len(ticks) < 2 {
+		return ticks
+	}
+	var widest float32
+	for _, t := range ticks {
+		widest = max(widest, bellui.MeasureText(t.Label, labelSize, bellui.TextStyle{}).Width)
+	}
+	apart := float32(math.Abs(ticks[1].Norm-ticks[0].Norm)) * w
+	if widest == 0 || apart <= 0 {
+		return ticks
+	}
+	const gap = 4
+	step := int(math.Ceil(float64((widest + gap) / apart)))
+	if step < 2 {
+		return ticks
+	}
+	var fit []axis.Tick
+	for _, t := range ticks {
+		if int(math.Round(t.Value))%step == 0 {
+			fit = append(fit, t)
+		}
+	}
+	return fit
+}
+
 func tickNorm(t axis.Tick, inverse bool) float32 {
 	if inverse {
 		return float32(1 - t.Norm)
@@ -1289,7 +1368,11 @@ func (r *chartRenderer) renderXAxis(cfg axis.Config, xScale axis.Scale, plotRect
 			})
 		}
 	}
-	for _, tick := range xScale.Ticks() {
+	ticks := xScale.Ticks()
+	if cfg.Type == axis.TypeCategory {
+		ticks = fittingTicks(ticks, plotRect.W, labelSize)
+	}
+	for _, tick := range ticks {
 		px := plotRect.X + tickNorm(tick, cfg.Inverse)*plotRect.W
 
 		if !cfg.Hide.Ticks {

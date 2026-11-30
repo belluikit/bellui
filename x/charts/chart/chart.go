@@ -965,12 +965,12 @@ func (c *Chart) resolveTap(pos geo.Position) tapResult {
 
 	if snap.legendLayout != nil {
 		idx := snap.legendLayout.HitTest(pos)
-		if idx >= 0 && idx < len(c.option.Series) {
-			name := c.option.Series[idx].Name()
+		if entries := legendEntries(c.option); idx >= 0 && idx < len(entries) {
+			name := entries[idx].name
 			c.legendToggles[name] = !c.legendToggles[name]
 			c.rangeDirty = true
 			visible := !c.legendToggles[name]
-			return tapResult{kind: "legend", legendIndex: idx, legendName: name, legendVisible: visible}
+			return tapResult{kind: "legend", legendIndex: entries[idx].series, legendName: name, legendVisible: visible}
 		}
 	}
 
