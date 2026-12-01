@@ -180,6 +180,7 @@ func mp3IsCBR(b []byte) bool {
 		if err != nil || next.bitrate != f.bitrate {
 			return false
 		}
+		f = next // its length, not the first's: a padded frame is a byte longer
 	}
 	return true
 }
