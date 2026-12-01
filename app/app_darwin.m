@@ -137,11 +137,10 @@ static BOOL belluiAuthAllows(UNAuthorizationStatus s) {
         return YES;
     }
 #if TARGET_OS_IPHONE
-    if (@available(iOS 14.0, *)) {
-        return s == UNAuthorizationStatusEphemeral;
-    }
-#endif
+    return s == UNAuthorizationStatusEphemeral;
+#else
     return NO;
+#endif
 }
 
 // belluiAuthFinish hands the outcome to every waiting send, on belluiAuthQueue,

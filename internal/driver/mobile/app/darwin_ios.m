@@ -640,18 +640,16 @@ continueUserActivity:(NSUserActivity *)userActivity
 	// through a pan recognizer that allows scroll types, never as touches
 	// (#1510). One recognizer per kind tells them apart: continuous is a
 	// trackpad, discrete a wheel. Neither takes a finger on the glass.
-	if (@available(iOS 13.4, *)) {
-		UIPanGestureRecognizer *pad = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(trackpadScrolled:)];
-		pad.allowedScrollTypesMask = UIScrollTypeMaskContinuous;
-		pad.allowedTouchTypes = @[];
-		pad.cancelsTouchesInView = NO;
-		[self.glview addGestureRecognizer:pad];
-		UIPanGestureRecognizer *wheel = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(wheelScrolled:)];
-		wheel.allowedScrollTypesMask = UIScrollTypeMaskDiscrete;
-		wheel.allowedTouchTypes = @[];
-		wheel.cancelsTouchesInView = NO;
-		[self.glview addGestureRecognizer:wheel];
-	}
+	UIPanGestureRecognizer *pad = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(trackpadScrolled:)];
+	pad.allowedScrollTypesMask = UIScrollTypeMaskContinuous;
+	pad.allowedTouchTypes = @[];
+	pad.cancelsTouchesInView = NO;
+	[self.glview addGestureRecognizer:pad];
+	UIPanGestureRecognizer *wheel = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(wheelScrolled:)];
+	wheel.allowedScrollTypesMask = UIScrollTypeMaskDiscrete;
+	wheel.allowedTouchTypes = @[];
+	wheel.cancelsTouchesInView = NO;
+	[self.glview addGestureRecognizer:wheel];
 	//self.glview.enableSetNeedsDisplay = YES; // only invoked once
 
 	// Do not use the GLKViewController draw loop.
@@ -746,10 +744,7 @@ static void sendTouches(int change, NSSet* touches, UIEvent* event) {
 		CGPoint p = [touch locationInView:touch.view];
 		// A pointer (a mouse or a trackpad) and the Pencil are exact; only a
 		// finger gets the driver's fingertip shift (#1532).
-		BOOL precise = touch.type == UITouchTypePencil;
-		if (@available(iOS 13.4, *)) {
-			precise = precise || touch.type == UITouchTypeIndirectPointer;
-		}
+		BOOL precise = touch.type == UITouchTypePencil || touch.type == UITouchTypeIndirectPointer;
 		// UITouch.timestamp counts in seconds of system uptime, so its age
 		// against the uptime now is how long ago the touch changed (#752).
 		sendTouch((GoUintptr)touch, (GoUintptr)change, p.x*scale, p.y*scale, (GoUintptr)precise, uptime - touch.timestamp);
@@ -1970,17 +1965,13 @@ uint64_t threadID() {
 }
 
 UIEdgeInsets getDevicePadding() {
-    if (@available(iOS 11.0, *)) {
-        UIWindow *window = UIApplication.sharedApplication.keyWindow;
+    UIWindow *window = UIApplication.sharedApplication.keyWindow;
 
-        UIEdgeInsets inset = window.safeAreaInsets;
-        if (keyboardHeight != 0) {
-            inset.bottom = keyboardHeight;
-        }
-        return inset;
+    UIEdgeInsets inset = window.safeAreaInsets;
+    if (keyboardHeight != 0) {
+        inset.bottom = keyboardHeight;
     }
-
-    return UIEdgeInsetsZero;
+    return inset;
 }
 
 bool isDark() {

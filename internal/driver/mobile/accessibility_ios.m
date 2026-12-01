@@ -545,9 +545,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 		BelluiA11yGridElement *grid = (BelluiA11yGridElement *)elem;
 		grid->rowCount = rowCount;
 		grid->colCount = colCount;
-		if (@available(iOS 11.0, *)) {
-			grid.accessibilityContainerType = UIAccessibilityContainerTypeDataTable;
-		}
+		grid.accessibilityContainerType = UIAccessibilityContainerTypeDataTable;
 	}
 
 	CGFloat scale = [UIScreen mainScreen].nativeScale;
