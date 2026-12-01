@@ -2,7 +2,11 @@ package source
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
+	"io"
+	"math/rand"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -271,3 +276,236 @@ func TestURLSourceReportsASeekTheServerCannotDo(t *testing.T) {
 		t.Errorf("Err %q: want ENOSYS inside and not in the message", s.Err())
 	}
 }
+
+// TestHTTPSInGoPlaysOnFromTheLivePoint is #1682: a live stream that drops plays
+// on from what the station sends next. It was silent until the station had sent
+// again as much as had been played, at the speed it broadcasts. A file with no
+// length is still picked up where it stopped, with its start dropped (#868), or by a range.
+func TestHTTPSInGoPlaysOnFromTheLivePoint(t *testing.T) {
+	song, err := os.ReadFile(coverMP3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	video, err := os.ReadFile(reconnectMedia) // its index is first, and says how long it is
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := bytes.Repeat(mp3Frames(t, song), 40)
+	for _, tc := range []struct {
+		name string
+		data []byte
+		live bool
+		// ranged is a server that honours Range without saying how long the
+		// stream is.
+		ranged bool
+	}{
+		{"live", live, true, false},
+		{"a file with a duration", video, false, false},
+		{"a file with ranges", live, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.name == "a file with a duration" {
+				codecset.NeedsMedia(t)
+			}
+			cut := len(tc.data)/2 + 123 // in the middle of a frame
+			var mu sync.Mutex
+			var ranges []string
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				ranges = append(ranges, r.Header.Get("Range"))
+				n := len(ranges)
+				mu.Unlock()
+				data := tc.data
+				if tc.ranged {
+					from, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(ranges[n-1], "bytes="), "-"))
+					w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/*", from, len(data)-1))
+					w.WriteHeader(http.StatusPartialContent)
+					data = data[from:]
+				}
+				w.(http.Flusher).Flush() // chunked: no length
+				if n == 1 {
+					_, _ = w.Write(tc.data[:cut])
+					w.(http.Flusher).Flush()
+					panic(http.ErrAbortHandler)
+				}
+				_, _ = w.Write(data)
+			}))
+			t.Cleanup(srv.Close)
+			goHTTPS(t, srv)
+			s, err := NewFFmpegSourceURL(srv.URL + "/stream")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if got := s.Duration() > 0; got != (tc.name == "a file with a duration") {
+				t.Fatalf("Duration = %v, which is not what the case is about", s.Duration())
+			}
+			_, audio := decodeAll(t, s, 20*time.Second)
+			if err := s.Err(); err != nil {
+				t.Fatalf("ended on %v; want it to play on", err)
+			}
+			mu.Lock()
+			got := append([]string(nil), ranges...)
+			mu.Unlock()
+			whole := decodedBytes(t, tc.data)
+			t.Logf("requests %q; %d audio bytes, the whole is %d", got, audio, whole)
+			if len(got) != 2 {
+				t.Fatalf("%d requests; want the stream and one after the drop", len(got))
+			}
+			want := float64(whole)
+			if tc.live {
+				want *= 1.5 // the half before the drop, and all that was sent after
+				if got[1] != "" {
+					t.Errorf("asked a live stream for %q; it has no bytes but the next", got[1])
+				}
+			}
+			// A frame or two is lost where the streams join.
+			if r := float64(audio) / want; r < 0.98 || r > 1.02 {
+				t.Errorf("decoded %d audio bytes; want about %.0f", audio, want)
+			}
+		})
+	}
+}
+
+// decodedBytes is how much audio data decodes to.
+func decodedBytes(t *testing.T, data []byte) int {
+	t.Helper()
+	s, err := NewFFmpegSource(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	_, audio := decodeAll(t, s, 20*time.Second)
+	return audio
+}
+
+// TestAFileWithALengthIsNotLive: a server that says how long the file is and
+// ignores Range has its start dropped after a drop, whether FFmpeg can tell the
+// duration or not.
+func TestAFileWithALengthIsNotLive(t *testing.T) {
+	data := make([]byte, 300<<10)
+	rand.New(rand.NewSource(1)).Read(data)
+	drop := make(chan struct{})
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		if requests.Add(1) > 1 {
+			_, _ = w.Write(data)
+			return
+		}
+		_, _ = w.Write(data[:len(data)/2])
+		w.(http.Flusher).Flush()
+		<-drop
+		panic(http.ErrAbortHandler)
+	}))
+	t.Cleanup(srv.Close)
+	r, err := newHTTPReader(srv.URL, newReadAhead(Buffer{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	r.decoding(0)
+	close(drop)
+	got := make([]byte, len(data))
+	if _, err := io.ReadFull(r, got); err != nil || !bytes.Equal(got, data) {
+		t.Errorf("read error %v, right bytes %v", err, bytes.Equal(got, data))
+	}
+	if n := requests.Load(); n != 2 {
+		t.Errorf("%d requests; want one after the drop", n)
+	}
+}
+
+// TestAFailureAfterAJoinStillEnds: only what the decoder refuses after a join is
+// skipped, and only so much of it. A station that comes back with something
+// else, or not at all, ends in an error, as one that never dropped does.
+func TestAFailureAfterAJoinStillEnds(t *testing.T) {
+	song, err := os.ReadFile(coverMP3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := bytes.Repeat(mp3Frames(t, song), 40)
+	oldDelays := httpRetryDelays
+	httpRetryDelays = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { httpRetryDelays = oldDelays })
+	var requests atomic.Int64
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := requests.Add(1)
+		if n > 2 {
+			http.NotFound(w, nil)
+			return
+		}
+		w.(http.Flusher).Flush()
+		_, _ = w.Write(live[:len(live)/2+123])
+		w.(http.Flusher).Flush()
+		panic(http.ErrAbortHandler)
+	}))
+	t.Cleanup(srv.Close)
+	goHTTPS(t, srv)
+	s, err := NewFFmpegSourceURL(srv.URL + "/live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	_, audio := decodeAll(t, s, 20*time.Second)
+	var se *statusError
+	if err := s.Err(); !errors.As(err, &se) || se.code != http.StatusNotFound {
+		t.Errorf("ended on %v after %d audio bytes; want the 404", err, audio)
+	}
+	if n := requests.Load(); n != 3 {
+		t.Errorf("%d requests; want the 404 to be the last", n)
+	}
+
+	// A decoder that refuses everything is given up on.
+	d := &refusingDecoder{}
+	s = newFFmpegSource(&readerDecoder{IDecoder: d, r: &httpReader{ctx: context.Background(), joined: true}})
+	s.hasAudio = true
+	s.Decode(0)
+	if s.Err() == nil || !s.HasEnded() || d.calls != maxBroken+1 {
+		t.Errorf("ended %v on %v after %d packets; want an error after %d", s.HasEnded(), s.Err(), d.calls, maxBroken+1)
+	}
+	// And at once where nothing was joined.
+	d = &refusingDecoder{}
+	s = newFFmpegSource(&readerDecoder{IDecoder: d, r: &httpReader{ctx: context.Background()}})
+	s.hasAudio = true
+	s.Decode(0)
+	if s.Err() == nil || d.calls != 1 {
+		t.Errorf("%v after %d packets; want the first refusal to end it", s.Err(), d.calls)
+	}
+	// Or where the reader says why.
+	d = &refusingDecoder{}
+	s = newFFmpegSource(&readerDecoder{IDecoder: d, r: &httpReader{ctx: context.Background(), joined: true, err: io.ErrUnexpectedEOF}})
+	s.hasAudio = true
+	s.Decode(0)
+	if !errors.Is(s.Err(), io.ErrUnexpectedEOF) || d.calls != 1 {
+		t.Errorf("%v after %d packets; want the reader's error at once", s.Err(), d.calls)
+	}
+	// Packets refused now and then, over a long listen, are not counted together.
+	d = &refusingDecoder{everyOther: true}
+	s = newFFmpegSource(&readerDecoder{IDecoder: d, r: &httpReader{ctx: context.Background(), joined: true}})
+	s.hasAudio = true
+	for range 2 * maxBroken {
+		s.Decode(0)
+	}
+	if s.Err() != nil || s.HasEnded() {
+		t.Errorf("ended %v on %v after %d packets, half of them good", s.HasEnded(), s.Err(), d.calls)
+	}
+}
+
+// refusingDecoder refuses every packet, or every other one.
+type refusingDecoder struct {
+	goffmpeg.IDecoder
+	everyOther bool
+	calls      int
+}
+
+func (d *refusingDecoder) Next() (goffmpeg.MediaType, error) {
+	d.calls++
+	if d.everyOther && d.calls%2 == 0 {
+		return goffmpeg.MediaTypeAudio, nil
+	}
+	return goffmpeg.MediaTypeNone, goffmpeg.AVError(-1094995529)
+}
+func (d *refusingDecoder) GetAudio() ([]byte, error)     { return nil, nil }
+func (d *refusingDecoder) Position() float64             { return 0 }
+func (d *refusingDecoder) VideoInfo() goffmpeg.VideoInfo { return goffmpeg.VideoInfo{} }
+func (d *refusingDecoder) AudioInfo() goffmpeg.AudioInfo { return goffmpeg.AudioInfo{} }

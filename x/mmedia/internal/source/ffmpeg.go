@@ -34,6 +34,8 @@ type FFmpegSource struct {
 	reopen func() (goffmpeg.IDecoder, error)
 	// err records why the source stopped, for ErrorSource.
 	err error
+	// broken is how many packets in a row have been skipped; see skipBroken.
+	broken int
 	// stalledSince is when a live capture last started producing nothing; zero
 	// while it is healthy. See tolerateStall.
 	stalledSince time.Time
@@ -426,6 +428,9 @@ func (s *FFmpegSource) Decode(_ time.Duration) {
 			if s.live && s.tolerateStall(err) {
 				return
 			}
+			if s.skipBroken() {
+				continue
+			}
 			s.err = s.readErr(err)
 			s.ended = true
 			return
@@ -434,6 +439,7 @@ func (s *FFmpegSource) Decode(_ time.Duration) {
 		// hiccups and recovers does not carry an error forward.
 		s.stalledSince = time.Time{}
 		s.err = nil
+		s.broken = 0
 
 		switch mt {
 		case goffmpeg.MediaTypeVideo:
@@ -543,6 +549,22 @@ func (s *FFmpegSource) tolerateStall(err error) bool {
 	}
 	s.err = err
 	time.Sleep(liveRetryPause)
+	return true
+}
+
+// maxBroken is how many packets in a row skipBroken skips: a second or two of
+// audio, and more than a decoder needs to find its place again.
+const maxBroken = 64
+
+// skipBroken reports whether a packet the decoder refused is to be skipped: one
+// of a live stream picked up after a drop, whose join can be in the middle of a
+// frame (#1682). The decoder goes on with the next packet.
+func (s *FFmpegSource) skipBroken() bool {
+	d, ok := s.dec.(*readerDecoder)
+	if !ok || !d.r.brokenJoin() || s.broken == maxBroken {
+		return false
+	}
+	s.broken++
 	return true
 }
 
