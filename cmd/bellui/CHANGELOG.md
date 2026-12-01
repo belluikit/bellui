@@ -17,6 +17,48 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.8.0 — 2026-11-30
+
+Cut with toolkit v1.8.0. A Linux app can list the web engine languages it
+ships, and two such apps no longer share one copy of the engine. Built against
+bellui v1.8.0.
+
+### Added
+
+* **A Linux app can ship only the web engine languages it needs**
+  ([#151](https://github.com/belluikit/bellui/issues/151)). List them in
+  `manifest.pxf` as `cef_locales` under `linux_and_bsd`, by Chromium's names
+  (`["de", "pt-BR"]`). The full set is about 50 MB installed (8 MB of the
+  compressed archive), and it still ships when there is no list. en-US always
+  ships. A user of a language left out gets the engine's own text in English,
+  and web pages see en-US as their language. A name the engine has no pack for
+  stops the packaging with the list of names.
+
+### Fixed
+
+* **An Android app built with accessibility no longer crashes at start on a
+  phone whose accessibility is off**
+  ([#1653](https://github.com/belluikit/bellui/issues/1653)). The first
+  snapshot sent the screen reader an event at every start. Android throws for
+  an event while no service is on ("Accessibility off"), so the app closed
+  before it showed. The activity now sends events only while accessibility is
+  on.
+* **Two Linux apps that bundle the web engine no longer share one copy of it
+  when installed** ([#151](https://github.com/belluikit/bellui/issues/151)).
+  `make install` put every such app's CEF payload in the same `bin/cef`, so a
+  second app overwrote the first one's and uninstalling either removed both.
+  Each app now installs its binary and payload in `lib/<AppID>`, with a link
+  to the binary in `bin`, and uninstalls only its own. An install made by an
+  earlier package leaves its `bin/cef` behind: remove it once no app
+  installed before this release uses it.
+* **`bellui package` bundles FFmpeg again when the app replaces goffmpeg-libs
+  with a local directory**
+  ([#1167](https://github.com/belluikit/bellui/issues/1167)). Such an app was
+  packaged with no FFmpeg libraries and no error, and then failed to load. The
+  libraries now come from the local directory, the way a versioned module's
+  come from the module cache. This is how an unreleased goffmpeg build is
+  tested on a phone.
+
 ## v1.7.0 — 2026-11-29
 
 Cut with toolkit v1.7.0. iOS push notifications: the `aps-environment`
