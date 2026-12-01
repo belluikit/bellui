@@ -118,6 +118,10 @@ cannot be read that way, since its segments are fetched by the demuxer, so it
 fails to open on Android with an error that says so. Plain `http` is FFmpeg's
 on every platform.
 
+A live `https` stream that drops plays on from the live point on Android
+([#1682](https://github.com/belluikit/bellui/issues/1682)). On other platforms,
+and over plain `http`, a dropped live stream is reported through `WithOnError`.
+
 ## How much is fetched ahead
 
 FFmpeg decides for itself how far ahead it reads, about 0.3 MB, and cannot be

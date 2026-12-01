@@ -82,7 +82,11 @@ func UseGoHTTPSForProbes(c *http.Client) (restore func()) {
 // from the read position, and starts another with a Range header only when a
 // seek leaves what that response has fetched, so a file plays as one request
 // plus one per real seek. A server that ignores Range is read through from the
-// start up to the position.
+// start up to the position, but for a live stream: one that drops is picked up
+// with what the station sends then (#1682). Read through, it was silent for as
+// long as it had played. A stream with no length counts as live when it has no
+// duration either, as it does for FFmpeg's http (openURL), and its server has
+// not answered with a range.
 //
 // The response is read ahead of the decoder, on a goroutine of its own (fetch),
 // as far as readAhead says. So a connection that drops is picked up again
@@ -111,6 +115,9 @@ type httpReader struct {
 	size    int64   // -1 when the server did not say
 	rate    float64 // the file's bytes per second; 0 when not known
 	opened  bool    // the decoder is open, so rate is as known as it will be
+	ranged  bool    // the server answers a Range with that part of the file
+	live    bool    // a stream with no length, no duration and no ranges
+	joined  bool    // a live stream was picked up after a drop
 	fetch   *fetch  // reading ahead; nil when there is none, after a failure
 	waiting bool    // Read is waiting for bytes
 	err     error   // why reading stopped, for Err
@@ -211,7 +218,12 @@ func (r *httpReader) open(parent context.Context, off int64, timed func(stop con
 		stop()
 		return nil, err
 	}
-	req.Header.Set("Range", "bytes="+strconv.FormatInt(off, 10)+"-")
+	r.mu.Lock()
+	resume := off > 0 && r.live
+	r.mu.Unlock()
+	if !resume {
+		req.Header.Set("Range", "bytes="+strconv.FormatInt(off, 10)+"-")
+	}
 	// A compressed body would make the offsets the server's, not the file's.
 	req.Header.Set("Accept-Encoding", "identity")
 	var resp *http.Response
@@ -234,15 +246,26 @@ func (r *httpReader) open(parent context.Context, off int64, timed func(stop con
 			return nil, fmt.Errorf("mmedia: %s answered range %d- with %q",
 				redactURL(r.url), off, resp.Header.Get("Content-Range"))
 		}
+		r.mu.Lock()
+		r.ranged = true
 		if total >= 0 {
-			r.setSize(total)
+			r.size = total
 		}
+		r.mu.Unlock()
 	case http.StatusOK:
 		if resp.ContentLength >= 0 {
-			r.setSize(resp.ContentLength)
+			r.mu.Lock()
+			r.size = resp.ContentLength
+			r.mu.Unlock()
 		}
-		// The server ignored Range and sent the file from its start.
-		if off > 0 {
+		// The server ignored Range and sent the file from its start. A live
+		// stream has no start, and what it sends now is what comes next.
+		if resume {
+			r.mu.Lock()
+			r.joined = true
+			r.mu.Unlock()
+		}
+		if off > 0 && !resume {
 			if _, err := io.CopyN(io.Discard, resp.Body, off); err != nil {
 				b.close()
 				return nil, err
@@ -257,12 +280,6 @@ func (r *httpReader) open(parent context.Context, off int64, timed func(stop con
 		return nil, &statusError{url: r.url, code: resp.StatusCode}
 	}
 	return b, nil
-}
-
-func (r *httpReader) setSize(n int64) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.size = n
 }
 
 // withTimeout runs f, cancelling the request through stop if it takes longer
@@ -280,6 +297,7 @@ func withTimeout(d time.Duration, stop context.CancelFunc, f func()) {
 func (r *httpReader) decoding(d time.Duration) {
 	r.mu.Lock()
 	r.opened = true
+	r.live = d <= 0 && r.size < 0 && !r.ranged
 	if d > 0 && r.size > 0 {
 		r.rate = float64(r.size) / d.Seconds()
 	}
@@ -660,6 +678,15 @@ func (r *httpReader) Seek(offset int64, whence int) (int64, error) {
 	// with another costs no request.
 	r.pos = pos
 	return pos, nil
+}
+
+// brokenJoin is true where an error of the decoder's may be the join of a live
+// stream that was picked up after a drop, which falls anywhere in a frame,
+// rather than a failure to read.
+func (r *httpReader) brokenJoin() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.joined && r.err == nil && r.ctx.Err() == nil
 }
 
 // Err reports why reading stopped, which goffmpeg cannot pass on: the reader
