@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestStore_RootURI(t *testing.T) {
@@ -23,4 +26,37 @@ func TestStore_RootURI(t *testing.T) {
 	assert.NoError(t, err)
 	err = d.Remove("test")
 	assert.NoError(t, err)
+}
+
+// A document longer than one read is read back whole. In the browser it ended
+// after the first buffer, 512 bytes for io.ReadAll (#1666).
+func TestStore_ReadsBackWholeDocument(t *testing.T) {
+	a := &belluiApp{uniqueID: "io.bellui.test.read"}
+	a.registerRepositories()
+	d := makeStoreDocs(a.uniqueID, &store{a: a})
+	_ = d.Remove("doc")
+	want := bytes.Repeat([]byte("0123456789abcdef"), 400) // past io.ReadAll's first buffer
+	w, err := d.Create("doc")
+	require.NoError(t, err)
+	n, err := w.Write(want)
+	require.NoError(t, err)
+	assert.Equal(t, len(want), n)
+	require.NoError(t, w.Close())
+
+	r, err := d.Open("doc")
+	require.NoError(t, err)
+	got, err := io.ReadAll(r)
+	require.NoError(t, err)
+	assert.Equal(t, len(want), len(got))
+	require.NoError(t, r.Close())
+	require.NoError(t, d.Remove("doc"))
+}
+
+func TestStore_OpenMissingDocument(t *testing.T) {
+	a := &belluiApp{uniqueID: "io.bellui.test.missing"}
+	a.registerRepositories()
+	d := makeStoreDocs(a.uniqueID, &store{a: a})
+	_ = d.Remove("missing")
+	_, err := d.Open("missing")
+	assert.Error(t, err, "opening a missing document fails on every platform (#1666)")
 }

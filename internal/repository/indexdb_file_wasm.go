@@ -3,9 +3,9 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"fmt"
-	"io"
 	"syscall/js"
 	"time"
 
@@ -31,15 +31,14 @@ var (
 )
 
 type idbfile struct {
-	db          *idb.Database
-	path        string
-	parent      string
-	isDir       bool
-	truncate    bool
-	isTruncated bool
-	parts       []any
-	add         bool
-	isAdding    bool
+	db       *idb.Database
+	path     string
+	parent   string
+	isDir    bool
+	parts    []any
+	add      bool
+	isAdding bool
+	reader   *bytes.Reader // the content, once something has been read
 }
 
 func (f *idbfile) Close() error {
@@ -51,63 +50,54 @@ func (f *idbfile) URI() bellui.URI {
 	return u
 }
 
-func (f *idbfile) rwstore(name string) (*idb.ObjectStore, error) {
-	txn, err := f.db.Transaction(idb.TransactionReadWrite, name)
+// put stores a document's meta and content in one transaction, so that neither
+// is there without the other, and waits for it. Waiting for one request and
+// then the other missed the second's completion when it came first, which it
+// does whenever something else is reading, and never returned (#1666).
+func put(db *idb.Database, path string, meta map[string]any, content js.Value) error {
+	txn, err := db.Transaction(idb.TransactionReadWrite, "meta", "data")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	store, err := txn.ObjectStore(name)
-	if err != nil {
-		return nil, err
+	for store, v := range map[string]js.Value{"meta": js.ValueOf(meta), "data": content} {
+		s, err := txn.ObjectStore(store)
+		if err != nil {
+			return err
+		}
+		if _, err := s.PutKey(js.ValueOf(path), v); err != nil {
+			return err
+		}
 	}
-	return store, nil
+	return txn.Await(context.Background())
 }
 
 func (f *idbfile) Write(data []byte) (int, error) {
-	p := f.path
-	ctx := context.Background()
-
+	now := time.Now().UnixMilli()
 	m := map[string]any{
 		"parent": f.parent,
 		"size":   0,
-		"ctime":  0,
-		"mtime":  0,
-	}
-
-	if f.truncate && !f.isTruncated {
-		store, err := f.rwstore("data")
-		if err != nil {
-			return 0, err
-		}
-		delreq, err := store.Delete(js.ValueOf(p))
-		if err != nil {
-			return 0, err
-		}
-		if err := delreq.Await(ctx); err != nil {
-			return 0, err
-		}
-		f.isTruncated = true
-
-		m["ctime"] = time.Now().UnixMilli()
-		m["mtime"] = m["ctime"]
+		"ctime":  now,
+		"mtime":  now,
 	}
 
 	if f.add && !f.isAdding {
-		b, err := get(f.db, "data", f.path)
-		if err != nil {
-			return 0, err
-		}
-
-		f.parts = []any{getBytes(b)}
-		f.isAdding = true
-
 		meta, err := get(f.db, "meta", f.path)
 		if err != nil {
 			return 0, err
 		}
-
-		m["ctime"] = meta.Get("ctime").Int()
-		m["mtime"] = time.Now().UnixMilli()
+		if !meta.IsUndefined() { // appending to what is not there creates it
+			b, err := get(f.db, "data", f.path)
+			if err != nil {
+				return 0, err
+			}
+			stored, err := getBytes(b)
+			if err != nil {
+				return 0, err
+			}
+			f.parts = []any{stored}
+			m["ctime"] = meta.Get("ctime").Int()
+		}
+		f.isAdding = true
 	}
 
 	a := uint8Array.New(len(data))
@@ -117,59 +107,69 @@ func (f *idbfile) Write(data []byte) (int, error) {
 
 	m["size"] = b.Get("size").Int()
 
-	metastore, err := f.rwstore("meta")
-	if err != nil {
+	if err := put(f.db, f.path, m, b); err != nil {
 		return 0, err
 	}
-
-	metareq, err := metastore.PutKey(js.ValueOf(p), js.ValueOf(m))
-	if err != nil {
-		return 0, err
-	}
-
-	store, err := f.rwstore("data")
-	if err != nil {
-		return 0, err
-	}
-	req, err := store.PutKey(js.ValueOf(p), b)
-	if err != nil {
-		return 0, err
-	}
-
-	if _, err := metareq.Await(ctx); err != nil {
-		return 0, err
-	}
-
-	_, err = req.Await(ctx)
-	return n, err
+	return n, nil
 }
 
-func getBytes(b js.Value) js.Value {
-	outch := make(chan js.Value)
-	send := js.FuncOf(func(this js.Value, args []js.Value) any {
-		outch <- args[0]
+// getBytes waits for blob's bytes, as a Uint8Array.
+func getBytes(blob js.Value) (js.Value, error) {
+	type result struct {
+		buf js.Value
+		err error
+	}
+	done := make(chan result, 1)
+	ok := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		done <- result{buf: args[0]}
 		return nil
 	})
-	defer send.Release()
+	defer ok.Release()
+	failed := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		done <- result{err: js.Error{Value: args[0]}}
+		return nil
+	})
+	defer failed.Release()
 
-	b.Call("arrayBuffer").Call("then", send)
-	buf := <-outch
-	return uint8Array.New(buf)
+	blob.Call("arrayBuffer").Call("then", ok, failed)
+	r := <-done
+	if r.err != nil {
+		return js.Undefined(), r.err
+	}
+	return uint8Array.New(r.buf), nil
 }
 
 func (f *idbfile) Read(data []byte) (int, error) {
+	if f.reader == nil {
+		content, err := f.content()
+		if err != nil {
+			return 0, err
+		}
+		f.reader = bytes.NewReader(content)
+	}
+	return f.reader.Read(data)
+}
+
+// content is the whole stored document.
+func (f *idbfile) content() ([]byte, error) {
 	b, err := get(f.db, "data", f.path)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 
 	if b.IsUndefined() {
-		return 0, fmt.Errorf("idbfile undefined")
+		return nil, fmt.Errorf("idbfile undefined")
 	}
 
 	if !b.InstanceOf(blob) {
-		return 0, fmt.Errorf("returned object not of type blob")
+		return nil, fmt.Errorf("returned object not of type blob")
 	}
 
-	return js.CopyBytesToGo(data, getBytes(b)), io.EOF
+	buf, err := getBytes(b)
+	if err != nil {
+		return nil, err
+	}
+	content := make([]byte, buf.Get("length").Int())
+	js.CopyBytesToGo(content, buf)
+	return content, nil
 }
