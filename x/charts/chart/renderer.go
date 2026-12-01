@@ -1682,13 +1682,39 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 	return objects
 }
 
+// updateRange takes v into the range, unless it is the infinite bound that a
+// series without any value reports (#1685).
 func updateRange(min, max *float64, v float64) {
+	if math.IsInf(v, 0) {
+		return
+	}
 	if v < *min {
 		*min = v
 	}
 	if v > *max {
 		*max = v
 	}
+}
+
+// withoutData reports whether a cartesian series has no data at all.
+func withoutData(s series.Series) bool {
+	switch s := s.(type) {
+	case *series.LineSeries:
+		return len(s.Data) == 0
+	case *series.BarSeries:
+		return len(s.Data) == 0
+	case *series.PictorialSeries:
+		return len(s.Data) == 0
+	case *series.CandlestickSeries:
+		return len(s.Data) == 0
+	case *series.BoxplotSeries:
+		return len(s.Data) == 0
+	case *series.ScatterSeries:
+		return s.PointCount() == 0
+	case *series.EffectScatterSeries:
+		return s.PointCount() == 0
+	}
+	return false
 }
 
 // getOrBuildRangeCache returns cached data ranges, rebuilding if dirty or missing.
@@ -1715,8 +1741,15 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale 
 	type span struct{ min, max *float64 }
 	stackSpan := make(map[string]span)
 
+	// A series without data reports zeros, which are a range only while no
+	// series has any (#1685).
+	counts := func(s series.Series) bool { return r.chart.IsSeriesVisible(s.Name()) && !withoutData(s) }
+	if !slices.ContainsFunc(seriesList, counts) {
+		counts = func(s series.Series) bool { return r.chart.IsSeriesVisible(s.Name()) }
+	}
+
 	for _, s := range seriesList {
-		if !r.chart.IsSeriesVisible(s.Name()) {
+		if !counts(s) {
 			continue
 		}
 		yIdx := seriesYAxisIndex(s)
@@ -1732,7 +1765,7 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale 
 		if st, ok := s.(series.Stackable); ok {
 			group := st.StackGroup()
 			data := st.StackData()
-			if group != "" && len(data) > 0 {
+			if group != "" && slices.ContainsFunc(data, func(v float64) bool { return !math.IsNaN(v) }) {
 				stackTotals[group] = addToStack(stackTotals[group], data)
 				stackSpan[group] = valueSpan
 			}
