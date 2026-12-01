@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"strconv"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,11 +16,18 @@ import (
 )
 
 // longNoise is a minute and a half of noise in MP3 frames, 730 KB, or as a
-// WAV: larger than FFmpeg's read buffer, and different everywhere near any
+// WAV, or a minute in Ogg Opus, 210 KB: larger than FFmpeg's read buffer, and different everywhere near any
 // target, so where a seek landed can be told. The MP3 is CBR with no tag, or
 // with the Xing one of a VBR file.
 func longNoise(t *testing.T, kind string) []byte {
 	t.Helper()
+	if kind == "opus" {
+		data, err := os.ReadFile(oggOpus)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
 	song, err := os.ReadFile(layerMP3)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +109,7 @@ func TestURLSeekWithoutRangeLands(t *testing.T) {
 	}
 	targets = append(targets, 40*time.Second, 80*time.Second, 10*time.Second, 0, 33*time.Second, 0)
 
-	for _, kind := range []string{"mp3", "vbr", "wav"} {
+	for _, kind := range []string{"mp3", "vbr", "wav", "opus"} {
 		data := longNoise(t, kind)
 		ref := ownDecode(t, fileOf(t, data))
 		for _, opts := range [][]URLOption{nil, {WithBuffer(Buffer{})}} {
@@ -125,6 +131,9 @@ func TestURLSeekWithoutRangeLands(t *testing.T) {
 				last := time.Duration(0)
 				reopens := int32(0)
 				for _, target := range targets {
+					if at := int(target.Seconds() * deviceRate); at+4800 > len(ref) {
+						continue // the Opus file is shorter
+					}
 					if target < last {
 						reopens++
 					}
@@ -146,8 +155,12 @@ func TestURLSeekWithoutRangeLands(t *testing.T) {
 					t.Error("the source did not see that the server ignores Range")
 				}
 				// What it costs: the check, and the open again for each seek back.
-				if got := requests.Load() - opened; got != 1+reopens*opened {
-					t.Errorf("%d requests after the open's %d; want 1 and the open's for each of %d seeks back", got, opened, reopens)
+				reopen := opened
+				if opts == nil {
+					reopen = 1 // FFmpeg's first open of the Opus file asks what it is as well
+				}
+				if got := requests.Load() - opened; got != 1+reopens*reopen {
+					t.Errorf("%d requests after the open's %d; want 1 and %d for each of %d seeks back", got, opened, reopen, reopens)
 				}
 			})
 		}
@@ -203,7 +216,7 @@ func TestInterruptEndsAReadForward(t *testing.T) {
 	stalled := make(chan struct{}, 8)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-		if strings.HasPrefix(r.UserAgent(), "Go-http-client") { // the check
+		if isCheck(r) {
 			_, _ = w.Write(data)
 			return
 		}
@@ -297,5 +310,93 @@ func TestVideoWithoutRangeKeepsItsSeek(t *testing.T) {
 			t.Errorf("IgnoreVideo %v: checked %v, forwardOnly %v; want checked and not forward-only", ignore, src.seekChecked, src.forwardOnly)
 		}
 		src.Close()
+	}
+}
+
+// oggOpus is a minute of noise; see mkopus.sh.
+const oggOpus = "testdata/noise.opus"
+
+// TestAFileWithNoDurationIsNotLive is #1691: FFmpeg finds an Ogg file's
+// duration by looking at its end, which it does not do where the server ignores
+// Range. With none the file was taken for a live stream: a seek failed, a
+// rewind played from the middle, and a drop was picked up from the file's
+// start, played as what comes next.
+func TestAFileWithNoDurationIsNotLive(t *testing.T) {
+	data := longNoise(t, "opus")
+	ref := ownDecode(t, oggOpus)
+	url, requests := serveForward(t, data)
+	src, err := NewFFmpegSourceURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	toDevice(t, src)
+	if d := src.Duration(); d != 0 {
+		t.Fatalf("Duration = %v; the test needs a file FFmpeg finds none for", d)
+	}
+	// The open that finds no duration, the one for a live stream, the question
+	// whether it is one, and the one that plays.
+	if n := requests.Load(); n != 4 {
+		t.Errorf("%d requests to open; want 4", n)
+	}
+
+	// Played to its end, then again.
+	for round := range 2 {
+		got := plainAudio(src, 2*len(ref))
+		if err := src.Err(); err != nil || len(got) != len(ref) {
+			t.Fatalf("round %d: %d frames, %v; want the file's %d", round, len(got), err, len(ref))
+		}
+		if lag, corr := peak(got[:2400], ref, 0, 2000); lag < -1 || lag > 1 || corr < 0.6 {
+			t.Errorf("round %d: starts at a lag of %d (correlation %.3f)", round, lag, corr)
+		}
+		src.Rewind()
+	}
+
+	// A seek past the end ends, as in a file with a duration.
+	src.Seek(2 * time.Minute)
+	if !src.HasEnded() || src.Err() != nil {
+		t.Errorf("a seek past the end: ended %v, %v; want an end", src.HasEnded(), src.Err())
+	}
+
+	// A drop ends in an error, rather than the file's start again.
+	srv, _ := dropOne(t, data, 3, len(data)/2, true)
+	dropped, err := NewFFmpegSourceURL(srv.URL + "/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dropped.Close()
+	toDevice(t, dropped)
+	got := plainAudio(dropped, 2*len(ref))
+	if err := dropped.Err(); err == nil || len(got) > len(ref)*6/10 {
+		t.Errorf("a drop half-way: %d of %d frames, then %v; want half and an error", len(got), len(ref), err)
+	}
+}
+
+// TestALiveStreamIsAskedAboutOnce: its open asks whether it is a file, and a
+// seek, which fails as before, does not ask again.
+func TestALiveStreamIsAskedAboutOnce(t *testing.T) {
+	data := longNoise(t, "mp3")
+	var checks atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isCheck(r) {
+			checks.Add(1)
+		}
+		w.(http.Flusher).Flush() // chunked: no length
+		_, _ = w.Write(data)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	src, err := NewFFmpegSourceURL(srv.URL + "/live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	if src.Duration() != 0 || src.sized {
+		t.Errorf("duration %v, taken for a file %v; want neither", src.Duration(), src.sized)
+	}
+	src.Seek(10 * time.Second)
+	if n := checks.Load(); n != 1 {
+		t.Errorf("asked %d times; want once", n)
 	}
 }

@@ -182,9 +182,9 @@ func TestSniffSeek(t *testing.T) {
 	} {
 		for _, honour := range []bool{true, false} {
 			srv := newMP3Server(t, c.data, honour)
-			want := seekKind{forwardOnly: true}
+			want := seekKind{forwardOnly: true, sized: true}
 			if honour {
-				want = seekKind{cbr: c.want}
+				want = seekKind{cbr: c.want, sized: true}
 			}
 			if got := sniffSeek(context.Background(), srv.Client(), srv.URL); got != want {
 				t.Errorf("%s, Range honoured %v: sniffSeek = %+v, want %+v", c.name, honour, got, want)
@@ -197,9 +197,32 @@ func TestSniffSeek(t *testing.T) {
 	if got := sniffSeek(context.Background(), missing.Client(), missing.URL); got != (seekKind{}) {
 		t.Errorf("a 404: sniffSeek = %+v, want neither", got)
 	}
-	playlist := newMP3Server(t, []byte("#EXTM3U\n#EXT-X-VERSION:3\n"), false)
-	if got := sniffSeek(context.Background(), playlist.Client(), playlist.URL); got != (seekKind{}) {
-		t.Errorf("a playlist: sniffSeek = %+v, want neither", got)
+	for _, honour := range []bool{true, false} {
+		playlist := newMP3Server(t, []byte("#EXTM3U\n#EXT-X-VERSION:3\n"), honour)
+		if got := sniffSeek(context.Background(), playlist.Client(), playlist.URL); got != (seekKind{}) {
+			t.Errorf("a playlist, Range honoured %v: sniffSeek = %+v, want neither", honour, got)
+		}
+	}
+	for _, c := range []struct {
+		contentRange string
+		want         seekKind
+	}{
+		{"", seekKind{forwardOnly: true}}, // chunked
+		{"bytes 0-99/*", seekKind{}},
+		{"nonsense", seekKind{}},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if c.contentRange != "" {
+				w.Header().Set("Content-Range", c.contentRange)
+				w.WriteHeader(http.StatusPartialContent)
+			}
+			w.(http.Flusher).Flush()
+			_, _ = w.Write([]byte("a stream that does not say how long it is"))
+		}))
+		if got := sniffSeek(context.Background(), srv.Client(), srv.URL); got != c.want {
+			t.Errorf("no length, Content-Range %q: sniffSeek = %+v, want %+v", c.contentRange, got, c.want)
+		}
+		srv.Close()
 	}
 }
 
