@@ -250,38 +250,31 @@ func (r *IndexDBRepository) CanWrite(u bellui.URI) (bool, error) {
 }
 
 func (r *IndexDBRepository) Delete(u bellui.URI) error {
-	p := u.Path()
-	ctx := context.Background()
 	txn, err := r.db.Transaction(idb.TransactionReadWrite, "meta", "data")
 	if err != nil {
 		return err
 	}
-
-	metastore, err := txn.ObjectStore("meta")
-	if err != nil {
-		return err
+	for _, name := range []string{"meta", "data"} {
+		store, err := txn.ObjectStore(name)
+		if err != nil {
+			return err
+		}
+		if _, err := store.Delete(js.ValueOf(u.Path())); err != nil {
+			return err
+		}
 	}
-
-	metareq, err := metastore.Delete(js.ValueOf(p))
-	if err != nil {
-		return err
-	}
-	if err := metareq.Await(ctx); err != nil {
-		return err
-	}
-
-	datastore, err := txn.ObjectStore("data")
-	if err != nil {
-		return err
-	}
-	datareq, err := datastore.Delete(js.ValueOf(p))
-	if err != nil {
-		return err
-	}
-	return datareq.Await(ctx)
+	return txn.Await(context.Background())
 }
 
 func (r *IndexDBRepository) Reader(u bellui.URI) (bellui.URIReadCloser, error) {
+	exists, err := r.Exists(u)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, storage.ErrNotExists
+	}
+
 	pu, err := storage.Parent(u)
 	if err != nil {
 		return nil, err
@@ -301,10 +294,9 @@ func (r *IndexDBRepository) Writer(u bellui.URI) (bellui.URIWriteCloser, error) 
 	}
 
 	return &idbfile{
-		db:       r.db,
-		path:     u.Path(),
-		parent:   pu.Path(),
-		truncate: true,
+		db:     r.db,
+		path:   u.Path(),
+		parent: pu.Path(),
 	}, nil
 }
 
