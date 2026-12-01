@@ -68,6 +68,7 @@ type readAhead struct {
 	mu      sync.Mutex
 	buf     Buffer
 	started bool
+	seeking bool // see seek
 	readers map[*httpReader]struct{}
 }
 
@@ -80,6 +81,9 @@ func newReadAhead(b Buffer) *readAhead {
 func (a *readAhead) limit(bytesPerSec float64) int64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.seeking {
+		return minAhead
+	}
 	most := max(a.buf.MaxBytes, minAhead)
 	if bytesPerSec <= 0 {
 		return most
@@ -99,6 +103,17 @@ func (a *readAhead) limit(bytesPerSec float64) int64 {
 func (a *readAhead) set(b Buffer) {
 	a.mu.Lock()
 	a.buf = b.withDefaults()
+	a.mu.Unlock()
+	a.changed()
+}
+
+// seek holds reading ahead to the least from the time a source is told to seek
+// until it is there: what it would fetch is at the place being left, or at the
+// start of a reader opened on the way. Measured, that was about 0.4 MB
+// a seek.
+func (a *readAhead) seek(seeking bool) {
+	a.mu.Lock()
+	a.seeking = seeking
 	a.mu.Unlock()
 	a.changed()
 }

@@ -632,6 +632,10 @@ func (s *FFmpegSource) seek(pos time.Duration) {
 	if s.live {
 		return
 	}
+	if s.ahead != nil {
+		s.ahead.seek(true)
+		defer s.ahead.seek(false)
+	}
 	if !s.reopenIfInterrupted() {
 		return
 	}

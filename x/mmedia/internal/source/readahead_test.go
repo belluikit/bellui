@@ -615,3 +615,39 @@ type bufferedConn struct {
 }
 
 func (c bufferedConn) SetReadBuffer(n int) error { *c.asked = n; return nil }
+
+// TestASeekHoldsReadingAhead: nothing is read ahead at the place a seek leaves,
+// and the seek done, reading ahead goes on.
+func TestASeekHoldsReadingAhead(t *testing.T) {
+	codecset.NeedsMedia(t)
+	data, err := os.ReadFile(reconnectMedia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s *FFmpegSource
+	var seeking atomic.Bool
+	var limits atomic.Int64 // the limit at the seek's first request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if seeking.Load() {
+			limits.CompareAndSwap(0, s.ahead.limit(1e9))
+		}
+		http.ServeContent(w, r, "m.mp4", time.Time{}, bytes.NewReader(data))
+	}))
+	t.Cleanup(srv.Close)
+	if s, err = NewFFmpegSourceURL(srv.URL+"/m.mp4", WithBuffer(Buffer{})); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	decodeAll(t, s, 10*time.Second)
+	seeking.Store(true)
+	s.Seek(0)
+	if err := s.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if got := limits.Load(); got != minAhead {
+		t.Errorf("limit while seeking = %d; want the least, %d", got, minAhead)
+	}
+	if got := s.ahead.limit(1e9); got != defaultMaxBytes {
+		t.Errorf("limit after the seek = %d; want the buffer's, %d", got, defaultMaxBytes)
+	}
+}
