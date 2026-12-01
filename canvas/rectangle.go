@@ -73,7 +73,7 @@ func (r *Rectangle) Refresh() {
 }
 
 // Resize on a rectangle updates the new size of this object.
-// If it has a stroke width this will cause it to Refresh.
+// A change of size also refreshes it, so a caller need not call Refresh after it.
 // If Aspect is non-zero it may cause the rectangle to be smaller than the requested size.
 func (r *Rectangle) Resize(s geo.Size) {
 	if s == r.Size() {

@@ -77,7 +77,7 @@ func (c *Circle) Refresh() {
 }
 
 // Resize sets a new bottom-right position for the circle object
-// If it has a stroke width this will cause it to Refresh.
+// A change of size also refreshes it, so a caller need not call Refresh after it.
 func (c *Circle) Resize(size geo.Size) {
 	c.propMu.Lock()
 	if size == c.sizeLocked() {

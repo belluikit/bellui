@@ -49,7 +49,7 @@ func (r *Polygon) Refresh() {
 }
 
 // Resize on a polygon updates the new size of this object.
-// If it has a stroke width this will cause it to Refresh.
+// A change of size also refreshes it, so a caller need not call Refresh after it.
 func (r *Polygon) Resize(s geo.Size) {
 	if s == r.Size() {
 		return
