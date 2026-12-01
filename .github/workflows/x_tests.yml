@@ -16,10 +16,8 @@ name: X Submodule Tests
 # point.
 #
 # staticcheck runs here too (#1397), once its findings in all five modules
-# were fixed. Still not covered, and still tracked in #13: gocyclo and
-# `buf lint` for x/. Those carry real violations today (up to 67 gocyclo in
-# x/editor, see #18), so adding them now would gate on pre-existing debt
-# instead of on this PR. They are scoped out, not forgiven.
+# were fixed. gocyclo and `buf lint` for x/ run in static_analysis.yml: both
+# read the files alone, so neither needs the modules resolved (#13).
 
 on:
   push:
@@ -88,6 +86,12 @@ jobs:
       - name: Set environment variable LANG
         run: export LANG=en_EN.UTF-8
         if: ${{ runner.os == 'Linux' }}
+
+      # Before the replace below, so it sees the go.mod files as committed. One
+      # leg is enough: what tidy writes does not depend on the platform.
+      - name: go.mod drift
+        if: ${{ matrix.platform == 'linux' }}
+        run: .github/scripts/gomod-drift
 
       # Every x/ module `require`s a *released* toolkit (v1.0.0-rc.5), not the
       # working tree. Left alone, this leg would grade them against code that is

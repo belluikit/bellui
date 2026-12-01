@@ -1,0 +1,19 @@
+# Functions in the x/ modules over gocyclo's limit of 30, with the score none
+# may rise above. Read by gocyclo-x; nothing may be added (#13).
+67 golang tokenizeLine x/editor/highlight/golang/golang.go
+65 pxf (*Highlighter).tokenizeLine x/editor/highlight/pxf/pxf.go
+60 starlark tokenizeLine x/editor/highlight/starlark/starlark.go
+51 proto3 (*Highlighter).tokenizeLine x/editor/highlight/proto3/proto3.go
+46 render (*CellsRenderer).refreshCells x/tables/render/cells_renderer.go
+45 series (*lineRenderer).Render x/charts/series/line.go
+43 tables (*DataGrid).TypedKey x/tables/datagrid.go
+42 series layoutSankey x/charts/series/sankey.go
+39 pxf scanNumberLike x/editor/highlight/pxf/pxf.go
+39 editor NewEditor x/editor/editor.go
+37 render (*pinnedCellsRenderer).refresh x/tables/render/pinned_cells.go
+35 dag LayeredLayout x/dag/dag/layout.go
+35 chart TestAxisHide_Parts x/charts/chart/axis_parts_test.go
+34 chart (*Chart).Tapped x/charts/chart/chart.go
+33 dag TestSerializationRoundtrip x/dag/dag/graph_test.go
+32 component RenderTooltip x/charts/component/tooltip.go
+31 pipeline (*Pipeline).displayLoop x/mmedia/internal/pipeline/pipeline.go

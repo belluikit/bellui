@@ -98,8 +98,18 @@ jobs:
         # regardless of what the runner image or setup-go put on PATH.
         run: echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
+      # buf reads only the buf.yaml of the directory it runs in, so each
+      # directory that owns one is linted (#13).
       - name: Lint protobuf
-        run: buf lint
+        run: |
+          dirs=$(git ls-files 'buf.yaml' '*/buf.yaml' | xargs -n1 dirname)
+          [ "$(wc -l <<<"$dirs")" -ge 3 ] || { echo "::error::found fewer buf.yaml files than the three there are (., cmd/bellui, x/dag)"; exit 1; }
+          rc=0
+          for dir in $dirs; do
+            echo "buf lint in $dir"
+            (cd "$dir" && buf lint) || rc=1
+          done
+          exit $rc
 
       - name: Check protobuf breaking changes (advisory)
         # Non-blocking (pre-rebrand tracker #930): these protos back on-disk .pxf stores, so a
@@ -184,17 +194,19 @@ jobs:
       #                                    43) whose refactor is real, risky work in
       #                                    a 2-D rasterizer, deferred to #18 rather
       #                                    than done alongside CI plumbing.
-      #   x/                               separate Go modules. They need their own
-      #                                    gocyclo step alongside their own build,
-      #                                    test and vet — tracked in #13. Silently
-      #                                    grading them here, while vet and
-      #                                    staticcheck cannot see them at all, was
-      #                                    incoherent.
+      #   x/                               separate Go modules, with their own step
+      #                                    below.
       #
       # Both sets carry real violations (up to 67 in x/editor) — see #18. They are
       # scoped out, not forgiven.
       - name: Gocyclo
         run: gocyclo -over 30 -ignore 'internal/oksvg|internal/rasterx|internal/render|^x/' .
+
+      # The x/ modules against the same limit, with the functions over it when
+      # this was added recorded at their scores: none may rise, and nothing new
+      # may pass 30 (#13).
+      - name: Gocyclo (x/ modules)
+        run: .github/scripts/gocyclo-x
 
       - name: Staticcheck
         run: |
