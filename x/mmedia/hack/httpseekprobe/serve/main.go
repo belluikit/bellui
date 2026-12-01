@@ -57,6 +57,6 @@ func main() {
 		os.Exit(2)
 	}
 	dir := os.Args[1]
-	go func() { log.Fatal(http.ListenAndServe(":8091", handler(dir, false))) }()
-	log.Fatal(http.ListenAndServe(":8090", handler(dir, true)))
+	go func() { log.Fatal(http.ListenAndServe("127.0.0.1:8091", handler(dir, false))) }()
+	log.Fatal(http.ListenAndServe("127.0.0.1:8090", handler(dir, true)))
 }

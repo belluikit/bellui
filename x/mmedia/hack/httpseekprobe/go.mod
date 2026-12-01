@@ -5,7 +5,7 @@ module github.com/belluikit/bellui/x/mmedia/hack/httpseekprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.3.0-rc.2
+	github.com/belluikit/bellui v1.8.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
 )
 
@@ -13,21 +13,21 @@ require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
-	github.com/belluikit/glfw v1.10.1 // indirect
+	github.com/belluikit/glfw v1.13.0 // indirect
 	github.com/belluikit/glfw-js v1.0.4 // indirect
-	github.com/belluikit/goffmpeg v0.13.1 // indirect
-	github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/android_arm v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/android_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/darwin_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/darwin_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/ios_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/iossimulator_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/linux_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/linux_arm64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/windows_amd64 v0.10.0 // indirect
-	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.10.0 // indirect
-	github.com/belluikit/oto/v3 v3.0.0-20261116195744-f6c5812686aa // indirect
+	github.com/belluikit/goffmpeg v0.14.0 // indirect
+	github.com/belluikit/goffmpeg-libs/android_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/android_arm v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/android_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/darwin_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/darwin_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/ios_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/iossimulator_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/linux_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/linux_arm64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/windows_amd64 v0.10.1 // indirect
+	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.10.1 // indirect
+	github.com/belluikit/oto/v3 v3.6.0-bellui.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.3.6 // indirect
 	github.com/belluikit/webgpu v1.2.4 // indirect
@@ -50,7 +50,7 @@ require (
 	github.com/nicksnyder/go-i18n/v2 v2.5.1 // indirect
 	github.com/rymdport/portal v0.4.2 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
-	github.com/trendvidia/protowire-go v1.16.0 // indirect
+	github.com/trendvidia/protowire-go v1.19.0 // indirect
 	github.com/yuin/goldmark v1.8.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/image v0.44.0 // indirect
