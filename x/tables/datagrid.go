@@ -458,6 +458,9 @@ func (g *DataGrid) resolveColumn(def *ColumnDef, index int) *resolvedColumn {
 		default:
 			col.renderer = cell.NewTextRenderer()
 		}
+		if a, ok := def.Align.textAlign(); ok {
+			col.renderer = alignRenderer(col.renderer, a)
+		}
 	}
 
 	// Resolve type name for pool keying

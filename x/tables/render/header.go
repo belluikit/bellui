@@ -53,6 +53,13 @@ type HeaderTextHider interface {
 	ColumnHeaderTextHidden(col int) bool
 }
 
+// HeaderTextAligner is an optional capability of a HeaderAccess: where a
+// column's header places its title. A grid without it puts every title at
+// the start.
+type HeaderTextAligner interface {
+	ColumnHeaderAlign(col int) bellui.TextAlign
+}
+
 // SelectAllAccess is an optional capability of a HeaderAccess: a grid that
 // offers to select all its rows from the checkbox-selection column's header
 // cell. The header then holds a select-all box there (#1498). A grid without
@@ -340,6 +347,10 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 			label.Text = ""
 		}
 		label.Color = tc.HeaderFg
+		label.Alignment = bellui.TextAlignLeading
+		if aligner, ok := grid.(HeaderTextAligner); ok {
+			label.Alignment = aligner.ColumnHeaderAlign(i)
+		}
 		labelW := w - padding*2
 		if sortState != SortIndicatorNone {
 			labelW -= sortIndicatorW
