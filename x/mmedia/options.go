@@ -25,6 +25,8 @@ type options struct {
 	scrubPreview bool
 	// withoutAudio leaves the sound track out; see WithoutAudio.
 	withoutAudio bool
+	// networkBuffer is how far ahead a URL is fetched; see WithNetworkBuffer.
+	networkBuffer *NetworkBuffer
 }
 
 // buildOptions applies the functional options over the defaults.

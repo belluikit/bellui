@@ -54,6 +54,10 @@ type FFmpegSource struct {
 	audioCallback AudioCallback
 	ended         bool
 
+	// ahead is how far ahead a source opened by URL is fetched, when it is read
+	// through Go (readerDecoder); nil otherwise.
+	ahead *readAhead
+
 	// url is what a source opened by URL was opened from, for asking the
 	// server why a stream stopped early (truncatedErr); "" otherwise.
 	url string
@@ -103,19 +107,68 @@ func NewFFmpegSource(r io.Reader) (*FFmpegSource, error) {
 // NewFFmpegSourceURL decodes from a file path or network URL, letting
 // libavformat own the I/O rather than reading through Go. An http(s) URL
 // reconnects on its own; see openURL. On Android an https URL is read through
-// Go instead, since its FFmpeg has no TLS; see httpsInGo.
-func NewFFmpegSourceURL(url string) (*FFmpegSource, error) {
-	dec, err := openURL(url)
+// Go instead, since its FFmpeg has no TLS; see httpsInGo. WithBuffer has an
+// http(s) file read through Go everywhere.
+func NewFFmpegSourceURL(url string, opts ...URLOption) (*FFmpegSource, error) {
+	var o urlOptions
+	for _, opt := range opts {
+		opt(&o)
+	}
+	var b Buffer
+	if o.buffer != nil {
+		b = *o.buffer
+	}
+	how := urlOpen{url: url, ahead: newReadAhead(b), buffered: o.buffer != nil}
+	dec, err := how.open()
 	if err != nil {
 		return nil, err
 	}
 	s := newFFmpegSource(dec)
 	s.url = url
-	s.open = func() (goffmpeg.IDecoder, error) { return openURL(url) }
+	if _, ok := dec.(*readerDecoder); ok {
+		s.ahead = how.ahead
+	} else {
+		// FFmpeg's own, such as a playlist: not asked of Go again.
+		how.buffered = false
+	}
+	s.open = how.open
 	if isHTTP(url) {
-		s.fastOpen = func() (goffmpeg.IDecoder, error) { return openURLWith(url, fastSeekOptions) }
+		fast := how
+		fast.extra = fastSeekOptions
+		s.fastOpen = fast.open
 	}
 	return s, nil
+}
+
+// URLOption changes how NewFFmpegSourceURL opens a URL.
+type URLOption func(*urlOptions)
+
+type urlOptions struct {
+	buffer *Buffer
+}
+
+// WithBuffer reads an http(s) file through Go on every platform, fetched ahead
+// as b says, which FFmpeg's own http has no way to do. A URL the reader cannot
+// carry stays with FFmpeg: a playlist, whose segments FFmpeg fetches, and a
+// stream the server gives no length for. So does anything that is not http(s).
+func WithBuffer(b Buffer) URLOption {
+	return func(o *urlOptions) { o.buffer = &b }
+}
+
+// SetBuffer implements Buffered.
+func (s *FFmpegSource) SetBuffer(b Buffer) bool {
+	if s.ahead == nil {
+		return false
+	}
+	s.ahead.set(b)
+	return true
+}
+
+// PlaybackStarted implements Buffered.
+func (s *FFmpegSource) PlaybackStarted() {
+	if s.ahead != nil {
+		s.ahead.start()
+	}
 }
 
 func isHTTP(url string) bool {
@@ -154,32 +207,65 @@ const liveHTTPOptions = httpOptions + ",reconnect_streamed=1"
 // can still read (a VBR MP3's Xing header) is taken for a file, and a drop
 // there ends cleanly, as every live stream's did without reconnect_streamed.
 func openURL(url string) (goffmpeg.IDecoder, error) {
-	return openURLWith(url, "")
+	return urlOpen{url: url}.open()
 }
 
-// openURLWith is openURL with extra options for an http(s) URL, such as
-// fastSeekOptions.
-func openURLWith(url, extra string) (goffmpeg.IDecoder, error) {
-	lower := strings.ToLower(url)
+// urlOpen is a way to open a URL; open does what openURL says.
+type urlOpen struct {
+	url   string
+	extra string // options for the demuxer of an http(s) URL, such as fastSeekOptions
+	// ahead is how far the Go reader reads ahead; nil for as little as it can,
+	// which is what a scrub preview's seeks want.
+	ahead *readAhead
+	// buffered reads an http(s) file through Go even where FFmpeg can (WithBuffer).
+	buffered bool
+}
+
+func (u urlOpen) open() (goffmpeg.IDecoder, error) {
+	lower := strings.ToLower(u.url)
 	if httpsInGo && strings.HasPrefix(lower, "https://") {
-		return openHTTPSInGo(url, extra)
+		return openHTTPSInGo(u.url, u.extra, u.ahead)
 	}
-	if !isHTTP(url) {
-		return goffmpeg.Open(url)
+	if !isHTTP(u.url) {
+		return goffmpeg.Open(u.url)
+	}
+	if u.buffered {
+		dec, err := u.openBuffered()
+		if dec != nil || err != nil {
+			return dec, err
+		}
 	}
 	opts := httpOptions
-	if extra != "" {
-		opts += "," + extra
+	if u.extra != "" {
+		opts += "," + u.extra
 	}
-	dec, err := goffmpeg.OpenWithOptions(url, opts)
+	dec, err := goffmpeg.OpenWithOptions(u.url, opts)
 	if errors.Is(err, goffmpeg.ErrOpenOptionsUnavailable) {
-		return goffmpeg.Open(url)
+		return goffmpeg.Open(u.url)
 	}
 	if err != nil || dec.Duration() > 0 {
 		return dec, err
 	}
 	dec.Close()
-	return goffmpeg.OpenWithOptions(url, liveHTTPOptions)
+	return goffmpeg.OpenWithOptions(u.url, liveHTTPOptions)
+}
+
+// openBuffered opens the URL through Go where FFmpeg could open it too, or
+// returns nil and no error for one that is FFmpeg's to open: a playlist, or a
+// stream with no length.
+func (u urlOpen) openBuffered() (goffmpeg.IDecoder, error) {
+	r, err := newHTTPReader(u.url, u.ahead)
+	if errors.Is(err, errHLSOverReader) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if r.unsized() {
+		r.Close()
+		return nil, nil
+	}
+	return openReaderDecoder(r, u.extra)
 }
 
 func newFFmpegSource(dec goffmpeg.IDecoder) *FFmpegSource {
@@ -698,7 +784,7 @@ func (s *FFmpegSource) preferFastSeek() bool {
 	gen := s.interrupts
 	s.decMu.Unlock()
 
-	cbr := sniffCBR(ctx, httpClient, s.url)
+	cbr := sniffCBR(ctx, client(), s.url)
 	var dec goffmpeg.IDecoder
 	if cbr {
 		var err error
@@ -890,7 +976,7 @@ func (s *FFmpegSource) truncatedErr(err error) error {
 	req, rerr := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
 	if rerr == nil {
 		req.Header.Set("Range", "bytes=0-0")
-		resp, derr := httpClient.Do(req)
+		resp, derr := client().Do(req)
 		if derr == nil {
 			resp.Body.Close()
 			if resp.StatusCode >= 400 {

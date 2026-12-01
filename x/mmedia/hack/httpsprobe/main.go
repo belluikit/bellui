@@ -25,6 +25,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -107,10 +108,26 @@ func (b *countingBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// arrivals counts what a connection receives.
+type arrivals struct {
+	net.Conn
+	n *atomic.Int64
+}
+
+func (a arrivals) Read(p []byte) (int, error) {
+	n, err := a.Conn.Read(p)
+	a.n.Add(int64(n))
+	return n, err
+}
+
+// SetReadBuffer is what the reader's transport asks of a connection.
+func (a arrivals) SetReadBuffer(n int) error { return a.Conn.(*net.TCPConn).SetReadBuffer(n) }
+
 // player is what the probe needs of AudioPlayer and MediaPlayer.
 type player interface {
 	core.CanvasObject
 	Play()
+	Pause()
 	Seek(time.Duration)
 	Duration() time.Duration
 	CurrentTime() time.Duration
@@ -151,7 +168,18 @@ func run(w bellui.Window, l leg) bool {
 	if l.local {
 		base.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // the host's self-signed server
 	}
-	cnt := &counter{base: base}
+	// The sockets' bytes, TLS and all: what the connection lets in unread is
+	// not in what the reader reads (#1679).
+	var arrived atomic.Int64
+	dial := base.DialContext
+	base.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		return arrivals{c, &arrived}, nil
+	}
+	cnt := &counter{base: source.BoundWindowForProbes(base)}
 	restore := source.UseGoHTTPSForProbes(&http.Client{Transport: cnt})
 	defer restore()
 
@@ -197,6 +225,9 @@ func run(w bellui.Window, l leg) bool {
 	fmt.Printf("LEG %s open %v duration=%v requests=%d bytes=%d size=%d\n",
 		l.name, openTook.Round(time.Millisecond), dur, cnt.requests.Load(), cnt.bytes.Load(), cnt.size.Load())
 
+	time.Sleep(8 * time.Second)
+	fmt.Printf("LEG %s not playing for 8s: %d bytes arrived (%.1f%%)\n", l.name, arrived.Load(), pct(arrived.Load(), cnt.size.Load()))
+
 	playStart := time.Now()
 	bellui.DoAndWait(p.Play)
 	if err := reach(p, time.Second, errs); err != nil {
@@ -213,6 +244,7 @@ func run(w bellui.Window, l leg) bool {
 
 	if dur > 0 {
 		target := dur * 3 / 4
+		before := arrived.Load()
 		seekStart := time.Now()
 		bellui.DoAndWait(func() { p.Seek(target) })
 		seekTook := time.Since(seekStart)
@@ -222,6 +254,9 @@ func run(w bellui.Window, l leg) bool {
 		}
 		fmt.Printf("LEG %s seek to %v: Seek returned in %v, playing on at %v\n",
 			l.name, target, seekTook.Round(time.Millisecond), p.CurrentTime().Round(10*time.Millisecond))
+		bellui.DoAndWait(p.Pause)
+		time.Sleep(8 * time.Second)
+		fmt.Printf("LEG %s paused 8s after the seek: %d bytes arrived since it\n", l.name, arrived.Load()-before)
 	} else {
 		fmt.Printf("LEG %s no duration: the stream is forward-only, seek not tried\n", l.name)
 	}

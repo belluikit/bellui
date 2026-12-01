@@ -2,12 +2,14 @@ package source
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -92,6 +94,12 @@ func TestHTTPSInGoPlaysAndSeeks(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantFrames, wantAudio := control(t, indexAtEnd)
+	// The index is moved further from the media than is read ahead, with a box
+	// to be skipped, or a request for it would not be needed.
+	const indexAt, apart = 60922, 1 << 20 // the moov box
+	free := append([]byte{0, 0, 0, 0, 'f', 'r', 'e', 'e'}, make([]byte, apart-8)...)
+	binary.BigEndian.PutUint32(free, apart)
+	data = slices.Insert(data, indexAt, free...)
 
 	for _, ignoreRange := range []bool{false, true} {
 		name := "ranges"
@@ -114,10 +122,10 @@ func TestHTTPSInGoPlaysAndSeeks(t *testing.T) {
 			if !ignoreRange {
 				var reachedEnd bool
 				for _, st := range log.get() {
-					reachedEnd = reachedEnd || st >= 60922 // the moov box
+					reachedEnd = reachedEnd || st >= indexAt+apart
 				}
 				if !reachedEnd {
-					t.Errorf("requests started at %v; want one at the index, past 60922", log.get())
+					t.Errorf("requests started at %v; want one at the index, past %d", log.get(), indexAt+apart)
 				}
 			}
 
@@ -173,7 +181,7 @@ func TestHTTPSInGoRidesOutANetworkFailure(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, requests := failFirst(t, data, tc.fail)
-			dec, err := openHTTPSInGo(srv.URL+"/s.mp4", "") // the reader does not mind http
+			dec, err := openHTTPSInGo(srv.URL+"/s.mp4", "", nil) // the reader does not mind http
 			if err != nil {
 				t.Fatalf("openHTTPSInGo: %v", err)
 			}
@@ -262,7 +270,7 @@ func TestHTTPSInGoRetriesAnOpen(t *testing.T) {
 			requests := func() int { mu.Lock(); defer mu.Unlock(); return n }
 
 			start := time.Now()
-			dec, err := openHTTPSInGo(srv.URL+"/s.mp4", "")
+			dec, err := openHTTPSInGo(srv.URL+"/s.mp4", "", nil)
 			took := time.Since(start)
 			if dec != nil {
 				dec.Close()
@@ -314,7 +322,7 @@ func TestHTTPSInGoReportsAnExpiredLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	s.Decode(0)
+	decodeAll(t, s, 10*time.Second) // past what is held, so the seek needs a request
 	mu.Lock()
 	expired = true
 	mu.Unlock()
@@ -400,7 +408,7 @@ func TestHTTPReaderCloseUnblocksARead(t *testing.T) {
 		<-r.Context().Done()
 	}))
 	t.Cleanup(srv.Close)
-	r, err := newHTTPReader(srv.URL)
+	r, err := newHTTPReader(srv.URL, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

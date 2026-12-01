@@ -43,6 +43,9 @@ func NewAudioPlayer(r io.Reader, opts ...Option) (*AudioPlayer, error) {
 	if err := o.refuseWithoutAudio("NewAudioPlayer"); err != nil {
 		return nil, err
 	}
+	if err := o.refuseNetworkBuffer("NewAudioPlayer"); err != nil {
+		return nil, err
+	}
 	pipe, err := pipeline.NewAudioPipeline(r)
 	if err != nil {
 		return nil, err
@@ -60,6 +63,8 @@ func NewAudioPlayer(r io.Reader, opts ...Option) (*AudioPlayer, error) {
 // rtmp protocol. On Android, where FFmpeg has no TLS, an https URL is read through
 // Go instead; it streams and seeks as on other platforms, but an https HLS
 // playlist fails to open.
+// WithNetworkBuffer reads an http(s) file through Go on every platform, as far
+// ahead as it says.
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
@@ -68,7 +73,7 @@ func NewAudioPlayerURL(url string, opts ...Option) (*AudioPlayer, error) {
 	if err := o.refuseWithoutAudio("NewAudioPlayerURL"); err != nil {
 		return nil, err
 	}
-	pipe, err := pipeline.NewAudioPipelineURL(url)
+	pipe, err := pipeline.NewAudioPipelineURL(url, o.urlOptions()...)
 	if err != nil {
 		return nil, err
 	}

@@ -54,12 +54,24 @@ var (
 // the time, over a gap between packets, and a round trip costs more than that.
 var httpSkipLimit int64 = 256 << 10
 
-// httpClient makes the reader's requests; a test swaps in its TLS server's.
-var httpClient = http.DefaultClient
+// httpClient makes the reader's requests, in place of boundedClient; a test
+// swaps in its TLS server's.
+var httpClient *http.Client
+
+// client is what requests are made with: httpClient, or boundedClient. Not
+// resolved until an app opens something, so one it set up as http.DefaultClient
+// in main is used.
+func client() *http.Client {
+	if httpClient != nil {
+		return httpClient
+	}
+	return boundedClient()
+}
 
 // UseGoHTTPSForProbes reads https through Go on any platform, with requests
-// made by c, until restore is called. It is for hack/httpsprobe, which counts
-// what the reader fetches; tests set the variables directly.
+// made by c, or by the reader's own client when c is nil, until restore is
+// called. It is for the probes in hack/, which count what the reader fetches;
+// tests set the variables directly.
 func UseGoHTTPSForProbes(c *http.Client) (restore func()) {
 	oldGo, oldClient := httpsInGo, httpClient
 	httpsInGo, httpClient = true, c
@@ -68,8 +80,13 @@ func UseGoHTTPSForProbes(c *http.Client) (restore func()) {
 
 // httpReader is an io.ReadSeeker over an http(s) URL. It streams one response
 // from the read position, and starts another with a Range header only when a
-// seek leaves it, so a file plays as one request plus one per real seek. A
-// server that ignores Range is read through from the start up to the position.
+// seek leaves what that response has fetched, so a file plays as one request
+// plus one per real seek. A server that ignores Range is read through from the
+// start up to the position.
+//
+// The response is read ahead of the decoder, on a goroutine of its own (fetch),
+// as far as readAhead says. So a connection that drops is picked up again
+// while the decoder still has something to play.
 //
 // An open response keeps working after a signed link expires, since the
 // signature is checked once, per request. A request made after that, for a seek
@@ -82,26 +99,49 @@ type httpReader struct {
 	client *http.Client
 	ctx    context.Context
 	cancel context.CancelFunc
+	ahead  *readAhead // nil reads ahead no more than it must
+
+	// httpReadTimeout and httpRetryDelays, taken once: the fetch outlives a
+	// test that sets them.
+	readTimeout time.Duration
+	retryDelays []time.Duration
 
 	mu      sync.Mutex
 	pos     int64
-	size    int64 // -1 when the server did not say
-	body    io.ReadCloser
-	bodyPos int64 // where body's next byte is in the file
-	stop    context.CancelFunc
-	head    []byte // bytes already read from body, ahead of bodyPos
-	err     error  // why reading stopped, for Err
+	size    int64   // -1 when the server did not say
+	rate    float64 // the file's bytes per second; 0 when not known
+	opened  bool    // the decoder is open, so rate is as known as it will be
+	fetch   *fetch  // reading ahead; nil when there is none, after a failure
+	waiting bool    // Read is waiting for bytes
+	err     error   // why reading stopped, for Err
+}
+
+// response is the body of one request.
+type response struct {
+	body io.ReadCloser
+	stop context.CancelFunc
+}
+
+func (b *response) close() {
+	b.body.Close()
+	b.stop()
 }
 
 // newHTTPReader opens url and reads its first bytes, so that a link that does
 // not resolve fails here, as FFmpeg's open does, and a playlist is recognised.
-func newHTTPReader(rawURL string) (*httpReader, error) {
+func newHTTPReader(rawURL string, ahead *readAhead) (*httpReader, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &httpReader{url: rawURL, client: httpClient, ctx: ctx, cancel: cancel, size: -1}
+	r := &httpReader{
+		url: rawURL, client: client(), ctx: ctx, cancel: cancel, size: -1, ahead: ahead,
+		readTimeout: httpReadTimeout, retryDelays: httpRetryDelays,
+	}
 	deadline := time.Now().Add(httpOpenTimeout)
 	for attempt := 0; ; attempt++ {
 		err := r.start(deadline)
 		if err == nil {
+			if ahead != nil {
+				ahead.add(r)
+			}
 			return r, nil
 		}
 		if !openRetryable(err) || attempt == len(httpRetryDelays) ||
@@ -114,23 +154,34 @@ func newHTTPReader(rawURL string) (*httpReader, error) {
 }
 
 // start opens the response at 0 and reads its first bytes, each within the
-// read timeout and before deadline.
+// read timeout and before deadline, and leaves the rest to a fetch.
 func (r *httpReader) start(deadline time.Time) error {
-	if err := r.open(0, min(httpReadTimeout, time.Until(deadline))); err != nil {
+	fctx, cancel := context.WithCancel(r.ctx)
+	timed := func(stop context.CancelFunc, f func()) {
+		withTimeout(min(httpReadTimeout, time.Until(deadline)), stop, f)
+	}
+	b, err := r.open(fctx, 0, timed)
+	if err != nil {
+		cancel()
 		return err
 	}
 	var head [7]byte
 	var n int
-	var err error
-	withTimeout(min(httpReadTimeout, time.Until(deadline)), r.stop, func() { n, err = io.ReadFull(r.body, head[:]) })
+	timed(b.stop, func() { n, err = io.ReadFull(b.body, head[:]) })
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-		r.closeBody()
+		b.close()
+		cancel()
 		return fmt.Errorf("mmedia: reading %s: %w", redactURL(r.url), err)
 	}
 	if bytes.Equal(head[:n], []byte("#EXTM3U")) {
+		b.close()
+		cancel()
 		return errHLSOverReader
 	}
-	r.head = append([]byte(nil), head[:n]...)
+	f := newFetch(fctx, cancel, 0)
+	f.add(head[:n])
+	r.fetch = f
+	go r.run(f, b)
 	return nil
 }
 
@@ -151,174 +202,438 @@ func openRetryable(err error) bool {
 	return errors.As(err, &ue) || errors.As(err, &ne) || errors.Is(err, context.Canceled)
 }
 
-// open starts a response at off, replacing any open one; timeout bounds the
-// wait for its headers.
-func (r *httpReader) open(off int64, timeout time.Duration) error {
-	r.closeBody()
-	ctx, stop := context.WithCancel(r.ctx)
+// open starts a response at off; timed bounds the wait for its headers, by
+// running it and calling stop if it takes too long.
+func (r *httpReader) open(parent context.Context, off int64, timed func(stop context.CancelFunc, f func())) (*response, error) {
+	ctx, stop := context.WithCancel(parent)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.url, nil)
 	if err != nil {
 		stop()
-		return err
+		return nil, err
 	}
 	req.Header.Set("Range", "bytes="+strconv.FormatInt(off, 10)+"-")
 	// A compressed body would make the offsets the server's, not the file's.
 	req.Header.Set("Accept-Encoding", "identity")
 	var resp *http.Response
-	withTimeout(timeout, stop, func() { resp, err = r.client.Do(req) })
+	timed(stop, func() { resp, err = r.client.Do(req) })
 	if err != nil {
 		stop()
 		var ue *url.Error
 		if errors.As(err, &ue) {
 			ue.URL = redactURL(ue.URL)
 		}
-		return err
+		return nil, err
 	}
 
+	b := &response{body: resp.Body, stop: stop}
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
 		start, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
 		if !ok || start != off {
-			resp.Body.Close()
-			stop()
-			return fmt.Errorf("mmedia: %s answered range %d- with %q",
+			b.close()
+			return nil, fmt.Errorf("mmedia: %s answered range %d- with %q",
 				redactURL(r.url), off, resp.Header.Get("Content-Range"))
 		}
 		if total >= 0 {
-			r.size = total
+			r.setSize(total)
 		}
 	case http.StatusOK:
 		if resp.ContentLength >= 0 {
-			r.size = resp.ContentLength
+			r.setSize(resp.ContentLength)
 		}
 		// The server ignored Range and sent the file from its start.
 		if off > 0 {
 			if _, err := io.CopyN(io.Discard, resp.Body, off); err != nil {
-				resp.Body.Close()
-				stop()
-				return err
+				b.close()
+				return nil, err
 			}
 		}
 	case http.StatusRequestedRangeNotSatisfiable:
 		// At or past the end: nothing to read, which Read reports as EOF.
 		resp.Body.Close()
-		r.body, r.bodyPos, r.stop = http.NoBody, off, stop
-		return nil
+		b.body = http.NoBody
 	default:
-		resp.Body.Close()
-		stop()
-		return &statusError{url: r.url, code: resp.StatusCode}
+		b.close()
+		return nil, &statusError{url: r.url, code: resp.StatusCode}
 	}
-	r.body, r.bodyPos, r.stop = resp.Body, off, stop
-	return nil
+	return b, nil
+}
+
+func (r *httpReader) setSize(n int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.size = n
 }
 
 // withTimeout runs f, cancelling the request through stop if it takes longer
-// than d, which is httpReadTimeout but in an open near its deadline. f is a request or a read, which a server that goes
-// silent without closing would otherwise block forever.
+// than d, which is httpReadTimeout but in an open near its deadline. f is a
+// request or a read, which a server that goes silent without closing would
+// otherwise block forever.
 func withTimeout(d time.Duration, stop context.CancelFunc, f func()) {
 	t := time.AfterFunc(d, stop)
 	defer t.Stop()
 	f()
 }
 
-func (r *httpReader) closeBody() {
-	if r.body != nil {
-		r.body.Close()
-		r.body = nil
+// decoding tells the reader the decoder is open and how long the file plays, 0
+// for a live stream, from which its bytes per second follow.
+func (r *httpReader) decoding(d time.Duration) {
+	r.mu.Lock()
+	r.opened = true
+	if d > 0 && r.size > 0 {
+		r.rate = float64(r.size) / d.Seconds()
 	}
-	if r.stop != nil {
-		r.stop()
-		r.stop = nil
+	r.mu.Unlock()
+	r.wakeFetch()
+}
+
+// limit is how many bytes a fetch holds itself. The connection holds up to
+// streamWindow more of the response, so it is what is wanted ahead, less that.
+// The time Prefetch covers is not known until the decoder is open, so the open
+// itself reads ahead the least. Called with r.mu held.
+func (r *httpReader) limit() int64 {
+	want := int64(minAhead)
+	if r.ahead != nil && r.opened {
+		want = r.ahead.limit(r.rate)
 	}
-	r.head = nil
+	return max(want-streamWindow, minOwnBuffer)
+}
+
+// wakeFetch has the fetch look again at how much it may hold.
+func (r *httpReader) wakeFetch() {
+	r.mu.Lock()
+	f := r.fetch
+	r.mu.Unlock()
+	if f != nil {
+		f.signal(f.room)
+	}
 }
 
 func (r *httpReader) Read(p []byte) (int, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.ctx.Err() != nil {
-		return 0, errReaderClosed
-	}
 	if len(p) == 0 {
 		return 0, nil
 	}
-	if r.size >= 0 && r.pos >= r.size {
-		return 0, io.EOF
+	for {
+		n, more, err := r.readFetched(p)
+		if n > 0 || err != nil {
+			return n, err
+		}
+		r.wait(more)
 	}
+}
 
-	for attempt := 0; ; {
-		n, err := r.readOnce(p)
-		if n > 0 {
-			r.err = nil
-			return n, nil
+// wait waits for more, or the reader's end, giving up on what is fetching it
+// after readTimeout.
+func (r *httpReader) wait(more <-chan struct{}) {
+	t := time.NewTimer(r.readTimeout)
+	defer t.Stop()
+	for {
+		select {
+		case <-more:
+			return
+		case <-r.ctx.Done():
+			return
+		case <-t.C:
+			t.Reset(r.giveUp())
+		}
+	}
+}
+
+// readFetched reads what has been fetched at pos, starting a fetch there if
+// none is on its way to it. With nothing to read yet it returns a channel that
+// says when to look again.
+func (r *httpReader) readFetched(p []byte) (int, <-chan struct{}, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.waiting = false
+	if r.ctx.Err() != nil {
+		return 0, nil, errReaderClosed
+	}
+	if r.size >= 0 && r.pos >= r.size {
+		return 0, nil, io.EOF
+	}
+	f := r.fetch
+	if f != nil && (r.pos < f.start || r.pos > f.end()+httpSkipLimit) {
+		f.cancel()
+		f = nil
+	}
+	if f == nil {
+		ctx, cancel := context.WithCancel(r.ctx)
+		f = newFetch(ctx, cancel, r.pos)
+		r.fetch = f
+		go r.run(f, nil)
+	}
+	if f.skipTo(r.pos) {
+		f.signal(f.room)
+	}
+	if f.start == r.pos && f.len() > 0 {
+		n := f.read(p)
+		r.pos += int64(n)
+		r.err = nil
+		f.signal(f.room)
+		return n, nil, nil
+	}
+	if f.err != nil {
+		if !errors.Is(f.err, io.EOF) {
+			r.err = f.err
+			r.fetch = nil // the next Read tries again
+		}
+		return 0, nil, f.err
+	}
+	r.waiting = true
+	f.signal(f.wanted)
+	return 0, f.more, nil
+}
+
+// fetch is one stretch of the file being read ahead, from a goroutine (run)
+// that requests it again from where it stopped when the connection drops. Its
+// fields but the channels are guarded by the reader's mu.
+type fetch struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	start  int64    // where the first byte held is in the file
+	chunks [][]byte // the bytes held
+	n      int64    // how many
+	err    error    // why it stopped; io.EOF at the end of the file
+
+	began time.Time          // when the request or read in progress began
+	stop  context.CancelFunc // cancels it; nil between them
+
+	more   chan struct{} // bytes or an error arrived
+	room   chan struct{} // there may be room for more
+	wanted chan struct{} // Read is waiting
+}
+
+func newFetch(ctx context.Context, cancel context.CancelFunc, at int64) *fetch {
+	return &fetch{
+		ctx: ctx, cancel: cancel, start: at,
+		more: make(chan struct{}, 1), room: make(chan struct{}, 1), wanted: make(chan struct{}, 1),
+	}
+}
+
+// signal marks c, if it is not marked already.
+func (f *fetch) signal(c chan struct{}) {
+	select {
+	case c <- struct{}{}:
+	default:
+	}
+}
+
+func (f *fetch) len() int64 { return f.n }
+func (f *fetch) end() int64 { return f.start + f.n }
+
+// add appends a copy of p, filling the last chunk first, since a connection
+// delivers a few KB at a time.
+func (f *fetch) add(p []byte) {
+	f.n += int64(len(p))
+	for len(p) > 0 {
+		last := len(f.chunks) - 1
+		if last < 0 || len(f.chunks[last]) == cap(f.chunks[last]) {
+			f.chunks = append(f.chunks, make([]byte, 0, minOwnBuffer))
+			last++
+		}
+		c := f.chunks[last]
+		k := copy(c[len(c):cap(c)], p)
+		f.chunks[last] = c[:len(c)+k]
+		p = p[k:]
+	}
+}
+
+// read moves what is held into p, from its start.
+func (f *fetch) read(p []byte) int {
+	n := 0
+	for n < len(p) && len(f.chunks) > 0 {
+		k := copy(p[n:], f.chunks[0])
+		n += k
+		f.drop(int64(k))
+	}
+	return n
+}
+
+// drop drops the first n bytes held, or all of them.
+func (f *fetch) drop(n int64) {
+	n = min(n, f.n)
+	f.start += n
+	f.n -= n
+	for n > 0 {
+		k := min(n, int64(len(f.chunks[0])))
+		f.chunks[0] = f.chunks[0][k:]
+		n -= k
+		// A chunk read out to its capacity, or to the last byte, is done with.
+		if len(f.chunks[0]) == 0 {
+			f.chunks = f.chunks[1:]
+		}
+	}
+}
+
+// skipTo drops what is held before pos, and reports whether that was anything.
+func (f *fetch) skipTo(pos int64) bool {
+	n := min(pos-f.start, f.n)
+	if n <= 0 {
+		return false
+	}
+	f.drop(n)
+	return true
+}
+
+// run reads f's stretch of the file from b, the response open at its end, or
+// from one it opens. A dropped or stalled connection is picked up again after
+// each of httpRetryDelays in turn while Read waits for it, and then Read is
+// given the error. While there is still something to decode the network has
+// until that runs out, so run keeps trying, less and less often.
+func (r *httpReader) run(f *fetch, b *response) {
+	defer f.cancel()
+	scratch := make([]byte, readSize)
+	failed, quiet := 0, 0 // attempts that failed with Read waiting, and without
+	for {
+		var n int
+		var err error
+		if !r.awaitRoom(f) {
+			err = f.ctx.Err()
+		} else if b == nil {
+			r.mu.Lock()
+			at := f.end()
+			r.mu.Unlock()
+			b, err = r.open(f.ctx, at, func(stop context.CancelFunc, do func()) { r.watched(f, stop, do) })
 		}
 		if err == nil {
-			continue // a reader may return (0, nil); goffmpeg would take 0 as the end
+			r.watched(f, b.stop, func() { n, err = b.body.Read(scratch) })
 		}
-		if errors.Is(err, io.EOF) && (r.size < 0 || r.pos >= r.size) {
-			return 0, io.EOF
+		waiting, size, end := r.fetched(f, scratch[:n])
+		if n > 0 {
+			failed, quiet = 0, 0
+		}
+		if err == nil {
+			continue
+		}
+		if b != nil {
+			b.close()
+			b = nil
+		}
+		if f.ctx.Err() != nil {
+			return
+		}
+		if errors.Is(err, io.EOF) {
+			if size < 0 || end >= size {
+				r.fail(f, io.EOF)
+				return
+			}
+			err = io.ErrUnexpectedEOF
 		}
 		var se *statusError
-		if r.ctx.Err() != nil || (errors.As(err, &se) && !se.retryable()) || attempt == len(httpRetryDelays) {
-			if err == nil || errors.Is(err, io.EOF) {
-				err = io.ErrUnexpectedEOF
+		if errors.As(err, &se) && !se.retryable() {
+			r.fail(f, err)
+			return
+		}
+		var delay time.Duration
+		if waiting {
+			if failed == len(r.retryDelays) {
+				r.fail(f, err)
+				return
 			}
-			r.err = err
-			return 0, err
+			delay = r.retryDelays[failed]
+			failed++
+		} else {
+			delay = min(r.retryDelays[0]<<min(quiet, 10), httpQuietDelay)
+			quiet++
 		}
-		r.closeBody()
+		var wanted <-chan struct{} // nil, which never fires
+		if !waiting {
+			wanted = f.wanted // a Read that starts waiting cuts a quiet delay short
+		}
+		t := time.NewTimer(delay)
 		select {
-		case <-time.After(httpRetryDelays[attempt]):
-		case <-r.ctx.Done():
+		case <-t.C:
+		case <-wanted:
+		case <-f.ctx.Done():
 		}
-		attempt++
+		t.Stop()
 	}
 }
 
-// readOnce reads from the response at pos, opening one there if there is none.
-func (r *httpReader) readOnce(p []byte) (int, error) {
-	if r.body == nil || r.bodyPos != r.pos {
-		if err := r.seekBody(); err != nil {
-			return 0, err
-		}
+// giveUp cancels the request or read in progress, if Read, having waited
+// readTimeout, has waited that long for it too. It returns how long to wait
+// before asking again.
+//
+// Only silence that Read waits on counts. A slow link with a lost packet goes
+// silent for longer than that and recovers, and giving up the response throws
+// away everything on its way. Nor is a longer silence given up early: measured
+// with hack/slowlinkprobe, that fetched more and stalled for longer.
+func (r *httpReader) giveUp() time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f := r.fetch
+	if f == nil || f.stop == nil {
+		return r.readTimeout // between attempts
 	}
-	if len(r.head) > 0 {
-		n := copy(p, r.head)
-		r.head = r.head[n:]
-		r.pos += int64(n)
-		r.bodyPos = r.pos
-		return n, nil
+	if left := r.readTimeout - time.Since(f.began); left > 0 {
+		return left
 	}
-	var n int
-	var err error
-	withTimeout(httpReadTimeout, r.stop, func() { n, err = r.body.Read(p) })
-	r.pos += int64(n)
-	r.bodyPos = r.pos
-	if err != nil && !errors.Is(err, io.EOF) {
-		r.closeBody()
-	}
-	return n, err
+	f.stop()
+	f.stop = nil
+	return r.readTimeout
 }
 
-// seekBody brings the response to pos: by reading through it when pos is a
-// short way ahead, otherwise with a new request.
-func (r *httpReader) seekBody() error {
-	if r.body != nil && r.pos > r.bodyPos && r.pos-r.bodyPos <= httpSkipLimit {
-		skip := r.pos - r.bodyPos
-		if h := int64(len(r.head)); h > 0 {
-			k := min(h, skip)
-			r.head = r.head[k:]
-			skip -= k
+// watched runs do, which stop cancels, where giveUp can.
+func (r *httpReader) watched(f *fetch, stop context.CancelFunc, do func()) {
+	r.mu.Lock()
+	f.began, f.stop = time.Now(), stop
+	r.mu.Unlock()
+	do()
+	r.mu.Lock()
+	f.stop = nil
+	r.mu.Unlock()
+}
+
+// httpQuietDelay is the longest run waits between attempts to pick up a
+// connection that dropped while there is still something to decode.
+const httpQuietDelay = 30 * time.Second
+
+// awaitRoom waits until f may hold more, and reports false once f is over.
+func (r *httpReader) awaitRoom(f *fetch) bool {
+	for {
+		r.mu.Lock()
+		ok := f.n < r.limit()
+		r.mu.Unlock()
+		if ok {
+			return f.ctx.Err() == nil
 		}
-		var err error
-		withTimeout(httpReadTimeout, r.stop, func() { _, err = io.CopyN(io.Discard, r.body, skip) })
-		if err == nil {
-			r.bodyPos = r.pos
-			return nil
+		select {
+		case <-f.room:
+		case <-f.ctx.Done():
+			return false
 		}
 	}
-	return r.open(r.pos, httpReadTimeout)
+}
+
+// fetched adds p to f. It reports whether Read is waiting, the file's size, and
+// where f has got to.
+func (r *httpReader) fetched(f *fetch, p []byte) (waiting bool, size, end int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	waiting = r.waiting && r.fetch == f
+	if !waiting {
+		// Read marks this with r.mu held, so from here it means a Read that
+		// started to wait after waiting was read.
+		select {
+		case <-f.wanted:
+		default:
+		}
+	}
+	if len(p) > 0 {
+		f.add(p)
+		f.signal(f.more)
+	}
+	return waiting, r.size, f.end()
+}
+
+// fail ends f on err.
+func (r *httpReader) fail(f *fetch, err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	f.err = err
+	f.signal(f.more)
 }
 
 func (r *httpReader) Seek(offset int64, whence int) (int64, error) {
@@ -364,9 +679,9 @@ func (r *httpReader) unsized() bool {
 // Close ends any request in flight, which unblocks a Read waiting on one.
 func (r *httpReader) Close() error {
 	r.cancel()
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.closeBody()
+	if r.ahead != nil {
+		r.ahead.remove(r)
+	}
 	return nil
 }
 
@@ -465,11 +780,16 @@ func (d *readerDecoder) readErr(err error) error {
 
 // openHTTPSInGo opens url through httpReader, with options for the demuxer;
 // see httpsInGo.
-func openHTTPSInGo(url, options string) (goffmpeg.IDecoder, error) {
-	r, err := newHTTPReader(url)
+func openHTTPSInGo(url, options string, ahead *readAhead) (goffmpeg.IDecoder, error) {
+	r, err := newHTTPReader(url, ahead)
 	if err != nil {
 		return nil, err
 	}
+	return openReaderDecoder(r, options)
+}
+
+// openReaderDecoder opens a decoder over r, which it closes if that fails.
+func openReaderDecoder(r *httpReader, options string) (goffmpeg.IDecoder, error) {
 	dec, err := goffmpeg.OpenReaderWithOptions(r, options)
 	if err != nil {
 		r.Close()
@@ -478,5 +798,6 @@ func openHTTPSInGo(url, options string) (goffmpeg.IDecoder, error) {
 		}
 		return nil, err
 	}
+	r.decoding(time.Duration(dec.Duration() * float64(time.Second)))
 	return &readerDecoder{IDecoder: dec, r: r}, nil
 }

@@ -56,6 +56,9 @@ type MediaPlayer struct {
 // WithoutAudio leaves the sound out, and the device closed.
 func NewMediaPlayer(r io.Reader, opts ...Option) (*MediaPlayer, error) {
 	o := buildOptions(opts)
+	if err := o.refuseNetworkBuffer("NewMediaPlayer"); err != nil {
+		return nil, err
+	}
 	open := pipeline.NewPipeline
 	if o.withoutAudio {
 		open = pipeline.NewPipelineWithoutAudio
@@ -100,6 +103,8 @@ func reopenableURL(r io.Reader) string {
 // rtmp protocol. On Android, where FFmpeg has no TLS, an https URL is read through
 // Go instead; it streams and seeks as on other platforms, but an https HLS
 // playlist fails to open.
+// WithNetworkBuffer reads an http(s) file through Go on every platform, as far
+// ahead as it says.
 //
 // A stream with audio fails here when the audio device will not open or the
 // stream cannot be converted to its format; see the package documentation.
@@ -110,7 +115,7 @@ func NewMediaPlayerURL(url string, opts ...Option) (*MediaPlayer, error) {
 	if o.withoutAudio {
 		open = pipeline.NewPipelineWithoutAudioURL
 	}
-	pipe, err := open(url)
+	pipe, err := open(url, o.urlOptions()...)
 	if err != nil {
 		return nil, err
 	}

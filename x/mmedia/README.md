@@ -29,7 +29,8 @@ w.SetContent(mp)
 ```
 
 Every constructor takes the same functional options: `WithAutoPlay`, `WithLoop`,
-`WithVolume`, `WithOnEnd`, `WithOnError`, `WithOnTimeUpdate`. (`WithDownmix` is
+`WithVolume`, `WithOnEnd`, `WithOnError`, `WithOnTimeUpdate`. The URL forms also
+take `WithNetworkBuffer`. (`WithDownmix` is
 deprecated and does nothing: surround is downmixed to stereo by default.)
 
 For a song that keeps playing while screens come and go, open an
@@ -116,6 +117,43 @@ certificates are used, so an app ships no CA bundle. An `https` HLS playlist
 cannot be read that way, since its segments are fetched by the demuxer, so it
 fails to open on Android with an error that says so. Plain `http` is FFmpeg's
 on every platform.
+
+## How much is fetched ahead
+
+FFmpeg decides for itself how far ahead it reads, about 0.3 MB, and cannot be
+told to read more. `WithNetworkBuffer` reads an `http` or `https` file through
+Go on every platform instead, fetched as far ahead as the app says
+([#1679](https://github.com/belluikit/bellui/issues/1679)):
+
+```go
+pb, err := mmedia.NewAudioPlaybackURL(url, mmedia.WithNetworkBuffer(mmedia.NetworkBuffer{
+	Prefetch: 10 * time.Second,  // before playback first starts
+	Ahead:    2 * time.Minute,   // while playing
+	MaxBytes: 8 << 20,           // the most, whatever the times ask for
+}))
+// Later, when the phone moves to a metered network:
+pb.SetNetworkBuffer(mmedia.NetworkBuffer{Ahead: 20 * time.Second})
+```
+
+x/mmedia does not look at the network: the app knows what it is on, and changes
+the buffer when that changes. The times are turned into bytes by the file's
+average bitrate. A zero field takes its default:
+
+| Field | Default |
+|---|---|
+| `Prefetch` | 15 s, or `Ahead` if that is less |
+| `Ahead` | 90 s, which rides out a gap of about 40 s in the network |
+| `MaxBytes` | 4 MiB |
+
+The least that can be fetched ahead is 256 KiB, which is also what an open
+fetches before the length of the file is known. One connection holds that much
+unread, so a file comes in at no more than 256 KiB per round trip: 21 Mbit/s at
+100 ms.
+
+Without the option, an `https` file on Android is fetched with the defaults, and
+everything else as FFmpeg does. HLS, and a stream the server gives no length
+for, are always FFmpeg's. `SetNetworkBuffer` returns `ErrNoNetworkBuffer` for
+media that is not fetched through a `NetworkBuffer`.
 
 ## Subtitles
 

@@ -218,8 +218,8 @@ func NewPipeline(r io.Reader) (*Pipeline, error) {
 // NewPipelineURL creates a playback pipeline from a file path or network URL
 // (http and https; on Android https is read through Go, see
 // source.NewFFmpegSourceURL), letting FFmpeg own the I/O.
-func NewPipelineURL(url string) (*Pipeline, error) {
-	src, err := source.NewFFmpegSourceURL(url)
+func NewPipelineURL(url string, opts ...source.URLOption) (*Pipeline, error) {
+	src, err := source.NewFFmpegSourceURL(url, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -241,8 +241,8 @@ func NewAudioPipeline(r io.Reader) (*Pipeline, error) {
 
 // NewAudioPipelineURL is NewPipelineURL for a player with no picture; see
 // NewAudioPipeline.
-func NewAudioPipelineURL(url string) (*Pipeline, error) {
-	src, err := source.NewFFmpegSourceURL(url)
+func NewAudioPipelineURL(url string, opts ...source.URLOption) (*Pipeline, error) {
+	src, err := source.NewFFmpegSourceURL(url, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -267,8 +267,8 @@ func NewPipelineWithoutAudio(r io.Reader) (*Pipeline, error) {
 
 // NewPipelineWithoutAudioURL is NewPipelineURL with the sound track left
 // out; see NewPipelineWithoutAudio.
-func NewPipelineWithoutAudioURL(url string) (*Pipeline, error) {
-	src, err := source.NewFFmpegSourceURL(url)
+func NewPipelineWithoutAudioURL(url string, opts ...source.URLOption) (*Pipeline, error) {
+	src, err := source.NewFFmpegSourceURL(url, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -297,8 +297,9 @@ type LayerInput struct {
 // layer, kept to the same sample (source.LayeredSource), and one output that
 // adds them up as it plays, each at its own volume (audio.Output.SetLayers).
 // The first layer is the song, whose length is the pipeline's. Each layer is
-// audio only, as NewAudioPipeline's stream is.
-func NewLayeredAudioPipeline(layers []LayerInput) (*Pipeline, error) {
+// audio only, as NewAudioPipeline's stream is. opts are for the layers opened by
+// URL.
+func NewLayeredAudioPipeline(layers []LayerInput, opts ...source.URLOption) (*Pipeline, error) {
 	srcs := make([]*source.FFmpegSource, 0, len(layers))
 	closeAll := func() {
 		for _, s := range srcs {
@@ -313,7 +314,7 @@ func NewLayeredAudioPipeline(layers []LayerInput) (*Pipeline, error) {
 		if in.Reader != nil {
 			src, err = openReader(in.Reader)
 		} else {
-			src, err = source.NewFFmpegSourceURL(in.URL)
+			src, err = source.NewFFmpegSourceURL(in.URL, opts...)
 		}
 		if err != nil {
 			closeAll()
@@ -528,7 +529,9 @@ func NewPipelineForSource(src source.Source) (*Pipeline, error) {
 // set here: they are fixed at construction, because the widget above was built
 // around them, and SwapSource refuses a source that would change them.
 func (p *Pipeline) adoptSource(src source.Source) {
-	p.src = src
+	p.mu.Lock()
+	p.src = src // SetBuffer asks it from any goroutine
+	p.mu.Unlock()
 	p.duration = src.Duration()
 
 	// Live capture is an asserted capability, so a source that does not implement
@@ -798,6 +801,9 @@ func (p *Pipeline) Play() {
 	p.stopCh = stopCh
 	p.ended.Store(false) // the decoder sets it from the source
 	p.setPlaying()
+	if b, ok := p.src.(source.Buffered); ok {
+		b.PlaybackStarted()
+	}
 
 	if p.hasAudio {
 		p.audioOutput.Start()
@@ -1161,6 +1167,15 @@ func describeMedia(video, audio bool) string {
 	default:
 		return "neither video nor audio"
 	}
+}
+
+// SetBuffer changes how far ahead the source is fetched; see
+// source.Buffered.SetBuffer.
+func (p *Pipeline) SetBuffer(b source.Buffer) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	src, ok := p.src.(source.Buffered)
+	return ok && src.SetBuffer(b)
 }
 
 // IsLive reports whether the source is an open-ended capture rather than a
