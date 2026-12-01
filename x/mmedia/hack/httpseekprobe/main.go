@@ -21,7 +21,7 @@
 // target, and serve's log shows a ranged request near the end of cbr.mp3 on
 // :8090. VBR on :8090 may read forward: it lands exactly that way, which is the
 // owner's pick on #1098. A failed seek must not show a number: ERR-READABLE is
-// one that does not, which cbr-norange gives some of the time (#1689).
+// one that does not, which cbr-norange gave some of the time before #1692.
 package main
 
 import (
