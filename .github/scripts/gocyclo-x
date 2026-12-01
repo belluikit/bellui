@@ -1,0 +1,31 @@
+#!/bin/bash
+# Checks the x/ modules' functions against gocyclo's limit of 30, allowing the
+# ones recorded in gocyclo-x-baseline.txt (#13). A recorded function may not
+# rise above its score, and one that has dropped must be recorded at its new
+# score (or removed, at 30 or below), so the list only ever shrinks.
+#
+# usage, from the repository root: .github/scripts/gocyclo-x [gocyclo command]
+set -euo pipefail
+baseline=.github/scripts/gocyclo-x-baseline.txt
+
+# gocyclo exits 1 both when it lists anything and when it fails. A failed run
+# lists nothing, which the baseline shows up: every entry is then missing.
+out=$("${1:-gocyclo}" -over 30 x || true)
+
+# A line is "score package function file:line:column"; a method's function is
+# one word, "(*T).Name". Compare without the position, which any edit moves.
+awk '
+  FNR == NR { if ($0 !~ /^#/ && NF) { want[$2 " " $3 " " $4] = $1 }; next }
+  !NF { next }
+  {
+    file = $4; sub(/:[0-9]+:[0-9]+$/, "", file); key = $2 " " $3 " " file; seen[key] = 1
+    if (!(key in want)) { printf "::error::%s has complexity %s; the limit is 30\n", key, $1; bad = 1 }
+    else if ($1 + 0 > want[key] + 0) { printf "::error::%s rose from %s to %s\n", key, want[key], $1; bad = 1 }
+    else if ($1 + 0 < want[key] + 0) { printf "::error::%s dropped from %s to %s: record the new score in the baseline\n", key, want[key], $1; bad = 1 }
+  }
+  END {
+    for (key in want) if (!(key in seen)) { printf "::error::%s is no longer over 30: remove it from the baseline\n", key; bad = 1 }
+    for (key in seen) n++
+    printf "gocyclo x/: %d functions over 30, all in the baseline: %s\n", n, bad ? "no" : "yes"
+    exit bad
+  }' "$baseline" - <<<"$out"

@@ -1,0 +1,54 @@
+#!/bin/bash
+# Fails when a go.mod or go.sum under x/ is not what `go mod tidy` would write
+# (#13, #365). Two kinds of module, checked the way each is built:
+#
+#   x/<name>            pins a released toolkit, so it is tidied against the
+#                       checkout through a replace, as x_tests.yml builds it.
+#                       Against the pin it would always differ between releases.
+#   x/<name>/hack/...   and examples build their x/ module through a committed
+#                       replace ../.., and are checked as they are.
+#
+# usage, from the repository root: .github/scripts/gomod-drift
+set -euo pipefail
+bad=0
+
+# check DIR IGNORE: tidy -diff in DIR must show no changed line but IGNORE's.
+check() {
+	local diff rc=0 left
+	diff=$(cd "$1" && go mod tidy -diff 2>"$tmp/err") || rc=$?
+	left=$(grep -E '^[+-]' <<<"$diff" | grep -vE '^(\+\+\+|---) ' | grep -vE "$2" || true)
+	if [ -n "$left" ]; then
+		echo "::error::$1 is not tidy: run 'go mod tidy' there"
+		echo "$left"
+		bad=1
+	elif [ "$rc" -ne 0 ] && [ -z "$diff" ]; then
+		echo "::error::go mod tidy -diff failed in $1"
+		cat "$tmp/err"
+		bad=1
+	else
+		echo "$1: tidy"
+	fi
+}
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# In a copy, so that the checkout's go.mod files stay as committed. It is the
+# tracked files alone: a replace ../.. finds its module there too.
+mkdir "$tmp/src"
+git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$tmp/src"
+cd "$tmp/src"
+
+nested=$(find x -mindepth 3 -name go.mod -exec dirname {} \; | sort)
+top=$(find x -mindepth 2 -maxdepth 2 -name go.mod -exec dirname {} \; | sort)
+[ -n "$nested" ] && [ -n "$top" ] || { echo "::error::found no modules under x/: this check is checking nothing"; exit 1; }
+
+for m in $nested; do
+	check "$m" '^$'
+done
+for m in $top; do
+	(cd "$m" && go mod edit -replace github.com/belluikit/bellui="$tmp/src")
+	# The replaced toolkit needs no checksum of its own.
+	check "$m" '^-github\.com/belluikit/bellui v[^ ]+ h1:'
+done
+exit $bad
