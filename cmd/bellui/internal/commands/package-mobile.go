@@ -13,21 +13,38 @@ import (
 )
 
 func (p *Packager) packageAndroid(arch string, tags []string) error {
-	iconFG, iconBG, iconMono := "", "", ""
-	if p.appData.AdaptiveIcon != nil {
-		iconFG = p.appData.AdaptiveIcon.Foreground
-		iconBG = p.appData.AdaptiveIcon.Background
-		iconMono = p.appData.AdaptiveIcon.Monochrome
-	}
-
 	p.warnOwnManifestDropsCredit()
 	p.warnOwnManifestExtractsLibs()
 	if err := mobile.SetAndroidMinSDK(p.androidMinSDKOrDefault()); err != nil {
 		return err
 	}
 	mobile.SetAndroidVersionGiven(p.versionGiven, p.buildGiven)
-	return mobile.RunNewBuild(arch, p.AppID, p.icon, p.Name, p.AppVersion, p.AppBuild, p.release, p.distribution,
-		"", "", tags, iconFG, iconBG, iconMono, p.URLSchemes, p.fileMimeTypes(), nil, p.AssociatedDomains, p.iconCredit())
+	o := p.mobileBuildOptions(arch, tags)
+	if icon := p.appData.AdaptiveIcon; icon != nil {
+		o.IconForeground = icon.Foreground
+		o.IconBackground = icon.Background
+		o.IconMonochrome = icon.Monochrome
+	}
+	return mobile.RunNewBuild(o)
+}
+
+// mobileBuildOptions are the build settings Android and iOS share.
+func (p *Packager) mobileBuildOptions(target string, tags []string) mobile.BuildOptions {
+	return mobile.BuildOptions{
+		Target:            target,
+		AppID:             p.AppID,
+		Name:              p.Name,
+		Version:           p.AppVersion,
+		Build:             p.AppBuild,
+		Release:           p.release,
+		Distribution:      p.distribution,
+		Tags:              tags,
+		Icon:              p.icon,
+		IconCredit:        p.iconCredit(),
+		URLSchemes:        p.URLSchemes,
+		FileMimeTypes:     p.fileMimeTypes(),
+		AssociatedDomains: p.AssociatedDomains,
+	}
 }
 
 // androidMinSDKOrDefault is --android-min-sdk, or the default when the
@@ -96,6 +113,9 @@ func declaresExtractNativeLibs(manifest []byte) bool {
 func (p *Packager) packageIOS(target string, tags []string) error {
 	// The app icon is compiled by Xcode inside this build, so it is signed
 	// with the rest of the bundle (#677).
-	return mobile.RunNewBuild(target, p.AppID, p.icon, p.Name, p.AppVersion, p.AppBuild, p.release, p.distribution,
-		p.certificate, p.profile, tags, "", "", "", p.URLSchemes, p.fileMimeTypes(), p.IOSUsageDescriptions, p.AssociatedDomains, p.iconCredit())
+	o := p.mobileBuildOptions(target, tags)
+	o.Certificate = p.certificate
+	o.Profile = p.profile
+	o.IOSUsageDescriptions = p.IOSUsageDescriptions
+	return mobile.RunNewBuild(o)
 }

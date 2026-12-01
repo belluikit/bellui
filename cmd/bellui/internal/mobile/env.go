@@ -11,8 +11,6 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/cmd/bellui/internal/util"
-
-	"golang.org/x/mod/semver"
 )
 
 // General mobile build environment. Initialized by envInit.
@@ -84,46 +82,7 @@ func buildEnvInit() (cleanup func(), err error) {
 	return cleanupFn, nil
 }
 
-var (
-	before115 = false
-	before116 = false
-)
-
 func envInit() (err error) {
-	// Check the current Go version by go-list.
-	// An arbitrary standard package ('runtime' here) is given to go-list.
-	// This is because go-list tries to analyze the module at the current directory if no packages are given,
-	// and if the module doesn't have any Go file, go-list fails. See golang/go#36668.
-
-	ver, err := exec.Command("go", "version").Output()
-	if err == nil && string(ver) != "" {
-		fields := strings.Split(string(ver), " ")
-		if len(fields) >= 3 {
-			goVer := strings.TrimPrefix(fields[2], "go")
-
-			// If a go command is a development version, the version
-			// information may only appears in the third elements.
-			// For instance:
-			// go version devel go1.18-527609d47b Wed Aug 25 17:07:58 2021 +0200 darwin/arm64
-			if goVer == "devel" && len(fields) >= 4 {
-				prefix := strings.Split(fields[3], "-")
-				// a go command may miss version information. If that happens
-				// we just use the environment version.
-				if len(prefix) > 0 {
-					goVer = strings.TrimPrefix(prefix[0], "go")
-				} else {
-					goVer = runtime.Version()
-				}
-			}
-
-			before115 = semver.Compare("v"+goVer, "v1.15.0") < 0
-			before116 = semver.Compare("v"+goVer, "v1.16.0") < 0
-		}
-	}
-	if before115 {
-		allArchs["ios"] = []string{"arm64", "amd64", "arm"}
-	}
-
 	// TODO re-enable once we find out what broke after September event 2020
 	//cmd := exec.Command("go", "list", "-e", "-f", `{{range context.ReleaseTags}}{{if eq . "go1.14"}}{{.}}{{end}}{{end}}`, "runtime")
 	//cmd.Stderr = os.Stderr
@@ -183,9 +142,6 @@ func envInit() (err error) {
 		var err error
 		var clang, cflags string
 		switch arch {
-		case "arm":
-			env = append(env, "GOARM=7")
-			fallthrough
 		case "arm64":
 			if buildTarget == "ios" {
 				clang, cflags, err = envClang("iphoneos")
@@ -194,7 +150,7 @@ func envInit() (err error) {
 				clang, cflags, err = envClang("iphonesimulator")
 				cflags += iosVersionMinFlag("iphonesimulator")
 			}
-		case "386", "amd64":
+		case "amd64":
 			clang, cflags, err = envClang("iphonesimulator")
 			cflags += iosVersionMinFlag("iphonesimulator")
 		default:
@@ -208,10 +164,6 @@ func envInit() (err error) {
 			cflags += " -fembed-bitcode"
 		}
 
-		os := "ios"
-		if before116 {
-			os = "darwin"
-		}
 		// The iOS SDK (Xcode 26 / iOS 26) no longer re-exports the CGGeometry
 		// symbols (e.g. CGRectIsEmpty, used by the mobile driver's GoInputView)
 		// through UIKit, so CoreGraphics must be linked directly.
@@ -229,7 +181,7 @@ func envInit() (err error) {
 		// never called on iOS, so link a compiled-in no-op definition. Only for
 		// the real device: on the simulator the symbol is the genuine macOS one
 		// and the jit may actually call it, so it must not be shadowed.
-		if buildTarget == "ios" && (arch == "arm" || arch == "arm64") {
+		if buildTarget == "ios" && arch == "arm64" {
 			stub, err := iosJITWriteProtectStub(clang, cflags+" -arch "+archClang(arch))
 			if err != nil {
 				return err
@@ -238,7 +190,7 @@ func envInit() (err error) {
 		}
 		env = append(
 			env,
-			"GOOS="+os,
+			"GOOS=ios",
 			"GOARCH="+arch,
 			"CC="+clang,
 			"CXX="+clang+"++",
@@ -347,12 +299,8 @@ func iosVersionMinFlag(sdkName string) string {
 
 func archClang(goarch string) string {
 	switch goarch {
-	case "arm":
-		return "armv7"
 	case "arm64":
 		return "arm64"
-	case "386":
-		return "i386"
 	case "amd64":
 		return "x86_64"
 	default:

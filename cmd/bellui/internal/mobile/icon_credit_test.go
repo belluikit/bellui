@@ -52,6 +52,6 @@ func TestGeneratedIOSInfoPlistCarriesTheIconCredit(t *testing.T) {
 	t.Cleanup(func() { buildIconCredit = prev })
 
 	var plist bytes.Buffer
-	require.NoError(t, infoplistTmpl.Execute(&plist, iosInfoPlistData("com.example.notes", "Notes", "1.0.0", 1, false, nil)))
+	require.NoError(t, infoplistTmpl.Execute(&plist, iosInfoPlistData("com.example.notes", "Notes", "1.0.0", 1, nil)))
 	assert.Contains(t, plist.String(), "<string>"+templates.GopherCredit+"</string>")
 }

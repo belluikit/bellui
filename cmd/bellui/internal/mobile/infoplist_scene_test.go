@@ -14,7 +14,7 @@ import (
 // Info.plist declares the scene life cycle (#1117), so the generated plist
 // must carry a UIApplicationSceneManifest naming the runtime's scene delegate.
 func TestInfoPlistSceneManifest(t *testing.T) {
-	gen := generatedInfoPlist(t, iosInfoPlistData("com.example.t", "T", "1.0", 1, false, nil))
+	gen := generatedInfoPlist(t, iosInfoPlistData("com.example.t", "T", "1.0", 1, nil))
 	plutilLint(t, gen)
 	info, err := parsePlist(gen)
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestInfoPlistSceneManifest(t *testing.T) {
 // An app linked against a bellui without the scene delegate gets no manifest:
 // one naming a missing class leaves UIKit with no window to show.
 func TestInfoPlistNoSceneManifestWithoutDelegate(t *testing.T) {
-	d := iosInfoPlistData("com.example.t", "T", "1.0", 1, false, nil)
+	d := iosInfoPlistData("com.example.t", "T", "1.0", 1, nil)
 	d.SceneDelegate = false
 	gen := generatedInfoPlist(t, d)
 	plutilLint(t, gen)

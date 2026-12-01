@@ -48,7 +48,7 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 		return nil, err
 	}
 
-	infoData := iosInfoPlistData(bundleID, appName, version, build, len(allArchs["ios"]) > 2, usageDescriptions)
+	infoData := iosInfoPlistData(bundleID, appName, version, build, usageDescriptions)
 	infoplistBytes, err := iosInfoPlist(appDir, infoData)
 	if err != nil {
 		return nil, err
@@ -416,7 +416,7 @@ func lookupCertNamed(name string) ([]byte, error) {
 
 // iosInfoPlistData is the data for the app's Info.plist, from the arguments
 // and the build settings RunNewBuild fills.
-func iosInfoPlistData(bundleID, appName, version string, build int, legacy bool,
+func iosInfoPlistData(bundleID, appName, version string, build int,
 	usageDescriptions map[string]string,
 ) infoplistTmplData {
 	return infoplistTmplData{
@@ -425,7 +425,6 @@ func iosInfoPlistData(bundleID, appName, version string, build int, legacy bool,
 		Name:              strings.Title(appName), //lint:ignore SA1019 It is fine for our uses.
 		Version:           version,
 		Build:             build,
-		Legacy:            legacy,
 		UsageDescriptions: sortedPlistEntries(usageDescriptions),
 		URLSchemes:        buildURLSchemes,
 		MimeTypes:         buildFileMimeTypes,
@@ -439,7 +438,6 @@ type infoplistTmplData struct {
 	Name     string
 	Version  string
 	Build    int
-	Legacy   bool
 	// Credit is the default icon's attribution (NSHumanReadableCopyright).
 	Credit string
 	// UsageDescriptions are the iOS Info.plist usage-description entries
@@ -630,11 +628,7 @@ var infoplistTmpl = template.Must(template.New("infoplist").Funcs(templates.XMLF
   <string>LaunchScreen</string>
   <key>UIRequiredDeviceCapabilities</key>
   <array>
-{{ if .Legacy }}
-    <string>armv7</string>
-{{ else }}
     <string>arm64</string>
-{{ end }}
   </array>
   <key>UIRequiresFullScreen</key>
   <true/>

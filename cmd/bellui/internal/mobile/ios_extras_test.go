@@ -504,8 +504,8 @@ func TestXCFrameworkSlices(t *testing.T) {
 	require.Len(t, embed, 1)
 
 	// An architecture the xcframework lacks is a clear error.
-	_, _, err = resolveIOSFrameworks(app, []string{"arm"}, false)
-	assert.ErrorContains(t, err, "no slice for ios armv7")
+	_, _, err = resolveIOSFrameworks(app, []string{"amd64"}, false)
+	assert.ErrorContains(t, err, "no slice for ios x86_64")
 
 	// A static library linked through the flags resolves in a real link.
 	cflags, ldflags := iosLinkFlags(perArch["arm64"])
@@ -564,8 +564,8 @@ func TestStaticLibraryInFrameworks(t *testing.T) {
 	assert.Equal(t, iosFramework{Name: "libprobe.a", Path: filepath.Join(fwDir, "libprobe.a")}, lib)
 	assert.Empty(t, embed, "a static library is linked, not embedded")
 
-	_, _, err = resolveIOSFrameworks(app, []string{"arm"}, false)
-	assert.ErrorContains(t, err, "has no slice for armv7 (has arm64)")
+	_, _, err = resolveIOSFrameworks(app, []string{"amd64"}, false)
+	assert.ErrorContains(t, err, "has no slice for x86_64 (has arm64)")
 
 	// The archive links by path in a real device link.
 	main := filepath.Join(dir, "main.c")
