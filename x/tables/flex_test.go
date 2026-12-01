@@ -42,7 +42,8 @@ func TestDataGrid_FlexFillsTheGrid(t *testing.T) {
 		gw := g.Size().Width
 		require.Greater(t, gw, float32(200), "the grid has a size at %v", width)
 		assert.InDelta(t, gw, bandWidth(g), 0.01, "window %v: the band fills the grid", width)
-		assert.InDelta(t, gw-48-78-2*pad, g.visibleCol(1).width, 0.01, "window %v: the flex column takes the rest", width)
+		// the rest, less the gap kept for the vertical scrollbar (#1672)
+		assert.InDelta(t, gw-48-78-2*pad-g.scrollBarGap(), g.visibleCol(1).width, 0.01, "window %v: the flex column takes the rest", width)
 		assert.Equal(t, []float32{48, 78}, []float32{g.visibleCol(0).width, g.visibleCol(2).width}, "the fixed columns keep their widths")
 		checks++
 	}
@@ -111,7 +112,8 @@ func TestDataGrid_FlexBesidePinned(t *testing.T) {
 	require.Len(t, layout.main, 1)
 	assert.Equal(t, float32(80), layout.pinnedLeft[0].width, "a pinned column keeps its width")
 	mainX, pinnedRightX, _ := g.bandAnchors(g.Size())
-	assert.InDelta(t, g.Size().Width-70, pinnedRightX, 0.01, "the main band ends where pinned-right begins")
+	// pinned-right keeps the vertical bar's gutter at the edge (#1257, #1672)
+	assert.InDelta(t, g.Size().Width-70-g.scrollBarGap(), pinnedRightX, 0.01, "the main band ends where pinned-right begins")
 	assert.Greater(t, layout.main[0].width, float32(60), "b fills the middle")
 	assert.InDelta(t, pinnedRightX-mainX-g.cellPadding(), bandWidth(g), 0.01)
 }

@@ -66,10 +66,11 @@ func TestDataGrid_PinnedRightKeepsClearOfVerticalBar(t *testing.T) {
 		t.Errorf("columnAtX just inside pinned-right = %d, want 3", col)
 	}
 
-	// Rows that fit leave no vertical bar, and no gutter.
+	// Rows that fit leave no vertical bar, but the gutter stays, so the
+	// columns don't move sideways as rows arrive (#1672).
 	g2 := newPinnedRightGrid(t, 2, geo.NewSize(500, 300))
-	if _, prX, prW := g2.hitRegions(); prX+prW != g2.Size().Width {
-		t.Errorf("no vertical bar: pinned-right ends at %v, want the grid's right edge %v", prX+prW, g2.Size().Width)
+	if _, prX, prW := g2.hitRegions(); prX+prW != g2.Size().Width-barW {
+		t.Errorf("no vertical bar: pinned-right ends at %v, want the gutter's edge %v", prX+prW, g2.Size().Width-barW)
 	}
 }
 

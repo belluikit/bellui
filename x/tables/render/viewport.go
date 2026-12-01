@@ -30,6 +30,9 @@ type Viewport struct {
 	// column when the grid shows one (#1498). Column positions and the content
 	// width count it.
 	Leading float32
+	// Trailing is the width after the last column: the gap the grid keeps for
+	// its vertical scrollbar (#1672). The content width counts it.
+	Trailing float32
 
 	TotalRows int
 	TotalCols int
@@ -146,6 +149,7 @@ func (v *Viewport) ContentSize() geo.Size {
 		lastCol := v.TotalCols - 1
 		totalW = v.ColPositions[lastCol] + v.ColWidths[lastCol]
 	}
+	totalW += v.Trailing
 
 	return geo.NewSize(totalW, totalH)
 }

@@ -483,6 +483,7 @@ func (g *DataGrid) updateViewportGeometry() {
 	g.viewport.TotalCols = len(mainWidths)
 	g.viewport.ColWidths = mainWidths
 	g.viewport.Leading = g.selectionColumnWidth()
+	g.viewport.Trailing = g.mainTrailingGap()
 	g.viewport.RecomputeColPositions()
 	g.viewport.DefaultRowHeight = g.rowHeight()
 	g.viewport.Padding = g.cellPadding()
@@ -3316,17 +3317,17 @@ func (g *DataGrid) bandAnchors(size geo.Size) (mainX, pinnedRightX, pinnedRightW
 
 // vScrollGutter is the width pinned-right keeps clear at the grid's right edge
 // for the main scroll's vertical bar (#1257): the bar width when there is a
-// pinned-right band and the body overflows vertically, else 0. The scroll's
-// direction is not consulted: Disable turns scrolling off, and the gutter
-// staying put keeps the columns from jumping sideways.
+// pinned-right band, else 0, where the main band's own gap keeps it clear
+// (mainTrailingGap). It is kept whether or not the body overflows (#1672), so
+// the columns don't move sideways as rows arrive. The scroll's direction is
+// not consulted: Disable turns scrolling off. size is unused since then, and
+// kept for the callers.
 func (g *DataGrid) vScrollGutter(size geo.Size) float32 {
+	_ = size
 	if len(g.visibleLayout().pinnedRight) == 0 {
 		return 0
 	}
-	if g.viewport.ContentSize().Height <= g.bodyHeight(size.Height) {
-		return 0
-	}
-	return g.Theme().Size(bellui.ThemeSizeName("scrollBar"))
+	return g.scrollBarGap()
 }
 
 // bodyTop is where the body (the main scroll and the bands beside it) starts:
@@ -3413,4 +3414,23 @@ func (g *DataGrid) columnAtX(x float32) int {
 // defaultValueGetter extracts a value from row data using the field name.
 func defaultValueGetter(rowData any, field string) any {
 	return defaultFieldAccess(rowData, field)
+}
+
+// scrollBarGap is the width the grid keeps clear at its trailing edge for the
+// main scroll's vertical bar, the bar's full width, so neither the thin bar
+// nor the wider one a drag shows is drawn over a column's content (#1672). It
+// is kept whether or not the body overflows: a gap that came only with
+// overflow would move the columns sideways as a list grew past one screen.
+func (g *DataGrid) scrollBarGap() float32 {
+	return g.Theme().Size(bellui.ThemeSizeName("scrollBar"))
+}
+
+// mainTrailingGap is the gap after the main band's last column: the
+// scrollbar's, unless pinned-right takes the grid's edge, where its own
+// gutter keeps the bar clear (vScrollGutter).
+func (g *DataGrid) mainTrailingGap() float32 {
+	if len(g.visibleLayout().pinnedRight) > 0 {
+		return 0
+	}
+	return g.scrollBarGap()
 }

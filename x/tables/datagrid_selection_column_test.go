@@ -181,10 +181,11 @@ func TestDataGrid_SelectionColumnLinesUp(t *testing.T) {
 		t.Errorf("a pointer on a row's checkbox resolves to column %d, want none", got)
 	}
 
-	// The content ends where the last column is drawn.
+	// The content ends where the last column is drawn, and the gap kept for
+	// the vertical scrollbar after it (#1672).
 	lastX, lastW := drawnCell(t, g, 0, len(cols))
-	if got, want := g.viewport.ContentSize().Width, lastX+lastW-g.bodyScrollLeft(); got != want {
-		t.Errorf("content width %v, want %v (where the last column ends)", got, want)
+	if got, want := g.viewport.ContentSize().Width, lastX+lastW-g.bodyScrollLeft()+g.scrollBarGap(); got != want {
+		t.Errorf("content width %v, want %v (where the last column ends, and the bar's gap)", got, want)
 	}
 }
 
