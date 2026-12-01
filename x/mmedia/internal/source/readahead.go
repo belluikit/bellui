@@ -63,7 +63,7 @@ func (b Buffer) withDefaults() Buffer {
 }
 
 // readAhead is a source's Buffer and whether playback has started, shared by
-// every reader the source opens: a seek can replace its reader (preferFastSeek).
+// every reader the source opens: a seek can replace its reader (chooseSeek, readForward).
 type readAhead struct {
 	mu      sync.Mutex
 	buf     Buffer

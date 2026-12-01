@@ -18,19 +18,18 @@ import (
 // the position shown off by a second or more until the next seek. Measured on
 // macOS with goffmpeg v0.13.0: CBR 717.04 s for 717 s, VBR 711.58 s.
 //
-// FFmpeg does not say which kind a file is, so sniffCBR reads the start of the
+// FFmpeg does not say which kind a file is, so sniffSeek reads the start of the
 // file itself, and only a CBR file is opened with fast seek (owner's pick on
 // #1098). A VBR file, and anything not known to be CBR, seeks as before.
+//
+// That read also shows whether the server honours Range. Where it does not,
+// neither of FFmpeg's ways works, for any format, and audio is read forward
+// (FFmpegSource.readForward, #1689).
 
 // fastSeekOptions is what an open adds to seek a CBR MP3 by its byte position.
 const fastSeekOptions = "fflags=fastseek"
 
-// sniffLimit bounds what sniffCBR reads from a server that ignores Range: it
-// has to read through any ID3 tag (cover art can be large) to reach the first
-// frame.
-const sniffLimit = 4 << 20
-
-// sniffFrames is how many frames sniffCBR reads past the first. A file with no
+// sniffFrames is how many frames sniffSeek reads past the first. A file with no
 // Info, Xing or VBRI tag is taken for CBR only if they all share its bitrate.
 const sniffFrames = 16
 
@@ -38,56 +37,59 @@ const sniffFrames = 16
 // III frame, 1441 bytes (320 kbit/s at 32 kHz).
 const sniffSpan = 32 << 10
 
-// sniffCBR reports whether the MP3 at url is CBR. Any failure, and anything
-// that is not an MP3, answers false: the file then seeks as it always has.
-func sniffCBR(ctx context.Context, client *http.Client, url string) bool {
+// seekKind is how to seek in a URL.
+type seekKind struct {
+	cbr         bool // a CBR MP3, from a server that honours Range
+	forwardOnly bool // the server ignores Range, so it is only read forward
+}
+
+// sniffSeek asks the server at url for the start of the file, and says how to
+// seek in it. Any failure answers neither: the file then seeks as it always
+// has. A playlist is never forwardOnly, whatever server it is on: it is the
+// segments it names that are seeked in.
+func sniffSeek(ctx context.Context, client *http.Client, url string) seekKind {
 	const headLen = 64 << 10
-	head, err := fetchRange(ctx, client, url, 0, headLen)
+	head, ranged, err := fetchRange(ctx, client, url, 0, headLen)
 	if err != nil {
-		return false
+		return seekKind{}
+	}
+	if !ranged {
+		return seekKind{forwardOnly: !bytes.HasPrefix(head, []byte("#EXTM3U"))}
 	}
 	off := id3Size(head)
 	if len(head) == headLen && off+sniffSpan > len(head) {
 		// The file goes on, and the frames to read lie past what was read:
 		// behind a large tag, such as one with cover art.
-		if head, err = fetchRange(ctx, client, url, int64(off), sniffSpan); err != nil {
-			return false
+		if head, ranged, err = fetchRange(ctx, client, url, int64(off), sniffSpan); err != nil || !ranged {
+			return seekKind{}
 		}
 		off = 0
 	}
-	return mp3IsCBR(head[min(off, len(head)):])
+	return seekKind{cbr: mp3IsCBR(head[min(off, len(head)):])}
 }
 
 // fetchRange reads n bytes of url from off, by a ranged request. A server that
-// ignores Range answers with the whole file, which is read through to off.
-func fetchRange(ctx context.Context, client *http.Client, url string, off int64, n int) ([]byte, error) {
+// ignores Range answers with the whole file instead: ranged is false, and the
+// bytes are the file's first.
+func fetchRange(ctx context.Context, client *http.Client, url string, off int64, n int) (b []byte, ranged bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", off, off+int64(n)-1))
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer resp.Body.Close()
-	switch resp.StatusCode {
-	case http.StatusPartialContent:
-	case http.StatusOK:
-		if off+int64(n) > sniffLimit {
-			return nil, fmt.Errorf("mmedia: the first frame is beyond %d bytes", sniffLimit)
-		}
-		if _, err := io.CopyN(io.Discard, resp.Body, off); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, &statusError{url: url, code: resp.StatusCode}
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
+		return nil, false, &statusError{url: url, code: resp.StatusCode}
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(n)))
+	b, err = io.ReadAll(io.LimitReader(resp.Body, int64(n)))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return b, nil
+	return b, resp.StatusCode == http.StatusPartialContent, nil
 }
 
 // id3Size is the length of the ID3v2 tag at the start of b, or 0.
