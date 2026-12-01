@@ -37,7 +37,7 @@ type renderState struct {
 	breadcrumbLayout *component.BreadcrumbLayout
 	coordSystems     []coord.System // for PixelToData in gesture handlers
 	plotRect         coord.Rect     // plot area bounds
-	horizontalBars   bool           // the axis tooltip goes by the Y axis
+	lying            bool           // the axis tooltip goes by the Y axis
 }
 
 // layoutResult holds the outputs of the layout-computation phase of rebuild().
@@ -529,7 +529,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 		breadcrumbLayout: layout.breadcrumbLayout,
 		coordSystems:     coordIfaces,
 		plotRect:         plotRect,
-		horizontalBars:   r.showsHorizontalBars(cartesianSeries, cartesianCoords),
+		lying:            r.showsLying(cartesianSeries, cartesianCoords),
 	}
 	r.chart.mu.Lock()
 	r.chart.renderSnap = snap
@@ -1067,16 +1067,16 @@ func addToStack(totals, data []float64) []float64 {
 }
 
 // barSlots places the visible bar series side by side in their category,
-// upright and horizontal ones apart. One the legend hides leaves its room to
+// upright and lying ones apart. One the legend hides leaves its room to
 // the others.
 func (r *chartRenderer) barSlots(seriesList []series.Series, xScale axis.Scale, yScales []axis.Scale) map[series.Series]barlayout.Slot {
 	slots := make(map[series.Series]barlayout.Slot)
-	for _, horizontal := range [2]bool{false, true} {
+	for _, lying := range [2]bool{false, true} {
 		var shown []series.Series
 		var bars []barlayout.Bar
 		for _, s := range seriesList {
 			b, ok := s.(*series.BarSeries)
-			if ok && r.chart.IsSeriesVisible(b.SeriesName) && horizontalBars(s, xScale, yScales) == horizontal {
+			if ok && r.chart.IsSeriesVisible(b.SeriesName) && lies(s, xScale, yScales) == lying {
 				shown = append(shown, s)
 				bars = append(bars, barlayout.Bar{Stack: b.Stack, Width: b.BarWidth, Gap: b.BarGap})
 			}
@@ -1088,22 +1088,32 @@ func (r *chartRenderer) barSlots(seriesList []series.Series, xScale axis.Scale, 
 	return slots
 }
 
-// horizontalBars reports whether s is a bar series whose bars lie along the X
-// axis, its Y axis having the categories (#764).
-func horizontalBars(s series.Series, xScale axis.Scale, yScales []axis.Scale) bool {
-	b, ok := s.(*series.BarSeries)
-	if !ok || len(yScales) == 0 {
+// lies reports whether s lies along the X axis, its Y axis having the
+// categories (#764, #1676).
+func lies(s series.Series, xScale axis.Scale, yScales []axis.Scale) bool {
+	if !byIndex(s) || len(yScales) == 0 {
 		return false
 	}
-	yIdx := b.YAxisIndex
+	yIdx := seriesYAxisIndex(s)
 	if yIdx >= len(yScales) {
 		yIdx = 0 // as renderCartesian falls back
 	}
 	return barlayout.Horizontal(xScale, yScales[yIdx])
 }
 
-// showsHorizontalBars reports whether any visible series is horizontal bars.
-func (r *chartRenderer) showsHorizontalBars(seriesList []series.Series, coords []*coord.Cartesian2D) bool {
+// byIndex reports whether s has a value per index, which is on whichever axis
+// has the categories. A scatter's points say where they are on both.
+func byIndex(s series.Series) bool {
+	switch s.(type) {
+	case *series.BarSeries, *series.LineSeries, *series.PictorialSeries,
+		*series.BoxplotSeries, *series.CandlestickSeries:
+		return true
+	}
+	return false
+}
+
+// showsLying reports whether any visible series lies along the X axis.
+func (r *chartRenderer) showsLying(seriesList []series.Series, coords []*coord.Cartesian2D) bool {
 	if len(coords) == 0 {
 		return false
 	}
@@ -1112,7 +1122,7 @@ func (r *chartRenderer) showsHorizontalBars(seriesList []series.Series, coords [
 		yScales[i] = c.YScale()
 	}
 	return slices.ContainsFunc(seriesList, func(s series.Series) bool {
-		return r.chart.IsSeriesVisible(s.Name()) && horizontalBars(s, coords[0].XScale(), yScales)
+		return r.chart.IsSeriesVisible(s.Name()) && lies(s, coords[0].XScale(), yScales)
 	})
 }
 
@@ -1287,8 +1297,8 @@ func (r *chartRenderer) seriesIndex(s series.Series) int {
 }
 
 // pointerYAxis is where a series' Y axis is drawn, for its pointer tag: on
-// which side of the plot, and how far out. categories says that the series is
-// horizontal bars, whose hits have the category for X and the value for Y.
+// which side of the plot, and how far out. categories says that the series
+// lies along the X axis: its hits have the category for X and the value for Y.
 type pointerYAxis struct {
 	right      bool
 	offset     float32
@@ -1316,7 +1326,7 @@ func (r *chartRenderer) pointerAxisSides(opt Option, cartesian []series.Series) 
 			continue
 		}
 		at := pointerYAxis{right: yAxisOnRight(ys[yIdx], yIdx), offset: axisOffset(ys[yIdx])}
-		if _, ok := s.(*series.BarSeries); ok && len(opt.XAxis) > 0 {
+		if byIndex(s) && len(opt.XAxis) > 0 {
 			at.categories = barlayout.Horizontal(axis.NewScale(opt.XAxis[0]), axis.NewScale(ys[yIdx]))
 		}
 		if at == (pointerYAxis{}) {
@@ -1710,8 +1720,8 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale 
 		yrs[i] = yRange{math.Inf(1), math.Inf(-1)}
 	}
 	stackTotals := make(map[string][]float64)
-	// The range each stack's values are in: its Y axis's, or the X axis's for
-	// horizontal bars.
+	// The range each stack's values are in: its Y axis's, or the X axis's
+	// when the stack lies.
 	type span struct{ min, max *float64 }
 	stackSpan := make(map[string]span)
 
@@ -1725,7 +1735,7 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale 
 		}
 		valueSpan := span{&yrs[yIdx].min, &yrs[yIdx].max}
 		indexSpan := span{&xMin, &xMax}
-		if horizontalBars(s, xScale, yScales) {
+		if lies(s, xScale, yScales) {
 			valueSpan, indexSpan = indexSpan, valueSpan
 		}
 		// Stack totals

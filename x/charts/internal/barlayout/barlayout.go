@@ -97,8 +97,9 @@ type Coord struct {
 	Size func(x, y float64, own float32) float32
 }
 
-// Horizontal reports whether bars against these axes lie along the X axis: the
-// Y axis has the categories and the X axis the values (#764).
+// Horizontal reports whether bars, and every other series with a value per
+// index, against these axes lie along the X axis: the Y axis has the
+// categories and the X axis the values (#764, #1676).
 func Horizontal(x, y axis.Scale) bool {
 	_, xCategory := x.(*axis.CategoryScale)
 	_, yCategory := y.(*axis.CategoryScale)

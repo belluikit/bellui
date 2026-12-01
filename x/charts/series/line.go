@@ -16,7 +16,9 @@ import (
 )
 
 // LineSeries configures a line chart series.
-// Use math.NaN() in Data to represent null/missing values.
+// Use math.NaN() in Data to represent null/missing values. Against a category Y
+// axis the line runs along it and the values are on the X axis, as a BarSeries'
+// are.
 type LineSeries struct {
 	SeriesName string
 	Data       []float64
@@ -69,13 +71,14 @@ func (s *LineSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex in
 		}
 		return barlayout.SizeOf(coordSys, float64(i), v, size) / 2
 	}
+	place := placementOf(coordSys)
 	points := make([]HitPoint, 0, len(s.Data))
 	for i, v := range s.Data {
 		if math.IsNaN(v) {
 			continue
 		}
 		base := barlayout.BaseOf(coordSys, i)
-		pos := coordSys.DataToPixel(float64(i), v+base)
+		pos := place.at(i, v+base)
 		if !inView(pos, reach(i, v), plotRect) {
 			continue
 		}
@@ -131,13 +134,15 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	symbolSize := ResolveFloat32(ls.SymbolSize, DefaultLineSymbolSize)
 
-	// Auto-downsample via LTTB if data exceeds pixel width
+	place := placementOf(ctx.Coord)
+
+	// Auto-downsample via LTTB if data exceeds the pixels it runs along
 	data := ls.Data
 	dataIndices := make([]int, len(data))
 	for i := range dataIndices {
 		dataIndices[i] = i
 	}
-	threshold := int(ctx.Viewport.W)
+	threshold := int(place.across(geo.NewPos(ctx.Viewport.W, ctx.Viewport.H)))
 	if threshold < 10 {
 		threshold = 10
 	}
@@ -149,6 +154,17 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	var stackBase []float64
 	if ls.Stack != "" && ctx.StackOffsets != nil {
 		stackBase = ctx.StackOffsets[ls.Stack]
+	}
+
+	// rising is where value v at index i is drawn: on its way up from the
+	// axis's zero during the entrance animation.
+	rising := func(i int, v float64) geo.Position {
+		pos := place.at(i, v)
+		if ctx.Animate && ctx.AnimProgress < 1 {
+			from := place.along(place.at(i, 0))
+			pos = place.pos(place.across(pos), mathutil.LerpF32(from, place.along(pos), ctx.AnimProgress))
+		}
+		return pos
 	}
 
 	// Compute pixel positions for data points (NaN = null/missing)
@@ -165,12 +181,7 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		if stackBase != nil && i < len(stackBase) {
 			offset = stackBase[i]
 		}
-		pos := ctx.Coord.DataToPixel(float64(i), y+offset)
-		if ctx.Animate && ctx.AnimProgress < 1 {
-			basePos := ctx.Coord.DataToPixel(float64(i), 0)
-			pos.Y = mathutil.LerpF32(basePos.Y, pos.Y, ctx.AnimProgress)
-		}
-		points[di] = pos
+		points[di] = rising(i, y+offset)
 	}
 
 	// Clip bounds
@@ -194,10 +205,10 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	}
 	edge := func(pts []geo.Position) []geo.Position {
 		if ls.Step != StepNone {
-			return stepLine(pts, ls.Step)
+			return place.flip(stepLine(place.flip(pts), ls.Step))
 		}
 		if ls.Smooth {
-			return smoothLine(pts)
+			return place.flip(smoothLine(place.flip(pts)))
 		}
 		return pts
 	}
@@ -211,11 +222,7 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			if i := dataIndices[di]; i < len(stackBase) {
 				base = stackBase[i]
 			}
-			pos := ctx.Coord.DataToPixel(float64(dataIndices[di]), base)
-			if ctx.Animate && ctx.AnimProgress < 1 { // it rises with the edge
-				pos.Y = mathutil.LerpF32(ctx.Coord.DataToPixel(float64(dataIndices[di]), 0).Y, pos.Y, ctx.AnimProgress)
-			}
-			return pos
+			return rising(dataIndices[di], base) // with the edge
 		}
 		for _, r := range runs {
 			bottom := make([]geo.Position, 0, r.to-r.from)

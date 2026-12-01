@@ -6,7 +6,6 @@ import (
 
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
 )
 
 // BoxplotData holds the five-number summary for one box.
@@ -14,7 +13,8 @@ type BoxplotData struct {
 	Min, Q1, Median, Q3, Max float64
 }
 
-// BoxplotSeries configures a box-and-whisker chart series.
+// BoxplotSeries configures a box-and-whisker chart series. Against a
+// category Y axis its boxes lie along the X axis, as a BarSeries' bars do.
 type BoxplotSeries struct {
 	SeriesName string
 	Data       []BoxplotData
@@ -70,7 +70,8 @@ func (r *boxplotRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	n := len(bs.Data)
 
 	boxWidth := ResolveFloat32(bs.BoxWidth, DefaultBoxWidth)
-	categoryW := categoryWidthOf(ctx.Coord, n)
+	place := placementOf(ctx.Coord)
+	categoryW := place.category(n)
 	bw := categoryW * boxWidth
 
 	fillColor := ResolveColor(bs.Color, ctx.Color)
@@ -79,31 +80,27 @@ func (r *boxplotRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	var objects []core.CanvasObject
 	for i, d := range bs.Data {
-		cx := ctx.Coord.DataToPixel(float64(i), 0).X
+		cx := place.across(place.at(i, 0))
 
-		minPos := ctx.Coord.DataToPixel(float64(i), d.Min)
-		q1Pos := ctx.Coord.DataToPixel(float64(i), d.Q1)
-		medPos := ctx.Coord.DataToPixel(float64(i), d.Median)
-		q3Pos := ctx.Coord.DataToPixel(float64(i), d.Q3)
-		maxPos := ctx.Coord.DataToPixel(float64(i), d.Max)
+		minAt := place.along(place.at(i, d.Min))
+		q1At := place.along(place.at(i, d.Q1))
+		medAt := place.along(place.at(i, d.Median))
+		q3At := place.along(place.at(i, d.Q3))
+		maxAt := place.along(place.at(i, d.Max))
 
 		// IQR box (Q1 to Q3)
-		boxTop := q3Pos.Y
-		boxBot := q1Pos.Y
-		if boxTop > boxBot {
-			boxTop, boxBot = boxBot, boxTop
-		}
+		lo, hi := min(q1At, q3At), max(q1At, q3At)
 		box := canvas.NewRectangle(fillColor)
 		box.StrokeColor = borderColor
 		box.StrokeWidth = 1
-		box.Move(geo.NewPos(cx-bw/2, boxTop))
-		box.Resize(geo.NewSize(bw, boxBot-boxTop))
+		box.Move(place.pos(cx-bw/2, lo))
+		box.Resize(place.size(bw, hi-lo))
 		objects = append(objects, box)
 
 		// Median line
 		median := &canvas.Line{
-			Position1:   geo.NewPos(cx-bw/2, medPos.Y),
-			Position2:   geo.NewPos(cx+bw/2, medPos.Y),
+			Position1:   place.pos(cx-bw/2, medAt),
+			Position2:   place.pos(cx+bw/2, medAt),
 			StrokeColor: color.NRGBA{R: 255, G: 255, B: 255, A: 255},
 			StrokeWidth: 2,
 		}
@@ -111,15 +108,15 @@ func (r *boxplotRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Upper whisker (Q3 to Max)
 		upperWhisker := &canvas.Line{
-			Position1:   geo.NewPos(cx, boxTop),
-			Position2:   geo.NewPos(cx, maxPos.Y),
+			Position1:   place.pos(cx, q3At),
+			Position2:   place.pos(cx, maxAt),
 			StrokeColor: whiskerColor,
 			StrokeWidth: 1,
 		}
 		objects = append(objects, upperWhisker)
 		upperCap := &canvas.Line{
-			Position1:   geo.NewPos(cx-bw/4, maxPos.Y),
-			Position2:   geo.NewPos(cx+bw/4, maxPos.Y),
+			Position1:   place.pos(cx-bw/4, maxAt),
+			Position2:   place.pos(cx+bw/4, maxAt),
 			StrokeColor: whiskerColor,
 			StrokeWidth: 1,
 		}
@@ -127,15 +124,15 @@ func (r *boxplotRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Lower whisker (Q1 to Min)
 		lowerWhisker := &canvas.Line{
-			Position1:   geo.NewPos(cx, boxBot),
-			Position2:   geo.NewPos(cx, minPos.Y),
+			Position1:   place.pos(cx, q1At),
+			Position2:   place.pos(cx, minAt),
 			StrokeColor: whiskerColor,
 			StrokeWidth: 1,
 		}
 		objects = append(objects, lowerWhisker)
 		lowerCap := &canvas.Line{
-			Position1:   geo.NewPos(cx-bw/4, minPos.Y),
-			Position2:   geo.NewPos(cx+bw/4, minPos.Y),
+			Position1:   place.pos(cx-bw/4, minAt),
+			Position2:   place.pos(cx+bw/4, minAt),
 			StrokeColor: whiskerColor,
 			StrokeWidth: 1,
 		}

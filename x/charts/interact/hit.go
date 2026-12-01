@@ -23,9 +23,9 @@ type HitResult struct {
 // DataValue holds the resolved data at a hit point. Where the series has no X
 // axis, X and Y are not a place on axes: a pie slice's Y is its value, a heatmap
 // cell's X is its column and Y its value, a choropleth region's X is its index
-// and Y its value, and a geo point's are its longitude and latitude. A
-// horizontal bar's are those of an upright one: X is its category's index and Y
-// its value.
+// and Y its value, and a geo point's are its longitude and latitude. The
+// categories of a series against a category Y axis are still its X, and its
+// values its Y.
 type DataValue struct {
 	X     float64 // X coordinate in data space
 	Y     float64 // Y coordinate in data space
@@ -42,7 +42,7 @@ type TriggerMode int
 
 const (
 	TriggerItem TriggerMode = iota // nearest single data point
-	TriggerAxis                    // all series at nearest X (nearest Y for horizontal bars)
+	TriggerAxis                    // all series at nearest X (nearest Y with the categories on the Y axis)
 )
 
 // defaultGridCellSize is the default cell size in pixels for the spatial grid.
