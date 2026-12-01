@@ -31,6 +31,28 @@ directly (`../../../../internal/driver/mobile/app/*.java`). **Any change to that
 Java must land with a matching dex regen in the same commit** — CI verifies the
 committed dex matches a fresh regen.
 
+## Linux: the web engine's languages
+
+A Linux app that uses the `webview` package ships the web engine (CEF), with a
+pack for each of its 55 languages: about 50 MB installed, 8 MB of the
+compressed archive. List the ones to keep in `manifest.pxf`, by Chromium's
+names (#151):
+
+```
+linux_and_bsd {
+  cef_locales = ["de", "pt-BR"]
+}
+```
+
+- Without the list every language ships. en-US always does: it is what Chromium
+  falls back to, and with no pack at all the engine aborts.
+- A user of a language left out gets the engine's own text (form messages,
+  menus) in English, and **web pages see en-US as the user's language**
+  (`navigator.language`). An app that shows sites in the user's language should
+  list every language it expects.
+- A name without a pack is an error that lists the names there are. Region
+  names need their own pack: `de` serves Austria, and there is no `de-AT`.
+
 ## iOS: the `ios/` directory
 
 `bellui package -os ios` reads three optional things from an `ios/` directory

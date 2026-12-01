@@ -107,6 +107,7 @@ var (
 	//	cefhostprobe -profile write                            # in-memory, then:
 	//	cefhostprobe -profile read-empty                       # discarded?
 	live        = flag.Bool("live", false, "run the #127 live-session checks under the real driver (needs a display)")
+	localeText  = flag.String("locale-text", "", "check that a locale pack's text (an empty required field's message) contains this, and exit")
 	profileMode = flag.String("profile", "", "persistence check step: write, read, or read-empty")
 	profileDir  = flag.String("profile-dir", "", "profile directory for -profile; empty opts into in-memory")
 	profilePort = flag.Int("profile-port", 38913, "fixed local port, so both runs share one origin")
@@ -143,8 +144,12 @@ func main() {
 		runLive() // exits itself; the real driver owns the main goroutine
 		return
 	}
-	if *profileMode != "" {
-		runProfileStep()
+	if *profileMode != "" || *localeText != "" {
+		if *localeText != "" {
+			runLocaleStep()
+		} else {
+			runProfileStep()
+		}
 		fmt.Printf("\n== %d checks: %d PASS, %d FAIL ==\n", pass+fail, pass, fail)
 		if fail > 0 {
 			os.Exit(1)

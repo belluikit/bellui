@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/belluikit/gocef-libs/manifest"
@@ -61,9 +62,10 @@ func needsCEFPayload(exe string) (bool, string) {
 }
 
 // bundleCEFPayload fetches, verifies and unpacks the pinned CEF payload into
-// binDir/cef — the packaged layout gocef.Locate prefers. It returns the CEF
-// version bundled, for the packager's one-line account of what it did.
-func bundleCEFPayload(binDir, goarch string) (string, error) {
+// binDir/cef — the packaged layout gocef.Locate prefers — keeping only locales
+// when there are any. It returns the CEF version bundled, for the packager's
+// one-line account of what it did.
+func bundleCEFPayload(binDir, goarch string, locales []string) (string, error) {
 	platform, err := manifest.PlatformFor("linux", goarch)
 	if err != nil {
 		return "", err
@@ -86,7 +88,51 @@ func bundleCEFPayload(binDir, goarch string) (string, error) {
 		os.RemoveAll(dest) // no half payloads: absent degrades cleanly, partial does not
 		return "", fmt.Errorf("unpacking %s: %w", asset.Name, err)
 	}
+	if err := trimCEFLocales(filepath.Join(dest, "locales"), locales); err != nil {
+		os.RemoveAll(dest)
+		return "", err
+	}
 	return manifest.CEFVersion, nil
+}
+
+// cefFallbackLocale is the locale Chromium falls back to. It is always kept:
+// with no locale pack at all the engine aborts when it starts.
+const cefFallbackLocale = "en-US"
+
+// trimCEFLocales removes the locale packs in dir that keep does not name, and
+// none when keep is empty (#151). A language is a pack, "de.pak", and its
+// gender variants, "de_FEMININE.pak" and so on, which stay with it. A name
+// without a pack is an error: it is a typo, or a region ("de-AT") that Chromium
+// has no pack of its own for.
+func trimCEFLocales(dir string, keep []string) error {
+	if len(keep) == 0 {
+		return nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("reading the CEF payload's locales: %w", err)
+	}
+	var have []string
+	for _, e := range entries {
+		if locale, ok := strings.CutSuffix(e.Name(), ".pak"); ok && !strings.Contains(locale, "_") {
+			have = append(have, locale)
+		}
+	}
+	for _, locale := range append([]string{cefFallbackLocale}, keep...) {
+		if !slices.Contains(have, locale) {
+			return fmt.Errorf("the CEF payload has no locale %q (linux_and_bsd.cef_locales); it has %s", locale, strings.Join(have, ", "))
+		}
+	}
+	for _, e := range entries {
+		locale, _, _ := strings.Cut(strings.TrimSuffix(e.Name(), ".pak"), "_")
+		if locale == cefFallbackLocale || slices.Contains(keep, locale) {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // fetchCEFAsset returns a local path to the verified archive, downloading it

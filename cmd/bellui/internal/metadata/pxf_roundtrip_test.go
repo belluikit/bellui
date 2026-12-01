@@ -39,6 +39,7 @@ func TestPXFRoundTrip(t *testing.T) {
 			Comment:     "Edits things",
 			Keywords:    []string{"edit", "text"},
 			ExecParams:  "%F",
+			CEFLocales:  []string{"de", "pt-BR"},
 		},
 	}
 
