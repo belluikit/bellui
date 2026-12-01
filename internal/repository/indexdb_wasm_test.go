@@ -49,7 +49,11 @@ func TestIndexDBRepository_Append(t *testing.T) {
 
 func TestIndexDBRepository_ReaderInSmallSteps(t *testing.T) {
 	u := idbTestURI(t, "steps")
-	appendTo(t, u, "abcdefg")
+	w, err := storage.Writer(u)
+	require.NoError(t, err)
+	_, err = w.Write([]byte("abcdefg"))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
 	r, err := storage.Reader(u)
 	require.NoError(t, err)
 	var got []byte
