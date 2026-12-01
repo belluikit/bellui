@@ -55,6 +55,10 @@ type ColumnDef struct {
 	MinWidth float32
 	// MaxWidth is the maximum allowed column width. Zero means no max.
 	MaxWidth float32
+	// Align is where the column places its text, in its cells and its
+	// header; AlignAuto keeps the column type's own (#1670).
+	Align ColumnAlign
+
 	// Flex is the flex grow factor. Zero means no flex. A main-band column
 	// with Flex takes a share of the width the band's other columns leave, by
 	// its factor, within MinWidth and MaxWidth; when even the minimums don't
