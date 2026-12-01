@@ -37,6 +37,7 @@ type renderState struct {
 	breadcrumbLayout *component.BreadcrumbLayout
 	coordSystems     []coord.System // for PixelToData in gesture handlers
 	plotRect         coord.Rect     // plot area bounds
+	horizontalBars   bool           // the axis tooltip goes by the Y axis
 }
 
 // layoutResult holds the outputs of the layout-computation phase of rebuild().
@@ -528,6 +529,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 		breadcrumbLayout: layout.breadcrumbLayout,
 		coordSystems:     coordIfaces,
 		plotRect:         plotRect,
+		horizontalBars:   r.showsHorizontalBars(cartesianSeries, cartesianCoords),
 	}
 	r.chart.mu.Lock()
 	r.chart.renderSnap = snap
@@ -949,7 +951,7 @@ func (r *chartRenderer) renderCartesian(
 	}
 
 	// Use cached data ranges if available; recompute only when dirty.
-	cached := r.getOrBuildRangeCache(seriesList, len(yScales))
+	cached := r.getOrBuildRangeCache(seriesList, xScale, yScales)
 	xMin, xMax := cached.xMin, cached.xMax
 	yRanges := cached.yRanges
 	_ = cached.stackTotals // stack totals are already reflected in yRanges
@@ -963,7 +965,7 @@ func (r *chartRenderer) renderCartesian(
 	fullRanges := yRanges
 	rescaled := opt.DataZoom != nil && opt.DataZoom.RescaleY && zoomWindow != interact.FullWindow()
 	if rescaled {
-		yRanges = r.rangesInView(seriesList, yRanges, xScale.NormalizedToData(0), xScale.NormalizedToData(1))
+		yRanges = r.rangesInView(seriesList, yRanges, xScale, yScales)
 	}
 	for i, yr := range yRanges {
 		if rescaled {
@@ -995,7 +997,7 @@ func (r *chartRenderer) renderCartesian(
 
 	// Shared stack offsets for stacked bar/line series
 	stackOffsets := make(map[string][]float64)
-	slots := r.barSlots(seriesList)
+	slots := r.barSlots(seriesList, xScale, yScales)
 
 	// Render series
 	for _, s := range seriesList {
@@ -1064,22 +1066,54 @@ func addToStack(totals, data []float64) []float64 {
 	return totals
 }
 
-// barSlots places the visible bar series side by side in their category. One
-// the legend hides leaves its room to the others.
-func (r *chartRenderer) barSlots(seriesList []series.Series) map[series.Series]barlayout.Slot {
-	var shown []series.Series
-	var bars []barlayout.Bar
-	for _, s := range seriesList {
-		if b, ok := s.(*series.BarSeries); ok && r.chart.IsSeriesVisible(b.SeriesName) {
-			shown = append(shown, s)
-			bars = append(bars, barlayout.Bar{Stack: b.Stack, Width: b.BarWidth, Gap: b.BarGap})
+// barSlots places the visible bar series side by side in their category,
+// upright and horizontal ones apart. One the legend hides leaves its room to
+// the others.
+func (r *chartRenderer) barSlots(seriesList []series.Series, xScale axis.Scale, yScales []axis.Scale) map[series.Series]barlayout.Slot {
+	slots := make(map[series.Series]barlayout.Slot)
+	for _, horizontal := range [2]bool{false, true} {
+		var shown []series.Series
+		var bars []barlayout.Bar
+		for _, s := range seriesList {
+			b, ok := s.(*series.BarSeries)
+			if ok && r.chart.IsSeriesVisible(b.SeriesName) && horizontalBars(s, xScale, yScales) == horizontal {
+				shown = append(shown, s)
+				bars = append(bars, barlayout.Bar{Stack: b.Stack, Width: b.BarWidth, Gap: b.BarGap})
+			}
+		}
+		for i, slot := range barlayout.Slots(bars, series.DefaultBarWidth) {
+			slots[shown[i]] = slot
 		}
 	}
-	slots := make(map[series.Series]barlayout.Slot, len(shown))
-	for i, slot := range barlayout.Slots(bars, series.DefaultBarWidth) {
-		slots[shown[i]] = slot
-	}
 	return slots
+}
+
+// horizontalBars reports whether s is a bar series whose bars lie along the X
+// axis, its Y axis having the categories (#764).
+func horizontalBars(s series.Series, xScale axis.Scale, yScales []axis.Scale) bool {
+	b, ok := s.(*series.BarSeries)
+	if !ok || len(yScales) == 0 {
+		return false
+	}
+	yIdx := b.YAxisIndex
+	if yIdx >= len(yScales) {
+		yIdx = 0 // as renderCartesian falls back
+	}
+	return barlayout.Horizontal(xScale, yScales[yIdx])
+}
+
+// showsHorizontalBars reports whether any visible series is horizontal bars.
+func (r *chartRenderer) showsHorizontalBars(seriesList []series.Series, coords []*coord.Cartesian2D) bool {
+	if len(coords) == 0 {
+		return false
+	}
+	yScales := make([]axis.Scale, len(coords))
+	for i, c := range coords {
+		yScales[i] = c.YScale()
+	}
+	return slices.ContainsFunc(seriesList, func(s series.Series) bool {
+		return r.chart.IsSeriesVisible(s.Name()) && horizontalBars(s, coords[0].XScale(), yScales)
+	})
 }
 
 func (r *chartRenderer) renderSelfLayout(
@@ -1253,10 +1287,12 @@ func (r *chartRenderer) seriesIndex(s series.Series) int {
 }
 
 // pointerYAxis is where a series' Y axis is drawn, for its pointer tag: on
-// which side of the plot, and how far out.
+// which side of the plot, and how far out. categories says that the series is
+// horizontal bars, whose hits have the category for X and the value for Y.
 type pointerYAxis struct {
-	right  bool
-	offset float32
+	right      bool
+	offset     float32
+	categories bool
 }
 
 // pointerAxisSides reports where the axes the pointer tags sit beside are
@@ -1280,6 +1316,9 @@ func (r *chartRenderer) pointerAxisSides(opt Option, cartesian []series.Series) 
 			continue
 		}
 		at := pointerYAxis{right: yAxisOnRight(ys[yIdx], yIdx), offset: axisOffset(ys[yIdx])}
+		if _, ok := s.(*series.BarSeries); ok && len(opt.XAxis) > 0 {
+			at.categories = barlayout.Horizontal(axis.NewScale(opt.XAxis[0]), axis.NewScale(ys[yIdx]))
+		}
 		if at == (pointerYAxis{}) {
 			continue
 		}
@@ -1292,12 +1331,12 @@ func (r *chartRenderer) pointerAxisSides(opt Option, cartesian []series.Series) 
 }
 
 // pointerPlotArea is the plot area the tooltip draws the pointer tags
-// against: base, with YAxisRight and YAxisOffset set for the Y axis of the
-// first hit's series.
+// against: base, with YAxisRight, YAxisOffset and YAxisCategories set for the
+// Y axis of the first hit's series.
 func pointerPlotArea(base component.PlotArea, ySeries map[int]pointerYAxis, state *component.TooltipState) component.PlotArea {
 	if state != nil && len(state.Hits) > 0 {
 		at := ySeries[state.Hits[0].SeriesIndex]
-		base.YAxisRight, base.YAxisOffset = at.right, at.offset
+		base.YAxisRight, base.YAxisOffset, base.YAxisCategories = at.right, at.offset, at.categories
 	}
 	return base
 }
@@ -1653,7 +1692,8 @@ func updateRange(min, max *float64, v float64) {
 }
 
 // getOrBuildRangeCache returns cached data ranges, rebuilding if dirty or missing.
-func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, numYAxes int) *cachedRanges {
+func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale axis.Scale, yScales []axis.Scale) *cachedRanges {
+	numYAxes := len(yScales)
 	r.chart.mu.RLock()
 	cache := r.chart.rangeCache
 	dirty := r.chart.rangeDirty
@@ -1670,7 +1710,10 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, numYAxe
 		yrs[i] = yRange{math.Inf(1), math.Inf(-1)}
 	}
 	stackTotals := make(map[string][]float64)
-	stackAxis := make(map[string]int)
+	// The range each stack's values are in: its Y axis's, or the X axis's for
+	// horizontal bars.
+	type span struct{ min, max *float64 }
+	stackSpan := make(map[string]span)
 
 	for _, s := range seriesList {
 		if !r.chart.IsSeriesVisible(s.Name()) {
@@ -1680,30 +1723,34 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, numYAxe
 		if yIdx >= numYAxes {
 			yIdx = 0
 		}
+		valueSpan := span{&yrs[yIdx].min, &yrs[yIdx].max}
+		indexSpan := span{&xMin, &xMax}
+		if horizontalBars(s, xScale, yScales) {
+			valueSpan, indexSpan = indexSpan, valueSpan
+		}
 		// Stack totals
 		if st, ok := s.(series.Stackable); ok {
 			group := st.StackGroup()
 			data := st.StackData()
 			if group != "" && len(data) > 0 {
 				stackTotals[group] = addToStack(stackTotals[group], data)
-				stackAxis[group] = yIdx
+				stackSpan[group] = valueSpan
 			}
 		}
 		// Data ranges
 		if dr, ok := s.(series.DataRanger); ok {
 			sxMin, sxMax, syMin, syMax := dr.DataRange()
-			updateRange(&xMin, &xMax, sxMin)
-			updateRange(&xMin, &xMax, sxMax)
-			updateRange(&yrs[yIdx].min, &yrs[yIdx].max, syMin)
-			updateRange(&yrs[yIdx].min, &yrs[yIdx].max, syMax)
+			updateRange(indexSpan.min, indexSpan.max, sxMin)
+			updateRange(indexSpan.min, indexSpan.max, sxMax)
+			updateRange(valueSpan.min, valueSpan.max, syMin)
+			updateRange(valueSpan.min, valueSpan.max, syMax)
 		}
 	}
 
-	// Include stack totals in the Y range of the axis the stack is on
+	// Include stack totals in the range of the axis the stack's values are on
 	for group, totals := range stackTotals {
-		yr := &yrs[stackAxis[group]]
 		for _, t := range totals {
-			updateRange(&yr.min, &yr.max, t)
+			updateRange(stackSpan[group].min, stackSpan[group].max, t)
 		}
 	}
 

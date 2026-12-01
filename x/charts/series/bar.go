@@ -7,13 +7,16 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 
+	"github.com/belluikit/bellui/x/charts/axis"
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/decal"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 )
 
-// BarSeries configures a bar chart series.
+// BarSeries configures a bar chart series. Its bars stand on the X axis, one
+// per category of it. Against a category Y axis and an X axis of any other type
+// they lie along the X axis instead, one per category of the Y axis (since 1.8).
 type BarSeries struct {
 	SeriesName string
 	Data       []float64
@@ -71,28 +74,20 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 	if n == 0 {
 		return
 	}
-	slot := barlayout.SlotOf(coordSys, ResolveFloat32(s.BarWidth, DefaultBarWidth))
-	categoryWidth := categoryWidthOf(coordSys, n)
-	bw := categoryWidth * slot.Width
+	shape := newBarShape(coordSys, s.BarWidth, n)
 
 	bars := make([]HitBar, 0, n)
 	for i, v := range s.Data {
 		base := barlayout.BaseOf(coordSys, i)
-		pos := coordSys.DataToPixel(float64(i), v+base)
-		baseY := coordSys.DataToPixel(float64(i), base).Y
-		by := pos.Y
-		bh := baseY - pos.Y
-		if bh < 0 {
-			by = baseY
-			bh = -bh
-		}
+		rect, _, end := shape.bar(i, base, v)
 		bar := HitBar{
 			DataIndex: i,
-			Rect:      [4]float32{pos.X + slot.Offset*categoryWidth - bw/2, by, bw, bh},
+			Rect:      [4]float32{rect.X, rect.Y, rect.W, rect.H},
 			// The category's middle, not the bar's: the axis tooltip finds
 			// every series of a category by it, side by side or not.
-			PixelPos: pos,
-			Value:    HitValue{X: float64(i), Y: v, StackBase: base},
+			PixelPos: end,
+			// The category and the value, whichever axes they are on.
+			Value: HitValue{X: float64(i), Y: v, StackBase: base},
 		}
 		if barInView(&bar, plotRect) {
 			bars = append(bars, bar)
@@ -107,6 +102,7 @@ func (s *BarSeries) AppendValues(values ...float64) {
 }
 
 // DataRange returns the data extent for axis scaling. Includes 0 in Y range.
+// A chart exchanges the two axes' ranges for horizontal bars.
 func (s *BarSeries) DataRange() (xMin, xMax, yMin, yMax float64) {
 	if len(s.Data) == 0 {
 		return 0, 0, 0, 0
@@ -124,6 +120,70 @@ func (s *BarSeries) DataRange() (xMin, xMax, yMin, yMax float64) {
 	return
 }
 
+// barShape is where a bar series' bars are.
+type barShape struct {
+	cs         coord.System
+	slot       barlayout.Slot
+	category   float32 // a category's size, across the bars
+	horizontal bool
+}
+
+func newBarShape(cs coord.System, width float32, n int) barShape {
+	b := barShape{
+		cs:         cs,
+		slot:       barlayout.SlotOf(cs, ResolveFloat32(width, DefaultBarWidth)),
+		horizontal: barlayout.Horizontal(cs.XScale(), cs.YScale()),
+	}
+	if b.horizontal {
+		b.category = cs.Bounds().H * float32(cs.YScale().(*axis.CategoryScale).BandWidth())
+	} else {
+		b.category = categoryWidthOf(cs, n)
+	}
+	return b
+}
+
+// at is the pixel of value v in category i.
+func (b barShape) at(i int, v float64) geo.Position {
+	if b.horizontal {
+		return b.cs.DataToPixel(v, float64(i))
+	}
+	return b.cs.DataToPixel(float64(i), v)
+}
+
+// bar is the bar of value v in category i, on top of base, and where in the
+// middle of the category it starts and ends.
+func (b barShape) bar(i int, base, v float64) (rect coord.Rect, start, end geo.Position) {
+	start, end = b.at(i, base), b.at(i, base+v)
+	across := b.slot.Offset*b.category - b.category*b.slot.Width/2
+	size := b.category * b.slot.Width
+	if b.horizontal {
+		rect = coord.Rect{X: min(start.X, end.X), Y: end.Y + across, W: max(start.X, end.X) - min(start.X, end.X), H: size}
+	} else {
+		rect = coord.Rect{X: end.X + across, Y: min(start.Y, end.Y), W: size, H: max(start.Y, end.Y) - min(start.Y, end.Y)}
+	}
+	return rect, start, end
+}
+
+// grown is rect, a bar from start to end, part of the way through the entrance
+// animation: it grows from the baseline, where the value is 0, towards its end.
+func (b barShape) grown(rect coord.Rect, start, end geo.Position, progress float32) coord.Rect {
+	baseline := b.at(0, 0)
+	if b.horizontal {
+		rect.W = mathutil.LerpF32(0, rect.W, progress)
+		rect.X = baseline.X
+		if end.X < start.X { // a negative value, or an Inverse X axis
+			rect.X -= rect.W
+		}
+		return rect
+	}
+	rect.H = mathutil.LerpF32(0, rect.H, progress)
+	rect.Y = baseline.Y
+	if end.Y <= start.Y { // not a negative value, nor an Inverse Y axis
+		rect.Y -= rect.H
+	}
+	return rect
+}
+
 func init() {
 	RegisterRenderer(TypeBar, func() Renderer { return &barRenderer{} })
 }
@@ -138,16 +198,8 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	n := len(bs.Data)
 
-	// Compute bar geometry
-	slot := barlayout.SlotOf(ctx.Coord, ResolveFloat32(bs.BarWidth, DefaultBarWidth))
-	categoryWidth := categoryWidthOf(ctx.Coord, n)
-	bw := categoryWidth * slot.Width
-
+	shape := newBarShape(ctx.Coord, bs.BarWidth, n)
 	fillColor := ResolveColor(bs.Color, ctx.Color)
-
-	// Baseline pixel Y (data Y = 0)
-	baselinePos := ctx.Coord.DataToPixel(0, 0)
-	baseY := baselinePos.Y
 
 	// Stack offsets: if this series has a Stack group, read the cumulative offset
 	var stackBase []float64
@@ -162,38 +214,19 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		if stackBase != nil && i < len(stackBase) {
 			offset = stackBase[i]
 		}
-		pos := ctx.Coord.DataToPixel(float64(i), v+offset)
-		basePos := ctx.Coord.DataToPixel(float64(i), offset)
-
-		barX := pos.X + slot.Offset*categoryWidth - bw/2
-		barY := pos.Y
-		barH := basePos.Y - pos.Y
-
-		// Handle negative values
-		if barH < 0 {
-			barY = basePos.Y
-			barH = -barH
-		}
-
-		// Animation: scale height from 0, growing from the baseline towards
-		// the value: upwards unless the value's pixel is below its base, as
-		// it is for a negative value or on an Inverse Y axis.
+		bar, start, end := shape.bar(i, offset, v)
 		if ctx.Animate && ctx.AnimProgress < 1 {
-			barH = mathutil.LerpF32(0, barH, ctx.AnimProgress)
-			barY = baseY - barH
-			if pos.Y > basePos.Y {
-				barY = baseY
-			}
+			bar = shape.grown(bar, start, end, ctx.AnimProgress)
 		}
 
 		fill := ctx.Items.Color(float64(i), v, fillColor)
 		var rect *canvas.Rectangle
 		if ctx.Pool != nil {
-			rect = ctx.Pool.Rect(geo.NewPos(barX, barY), geo.NewSize(bw, barH), fill)
+			rect = ctx.Pool.Rect(geo.NewPos(bar.X, bar.Y), geo.NewSize(bar.W, bar.H), fill)
 		} else {
 			rect = canvas.NewRectangle(fill)
-			rect.Move(geo.NewPos(barX, barY))
-			rect.Resize(geo.NewSize(bw, barH))
+			rect.Move(geo.NewPos(bar.X, bar.Y))
+			rect.Resize(geo.NewSize(bar.W, bar.H))
 		}
 		rect.CornerRadius = bs.CornerRadius
 		if bs.BorderColor != nil {

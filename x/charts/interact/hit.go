@@ -23,7 +23,9 @@ type HitResult struct {
 // DataValue holds the resolved data at a hit point. Where the series has no X
 // axis, X and Y are not a place on axes: a pie slice's Y is its value, a heatmap
 // cell's X is its column and Y its value, a choropleth region's X is its index
-// and Y its value, and a geo point's are its longitude and latitude.
+// and Y its value, and a geo point's are its longitude and latitude. A
+// horizontal bar's are those of an upright one: X is its category's index and Y
+// its value.
 type DataValue struct {
 	X     float64 // X coordinate in data space
 	Y     float64 // Y coordinate in data space
@@ -40,7 +42,7 @@ type TriggerMode int
 
 const (
 	TriggerItem TriggerMode = iota // nearest single data point
-	TriggerAxis                    // all series at nearest X
+	TriggerAxis                    // all series at nearest X (nearest Y for horizontal bars)
 )
 
 // defaultGridCellSize is the default cell size in pixels for the spatial grid.
@@ -565,6 +567,46 @@ func (ht *HitTester) FindAllAtX(pos geo.Position, threshold float32) []HitResult
 	}
 
 	return results
+}
+
+// FindAllAtY returns hits from all series at the nearest Y position: the axis
+// trigger mode of a chart whose categories are on its Y axis.
+//
+// Since: 1.8
+func (ht *HitTester) FindAllAtY(pos geo.Position, threshold float32) []HitResult {
+	// No index of the rows: FindNearest scans every bar on a hover too.
+	nearest, nearestDist := float32(0), threshold
+	found := false
+	ht.eachHit(func(_ int, p geo.Position, _ gridEntry, _ bool) {
+		if d := float32(math.Abs(float64(pos.Y - p.Y))); d <= nearestDist && (!found || d < nearestDist) {
+			nearest, nearestDist, found = p.Y, d, true
+		}
+	})
+	if !found {
+		return nil
+	}
+	var results []HitResult
+	last := -1 // one hit per series
+	ht.eachHit(func(entry int, p geo.Position, ge gridEntry, bars bool) {
+		if entry != last && float32(math.Abs(float64(p.Y-nearest))) < 1 {
+			results = append(results, ht.columnHit(ge, bars))
+			last = entry
+		}
+	})
+	return results
+}
+
+// eachHit calls f with every point, bar and candle, by entry.
+func (ht *HitTester) eachHit(f func(entry int, pos geo.Position, ge gridEntry, bars bool)) {
+	for ei := range ht.entries {
+		e := &ht.entries[ei]
+		for pi := range e.points {
+			f(ei, e.points[pi].pixelPos, gridEntry{ei, pi}, false)
+		}
+		for bi := range e.bars {
+			f(ei, e.bars[bi].pixelPos, gridEntry{ei, bi}, true)
+		}
+	}
 }
 
 // columnHit is the hit for a column index entry: a bar or candle of

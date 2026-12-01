@@ -142,7 +142,7 @@ Each chart type implements the sealed `Series` interface and has a corresponding
 | Type | Struct | Key Features |
 |------|--------|--------------|
 | Line | `LineSeries` | Symbols, area fill, step interpolation, line clipping, stacking, LTTB downsampling |
-| Bar | `BarSeries` | Corner radius, configurable width/gap, negative values, stacking |
+| Bar | `BarSeries` | Corner radius, configurable width/gap, negative values, stacking, horizontal against a category Y axis |
 | Scatter | `ScatterSeries` | Paired (x,y) data, multiple symbol types |
 | Pie | `PieSeries` | Doughnut (via `InnerRadius`), labels, per-slice colors |
 | Candlestick | `CandlestickSeries` | OHLC financial charts with bullish/bearish coloring |
@@ -567,6 +567,25 @@ chart.New(chart.Option{
     },
 })
 ```
+
+### Horizontal bars
+
+Give the Y axis the categories and the X axis the values. The first category is
+at the bottom; `Inverse` on the Y axis puts it at the top.
+
+```go
+chart.New(chart.Option{
+    XAxis: []axis.Config{{Type: axis.TypeValue}},
+    YAxis: []axis.Config{{Type: axis.TypeCategory, Data: []string{"Q1", "Q2", "Q3"}}},
+    Series: []series.Series{
+        &series.BarSeries{SeriesName: "Product A", Data: []float64{40, 50, 60}},
+    },
+})
+```
+
+A bar's hits have its category's index for X and its value for Y, as an upright
+bar's do, and the axis tooltip goes by the Y axis. Zoom is of the X axis, so it
+zooms the values. Only bar series follow a category Y axis.
 
 ## Overlays
 

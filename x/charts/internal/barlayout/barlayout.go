@@ -4,7 +4,10 @@
 // hit areas are registered there, so both read it from here (#343).
 package barlayout
 
-import "github.com/belluikit/bellui/x/charts/coord"
+import (
+	"github.com/belluikit/bellui/x/charts/axis"
+	"github.com/belluikit/bellui/x/charts/coord"
+)
 
 // Bar is what the layout needs to know about a bar series.
 type Bar struct {
@@ -92,6 +95,14 @@ type Coord struct {
 	// Size is the size an item's symbol is drawn in, by its data and the
 	// series' own size; nil for the series' own.
 	Size func(x, y float64, own float32) float32
+}
+
+// Horizontal reports whether bars against these axes lie along the X axis: the
+// Y axis has the categories and the X axis the values (#764).
+func Horizontal(x, y axis.Scale) bool {
+	_, xCategory := x.(*axis.CategoryScale)
+	_, yCategory := y.(*axis.CategoryScale)
+	return yCategory && !xCategory
 }
 
 // SlotOf is the slot cs carries, or the one a bar of width alone has.

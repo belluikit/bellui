@@ -1,6 +1,7 @@
 package interact
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/belluikit/bellui/geo"
@@ -156,5 +157,44 @@ func TestHitTester_Clear(t *testing.T) {
 	hit := ht.FindNearest(geo.NewPos(p.X, p.Y), 20)
 	if hit != nil {
 		t.Error("expected no hit after Clear")
+	}
+}
+
+// FindAllAtY is one hit per series at the nearest Y within the threshold.
+func TestHitTester_FindAllAtY(t *testing.T) {
+	ht := NewHitTester()
+	bar := func(i int, x, y float32) series.HitBar {
+		return series.HitBar{DataIndex: i, Rect: [4]float32{0, y - 5, x, 10}, PixelPos: geo.NewPos(x, y)}
+	}
+	ht.AddHitBars(0, "bars", series.TypeBar, []series.HitBar{bar(0, 300, 50), bar(1, 20, 100)})
+	ht.AddHitPoints(1, "points", series.TypeScatter, []series.HitPoint{
+		{DataIndex: 0, PixelPos: geo.NewPos(10, 100)},
+		{DataIndex: 1, PixelPos: geo.NewPos(90, 100.5)}, // the same row
+		{DataIndex: 2, PixelPos: geo.NewPos(10, 50)},
+	})
+	for _, tc := range []struct {
+		y, threshold float32
+		want         []int // per series, its data index
+	}{
+		{y: 52, threshold: 30, want: []int{0, 2}},
+		{y: 98, threshold: 30, want: []int{1, 0}},
+		{y: 130, threshold: 30, want: []int{1, 0}}, // on the threshold
+		{y: 131, threshold: 30},
+		{y: 75, threshold: 10},
+	} {
+		hits := ht.FindAllAtY(geo.NewPos(500, tc.y), tc.threshold)
+		var got []int
+		for i, h := range hits {
+			if h.SeriesIndex != i {
+				t.Errorf("y=%g: hit %d is of series %d", tc.y, i, h.SeriesIndex)
+			}
+			got = append(got, h.DataIndex)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("y=%g within %g: data %v, want %v", tc.y, tc.threshold, got, tc.want)
+		}
+	}
+	if hits := NewHitTester().FindAllAtY(geo.NewPos(1, 1), 30); hits != nil {
+		t.Errorf("an empty tester hit %+v", hits)
 	}
 }
