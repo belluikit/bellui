@@ -80,11 +80,14 @@ type FFmpegSource struct {
 	interrupted atomic.Bool
 
 	// fastOpen opens an http(s) URL again with fast seek, for a CBR MP3; nil
-	// for anything else. fastChecked is set once the first seek has asked
-	// whether to use it (preferFastSeek, #1098). stopSniff ends that check's
-	// requests, for Interrupt; it is guarded by decMu.
+	// for anything else. seekChecked is set once the first seek has asked the
+	// server how to seek (chooseSeek, #1098), and forwardOnly when its answer
+	// was that it ignores Range, so seeks read forward (readForward, #1689).
+	// stopSniff ends that check's requests, for Interrupt; it is guarded by
+	// decMu.
 	fastOpen    func() (goffmpeg.IDecoder, error)
-	fastChecked bool
+	seekChecked bool
+	forwardOnly bool
 	stopSniff   context.CancelFunc
 
 	// place puts the audio on the target's sample after a seek (#1560), and
@@ -666,14 +669,12 @@ func (s *FFmpegSource) seek(pos time.Duration) {
 	}
 	// Calibrated before the fast-seek reopen, on the decoder that has read
 	// only the start: k is the stream's, so it holds for the new one, and
-	// that one seeks from where it opened. Decoding on it first left an
-	// http connection to a server that ignores Range unable to seek, one
-	// time in ten (TestURLSeekInCBRAsksForTheTarget).
+	// that one seeks from where it opened.
 	exact := s.hasAudio
 	if exact && !s.calibrate() {
 		return
 	}
-	if !s.preferFastSeek() {
+	if !s.chooseSeek() {
 		return
 	}
 	s.seeked = nil
@@ -681,7 +682,11 @@ func (s *FFmpegSource) seek(pos time.Duration) {
 	if exact {
 		from = max(0, pos-s.place.lead(s.hasVideo))
 	}
-	if err := s.dec.Seek(from.Seconds()); err != nil {
+	if s.forwardOnly {
+		if !s.readForward(from) {
+			return
+		}
+	} else if err := s.dec.Seek(from.Seconds()); err != nil {
 		if s.interrupted.Load() {
 			return // asked to stop, not a failure; the next Seek reopens
 		}
@@ -786,16 +791,18 @@ func (s *FFmpegSource) calibrate() bool {
 	return true
 }
 
-// preferFastSeek opens an http(s) MP3 again with fast seek, once, at its first
-// seek, if it is CBR; see sniffCBR. Asking costs a request or two of a few KB,
-// and the reopen a connection; a far seek without it can cost the whole file.
-// A file that is not known to be CBR keeps its decoder. It reports whether
-// there is a decoder to seek with: false only when Interrupt came meanwhile.
-func (s *FFmpegSource) preferFastSeek() bool {
-	if s.fastChecked || s.fastOpen == nil || s.live {
+// chooseSeek asks an http(s) server, once, at the first seek, how to seek in
+// what it serves (sniffSeek). A CBR MP3 is opened again with fast seek. The
+// audio of a server that ignores Range is read forward (readForward). Anything
+// else keeps FFmpeg's own seek. Asking costs a request or two of a few KB, and
+// the reopen a connection; a far seek without it can cost the whole file. It
+// reports whether there is a decoder to seek with: false only when Interrupt
+// came meanwhile.
+func (s *FFmpegSource) chooseSeek() bool {
+	if s.seekChecked || s.open == nil || !isHTTP(s.url) || s.live {
 		return true
 	}
-	s.fastChecked = true
+	s.seekChecked = true
 	if s.dec.Duration() <= 0 {
 		return true // a live stream has nothing to seek in
 	}
@@ -810,9 +817,13 @@ func (s *FFmpegSource) preferFastSeek() bool {
 	gen := s.interrupts
 	s.decMu.Unlock()
 
-	cbr := sniffCBR(ctx, client(), s.url)
+	how := sniffSeek(ctx, client(), s.url)
+	// Reading a video forward would decode every picture on the way, so one
+	// keeps FFmpeg's seek. The decoder is asked, since IgnoreVideo leaves its
+	// video in the file.
+	s.forwardOnly = how.forwardOnly && s.hasAudio && !s.dec.VideoInfo().Stream
 	var dec goffmpeg.IDecoder
-	if cbr {
+	if how.cbr && !s.forwardOnly && s.fastOpen != nil {
 		var err error
 		if dec, err = s.fastOpen(); err == nil {
 			if err = applyAudioFormat(dec, s.wantChannels, s.wantRate); err != nil {
@@ -848,7 +859,7 @@ func (s *FFmpegSource) preferFastSeek() bool {
 }
 
 // DisableFastSeek keeps an http(s) MP3 from being reopened with FFmpeg's fast
-// seek (preferFastSeek). Fast seek finds a CBR file's frame from its byte
+// seek (chooseSeek). Fast seek finds a CBR file's frame from its byte
 // position, quickly, but stamps it with the time it estimated rather than the
 // frame's: measured on a 64 kbit/s CBR MP3, a seek to 3.5 s or later came out
 // a whole frame (1152 samples) off, though Seek places the audio by them
@@ -932,6 +943,30 @@ func (s *FFmpegSource) reopenIfInterrupted() bool {
 	if !s.interrupted.Load() {
 		return true
 	}
+	return s.reopenAtStart("after an interrupt")
+}
+
+// readForward readies an audio stream on a connection that only reads forward
+// for seek to decode on to from: it opens the stream again if it is past from,
+// or has failed. FFmpeg's own seek does not work there (#1689). To land it
+// steps back a little from where it has read to, and that is lost once the read
+// buffer has moved on, which depends on the sizes the network read in. Measured
+// on 200 targets in a 12-minute file: 8 CBR seeks played the wrong audio with
+// no error, 16 VBR ones failed, and every seek back failed. The bytes up to from
+// are downloaded either way, and decoding 12 minutes of MP3 took 0.4 s on a Mac.
+// It reports whether the seek may go on.
+func (s *FFmpegSource) readForward(from time.Duration) bool {
+	if s.err == nil && s.dec.Position() <= from.Seconds() {
+		return true
+	}
+	return s.reopenAtStart("to seek back")
+}
+
+// reopenAtStart replaces the decoder with a fresh one, at the start of the
+// media; why says what for, in the error. It reports whether there is a
+// decoder to use: not when the open failed, which ends the source with the
+// reason, or when Interrupt came meanwhile.
+func (s *FFmpegSource) reopenAtStart(why string) bool {
 	s.decMu.Lock()
 	gen := s.interrupts
 	s.decMu.Unlock()
@@ -943,7 +978,7 @@ func (s *FFmpegSource) reopenIfInterrupted() bool {
 		}
 	}
 	if err != nil {
-		s.err = fmt.Errorf("mmedia: reopening after an interrupt: %w", err)
+		s.err = fmt.Errorf("mmedia: reopening %s: %w", why, err)
 		s.ended = true
 		return false
 	}

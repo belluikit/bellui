@@ -174,7 +174,7 @@ func TestURLSourceFailsADropFromAServerWithoutRange(t *testing.T) {
 	defer s.Close()
 	// The plain seek, as a VBR file makes it. A CBR file's first seek opens
 	// it again with fast seek (#1098), leaving the dropped connection unread.
-	s.fastChecked = true
+	s.seekChecked = true
 	dur := s.Duration()
 	s.Seek(dur - 500*time.Millisecond)
 	last := 0.0
@@ -258,7 +258,7 @@ func TestURLSourceReportsASeekTheServerCannotDo(t *testing.T) {
 	defer s.Close()
 	// The plain seek, as a VBR file makes it. A CBR file's first seek opens
 	// it again with fast seek (#1098), leaving the dropped connection unread.
-	s.fastChecked = true
+	s.seekChecked = true
 	decodeAll(t, s, 20*time.Second)
 	if s.Err() == nil {
 		t.Fatal("the drop ended with no error; the seek below needs a dropped stream")

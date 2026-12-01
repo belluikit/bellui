@@ -157,7 +157,7 @@ func (s *mp3Server) log() ([]string, int64) {
 	return append([]string(nil), s.ranges...), s.sent
 }
 
-func TestSniffCBR(t *testing.T) {
+func TestSniffSeek(t *testing.T) {
 	long, err := os.ReadFile(cbrMedia)
 	if err != nil {
 		t.Fatal(err)
@@ -182,16 +182,24 @@ func TestSniffCBR(t *testing.T) {
 	} {
 		for _, honour := range []bool{true, false} {
 			srv := newMP3Server(t, c.data, honour)
-			if got := sniffCBR(context.Background(), srv.Client(), srv.URL); got != c.want {
-				t.Errorf("%s, Range honoured %v: sniffCBR = %v, want %v", c.name, honour, got, c.want)
+			want := seekKind{forwardOnly: true}
+			if honour {
+				want = seekKind{cbr: c.want}
+			}
+			if got := sniffSeek(context.Background(), srv.Client(), srv.URL); got != want {
+				t.Errorf("%s, Range honoured %v: sniffSeek = %+v, want %+v", c.name, honour, got, want)
 			}
 		}
 	}
 
 	missing := httptest.NewServer(http.NotFoundHandler())
 	defer missing.Close()
-	if sniffCBR(context.Background(), missing.Client(), missing.URL) {
-		t.Error("a 404 was taken for a CBR MP3")
+	if got := sniffSeek(context.Background(), missing.Client(), missing.URL); got != (seekKind{}) {
+		t.Errorf("a 404: sniffSeek = %+v, want neither", got)
+	}
+	playlist := newMP3Server(t, []byte("#EXTM3U\n#EXT-X-VERSION:3\n"), false)
+	if got := sniffSeek(context.Background(), playlist.Client(), playlist.URL); got != (seekKind{}) {
+		t.Errorf("a playlist: sniffSeek = %+v, want neither", got)
 	}
 }
 
@@ -274,7 +282,7 @@ func TestSeekErrorSaysTheServerCannotSeek(t *testing.T) {
 	}
 }
 
-// TestInterruptEndsTheCBRCheck pins that Interrupt reaches preferFastSeek's
+// TestInterruptEndsTheCBRCheck pins that Interrupt reaches chooseSeek's
 // requests: a stop must not wait on a server that is slow to answer (#884).
 func TestInterruptEndsTheCBRCheck(t *testing.T) {
 	codecset.NeedsMedia(t)

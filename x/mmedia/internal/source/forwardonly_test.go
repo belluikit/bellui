@@ -1,0 +1,301 @@
+package source
+
+import (
+	"bytes"
+	"encoding/binary"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+)
+
+// longNoise is a minute and a half of noise in MP3 frames, 730 KB, or as a
+// WAV: larger than FFmpeg's read buffer, and different everywhere near any
+// target, so where a seek landed can be told. The MP3 is CBR with no tag, or
+// with the Xing one of a VBR file.
+func longNoise(t *testing.T, kind string) []byte {
+	t.Helper()
+	song, err := os.ReadFile(layerMP3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	song = song[id3Size(song):]
+	tag, err := parseMP3Frame(song) // the Info tag's frame
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames := bytes.Repeat(song[tag.length:], 15)
+	switch kind {
+	case "mp3":
+		return frames
+	case "vbr":
+		xing := bytes.Replace(bytes.Clone(song[:tag.length]), []byte("Info"), []byte("Xing"), 1)
+		i := bytes.Index(xing, []byte("Xing"))
+		binary.BigEndian.PutUint32(xing[i+8:], uint32(15*binary.BigEndian.Uint32(xing[i+8:])))
+		binary.BigEndian.PutUint32(xing[i+12:], uint32(len(frames)+tag.length))
+		return append(xing, frames...)
+	}
+	pcm := ownDecode(t, layerMP3)
+	var b bytes.Buffer
+	n := uint32(15 * len(pcm) * 2)
+	b.WriteString("RIFF")
+	_ = binary.Write(&b, binary.LittleEndian, 36+n)
+	b.WriteString("WAVEfmt ")
+	_ = binary.Write(&b, binary.LittleEndian, []uint32{16, 1<<16 | 1, deviceRate, 2 * deviceRate, 16<<16 | 2})
+	b.WriteString("data")
+	_ = binary.Write(&b, binary.LittleEndian, n)
+	for range 15 {
+		for _, v := range pcm {
+			_ = binary.Write(&b, binary.LittleEndian, int16(v))
+		}
+	}
+	return b.Bytes()
+}
+
+// serveForward serves data from its start whatever Range asks for, a few KB
+// at a time, as a network delivers it.
+func serveForward(t *testing.T, data []byte) (url string, requests *atomic.Int32) {
+	t.Helper()
+	requests = &atomic.Int32{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		for b := data; len(b) > 0; b = b[min(3000, len(b)):] {
+			if _, err := w.Write(b[:min(3000, len(b))]); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL + "/a", requests
+}
+
+// fileOf puts data in a file, for ownDecode.
+func fileOf(t *testing.T, data []byte) string {
+	t.Helper()
+	path := t.TempDir() + "/a"
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestURLSeekWithoutRangeLands is #1689: where the server ignores Range, a
+// seek in audio lands on the target's sample, forward and back. FFmpeg's own
+// seek there failed at some targets, played the wrong audio at others with no
+// error, and failed at every one behind it, which a song's rewind is.
+//
+// It runs through FFmpeg's http and through the Go reader, whose own requests
+// the server answers from the start of the file as well.
+func TestURLSeekWithoutRangeLands(t *testing.T) {
+	// Forward in steps that put the target at many places in a read, then back.
+	var targets []time.Duration
+	for at := 1700 * time.Millisecond; at < 80*time.Second; at += 3713 * time.Millisecond {
+		targets = append(targets, at)
+	}
+	targets = append(targets, 40*time.Second, 80*time.Second, 10*time.Second, 0, 33*time.Second, 0)
+
+	for _, kind := range []string{"mp3", "vbr", "wav"} {
+		data := longNoise(t, kind)
+		ref := ownDecode(t, fileOf(t, data))
+		for _, opts := range [][]URLOption{nil, {WithBuffer(Buffer{})}} {
+			name := kind + " through FFmpeg"
+			if opts != nil {
+				name = kind + " through Go"
+			}
+			t.Run(name, func(t *testing.T) {
+				url, requests := serveForward(t, data)
+				src, err := NewFFmpegSourceURL(url, opts...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer src.Close()
+				toDevice(t, src)
+				plainAudio(src, deviceRate/2) // playing, as a seek finds it
+				opened := requests.Load()
+
+				last := time.Duration(0)
+				reopens := int32(0)
+				for _, target := range targets {
+					if target < last {
+						reopens++
+					}
+					last = target
+					src.Seek(target)
+					if err := src.Err(); err != nil {
+						t.Fatalf("seek to %v: %v", target, err)
+					}
+					got := plainAudio(src, 4800)
+					if len(got) < 4800 {
+						t.Fatalf("seek to %v: %d frames before the end", target, len(got))
+					}
+					at := int(math.Round(target.Seconds() * deviceRate))
+					if lag, corr := peak(got[:1200], ref, at, 1300); lag < -1 || lag > 1 || corr < 0.6 {
+						t.Errorf("seek to %v: a lag of %d samples (correlation %.3f); want 0 or ±1", target, lag, corr)
+					}
+				}
+				if !src.forwardOnly {
+					t.Error("the source did not see that the server ignores Range")
+				}
+				// What it costs: the check, and the open again for each seek back.
+				if got := requests.Load() - opened; got != 1+reopens*opened {
+					t.Errorf("%d requests after the open's %d; want 1 and the open's for each of %d seeks back", got, opened, reopens)
+				}
+			})
+		}
+	}
+}
+
+// TestLayersSeekWithoutRange: a layered source's layers are seeked the same
+// way, without the fast seek they are told not to use.
+func TestLayersSeekWithoutRange(t *testing.T) {
+	data := longNoise(t, "mp3")
+	ref := ownDecode(t, fileOf(t, data))
+	url, _ := serveForward(t, data)
+	var srcs []*FFmpegSource
+	for range 2 {
+		src, err := NewFFmpegSourceURL(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srcs = append(srcs, src)
+	}
+	s, err := NewLayeredSource(srcs, []string{"a", "b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	toDevice(t, s)
+	for _, target := range []time.Duration{70 * time.Second, 20 * time.Second} {
+		s.Seek(target)
+		got := collect(s, 4800)
+		if err := s.Err(); err != nil {
+			t.Fatalf("seek to %v: %v", target, err)
+		}
+		at := int(math.Round(target.Seconds() * deviceRate))
+		for i := range got {
+			if len(got[i]) < 4800 {
+				t.Fatalf("seek to %v: layer %d has %d frames", target, i, len(got[i]))
+			}
+			if lag, corr := peak(got[i][:1200], ref, at, 1300); lag < -1 || lag > 1 || corr < 0.6 {
+				t.Errorf("seek to %v: layer %d at a lag of %d (correlation %.3f); want 0 or ±1", target, i, lag, corr)
+			}
+		}
+	}
+}
+
+// TestInterruptEndsAReadForward: a stop does not wait for a forward seek that
+// is downloading its way to the target (#884), and the next seek works. Nor
+// does a seek after the connection dropped fail for good: it opens it again.
+func TestInterruptEndsAReadForward(t *testing.T) {
+	data := longNoise(t, "mp3")
+	ref := ownDecode(t, fileOf(t, data))
+	var stall, drop atomic.Bool
+	stall.Store(true)
+	stalled := make(chan struct{}, 8)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+		if strings.HasPrefix(r.UserAgent(), "Go-http-client") { // the check
+			_, _ = w.Write(data)
+			return
+		}
+		half := len(data) / 2
+		_, _ = w.Write(data[:half])
+		w.(http.Flusher).Flush()
+		switch {
+		case stall.Load():
+			stalled <- struct{}{}
+			<-r.Context().Done()
+		case drop.Load():
+			panic(http.ErrAbortHandler)
+		default:
+			_, _ = w.Write(data[half:])
+		}
+	}))
+	defer srv.Close()
+	src, err := NewFFmpegSourceURL(srv.URL + "/a.mp3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	toDevice(t, src)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		src.Seek(80 * time.Second)
+	}()
+	<-stalled
+	time.Sleep(300 * time.Millisecond) // for the seek to have read up to it
+	start := time.Now()
+	src.Interrupt()
+	select {
+	case <-done:
+		if d := time.Since(start); d > time.Second {
+			t.Errorf("Seek returned %v after Interrupt", d)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatal("Seek did not return after Interrupt")
+	}
+
+	if err := src.Err(); err != nil || src.HasEnded() {
+		t.Errorf("after an interrupt: ended %v, %v; want neither", src.HasEnded(), err)
+	}
+
+	lands := func(target time.Duration) {
+		t.Helper()
+		src.Seek(target)
+		got := plainAudio(src, 4800)
+		if src.Err() != nil || len(got) < 4800 {
+			t.Fatalf("seek to %v: %d frames, %v", target, len(got), src.Err())
+		}
+		at := int(math.Round(target.Seconds() * deviceRate))
+		if lag, corr := peak(got[:1200], ref, at, 1300); lag < -1 || lag > 1 || corr < 0.6 {
+			t.Errorf("seek to %v: a lag of %d (correlation %.3f); want 0 or ±1", target, lag, corr)
+		}
+	}
+	stall.Store(false)
+	lands(80 * time.Second)
+
+	drop.Store(true)
+	src.Seek(0)
+	src.Seek(80 * time.Second)
+	if src.Err() == nil {
+		t.Fatal("a seek into a connection that dropped reported no error")
+	}
+	drop.Store(false)
+	lands(80 * time.Second)
+}
+
+// TestVideoWithoutRangeKeepsItsSeek: reading a video forward would decode
+// every picture on the way, so it is not.
+func TestVideoWithoutRangeKeepsItsSeek(t *testing.T) {
+	codecset.NeedsMedia(t)
+	data, err := os.ReadFile(avNoise)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url, _ := serveForward(t, data)
+	for _, ignore := range []bool{false, true} {
+		src, err := NewFFmpegSourceURL(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ignore {
+			src.IgnoreVideo()
+		}
+		src.Seek(time.Second)
+		if !src.seekChecked || src.forwardOnly {
+			t.Errorf("IgnoreVideo %v: checked %v, forwardOnly %v; want checked and not forward-only", ignore, src.seekChecked, src.forwardOnly)
+		}
+		src.Close()
+	}
+}
