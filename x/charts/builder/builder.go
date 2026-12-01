@@ -94,6 +94,15 @@ func (b *ChartBuilder) ValueX() *ChartBuilder {
 	return b
 }
 
+// CategoryY adds a category Y axis with the given labels, the first at the
+// bottom. With ValueX, bars against it are horizontal.
+//
+// Since: 1.8
+func (b *ChartBuilder) CategoryY(labels ...string) *ChartBuilder {
+	b.opt.YAxis = append(b.opt.YAxis, axis.Config{Type: axis.TypeCategory, Data: labels})
+	return b
+}
+
 // ValueY adds a value Y axis.
 func (b *ChartBuilder) ValueY() *ChartBuilder {
 	b.opt.YAxis = append(b.opt.YAxis, axis.Config{Type: axis.TypeValue, SplitCount: 5})

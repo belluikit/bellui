@@ -20,7 +20,7 @@ type TooltipTrigger int
 
 const (
 	TooltipTriggerItem TooltipTrigger = iota // show on hover over data point
-	TooltipTriggerAxis                       // show at nearest X across all series
+	TooltipTriggerAxis                       // show at nearest X across all series (nearest Y for horizontal bars)
 	TooltipTriggerNone                       // disabled
 )
 
@@ -95,6 +95,12 @@ type PlotArea struct {
 	// (axis.Config.Offset). The tags move out with them, to stay beside the
 	// axis. Zero keeps them at the plot edge.
 	XAxisOffset, YAxisOffset float32
+
+	// YAxisCategories is true when the first hit's series is horizontal bars:
+	// its category, the hit's X, is on the Y axis and its value on the X axis.
+	//
+	// Since: 1.8
+	YAxisCategories bool
 }
 
 // RenderTooltip produces canvas objects for a tooltip near the given hits.
@@ -327,11 +333,14 @@ func renderAxisTags(state *TooltipState, cfg *TooltipConfig, crosshairMode Cross
 	// The tag names the axis at the crosshair, which for a stacked series is
 	// the stack's total there, not the series' own value.
 	v := state.Hits[0].Value
-	axisY := v.Y + v.StackBase
-	xLabel := fmt.Sprintf("%.1f", v.X)
+	axisX, axisY := v.X, v.Y+v.StackBase
+	if plotArea.YAxisCategories {
+		axisX, axisY = axisY, axisX
+	}
+	xLabel := fmt.Sprintf("%.1f", axisX)
 	yLabel := fmt.Sprintf("%.2f", axisY)
 	if cfg.AxisTagFormatter != nil {
-		xLabel, yLabel = cfg.AxisTagFormatter(v.X, axisY)
+		xLabel, yLabel = cfg.AxisTagFormatter(axisX, axisY)
 	}
 
 	tag := func(label string, x, y, w float32, align bellui.TextAlign) []core.CanvasObject {

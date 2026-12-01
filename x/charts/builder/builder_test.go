@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/x/charts/axis"
 	"github.com/belluikit/bellui/x/charts/series"
 )
 
@@ -187,5 +188,12 @@ func TestChartBuilder_MultipleVisualMaps(t *testing.T) {
 	}
 	if opt.VisualMap[1].SeriesIndex != 1 {
 		t.Errorf("VisualMap[1].SeriesIndex = %d, want 1", opt.VisualMap[1].SeriesIndex)
+	}
+}
+
+func TestChartBuilder_CategoryY(t *testing.T) {
+	opt := Chart().ValueX().CategoryY("a", "b").AddBar("s", 1, 2).Done().Build()
+	if len(opt.YAxis) != 1 || opt.YAxis[0].Type != axis.TypeCategory || len(opt.YAxis[0].Data) != 2 {
+		t.Errorf("the Y axes are %+v, want one of the two categories", opt.YAxis)
 	}
 }
