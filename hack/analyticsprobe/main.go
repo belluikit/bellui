@@ -13,13 +13,18 @@
 //   - Background-edge flush: press Home → Attach's SetOnExitedForeground fires a
 //     batch (session_end included) — the workhorse on mobile.
 //   - Auto-capture (pre-rebrand tracker #527): taps become "ui.activate" and coalesce into batches.
+//   - Write cost (#681): "Time the spool write" logs what a full spool's write
+//     takes on this device, what Track takes with one going on, and that
+//     clearing an absent spool is not an error. It replaces the saved spool.
 //   - Spool drain: events fired before consent are spooled; relaunch + enable
 //     drains them oldest-first.
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"log"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -60,6 +65,12 @@ func (s *logSink) Send(batch []Event) error {
 // Event is analytics.Event; aliased so the Sink signature reads cleanly.
 type Event = analytics.Event
 
+// spread is the median, 99th percentile and worst of d.
+func spread(d []time.Duration) string {
+	slices.Sort(d)
+	return fmt.Sprintf("n=%d p50=%v p99=%v worst=%v", len(d), d[len(d)/2], d[len(d)*99/100], d[len(d)-1])
+}
+
 func main() {
 	a := app.NewWithID("io.bellui.analyticsprobe")
 	w := a.NewWindow("Analytics cadence probe (#699)")
@@ -93,6 +104,37 @@ func main() {
 		refresh(fmt.Sprintf("fired %d events", n))
 	}
 
+	timeSpool := func() {
+		store := analytics.NewBelluiStore(a)
+		data := bytes.Repeat([]byte("x"), 346_000) // 1000 events (PR #680)
+		var writes, tracks []time.Duration
+		for range 200 {
+			start := time.Now()
+			err := store.Save(data)
+			writes = append(writes, time.Since(start))
+			if err != nil {
+				log.Printf("analyticsprobe: SAVE FAILED: %v", err)
+				return
+			}
+		}
+		log.Printf("analyticsprobe: spool write, 346 KB: %s", spread(writes))
+
+		own := analytics.New(&logSink{}, analytics.WithStore(store), analytics.WithBatchSize(1<<30))
+		own.SetEnabled(true)
+		for i := range 1200 {
+			start := time.Now()
+			own.Track("timed", map[string]any{"i": i, "screen": "settings", "dark": true})
+			tracks = append(tracks, time.Since(start))
+			time.Sleep(time.Millisecond)
+		}
+		log.Printf("analyticsprobe: Track, up to 1000 queued: %s", spread(tracks))
+		own.SetEnabled(false)
+		_ = analytics.Close(own)
+		log.Printf("analyticsprobe: removing an absent document: %v", a.Storage().Remove("never-there"))
+		log.Printf("analyticsprobe: clearing an absent spool: %v (want <nil>)", store.Clear())
+		refresh("spool timed, see the log")
+	}
+
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("Analytics batch-cadence probe (#699)", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),
 		status,
@@ -113,6 +155,7 @@ func main() {
 			log.Print("analyticsprobe: consent DISABLED")
 			refresh("consent DISABLED")
 		}),
+		widget.NewButton("Time the spool write", func() { go timeSpool() }),
 		widget.NewLabel("Then press Android HOME → background-edge flush fires a batch.\nTaps on these buttons also auto-capture as ui.activate."),
 	))
 	w.Resize(geo.NewSize(680, 760))
