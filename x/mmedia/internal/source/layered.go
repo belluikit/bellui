@@ -261,6 +261,23 @@ func (s *LayeredSource) HasEnded() bool { return s.ended }
 // Err implements ErrorSource: the error a layer stopped on, named after it.
 func (s *LayeredSource) Err() error { return s.err }
 
+// SetBuffer implements Buffered, for every layer read through Go. It reports
+// false when none is.
+func (s *LayeredSource) SetBuffer(b Buffer) bool {
+	any := false
+	for _, l := range s.layers {
+		any = l.src.SetBuffer(b) || any
+	}
+	return any
+}
+
+// PlaybackStarted implements Buffered.
+func (s *LayeredSource) PlaybackStarted() {
+	for _, l := range s.layers {
+		l.src.PlaybackStarted()
+	}
+}
+
 // Interrupt implements Interruptible: every layer's blocked I/O returns, and
 // Decode does nothing until the next Seek or Rewind. A layer read from a
 // reader cannot be interrupted (FFmpegSource.Interrupt), so a read blocked in

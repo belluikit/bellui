@@ -19,6 +19,11 @@
 // stream. FFmpeg has no TLS on Android, so an https URL is read through Go
 // there, which plays a file but not an HLS playlist.
 //
+// [WithNetworkBuffer] says how much of an http or https file is fetched ahead of
+// what is being played, and SetNetworkBuffer changes it while it plays, for an
+// app that fetches less on a metered network. An https file on Android is
+// fetched as the zero [NetworkBuffer] says without it.
+//
 // [WithScrubPreview] shows the frame under the pointer while the seek bar is
 // hovered, so a viewer can see where a seek would land before committing to it.
 // It needs a source FFmpeg can open twice, which the URL and path forms are.

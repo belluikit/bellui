@@ -43,6 +43,9 @@ func NewAudioPlayback(r io.Reader, opts ...Option) (*AudioPlayback, error) {
 	if err := o.refuseWithoutAudio("NewAudioPlayback"); err != nil {
 		return nil, err
 	}
+	if err := o.refuseNetworkBuffer("NewAudioPlayback"); err != nil {
+		return nil, err
+	}
 	pipe, err := pipeline.NewAudioPipeline(r)
 	if err != nil {
 		return nil, err
@@ -57,7 +60,7 @@ func NewAudioPlaybackURL(url string, opts ...Option) (*AudioPlayback, error) {
 	if err := o.refuseWithoutAudio("NewAudioPlaybackURL"); err != nil {
 		return nil, err
 	}
-	pipe, err := pipeline.NewAudioPipelineURL(url)
+	pipe, err := pipeline.NewAudioPipelineURL(url, o.urlOptions()...)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +131,7 @@ func NewAudioPlaybackLayers(layers []Layer, opts ...Option) (*AudioPlayback, err
 		names[i] = l.Name
 		inputs[i] = pipeline.LayerInput{Name: l.Name, URL: l.URL, Reader: l.Reader, Volume: l.Volume}
 	}
-	pipe, err := pipeline.NewLayeredAudioPipeline(inputs)
+	pipe, err := pipeline.NewLayeredAudioPipeline(inputs, o.urlOptions()...)
 	if err != nil {
 		return nil, err
 	}
