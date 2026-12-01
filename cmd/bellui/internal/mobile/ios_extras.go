@@ -110,6 +110,14 @@ func mergeInfoPlist(generated []byte, fragment *plistValue, data infoplistTmplDa
 	return encodePlist(base), nil
 }
 
+// DeclaresIOSDocumentTypes reports whether the app's ios/Info.plist declares the
+// documents it opens. A fragment that does not parse is left to the build, which
+// reports it.
+func DeclaresIOSDocumentTypes(appDir string) bool {
+	fragment, err := readIOSFragment(appDir, iosInfoPlistFragment)
+	return err == nil && fragment != nil && fragment.get("CFBundleDocumentTypes") != nil
+}
+
 // iosEntitlements builds the signing entitlements: the Associated Domains the
 // manifest declares, then the app's ios/Entitlements.plist. It returns nil
 // when there is nothing to sign in.

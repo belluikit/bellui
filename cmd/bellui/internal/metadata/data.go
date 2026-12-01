@@ -56,6 +56,8 @@ type FileAssociation struct {
 	// belong to this type (e.g. ["txt", "md"]).
 	Extensions []string
 	// MimeType is the canonical MIME type for this document type, e.g. "text/plain".
+	// Linux, BSD, Android and iOS route files by it: an association without one is
+	// left out of those packages, and packaging says so.
 	MimeType string
 	// Description is a human readable name for the type, e.g. "Text Document".
 	Description string
