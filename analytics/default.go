@@ -54,7 +54,8 @@ func Attach(t Tracker, lc bellui.Lifecycle) {
 	}
 }
 
-// Close stops a tracker's background worker (see [New]). It does not flush;
+// Close stops a tracker's background worker (see [New]) and returns once the
+// queued events are in the disk spool. It does not flush;
 // Flush first if a final delivery is wanted. Trackers not created by [New] are
 // ignored.
 func Close(t Tracker) error {

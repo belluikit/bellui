@@ -27,7 +27,7 @@ type Store interface {
 	Save(data []byte) error
 	// Load returns the last saved spool, or (nil, nil) when none exists.
 	Load() ([]byte, error)
-	// Clear removes the spool.
+	// Clear removes the spool. Clearing when there is none is not an error.
 	Clear() error
 }
 
@@ -116,15 +116,18 @@ func (s *BelluiStore) Load() ([]byte, error) {
 
 // Clear implements [Store].
 func (s *BelluiStore) Clear() error {
-	if s.legacyName != "" {
-		_ = s.storage.Remove(s.legacyName)
+	var errs []error
+	for _, name := range []string{s.legacyName, s.name} {
+		if name == "" {
+			continue
+		}
+		// Not every backend fails to remove a document that is not there, and
+		// those that do do not agree on the error, so this asks what is left.
+		if err := s.storage.Remove(name); err != nil && s.exists(name) {
+			errs = append(errs, err)
+		}
 	}
-	err := s.storage.Remove(s.name)
-	if err != nil && !errors.Is(err, io.EOF) {
-		// Removing an absent spool is fine.
-		return nil //nolint:nilerr
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // memStore is an in-memory [Store]. It is used as the fallback when no app

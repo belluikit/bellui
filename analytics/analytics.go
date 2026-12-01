@@ -31,7 +31,10 @@
 //     frozen); the background-edge flush is the workhorse.
 //   - The queue is checkpointed to a disk spool so it survives process death and
 //     drains oldest-first at the next launch; the spool is bounded with
-//     oldest-first eviction so a dead sink cannot grow it without limit.
+//     oldest-first eviction so a dead sink cannot grow it without limit. Track
+//     does not wait for the write: one background save covers what was queued
+//     meanwhile, so a crash can lose the events queued since the last one. Flush,
+//     Close and going to the background return with the queue on disk.
 //   - Batch bodies are gzipped by the [Sink]; one request per flush.
 //   - A failed flush returns the events to the spool and backs off exponentially
 //     with jitter — offline is a normal state, not an error.
@@ -93,8 +96,8 @@ type Sink interface {
 
 // Tracker is the consent-gated event queue. Obtain one from [New].
 type Tracker interface {
-	// Track queues an event. It is fire-into-queue: it never performs network
-	// I/O and never blocks on a socket. When the tracker is disabled the call
+	// Track queues an event. It is fire-into-queue: it performs no network or
+	// file I/O. When the tracker is disabled the call
 	// is a no-op (the event is dropped, not spooled).
 	Track(event string, props map[string]any)
 	// Identify associates a stable, app-supplied identity with subsequent

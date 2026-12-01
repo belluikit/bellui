@@ -43,8 +43,15 @@ type tracker struct {
 	nextRetryAt time.Time
 	sessionID   string
 	userID      string
+	// dirty says the queue has changed since the spool was last saved, and
+	// saving that a saveLoop is running and will see it.
+	dirty  bool
+	saving bool
 
 	flushMu sync.Mutex // serializes sink.Send across all flush paths
+	// saveMu serializes the store. It is never taken with mu held: a save is
+	// file I/O, and Track must not wait for it (#681).
+	saveMu sync.Mutex
 
 	ctrlCh       chan ctrl
 	closeOnce    sync.Once
@@ -124,9 +131,9 @@ func (t *tracker) Identify(id string, traits map[string]any) {
 	})
 }
 
-// enqueue appends an event to the queue (dropping it when disabled), persists
-// the spool, and — never synchronously sending — asks the worker to flush when
-// the batch threshold is reached.
+// enqueue appends an event to the queue (dropping it when disabled), asks for
+// the spool to be saved, and — never synchronously sending — asks the worker to
+// flush when the batch threshold is reached.
 func (t *tracker) enqueue(e Event) {
 	t.mu.Lock()
 	if !t.enabled {
@@ -141,7 +148,7 @@ func (t *tracker) enqueue(e Event) {
 	t.queue = append(t.queue, e)
 	t.queuePieces = append(t.queuePieces, piece)
 	t.evictLocked()
-	t.persistLocked()
+	t.saveSoonLocked()
 	trigger := len(t.queue) >= t.cfg.batchSize
 	t.mu.Unlock()
 
@@ -174,6 +181,10 @@ func (t *tracker) Flush() error {
 
 // SetEnabled implements [Tracker].
 func (t *tracker) SetEnabled(enabled bool) {
+	// Held throughout: a save in progress finishes before the spool is cleared
+	// and none starts after, so events a user opted out of cannot come back.
+	t.saveMu.Lock()
+	defer t.saveMu.Unlock()
 	t.mu.Lock()
 	if enabled == t.enabled {
 		t.mu.Unlock()
@@ -197,9 +208,12 @@ func (t *tracker) SetEnabled(enabled bool) {
 	t.attempt = 0
 	t.nextRetryAt = time.Time{}
 	t.loaded = false
+	t.dirty = false
 	store := t.cfg.store
 	t.mu.Unlock()
-	_ = store.Clear()
+	if err := store.Clear(); err != nil {
+		bellui.LogError("analytics: failed to clear the spool", err)
+	}
 	t.signal(ctrlSuspend)
 }
 
@@ -223,10 +237,54 @@ func (t *tracker) loadSpoolLocked() {
 	t.evictLocked()
 }
 
-// persistLocked checkpoints the disk spool: any in-flight batch, then the
+// saveSoonLocked has the spool saved off this goroutine. Changes made during a
+// save are saved together by the next one, so a burst of Tracks costs few
+// writes. A crash loses what was queued since the last save (#681).
+func (t *tracker) saveSoonLocked() {
+	t.dirty = true
+	if t.saving {
+		return
+	}
+	t.saving = true
+	go t.saveLoop()
+}
+
+// saveLoop saves the spool until nothing has changed. Only one runs at a time.
+func (t *tracker) saveLoop() {
+	for {
+		t.saveNow()
+		t.mu.Lock()
+		if !t.dirty {
+			t.saving = false
+			t.mu.Unlock()
+			return
+		}
+		t.mu.Unlock()
+	}
+}
+
+// saveNow returns once every change made before the call is in the spool. It
+// does file I/O, so it is for the paths that may wait: a flush, Close.
+func (t *tracker) saveNow() {
+	t.saveMu.Lock()
+	defer t.saveMu.Unlock()
+
+	t.mu.Lock()
+	if !t.dirty {
+		t.mu.Unlock()
+		return
+	}
+	t.dirty = false
+	events, pieces := t.spoolLocked()
+	t.mu.Unlock()
+	t.save(events, pieces)
+}
+
+// spoolLocked is what the disk spool should hold: any in-flight batch, then the
 // queue, newest maxSpool events at most (the cap the queue's own eviction
-// keeps, oldest first).
-func (t *tracker) persistLocked() {
+// keeps, oldest first). The slices stay valid after mu is released: the queue
+// is only appended to and resliced, never written in place.
+func (t *tracker) spoolLocked() ([]Event, [][]byte) {
 	events, pieces := t.queue, t.queuePieces
 	if len(t.inflight) > 0 {
 		events = append(append(make([]Event, 0, len(t.inflight)+len(t.queue)), t.inflight...), t.queue...)
@@ -235,6 +293,11 @@ func (t *tracker) persistLocked() {
 	if over := len(events) - t.cfg.maxSpool; over > 0 {
 		events, pieces = events[over:], pieces[over:]
 	}
+	return events, pieces
+}
+
+// save checkpoints the disk spool. The caller holds saveMu.
+func (t *tracker) save(events []Event, pieces [][]byte) {
 	data, err := spoolData(events, pieces)
 	if err != nil {
 		return
@@ -281,8 +344,16 @@ func (t *tracker) backoff(attempt int) time.Duration {
 // doFlush attempts one batched send. It performs exactly one sink.Send call and
 // returns the sink error. When force is false it respects the backoff gate.
 func (t *tracker) doFlush(force bool) error {
+	// The queue must be on disk before a send, and before waiting for another
+	// flush's: the app may be killed meanwhile, and going to the background is
+	// when one is sent.
+	t.saveNow()
 	t.flushMu.Lock()
 	defer t.flushMu.Unlock()
+	t.saveNow()
+	// And so must the outcome when Flush returns, so that a delivered batch is
+	// not sent again.
+	defer t.saveNow()
 
 	t.mu.Lock()
 	if !t.enabled || len(t.queue) == 0 {
@@ -299,7 +370,7 @@ func (t *tracker) doFlush(force bool) error {
 	// front, i.e. the very events being sent — cannot corrupt the post-send
 	// accounting. On failure the batch is returned to the front of the queue.
 	// The batch stays on disk until the outcome is known: it is kept as
-	// inflight, which persistLocked writes ahead of the queue, so a Track during
+	// inflight, which spoolLocked puts ahead of the queue, so a Track during
 	// the send cannot save a spool without it, and a crash mid-send still
 	// recovers it on the next launch (at-least-once, #670).
 	batch, batchPieces := t.queue, t.queuePieces
@@ -315,8 +386,8 @@ func (t *tracker) doFlush(force bool) error {
 	if !t.enabled {
 		// Consent was withdrawn during the send: SetEnabled(false) already
 		// dropped the queue and cleared the spool. Do not re-queue the in-flight
-		// batch or persist — a persistLocked here would save the now-nil queue
-		// as an empty spool *after* SetEnabled's store.Clear(), resurrecting a
+		// batch or ask for a save — it would write the now-nil queue as an
+		// empty spool *after* SetEnabled's store.Clear(), resurrecting a
 		// spool the user opted out of (a rare drain-race, but real).
 		t.queue, t.queuePieces = nil, nil
 		t.mu.Unlock()
@@ -330,7 +401,7 @@ func (t *tracker) doFlush(force bool) error {
 		t.evictLocked()
 		t.attempt++
 		t.nextRetryAt = now.Add(t.backoff(t.attempt))
-		t.persistLocked()
+		// The spool does not change: it already has the batch ahead of the queue.
 		t.mu.Unlock()
 		return err
 	}
@@ -338,7 +409,7 @@ func (t *tracker) doFlush(force bool) error {
 	// send remain. Reset backoff and checkpoint the (now shorter) spool.
 	t.attempt = 0
 	t.nextRetryAt = time.Time{}
-	t.persistLocked()
+	t.dirty = true // saved as doFlush returns
 	t.mu.Unlock()
 	return nil
 }
@@ -390,9 +461,11 @@ func (t *tracker) notify(err error) {
 	}
 }
 
-// Close stops the background worker. It does not flush; callers that want a
-// final delivery should Flush first. Safe to call multiple times.
+// Close stops the background worker and returns once the queue is in the spool.
+// It does not flush; callers that want a final delivery should Flush first.
+// Safe to call multiple times.
 func (t *tracker) Close() error {
+	defer t.saveNow()
 	t.closeOnce.Do(func() {
 		t.signal(ctrlStop)
 	})

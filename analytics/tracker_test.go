@@ -194,6 +194,7 @@ func TestDisableClearsSpool(t *testing.T) {
 	tr.SetEnabled(true)
 	tr.Track("a", nil)
 	tr.Track("b", nil)
+	tr.saveNow()
 
 	data, _ := store.Load()
 	spooled, err := unmarshalSpool(data)
@@ -410,6 +411,7 @@ func TestTrackDuringSend_SpoolKeepsInFlightBatch(t *testing.T) {
 	tr.Track("c", nil) // saves the spool while [a, b] is in flight
 
 	names := func() []string {
+		tr.saveNow()
 		data, err := store.Load()
 		require.NoError(t, err)
 		events, err := unmarshalSpool(data)
@@ -470,6 +472,10 @@ func TestSpoolCacheStaysInStep(t *testing.T) {
 	rng := rand.New(rand.NewPCG(1, 2))
 	check := func(step int) {
 		t.Helper()
+		// The worker's own flush changes the queue too: none runs meanwhile.
+		tr.flushMu.Lock()
+		defer tr.flushMu.Unlock()
+		tr.saveNow()
 		tr.mu.Lock()
 		defer tr.mu.Unlock()
 		require.Equal(t, len(tr.queue), len(tr.queuePieces), "queue pieces out of step at step %d", step)
