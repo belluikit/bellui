@@ -33,6 +33,8 @@ func (g *DataGrid) applyFlex(size geo.Size) bool {
 		// pinned-right keeps clear of the vertical bar's gutter (#1257)
 		left -= w + pad + g.vScrollGutter(size)
 	}
+	// the gap after the last column, for the vertical scrollbar (#1672)
+	left -= g.mainTrailingGap()
 	for i, col := range layout.main {
 		if i > 0 {
 			left -= pad

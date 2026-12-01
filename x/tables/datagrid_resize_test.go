@@ -112,8 +112,9 @@ func TestDataGrid_ResizePinnedInOverflowingGrid(t *testing.T) {
 	if got := dragBorder(g, 0, 10); got != 110 {
 		t.Errorf("width after widening the pinned-left column by 10 = %v, want 110", got)
 	}
-	// Both bands end in a gap; the body has no vertical bar (one row).
-	want := g.Size().Width - 100 - 2*g.cellPadding()
+	// Both bands end in a gap, and pinned-right keeps the vertical bar's
+	// gutter, even with no bar (one row) (#1672).
+	want := g.Size().Width - 100 - 2*g.cellPadding() - g.scrollBarGap()
 	if got := dragBorder(g, 0, 1000); got != want {
 		t.Errorf("width after widening the pinned-left column past the grid = %v, want %v", got, want)
 	}

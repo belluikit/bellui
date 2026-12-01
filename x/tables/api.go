@@ -114,8 +114,9 @@ func (a *GridAPI) SizeColumnsToFit() {
 		// Pinned-right keeps clear of the vertical bar's gutter (#1257).
 		available -= pinnedRightW + padding + g.vScrollGutter(g.Size())
 	}
-	// Subtract padding between main columns
-	available -= padding * float32(len(mainCols)-1)
+	// Subtract padding between main columns, and the gap after the last one
+	// for the vertical scrollbar (#1672)
+	available -= padding*float32(len(mainCols)-1) + g.mainTrailingGap()
 
 	perCol := available / float32(len(mainCols))
 
