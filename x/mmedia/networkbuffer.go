@@ -45,7 +45,10 @@ type NetworkBuffer struct {
 //
 // So the option moves the file to the reader Android uses for https, Go's
 // net/http, on every platform. It has the platform's own certificates and the
-// proxy settings of http.DefaultTransport. HLS, and a stream the server gives no
+// proxy settings of http.DefaultTransport. From a server that ignores Range it
+// reads a file forward, so one that says how long it plays only at its end has
+// no duration there (Ogg Opus, MPEG-TS), and an MP4 with its index at the end
+// is downloaded whole before it plays. HLS, and a stream the server gives no
 // length for, such as a radio station, stay with FFmpeg, and nb does nothing
 // for them; nor does it for a local file.
 //

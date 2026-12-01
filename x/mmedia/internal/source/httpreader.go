@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -118,6 +119,8 @@ type httpReader struct {
 	ranged  bool    // the server answers a Range with that part of the file
 	live    bool    // a stream with no length, no duration and no ranges
 	joined  bool    // a live stream was picked up after a drop
+	refuses bool    // the server ignores Range: it sends the whole file every time
+	atEnd   bool    // an MP4 whose index is not before its media, so it must be seeked in to play
 	fetch   *fetch  // reading ahead; nil when there is none, after a failure
 	waiting bool    // Read is waiting for bytes
 	err     error   // why reading stopped, for Err
@@ -172,24 +175,54 @@ func (r *httpReader) start(deadline time.Time) error {
 		cancel()
 		return err
 	}
-	var head [len(playlistHead)]byte
+	var head [headSize]byte
 	var n int
-	timed(b.stop, func() { n, err = io.ReadFull(b.body, head[:]) })
+	timed(b.stop, func() { n, err = io.ReadAtLeast(b.body, head[:], len(playlistHead)) })
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		b.close()
 		cancel()
 		return fmt.Errorf("mmedia: reading %s: %w", redactURL(r.url), err)
 	}
-	if bytes.Equal(head[:n], []byte(playlistHead)) {
+	if bytes.HasPrefix(head[:n], []byte(playlistHead)) {
 		b.close()
 		cancel()
 		return errHLSOverReader
 	}
 	f := newFetch(fctx, cancel, 0)
 	f.add(head[:n])
+	r.mu.Lock()
+	r.atEnd = mp4IndexLast(head[:n])
 	r.fetch = f
+	r.mu.Unlock()
 	go r.run(f, b)
 	return nil
+}
+
+// headSize is the most of a file start reads, what comes at first of it: a playlist's first line, or the
+// first boxes of an MP4.
+const headSize = 64
+
+// mp4IndexLast is true of an MP4 whose index (moov) may not come before its
+// media, from the file's first bytes. Such a file plays only if it can be
+// seeked in.
+func mp4IndexLast(head []byte) bool {
+	for at := 0; at+8 <= len(head); {
+		switch string(head[at+4 : at+8]) {
+		case "moov":
+			return false
+		case "ftyp", "free", "skip", "wide":
+			size := int(binary.BigEndian.Uint32(head[at:]))
+			if size < 8 {
+				return true
+			}
+			at += size
+		case "mdat":
+			return true
+		default:
+			return at > 0 // nothing that comes before an MP4's media is another format's start
+		}
+	}
+	return len(head) >= 8
 }
 
 // openRetryable is true of an open that failed on the network or on a server
@@ -253,11 +286,14 @@ func (r *httpReader) open(parent context.Context, off int64, timed func(stop con
 		}
 		r.mu.Unlock()
 	case http.StatusOK:
+		r.mu.Lock()
 		if resp.ContentLength >= 0 {
-			r.mu.Lock()
 			r.size = resp.ContentLength
-			r.mu.Unlock()
 		}
+		// Some servers that honour a range answer the first request, which asks
+		// for all of the file, with a plain 200, and say so here.
+		r.refuses = !strings.EqualFold(resp.Header.Get("Accept-Ranges"), "bytes")
+		r.mu.Unlock()
 		// The server ignored Range and sent the file from its start. A live
 		// stream has no start, and what it sends now is what comes next.
 		if resume {
@@ -703,6 +739,26 @@ func (r *httpReader) unsized() bool {
 	return r.size < 0
 }
 
+// forwardOnly is true of a file that is only to be read forward: the server
+// sends all of it whatever part is asked for, so each seek back downloads it
+// again up to there. FFmpeg makes many as it opens some formats (#1691).
+func (r *httpReader) forwardOnly() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.refuses && r.size >= 0 && !r.atEnd
+}
+
+// forwardReader is an httpReader without its Seek, whose length is known.
+type forwardReader struct{ r *httpReader }
+
+func (f forwardReader) Read(p []byte) (int, error) { return f.r.Read(p) }
+
+func (f forwardReader) Size() int64 {
+	f.r.mu.Lock()
+	defer f.r.mu.Unlock()
+	return f.r.size
+}
+
 // Close ends any request in flight, which unblocks a Read waiting on one.
 func (r *httpReader) Close() error {
 	r.cancel()
@@ -817,7 +873,11 @@ func openHTTPSInGo(url, options string, ahead *readAhead) (goffmpeg.IDecoder, er
 
 // openReaderDecoder opens a decoder over r, which it closes if that fails.
 func openReaderDecoder(r *httpReader, options string) (goffmpeg.IDecoder, error) {
-	dec, err := goffmpeg.OpenReaderWithOptions(r, options)
+	var in io.Reader = r
+	if r.forwardOnly() {
+		in = forwardReader{r}
+	}
+	dec, err := goffmpeg.OpenReaderWithOptions(in, options)
 	if err != nil {
 		r.Close()
 		if rerr := r.Err(); rerr != nil {

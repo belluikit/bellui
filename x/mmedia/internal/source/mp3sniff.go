@@ -23,7 +23,7 @@ import (
 // #1098). A VBR file, and anything not known to be CBR, seeks as before.
 //
 // That read also shows whether the server honours Range. Where it does not,
-// neither of FFmpeg's ways works, for any format, and audio is read forward
+// neither of FFmpeg's ways works, for any format, and the file is read forward
 // (FFmpegSource.readForward, #1689).
 
 // fastSeekOptions is what an open adds to seek a CBR MP3 by its byte position.

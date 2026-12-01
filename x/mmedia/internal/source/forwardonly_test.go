@@ -3,6 +3,9 @@ package source
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
+	"hash/crc32"
+	"image"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -155,12 +158,12 @@ func TestURLSeekWithoutRangeLands(t *testing.T) {
 					t.Error("the source did not see that the server ignores Range")
 				}
 				// What it costs: the check, and the open again for each seek back.
-				reopen := opened
-				if opts == nil {
-					reopen = 1 // FFmpeg's first open of the Opus file asks what it is as well
+				check := int32(1)
+				if opts != nil {
+					check = 0 // the reader's open told
 				}
-				if got := requests.Load() - opened; got != 1+reopens*reopen {
-					t.Errorf("%d requests after the open's %d; want 1 and %d for each of %d seeks back", got, opened, reopen, reopens)
+				if got := requests.Load() - opened; got != check+reopens {
+					t.Errorf("%d requests after the open's %d; want %d and 1 for each of %d seeks back", got, opened, check, reopens)
 				}
 			})
 		}
@@ -288,28 +291,134 @@ func TestInterruptEndsAReadForward(t *testing.T) {
 	lands(80 * time.Second)
 }
 
-// TestVideoWithoutRangeKeepsItsSeek: reading a video forward would decode
-// every picture on the way, so it is not.
-func TestVideoWithoutRangeKeepsItsSeek(t *testing.T) {
-	codecset.NeedsMedia(t)
-	data, err := os.ReadFile(avNoise)
-	if err != nil {
-		t.Fatal(err)
+// longVideo is half a minute of video with noise for sound, larger than FFmpeg's
+// read buffer; see mkvideo.sh. With how far off a seek's audio can be, in
+// samples: a Matroska timestamp is in milliseconds.
+var longVideo = []struct {
+	path string
+	lag  int
+}{
+	{"testdata/long_av.mp4", 1},
+	{"testdata/long_av.mkv", 48},
+}
+
+// pictureAndAudio decodes on to the first picture, and audio frames.
+func pictureAndAudio(src *FFmpegSource, frames int) (at time.Duration, sum uint32, pcm []float64) {
+	at = -1
+	src.SetVideoCallback(func(f VideoFrame) {
+		if at >= 0 {
+			return
+		}
+		at = f.PTS
+		img := image.NewRGBA(image.Rect(0, 0, f.Width, f.Height))
+		if f.Read(img) == nil {
+			sum = crc32.ChecksumIEEE(img.Pix)
+		}
+	})
+	src.SetAudioCallback(func(d []byte) {
+		for f := 0; f+2*deviceChannels <= len(d); f += 2 * deviceChannels {
+			pcm = append(pcm, float64(int16(binary.LittleEndian.Uint16(d[f:]))))
+		}
+	})
+	for (at < 0 || len(pcm) < frames) && !src.HasEnded() {
+		src.Decode(0)
 	}
-	url, _ := serveForward(t, data)
-	for _, ignore := range []bool{false, true} {
-		src, err := NewFFmpegSourceURL(url)
+	return at, sum, pcm
+}
+
+// TestVideoSeekWithoutRangeLands is #1691: where the server ignores Range, a
+// seek in a video lands, forward and back, on the picture and the sample.
+// FFmpeg's own seek back failed in an MP4, and went on from the wrong place with
+// no error in an MKV.
+func TestVideoSeekWithoutRangeLands(t *testing.T) {
+	codecset.NeedsMedia(t)
+	targets := []time.Duration{
+		3 * time.Second, 3700 * time.Millisecond, 20 * time.Second, 24200 * time.Millisecond,
+		9500 * time.Millisecond, 0, 15 * time.Second, 15100 * time.Millisecond, 2 * time.Second, 0,
+	}
+	for _, c := range longVideo {
+		path := c.path
+		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ignore {
-			src.IgnoreVideo()
+		ref := ownDecode(t, path)
+		pictures := map[time.Duration]uint32{}
+		{
+			src, err := NewFFmpegSourceURL(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, h := src.VideoSize()
+			img := image.NewRGBA(image.Rect(0, 0, w, h))
+			src.SetVideoCallback(func(f VideoFrame) {
+				if f.Read(img) == nil {
+					pictures[f.PTS] = crc32.ChecksumIEEE(img.Pix)
+				}
+			})
+			for !src.HasEnded() {
+				src.Decode(0)
+			}
+			src.Close()
 		}
-		src.Seek(time.Second)
-		if !src.seekChecked || src.forwardOnly {
-			t.Errorf("IgnoreVideo %v: checked %v, forwardOnly %v; want checked and not forward-only", ignore, src.seekChecked, src.forwardOnly)
+		for _, opts := range [][]URLOption{nil, {WithBuffer(Buffer{})}} {
+			for _, only := range []string{"", "audio", "video"} {
+				t.Run(fmt.Sprintf("%s, Go reader %v, only %q", path, opts != nil, only), func(t *testing.T) {
+					url, _ := serveForward(t, data)
+					src, err := NewFFmpegSourceURL(url, opts...)
+					if err != nil {
+						t.Fatal(err)
+					}
+					defer src.Close()
+					toDevice(t, src)
+					switch only {
+					case "audio":
+						src.IgnoreVideo()
+						plainAudio(src, deviceRate/2)
+					case "video":
+						src.IgnoreAudio()
+						for range 10 {
+							src.Decode(0)
+						}
+					default:
+						pictureAndAudio(src, deviceRate/2)
+					}
+					for _, target := range targets {
+						src.Seek(target)
+						if err := src.Err(); err != nil {
+							t.Fatalf("seek to %v: %v", target, err)
+						}
+						var pic time.Duration
+						var sum uint32
+						var pcm []float64
+						switch only {
+						case "audio":
+							pcm = plainAudio(src, 4800)
+						case "video":
+							pic, sum, _ = pictureAndAudio(src, 0)
+						default:
+							pic, sum, pcm = pictureAndAudio(src, 4800)
+						}
+						// The audio decides where a seek is there, and the
+						// pictures are up to a few behind it; none is shown
+						// before its time. Not after, and not another.
+						if only != "audio" && (pictures[pic] == 0 || pictures[pic] != sum || pic > target+40*time.Millisecond || pic < target-time.Second) {
+							t.Errorf("seek to %v: the picture is %v's, the same %v", target, pic, pictures[pic] == sum)
+						}
+						if only == "video" {
+							continue
+						}
+						if len(pcm) < 4800 {
+							t.Fatalf("seek to %v: %d frames", target, len(pcm))
+						}
+						i := int(math.Round(target.Seconds() * deviceRate))
+						if lag, corr := peak(pcm[:2400], ref, i, 4000); lag < -c.lag || lag > c.lag || corr < 0.6 {
+							t.Errorf("seek to %v: the audio is at a lag of %d (correlation %.3f)", target, lag, corr)
+						}
+					}
+				})
+			}
 		}
-		src.Close()
 	}
 }
 
@@ -398,5 +507,37 @@ func TestALiveStreamIsAskedAboutOnce(t *testing.T) {
 	src.Seek(10 * time.Second)
 	if n := checks.Load(); n != 1 {
 		t.Errorf("asked %d times; want once", n)
+	}
+}
+
+// TestAVideoSeekAfterADropOpensItAgain: the connection that failed has nothing
+// more to skip to, whichever way the seek goes.
+func TestAVideoSeekAfterADropOpensItAgain(t *testing.T) {
+	codecset.NeedsMedia(t)
+	path := longVideo[0].path
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := ownDecode(t, path)
+	srv, _ := dropOne(t, data, 1, len(data)/2, true)
+	src, err := NewFFmpegSourceURL(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	toDevice(t, src)
+	plainAudio(src, len(ref))
+	if src.Err() == nil {
+		t.Fatal("the drop was not reported")
+	}
+	const target = 25 * time.Second
+	src.Seek(target)
+	got := plainAudio(src, 4800)
+	if src.Err() != nil || len(got) < 4800 {
+		t.Fatalf("a seek past the drop: %d frames, %v", len(got), src.Err())
+	}
+	if lag, corr := peak(got[:2400], ref, int(target.Seconds()*deviceRate), 2000); lag < -1 || lag > 1 || corr < 0.6 {
+		t.Errorf("a seek past the drop: a lag of %d (correlation %.3f)", lag, corr)
 	}
 }
