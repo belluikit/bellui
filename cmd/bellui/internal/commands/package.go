@@ -188,6 +188,8 @@ func (p *Packager) doPackage(runner runner) error {
 		}
 	}
 
+	p.warnDroppedAssociations()
+
 	switch p.os {
 	case "darwin":
 		return p.packageDarwin()
