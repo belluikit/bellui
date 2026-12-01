@@ -36,7 +36,7 @@ func barInView(b *HitBar, plot coord.Rect) bool {
 	}
 	lo := max(b.Rect[0], plot.X)
 	hi := min(b.Rect[0]+b.Rect[2], plot.X+plot.W)
-	if hi <= lo {
+	if hi < lo || hi == lo && b.Rect[2] > 0 { // a lying bar of value 0 has no width of its own
 		return false
 	}
 	b.Rect[0], b.Rect[2] = lo, hi-lo
