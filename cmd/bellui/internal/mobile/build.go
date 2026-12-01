@@ -168,11 +168,7 @@ func runBuildImpl(cmd *command) (*packages.Package, error) {
 		// back to device slices under a mere --release would force a device
 		// build into a simulator target (#144).
 		if buildDistribution {
-			if len(allArchs["ios"]) > 2 {
-				targetArchs = []string{"arm", "arm64"}
-			} else {
-				targetArchs = []string{"arm64"}
-			}
+			targetArchs = []string{"arm64"}
 		}
 
 		if pkg.Name != "main" {
@@ -267,7 +263,7 @@ var (
 	buildO            string      // -o
 	buildGcflags      string      // -gcflags
 	buildLdflags      string      // -ldflags
-	buildRelease      bool        // -release: optimized, non-debuggable build (see RunNewBuild)
+	buildRelease      bool        // -release: optimized, non-debuggable build (see BuildOptions)
 	buildDistribution bool        // store-distribution artifact: .aab, distribution cert, external signing
 	buildTarget       string      // -os
 	buildTrimpath     bool        // -trimpath
@@ -299,53 +295,85 @@ var (
 	buildIconCredit string
 )
 
-// RunNewBuild executes a new mobile build for the specified configuration
-// RunNewBuild carries two distinct bits (#144):
-//
-//   - release ("bellui package --release"): an optimized, non-debuggable
-//     build — stripped ldflags, trimpath, the release build tag, a
-//     non-debuggable manifest and current targetSdk — that still produces a
-//     locally installable artifact (.apk, debug-key-signed).
-//   - distribution ("bellui release", which sets both): the store artifact —
-//     .aab via bundletool, distribution certificate on iOS, signing left to
-//     the caller's keystore.
-//
-// They used to be conflated (buildRelease = distribution), which made
-// "package --release" ship a debug-manifested APK.
-func RunNewBuild(target, appID, icon, name, version string, build int, release, distribution bool, cert, profile string,
-	tags []string, iconFG, iconBG, iconMono string, urlSchemes, fileMimeTypes []string,
-	iosUsageDescriptions map[string]string, associatedDomains []string, iconCredit string,
-) error {
-	buildTarget = target
-	buildBundleID = appID
-	buildRelease = release || distribution
-	buildDistribution = distribution
-	buildTags = tags
-	buildURLSchemes = urlSchemes
-	buildFileMimeTypes = fileMimeTypes
-	buildIOSUsageDescriptions = iosUsageDescriptions
-	buildAssociatedDomains = associatedDomains
-	buildIconCredit = iconCredit
+// BuildOptions are the settings of one mobile build. Each is named where it is
+// set: most are strings, and a swapped pair of positional ones still compiled
+// (#433).
+type BuildOptions struct {
+	// Target is the -os value: android, android/arm64, ios, iossimulator, ...
+	Target string
+
+	AppID   string
+	Name    string
+	Version string
+	Build   int
+
+	// Release is an optimized, non-debuggable build ("bellui package
+	// --release"): stripped ldflags, trimpath, the release build tag, a
+	// non-debuggable manifest and current targetSdk. It still produces a
+	// locally installable artifact (.apk, debug-key-signed).
+	Release bool
+	// Distribution is the store artifact ("bellui release", which sets both):
+	// .aab via bundletool, distribution certificate on iOS, signing left to
+	// the caller's keystore. The two used to be one setting, which made
+	// "package --release" ship a debug-manifested APK (#144).
+	Distribution bool
+
+	// Certificate and Profile sign an iOS build.
+	Certificate string
+	Profile     string
+
+	Tags []string
+
+	// Icon is the app icon. The IconX layers are Android's adaptive icon.
+	Icon           string
+	IconForeground string
+	IconBackground string
+	IconMonochrome string
+	// IconCredit is the attribution the icon needs, or "".
+	IconCredit string
+
+	// URLSchemes and FileMimeTypes are what the app opens, from manifest.pxf.
+	URLSchemes    []string
+	FileMimeTypes []string
+
+	// IOSUsageDescriptions and AssociatedDomains go into an iOS build's
+	// Info.plist and entitlements.
+	IOSUsageDescriptions map[string]string
+	AssociatedDomains    []string
+}
+
+// RunNewBuild executes a new mobile build for the specified configuration.
+func RunNewBuild(o BuildOptions) error {
+	buildTarget = o.Target
+	buildBundleID = o.AppID
+	buildRelease = o.Release || o.Distribution
+	buildDistribution = o.Distribution
+	buildTags = o.Tags
+	buildURLSchemes = o.URLSchemes
+	buildFileMimeTypes = o.FileMimeTypes
+	buildIOSUsageDescriptions = o.IOSUsageDescriptions
+	buildAssociatedDomains = o.AssociatedDomains
+	buildIconCredit = o.IconCredit
 	if buildAndroidAPI < buildAndroidMinSDK {
 		buildAndroidAPI = buildAndroidMinSDK
 	}
-	if release {
+	if o.Release {
 		buildLdflags = "-w"
 		buildTrimpath = true
 	}
 
 	cmd := cmdBuild
 	cmd.Flag = flag.FlagSet{}
-	cmd.IconPath = icon
-	cmd.AppName = name
-	cmd.Version = version
-	cmd.Build = build
-	cmd.Cert = cert
-	cmd.Profile = profile
+	cmd.IconPath = o.Icon
+	cmd.AppName = o.Name
+	cmd.Version = o.Version
+	cmd.Build = o.Build
+	cmd.Cert = o.Certificate
+	cmd.Profile = o.Profile
 
-	cmd.iconFG = iconFG
-	cmd.iconBG = iconBG
-	cmd.iconMono = iconMono
+	cmd.iconFG = o.IconForeground
+	cmd.iconBG = o.IconBackground
+	cmd.iconMono = o.IconMonochrome
 	return runBuild(cmd)
 }
 
@@ -530,15 +558,8 @@ func parseBuildTarget(buildTarget string) (os string, archs []string, _ error) {
 	}
 
 	if buildTarget == "iossimulator" {
-		if before116 {
-			// If the build target is iossimulator, and the go distribution also before
-			// 1.16, then we can only build amd64 arch app for simulators. Because
-			// arm64 simulators is only supported after go 1.16.
-			allArchs[os] = []string{"amd64"}
-		} else {
-			// Otherwise, the iossimulator arch is depending on the host arch.
-			allArchs[os] = []string{runtime.GOARCH}
-		}
+		// The simulator runs the host's architecture.
+		allArchs[os] = []string{runtime.GOARCH}
 	}
 
 	if all {

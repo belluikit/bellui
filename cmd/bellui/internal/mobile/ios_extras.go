@@ -325,10 +325,6 @@ func xcframeworkArch(goarch string) string {
 	switch goarch {
 	case "amd64":
 		return "x86_64"
-	case "386":
-		return "i386"
-	case "arm":
-		return "armv7"
 	}
 	return goarch
 }
