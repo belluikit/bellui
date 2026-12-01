@@ -62,6 +62,56 @@ func TestExtractTarZst_RefusesEscape(t *testing.T) {
 	assert.True(t, os.IsNotExist(statErr), "nothing may be written outside dest")
 }
 
+// cefLocaleDir is a locales directory like the payload's.
+func cefLocaleDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, l := range []string{"de", "en-GB", "en-US", "es", "es-419", "pt-BR"} {
+		for _, variant := range []string{"", "_FEMININE", "_MASCULINE", "_NEUTER"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, l+variant+".pak"), []byte("pak"), 0o644))
+		}
+	}
+	return dir
+}
+
+func cefLocalesIn(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func TestTrimCEFLocales(t *testing.T) {
+	dir := cefLocaleDir(t)
+	require.NoError(t, trimCEFLocales(dir, []string{"es", "pt-BR"}))
+	assert.Equal(t, []string{
+		"en-US.pak", "en-US_FEMININE.pak", "en-US_MASCULINE.pak", "en-US_NEUTER.pak",
+		"es.pak", "es_FEMININE.pak", "es_MASCULINE.pak", "es_NEUTER.pak",
+		"pt-BR.pak", "pt-BR_FEMININE.pak", "pt-BR_MASCULINE.pak", "pt-BR_NEUTER.pak",
+	}, cefLocalesIn(t, dir), "es keeps neither es-419 nor en-GB, and en-US always stays")
+}
+
+func TestTrimCEFLocales_NoListKeepsAll(t *testing.T) {
+	dir := cefLocaleDir(t)
+	require.NoError(t, trimCEFLocales(dir, nil))
+	assert.Len(t, cefLocalesIn(t, dir), 24)
+}
+
+func TestTrimCEFLocales_UnknownLocale(t *testing.T) {
+	for _, bad := range []string{"de-AT", "pt", "pt_BR", "de_FEMININE", ""} {
+		dir := cefLocaleDir(t)
+		err := trimCEFLocales(dir, []string{"de", bad})
+		require.Error(t, err, bad)
+		assert.Contains(t, err.Error(), "cef_locales")
+		assert.Contains(t, err.Error(), "es-419", "the error lists what there is")
+		assert.Len(t, cefLocalesIn(t, dir), 24, "nothing is removed on an error")
+	}
+}
+
 func TestNeedsCEFPayload_SelfBinary(t *testing.T) {
 	// The test binary is a real Go binary that does not link gocef: the
 	// detection must answer no without error, and still report an arch.

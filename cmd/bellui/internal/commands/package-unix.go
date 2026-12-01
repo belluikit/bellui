@@ -80,7 +80,11 @@ func (p *Packager) packageUNIX() error {
 	bundledCEF := false
 	if p.os == "linux" {
 		if ok, goarch := needsCEFPayload(p.exe); ok {
-			version, err := bundleCEFPayload(binDir, goarch)
+			var locales []string
+			if p.linuxAndBSDMetadata != nil {
+				locales = p.linuxAndBSDMetadata.CEFLocales
+			}
+			version, err := bundleCEFPayload(binDir, goarch, locales)
 			if err != nil {
 				return fmt.Errorf("failed to bundle the CEF payload the executable needs: %w", err)
 			}

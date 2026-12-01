@@ -75,6 +75,11 @@ message LinuxAndBSD {
   string comment = 3;
   repeated string keywords = 4;
   string exec_params = 5;
+
+  // CEFLocales are the languages the bundled web engine keeps, by Chromium's
+  // locale name ("de", "pt-BR"). Empty keeps them all; en-US is always kept.
+  // Only a Linux app that uses the webview package bundles the engine.
+  repeated string cef_locales = 6;
 }
 
 // CanOpen represents a selection of file types (mime etc) that this application can open.

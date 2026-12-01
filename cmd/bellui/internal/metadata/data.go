@@ -84,6 +84,12 @@ type LinuxAndBSD struct {
 	Comment     string
 	Keywords    []string
 	ExecParams  string
+
+	// CEFLocales are the languages the bundled web engine keeps, by Chromium's
+	// locale name ("de", "pt-BR"). Empty keeps them all, and en-US is always
+	// kept. A user of any other language gets the engine's own text in English,
+	// and web pages are told the user's language is en-US.
+	CEFLocales []string
 }
 
 // CanOpen represents a selection of file types (mime etc) that this application can open.

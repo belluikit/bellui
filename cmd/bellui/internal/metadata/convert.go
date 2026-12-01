@@ -49,6 +49,7 @@ func (f *BelluiApp) toProto() *belluiapppb.BelluiApp {
 			Comment:     f.LinuxAndBSD.Comment,
 			Keywords:    f.LinuxAndBSD.Keywords,
 			ExecParams:  f.LinuxAndBSD.ExecParams,
+			CefLocales:  f.LinuxAndBSD.CEFLocales,
 		}
 	}
 
@@ -100,6 +101,7 @@ func fromProto(msg *belluiapppb.BelluiApp) *BelluiApp {
 			Comment:     l.GetComment(),
 			Keywords:    l.GetKeywords(),
 			ExecParams:  l.GetExecParams(),
+			CEFLocales:  l.GetCefLocales(),
 		}
 	}
 
