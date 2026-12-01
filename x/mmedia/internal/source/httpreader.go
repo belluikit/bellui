@@ -172,7 +172,7 @@ func (r *httpReader) start(deadline time.Time) error {
 		cancel()
 		return err
 	}
-	var head [7]byte
+	var head [len(playlistHead)]byte
 	var n int
 	timed(b.stop, func() { n, err = io.ReadFull(b.body, head[:]) })
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
@@ -180,7 +180,7 @@ func (r *httpReader) start(deadline time.Time) error {
 		cancel()
 		return fmt.Errorf("mmedia: reading %s: %w", redactURL(r.url), err)
 	}
-	if bytes.Equal(head[:n], []byte("#EXTM3U")) {
+	if bytes.Equal(head[:n], []byte(playlistHead)) {
 		b.close()
 		cancel()
 		return errHLSOverReader

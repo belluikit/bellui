@@ -41,55 +41,71 @@ const sniffSpan = 32 << 10
 type seekKind struct {
 	cbr         bool // a CBR MP3, from a server that honours Range
 	forwardOnly bool // the server ignores Range, so it is only read forward
+	sized       bool // the server says how long it is, so it is a file
 }
+
+// playlistHead is how an HLS playlist begins.
+const playlistHead = "#EXTM3U"
 
 // sniffSeek asks the server at url for the start of the file, and says how to
 // seek in it. Any failure answers neither: the file then seeks as it always
-// has. A playlist is never forwardOnly, whatever server it is on: it is the
-// segments it names that are seeked in.
+// has. A playlist answers neither as well, whatever server it is on: it is the
+// segments it names that are seeked in, and its length is not theirs.
 func sniffSeek(ctx context.Context, client *http.Client, url string) seekKind {
 	const headLen = 64 << 10
-	head, ranged, err := fetchRange(ctx, client, url, 0, headLen)
-	if err != nil {
+	head, kind, err := fetchRange(ctx, client, url, 0, headLen)
+	if err != nil || bytes.HasPrefix(head, []byte(playlistHead)) {
 		return seekKind{}
 	}
-	if !ranged {
-		return seekKind{forwardOnly: !bytes.HasPrefix(head, []byte("#EXTM3U"))}
+	if kind.forwardOnly {
+		return kind
 	}
 	off := id3Size(head)
 	if len(head) == headLen && off+sniffSpan > len(head) {
 		// The file goes on, and the frames to read lie past what was read:
 		// behind a large tag, such as one with cover art.
-		if head, ranged, err = fetchRange(ctx, client, url, int64(off), sniffSpan); err != nil || !ranged {
-			return seekKind{}
+		next, again, err := fetchRange(ctx, client, url, int64(off), sniffSpan)
+		if err != nil || again.forwardOnly {
+			return seekKind{sized: kind.sized}
 		}
-		off = 0
+		head, off = next, 0
 	}
-	return seekKind{cbr: mp3IsCBR(head[min(off, len(head)):])}
+	kind.cbr = mp3IsCBR(head[min(off, len(head)):])
+	return kind
 }
 
-// fetchRange reads n bytes of url from off, by a ranged request. A server that
-// ignores Range answers with the whole file instead: ranged is false, and the
-// bytes are the file's first.
-func fetchRange(ctx context.Context, client *http.Client, url string, off int64, n int) (b []byte, ranged bool, err error) {
+// fetchRange reads n bytes of url from off, by a ranged request, and says
+// whether the server honoured it and how long it says the file is. A server
+// that ignores Range answers with the whole file instead, and the bytes are its
+// first few: enough to tell a playlist, since the rest is sent as it plays.
+func fetchRange(ctx context.Context, client *http.Client, url string, off int64, n int) ([]byte, seekKind, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, false, err
+		return nil, seekKind{}, err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", off, off+int64(n)-1))
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, false, err
+		return nil, seekKind{}, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		return nil, false, &statusError{url: url, code: resp.StatusCode}
+	var kind seekKind
+	switch resp.StatusCode {
+	case http.StatusOK:
+		kind.forwardOnly = true
+		kind.sized = resp.ContentLength >= 0
+		n = len(playlistHead)
+	case http.StatusPartialContent:
+		_, total, ok := parseContentRange(resp.Header.Get("Content-Range"))
+		kind.sized = ok && total >= 0
+	default:
+		return nil, seekKind{}, &statusError{url: url, code: resp.StatusCode}
 	}
-	b, err = io.ReadAll(io.LimitReader(resp.Body, int64(n)))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, int64(n)))
 	if err != nil {
-		return nil, false, err
+		return nil, seekKind{}, err
 	}
-	return b, resp.StatusCode == http.StatusPartialContent, nil
+	return b, kind, nil
 }
 
 // id3Size is the length of the ID3v2 tag at the start of b, or 0.

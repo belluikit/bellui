@@ -123,14 +123,17 @@ func TestURLSourceRidesOutANetworkFailure(t *testing.T) {
 
 // dropOne serves data, the whole of it every time and ignoring Range, except
 // that request number drop (from 1) is closed after cut bytes. With length
-// false it sends no Content-Length, as a live stream does.
+// false it sends no Content-Length, as a live stream does. Only FFmpeg's
+// requests count, not the check whether a stream is a file.
 func dropOne(t *testing.T, data []byte, drop, cut int, length bool) (*httptest.Server, func() int) {
 	var mu sync.Mutex
 	n := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		n++
-		dropThis := n == drop
+		if !isCheck(r) {
+			n++
+		}
+		dropThis := n == drop && !isCheck(r)
 		mu.Unlock()
 		if length {
 			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
@@ -149,6 +152,11 @@ func dropOne(t *testing.T, data []byte, drop, cut int, length bool) (*httptest.S
 	}))
 	t.Cleanup(srv.Close)
 	return srv, func() int { mu.Lock(); defer mu.Unlock(); return n }
+}
+
+// isCheck is true of a request sniffSeek makes, rather than FFmpeg.
+func isCheck(r *http.Request) bool {
+	return strings.HasPrefix(r.UserAgent(), "Go-http-client")
 }
 
 // coverMP3 is an MP3 because MP3 is frames with no index: bytes from the file's

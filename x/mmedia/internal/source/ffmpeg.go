@@ -88,7 +88,10 @@ type FFmpegSource struct {
 	fastOpen    func() (goffmpeg.IDecoder, error)
 	seekChecked bool
 	forwardOnly bool
-	stopSniff   context.CancelFunc
+	// sized is set for a URL whose server says how long it is, so it is a file
+	// even with no duration, as an Ogg one has where Range is ignored (#1691).
+	sized     bool
+	stopSniff context.CancelFunc
 
 	// place puts the audio on the target's sample after a seek (#1560), and
 	// seeked is what of it a Seek decoded, for the next Decode to deliver:
@@ -123,22 +126,24 @@ func NewFFmpegSourceURL(url string, opts ...URLOption) (*FFmpegSource, error) {
 	if o.buffer != nil {
 		b = *o.buffer
 	}
-	how := urlOpen{url: url, ahead: newReadAhead(b), buffered: o.buffer != nil}
+	how := &urlOpen{url: url, ahead: newReadAhead(b), buffered: o.buffer != nil}
 	dec, err := how.open()
 	if err != nil {
 		return nil, err
 	}
 	s := newFFmpegSource(dec)
 	s.url = url
-	if _, ok := dec.(*readerDecoder); ok {
+	if d, ok := dec.(*readerDecoder); ok {
 		s.ahead = how.ahead
+		s.sized = !d.r.unsized()
 	} else {
 		// FFmpeg's own, such as a playlist: not asked of Go again.
 		how.buffered = false
+		s.sized = how.file
 	}
 	s.open = how.open
 	if isHTTP(url) {
-		fast := how
+		fast := *how
 		fast.extra = fastSeekOptions
 		s.fastOpen = fast.open
 	}
@@ -208,11 +213,14 @@ const liveHTTPOptions = httpOptions + ",reconnect_streamed=1"
 // FFmpeg reports nothing about the server, so the duration tells a live stream
 // from a file: a stream with no length has none. Such a stream is opened again
 // with liveHTTPOptions. A file pays nothing extra; a live stream pays a second
-// connection. A server that sends no length for a file whose duration FFmpeg
-// can still read (a VBR MP3's Xing header) is taken for a file, and a drop
-// there ends cleanly, as every live stream's did without reconnect_streamed.
+// connection, and one to ask the server whether it is a file after all, made
+// while that one opens. A file has no duration where FFmpeg finds it by looking
+// at the end, as an Ogg one's, and the server ignores Range (#1691). A server
+// that sends no length for a file whose duration FFmpeg can still read (a VBR
+// MP3's Xing header) is taken for a file, and a drop there ends cleanly, as
+// every live stream's did without reconnect_streamed.
 func openURL(url string) (goffmpeg.IDecoder, error) {
-	return urlOpen{url: url}.open()
+	return (&urlOpen{url: url}).open()
 }
 
 // urlOpen is a way to open a URL; open does what openURL says.
@@ -224,9 +232,12 @@ type urlOpen struct {
 	ahead *readAhead
 	// buffered reads an http(s) file through Go even where FFmpeg can (WithBuffer).
 	buffered bool
+	// file is set by an open through FFmpeg that found no duration, where the
+	// server says how long the file is.
+	file bool
 }
 
-func (u urlOpen) open() (goffmpeg.IDecoder, error) {
+func (u *urlOpen) open() (goffmpeg.IDecoder, error) {
 	lower := strings.ToLower(u.url)
 	if httpsInGo && strings.HasPrefix(lower, "https://") {
 		return openHTTPSInGo(u.url, u.extra, u.ahead)
@@ -248,17 +259,29 @@ func (u urlOpen) open() (goffmpeg.IDecoder, error) {
 	if errors.Is(err, goffmpeg.ErrOpenOptionsUnavailable) {
 		return goffmpeg.Open(u.url)
 	}
-	if err != nil || dec.Duration() > 0 {
+	if err != nil || u.file || dec.Duration() > 0 {
 		return dec, err
 	}
 	dec.Close()
-	return goffmpeg.OpenWithOptions(u.url, liveHTTPOptions)
+
+	ctx, cancel := context.WithTimeout(context.Background(), httpReadTimeout)
+	defer cancel()
+	asked := make(chan seekKind, 1)
+	go func() { asked <- sniffSeek(ctx, client(), u.url) }()
+	dec, err = goffmpeg.OpenWithOptions(u.url, liveHTTPOptions)
+	if u.file = (<-asked).sized; !u.file {
+		return dec, err
+	}
+	if err == nil {
+		dec.Close()
+	}
+	return goffmpeg.OpenWithOptions(u.url, opts)
 }
 
 // openBuffered opens the URL through Go where FFmpeg could open it too, or
 // returns nil and no error for one that is FFmpeg's to open: a playlist, or a
 // stream with no length.
-func (u urlOpen) openBuffered() (goffmpeg.IDecoder, error) {
+func (u *urlOpen) openBuffered() (goffmpeg.IDecoder, error) {
 	r, err := newHTTPReader(u.url, u.ahead)
 	if errors.Is(err, errHLSOverReader) {
 		return nil, nil
@@ -803,7 +826,7 @@ func (s *FFmpegSource) chooseSeek() bool {
 		return true
 	}
 	s.seekChecked = true
-	if s.dec.Duration() <= 0 {
+	if s.dec.Duration() <= 0 && !s.sized {
 		return true // a live stream has nothing to seek in
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), httpOpenTimeout)
