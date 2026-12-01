@@ -45,6 +45,31 @@ func layer3Frames(n int, tag string, bri ...byte) []byte {
 	return out
 }
 
+// paddedFrames is n frames as an encoder writes them at 44.1 kHz with no tag:
+// the bitrate does not divide into whole bytes per frame, so most frames are
+// padded by one, in a pattern that keeps the average (#1679).
+func paddedFrames(n int, bri byte) []byte {
+	var out []byte
+	rest := 0
+	for range n {
+		h := []byte{0xff, 0xfb, bri << 4, 0x00}
+		f, err := parseMP3Frame(h)
+		if err != nil {
+			panic(err)
+		}
+		// The first frame is not padded, as in the song of #1679.
+		if rest += 144000 * f.bitrate % 44100; rest >= 44100 {
+			rest -= 44100
+			h[2] |= 2
+			f.length++
+		}
+		frame := make([]byte, f.length)
+		copy(frame, h)
+		out = append(out, frame...)
+	}
+	return out
+}
+
 func TestMP3IsCBR(t *testing.T) {
 	long, err := os.ReadFile(cbrMedia)
 	if err != nil {
@@ -71,6 +96,9 @@ func TestMP3IsCBR(t *testing.T) {
 		{"Xing tag", layer3Frames(20, "Xing", 9), false},
 		{"VBRI tag", vbri, false},
 		{"no tag, one bitrate", layer3Frames(20, "", 9), true},
+		{"no tag, one bitrate, frames padded", paddedFrames(20, 11), true}, // 192 kbit/s
+		{"no tag, one bitrate, frames padded, too few to tell", paddedFrames(16, 11), false},
+		{"no tag, frames padded, then another bitrate", append(paddedFrames(10, 11), paddedFrames(10, 9)...), false},
 		{"no tag, bitrates vary", layer3Frames(20, "", 9, 9, 11), false},
 		{"no tag, too few frames to tell", layer3Frames(5, "", 9), false},
 		{"ID3 tag not skipped", long, false},
@@ -148,6 +176,7 @@ func TestSniffCBR(t *testing.T) {
 	}{
 		{"CBR", long, true},
 		{"CBR behind a large tag", behindArt, true},
+		{"CBR without a tag", paddedFrames(400, 11), true},
 		{"VBR", layer3Frames(400, "Xing", 9, 10), false},
 		{"not an MP3", bytes.Repeat([]byte("OggS"), 1<<15), false},
 	} {
@@ -169,16 +198,25 @@ func TestSniffCBR(t *testing.T) {
 // TestURLSeekInCBRAsksForTheTarget pins #1098's done-when on the desktop: a
 // far seek in a CBR MP3 over http makes a ranged request near the target,
 // rather than reading the file forward from its start, and lands on the
-// target. On a server that ignores Range it lands too. The file is ten
-// minutes of silent 128 kbit/s frames, large enough that reading forward is
+// target. On a server that ignores Range it lands too. The files are ten
+// minutes of silent frames, large enough that reading forward is
 // not a short skip FFmpeg makes within the open response.
 func TestURLSeekInCBRAsksForTheTarget(t *testing.T) {
 	codecset.NeedsMedia(t)
 	const frames = 600 * 44100 / 1152
-	data := layer3Frames(frames, "Info", 9)
 	const target = 500 * time.Second
-	for _, honour := range []bool{true, false} {
-		t.Run(fmt.Sprintf("range=%v", honour), func(t *testing.T) {
+	tagged, padded := layer3Frames(frames, "Info", 9), paddedFrames(frames, 11)
+	for _, c := range []struct {
+		name   string
+		data   []byte
+		honour bool
+	}{
+		{"range=true", tagged, true},
+		{"range=false", tagged, false},
+		{"no tag, padded frames", padded, true}, // #1679
+	} {
+		data, honour := c.data, c.honour
+		t.Run(c.name, func(t *testing.T) {
 			srv := newMP3Server(t, data, honour)
 			s, err := NewFFmpegSourceURL(srv.URL + "/a.mp3")
 			if err != nil {
