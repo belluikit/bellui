@@ -10,7 +10,8 @@ import (
 // rangesInView is what ZoomConfig.RescaleY scales each Y axis to: the values
 // that the visible series draw between xLo and xHi, the plot's left and right
 // edges. An axis with nothing to show there keeps full, its range over all the
-// data. Horizontal bars keep all their categories in view.
+// data. A series that lies along the X axis keeps all
+// its categories in view.
 func (r *chartRenderer) rangesInView(seriesList []series.Series, full []yRange, xScale axis.Scale, yScales []axis.Scale) []yRange {
 	xLo, xHi := xScale.NormalizedToData(0), xScale.NormalizedToData(1)
 	view := make([]yRange, len(full))
@@ -26,7 +27,7 @@ func (r *chartRenderer) rangesInView(seriesList []series.Series, full []yRange, 
 		if yIdx >= len(full) {
 			yIdx = 0
 		}
-		if horizontalBars(s, xScale, yScales) {
+		if lies(s, xScale, yScales) {
 			updateRange(&view[yIdx].min, &view[yIdx].max, full[yIdx].min)
 			updateRange(&view[yIdx].min, &view[yIdx].max, full[yIdx].max)
 			continue

@@ -672,7 +672,7 @@ func (c *Chart) resolveHover(pos geo.Position) bool {
 
 	var hits []interact.HitResult
 	if trigger == component.TooltipTriggerAxis {
-		if snap.horizontalBars {
+		if snap.lying {
 			hits = snap.hitTester.FindAllAtY(pos, threshold)
 		} else {
 			hits = snap.hitTester.FindAllAtX(pos, threshold)

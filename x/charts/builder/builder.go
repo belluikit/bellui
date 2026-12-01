@@ -95,7 +95,7 @@ func (b *ChartBuilder) ValueX() *ChartBuilder {
 }
 
 // CategoryY adds a category Y axis with the given labels, the first at the
-// bottom. With ValueX, bars against it are horizontal.
+// bottom. With ValueX, the series against it lie along the X axis: bars are horizontal.
 //
 // Since: 1.8
 func (b *ChartBuilder) CategoryY(labels ...string) *ChartBuilder {

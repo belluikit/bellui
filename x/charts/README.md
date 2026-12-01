@@ -585,7 +585,11 @@ chart.New(chart.Option{
 
 A bar's hits have its category's index for X and its value for Y, as an upright
 bar's do, and the axis tooltip goes by the Y axis. Zoom is of the X axis, so it
-zooms the values. Only bar series follow a category Y axis.
+zooms the values.
+
+Line, pictorial, box plot and candlestick series lie along the X axis in such a
+chart too, hits and all. A scatter's points have an X and a Y of their own, and
+stay where those are.
 
 ## Overlays
 

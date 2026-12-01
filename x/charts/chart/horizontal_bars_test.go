@@ -262,13 +262,13 @@ func TestHorizontalBars_BesideUprightOnes(t *testing.T) {
 	if len(red) != 3 || !barNear(red[0].H, 0.6*c.renderSnap.plotRect.H/3) {
 		t.Errorf("the horizontal bars are %+v, want 0.6 of a band each", red)
 	}
-	if !c.renderSnap.horizontalBars {
+	if !c.renderSnap.lying {
 		t.Error("the axis tooltip goes by the X axis with horizontal bars shown")
 	}
 	c.legendToggles = map[string]bool{"lying": true}
 	c.rangeDirty = true
 	r.fullRebuild(geo.NewSize(400, 300))
-	if c.renderSnap.horizontalBars {
+	if c.renderSnap.lying {
 		t.Error("the axis tooltip goes by the Y axis with the horizontal bars hidden")
 	}
 }

@@ -18,7 +18,8 @@ type CandlestickData struct {
 	Open, High, Low, Close float64
 }
 
-// CandlestickSeries configures a candlestick/OHLC chart series.
+// CandlestickSeries configures a candlestick/OHLC chart series. Against a
+// category Y axis its candles lie along the X axis, as a BarSeries' bars do.
 type CandlestickSeries struct {
 	SeriesName string
 	Data       []CandlestickData
@@ -52,23 +53,20 @@ func (s *CandlestickSeries) RegisterHitAreas(collector HitAreaCollector, seriesI
 		return
 	}
 	barWidth := ResolveFloat32(s.BarWidth, DefaultBarWidth)
-	categoryWidth := categoryWidthOf(coordSys, n)
-	bw := categoryWidth * barWidth
+	place := placementOf(coordSys)
+	bw := place.category(n) * barWidth
 
 	bars := make([]HitBar, 0, n)
 	for i, d := range s.Data {
-		highPos := coordSys.DataToPixel(float64(i), d.High)
-		lowPos := coordSys.DataToPixel(float64(i), d.Low)
-		cx := highPos.X
-		top := highPos.Y
-		bot := lowPos.Y
-		if top > bot {
-			top, bot = bot, top
-		}
+		high, low := place.at(i, d.High), place.at(i, d.Low)
+		cx := place.across(high)
+		lo := min(place.along(high), place.along(low))
+		hi := max(place.along(high), place.along(low))
+		at, size := place.pos(cx-bw/2, lo), place.size(bw, hi-lo)
 		bar := HitBar{
 			DataIndex: i,
-			Rect:      [4]float32{cx - bw/2, top, bw, bot - top},
-			PixelPos:  geo.NewPos(cx, (top+bot)/2),
+			Rect:      [4]float32{at.X, at.Y, size.Width, size.Height},
+			PixelPos:  place.pos(cx, (lo+hi)/2),
 			Value:     HitValue{X: float64(i), Y: d.Close, Label: fmt.Sprintf("O:%.0f H:%.0f L:%.0f C:%.0f", d.Open, d.High, d.Low, d.Close)},
 		}
 		if barInView(&bar, plotRect) {
@@ -124,59 +122,59 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	n := len(cs.Data)
 
 	barWidth := ResolveFloat32(cs.BarWidth, DefaultBarWidth)
-	categoryWidth := categoryWidthOf(ctx.Coord, n)
-	bw := categoryWidth * barWidth
+	place := placementOf(ctx.Coord)
+	bw := place.category(n) * barWidth
 	wickWidth := float32(1)
 
-	clipMinX := ctx.Viewport.X
-	clipMaxX := ctx.Viewport.X + ctx.Viewport.W
+	clipMin := place.across(geo.NewPos(ctx.Viewport.X, ctx.Viewport.Y))
+	clipMax := clipMin + place.across(geo.NewPos(ctx.Viewport.W, ctx.Viewport.H))
 
 	objects := make([]core.CanvasObject, 0, n*3)
 	for i, d := range cs.Data {
-		centerPos := ctx.Coord.DataToPixel(float64(i), 0)
-		cx := centerPos.X
+		cx := place.across(place.at(i, 0))
 
 		// Skip if outside viewport
-		if cx+bw/2 < clipMinX || cx-bw/2 > clipMaxX {
+		if cx+bw/2 < clipMin || cx-bw/2 > clipMax {
 			continue
 		}
 
-		openPos := ctx.Coord.DataToPixel(float64(i), d.Open)
-		closePos := ctx.Coord.DataToPixel(float64(i), d.Close)
-		highPos := ctx.Coord.DataToPixel(float64(i), d.High)
-		lowPos := ctx.Coord.DataToPixel(float64(i), d.Low)
+		openAt := place.along(place.at(i, d.Open))
+		closeAt := place.along(place.at(i, d.Close))
+		highAt := place.along(place.at(i, d.High))
+		lowAt := place.along(place.at(i, d.Low))
 
 		c := cs.candleColor(d)
 
-		// Body rectangle (between open and close). Take the top and bottom
-		// from the pixels, not from the candle's direction: on an Inverse Y
-		// axis the higher price is the lower pixel.
-		bodyTop := min(openPos.Y, closePos.Y)
-		bodyBot := max(openPos.Y, closePos.Y)
-		bodyH := bodyBot - bodyTop
+		// Body rectangle (between open and close). Take its ends from the
+		// pixels, not from the candle's direction: the higher price is the
+		// lower pixel on an upright value axis and the higher one on an
+		// inverse or a lying one.
+		bodyLo := min(openAt, closeAt)
+		bodyHi := max(openAt, closeAt)
+		bodyH := bodyHi - bodyLo
 		if bodyH < 1 {
 			bodyH = 1
 		}
 
 		body := canvas.NewRectangle(c)
-		body.Move(geo.NewPos(cx-bw/2, bodyTop))
-		body.Resize(geo.NewSize(bw, bodyH))
+		body.Move(place.pos(cx-bw/2, bodyLo))
+		body.Resize(place.size(bw, bodyH))
 		objects = append(objects, body)
 
 		// Wicks run from the high and from the low to the body edge nearest
-		// each, which is the top edge for the high unless the axis is inverse.
+		// each.
 		// A high or low that does not reach beyond the body draws no wick.
-		highEdge, lowEdge := bodyTop, bodyBot
-		if highPos.Y > lowPos.Y {
-			highEdge, lowEdge = bodyBot, bodyTop
+		highEdge, lowEdge := bodyLo, bodyHi
+		if highAt > lowAt {
+			highEdge, lowEdge = bodyHi, bodyLo
 		}
-		for _, wick := range [2][2]float32{{highPos.Y, highEdge}, {lowPos.Y, lowEdge}} {
-			if wick[0] >= bodyTop && wick[0] <= bodyBot {
+		for _, wick := range [2][2]float32{{highAt, highEdge}, {lowAt, lowEdge}} {
+			if wick[0] >= bodyLo && wick[0] <= bodyHi {
 				continue
 			}
 			objects = append(objects, &canvas.Line{
-				Position1:   geo.NewPos(cx, wick[0]),
-				Position2:   geo.NewPos(cx, wick[1]),
+				Position1:   place.pos(cx, wick[0]),
+				Position2:   place.pos(cx, wick[1]),
 				StrokeColor: c,
 				StrokeWidth: wickWidth,
 			})
@@ -184,9 +182,9 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Animation
 		if ctx.Animate && ctx.AnimProgress < 1 {
-			midY := (openPos.Y + closePos.Y) / 2
-			body.Move(geo.NewPos(cx-bw/2, mathutil.LerpF32(midY, bodyTop, ctx.AnimProgress)))
-			body.Resize(geo.NewSize(bw, mathutil.LerpF32(1, bodyH, ctx.AnimProgress)))
+			mid := (openAt + closeAt) / 2
+			body.Move(place.pos(cx-bw/2, mathutil.LerpF32(mid, bodyLo, ctx.AnimProgress)))
+			body.Resize(place.size(bw, mathutil.LerpF32(1, bodyH, ctx.AnimProgress)))
 		}
 	}
 

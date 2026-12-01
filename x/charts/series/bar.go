@@ -7,7 +7,6 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 
-	"github.com/belluikit/bellui/x/charts/axis"
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/decal"
@@ -17,6 +16,7 @@ import (
 // BarSeries configures a bar chart series. Its bars stand on the X axis, one
 // per category of it. Against a category Y axis and an X axis of any other type
 // they lie along the X axis instead, one per category of the Y axis (since 1.8).
+// Line, pictorial, box plot and candlestick series do so too (since 1.9).
 type BarSeries struct {
 	SeriesName string
 	Data       []float64
@@ -122,41 +122,27 @@ func (s *BarSeries) DataRange() (xMin, xMax, yMin, yMax float64) {
 
 // barShape is where a bar series' bars are.
 type barShape struct {
-	cs         coord.System
-	slot       barlayout.Slot
-	category   float32 // a category's size, across the bars
-	horizontal bool
+	placement
+	slot barlayout.Slot
+	room float32 // a category's
 }
 
 func newBarShape(cs coord.System, width float32, n int) barShape {
-	b := barShape{
-		cs:         cs,
-		slot:       barlayout.SlotOf(cs, ResolveFloat32(width, DefaultBarWidth)),
-		horizontal: barlayout.Horizontal(cs.XScale(), cs.YScale()),
+	p := placementOf(cs)
+	return barShape{
+		placement: p,
+		slot:      barlayout.SlotOf(cs, ResolveFloat32(width, DefaultBarWidth)),
+		room:      p.category(n),
 	}
-	if b.horizontal {
-		b.category = cs.Bounds().H * float32(cs.YScale().(*axis.CategoryScale).BandWidth())
-	} else {
-		b.category = categoryWidthOf(cs, n)
-	}
-	return b
-}
-
-// at is the pixel of value v in category i.
-func (b barShape) at(i int, v float64) geo.Position {
-	if b.horizontal {
-		return b.cs.DataToPixel(v, float64(i))
-	}
-	return b.cs.DataToPixel(float64(i), v)
 }
 
 // bar is the bar of value v in category i, on top of base, and where in the
 // middle of the category it starts and ends.
 func (b barShape) bar(i int, base, v float64) (rect coord.Rect, start, end geo.Position) {
 	start, end = b.at(i, base), b.at(i, base+v)
-	across := b.slot.Offset*b.category - b.category*b.slot.Width/2
-	size := b.category * b.slot.Width
-	if b.horizontal {
+	across := b.slot.Offset*b.room - b.room*b.slot.Width/2
+	size := b.room * b.slot.Width
+	if b.lying {
 		rect = coord.Rect{X: min(start.X, end.X), Y: end.Y + across, W: max(start.X, end.X) - min(start.X, end.X), H: size}
 	} else {
 		rect = coord.Rect{X: end.X + across, Y: min(start.Y, end.Y), W: size, H: max(start.Y, end.Y) - min(start.Y, end.Y)}
@@ -168,7 +154,7 @@ func (b barShape) bar(i int, base, v float64) (rect coord.Rect, start, end geo.P
 // animation: it grows from the baseline, where the value is 0, towards its end.
 func (b barShape) grown(rect coord.Rect, start, end geo.Position, progress float32) coord.Rect {
 	baseline := b.at(0, 0)
-	if b.horizontal {
+	if b.lying {
 		rect.W = mathutil.LerpF32(0, rect.W, progress)
 		rect.X = baseline.X
 		if end.X < start.X { // a negative value, or an Inverse X axis

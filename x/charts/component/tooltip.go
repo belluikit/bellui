@@ -20,7 +20,7 @@ type TooltipTrigger int
 
 const (
 	TooltipTriggerItem TooltipTrigger = iota // show on hover over data point
-	TooltipTriggerAxis                       // show at nearest X across all series (nearest Y for horizontal bars)
+	TooltipTriggerAxis                       // show at nearest X across all series (nearest Y with the categories on the Y axis)
 	TooltipTriggerNone                       // disabled
 )
 
@@ -96,8 +96,9 @@ type PlotArea struct {
 	// axis. Zero keeps them at the plot edge.
 	XAxisOffset, YAxisOffset float32
 
-	// YAxisCategories is true when the first hit's series is horizontal bars:
-	// its category, the hit's X, is on the Y axis and its value on the X axis.
+	// YAxisCategories is true when the first hit's series lies along the X
+	// axis: its category, the hit's X, is on the Y axis and its value on the X
+	// axis.
 	//
 	// Since: 1.8
 	YAxisCategories bool

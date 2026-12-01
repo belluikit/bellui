@@ -5,13 +5,13 @@ import (
 
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
 )
 
 // PictorialSeries configures a pictorial bar chart where bars are replaced
-// by repeated symbols or filled shapes.
+// by repeated symbols or filled shapes. Against a category Y axis they lie along
+// the X axis, as a BarSeries does.
 type PictorialSeries struct {
 	SeriesName string
 	Data       []float64
@@ -66,17 +66,19 @@ func (r *pictorialRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	}
 
 	n := len(ps.Data)
-	categoryW := categoryWidthOf(ctx.Coord, n)
+	place := placementOf(ctx.Coord)
+	categoryW := place.category(n)
 	symSize := ResolveFloat32(ps.SymbolSize, DefaultPictorialSize)
 
 	fillColor := ResolveColor(ps.Color, ctx.Color)
 
-	baselineY := ctx.Coord.DataToPixel(0, 0).Y
+	baseline := place.along(place.at(0, 0))
 
 	var objects []core.CanvasObject
 	for i, v := range ps.Data {
-		pos := ctx.Coord.DataToPixel(float64(i), v)
-		barH := baselineY - pos.Y
+		pos := place.at(i, v)
+		end := place.along(pos)
+		barH := baseline - end
 		if barH < 0 {
 			barH = -barH
 		}
@@ -86,34 +88,34 @@ func (r *pictorialRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 
 		// Fill the bar area with symbols
-		cx := pos.X
+		cx := place.across(pos)
 		numSymbols := int(barH / (symSize + 2))
 		if numSymbols < 1 {
 			numSymbols = 1
 		}
 
-		// Stack the symbols from the baseline towards the value: upwards
-		// unless the value's pixel is below the baseline, as it is for a
-		// negative value or on an Inverse Y axis.
-		down := pos.Y > baselineY
+		// Stack the symbols from the baseline towards the value, to lower
+		// pixels, or to higher ones: upright, for a negative value or on an
+		// Inverse Y axis, and lying for any other.
+		higher := end > baseline
 		for j := 0; j < numSymbols; j++ {
-			sy := baselineY - float32(j)*(symSize+2) - symSize
-			if down {
-				sy = baselineY + float32(j)*(symSize+2)
+			sy := baseline - float32(j)*(symSize+2) - symSize
+			if higher {
+				sy = baseline + float32(j)*(symSize+2)
 			}
 			half := symSize / 2
 
 			switch ps.Symbol {
 			case SymbolCircle:
 				circle := canvas.NewCircle(fillColor)
-				circle.Position1 = geo.NewPos(cx-half, sy)
-				circle.Position2 = geo.NewPos(cx+half, sy+symSize)
+				circle.Position1 = place.pos(cx-half, sy)
+				circle.Position2 = place.pos(cx+half, sy+symSize)
 				objects = append(objects, circle)
 			default:
 				rect := canvas.NewRectangle(fillColor)
 				rect.CornerRadius = 2
-				rect.Move(geo.NewPos(cx-categoryW*0.3, sy))
-				rect.Resize(geo.NewSize(categoryW*0.6, symSize))
+				rect.Move(place.pos(cx-categoryW*0.3, sy))
+				rect.Resize(place.size(categoryW*0.6, symSize))
 				objects = append(objects, rect)
 			}
 		}
