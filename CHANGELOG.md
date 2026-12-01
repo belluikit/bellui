@@ -19,6 +19,271 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.8.0 — 2026-11-30
+
+Charts, the DataGrid and web storage. x/charts draws bars side by side and
+horizontally, stacks that are hit where they are drawn, filled areas, smooth
+lines and VisualMaps, and gets timeline controls. DataGrid columns can flex and
+align, and a two-finger trackpad swipe opens a row's actions on macOS and
+Wayland. A web view can be disabled. On the web, documents in app storage read
+back whole. Analytics no longer makes `Track` wait for the disk. The GL
+renderer is deprecated, and stays. The API additions are all
+backwards-compatible (checked with gorelease against v1.7.0).
+
+Among the changes, these are the most likely to be noticed:
+- Bar series without a shared `Stack` stand side by side instead of on top of
+  each other. `BarGap: -1` brings the old look back.
+- A DataGrid keeps a gap for the vertical scrollbar after its last column, also
+  while it doesn't scroll.
+- A chart's drawing tool goes back to Select after one drawing.
+- On Linux, Escape stays in a focused web view, so it no longer closes the
+  dialog around it.
+- On the web, opening a document that isn't in app storage fails.
+
+The x/ modules and the `bellui` command carry the version. The release check
+for this version was the macOS probe only, not the hand check on each platform.
+
+### Added
+
+* **x/tables: a column's alignment, `ColumnDef.Align`**
+  ([#1670](https://github.com/belluikit/bellui/issues/1670)). `AlignStart`,
+  `AlignCenter` or `AlignEnd` places a built-in text, number or date cell's
+  text and the column's header title; `AlignAuto`, the zero value, keeps the
+  type's own (numbers at the end, titles at the start). A screen reader reads
+  the value as before.
+* **x/tables: `ColumnDef.Flex` works**
+  ([#1659](https://github.com/belluikit/bellui/issues/1659)). A main-band
+  column with `Flex` takes a share of the width the other columns leave, by
+  its factor, within its `MinWidth` and `MaxWidth`, so a grid can have fixed
+  columns and one that fills the rest at any width, following window resizes.
+  When even the minimums don't fit, the band scrolls sideways as before. A
+  flex column the user drags, or the app sizes with `SetColumnWidth`, keeps
+  that width. Pinned columns don't flex. Before, `Flex` was ignored.
+* **A two-finger trackpad swipe opens a DataGrid row's actions on macOS and
+  Wayland** ([#1483](https://github.com/belluikit/bellui/issues/1483)). It
+  follows the same rules as a touch swipe. The gesture scrolls the grid while
+  the grid can still move that way, and swipes the row only when it starts
+  with the grid already at that edge. Lifting the fingers opens the row, closes
+  it, or runs a full-swipe action. The coast after the fingers lift never
+  swipes and doesn't scroll the grid on. Windows, X11 and browsers don't report
+  when a trackpad gesture begins and ends, so there a trackpad only scrolls
+  the grid (#1514). Their users reach the same actions from the context menu.
+* **`webview.Host` can be disabled**
+  ([#1279](https://github.com/belluikit/bellui/issues/1279)). `Disable`,
+  `Enable` and `Disabled` keep the user's taps, scrolls, keys, hover, drops and
+  focus from the page on every platform, while it goes on loading, rendering and
+  running script. A disabled page keeps its look. A screen reader does not
+  reach it, except on Windows, where one can still press it
+  ([#1641](https://github.com/belluikit/bellui/issues/1641)).
+* **x/charts: horizontal bars**
+  ([#764](https://github.com/belluikit/bellui/issues/764)). A `BarSeries`
+  plotted against a category Y axis and a value X axis draws its bars along the
+  X axis, one per category, centred on the category's label. Stacking, bars
+  side by side, `Inverse` axes, hit areas, the axis tooltip and tags, zoom and
+  the entrance animation follow. Such a chart drew upright bars that matched no
+  label. `builder.CategoryY` adds the axis, and
+  `interact.HitTester.FindAllAtY` is `FindAllAtX` for it.
+* **`lang.ReadCatalog` reads a PXF translation catalog**
+  ([#667](https://github.com/belluikit/bellui/issues/667)). It is the reader
+  the toolkit loads catalogs with, so a tool that edits catalogs reads them
+  exactly as an app will: message IDs to translations, plural forms and
+  namespaces, with the same errors for a key set twice or a malformed file.
+  The `bellui` command will use it once it builds against this release.
+* **x/charts: `EffectScatterSeries.AnimateRipple`**
+  ([#343](https://github.com/belluikit/bellui/issues/343)) makes the rings
+  around the points grow and fade, over and over, while the chart is on screen.
+  Off by default, as it draws the window on every frame; the rings stand still.
+* **x/charts: `interact.EventDrawingMoved`**
+  ([#343](https://github.com/belluikit/bellui/issues/343)) tells an app that the
+  user dragged a drawing to another place, once, when the drag ends.
+* **x/charts: `ZoomConfig.RescaleY`**
+  ([#343](https://github.com/belluikit/bellui/issues/343)) makes the Y axes fit
+  the data in view when a chart is zoomed in. Off by default, and an axis keeps
+  a `Min` or `Max` it sets for itself.
+* **x/charts: `component.TimelineControls`**
+  ([#343](https://github.com/belluikit/bellui/issues/343)), a widget to step,
+  play and pause a timeline (Experimental). `TimelineConfig.AutoPlay`, which did
+  nothing, starts playback when the controls are first shown.
+
+### Changed
+
+* **x/tables: the vertical scrollbar no longer covers the last column**
+  ([#1672](https://github.com/belluikit/bellui/issues/1672)). The main band
+  keeps a gap the scrollbar's width (the theme's `scrollBar` size) after its
+  last column, and a flex column or `SizeColumnsToFit` fills only up to it.
+  Pinned-right's gutter for the bar (#1257) is now kept whether or not the
+  body overflows. Either way the gap is always there, so columns no longer
+  move sideways when a list grows past one screen. A grid's content is that
+  much wider than its columns.
+* **Analytics: `Track` no longer waits for the disk**
+  ([#681](https://github.com/belluikit/bellui/issues/681)). The spool is
+  written in the background, and one write covers everything tracked during the
+  one before. With 1,000 events queued a call goes from about 122 µs to 10 µs
+  (M3 Max), and the worst of 2,000 calls from 11 ms to 0.16 ms. A crash can lose
+  events tracked since the last write. `Flush`, `Close` and going to the
+  background still return with everything on disk, and withdrawing consent
+  waits for a write in progress before it clears the spool.
+* **x/dag: Escape in a DAG canvas with something selected only clears the
+  selection** ([#423](https://github.com/belluikit/bellui/issues/423)). The
+  Tab after it moves through the canvas's elements again, where it used to
+  leave the canvas. A second Escape frees Tab to leave, as on any widget that
+  keeps Tab. In a dialog, the first Escape now clears the selection and the
+  second one closes the dialog.
+* **Linux web views keep Escape for the page**
+  ([#423](https://github.com/belluikit/bellui/issues/423)). Escape then Tab
+  used to move the focus out of a focused web view, even when the page had
+  used the Escape itself, and the page saw that Tab go down and never come
+  up. Both keys now stay in the page. Ctrl+Tab still leaves it. Escape no
+  longer closes a dialog while a web view in it has the focus.
+* **x/charts: bar series without a shared `Stack` stand side by side**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). They were drawn on
+  top of each other, so a chart with several looks different now. `BarGap`,
+  which did nothing, sets the space between them, and `BarGap: -1` draws them on
+  top of each other as before.
+* **x/charts: a drawing tool draws one drawing, then goes back to Select**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). It stayed active
+  until the user picked another, so a tap meant to select the drawing drew a
+  second one. `Option.KeepDrawingTool` keeps it active as before.
+* **x/charts: `AddDrawing` emits `EventDrawingCreated`**
+  ([#343](https://github.com/belluikit/bellui/issues/343)), like a drawing the
+  user makes. An app that saves its drawings on that event saves them again
+  while it loads them with `AddDrawing`.
+
+### Deprecated
+
+* **The GL renderer (`-tags gl`) is deprecated**
+  ([#1625](https://github.com/belluikit/bellui/issues/1625)). Build without the tag to
+  use WebGPU, the default. The GL renderer is still maintained and tested, for
+  targets with no usable WebGPU, and its removal isn't planned.
+  `canvas.GLView` and `canvas.GLContext`, which only work under it, are
+  deprecated too. Use `canvas.Scene3D` or a streaming `canvas.Raster`. The BSDs
+  have no WebGPU renderer and build GL with no tag.
+
+### Fixed
+
+* **Web: documents in app storage read back whole, and writes do not hang**
+  ([#1666](https://github.com/belluikit/bellui/issues/1666)). Reading stopped
+  after the first buffer, 512 bytes for `io.ReadAll`, with no error. A write
+  never returned while something else was reading storage. Opening a missing
+  document succeeded and now fails as it does elsewhere, appending to one
+  panicked and now creates it, and a document the browser can't read gives an
+  error instead of a read that never returns. A document and its size and dates
+  are now stored together, so closing the page cannot leave one without the
+  other.
+* **x/tables: new `ColumnDefs` can change a column's width**
+  ([#1655](https://github.com/belluikit/bellui/issues/1655)). After
+  `ResolveColumns`, a column whose ID was there before kept its old width
+  whatever its new def asked for, so an app could set a column's width only
+  once. A def that asks for another width than before now gets it, also where
+  the old one came from `SetColumnWidth` or `SizeColumnsToFit`. A width the user
+  dragged the column to, or one restored by `SetGridState` that isn't the def's,
+  is kept.
+* **x/tables: collapsing a column group keeps its columns' widths**
+  ([#1655](https://github.com/belluikit/bellui/issues/1655)). Expanding the
+  group again put its columns back to their defs' widths, dropping the ones the
+  user had dragged them to.
+* **x/charts: hovering and clicking find only data that is drawn**
+  ([#1651](https://github.com/belluikit/bellui/issues/1651)). Zoomed or panned,
+  every point, bar, candle, region and map point out of view could still be
+  hovered, clicked and brush-selected beside the plot and just inside its edge.
+  Hits are now cut where the shapes are. A bar or candle partly in view is hit on
+  that part, with its tooltip and crosshair inside the plot, and a region whose
+  centre is out of view is hit at the middle of the part in view.
+* **x/charts: map tooltips and clicks have the data**
+  ([#1649](https://github.com/belluikit/bellui/issues/1649)). A choropleth's
+  tooltip ended in the latitude of the region's centre, and a geo scatter's in a
+  pixel position, and `OnClick`, drill-down and tooltip formatters got the same
+  numbers. A region's hit now has its value as `Y`, its index as `X` and its
+  name alone as the label, which was "name: value"; a point's has its longitude
+  and latitude. A region's longitude and latitude are no longer in its hit. A
+  geo scatter without a map series has tooltips and clicks too.
+* **x/charts: a tooltip's marker has the colour its value is drawn in**
+  ([#1647](https://github.com/belluikit/bellui/issues/1647)): the series' own
+  colour, a slice's, a candle's, a cell's, or the one a VisualMap gives it. It
+  was the palette's colour for the series. A line keeps its line's colour when a
+  VisualMap colours its symbols.
+* **Linux: a click in a web view gives it the keyboard**
+  ([#1633](https://github.com/belluikit/bellui/issues/1633)). A click reached
+  the page, but the keys typed after it did not; only `FocusNativeView` or Tab
+  put the keyboard in the page.
+* **x/mmedia: a stop or pause no longer rarely cuts its fade-out on Android
+  and iOS** ([#1627](https://github.com/belluikit/bellui/issues/1627)).
+  If the player was refilled at the wrong moment, the audio device was
+  suspended before it had played the fade, which could click.
+* **Mobile: closing a window releases its GPU device**
+  ([#1623](https://github.com/belluikit/bellui/issues/1623)). On Android and
+  iOS with the default WebGPU renderer, a closed window's device stayed
+  allocated until Go's garbage collector freed it, later and off the main
+  thread. It is now released as the window closes. The GL renderer was not
+  affected.
+* **Closing a window releases its GPU device**
+  ([#1621](https://github.com/belluikit/bellui/issues/1621)). With the
+  default WebGPU renderer, a closed window's device and surface stayed
+  allocated until Go's garbage collector freed them, later and off the main
+  thread. On Vulkan that could abort the app at an unrelated moment, for a
+  window that had painted while hidden. They are now released as the window
+  closes. The GL renderer was not affected.
+* **A tap inside a focused Entry's selection keeps the Entry focused**
+  ([#1614](https://github.com/belluikit/bellui/issues/1614)). On a
+  touchscreen, desktop or phone, the tap took the focus away, so the keys
+  typed next went nowhere. The tap now places the caret and the Entry keeps
+  the keyboard. A RichEntry got the focus back from its own tap, and now
+  keeps it throughout.
+* **On a desktop touchscreen, a tap inside an Entry's selection puts the
+  caret there** ([#1567](https://github.com/belluikit/bellui/issues/1567)).
+  It used to stretch the selection from its start to the finger, the way a
+  shift-click does. A tap now collapses it, as on a phone and as a mouse click
+  does.
+* **A List or GridWrap scrolled to rows it had used before now updates the
+  window's view of its rows in the next frame**
+  ([#1175](https://github.com/belluikit/bellui/issues/1175)). When the rows
+  that scrolled in came back from the widget's pool, the window went on
+  counting the rows that scrolled away as shown, and did not yet count the
+  ones that came in, until its next full pass, up to 10 seconds later. That
+  is also why a test of a focused row scrolling away failed about once in
+  3,600 runs. Table and Tree were checked the same way and were not affected.
+* **Analytics: a spool that could not be removed is reported**
+  ([#681](https://github.com/belluikit/bellui/issues/681)).
+  `BelluiStore.Clear` returned nil whatever happened. It returns the error now,
+  and withdrawing consent logs it.
+* **x/charts: triangle and diamond symbols are drawn as triangles and
+  diamonds** ([#343](https://github.com/belluikit/bellui/issues/343)). Both
+  were drawn as the square symbol. A triangle points up, and a diamond stands
+  on a corner, each in the same box the square fills.
+* **x/charts: stacked series are hit where they are drawn**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). Hover and tooltips
+  found the points of a stacked line or bar series where it would be unstacked,
+  and the axis pointer tags named the unstacked value. `interact.DataValue` and
+  `series.HitValue` gain `StackBase`, the total under the value. A stack on a
+  second Y axis now scales that axis, not the first, and a stack reaches to its
+  longest series and skips missing values.
+* **x/charts: filled shapes are filled, and `LineSeries.Smooth` works**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). An area under a
+  line was a staircase down to the plot's bottom. It now follows the line down
+  to the axis's zero, or to what it is stacked on. A radar's area was a fan of
+  lines, and is one shape. A Sankey diagram had two columns and flat links that
+  touched no node: it now has a column per step, and links run from node to
+  node. `Smooth` drew straight lines. A `StepMiddle` line sloped up its second
+  half.
+* **x/charts: crowded category labels are thinned out, and the legend lists a
+  radar's rows** ([#343](https://github.com/belluikit/bellui/issues/343)). With
+  many categories every label was drawn, over the next one; now every n-th is,
+  with its tick mark. `RadarSeries.DataNames` was never read: it names the rows
+  in the legend, and each can be hidden. The legend also hides a pie, gauge,
+  radar, map or other series that lays itself out, which it only dimmed its
+  item for, and an item after a series without a name no longer toggles the
+  wrong one.
+* **x/charts: drawings stay inside the plot**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). In a zoomed chart a
+  trend line, ray, rectangle or channel went on over the axis labels and the
+  title, and a ray whose start had scrolled off could disappear.
+* **x/charts: `Option.VisualMap` and `Option.Decal` are applied**
+  ([#343](https://github.com/belluikit/bellui/issues/343)). Both did nothing. A
+  VisualMap colours bars, points, line symbols and heatmap cells, over a colour
+  the series sets, and sizes points and symbols. Decal draws patterns over bars,
+  pie slices and legend swatches. The builder's `VisualMap` maps all series
+  unless `ForSeries` names one; it named the first.
+
 ## v1.7.0 — 2026-11-29
 
 Touch, trackpad and the DataGrid. DataGrid rows swipe sideways to reveal
