@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/mmedia/hack/scrubprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.7.0
+	github.com/belluikit/bellui v1.8.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
 )
 
