@@ -38,6 +38,8 @@ type PopUp struct {
 	innerPos          geo.Position
 	innerPosMoved     bool // true if Move was called explicitly
 	innerSize         geo.Size
+	sizeShare         geo.Size // per axis, above 0: that fraction of the usable area replaces innerSize (#1697)
+	maxSize           geo.Size // per axis, above 0: the most the pop-up may take, content included (#1697)
 	modal             bool
 	modalDismissOnTap bool    // when true, modal popups dismiss on outside tap (for drawers)
 	passThrough       bool    // when true, input outside the content passes to the UI beneath (pre-rebrand tracker #569)
@@ -189,6 +191,59 @@ func (p *PopUp) Resize(size geo.Size) {
 	// The canvas size might not have changed and therefore the Resize won't trigger a layout.
 	// Until we have a widget.Relayout() or similar, the renderer's refresh will do the re-layout.
 	p.Refresh()
+}
+
+// SetSizeShare asks, on each axis where share is above 0, for that fraction
+// of the canvas's usable area (Canvas.InteractiveArea: inside the system bars
+// and above an on-screen keyboard) instead of the size given to Resize. An
+// axis at 0 keeps the size from Resize. The share is worked out again at every
+// layout, so the pop-up follows a rotation, a window resize or a keyboard.
+// The size includes the pop-up's padding, as Resize's does.
+//
+// Since: 1.9
+func (p *PopUp) SetSizeShare(share geo.Size) {
+	if p.sizeShare == share {
+		return
+	}
+	p.sizeShare = share
+	p.Refresh()
+}
+
+// SetMaxSize caps the pop-up, on each axis where max is above 0: it is no
+// larger than that, whatever Resize or SetSizeShare asked for and whatever
+// its content's minimum size, as the canvas caps it too. An axis at 0 has no
+// cap of its own. The size includes the pop-up's padding, as Resize's does.
+//
+// Since: 1.9
+func (p *PopUp) SetMaxSize(max geo.Size) {
+	if p.maxSize == max {
+		return
+	}
+	p.maxSize = max
+	p.Refresh()
+}
+
+// wantedSize is the size the pop-up asks for in a usable area of the given
+// size: the size from Resize, with the axes SetSizeShare names replaced by
+// their share of the area, then grown to the content's minimum size and held
+// to the cap from SetMaxSize. With neither set it is the size from Resize,
+// grown to the minimum, as it always was.
+func (p *PopUp) wantedSize(area geo.Size) geo.Size {
+	size := p.innerSize
+	if p.sizeShare.Width > 0 {
+		size.Width = p.sizeShare.Width * area.Width
+	}
+	if p.sizeShare.Height > 0 {
+		size.Height = p.sizeShare.Height * area.Height
+	}
+	size = size.Max(p.MinSize())
+	if p.maxSize.Width > 0 {
+		size.Width = min(size.Width, p.maxSize.Width)
+	}
+	if p.maxSize.Height > 0 {
+		size.Height = min(size.Height, p.maxSize.Height)
+	}
+	return size
 }
 
 // Show this pop-up as overlay if not already shown.
@@ -462,7 +517,8 @@ type popUpRenderer struct {
 }
 
 func (r *popUpRenderer) Layout(_ geo.Size) {
-	innerSize := r.popUp.innerSize.Max(r.popUp.MinSize())
+	_, area := r.popUp.Canvas.InteractiveArea()
+	innerSize := r.popUp.wantedSize(area)
 	canvasSize := r.popUp.Canvas.Size()
 	pad := r.padding()
 
@@ -520,10 +576,12 @@ func (r *popUpRenderer) Refresh() {
 	}
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
-	expectedContentSize := r.popUp.innerSize.Max(r.popUp.MinSize()).Subtract(r.padding())
+	_, area := r.popUp.Canvas.InteractiveArea()
+	wanted := r.popUp.wantedSize(area)
+	expectedContentSize := wanted.Subtract(r.padding())
 	shouldRelayout := r.popUp.Content.Size() != expectedContentSize
 
-	if r.background.Size() != r.popUp.innerSize || r.background.Position() != r.popUp.innerPos || shouldRelayout {
+	if r.background.Size() != wanted || r.background.Position() != r.popUp.innerPos || shouldRelayout {
 		r.Layout(r.popUp.Size())
 	}
 	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
@@ -561,10 +619,10 @@ func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
 	r.areaPos, r.areaSize = r.popUp.Canvas.InteractiveArea()
 
 	padding := r.padding()
-	innerSize := r.popUp.innerSize.Max(r.popUp.Content.MinSize().Add(padding))
-
-	requestedSize := innerSize.Subtract(padding)
-	size := r.popUp.Content.MinSize().Max(requestedSize)
+	// The content's minimum size, the share and the cap are all in
+	// wantedSize; the cap wins over the minimum, as the area does below.
+	innerSize := r.popUp.wantedSize(r.areaSize)
+	size := innerSize.Subtract(padding)
 
 	var pos geo.Position
 	if r.popUp.innerPosMoved {
@@ -620,13 +678,15 @@ func (r *modalPopUpRenderer) Refresh() {
 	r.underlay.FillColor = scrimColor
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
-	expectedContentSize := r.popUp.innerSize.Max(r.popUp.MinSize()).Subtract(r.padding())
+	areaPos, areaSize := r.popUp.Canvas.InteractiveArea()
+	wanted := r.popUp.wantedSize(areaSize)
+	expectedContentSize := wanted.Subtract(r.padding())
 	shouldLayout := r.popUp.Content.Size() != expectedContentSize
-	if areaPos, areaSize := r.popUp.Canvas.InteractiveArea(); areaPos != r.areaPos || areaSize != r.areaSize {
+	if areaPos != r.areaPos || areaSize != r.areaSize {
 		shouldLayout = true // a keyboard opened or closed
 	}
 
-	if r.background.Size() != r.popUp.innerSize || r.background.Position() != r.popUp.innerPos || shouldLayout {
+	if r.background.Size() != wanted || r.background.Position() != r.popUp.innerPos || shouldLayout {
 		r.Layout(r.popUp.Size())
 	}
 	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
