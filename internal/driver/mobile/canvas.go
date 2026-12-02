@@ -289,6 +289,22 @@ func (c *canvas) FindEnabledObjectAtPositionMatching(pos geo.Position, test func
 	return intdriver.FindEnabledObjectAtPositionMatching(pos, test, c.Overlays().List(), c.windowHead, c.content)
 }
 
+// Refresh refreshes obj if a walk of a canvas has placed it. One that no walk
+// has placed is in no window, as a widget an app keeps up to date off screen
+// is, and its refresh asks for no frame (#1703). Desktop's CanvasForObject
+// finds no canvas for such an object, from the same registrations, so
+// canvas.Refresh drops it there. Mobile's returns the current window for any
+// object, so the drop is here. What shows new content asks for its frame
+// another way: SetContent and an overlay added or removed mark the canvas
+// dirty, a container's refresh does when children are added, and an object
+// shown, placed or not, is noted in paintgen, which handlePaint reads.
+func (c *canvas) Refresh(obj core.CanvasObject) {
+	if cache.GetCanvasForObject(obj) == nil {
+		return
+	}
+	c.Canvas.Refresh(obj)
+}
+
 func (c *canvas) overlayChanged() {
 	// A keyboard the user dismissed stays closed through overlay changes;
 	// handleKeyboard, from a focus change or a tap, reopens it (#822).

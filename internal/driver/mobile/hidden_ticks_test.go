@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
 	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/internal/paintgen"
 	"github.com/belluikit/bellui/widget"
 )
 
@@ -60,7 +61,10 @@ func Test_mobileDriver_HiddenAppTicksNoAnimation(t *testing.T) {
 	}
 	paintFrames := func(n int) {
 		for range n {
-			c.CheckDirtyAndClear() // tick, then nothing to draw
+			// tick, then nothing to draw: no change, and no object shown since
+			// the last frame by an earlier test (#1703)
+			c.CheckDirtyAndClear()
+			w.shownEpoch = paintgen.Epoch()
 			d.handlePaint(paint.Event{}, w)
 		}
 	}

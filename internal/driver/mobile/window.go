@@ -26,6 +26,9 @@ type window struct {
 	icon   bellui.Resource
 	menu   *bellui.MainMenu
 	handle uintptr // the window handle - currently just Android
+	// shownEpoch is the paintgen count at the window's last frame: a higher
+	// one means an object was shown since, and needs a frame (#1703).
+	shownEpoch uint64
 
 	// surfaceStale marks that handle changed under an initialized canvas, so the
 	// painter's native surface must be rebuilt before the next paint. Deferred
