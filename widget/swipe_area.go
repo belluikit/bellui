@@ -99,7 +99,10 @@ var (
 // least 400 points per second, as on a Carousel, so a short drag can be
 // taken back. With animations off in the app settings it moves at once.
 // Directions can make a swipe some way spring the card back and only report
-// it, or keep the card from moving that way at all (#1103).
+// it, or keep the card from moving that way at all (#1103). Away from rest,
+// the card is drawn above the rest of the window, as a card picked up is:
+// widgets laid out after the area, and an ancestor's clip, no longer cover it
+// (#1705). It still takes no taps there, so the UI under it takes them.
 //
 // A disabled SwipeArea reports no swipe: a drag moves no card and calls
 // neither OnSwiped nor OnSwipeProgress, and it is left to the scroll around
@@ -147,6 +150,11 @@ type SwipeArea struct {
 	speed    dragSpeed
 	moving   *bellui.Animation
 	flying   SwipeDirection // the swipe a fly-off in progress reports
+
+	// The layer the card is drawn on while away from rest, and the canvas
+	// it is on, or nils at rest (#1705).
+	lift   *swipeLift
+	liftOn core.Canvas
 }
 
 type swipeAxis uint8
@@ -351,15 +359,22 @@ func (s *SwipeArea) place(offset float32) {
 
 // layoutCard puts the card at the offset, tilted about its centre by how far
 // it went sideways. The card moves by its position and tilts by a rotation
-// about its centre.
+// about its centre. Away from rest it is drawn on the lift, from where the
+// area sits on the canvas; at rest, in the area.
 func (s *SwipeArea) layoutCard() {
 	if s.card == nil {
 		return
 	}
+	origin := geo.Position{}
+	if s.offset != 0 {
+		origin = s.raise()
+	} else {
+		s.lower()
+	}
 	size := s.card.Size()
 	if s.axis == swipeAxisVertical {
 		s.card.SetTransform(geo.Identity())
-		s.card.Move(geo.NewPos(0, s.offset))
+		s.card.Move(origin.AddXY(0, s.offset))
 		return
 	}
 	share := float32(0)
@@ -367,7 +382,72 @@ func (s *SwipeArea) layoutCard() {
 		share = geo.Max(-1, geo.Min(1, s.offset/size.Width))
 	}
 	s.card.SetTransform(geo.NewRotationAround(share*swipeCardTilt, size.Width/2, size.Height/2))
-	s.card.Move(geo.NewPos(s.offset, 0))
+	s.card.Move(origin.AddXY(s.offset, 0))
+}
+
+// raise draws the card on a lift over the area's canvas, once, and says where
+// the area's top-left is on that canvas. An area on no canvas keeps the card
+// in place.
+func (s *SwipeArea) raise() geo.Position {
+	c := bellui.CurrentApp().Driver().CanvasForObject(s)
+	if c == nil {
+		s.lower()
+		return geo.Position{}
+	}
+	if s.liftOn != c {
+		s.lower()
+		s.lift = newSwipeLift(s.card)
+		s.liftOn = c
+		c.Overlays().Add(s.lift)
+		// Overlays cover the canvas from its top-left (#1555); the canvas
+		// sizes them on its next size change, so seed the first frame.
+		s.lift.Resize(c.Size())
+		s.repaintArea()
+	}
+	return bellui.AbsolutePositionForPoint(s, geo.Position{})
+}
+
+// lower puts the card back in the area, taking its lift off the canvas and
+// leaving any overlay opened above it, such as a dialog OnSwiped showed.
+func (s *SwipeArea) lower() {
+	if s.lift == nil {
+		return
+	}
+	lift, on := s.lift, s.liftOn
+	s.lift, s.liftOn = nil, nil
+	if o, ok := on.Overlays().(interface{ RemoveOnly(core.CanvasObject) }); ok {
+		o.RemoveOnly(lift)
+	} else {
+		on.Overlays().Remove(lift)
+	}
+	s.repaintArea()
+}
+
+// repaintArea redraws the area once the card has left it or come back.
+func (s *SwipeArea) repaintArea() {
+	paintgen.Changed()
+	internalWidget.Repaint(s)
+}
+
+// Hide puts a card that is away from rest back in the area, so it isn't left
+// drawn above the window (#1705). A card already thrown lands first: its
+// swipe is reported, as it would have been.
+func (s *SwipeArea) Hide() {
+	onMain(func() {
+		s.dx, s.dy = 0, 0
+		s.dragging = false
+		s.speed.reset()
+		if s.flying != "" {
+			s.land()
+			return
+		}
+		s.stopMoving()
+		if s.offset != 0 {
+			s.place(0)
+		}
+		s.axis = swipeAxisNone
+	})
+	s.DisableableWidget.Hide()
 }
 
 // flyOff carries the card off the side it was thrown to, then lands it.
@@ -483,7 +563,11 @@ func (r *swipeAreaRenderer) MinSize() geo.Size {
 	return r.area.card.MinSize()
 }
 
+// Objects is the card, unless it is on its lift (#1705).
 func (r *swipeAreaRenderer) Objects() []core.CanvasObject {
+	if r.area.lift != nil {
+		return nil
+	}
 	return []core.CanvasObject{r.area.card}
 }
 
@@ -567,3 +651,44 @@ func (r *swipeCardRenderer) Refresh() {
 	r.objects[0] = r.card.content
 	r.objects[0].Refresh()
 }
+
+// swipeLift is what a card is drawn on while it is away from rest (#1705): an
+// overlay covering the canvas, so the card is drawn above every widget and
+// outside every clip. It passes input through, as a tooltip or the drag ghost
+// does, so it takes no tap and never the keyboard: the drag stays with the
+// area, which the driver took it to when it began.
+type swipeLift struct {
+	BaseWidget
+	card *swipeCard
+}
+
+func newSwipeLift(card *swipeCard) *swipeLift {
+	l := &swipeLift{card: card}
+	l.ExtendBaseWidget(l)
+	return l
+}
+
+// PassesInputThrough lets taps and the keyboard reach the UI beneath.
+func (l *swipeLift) PassesInputThrough() bool { return true }
+
+func (l *swipeLift) CreateRenderer() core.WidgetRenderer {
+	return &swipeLiftRenderer{lift: l}
+}
+
+type swipeLiftRenderer struct {
+	lift *swipeLift
+}
+
+func (r *swipeLiftRenderer) Destroy() {}
+
+// Layout leaves the card where the area placed it: the canvas resizes the
+// lift, never the card.
+func (r *swipeLiftRenderer) Layout(geo.Size) {}
+
+func (r *swipeLiftRenderer) MinSize() geo.Size { return geo.Size{} }
+
+func (r *swipeLiftRenderer) Objects() []core.CanvasObject {
+	return []core.CanvasObject{r.lift.card}
+}
+
+func (r *swipeLiftRenderer) Refresh() {}
