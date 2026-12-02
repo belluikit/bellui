@@ -43,10 +43,14 @@ func TestPartialDirtyRegion_ModalScrimRefresh(t *testing.T) {
 	pop.Resize(geo.NewSize(360, 1180))
 	pop.Show()
 	pop.Move(geo.NewPos(0, 0))
-	c.FreeDirtyTextures()
-	c.PartialDirtyRegion()
-	c.FreeDirtyTextures()
-	c.PartialDirtyRegion()
+	// Two frames, in handlePaint's order: refreshes drained, the walk, the
+	// region. The walk places the pop-up; a refresh of an object no walk has
+	// placed reaches no canvas (#1703).
+	for range 2 {
+		c.FreeDirtyTextures()
+		c.EnsureMinSize()
+		c.PartialDirtyRegion()
+	}
 
 	pop.Refresh() // an animation step
 	c.FreeDirtyTextures()
