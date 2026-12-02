@@ -388,12 +388,22 @@ type dialogLayout struct {
 	d *dialog
 }
 
+// titleMin is the title row's minimum size: none for a dialog without a
+// title, whose content then starts at the top padding rather than below an
+// empty line (#1700).
+func (l *dialogLayout) titleMin(label core.CanvasObject) geo.Size {
+	if l.d != nil && l.d.title == "" {
+		return geo.Size{}
+	}
+	return label.MinSize()
+}
+
 func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
 	btnMin := obj[3].MinSize()
-	labelMin := obj[4].MinSize()
+	labelMin := l.titleMin(obj[4])
 
-	// icon
-	iconHeight := padHeight*2 + labelMin.Height*2 - theme.Padding()
+	// icon, as tall with a title as without one
+	iconHeight := padHeight*2 + obj[4].MinSize().Height*2 - theme.Padding()
 	obj[0].Resize(geo.NewSize(iconHeight, iconHeight))
 	obj[0].Move(geo.NewPos(size.Width-iconHeight+theme.Padding(), -theme.Padding()))
 
@@ -415,7 +425,7 @@ func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
 func (l *dialogLayout) MinSize(obj []core.CanvasObject) geo.Size {
 	contentMin := obj[2].MinSize()
 	btnMin := obj[3].MinSize()
-	labelMin := obj[4].MinSize()
+	labelMin := l.titleMin(obj[4])
 
 	width := geo.Max(geo.Max(contentMin.Width, btnMin.Width), labelMin.Width) + padWidth
 	height := contentMin.Height + btnMin.Height + labelMin.Height + theme.Padding() + padHeight*2
