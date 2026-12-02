@@ -48,8 +48,8 @@ func (d *dialog) showHostWindow() {
 	w := bellui.CurrentApp().NewWindow(d.title)
 	d.hostWin = w
 	w.SetContent(d.body)
-	if !d.desiredSize.IsZero() {
-		w.Resize(d.desiredSize)
+	if !d.desiredSize.IsZero() || !d.sizeShare.IsZero() || !d.maxSize.IsZero() {
+		w.Resize(d.hostSize())
 	}
 	w.SetCloseIntercept(d.Dismiss)
 	w.SetOnClosed(d.hostWindowClosed)
@@ -107,11 +107,28 @@ func (d *dialog) refreshHost() {
 // hostSize is the size the host window is expected to open at, used to center
 // it over the parent before it is shown.
 func (d *dialog) hostSize() geo.Size {
-	if !d.desiredSize.IsZero() {
-		return d.desiredSize
+	size := d.desiredSize
+	if size.IsZero() {
+		pad := theme.Padding() * 2
+		size = d.body.MinSize().Add(geo.NewSize(pad, pad))
 	}
-	pad := theme.Padding() * 2
-	return d.body.MinSize().Add(geo.NewSize(pad, pad))
+	// A share is of the parent window's usable area, worked out once (#1697).
+	if !d.sizeShare.IsZero() && d.parent != nil && d.parent.Canvas() != nil {
+		_, area := d.parent.Canvas().InteractiveArea()
+		if d.sizeShare.Width > 0 {
+			size.Width = d.sizeShare.Width * area.Width
+		}
+		if d.sizeShare.Height > 0 {
+			size.Height = d.sizeShare.Height * area.Height
+		}
+	}
+	if d.maxSize.Width > 0 {
+		size.Width = min(size.Width, d.maxSize.Width)
+	}
+	if d.maxSize.Height > 0 {
+		size.Height = min(size.Height, d.maxSize.Height)
+	}
+	return size
 }
 
 func (d *dialog) showScrim() {

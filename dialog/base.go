@@ -66,6 +66,8 @@ type dialog struct {
 	title        string
 	icon         bellui.Resource
 	desiredSize  geo.Size
+	sizeShare    geo.Size // SetSizeShare, kept for the pop-up Show builds or rebuilds (#1697)
+	maxSize      geo.Size // SetMaxSize, likewise
 	windowed     bool
 	windowHosted bool
 
@@ -112,6 +114,8 @@ func (d *dialog) Show() {
 	if !d.desiredSize.IsZero() {
 		d.win.Resize(d.desiredSize)
 	}
+	d.win.SetSizeShare(d.sizeShare)
+	d.win.SetMaxSize(d.maxSize)
 	d.win.Show()
 }
 
@@ -128,6 +132,42 @@ func (d *dialog) Resize(size geo.Size) {
 	}
 	if d.win != nil { // could be called before popup is created!
 		d.win.Resize(size)
+	}
+}
+
+// SetSizeShare asks, on each axis where share is above 0, for that fraction
+// of the parent window's usable area (inside the system bars and above an
+// on-screen keyboard) instead of the size given to Resize; an axis at 0 keeps
+// the size from Resize. Shown over its parent, the dialog works the share out
+// again whenever the window changes size or a keyboard opens. A window-hosted
+// dialog works it out once, when it shows. In a windowed dialog, the user's
+// own resize or maximise replaces it until the dialog shows again.
+//
+// Since: 1.9
+func (d *dialog) SetSizeShare(share geo.Size) {
+	d.sizeShare = share
+	d.applySizeRule()
+}
+
+// SetMaxSize caps the dialog on each axis where max is above 0: it is no
+// larger than that, whatever Resize or SetSizeShare asked for and whatever its
+// content's minimum size. An axis at 0 has no cap of its own; the window
+// still caps it. Like SetSizeShare, a user's resize or maximise lifts it.
+//
+// Since: 1.9
+func (d *dialog) SetMaxSize(max geo.Size) {
+	d.maxSize = max
+	d.applySizeRule()
+}
+
+func (d *dialog) applySizeRule() {
+	if d.hostWin != nil {
+		d.hostWin.Resize(d.hostSize())
+		return
+	}
+	if d.win != nil {
+		d.win.SetSizeShare(d.sizeShare)
+		d.win.SetMaxSize(d.maxSize)
 	}
 }
 
@@ -234,8 +274,16 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 	win.OnDragged = func(ev *event.DragEvent) {
 		pop.Move(win.Position().Add(ev.Dragged))
 	}
+	// The user's own size replaces the app's share and cap (#1697). It is
+	// set first: lifting the share before would lay the frame out at the
+	// size from Resize, and the drag would start from there.
+	userSized := func(size geo.Size) {
+		pop.Resize(size)
+		pop.SetSizeShare(geo.Size{})
+		pop.SetMaxSize(geo.Size{})
+	}
 	win.OnResized = func(ev *event.DragEvent) {
-		pop.Resize(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
+		userSized(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
 	}
 
 	// On a phone or tablet a dialog shows only its close button: there is
@@ -254,7 +302,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 			restoreSize = win.Size()
 			restorePos = win.Position()
 			pop.Move(geo.Position{})
-			pop.Resize(cv.Size())
+			userSized(cv.Size())
 		}
 		maximized = !maximized
 		win.SetMaximized(maximized)

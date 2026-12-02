@@ -61,7 +61,8 @@ func (b *swipeCardBench) drag(dx, dy float32) {
 
 func (b *swipeCardBench) transform() geo.Matrix { return b.area.card.Transform() }
 
-// at is where the point x, y of the card is drawn, in the area.
+// at is where the point x, y of the card is drawn, on the canvas, where the
+// bench's area starts at the top-left.
 func (b *swipeCardBench) at(x, y float32) (float32, float32) {
 	tx, ty := b.transform().TransformPoint(x, y)
 	p := b.area.card.Position()
