@@ -131,3 +131,16 @@ func TestSwipeArea_HiddenCardLeavesNoLift(t *testing.T) {
 	assert.Equal(t, geo.Position{}, b.area.card.Position())
 	assert.Empty(t, b.swiped, "a drag cut short by Hide is no swipe")
 }
+
+// What OnSwiped opens over the window as a thrown card lands, such as a
+// dialog, stays open when the card comes down from its lift.
+func TestSwipeArea_LandingKeepsWhatOnSwipedOpened(t *testing.T) {
+	b := newSwipeLiftBench(t)
+	opened := canvas.NewRectangle(color.NRGBA{G: 0xff, A: 0xff})
+	b.area.OnSwiped = func(SwipeDirection) { b.win.Canvas().Overlays().Add(opened) }
+	b.area.Dragged(dragBy(80, 0))
+	b.area.DragEnd()
+
+	assert.Equal(t, []core.CanvasObject{opened}, b.win.Canvas().Overlays().List())
+	assert.True(t, b.inArea())
+}
