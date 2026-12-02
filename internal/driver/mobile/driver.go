@@ -880,7 +880,14 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	}
 
 	d.animation.TickAnimations()
-	canvasNeedRefresh := c.FreeDirtyTextures() > 0 || c.CheckDirtyAndClear()
+	// Both run every frame. With FreeDirtyTextures first in an ||, a refresh
+	// (which queues its object and marks the canvas dirty) skipped the clear,
+	// and the next tick painted the same picture again: every change cost two
+	// frames (#1699). The flag is cleared before painting, so a change made
+	// while painting still asks for the frame after.
+	freed := c.FreeDirtyTextures() > 0
+	dirty := c.CheckDirtyAndClear()
+	canvasNeedRefresh := freed || dirty
 	if canvasNeedRefresh {
 		newSize := d.prepareFrame(w)
 		d.paintWindow(w, newSize)

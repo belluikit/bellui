@@ -1,0 +1,111 @@
+//go:build gl && !wasm
+
+package mobile
+
+import (
+	"image/color"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/belluikit/bellui"
+	belluicanvas "github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+)
+
+// framesApp counts the frames handlePaint publishes.
+type framesApp struct {
+	quietApp
+	frames int
+}
+
+func (a *framesApp) Publish() app.PublishResult {
+	a.frames++
+	return app.PublishResult{}
+}
+
+// One refresh paints one frame (#1699). Canvas.Refresh queues its object and
+// marks the canvas dirty; handlePaint tested the queue first in an ||, so the
+// dirty flag was never cleared on that frame and the next tick painted the
+// same picture again. On a phone that doubled the cost of every change: a
+// player's paused progress bar, refreshed 10 times a second, presented 20
+// frames a second (bfrancojr/daysong#1268).
+//
+// GL backend, as Test_mobileDriver_HiddenAppTicksNoAnimation: its gate is the
+// draw context, and Publish is where it presents.
+func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
+	a := &framesApp{}
+	d := &driver{app: a}
+	w := d.CreateWindow("main").(*window)
+	rect := belluicanvas.NewRectangle(color.Black)
+	w.SetContent(rect)
+	w.Show()
+	c := w.canvas
+	c.SetPainter(&clipRecordingPainter{})
+	c.initialized = true
+	glctx := &clearingGL{}
+	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: glctx}, w)
+
+	paintFrames := func(n int) int {
+		before := a.frames
+		for range n {
+			d.handlePaint(paint.Event{}, w)
+		}
+		return a.frames - before
+	}
+
+	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
+	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
+
+	// Refreshes come through bellui.Do, as an app's do (Player's position
+	// follower among them): on the UI goroutine, where SetDirty runs.
+	refresh := func(n int) {
+		bellui.DoAndWait(func() {
+			for range n {
+				c.Refresh(rect)
+			}
+		})
+	}
+	for i := range 3 {
+		rect.FillColor = color.White
+		refresh(1)
+		assert.Equal(t, 1, paintFrames(5), "refresh %d: one refresh, one frame", i)
+	}
+
+	// Two refreshes before a tick are still one frame.
+	refresh(2)
+	assert.Equal(t, 1, paintFrames(5), "two refreshes in one tick, one frame")
+
+	// A dirty canvas with nothing queued (a resize, a theme change) paints too.
+	bellui.DoAndWait(c.SetDirty)
+	assert.Equal(t, 1, paintFrames(5), "SetDirty alone, one frame")
+
+	// A change made while a frame paints (a renderer refreshing as it is
+	// laid out) is not lost with the flag cleared for that frame: it gets the
+	// next one, and then the canvas is quiet.
+	glctx.onClear = c.SetDirty
+	bellui.DoAndWait(c.SetDirty)
+	assert.Equal(t, 2, paintFrames(5), "a change made while painting, one frame more")
+	t.Logf("%d frames published", a.frames)
+}
+
+// clearingGL is a current draw context that takes the clear every full frame
+// starts with, and runs onClear once from it, as a change made while a frame
+// paints. Anything else hits the nil gl.Context and panics.
+type clearingGL struct {
+	currentGL
+	onClear func()
+}
+
+func (*clearingGL) ClearColor(_, _, _, _ float32) {}
+
+func (g *clearingGL) Clear(gl.Enum) {
+	if f := g.onClear; f != nil {
+		g.onClear = nil
+		f()
+	}
+}
