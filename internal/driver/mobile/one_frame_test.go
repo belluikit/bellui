@@ -11,10 +11,13 @@ import (
 
 	"github.com/belluikit/bellui"
 	belluicanvas "github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/container"
+	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
 	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/widget"
 )
 
 // framesApp counts the frames handlePaint publishes.
@@ -90,6 +93,54 @@ func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
 	glctx.onClear = c.SetDirty
 	bellui.DoAndWait(c.SetDirty)
 	assert.Equal(t, 2, paintFrames(5), "a change made while painting, one frame more")
+	t.Logf("%d frames published", a.frames)
+}
+
+// A widget shown gets a frame although no walk has placed it, and a widget in
+// no window gets none (#1703). The mobile canvas drops refreshes of objects no
+// walk registered; a widget hidden before any walk is one, so its Show reaches
+// handlePaint through paintgen instead. Player shows widgets so from bindings
+// (visible = "${...}") as data arrives, with nothing else refreshing.
+func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
+	a := &framesApp{}
+	d := &driver{app: a}
+	w := d.CreateWindow("main").(*window)
+	later := widget.NewLabel("later")
+	later.Hide()
+	w.SetContent(container.NewVBox(belluicanvas.NewRectangle(color.Black), later))
+	w.Show()
+	c := w.canvas
+	c.SetPainter(&clipRecordingPainter{})
+	c.initialized = true
+	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
+	paintFrames := func(n int) int {
+		before := a.frames
+		for range n {
+			d.handlePaint(paint.Event{}, w)
+		}
+		return a.frames - before
+	}
+	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
+	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
+	require.Nil(t, cache.GetCanvasForObject(later), "precondition: no walk placed the hidden label")
+
+	// a widget kept up to date in no window: its refreshes reach this canvas
+	// as canvas.Refresh does on mobile, through the current window
+	detached := widget.NewSlider(0, 1)
+	for range 3 {
+		bellui.DoAndWait(func() {
+			detached.Value += 0.1
+			c.Refresh(detached)
+		})
+		assert.Zero(t, paintFrames(5), "a refresh of a widget in no window painted a frame")
+	}
+
+	bellui.DoAndWait(func() {
+		later.Show()
+		c.Refresh(later) // what Show's refresh does here: dropped, as later is unplaced
+	})
+	assert.Equal(t, 1, paintFrames(5), "a widget shown before any walk placed it, one frame")
+	assert.NotNil(t, cache.GetCanvasForObject(later), "that frame's walk placed it")
 	t.Logf("%d frames published", a.frames)
 }
 
