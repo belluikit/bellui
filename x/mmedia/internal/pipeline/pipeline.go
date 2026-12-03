@@ -1178,6 +1178,15 @@ func (p *Pipeline) SetBuffer(b source.Buffer) bool {
 	return ok && src.SetBuffer(b)
 }
 
+// IgnoresRange reports whether the source is a URL whose server was seen to
+// ignore Range; see source.RangeIgnorer.
+func (p *Pipeline) IgnoresRange() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	src, ok := p.src.(source.RangeIgnorer)
+	return ok && src.IgnoresRange()
+}
+
 // IsLive reports whether the source is an open-ended capture rather than a
 // finite recording. A live pipeline reports a zero Duration, refuses Seek, and
 // reports the end of its stream through OnError instead of OnEnd.

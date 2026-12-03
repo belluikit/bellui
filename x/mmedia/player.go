@@ -353,6 +353,10 @@ func (mp *MediaPlayer) enableScrubPreview(url string) error {
 	if mp.pipe.IsLive() || mp.pipe.Duration() <= 0 {
 		return nil
 	}
+	// Nor is there one on a server that ignores Range; see WithScrubPreview.
+	if mp.pipe.IgnoresRange() {
+		return nil
+	}
 	if url == "" {
 		return ErrNoScrubPreviewSource
 	}

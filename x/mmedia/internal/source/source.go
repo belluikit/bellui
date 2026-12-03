@@ -106,6 +106,16 @@ type LiveSource interface {
 	IsLive() bool
 }
 
+// RangeIgnorer is an optional capability: a source that can say its server
+// ignores Range, sending the whole file whatever part is asked for. Its seeks
+// read forward, so a second decoder over the same URL, a scrub preview's,
+// cannot move about it either (#1695). A source that does not implement it is
+// not known to be on such a server.
+type RangeIgnorer interface {
+	// IgnoresRange reports whether the server was seen to ignore Range.
+	IgnoresRange() bool
+}
+
 // ErrorSource is an optional capability: a source that can say why it stopped
 // producing media. The pipeline uses it to report a lost capture device with its
 // actual cause — "device in use by another application" is the common one, and

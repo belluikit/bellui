@@ -224,11 +224,6 @@ const httpOptions = "reconnect=1,reconnect_delay_max=2,rw_timeout=5000000"
 // MP3 cut at byte 200000 and seeked to 177 s: decoding ran on to 192.5 s.
 const liveHTTPOptions = httpOptions + ",reconnect_streamed=1"
 
-// openURL opens url as urlOpen.open does.
-func openURL(url string) (goffmpeg.IDecoder, error) {
-	return (&urlOpen{url: url}).open()
-}
-
 // urlOpen is a way to open a URL.
 type urlOpen struct {
 	url   string
@@ -407,8 +402,8 @@ func (s *FFmpegSource) Duration() time.Duration {
 	return time.Duration(s.dec.Duration() * float64(time.Second))
 }
 
-// IgnoresRange is true for a URL whose server sends the whole file whatever
-// part is asked for, as seen at the open.
+// IgnoresRange implements RangeIgnorer: true for a URL whose server sends
+// the whole file whatever part is asked for, as seen at the open.
 func (s *FFmpegSource) IgnoresRange() bool { return s.noRange }
 
 func (s *FFmpegSource) Framerate() float64 {
