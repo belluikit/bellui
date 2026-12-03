@@ -92,6 +92,16 @@ type FFmpegSource struct {
 	// even with no duration, as an Ogg one has where Range is ignored (#1691).
 	sized     bool
 	stopSniff context.CancelFunc
+	// kind is what the server said as the URL was opened through FFmpeg's
+	// http, for chooseSeek; nil when it was not asked (urlOpen.kind).
+	kind *seekKind
+	// noRange is set for a URL whose server was seen to ignore Range at the
+	// open, and fragmented for a fragmented MP4, with whole what its index says
+	// the whole file lasts: FFmpeg has only the first fragment's duration there
+	// (#1694).
+	noRange    bool
+	fragmented bool
+	whole      time.Duration
 
 	// place puts the audio on the target's sample after a seek (#1560), and
 	// seeked is what of it a Seek decoded, for the next Decode to deliver:
@@ -114,7 +124,7 @@ func NewFFmpegSource(r io.Reader) (*FFmpegSource, error) {
 
 // NewFFmpegSourceURL decodes from a file path or network URL, letting
 // libavformat own the I/O rather than reading through Go. An http(s) URL
-// reconnects on its own; see openURL. On Android an https URL is read through
+// reconnects on its own; see urlOpen.open. On Android an https URL is read through
 // Go instead, since its FFmpeg has no TLS; see httpsInGo. WithBuffer has an
 // http(s) file read through Go everywhere.
 func NewFFmpegSourceURL(url string, opts ...URLOption) (*FFmpegSource, error) {
@@ -133,13 +143,20 @@ func NewFFmpegSourceURL(url string, opts ...URLOption) (*FFmpegSource, error) {
 	}
 	s := newFFmpegSource(dec)
 	s.url = url
+	s.kind = how.kind
 	if d, ok := dec.(*readerDecoder); ok {
 		s.ahead = how.ahead
 		s.sized = !d.r.unsized()
+		s.noRange = d.r.ignoresRange()
+		s.fragmented, s.whole = d.r.fragments()
 	} else {
 		// FFmpeg's own, such as a playlist: not asked of Go again.
 		how.buffered = false
 		s.sized = how.file
+		if k := how.kind; k != nil {
+			s.noRange = k.forwardOnly
+			s.fragmented, s.whole = k.fragmented, k.whole
+		}
 	}
 	s.open = how.open
 	if isHTTP(url) {
@@ -207,23 +224,12 @@ const httpOptions = "reconnect=1,reconnect_delay_max=2,rw_timeout=5000000"
 // MP3 cut at byte 200000 and seeked to 177 s: decoding ran on to 192.5 s.
 const liveHTTPOptions = httpOptions + ",reconnect_streamed=1"
 
-// openURL opens url, with httpOptions for an http(s) URL. A purego
-// libgoffmpeg too old for per-open options gets a plain open rather than none.
-//
-// FFmpeg reports nothing about the server, so the duration tells a live stream
-// from a file: a stream with no length has none. Such a stream is opened again
-// with liveHTTPOptions. A file pays nothing extra; a live stream pays a second
-// connection, and one to ask the server whether it is a file after all, made
-// while that one opens. A file has no duration where FFmpeg finds it by looking
-// at the end, as an Ogg one's, and the server ignores Range (#1691). A server
-// that sends no length for a file whose duration FFmpeg can still read (a VBR
-// MP3's Xing header) is taken for a file, and a drop there ends cleanly, as
-// every live stream's did without reconnect_streamed.
+// openURL opens url as urlOpen.open does.
 func openURL(url string) (goffmpeg.IDecoder, error) {
 	return (&urlOpen{url: url}).open()
 }
 
-// urlOpen is a way to open a URL; open does what openURL says.
+// urlOpen is a way to open a URL.
 type urlOpen struct {
 	url   string
 	extra string // options for the demuxer of an http(s) URL, such as fastSeekOptions
@@ -235,8 +241,26 @@ type urlOpen struct {
 	// file is set by an open through FFmpeg that found no duration, where the
 	// server says how long the file is.
 	file bool
+	// kind is what the server said at the first open through FFmpeg's http,
+	// for the opens after it and the first seek; nil before that, and for a
+	// URL read through Go, whose reader says it.
+	kind *seekKind
 }
 
+// open opens the URL, with httpOptions for an http(s) URL. A purego
+// libgoffmpeg too old for per-open options gets a plain open rather than none.
+//
+// FFmpeg reports nothing about the server, so the server is asked about the
+// file while FFmpeg opens it (sniffSeek): a request more, and no wait. The
+// first seek, which used to ask, is given the answer. It tells a live stream
+// from a file: a stream with no duration and no length is opened again with
+// liveHTTPOptions. A file has no duration where FFmpeg finds it by looking at
+// the end, as an Ogg one's, and the server ignores Range (#1691). A server
+// that sends no length for a file whose duration FFmpeg can still read (a VBR
+// MP3's Xing header) is taken for a file, and a drop there ends cleanly, as
+// every live stream's did without reconnect_streamed. It also tells an MP4
+// FFmpeg cannot play where the server ignores Range, which is opened through
+// Go instead (seekKind.throughGo, #1694).
 func (u *urlOpen) open() (goffmpeg.IDecoder, error) {
 	lower := strings.ToLower(u.url)
 	if httpsInGo && strings.HasPrefix(lower, "https://") {
@@ -251,31 +275,72 @@ func (u *urlOpen) open() (goffmpeg.IDecoder, error) {
 			return dec, err
 		}
 	}
+	if u.kind != nil && u.kind.throughGo() {
+		return u.openThroughGo()
+	}
+	answer := u.ask()
 	opts := httpOptions
 	if u.extra != "" {
 		opts += "," + u.extra
 	}
 	dec, err := goffmpeg.OpenWithOptions(u.url, opts)
 	if errors.Is(err, goffmpeg.ErrOpenOptionsUnavailable) {
+		answer(false)
 		return goffmpeg.Open(u.url)
 	}
-	if err != nil || u.file || dec.Duration() > 0 {
-		return dec, err
+	if err != nil {
+		answer(false)
+		return nil, err
+	}
+	kind := answer(true)
+	if kind.throughGo() {
+		dec.Close()
+		return u.openThroughGo()
+	}
+	if u.file || dec.Duration() > 0 {
+		return dec, nil
 	}
 	dec.Close()
-
-	ctx, cancel := context.WithTimeout(context.Background(), httpReadTimeout)
-	defer cancel()
-	asked := make(chan seekKind, 1)
-	go func() { asked <- sniffSeek(ctx, client(), u.url) }()
-	dec, err = goffmpeg.OpenWithOptions(u.url, liveHTTPOptions)
-	if u.file = (<-asked).sized; !u.file {
-		return dec, err
-	}
-	if err == nil {
-		dec.Close()
+	if u.file = kind.sized; !u.file {
+		return goffmpeg.OpenWithOptions(u.url, liveHTTPOptions)
 	}
 	return goffmpeg.OpenWithOptions(u.url, opts)
+}
+
+// ask asks the server about the file (sniffSeek) while FFmpeg opens it, unless
+// an open before this one did. What it returns waits for the answer, keeps it
+// in kind and returns it; given false, it gives up on it and returns nothing.
+func (u *urlOpen) ask() func(wait bool) seekKind {
+	if u.kind != nil {
+		return func(bool) seekKind { return *u.kind }
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), httpReadTimeout)
+	asked := make(chan seekKind, 1)
+	go func() { asked <- sniffSeek(ctx, client(), u.url) }()
+	return func(wait bool) seekKind {
+		defer cancel()
+		if !wait {
+			return seekKind{}
+		}
+		kind := <-asked
+		u.kind = &kind
+		return kind
+	}
+}
+
+// openThroughGo opens an MP4 that FFmpeg's http cannot play through the Go
+// reader (seekKind.throughGo). That reads the file again from its start, and
+// once more from where its media starts.
+func (u *urlOpen) openThroughGo() (goffmpeg.IDecoder, error) {
+	r, err := newHTTPReader(u.url, u.ahead)
+	if err == nil {
+		var dec goffmpeg.IDecoder
+		if dec, err = openReaderDecoder(r, u.extra); err == nil {
+			return dec, nil
+		}
+	}
+	return nil, fmt.Errorf("mmedia: %s cannot be played from its server, which ignores requests for part of a file: "+
+		"it is an MP4 with its index after its media, and reading it through Go failed: %w", redactURL(u.url), err)
 }
 
 // openBuffered opens the URL through Go where FFmpeg could open it too, or
@@ -333,8 +398,18 @@ func (s *FFmpegSource) Duration() time.Duration {
 	if s.live || s.dec == nil {
 		return 0
 	}
+	// A fragmented MP4 from a server that ignores Range: FFmpeg's duration is
+	// its first fragment's. A seek bar that long is worse than none, which a
+	// file whose index does not say how long it is gets (#1694).
+	if s.noRange && s.fragmented {
+		return s.whole
+	}
 	return time.Duration(s.dec.Duration() * float64(time.Second))
 }
+
+// IgnoresRange is true for a URL whose server sends the whole file whatever
+// part is asked for, as seen at the open.
+func (s *FFmpegSource) IgnoresRange() bool { return s.noRange }
 
 func (s *FFmpegSource) Framerate() float64 {
 	if s.vInfo.Framerate > 0 {
@@ -848,6 +923,8 @@ func (s *FFmpegSource) chooseSeek() bool {
 	var how seekKind
 	if d, ok := s.dec.(*readerDecoder); ok && d.r.forwardOnly() {
 		how.forwardOnly = true // its open told
+	} else if s.kind != nil {
+		how = *s.kind // asked as it opened
 	} else {
 		how = sniffSeek(ctx, client(), s.url)
 	}

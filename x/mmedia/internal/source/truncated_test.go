@@ -28,6 +28,16 @@ func TestDroppedThenRefusedEndsWithTheStatus(t *testing.T) {
 	}
 	var served atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isCheck(r) && r.Header.Get("Range") != "bytes=0-0" {
+			// The question asked as it opens, while the link is good, answered
+			// as a server with ranges does. The one asked after the drop
+			// (bytes=0-0) is refused, as the expired link is.
+			n := min(len(data), 64<<10)
+			w.Header().Set("Content-Range", "bytes 0-"+strconv.Itoa(n-1)+"/"+strconv.Itoa(len(data)))
+			w.WriteHeader(http.StatusPartialContent)
+			w.Write(data[:n])
+			return
+		}
 		if served.Swap(true) {
 			http.Error(w, "Request has expired", http.StatusForbidden)
 			return

@@ -86,7 +86,7 @@ func UseGoHTTPSForProbes(c *http.Client) (restore func()) {
 // start up to the position, but for a live stream: one that drops is picked up
 // with what the station sends then (#1682). Read through, it was silent for as
 // long as it had played. A stream with no length counts as live when it has no
-// duration either, as it does for FFmpeg's http (openURL), and its server has
+// duration either, as it does for FFmpeg's http (urlOpen.open), and its server has
 // not answered with a range.
 //
 // The response is read ahead of the decoder, on a goroutine of its own (fetch),
@@ -121,9 +121,13 @@ type httpReader struct {
 	joined  bool    // a live stream was picked up after a drop
 	refuses bool    // the server ignores Range: it sends the whole file every time
 	atEnd   bool    // an MP4 whose index is not before its media, so it must be seeked in to play
-	fetch   *fetch  // reading ahead; nil when there is none, after a failure
-	waiting bool    // Read is waiting for bytes
-	err     error   // why reading stopped, for Err
+	// fragmented is a fragmented MP4, and whole what its index says the whole
+	// file lasts, 0 when it does not say (mp4Fragments).
+	fragmented bool
+	whole      time.Duration
+	fetch      *fetch // reading ahead; nil when there is none, after a failure
+	waiting    bool   // Read is waiting for bytes
+	err        error  // why reading stopped, for Err
 }
 
 // response is the body of one request.
@@ -175,23 +179,23 @@ func (r *httpReader) start(deadline time.Time) error {
 		cancel()
 		return err
 	}
-	var head [headSize]byte
-	var n int
-	timed(b.stop, func() { n, err = io.ReadAtLeast(b.body, head[:], len(playlistHead)) })
-	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+	var head []byte
+	timed(b.stop, func() { head, err = readHead(b.body) })
+	if err != nil {
 		b.close()
 		cancel()
 		return fmt.Errorf("mmedia: reading %s: %w", redactURL(r.url), err)
 	}
-	if bytes.HasPrefix(head[:n], []byte(playlistHead)) {
+	if bytes.HasPrefix(head, []byte(playlistHead)) {
 		b.close()
 		cancel()
 		return errHLSOverReader
 	}
 	f := newFetch(fctx, cancel, 0)
-	f.add(head[:n])
+	f.add(head)
 	r.mu.Lock()
-	r.atEnd = mp4IndexLast(head[:n])
+	r.atEnd = mp4IndexLast(head)
+	r.fragmented, r.whole = mp4Fragments(head)
 	r.fetch = f
 	r.mu.Unlock()
 	go r.run(f, b)
@@ -746,6 +750,21 @@ func (r *httpReader) forwardOnly() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.refuses && r.size >= 0 && !r.atEnd
+}
+
+// ignoresRange is true when the server sent the whole file for the open's
+// Range, and did not say that it has ranges.
+func (r *httpReader) ignoresRange() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.refuses
+}
+
+// fragments is what mp4Fragments says of the file's start.
+func (r *httpReader) fragments() (fragmented bool, whole time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.fragmented, r.whole
 }
 
 // forwardReader is an httpReader without its Seek, whose length is known.
