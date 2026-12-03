@@ -3,7 +3,7 @@ module github.com/belluikit/bellui/x/tables
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.8.0
+	github.com/belluikit/bellui v1.9.0
 	github.com/stretchr/testify v1.12.1
 )
 

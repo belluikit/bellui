@@ -7,7 +7,7 @@ module github.com/belluikit/bellui/x/tables/hack/rowswipeprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.8.0
+	github.com/belluikit/bellui v1.9.0
 	github.com/belluikit/bellui/x/tables v0.0.0
 )
 
