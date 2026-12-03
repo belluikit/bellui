@@ -705,11 +705,16 @@ func (s *FFmpegSource) seek(pos time.Duration) {
 	if exact {
 		from = max(0, pos-s.place.lead(s.hasVideo))
 	}
+	var err error
 	if s.forwardOnly {
-		if !s.readForward(from) {
+		var ok bool
+		if ok, err = s.readForward(from); !ok {
 			return
 		}
-	} else if err := s.dec.Seek(from.Seconds()); err != nil {
+	} else {
+		err = s.dec.Seek(from.Seconds())
+	}
+	if err != nil {
 		if s.interrupted.Load() {
 			return // asked to stop, not a failure; the next Seek reopens
 		}
@@ -815,8 +820,8 @@ func (s *FFmpegSource) calibrate() bool {
 }
 
 // chooseSeek asks an http(s) server, once, at the first seek, how to seek in
-// what it serves (sniffSeek). A CBR MP3 is opened again with fast seek. The
-// audio of a server that ignores Range is read forward (readForward). Anything
+// what it serves (sniffSeek). A CBR MP3 is opened again with fast seek. What a
+// server that ignores Range serves is read forward (readForward). Anything
 // else keeps FFmpeg's own seek. Asking costs a request or two of a few KB, and
 // the reopen a connection; a far seek without it can cost the whole file. It
 // reports whether there is a decoder to seek with: false only when Interrupt
@@ -840,11 +845,13 @@ func (s *FFmpegSource) chooseSeek() bool {
 	gen := s.interrupts
 	s.decMu.Unlock()
 
-	how := sniffSeek(ctx, client(), s.url)
-	// Reading a video forward would decode every picture on the way, so one
-	// keeps FFmpeg's seek. The decoder is asked, since IgnoreVideo leaves its
-	// video in the file.
-	s.forwardOnly = how.forwardOnly && s.hasAudio && !s.dec.VideoInfo().Stream
+	var how seekKind
+	if d, ok := s.dec.(*readerDecoder); ok && d.r.forwardOnly() {
+		how.forwardOnly = true // its open told
+	} else {
+		how = sniffSeek(ctx, client(), s.url)
+	}
+	s.forwardOnly = how.forwardOnly
 	var dec goffmpeg.IDecoder
 	if how.cbr && !s.forwardOnly && s.fastOpen != nil {
 		var err error
@@ -969,20 +976,41 @@ func (s *FFmpegSource) reopenIfInterrupted() bool {
 	return s.reopenAtStart("after an interrupt")
 }
 
-// readForward readies an audio stream on a connection that only reads forward
-// for seek to decode on to from: it opens the stream again if it is past from,
-// or has failed. FFmpeg's own seek does not work there (#1689). To land it
-// steps back a little from where it has read to, and that is lost once the read
-// buffer has moved on, which depends on the sizes the network read in. Measured
-// on 200 targets in a 12-minute file: 8 CBR seeks played the wrong audio with
-// no error, 16 VBR ones failed, and every seek back failed. The bytes up to from
-// are downloaded either way, and decoding 12 minutes of MP3 took 0.4 s on a Mac.
-// It reports whether the seek may go on.
-func (s *FFmpegSource) readForward(from time.Duration) bool {
-	if s.err == nil && s.dec.Position() <= from.Seconds() {
-		return true
+// readForward readies a stream on a connection that only reads forward for seek
+// to decode on to from: it opens the stream again if it is past from, or has
+// failed. FFmpeg's own seek does not work there (#1689). To land it steps back a
+// little from where it has read to, and that is lost once the read buffer has
+// moved on, which depends on the sizes the network read in. Measured on 200
+// targets in a 12-minute file: 8 CBR seeks played the wrong audio with no error,
+// 16 VBR ones failed, and every seek back failed. In video, seeks in a WebM all
+// went on from the wrong place with no error, and so did seeks back in an MKV
+// (#1691).
+//
+// The bytes up to from are downloaded either way. Audio is decoded on the way:
+// 12 minutes of MP3 took 0.4 s on a Mac. A file with video skips there, since
+// decoding every picture on the way takes about ten times as long. The decoder
+// is asked whether it has any, since IgnoreVideo leaves it in the file.
+//
+// It reports false when the seek ends here, having failed to open or been
+// interrupted, and an error the skip met.
+func (s *FFmpegSource) readForward(from time.Duration) (ok bool, err error) {
+	if s.dec.VideoInfo().Stream {
+		err := goffmpeg.ErrSkipPassed
+		if s.err == nil {
+			err = s.dec.SkipTo(from.Seconds())
+		}
+		if errors.Is(err, goffmpeg.ErrSkipPassed) {
+			if !s.reopenAtStart("to seek back") {
+				return false, nil
+			}
+			err = s.dec.SkipTo(from.Seconds())
+		}
+		return true, err
 	}
-	return s.reopenAtStart("to seek back")
+	if s.err == nil && s.dec.Position() <= from.Seconds() {
+		return true, nil
+	}
+	return s.reopenAtStart("to seek back"), nil
 }
 
 // reopenAtStart replaces the decoder with a fresh one, at the start of the

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -448,6 +449,125 @@ func TestParseContentRange(t *testing.T) {
 		if start != tc.start || total != tc.total || ok != tc.ok {
 			t.Errorf("parseContentRange(%q) = %d, %d, %v; want %d, %d, %v",
 				tc.in, start, total, ok, tc.start, tc.total, tc.ok)
+		}
+	}
+}
+
+// TestHTTPReaderOpensWithoutTheEnd is #1691: from a server that ignores Range,
+// opening a file through the Go reader does not download it. FFmpeg looks at
+// the end of these as it opens them, where it is told it can seek, and the
+// server sends the whole file for that. An MP4 with its index at the end still
+// plays, which takes the end.
+func TestHTTPReaderOpensWithoutTheEnd(t *testing.T) {
+	video, err := os.ReadFile("testdata/long_av.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name     string
+		data     []byte
+		ranges   string // Accept-Ranges
+		requests int32  // to open and play a second; 0 for more than one
+		sized    bool   // it has a duration
+	}{
+		{"MP3 with no tags", longNoise(t, "mp3"), "", 1, true},
+		{"WAV", longNoise(t, "wav"), "none", 1, true},
+		{"Ogg Opus", longNoise(t, "opus"), "", 1, false},
+		{"Ogg Opus, from a server that says it has ranges", longNoise(t, "opus"), "Bytes", 0, true},
+		{"MP4", video, "", 1, true},
+		{"MP4 with its index at the end", indexLast(t, video), "", 0, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if strings.HasPrefix(c.name, "MP4") {
+				codecset.NeedsMedia(t)
+			}
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests.Add(1)
+				if c.ranges != "" {
+					w.Header().Set("Accept-Ranges", c.ranges)
+				}
+				w.Header().Set("Content-Length", strconv.Itoa(len(c.data)))
+				_, _ = w.Write(c.data)
+			}))
+			defer srv.Close()
+			// The files are smaller than what a seek reads through.
+			old := httpSkipLimit
+			httpSkipLimit = 1024
+			defer func() { httpSkipLimit = old }()
+			src, err := NewFFmpegSourceURL(srv.URL, WithBuffer(Buffer{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer src.Close()
+			if got := src.Duration() > 0; got != c.sized {
+				t.Errorf("Duration = %v; want one %v", src.Duration(), c.sized)
+			}
+			toDevice(t, src)
+			if got := plainAudio(src, deviceRate); len(got) < deviceRate {
+				t.Errorf("played %d frames, then %v; want a second", len(got), src.Err())
+			}
+			if n := requests.Load(); n != c.requests && (c.requests != 0 || n < 2) {
+				t.Errorf("%d requests; want %d (0: more than one)", n, c.requests)
+			}
+		})
+	}
+}
+
+// indexLast is an MP4 that has its index first, with it moved to the end and
+// its chunk offsets moved with the media.
+func indexLast(t *testing.T, data []byte) []byte {
+	t.Helper()
+	boxes := map[string][]byte{}
+	for at := 0; at < len(data); {
+		n := int(binary.BigEndian.Uint32(data[at:]))
+		boxes[string(data[at+4:at+8])] = data[at : at+n]
+		at += n
+	}
+	moov := bytes.Clone(boxes["moov"])
+	for at := 0; ; {
+		i := bytes.Index(moov[at:], []byte("stco"))
+		if i < 0 {
+			break
+		}
+		at += i + 4
+		n := int(binary.BigEndian.Uint32(moov[at+4:]))
+		for k := range n {
+			o := moov[at+8+4*k:]
+			binary.BigEndian.PutUint32(o, binary.BigEndian.Uint32(o)-uint32(len(moov)))
+		}
+	}
+	return slices.Concat(boxes["ftyp"], boxes["free"], boxes["mdat"], moov)
+}
+
+func TestMP4IndexLast(t *testing.T) {
+	box := func(name string, size int) []byte {
+		b := make([]byte, max(size, 8))
+		binary.BigEndian.PutUint32(b, uint32(size))
+		copy(b[4:], name)
+		return b
+	}
+	ftyp := box("ftyp", 24)
+	for _, c := range []struct {
+		name string
+		head []byte
+		want bool
+	}{
+		{"index first", slices.Concat(ftyp, box("moov", 8)), false},
+		{"index after padding", slices.Concat(ftyp, box("free", 12), box("moov", 8)), false},
+		{"media first", slices.Concat(ftyp, box("free", 8), box("mdat", 8)), true},
+		{"QuickTime, media first", slices.Concat(box("wide", 8), box("mdat", 8)), true},
+		{"QuickTime, index first", box("moov", 8), false},
+		{"padding past what is read", slices.Concat(ftyp, box("free", 4096)[:40]), true},
+		{"a box of no size", slices.Concat(ftyp, box("free", 0)), true},
+		{"a box not known", slices.Concat(ftyp, box("uuid", 8)), true},
+		{"cut short", ftyp[:7], false},
+		{"MP3", []byte("ID3\x04\x00\x00\x00\x00\x00\x00 and so on"), false},
+		{"WAV", []byte("RIFF\x00\x00\x00\x00WAVEfmt "), false},
+		{"nothing", nil, false},
+	} {
+		if got := mp4IndexLast(c.head); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }
