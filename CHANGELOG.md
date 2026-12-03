@@ -19,6 +19,148 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.9.0 — 2026-12-02
+
+Network media and sized dialogs. x/mmedia plays and seeks files from web
+servers that ignore requests for part of a file, which failed or went on from
+the wrong place before, and an app can set how far ahead a network file is
+fetched. A dialog or pop-up can ask for a share of the screen with a cap.
+x/charts series follow a category Y axis, and bars of different-length series
+are the same width. The API additions are all backwards-compatible (checked
+with gorelease against v1.8.0).
+
+Among the changes, these are the most likely to be noticed:
+- From a server that ignores `Range`, an Ogg Opus file, an MPEG-TS and a
+  fragmented MP4 whose index does not say its length have no duration, so no
+  seek bar. An MP4 with its index at the end is downloaded whole before it
+  plays, twice through FFmpeg's own http, and there is no scrub preview.
+- Opening an http(s) URL through FFmpeg makes one request more, which the
+  first seek used to make.
+- A dialog with no title is shorter: its blank title row is gone.
+- A SwipeArea card being swiped is drawn above the rest of the window.
+
+The x/ modules and the `bellui` command carry the version. The release check
+for this version was the macOS probe only, not the hand check on each platform,
+plus an Android check of x/mmedia's seeks on a phone.
+
+### Added
+
+* **A dialog or pop-up can take a share of the screen, with a cap**
+  ([#1697](https://github.com/belluikit/bellui/issues/1697)). `SetSizeShare`
+  asks for a fraction of the window's usable area on either axis (inside the
+  system bars and above an on-screen keyboard), and `SetMaxSize` caps the size
+  in dp, so a dialog can be "90% of the width, at most 560". Both are on
+  `widget.PopUp` and on dialogs. Over its parent window, a dialog works the
+  share out again when the window changes size or rotates. A window-hosted
+  dialog works it out once, when it shows. In a windowed dialog, the user's own
+  resize or maximise takes over from both. With neither set, sizes are as before.
+* **x/mmedia: how much of a network file is fetched ahead can be set**
+  ([#1679](https://github.com/belluikit/bellui/issues/1679)). `WithNetworkBuffer`
+  takes how much to fetch before playback, how far ahead while it plays, and the
+  most in bytes. `SetNetworkBuffer` changes it during playback, so an app can
+  fetch less on a metered network. It reads an http or https file through Go on
+  every platform. HLS and streams with no length stay with FFmpeg, and nothing
+  changes without the option.
+* **x/charts: line, pictorial, box plot and candlestick series follow a
+  category Y axis** ([#1676](https://github.com/belluikit/bellui/issues/1676)).
+  With the categories on the Y axis and the values on the X axis they lie along
+  the X axis, as bar series have since 1.8. Hit areas, stacks, the axis ranges,
+  the axis tooltip and tags, `RescaleY` and the entrance animation follow. They
+  were drawn across the wrong axes. Scatter points have an X and a Y of their
+  own and stay where they were.
+
+### Fixed
+
+* **widget: a SwipeArea card away from rest is drawn above the window**
+  ([#1705](https://github.com/belluikit/bellui/issues/1705)). A card the
+  finger moved, or one flying off or springing back, was drawn where its
+  area sits among the widgets, so those laid out after the area covered it,
+  and a clipping parent cut it. It is now drawn above them, on a layer that
+  passes taps through, as a tooltip's does, and is back in its area at rest
+  or when the area is hidden.
+* **dialog: a dialog without a title has no empty title row**
+  ([#1700](https://github.com/belluikit/bellui/issues/1700)). An untitled
+  dialog kept a blank line above its content, as tall as a title, plus the
+  padding under it. Its content now starts at the top padding, and the
+  dialog is that much shorter. A titled dialog, and the icon's size, are as
+  they were.
+* **`x/mmedia`: no scrub preview from a web server that ignores `Range`**
+  ([#1695](https://github.com/belluikit/bellui/issues/1695)). It showed
+  pictures from the wrong place, or kept its last one. `WithScrubPreview` now
+  installs none for such a server, without an error, as for a live source.
+* **`x/mmedia`: two kinds of MP4 from a web server that ignores `Range` play
+  right** ([#1694](https://github.com/belluikit/bellui/issues/1694)). One with
+  its index at the end was downloaded whole through FFmpeg's http and then
+  failed with "input/output error"; it now plays, read again through Go, which
+  downloads it a second time first. A fragmented one reported its first
+  fragment's duration, a second or two, as the file's; it now reports the
+  whole file's where the file says it, and otherwise none, so no seek bar. To
+  tell them, opening an http(s) URL through FFmpeg asks the server about the
+  file beside it: one request more, which the first seek used to make.
+* **`x/mmedia`: an Ogg Opus file from a web server that ignores `Range` is no
+  longer taken for a live stream**
+  ([#1691](https://github.com/belluikit/bellui/issues/1691)). Its seeks failed
+  or played the wrong part of the song with no error, playing it again started
+  in the middle, and a dropped connection played the song's start as what comes
+  next. Now seeks land on their sample, and a drop that cannot be resumed is an
+  error. FFmpeg still finds no duration for such a file, so there is no seek
+  bar; `Seek` and playing it again work.
+* **`x/mmedia`: a video from a web server that ignores `Range` can be seeked in**
+  ([#1691](https://github.com/belluikit/bellui/issues/1691)). A seek back in an
+  MP4 failed, one in an MKV and every one in a WebM went on from the wrong place
+  with no error, and an MPEG-TS could not be seeked in. Now they land, and so
+  does playing it again. The file is read from where it is up to the target, or
+  from its start for a seek back, without decoding what is on the way.
+* **`x/mmedia`: opening a file from a web server that ignores `Range` no longer
+  downloads all of it**, where it is read through Go: with `WithNetworkBuffer`,
+  and https on Android
+  ([#1691](https://github.com/belluikit/bellui/issues/1691)). An untagged MP3
+  was downloaded whole before it played, and a fragmented MP4 of 64 MB took
+  3.6 GB. An MP4 with its index at the end still needs it all. Ogg Opus and
+  MPEG-TS have no duration there now, so no seek bar, as elsewhere.
+* **`x/mmedia`: audio from a web server that ignores `Range` can be seeked in**
+  ([#1689](https://github.com/belluikit/bellui/issues/1689)). Some seeks
+  forward failed or played the wrong part of the song with no error, and a seek
+  back failed, which for some files included playing the song again after it
+  stopped. Now every seek lands on its exact sample. It reads the file from
+  where it is up to the target, or from its start for a seek back, since such a
+  server sends nothing else.
+* **x/charts: a series without values leaves the axes alone**
+  ([#1685](https://github.com/belluikit/bellui/issues/1685)). A line whose
+  values are all missing (`math.NaN()`) left its Y axis without labels and hid
+  every other series on it. A series with no data pulled its axis to 0.
+* **x/mmedia: a live https stream that drops on Android plays on**
+  ([#1682](https://github.com/belluikit/bellui/issues/1682)). After a dropped
+  connection, a radio station was silent for about as long as it had been
+  playing. It continues from the live point now. On other platforms, and
+  over plain http, a dropped live stream is reported through `WithOnError`, as before.
+* **x/mmedia: a seek in an MP3 without a tag fetches from near the target**
+  ([#1679](https://github.com/belluikit/bellui/issues/1679)). Over http and
+  https, such a constant-bitrate MP3 at 44.1 kHz was taken for one whose
+  bitrate varies, so a seek downloaded everything before the target: 6.7 MB for
+  a seek to 75% of a 6-minute song. It makes one request near the target now,
+  as a constant-bitrate MP3 with a tag already did.
+* **x/mmedia: opening an https file on Android no longer fetches 4 MiB**
+  ([#1679](https://github.com/belluikit/bellui/issues/1679)). An 8.9 MB song
+  fetched half of itself before it played, and as much again at a seek. It
+  fetches 15 seconds before playback now (0.4 MB of that song), and 90 seconds
+  ahead while playing, 4 MiB at most. A connection that drops is picked up again
+  while there is still something to play.
+* **x/charts: a horizontal bar of value 0 is in its category's tooltip**
+  ([#1676](https://github.com/belluikit/bellui/issues/1676)). It has no width
+  and was left out. An upright one was listed.
+* **x/charts: a box plot's whiskers stay outside its box on an `Inverse` Y
+  axis** ([#1676](https://github.com/belluikit/bellui/issues/1676)). Each ran
+  across the box.
+* **x/charts: bars of a shorter series are as wide as the others'**
+  ([#1675](https://github.com/belluikit/bellui/issues/1675)). With two bar
+  series of different lengths on one category X axis, the shorter one's bars
+  were too wide and overlapped their neighbours. Bars, candles, boxes and
+  pictorial symbols take the room of their category now. Zoomed in on a
+  category axis, their width can differ slightly from before: it follows the
+  zoom, not the whole number of points in view. On a value X axis their width
+  is as it was.
+
 ## v1.8.0 — 2026-11-30
 
 Charts, the DataGrid and web storage. x/charts draws bars side by side and

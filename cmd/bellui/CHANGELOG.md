@@ -17,6 +17,21 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.9.0 — 2026-12-02
+
+Cut with toolkit v1.9.0. Packaging names the file associations it leaves out
+of a platform. Built against bellui v1.9.0.
+
+### Fixed
+
+* **Packaging says which file associations it leaves out**
+  ([#1661](https://github.com/belluikit/bellui/issues/1661)). Linux, BSD,
+  Android and iOS route files by MIME type, so an association in `manifest.pxf`
+  with extensions and no `mime_type` was left out of those packages without a
+  word. It still is, and packaging now names it. An app with its own
+  `AndroidManifest.xml`, or with `CFBundleDocumentTypes` in its `ios/Info.plist`,
+  is not warned for that platform.
+
 ## v1.8.0 — 2026-11-30
 
 Cut with toolkit v1.8.0. A Linux app can list the web engine languages it
