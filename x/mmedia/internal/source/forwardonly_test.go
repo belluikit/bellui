@@ -157,13 +157,22 @@ func TestURLSeekWithoutRangeLands(t *testing.T) {
 				if !src.forwardOnly {
 					t.Error("the source did not see that the server ignores Range")
 				}
-				// What it costs: the check, and the open again for each seek back.
-				check := int32(1)
-				if opts != nil {
-					check = 0 // the reader's open told
+				// What it costs: the open, with the check through FFmpeg's
+				// http (#1694; the reader's open tells), and the open again
+				// for each seek back. FFmpeg finds no duration in the Opus file
+				// there, and opens it again as a file.
+				want := int32(1)
+				if opts == nil {
+					want = 2
+					if kind == "opus" {
+						want = 3
+					}
 				}
-				if got := requests.Load() - opened; got != check+reopens {
-					t.Errorf("%d requests after the open's %d; want %d and 1 for each of %d seeks back", got, opened, check, reopens)
+				if opened != want {
+					t.Errorf("%d requests to open and play; want %d", opened, want)
+				}
+				if got := requests.Load() - opened; got != reopens {
+					t.Errorf("%d requests after the open's %d; want 1 for each of %d seeks back", got, opened, reopens)
 				}
 			})
 		}
@@ -443,10 +452,11 @@ func TestAFileWithNoDurationIsNotLive(t *testing.T) {
 	if d := src.Duration(); d != 0 {
 		t.Fatalf("Duration = %v; the test needs a file FFmpeg finds none for", d)
 	}
-	// The open that finds no duration, the one for a live stream, the question
-	// whether it is one, and the one that plays.
-	if n := requests.Load(); n != 4 {
-		t.Errorf("%d requests to open; want 4", n)
+	// The open that finds no duration, the question asked beside it, and the
+	// open that plays. The question once came after the first open, with an
+	// open for a live stream beside it.
+	if n := requests.Load(); n != 3 {
+		t.Errorf("%d requests to open; want 3", n)
 	}
 
 	// Played to its end, then again.
@@ -468,7 +478,7 @@ func TestAFileWithNoDurationIsNotLive(t *testing.T) {
 	}
 
 	// A drop ends in an error, rather than the file's start again.
-	srv, _ := dropOne(t, data, 3, len(data)/2, true)
+	srv, _ := dropOne(t, data, 2, len(data)/2, true) // FFmpeg's second: the one that plays
 	dropped, err := NewFFmpegSourceURL(srv.URL + "/a")
 	if err != nil {
 		t.Fatal(err)

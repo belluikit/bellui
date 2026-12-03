@@ -97,6 +97,12 @@ func WithCaptureOptions(deviceOptions string) Option {
 // no timeline to preview along, the seek bar is disabled for the same reason,
 // and a player can reasonably be written to handle both kinds of media.
 //
+// Nor does a URL whose server ignores requests for part of a file, which is
+// not an error either, since nothing before the open can tell. There a seek
+// reads the file forward, and back means downloading it again from its start,
+// for every place the pointer rested on; FFmpeg's own seek showed pictures
+// from the wrong place (#1695).
+//
 // The second decoder is opened lazily, on the first hover: a preview that is
 // never used costs no file handle and, for a network URL, no connection.
 func WithScrubPreview() Option {

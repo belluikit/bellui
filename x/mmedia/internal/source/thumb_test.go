@@ -1,7 +1,11 @@
 package source
 
 import (
+	"bytes"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -169,5 +173,37 @@ func TestThumbnailerClampsNegativePositions(t *testing.T) {
 
 	if _, err := th.FrameAt(-5 * time.Second); err != nil {
 		t.Errorf("FrameAt(-5s) = %v, want it clamped to the start", err)
+	}
+}
+
+// TestThumbnailerWithoutRange is #1695: where the server ignores Range, a
+// preview frame is none rather than one from the wrong place, and costs only
+// the question, asked once. Where it has ranges, the preview works.
+func TestThumbnailerWithoutRange(t *testing.T) {
+	codecset.NeedsMedia(t)
+	data, err := os.ReadFile(thumbTestMedia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	url, requests := serveForward(t, data)
+	th := NewThumbnailer(url)
+	defer th.Close()
+	for _, at := range []time.Duration{time.Second, 0} {
+		if _, err := th.FrameAt(at); !errors.Is(err, errPreviewWithoutRange) {
+			t.Errorf("FrameAt(%v): %v; want errPreviewWithoutRange", at, err)
+		}
+	}
+	if n := requests.Load(); n != 1 {
+		t.Errorf("%d requests; want only the question", n)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "a.mp4", time.Time{}, bytes.NewReader(data))
+	}))
+	defer srv.Close()
+	ranged := NewThumbnailer(srv.URL)
+	defer ranged.Close()
+	if _, err := ranged.FrameAt(time.Second); err != nil {
+		t.Errorf("from a server with ranges: %v", err)
 	}
 }

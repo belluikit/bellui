@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 )
 
 // An MP3 over http seeks one of two ways (#1098). By default FFmpeg reads the
@@ -42,7 +43,19 @@ type seekKind struct {
 	cbr         bool // a CBR MP3, from a server that honours Range
 	forwardOnly bool // the server ignores Range, so it is only read forward
 	sized       bool // the server says how long it is, so it is a file
+	// What the start of a file from a server that ignores Range says of an MP4
+	// (#1694): its index comes after its media (mp4IndexLast), or it is
+	// fragmented, with what its index says the whole file lasts (mp4Fragments).
+	indexLast  bool
+	fragmented bool
+	whole      time.Duration
 }
+
+// throughGo is true of a file FFmpeg's http cannot play: an MP4 whose index
+// comes after its media, from a server that ignores Range. FFmpeg downloads it
+// all to find the index, and then cannot go back for the media. The Go reader
+// can, by asking for the file again.
+func (k seekKind) throughGo() bool { return k.forwardOnly && k.indexLast }
 
 // playlistHead is how an HLS playlist begins.
 const playlistHead = "#EXTM3U"
@@ -77,7 +90,8 @@ func sniffSeek(ctx context.Context, client *http.Client, url string) seekKind {
 // fetchRange reads n bytes of url from off, by a ranged request, and says
 // whether the server honoured it and how long it says the file is. A server
 // that ignores Range answers with the whole file instead, and the bytes are its
-// first few: enough to tell a playlist, since the rest is sent as it plays.
+// first few: enough to tell a playlist, since the rest of a stream is sent as
+// it plays, and of a file, what readHead reads, to tell an MP4's layout.
 func fetchRange(ctx context.Context, client *http.Client, url string, off int64, n int) ([]byte, seekKind, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -94,6 +108,15 @@ func fetchRange(ctx context.Context, client *http.Client, url string, off int64,
 	case http.StatusOK:
 		kind.forwardOnly = true
 		kind.sized = resp.ContentLength >= 0
+		if off == 0 && kind.sized {
+			head, err := readHead(resp.Body)
+			if err != nil {
+				return nil, seekKind{}, err
+			}
+			kind.indexLast = mp4IndexLast(head)
+			kind.fragmented, kind.whole = mp4Fragments(head)
+			return head, kind, nil
+		}
 		n = len(playlistHead)
 	case http.StatusPartialContent:
 		_, total, ok := parseContentRange(resp.Header.Get("Content-Range"))

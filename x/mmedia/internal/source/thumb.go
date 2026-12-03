@@ -1,6 +1,7 @@
 package source
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -32,16 +33,39 @@ type Thumbnailer struct {
 	mu     sync.Mutex
 	dec    goffmpeg.IDecoder
 	closed bool
+	// refused is errPreviewWithoutRange once open has returned it, which no
+	// later open would change.
+	refused error
 	// width and height are the decoded geometry, known only once the decoder is
 	// open.
 	width, height int
 }
 
+// errPreviewWithoutRange is the preview of a URL whose server ignores Range.
+// Its seeks would read the file forward, and every move back download it again
+// from its start, for each place the pointer rests on; FFmpeg's own seek shows
+// pictures from the wrong place there (#1695). The player installs no preview
+// for such a server (MediaPlayer.enableScrubPreview); this is for one it did
+// not see as it opened.
+var errPreviewWithoutRange = errors.New("mmedia: no scrub preview: the server ignores requests for part of the file")
+
 // NewThumbnailer prepares a preview decoder over url. Nothing is opened here;
-// see FrameAt.
+// see FrameAt. An http(s) URL's server is asked first how it serves the file,
+// and one that ignores Range gets no preview: errPreviewWithoutRange, from
+// every frame asked for.
 func NewThumbnailer(url string) *Thumbnailer {
 	return newThumbnailer(func() (goffmpeg.IDecoder, error) {
-		dec, err := openURL(url)
+		u := &urlOpen{url: url}
+		if isHTTP(url) {
+			ctx, cancel := context.WithTimeout(context.Background(), httpOpenTimeout)
+			kind := sniffSeek(ctx, client(), url)
+			cancel()
+			if kind.forwardOnly {
+				return nil, errPreviewWithoutRange
+			}
+			u.kind = &kind // asked: the open need not ask again
+		}
+		dec, err := u.open()
 		if err != nil {
 			return nil, fmt.Errorf("mmedia: opening a second decoder for scrub preview: %w", err)
 		}
@@ -127,7 +151,13 @@ func (t *Thumbnailer) ensureDecoder() error {
 	if t.dec != nil {
 		return nil
 	}
+	if t.refused != nil {
+		return t.refused
+	}
 	dec, err := t.open()
+	if errors.Is(err, errPreviewWithoutRange) {
+		t.refused = err
+	}
 	if err != nil {
 		return err
 	}

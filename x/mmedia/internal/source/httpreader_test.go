@@ -404,7 +404,7 @@ func TestHTTPSInGoThumbnailer(t *testing.T) {
 func TestHTTPReaderCloseUnblocksARead(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Length", "1000")
-		_, _ = w.Write([]byte("0123456789"))
+		_, _ = w.Write(make([]byte, headSize)) // what the open waits for
 		w.(http.Flusher).Flush()
 		<-r.Context().Done()
 	}))
@@ -413,7 +413,7 @@ func TestHTTPReaderCloseUnblocksARead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.ReadFull(r, make([]byte, 10)); err != nil {
+	if _, err := io.ReadFull(r, make([]byte, headSize)); err != nil {
 		t.Fatal(err) // everything the server sent; the next read waits
 	}
 	done := make(chan error, 1)

@@ -6,7 +6,10 @@ import (
 	"image"
 	"image/color"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -443,5 +446,34 @@ func TestWithScrubPreviewIsInertForALiveSource(t *testing.T) {
 	}
 	if mp.controls.preview != nil {
 		t.Error("the controls were given a preview to place for a live source")
+	}
+}
+
+// TestWithScrubPreviewWithoutRange is #1695: a URL whose server ignores Range
+// gets no preview, without complaint, and one whose server has ranges does.
+func TestWithScrubPreviewWithoutRange(t *testing.T) {
+	codecset.NeedsMedia(t)
+	data, err := os.ReadFile(urlTestMedia)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ranges := range []bool{false, true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ranges {
+				http.ServeContent(w, r, "a.mp4", time.Time{}, bytes.NewReader(data))
+				return
+			}
+			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+			_, _ = w.Write(data)
+		}))
+		p, err := NewMediaPlayerURL(srv.URL, WithScrubPreview())
+		if err != nil {
+			t.Fatalf("ranges %v: %v", ranges, err)
+		}
+		if got := p.preview != nil && p.controls.preview != nil; got != ranges {
+			t.Errorf("ranges %v: a preview installed %v", ranges, got)
+		}
+		p.Close()
+		srv.Close()
 	}
 }
