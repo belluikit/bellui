@@ -1680,6 +1680,67 @@ func (p *Pipeline) awaitSeekAfterEnd(stop <-chan struct{}) bool {
 	}
 }
 
+// waitWhilePaused blocks the display while the pipeline is paused, until its
+// state changes (#1712). It reports false when stop closed.
+func (p *Pipeline) waitWhilePaused(stop <-chan struct{}) bool {
+	p.pausedPasses.Add(1)
+	woken := p.idle.C() // before the check, as in decodeAhead
+	if !p.state.IsPaused() {
+		return true
+	}
+	select {
+	case <-stop:
+		return false
+	case <-woken:
+		return true
+	}
+}
+
+// dueResult is how waitDue's wait for a frame's time ended.
+type dueResult int
+
+const (
+	frameDue     dueResult = iota // its time came: show it
+	frameStale                    // a seek moved past it
+	frameStopped                  // the pipeline stopped
+)
+
+// waitDue holds tf until its own presentation timestamp comes due on the
+// presentation clock (audio-driven when audio is present, wall clock
+// otherwise). Pacing against the frame's PTS rather than a running frame
+// count means error cannot accumulate: every frame is corrected against the
+// stream's own timeline.
+//
+// It re-reads the clock after each wait: Seek moves it concurrently, and
+// waiting on a stale deadline would stall the display. Paused, the clock
+// stands still and the frame never comes due, so it waits for Play, a seek
+// or Stop instead of looking every 100 ms (#1712).
+func (p *Pipeline) waitDue(stop <-chan struct{}, tf timedFrame) dueResult {
+	for {
+		ahead := tf.pts - p.clock.Time()
+		if ahead <= 2*time.Millisecond {
+			return frameDue
+		}
+		woken := p.idle.C() // before the check, as in decodeAhead
+		var due <-chan time.Time
+		if p.state.IsPaused() {
+			p.pausedPasses.Add(1)
+		} else {
+			due = time.After(min(ahead, 100*time.Millisecond))
+		}
+		select {
+		case <-stop:
+			return frameStopped
+		case <-p.seekWake:
+		case <-woken:
+		case <-due:
+		}
+		if tf.gen != p.seekGen.Load() {
+			return frameStale
+		}
+	}
+}
+
 // showPausedSeek decodes the frame at the target of a seek made while paused
 // and shows it, leaving the pipeline paused. It bypasses the queue: the paused
 // display leaves that alone (#527), and the next decode after it is the frame
@@ -1736,14 +1797,8 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 		// taking the end-of-stream marker ended a paused clip, moving its time
 		// to the end (#527).
 		if p.state.IsPaused() {
-			p.pausedPasses.Add(1)
-			woken := p.idle.C() // before the check, as in decodeAhead
-			if p.state.IsPaused() {
-				select {
-				case <-stop:
-					return
-				case <-woken:
-				}
+			if !p.waitWhilePaused(stop) {
+				return
 			}
 			continue
 		}
@@ -1792,36 +1847,11 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 				continue
 			}
 
-			// A/V sync: hold the frame until its own presentation timestamp
-			// comes due on the presentation clock (audio-driven when audio is
-			// present, wall clock otherwise). Pacing against the frame's PTS
-			// rather than a running frame count means error cannot accumulate:
-			// every frame is corrected against the stream's own timeline.
-			//
-			// Re-read the clock after each sleep — Seek moves it concurrently,
-			// and waiting on a stale deadline would stall the display.
-			stale := false
-			for {
-				ahead := tf.pts - p.clock.Time()
-				if ahead <= 2*time.Millisecond {
-					break
-				}
-				if ahead > 100*time.Millisecond {
-					ahead = 100 * time.Millisecond
-				}
-				select {
-				case <-stop:
-					p.RecycleFrame(tf.img)
-					return
-				case <-p.seekWake:
-				case <-time.After(ahead):
-				}
-				if tf.gen != p.seekGen.Load() {
-					stale = true
-					break
-				}
-			}
-			if stale {
+			switch p.waitDue(stop, tf) {
+			case frameStopped:
+				p.RecycleFrame(tf.img)
+				return
+			case frameStale:
 				p.RecycleFrame(tf.img)
 				continue
 			}
