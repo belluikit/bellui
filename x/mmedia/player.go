@@ -310,7 +310,8 @@ func (mp *MediaPlayer) Duration() time.Duration {
 // receives and play it, reaches the platform only if the headset reports it,
 // and some headsets do not. Then CurrentTime, and the picture paced on it, run
 // ahead of the sound by that much: by about 440 ms, filmed, with one such
-// headset on an Android phone (bellui#1718).
+// headset on an Android phone (bellui#1718). SetExtraOutputDelay adds what is
+// missing, from a value the user sets.
 func (mp *MediaPlayer) CurrentTime() time.Duration {
 	return mp.pipe.CurrentTime()
 }
@@ -323,6 +324,7 @@ func (mp *MediaPlayer) CurrentTime() time.Duration {
 // platform does not report it (Windows today). Over Bluetooth it is often
 // 100 to 300 ms or more, and it varies by headset. It can fall short of the
 // headset's real delay: see CurrentTime.
+// It includes the delay SetExtraOutputDelay adds.
 func (mp *MediaPlayer) OutputDelay() time.Duration {
 	return mp.pipe.OutputDelay()
 }
