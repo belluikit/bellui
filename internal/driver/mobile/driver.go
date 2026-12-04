@@ -107,6 +107,8 @@ type driver struct {
 	// also routes IME composition back to the editor's event.Composable.
 	textInput   *textinput.Session
 	queuedFuncs *async.UnboundedChan[func()]
+	// wake makes the run loop take another round (wakeLoop).
+	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
 	loopStarted atomic.Bool
 
@@ -386,7 +388,6 @@ func (d *driver) Run() {
 			})
 		})
 
-		draw := time.NewTicker(time.Second / 60)
 		defer func() {
 			l := bellui.CurrentApp().Lifecycle().(*intapp.Lifecycle)
 
@@ -402,108 +403,128 @@ func (d *driver) Run() {
 			l.DestroyEventQueue()
 		}()
 
-		for {
-			select {
-			case <-draw.C:
-				d.sendPaintEvent()
-			case fn := <-d.queuedFuncs.Out():
-				fn()
-			case e, ok := <-a.Events():
-				if !ok {
-					return // events channel closed, app done
-				}
-				current := d.currentWindow()
-				if current == nil {
+		d.runLoop(a)
+	})
+}
+
+// runLoop is the main loop: it runs queued main-goroutine work, handles the
+// platform's events, and asks for a paint each tick. It returns when the
+// platform closes its event channel.
+//
+// Ticks come a frame apart only while the current window needs a frame (see
+// needsFrame), and idleTick apart otherwise, so a still screen does not wake
+// the app 60 times a second (#1713). Whatever asks for a frame from the main
+// goroutine does so inside one round of this loop, and the next round arms
+// the tick from it; StartAnimation, which may be called from any goroutine,
+// wakes the loop for that round.
+func (d *driver) runLoop(a app.App) {
+	ticks := newPaintTicker(time.Now())
+	defer ticks.stop()
+	for {
+		ticks.arm(d.needsFrame(d.currentWindow()))
+		select {
+		case <-ticks.c():
+			ticks.fired(time.Now())
+			d.sendPaintEvent()
+		case <-d.wake:
+			// The round's arm above looks at what woke it.
+		case fn := <-d.queuedFuncs.Out():
+			fn()
+		case e, ok := <-a.Events():
+			if !ok {
+				return // events channel closed, app done
+			}
+			current := d.currentWindow()
+			if current == nil {
+				continue
+			}
+			c := current.Canvas().(*canvas)
+
+			switch e := a.Filter(e).(type) {
+			case lifecycle.Event:
+				d.handleLifecycle(e, current)
+			case config.Event:
+				// An in-place configuration change (Android delivers
+				// manifest-declared changes as onConfigurationChanged —
+				// orientation|keyboardHidden|uiMode|locale|layoutDirection
+				// since #287, plus screenLayout since #299 and keyboard
+				// since #793). Re-resolve
+				// the system locale so an Android 13+ per-app language
+				// change applies with no lifecycle crossing for the
+				// StageFocused seam to catch (#288).
+				// Override-guarded, and an unchanged locale skips the
+				// relayout, so the changes that are not locale changes
+				// (rotation above all, and since #299 the multi-window
+				// screen-layout transitions) cost only the GetLocales
+				// lookup — which go-locale runs on its own attached JNI
+				// thread, so it cannot deadlock against the Java main
+				// thread waiting in the redraw handshake behind this
+				// event.
+				resolveSystemLocale()
+			case size.Event:
+				if e.WidthPx <= 0 {
 					continue
 				}
-				c := current.Canvas().(*canvas)
+				d.currentSize = e
+				currentOrientation = e.Orientation
+				currentDPI = e.PixelsPerPt * 72
+				d.setTheme(e.DarkMode)
 
-				switch e := a.Filter(e).(type) {
-				case lifecycle.Event:
-					d.handleLifecycle(e, current)
-				case config.Event:
-					// An in-place configuration change (Android delivers
-					// manifest-declared changes as onConfigurationChanged —
-					// orientation|keyboardHidden|uiMode|locale|layoutDirection
-					// since #287, plus screenLayout since #299 and keyboard
-					// since #793). Re-resolve
-					// the system locale so an Android 13+ per-app language
-					// change applies with no lifecycle crossing for the
-					// StageFocused seam to catch (#288).
-					// Override-guarded, and an unchanged locale skips the
-					// relayout, so the changes that are not locale changes
-					// (rotation above all, and since #299 the multi-window
-					// screen-layout transitions) cost only the GetLocales
-					// lookup — which go-locale runs on its own attached JNI
-					// thread, so it cannot deadlock against the Java main
-					// thread waiting in the redraw handshake behind this
-					// event.
-					resolveSystemLocale()
-				case size.Event:
-					if e.WidthPx <= 0 {
-						continue
-					}
-					d.currentSize = e
-					currentOrientation = e.Orientation
-					currentDPI = e.PixelsPerPt * 72
-					d.setTheme(e.DarkMode)
+				dev := &d.device
+				insetChange := dev.safeTop != e.InsetTopPx || dev.safeBottom != e.InsetBottomPx ||
+					dev.safeLeft != e.InsetLeftPx || dev.safeRight != e.InsetRightPx
+				dev.safeTop = e.InsetTopPx
+				dev.safeLeft = e.InsetLeftPx
+				dev.safeBottom = e.InsetBottomPx
+				dev.safeRight = e.InsetRightPx
+				c.scale = bellui.CurrentDevice().SystemScaleForWindow(nil)
+				c.Painter().SetFrameBufferScale(1.0)
 
-					dev := &d.device
-					insetChange := dev.safeTop != e.InsetTopPx || dev.safeBottom != e.InsetBottomPx ||
-						dev.safeLeft != e.InsetLeftPx || dev.safeRight != e.InsetRightPx
-					dev.safeTop = e.InsetTopPx
-					dev.safeLeft = e.InsetLeftPx
-					dev.safeBottom = e.InsetBottomPx
-					dev.safeRight = e.InsetRightPx
-					c.scale = bellui.CurrentDevice().SystemScaleForWindow(nil)
-					c.Painter().SetFrameBufferScale(1.0)
-
-					if insetChange {
-						current.canvas.sizeContent(current.canvas.size) // even if size didn't change we invalidate
-						// An on-screen keyboard arrives as a bottom inset: bring
-						// the field it was opened for above it (#654).
-						current.canvas.revealFocused()
-					}
-					// make sure that we paint on the next frame
-					c.Content().Refresh()
-				case paint.Event:
-					d.handlePaint(e, current)
-				case touch.Event:
-					// Under an explore-by-touch screen reader (TalkBack), raw
-					// touches still reach the native input queue, but they are a
-					// mix the framework never disambiguates for us: explore
-					// hovers (which must not focus or activate anything — the
-					// pre-rebrand tracker #572 device finding) and genuine PASSTHROUGH interactions
-					// the app is expected to handle natively — the two-finger
-					// scroll gesture and everything after double-tap-and-hold
-					// (pre-rebrand tracker #1104). exploreTouch suppresses the former and routes
-					// qualified passthrough streams into the normal pipeline.
-					d.routeTouch(current, e, app.TouchExplorationEnabled())
-				case scroll.Event:
-					d.handlePointerScroll(current, e)
-				case app.KeyboardDoneEvent:
-					// Done submits like Return, then closes the keyboard; the
-					// widget keeps the focus (#822).
-					d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirPress})
-					d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirRelease})
-					d.device.dismissKeyboard()
-				case app.KeyboardDismissedEvent:
-					// The user closed the keyboard; it stays closed until a
-					// tap on the focused widget or a focus change (#806).
-					d.device.keyboardShown = false
-					d.device.keyboardDismissed = true
-				case key.Event:
-					d.dispatchKeyEvent(c, e)
-				case composition.Event:
-					d.handleComposition(e) // routes through the mirror, which auto-syncs
-				case textedit.Event:
-					d.handleTextEdit(c, e) // committed native edit → seam Replace (auto-syncs)
-				case undoredo.Event:
-					d.handleUndoRedo(e) // native undo/redo key/gesture → editor's accessible action (pre-rebrand tracker #1134)
+				if insetChange {
+					current.canvas.sizeContent(current.canvas.size) // even if size didn't change we invalidate
+					// An on-screen keyboard arrives as a bottom inset: bring
+					// the field it was opened for above it (#654).
+					current.canvas.revealFocused()
 				}
+				// make sure that we paint on the next frame
+				c.Content().Refresh()
+			case paint.Event:
+				d.handlePaint(e, current)
+			case touch.Event:
+				// Under an explore-by-touch screen reader (TalkBack), raw
+				// touches still reach the native input queue, but they are a
+				// mix the framework never disambiguates for us: explore
+				// hovers (which must not focus or activate anything — the
+				// pre-rebrand tracker #572 device finding) and genuine PASSTHROUGH interactions
+				// the app is expected to handle natively — the two-finger
+				// scroll gesture and everything after double-tap-and-hold
+				// (pre-rebrand tracker #1104). exploreTouch suppresses the former and routes
+				// qualified passthrough streams into the normal pipeline.
+				d.routeTouch(current, e, app.TouchExplorationEnabled())
+			case scroll.Event:
+				d.handlePointerScroll(current, e)
+			case app.KeyboardDoneEvent:
+				// Done submits like Return, then closes the keyboard; the
+				// widget keeps the focus (#822).
+				d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirPress})
+				d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirRelease})
+				d.device.dismissKeyboard()
+			case app.KeyboardDismissedEvent:
+				// The user closed the keyboard; it stays closed until a
+				// tap on the focused widget or a focus change (#806).
+				d.device.keyboardShown = false
+				d.device.keyboardDismissed = true
+			case key.Event:
+				d.dispatchKeyEvent(c, e)
+			case composition.Event:
+				d.handleComposition(e) // routes through the mirror, which auto-syncs
+			case textedit.Event:
+				d.handleTextEdit(c, e) // committed native edit → seam Replace (auto-syncs)
+			case undoredo.Event:
+				d.handleUndoRedo(e) // native undo/redo key/gesture → editor's accessible action (pre-rebrand tracker #1134)
 			}
 		}
-	})
+	}
 }
 
 // dispatchKeyEvent is the event-loop entry for a key event. It applies the
@@ -2018,6 +2039,7 @@ func NewGoMobileDriver() bellui.Driver {
 		theme:       bellui.ThemeVariant(2), // unspecified
 		textInput:   textinput.NewSession(keyboardStateBackend{}),
 		queuedFuncs: async.NewUnboundedChan[func()](),
+		wake:        make(chan struct{}, 1),
 	}
 
 	registerRepository(d)

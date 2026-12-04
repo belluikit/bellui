@@ -6,6 +6,9 @@ import "github.com/belluikit/bellui"
 
 func (d *driver) StartAnimation(a *bellui.Animation) {
 	d.animation.Start(a)
+	// An idle loop ticks only every idleTick; wake it so the animation's
+	// first frame is not late when it starts from another goroutine (#1713).
+	d.wakeLoop()
 }
 
 func (d *driver) StopAnimation(a *bellui.Animation) {
