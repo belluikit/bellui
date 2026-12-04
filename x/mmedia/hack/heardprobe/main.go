@@ -24,6 +24,12 @@
 // a Mac's speakers, more over Bluetooth). FAIL: the heard blocks are out of
 // step, or the two blocks look the same while the delay is large.
 //
+// When the heard blocks are out of step too, measure by how much: choose
+// "heard" and move the flash delay slider until the flash lands with the
+// beep. The slider's value is how much later the sound is than the position
+// says, so how much the platform under-reports its delay. Each change is
+// logged ("extra=120ms set"). The clip loops, so there is time to tune.
+//
 //	go run .              # blind A/B
 //	go run . -mode heard  # one way only: heard or raw
 //
@@ -38,10 +44,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"flag"
+	"fmt"
 	"image/color"
 	"log"
 	"math"
 	"math/rand/v2"
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -49,6 +57,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/widget"
 
 	"github.com/belluikit/bellui/x/mmedia"
 )
@@ -98,8 +107,13 @@ func clip() []byte {
 }
 
 func main() {
-	mode := flag.String("mode", "ab", "ab: blind A/B blocks; heard or raw: that one only")
+	modeFlag := flag.String("mode", "ab", "ab: blind A/B blocks; heard or raw: that one only")
 	flag.Parse()
+	// mode and extra are set from the UI as well, so they are read atomically
+	// by the polling goroutine.
+	var mode atomic.Value
+	mode.Store(*modeFlag)
+	var extra atomic.Int64 // how much later than the position the flash comes
 
 	start := time.Now()
 	logf := func(format string, args ...any) {
@@ -114,9 +128,9 @@ func main() {
 	}
 	// letter and heard say which block a position is in.
 	letter := func(pos time.Duration) string {
-		switch *mode {
+		switch m := mode.Load().(string); m {
 		case "heard", "raw":
-			return *mode
+			return m
 		}
 		if int(pos/block)%2 == 0 {
 			return "A"
@@ -145,6 +159,7 @@ func main() {
 	p, err := mmedia.NewAudioPlayer(
 		bytes.NewReader(clip()),
 		mmedia.WithAutoPlay(),
+		mmedia.WithLoop(),
 		mmedia.WithOnEnd(func() { logf("end") }),
 		mmedia.WithOnError(func(err error) { logf("error=%v", err) }),
 	)
@@ -154,6 +169,7 @@ func main() {
 
 	go func() {
 		var lastBeep int
+		var lastPos time.Duration
 		var lastLog time.Duration = -logStep
 		var offAt time.Time
 		shown := ""
@@ -161,13 +177,17 @@ func main() {
 			now := time.Since(start)
 			pos := p.CurrentTime()
 			delay := p.OutputDelay()
+			if pos < lastPos-time.Second {
+				lastBeep = 0 // the clip looped
+			}
+			lastPos = pos
 			l := letter(pos)
 			// The next beep's own block decides how its position is read.
 			// Deciding by the current position instead let the first beep
 			// of a raw block flash at its heard time, in step with the sound.
 			k := lastBeep + 1
 			kl := letter(time.Duration(k) * time.Second)
-			at := pos
+			at := pos - time.Duration(extra.Load())
 			if !heard(kl) {
 				at += delay
 			}
@@ -178,7 +198,7 @@ func main() {
 			case at >= beep:
 				lastBeep = k
 				offAt = time.Now().Add(flashOn)
-				logf("flash beep=%d block=%s pos=%v delay=%v", k, kl, pos.Round(time.Millisecond), delay.Round(time.Millisecond))
+				logf("flash beep=%d block=%s pos=%v delay=%v extra=%v", k, kl, pos.Round(time.Millisecond), delay.Round(time.Millisecond), time.Duration(extra.Load()))
 				bellui.Do(func() { flash.FillColor = color.White; flash.Refresh() })
 			}
 			if !offAt.IsZero() && time.Now().After(offAt) {
@@ -191,12 +211,33 @@ func main() {
 			}
 			if now-lastLog >= logStep {
 				lastLog = now
-				logf("block=%s pos=%v delay=%v", l, pos.Round(time.Millisecond), delay.Round(time.Millisecond))
+				logf("block=%s pos=%v delay=%v extra=%v", l, pos.Round(time.Millisecond), delay.Round(time.Millisecond), time.Duration(extra.Load()))
 			}
 		}
 	}()
 
-	w.SetContent(container.NewStack(flash, container.NewBorder(label, p, nil, nil)))
+	// The extra delay moves the flash later, in every mode, until it lands
+	// with the beep: in the heard mode, what it takes is how much the
+	// platform under-reports the delay.
+	extraLabel := widget.NewLabel("flash delay: 0 ms")
+	slider := widget.NewSlider(0, 600)
+	slider.Step = 5
+	slider.OnChanged = func(v float64) {
+		extra.Store(int64(time.Duration(v) * time.Millisecond))
+		extraLabel.SetText(fmt.Sprintf("flash delay: %.0f ms", v))
+	}
+	slider.OnChangeEnded = func(v float64) { logf("extra=%.0fms set", v) }
+	modes := widget.NewRadioGroup([]string{"ab", "heard", "raw"}, func(m string) {
+		if m == "" {
+			return
+		}
+		mode.Store(m)
+		logf("mode=%s set", m)
+	})
+	modes.Horizontal = true
+	modes.SetSelected(*modeFlag)
+	controls := container.NewVBox(extraLabel, slider, modes, p)
+	w.SetContent(container.NewStack(flash, container.NewBorder(label, controls, nil, nil)))
 	w.Resize(geo.NewSize(480, 640))
 	bellui.ShowAndRun(w)
 }
