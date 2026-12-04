@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/belluikit/bellui/lang"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -42,7 +44,7 @@ func TestCatalog_FormatAndRead(t *testing.T) {
 }
 `, string(out))
 
-	back, err := readCatalog(out)
+	back, err := lang.ReadCatalog(out)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{
 		"OK":            "OK",
@@ -68,7 +70,7 @@ func TestCatalog_FormatKeys(t *testing.T) {
 		{"ns": map[string]any{"other": map[string]any{"one": "a"}}},
 	} {
 		out := formatCatalog(m)
-		back, err := readCatalog(out)
+		back, err := lang.ReadCatalog(out)
 		require.NoError(t, err, "%s", out)
 		assert.Equal(t, m, back, "%s", out)
 	}
@@ -91,7 +93,7 @@ func TestCatalog_BundledRoundTrip(t *testing.T) {
 		data, err := os.ReadFile(f)
 		require.NoError(t, err)
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
-		m, err := readCatalog(data)
+		m, err := lang.ReadCatalog(data)
 		require.NoError(t, err, f)
 		assert.Equal(t, string(data), string(formatCatalog(m)), f)
 	}
@@ -100,7 +102,7 @@ func TestCatalog_BundledRoundTrip(t *testing.T) {
 // A message block may be written without "=", as "name { … }"; the toolkit
 // reads that form too.
 func TestCatalog_ReadBlockForm(t *testing.T) {
-	m, err := readCatalog([]byte("messages = {\n  plural {\n    one = \"a\"\n    other = \"b\"\n  }\n}\n"))
+	m, err := lang.ReadCatalog([]byte("messages = {\n  plural {\n    one = \"a\"\n    other = \"b\"\n  }\n}\n"))
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{"plural": map[string]any{"one": "a", "other": "b"}}, m)
 }
@@ -113,7 +115,7 @@ func TestCatalog_ReadErrors(t *testing.T) {
 		`messages = { OK: 1 }`,
 		`messages = { OK: "a" OK: "b" }`,
 	} {
-		_, err := readCatalog([]byte(src))
+		_, err := lang.ReadCatalog([]byte(src))
 		assert.Error(t, err, src)
 	}
 }
@@ -154,7 +156,7 @@ func main() {
 
 	data, err := os.ReadFile(dst)
 	require.NoError(t, err)
-	got, err := readCatalog(data)
+	got, err := lang.ReadCatalog(data)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]any{
 		"Kept":            "Behalten",
