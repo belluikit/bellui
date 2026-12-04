@@ -309,8 +309,8 @@ func (mp *MediaPlayer) Duration() time.Duration {
 // A Bluetooth headset's own delay, the time it takes to decode what it
 // receives and play it, reaches the platform only if the headset reports it,
 // and some headsets do not. Then CurrentTime, and the picture paced on it, run
-// ahead of the sound by that much: about 85 ms with one such headset on an
-// Android phone (bellui#1718).
+// ahead of the sound by that much: by about 440 ms, filmed, with one such
+// headset on an Android phone (bellui#1718).
 func (mp *MediaPlayer) CurrentTime() time.Duration {
 	return mp.pipe.CurrentTime()
 }
