@@ -1,0 +1,6 @@
+details {
+  name = "heardprobe"
+  id = "io.bellui.heardprobe"
+  version = "1.0.0"
+  build = 1
+}
