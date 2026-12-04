@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/belluikit/bellui/lang"
+
 	"github.com/natefinch/atomic"
 	"github.com/urfave/cli/v2"
 )
@@ -147,7 +149,7 @@ func updateTranslationsFile(file string, files []string, opts *translateOpts) er
 		return err
 	}
 	if len(data) > 0 {
-		if translations, err = readCatalog(data); err != nil {
+		if translations, err = lang.ReadCatalog(data); err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
 	}

@@ -2,7 +2,6 @@ package commands
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -25,8 +24,8 @@ import (
 //	  }
 //	}
 //
-// This reads and writes the format the toolkit's lang package reads. The CLI
-// builds against a released toolkit, so it keeps its own copy.
+// The CLI reads catalogs with the toolkit's own reader, lang.ReadCatalog, so
+// the two cannot drift (#667); this file writes them.
 
 // messageFields are go-i18n's reserved message keys. go-i18n reads a block as
 // a message when its keys are these, matched without case; it is written with
@@ -36,68 +35,6 @@ var messageFields = map[string]bool{
 	"id": true, "description": true, "hash": true, "leftdelim": true, "rightdelim": true,
 	"zero": true, "one": true, "two": true, "few": true, "many": true, "other": true,
 	"translation": true,
-}
-
-// readCatalog decodes a PXF catalog into a map of strings and nested maps.
-func readCatalog(data []byte) (map[string]any, error) {
-	doc, err := pxf.Parse(data)
-	if err != nil {
-		return nil, err
-	}
-	m := map[string]any{}
-	seen := false
-	for _, e := range doc.Entries {
-		a, ok := e.(*pxf.Assignment)
-		if !ok || a.Key != "messages" {
-			return nil, errors.New("a catalog holds one messages = { … } map")
-		}
-		if seen {
-			return nil, errors.New("messages is set twice")
-		}
-		seen = true
-		block, ok := a.Value.(*pxf.BlockVal)
-		if !ok {
-			return nil, errors.New("messages must be a { … } map")
-		}
-		if m, err = catalogMap(block.Entries, "messages"); err != nil {
-			return nil, err
-		}
-	}
-	return m, nil
-}
-
-func catalogMap(entries []pxf.Entry, at string) (map[string]any, error) {
-	m := make(map[string]any, len(entries))
-	for _, e := range entries {
-		var key string
-		var val pxf.Value
-		switch e := e.(type) {
-		case *pxf.MapEntry:
-			key, val = e.Key, e.Value
-		case *pxf.Assignment:
-			key, val = e.Key, e.Value
-		case *pxf.Block:
-			key, val = e.Name, &pxf.BlockVal{Entries: e.Entries}
-		default:
-			return nil, fmt.Errorf("%s: unexpected %T", at, e)
-		}
-		if _, dup := m[key]; dup {
-			return nil, fmt.Errorf("%s: %q is set twice", at, key)
-		}
-		switch v := val.(type) {
-		case *pxf.StringVal:
-			m[key] = v.Value
-		case *pxf.BlockVal:
-			nested, err := catalogMap(v.Entries, at+"."+key)
-			if err != nil {
-				return nil, err
-			}
-			m[key] = nested
-		default:
-			return nil, fmt.Errorf("%s.%s: a message is a string or a { … } block", at, key)
-		}
-	}
-	return m, nil
 }
 
 // formatCatalog encodes a catalog as PXF, with IDs in sorted order. Values are

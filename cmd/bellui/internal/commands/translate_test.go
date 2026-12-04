@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/belluikit/bellui/lang"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -104,7 +106,7 @@ func TestUpdateTranslationsFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	translations, err := readCatalog(data)
+	translations, err := lang.ReadCatalog(data)
 	if err != nil {
 		t.Fatal(err)
 	}
