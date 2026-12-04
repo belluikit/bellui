@@ -1791,6 +1791,10 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 	timeTicker := time.NewTicker(100 * time.Millisecond)
 	defer timeTicker.Stop()
 
+	// The seek generation of the last frame shown; none yet, so the first frame
+	// of this run counts as the first of its generation (see tooLate).
+	shownGen := ^uint64(0)
+
 	for {
 		// While paused, leave the queue alone. A frame taken now could only be
 		// thrown away, so resuming lost up to a queue's worth of picture, and
@@ -1859,7 +1863,7 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 			// Late by more than two frames: skip ahead, but only when a fresher
 			// frame is already decoded. Dropping the only frame available would
 			// starve the display without closing the gap.
-			if p.clock.Time()-tf.pts > 2*minInterval && len(queue) > 0 {
+			if p.tooLate(tf, 2*minInterval, tf.gen != shownGen) && len(queue) > 0 {
 				p.RecycleFrame(tf.img)
 				p.framesDropped.Add(1)
 				continue
@@ -1883,11 +1887,37 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 			p.presentMu.Unlock()
 			p.RecycleFrame(tf.img)
 			p.framesRendered.Add(1)
+			shownGen = tf.gen
 
 		case <-timeTicker.C:
 			p.tick()
 		}
 	}
+}
+
+// tooLate reports whether tf is more than by behind the clock, so the display
+// may skip it. The first frame of a Play or a seek is not skipped when the
+// clock runs on wall time: that clock started before the frame was there to
+// show, when the Play or the landing seek started it, and ran on while the
+// display waited for the queue to fill (preroll). On a slow decoder the first
+// frame was then two frames late and dropped, so playback began at frame 1 or
+// later (#1709). The clock moves back to that frame instead, never to before
+// the seek's target. A clock driven by the sound is left alone: the sound is
+// already playing, and the picture has to catch up with it.
+func (p *Pipeline) tooLate(tf timedFrame, by time.Duration, first bool) bool {
+	if p.clock.Time()-tf.pts <= by {
+		return false
+	}
+	if !first || p.hasAudio {
+		return true
+	}
+	p.seekMu.Lock()
+	defer p.seekMu.Unlock()
+	if p.seeking || tf.gen != p.seekGen.Load() || !p.state.IsPlaying() {
+		return true // a seek moved past it, or playback stopped
+	}
+	p.clock.Seek(max(tf.pts, p.seekTarget))
+	return false
 }
 
 // playOut is how a wait for the end's sound ended.
