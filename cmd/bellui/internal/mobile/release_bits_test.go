@@ -43,3 +43,16 @@ func TestAppOutputName(t *testing.T) {
 	assert.Equal(t, "Testing.app", AppOutputName("ios", "Testing", true))
 	assert.Equal(t, "", AppOutputName("windows", "Testing", true))
 }
+
+// Each RunNewBuild starts with no output name. The Android and iOS builds
+// store their default one in buildO, so without the reset a second build in
+// the same process wrote to the first build's file (#738's test, after the
+// credit test had built Credit.apk).
+func TestRunNewBuildClearsOutputName(t *testing.T) {
+	prevO, prevTarget := buildO, buildTarget
+	t.Cleanup(func() { buildO, buildTarget = prevO, prevTarget })
+	buildO = "Stale.apk"
+
+	assert.Error(t, RunNewBuild(BuildOptions{Target: "plan9"}))
+	assert.Empty(t, buildO)
+}
