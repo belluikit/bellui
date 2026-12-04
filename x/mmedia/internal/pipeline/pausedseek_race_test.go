@@ -62,6 +62,7 @@ drain:
 	case p.seekWake <- struct{}{}:
 	default:
 	}
+	p.idle.Notify()
 	p.seekMu.Unlock()
 	p.mu.Unlock()
 

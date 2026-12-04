@@ -16,4 +16,3 @@
 34 chart (*Chart).Tapped x/charts/chart/chart.go
 33 dag TestSerializationRoundtrip x/dag/dag/graph_test.go
 32 component RenderTooltip x/charts/component/tooltip.go
-31 pipeline (*Pipeline).displayLoop x/mmedia/internal/pipeline/pipeline.go
