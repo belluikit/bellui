@@ -120,6 +120,11 @@ type Pipeline struct {
 	// pausedSeek asks the idle decoder for the frame at a seek made while
 	// paused, which nothing else decodes or shows until Play (#831).
 	pausedSeek atomic.Bool
+	// idle wakes the paused decoder and display: every state change and every
+	// seek notifies it (#1712). pausedPasses counts their passes while paused,
+	// for the test that they wait rather than poll.
+	idle         wake
+	pausedPasses atomic.Uint64
 
 	videoWidth  int
 	videoHeight int
@@ -415,11 +420,11 @@ func SetAudioOutputForTests(open func(channels int) (*audio.Output, error)) (res
 func newPipelineForSource(src source.Source) (*Pipeline, error) {
 	p := &Pipeline{
 		clock:    NewClock(),
-		state:    NewStateMachine(nil),
 		hasVideo: src.HasVideo(),
 		hasAudio: src.HasAudio(),
 		seekWake: make(chan struct{}, 1),
 	}
+	p.state = NewStateMachine(func(State) { p.idle.Notify() })
 
 	if p.hasAudio {
 		out, err := newAudioOutput(deviceChannels())
@@ -1361,6 +1366,7 @@ func (p *Pipeline) seek(pos time.Duration, rewind bool) (from, to time.Duration)
 	case p.seekWake <- struct{}{}:
 	default: // a wake is already pending
 	}
+	p.idle.Notify() // a paused decoder lands it and shows the target
 	return from, pos
 }
 
@@ -1544,10 +1550,24 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 		}
 
 		if !p.state.IsPlaying() {
+			p.pausedPasses.Add(1)
+			// Taken before the checks below, so a seek or a Play made after
+			// them still wakes the wait (#1712).
+			woken := p.idle.C()
 			if p.state.IsPaused() && p.pausedSeek.CompareAndSwap(true, false) {
 				p.showPausedSeek(step)
 			}
-			time.Sleep(10 * time.Millisecond)
+			// A seek to land or a Play goes round again at once. A paused
+			// seek's frame asked for again waits: its seek is not posted
+			// yet, and posting it wakes this.
+			if p.seekPosted.Load() || p.state.IsPlaying() {
+				continue
+			}
+			select {
+			case <-stop:
+				return
+			case <-woken:
+			}
 			continue
 		}
 		p.pausedSeek.Store(false) // playing: the display shows the target
@@ -1716,10 +1736,14 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 		// taking the end-of-stream marker ended a paused clip, moving its time
 		// to the end (#527).
 		if p.state.IsPaused() {
-			select {
-			case <-stop:
-				return
-			case <-time.After(10 * time.Millisecond):
+			p.pausedPasses.Add(1)
+			woken := p.idle.C() // before the check, as in decodeAhead
+			if p.state.IsPaused() {
+				select {
+				case <-stop:
+					return
+				case <-woken:
+				}
 			}
 			continue
 		}
