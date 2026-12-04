@@ -253,8 +253,15 @@ func (pb *AudioPlayback) Duration() time.Duration {
 // CurrentTime returns the current playback position: the one the listener
 // hears, what has been handed to the sound device less the device's delay
 // (OutputDelay). A highlight or a picture shown at it keeps time with what
-// is heard, as closely as the platform reports that delay. Where the platform does not report that delay (Windows today) it is
-// what has been handed to the device, ahead of the sound by the delay.
+// is heard, as closely as the platform reports that delay. Where the platform
+// does not report that delay (Windows today) it is what has been handed to the
+// device, ahead of the sound by the delay.
+//
+// A Bluetooth headset's own delay, the time it takes to decode what it
+// receives and play it, reaches the platform only if the headset reports it,
+// and some headsets do not. Then CurrentTime, and anything shown at it, run
+// ahead of the sound by that much: about 85 ms with one such headset on an
+// Android phone (bellui#1718).
 func (pb *AudioPlayback) CurrentTime() time.Duration {
 	return pb.pipe.CurrentTime()
 }
@@ -265,7 +272,7 @@ func (pb *AudioPlayback) CurrentTime() time.Duration {
 // that schedule against the device themselves, or show it. It is zero before
 // the device starts and where the platform does not report it (Windows
 // today). Over Bluetooth it is often 100 to 300 ms or more, and it varies by
-// headset.
+// headset. It can fall short of the headset's real delay: see CurrentTime.
 func (pb *AudioPlayback) OutputDelay() time.Duration {
 	return pb.pipe.OutputDelay()
 }
