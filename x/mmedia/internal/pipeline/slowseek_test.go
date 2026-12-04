@@ -225,7 +225,7 @@ func TestStopThenPlayStartsFromTheStart(t *testing.T) {
 	if src.rewinds.Load() != 0 {
 		t.Fatal("Stop rewound the source itself; want the rewind left to the next Play")
 	}
-	mark := shown.len()
+	mark, dropped := shown.len(), p.framesDropped.Load()
 	p.Play()
 	time.Sleep(src.delay + 300*time.Millisecond)
 
@@ -234,7 +234,9 @@ func TestStopThenPlayStartsFromTheStart(t *testing.T) {
 	}
 	after := shown.since(mark)
 	if len(after) == 0 || after[0] != 0 {
-		t.Errorf("frames after Stop and Play: %v; want them to start at frame 0", after)
+		// The drops tell a frame skipped as late from one never decoded (#1709).
+		t.Errorf("frames after Stop and Play: %v, %d dropped, preroll %v; want them to start at frame 0",
+			after, p.framesDropped.Load()-dropped, prerollExit(p.prerollEnd.Load()))
 	}
 }
 
