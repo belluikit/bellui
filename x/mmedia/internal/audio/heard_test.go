@@ -98,3 +98,69 @@ func TestLevelIsWhatIsHeard(t *testing.T) {
 		t.Errorf("level %v with the loud chunk sounding and %v with the quiet one; want about 0.49 and 0.05", loud, quiet)
 	}
 }
+
+// TestExtraDelayIsAddedToTheReported pins #1718: a Bluetooth headset that
+// reports no delay of its own left the sound 437 ms behind the position on an
+// Android phone, filmed. SetExtraDelay adds what the platform leaves out to
+// what it reports: the position is that much earlier, and OutputDelay is the
+// sum, so the position and OutputDelay still add up to what the player played.
+func TestExtraDelayIsAddedToTheReported(t *testing.T) {
+	t.Cleanup(func() { SetExtraDelay(0) })
+	f := &fakePlayer{}
+	o, now := pullerOutput(f)
+	o.WriteSamples(tone(3*time.Second, 1000))
+	for range 6 {
+		o.pull.Read(make([]byte, chunk))
+	}
+	*now = now.Add(playerChunk)
+	f.held = 0 // 900 ms mixed
+	f.queued = audioBytes(DeviceSampleRate, 2, 130*time.Millisecond)
+
+	SetExtraDelay(440 * time.Millisecond)
+	if got, want := o.PlaybackPosition(), 900*time.Millisecond-570*time.Millisecond; got != want {
+		t.Errorf("position %v with 130ms reported and 440ms extra; want %v", got, want)
+	}
+	if got := o.OutputDelay(); got != 570*time.Millisecond {
+		t.Errorf("OutputDelay %v; want the 130ms reported and the 440ms extra", got)
+	}
+
+	// A negative extra, for a device that over-reports, takes the delay down
+	// to zero and no further.
+	SetExtraDelay(-200 * time.Millisecond)
+	if got := o.OutputDelay(); got != 0 {
+		t.Errorf("OutputDelay %v with 130ms reported and -200ms extra; want 0", got)
+	}
+	if got := o.PlaybackPosition(); got != 900*time.Millisecond {
+		t.Errorf("position %v with no delay left; want the 900ms played", got)
+	}
+}
+
+// The extra delay is clamped to MaxExtraDelay, so that with a long reported
+// delay on top what is heard still lies within the pulls the puller
+// remembers, and the position is found.
+func TestExtraDelayIsClampedWithinThePullHistory(t *testing.T) {
+	t.Cleanup(func() { SetExtraDelay(0) })
+	SetExtraDelay(5 * time.Second)
+	if got := ExtraDelay(); got != MaxExtraDelay {
+		t.Fatalf("ExtraDelay %v after setting 5s; want it clamped to %v", got, MaxExtraDelay)
+	}
+	SetExtraDelay(-5 * time.Second)
+	if got := ExtraDelay(); got != -MaxExtraDelay {
+		t.Fatalf("ExtraDelay %v after setting -5s; want it clamped to %v", got, -MaxExtraDelay)
+	}
+
+	f := &fakePlayer{}
+	o, now := pullerOutput(f)
+	o.WriteSamples(tone(3*time.Second, 1000))
+	for range 16 { // 2.4 s
+		o.pull.Read(make([]byte, chunk))
+	}
+	*now = now.Add(playerChunk)
+	f.held = 0 // all mixed
+	f.queued = audioBytes(DeviceSampleRate, 2, time.Second)
+
+	SetExtraDelay(5 * time.Second)
+	if got := o.PlaybackPosition(); got != 400*time.Millisecond {
+		t.Errorf("position %v with 1s reported and the most extra, 1s, after 2.4s mixed; want 400ms", got)
+	}
+}
