@@ -115,10 +115,16 @@ func TestLateFrameMidPlaybackIsStillSkipped(t *testing.T) {
 	defer p.Close()
 	var shown frameLog
 	stalled := make(chan struct{})
+	// Read while the display is still inside the slow render, so before it
+	// can skip anything: read after it returns, the skipping had sometimes
+	// happened already, on CI's macOS runner, and looked like none at all.
+	var dropped int64
+	var before time.Duration
 	p.SetOnFrame(func(img *image.RGBA) {
 		shown.record(img)
 		if frameIndex(img) == 10 {
 			time.Sleep(300 * time.Millisecond) // one slow render, nine frames long
+			dropped, before = p.framesDropped.Load(), p.CurrentTime()
 			close(stalled)
 		}
 	})
@@ -129,8 +135,6 @@ func TestLateFrameMidPlaybackIsStillSkipped(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("frame 10 was never shown: the test measures nothing")
 	}
-	dropped := p.framesDropped.Load()
-	before := p.CurrentTime()
 	time.Sleep(200 * time.Millisecond)
 	if after := p.CurrentTime(); after < before {
 		t.Errorf("the time went back from %v to %v after a stall; want the clock to run on", before, after)
