@@ -178,17 +178,26 @@ func (p *puller) heldNow() (int, bool) {
 	return 0, false
 }
 
-// queuedNow is what the player holds and the device's delay: the bytes the
-// player has mixed into the device's queue that are not yet heard,
-// UnplayedSize less BufferedSize. Both are read twice over, so the delay is
-// not off by a block the device took between the two reads. Where the
-// platform does not report what it has played (Windows today), UnplayedSize is
-// what the player holds, and the delay is zero.
+// queuedNow is what the player holds and the device's delay: the delay the
+// platform reports (reportedNow) and the extra delay set (SetExtraDelay), not
+// below zero.
 func (p *puller) queuedNow() (held, delay int) {
 	pl := p.held.Load()
 	if pl == nil {
 		return 0, 0
 	}
+	held, delay = reportedNow(pl)
+	extra := ExtraDelay().Nanoseconds() * int64(p.bytesPerSec) / int64(time.Second)
+	return held, max(0, delay+int(extra))
+}
+
+// reportedNow is what pl holds and the delay the platform reports: the bytes
+// the player has mixed into the device's queue that are not yet heard,
+// UnplayedSize less BufferedSize. Both are read twice over, so the delay is
+// not off by a block the device took between the two reads. Where the
+// platform does not report what it has played (Windows today), UnplayedSize is
+// what the player holds, and the delay is zero.
+func reportedNow(pl *player) (held, delay int) {
 	for range 4 {
 		held = pl.BufferedSize()
 		unplayed := pl.UnplayedSize()
@@ -197,6 +206,26 @@ func (p *puller) queuedNow() (held, delay int) {
 		}
 	}
 	return held, 0 // the player is pulling and mixing as fast as it is asked
+}
+
+// MaxExtraDelay bounds the extra delay either way. With the platform's own
+// delay on top, what is heard must lie within the pulls the puller remembers
+// (pullHistory, 2.4 s); further back, the position could not be found.
+const MaxExtraDelay = time.Second
+
+// extraDelay is SetExtraDelay's, in nanoseconds.
+var extraDelay atomic.Int64
+
+// SetExtraDelay sets a delay added to the one the platform reports, for every
+// Output: the process has one audio device. It is clamped to
+// ±MaxExtraDelay.
+func SetExtraDelay(d time.Duration) {
+	extraDelay.Store(int64(min(MaxExtraDelay, max(-MaxExtraDelay, d))))
+}
+
+// ExtraDelay is the extra delay set, as clamped.
+func ExtraDelay() time.Duration {
+	return time.Duration(extraDelay.Load())
 }
 
 // setPlayer starts asking h what it holds. Called before the player plays,
