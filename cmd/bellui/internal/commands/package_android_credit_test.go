@@ -67,10 +67,10 @@ const ownAndroidManifest = `<?xml version="1.0" encoding="utf-8"?>
 </manifest>
 `
 
-// ownManifestApp writes an app with its own AndroidManifest.xml (manifest)
-// that builds against the toolkit in this checkout, and makes it the working
-// directory with the environment an Android build needs. It returns the
-// app's directory.
+// ownManifestApp writes an app with its own AndroidManifest.xml (manifest;
+// none when it is "") that builds against the toolkit in this checkout, and
+// makes it the working directory with the environment an Android build needs.
+// It returns the app's directory.
 func ownManifestApp(t *testing.T, manifest string) string {
 	t.Helper()
 	// The app builds against the toolkit in this checkout, as the CLI does.
@@ -104,7 +104,9 @@ func main() {
 	write("go.mod", "module example.com/credit\n\ngo 1.25.0\n\nrequire github.com/belluikit/bellui v0.0.0\n\n"+
 		"replace github.com/belluikit/bellui => \""+filepath.ToSlash(toolkit)+"\"\n")
 	write("go.sum", string(goSum))
-	write("AndroidManifest.xml", manifest)
+	if manifest != "" {
+		write("AndroidManifest.xml", manifest)
+	}
 
 	// The app's go.mod lists only the toolkit, so the build fills in the
 	// rest from the toolkit's go.sum. Host cgo flags (a Homebrew -L, a macOS

@@ -16,8 +16,9 @@ import (
 
 // The Android release tests run fake SDK tools: copies of this test binary,
 // named after the tool they stand in for (zipalign, jarsigner — .exe on
-// Windows, as the real ones are). TestMain sees fakeToolLog in the
-// environment and behaves as the tool instead of running the tests.
+// Windows, as the real ones are — and apksigner, which on Windows is a .bat
+// that runs the copy). TestMain sees fakeToolLog in the environment and
+// behaves as the tool instead of running the tests.
 const (
 	fakeToolLog         = "BELLUI_FAKE_TOOL_LOG"
 	fakeZipalignFailure = "BELLUI_FAKE_ZIPALIGN_FAIL"
@@ -36,7 +37,7 @@ func TestMain(m *testing.M) {
 // fakeZipalignFailure set writes a partial output and exits 1.
 func fakeTool(dir string, args []string) int {
 	name := filepath.Base(os.Args[0])
-	name = strings.TrimSuffix(name, filepath.Ext(name))
+	name = strings.TrimSuffix(strings.TrimSuffix(name, filepath.Ext(name)), "-fake")
 	env := []string{
 		"BELLUI_KEYSTORE_PASS=" + os.Getenv("BELLUI_KEYSTORE_PASS"),
 		"BELLUI_KEY_PASS=" + os.Getenv("BELLUI_KEY_PASS"),
@@ -48,17 +49,18 @@ func fakeTool(dir string, args []string) int {
 	if name != "zipalign" {
 		return 0
 	}
-	if len(args) != 3 {
-		os.Stderr.WriteString("usage: zipalign <align> <in> <out>\n")
+	if len(args) < 3 {
+		os.Stderr.WriteString("usage: zipalign [options] <align> <in> <out>\n")
 		return 2
 	}
+	in, out := args[len(args)-2], args[len(args)-1]
 	if os.Getenv(fakeZipalignFailure) != "" {
-		_ = os.WriteFile(args[2], []byte("partial"), 0o644)
+		_ = os.WriteFile(out, []byte("partial"), 0o644)
 		os.Stderr.WriteString("zipalign: fake failure\n")
 		return 1
 	}
-	data, err := os.ReadFile(args[1])
-	if err != nil || os.WriteFile(args[2], data, 0o644) != nil {
+	data, err := os.ReadFile(in)
+	if err != nil || os.WriteFile(out, data, 0o644) != nil {
 		return 2
 	}
 	return 0
@@ -80,8 +82,8 @@ func installFakeTool(t *testing.T, dir, file string) {
 }
 
 // fakeAndroidSDK points ANDROID_HOME at an SDK whose build-tools hold a fake
-// zipalign, puts a fake jarsigner first on PATH, and returns the directory
-// the fakes record their calls in.
+// zipalign and apksigner, puts a fake jarsigner first on PATH, and returns
+// the directory the fakes record their calls in.
 func fakeAndroidSDK(t *testing.T) string {
 	t.Helper()
 	prevUtil := util
@@ -96,6 +98,13 @@ func fakeAndroidSDK(t *testing.T) string {
 	tools := filepath.Join(home, "build-tools", "35.0.0")
 	require.NoError(t, os.MkdirAll(tools, 0o755))
 	installFakeTool(t, tools, "zipalign"+exeExt)
+	if runtime.GOOS == "windows" {
+		installFakeTool(t, tools, "apksigner-fake.exe")
+		require.NoError(t, os.WriteFile(filepath.Join(tools, "apksigner.bat"),
+			[]byte("@\"%~dp0apksigner-fake.exe\" %*\r\n"), 0o755))
+	} else {
+		installFakeTool(t, tools, "apksigner")
+	}
 	jdk := t.TempDir()
 	installFakeTool(t, jdk, "jarsigner"+exeExt)
 
@@ -121,7 +130,7 @@ func TestReleaserZipAlignFailureKeepsInput(t *testing.T) {
 	log := fakeAndroidSDK(t)
 	t.Setenv(fakeZipalignFailure, "1")
 	dir := t.TempDir()
-	pkg := filepath.Join(dir, "app.aab")
+	pkg := filepath.Join(dir, "app.apk")
 	require.NoError(t, os.WriteFile(pkg, []byte("original"), 0o644))
 
 	err := (&Releaser{}).zipAlign(pkg)
@@ -139,19 +148,21 @@ func TestReleaserZipAlignFailureKeepsInput(t *testing.T) {
 // returning success for a package it never aligned (#728).
 func TestReleaserZipAlignRenameFailure(t *testing.T) {
 	log := fakeAndroidSDK(t)
-	err := (&Releaser{}).zipAlign(filepath.Join(t.TempDir(), "missing.aab"))
+	err := (&Releaser{}).zipAlign(filepath.Join(t.TempDir(), "missing.apk"))
 	assert.ErrorContains(t, err, "moving the package aside")
 	assert.NoFileExists(t, filepath.Join(log, "zipalign.args"), "zipalign must not run")
 }
 
+// zipalign keeps the APK writer's layout: 4 bytes for every stored file and
+// 16 KB for a native library, which is loaded straight from the APK (#738).
 func TestReleaserZipAlign(t *testing.T) {
 	log := fakeAndroidSDK(t)
 	dir := t.TempDir()
-	pkg := filepath.Join(dir, "app.aab")
+	pkg := filepath.Join(dir, "app.apk")
 	require.NoError(t, os.WriteFile(pkg, []byte("original"), 0o644))
 
 	require.NoError(t, (&Releaser{}).zipAlign(pkg))
-	assert.Equal(t, []string{"16", filepath.Join(dir, "unaligned.apk"), pkg}, readFakeToolLog(t, log, "zipalign.args"))
+	assert.Equal(t, []string{"-P", "16", "4", filepath.Join(dir, "unaligned.apk"), pkg}, readFakeToolLog(t, log, "zipalign.args"))
 	data, err := os.ReadFile(pkg)
 	require.NoError(t, err)
 	assert.Equal(t, "original", string(data))
@@ -190,13 +201,20 @@ func TestReleaserAndroidSignCommandHidesPasswords(t *testing.T) {
 				"-storepass:env", "BELLUI_KEYSTORE_PASS", "-keypass:env", "BELLUI_KEY_PASS",
 				"app.aab", "app",
 			}, cmd.Args)
+		} else {
+			assert.Equal(t, []string{
+				"sign", "--ks", "release.keystore", "--v4-signing-enabled", "false", "--ks-key-alias", "app",
+				"--ks-pass", "env:BELLUI_KEYSTORE_PASS", "--key-pass", "env:BELLUI_KEY_PASS",
+				"app.aab",
+			}, cmd.Args[len(cmd.Args)-12:])
 		}
 	}
 }
 
 // The signing step of `bellui release -os android`, run against a fake
-// zipalign and a fake jarsigner: the bundle is aligned in place, then signed
-// with the passwords passed through the environment only.
+// zipalign and a fake jarsigner: the bundle is signed with the passwords
+// passed through the environment only, and not aligned, which bundletool
+// does for the APKs it makes from it (#738).
 func TestReleaserAfterPackageAndroid(t *testing.T) {
 	log := fakeAndroidSDK(t)
 	dir := t.TempDir()
@@ -217,7 +235,8 @@ func TestReleaserAfterPackageAndroid(t *testing.T) {
 
 	require.NoError(t, r.afterPackage())
 
-	assert.Equal(t, []string{"16", filepath.Join(dir, "unaligned.apk"), pkg}, readFakeToolLog(t, log, "zipalign.args"))
+	assert.NoFileExists(t, filepath.Join(log, "zipalign.args"), "a bundle is not aligned")
+	assert.NoFileExists(t, filepath.Join(log, "apksigner.args"))
 	assert.Equal(t, []string{
 		"-keystore", r.keyStore,
 		"-storepass:env", "BELLUI_KEYSTORE_PASS", "-keypass:env", "BELLUI_KEY_PASS",
@@ -280,4 +299,74 @@ func TestReleaserSignsWithJarsigner(t *testing.T) {
 	out, err = exec.Command(jarsigner, "-verify", pkg).CombinedOutput()
 	require.NoError(t, err, string(out))
 	assert.Contains(t, string(out), "jar verified.")
+}
+
+// The signing step of `bellui release -os android --android-format apk`, run
+// against a fake zipalign and apksigner: the .apk is aligned in place, then
+// signed by apksigner with the key named and the passwords passed through the
+// environment only (#738).
+func TestReleaserAfterPackageAndroidAPK(t *testing.T) {
+	log := fakeAndroidSDK(t)
+	dir := t.TempDir()
+	r := &Releaser{
+		Packager: Packager{
+			appData: &appData{Name: "My App"},
+			os:      "android",
+			dir:     dir,
+		},
+		keyStore:      filepath.Join(dir, "release.keystore"),
+		keyStorePass:  testStorePass,
+		keyName:       "app",
+		keyPass:       testKeyPass,
+		androidFormat: androidFormatAPK,
+	}
+	pkg := filepath.Join(dir, "My_App.apk")
+	require.NoError(t, os.WriteFile(pkg, []byte("package"), 0o644))
+
+	require.NoError(t, r.afterPackage())
+
+	assert.Equal(t, []string{"-P", "16", "4", filepath.Join(dir, "unaligned.apk"), pkg}, readFakeToolLog(t, log, "zipalign.args"))
+	assert.Equal(t, []string{
+		"sign", "--ks", r.keyStore, "--v4-signing-enabled", "false", "--ks-key-alias", "app",
+		"--ks-pass", "env:BELLUI_KEYSTORE_PASS", "--key-pass", "env:BELLUI_KEY_PASS",
+		pkg,
+	}, readFakeToolLog(t, log, "apksigner.args"))
+	assert.Equal(t, []string{
+		"BELLUI_KEYSTORE_PASS=" + testStorePass, "BELLUI_KEY_PASS=" + testKeyPass,
+	}, readFakeToolLog(t, log, "apksigner.env"))
+	assert.NoFileExists(t, filepath.Join(log, "jarsigner.args"))
+	data, err := os.ReadFile(pkg)
+	require.NoError(t, err)
+	assert.Equal(t, "package", string(data))
+	assert.NoFileExists(t, filepath.Join(dir, "unaligned.apk"))
+}
+
+// --android-format takes aab or apk, and only for an android release (#738).
+func TestReleaserValidateAndroidFormat(t *testing.T) {
+	prevUtil := util
+	util = defaultUtil{}
+	t.Cleanup(func() { util = prevUtil })
+	for _, tt := range []struct {
+		os, format, err string
+	}{
+		{os: "android", format: ""},
+		{os: "android", format: "aab"},
+		{os: "android/arm64", format: "apk"},
+		{os: "android", format: "APK", err: `--android-format is "APK"; it must be "aab" or "apk"`},
+		{os: "ios", format: "apk", err: "--android-format applies to an android release, not ios"},
+	} {
+		r := &Releaser{
+			Packager:      Packager{appData: &appData{}, os: tt.os},
+			keyStore:      "release.keystore",
+			androidFormat: tt.format,
+		}
+		err := r.validate()
+		if tt.err == "" {
+			if err != nil {
+				assert.NotContains(t, err.Error(), "android-format", "%s %q", tt.os, tt.format)
+			}
+			continue
+		}
+		assert.EqualError(t, err, tt.err, "%s %q", tt.os, tt.format)
+	}
 }

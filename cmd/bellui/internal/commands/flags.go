@@ -114,6 +114,15 @@ var stringFlags = map[string]func(*string) cli.Flag{
 			Destination: dst,
 		}
 	},
+	"android-format": func(dst *string) cli.Flag {
+		return &cli.StringFlag{
+			Name: "android-format",
+			Usage: "android: what to release, \"aab\" (a Google Play bundle, signed with jarsigner) or " +
+				"\"apk\" (an .apk signed with apksigner, for sideloading, F-Droid or enterprise distribution)",
+			DefaultText: androidFormatAAB,
+			Destination: dst,
+		}
+	},
 	"keystore": func(dst *string) cli.Flag {
 		return &cli.StringFlag{
 			Name:        "keystore",
