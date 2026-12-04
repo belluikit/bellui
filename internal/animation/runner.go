@@ -94,20 +94,19 @@ func (r *Runner) Active() bool {
 
 // TickAnimations progresses all running animations by one tick.
 // This will be called from the driver to update objects immediately before next paint.
+// Start may run on any goroutine, so runnerStarted is read under the lock.
 func (r *Runner) TickAnimations() {
-	if !r.runnerStarted {
+	if !r.Active() {
 		return
 	}
-
-	done := r.runOneFrame()
-
-	if done {
-		r.animationMutex.Lock()
-		r.runnerStarted = false
-		r.animationMutex.Unlock()
-	}
+	r.runOneFrame()
 }
 
+// runOneFrame ticks every running animation once. It reports done when none
+// is left, and then marks the runner stopped under the same lock that found
+// none: a Start between the two would otherwise queue its animation as
+// pending on a runner about to be marked stopped, which Active then reports
+// idle, so a driver that ticks only while active never ticks it (#1713).
 func (r *Runner) runOneFrame() (done bool) {
 	r.animationMutex.Lock()
 	oldList := r.animations
@@ -132,6 +131,9 @@ func (r *Runner) runOneFrame() (done bool) {
 	}
 	r.pendingAnimations = r.pendingAnimations[:0]
 	done = len(r.animations) == 0
+	if done {
+		r.runnerStarted = false
+	}
 	r.animationMutex.Unlock()
 	return done
 }

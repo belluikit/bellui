@@ -44,3 +44,31 @@ func TestRunnerActive(t *testing.T) {
 		t.Fatal("a runner whose animations finished is still active")
 	}
 }
+
+// TestRunnerStartAfterLastFrame checks that the frame which ends the last
+// animation leaves the runner stopped in the same step, so an animation
+// started right after it is active and ticks on the next frame. Marking it
+// stopped later, under a second lock, let a Start in between queue its
+// animation as pending on a runner about to be marked stopped: Active then
+// said idle, and a driver that ticks only while active never ticked it
+// (#1713).
+func TestRunnerStartAfterLastFrame(t *testing.T) {
+	r := Runner{}
+	r.Start(bellui.NewAnimation(time.Millisecond, func(float32) {}))
+	time.Sleep(2 * time.Millisecond)
+	if done := r.runOneFrame(); !done {
+		t.Fatal("the frame after the only animation ended is not done")
+	}
+	if r.Active() {
+		t.Fatal("the frame that ended the last animation left the runner active")
+	}
+	ticked := false
+	r.Start(bellui.NewAnimation(time.Second, func(float32) { ticked = true }))
+	if !r.Active() {
+		t.Fatal("an animation started after the last frame is not active")
+	}
+	r.TickAnimations()
+	if !ticked {
+		t.Fatal("an animation started after the last frame did not tick on the next frame")
+	}
+}
