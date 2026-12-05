@@ -93,7 +93,7 @@ Fonts used only by tests:
 
 | Font | Files | Copyright | License | License file |
 |---|---|---|---|---|
-| Noto Sans, Noto Mono, Noto Sans CJK | `internal/render/testdata/NotoSans-*.ttf`, `theme/testdata/NotoMono-Regular.ttf`, `internal/painter/testdata/NotoCJKtest.otf` | Google / Adobe | SIL OFL 1.1 | `internal/render/testdata/OFL.txt` |
+| Noto Sans, Noto Mono, Noto Sans CJK, Noto Sans Devanagari | `internal/render/testdata/NotoSans-*.ttf`, `theme/testdata/NotoMono-Regular.ttf`, `internal/painter/testdata/NotoCJKtest.otf`, `internal/painter/testdata/NotoDevanagari*test.ttf`, `internal/painter/testdata/OtherDevanagariBoldtest.ttf` | Google / Adobe | SIL OFL 1.1 | `internal/render/testdata/OFL.txt` |
 | Greybeard (port of UW ttyp0) | `internal/render/testdata/Greybeard-22px.ttf` | Copyright (c) 2012-2015 Uwe Waldmann; modified work Copyright 2018 Andy Walker | MIT (ttyp0 variant) | `internal/render/testdata/LICENSE-Greybeard.txt` |
 
 ## Icons and images

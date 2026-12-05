@@ -21,6 +21,8 @@ import (
 	"github.com/belluikit/typesetting/bidi"
 	"github.com/belluikit/typesetting/di"
 	"github.com/belluikit/typesetting/font"
+	ot "github.com/belluikit/typesetting/font/opentype"
+	"github.com/belluikit/typesetting/font/opentype/tables"
 	"github.com/belluikit/typesetting/fontscan"
 	"github.com/belluikit/typesetting/language"
 	"github.com/belluikit/typesetting/shaping"
@@ -78,9 +80,22 @@ func lookupLangFont(family string, aspect font.Aspect) *font.Face {
 		return nil
 	}
 
-	fm.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
 	l, _ := language.NewLangID(language.Language(lang.SystemLocale().LanguageString()))
-	return fm.ResolveFaceForLang(l)
+	return resolveLangFace(fm, l, family, aspect)
+}
+
+// langFontMap is the part of a fontscan.FontMap that the host-locale lookup
+// uses.
+type langFontMap interface {
+	SetQuery(fontscan.Query)
+	ResolveFaceForLang(language.LangID) *font.Face
+}
+
+// resolveLangFace asks m for a face of family for language l, drawn at the
+// aspect's weight, or returns nil. The caller holds fontScanLock.
+func resolveLangFace(m langFontMap, l language.LangID, family string, aspect font.Aspect) *font.Face {
+	m.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
+	return weighted(m.ResolveFaceForLang(l), aspect.Weight)
 }
 
 func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
@@ -94,8 +109,91 @@ func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
 		return nil
 	}
 
-	fm.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
-	return fm.ResolveFace(r)
+	return weighted(resolveRuneFace(fm, r, family, aspect), aspect.Weight)
+}
+
+// weightedKey names one weight of one font.
+type weightedKey struct {
+	font   *font.Font
+	weight font.Weight
+}
+
+// weightedFaces holds the faces weighted has made.
+var (
+	weightedMu    sync.Mutex
+	weightedFaces = map[weightedKey]*font.Face{}
+)
+
+// wghtAxis is the OpenType weight axis.
+var wghtAxis = font.Tag(ot.MustNewTag("wght"))
+
+// weighted returns f drawn at weight w. fontscan indexes a variable font at
+// its default instance only, so a query for bold text still answers with
+// the default (regular) instance; Android's script fonts are variable, and
+// bold Hindi drew regular (#1741). For such a font weighted returns a face
+// of its own with the weight axis set to w, which the font clamps to its
+// range. It returns f itself when w is unset, or when the font has no
+// weight axis or w is its default.
+//
+// fontscan caches its faces and hands the same one to every caller, and a
+// registered fallback is shared by every text style, so f is
+// never changed. Each weight of a font is made once.
+func weighted(f *font.Face, w font.Weight) *font.Face {
+	if f == nil || w == 0 {
+		return f
+	}
+	weightedMu.Lock()
+	defer weightedMu.Unlock()
+	key := weightedKey{f.Font, w}
+	if v, ok := weightedFaces[key]; ok {
+		return v
+	}
+	v := font.NewFace(f.Font)
+	v.SetVariations([]font.Variation{{Tag: wghtAxis, Value: float32(w)}})
+	if !slices.ContainsFunc(v.Coords(), func(c tables.Coord) bool { return c != 0 }) {
+		v = f
+	}
+	weightedFaces[key] = v
+	return v
+}
+
+// runeFontMap is the part of a fontscan.FontMap that the per-rune system
+// lookup uses.
+type runeFontMap interface {
+	SetQuery(fontscan.Query)
+	SetScript(language.Script)
+	ResolveFace(rune) *font.Face
+	FontMetadata(*font.Font) (string, font.Aspect)
+}
+
+// resolveRuneFace asks m for a face of family that has r, or returns nil.
+//
+// It names r's script first: once neither the family nor its substitutes
+// cover r, fontscan searches only the fonts of the script it was given, and
+// with none it returns an arbitrary face. On Android that face was the clock
+// font, so Hindi, Arabic, Bengali and Thai drew as boxes though the phone has
+// a font for each (#1740).
+//
+// Two answers are not taken. A rune with no script (unassigned or private
+// use) names none, as before: a private-use glyph from whichever font defines
+// one means nothing. And macOS's LastResort font, whose placeholder glyphs
+// claim every code point, is no font for r: bellui draws its own missing-glyph
+// box instead (#1446).
+func resolveRuneFace(m runeFontMap, r rune, family string, aspect font.Aspect) *font.Face {
+	m.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
+	script := language.LookupScript(r)
+	if script == language.Unknown {
+		script = 0
+	}
+	m.SetScript(script)
+	face := m.ResolveFace(r)
+	if face == nil {
+		return nil
+	}
+	if fam, _ := m.FontMetadata(face.Font); strings.Contains(fam, "lastresort") {
+		return nil
+	}
+	return face
 }
 
 func lookupFaces(theme, fallback, emoji bellui.Resource, family string, style bellui.TextStyle) (faces *dynamicFontMap) {
@@ -2138,7 +2236,7 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 	// App-registered fallbacks are consulted before the system scan: they are
 	// portable (they work where there are no scannable system fonts, e.g. wasm)
 	// and give consistent cross-platform glyphs for the app's chosen face.
-	if f := resolveFallback(r); f != nil {
+	if f := resolveFallback(r, d.localeAspect); f != nil {
 		if debugFontEscape {
 			fmt.Fprintf(os.Stderr, "FONTESCAPE registered-fallback rune=%U %q family=%s\n", r, string(r), d.family)
 		}
@@ -2146,7 +2244,8 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 		return f
 	}
 
-	toAdd := lookupRuneFont(r, d.family, font.Aspect{})
+	// The chain's own weight and style, so bold text finds a bold face.
+	toAdd := lookupRuneFont(r, d.family, d.localeAspect)
 	if toAdd != nil {
 		if debugFontEscape {
 			fmt.Fprintf(os.Stderr, "FONTESCAPE system-scan rune=%U %q family=%s\n", r, string(r), d.family)

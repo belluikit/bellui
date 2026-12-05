@@ -40,11 +40,11 @@ func TestFontFallback_CoversUnknownRune(t *testing.T) {
 		t.Skip("default font unexpectedly covers CJK")
 	}
 
-	assert.Nil(t, resolveFallback('世'), "no fallback before registration")
+	assert.Nil(t, resolveFallback('世', font.Aspect{}), "no fallback before registration")
 
 	registerFallback(testCJKResource())
-	assert.NotNil(t, resolveFallback('世'), "registered fallback covers 世")
-	assert.Nil(t, resolveFallback('🙂'), "rune outside the CJK subset stays uncovered")
+	assert.NotNil(t, resolveFallback('世', font.Aspect{}), "registered fallback covers 世")
+	assert.Nil(t, resolveFallback('🙂', font.Aspect{}), "rune outside the CJK subset stays uncovered")
 
 	// A Latin-only map resolves the CJK rune to the registered fallback face,
 	// rather than a tofu/.notdef from faces[0].
@@ -96,7 +96,7 @@ func TestRegisterFontFallback_PublicHookWired(t *testing.T) {
 
 	// internal/painter.init() wired bellui.RegisterFontFallback to registerFallback.
 	bellui.RegisterFontFallback(testCJKResource())
-	assert.NotNil(t, resolveFallback('界'), "bellui.RegisterFontFallback reaches the painter")
+	assert.NotNil(t, resolveFallback('界', font.Aspect{}), "bellui.RegisterFontFallback reaches the painter")
 
 	bellui.RegisterFontFallback(nil) // no-op, must not panic
 }

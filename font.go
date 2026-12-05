@@ -17,6 +17,13 @@ func SetFontFallbackRegister(fn func(Resource)) {
 // registered fallback faces are consulted in registration order before any
 // system-font scan.
 //
+// To draw bold or italic text in a fallback script, register those faces of
+// the family too. The first registered family that has the glyph is used, and
+// of its faces the one whose style and weight, as the font file declares them,
+// best match the text's, by the CSS font-matching rule: a SemiBold request
+// gets Bold when only Regular and Bold are registered. A variable font is
+// drawn at the weight the text asks for.
+//
 // This is the portable way to add coverage for scripts the bundled fonts do not
 // include — most commonly CJK. Unlike system-font scanning it works on every
 // platform, including WebAssembly, where there are no scannable system fonts, so
