@@ -13,7 +13,6 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/painter"
 	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 
 	"golang.org/x/image/draw"
@@ -196,7 +195,7 @@ func drawText(c core.Canvas, text *canvas.Text, pos geo.Position, base *image.NR
 	size := text.Size()
 	offsetX := float32(0)
 	offsetY := float32(0)
-	switch lang.ResolveAlign(text.Alignment) {
+	switch painter.TextAlign(text) {
 	case bellui.TextAlignTrailing:
 		offsetX = size.Width - bounds.Width
 	case bellui.TextAlignCenter:
@@ -232,7 +231,7 @@ func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base
 	size := st.Size()
 	offsetX := float32(0)
 	offsetY := float32(0)
-	switch lang.ResolveAlign(st.Alignment) {
+	switch painter.StyledTextAlign(st) {
 	case bellui.TextAlignTrailing:
 		offsetX = size.Width - bounds.Width
 	case bellui.TextAlignCenter:

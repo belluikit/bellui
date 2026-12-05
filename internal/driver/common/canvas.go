@@ -934,6 +934,7 @@ func (c *Canvas) Direction() bellui.Direction {
 // [github.com/belluikit/bellui.DirectionAuto] restores the global setting.
 // The content is re-laid-out and repainted to apply the change.
 func (c *Canvas) SetDirection(d bellui.Direction) {
+	d = uidir.Layout(d)
 	if c.layoutDir == d {
 		return
 	}

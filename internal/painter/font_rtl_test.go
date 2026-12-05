@@ -12,17 +12,17 @@ import (
 )
 
 func TestResolveBaseDirection(t *testing.T) {
-	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}))
-	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionRTL}))
+	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}, nil))
+	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionRTL}, nil))
 
 	// Explicit override wins over the locale.
 	lang.SetLocaleForTests(t, "ar")
-	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}))
+	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}, nil))
 
 	// Auto follows the active locale.
-	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{}), "Auto should be RTL under an Arabic locale")
+	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{}, nil), "Auto should be RTL under an Arabic locale")
 	lang.SetLocaleForTests(t, "en-US")
-	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{}), "Auto should be LTR under an English locale")
+	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{}, nil), "Auto should be LTR under an English locale")
 }
 
 // TestResolveBaseDirectionFollowsLayoutOverride verifies that text base
@@ -34,13 +34,13 @@ func TestResolveBaseDirectionFollowsLayoutOverride(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
-	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{}),
+	assert.Equal(t, di.DirectionRTL, resolveBaseDirection(bellui.TextStyle{}, nil),
 		"Auto text should follow the RTL layout override even under an LTR locale")
-	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}),
+	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{Direction: bellui.TextDirectionLTR}, nil),
 		"explicit TextDirectionLTR still wins over the layout override")
 
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
-	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{}),
+	assert.Equal(t, di.DirectionLTR, resolveBaseDirection(bellui.TextStyle{}, nil),
 		"Auto text should follow the LTR layout override")
 }
 
