@@ -128,3 +128,37 @@ func TestDialog_ErrorCapitalize(t *testing.T) {
 	d = NewError(err, test.NewTempWindow(t, nil))
 	assert.Equal(t, "", d.(*dialog).content.(*widget.Label).Text)
 }
+
+// TestDialog_OneWordMessageOnOneLine shows a one-word message in a window
+// with room for it. The dialog's width counted the pop-up's padding where, in
+// the default windowed mode, a wider frame sits around the body, so the
+// message had 8 less than it needed and wrapped inside the word: "Conte" over
+// "nt" (#1745).
+func TestDialog_OneWordMessageOnOneLine(t *testing.T) {
+	test.NewTempApp(t)
+	for name, windowed := range map[string]bool{"windowed": true, "fixed": false} {
+		t.Run(name, func(t *testing.T) {
+			window := test.NewTempWindow(t, nil)
+			window.Resize(geo.NewSize(300, 200))
+			d := NewInformation("Title", "Content", window)
+			d.(*dialog).SetWindowed(windowed)
+			d.Show()
+
+			test.AssertRendersToMarkup(t, "information/one_word_"+name+".xml", window.Canvas())
+			msg := d.(*dialog).content.(*widget.Label)
+			assert.Equal(t, measureLabel("Content").Height, msg.MinSize().Height, "one line, not two")
+		})
+	}
+}
+
+// TestDialog_LongMessageWrapsAtWords checks that a message wider than the
+// dialog may be still wraps, and only between words (#1745).
+func TestDialog_LongMessageWrapsAtWords(t *testing.T) {
+	test.NewTempApp(t)
+	window := test.NewTempWindow(t, nil)
+	window.Resize(geo.NewSize(300, 300))
+	d := NewInformation("Title", "Several words that cannot all fit across one line of this window", window)
+	d.Show()
+
+	test.AssertRendersToMarkup(t, "information/long_message.xml", window.Canvas())
+}

@@ -1,0 +1,37 @@
+<canvas padded size="300x200">
+	<content>
+	</content>
+	<overlay>
+		<widget size="300x200" type="*widget.PopUp">
+			<widget pos="97,17" size="105x165" type="*widget.Shadow">
+				<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="105x165"/>
+			</widget>
+			<rectangle fillColor="rgba(0,0,0,255)" size="300x200"/>
+			<rectangle fillColor="rgba(26,26,26,255)" pos="97,17" radius="16" size="105x165"/>
+			<container pos="101,21" size="97x157">
+				<image pos="8,-4" rsc="infoIcon" size="92x92" themed="foreground"/>
+				<widget size="97x157" type="*dialog.themedBackground">
+					<rectangle fillColor="rgba(40,40,40,230)" size="97x157"/>
+				</widget>
+				<widget pos="16,48" size="65x48" type="*widget.Label">
+					<widget size="65x48" type="*widget.RichText">
+						<text alignment="center" pos="8,8" size="49x16">Content</text>
+					</widget>
+				</widget>
+				<container pos="31,101" size="34x40">
+					<widget size="34x40" type="*widget.Button">
+						<rectangle fillColor="rgba(64,53,80,255)" radius="20" size="34x40"/>
+						<widget pos="8,11" size="18x16" type="*widget.RichText">
+							<text alignment="center" bold color="rgba(224,208,240,255)" size="18x16">OK</text>
+						</widget>
+					</widget>
+				</container>
+				<widget size="97x32" type="*widget.Label">
+					<widget size="97x32" type="*widget.RichText">
+						<text bold pos="8,8" size="28x16">Title</text>
+					</widget>
+				</widget>
+			</container>
+		</widget>
+	</overlay>
+</canvas>

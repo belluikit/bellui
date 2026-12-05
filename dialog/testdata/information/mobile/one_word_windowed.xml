@@ -1,0 +1,76 @@
+<canvas padded size="300x200">
+	<content>
+	</content>
+	<overlay>
+		<widget size="300x200" type="*widget.PopUp">
+			<widget pos="76,3" size="146x200" type="*widget.Shadow">
+				<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="146x200"/>
+			</widget>
+			<rectangle fillColor="rgba(0,0,0,255)" size="300x200"/>
+			<rectangle fillColor="rgba(26,26,26,255)" pos="76,3" radius="16" size="146x195"/>
+			<widget pos="76,3" size="146x195" type="*container.InnerWindow">
+				<widget size="146x195" type="*widget.Shadow">
+					<boxShadow blurRadius="36" color="shadow" cornerRadius="4" offsetY="12" size="146x195"/>
+				</widget>
+				<rectangle fillColor="overlayBackground" radius="16" size="146x195"/>
+				<rectangle fillColor="background" pos="4,48" radius="12" size="138x143"/>
+				<container pos="4,0" size="138x48">
+					<container pos="90,0" size="48x48">
+						<container size="48x48">
+							<widget size="48x48" type="*container.borderButton">
+								<container size="48x48">
+									<widget pos="4,4" size="40x40" type="*container.ThemeOverride">
+										<container size="40x40">
+											<widget size="40x40" type="*widget.Button">
+												<rectangle fillColor="rgba(64,53,80,255)" radius="20" size="40x40"/>
+												<image fillMode="contain" pos="8,8" rsc="cancel.svg" size="24x24" themed="foreground"/>
+											</widget>
+										</container>
+									</widget>
+								</container>
+							</widget>
+						</container>
+					</container>
+					<container size="90x48">
+						<widget pos="0,7" size="90x40" type="*container.draggableLabel">
+							<widget size="90x40" type="*widget.RichText">
+								<text pos="8,8" size="0x16"></text>
+							</widget>
+						</widget>
+					</container>
+				</container>
+				<container pos="4,48" size="138x143">
+					<container pos="4,4" size="130x135">
+						<image pos="41,-4" rsc="infoIcon" size="92x92" themed="foreground"/>
+						<widget size="130x135" type="*dialog.themedBackground">
+							<rectangle fillColor="rgba(40,40,40,230)" size="130x135"/>
+						</widget>
+						<widget pos="16,48" size="98x26" type="*widget.Label">
+							<widget size="98x26" type="*widget.RichText">
+								<text alignment="center" pos="24,8" size="49x16">Content</text>
+							</widget>
+						</widget>
+						<container pos="47,79" size="34x40">
+							<widget size="34x40" type="*widget.Button">
+								<rectangle fillColor="rgba(64,53,80,255)" radius="20" size="34x40"/>
+								<widget pos="8,11" size="18x16" type="*widget.RichText">
+									<text alignment="center" bold color="rgba(224,208,240,255)" size="18x16">OK</text>
+								</widget>
+							</widget>
+						</container>
+						<widget size="130x32" type="*widget.Label">
+							<widget size="130x32" type="*widget.RichText">
+								<text bold pos="8,8" size="28x16">Title</text>
+							</widget>
+						</widget>
+					</container>
+				</container>
+				<widget pos="99,148" size="48x48" type="*container.draggableCorner">
+					<container size="48x48">
+						<image pos="32,32" rsc="drag-corner-indicator.svg" size="16x16" themed="foreground"/>
+					</container>
+				</widget>
+			</widget>
+		</widget>
+	</overlay>
+</canvas>
