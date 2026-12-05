@@ -1078,6 +1078,13 @@ func (g *DataGrid) ColumnHeaderTextHidden(col int) bool {
 	return rc != nil && rc.def.HideHeaderText
 }
 
+// SeparatorsHidden reports whether the grid draws no separator lines
+// (GridOptions.HideSeparators): the header hides the lines between its
+// columns (render.SeparatorHider).
+func (g *DataGrid) SeparatorsHidden() bool {
+	return g.Options.HideSeparators
+}
+
 func (g *DataGrid) HeaderHeight() float32 {
 	if g.Options.HeaderHeight > 0 {
 		return g.Options.HeaderHeight
