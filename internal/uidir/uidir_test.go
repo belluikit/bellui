@@ -127,10 +127,10 @@ type overlayObj struct {
 // entry goes once it is collected (#749).
 func TestSetInherited_HoldsTheOverlayWeakly(t *testing.T) {
 	ov := &overlayObj{name: "popup"}
-	SetInherited(ov, bellui.DirectionRTL)
+	SetInherited(ov, ScopeOf(bellui.DirectionRTL))
 	d, ok := Inherited(ov)
 	require.True(t, ok)
-	require.Equal(t, bellui.DirectionRTL, d)
+	require.Equal(t, bellui.DirectionRTL, d.Dir)
 	require.Contains(t, Scopes(), core.CanvasObject(ov))
 	wp := weak.Make(ov)
 	ov = nil
@@ -150,7 +150,7 @@ func TestPopOwned_PopsWhatTheOwnerPushed(t *testing.T) {
 	Push(bellui.DirectionLTR)
 	defer Pop(bellui.DirectionLTR)
 
-	PushOwned(bellui.DirectionRTL, ov, true)
+	PushOwned(ScopeOf(bellui.DirectionRTL), ov, true)
 	PopOwned(other, false) // pushed nothing
 	d, _ := Current()
 	assert.Equal(t, bellui.DirectionRTL, d, "another object's pop leaves ov's entry")
@@ -190,11 +190,38 @@ func TestPushPop_OtherGoroutineLeavesNoStack(t *testing.T) {
 		defer wg.Done()
 		id = thread.GoroutineID()
 		Push(bellui.DirectionRTL)
-		PushOwned(bellui.DirectionLTR, nil, false)
+		PushOwned(ScopeOf(bellui.DirectionLTR), nil, false)
 		PopTop()
 		Pop(bellui.DirectionRTL)
 	}()
 	wg.Wait()
 	_, ok := goroutineStacks.Load(id)
 	assert.False(t, ok)
+}
+
+// A pushed entry combines with the one below it: a layout scope inside a
+// text one keeps the text direction, and a text scope inside a layout one
+// keeps the layout direction (#1733).
+func TestPushScope_Combines(t *testing.T) {
+	PushScope(ScopeOf(bellui.TextDirectionFirstStrong))
+	_, ok := Current()
+	assert.False(t, ok, "a text scope alone sets no layout direction")
+	assert.Equal(t, bellui.TextDirectionFirstStrong, Text())
+
+	Push(bellui.DirectionRTL)
+	d, ok := Current()
+	assert.True(t, ok)
+	assert.Equal(t, bellui.DirectionRTL, d)
+	assert.Equal(t, bellui.TextDirectionFirstStrong, Text(), "the layout scope dropped the text direction")
+
+	PushScope(ScopeOf(bellui.TextDirectionFirstStrong))
+	d, _ = Current()
+	assert.Equal(t, bellui.DirectionRTL, d, "the text scope dropped the layout direction")
+	PopScope(ScopeOf(bellui.TextDirectionFirstStrong))
+
+	Pop(bellui.DirectionRTL)
+	PopScope(ScopeOf(bellui.TextDirectionFirstStrong))
+	_, ok = Ambient()
+	assert.False(t, ok, "the stack did not empty")
+	assert.Equal(t, bellui.DirectionAuto, Text())
 }

@@ -7,8 +7,14 @@
 // value instead of the process-global one.
 //
 // Callers push only concrete directions (LTR or RTL); a DirectionAuto scope is
-// a no-op that defers to the enclosing scope or the global setting, so the
-// stack never contains DirectionAuto and [Current] is a single read of the top.
+// a no-op that defers to the enclosing scope or the global setting, so
+// [Current] is a single read of the top.
+//
+// An entry also carries a text direction ([Scope]): a scope given
+// [bellui.TextDirectionFirstStrong] leaves layout as it is and makes the text
+// drawn inside it, whose own direction is automatic, take its direction from
+// its letters (#1733). A pushed entry is combined with the one below it, so
+// the top holds both directions in effect and [Text] is a single read too.
 package uidir
 
 import (
@@ -134,8 +140,8 @@ var (
 )
 
 type inheritedEntry struct {
-	get func() core.CanvasObject // the overlay, or nil once it was collected
-	dir bellui.Direction
+	get   func() core.CanvasObject // the overlay, or nil once it was collected
+	scope Scope
 }
 
 func loadInherited() []inheritedEntry {
@@ -155,16 +161,16 @@ func storeInherited(l []inheritedEntry) {
 }
 
 // SetInherited makes overlay lay out and paint its subtree in d, as a
-// direction scope around it would. A DirectionAuto d forgets overlay.
+// direction scope around it would. A zero d forgets overlay.
 func SetInherited[T any, P interface {
 	*T
 	core.CanvasObject
-}](overlay P, d bellui.Direction,
+}](overlay P, d Scope,
 ) {
 	if overlay == nil {
 		return
 	}
-	if d = Layout(d); d == bellui.DirectionAuto {
+	if d = d.normal(); d.IsZero() {
 		ForgetInherited(overlay)
 		return
 	}
@@ -178,7 +184,7 @@ func SetInherited[T any, P interface {
 			continue // collected
 		}
 		if o == core.CanvasObject(overlay) {
-			e.dir, found = d, true
+			e.scope, found = d, true
 		}
 		l = append(l, e)
 	}
@@ -189,7 +195,7 @@ func SetInherited[T any, P interface {
 				return P(p)
 			}
 			return nil
-		}, dir: d})
+		}, scope: d})
 	}
 	storeInherited(l)
 	inheritedMu.Unlock()
@@ -240,29 +246,80 @@ func pruneInherited() {
 	}
 }
 
-// Inherited returns the direction obj, an overlay, took from its opener; ok
+// Inherited returns the directions obj, an overlay, took from its opener; ok
 // is false when it took none. It is a single atomic load while no overlay has
 // one, and takes no lock otherwise.
-func Inherited(obj core.CanvasObject) (bellui.Direction, bool) {
+func Inherited(obj core.CanvasObject) (Scope, bool) {
 	l := inheritedList.Load()
 	if l == nil || obj == nil {
-		return bellui.DirectionAuto, false
+		return Scope{}, false
 	}
 	for _, e := range *l {
 		if o := e.get(); o != nil && o == obj {
-			return e.dir, true
+			return e.scope, true
 		}
 	}
-	return bellui.DirectionAuto, false
+	return Scope{}, false
 }
 
 // entry is one pushed direction. owner is the walked object that pushed it
 // ([PushOwned]), nil for a plain [Push]; overlay marks an owner that pushed
 // as an overlay with an inherited direction.
 type entry struct {
-	dir     bellui.Direction
+	scope   Scope // combined with the entries below it (push)
 	owner   core.CanvasObject
 	overlay bool
+}
+
+// Scope is what a direction scope applies to its subtree: a layout
+// direction, and a text direction for the text drawn inside whose own
+// direction is automatic. Dir is LTR, RTL or DirectionAuto, the enclosing
+// one; Text is [bellui.TextDirectionFirstStrong] or DirectionAuto, the
+// enclosing one (#1733).
+type Scope struct {
+	Dir, Text bellui.Direction
+}
+
+// ScopeOf is the Scope a direction setting d gives:
+// [bellui.TextDirectionFirstStrong] is a text direction only, any other d a
+// layout direction.
+func ScopeOf(d bellui.Direction) Scope {
+	if d == bellui.TextDirectionFirstStrong {
+		return Scope{Text: d}
+	}
+	return Scope{Dir: d}
+}
+
+// IsZero reports whether s applies nothing: both directions automatic.
+func (s Scope) IsZero() bool {
+	return s.Dir == bellui.DirectionAuto && s.Text == bellui.DirectionAuto
+}
+
+// Key is s as one byte, for a cache key: a cache of drawn or shaped text
+// keys on the directions in effect where it is drawn, and a wider key costs
+// every lookup its hash (#1733).
+func (s Scope) Key() uint8 {
+	return uint8(s.Dir)&0x0f | uint8(s.Text)<<4
+}
+
+// Within is s inside outer: each direction s leaves automatic is outer's.
+func (s Scope) Within(outer Scope) Scope {
+	if s.Dir == bellui.DirectionAuto {
+		s.Dir = outer.Dir
+	}
+	if s.Text == bellui.DirectionAuto {
+		s.Text = outer.Text
+	}
+	return s
+}
+
+// normal is s with a layout Dir and a Text of FirstStrong or Auto only.
+func (s Scope) normal() Scope {
+	s.Dir = Layout(s.Dir)
+	if s.Text != bellui.TextDirectionFirstStrong {
+		s.Text = bellui.DirectionAuto
+	}
+	return s
 }
 
 // overlayPushes counts the entries pushed by overlays with an inherited
@@ -302,32 +359,61 @@ func (s *dirStack) truncate(id uint64, n int) {
 // callers fall back to the process-global direction. The returned direction is
 // always concrete (LTR or RTL); see the package comment.
 func Current() (bellui.Direction, bool) {
-	if activeScopes.Load() == 0 {
-		return bellui.DirectionAuto, false // no DirectionScope anywhere — skip GoroutineID
-	}
-	if s := stackOf(thread.GoroutineID()); s.depth() > 0 {
-		return s.entries[len(s.entries)-1].dir, true
+	if s, ok := Ambient(); ok && s.Dir != bellui.DirectionAuto {
+		return s.Dir, true
 	}
 	return bellui.DirectionAuto, false
+}
+
+// Text returns the ambient text direction on the calling goroutine:
+// [bellui.TextDirectionFirstStrong] inside a scope that makes text take its
+// direction from its letters, else DirectionAuto (#1733).
+func Text() bellui.Direction {
+	s, _ := Ambient()
+	return s.Text
+}
+
+// Ambient returns the directions in effect on the calling goroutine, combined
+// from every scope pushed; ok is false when nothing is pushed.
+func Ambient() (Scope, bool) {
+	if activeScopes.Load() == 0 {
+		return Scope{}, false // no DirectionScope anywhere — skip GoroutineID
+	}
+	if s := stackOf(thread.GoroutineID()); s.depth() > 0 {
+		return s.entries[len(s.entries)-1].scope, true
+	}
+	return Scope{}, false
 }
 
 // Push installs d as the ambient direction for the calling goroutine until the
 // matching [Pop]. It is called by a direction scope around the layout and paint
 // of its subtree. Pushing [bellui.DirectionAuto] is a no-op so that an automatic
 // scope transparently inherits the enclosing direction.
-func Push(d bellui.Direction) { push(entry{dir: d}) }
+func Push(d bellui.Direction) { push(entry{scope: Scope{Dir: d}}) }
+
+// PushScope is [Push] for both directions of a scope: s combined with the
+// directions already in effect, until the matching [PopScope].
+func PushScope(s Scope) { push(entry{scope: s}) }
+
+// PopScope removes what the matching [PushScope] installed.
+func PopScope(s Scope) {
+	if s.normal().IsZero() {
+		return
+	}
+	PopTop()
+}
 
 // PushOwned pushes d for owner, an object a walk visits, until the matching
 // [PopOwned] for owner. A walk pairs them in its before- and after-children
 // callbacks: the pop removes what owner pushed, if anything, even when
 // owner's direction changed in between (#749). overlay marks an overlay that
 // pushes a direction it inherited (see [SetInherited]).
-func PushOwned(d bellui.Direction, owner core.CanvasObject, overlay bool) {
-	push(entry{dir: d, owner: owner, overlay: overlay})
+func PushOwned(d Scope, owner core.CanvasObject, overlay bool) {
+	push(entry{scope: d, owner: owner, overlay: overlay})
 }
 
 func push(e entry) {
-	if e.dir = Layout(e.dir); e.dir == bellui.DirectionAuto {
+	if e.scope = e.scope.normal(); e.scope.IsZero() {
 		return
 	}
 	id := thread.GoroutineID()
@@ -335,6 +421,9 @@ func push(e entry) {
 	if s == nil {
 		s = &dirStack{}
 		goroutineStacks.Store(id, s)
+	}
+	if n := len(s.entries); n > 0 {
+		e.scope = e.scope.Within(s.entries[n-1].scope)
 	}
 	s.entries = append(s.entries, e)
 	activeScopes.Add(1)

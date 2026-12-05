@@ -479,7 +479,7 @@ func MeasureStyledRuns(runs []canvas.TextRun, defaultSize float32) (size geo.Siz
 // returned as it is when none takes its direction from its text.
 func resolveRunsFirstStrong(runs []canvas.TextRun) []canvas.TextRun {
 	if !slices.ContainsFunc(runs, func(r canvas.TextRun) bool {
-		return r.TextStyle.Direction == bellui.TextDirectionFirstStrong
+		return textdir.Effective(r.TextStyle.Direction) == bellui.TextDirectionFirstStrong
 	}) {
 		return runs
 	}
@@ -492,7 +492,7 @@ func resolveRunsFirstStrong(runs []canvas.TextRun) []canvas.TextRun {
 	dir := scan.Direction()
 	out := slices.Clone(runs)
 	for i := range out {
-		if out[i].TextStyle.Direction == bellui.TextDirectionFirstStrong {
+		if textdir.Effective(out[i].TextStyle.Direction) == bellui.TextDirectionFirstStrong {
 			out[i].TextStyle.Direction = dir
 		}
 	}
@@ -513,7 +513,7 @@ func StyledTextAlign(st *canvas.StyledText) bellui.TextAlign {
 		if r.Text == "" {
 			continue
 		}
-		if r.TextStyle.Direction != bellui.TextDirectionFirstStrong {
+		if textdir.Effective(r.TextStyle.Direction) != bellui.TextDirectionFirstStrong {
 			break
 		}
 		resolved := resolveRunsFirstStrong(st.Runs)

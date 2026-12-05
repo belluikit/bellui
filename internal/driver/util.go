@@ -18,6 +18,12 @@ type directionScoped interface {
 	ScopedDirection() bellui.Direction
 }
 
+// textScoped is implemented by a container.DirectionScope that makes the
+// text inside take its direction from its letters (#1733).
+type textScoped interface {
+	ScopedTextDirection() bellui.Direction
+}
+
 // PushDirectionScope pushes obj's ambient layout direction onto the per-goroutine
 // uidir stack when obj is a direction scope (or an overlay that inherited its
 // opener's direction, see [InheritDirection]), so layout, paint-time text base
@@ -27,10 +33,9 @@ type directionScoped interface {
 // it, balanced by PopDirectionScope in the matching after-children callback.
 // Any other obj is a no-op.
 func PushDirectionScope(obj core.CanvasObject) {
-	if ds, ok := obj.(directionScoped); ok {
-		uidir.PushOwned(ds.ScopedDirection(), obj, false)
-	} else if d, ok := uidir.Inherited(obj); ok {
-		uidir.PushOwned(d, obj, true)
+	if s, ok := scopeOf(obj); ok {
+		_, scope := obj.(directionScoped)
+		uidir.PushOwned(s, obj, !scope)
 	}
 }
 

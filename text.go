@@ -102,8 +102,10 @@ const (
 	// moves with its content would surprise a UI laid out for one direction.
 	//
 	// It is a text direction only. It shares the [Direction] type, so
-	// [SetLayoutDirection] and container.DirectionScope accept it, and there
-	// it means [DirectionAuto].
+	// [SetLayoutDirection] accepts it, and there it means [DirectionAuto]. A
+	// container.DirectionScope given it leaves layout as it is and applies
+	// it to the text drawn inside whose own direction is automatic, the text
+	// a widget draws itself included (#1733).
 	//
 	// Since: 1.10
 	TextDirectionFirstStrong Direction = DirectionRTL + 1

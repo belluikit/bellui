@@ -9,6 +9,7 @@ import (
 	"golang.org/x/text/unicode/bidi"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/uidir"
 	"github.com/belluikit/bellui/lang"
 )
 
@@ -114,11 +115,21 @@ func (s *Scanner) Direction() bellui.TextDirection {
 	return bellui.TextDirectionLTR
 }
 
+// Effective is the base direction text with dir is laid out in: dir, or for
+// TextDirectionAuto inside a direction scope that makes text take its
+// direction from its letters, [bellui.TextDirectionFirstStrong] (#1733).
+func Effective(dir bellui.TextDirection) bellui.TextDirection {
+	if dir == bellui.TextDirectionAuto {
+		return uidir.Text()
+	}
+	return dir
+}
+
 // RTL reports whether a paragraph of text with base direction dir is
 // right-to-left: by its first strong letter for
 // [bellui.TextDirectionFirstStrong], falling back to the UI direction.
 func RTL(dir bellui.TextDirection, text string) bool {
-	switch dir {
+	switch Effective(dir) {
 	case bellui.TextDirectionLTR:
 		return false
 	case bellui.TextDirectionRTL:
@@ -133,7 +144,7 @@ func RTL(dir bellui.TextDirection, text string) bool {
 
 // RTLRunes is RTL for runes.
 func RTLRunes(dir bellui.TextDirection, text []rune) bool {
-	if dir == bellui.TextDirectionFirstStrong {
+	if Effective(dir) == bellui.TextDirectionFirstStrong {
 		if rtl, ok := FirstStrongRunes(text); ok {
 			return rtl
 		}
@@ -146,7 +157,7 @@ func RTLRunes(dir bellui.TextDirection, text []rune) bool {
 // that takes its direction from its letters has leading and trailing at the
 // edges its own direction gives, whatever the UI's.
 func ResolveAlign(a bellui.TextAlign, dir bellui.TextDirection, text string) bellui.TextAlign {
-	if dir != bellui.TextDirectionFirstStrong {
+	if Effective(dir) != bellui.TextDirectionFirstStrong {
 		return lang.ResolveAlign(a)
 	}
 	return Align(a, RTL(dir, text))
