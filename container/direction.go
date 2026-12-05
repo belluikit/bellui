@@ -26,8 +26,14 @@ import (
 // Passing [github.com/belluikit/bellui.DirectionAuto] makes the scope inherit
 // the enclosing direction, so it is a no-op wrapper; use [DirectionLTR] or
 // [DirectionRTL] to force a direction. Scopes nest, with the innermost winning.
-// [github.com/belluikit/bellui.TextDirectionFirstStrong], a text direction
-// only, is taken as DirectionAuto.
+//
+// Passing [github.com/belluikit/bellui.TextDirectionFirstStrong] leaves layout
+// as it is around the scope, and makes the text drawn inside it take its
+// direction from its letters, as a TextStyle with that Direction does: the
+// text of a Button, a Chip, a Card or a tab, which their TextStyle does not
+// reach. Text whose own Direction is not automatic keeps it. A layout scope
+// inside keeps the text direction, and a popup a widget inside opens takes it
+// too (Since: 1.10).
 //
 // Since: 1.0
 type DirectionScope struct {
@@ -58,8 +64,9 @@ func NewDirectionScope(obj core.CanvasObject, dir bellui.Direction) *DirectionSc
 	// obj may have been measured/laid-out under the previous (global) direction
 	// before being wrapped, so recompute it within the new scope.
 	func() {
-		uidir.Push(dir)
-		defer uidir.Pop(dir) // a panicking Refresh must not leave dir ambient
+		s := uidir.ScopeOf(dir)
+		uidir.PushScope(s)
+		defer uidir.PopScope(s) // a panicking Refresh must not leave dir ambient
 		obj.Refresh()
 	}()
 	return d
@@ -91,6 +98,14 @@ func (d *DirectionScope) ScopedDirection() bellui.Direction {
 	return uidir.Layout(d.Direction)
 }
 
+// ScopedTextDirection reports the text direction this scope applies to the
+// text inside whose own direction is automatic:
+// [github.com/belluikit/bellui.TextDirectionFirstStrong] or DirectionAuto.
+// The driver walks read it as they read [DirectionScope.ScopedDirection].
+func (d *DirectionScope) ScopedTextDirection() bellui.Direction {
+	return uidir.ScopeOf(d.Direction).Text
+}
+
 // SetDirection updates the ambient direction applied to the content and
 // re-lays-out the subtree. It is a no-op when the direction is unchanged.
 //
@@ -119,11 +134,14 @@ func (d *DirectionScope) Refresh() {
 		dirhook.Changed()
 	}
 
-	// Refresh runs outside a layout walk, so push the direction the content
-	// takes here, or its re-layout would read the global one (#696).
-	dir := d.contentDirection()
-	uidir.Push(dir)
-	defer uidir.Pop(dir)
+	// Refresh runs outside a layout walk, so push the directions the content
+	// takes here, or its re-layout would read the global ones (#696, #1733).
+	in := uidir.Scope{Dir: d.contentDirection(), Text: d.ScopedTextDirection()}
+	if in.Text == bellui.DirectionAuto {
+		in.Text = driver.TextDirectionOf(d)
+	}
+	uidir.PushScope(in)
+	defer uidir.PopScope(in)
 
 	d.Content.Refresh()
 	d.BaseWidget.Refresh()
@@ -178,15 +196,17 @@ func (r *directionScopeRenderer) Destroy() {
 }
 
 func (r *directionScopeRenderer) Layout(s geo.Size) {
-	uidir.Push(r.scope.ScopedDirection())
-	defer uidir.Pop(r.scope.ScopedDirection())
+	sc := uidir.ScopeOf(r.scope.Direction)
+	uidir.PushScope(sc)
+	defer uidir.PopScope(sc)
 
 	r.scope.holder.Resize(s)
 }
 
 func (r *directionScopeRenderer) MinSize() geo.Size {
-	uidir.Push(r.scope.ScopedDirection())
-	defer uidir.Pop(r.scope.ScopedDirection())
+	sc := uidir.ScopeOf(r.scope.Direction)
+	uidir.PushScope(sc)
+	defer uidir.PopScope(sc)
 
 	return r.scope.Content.MinSize()
 }

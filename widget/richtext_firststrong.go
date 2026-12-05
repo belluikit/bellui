@@ -17,7 +17,7 @@ import (
 // TextDirectionFirstStrong resolved to its paragraph's direction.
 func (b *rowBoundary) textStyle(ts *TextSegment) bellui.TextStyle {
 	style := ts.Style.TextStyle
-	if style.Direction == bellui.TextDirectionFirstStrong {
+	if textdir.Effective(style.Direction) == bellui.TextDirectionFirstStrong {
 		style.Direction = b.dir
 	}
 	return style
@@ -29,7 +29,7 @@ func (b *rowBoundary) textStyle(ts *TextSegment) bellui.TextStyle {
 func (b *rowBoundary) resolveAlign(align bellui.TextAlign) bellui.TextAlign {
 	for _, seg := range b.segments {
 		if ts, ok := seg.(*TextSegment); ok {
-			if ts.Style.TextStyle.Direction == bellui.TextDirectionFirstStrong {
+			if textdir.Effective(ts.Style.TextStyle.Direction) == bellui.TextDirectionFirstStrong {
 				return textdir.Align(align, textdir.RTL(b.dir, ""))
 			}
 			break
@@ -91,7 +91,7 @@ func resolveParagraphDirs(bounds []rowBoundary, lo, hi int) {
 				if !ok {
 					continue
 				}
-				opted = opted || ts.Style.TextStyle.Direction == bellui.TextDirectionFirstStrong
+				opted = opted || textdir.Effective(ts.Style.TextStyle.Direction) == bellui.TextDirectionFirstStrong
 				rs := runesOf(ts)
 				a, b := bounds[r].segmentRange(i, len(rs))
 				scan.ScanRunes(rs[a:b])

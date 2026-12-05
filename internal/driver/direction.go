@@ -39,16 +39,36 @@ func init() {
 // scopes on every window, rebuilt at most once per frame and after a change
 // that can move an object between scopes (dirhook.Changed); see dirIndex.
 func DirectionOf(obj core.CanvasObject) (bellui.Direction, bool) {
-	if d, ok := uidir.Current(); ok {
-		return d, true
+	d, ok, _ := directionsOf(obj)
+	return d, ok
+}
+
+// directionsOf is [DirectionOf] and [TextDirectionOf] from one lookup.
+func directionsOf(obj core.CanvasObject) (d bellui.Direction, ok bool, text bellui.Direction) {
+	ambient, in := uidir.Ambient()
+	if in && ambient.Dir != bellui.DirectionAuto {
+		return ambient.Dir, true, ambient.Text
 	}
+	// Nothing, or only a text direction, is ambient: the rest is looked up.
+	text = ambient.Text
+	if obj != nil && uidir.ScopesInUse() {
+		s, found := index.lookup(obj)
+		if !in {
+			text = s.Text
+		}
+		if found && s.Dir != bellui.DirectionAuto {
+			return s.Dir, true, text
+		}
+	}
+	d, ok = layoutDirectionOf(obj)
+	return d, ok, text
+}
+
+// layoutDirectionOf is DirectionOf for an object in no scope with a layout
+// direction: its canvas' own direction, if it has one.
+func layoutDirectionOf(obj core.CanvasObject) (bellui.Direction, bool) {
 	if obj == nil {
 		return bellui.DirectionAuto, false
-	}
-	if uidir.ScopesInUse() {
-		if d, found := index.lookup(obj); found {
-			return d, true
-		}
 	}
 	if c := cache.GetCanvasForObject(obj); c != nil {
 		// The layout walk registered obj on c: it is on that canvas, though
@@ -128,16 +148,30 @@ func EnterDirectionOf(obj core.CanvasObject) bool {
 	}
 	// A scope, or an overlay that inherited its opener's direction, lays its
 	// content out in its own direction, not the one it sits in, whatever
-	// direction is ambient where it is refreshed.
-	d, ok := ScopeDirection(obj)
+	// direction is ambient where it is refreshed. What it leaves automatic is
+	// the direction where it sits.
+	s, ok := scopeOf(obj)
 	if !ok {
-		if _, ok := uidir.Current(); ok {
+		if _, ok := uidir.Ambient(); ok {
 			return false
 		}
-		d = ResolvedDirectionOf(obj)
 	}
-	uidir.Push(d)
+	d, dok, text := directionsOf(obj)
+	if !dok {
+		d = GlobalDirection()
+	}
+	uidir.PushScope(s.Within(uidir.Scope{Dir: d, Text: text}))
 	return true
+}
+
+// TextDirectionOf reports the text direction that applies to obj where it
+// sits: [bellui.TextDirectionFirstStrong] inside a direction scope that makes
+// the text inside take its direction from its letters, or an overlay opened
+// from inside one; else DirectionAuto (#1733). A scope's own applies to its
+// content, so for a scope this is the one it sits in.
+func TextDirectionOf(obj core.CanvasObject) bellui.Direction {
+	_, _, text := directionsOf(obj)
+	return text
 }
 
 // RootDirection is the direction a walk of a canvas whose own direction is
@@ -170,12 +204,12 @@ func InheritDirection[T any, P interface {
 		uidir.ForgetInherited(overlay)
 		return
 	}
-	d, ok := DirectionOf(opener)
-	if !ok {
-		uidir.ForgetInherited(overlay)
-		return
+	var s uidir.Scope
+	if d, ok := DirectionOf(opener); ok {
+		s.Dir = d
 	}
-	uidir.SetInherited(overlay, d)
+	s.Text = TextDirectionOf(opener)
+	uidir.SetInherited(overlay, s) // a zero s forgets overlay
 }
 
 // canvasDirection is c's own direction (Canvas.SetDirection); ok is false
@@ -219,9 +253,20 @@ func onCanvas(c core.Canvas, obj core.CanvasObject) bool {
 // scope's own, or the one an overlay inherited from its opener. ok is false
 // for any other object, and for an automatic scope.
 func ScopeDirection(obj core.CanvasObject) (bellui.Direction, bool) {
+	s, _ := scopeOf(obj)
+	return s.Dir, s.Dir != bellui.DirectionAuto
+}
+
+// scopeOf is what obj applies to its subtree, both directions: a direction
+// scope's own, or the ones an overlay inherited from its opener. ok is false
+// for any other object, and for a scope that applies nothing.
+func scopeOf(obj core.CanvasObject) (uidir.Scope, bool) {
 	if ds, ok := obj.(directionScoped); ok {
-		d := ds.ScopedDirection()
-		return d, d != bellui.DirectionAuto
+		s := uidir.Scope{Dir: ds.ScopedDirection()}
+		if ts, ok := obj.(textScoped); ok {
+			s.Text = ts.ScopedTextDirection()
+		}
+		return s, !s.IsZero()
 	}
 	return uidir.Inherited(obj)
 }
@@ -254,19 +299,20 @@ type dirIndex struct {
 	mu      sync.Mutex
 	epoch   uint64
 	valid   bool
-	dirs    map[core.CanvasObject]bellui.Direction
+	dirs    map[core.CanvasObject]uidir.Scope
 	builder atomic.Uint64 // goroutine walking for the index, 0 when none
 }
 
-// lookup returns the direction of obj's innermost scope; found is false when
-// obj is in no scope on any window.
-func (x *dirIndex) lookup(obj core.CanvasObject) (bellui.Direction, bool) {
+// lookup returns the directions of the scopes enclosing obj, the innermost
+// one's where they differ; found is false when obj is in no scope on any
+// window.
+func (x *dirIndex) lookup(obj core.CanvasObject) (uidir.Scope, bool) {
 	indexLookups.Add(1)
 	if x.walking() {
 		// A renderer asked for a direction while the index was being walked
 		// on this goroutine: the walk does not create renderers, so this is
 		// rare, and the answer falls back rather than deadlock.
-		return bellui.DirectionAuto, false
+		return uidir.Scope{}, false
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
@@ -330,9 +376,9 @@ func (x *dirIndex) moved(parent, obj core.CanvasObject, added bool) {
 		x.forget(obj)
 		return
 	}
-	d, ok := ScopeDirection(parent)
-	if !ok {
-		d, ok = x.dirs[parent]
+	d, ok := x.dirs[parent]
+	if s, own := scopeOf(parent); own {
+		d, ok = s.Within(d), true
 	}
 	if ok {
 		x.walk(obj, d, true)
@@ -348,25 +394,26 @@ func (x *dirIndex) moved(parent, obj core.CanvasObject, added bool) {
 func (x *dirIndex) build() {
 	indexBuilds.Add(1)
 	if x.dirs == nil {
-		x.dirs = map[core.CanvasObject]bellui.Direction{}
+		x.dirs = map[core.CanvasObject]uidir.Scope{}
 	} else {
 		clear(x.dirs)
 	}
 	for _, scope := range uidir.Scopes() {
-		x.walk(scope, bellui.DirectionAuto, false)
+		x.walk(scope, uidir.Scope{}, false)
 	}
 }
 
-// walk records o, when in a scope (in) whose direction is d, and its subtree.
+// walk records o, when in a scope (in) whose directions are d, and its
+// subtree. A scope inside sets the directions it does not leave automatic.
 // It reads the tree the renderers already hold and creates none, and it does
 // not mark them as in use (cache.PeekRenderer): a scope that left its window
 // must not stay alive through the renderers its rebuilds touch.
-func (x *dirIndex) walk(o core.CanvasObject, d bellui.Direction, in bool) {
+func (x *dirIndex) walk(o core.CanvasObject, d uidir.Scope, in bool) {
 	if in {
 		x.dirs[o] = d
 	}
-	if sd, ok := ScopeDirection(o); ok {
-		d, in = sd, true
+	if sd, ok := scopeOf(o); ok {
+		d, in = sd.Within(d), true
 	}
 	if !in {
 		return // an automatic scope outside every other: nothing to record
@@ -382,7 +429,7 @@ func (x *dirIndex) walk(o core.CanvasObject, d bellui.Direction, in bool) {
 // encloses: that keeps its scope's direction wherever o goes.
 func (x *dirIndex) forget(o core.CanvasObject) {
 	delete(x.dirs, o)
-	if _, ok := ScopeDirection(o); ok {
+	if _, ok := scopeOf(o); ok {
 		return
 	}
 	for _, c := range indexChildren(o) {

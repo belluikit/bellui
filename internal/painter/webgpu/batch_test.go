@@ -9,6 +9,9 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/uidir"
+
 	"github.com/belluikit/webgpu/wgpu"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -268,4 +271,33 @@ func TestFullAtlasFallsBackAndResets(t *testing.T) {
 	b.frame(t, true, func() {})
 	assert.False(t, b.batch.atlas.full, "a new frame starts a full atlas over")
 	assert.Empty(t, b.batch.atlas.entries)
+}
+
+// TestBatchedTextLayoutKeysTheDrawnDirection checks that a shaped text is
+// cached by the direction scopes in effect: the same text and style shaped
+// inside a direction scope, or a scope that makes text take its direction
+// from its letters, must not reuse the layout shaped outside one (#1733).
+func TestBatchedTextLayoutKeysTheDrawnDirection(t *testing.T) {
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
+	b := newBatchPainter(t)
+	text := canvas.NewText("مرحبا!", color.White)
+	text.TextSize = 16
+	text.Resize(text.MinSize())
+
+	plain := b.layoutText(text)
+	uidir.Push(bellui.DirectionRTL)
+	inRTL := b.layoutText(text)
+	uidir.Pop(bellui.DirectionRTL)
+	fs := uidir.ScopeOf(bellui.TextDirectionFirstStrong)
+	uidir.PushScope(fs)
+	inFS := b.layoutText(text)
+	uidir.PopScope(fs)
+
+	require.NotNil(t, plain)
+	assert.NotSame(t, plain, inRTL, "a layout scope reused the text shaped outside it")
+	assert.NotEqual(t, plain.glyphs, inRTL.glyphs, "the right-to-left text shaped the same")
+	assert.NotSame(t, plain, inFS, "a first-strong scope reused the text shaped outside it")
+	assert.Equal(t, inRTL.glyphs, inFS.glyphs, "the first-strong text shaped other than right-to-left")
+	assert.Same(t, plain, b.layoutText(text), "outside every scope the layout is reused")
 }

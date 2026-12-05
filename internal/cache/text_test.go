@@ -3,6 +3,8 @@ package cache
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/internal/uidir"
+
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/geo"
 	"github.com/stretchr/testify/assert"
@@ -81,4 +83,32 @@ func TestTextCacheKeyDecorations(t *testing.T) {
 
 	bound, _ := GetFontMetrics("hi", 10, strike, nil)
 	assert.Equal(t, geo.NewSize(12, 12), bound, "Strikethrough must not collide with the default style")
+}
+
+// A text texture is keyed by the direction scopes in effect where it is
+// drawn: inside a direction scope, or a scope that makes text take its
+// direction from its letters, the same text and style draw differently, and
+// must not reuse a texture drawn outside one (#1733).
+func TestNewFontCacheEntry_KeysTheDrawnDirection(t *testing.T) {
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
+	key := func(text string, dir bellui.TextDirection) FontCacheEntry {
+		return NewFontCacheEntry(text, 14, bellui.TextStyle{Direction: dir}, "", nil, nil)
+	}
+	const arabic, latin = "مرحبا!", "Hello!"
+	plain := key(arabic, bellui.TextDirectionAuto)
+
+	uidir.Push(bellui.DirectionRTL)
+	inRTL := key(arabic, bellui.TextDirectionAuto)
+	uidir.Pop(bellui.DirectionRTL)
+	assert.NotEqual(t, plain, inRTL, "a layout scope reused the texture drawn outside it")
+
+	fs := uidir.ScopeOf(bellui.TextDirectionFirstStrong)
+	uidir.PushScope(fs)
+	inFS, latinFS := key(arabic, bellui.TextDirectionAuto), key(latin, bellui.TextDirectionAuto)
+	uidir.PopScope(fs)
+	assert.NotEqual(t, plain, inFS, "a first-strong scope reused the texture drawn outside it")
+	assert.NotEqual(t, inRTL, inFS)
+	assert.NotEqual(t, key(latin, bellui.TextDirectionAuto), latinFS)
+	assert.Equal(t, plain, key(arabic, bellui.TextDirectionAuto), "outside every scope the key is as it was")
 }

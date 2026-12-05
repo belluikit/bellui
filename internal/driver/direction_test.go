@@ -21,7 +21,7 @@ func TestPushPopDirectionScope_InheritanceChangedInsideTheWalk(t *testing.T) {
 	defer uidir.Pop(root)
 
 	dropped := canvas.NewRectangle(nil)
-	uidir.SetInherited(dropped, bellui.DirectionRTL)
+	uidir.SetInherited(dropped, uidir.ScopeOf(bellui.DirectionRTL))
 	driver.PushDirectionScope(dropped)
 	uidir.ForgetInherited(dropped)
 	driver.PopDirectionScope(dropped)
@@ -31,7 +31,7 @@ func TestPushPopDirectionScope_InheritanceChangedInsideTheWalk(t *testing.T) {
 
 	set := canvas.NewRectangle(nil)
 	driver.PushDirectionScope(set) // pushes nothing: no inherited direction yet
-	uidir.SetInherited(set, bellui.DirectionRTL)
+	uidir.SetInherited(set, uidir.ScopeOf(bellui.DirectionRTL))
 	driver.PopDirectionScope(set)
 	uidir.ForgetInherited(set)
 	d, ok = uidir.Current()
@@ -43,7 +43,7 @@ func TestPushPopDirectionScope_InheritanceChangedInsideTheWalk(t *testing.T) {
 // direction when refreshed under another ambient one (#749).
 func TestInDirectionOf_InheritedOverlayPushesItsOwn(t *testing.T) {
 	popup := canvas.NewRectangle(nil)
-	uidir.SetInherited(popup, bellui.DirectionRTL)
+	uidir.SetInherited(popup, uidir.ScopeOf(bellui.DirectionRTL))
 	defer uidir.ForgetInherited(popup)
 	uidir.Push(bellui.DirectionLTR)
 	defer uidir.Pop(bellui.DirectionLTR)
