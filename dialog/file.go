@@ -19,6 +19,7 @@ import (
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/build"
+	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/storage"
 	"github.com/belluikit/bellui/storage/repository"
@@ -97,6 +98,10 @@ type fileDialog struct {
 	// too. It survives navigation, like the set itself.
 	selectionMode bool
 
+	// ui is the dialog's contents, in the pop-up or a window of its own:
+	// what SetDirection applies to (#1746)
+	ui *bellui.Container
+
 	// set while the dialog body is shown in its own native window (pre-rebrand tracker #597)
 	hostWin   bellui.Window
 	scrim     *modalScrim
@@ -137,6 +142,8 @@ type FileDialog struct {
 	windowHosted bool
 	// multiSelect allows choosing more than one file (open mode only, pre-rebrand tracker #627)
 	multiSelect bool
+	// direction is SetDirection's, applied to the drawn dialog (#1746)
+	direction bellui.Direction
 }
 
 // Declare conformity to Dialog interface
@@ -206,7 +213,7 @@ func nativeFileDialogsFor(d *FileDialog) bool {
 	return native
 }
 
-func (f *fileDialog) makeUI() core.CanvasObject {
+func (f *fileDialog) makeUI() *bellui.Container {
 	th := bellui.CurrentApp().Settings().Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
@@ -1038,6 +1045,10 @@ func (f *FileDialog) effectiveStartingDir() bellui.ListableURI {
 func showFile(file *FileDialog) *fileDialog {
 	d := &fileDialog{file: file, initialFileName: file.initialFileName, showHidden: file.showHidden, view: GridView}
 	ui := d.makeUI()
+	d.ui = ui
+	if file.direction != bellui.DirectionAuto {
+		intdriver.ApplyDirection(ui, file.direction)
+	}
 	pad := theme.Padding()
 	itemMin := d.newFileItem(storage.NewFileURI("filename.txt"), false, false).MinSize()
 	size := ui.MinSize().Add(itemMin.AddWidthHeight(itemMin.Width+pad*4, pad*2))
@@ -1150,6 +1161,31 @@ func (f *FileDialog) SetConfirmText(label string) {
 	}
 	f.dialog.open.SetText(label)
 	f.dialog.refresh()
+}
+
+// SetDirection sets the direction the contents of the file dialog Bellui
+// draws take, as a container.DirectionScope given dir would apply:
+// DirectionLTR or DirectionRTL lays them out in that direction, and
+// bellui.TextDirectionFirstStrong makes their text, such as each file's
+// name, take its direction from its letters. The default, DirectionAuto,
+// leaves them in their window's direction.
+//
+// It does not reach the platform's own picker. While [UseNativeFileDialogs]
+// is on, which is the default, Show opens that picker where the platform has
+// one, and it takes its direction from the system; this applies when Show
+// falls back to the dialog Bellui draws, as it does where there is no picker
+// or the window has no platform handle.
+//
+// Since: 1.11
+func (f *FileDialog) SetDirection(dir bellui.Direction) {
+	if f.direction == dir {
+		return
+	}
+	f.direction = dir
+	if f.dialog != nil && f.dialog.ui != nil {
+		intdriver.ApplyDirection(f.dialog.ui, dir)
+		f.dialog.refresh() // text already laid out re-aligns when refreshed
+	}
 }
 
 // SetDismissText allows custom text to be set in the dismiss button

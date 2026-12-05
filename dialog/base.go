@@ -182,9 +182,10 @@ func (d *dialog) applySizeRule() {
 // own, outside any scope around the widget that opened it, so a scope does
 // not reach it, and its title is not the app's to wrap. The default,
 // DirectionAuto, leaves it in its window's direction. The frame of a windowed
-// dialog follows its window. Every dialog of this package but [FileDialog]
-// has the method; one returned as a [Dialog], such as [NewInformation]'s,
-// has it through a type assertion.
+// dialog follows its window. Every dialog of this package has the method
+// (for [FileDialog], [FileDialog.SetDirection] says what it reaches); one
+// returned as a [Dialog], such as [NewInformation]'s, has it through a type
+// assertion.
 //
 // Since: 1.11
 func (d *dialog) SetDirection(dir bellui.Direction) {

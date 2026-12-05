@@ -585,10 +585,28 @@ func ShowAutoTimePicker(hour, minute int, changed func(hour, minute int), c core
 	ShowTimePicker(hour, minute, lang.Prefers24HourClock(), changed, c)
 }
 
+// ShowAutoTimePickerWithDirection is [ShowAutoTimePicker] with the direction
+// the picker takes, as [ShowTimePickerWithDirection] describes.
+//
+// Since: 1.11
+func ShowAutoTimePickerWithDirection(hour, minute int, changed func(hour, minute int), dir bellui.Direction, c core.Canvas) {
+	ShowTimePickerWithDirection(hour, minute, lang.Prefers24HourClock(), changed, dir, c)
+}
+
 // ShowTimePicker shows the time picker as a modal dialog.
 //
 // Since: 1.0
 func ShowTimePicker(hour, minute int, use24h bool, changed func(hour, minute int), c core.Canvas) {
+	ShowTimePickerWithDirection(hour, minute, use24h, changed, bellui.DirectionAuto, c)
+}
+
+// ShowTimePickerWithDirection is [ShowTimePicker] with the direction the
+// picker takes, as [NavigationDrawer.Direction] describes it: the picker is
+// shown on a canvas, outside any direction scope around the widget that opens
+// it, so a scope does not reach it.
+//
+// Since: 1.11
+func ShowTimePickerWithDirection(hour, minute int, use24h bool, changed func(hour, minute int), dir bellui.Direction, c core.Canvas) {
 	picker := NewTimePicker(hour, minute, use24h, nil)
 
 	var popUp *PopUp
@@ -616,13 +634,7 @@ func ShowTimePicker(hour, minute int, use24h bool, changed func(hour, minute int
 		Objects: []core.CanvasObject{picker, buttons},
 	}
 
-	th := theme.Current()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bgColor := th.Color(theme.ColorNameSurfaceContainerHigh, v)
-
-	popUp = NewModalPopUp(content, c)
-	popUp.bgColor = bgColor
-	popUp.Show()
+	popUp = showPickerPopUp(content, dir, c)
 }
 
 // --- internal header buttons ---

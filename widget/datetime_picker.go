@@ -9,7 +9,6 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
 )
 
 // DateTimePicker combines DatePicker and TimePicker in a tabbed interface.
@@ -157,10 +156,28 @@ func ShowAutoDateTimePicker(selected time.Time, changed func(time.Time), c core.
 	ShowDateTimePicker(selected, lang.Prefers24HourClock(), changed, c)
 }
 
+// ShowAutoDateTimePickerWithDirection is [ShowAutoDateTimePicker] with the
+// direction the picker takes, as [ShowDateTimePickerWithDirection] describes.
+//
+// Since: 1.11
+func ShowAutoDateTimePickerWithDirection(selected time.Time, changed func(time.Time), dir bellui.Direction, c core.Canvas) {
+	ShowDateTimePickerWithDirection(selected, lang.Prefers24HourClock(), changed, dir, c)
+}
+
 // ShowDateTimePicker shows the combined picker as a modal dialog.
 //
 // Since: 1.0
 func ShowDateTimePicker(selected time.Time, use24h bool, changed func(time.Time), c core.Canvas) {
+	ShowDateTimePickerWithDirection(selected, use24h, changed, bellui.DirectionAuto, c)
+}
+
+// ShowDateTimePickerWithDirection is [ShowDateTimePicker] with the direction
+// the picker takes, as [NavigationDrawer.Direction] describes it: the picker
+// is shown on a canvas, outside any direction scope around the widget that
+// opens it, so a scope does not reach it.
+//
+// Since: 1.11
+func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed func(time.Time), dir bellui.Direction, c core.Canvas) {
 	picker := NewDateTimePicker(selected, use24h, nil)
 
 	var popUp *PopUp
@@ -188,13 +205,7 @@ func ShowDateTimePicker(selected time.Time, use24h bool, changed func(time.Time)
 		Objects: []core.CanvasObject{picker, buttons},
 	}
 
-	th := theme.Current()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bgColor := th.Color(theme.ColorNameSurfaceContainerHigh, v)
-
-	popUp = NewModalPopUp(content, c)
-	popUp.bgColor = bgColor
-	popUp.Show()
+	popUp = showPickerPopUp(content, dir, c)
 }
 
 // --- renderer ---
