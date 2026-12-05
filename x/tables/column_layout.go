@@ -1,5 +1,10 @@
 package tables
 
+import (
+	"cmp"
+	"slices"
+)
+
 // columnLayout computes the visible column layout from resolved columns,
 // separating them into pinned-left, main, and pinned-right groups.
 type columnLayout struct {
@@ -117,6 +122,28 @@ func (g *DataGrid) MoveColumn(fromIndex, toIndex int) {
 
 	g.updateViewportGeometry()
 	g.Refresh()
+}
+
+// restoreColumnOrder puts the columns in the order a saved GridState gives
+// them (ColumnState.Index, #1732). A column the state doesn't name keeps the
+// position it has now, and ties keep the present order, so a column added
+// since the save stays where its def puts it.
+func (g *DataGrid) restoreColumnOrder(saved []ColumnState) {
+	index := make(map[string]int, len(saved))
+	for _, cs := range saved {
+		index[cs.ColID] = cs.Index
+	}
+	key := make(map[*resolvedColumn]int, len(g.resolvedCols))
+	for i, col := range g.resolvedCols {
+		key[col] = i
+		if j, ok := index[col.def.ID()]; ok {
+			key[col] = j
+		}
+	}
+	slices.SortStableFunc(g.resolvedCols, func(a, b *resolvedColumn) int {
+		return cmp.Compare(key[a], key[b])
+	})
+	g.updateViewportGeometry()
 }
 
 // SetColumnVisible shows or hides a column by its ID.

@@ -24,7 +24,10 @@ type GridOptions struct {
 	// PageSize is the number of rows per page when pagination is enabled.
 	PageSize int
 
-	// HideSeparators hides the grid lines between cells.
+	// HideSeparators hides the grid's separator lines: those between the
+	// header's columns and the one under the header. The body draws no lines
+	// between its cells either way. A change takes effect at the grid's next
+	// Refresh.
 	HideSeparators bool
 	// RowAlternation enables alternating row background colors.
 	RowAlternation bool

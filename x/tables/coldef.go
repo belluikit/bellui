@@ -159,8 +159,9 @@ type ColumnDef struct {
 	// needs no Field; give it a narrow Width.
 	RowDragHandle bool
 
-	// HeaderComponent returns a custom widget for this column's header.
-	// If nil, a default text header is used.
+	// HeaderComponent is not implemented yet: the grid ignores it and draws
+	// the column's header as text (HeaderName), whatever it returns (#1732).
+	// It is meant to return a custom widget for this column's header.
 	HeaderComponent func() core.CanvasObject
 
 	// Children defines sub-columns for a column group.

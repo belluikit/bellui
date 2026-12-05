@@ -60,6 +60,13 @@ type HeaderTextAligner interface {
 	ColumnHeaderAlign(col int) bellui.TextAlign
 }
 
+// SeparatorHider is an optional capability of a HeaderAccess: a grid that
+// draws no lines between its header's columns (GridOptions.HideSeparators,
+// #1732). A grid without it draws them.
+type SeparatorHider interface {
+	SeparatorsHidden() bool
+}
+
 // SelectAllAccess is an optional capability of a HeaderAccess: a grid that
 // offers to select all its rows from the checkbox-selection column's header
 // cell. The header then holds a select-all box there (#1498). A grid without
@@ -315,6 +322,8 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 
 	sortIndicatorW := float32(14)
 	filterDotR := float32(3)
+	hider, ok := grid.(SeparatorHider)
+	hideDividers := ok && hider.SeparatorsHidden()
 
 	// placeCol positions column i's decorations at X x (widget-space for pinned
 	// bands, clip-local for the main band), sizing to width w, and appends them to
@@ -378,6 +387,11 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 		div.StrokeColor = tc.Separator
 		div.Position1 = geo.NewPos(x+w, 0)
 		div.Position2 = geo.NewPos(x+w, headerH)
+		if hideDividers {
+			div.Hide()
+		} else {
+			div.Show()
+		}
 		dst = append(dst, div)
 
 		// Accessible header node (semantics only, invisible) covering the

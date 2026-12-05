@@ -485,7 +485,8 @@ func (a *GridAPI) GetPivotColumns() []string {
 // GetGridState returns the current grid state for persistence.
 func (a *GridAPI) GetGridState() *GridState {
 	state := &GridState{
-		SortModel: make([]SortItem, len(a.grid.sortModel)),
+		SortModel:  make([]SortItem, len(a.grid.sortModel)),
+		PageNumber: a.grid.CurrentPage(),
 	}
 	copy(state.SortModel, a.grid.sortModel)
 	for i, col := range a.grid.resolvedCols {
@@ -500,13 +501,17 @@ func (a *GridAPI) GetGridState() *GridState {
 	return state
 }
 
-// SetGridState restores the grid state from a previous save. A saved width
+// SetGridState restores the grid state from a previous save: the columns'
+// widths, order, pinning and visibility, the sort, and the page. A saved width
 // other than the one the column's def asks for counts as the user's, and later
-// ColumnDefs don't change it.
+// ColumnDefs don't change it. Columns the state doesn't name keep their place
+// among the others (#1732). A page past the last shows the last; without
+// pagination the page is ignored.
 func (a *GridAPI) SetGridState(state *GridState) {
 	if state == nil {
 		return
 	}
+	a.grid.restoreColumnOrder(state.Columns)
 	for _, cs := range state.Columns {
 		for _, col := range a.grid.resolvedCols {
 			if col.def.ID() == cs.ColID {
@@ -523,6 +528,9 @@ func (a *GridAPI) SetGridState(state *GridState) {
 		copy(a.grid.sortModel, state.SortModel)
 	} else {
 		a.grid.sortModel = nil
+	}
+	if a.grid.paginateTransform != nil {
+		a.grid.paginateTransform.SetPage(state.PageNumber)
 	}
 	a.grid.rebuildPipeline()
 }

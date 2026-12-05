@@ -111,9 +111,15 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	g.headerWidget.Move(geo.NewPos(0, 0))
 	g.headerWidget.Resize(geo.NewSize(size.Width, headerH))
 
-	// Header separator
+	// Header separator, hidden with the header's column dividers
+	// (GridOptions.HideSeparators, #1732).
 	r.headerSep.Move(geo.NewPos(0, headerH-1))
 	r.headerSep.Resize(geo.NewSize(size.Width, 1))
+	if g.Options.HideSeparators {
+		r.headerSep.Hide()
+	} else {
+		r.headerSep.Show()
+	}
 
 	yOffset := headerH
 
