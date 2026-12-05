@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/barlayout"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/internal/polyfill"
 	"github.com/belluikit/bellui/x/charts/internal/pool"
 )
 
@@ -234,7 +235,7 @@ func (r *lineRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			}
 			shape := slices.Clone(edge(points[r.from:r.to]))
 			slices.Reverse(bottom)
-			if path := filledPolygon(append(shape, bottom...), fill, ctx.Viewport); path != nil {
+			if path := polyfill.Fill(append(shape, bottom...), fill, ctx.Viewport); path != nil {
 				objects = append(objects, path)
 			}
 		}

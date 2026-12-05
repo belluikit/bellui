@@ -8,6 +8,7 @@ import (
 
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/internal/geojson"
+	"github.com/belluikit/bellui/x/charts/internal/polyfill"
 )
 
 // RegisterHitAreas registers one hit point per region that has data and is in
@@ -120,7 +121,7 @@ func (c regionCentre) inView(gc *coord.GeoCoord, plot coord.Rect) (geo.Position,
 	for i, p := range c.ring {
 		pts[i] = gc.DataToPixel(p[0], p[1])
 	}
-	part := clipPolygon(pts, plot)
+	part := polyfill.Clip(pts, plot)
 	ring := make([][2]float64, len(part))
 	for i, p := range part {
 		ring[i] = [2]float64{float64(p.X), float64(p.Y)}

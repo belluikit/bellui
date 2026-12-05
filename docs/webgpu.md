@@ -93,7 +93,9 @@ calls, so a plain `go build` keeps about 3 MB of unused wgpu-native code.
 go build -ldflags=-extldflags=-Wl,-dead_strip ./...
 ```
 
-To build the pure-Go-link GL fallback instead (no wgpu-native), add `-tags gl`:
+A target that needs the deprecated GL backend (see
+[The GL backend is deprecated](#the-gl-backend-is-deprecated)) builds it,
+with no wgpu-native, by adding `-tags gl`:
 
 ```sh
 go build -tags gl ./...
@@ -103,11 +105,12 @@ go build -tags gl ./...
 
 The browser provides WebGPU directly, so there is **no native library and no cgo**.
 Build with `GOOS=js GOARCH=wasm`. The default produces the browser-WebGPU backend;
-`-tags gl` produces the WebGL (`gl-js`) backend.
+`-tags gl` produces the deprecated WebGL (`gl-js`) backend, for a browser without
+WebGPU.
 
 ```sh
 GOOS=js GOARCH=wasm go build -tags osusergo ./...   # WebGPU (default)
-GOOS=js GOARCH=wasm go build -tags gl ./...          # WebGL fallback
+GOOS=js GOARCH=wasm go build -tags gl ./...          # WebGL (deprecated)
 ```
 
 Notes:
@@ -128,7 +131,8 @@ Bellui CLI:
 bellui package -os android/arm64 --appID com.example.app --icon Icon.png
 ```
 
-(The default is now WebGPU; pass `--tags gl` to package the GLES build.)
+(This packages the default WebGPU build. `--tags gl` packages the deprecated
+GLES one, for a device with no usable Vulkan.)
 
 Gotchas:
 
@@ -153,8 +157,8 @@ simulator needs a simulator slice of `wgpu-native`, selected with the
 bellui package -os iossimulator --tags iossimulator
 ```
 
-For a device build, omit `iossimulator`. (Add `gl` to either to build the legacy
-GLES app.)
+For a device build, omit `iossimulator`. (Adding `gl` to either builds the
+deprecated GLES app.)
 
 ## Testing
 

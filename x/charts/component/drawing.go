@@ -3,7 +3,6 @@ package component
 import (
 	"fmt"
 	"image/color"
-	"math"
 
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
@@ -12,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/x/charts/coord"
 	"github.com/belluikit/bellui/x/charts/interact"
 	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/internal/polyfill"
 	"github.com/belluikit/bellui/x/charts/style"
 )
 
@@ -211,7 +211,7 @@ func renderRectangle(d *interact.RectangleDrawing, c color.Color, w float32, cs 
 	return []core.CanvasObject{fill, border}
 }
 
-func renderChannel(d *interact.ChannelDrawing, c color.Color, w float32, cs coord.System, _ coord.Rect) []core.CanvasObject {
+func renderChannel(d *interact.ChannelDrawing, c color.Color, w float32, cs coord.System, pr coord.Rect) []core.CanvasObject {
 	p1 := cs.DataToPixel(d.Line1Start.X, d.Line1Start.Y)
 	p2 := cs.DataToPixel(d.Line1End.X, d.Line1End.Y)
 	p3 := cs.DataToPixel(d.Line1Start.X, d.Line1Start.Y+d.OffsetY)
@@ -220,45 +220,15 @@ func renderChannel(d *interact.ChannelDrawing, c color.Color, w float32, cs coor
 	line1 := &canvas.Line{Position1: p1, Position2: p2, StrokeColor: c, StrokeWidth: w}
 	line2 := &canvas.Line{Position1: p3, Position2: p4, StrokeColor: c, StrokeWidth: w}
 
-	// Fill the parallelogram between the two lines using vertical strips.
-	// Fyne has no polygon primitive, so we approximate with thin rectangles
-	// that follow the slope of the channel.
+	// The parallelogram between the two lines, cut to the plot here:
+	// clipToPlot passes a path through as it is.
 	cr, cg, cb, _ := c.RGBA()
 	fillColor := color.NRGBA{R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8), A: 20}
-
 	var objects []core.CanvasObject
-
-	startX := min32(p1.X, p2.X)
-	endX := max32(p1.X, p2.X)
-	spanX := endX - startX
-	if spanX < 1 {
-		spanX = 1
+	if fill := polyfill.Fill([]geo.Position{p1, p2, p4, p3}, fillColor, pr); fill != nil {
+		objects = append(objects, fill)
 	}
-
-	// Use strips of ~2px width for smooth fill.
-	stripW := float32(2)
-	for x := startX; x < endX; x += stripW {
-		t := (x - p1.X) / (p2.X - p1.X)
-		if p2.X == p1.X {
-			t = 0
-		}
-		// Y positions on line1 and line2 at this X.
-		y1 := p1.Y + t*(p2.Y-p1.Y)
-		y2 := p3.Y + t*(p4.Y-p3.Y)
-		topY := min32(y1, y2)
-		botY := max32(y1, y2)
-		sw := stripW
-		if x+sw > endX {
-			sw = endX - x
-		}
-		strip := canvas.NewRectangle(fillColor)
-		strip.Move(geo.NewPos(x, topY))
-		strip.Resize(geo.NewSize(sw, botY-topY))
-		objects = append(objects, strip)
-	}
-
-	objects = append(objects, line1, line2)
-	return objects
+	return append(objects, line1, line2)
 }
 
 func renderFibRetracement(d *interact.FibRetracementDrawing, c color.Color, w float32, cs coord.System, pr coord.Rect) []core.CanvasObject {
@@ -571,20 +541,3 @@ func clipToPlot(objects []core.CanvasObject, pr coord.Rect) []core.CanvasObject 
 	}
 	return kept
 }
-
-func min32(a, b float32) float32 {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func max32(a, b float32) float32 {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-// suppress unused import warning for math
-var _ = math.MaxFloat32

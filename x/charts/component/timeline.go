@@ -1,4 +1,3 @@
-// Package component provides the timeline playback controller.
 package component
 
 import (

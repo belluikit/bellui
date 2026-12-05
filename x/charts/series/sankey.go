@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/polyfill"
 )
 
 // SankeyNode represents a node in a sankey diagram.
@@ -70,7 +71,7 @@ func (r *sankeyRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	for i, b := range bands {
 		r, g, bl, _ := nodeColor(links[i].Source).RGBA()
 		fill := color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(bl >> 8), A: 60}
-		if path := filledPolygon(b.outline(), fill, ctx.Viewport); path != nil {
+		if path := polyfill.Fill(b.outline(), fill, ctx.Viewport); path != nil {
 			objects = append(objects, path)
 		}
 	}

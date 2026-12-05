@@ -161,3 +161,84 @@ func TestRenderDrawings_TextLabelChipFollowsTheTheme(t *testing.T) {
 		}
 	}
 }
+
+// A channel's fill is one path, the parallelogram between its lines, cut to
+// the plot (#1711). It used to be a 2-pixel rectangle for each step across.
+func TestRenderDrawings_ChannelFillIsOneClippedPath(t *testing.T) {
+	cs := makeDrawingCoord()
+	for _, tc := range []struct {
+		name   string
+		ch     *interact.ChannelDrawing
+		corner []geo.Position // the fill's corners, in the order drawn
+	}{
+		{
+			name: "inside the plot",
+			// x 2→8 is 150→450; y 20→60 is 250→130, 30 higher is 160→40.
+			ch: &interact.ChannelDrawing{
+				DrawingBase: base("c1"), Line1Start: interact.DataPoint{X: 2, Y: 20},
+				Line1End: interact.DataPoint{X: 8, Y: 60}, OffsetY: 30,
+			},
+			corner: []geo.Position{{X: 150, Y: 250}, {X: 450, Y: 130}, {X: 450, Y: 40}, {X: 150, Y: 160}},
+		},
+		{
+			name: "past the top of the plot",
+			// The upper line runs from y 90 (40) to y 120 (-50), above the
+			// plot's top at 10, which it crosses at x 4 (250).
+			ch: &interact.ChannelDrawing{
+				DrawingBase: base("c2"), Line1Start: interact.DataPoint{X: 2, Y: 20},
+				Line1End: interact.DataPoint{X: 8, Y: 50}, OffsetY: 70,
+			},
+			corner: []geo.Position{{X: 150, Y: 250}, {X: 450, Y: 160}, {X: 450, Y: 10}, {X: 250, Y: 10}, {X: 150, Y: 40}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			objs := RenderDrawings([]interact.Drawing{tc.ch}, "", []coord.System{cs}, testPlotRect, nil)
+			var fills []*canvas.Path
+			for _, o := range objs {
+				switch v := o.(type) {
+				case *canvas.Path:
+					fills = append(fills, v)
+				case *canvas.Rectangle:
+					t.Errorf("a rectangle at %v: the fill is a path, not strips", v.Position())
+				}
+			}
+			if len(fills) != 1 {
+				t.Fatalf("%d filled paths, want 1", len(fills))
+			}
+			if c, ok := fills[0].FillColor.(color.NRGBA); !ok || c.A != 20 {
+				t.Errorf("fill colour %v, want the drawing's colour at alpha 20", fills[0].FillColor)
+			}
+			var got []geo.Position
+			for _, e := range fills[0].Elements() {
+				if e.Cmd() == canvas.PathMoveTo || e.Cmd() == canvas.PathLineTo {
+					got = append(got, fills[0].Position().Add(e.Point(0)))
+				}
+			}
+			if !sameRing(got, tc.corner) {
+				t.Errorf("fill corners %v, want %v", got, tc.corner)
+			}
+		})
+	}
+}
+
+// sameRing reports whether a and b are the same closed polygon, to within
+// half a pixel, whichever corner each starts at.
+func sameRing(a, b []geo.Position) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	near := func(p, q geo.Position) bool {
+		dx, dy := p.X-q.X, p.Y-q.Y
+		return dx*dx+dy*dy < 0.25
+	}
+next:
+	for s := range a {
+		for i := range b {
+			if !near(a[(s+i)%len(a)], b[i]) {
+				continue next
+			}
+		}
+		return true
+	}
+	return false
+}

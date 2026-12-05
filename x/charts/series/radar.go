@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 
 	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/internal/polyfill"
 )
 
 // RadarIndicator defines one axis of a radar chart.
@@ -168,7 +169,7 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				R: uint8(cr >> 8), G: uint8(cg >> 8), B: uint8(cb >> 8),
 				A: uint8(opacity * 255),
 			}
-			if fill := filledPolygon(pts, fillColor, coord.Rect{}); fill != nil {
+			if fill := polyfill.Fill(pts, fillColor, coord.Rect{}); fill != nil {
 				objects = append(objects, fill)
 			}
 		}

@@ -23,7 +23,7 @@ install:
 {{- if .BundleCEF}}
 	# The binary lives with its own CEF payload in lib/$(AppID), and bin
 	# holds a link to it: CEF is found beside the binary's real path, so two
-	# applications never share, overwrite or remove each other's (bellui #432).
+	# applications never share, overwrite or remove each other's (bellui #151, the #432 item).
 	install -Dm00755 usr/{{.Local}}bin/$(Exec) $(DESTDIR)$(PREFIX)/lib/$(AppID)/$(Exec)
 	mkdir -p $(DESTDIR)$(PREFIX)/bin
 	ln -sf ../lib/$(AppID)/$(Exec) $(DESTDIR)$(PREFIX)/bin/$(Exec)
