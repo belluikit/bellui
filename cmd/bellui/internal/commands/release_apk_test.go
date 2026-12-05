@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -69,8 +70,14 @@ func TestReleaseAndroidAPK(t *testing.T) {
 	require.NoError(t, err)
 	out, err = verify.CombinedOutput()
 	require.NoError(t, err, string(out))
-	assert.Contains(t, string(out), "Signer #1 certificate DN: CN=bellui upload key")
-	assert.NotContains(t, string(out), "Signer #2", "the release key is the only signer")
+	// apksigner's wording differs between build-tools versions ("Signer #1
+	// certificate DN: …", "V3.0 Signer: certificate DN: …"), but every signer
+	// it lists has a "certificate DN:" line: each must be the release key.
+	dns := regexp.MustCompile(`certificate DN: (.*)`).FindAllStringSubmatch(string(out), -1)
+	require.NotEmpty(t, dns, string(out))
+	for _, dn := range dns {
+		assert.Equal(t, "CN=bellui upload key", strings.TrimSpace(dn[1]), "the release key is the only signer")
+	}
 	assert.NotContains(t, string(out), "gomobile", "the debug key's signature is gone")
 
 	check := exec.Command(filepath.Join(tools, realUtil.BuildToolFile("zipalign")), "-c", "-P", "16", "-v", "4", apk)

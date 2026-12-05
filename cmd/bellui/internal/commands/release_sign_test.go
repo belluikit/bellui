@@ -201,7 +201,10 @@ func TestReleaserAndroidSignCommandHidesPasswords(t *testing.T) {
 				"-storepass:env", "BELLUI_KEYSTORE_PASS", "-keypass:env", "BELLUI_KEY_PASS",
 				"app.aab", "app",
 			}, cmd.Args)
-		} else {
+		} else if runtime.GOOS != "windows" {
+			// On Windows apksigner is a .bat that cmd.exe runs, so the
+			// arguments are in the command line, not in Args; the fake-tool
+			// test (TestReleaserAfterPackageAndroidAPK) reads them there.
 			assert.Equal(t, []string{
 				"sign", "--ks", "release.keystore", "--v4-signing-enabled", "false", "--ks-key-alias", "app",
 				"--ks-pass", "env:BELLUI_KEYSTORE_PASS", "--key-pass", "env:BELLUI_KEY_PASS",
