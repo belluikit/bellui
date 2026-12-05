@@ -646,7 +646,9 @@ func (g *DataGrid) showRowSwipeMenu(row int, pos geo.Position) bool {
 	if c == nil {
 		return false
 	}
-	widget.ShowPopUpMenuAtPosition(bellui.NewMenu("", items...), c, pos)
+	pop := widget.NewPopUpMenu(bellui.NewMenu("", items...), c)
+	widget.InheritDirection(pop, g) // a direction scope around the grid reaches it (#1744)
+	pop.ShowAtPosition(pos)
 	return true
 }
 

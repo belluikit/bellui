@@ -1998,7 +1998,9 @@ func (g *DataGrid) showHeaderContextMenu(e *event.PointEvent, col int) {
 	if c == nil {
 		return
 	}
-	widget.ShowPopUpMenuAtPosition(menu, c, e.AbsolutePosition)
+	pop := widget.NewPopUpMenu(menu, c)
+	widget.InheritDirection(pop, g) // a direction scope around the grid reaches it (#1744)
+	pop.ShowAtPosition(e.AbsolutePosition)
 }
 
 func (g *DataGrid) FocusGained() {

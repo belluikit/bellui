@@ -43,6 +43,7 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 	)
 
 	popup := widget.NewPopUp(content, c)
+	widget.InheritDirection(popup, g) // a direction scope around the grid reaches it (#1744)
 
 	clearBtn.OnTapped = func() {
 		g.setColumnFilter(colID, nil)

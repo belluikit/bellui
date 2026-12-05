@@ -257,6 +257,7 @@ func (s *Sparkline) showTooltip(idx int, pos geo.Position) {
 	label.Move(geo.NewPos(6, 3))
 
 	popup := widget.NewPopUp(content, c)
+	widget.InheritDirection(popup, s) // a direction scope around the sparkline reaches it (#1744)
 
 	// Above and right of the hover point, where it is drawn (#1010).
 	popup.ShowAtPosition(bellui.AbsolutePositionForPoint(s, pos.AddXY(10, -20)))
