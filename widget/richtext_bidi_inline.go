@@ -35,7 +35,7 @@ func (t *RichText) rowHasInlineBox(row int) bool {
 // text runes logically before the column (always valid); when the column sits
 // at an inline atom boundary, isBox is true with the atom's logical box index
 // and which side (afterBox) the insertion point is on. The per-segment rune
-// windows mirror rowStyledRuns exactly, so textCol indexes the layout the row
+// windows mirror boundStyledRuns exactly, so textCol indexes the layout the row
 // actually shaped.
 func (t *RichText) rowDocColResolve(row, docCol int) (textCol, box int, afterBox, isBox bool) {
 	b := t.rowBoundary(row)

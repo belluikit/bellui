@@ -22,7 +22,7 @@ require (
 	github.com/belluikit/goffmpeg-libs/linux_arm64 v0.11.0 // indirect
 	github.com/belluikit/goffmpeg-libs/windows_amd64 v0.11.0 // indirect
 	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0 // indirect
-	github.com/belluikit/typesetting v0.3.6 // indirect
+	github.com/belluikit/typesetting v0.3.7 // indirect
 	github.com/ebitengine/purego v0.11.0 // indirect
 	github.com/fredbi/uri v1.1.1 // indirect
 	github.com/go-gl/gl v0.0.0-20231021071112-07e5d0ea2e71 // indirect

@@ -346,6 +346,14 @@ type RichText struct {
 	// bidiPlace caches each right-to-left row's placement by its first object
 	// (cachedBidiPlacement).
 	bidiPlace map[core.CanvasObject]*bidiPlaceEntry
+	// bidiFrags holds, for each segment object a row draws in pieces (a
+	// segment whose text a neighbour's splits in the bidi order, #1444),
+	// the texts that draw it; bidiOverlay holds them all, as one object
+	// beside the rows, so a row keeps one object per segment. bidiFragGen
+	// counts full layouts, to drop the pieces of rows no longer laid out.
+	bidiFrags   map[*canvas.Text]*bidiFragEntry
+	bidiOverlay *bellui.Container
+	bidiFragGen int
 
 	// Deferred text sync (pre-rebrand tracker #410). When deferText is set — by Entry when its
 	// DeferTextSync mode is on — lazySpliceText skips the per-edit document
@@ -1470,22 +1478,13 @@ func (t *RichText) inlineColumnAt(row int, x, innerPad float32) (textCol, docCol
 	return textCol, docCol, true, true
 }
 
-// rowStyledRuns assembles a row's segments into the per-segment runs that
+// boundStyledRuns assembles a row's segments into the per-segment runs that
 // rowVisualLayout shapes for bidi layout. Each TextSegment becomes a style run
 // holding the slice of its runes that belongs to this (possibly wrapped) row,
 // mirroring row(); each non-text segment (link, image) becomes an opaque box run
 // of its measured width, occupying a slot in the visual order but no caret column
 // (pre-rebrand issue #41). It returns ok=false only if the row holds a concealed (password)
 // segment, whose obscured runes can't share the rune-indexed caret model.
-func (t *RichText) rowStyledRuns(row int) ([]paint.StyledRun, bool) {
-	bound := t.rowBoundary(row)
-	if bound == nil {
-		return nil, false
-	}
-	return t.boundStyledRuns(bound)
-}
-
-// boundStyledRuns is rowStyledRuns for a row's boundary.
 func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool) {
 	nSegs := len(bound.segments)
 	runs := make([]paint.StyledRun, 0, nSegs)
@@ -1529,10 +1528,11 @@ func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool)
 // It returns ok=false (so callers keep the legacy logical-prefix path) for rows
 // that are pure left-to-right, empty, or contain a non-text or concealed segment.
 func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
-	if !paint.MayContainRTL(t.row(row)) {
+	bound := t.rowBoundary(row)
+	if bound == nil || !rowMayReorder(bound) {
 		return paint.LineLayout{}, false
 	}
-	styled, ok := t.rowStyledRuns(row)
+	styled, ok := t.boundStyledRuns(bound)
 	if !ok {
 		return paint.LineLayout{}, false
 	}
@@ -1541,7 +1541,10 @@ func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 
 // styledVisualLayout lays out a row's styled runs (boundStyledRuns) in bidi
 // visual order, as rowVisualLayout does; ok is false when the row has no
-// right-to-left run.
+// right-to-left run and a left-to-right base direction. A row with a
+// right-to-left base direction keeps its layout even when it has no
+// right-to-left run: whether it has one turns on a space or a full stop at its
+// end (#341), and its carets would jump by a kern between the two paths.
 func styledVisualLayout(styled []paint.StyledRun) (paint.LineLayout, bool) {
 	var layout paint.LineLayout
 	if len(styled) == 1 && !styled[0].Box {
@@ -1550,10 +1553,22 @@ func styledVisualLayout(styled []paint.StyledRun) (paint.LineLayout, bool) {
 	} else {
 		layout = paint.StyledLineVisualLayout(styled)
 	}
-	if !layout.HasRTL() {
+	if !layout.HasRTL() && !styledBaseRTL(styled) {
 		return paint.LineLayout{}, false
 	}
 	return layout, true
+}
+
+// styledBaseRTL reports whether styled runs are laid out with a right-to-left
+// base direction: that of the first text run, as StyledLineVisualLayout takes
+// it.
+func styledBaseRTL(styled []paint.StyledRun) bool {
+	for _, r := range styled {
+		if !r.Box {
+			return baseRTL(r.Style)
+		}
+	}
+	return false
 }
 
 // rowVisualHeight returns the row's line height: the tallest of its segments'
@@ -1764,10 +1779,11 @@ func (t *RichText) rowBreakShift(row int) float32 {
 // unchanged. A space before a hard line break ("…" + "\n…") is text, and stays.
 //
 // left reports that the space is drawn at the row's visual left, not its
-// right: the row's text has right-to-left characters and its base direction
-// is right-to-left, so the logical end of the line is its left end. Text with
-// no right-to-left characters is drawn left to right whatever the base
-// direction, so its space stays on the right (#1437).
+// right: the segment's base direction is right-to-left. A space ending a line
+// takes the paragraph's direction (rule L1 of the Unicode Bidirectional
+// Algorithm), so it goes to the left end after Latin text too (#341; #1437
+// kept it on the right for text with no right-to-left characters, as the runs
+// were drawn in logical order then).
 func rowBreakSpace(bound *rowBoundary) (width float32, left bool) {
 	n := len(bound.segments)
 	if n < 2 || bound.end != 0 {
@@ -1796,7 +1812,7 @@ func rowBreakSpace(bound *rowBoundary) (width float32, left bool) {
 		with, _ = bellui.MeasureTextFull(string(r), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
 		without = geo.Size{}
 	}
-	return with.Width - without.Width, baseRTL(prev.Style.TextStyle) && rowHasRTL(bound)
+	return with.Width - without.Width, baseRTL(prev.Style.TextStyle)
 }
 
 // blockquoteIndent is how far every row of a blockquote is drawn in from the
@@ -1865,6 +1881,22 @@ func baseRTL(style bellui.TextStyle) bool {
 		return false
 	}
 	return lang.IsRTLDirection()
+}
+
+// rowMayReorder reports whether a row's bidi visual order may differ from
+// its logical order: some text on it may hold right-to-left characters, or its
+// base direction is right-to-left. There, neutrals at the ends of Latin text
+// take the paragraph's direction, so "Hello!" is drawn "!Hello" (#341).
+func rowMayReorder(bound *rowBoundary) bool {
+	if rowHasRTL(bound) {
+		return true
+	}
+	for _, seg := range bound.segments {
+		if ts, ok := seg.(*TextSegment); ok {
+			return baseRTL(ts.Style.TextStyle)
+		}
+	}
+	return false
 }
 
 // rowHasRTL reports whether any text on the row may hold right-to-left
@@ -2475,11 +2507,12 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 			leftPad = blockquoteIndentFor(lineSpacing)
 		}
 		bs, bsLeft := rowBreakSpace(&bound)
-		var visual []float32
+		var place rowPlacement
 		if len(rowItems) == len(bound.segments) {
-			visual = r.obj.bidiRowPlacement(&bound, rowItems, rowAlign, lineWidth-leftPad, bs, bsLeft)
+			place = r.obj.bidiRowPlacement(&bound, rowItems, rowAlign, lineWidth-leftPad, bs, bsLeft)
 		}
-		_, y := r.layoutRowTrimmed(rowItems, rowAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, visual)
+		_, y := r.layoutRowTrimmed(rowItems, rowAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, place.xs)
+		r.obj.placeBidiFrags(&bound, rowItems, place.frags, left+leftPad)
 		yPos += y
 		rowItems = nil
 	}
@@ -2487,6 +2520,8 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 }
 
 func (r *textRenderer) Layout(size geo.Size) {
+	r.obj.bidiFragGen++
+	defer r.syncBidiOverlay(true)
 	if r.obj.canVirtualize() {
 		// A scrollable virtualised RichText drives its window from the scroll
 		// viewport: resize the scroll container, then (re)compute the window for

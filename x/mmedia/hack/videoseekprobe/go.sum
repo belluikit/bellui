@@ -38,8 +38,8 @@ github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0 h1:ukR+4wJuH4974F7pAYuU
 github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0/go.mod h1:R8fUvbRy4Z80X1S4gntJqzuKdldkrMSB78cEOXVRaTI=
 github.com/belluikit/systray v1.12.2 h1:bWDRI+uX3DntAvul2DxdMC1wPD/sa31vtBnxEvYo0sw=
 github.com/belluikit/systray v1.12.2/go.mod h1:peb+/O80A/aXu5fUel0gSgeAsAVYz5x01SZF5mnyErU=
-github.com/belluikit/typesetting v0.3.6 h1:M27Rx+fhz1IV2n6Tei3fNhs/Oe9gGAnq3QMrBpAqisY=
-github.com/belluikit/typesetting v0.3.6/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
+github.com/belluikit/typesetting v0.3.7 h1:qpe6v8S0mmd5IW3D3KOunNd3PE4d2Z2qBoGnXgYZd/I=
+github.com/belluikit/typesetting v0.3.7/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
 github.com/belluikit/webgpu v1.2.4 h1:lOCL1tBRFNCUyGn5JQYvTbRXMyk3ognepMeEXvqlqtQ=
 github.com/belluikit/webgpu v1.2.4/go.mod h1:Z9urUnak04MsHA808QpcLQsIX+A2vkpwDaUc3Zn32c8=
 github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45 h1:zukD+VBfKJpZYGaVEEpSb4JEg0gIj/srV6SB3r5kBDk=
