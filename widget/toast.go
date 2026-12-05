@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -57,6 +58,7 @@ type Toast struct {
 	timer      *time.Timer
 	mu         sync.Mutex
 	dismissing bool
+	direction  bellui.Direction // SetDirection's
 }
 
 func newToast(text string, importance Importance, c core.Canvas) *Toast {
@@ -98,6 +100,7 @@ func (t *Toast) Show() {
 	// A toast is a transient notification, not a dialog: it must not block
 	// taps, scrolling or typing aimed at the UI beneath it (pre-rebrand tracker #569).
 	t.popUp.passThrough = true
+	driver.ApplyDirection(t.popUp, t.direction) // the canvas forgets it when the toast closes (#1746)
 	t.mu.Unlock()
 
 	pos := t.toastPos(content.MinSize())
@@ -120,6 +123,28 @@ func (t *Toast) Show() {
 		})
 	})
 	t.mu.Unlock()
+}
+
+// SetDirection sets the direction the toast's text takes, as a
+// container.DirectionScope given dir would apply:
+// bellui.TextDirectionFirstStrong makes it take its direction from its
+// letters, so a message that mixes scripts reads in the order of the language
+// it starts in, and DirectionLTR or DirectionRTL sets it. A toast is shown on
+// a canvas, outside any scope around the widget that shows it, so a scope
+// does not reach it. The default, DirectionAuto, leaves it in the canvas'
+// direction. ShowToast shows the toast at once, so call this on the toast it
+// returns: a toast already shown takes the direction then.
+//
+// Since: 1.11
+func (t *Toast) SetDirection(dir bellui.Direction) {
+	t.mu.Lock()
+	t.direction = dir
+	p := t.popUp
+	t.mu.Unlock()
+	if p != nil {
+		driver.ApplyDirection(p, dir)
+		p.Refresh() // text already laid out takes it when refreshed
+	}
 }
 
 // Dismiss hides the toast immediately and cancels the auto-dismiss timer.
