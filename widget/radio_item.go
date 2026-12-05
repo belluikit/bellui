@@ -188,12 +188,15 @@ func (r *radioItemRenderer) Layout(size geo.Size) {
 	r.focusIndicator.Resize(focusIndicatorSize)
 	r.focusIndicator.Move(geo.NewPos(borderSize, (size.Height-focusIndicatorSize.Height)/2))
 
-	// The label takes the width left beside the circle. It took the whole
-	// item's width, which ran past the item: unseen while the text reads
-	// from the left, but right-to-left it put the text on the next item
-	// (#1392).
+	// The label is as wide as its text, beside the circle, within the width
+	// left there. It took the whole item's width, which ran past the item:
+	// unseen while the text reads from the left, but right-to-left it put
+	// the text on the next item (#1392). As wide as the width left, a label
+	// whose text runs right to left in a left-to-right layout, as in a
+	// first-strong direction scope, was drawn at the far edge, away from its
+	// circle (#1735).
 	xOff := focusIndicatorSize.Width + th.Size(theme.SizeNamePadding)
-	r.label.Resize(geo.NewSize(size.Width-xOff, size.Height))
+	r.label.Resize(geo.NewSize(min(r.label.MinSize().Width, size.Width-xOff), size.Height))
 	r.label.Move(geo.NewPos(xOff, 0))
 
 	iconPos := geo.NewPos(innerPadding/2+borderSize, (size.Height-iconInlineSize)/2)
