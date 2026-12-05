@@ -550,6 +550,7 @@ func (t *RichText) denseIncrSplice(e *denseIncrEdit) {
 
 	t.rowBounds = spliceGap(e.oldBounds, e.dirtyLo, e.dirtyHiOld, len(region))
 	copy(t.rowBounds[e.dirtyLo:], region)
+	resolveParagraphDirs(t.rowBounds, e.dirtyLo, e.dirtyLo+len(region))
 
 	if preserveHeights {
 		t.rowHeightCache = spliceGap(t.rowHeightCache, e.dirtyLo, e.dirtyHiOld, len(region))

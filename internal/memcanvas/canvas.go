@@ -296,6 +296,7 @@ func (c *Canvas) Direction() bellui.Direction {
 // so the change applies. Passing [bellui.DirectionAuto] restores the global
 // setting. It mirrors the real drivers' Canvas.SetDirection for tests.
 func (c *Canvas) SetDirection(d bellui.Direction) {
+	d = uidir.Layout(d)
 	c.propertyLock.Lock()
 	if c.layoutDir == d {
 		c.propertyLock.Unlock()

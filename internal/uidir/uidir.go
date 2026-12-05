@@ -164,7 +164,7 @@ func SetInherited[T any, P interface {
 	if overlay == nil {
 		return
 	}
-	if d == bellui.DirectionAuto {
+	if d = Layout(d); d == bellui.DirectionAuto {
 		ForgetInherited(overlay)
 		return
 	}
@@ -327,7 +327,7 @@ func PushOwned(d bellui.Direction, owner core.CanvasObject, overlay bool) {
 }
 
 func push(e entry) {
-	if e.dir == bellui.DirectionAuto {
+	if e.dir = Layout(e.dir); e.dir == bellui.DirectionAuto {
 		return
 	}
 	id := thread.GoroutineID()
@@ -397,7 +397,7 @@ func Restore(depth int) {
 // Pop removes the direction installed by the matching [Push]. A Pop balancing a
 // [bellui.DirectionAuto] Push (which pushed nothing) is a no-op.
 func Pop(d bellui.Direction) {
-	if d == bellui.DirectionAuto {
+	if d = Layout(d); d == bellui.DirectionAuto {
 		return
 	}
 	id := thread.GoroutineID()
@@ -424,4 +424,14 @@ func popTop(id uint64, s *dirStack) {
 		overlayPushes.Add(-1)
 	}
 	s.truncate(id, top)
+}
+
+// Layout returns d as a layout direction: [bellui.TextDirectionFirstStrong],
+// which a direction setting shares a type with but which is a text direction
+// only, is [bellui.DirectionAuto].
+func Layout(d bellui.Direction) bellui.Direction {
+	if d == bellui.TextDirectionFirstStrong {
+		return bellui.DirectionAuto
+	}
+	return d
 }

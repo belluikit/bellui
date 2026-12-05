@@ -1501,21 +1501,11 @@ func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool)
 			return nil, false
 		}
 		runes := []rune(text.Text)
-		start := 0
-		end := len(runes)
-		if i == 0 {
-			start = bound.begin
-		}
-		if i == nSegs-1 && bound.end <= len(runes) && (bound.end > 0 || bound.begin >= bound.end) {
-			end = bound.end
-		}
-		if start > end {
-			start = end
-		}
+		start, end := bound.segmentRange(i, len(runes))
 		runs = append(runs, paint.StyledRun{
 			Runes:      runes[start:end],
 			TextSize:   text.size(),
-			Style:      text.Style.TextStyle,
+			Style:      bound.textStyle(text),
 			FontSource: text.Style.FontSource,
 		})
 	}
@@ -1812,7 +1802,7 @@ func rowBreakSpace(bound *rowBoundary) (width float32, left bool) {
 		with, _ = bellui.MeasureTextFull(string(r), prev.size(), prev.Style.TextStyle, prev.Style.FontSource)
 		without = geo.Size{}
 	}
-	return with.Width - without.Width, baseRTL(prev.Style.TextStyle)
+	return with.Width - without.Width, baseRTL(bound.textStyle(prev))
 }
 
 // blockquoteIndent is how far every row of a blockquote is drawn in from the
@@ -1893,7 +1883,7 @@ func rowMayReorder(bound *rowBoundary) bool {
 	}
 	for _, seg := range bound.segments {
 		if ts, ok := seg.(*TextSegment); ok {
-			return baseRTL(ts.Style.TextStyle)
+			return baseRTL(bound.textStyle(ts))
 		}
 	}
 	return false
@@ -2375,6 +2365,7 @@ func (t *RichText) updateRowBoundsInner() bool {
 		t.lineRowCount = nil
 		t.updateRowBoundsBlockLazyReset()
 		t.rowBounds = []rowBoundary{{segments: []RichTextSegment{seg}, end: utf8.RuneCountInString(seg.Text)}}
+		resolveParagraphDirs(t.rowBounds, 0, 1)
 		t.denseIncr = nil
 		t.rowHeightCacheVer = -1
 		t.rowBoundsCacheStamp(width)
@@ -2419,6 +2410,7 @@ func (t *RichText) updateRowBoundsInner() bool {
 		ctx.iterate(t.Segments, 0, len(t.Segments), nil, false)
 	}
 	t.rowBounds = ctx.bounds
+	resolveParagraphDirs(t.rowBounds, 0, len(t.rowBounds))
 	if record {
 		t.denseIncrRecord(ctx, cps, width)
 	} else {
@@ -2482,7 +2474,7 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 		_, isText := obj.(*canvas.Text)
 		if !isText && !inline {
 			if len(rowItems) != 0 {
-				width, _ := r.layoutRow(rowItems, rowAlign, left, yPos, lineWidth)
+				width, _ := r.layoutRow(rowItems, rowAlign, bound.resolveAlign, left, yPos, lineWidth)
 				left += width
 				rowItems = nil
 			}
@@ -2511,7 +2503,7 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 		if len(rowItems) == len(bound.segments) {
 			place = r.obj.bidiRowPlacement(&bound, rowItems, rowAlign, lineWidth-leftPad, bs, bsLeft)
 		}
-		_, y := r.layoutRowTrimmed(rowItems, rowAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, place.xs)
+		_, y := r.layoutRowTrimmed(rowItems, rowAlign, bound.resolveAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, place.xs)
 		r.obj.placeBidiFrags(&bound, rowItems, place.frags, left+leftPad)
 		yPos += y
 		rowItems = nil
@@ -3052,7 +3044,7 @@ func (r *textRenderer) layoutVirtual(size geo.Size) {
 		if seg, ok := bounds[row].segments[0].(*TextSegment); ok {
 			align = seg.Style.Alignment
 		}
-		r.layoutRow([]core.CanvasObject{objs[i]}, align, left, t.rowYPos[row], lineWidth)
+		r.layoutRow([]core.CanvasObject{objs[i]}, align, bounds[row].resolveAlign, left, t.rowYPos[row], lineWidth)
 	}
 }
 
@@ -3106,7 +3098,11 @@ func (r *textRenderer) layoutVirtualLazy(size geo.Size) {
 	rows := t.winRows
 	for i := 0; i < len(objs) && i < len(rows); i++ {
 		y, _ := t.RowGeometry(rows[i])
-		r.layoutRow([]core.CanvasObject{objs[i]}, align, left, y, lineWidth)
+		resolve := lang.ResolveAlign
+		if bound := t.rowBoundary(rows[i]); bound != nil {
+			resolve = bound.resolveAlign
+		}
+		r.layoutRow([]core.CanvasObject{objs[i]}, align, resolve, left, y, lineWidth)
 	}
 }
 
@@ -3205,6 +3201,7 @@ func (r *textRenderer) Refresh() {
 			txt := obj.(*canvas.Text)
 			textSeg := seg.(*TextSegment)
 			textSeg.apply(txt) // refreshed with the whole RichText below
+			txt.TextStyle = bound.textStyle(textSeg)
 
 			if r.lazyWindowRowText(txt, bound, textSeg) {
 				objs = append(objs, txt)
@@ -3542,8 +3539,10 @@ func (r *textRenderer) splitIntoFragments() {
 	}
 }
 
-func (r *textRenderer) layoutRow(texts []core.CanvasObject, align bellui.TextAlign, xPos, yPos, lineWidth float32) (float32, float32) {
-	return r.layoutRowTrimmed(texts, align, xPos, yPos, lineWidth, 0, false, nil)
+func (r *textRenderer) layoutRow(texts []core.CanvasObject, align bellui.TextAlign, resolve func(bellui.TextAlign) bellui.TextAlign,
+	xPos, yPos, lineWidth float32,
+) (float32, float32) {
+	return r.layoutRowTrimmed(texts, align, resolve, xPos, yPos, lineWidth, 0, false, nil)
 }
 
 // layoutRowTrimmed is layoutRow for a row that ends in the space it wrapped at,
@@ -3556,17 +3555,20 @@ func (r *textRenderer) layoutRow(texts []core.CanvasObject, align bellui.TextAli
 // visual order (bidiRowPlacement), which already includes the alignment and
 // the break space: the objects are placed there at their own width instead of
 // side by side in logical order (#1441).
-func (r *textRenderer) layoutRowTrimmed(texts []core.CanvasObject, align bellui.TextAlign, xPos, yPos, lineWidth, breakSpace float32, breakLeft bool, visual []float32) (float32, float32) {
-	// Resolve leading/trailing against the active layout direction so the row
-	// aligns to the correct edge under RTL (no-op for the default LTR layout).
-	align = lang.ResolveAlign(align)
+func (r *textRenderer) layoutRowTrimmed(texts []core.CanvasObject, align bellui.TextAlign, resolve func(bellui.TextAlign) bellui.TextAlign,
+	xPos, yPos, lineWidth, breakSpace float32, breakLeft bool, visual []float32,
+) (float32, float32) {
+	// Resolve leading/trailing against the row's direction so the row aligns
+	// to the correct edge under RTL (no-op for the default LTR layout): the
+	// UI's, or its paragraph's for text that takes it from its letters.
+	align = resolve(align)
 	initialX := xPos
 	if len(texts) == 1 {
 		if text, ok := texts[0].(*canvas.Text); ok {
 			min, _ := r.obj.measureText(text)
 			texts[0].Resize(min)
 			xPad := float32(0)
-			switch lang.ResolveAlign(text.Alignment) {
+			switch resolve(text.Alignment) {
 			case bellui.TextAlignLeading:
 			case bellui.TextAlignTrailing:
 				xPad = lineWidth - min.Width
@@ -3935,7 +3937,7 @@ func lineBoundsCarry(seg *TextSegment, wrap bellui.TextWrap, trunc bellui.TextTr
 // lineBounds loop drives it identically to the previous inline switch.
 func lineBoundsForRange(seg *TextSegment, text []rune, low, high int, wrap bellui.TextWrap, trunc bellui.TextTruncation, max geo.Size, measurer func([]rune) geo.Size, widthChecker func(int, int) bool, st *lineWrapState) (bool, []rowBoundary, float32) {
 	if low == high {
-		st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, false})
+		st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: false})
 		st.reuse++
 		return false, nil, 0
 	}
@@ -3984,7 +3986,7 @@ func lineBoundsBreak(seg *TextSegment, text []rune, low, high, lineEnd int, trun
 		}
 
 		if measured.Width <= st.measureWidth {
-			st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, false})
+			st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: false})
 			st.reuse++
 			low = high
 			high = lineEnd
@@ -3996,14 +3998,14 @@ func lineBoundsBreak(seg *TextSegment, text []rune, low, high, lineEnd int, trun
 			if newHigh <= low {
 				if st.mayLeaveRowEmpty(max) {
 					// Wrap to next line at full width instead of 1-char lines.
-					st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low, false})
+					st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low, ellipsis: false})
 					st.reuse++
 					st.measureWidth = max.Width
 
 					st.yPos += measured.Height
 					continue
 				}
-				st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low + 1, false})
+				st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low + 1, ellipsis: false})
 				st.reuse++
 				low++
 				st.measureWidth = max.Width
@@ -4039,7 +4041,7 @@ func (st *lineWrapState) wordCarryRow(seg *TextSegment, text []rune, low, high i
 	if !st.mayLeaveRowEmpty(max) || hasCJK(sub) || measured.Width+st.carry > max.Width {
 		return low, high, measured, true
 	}
-	st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low, false})
+	st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low, ellipsis: false})
 	st.reuse++
 	if breakableSpace(text[low]) {
 		low++
@@ -4066,7 +4068,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 			if low, high, measured, place = st.wordCarryRow(seg, text, low, high, measured, max, measurer); !place {
 				continue
 			}
-			st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, false})
+			st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: false})
 			st.reuse++
 			low = high
 			high = lineEnd
@@ -4087,7 +4089,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 					// Character doesn't fit in remaining first-line width but
 					// would fit at full width. Wrap to next line instead of
 					// placing one char per line.
-					st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low, false})
+					st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low, ellipsis: false})
 					st.reuse++
 					high = oldHigh
 					st.measureWidth = max.Width
@@ -4111,7 +4113,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 					// character before them and （“ with the one after (#1300).
 					include = cjkLineBreak(text[low:lineEnd], 1)
 				}
-				st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low + include, ellipsis})
+				st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low + include, ellipsis: ellipsis})
 				if include > 1 {
 					low += include
 				} else {
@@ -4144,7 +4146,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 						// the width up to the first one that does. It is
 						// placed here: measured again, it would not fit, and
 						// the same break would come back.
-						st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low + spaceIndex, false})
+						st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low + spaceIndex, ellipsis: false})
 						st.reuse++
 						low += spaceIndex
 						high = lineEnd
@@ -4171,7 +4173,7 @@ func lineBoundsWord(seg *TextSegment, text []rune, low, high, lineEnd int, trunc
 				measurer(sub[:firstBreakableSpace(sub)]).Width <= max.Width
 			restToNextRow := noSpace && st.continues && high == fallback && subWidth <= max.Width
 			if restToNextRow || wordToNextRow { // add a newline as there is more space on next
-				st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, low, false})
+				st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: low, ellipsis: false})
 				st.reuse++
 				high = oldHigh
 				st.measureWidth = max.Width
@@ -4191,11 +4193,11 @@ func lineBoundsDefault(seg *TextSegment, low, high int, trunc bellui.TextTruncat
 		txt := []rune(seg.Text)[low:high]
 		end, full := truncateLimit(string(txt), seg.Visual().(*canvas.Text), st.measureWidth, []rune{'…'})
 		high = low + end
-		st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, !full})
+		st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: !full})
 		st.reuse++
 	} else if trunc == bellui.TextTruncateClip {
 		high = binarySearch(widthChecker, low, high)
-		st.bounds = append(st.bounds, rowBoundary{[]RichTextSegment{seg}, st.reuse, low, high, false})
+		st.bounds = append(st.bounds, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: st.reuse, begin: low, end: high, ellipsis: false})
 		st.reuse++
 	}
 }
@@ -4224,11 +4226,11 @@ func splitLines(seg *TextSegment) []rowBoundary {
 	for i := 0; i < length; i++ {
 		if text[i] == '\n' {
 			high = i
-			lines = append(lines, rowBoundary{[]RichTextSegment{seg}, len(lines), low, high, false})
+			lines = append(lines, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: len(lines), begin: low, end: high, ellipsis: false})
 			low = i + 1
 		}
 	}
-	return append(lines, rowBoundary{[]RichTextSegment{seg}, len(lines), low, length, false})
+	return append(lines, rowBoundary{segments: []RichTextSegment{seg}, firstSegmentReuse: len(lines), begin: low, end: length, ellipsis: false})
 }
 
 func truncateLimit(s string, text *canvas.Text, limit float32, ellipsis []rune) (int, bool) {
@@ -4284,4 +4286,8 @@ type rowBoundary struct {
 	firstSegmentReuse int
 	begin, end        int
 	ellipsis          bool
+	// dir is the direction of the row's paragraph when one of its segments
+	// takes it from its letters (TextDirectionFirstStrong): LTR, RTL, or
+	// Auto when the paragraph has no strong letter (resolveParagraphDirs).
+	dir bellui.TextDirection
 }

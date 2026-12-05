@@ -13,7 +13,6 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -179,9 +178,10 @@ func (hl *Hyperlink) focusWidth() float32 {
 func (hl *Hyperlink) focusXPos() float32 {
 	innerPad := hl.Theme().Size(theme.SizeNameInnerPadding)
 
-	// Resolve against the active layout direction so the focus box tracks the
-	// text edge under RTL (no-op for the default LTR layout).
-	switch lang.ResolveAlign(hl.Alignment) {
+	// Resolve as the text's row does so the focus box tracks the text edge:
+	// against the UI's direction, or the text's own for text that takes it
+	// from its letters (#1721).
+	switch hl.provider.rowResolveAlign(0, hl.Alignment) {
 	case bellui.TextAlignLeading:
 		return innerPad / 2
 	case bellui.TextAlignCenter:

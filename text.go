@@ -88,6 +88,25 @@ const (
 	//
 	// Since: 1.0
 	TextDirectionRTL = DirectionRTL
+	// TextDirectionFirstStrong takes a paragraph's base direction from its
+	// own text: its first strongly directional letter, Arabic or Hebrew
+	// making it right-to-left and Latin left-to-right (UAX #9 rules P2 and
+	// P3). A paragraph with no such letter, digits or punctuation only,
+	// follows the ambient direction, as [TextDirectionAuto] does. Leading and
+	// trailing alignment follow the resolved direction too, so an Arabic line
+	// in a left-to-right UI sits at the right edge. A RichText resolves each
+	// paragraph on its own, across its segments and wrapped rows.
+	//
+	// It suits text whose language is not the UI's: user content, song
+	// lyrics, messages. [TextDirectionAuto] stays the default, as text that
+	// moves with its content would surprise a UI laid out for one direction.
+	//
+	// It is a text direction only. It shares the [Direction] type, so
+	// [SetLayoutDirection] and container.DirectionScope accept it, and there
+	// it means [DirectionAuto].
+	//
+	// Since: 1.10
+	TextDirectionFirstStrong Direction = DirectionRTL + 1
 )
 
 // TextWrap represents how text longer than the widget's width will be wrapped.

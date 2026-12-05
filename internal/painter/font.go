@@ -32,6 +32,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/async"
 	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/internal/textdir"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 )
@@ -472,6 +473,59 @@ func MeasureStyledRuns(runs []canvas.TextRun, defaultSize float32) (size geo.Siz
 	return geo.NewSize(totalWidth, maxHeight), advances
 }
 
+// resolveRunsFirstStrong returns runs with TextDirectionFirstStrong resolved
+// to LTR or RTL from the first strong letter of all their text: the runs are
+// one paragraph, which each run's own text would not tell (#1721). runs is
+// returned as it is when none takes its direction from its text.
+func resolveRunsFirstStrong(runs []canvas.TextRun) []canvas.TextRun {
+	if !slices.ContainsFunc(runs, func(r canvas.TextRun) bool {
+		return r.TextStyle.Direction == bellui.TextDirectionFirstStrong
+	}) {
+		return runs
+	}
+	var scan textdir.Scanner
+	for _, r := range runs {
+		if scan.Scan(r.Text) {
+			break
+		}
+	}
+	dir := scan.Direction()
+	out := slices.Clone(runs)
+	for i := range out {
+		if out[i].TextStyle.Direction == bellui.TextDirectionFirstStrong {
+			out[i].TextStyle.Direction = dir
+		}
+	}
+	return out
+}
+
+// TextAlign returns the edge text is aligned to within its box: its Alignment
+// with leading and trailing resolved for its direction. That is the UI's,
+// or, for TextDirectionFirstStrong, the one its own letters give (#1721).
+func TextAlign(text *canvas.Text) bellui.TextAlign {
+	return textdir.ResolveAlign(text.Alignment, text.TextStyle.Direction, text.Text)
+}
+
+// StyledTextAlign is TextAlign for styled text, whose runs are one paragraph:
+// it takes its direction from its letters when its first run with text does.
+func StyledTextAlign(st *canvas.StyledText) bellui.TextAlign {
+	for _, r := range st.Runs {
+		if r.Text == "" {
+			continue
+		}
+		if r.TextStyle.Direction != bellui.TextDirectionFirstStrong {
+			break
+		}
+		resolved := resolveRunsFirstStrong(st.Runs)
+		for _, rr := range resolved {
+			if rr.Text != "" {
+				return textdir.Align(st.Alignment, textdir.RTL(rr.TextStyle.Direction, ""))
+			}
+		}
+	}
+	return lang.ResolveAlign(st.Alignment)
+}
+
 // DrawStyledRuns draws multiple styled text runs into a single image.
 // Each run is rendered at successive x positions with its own color, size,
 // style, and font. The runs share a common baseline derived from the
@@ -479,6 +533,7 @@ func MeasureStyledRuns(runs []canvas.TextRun, defaultSize float32) (size geo.Siz
 func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Color,
 	defaultSize float32, scale float32,
 ) {
+	runs = resolveRunsFirstStrong(runs)
 	// First pass: find max ascent across all runs for shared baseline.
 	maxAscent := float32(0)
 	for _, run := range runs {
@@ -495,7 +550,7 @@ func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Co
 			Text:      []rune{' '},
 			RunStart:  0,
 			RunEnd:    1,
-			Direction: resolveBaseDirection(run.TextStyle),
+			Direction: resolveBaseDirection(run.TextStyle, nil), // metrics only
 			Face:      face.Fonts.ResolveFace(' '),
 			Size:      float32ToFixed266(sz),
 		}
@@ -735,23 +790,17 @@ func tabStop(spacew, x float32, tabWidth int) float32 {
 
 // resolveBaseDirection maps a bellui.TextStyle's Direction to the bidi paragraph
 // base direction used by the typesetting Segmenter. TextDirectionAuto derives
-// the direction from the active locale; explicit LTR/RTL override the locale.
+// the direction from the active locale; explicit LTR/RTL override the locale;
+// TextDirectionFirstStrong takes it from text's first strong letter (#1721).
 //
 // This only sets the base (paragraph) direction. Per-run direction, script and
 // language are still detected from the text content by the Segmenter, so Arabic
 // joining and Hebrew glyph forms work regardless of this value.
-func resolveBaseDirection(style bellui.TextStyle) di.Direction {
-	switch style.Direction {
-	case bellui.TextDirectionLTR:
-		return di.DirectionLTR
-	case bellui.TextDirectionRTL:
+func resolveBaseDirection(style bellui.TextStyle, text []rune) di.Direction {
+	if textdir.RTLRunes(style.Direction, text) {
 		return di.DirectionRTL
-	default: // DirectionAuto follows the ambient UI direction (override + locale)
-		if lang.IsRTLDirection() {
-			return di.DirectionRTL
-		}
-		return di.DirectionLTR
 	}
+	return di.DirectionLTR
 }
 
 // resolveLanguage maps a bellui.TextStyle's Language to the language tag fed to
@@ -791,7 +840,7 @@ func walkString(faces shaping.Fontmap, s string, textSize fixed.Int26_6, style b
 		Text:      []rune{' '},
 		RunStart:  0,
 		RunEnd:    1,
-		Direction: resolveBaseDirection(style),
+		Direction: resolveBaseDirection(style, runes),
 		Language:  resolveLanguage(style),
 		Face:      faces.ResolveFace(' '),
 		Size:      textSize,
@@ -1444,7 +1493,7 @@ func LineVisualLayout(faces shaping.Fontmap, runes []rune, textSize float32, sty
 		Text:      runes,
 		RunStart:  0,
 		RunEnd:    len(runes),
-		Direction: resolveBaseDirection(style),
+		Direction: resolveBaseDirection(style, runes),
 		Language:  resolveLanguage(style),
 		Face:      faces.ResolveFace(' '),
 		Size:      size,
@@ -1751,7 +1800,7 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 			break
 		}
 	}
-	baseDir := resolveBaseDirection(baseStyle)
+	baseDir := resolveBaseDirection(baseStyle, bidiRunes)
 	visualSeq, levels, anyRTL := lineBidi(bidiRunes, baseStyle, baseSource)
 	var lineRuns []LineRun
 
@@ -1862,7 +1911,7 @@ func lineBidi(runes []rune, style bellui.TextStyle, source bellui.Resource) (seq
 		Text:      runes,
 		RunStart:  0,
 		RunEnd:    len(runes),
-		Direction: resolveBaseDirection(style),
+		Direction: resolveBaseDirection(style, runes),
 		Language:  resolveLanguage(style),
 		Face:      faces.ResolveFace(' '),
 		Size:      float32ToFixed266(16), // segmentation is size-independent

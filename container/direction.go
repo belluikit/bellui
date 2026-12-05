@@ -26,6 +26,8 @@ import (
 // Passing [github.com/belluikit/bellui.DirectionAuto] makes the scope inherit
 // the enclosing direction, so it is a no-op wrapper; use [DirectionLTR] or
 // [DirectionRTL] to force a direction. Scopes nest, with the innermost winning.
+// [github.com/belluikit/bellui.TextDirectionFirstStrong], a text direction
+// only, is taken as DirectionAuto.
 //
 // Since: 1.0
 type DirectionScope struct {
@@ -86,7 +88,7 @@ func (d *DirectionScope) CreateRenderer() core.WidgetRenderer {
 // uidir stack while painting the subtree — the paint-time mirror of the layout
 // hook in internal/driver/common.Canvas.EnsureMinSize.
 func (d *DirectionScope) ScopedDirection() bellui.Direction {
-	return d.Direction
+	return uidir.Layout(d.Direction)
 }
 
 // SetDirection updates the ambient direction applied to the content and
@@ -160,8 +162,8 @@ func DirectionOf(obj core.CanvasObject) bellui.Direction {
 // contentDirection is the direction the scope's content takes: its own, or
 // the one it sits in when it is automatic.
 func (d *DirectionScope) contentDirection() bellui.Direction {
-	if d.Direction != bellui.DirectionAuto {
-		return d.Direction
+	if dir := d.ScopedDirection(); dir != bellui.DirectionAuto {
+		return dir
 	}
 	return DirectionOf(d)
 }
@@ -176,15 +178,15 @@ func (r *directionScopeRenderer) Destroy() {
 }
 
 func (r *directionScopeRenderer) Layout(s geo.Size) {
-	uidir.Push(r.scope.Direction)
-	defer uidir.Pop(r.scope.Direction)
+	uidir.Push(r.scope.ScopedDirection())
+	defer uidir.Pop(r.scope.ScopedDirection())
 
 	r.scope.holder.Resize(s)
 }
 
 func (r *directionScopeRenderer) MinSize() geo.Size {
-	uidir.Push(r.scope.Direction)
-	defer uidir.Pop(r.scope.Direction)
+	uidir.Push(r.scope.ScopedDirection())
+	defer uidir.Pop(r.scope.ScopedDirection())
 
 	return r.scope.Content.MinSize()
 }

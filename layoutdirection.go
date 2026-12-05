@@ -16,7 +16,8 @@ var layoutDirectionRefresh atomic.Pointer[func()]
 // governs both layout mirroring (horizontal containers and leading/trailing
 // alignment) and the default base writing direction of text — a [TextStyle]
 // left at [DirectionAuto] follows this setting. Passing [DirectionAuto] (the
-// default) restores locale-based detection.
+// default) restores locale-based detection, as does [TextDirectionFirstStrong],
+// which has no meaning for layout.
 //
 // When the direction actually changes and an app is running, every running
 // window is re-laid-out and repainted, the way a theme change is applied; this
@@ -26,6 +27,9 @@ var layoutDirectionRefresh atomic.Pointer[func()]
 //
 // Since: 1.0
 func SetLayoutDirection(d Direction) {
+	if d == TextDirectionFirstStrong {
+		d = DirectionAuto // a text direction only: for layout it is Auto
+	}
 	if Direction(layoutDirection.Swap(int32(d))) == d {
 		return // unchanged: nothing to refresh
 	}

@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/lang"
 )
 
 const edgeSoftness = 1.0
@@ -567,7 +566,8 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 // alignedTextPos returns the draw position for a text box of content `size`
 // laid out inside a container of `containerSize`, honoring the alignment
 // (horizontal leading/center/trailing plus vertical centering when the container
-// is taller than the content).
+// is taller than the content). align is already an edge: paint.TextAlign or
+// paint.StyledTextAlign resolved it.
 //
 // Under a non-trivial world transform the alignment offset is carried through
 // the transform's *linear* part before being added to the box origin `pos`, so
@@ -578,7 +578,7 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 // the identity, so the offset is added verbatim (behavior identical to before).
 func (p *painter) alignedTextPos(pos geo.Position, align bellui.TextAlign, size, containerSize geo.Size) geo.Position {
 	var dx, dy float32
-	switch lang.ResolveAlign(align) {
+	switch align {
 	case bellui.TextAlignTrailing:
 		dx = containerSize.Width - size.Width
 	case bellui.TextAlignCenter:
@@ -599,7 +599,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 	}
 
 	size := text.MinSize()
-	pos = p.alignedTextPos(pos, text.Alignment, size, text.Size())
+	pos = p.alignedTextPos(pos, paint.TextAlign(text), size, text.Size())
 
 	if text.SubPixel {
 		size.Width += paint.VectorPad(text)
@@ -618,7 +618,7 @@ func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame 
 	}
 
 	size := st.MinSize()
-	pos = p.alignedTextPos(pos, st.Alignment, size, st.Size())
+	pos = p.alignedTextPos(pos, paint.StyledTextAlign(st), size, st.Size())
 
 	size.Width = roundToPixel(size.Width, p.pixScale)
 	size.Height = roundToPixel(size.Height, p.pixScale)
