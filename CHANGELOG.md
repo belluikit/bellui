@@ -19,6 +19,30 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.11.1 — 2026-12-05
+
+A patch release for x/tables: the DataGrid's popups and the Sparkline's tooltip
+follow a direction scope around them, completing what v1.11.0 started for the
+toolkit's own overlays. The toolkit itself is unchanged from v1.11.0; the other
+`x/*` modules and the `bellui` command are re-released at v1.11.1 to keep one
+version across the repository. No API changes (checked with gorelease against
+v1.11.0).
+
+The release check for this version was CI and the fresh-consumer smoke checks
+only, not the macOS probe: the probe exercises the toolkit, which did not
+change, and does not open x/tables.
+
+### Fixed
+
+* **x/tables: the grid's popups follow a direction scope around the grid**
+  ([#1744](https://github.com/belluikit/bellui/issues/1744)). The DataGrid's
+  column filter popup, header context menu and row swipe menu, and the
+  Sparkline's value tooltip, laid out in the app's direction even inside a
+  `container.DirectionScope`, and a scope given `TextDirectionFirstStrong`
+  didn't reach their text. They now take the grid's (or the sparkline's)
+  directions through `widget.InheritDirection`. The deprecated
+  `tables.ShowTooltip` takes a canvas, not an opener, and is unchanged.
+
 ## v1.11.0 — 2026-12-05
 
 Overlays take a direction. A popup, dialog, sheet, toast or picker is shown on
