@@ -94,8 +94,46 @@ func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
 		return nil
 	}
 
-	fm.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
-	return fm.ResolveFace(r)
+	return resolveRuneFace(fm, r, family, aspect)
+}
+
+// runeFontMap is the part of a fontscan.FontMap that the per-rune system
+// lookup uses.
+type runeFontMap interface {
+	SetQuery(fontscan.Query)
+	SetScript(language.Script)
+	ResolveFace(rune) *font.Face
+	FontMetadata(*font.Font) (string, font.Aspect)
+}
+
+// resolveRuneFace asks m for a face of family that has r, or returns nil.
+//
+// It names r's script first: once neither the family nor its substitutes
+// cover r, fontscan searches only the fonts of the script it was given, and
+// with none it returns an arbitrary face. On Android that face was the clock
+// font, so Hindi, Arabic, Bengali and Thai drew as boxes though the phone has
+// a font for each (#1740).
+//
+// Two answers are not taken. A rune with no script (unassigned or private
+// use) names none, as before: a private-use glyph from whichever font defines
+// one means nothing. And macOS's LastResort font, whose placeholder glyphs
+// claim every code point, is no font for r: bellui draws its own missing-glyph
+// box instead (#1446).
+func resolveRuneFace(m runeFontMap, r rune, family string, aspect font.Aspect) *font.Face {
+	m.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
+	script := language.LookupScript(r)
+	if script == language.Unknown {
+		script = 0
+	}
+	m.SetScript(script)
+	face := m.ResolveFace(r)
+	if face == nil {
+		return nil
+	}
+	if fam, _ := m.FontMetadata(face.Font); strings.Contains(fam, "lastresort") {
+		return nil
+	}
+	return face
 }
 
 func lookupFaces(theme, fallback, emoji bellui.Resource, family string, style bellui.TextStyle) (faces *dynamicFontMap) {
