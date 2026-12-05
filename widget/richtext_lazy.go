@@ -110,6 +110,7 @@ func (t *RichText) updateRowBoundsLazy(width float32) {
 	t.rowBoundsWidth = t.Size().Width
 	t.rowBoundsTruncation = t.Truncation
 	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 
 	// rowToLine is served analytically in the lazy path (firstRowOfLine branches on
 	// t.lazy), so the dense per-row slice is cleared.

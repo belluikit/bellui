@@ -6,6 +6,7 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/textdir"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -375,6 +376,7 @@ func (t *RichText) updateRowBoundsBlockLazy(width float32) {
 	t.rowBoundsWidth = t.Size().Width
 	t.rowBoundsTruncation = t.Truncation
 	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 }
 
 // updateRowBoundsBlockLazyReset drops any stale block-lazy model so the dense or
