@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -12,6 +13,19 @@ import (
 type BottomSheet struct {
 	Content core.CanvasObject
 	Modal   bool
+
+	// Direction sets the direction the sheet's content takes, as a
+	// container.DirectionScope given it would apply: DirectionLTR or
+	// DirectionRTL lays it out in that direction, and
+	// bellui.TextDirectionFirstStrong makes its text take its direction from
+	// its letters. The sheet is shown on a canvas, outside any scope around
+	// the widget that opens it, so a scope does not reach it. The default,
+	// DirectionAuto, leaves it in the canvas' direction. Where the sheet opens
+	// does not change. Set it
+	// before Show.
+	//
+	// Since: 1.11
+	Direction bellui.Direction
 
 	canvas core.Canvas
 	popUp  *PopUp
@@ -49,6 +63,7 @@ func (s *BottomSheet) Show(c core.Canvas) {
 	} else {
 		s.popUp = NewPopUp(sheetContent, c)
 	}
+	driver.ApplyDirection(s.popUp, s.Direction) // the canvas forgets it when the sheet closes (#1746)
 
 	// Position at bottom.
 	canvasSize := c.Size()
