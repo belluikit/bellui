@@ -156,3 +156,26 @@ func TestEntry_FirstStrongLinesResolveInTheLazyModel(t *testing.T) {
 		assert.InDelta(t, o.caretRect(1, col, true).Pos.X, e.caretRect(1, col, true).Pos.X, 0.5, "line 2 caret %d", col)
 	}
 }
+
+// A Hyperlink's focus box sits where its text is: at the right edge for an
+// Arabic link in a left-to-right UI.
+func TestHyperlink_FirstStrongFocusBoxFollowsTheText(t *testing.T) {
+	test.NewTempApp(t)
+	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	mk := func(dir bellui.TextDirection, align bellui.TextAlign) (*Hyperlink, bellui.Window) {
+		hl := NewHyperlink("هذا رابط", nil)
+		hl.TextStyle.Direction = dir
+		hl.Alignment = align
+		hl.Refresh()
+		w := test.NewWindow(hl)
+		w.Resize(geo.NewSize(300, 60))
+		return hl, w
+	}
+	got, gw := mk(bellui.TextDirectionFirstStrong, bellui.TextAlignLeading)
+	defer gw.Close()
+	want, ww := mk(bellui.TextDirectionRTL, bellui.TextAlignTrailing)
+	defer ww.Close()
+	assert.Greater(t, want.focusXPos(), float32(50), "the oracle's box is at the right")
+	assert.InDelta(t, want.focusXPos(), got.focusXPos(), 0.5)
+}
