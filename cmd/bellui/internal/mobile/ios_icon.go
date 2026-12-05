@@ -30,9 +30,12 @@ var iosAppIconSizes = []int{120, 180, 76, 152, 1024}
 // its signature (#677). With no icon the set is left empty, which Xcode
 // still expects.
 //
-// An icon with an alpha channel is drawn onto black first, so no PNG in the
-// set has one: App Store Connect refuses a large app icon with alpha (error
-// 90717, #1725), and iOS shows transparent icon areas as black anyway.
+// bellui's default icon, whose corners are transparent for docks and splash
+// pages, is drawn onto black first, so an app without an icon of its own can
+// be uploaded: App Store Connect refuses a large app icon with an alpha
+// channel (error 90717, #1725). An app's own icon is used as it is. A store
+// build refuses one with alpha before it builds (CheckIOSStoreIcon); any
+// other build keeps it and says a store build will refuse it.
 func writeIOSAppIcon(icon, setDir string) error {
 	if err := mkdir(setDir); err != nil {
 		return err
@@ -69,12 +72,11 @@ func writeIOSAppIcon(icon, setDir string) error {
 	return nil
 }
 
-// flattenIOSIcon returns icon itself when its PNG has no alpha channel.
-// Otherwise it writes a copy drawn onto black into a new temporary directory,
-// which the caller removes, and returns that copy's path. The copy keeps the
-// source's colour-space chunks, so a Display P3 icon stays P3. bellui's own
-// default icon has alpha; an app's own icon with alpha is reported, since
-// what it shows changes in the store listing.
+// flattenIOSIcon returns icon itself unless it is bellui's default icon,
+// which has an alpha channel. For that one it writes a copy drawn onto black
+// into a new temporary directory, which the caller removes, and returns that
+// copy's path. An app's own icon is never changed (#1725): when it has alpha,
+// the build says that a store build will refuse it.
 func flattenIOSIcon(icon string) (string, error) {
 	data, err := os.ReadFile(icon)
 	if err != nil {
@@ -87,31 +89,18 @@ func flattenIOSIcon(icon string) (string, error) {
 	if !pngHasAlpha(chunks) {
 		return icon, nil
 	}
+	if !bytes.Equal(data, templates.DefaultIcon) {
+		log.Printf("The app icon %s has an alpha channel (transparency). This build keeps it, "+
+			"but an iOS store build (bellui release) refuses it, as App Store Connect does (error 90717)", icon)
+		return icon, nil
+	}
 	if buildN {
 		printcmd("# draw %s onto black: iOS app icons have no alpha channel", icon)
 		return icon, nil
 	}
-	img, err := png.Decode(bytes.NewReader(data))
+	flat, err := flattenOntoBlack(data, chunks)
 	if err != nil {
 		return "", fmt.Errorf("app icon %s: %w", icon, err)
-	}
-	if !bytes.Equal(data, templates.DefaultIcon) {
-		log.Printf("The app icon %s has an alpha channel, which App Store Connect refuses (error 90717). "+
-			"The iOS icons are drawn onto black, which is how iOS shows transparent icon areas. "+
-			"Give an Icon.png without alpha to choose the background", icon)
-	}
-
-	b := img.Bounds()
-	flat := image.NewRGBA(b)
-	draw.Draw(flat, b, image.NewUniform(color.Black), image.Point{}, draw.Src)
-	draw.Draw(flat, b, img, b.Min, draw.Over)
-	encoded := new(bytes.Buffer)
-	if err := png.Encode(encoded, flat); err != nil { // opaque, so encoded as RGB without alpha
-		return "", err
-	}
-	out, err := withColourChunks(encoded.Bytes(), chunks)
-	if err != nil {
-		return "", err
 	}
 
 	dir, err := os.MkdirTemp("", "bellui-ios-icon-*")
@@ -119,11 +108,53 @@ func flattenIOSIcon(icon string) (string, error) {
 		return "", err
 	}
 	path := filepath.Join(dir, "Icon.png")
-	if err := os.WriteFile(path, out, 0o600); err != nil {
+	if err := os.WriteFile(path, flat, 0o600); err != nil {
 		_ = os.RemoveAll(dir)
 		return "", err
 	}
 	return path, nil
+}
+
+// CheckIOSStoreIcon refuses an app icon with an alpha channel for an iOS
+// store build, before anything is built: App Store Connect refuses it at
+// upload (error 90717, #1725). bellui's default icon passes, because the
+// build draws it onto black. Only a PNG is read; packaging converts any other
+// icon to one first.
+func CheckIOSStoreIcon(icon string) error {
+	data, err := os.ReadFile(icon)
+	if err != nil {
+		return err
+	}
+	if bytes.Equal(data, templates.DefaultIcon) {
+		return nil
+	}
+	chunks, err := pngChunks(data)
+	if err != nil {
+		return fmt.Errorf("app icon %s: %w", icon, err)
+	}
+	if pngHasAlpha(chunks) {
+		return fmt.Errorf("the app icon %s has an alpha channel (transparency), which App Store Connect refuses "+
+			"(error 90717): give an icon without alpha, on the background it should show", icon)
+	}
+	return nil
+}
+
+// flattenOntoBlack draws a PNG onto black and encodes it without alpha,
+// keeping its colour-space chunks, so a Display P3 icon stays P3.
+func flattenOntoBlack(data []byte, chunks []pngChunk) ([]byte, error) {
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	b := img.Bounds()
+	flat := image.NewRGBA(b)
+	draw.Draw(flat, b, image.NewUniform(color.Black), image.Point{}, draw.Src)
+	draw.Draw(flat, b, img, b.Min, draw.Over)
+	encoded := new(bytes.Buffer)
+	if err := png.Encode(encoded, flat); err != nil { // opaque, so encoded as RGB without alpha
+		return nil, err
+	}
+	return withColourChunks(encoded.Bytes(), chunks)
 }
 
 // pngChunk is one chunk of a PNG file. raw is the whole chunk as stored:
