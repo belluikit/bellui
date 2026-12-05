@@ -1,20 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<Package xmlns="http://schemas.microsoft.com/appx/2010/manifest">
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
   <Identity Name="{{.AppID}}"
             Version="{{.Version}}"
-            Publisher="{{.Developer}}" />
+            Publisher="{{.Developer}}"
+            ProcessorArchitecture="{{.Arch}}" />
   <Properties>
     <DisplayName>{{.Name}}</DisplayName>
     <PublisherDisplayName>{{.DeveloperName}}</PublisherDisplayName>
-    <Logo>Icon.png</Logo>
+    <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
-  <Prerequisites>
-    <OSMinVersion>6.2</OSMinVersion>
-    <OSMaxVersionTested>10.0</OSMaxVersionTested>
-  </Prerequisites>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
   <Resources>
     <Resource Language="en-us" />
   </Resources>
-
-  <!-- TODO <Applications> -->
+  <Applications>
+    <Application Id="App" Executable="{{.Executable}}" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="{{.Name}}" Description="{{.Name}}" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+{{- if or .FileTypes .URLSchemes}}
+      <Extensions>
+{{- range .FileTypes}}{{$contentType := .ContentType}}
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="{{.Name}}">
+{{- if .DisplayName}}
+            <uap:DisplayName>{{.DisplayName}}</uap:DisplayName>
+{{- end}}
+            <uap:SupportedFileTypes>
+{{- range .Extensions}}
+              <uap:FileType{{with $contentType}} ContentType="{{.}}"{{end}}>{{.}}</uap:FileType>
+{{- end}}
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+{{- end}}
+{{- range .URLSchemes}}
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="{{.}}" />
+        </uap:Extension>
+{{- end}}
+      </Extensions>
+{{- end}}
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
 </Package>
