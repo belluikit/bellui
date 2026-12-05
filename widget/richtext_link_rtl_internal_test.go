@@ -15,7 +15,7 @@ import (
 // newRTLLinkRichText builds a RichText whose single row mixes an RTL Arabic
 // TextSegment with an inline HyperlinkSegment — the row pre-rebrand tracker #41 targets: a non-text
 // segment embedded in bidi text. Before pre-rebrand tracker #41 such a row fell back to the legacy
-// logical-prefix path (rowStyledRuns bailed on the non-text segment).
+// logical-prefix path (boundStyledRuns bailed on the non-text segment).
 func newRTLLinkRichText(t *testing.T) *RichText {
 	t.Helper()
 	rtl := &TextSegment{Text: "مرحبا", Style: RichTextStyle{Inline: true}}
@@ -28,7 +28,7 @@ func newRTLLinkRichText(t *testing.T) *RichText {
 }
 
 // linkBoxWidth returns the measured visual width of the row's non-text segment,
-// the same width rowStyledRuns folds into the bidi layout as an opaque box.
+// the same width boundStyledRuns folds into the bidi layout as an opaque box.
 func linkBoxWidth(t *testing.T, rich *RichText) float32 {
 	t.Helper()
 	segs := rich.rowBoundary(0).segments

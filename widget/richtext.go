@@ -346,6 +346,14 @@ type RichText struct {
 	// bidiPlace caches each right-to-left row's placement by its first object
 	// (cachedBidiPlacement).
 	bidiPlace map[core.CanvasObject]*bidiPlaceEntry
+	// bidiFrags holds, for each segment object a row draws in pieces (a
+	// segment whose text a neighbour's splits in the bidi order, #1444),
+	// the texts that draw it; bidiOverlay holds them all, as one object
+	// beside the rows, so a row keeps one object per segment. bidiFragGen
+	// counts full layouts, to drop the pieces of rows no longer laid out.
+	bidiFrags   map[*canvas.Text]*bidiFragEntry
+	bidiOverlay *bellui.Container
+	bidiFragGen int
 
 	// Deferred text sync (pre-rebrand tracker #410). When deferText is set — by Entry when its
 	// DeferTextSync mode is on — lazySpliceText skips the per-edit document
@@ -1470,22 +1478,13 @@ func (t *RichText) inlineColumnAt(row int, x, innerPad float32) (textCol, docCol
 	return textCol, docCol, true, true
 }
 
-// rowStyledRuns assembles a row's segments into the per-segment runs that
+// boundStyledRuns assembles a row's segments into the per-segment runs that
 // rowVisualLayout shapes for bidi layout. Each TextSegment becomes a style run
 // holding the slice of its runes that belongs to this (possibly wrapped) row,
 // mirroring row(); each non-text segment (link, image) becomes an opaque box run
 // of its measured width, occupying a slot in the visual order but no caret column
 // (pre-rebrand issue #41). It returns ok=false only if the row holds a concealed (password)
 // segment, whose obscured runes can't share the rune-indexed caret model.
-func (t *RichText) rowStyledRuns(row int) ([]paint.StyledRun, bool) {
-	bound := t.rowBoundary(row)
-	if bound == nil {
-		return nil, false
-	}
-	return t.boundStyledRuns(bound)
-}
-
-// boundStyledRuns is rowStyledRuns for a row's boundary.
 func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool) {
 	nSegs := len(bound.segments)
 	runs := make([]paint.StyledRun, 0, nSegs)
@@ -2508,11 +2507,12 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 			leftPad = blockquoteIndentFor(lineSpacing)
 		}
 		bs, bsLeft := rowBreakSpace(&bound)
-		var visual []float32
+		var place rowPlacement
 		if len(rowItems) == len(bound.segments) {
-			visual = r.obj.bidiRowPlacement(&bound, rowItems, rowAlign, lineWidth-leftPad, bs, bsLeft)
+			place = r.obj.bidiRowPlacement(&bound, rowItems, rowAlign, lineWidth-leftPad, bs, bsLeft)
 		}
-		_, y := r.layoutRowTrimmed(rowItems, rowAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, visual)
+		_, y := r.layoutRowTrimmed(rowItems, rowAlign, left+leftPad, yPos, lineWidth-leftPad, bs, bsLeft, place.xs)
+		r.obj.placeBidiFrags(&bound, rowItems, place.frags, left+leftPad)
 		yPos += y
 		rowItems = nil
 	}
@@ -2520,6 +2520,8 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 }
 
 func (r *textRenderer) Layout(size geo.Size) {
+	r.obj.bidiFragGen++
+	defer r.syncBidiOverlay(true)
 	if r.obj.canVirtualize() {
 		// A scrollable virtualised RichText drives its window from the scroll
 		// viewport: resize the scroll container, then (re)compute the window for

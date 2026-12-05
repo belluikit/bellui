@@ -45,8 +45,17 @@ func inkColumns(img image.Image, y0, y1 int) []bool {
 // other.
 func assertInkAligned(t *testing.T, want, got []bool, msg string) bool {
 	t.Helper()
+	return assertInkAlignedWithin(t, want, got, 1, msg)
+}
+
+// assertInkAlignedWithin is assertInkAligned with ink allowed slack columns
+// away. The software painter rounds each text's x up to a pixel
+// (scale.ToScreenCoordinate), so a row drawn as several texts can land a
+// column further right than the same row drawn as one.
+func assertInkAlignedWithin(t *testing.T, want, got []bool, slack int, msg string) bool {
+	t.Helper()
 	near := func(cols []bool, x int) bool {
-		for d := -1; d <= 1; d++ {
+		for d := -slack; d <= slack; d++ {
 			if x+d >= 0 && x+d < len(cols) && cols[x+d] {
 				return true
 			}
@@ -207,12 +216,10 @@ func TestRichText_RTLRowPlacesLinkAtItsBox(t *testing.T) {
 	}
 }
 
-// A segment whose runs a neighbour's text separates in the visual order can't
-// be drawn as one object in its place, so its row keeps the side-by-side
-// layout. "abc שלום" + " עולם def" in a left-to-right base reads abc, עולם,
-// שלום, def from the left: each segment has a piece on both sides of the
-// other's.
-func TestRichText_BidiPlacementSkipsInterleavedSegments(t *testing.T) {
+// A segment whose letters a neighbour's split in the bidi order is drawn in
+// pieces, one per level run of the row (#1444); kept apart, the same words
+// are placed whole.
+func TestRichText_BidiPlacementDrawsInterleavedSegmentsInPieces(t *testing.T) {
 	test.NewTempApp(t)
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
@@ -224,29 +231,111 @@ func TestRichText_BidiPlacementSkipsInterleavedSegments(t *testing.T) {
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 60))
 	require.Len(t, rt.rowBounds, 1)
-	var objs []core.CanvasObject
-	for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
-		if _, ok := o.(*canvas.Text); ok {
-			objs = append(objs, o)
+	objs := rt.rowTextObjects(t)
+	require.Len(t, objs, 2)
+	place := rt.bidiRowPlacement(&rt.rowBounds[0], objs, bellui.TextAlignLeading, 380, 0, false)
+	require.NotNil(t, place.xs)
+	require.Len(t, place.frags, 2)
+	var texts []string
+	for _, fs := range place.frags {
+		for _, f := range fs {
+			texts = append(texts, f.text)
 		}
 	}
-	require.Len(t, objs, 2)
-	assert.Nil(t, rt.bidiRowPlacement(&rt.rowBounds[0], objs, bellui.TextAlignLeading, 380, 0, false))
+	// The space before "def" is between Hebrew and Latin in a left-to-right
+	// row: level 0, with "def".
+	assert.Equal(t, []string{"abc ", "שלום", " עולם", " def"}, texts)
+	for _, o := range objs {
+		assert.False(t, o.Visible(), "a segment drawn in pieces hides its own object")
+	}
 
-	// Kept apart, the same words are placed.
+	// Kept apart, the same words are placed whole.
 	rt.Segments = []RichTextSegment{
 		&TextSegment{Style: RichTextStyleInline, Text: "abc "},
 		&TextSegment{Style: RichTextStyleInline, Text: "שלום עולם"},
 	}
 	rt.Refresh()
-	objs = objs[:0]
-	for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
+	objs = rt.rowTextObjects(t)
+	require.Len(t, objs, 2)
+	place = rt.bidiRowPlacement(&rt.rowBounds[0], objs, bellui.TextAlignLeading, 380, 0, false)
+	assert.NotNil(t, place.xs)
+	assert.Nil(t, place.frags)
+	for _, o := range objs {
+		assert.True(t, o.Visible())
+	}
+	assert.Empty(t, rt.bidiFrags, "no pieces are left from the interleaved row")
+}
+
+// rowTextObjects returns the text objects t's renderer draws its rows with.
+func (t *RichText) rowTextObjects(tb *testing.T) []core.CanvasObject {
+	tb.Helper()
+	var objs []core.CanvasObject
+	for _, o := range test.TempWidgetRenderer(tb, t).Objects() {
 		if _, ok := o.(*canvas.Text); ok {
 			objs = append(objs, o)
 		}
 	}
-	require.Len(t, objs, 2)
-	assert.NotNil(t, rt.bidiRowPlacement(&rt.rowBounds[0], objs, bellui.TextAlignLeading, 380, 0, false))
+	return objs
+}
+
+// A row whose segments interleave in the bidi order is drawn as the same text
+// in one segment is, in either window direction and at every alignment, and
+// its carets land on its glyphs (#1444). Each row interleaves: a neighbour's
+// text is drawn between two runs of one segment.
+func TestRichText_InterleavedSegmentsDrawnInVisualOrder(t *testing.T) {
+	test.NewTempApp(t)
+	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
+	rows := []struct {
+		dir   bellui.Direction
+		parts []string
+	}{
+		{bellui.DirectionLTR, []string{"abc שלום", " עולם def"}},
+		{bellui.DirectionLTR, []string{"ليلى ", "123 abc"}},
+		{bellui.DirectionRTL, []string{"Hello ", "world!"}},
+		{bellui.DirectionRTL, []string{"שלום Bellui", " 1.0 עולם."}},
+	}
+	compared := 0
+	for _, row := range rows {
+		bellui.SetLayoutDirection(row.dir)
+		for _, align := range []bellui.TextAlign{bellui.TextAlignLeading, bellui.TextAlignTrailing, bellui.TextAlignCenter} {
+			where := fmt.Sprintf("%q, window direction %v, align %v", row.parts, row.dir, align)
+			st := RichTextStyleInline
+			st.Alignment = align
+			mk := func(parts ...string) (*RichText, bellui.Window) {
+				var segs []RichTextSegment
+				for _, p := range parts {
+					segs = append(segs, &TextSegment{Style: st, Text: p})
+				}
+				rt := NewRichText(segs...)
+				rt.Selectable = true
+				w := test.NewWindow(rt)
+				w.Resize(geo.NewSize(400, 60))
+				return rt, w
+			}
+			split, sw := mk(row.parts...)
+			whole, ww := mk(strings.Join(row.parts, ""))
+			require.Len(t, split.rowBounds, 1, where)
+			require.NotEmpty(t, split.bidiFrags, "%s: drawn in pieces", where)
+			compared++
+
+			// Each piece is a text of its own, so it snaps to a pixel where
+			// the one text does not; a wrong order is off by a word.
+			assertInkAlignedWithin(t, inkColumns(ww.Canvas().Capture(), 0, 40), inkColumns(sw.Canvas().Capture(), 0, 40), 2, where)
+
+			textSize := split.Theme().Size(theme.SizeNameText)
+			pad := split.Theme().Size(theme.SizeNameInnerPadding)
+			for col := 0; col <= len([]rune(strings.Join(row.parts, ""))); col++ {
+				sx := split.lineSizeToColumn(col, 0, textSize, pad, true).Width + split.selection.alignOffsetX(0)
+				wx := whole.lineSizeToColumn(col, 0, textSize, pad, true).Width + whole.selection.alignOffsetX(0)
+				if !assert.InDelta(t, wx, sx, 1, "%s: caret x of column %d", where, col) {
+					break
+				}
+			}
+			sw.Close()
+			ww.Close()
+		}
+	}
+	assert.Equal(t, 12, compared)
 }
 
 // rtlSegmentDoc is a right-to-left document of 200 paragraphs, each three
@@ -321,4 +410,74 @@ func TestRichText_RTLSegmentsFollowADirectionChange(t *testing.T) {
 		assertInkAligned(t, inkColumns(ww.Canvas().Capture(), 0, 40), inkColumns(sw.Canvas().Capture(), 0, 40),
 			fmt.Sprintf("window direction %v", dir))
 	}
+}
+
+// A scrolling RichText draws the pieces of an interleaved row inside its
+// scroll content, so they move with the text (#1444).
+func TestRichText_InterleavedSegmentsDrawnInScroll(t *testing.T) {
+	test.NewTempApp(t)
+	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	mk := func(parts ...string) (*RichText, bellui.Window) {
+		var segs []RichTextSegment
+		for _, p := range parts {
+			segs = append(segs, &TextSegment{Style: RichTextStyleInline, Text: p})
+		}
+		rt := NewRichText(segs...)
+		rt.Scroll = bellui.ScrollBoth
+		w := test.NewWindow(rt)
+		w.Resize(geo.NewSize(400, 60))
+		return rt, w
+	}
+	split, sw := mk("abc שלום", " עולם def")
+	defer sw.Close()
+	_, ww := mk("abc שלום עולם def")
+	defer ww.Close()
+	require.NotEmpty(t, split.bidiFrags)
+	require.NotNil(t, split.scr)
+	box := split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
+	assert.Same(t, split.bidiOverlay, box.Objects[len(box.Objects)-1], "the pieces are drawn in the scroll content")
+	assertInkAlignedWithin(t, inkColumns(ww.Canvas().Capture(), 0, 40), inkColumns(sw.Canvas().Capture(), 0, 40), 2, "scrolling")
+
+	// Once the row no longer interleaves, the overlay goes.
+	split.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "abc def"}}
+	split.Refresh()
+	box = split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
+	assert.NotContains(t, box.Objects, core.CanvasObject(split.bidiOverlay))
+	assert.Empty(t, split.bidiFrags)
+}
+
+// A tab in a segment drawn in pieces starts a piece of its own: the row's
+// layout puts a tab at a stop counted from where its segment starts, which a
+// piece drawn on its own would count from itself, so the text after the tab
+// would not be where the caret puts it (#1444).
+func TestRichText_InterleavedSegmentTabStartsAPiece(t *testing.T) {
+	test.NewTempApp(t)
+	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	rt := NewRichText(
+		&TextSegment{Style: RichTextStyleInline, Text: "abc שלום"},
+		&TextSegment{Style: RichTextStyleInline, Text: " עולם d\tef"},
+	)
+	rt.Selectable = true
+	w := test.NewWindow(rt)
+	defer w.Close()
+	w.Resize(geo.NewSize(400, 60))
+	require.NotEmpty(t, rt.bidiFrags)
+
+	textSize := rt.Theme().Size(theme.SizeNameText)
+	pad := rt.Theme().Size(theme.SizeNameInnerPadding)
+	col := len([]rune("abc שלום עולם d\t")) // the "e"
+	caret := rt.lineSizeToColumn(col, 0, textSize, pad, true).Width + rt.selection.alignOffsetX(0)
+	var ef *canvas.Text
+	for _, e := range rt.bidiFrags {
+		for _, txt := range e.texts[:e.n] {
+			assert.NotContains(t, txt.Text, "\t", "a piece draws no tab")
+			if txt.Text == "ef" {
+				ef = txt
+			}
+		}
+	}
+	require.NotNil(t, ef, "the text after the tab is a piece")
+	assert.InDelta(t, caret, ef.Position().X, 0.5, "the piece after the tab starts at its caret")
 }

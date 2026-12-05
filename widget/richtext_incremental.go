@@ -786,6 +786,8 @@ func (r *textRenderer) refreshIncremental() bool {
 
 	if !r.layoutIncremental(st) {
 		r.Layout(t.Size())
+	} else {
+		r.syncBidiOverlay(false)
 	}
 	denseIncrRenders++
 
