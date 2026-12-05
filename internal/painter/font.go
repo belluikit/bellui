@@ -1059,7 +1059,23 @@ type LineLayout struct {
 	// line's visual order; nil for a line of pure text. SelectionSpans uses them
 	// to fill a box that falls inside a selection (pre-rebrand issue #41).
 	boxes []boxExtent
+	// runs holds the line's text cut at its styled runs and bidi level runs,
+	// in logical order; StyledLineVisualLayout fills it.
+	runs []LineRun
 }
+
+// LineRun is a stretch of a line's text that is one styled run's and one
+// bidi level's: [Start, End) in text offsets. Drawn on its own with the
+// direction RTL gives, its text comes out in the order the line puts it in,
+// whatever the text around it (#1444).
+type LineRun struct {
+	Start, End int
+	RTL        bool
+}
+
+// Runs returns the line's runs (LineRun) in logical order. Only
+// StyledLineVisualLayout records them.
+func (l LineLayout) Runs() []LineRun { return l.runs }
 
 // HasRTL reports whether the line contains any right-to-left run. When false,
 // logical order equals visual order and Carets is monotonically increasing.
@@ -1561,6 +1577,129 @@ func joinAdjacentStyledRuns(runs []StyledRun) []StyledRun {
 	return merged
 }
 
+// lineFragment is a piece of a line StyledLineVisualLayout places: shaped
+// glyphs, a box or a tab, with its rank in the visual order.
+type lineFragment struct {
+	out            shaping.Output
+	base           int
+	rank           int
+	isBox          bool
+	boxWidth       float32
+	boxOwner       int
+	boxLogical     int
+	boxBeforeRight bool
+	// A tab: the text offset of its rune, the run it is in (its tab
+	// stops count from where that run starts), its direction and the
+	// run's tab measures.
+	isTab    bool
+	tab      int
+	run      int
+	tabRTL   bool
+	spacew   float32
+	tabWidth int
+	// The letter spacing to add when the run goes on past this
+	// fragment, and whether it ends its piece of a tab-split sub-run.
+	letterSpacing float32
+	pieceEnd      bool
+}
+
+// lineFragBuilder holds what StyledLineVisualLayout's text runs share while
+// they are cut into fragments.
+type lineFragBuilder struct {
+	shaper    *shaping.HarfbuzzShaper
+	segmenter *shaping.Segmenter
+	baseDir   di.Direction
+	visualSeq []int
+	levels    []bidi.Level
+}
+
+// appendRun appends the fragments of text run i, whose runes start at
+// bidiOff in the line's bidi text and textOff in its text, and the line runs
+// (LineRun) it holds.
+func (lb *lineFragBuilder) appendRun(frags []lineFragment, lineRuns []LineRun, i int, run StyledRun, bidiOff, textOff int) ([]lineFragment, []LineRun) {
+	if len(run.Runes) == 0 {
+		return frags, lineRuns
+	}
+	style := run.Style
+	faces := CachedFontFace(style, run.FontSource, nil).Fonts
+	letterSpacing := style.ResolvedLetterSpacing()
+	if style.Monospace {
+		letterSpacing = 0
+	}
+	spacew := float32(fontTabSpaceSize)
+	if style.Monospace {
+		space := shaping.Input{
+			Text: []rune{' '}, RunEnd: 1, Direction: lb.baseDir,
+			Face: faces.ResolveFace(' '), Size: float32ToFixed266(run.TextSize),
+		}
+		spacew = fixed266ToFloat32(lb.shaper.Shape(space).Advance)
+	}
+	// The run is cut where the line's bidi level changes, and each cut is
+	// split for script and face with the level's direction: a run's own
+	// bidi resolution can differ from the line's at its ends, where "ليلى "
+	// + "123 abc" puts the space and the digits elsewhere (#1444). Each
+	// sub-run is a fragment ranked by its leftmost rune in the whole-line
+	// visual order, so fragments from different runs interleave correctly.
+	n := len(run.Runes)
+	for lo := 0; lo < n; {
+		level := lb.levels[bidiOff+lo]
+		hi := lo + 1
+		for hi < n && lb.levels[bidiOff+hi] == level {
+			hi++
+		}
+		dir := di.DirectionLTR
+		if level%2 == 1 {
+			dir = di.DirectionRTL
+		}
+		lineRuns = append(lineRuns, LineRun{Start: textOff + lo, End: textOff + hi, RTL: level%2 == 1})
+		in := shaping.Input{
+			Text:      run.Runes,
+			RunStart:  lo,
+			RunEnd:    hi,
+			Direction: dir,
+			Language:  resolveLanguage(style),
+			Face:      faces.ResolveFace(' '),
+			Size:      float32ToFixed266(run.TextSize),
+		}
+		for _, sub := range lb.segmenter.Split(in, withPresentation(faces, in.Text)) {
+			rank := lb.visualSeq[bidiOff+sub.RunStart]
+			for r := sub.RunStart + 1; r < sub.RunEnd; r++ {
+				rank = min(rank, lb.visualSeq[bidiOff+r])
+			}
+			// Tabs split the sub-run into pieces, laid out as walkString
+			// draws them; every piece and tab shares the sub-run's rank,
+			// so the stable sort keeps them in this order.
+			subRTL := sub.Direction.Progression() == di.TowardTopLeft
+			pieces := tabPieces(sub)
+			for p := range pieces {
+				pi := p
+				if subRTL {
+					pi = len(pieces) - 1 - p
+				}
+				if p > 0 {
+					tab := pieces[pi].RunStart - 1
+					if subRTL {
+						tab = pieces[pi].RunEnd
+					}
+					frags = append(frags, lineFragment{
+						isTab: true, tab: textOff + tab, run: i, tabRTL: subRTL,
+						spacew: spacew, tabWidth: style.TabWidth, rank: rank,
+					})
+				}
+				if pieces[pi].RunStart == pieces[pi].RunEnd {
+					continue
+				}
+				frags = append(frags, lineFragment{
+					out: lb.shaper.Shape(pieces[pi]), base: textOff, rank: rank, run: i,
+					letterSpacing: letterSpacing, pieceEnd: p == len(pieces)-1,
+				})
+			}
+		}
+		lo = hi
+	}
+	return frags, lineRuns
+}
+
 // StyledLineVisualLayout is the multi-style analogue of LineVisualLayout. It lays
 // out one logical line whose runes are partitioned into style runs, resolving the
 // bidi visual order across the entire line while shaping each run with its own
@@ -1613,31 +1752,15 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 		}
 	}
 	baseDir := resolveBaseDirection(baseStyle)
-	visualSeq, anyRTL := lineVisualSeq(bidiRunes, baseStyle, baseSource)
+	visualSeq, levels, anyRTL := lineBidi(bidiRunes, baseStyle, baseSource)
+	var lineRuns []LineRun
 
-	type fragment struct {
-		out            shaping.Output
-		base           int
-		rank           int
-		isBox          bool
-		boxWidth       float32
-		boxOwner       int
-		boxLogical     int
-		boxBeforeRight bool
-		// A tab: the text offset of its rune, the run it is in (its tab
-		// stops count from where that run starts), its direction and the
-		// run's tab measures.
-		isTab    bool
-		tab      int
-		run      int
-		tabRTL   bool
-		spacew   float32
-		tabWidth int
+	var frags []lineFragment
+
+	lb := lineFragBuilder{
+		shaper: &shaping.HarfbuzzShaper{}, segmenter: &shaping.Segmenter{},
+		baseDir: baseDir, visualSeq: visualSeq, levels: levels,
 	}
-	var frags []fragment
-
-	shaper := &shaping.HarfbuzzShaper{}
-	segmenter := &shaping.Segmenter{}
 	boxLogical := 0
 	for i := range runs {
 		if runs[i].Box {
@@ -1654,7 +1777,7 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 			} else if p+1 < len(visualSeq) {
 				beforeRight = visualSeq[p+1] < visualSeq[p]
 			}
-			frags = append(frags, fragment{
+			frags = append(frags, lineFragment{
 				isBox:          true,
 				boxWidth:       runs[i].BoxWidth,
 				boxOwner:       textOffsets[i] - 1,
@@ -1665,73 +1788,20 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 			boxLogical++
 			continue
 		}
-		if len(runs[i].Runes) == 0 {
-			continue
+		frags, lineRuns = lb.appendRun(frags, lineRuns, i, runs[i], bidiOffsets[i], textOffsets[i])
+	}
+
+	// Each run is drawn as its own text (a RichText segment), so a gap
+	// follows the glyphs of its fragments but the one drawn last.
+	lastRank := make(map[int]int, len(runs))
+	for _, f := range frags {
+		if !f.isBox {
+			lastRank[f.run] = max(lastRank[f.run], f.rank)
 		}
-		style := runs[i].Style
-		faces := CachedFontFace(style, runs[i].FontSource, nil).Fonts
-		letterSpacing := style.ResolvedLetterSpacing()
-		if style.Monospace {
-			letterSpacing = 0
-		}
-		in := shaping.Input{
-			Text:      runs[i].Runes,
-			RunStart:  0,
-			RunEnd:    len(runs[i].Runes),
-			Direction: baseDir,
-			Language:  resolveLanguage(style),
-			Face:      faces.ResolveFace(' '),
-			Size:      float32ToFixed266(runs[i].TextSize),
-		}
-		bidiOff, textOff := bidiOffsets[i], textOffsets[i]
-		// Each of this run's directional sub-runs becomes an atomic fragment
-		// ranked by its leftmost rune in the whole-line visual order, so
-		// fragments from different runs interleave correctly.
-		subs := segmenter.Split(in, withPresentation(faces, in.Text))
-		// Each run is drawn as its own text (a RichText segment), so a gap
-		// follows its sub-runs but the one walkString draws last.
-		subOrder := visualOrder(len(subs), func(i int) bidi.Level { return subs[i].Level })
-		lastSub := subOrder[len(subOrder)-1]
-		spacew := float32(fontTabSpaceSize)
-		if style.Monospace {
-			space := in
-			space.Text, space.RunStart, space.RunEnd = []rune{' '}, 0, 1
-			spacew = fixed266ToFloat32(shaper.Shape(space).Advance)
-		}
-		for k, sub := range subs {
-			rank := visualSeq[bidiOff+sub.RunStart]
-			for r := sub.RunStart + 1; r < sub.RunEnd; r++ {
-				if visualSeq[bidiOff+r] < rank {
-					rank = visualSeq[bidiOff+r]
-				}
-			}
-			// Tabs split the sub-run into pieces, laid out as walkString
-			// draws them; every piece and tab shares the sub-run's rank, so
-			// the stable sort keeps them in this order.
-			subRTL := sub.Direction.Progression() == di.TowardTopLeft
-			pieces := tabPieces(sub)
-			for p := range pieces {
-				pi := p
-				if subRTL {
-					pi = len(pieces) - 1 - p
-				}
-				if p > 0 {
-					tab := pieces[pi].RunStart - 1
-					if subRTL {
-						tab = pieces[pi].RunEnd
-					}
-					frags = append(frags, fragment{
-						isTab: true, tab: textOff + tab, run: i, tabRTL: subRTL,
-						spacew: spacew, tabWidth: style.TabWidth, rank: rank,
-					})
-				}
-				if pieces[pi].RunStart == pieces[pi].RunEnd {
-					continue
-				}
-				out := shaper.Shape(pieces[pi])
-				spaceClusters(&out, letterSpacing, k != lastSub && p == len(pieces)-1)
-				frags = append(frags, fragment{out: out, base: textOff, rank: rank, run: i})
-			}
+	}
+	for i := range frags {
+		if f := &frags[i]; !f.isBox && !f.isTab {
+			spaceClusters(&f.out, f.letterSpacing, f.pieceEnd && f.rank != lastRank[f.run])
 		}
 	}
 
@@ -1767,7 +1837,7 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 	}
 	carets[textCount] = caretsBwd[textCount]
 	caretsBwd[0] = carets[0]
-	return LineLayout{Carets: carets, caretsBwd: caretsBwd, extents: extents, Width: x, rtl: anyRTL, boxes: boxes}
+	return LineLayout{Carets: carets, caretsBwd: caretsBwd, extents: extents, Width: x, rtl: anyRTL, boxes: boxes, runs: lineRuns}
 }
 
 // lineVisualSeq runs a single bidi segmentation over runes and returns, per
@@ -1775,9 +1845,17 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 // the shared ordering primitive behind both styledRunVisualOrder (which ranks
 // whole runs) and StyledLineVisualLayout (which ranks shaped fragments).
 func lineVisualSeq(runes []rune, style bellui.TextStyle, source bellui.Resource) (seq []int, anyRTL bool) {
+	seq, _, anyRTL = lineBidi(runes, style, source)
+	return seq, anyRTL
+}
+
+// lineBidi is lineVisualSeq that also returns each rune's bidi embedding
+// level in the line.
+func lineBidi(runes []rune, style bellui.TextStyle, source bellui.Resource) (seq []int, levels []bidi.Level, anyRTL bool) {
 	seq = make([]int, len(runes))
+	levels = make([]bidi.Level, len(runes))
 	if len(runes) == 0 {
-		return seq, false
+		return seq, levels, false
 	}
 	faces := CachedFontFace(style, source, nil).Fonts
 	in := shaping.Input{
@@ -1794,6 +1872,9 @@ func lineVisualSeq(runes []rune, style bellui.TextStyle, source bellui.Resource)
 	s := 0
 	for _, idx := range visualOrder(len(runs), func(i int) bidi.Level { return runs[i].Level }) {
 		run := runs[idx]
+		for r := run.RunStart; r < run.RunEnd; r++ {
+			levels[r] = run.Level
+		}
 		if run.Direction.Progression() == di.TowardTopLeft {
 			anyRTL = true
 			for r := run.RunEnd - 1; r >= run.RunStart; r-- {
@@ -1807,7 +1888,7 @@ func lineVisualSeq(runes []rune, style bellui.TextStyle, source bellui.Resource)
 			}
 		}
 	}
-	return seq, anyRTL
+	return seq, levels, anyRTL
 }
 
 // recordRunCarets walks one shaped run's glyph clusters left-to-right from

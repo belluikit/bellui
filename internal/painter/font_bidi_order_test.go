@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 
 	"github.com/belluikit/typesetting/bidi"
@@ -314,4 +315,45 @@ func TestDrawStringBidiRunOrderPixels(t *testing.T) {
 		assert.Positive(t, ink, "%q draws ink", tc.left)
 	next:
 	}
+}
+
+// TestStyledLineVisualLayoutCutsAtLineLevels: a line cut into two runs at
+// any point is laid out as the uncut line, each rune within a kern of where
+// the one-run layout puts it. A run resolved with its own bidi alone put
+// "ليلى " + "123 abc" with " abc" left of the Arabic (#1444).
+func TestStyledLineVisualLayoutCutsAtLineLevels(t *testing.T) {
+	compared := 0
+	forEachLineStyle(t, func(style bellui.TextStyle, what string) {
+		if style.LetterSpacing != nil {
+			return // a run drawn on its own ends with no gap (#1453)
+		}
+		face := CachedFontFace(style, nil, nil)
+		for _, s := range bidiLines {
+			rs := []rune(s)
+			whole := LineVisualLayout(face.Fonts, rs, 14, style)
+			for cut := 1; cut < len(rs); cut++ {
+				if MayContainRTL(rs[:cut]) && MayContainRTL(rs[cut:]) {
+					continue // shaped as one run, for cursive joining (#26)
+				}
+				if slices.Contains(rs, '\t') {
+					continue // a run's tab stops count from its own start
+				}
+				two := StyledLineVisualLayout([]StyledRun{
+					{Runes: rs[:cut], TextSize: 14, Style: style},
+					{Runes: rs[cut:], TextSize: 14, Style: style},
+				})
+				compared++
+				for i := range rs {
+					if !assert.InDeltaf(t, whole.extents[i][0], two.extents[i][0], 1, "%q cut %d %s: rune %d", s, cut, what, i) {
+						break
+					}
+				}
+				runs := two.Runs()
+				require.NotEmpty(t, runs)
+				assert.Equal(t, 0, runs[0].Start)
+				assert.Equal(t, len(rs), runs[len(runs)-1].End)
+			}
+		}
+	})
+	assert.Greater(t, compared, 150, "cuts compared")
 }
