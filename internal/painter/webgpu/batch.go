@@ -18,6 +18,7 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	paint "github.com/belluikit/bellui/internal/painter"
 	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/internal/uidir"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -82,7 +83,11 @@ type layoutKey struct {
 	style  bellui.TextStyle
 	source bellui.Resource
 	scope  string
-	gen    uint64
+	// gen is the font cache generation, shifted left a byte, with the
+	// direction scopes in effect in the low byte (uidir.Scope.Key): they
+	// decide the direction of text whose own is automatic (#1733). One
+	// field, as a wider key cost every lookup its hash.
+	gen uint64
 }
 
 // textLayout is a text's shaped glyphs.
@@ -250,14 +255,18 @@ func (p *painter) batchText(text *canvas.Text, pos geo.Position, frame geo.Size)
 }
 
 // layoutText returns the text's shaped glyphs, shaping a text only the first
-// time its content, size, style, scale or fonts are seen.
+// time its content, size, style, scale or fonts are seen, inside the same
+// direction scopes, which decide the direction of text whose own is
+// automatic (#1733).
 func (p *painter) layoutText(text *canvas.Text) *textLayout {
 	if p.batch.layouts == nil {
 		p.batch.layouts = map[layoutKey]*textLayout{}
 	}
+	ambient, _ := uidir.Ambient()
 	k := layoutKey{
 		text: text.Text, size: text.TextSize, scale: p.pixScale, style: text.TextStyle,
-		source: text.FontSource, scope: cache.WidgetScopeID(text), gen: paint.FontCacheGeneration(),
+		source: text.FontSource, scope: cache.WidgetScopeID(text),
+		gen: paint.FontCacheGeneration()<<8 | uint64(ambient.Key()),
 	}
 	if l := p.batch.layouts[k]; l != nil {
 		l.used = p.frame

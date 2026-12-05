@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/uidir"
 )
 
 var fontSizeCache fontMetricMap
@@ -112,12 +113,22 @@ type FontCacheEntry struct {
 }
 
 // NewFontCacheEntry builds a FontCacheEntry from a text object's properties.
+//
+// It holds the direction scopes in effect where it is called, at paint time:
+// the same text with the same style draws mirrored inside a direction scope,
+// or a scope that makes text take its direction from its letters, and must
+// not reuse a texture drawn outside one (#1733). Without a scope that is a
+// single atomic load. The scopes ride above the style's own direction in
+// its field (uidir.Scope.Key), as a wider key costs every lookup its hash.
 func NewFontCacheEntry(text string, fontSize float32, style bellui.TextStyle, source string, canvas core.Canvas, col color.Color) FontCacheEntry {
-	return FontCacheEntry{
+	ent := FontCacheEntry{
 		fontSizeEntry: newFontSizeEntry(text, fontSize, style, source),
 		Canvas:        canvas,
 		Color:         col,
 	}
+	ambient, _ := uidir.Ambient()
+	ent.direction |= bellui.TextDirection(ambient.Key()) << 8
+	return ent
 }
 
 // GetFontMetrics looks up a calculated size and baseline required for the specified text parameters.
