@@ -15,17 +15,17 @@ import (
 )
 
 // TestStyledLineLayoutBoxCaretXRTLWords pins the insertion points around a box
-// between two right-to-left words. The line ordering primitive (lineVisualSeq,
-// shared with painting) keeps runs in logical order and reverses within each
-// RTL run, so the box sits between the words — after the first word's visual
-// extent — and its insertion points are its own edges. Those edges are NOT the
-// neighbouring text carets: the text caret at the same logical offset hugs the
-// RTL word's logical end (its visual left), which is exactly why the caret
-// beside an inline atom must come from the box extent (pre-rebrand tracker #913).
+// between two right-to-left words. The box (a neutral) takes the words'
+// direction, so the whole line is one right-to-left run (#341): the second
+// word is on the left, the box in the middle, the first word on the right. In
+// that flow the box's "before" side is its right edge (pre-rebrand tracker
+// #913), and the text carets at the same logical offset meet the box's edges:
+// the first word's logical end is its visual left, the second's logical start
+// its visual right.
 func TestStyledLineLayoutBoxCaretXRTLWords(t *testing.T) {
 	lang.SetLocaleForTests(t, "en-US")
 
-	first := StyledLineVisualLayout([]StyledRun{{Runes: []rune("مرحبا"), TextSize: 14}})
+	second := StyledLineVisualLayout([]StyledRun{{Runes: []rune("سلام"), TextSize: 14}})
 	l := StyledLineVisualLayout([]StyledRun{
 		{Runes: []rune("مرحبا"), TextSize: 14},
 		{Box: true, BoxWidth: 10},
@@ -36,14 +36,12 @@ func TestStyledLineLayoutBoxCaretXRTLWords(t *testing.T) {
 
 	before := l.BoxCaretX(0, false)
 	after := l.BoxCaretX(0, true)
-	assert.InDelta(t, first.Width, before, 0.5, "the box trails the first word's visual extent")
-	assert.InDelta(t, before+10, after, 0.5, "after = before + box width")
-	// The same logical offset's *text* caret resolves to the RTL word's visual
-	// left edge — the box edges and text carets genuinely differ here.
-	assert.InDelta(t, 0, l.CaretXAt(5, AffinityUpstream), 0.5,
-		"the upstream text caret hugs the RTL word's logical end (visual left)")
-	assert.InDelta(t, l.Width, l.CaretXAt(5, AffinityDownstream), 0.5,
-		"the downstream text caret hugs the next RTL word's logical start (visual right)")
+	assert.InDelta(t, second.Width+10, before, 0.5, "before the box is its right edge, the second word's width plus the box's from the left")
+	assert.InDelta(t, before-10, after, 0.5, "after = before - box width")
+	assert.InDelta(t, before, l.CaretXAt(5, AffinityUpstream), 0.5,
+		"the upstream text caret is the first word's logical end, its visual left, at the box's right edge")
+	assert.InDelta(t, after, l.CaretXAt(5, AffinityDownstream), 0.5,
+		"the downstream text caret is the second word's logical start, its visual right, at the box's left edge")
 }
 
 // TestStyledLineLayoutSelectionSpansBoxes verifies caller-controlled box
