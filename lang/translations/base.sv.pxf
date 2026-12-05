@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "Överordnad"
   }
+  "font_picker.family": "Typsnittsfamilj"
+  "font_picker.loading": "Läser in typsnitt…"
+  "font_picker.preview": "Flygande bäckasiner söka hwila på mjuka tuvor"
+  "font_picker.weight.black": "Svart"
+  "font_picker.weight.bold": "Fet"
+  "font_picker.weight.extra_bold": "Extrafet"
+  "font_picker.weight.extra_light": "Extralätt"
+  "font_picker.weight.light": "Lätt"
+  "font_picker.weight.medium": "Medium"
+  "font_picker.weight.normal": "Normal"
+  "font_picker.weight.semi_bold": "Halvfet"
+  "font_picker.weight.thin": "Tunn"
   friday: "Fredag"
   "friday.narrow": "F"
   "friday.short": "Fre"

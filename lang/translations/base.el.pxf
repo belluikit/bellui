@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "Γονέας"
   }
+  "font_picker.family": "Οικογένεια γραμματοσειράς"
+  "font_picker.loading": "Φόρτωση γραμματοσειρών…"
+  "font_picker.preview": "Ξεσκεπάζω την ψυχοφθόρα βδελυγμία"
+  "font_picker.weight.black": "Μαύρα"
+  "font_picker.weight.bold": "Έντονα"
+  "font_picker.weight.extra_bold": "Πολύ έντονα"
+  "font_picker.weight.extra_light": "Πολύ λεπτά"
+  "font_picker.weight.light": "Λεπτά"
+  "font_picker.weight.medium": "Μεσαία"
+  "font_picker.weight.normal": "Κανονικά"
+  "font_picker.weight.semi_bold": "Ημιέντονα"
+  "font_picker.weight.thin": "Υπέρλεπτα"
   friday: "Παρασκευή"
   "friday.narrow": "Π"
   "friday.short": "Παρ"

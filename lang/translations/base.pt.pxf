@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "Origem"
   }
+  "font_picker.family": "Família de tipos de letra"
+  "font_picker.loading": "A carregar tipos de letra…"
+  "font_picker.preview": "Um pequeno jabuti xereta viu dez cegonhas felizes"
+  "font_picker.weight.black": "Preto"
+  "font_picker.weight.bold": "Negrito"
+  "font_picker.weight.extra_bold": "Extranegrito"
+  "font_picker.weight.extra_light": "Extraleve"
+  "font_picker.weight.light": "Leve"
+  "font_picker.weight.medium": "Médio"
+  "font_picker.weight.normal": "Normal"
+  "font_picker.weight.semi_bold": "Seminegrito"
+  "font_picker.weight.thin": "Fino"
   friday: "Sexta"
   "friday.narrow": "S"
   "friday.short": "Sex"

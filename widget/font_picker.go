@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 )
@@ -20,10 +21,15 @@ var (
 	_ core.Disableable = (*FontPicker)(nil)
 )
 
-const (
-	fontPickerPreviewText = "The quick brown fox jumps over the lazy dog"
-	fontPickerMaxLines    = 3
-)
+const fontPickerMaxLines = 3
+
+// fontPickerPreviewText is the sample the preview draws. It follows the app's
+// language, because what a preview shows is whether the font covers that
+// language's letters: an English pangram says nothing about a font chosen for
+// Greek or Czech. A catalog without the key shows the English sentence.
+func fontPickerPreviewText() string {
+	return lang.X("font_picker.preview", "The quick brown fox jumps over the lazy dog")
+}
 
 // FontFamily represents a selectable font family.
 type FontFamily struct {
@@ -54,46 +60,56 @@ func (c FontPickerConfig) TextStyle() bellui.TextStyle {
 	return s
 }
 
-// weightNames maps display names to TextWeight values.
+// weightNames lists the weight select's options in order: the catalog key and
+// English name each is shown by, and the weight it stands for. The select
+// shows translated names, so a choice is read back by its index, never by its
+// text.
 var weightNames = []struct {
-	name   string
-	weight bellui.TextWeight
+	key, name string
+	weight    bellui.TextWeight
 }{
-	{"Thin", bellui.WeightThin},
-	{"ExtraLight", bellui.WeightExtraLight},
-	{"Light", bellui.WeightLight},
-	{"Normal", bellui.WeightNormal},
-	{"Medium", bellui.WeightMedium},
-	{"SemiBold", bellui.WeightSemiBold},
-	{"Bold", bellui.WeightBold},
-	{"ExtraBold", bellui.WeightExtraBold},
-	{"Black", bellui.WeightBlack},
+	{"font_picker.weight.thin", "Thin", bellui.WeightThin},
+	{"font_picker.weight.extra_light", "ExtraLight", bellui.WeightExtraLight},
+	{"font_picker.weight.light", "Light", bellui.WeightLight},
+	{"font_picker.weight.normal", "Normal", bellui.WeightNormal},
+	{"font_picker.weight.medium", "Medium", bellui.WeightMedium},
+	{"font_picker.weight.semi_bold", "SemiBold", bellui.WeightSemiBold},
+	{"font_picker.weight.bold", "Bold", bellui.WeightBold},
+	{"font_picker.weight.extra_bold", "ExtraBold", bellui.WeightExtraBold},
+	{"font_picker.weight.black", "Black", bellui.WeightBlack},
 }
 
+// weightNormalIndex is where weightNames holds [bellui.WeightNormal], the
+// option shown for a weight the list does not name.
+const weightNormalIndex = 3
+
+// weightOptions returns the weight names in the app's language.
 func weightOptions() []string {
 	opts := make([]string, len(weightNames))
 	for i, wn := range weightNames {
-		opts[i] = wn.name
+		opts[i] = lang.X(wn.key, wn.name)
 	}
 	return opts
 }
 
-func weightFromName(name string) bellui.TextWeight {
-	for _, wn := range weightNames {
-		if wn.name == name {
-			return wn.weight
-		}
+// weightFromIndex returns the weight at option index i, and
+// [bellui.WeightNormal] when nothing is selected.
+func weightFromIndex(i int) bellui.TextWeight {
+	if i < 0 || i >= len(weightNames) {
+		return bellui.WeightNormal
 	}
-	return bellui.WeightNormal
+	return weightNames[i].weight
 }
 
-func nameFromWeight(w bellui.TextWeight) string {
-	for _, wn := range weightNames {
+// indexFromWeight returns the option index for w, and the Normal option's
+// for a weight the list does not name.
+func indexFromWeight(w bellui.TextWeight) int {
+	for i, wn := range weightNames {
 		if wn.weight == w {
-			return wn.name
+			return i
 		}
 	}
-	return "Normal"
+	return weightNormalIndex
 }
 
 // FontPicker is a composite widget for selecting font family, size, weight, and style.
@@ -247,7 +263,7 @@ func (fp *FontPicker) setupUI() {
 		familyOpts[i] = f.Name
 	}
 	fp.familySelect = NewSearchSelect(familyOpts, nil)
-	fp.familySelect.PlaceHolder = "Font Family"
+	fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
 
 	fp.sizeSpinBox = NewSpinBox(1, 200, 1)
 
@@ -279,7 +295,7 @@ func (fp *FontPicker) setupUI() {
 		fp.Config.Size = 14
 		fp.sizeSpinBox.SetValue(14)
 	}
-	fp.weightSelect.SetSelected(nameFromWeight(fp.Config.Weight))
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
 	fp.settingValue = false
 
 	// Wire callbacks after all widgets exist.
@@ -301,11 +317,11 @@ func (fp *FontPicker) setupUI() {
 		fp.syncPreview()
 		fp.fireChanged()
 	}
-	fp.weightSelect.OnChanged = func(selected string) {
+	fp.weightSelect.OnChanged = func(string) {
 		if fp.settingValue {
 			return
 		}
-		w := weightFromName(selected)
+		w := weightFromIndex(fp.weightSelect.SelectedIndex())
 		fp.Config.Weight = w
 		fp.settingValue = true
 		fp.Config.Bold = w >= bellui.WeightSemiBold
@@ -370,7 +386,7 @@ func (fp *FontPicker) toggleBold() {
 			fp.Config.Weight = bellui.WeightNormal
 		}
 	}
-	fp.weightSelect.SetSelected(nameFromWeight(fp.Config.Weight))
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
 	fp.settingValue = false
 
 	fp.syncPreview()
@@ -468,7 +484,7 @@ func (fp *FontPicker) syncPreview() {
 
 	// Word-wrap the preview text into up to 3 lines.
 	availWidth := fp.availablePreviewWidth()
-	lines := fp.wordWrap(fontPickerPreviewText, availWidth, textSize, style)
+	lines := fp.wordWrap(fontPickerPreviewText(), availWidth, textSize, style)
 
 	for i := 0; i < fontPickerMaxLines; i++ {
 		t := fp.previewLines[i]
@@ -602,7 +618,7 @@ func (fp *FontPicker) syncControls() {
 
 	fp.familySelect.SetSelected(fp.Config.Family)
 	fp.sizeSpinBox.SetValue(fp.Config.Size)
-	fp.weightSelect.SetSelected(nameFromWeight(fp.Config.Weight))
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
 	fp.updateToggleStyle(fp.boldBtn, fp.Config.Bold)
 	fp.updateToggleStyle(fp.italicBtn, fp.Config.Italic)
 	fp.updateToggleStyle(fp.underlineBtn, fp.Config.Underline)
@@ -639,7 +655,7 @@ func (fp *FontPicker) fireChanged() {
 }
 
 func (fp *FontPicker) loadSystemFontsAsync() {
-	fp.familySelect.PlaceHolder = "Loading fonts..."
+	fp.familySelect.PlaceHolder = fontPickerLoadingPlaceHolder()
 	fp.familySelect.Refresh()
 
 	go func() {
@@ -678,7 +694,7 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 			fp.familyBoldItalicFiles = boldItalicMap
 			fp.familySelect.SetOptions(names)
 			fp.familySelect.SetPreferred(fp.recentFonts)
-			fp.familySelect.PlaceHolder = "Font Family"
+			fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
 			if fp.Config.Family != "" {
 				fp.familySelect.SetSelected(fp.Config.Family)
 			}
@@ -698,7 +714,7 @@ func ShowFontPickerPopup(config FontPickerConfig, families []FontFamily, changed
 	}
 
 	var popUp *PopUp
-	okBtn := NewButton("OK", func() {
+	okBtn := NewButton(lang.L("OK"), func() {
 		if changed != nil {
 			changed(picker.Config)
 		}
@@ -708,7 +724,7 @@ func ShowFontPickerPopup(config FontPickerConfig, families []FontFamily, changed
 	})
 	okBtn.Style = ButtonStyleFilled
 
-	cancelBtn := NewButton("Cancel", func() {
+	cancelBtn := NewButton(lang.L("Cancel"), func() {
 		if popUp != nil {
 			popUp.Hide()
 		}
@@ -732,6 +748,18 @@ func ShowFontPickerPopup(config FontPickerConfig, families []FontFamily, changed
 	popUp = NewModalPopUp(content, c)
 	popUp.bgColor = bgColor
 	popUp.Show()
+}
+
+// fontPickerFamilyPlaceHolder is the family select's placeholder, in the
+// app's language.
+func fontPickerFamilyPlaceHolder() string {
+	return lang.X("font_picker.family", "Font Family")
+}
+
+// fontPickerLoadingPlaceHolder is the family select's placeholder while the
+// system fonts load, in the app's language.
+func fontPickerLoadingPlaceHolder() string {
+	return lang.X("font_picker.loading", "Loading fonts...")
 }
 
 // fixedHeightLayout constrains its children to a fixed height while using full width.

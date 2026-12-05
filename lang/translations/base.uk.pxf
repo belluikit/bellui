@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "Батьківська"
   }
+  "font_picker.family": "Сімейство шрифтів"
+  "font_picker.loading": "Завантаження шрифтів…"
+  "font_picker.preview": "Чуєш їх, доцю, га? Кумедна ж ти, прощайся без ґольфів!"
+  "font_picker.weight.black": "Чорний"
+  "font_picker.weight.bold": "Жирний"
+  "font_picker.weight.extra_bold": "Наджирний"
+  "font_picker.weight.extra_light": "Надсвітлий"
+  "font_picker.weight.light": "Світлий"
+  "font_picker.weight.medium": "Середній"
+  "font_picker.weight.normal": "Звичайний"
+  "font_picker.weight.semi_bold": "Напівжирний"
+  "font_picker.weight.thin": "Тонкий"
   friday: "П'ятниця"
   "friday.narrow": "П"
   "friday.short": "П'ят"

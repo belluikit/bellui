@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "பெற்றோர்"
   }
+  "font_picker.family": "எழுத்துரு குடும்பம்"
+  "font_picker.loading": "எழுத்துருக்கள் ஏற்றப்படுகின்றன…"
+  "font_picker.preview": "யாமறிந்த மொழிகளிலே தமிழ்மொழி போல் இனிதாவது எங்கும் காணோம்"
+  "font_picker.weight.black": "கருமை"
+  "font_picker.weight.bold": "தடித்த"
+  "font_picker.weight.extra_bold": "மிகத் தடித்த"
+  "font_picker.weight.extra_light": "மிக மெல்லிய"
+  "font_picker.weight.light": "மெல்லிய"
+  "font_picker.weight.medium": "நடுத்தர"
+  "font_picker.weight.normal": "இயல்பான"
+  "font_picker.weight.semi_bold": "அரைத் தடித்த"
+  "font_picker.weight.thin": "மிக நுண்ணிய"
   friday: "வெள்ளிக்கிழமை"
   "friday.narrow": "வெ"
   "friday.short": "வெள்ளி"

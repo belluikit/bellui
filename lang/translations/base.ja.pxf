@@ -38,6 +38,18 @@ messages = {
   "file.parent": {
     other = "親フォルダー"
   }
+  "font_picker.family": "フォントファミリー"
+  "font_picker.loading": "フォントを読み込み中…"
+  "font_picker.preview": "いろはにほへと ちりぬるを わかよたれそ つねならむ"
+  "font_picker.weight.black": "極太"
+  "font_picker.weight.bold": "太字"
+  "font_picker.weight.extra_bold": "特太"
+  "font_picker.weight.extra_light": "極細"
+  "font_picker.weight.light": "細字"
+  "font_picker.weight.medium": "中字"
+  "font_picker.weight.normal": "標準"
+  "font_picker.weight.semi_bold": "中太"
+  "font_picker.weight.thin": "超極細"
   friday: "金曜日"
   "friday.narrow": "金"
   "friday.short": "金"
