@@ -1,8 +1,10 @@
 package tables
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -152,6 +154,8 @@ type DataGrid struct {
 	pipe              *pipeline.Pipeline
 	resolvedCols      []*resolvedColumn
 	knownCols         map[string]*resolvedColumn // by ID, those of the last resolution and any a collapsed group leaves out, for their widths
+	colOrder          []string                   // every column's ID in display order, a collapsed group's too (#1738)
+	defOrder          []string                   // every column's ID in ColumnDefs order, at the last resolution
 	viewport          *render.Viewport
 	reportedRows      render.Range // last range OnVisibleRowsChanged was given
 	rowsReported      bool         // whether it has been given one
@@ -356,6 +360,11 @@ func (g *DataGrid) init() {
 // Call this after changing ColumnDefs to update the grid's internal column state.
 // A column keeps its width unless its def asks for another one than before. A
 // width the user dragged the column to is kept even then.
+//
+// The columns keep the order they were moved to (by the user, MoveColumn or
+// SetGridState) unless ColumnDefs lists them in another order than it did
+// before: then the defs' order replaces it. A column the grid hasn't had goes
+// right after the column before it in ColumnDefs, or first when none is.
 func (g *DataGrid) ResolveColumns() {
 	g.resolveColumns()
 	g.refreshAfterColumnChange()
@@ -378,6 +387,16 @@ func (g *DataGrid) resolveColumns() {
 		g.resolvedCols = append(g.resolvedCols, g.resolveColumn(def, idx))
 		idx++
 	}
+	defs := leafIDs(g.ColumnDefs, nil)
+	g.colOrder = mergeColumnOrder(g.colOrder, g.defOrder, defs)
+	g.defOrder = defs
+	pos := make(map[string]int, len(g.colOrder))
+	for i, id := range g.colOrder {
+		pos[id] = i
+	}
+	slices.SortStableFunc(g.resolvedCols, func(a, b *resolvedColumn) int {
+		return cmp.Compare(pos[a.def.ID()], pos[b.def.ID()])
+	})
 
 	// A column's width survives: one the user dragged always, and any other
 	// as long as the def asks for the width it asked for before (#1655).
@@ -407,6 +426,59 @@ func (g *DataGrid) keepKnown(defs []*ColumnDef, old map[string]*resolvedColumn) 
 			g.knownCols[def.ID()] = col
 		}
 	}
+}
+
+// leafIDs appends the IDs of the columns among defs, in a collapsed group or
+// not, in their order.
+func leafIDs(defs []*ColumnDef, ids []string) []string {
+	for _, def := range defs {
+		if def.IsGroup() {
+			ids = leafIDs(def.Children, ids)
+		} else {
+			ids = append(ids, def.ID())
+		}
+	}
+	return ids
+}
+
+// mergeColumnOrder is the display order of the columns defs names, given the
+// grid's order before and the defs' order before (#1738). The latest move
+// wins: if defs lists the columns it shares with prevDefs in another order,
+// the app moved them and defs' order is the new one; otherwise the grid's
+// order stands. A column new to the grid goes right after the column before it
+// in defs, or first when none is.
+func mergeColumnOrder(order, prevDefs, defs []string) []string {
+	now := make(map[string]bool, len(defs))
+	for _, id := range defs {
+		now[id] = true
+	}
+	before := make(map[string]bool, len(prevDefs))
+	for _, id := range prevDefs {
+		before[id] = true
+	}
+	kept := slices.DeleteFunc(slices.Clone(prevDefs), func(id string) bool { return !now[id] })
+	shared := slices.DeleteFunc(slices.Clone(defs), func(id string) bool { return !before[id] })
+	if !slices.Equal(kept, shared) {
+		return slices.Clone(defs)
+	}
+
+	out := slices.DeleteFunc(slices.Clone(order), func(id string) bool { return !now[id] })
+	placed := make(map[string]bool, len(defs))
+	for _, id := range out {
+		placed[id] = true
+	}
+	for i, id := range defs {
+		if placed[id] {
+			continue
+		}
+		at := 0
+		if i > 0 {
+			at = slices.Index(out, defs[i-1]) + 1
+		}
+		out = slices.Insert(out, at, id)
+		placed[id] = true
+	}
+	return out
 }
 
 func (g *DataGrid) flattenGroup(group *ColumnDef, idx *int) {

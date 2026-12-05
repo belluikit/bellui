@@ -81,7 +81,8 @@ func (l *columnLayout) columnWidths() []float32 {
 	return widths
 }
 
-// MoveColumn moves a column from one display position to another.
+// MoveColumn moves a column from one display position to another. The
+// column keeps its new place when the columns re-resolve (see ResolveColumns).
 func (g *DataGrid) MoveColumn(fromIndex, toIndex int) {
 	if fromIndex == toIndex {
 		return
@@ -119,6 +120,7 @@ func (g *DataGrid) MoveColumn(fromIndex, toIndex int) {
 	g.resolvedCols = append(g.resolvedCols, nil) // grow
 	copy(g.resolvedCols[insertAt+1:], g.resolvedCols[insertAt:])
 	g.resolvedCols[insertAt] = col
+	g.noteColumnOrder()
 
 	g.updateViewportGeometry()
 	g.Refresh()
@@ -143,7 +145,25 @@ func (g *DataGrid) restoreColumnOrder(saved []ColumnState) {
 	slices.SortStableFunc(g.resolvedCols, func(a, b *resolvedColumn) int {
 		return cmp.Compare(key[a], key[b])
 	})
+	g.noteColumnOrder()
 	g.updateViewportGeometry()
+}
+
+// noteColumnOrder records the order resolvedCols is in now, so the columns
+// keep it when they re-resolve (#1738). A collapsed group's columns, which
+// resolvedCols leaves out, keep their places among the others.
+func (g *DataGrid) noteColumnOrder() {
+	shown := make(map[string]bool, len(g.resolvedCols))
+	for _, col := range g.resolvedCols {
+		shown[col.def.ID()] = true
+	}
+	next := 0
+	for i, id := range g.colOrder {
+		if shown[id] && next < len(g.resolvedCols) {
+			g.colOrder[i] = g.resolvedCols[next].def.ID()
+			next++
+		}
+	}
 }
 
 // SetColumnVisible shows or hides a column by its ID.
