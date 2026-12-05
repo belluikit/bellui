@@ -344,6 +344,10 @@ type BuildOptions struct {
 
 // RunNewBuild executes a new mobile build for the specified configuration.
 func RunNewBuild(o BuildOptions) error {
+	// The output name is the build's own default, which the Android and iOS
+	// builds store here: cleared, so a second build in one process does not
+	// write to the first one's file.
+	buildO = ""
 	buildTarget = o.Target
 	buildBundleID = o.AppID
 	buildRelease = o.Release || o.Distribution

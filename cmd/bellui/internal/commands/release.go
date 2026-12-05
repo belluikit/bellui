@@ -48,6 +48,7 @@ func Release() *cli.Command {
 			stringFlags["app-version"](&r.AppVersion),
 			intFlags["app-build"](&r.AppBuild),
 			intFlags["android-min-sdk"](&r.androidMinSDK),
+			stringFlags["android-format"](&r.androidFormat),
 			appIDFlag(&r.AppID, appIDUsagePackage),
 			stringFlags["certificate"](&r.certificate),
 			stringFlags["profile"](&r.profile),
@@ -72,7 +73,17 @@ type Releaser struct {
 	keyPass      string
 	developer    string
 	password     string
+
+	// androidFormat is --android-format: androidFormatAAB (or "") for a
+	// Google Play bundle, androidFormatAPK for a signed .apk (#738).
+	androidFormat string
 }
+
+// The --android-format values.
+const (
+	androidFormatAAB = "aab"
+	androidFormatAPK = "apk"
+)
 
 // NewReleaser returns a command that can handle the packaging a GUI apps for release from local Bellui source code.
 func NewReleaser() *Releaser {
@@ -82,7 +93,10 @@ func NewReleaser() *Releaser {
 }
 
 func (r *Releaser) releaseAction(_ *cli.Context) error {
-	r.Packager.distribution = true
+	// A release .apk is built as "bellui package --release" builds one, and
+	// afterPackage then signs it with the release keystore: apksigner
+	// replaces the debug key's signature (#738).
+	r.Packager.distribution = r.androidFormat != androidFormatAPK
 	r.Packager.release = true
 
 	if err := r.validate(); err != nil {
@@ -106,12 +120,15 @@ func (r *Releaser) releaseAction(_ *cli.Context) error {
 
 func (r *Releaser) afterPackage() error {
 	if util.IsAndroid(r.os) {
-		target := mobile.AppOutputName(r.os, r.Packager.Name, r.distribution)
-		apk := filepath.Join(r.dir, target)
-		if err := r.zipAlign(apk); err != nil {
-			return err
+		pkg := filepath.Join(r.dir, mobile.AppOutputName(r.os, r.Packager.Name, r.distribution))
+		// Only an .apk is aligned: bundletool aligns the APKs it makes
+		// from a bundle, and apksigner keeps the alignment it is given.
+		if !r.distribution {
+			if err := r.zipAlign(pkg); err != nil {
+				return err
+			}
 		}
-		return r.signAndroid(apk)
+		return r.signAndroid(pkg)
 	}
 	if r.os == "darwin" {
 		return r.packageMacOSRelease()
@@ -285,7 +302,7 @@ func (r *Releaser) signAndroid(path string) error {
 }
 
 // androidSignCommand returns the command that signs the package at path:
-// jarsigner for a distribution .aab, apksigner otherwise. Neither gets a
+// jarsigner for a distribution .aab, apksigner for a release .apk. Neither gets a
 // password on its command line, where any user could read it from the
 // process list (#729): both read them from variables set on the child alone.
 // That also keeps them away from cmd.exe, which runs apksigner.bat on Windows
@@ -297,7 +314,12 @@ func (r *Releaser) androidSignCommand(path string) (*exec.Cmd, error) {
 		args = []string{"-keystore", r.keyStore}
 	} else {
 		signer = filepath.Join(util.AndroidBuildToolsPath(), realUtil.BuildToolFile("apksigner"))
-		args = []string{"sign", "--ks", r.keyStore}
+		// No v4 signature: its .idsig file only serves adb's incremental
+		// install, not distribution.
+		args = []string{"sign", "--ks", r.keyStore, "--v4-signing-enabled", "false"}
+		if r.keyName != "" {
+			args = append(args, "--ks-key-alias", r.keyName)
+		}
 	}
 
 	var env []string
@@ -352,6 +374,14 @@ func (r *Releaser) signWindows(appx string) error {
 func (r *Releaser) validate() error {
 	if r.os == "" {
 		r.os = targetOS()
+	}
+	switch r.androidFormat {
+	case "", androidFormatAAB, androidFormatAPK:
+	default:
+		return fmt.Errorf("--android-format is %q; it must be %q or %q", r.androidFormat, androidFormatAAB, androidFormatAPK)
+	}
+	if r.androidFormat != "" && !util.IsAndroid(r.os) {
+		return fmt.Errorf("--android-format applies to an android release, not %s", r.os)
 	}
 	err := r.Packager.validate()
 	if err != nil {
@@ -445,8 +475,12 @@ func (r *Releaser) zipAlign(path string) error {
 		return fmt.Errorf("moving the package aside to align it: %w", err)
 	}
 
+	// Four bytes for every stored file, and 16 KB for a native library, as
+	// the APK writer lays them out: a library is loaded straight from the
+	// APK (extractNativeLibs="false"), which a device with 16 KB pages can
+	// only do from a 16 KB boundary (#626).
 	cmd := filepath.Join(util.AndroidBuildToolsPath(), realUtil.BuildToolFile("zipalign"))
-	out, err := exec.Command(cmd, "16", unaligned, path).CombinedOutput()
+	out, err := exec.Command(cmd, "-P", "16", "4", unaligned, path).CombinedOutput()
 	if err != nil {
 		err = fmt.Errorf("zipalign: %w: %s", err, strings.TrimSpace(string(out)))
 		// Put the input back over whatever zipalign left at path: it is

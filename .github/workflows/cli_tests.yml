@@ -108,11 +108,13 @@ jobs:
           Get-Command javac | Select-Object -ExpandProperty Source
           go test -race -tags ci -count=1 -v -run 'TestPackageAndroid|TestCommandRunsBatchFile|TestReleaser' ./internal/mobile/ ./internal/util/ ./internal/commands/ | Tee-Object -Variable out
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          foreach ($t in 'TestPackageAndroidLibs', 'TestPackageAndroidJarsOnlyKeepsBinresPath', 'TestPackageAndroidAppRes', 'TestCommandRunsBatchFile', 'TestReleaserAfterPackageAndroid', 'TestReleaserSignsWithJarsigner') {
+          foreach ($t in 'TestPackageAndroidLibs', 'TestPackageAndroidJarsOnlyKeepsBinresPath', 'TestPackageAndroidAppRes', 'TestCommandRunsBatchFile', 'TestReleaserAfterPackageAndroid', 'TestReleaserAfterPackageAndroidAPK', 'TestReleaserSignsWithJarsigner') {
             if (-not ($out | Select-String -SimpleMatch "--- PASS: $t ")) { Write-Output "::error::$t did not PASS (skipped?)"; exit 1 }
           }
       # A real `bellui package -os android/arm64` of an app with its own
-      # AndroidManifest.xml must warn that the icon credit is not in it (#714).
+      # AndroidManifest.xml must warn that the icon credit is not in it (#714),
+      # and a real `bellui release --android-format apk` must make an .apk
+      # signed with the release key only, its library still 16 KB aligned (#738).
       # It needs the NDK, which the macOS and Windows images ship
       # ($ANDROID_NDK_HOME). BELLUI_REQUIRE_ANDROID_NDK=1 turns a missing NDK
       # into a failure, and the PASS check catches any other skip.
@@ -123,9 +125,11 @@ jobs:
           BELLUI_REQUIRE_ANDROID_NDK: "1"
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
-          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$' ./internal/commands/ | tee "$RUNNER_TEMP/android-ndk.log"
+          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$|TestReleaseAndroidAPK$' ./internal/commands/ | tee "$RUNNER_TEMP/android-ndk.log"
           test "${PIPESTATUS[0]}" -eq 0
-          grep -q -- '--- PASS: TestPackageAndroidOwnManifestWarnsTheCreditIsMissing ' "$RUNNER_TEMP/android-ndk.log" || { echo "::error::TestPackageAndroidOwnManifestWarnsTheCreditIsMissing did not PASS (skipped?)"; exit 1; }
+          for t in TestPackageAndroidOwnManifestWarnsTheCreditIsMissing TestReleaseAndroidAPK; do
+            grep -q -- "--- PASS: $t " "$RUNNER_TEMP/android-ndk.log" || { echo "::error::$t did not PASS (skipped?)"; exit 1; }
+          done
       # The iOS privacy manifest declares what the Go runtime imports (#932).
       # The pin builds a Go program for iOS, which needs Xcode's iOS SDK;
       # BELLUI_REQUIRE_IOS_SDK=1 turns a missing SDK into a failure, and the
@@ -146,9 +150,11 @@ jobs:
           BELLUI_REQUIRE_ANDROID_NDK: "1"
         run: |
           Write-Output "ANDROID_HOME=$env:ANDROID_HOME ANDROID_NDK_HOME=$env:ANDROID_NDK_HOME"
-          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$' ./internal/commands/ | Tee-Object -Variable out
+          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$|TestReleaseAndroidAPK$' ./internal/commands/ | Tee-Object -Variable out
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not ($out | Select-String -SimpleMatch "--- PASS: TestPackageAndroidOwnManifestWarnsTheCreditIsMissing ")) { Write-Output "::error::TestPackageAndroidOwnManifestWarnsTheCreditIsMissing did not PASS (skipped?)"; exit 1 }
+          foreach ($t in 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing', 'TestReleaseAndroidAPK') {
+            if (-not ($out | Select-String -SimpleMatch "--- PASS: $t ")) { Write-Output "::error::$t did not PASS (skipped?)"; exit 1 }
+          }
 
   cli_static_analysis:
     runs-on: ubuntu-24.04
