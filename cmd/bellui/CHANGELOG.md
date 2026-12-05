@@ -17,6 +17,45 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.10.0 — 2026-12-05
+
+Cut with toolkit v1.10.0. `bellui release` makes a signed Android `.apk`,
+refuses an iOS icon that App Store Connect would refuse before it builds, and
+makes a Windows `.appx` that installs and starts. Built against bellui
+v1.10.0.
+
+### Added
+
+* **`bellui release -os android --android-format apk` makes a signed release
+  `.apk`** ([#738](https://github.com/belluikit/bellui/issues/738)), for
+  sideloading, F-Droid or enterprise distribution. It is zipaligned (native
+  libraries on a 16 KB boundary) and signed by apksigner with the key
+  `--key-name` names from `--keystore`. Before, `bellui release -os android`
+  could only make a Google Play `.aab`, which is still the default
+  (`--android-format aab`). A bundle is no longer zipaligned: bundletool aligns
+  the APKs it makes from it.
+
+### Fixed
+
+* **An iOS store build no longer fails at upload because of its icon**
+  ([#1725](https://github.com/belluikit/bellui/issues/1725)). App Store
+  Connect refuses an app icon with an alpha channel (error 90717), and it
+  used to say so only after the whole build. `bellui release -os ios` now
+  refuses such an `Icon.png` before it builds anything, and names it. Give an
+  icon without alpha, on the background it should show. An app without an
+  icon of its own uploads: bellui's default icon is drawn onto black for iOS.
+  Other builds keep the app's icon as it is and say that a store build will
+  refuse it. Other platforms keep the icon's transparency.
+* **`bellui release -os windows` makes an `.appx` that installs and starts**
+  ([#1662](https://github.com/belluikit/bellui/issues/1662)). The package
+  carried no executable and declared no application, so there was nothing to
+  start. It now holds the app's `.exe` and the DLLs `bellui package` put beside
+  it, and its manifest is a Windows 10 one: a full-trust desktop app with
+  Start menu logos drawn from the icon, built for the architecture of the
+  `.exe`, that opens the `file_associations` and `url_schemes` in
+  `manifest.pxf`. An app ID that cannot name a Windows package is refused
+  before the build.
+
 ## v1.9.0 — 2026-12-02
 
 Cut with toolkit v1.9.0. Packaging names the file associations it leaves out

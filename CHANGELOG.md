@@ -19,6 +19,182 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.10.0 — 2026-12-05
+
+Bidi text, and quieter phones. Mixed-direction text is drawn in the Unicode
+bidi visual order on every text path, and a paragraph can take its direction
+from its own letters (`TextDirectionFirstStrong`), in a Label's style or, for
+the text any widget draws, through a `DirectionScope`, where each widget's text
+moves to its edge or stays beside its control by its role. Android draws Hindi,
+Arabic, Thai and every other script from the phone's own fonts, and bold text
+in a fallback font is bold. A still screen on a phone or tablet no longer wakes
+the app 60 times a second, and a paused media player no longer wakes it 190
+times a second, on any platform. x/mmedia can correct for a Bluetooth headset
+that does not report its own delay, and an x/tables grid's saved state now
+restores its column order and page, and a column the user moved keeps its place
+when the columns re-resolve. The API additions are all backwards-compatible
+(checked with gorelease against v1.9.0).
+
+Among the changes, these are the most likely to be noticed:
+- A line that mixes right-to-left text with Latin words, digits or
+  punctuation is drawn in a different order than before, and carets and
+  selection follow it. In a right-to-left UI the punctuation at the ends of
+  Latin text moves: `"Hello world!"` draws as `!Hello world`.
+- On a phone or tablet, a change made from another goroutine without
+  `bellui.Do`, which the rules already forbid, can wait up to a second to be
+  drawn.
+- An x/tables grid keeps the order the user moved its columns to through
+  `ResolveColumns` and column-group toggles. An app that re-resolved to put
+  the columns back in `ColumnDefs` order no longer resets them that way.
+
+The x/ modules and the `bellui` command carry the version. The release check
+for this version was the macOS probe only, not the hand check on each platform.
+
+### Added
+
+* **In a first-strong `DirectionScope`, text that heads its own row moves to
+  the edge its direction gives, and a label beside a control stays beside it**
+  ([#1735](https://github.com/belluikit/bellui/issues/1735)). In an English
+  UI, an Arabic Card title or subtitle, TopAppBar title, InnerWindow title,
+  Select value or menu item sits at the right edge. An Arabic Check or Radio
+  label, or an Accordion header, stays next to its box, circle or chevron.
+  Before, it depended on how each widget sized its text: a Check's label went
+  to the far edge, away from its box, and a TopAppBar's title stayed on the
+  left.
+* **The text inside any widget can take its direction from its letters**
+  ([#1733](https://github.com/belluikit/bellui/issues/1733)).
+  `container.NewDirectionScope(obj, bellui.TextDirectionFirstStrong)` leaves
+  the layout as it is, and makes the text drawn inside, whose own direction
+  is automatic, take its direction from its first strong letter, as
+  `TextStyle.Direction` does for a Label. That reaches the text a Button, a
+  Chip, a Card, a Checkbox, a Select, a tab or a navigation bar draws itself,
+  which their TextStyle doesn't. An Arabic label in an English UI then reads
+  right to left, and one aligned to its leading edge sits at the trailing
+  edge. A layout scope inside keeps it, and so does a popup a widget inside
+  opens. Before, a scope given `TextDirectionFirstStrong` did nothing.
+* **Text can take its direction from its own letters.** `TextStyle.Direction:
+  bellui.TextDirectionFirstStrong` lays a paragraph out in the direction of its
+  first strong letter (UAX #9 rules P2 and P3), and its leading and trailing
+  alignment follow that direction. So an Arabic lyric in an English UI sits at
+  the right edge with its punctuation on the left. Text with no letter follows
+  the UI. A Label, Entry or RichText resolves each paragraph on its own;
+  `TextDirectionAuto` still follows the UI. The value is a text direction only:
+  `SetLayoutDirection` takes it as Auto, and a `DirectionScope` given it
+  applies it to the text inside (#1733). (#1721)
+* **x/mmedia: `SetExtraOutputDelay` corrects for a Bluetooth headset that
+  does not report its own delay**
+  ([#1718](https://github.com/belluikit/bellui/issues/1718)). Such a headset
+  leaves its delay out of what the platform reports, so the heard position,
+  and the video picture paced on it, ran ahead of the sound: by 437 ms,
+  filmed, with one headset on an Android phone. Nothing on the device can
+  measure it, so the app sets it from a user's sync setting, and the
+  position, the picture and `OutputDelay` all take it into account. It is
+  one process-wide value, clamped to ±1 s, and marked `Experimental:` while
+  its shape settles. The `CurrentTime` docs now say what a headset can
+  leave out.
+
+### Fixed
+
+* **Bold text in a fallback script is bold.** Text in a script the theme's
+  fonts don't cover is drawn from a fallback font, and that font was always
+  the regular one: bold or italic text drew regular.
+  * A system font is now asked for with the text's weight and style, and the
+    system's bold face is used where there is one.
+  * Fonts registered with `RegisterFontFallback` are matched as CSS matches
+    fonts. The first registered family that has the character is used, and
+    of its faces the one whose width, style and weight, as the font file
+    declares them, best fit the text. Register a script's bold face too, and
+    bold text uses it.
+  * A variable font, as Android ships for most scripts, is drawn at the
+    weight asked for.
+
+  (#1741)
+* **Android draws every script from the phone's own fonts.** Text in a script
+  that bellui ships no font for — Hindi, Arabic, Bengali, Thai and the rest —
+  drew as boxes on Android, although the phone has a font for each. The lookup
+  for a system font never named the character's script, so the font index
+  returned an arbitrary font: on a Pixel 9a, the clock font. It names the
+  script now. On macOS, characters no installed font has still draw bellui's
+  own missing-glyph box rather than the system's LastResort placeholder.
+  (#1740)
+* **A DataGrid column the user moved no longer jumps back when the columns
+  re-resolve** ([#1738](https://github.com/belluikit/bellui/issues/1738)).
+  `ResolveColumns` and expanding or collapsing a column group rebuilt the
+  order from `ColumnDefs`, undoing a header drag, `MoveColumn` or an order
+  `SetGridState` restored. The grid now keeps its order, a collapsed group's
+  columns included. If the app lists the columns in `ColumnDefs` in a new
+  order, that order replaces the grid's: the latest move wins. A column the
+  grid hasn't had goes right after the column before it in `ColumnDefs`.
+* **Text inside a `DirectionScope` no longer takes its direction from the same
+  text drawn outside it** ([#1733](https://github.com/belluikit/bellui/issues/1733)).
+  The GL painter's text textures and the WebGPU painter's shaped text were
+  cached by the text and its style, so a label drawn in an RTL scope after the
+  same label outside one reused the left-to-right drawing: an Arabic "مرحبا!"
+  kept its "!" on the wrong side. The caches now key on the direction scopes
+  in effect too.
+* **x/tables: a saved grid state restores its column order and page, and
+  `GridOptions.HideSeparators` works**
+  ([#1732](https://github.com/belluikit/bellui/issues/1732)).
+  `GridAPI.SetGridState` puts the columns back in the order `GetGridState`
+  saved, as the README promised. A column the state doesn't name keeps its
+  place among the others. The state also saves and restores the page; a
+  saved page past the last shows the last. `HideSeparators` hides the lines
+  between the header's columns and the one under the header. The body has
+  never drawn lines between cells. All three were ignored before.
+  `ColumnDef.HeaderComponent` is still ignored, and its doc now says so.
+* **A still screen on a phone or tablet no longer wakes the app 60 times a
+  second** ([#1713](https://github.com/belluikit/bellui/issues/1713)). The
+  mobile driver asked for a paint every 1/60 s whether or not anything had
+  changed, which cost a paused player on a Moto g power 5G about 2 points of
+  a core. It now ticks at the frame rate only while something needs a frame
+  (a change, an object shown, an animation, a surface to set up) and once a
+  second otherwise, as the desktop driver has since #473. An app hidden in
+  the background ticks once a second too. A change made from another
+  goroutine without `bellui.Do`, which the rules already forbid, can now wait
+  up to a second for its frame.
+* **An animation started just as the last one ended no longer stays
+  still** ([#1713](https://github.com/belluikit/bellui/issues/1713)). The
+  animation runner marked itself idle under a second lock after the frame
+  that ended its last animation, so a start in between was queued on a
+  runner about to be idle, and a driver that ticks only while animations
+  run never ticked it. The runner also read whether it was running without
+  its lock, which the race detector caught.
+* **A paused media player no longer wakes the app 190 times a second**
+  ([#1712](https://github.com/belluikit/bellui/issues/1712)). Paused, the
+  decoder and the display each looked at the state every 10 ms. They now wait
+  until Play, Stop or a seek wakes them. On an Android phone with a paused song
+  on screen, those wakeups were about half the app's CPU.
+* **x/charts: a channel drawing's fill has straight edges**
+  ([#1711](https://github.com/belluikit/bellui/issues/1711)). The band
+  between a channel's two lines was a row of 2-pixel rectangles, so its
+  sloped edges were stepped, and a channel 600 pixels wide drew 300 of them.
+  It is now one filled shape, cut to the plot as before.
+* **x/mmedia: a video without sound starts at its first frame on a slow
+  decoder** ([#1709](https://github.com/belluikit/bellui/issues/1709)). The
+  clock started when Play did, or when a seek landed, while the display
+  waited for a queue of frames first. At 2 ms or more a frame, the first
+  frames were late by the time they were shown and were skipped, so playback
+  began at frame 1 or later. The clock now moves back to the first frame,
+  never to before a seek's target. With sound, the sound still drives the
+  clock and the picture catches up with it.
+* **RichText segments that interleave in bidi order are drawn in place.** When
+  one segment's text was split by a neighbour's in the visual order (`"abc שלום"`
+  followed by `" עולם def"`, or in a right-to-left UI `"Hello "` followed by
+  `"world!"`), the row fell back to drawing its segments side by side. Its words
+  came out in the wrong order and lost the gap between them, and carets missed
+  the glyphs. Such a segment is now drawn as one text per bidi level run, each
+  where the row's layout puts it. (#1444)
+* **Mixed-direction text is drawn in bidi visual order.** A line holding
+  right-to-left text and Latin words, digits or punctuation drew its runs in
+  stored order: `"ليلى Haddad"` in a right-to-left Entry came out as
+  `Haddadليلى`, and the `!` ending an Arabic sentence landed on the right.
+  Every text path (Label, Entry, RichText, `canvas.Text`, `StyledText`) now
+  orders runs by the Unicode Bidirectional Algorithm's rule L2, and carets,
+  hit-testing and selection follow the same order, tabs included. Text whose
+  base direction is right-to-left now also moves the neutral characters at the
+  ends of Latin text, as UAX #9 does: in a right-to-left UI `"Hello world!"`
+  draws as `!Hello world`. (#341)
+
 ## v1.9.0 — 2026-12-02
 
 Network media and sized dialogs. x/mmedia plays and seeks files from web
