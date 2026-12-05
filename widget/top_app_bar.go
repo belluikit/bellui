@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/textdir"
 	internalWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
@@ -276,7 +277,9 @@ func (r *topAppBarRenderer) showOverflow() {
 // the ellipsis fits. The text box is resized to the drawn text's measured
 // size, so the box width matches the glyphs: this keeps the painter's
 // leading→trailing alignment flip a no-op and gives the RTL mirror pass the
-// correct width to reflect.
+// correct width to reflect. A title whose own direction runs against the
+// bar's, such as an Arabic title in a first-strong direction scope in an
+// English bar, sits at the room's far end, where it starts (#1735).
 func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
 	shown := r.title.Text
 	r.title.Text = r.bar.Title
@@ -303,6 +306,9 @@ func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
 		r.title.Refresh()
 	}
 	titleSize := r.title.MinSize()
+	if textdir.RTL(r.title.TextStyle.Direction, r.title.Text) != lang.IsRTLDirection() {
+		x += max(room-titleSize.Width, 0)
+	}
 	r.title.Move(geo.NewPos(x, (height-titleSize.Height)/2))
 	r.title.Resize(titleSize)
 }

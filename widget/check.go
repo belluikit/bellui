@@ -406,9 +406,12 @@ func (c *checkRenderer) Layout(size geo.Size) {
 	c.focusIndicator.Resize(focusIndicatorSize)
 	c.focusIndicator.Move(geo.NewPos(borderSize, (size.Height-focusIndicatorSize.Height)/2))
 
+	// The label is as wide as its text, beside the box. As wide as the
+	// rest of the check, a label whose text runs right to left in a
+	// left-to-right layout, as in a first-strong direction scope, was drawn
+	// at the far edge, away from its box (#1735).
 	xOff := focusIndicatorSize.Width + borderSize*2
-	labelSize := size.SubtractWidthHeight(xOff, 0)
-	c.label.Resize(labelSize)
+	c.label.Resize(geo.NewSize(min(c.label.MinSize().Width, size.Width-xOff), size.Height))
 	c.label.Move(geo.NewPos(xOff, 0))
 
 	iconPos := geo.NewPos(innerPadding/2+borderSize, (size.Height-iconInlineSize)/2)
