@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 	col "github.com/belluikit/bellui/internal/color"
 	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -449,6 +450,18 @@ func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
 	// buttons
 	obj[3].Resize(btnMin)
 	obj[3].Move(geo.NewPos(size.Width/2-(btnMin.Width/2), size.Height-padHeight-btnMin.Height))
+
+	// title, across the top: a label of no width drew its text from its
+	// origin, so a title aligned to its leading edge spilled out of the
+	// dialog to the left in a right-to-left one (#1744)
+	obj[4].Move(geo.NewPos(0, 0))
+	obj[4].Resize(geo.NewSize(size.Width, labelMin.Height))
+
+	// right to left, the title starts at the right and the icon sits in the
+	// top-left corner; the rest is centred
+	if lang.IsRTLDirection() {
+		layout.MirrorChildren(obj, size.Width)
+	}
 }
 
 func (l *dialogLayout) MinSize(obj []core.CanvasObject) geo.Size {
