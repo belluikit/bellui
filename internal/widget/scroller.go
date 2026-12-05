@@ -607,9 +607,12 @@ type Scroll struct {
 	// Since: 1.0
 	OnScrolled func(geo.Position) `json:"-"`
 
-	// ReserveBarSpace, when true, reduces the content width (or height)
-	// to prevent the scrollbar from overlapping content. This ensures that
-	// text wraps correctly and visual elements are not clipped by the scrollbar.
+	// ReserveBarSpace, when true, narrows the content by the vertical bar's
+	// width so the bar does not overlap it, and text wraps before the bar.
+	// It applies to a Scroll that scrolls vertically, when the content is
+	// taller than the Scroll and fits its width, and only on desktop: on a
+	// mobile device the bar overlays the content's edge. The horizontal bar
+	// never takes height from the content.
 	//
 	// The vertical bar and the strip reserved for it are at the right edge,
 	// or at the left edge under a right-to-left layout.

@@ -217,25 +217,29 @@ type MomentumDraggable interface {
 // leaving the rest to the Draggables around it. It is optional: a Draggable
 // that does not implement it takes every drag that starts on it.
 //
-// When a touch moves past the tap slop, the mobile and embedded drivers (and
-// the desktop driver's touchscreen path) offer the drag to the Draggables under
-// the point where it started, innermost first, and give it to the first one
-// that claims it. A horizontal carousel inside a vertical scroll claims a
-// sideways drag and leaves an upward one to the scroll; a scroll whose content
-// cannot move that way leaves the drag to the scroll around it. A drag nobody
-// claims scrolls whatever is scrollable there, if anything. The claim is made
-// once, at the start of the drag: the Draggable that claims it keeps it until
-// the finger lifts. A drag that follows a long-press is not offered: it goes to
-// the innermost Draggable, as before, so a held finger still drags what it
-// picked up. Mouse drags are not offered either.
+// When a touch has moved 10 points on either axis from where it landed, the
+// mobile and embedded drivers (and the desktop driver's touchscreen path) offer
+// the drag to the Draggables under the point where it started, innermost first,
+// and give it to the first one that claims it. Past the 4-point tap slop it is
+// no longer a tap or a hold, but the offer waits for the longer distance, so a
+// fingertip's first drift does not decide the direction. A touch that lifts
+// between the two is offered its drag as it lifts. A horizontal carousel
+// inside a vertical scroll claims a sideways drag and leaves an upward one to
+// the scroll; a scroll whose content cannot move that way leaves the drag to
+// the scroll around it. A drag nobody claims scrolls whatever is scrollable
+// there, if anything. The claim is made once, at the start of the drag: the
+// Draggable that claims it keeps it until the finger lifts. A drag that
+// follows a long-press is not offered: it goes to the innermost Draggable, as
+// before, so a held finger still drags what it picked up. Mouse drags are not
+// offered either.
 //
 // Since: 1.3
 type DragClaimer interface {
 	Draggable
-	// ClaimsDrag reports whether the object takes a touch drag whose first
-	// move past the slop is delta. It is asked on the main goroutine, for
-	// every Draggable along the path while the target is being chosen, so it
-	// must not change state.
+	// ClaimsDrag reports whether the object takes a touch drag whose
+	// movement, from where the finger landed to where the drag is decided,
+	// is delta. It is asked on the main goroutine, for every Draggable along
+	// the path while the target is being chosen, so it must not change state.
 	ClaimsDrag(delta geo.Delta) bool
 }
 
@@ -252,8 +256,10 @@ type PinchEvent struct {
 	Scale float32
 }
 
-// Pinchable is implemented by objects that respond to a two-finger pinch, such
-// as zoomable canvases. Two fingers whose distance changes at least as much as
+// Pinchable is implemented by objects that respond to a pinch, such as
+// zoomable canvases.
+//
+// On a touch screen, two fingers whose distance changes at least as much as
 // their midpoint moves are a pinch when both fingers are on a Pinchable as the
 // second one lands: the Pinchable under their midpoint, if both fingers are
 // inside its bounds, receives Pinched for each move and PinchEnded once after
@@ -264,6 +270,13 @@ type PinchEvent struct {
 // on a Pinchable always pinch, and a move that keeps their distance reports
 // the new focus with Scale 1. Neither finger of a two-finger gesture produces
 // taps or drags.
+//
+// From 1.7 on, on the desktop and the web, a trackpad pinch and Ctrl+wheel are
+// pinches too, of the Pinchable under the pointer; the focus is the pointer.
+// A trackpad pinch ends when the platform says the gesture ended. Ctrl+wheel
+// is how a Windows precision touchpad and the browsers send a trackpad pinch,
+// and a mouse wheel's notch zooms by a tenth; it ends 200 ms after its last
+// step, as a wheel has no lift-off.
 //
 // Since: 1.2
 type Pinchable interface {

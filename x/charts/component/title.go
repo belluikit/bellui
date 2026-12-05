@@ -1,4 +1,6 @@
-// Package component provides chart UI components (title, legend, tooltip, etc.).
+// Package component provides a chart's UI components: the title, legend,
+// tooltip, toolbox, data zoom, visual map, breadcrumb, zoom buttons, timeline
+// playback and its controls, drawings, overlays and decals.
 package component
 
 import (

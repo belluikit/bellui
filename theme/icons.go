@@ -1692,7 +1692,7 @@ func AccountCancelIcon() bellui.Resource {
 	return safeIconLookup(IconNameAccountCancel)
 }
 
-// CalendarIcon returns a resource containing the standard account icon for the current theme
+// CalendarIcon returns a resource containing the standard calendar icon for the current theme
 //
 // Since: 1.0
 func CalendarIcon() bellui.Resource {
