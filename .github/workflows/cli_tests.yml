@@ -150,9 +150,11 @@ jobs:
           BELLUI_REQUIRE_ANDROID_NDK: "1"
         run: |
           Write-Output "ANDROID_HOME=$env:ANDROID_HOME ANDROID_NDK_HOME=$env:ANDROID_NDK_HOME"
-          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$' ./internal/commands/ | Tee-Object -Variable out
+          go test -race -tags ci -count=1 -v -run 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing$|TestReleaseAndroidAPK$' ./internal/commands/ | Tee-Object -Variable out
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not ($out | Select-String -SimpleMatch "--- PASS: TestPackageAndroidOwnManifestWarnsTheCreditIsMissing ")) { Write-Output "::error::TestPackageAndroidOwnManifestWarnsTheCreditIsMissing did not PASS (skipped?)"; exit 1 }
+          foreach ($t in 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing', 'TestReleaseAndroidAPK') {
+            if (-not ($out | Select-String -SimpleMatch "--- PASS: $t ")) { Write-Output "::error::$t did not PASS (skipped?)"; exit 1 }
+          }
 
   cli_static_analysis:
     runs-on: ubuntu-24.04
