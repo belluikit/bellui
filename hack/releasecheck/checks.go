@@ -648,6 +648,7 @@ var checks = []check{
 			"On Actions, the extended FAB's icon sits beside its label, not over it (#945).",
 			"On Charts, with the window narrow enough that the tabs overflow, the tab indicator sits under the selected tab (#1078, #1080).",
 			"Sliders and progress bars run from the right: a bar fills leftwards, and a slider's minimum is at its right end (#779).",
+			"On Pickers, the date picker's month runs from the right: its first weekday column is the rightmost, the previous-month arrow is on the right, and the month and year sit whole inside the card. The time picker's \"Select time\" is at the card's right edge and its colon between the hour and the minute.",
 			"On Containment, the split's tree rail is on the right, the tree view indents from the right with its chevrons right of the labels, and a selected list row's accent bar is at its right edge (#779, #1506).",
 			"On Structure, the accordion headers start at the right; the table's header column is at the right with column A beside it; the tree indents from the right (#779).",
 			"On Data Grid, the grid is its left-to-right layout mirrored (#779). On Columns, Symbol (pinned left) is at the right edge and Volume (pinned right) at the left; with rows grouped on Grouping, each group's chevron is right of its label; on Selection, the checkboxes are on the right of their rows.",

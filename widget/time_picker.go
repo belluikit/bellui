@@ -876,8 +876,18 @@ func (r *timePickerRenderer) Layout(size geo.Size) {
 
 	r.bg.Resize(size)
 
-	// Title.
-	r.titleLabel.Move(geo.NewPos(padding, padding))
+	// Title, at the leading edge. Sized to its text, as the colon is, so
+	// the alignment a right-to-left direction flips has nothing to move them
+	// within: unsized, the title ran off the picker's left edge and the
+	// colon slid into the hour box. The time itself and the dial read the
+	// same in either direction, as clocks do.
+	titleSize := r.titleLabel.MinSize()
+	titleX := padding
+	if isRTLAt(r.picker) {
+		titleX = size.Width - padding - titleSize.Width
+	}
+	r.titleLabel.Move(geo.NewPos(titleX, padding))
+	r.titleLabel.Resize(titleSize)
 
 	// Time display buttons.
 	timeY := padding + 20
@@ -886,6 +896,7 @@ func (r *timePickerRenderer) Layout(size geo.Size) {
 	r.hourBtn.Resize(geo.NewSize(timeBoxW, timeBoxH))
 
 	r.colonText.Move(geo.NewPos(colonX, timeY+8))
+	r.colonText.Resize(r.colonText.MinSize())
 
 	r.minuteBtn.Move(geo.NewPos(mx, timeY))
 	r.minuteBtn.Resize(geo.NewSize(timeBoxW, timeBoxH))
