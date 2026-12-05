@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/driver"
 	internalWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
@@ -216,6 +217,16 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 //
 // Since: 1.0
 func ShowDatePicker(selected time.Time, changed func(time.Time), c core.Canvas) {
+	ShowDatePickerWithDirection(selected, changed, bellui.DirectionAuto, c)
+}
+
+// ShowDatePickerWithDirection is [ShowDatePicker] with the direction the
+// picker takes, as [NavigationDrawer.Direction] describes it: the picker is
+// shown on a canvas, outside any direction scope around the widget that opens
+// it, so a scope does not reach it.
+//
+// Since: 1.11
+func ShowDatePickerWithDirection(selected time.Time, changed func(time.Time), dir bellui.Direction, c core.Canvas) {
 	picker := NewDatePicker(selected, nil)
 
 	var popUp *PopUp
@@ -243,13 +254,21 @@ func ShowDatePicker(selected time.Time, changed func(time.Time), c core.Canvas) 
 		Objects: []core.CanvasObject{picker, buttons},
 	}
 
+	popUp = showPickerPopUp(content, dir, c)
+}
+
+// showPickerPopUp shows a picker and its buttons as a modal pop-up on c, in
+// dir: shown on a canvas, a picker has no opener a direction scope could
+// reach it through (#1746). DirectionAuto leaves it in the canvas' direction.
+func showPickerPopUp(content core.CanvasObject, dir bellui.Direction, c core.Canvas) *PopUp {
 	th := theme.Current()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bgColor := th.Color(theme.ColorNameSurfaceContainerHigh, v)
 
-	popUp = NewModalPopUp(content, c)
-	popUp.bgColor = bgColor
+	popUp := NewModalPopUp(content, c)
+	popUp.bgColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
+	driver.ApplyDirection(popUp, dir) // the canvas forgets it when the pop-up closes
 	popUp.Show()
+	return popUp
 }
 
 // --- internal types ---

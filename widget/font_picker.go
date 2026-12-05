@@ -690,6 +690,16 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 
 // ShowFontPickerPopup shows the font picker in a modal popup with OK/Cancel buttons.
 func ShowFontPickerPopup(config FontPickerConfig, families []FontFamily, changed func(FontPickerConfig), c core.Canvas) {
+	ShowFontPickerPopupWithDirection(config, families, changed, bellui.DirectionAuto, c)
+}
+
+// ShowFontPickerPopupWithDirection is [ShowFontPickerPopup] with the
+// direction the picker takes, as [NavigationDrawer.Direction] describes it:
+// the picker is shown on a canvas, outside any direction scope around the
+// widget that opens it, so a scope does not reach it.
+//
+// Since: 1.11
+func ShowFontPickerPopupWithDirection(config FontPickerConfig, families []FontFamily, changed func(FontPickerConfig), dir bellui.Direction, c core.Canvas) {
 	var picker *FontPicker
 	if families != nil {
 		picker = NewFontPicker(config, families, nil)
@@ -725,13 +735,7 @@ func ShowFontPickerPopup(config FontPickerConfig, families []FontFamily, changed
 		Objects: []core.CanvasObject{picker, buttons},
 	}
 
-	th := theme.Current()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bgColor := th.Color(theme.ColorNameSurfaceContainerHigh, v)
-
-	popUp = NewModalPopUp(content, c)
-	popUp.bgColor = bgColor
-	popUp.Show()
+	popUp = showPickerPopUp(content, dir, c)
 }
 
 // fixedHeightLayout constrains its children to a fixed height while using full width.
