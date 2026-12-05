@@ -138,7 +138,8 @@ type Editor struct {
 	searchSpans *SearchMatchSpanDecorator // span-level find-match highlights
 	topBar      *bellui.Container         // find bar wrapper (shown/hidden)
 	hbox        *bellui.Container         // gutter + entry layout
-	root        *bellui.Container         // topBar + hbox
+	code        *container.DirectionScope // hbox, always left to right (#1760)
+	root        *bellui.Container         // topBar + code
 	floatLayer  *bellui.Container         // floats popovers over the text
 
 	// activePopovers holds the currently shown popovers. At most one is
@@ -490,7 +491,11 @@ func NewEditor() *Editor {
 	// Build layout. The gutter is added in applyGutter when Gutter is set.
 	e.topBar = container.NewStack() // initially empty
 	e.hbox = container.NewBorder(nil, nil, nil, nil, e.entry)
-	e.root = container.NewBorder(nil, nil, nil, nil, e.hbox)
+	// Code reads left to right whatever the app's direction: a right-to-left
+	// paragraph would mirror its brackets and reorder its tokens, and move the
+	// gutter to the right (#1760). The find bar above it keeps the app's.
+	e.code = container.NewDirectionScope(e.hbox, bellui.DirectionLTR)
+	e.root = container.NewBorder(nil, nil, nil, nil, e.code)
 	e.shield = newDisabledShield()
 	e.layers = container.NewStack(e.root, e.shield)
 
@@ -697,7 +702,7 @@ func (e *Editor) SelectedText() string {
 func (e *Editor) ShowFind() {
 	if !e.findVisible {
 		e.findVisible = true
-		e.root.Objects = []core.CanvasObject{e.hbox}
+		e.root.Objects = []core.CanvasObject{e.code}
 		e.root.Add(e.find.Content())
 		e.root.Layout = layout.NewBorderLayout(e.find.Content(), nil, nil, nil)
 		e.root.Refresh()
@@ -715,7 +720,7 @@ func (e *Editor) HideFind() {
 		return
 	}
 	e.findVisible = false
-	e.root.Objects = []core.CanvasObject{e.hbox}
+	e.root.Objects = []core.CanvasObject{e.code}
 	e.root.Layout = layout.NewBorderLayout(nil, nil, nil, nil)
 	e.root.Refresh()
 	e.find.ClearLabel()

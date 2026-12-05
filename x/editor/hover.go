@@ -548,7 +548,8 @@ func (h *hoverCapture) Cursor() desktop.Cursor { return h.cursor() }
 
 // hoverCapLayout hosts the hover-capture layer inset by the scroll bar
 // strips: the Entry's vertical bar is flush to the right edge (the left one
-// under right-to-left, bellui#1496) and the horizontal bar runs along the
+// under right-to-left, bellui#1496, which the editor's own code area never is:
+// #1760) and the horizontal bar runs along the
 // bottom, and hover goes to the topmost hoverable — a full-size capture layer
 // would starve the bar of the hover that expands it to its grabbable width
 // (fycoder pre-rebrand tracker #151). Nothing is lost by the inset: with
