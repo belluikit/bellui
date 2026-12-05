@@ -21,6 +21,8 @@ import (
 	"github.com/belluikit/typesetting/bidi"
 	"github.com/belluikit/typesetting/di"
 	"github.com/belluikit/typesetting/font"
+	ot "github.com/belluikit/typesetting/font/opentype"
+	"github.com/belluikit/typesetting/font/opentype/tables"
 	"github.com/belluikit/typesetting/fontscan"
 	"github.com/belluikit/typesetting/language"
 	"github.com/belluikit/typesetting/shaping"
@@ -78,9 +80,22 @@ func lookupLangFont(family string, aspect font.Aspect) *font.Face {
 		return nil
 	}
 
-	fm.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
 	l, _ := language.NewLangID(language.Language(lang.SystemLocale().LanguageString()))
-	return fm.ResolveFaceForLang(l)
+	return resolveLangFace(fm, l, family, aspect)
+}
+
+// langFontMap is the part of a fontscan.FontMap that the host-locale lookup
+// uses.
+type langFontMap interface {
+	SetQuery(fontscan.Query)
+	ResolveFaceForLang(language.LangID) *font.Face
+}
+
+// resolveLangFace asks m for a face of family for language l, drawn at the
+// aspect's weight, or returns nil. The caller holds fontScanLock.
+func resolveLangFace(m langFontMap, l language.LangID, family string, aspect font.Aspect) *font.Face {
+	m.SetQuery(fontscan.Query{Families: []string{family}, Aspect: aspect})
+	return weighted(m.ResolveFaceForLang(l), aspect.Weight)
 }
 
 func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
@@ -94,7 +109,47 @@ func lookupRuneFont(r rune, family string, aspect font.Aspect) *font.Face {
 		return nil
 	}
 
-	return resolveRuneFace(fm, r, family, aspect)
+	return weighted(resolveRuneFace(fm, r, family, aspect), aspect.Weight)
+}
+
+// weightedKey names one weight of one font.
+type weightedKey struct {
+	font   *font.Font
+	weight font.Weight
+}
+
+// weightedFaces holds the faces weighted has made, guarded by fontScanLock.
+var weightedFaces = map[weightedKey]*font.Face{}
+
+// wghtAxis is the OpenType weight axis.
+var wghtAxis = font.Tag(ot.MustNewTag("wght"))
+
+// weighted returns f drawn at weight w. fontscan indexes a variable font at
+// its default instance only, so a query for bold text still answers with
+// the default (regular) instance; Android's script fonts are variable, and
+// bold Hindi drew regular (#1741). For such a font weighted returns a face
+// of its own with the weight axis set to w, which the font clamps to its
+// range. It returns f itself when w is unset, or when the font has no
+// weight axis or w is its default.
+//
+// fontscan caches its faces and hands the same one to every caller, so f is
+// never changed. Each weight of a font is made once. The caller holds
+// fontScanLock.
+func weighted(f *font.Face, w font.Weight) *font.Face {
+	if f == nil || w == 0 {
+		return f
+	}
+	key := weightedKey{f.Font, w}
+	if v, ok := weightedFaces[key]; ok {
+		return v
+	}
+	v := font.NewFace(f.Font)
+	v.SetVariations([]font.Variation{{Tag: wghtAxis, Value: float32(w)}})
+	if !slices.ContainsFunc(v.Coords(), func(c tables.Coord) bool { return c != 0 }) {
+		v = f
+	}
+	weightedFaces[key] = v
+	return v
 }
 
 // runeFontMap is the part of a fontscan.FontMap that the per-rune system
@@ -2184,7 +2239,8 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 		return f
 	}
 
-	toAdd := lookupRuneFont(r, d.family, font.Aspect{})
+	// The chain's own weight and style, so bold text finds a bold face.
+	toAdd := lookupRuneFont(r, d.family, d.localeAspect)
 	if toAdd != nil {
 		if debugFontEscape {
 			fmt.Fprintf(os.Stderr, "FONTESCAPE system-scan rune=%U %q family=%s\n", r, string(r), d.family)
