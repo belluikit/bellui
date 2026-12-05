@@ -38,14 +38,28 @@ func createBeforeShowHook(d *dialog, message string) func() {
 	// Until pre-rebrand issue #4648 is resolved, we need to create a label here
 	// rather than just using bellui.MeasureText, because the label's minsize
 	// also depends on the internal padding that label adds, which is unknown here
-	noWrapWidth := measureLabel(message).Width + padWidth + theme.Padding()*2
+	bodyWidth := measureLabel(message).Width + padWidth
 	return func() {
 		if d.desiredSize.IsZero() {
+			noWrapWidth := bodyWidth + d.frameWidth()
 			maxWinWitth := d.parent.Canvas().Size().Width * maxTextDialogWinPcntWidth
 			w := geo.Min(geo.Min(noWrapWidth, maxTextDialogAbsoluteWidth), maxWinWitth)
 			d.desiredSize = geo.NewSize(w, d.MinSize().Height)
 		}
 	}
+}
+
+// frameWidth is the width the surface the dialog is shown in takes around its
+// body: the window's padding when it opens in a window of its own, otherwise
+// what the pop-up adds, its padding or, in the default windowed mode, the
+// frame drawn around the body, which is wider. Assuming the padding in the
+// windowed mode gave the message 8 less than it needed, so a one-word message
+// broke inside the word (#1745).
+func (d *dialog) frameWidth() float32 {
+	if d.windowHosted && windowHostSupported {
+		return theme.Padding() * 2 // as hostSize adds
+	}
+	return d.win.MinSize().Width - d.body.MinSize().Width
 }
 
 func newCenterWrappedLabel(message string) core.CanvasObject {
