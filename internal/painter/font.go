@@ -118,8 +118,11 @@ type weightedKey struct {
 	weight font.Weight
 }
 
-// weightedFaces holds the faces weighted has made, guarded by fontScanLock.
-var weightedFaces = map[weightedKey]*font.Face{}
+// weightedFaces holds the faces weighted has made.
+var (
+	weightedMu    sync.Mutex
+	weightedFaces = map[weightedKey]*font.Face{}
+)
 
 // wghtAxis is the OpenType weight axis.
 var wghtAxis = font.Tag(ot.MustNewTag("wght"))
@@ -132,13 +135,15 @@ var wghtAxis = font.Tag(ot.MustNewTag("wght"))
 // range. It returns f itself when w is unset, or when the font has no
 // weight axis or w is its default.
 //
-// fontscan caches its faces and hands the same one to every caller, so f is
-// never changed. Each weight of a font is made once. The caller holds
-// fontScanLock.
+// fontscan caches its faces and hands the same one to every caller, and a
+// registered fallback is shared by every text style, so f is
+// never changed. Each weight of a font is made once.
 func weighted(f *font.Face, w font.Weight) *font.Face {
 	if f == nil || w == 0 {
 		return f
 	}
+	weightedMu.Lock()
+	defer weightedMu.Unlock()
 	key := weightedKey{f.Font, w}
 	if v, ok := weightedFaces[key]; ok {
 		return v
@@ -2231,7 +2236,7 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 	// App-registered fallbacks are consulted before the system scan: they are
 	// portable (they work where there are no scannable system fonts, e.g. wasm)
 	// and give consistent cross-platform glyphs for the app's chosen face.
-	if f := resolveFallback(r); f != nil {
+	if f := resolveFallback(r, d.localeAspect); f != nil {
 		if debugFontEscape {
 			fmt.Fprintf(os.Stderr, "FONTESCAPE registered-fallback rune=%U %q family=%s\n", r, string(r), d.family)
 		}
