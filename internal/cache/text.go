@@ -90,7 +90,14 @@ type fontSizeEntry struct {
 	direction       bellui.TextDirection
 }
 
+// newFontSizeEntry's direction holds the style's own direction and, above
+// it, the direction scopes in effect where it is called (uidir.Scope.Key):
+// text whose own direction is automatic is laid out, measured and drawn in
+// theirs, and its width can differ with it, a trailing space by a fraction
+// of a pixel (#1733). Without a scope that is a single atomic load, and the
+// key is as wide as before, as a wider key costs every lookup its hash.
 func newFontSizeEntry(text string, fontSize float32, style bellui.TextStyle, source string) fontSizeEntry {
+	ambient, _ := uidir.Ambient()
 	return fontSizeEntry{
 		text: text, size: fontSize, source: source,
 		bold: style.Bold, italic: style.Italic, monospace: style.Monospace,
@@ -100,7 +107,7 @@ func newFontSizeEntry(text string, fontSize float32, style bellui.TextStyle, sou
 		lineHeightScale: style.ResolvedLineHeightScale(),
 		letterSpacing:   style.ResolvedLetterSpacing(),
 		language:        style.Language,
-		direction:       style.Direction,
+		direction:       style.Direction | bellui.TextDirection(ambient.Key())<<8,
 	}
 }
 
@@ -114,21 +121,16 @@ type FontCacheEntry struct {
 
 // NewFontCacheEntry builds a FontCacheEntry from a text object's properties.
 //
-// It holds the direction scopes in effect where it is called, at paint time:
-// the same text with the same style draws mirrored inside a direction scope,
-// or a scope that makes text take its direction from its letters, and must
-// not reuse a texture drawn outside one (#1733). Without a scope that is a
-// single atomic load. The scopes ride above the style's own direction in
-// its field (uidir.Scope.Key), as a wider key costs every lookup its hash.
+// It holds the direction scopes in effect where it is called, at paint time
+// (newFontSizeEntry): the same text with the same style draws mirrored inside
+// a direction scope, or a scope that makes text take its direction from its
+// letters, and must not reuse a texture drawn outside one (#1733).
 func NewFontCacheEntry(text string, fontSize float32, style bellui.TextStyle, source string, canvas core.Canvas, col color.Color) FontCacheEntry {
-	ent := FontCacheEntry{
+	return FontCacheEntry{
 		fontSizeEntry: newFontSizeEntry(text, fontSize, style, source),
 		Canvas:        canvas,
 		Color:         col,
 	}
-	ambient, _ := uidir.Ambient()
-	ent.direction |= bellui.TextDirection(ambient.Key()) << 8
-	return ent
 }
 
 // GetFontMetrics looks up a calculated size and baseline required for the specified text parameters.

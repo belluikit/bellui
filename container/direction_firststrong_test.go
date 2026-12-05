@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/internal/painter"
 	"github.com/belluikit/bellui/internal/uidir"
 	"github.com/belluikit/bellui/test"
 	"github.com/belluikit/bellui/theme"
@@ -98,7 +99,9 @@ func TestDirectionScopeFirstStrong_WidgetText(t *testing.T) {
 			sel.SetSelected(s)
 			return sel
 		},
-		"Label": func(s string) core.CanvasObject { return widget.NewLabel(s) },
+		// Centred, as a Label filling the window draws its text at the top,
+		// above the band textShape reads with some fonts' metrics.
+		"Label": func(s string) core.CanvasObject { return container.NewCenter(widget.NewLabel(s)) },
 		"Tabs": func(s string) core.CanvasObject {
 			return container.NewAppTabs(container.NewTabItem(s, canvas.NewRectangle(nil)))
 		},
@@ -318,4 +321,29 @@ func TestDirectionScopeFirstStrong_StyledText(t *testing.T) {
 	explicit := textShape(t, styled(bellui.TextDirectionFirstStrong))
 	assert.NotEqual(t, textShape(t, styled(bellui.TextDirectionAuto)), explicit)
 	assert.Equal(t, explicit, textShape(t, firstStrong(styled(bellui.TextDirectionAuto))))
+}
+
+// Text whose direction is automatic is measured in the scope's direction:
+// "مرحبا " is wider by a fraction of a pixel laid out right to left, where
+// its space ends the line, and a width measured outside the scope must not
+// be reused inside it (#1733).
+func TestDirectionScopeFirstStrong_Measured(t *testing.T) {
+	test.NewTempApp(t)
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
+
+	const s = "مرحبا "
+	width := func(dir bellui.TextDirection) float32 {
+		size, _ := painter.RenderedTextSize(s, 14, bellui.TextStyle{Direction: dir}, nil)
+		return size.Width
+	}
+	ltr := width(bellui.TextDirectionAuto) // cached outside every scope
+	explicit := width(bellui.TextDirectionFirstStrong)
+	require.NotEqual(t, ltr, explicit, "the text measures the same both ways: it tests nothing")
+
+	fs := uidir.ScopeOf(bellui.TextDirectionFirstStrong)
+	uidir.PushScope(fs)
+	inScope := width(bellui.TextDirectionAuto)
+	uidir.PopScope(fs)
+	assert.Equal(t, explicit, inScope, "the scope reused the width measured outside it")
 }
