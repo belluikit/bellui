@@ -41,20 +41,23 @@ func TestRichEntry_BidiInlineImageCaret(t *testing.T) {
 	assert.Greater(t, x(1), x(2))
 	assert.Greater(t, x(2), x(3))
 
-	// The atom boundary carets are the image's own edges: stepping over the
-	// image advances by exactly its width.
-	seg1 := e.doc.segments()[0].(*TextSegment)
-	w1, _ := bellui.MeasureTextFull(seg1.Text, seg1.size(), seg1.Style.TextStyle, seg1.Style.FontSource)
+	// The image takes the words' direction, so the row is one right-to-left
+	// run (#341): the second word is on the left, then the image, then the
+	// first word. The atom boundary carets are the image's own edges, the
+	// one before it its right edge: stepping over the image moves left by
+	// exactly its width.
+	seg3 := e.doc.segments()[2].(*TextSegment)
+	w3, _ := bellui.MeasureTextFull(seg3.Text, seg3.size(), seg3.Style.TextStyle, seg3.Style.FontSource)
 	off := innerPad - p.inset.Width
-	assert.InDelta(t, off+w1.Width, x(4), 0.6, "caret before the image sits at its edge")
-	assert.InDelta(t, imgW, x(5)-x(4), 0.6, "stepping over the image advances by its width")
+	assert.InDelta(t, off+w3.Width+imgW, x(4), 0.6, "caret before the image sits at its right edge")
+	assert.InDelta(t, -imgW, x(5)-x(4), 0.6, "stepping over the image moves left by its width")
 
 	// caretRect routes the atom row through the bidi path.
 	e.moveCaret(4, false)
 	pos4, _ := e.caretRect()
 	e.moveCaret(5, false)
 	pos5, _ := e.caretRect()
-	assert.InDelta(t, imgW, pos5.X-pos4.X, 0.6, "caretRect steps over the image by its width")
+	assert.InDelta(t, -imgW, pos5.X-pos4.X, 0.6, "caretRect steps over the image by its width")
 	e.moveCaret(0, false)
 	pos0, _ := e.caretRect()
 	e.moveCaret(1, false)
@@ -72,7 +75,8 @@ func TestRichEntry_BidiInlineImageSelection(t *testing.T) {
 	th := e.Theme()
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 	imgW := p.cachedSegmentVisual(img, 0).MinSize().Width
-	imgLeft, ok := p.bidiInlineColumnX(0, 4, innerPad, true)
+	// After the image (column 5) is its left edge: the row is right to left.
+	imgLeft, ok := p.bidiInlineColumnX(0, 5, innerPad, true)
 	require.True(t, ok)
 
 	// Selecting only the image fills exactly the image.
@@ -82,12 +86,13 @@ func TestRichEntry_BidiInlineImageSelection(t *testing.T) {
 	assert.InDelta(t, imgLeft, spans[0][0], 0.6)
 	assert.InDelta(t, imgW, spans[0][1]-spans[0][0], 0.6)
 
-	// Selecting the first word only must not touch the image's interior.
+	// Selecting the first word only must not touch the image's interior: the
+	// word is right of the image.
 	spans, ok = p.bidiInlineSelectionSpans(0, 0, 4, innerPad)
 	require.True(t, ok)
 	require.NotEmpty(t, spans)
 	for _, sp := range spans {
-		assert.LessOrEqual(t, sp[1], imgLeft+0.6, "text-only selection must stop at the image edge")
+		assert.GreaterOrEqual(t, sp[0], imgLeft+imgW-0.6, "text-only selection must stop at the image edge")
 	}
 
 	// Selecting everything covers the full visual line as one merged span.

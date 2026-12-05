@@ -21,8 +21,8 @@ import (
 // The x includes the row's alignment in lineWidth and leaves out its break
 // space (rowBreakSpace), as layoutRowTrimmed does.
 //
-// It returns nil, and the row keeps the side-by-side layout, for a row with no
-// right-to-left text, a row the visual layout does not model (one holding a
+// It returns nil, and the row keeps the side-by-side layout, for a row whose
+// order cannot differ from its logical one (rowMayReorder), a row the visual layout does not model (one holding a
 // concealed segment), and a row where some segment's letters and digits do
 // not stay together in the visual order: a segment that mixes directions can
 // have a neighbour's text drawn between its runs, and one object cannot be
@@ -30,7 +30,7 @@ import (
 func (t *RichText) bidiRowPlacement(bound *rowBoundary, objs []core.CanvasObject, align bellui.TextAlign,
 	lineWidth, breakSpace float32, breakLeft bool,
 ) []float32 {
-	if len(objs) < 2 || len(objs) != len(bound.segments) || !rowHasRTL(bound) {
+	if len(objs) < 2 || len(objs) != len(bound.segments) || !rowMayReorder(bound) {
 		return nil
 	}
 	styled, ok := t.boundStyledRuns(bound)
