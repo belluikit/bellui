@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/driver"
 	internalWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
@@ -84,6 +85,17 @@ type NavigationDrawer struct {
 	//
 	// Since: 1.3
 	OnOpenChanged func(open bool) `json:"-"`
+	// Direction is the direction the drawer's destinations and header take,
+	// as a container.DirectionScope given it would apply: DirectionLTR or
+	// DirectionRTL lays them out in that direction, and
+	// bellui.TextDirectionFirstStrong makes their text take its direction
+	// from its letters. The drawer is shown on a canvas, outside any scope
+	// around the widget that opens it, so a scope does not reach it. The
+	// default, DirectionAuto, leaves them in the canvas' direction. Side is
+	// read against the canvas' direction, not this one. Set it before Show.
+	//
+	// Since: 1.11
+	Direction bellui.Direction
 
 	canvas  core.Canvas
 	popUp   *PopUp
@@ -243,6 +255,7 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 		d.popUp = NewPopUp(scroll, c)
 	}
 	d.popUp.coverTop = top
+	driver.ApplyDirection(d.popUp, d.Direction) // the canvas forgets it when the drawer closes (#1744)
 	// The scrim, Escape and the accessibility dismiss close the drawer as
 	// Hide does, so they slide it out too (#1186).
 	d.popUp.OnDismissed = d.Hide

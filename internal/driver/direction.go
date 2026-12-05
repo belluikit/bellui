@@ -212,6 +212,26 @@ func InheritDirection[T any, P interface {
 	uidir.SetInherited(overlay, s) // a zero s forgets overlay
 }
 
+// ApplyDirection makes obj apply dir to its subtree as a container
+// DirectionScope given dir does, wherever obj sits: an overlay with no opener
+// (a dialog's body, a navigation drawer) takes a direction the app chose for
+// it (#1744). DirectionAuto removes it. An overlay's entry is forgotten when
+// it leaves its canvas' overlay stack, as an inherited one is; any other
+// object keeps it while it lives. Text inside obj that was already laid out
+// keeps the alignment it resolved until it is refreshed, so a caller that
+// changes the direction of an object already laid out refreshes it, as
+// DirectionScope.Refresh does.
+func ApplyDirection[T any, P interface {
+	*T
+	core.CanvasObject
+}](obj P, dir bellui.Direction,
+) {
+	if obj == nil {
+		return
+	}
+	uidir.SetInherited(obj, uidir.ScopeOf(dir)) // a zero scope forgets obj
+}
+
 // canvasDirection is c's own direction (Canvas.SetDirection); ok is false
 // when c has none.
 func canvasDirection(c core.Canvas) (bellui.Direction, bool) {
