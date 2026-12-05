@@ -269,14 +269,19 @@ func (fp *FontPicker) setupUI() {
 
 	fp.weightSelect = NewSelect(weightOptions(), nil)
 
+	// The toggles show the Latin B, I and U, as most editors do whatever
+	// their language; a screen reader names each by what it does.
 	fp.boldBtn = NewButton("B", fp.toggleBold)
 	fp.boldBtn.Style = fp.toggleStyle(fp.Config.Bold)
+	fp.boldBtn.SetAccessibilityLabel(lang.X("font_picker.style.bold", "Bold"))
 
 	fp.italicBtn = NewButton("I", fp.toggleItalic)
 	fp.italicBtn.Style = fp.toggleStyle(fp.Config.Italic)
+	fp.italicBtn.SetAccessibilityLabel(lang.X("font_picker.style.italic", "Italic"))
 
 	fp.underlineBtn = NewButton("U", fp.toggleUnderline)
 	fp.underlineBtn.Style = fp.toggleStyle(fp.Config.Underline)
+	fp.underlineBtn.SetAccessibilityLabel(lang.X("font_picker.style.underline", "Underline"))
 
 	// Preview: 3 canvas.Text lines.
 	fg := theme.Color(theme.ColorNameForeground)

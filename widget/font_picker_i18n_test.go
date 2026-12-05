@@ -9,12 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/test"
 )
 
 // The font picker's words follow the app's language (#1750): the popup's
-// buttons, the weight names, the family placeholders and the preview sample.
+// buttons, the weight names, the family placeholder, the toggles' accessible
+// names and the preview sample.
 func TestFontPicker_FollowsLocale(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "de-DE")
@@ -39,6 +41,14 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 	assert.Equal(t, "Schriftfamilie", fp.familySelect.PlaceHolder)
 	assert.Equal(t, "Schriften werden geladen…", fontPickerLoadingPlaceHolder(),
 		"the placeholder shown while system fonts load")
+	for btn, want := range map[*Button]string{
+		fp.boldBtn: "Fett", fp.italicBtn: "Kursiv", fp.underlineBtn: "Unterstrichen",
+	} {
+		node, found := core.SnapshotAccessible(btn)
+		require.True(t, found)
+		assert.Equal(t, want, node.Label)
+	}
+	assert.Equal(t, "B", fp.boldBtn.Text, "the toggle keeps the Latin letter")
 
 	// A translated name is read back as its weight.
 	fp.weightSelect.SetSelected("Halbfett")
