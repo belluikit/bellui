@@ -22,8 +22,8 @@ func TestFirstStrong(t *testing.T) {
 		{"", false, false},
 		{"« 42 » שלום", true, true},
 		// An isolate's letters do not count (P2).
-		{"⁧abc⁩ שלום", true, true},
-		{"⁨שלום⁩ abc", false, true},
+		{"\u2067abc\u2069 שלום", true, true},
+		{"\u2068שלום\u2069 abc", false, true},
 		// Nor does the next paragraph's.
 		{"12\nשלום", false, false},
 	} {
@@ -39,8 +39,8 @@ func TestFirstStrong(t *testing.T) {
 func TestScannerAcrossPieces(t *testing.T) {
 	var s Scanner
 	assert.False(t, s.Scan("12 "))
-	assert.False(t, s.Scan("⁧abc"))
-	assert.False(t, s.Scan("⁩ "))
+	assert.False(t, s.Scan("\u2067abc"))
+	assert.False(t, s.Scan("\u2069 "))
 	assert.True(t, s.Scan("ש"))
 	assert.Equal(t, bellui.TextDirectionRTL, s.Direction())
 

@@ -55,7 +55,7 @@ func (t *RichText) bidiRowPlacement(bound *rowBoundary, objs []core.CanvasObject
 		vr -= breakSpace
 	}
 	var off float32
-	switch lang.ResolveAlign(align) {
+	switch bound.resolveAlign(align) {
 	case bellui.TextAlignTrailing:
 		off = lineWidth - vr
 	case bellui.TextAlignCenter:

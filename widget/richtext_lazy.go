@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/belluikit/bellui/internal/textdir"
+
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/textbuf"
@@ -307,6 +309,15 @@ func (t *RichText) ensureLineMeasured(line int) {
 	if len(subs) == 0 { // empty line safety (lineBoundsForRange appends one row when low==high)
 		subs = []rowBoundary{{segments: []RichTextSegment{seg}, begin: 0, end: high - low}}
 	}
+	if seg.Style.TextStyle.Direction == bellui.TextDirectionFirstStrong {
+		// A line is a paragraph: its rows take the direction of its first
+		// strong letter (#1721).
+		var scan textdir.Scanner
+		scan.ScanRunes(t.buf.AppendRunes(t.lineScratch[:0], low, high))
+		for i := range subs {
+			subs[i].dir = scan.Direction()
+		}
+	}
 
 	t.lineWrap[line] = subs
 	t.lineMeasured[line] = true
@@ -345,6 +356,7 @@ func (t *RichText) lazyRowBoundary(row int) *rowBoundary {
 		begin:             ls + b.begin,
 		end:               ls + b.end,
 		ellipsis:          b.ellipsis,
+		dir:               b.dir,
 	}
 }
 

@@ -488,9 +488,9 @@ func (s *selectable) alignOffsetXNoBreak(row int) float32 {
 	if s.alignByRow {
 		align = s.provider.rowAlignment(row)
 	}
-	// Resolve against the active layout direction so the selection highlight
-	// tracks the text edge under RTL (no-op for the default LTR layout).
-	align = lang.ResolveAlign(align)
+	// Resolve against the row's direction so the selection highlight tracks
+	// the text edge under RTL (no-op for the default LTR layout).
+	align = s.provider.rowResolveAlign(row, align)
 	indent := s.provider.rowIndent(row)
 	if align == bellui.TextAlignLeading {
 		return indent

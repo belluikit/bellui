@@ -484,6 +484,7 @@ func (t *RichText) ensureBlockMeasured(b int) {
 		// appends a row for empty text); guard against a zero-row block regardless.
 		rows = []rowBoundary{{segments: t.blocks[b].segs}}
 	}
+	resolveParagraphDirs(rows, 0, len(rows))
 	heights := make([]float32, len(rows))
 	var total float32
 	for i := range rows {
@@ -566,6 +567,7 @@ func (t *RichText) blockLazyRowBoundary(row int) *rowBoundary {
 		begin:             src.begin,
 		end:               src.end,
 		ellipsis:          src.ellipsis,
+		dir:               src.dir,
 	}
 	return &cp
 }

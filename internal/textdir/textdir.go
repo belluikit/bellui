@@ -89,6 +89,17 @@ func (s *Scanner) Scan(text string) bool {
 	return s.done
 }
 
+// ScanRunes is Scan for runes.
+func (s *Scanner) ScanRunes(text []rune) bool {
+	for _, r := range text {
+		if s.done {
+			break
+		}
+		s.rtl, s.found, s.done = s.s.next(r)
+	}
+	return s.done
+}
+
 // Direction returns the paragraph's direction from what Scan found:
 // [bellui.TextDirectionLTR] or [bellui.TextDirectionRTL], or
 // [bellui.TextDirectionAuto] (the ambient direction, rule P3) when no strong

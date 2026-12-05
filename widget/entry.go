@@ -924,9 +924,10 @@ func (e *Entry) caretRect(row, col int, downstream bool) geo.Rectangle {
 		width = provider.charMinSize(false, e.TextStyle, textSize).Width
 	}
 
-	// Account for text alignment offset, resolved against the active layout
-	// direction so the caret tracks the text edge under RTL (no-op for LTR).
-	align := lang.ResolveAlign(e.Alignment)
+	// Account for text alignment offset, resolved against the row's direction
+	// so the caret tracks the text edge under RTL (no-op for LTR): the UI's,
+	// or its paragraph's for text that takes it from its letters.
+	align := provider.rowResolveAlign(row, e.Alignment)
 	if align != bellui.TextAlignLeading && e.content != nil {
 		rowText := provider.row(row)
 		textWidth := bellui.MeasureText(string(rowText), textSize, e.TextStyle).Width + 2*innerPad
