@@ -257,36 +257,8 @@ func (r *Releaser) packageWindowsRelease(outFile string) error {
 	_ = os.Mkdir(payload, 0o750)
 	defer os.RemoveAll(payload)
 
-	manifestPath := filepath.Join(payload, "appxmanifest.xml")
-	manifest, err := os.Create(manifestPath)
-	if err != nil {
+	if err := r.writeAppxPayload(payload); err != nil {
 		return err
-	}
-	manifestData := struct{ AppID, Developer, DeveloperName, Name, Version string }{
-		AppID: r.AppID,
-		// TODO read this info
-		Developer:     encodeXMLString(r.developer),
-		DeveloperName: encodeXMLString(r.nameFromCertInfo(r.developer)),
-		Name:          encodeXMLString(r.Name),
-		Version:       r.combinedVersion(),
-	}
-	err = templates.AppxManifestWindows.Execute(manifest, manifestData)
-	manifest.Close()
-	if err != nil {
-		return errors.New("failed to write application manifest template")
-	}
-
-	util.CopyFile(r.icon, filepath.Join(payload, "Icon.png"))
-	util.CopyFile(r.Name, filepath.Join(payload, r.Name))
-	// The DLLs `bellui package` put beside the executable (#1101).
-	libs, err := bundleWindowsLibs(r.Name)
-	if err != nil {
-		return err
-	}
-	for _, lib := range libs {
-		if err := util.CopyFile(lib, filepath.Join(payload, lib)); err != nil {
-			return err
-		}
 	}
 
 	binDir, err := findWindowsSDKBin()
@@ -404,6 +376,9 @@ func (r *Releaser) validate() error {
 		}
 		if r.password == "" {
 			return errors.New("missing required --password parameter for windows release")
+		}
+		if !appxIdentityName.MatchString(r.AppID) {
+			return fmt.Errorf("the app ID %q cannot name a Windows package: it must be 3 to 50 letters, digits, dots or dashes", r.AppID)
 		}
 	}
 	if util.IsAndroid(r.os) {
