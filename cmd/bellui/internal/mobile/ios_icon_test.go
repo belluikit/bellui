@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"bytes"
+	"compress/zlib"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -141,20 +142,16 @@ func writeTemp(t *testing.T, data []byte) string {
 	return path
 }
 
-// TestFlattenIOSIcon covers each way a PNG carries alpha, what the flattened
-// copy keeps, and when the app author is told (#1725). It needs no sips, so
-// it runs on every CI leg.
+// TestFlattenIOSIcon checks that only bellui's default icon is drawn onto
+// black, and that an app's own icon with alpha is kept and reported (#1725).
+// It needs no sips, so it runs on every CI leg.
 func TestFlattenIOSIcon(t *testing.T) {
 	var logged bytes.Buffer
 	log.SetOutput(&logged)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 
 	t.Run("opaque RGB is used as is", func(t *testing.T) {
-		img := image.NewRGBA(image.Rect(0, 0, 4, 4))
-		for i := range img.Pix {
-			img.Pix[i] = 0xff
-		}
-		icon := writeTemp(t, pngWithChunk(t, img, "", nil))
+		icon := writeTemp(t, pngWithChunk(t, opaqueRGB(), "", nil))
 		logged.Reset()
 		got, err := flattenIOSIcon(icon)
 		require.NoError(t, err)
@@ -162,44 +159,17 @@ func TestFlattenIOSIcon(t *testing.T) {
 		assert.Empty(t, logged.String())
 	})
 
-	t.Run("RGBA is drawn onto black, keeping its colour profile", func(t *testing.T) {
-		img := image.NewNRGBA(image.Rect(0, 0, 3, 1))
-		img.SetNRGBA(0, 0, color.NRGBA{})                       // transparent
-		img.SetNRGBA(1, 0, color.NRGBA{R: 0xff, A: 0xff})       // opaque red
-		img.SetNRGBA(2, 0, color.NRGBA{0xff, 0xff, 0xff, 0x80}) // half white
-		profile := []byte("Display P3\x00\x00fake-compressed-profile")
-		icon := writeTemp(t, pngWithChunk(t, img, "iCCP", profile))
-		logged.Reset()
-		got, err := flattenIOSIcon(icon)
-		require.NoError(t, err)
-		require.NotEqual(t, icon, got)
-		t.Cleanup(func() { os.RemoveAll(filepath.Dir(got)) })
-
-		assertNoAlpha(t, got)
-		data, err := os.ReadFile(got)
-		require.NoError(t, err)
-		assert.True(t, bytes.Contains(data, append([]byte("iCCP"), profile...)), "the iCCP chunk is copied")
-		flat, err := png.Decode(bytes.NewReader(data))
-		require.NoError(t, err)
-		assert.Equal(t, color.RGBA{A: 0xff}, color.RGBAModel.Convert(flat.At(0, 0)))
-		assert.Equal(t, color.RGBA{R: 0xff, A: 0xff}, color.RGBAModel.Convert(flat.At(1, 0)))
-		assert.Equal(t, color.RGBA{0x80, 0x80, 0x80, 0xff}, color.RGBAModel.Convert(flat.At(2, 0)))
-		assert.Contains(t, logged.String(), icon, "an app's own icon with alpha is reported")
-	})
-
-	t.Run("palette with tRNS is flattened", func(t *testing.T) {
-		img := image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.NRGBA{}, color.NRGBA{G: 0xff, A: 0xff}})
-		img.Pix[3] = 1
-		icon := writeTemp(t, pngWithChunk(t, img, "", nil))
-		data, err := os.ReadFile(icon)
-		require.NoError(t, err)
-		require.True(t, bytes.Contains(data, []byte("tRNS")), "the encoder wrote the palette's transparency")
-		got, err := flattenIOSIcon(icon)
-		require.NoError(t, err)
-		require.NotEqual(t, icon, got)
-		t.Cleanup(func() { os.RemoveAll(filepath.Dir(got)) })
-		assertNoAlpha(t, got)
-	})
+	for name, data := range alphaIcons(t) {
+		t.Run("an app's own "+name+" icon is kept and reported", func(t *testing.T) {
+			icon := writeTemp(t, data)
+			logged.Reset()
+			got, err := flattenIOSIcon(icon)
+			require.NoError(t, err)
+			assert.Equal(t, icon, got, "an app's own icon is never changed")
+			assert.Contains(t, logged.String(), icon)
+			assert.Contains(t, logged.String(), "store build (bellui release) refuses it")
+		})
+	}
 
 	t.Run("the default icon is flattened without a report", func(t *testing.T) {
 		icon := writeTemp(t, templates.DefaultIcon)
@@ -218,4 +188,100 @@ func TestFlattenIOSIcon(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), icon)
 	})
+}
+
+// TestCheckIOSStoreIcon checks a store build refuses each way a PNG carries
+// alpha, naming the icon, and passes an opaque icon and bellui's default
+// (#1725).
+func TestCheckIOSStoreIcon(t *testing.T) {
+	assert.NoError(t, CheckIOSStoreIcon(writeTemp(t, pngWithChunk(t, opaqueRGB(), "", nil))), "opaque RGB")
+	assert.NoError(t, CheckIOSStoreIcon(writeTemp(t, templates.DefaultIcon)), "the default icon is drawn onto black")
+	for name, data := range alphaIcons(t) {
+		icon := writeTemp(t, data)
+		err := CheckIOSStoreIcon(icon)
+		require.Error(t, err, name)
+		assert.Contains(t, err.Error(), icon, name)
+		assert.Contains(t, err.Error(), "error 90717", name)
+	}
+	icon := writeTemp(t, []byte("GIF89a"))
+	err := CheckIOSStoreIcon(icon)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), icon)
+	assert.Error(t, CheckIOSStoreIcon(filepath.Join(t.TempDir(), "missing.png")))
+}
+
+// TestFlattenOntoBlack checks the composited pixels and that the colour
+// profile survives, so the default icon is drawn as it looks elsewhere.
+func TestFlattenOntoBlack(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 3, 1))
+	img.SetNRGBA(0, 0, color.NRGBA{})                       // transparent
+	img.SetNRGBA(1, 0, color.NRGBA{R: 0xff, A: 0xff})       // opaque red
+	img.SetNRGBA(2, 0, color.NRGBA{0xff, 0xff, 0xff, 0x80}) // half white
+	profile := []byte("Display P3\x00\x00fake-compressed-profile")
+	src := pngWithChunk(t, img, "iCCP", profile)
+	chunks, err := pngChunks(src)
+	require.NoError(t, err)
+
+	data, err := flattenOntoBlack(src, chunks)
+	require.NoError(t, err)
+	assertNoAlpha(t, writeTemp(t, data))
+	assert.True(t, bytes.Contains(data, append([]byte("iCCP"), profile...)), "the iCCP chunk is copied")
+	flat, err := png.Decode(bytes.NewReader(data))
+	require.NoError(t, err)
+	assert.Equal(t, color.RGBA{A: 0xff}, color.RGBAModel.Convert(flat.At(0, 0)))
+	assert.Equal(t, color.RGBA{R: 0xff, A: 0xff}, color.RGBAModel.Convert(flat.At(1, 0)))
+	assert.Equal(t, color.RGBA{0x80, 0x80, 0x80, 0xff}, color.RGBAModel.Convert(flat.At(2, 0)))
+}
+
+func opaqueRGB() image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, 4, 4))
+	for i := range img.Pix {
+		img.Pix[i] = 0xff
+	}
+	return img
+}
+
+// alphaIcons are PNGs with an alpha channel, one per way of carrying it:
+// RGBA (colour type 6), grey+alpha (4), and a palette with tRNS.
+func alphaIcons(t *testing.T) map[string][]byte {
+	t.Helper()
+	rgba := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	rgba.SetNRGBA(1, 1, color.NRGBA{R: 0xff, A: 0x80})
+	pal := image.NewPaletted(image.Rect(0, 0, 2, 2), color.Palette{color.NRGBA{}, color.NRGBA{G: 0xff, A: 0xff}})
+	pal.Pix[3] = 1
+	out := map[string][]byte{
+		"RGBA":       pngWithChunk(t, rgba, "", nil),
+		"palette":    pngWithChunk(t, pal, "", nil),
+		"grey+alpha": greyAlphaPNG(t),
+	}
+	require.True(t, bytes.Contains(out["palette"], []byte("tRNS")), "the encoder wrote the palette's transparency")
+	return out
+}
+
+// greyAlphaPNG writes a 1×1 PNG of colour type 4 (grey+alpha), which Go's
+// encoder never produces, and checks Go's decoder reads it back.
+func greyAlphaPNG(t *testing.T) []byte {
+	t.Helper()
+	chunk := func(typ string, data []byte) []byte {
+		c := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
+		c = append(append(c, typ...), data...)
+		return binary.BigEndian.AppendUint32(c, crc32.ChecksumIEEE(c[4:]))
+	}
+	ihdr := binary.BigEndian.AppendUint32(nil, 1)
+	ihdr = binary.BigEndian.AppendUint32(ihdr, 1)
+	ihdr = append(ihdr, 8, 4, 0, 0, 0) // bit depth 8, colour type 4
+	var idat bytes.Buffer
+	z := zlib.NewWriter(&idat)
+	_, err := z.Write([]byte{0, 0x80, 0x40}) // filter none, grey, alpha
+	require.NoError(t, err)
+	require.NoError(t, z.Close())
+	out := append([]byte(nil), pngSignature...)
+	out = append(out, chunk("IHDR", ihdr)...)
+	out = append(out, chunk("IDAT", idat.Bytes())...)
+	out = append(out, chunk("IEND", nil)...)
+	img, err := png.Decode(bytes.NewReader(out))
+	require.NoError(t, err)
+	_, _, _, a := img.At(0, 0).RGBA()
+	require.NotEqual(t, uint32(0xffff), a, "the grey+alpha pixel is translucent")
+	return out
 }

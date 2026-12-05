@@ -435,6 +435,10 @@ func (r *Releaser) validate() error {
 		if r.profile == "" {
 			return errors.New("missing required --profile parameter for iOS release")
 		}
+		// Refused here, not at upload after the whole build (#1725).
+		if err := mobile.CheckIOSStoreIcon(r.icon); err != nil {
+			return err
+		}
 		// Sign with one identity, not a name two certificates can share
 		// (#1249): the SHA-1 given, or the one the profile allows.
 		id, err := mobile.ResolveIOSIdentity(r.certificate, r.profile)
