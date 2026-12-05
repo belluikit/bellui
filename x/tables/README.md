@@ -20,7 +20,7 @@ x/tables provides a high-performance, feature-rich data grid with virtual scroll
 ### Columns
 - **Pinning** - Freeze columns to left or right edge
 - **Grouping** - Nested column groups with expand/collapse
-- **Reordering** - Drag headers to reorder columns
+- **Reordering** - Drag headers to reorder columns; the order holds when the columns re-resolve, unless the app reorders `ColumnDefs` itself
 - **Resizing** - Drag header borders with min/max constraints and header-text-aware minimum
 - **Visibility** - Show/hide columns programmatically
 - **Spanning** - ColSpan callback for cells spanning multiple columns
