@@ -21,6 +21,7 @@ import (
 	intdriver "github.com/belluikit/bellui/internal/driver"
 	paint "github.com/belluikit/bellui/internal/painter"
 	"github.com/belluikit/bellui/internal/textbuf"
+	"github.com/belluikit/bellui/internal/textdir"
 	"github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
@@ -227,6 +228,7 @@ type RichText struct {
 	rowBoundsComputed   int                   // version when rowBounds was last computed
 	rowBoundsTruncation bellui.TextTruncation // truncation when rowBounds was last computed
 	rowBoundsWrapping   bellui.TextWrap       // wrapping when rowBounds was last computed
+	rowBoundsTextDir    bellui.Direction      // text direction in effect then: rows resolve first-strong paragraphs against it (#1744)
 	lastContentFP       uint64                // content fingerprint at last SyncState — detects external changes
 	lastSegments        []RichTextSegment     // segments at last SyncState — detects replaced segments (#1302)
 
@@ -2283,7 +2285,8 @@ func (t *RichText) contentChanged() bool {
 // still requires the matching model's structures to be populated.
 func (t *RichText) rowBoundsCacheValid(width float32, lazy bool) bool {
 	if t.rowBoundsComputed != t.rowBoundsVersion ||
-		t.rowBoundsTruncation != t.Truncation || t.rowBoundsWrapping != t.Wrapping {
+		t.rowBoundsTruncation != t.Truncation || t.rowBoundsWrapping != t.Wrapping ||
+		t.rowBoundsTextDir != textdir.Effective(bellui.TextDirectionAuto) {
 		return false
 	}
 	// The lazy wrap-off row model is width-independent — one row per logical

@@ -258,7 +258,7 @@ func (r *topAppBarRenderer) showOverflow() {
 	}
 
 	menu := NewPopUpMenu(bellui.NewMenu("", items...), c)
-	inheritDirection(menu, r.overflowBtn)
+	InheritDirection(menu, r.overflowBtn)
 	// Hang the menu from the button's bottom edge, lined up with the bar's
 	// end: the button's right edge, or its left one under RTL, where the
 	// overflow button sits at the bar's left end.

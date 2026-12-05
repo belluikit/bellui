@@ -11,6 +11,8 @@ import (
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	col "github.com/belluikit/bellui/internal/color"
+	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -70,6 +72,7 @@ type dialog struct {
 	maxSize      geo.Size // SetMaxSize, likewise
 	windowed     bool
 	windowHosted bool
+	direction    bellui.Direction // SetDirection, applied to each body create builds
 
 	win     *widget.PopUp
 	body    *bellui.Container // the dialog layout container inside the popup
@@ -171,6 +174,30 @@ func (d *dialog) applySizeRule() {
 	}
 }
 
+// SetDirection sets the direction the dialog's title, content and buttons
+// take, as a container.DirectionScope given dir would apply: DirectionLTR or
+// DirectionRTL lays them out in that direction, and
+// bellui.TextDirectionFirstStrong makes their text take its direction from
+// its letters. A dialog is shown over its parent window or in a window of its
+// own, outside any scope around the widget that opened it, so a scope does
+// not reach it, and its title is not the app's to wrap. The default,
+// DirectionAuto, leaves it in its window's direction. The frame of a windowed
+// dialog follows its window. Every dialog of this package but [FileDialog]
+// has the method; one returned as a [Dialog], such as [NewInformation]'s,
+// has it through a type assertion.
+//
+// Since: 1.11
+func (d *dialog) SetDirection(dir bellui.Direction) {
+	if d.direction == dir {
+		return
+	}
+	d.direction = dir
+	if d.body != nil {
+		driver.ApplyDirection(d.body, dir)
+		d.refreshHost() // text already laid out re-aligns when refreshed
+	}
+}
+
 // SetDismissText allows custom text to be set in the dismiss button
 // This is a no-op for dialogs without dismiss buttons.
 func (d *dialog) SetDismissText(label string) {
@@ -239,6 +266,9 @@ func (d *dialog) create(buttons core.CanvasObject) {
 	)
 
 	d.body = content
+	if d.direction != bellui.DirectionAuto {
+		driver.ApplyDirection(d.body, d.direction) // a rebuilt body keeps it (#1744)
+	}
 	d.win = wrapModal(content, d.parent.Canvas(), d.windowed, d.Dismiss)
 	if d.hostWin != nil {
 		// rebuilt while shown in a host window (e.g. ColorPickerDialog
@@ -420,6 +450,18 @@ func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
 	// buttons
 	obj[3].Resize(btnMin)
 	obj[3].Move(geo.NewPos(size.Width/2-(btnMin.Width/2), size.Height-padHeight-btnMin.Height))
+
+	// title, across the top: a label of no width drew its text from its
+	// origin, so a title aligned to its leading edge spilled out of the
+	// dialog to the left in a right-to-left one (#1744)
+	obj[4].Move(geo.NewPos(0, 0))
+	obj[4].Resize(geo.NewSize(size.Width, labelMin.Height))
+
+	// right to left, the title starts at the right and the icon sits in the
+	// top-left corner; the rest is centred
+	if lang.IsRTLDirection() {
+		layout.MirrorChildren(obj, size.Width)
+	}
 }
 
 func (l *dialogLayout) MinSize(obj []core.CanvasObject) geo.Size {

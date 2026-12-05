@@ -175,7 +175,7 @@ func (t *Tooltip) showPopUp() {
 	tip := t.tip
 	t.mu.Unlock()
 
-	inheritDirection(tip, t) // #749
+	InheritDirection(tip, t) // #749
 	c.Overlays().Add(tip)
 }
 

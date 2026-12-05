@@ -71,8 +71,8 @@
 						</widget>
 						<container pos="73,84" size="0x0">
 						</container>
-						<widget size="0x0" type="*widget.Label">
-							<widget size="0x0" type="*widget.RichText">
+						<widget size="147x32" type="*widget.Label">
+							<widget size="147x32" type="*widget.RichText">
 								<text bold pos="8,8" size="27x16">Test</text>
 							</widget>
 						</widget>

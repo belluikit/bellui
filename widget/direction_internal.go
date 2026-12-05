@@ -39,16 +39,3 @@ func isRTLAt(obj core.CanvasObject) bool { return driver.IsRTLAt(obj) }
 // this only matters for a renderer whose Refresh is reached some other way;
 // see driver.InDirectionOf.
 func inDirectionOf(obj core.CanvasObject, f func()) { driver.InDirectionOf(obj, f) }
-
-// inheritDirection makes the overlay pop, about to be shown, lay out in the
-// direction opener sits in: a popup opened from inside a
-// container.DirectionScope takes the scope's direction although overlays sit
-// outside the content tree (#749). Every widget that opens a popup of its own
-// calls it before each show; the overlay stack forgets it on removal.
-func inheritDirection[T any, P interface {
-	*T
-	core.CanvasObject
-}](pop P, opener core.CanvasObject,
-) {
-	driver.InheritDirection(pop, opener)
-}

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/textdir"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -698,6 +699,7 @@ func (t *RichText) rowBoundsCacheStamp(width float32) {
 	t.rowBoundsWidth = width
 	t.rowBoundsTruncation = t.Truncation
 	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 	t.buildRowToLine()
 	t.applyHiddenRanges()
 }

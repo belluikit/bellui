@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/test"
 	"github.com/belluikit/bellui/widget"
@@ -262,4 +263,71 @@ func TestDateEntry_PopUpButtonsMirrorInRTLScope(t *testing.T) {
 	buttons := content.Objects[1].(*bellui.Container)
 	cancel, okBtn := buttons.Objects[1], buttons.Objects[2]
 	assert.Less(t, okBtn.Position().X, cancel.Position().X, "OK leads on the left under RTL")
+}
+
+// searchSelectPopUp taps s and returns the search entry and the list of the
+// popup it opens.
+func searchSelectPopUp(t *testing.T, w bellui.Window, s *widget.SearchSelect) (*widget.Entry, *widget.List) {
+	t.Helper()
+	test.Tap(s)
+	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
+	require.True(t, ok, "the search popup is open")
+	content := pop.Content.(*bellui.Container)
+	entry := content.Objects[0].(*widget.Entry)
+	list := content.Objects[1].(*bellui.Container).Objects[0].(*widget.List)
+	return entry, list
+}
+
+// A SearchSelect's popup sits in the window's overlays, outside the scope, but
+// it takes the direction of the SearchSelect that opened it, as a Select's
+// does (#749, #1744).
+func TestSearchSelect_PopUpInRTLScope(t *testing.T) {
+	s := widget.NewSearchSelect([]string{"A", "B"}, nil)
+	w := inRTLScope(t, container.NewVBox(s))
+
+	entry, list := searchSelectPopUp(t, w, s)
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(entry), "the search field lays out right to left")
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(list), "the list lays out right to left")
+
+	outside := widget.NewSearchSelect([]string{"A", "B"}, nil)
+	w.SetContent(container.NewVBox(outside))
+	_, list = searchSelectPopUp(t, w, outside)
+	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(list), "outside a scope the list follows the app")
+}
+
+// A first-strong scope around a SearchSelect reaches the text of its popup
+// (#1733, #1744).
+func TestSearchSelect_PopUpInFirstStrongScope(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	s := widget.NewSearchSelect([]string{"A", "B"}, nil)
+	w := test.NewTempWindow(t, container.NewDirectionScope(container.NewVBox(s), bellui.TextDirectionFirstStrong))
+	w.Resize(geo.NewSize(300, 200))
+
+	entry, list := searchSelectPopUp(t, w, s)
+	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(entry), "the search field's text is first-strong")
+	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(list), "the list's text is first-strong")
+	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(list), "a text scope leaves layout as it is")
+}
+
+// A popup an app, or a widget of another package, opens takes its opener's
+// directions through InheritDirection, as this package's popups do (#1744).
+func TestInheritDirection_AppPopUp(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	opener := widget.NewLabel("opener")
+	inner := container.NewDirectionScope(container.NewVBox(opener), bellui.TextDirectionFirstStrong)
+	w := test.NewTempWindow(t, container.NewDirectionScope(inner, bellui.DirectionRTL))
+	w.Resize(geo.NewSize(300, 200))
+
+	content := widget.NewLabel("popup")
+	pop := widget.NewPopUp(content, w.Canvas())
+	widget.InheritDirection(pop, opener)
+	pop.Show()
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(content), "the opener's layout direction")
+	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(content), "and its text direction")
+
+	widget.InheritDirection(pop, nil)
+	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(content), "a nil opener forgets them")
+	assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(content))
 }

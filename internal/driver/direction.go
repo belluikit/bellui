@@ -212,6 +212,26 @@ func InheritDirection[T any, P interface {
 	uidir.SetInherited(overlay, s) // a zero s forgets overlay
 }
 
+// ApplyDirection makes obj apply dir to its subtree as a container
+// DirectionScope given dir does, wherever obj sits: an overlay with no opener
+// (a dialog's body, a navigation drawer) takes a direction the app chose for
+// it (#1744). DirectionAuto removes it. An overlay's entry is forgotten when
+// it leaves its canvas' overlay stack, as an inherited one is; any other
+// object keeps it while it lives. Text inside obj that was already laid out
+// keeps the alignment it resolved until it is refreshed, so a caller that
+// changes the direction of an object already laid out refreshes it, as
+// DirectionScope.Refresh does.
+func ApplyDirection[T any, P interface {
+	*T
+	core.CanvasObject
+}](obj P, dir bellui.Direction,
+) {
+	if obj == nil {
+		return
+	}
+	uidir.SetInherited(obj, uidir.ScopeOf(dir)) // a zero scope forgets obj
+}
+
 // canvasDirection is c's own direction (Canvas.SetDirection); ok is false
 // when c has none.
 func canvasDirection(c core.Canvas) (bellui.Direction, bool) {
@@ -327,9 +347,14 @@ func (x *dirIndex) lookup(obj core.CanvasObject) (uidir.Scope, bool) {
 }
 
 // refreshed walks obj's subtree again after obj refreshed (dirhook.Refreshed),
-// when obj is in a scope: children its renderer took in since the last
-// rebuild get obj's direction. A refresh outside every scope costs a map
-// read. An index already stale is left for the next lookup to rebuild.
+// when obj is in a scope or is one: children its renderer took in since the
+// last rebuild get obj's direction. A scope that sits outside every other,
+// or an overlay that inherited a direction, is not itself in the index, so it
+// is walked as build walks it: a popup is refreshed by its Show before it
+// has a renderer, and the lookup that refresh makes builds the index without
+// the popup's content (#1744). A refresh outside every scope costs a map read
+// and a scope check. An index already stale is left for the next lookup to
+// rebuild.
 func (x *dirIndex) refreshed(obj core.CanvasObject) {
 	if obj == nil || x.walking() {
 		return
@@ -339,13 +364,15 @@ func (x *dirIndex) refreshed(obj core.CanvasObject) {
 	if !x.valid || x.epoch != dirhook.Epoch() {
 		return
 	}
-	d, ok := x.dirs[obj]
-	if !ok {
-		return
+	d, in := x.dirs[obj]
+	if !in {
+		if _, own := scopeOf(obj); !own {
+			return
+		}
 	}
 	x.builder.Store(thread.GoroutineID())
 	defer x.builder.Store(0)
-	x.walk(obj, d, true)
+	x.walk(obj, d, in)
 }
 
 // walking reports whether the calling goroutine is walking for the index.
