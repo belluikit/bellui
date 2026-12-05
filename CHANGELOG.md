@@ -19,6 +19,97 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.11.0 — 2026-12-05
+
+Overlays take a direction. A popup, dialog, sheet, toast or picker is shown on
+the canvas, outside any `DirectionScope` around the widget that opened it, so a
+scope never reached it. Each can now be given a direction, and
+`widget.InheritDirection` lets any popup take its opener's. In a right-to-left
+app a dialog's title now sits inside the dialog. A short information dialog no
+longer breaks its message inside a word, and the font picker's words are
+translated. The API additions are all backwards-compatible (checked with
+gorelease against v1.10.0).
+
+The change most likely to be noticed: in a right-to-left app, a dialog's title
+moves from outside the dialog's left edge to inside its right edge, and the
+dialog's icon moves to the top-left corner.
+
+The x/ modules and the `bellui` command carry the version. The release check
+for this version was the macOS probe only, not the hand check on each platform.
+
+### Added
+
+* **The sheets, file dialog, toasts and pickers take a direction the app
+  gives them** ([#1746](https://github.com/belluikit/bellui/issues/1746)).
+  They're shown on a canvas, outside any `container.DirectionScope` around
+  the widget that opens them, so a scope never reached them and they always
+  followed the window. Like the dialogs and `NavigationDrawer` (#1744), each
+  now takes what a scope takes: `DirectionLTR`, `DirectionRTL`, or
+  `TextDirectionFirstStrong` to make its text take its direction from its
+  letters. `BottomSheet` and `SideSheet` have a `Direction` field.
+  `FileDialog` and `Toast` have `SetDirection`; a toast's reaches the toast
+  `ShowToast` already showed. `ShowDatePicker`, `ShowTimePicker`,
+  `ShowAutoTimePicker`, `ShowDateTimePicker`, `ShowAutoDateTimePicker` and
+  `ShowFontPickerPopup` each have a `…WithDirection` variant.
+  `FileDialog.SetDirection` reaches only the dialog Bellui draws: the
+  platform's own picker, used by default where there is one, follows the
+  system.
+* **Popups, dialogs and the navigation drawer can follow a text or layout
+  direction** ([#1744](https://github.com/belluikit/bellui/issues/1744)).
+  A `container.DirectionScope` reached a widget's popups only when the widget
+  was one of Bellui's own. `widget.InheritDirection(pop, opener)` now lets any
+  popup take the directions its opener sits in, including one opened from
+  another module or an app. A dialog and a navigation drawer are shown with
+  no opener, so no scope reached them, nor a dialog's title. Dialogs now have
+  `SetDirection(dir)` (every one but `FileDialog`), and `NavigationDrawer`
+  has a `Direction` field. Both take what `NewDirectionScope` takes:
+  `DirectionLTR` or `DirectionRTL` lay the content out in that direction, and
+  `bellui.TextDirectionFirstStrong` makes its text take its direction from
+  its letters. An Arabic dialog title in an English app then reads right to
+  left. The default, `DirectionAuto`, changes nothing.
+
+### Fixed
+
+* **The font picker speaks the app's language**
+  ([#1750](https://github.com/belluikit/bellui/issues/1750)).
+  `ShowFontPickerPopup` and `FontPicker` showed English whatever the locale.
+  The OK and Cancel buttons, the nine weight names, the family placeholder
+  and the "Loading fonts..." placeholder now come from the translation
+  catalog, as the other pickers' words do. The preview sample follows the
+  language too, so it shows whether the chosen font covers that language's
+  letters: the bundled catalogs each carry a sentence in their own script.
+  The B, I and U toggles keep their letters, and a screen reader now names
+  them Bold, Italic and Underline, translated, where it used to read "B".
+  All fifteen bundled catalogs carry the new keys (`font_picker.*`).
+* **An information dialog no longer breaks a short message inside a word**
+  ([#1745](https://github.com/belluikit/bellui/issues/1745)). A dialog made
+  by `NewInformation`, `NewError` or `NewConfirm` opens as wide as its
+  message needs, but it left room for the pop-up's padding when, by default,
+  a wider window frame sits around it. The message got 8 less than it needed,
+  so "Content" showed as "Conte" over "nt". It now gets the room it needs,
+  and a message too long for the window still wraps between words.
+* **A SearchSelect's list follows a direction scope around it**
+  ([#1744](https://github.com/belluikit/bellui/issues/1744)). A Select's
+  popup took the direction of a `container.DirectionScope` around it, but a
+  SearchSelect's didn't: its search field and list laid out in the app's
+  direction, and a scope given `TextDirectionFirstStrong` didn't reach their
+  text. Both now follow the scope. Also, a popup's content now has its
+  scope's direction as soon as the popup is shown. Before, code that asked
+  for the direction before the next frame got the app's.
+* **A dialog's title stays inside the dialog in a right-to-left app**
+  ([#1744](https://github.com/belluikit/bellui/issues/1744)). The title
+  label was never given a width, and a title aligned to its leading edge was
+  drawn from the label's left edge leftwards: in a right-to-left app, every
+  dialog's title sat outside the dialog, to its left. The title now spans the
+  top of the dialog and starts at its right edge, and the dialog's icon moves
+  to the top-left corner. Left to right, nothing moves.
+* **Text re-aligns when a first-strong direction reaches it after it was
+  laid out** ([#1744](https://github.com/belluikit/bellui/issues/1744)).
+  A text whose rows were already built kept the direction they were built
+  in until its content or width changed, so an Arabic dialog title stayed at
+  the left after the dialog was given `TextDirectionFirstStrong`, on mobile
+  in every case. It now takes the direction in effect when it is refreshed.
+
 ## v1.10.0 — 2026-12-05
 
 Bidi text, and quieter phones. Mixed-direction text is drawn in the Unicode

@@ -17,6 +17,11 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.11.0 — 2026-12-05
+
+Cut with toolkit v1.11.0. No changes of its own. Built against bellui
+v1.11.0.
+
 ## v1.10.0 — 2026-12-05
 
 Cut with toolkit v1.10.0. `bellui release` makes a signed Android `.apk`,
