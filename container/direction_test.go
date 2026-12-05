@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/test"
@@ -536,4 +537,33 @@ func TestDirectionOf_RendererDropIsSeenAtTheNextFrame(t *testing.T) {
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "before a frame, the old scope's direction")
 	w.Resize(geo.NewSize(200, 300)) // a frame
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(label), "after it, the global direction")
+}
+
+// An overlay that inherited a direction is not itself in the cache, which
+// holds what sits inside a scope. Its content is found once it refreshes,
+// as a scope's is, though the cache was built before the overlay had a
+// renderer: PopUp.Show refreshes the popup, and the lookup that refresh makes
+// builds the cache before the renderer exists (#1744).
+func TestDirectionOf_InheritedOverlayRefreshTakesInContent(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	opener := widget.NewLabel("opener")
+	w := test.NewTempWindow(t, container.NewDirectionScope(container.NewVBox(opener), bellui.DirectionRTL))
+	w.Resize(geo.NewSize(200, 200))
+
+	sw := newSwapper()
+	driver.InheritDirection(sw, opener)
+	w.Canvas().Overlays().Add(sw)
+	defer w.Canvas().Overlays().Remove(sw)
+	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(opener), "the lookup builds the cache")
+	_, made := cache.PeekRenderer(sw)
+	require.False(t, made, "the overlay has no renderer yet")
+	builds, _ := driver.DirectionIndexStats()
+
+	label := widget.NewLabel("the overlay's content")
+	sw.next = []core.CanvasObject{label}
+	sw.Refresh()
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "the overlay's content takes the opener's direction")
+	after, _ := driver.DirectionIndexStats()
+	assert.Equal(t, builds, after, "no refresh rebuilt the cache")
 }
