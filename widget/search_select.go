@@ -284,6 +284,7 @@ func (s *SearchSelect) showPopUp() {
 
 	s.popUp = NewModalPopUp(content, c)
 	s.popUp.bgColor = bgColor
+	inheritDirection(s.popUp, s.super()) // a scope around the SearchSelect applies to its list (#749, #1744)
 	s.popUp.Show()
 
 	// Focus the search entry.
