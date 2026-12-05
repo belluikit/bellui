@@ -82,7 +82,7 @@ func (cm *ContextMenu) TappedSecondary(pe *event.PointEvent) {
 
 	popUpPos := bellui.AbsolutePositionForPoint(cm, pe.Position)
 	cm.popUp = NewPopUpMenu(menu, c)
-	inheritDirection(cm.popUp, cm) // #749
+	InheritDirection(cm.popUp, cm) // #749
 	cm.popUp.ShowAtPosition(popUpPos)
 }
 

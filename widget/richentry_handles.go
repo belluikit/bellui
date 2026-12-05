@@ -147,7 +147,7 @@ func (e *RichEntry) showContextMenu(pos geo.Position) {
 		}))
 
 	pop := NewPopUpMenu(bellui.NewMenu("", menuItems...), c)
-	inheritDirection(pop, super) // #749
+	InheritDirection(pop, super) // #749
 	pop.ShowAtPosition(pos)
 }
 

@@ -152,7 +152,7 @@ func (s *SplitButton) showMenu() {
 	}
 	menu := bellui.NewMenu("", s.MenuItems...)
 	s.popUp = NewPopUpMenu(menu, c)
-	inheritDirection(s.popUp, s) // #749
+	InheritDirection(s.popUp, s) // #749
 	// The menu lines up with the button's start edge: the right one under
 	// RTL, kept on the canvas when the menu is wider than the room (#835).
 	// The corner is where a transform draws it (#1003).

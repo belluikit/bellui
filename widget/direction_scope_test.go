@@ -309,3 +309,25 @@ func TestSearchSelect_PopUpInFirstStrongScope(t *testing.T) {
 	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(list), "the list's text is first-strong")
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(list), "a text scope leaves layout as it is")
 }
+
+// A popup an app, or a widget of another package, opens takes its opener's
+// directions through InheritDirection, as this package's popups do (#1744).
+func TestInheritDirection_AppPopUp(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	opener := widget.NewLabel("opener")
+	inner := container.NewDirectionScope(container.NewVBox(opener), bellui.TextDirectionFirstStrong)
+	w := test.NewTempWindow(t, container.NewDirectionScope(inner, bellui.DirectionRTL))
+	w.Resize(geo.NewSize(300, 200))
+
+	content := widget.NewLabel("popup")
+	pop := widget.NewPopUp(content, w.Canvas())
+	widget.InheritDirection(pop, opener)
+	pop.Show()
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(content), "the opener's layout direction")
+	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(content), "and its text direction")
+
+	widget.InheritDirection(pop, nil)
+	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(content), "a nil opener forgets them")
+	assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(content))
+}

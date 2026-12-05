@@ -389,7 +389,7 @@ func (s *selectable) TappedSecondary(ev *event.PointEvent) {
 			}
 		}))
 	pop := NewPopUpMenu(m, c)
-	inheritDirection(pop, s) // #749
+	InheritDirection(pop, s) // #749
 	pop.ShowAtPosition(ev.AbsolutePosition)
 }
 

@@ -348,7 +348,7 @@ func (p *CompletionPopup) notifyMoved() {
 // scope (#749). A popup without a host Entry keeps its canvas' direction.
 func (p *CompletionPopup) inheritHostDirection() {
 	if p.host != nil {
-		inheritDirection(p, p.host.super())
+		InheritDirection(p, p.host.super())
 	}
 }
 

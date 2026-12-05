@@ -730,7 +730,7 @@ func (ti *treeViewItem) TappedSecondary(e *event.PointEvent) {
 	menu := bellui.NewMenu("", items...)
 	c := bellui.CurrentApp().Driver().CanvasForObject(ti)
 	popup := NewPopUpMenu(menu, c)
-	inheritDirection(popup, ti) // #749
+	InheritDirection(popup, ti) // #749
 	popup.ShowAtPosition(bellui.AbsolutePositionForPoint(ti, e.Position))
 }
 
