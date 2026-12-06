@@ -41,6 +41,9 @@ cmd_build() {
 	note "packaging arm64 APK ..."
 	# CGO_LDFLAGS cleared: a host-mac's -Wl,-no_warn_duplicate_libraries is
 	# fatal to the NDK's lld.
+	# Packaging bumps manifest.pxf's build number; put it back after.
+	cp manifest.pxf "${TMPDIR:-/tmp}/$$.manifest.pxf"
+	trap 'cp "${TMPDIR:-/tmp}/$$.manifest.pxf" manifest.pxf' RETURN
 	CGO_LDFLAGS='' ANDROID_HOME="$SDK" ANDROID_NDK_HOME="$ndk" \
 		"$cli" package --target android/arm64 --app-id $APP --name recreateprobe
 	ls -la recreateprobe.apk
