@@ -29,6 +29,17 @@ type GridOptions struct {
 	// between its cells either way. A change takes effect at the grid's next
 	// Refresh.
 	HideSeparators bool
+
+	// HideTapFeedback hides what shows that rows take taps while the grid's
+	// OnCellClicked is set: the pressed state on a pressed row, and on the
+	// desktop the hover state layer on the row under the mouse and the
+	// pointer cursor over it. Without OnCellClicked none of them shows. Set
+	// it for a grid where only some cells act, such as an icon column that
+	// plays or deletes, where a whole-row highlight would say the whole row
+	// does something.
+	//
+	// Since: 1.12
+	HideTapFeedback bool
 	// RowAlternation enables alternating row background colors.
 	RowAlternation bool
 
