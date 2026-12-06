@@ -1,0 +1,26 @@
+{
+  "realm": "bellui",
+  "enabled": true,
+  "sslRequired": "none",
+  "clients": [
+    {
+      "clientId": "oidcprobe",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["belluioidcprobe:/cb"],
+      "attributes": {"pkce.code.challenge.method": "S256"}
+    }
+  ],
+  "users": [
+    {
+      "username": "probe",
+      "email": "probe@example.com",
+      "emailVerified": true,
+      "firstName": "Probe",
+      "lastName": "User",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "probe-pass", "temporary": false}]
+    }
+  ]
+}
