@@ -145,6 +145,41 @@ jobs:
             echo "::endgroup::"
           done
 
+      # x/editor's golden images draw the editor with the software painter and
+      # compare it with masters made on this leg's platform, so they run here
+      # only and skip everywhere else (x/editor/golden_test.go). Their job used
+      # to live in x/editor/.github/workflows/ci.yml, which GitHub never runs
+      # from a subdirectory, so from the move into x/ (2026-07-26) they skipped
+      # on every leg unnoticed (#1781). A skip looks like a pass, so this step
+      # counts the PASS lines against the tests in the file instead of trusting
+      # the exit status. On failure the actual images are uploaded: after an
+      # intended rendering change they are the new masters.
+      - name: x/editor golden images
+        if: ${{ matrix.platform == 'linux' }}
+        env:
+          FYCODER_GOLDEN: "1"
+        run: |
+          set -eo pipefail
+          runner=""
+          if [ -n "${{ matrix.runner }}" ]; then runner="$PWD/${{ matrix.runner }}"; fi
+          cd x/editor
+          $runner go test -tags "${{ matrix.tags }}" -count=1 -v -run '^TestGolden_' . | tee "$RUNNER_TEMP/golden.log"
+          want=$(grep -c '^func TestGolden_' golden_test.go)
+          got=$(grep -c '^--- PASS: TestGolden_' "$RUNNER_TEMP/golden.log" || true)
+          echo "golden tests passed: $got of $want"
+          if [ "$want" -eq 0 ] || [ "$got" -ne "$want" ]; then
+            echo "::error::expected all $want x/editor golden tests to run and pass, $got did"
+            exit 1
+          fi
+
+      - name: Upload x/editor golden failures
+        if: ${{ failure() && matrix.platform == 'linux' }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: x-editor-golden-failed
+          path: x/editor/testdata/failed/
+          if-no-files-found: ignore
+
       # goffmpeg links one of two codec sets (goffmpeg#41): the media set by
       # default, the audio set (MP3, WAV) under goffmpeg_novideo, which is
       # what an audio-only app such as DaySong ships. Its tests run again

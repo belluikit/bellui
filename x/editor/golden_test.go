@@ -23,12 +23,25 @@ import (
 // diagnostic squiggles, decoration placement/clipping, redaction bars.
 //
 // Software-painter output is platform-specific (font rasterization differs by
-// OS/arch), so these run on ONE canonical platform: set FYCODER_GOLDEN=1 there
-// (CI sets it on linux/amd64). They skip everywhere else, and skip (rather than
-// fail) when a master is missing so the harness can land before masters are
-// seeded. Regenerate masters on the canonical platform with:
+// OS/arch), so these run on ONE canonical platform: linux/arm64, the Linux leg
+// of .github/workflows/x_tests.yml (ubuntu-24.04-arm, the Go that setup-go
+// calls stable), which sets FYCODER_GOLDEN=1 and fails unless every
+// TestGolden_ test reports PASS. They skip everywhere else, and skip (rather
+// than fail) when a master is missing so the harness can land before masters
+// are seeded.
 //
-//	FYCODER_GOLDEN=1 UPDATE_TESTDATA=1 go test -run Golden .
+// To regenerate the masters after an intended rendering change, take the
+// actual images from the failing CI run: its "x-editor-golden-failed"
+// artifact holds them. Or render them on this Mac or any arm64 host in Docker,
+// from a worktree whose go.mod points the toolkit at ../.. as CI's does, after
+// `go mod vendor` (the container cannot read the private modules):
+//
+//	docker run --rm -v "$PWD/../..:/src" -w /src/x/editor \
+//	  -e GOFLAGS=-mod=vendor -e CGO_ENABLED=0 -e FYCODER_GOLDEN=1 -e UPDATE_TESTDATA=1 \
+//	  golang:<CI's Go version> go test -tags ci -run '^TestGolden_' .
+//
+// Compare old and new images before committing them: a golden is only worth
+// regenerating once the difference is understood (#1781).
 //
 // NOTE: this exercises the software painter, not the GL/WebGPU backend — it
 // validates fycoder's own object placement and clipping, not backend-specific
