@@ -20,6 +20,8 @@ on:
       - "cmd/bellui/**"
       - "internal/driver/mobile/app/*.java"
       - ".github/workflows/cli_tests.yml"
+      # A PR whose only changes here are Markdown skips the run (#1788).
+      - "!**/*.md"
 
 permissions:
   contents: read
