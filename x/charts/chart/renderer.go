@@ -165,7 +165,7 @@ func (r *chartRenderer) invalidate() {
 }
 
 func (r *chartRenderer) MinSize() geo.Size {
-	return geo.NewSize(200, 150)
+	return r.chart.MinSize()
 }
 
 func (r *chartRenderer) Objects() []core.CanvasObject {
