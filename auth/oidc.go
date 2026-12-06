@@ -14,6 +14,13 @@
 //     ClientID is the Web client ID: the audience of the token Google returns.
 //   - "google" on iOS runs the PKCE flow in ASWebAuthenticationSession, with
 //     ClientID the iOS client ID and the redirect on its reversed-ID scheme.
+//   - "apple" on Android opens Apple's sign-in page in a Custom Tab, as
+//     Apple documents for platforms without its SDK. ClientID is the Services
+//     ID, which is the token's audience, and RedirectURI the HTTPS page
+//     registered as its return URL; that page forwards Apple's answer to the
+//     app (see [OIDCConfig.RedirectURI]). The result carries the ID token and
+//     the authorization code but no email or name: Apple gives those only when
+//     scopes are asked for, and then only by POST to a server.
 //
 // Other providers return an error on phones.
 //
@@ -61,6 +68,20 @@ type OIDCConfig struct {
 	//
 	// Since: 1.3
 	Nonce string
+
+	// RedirectURI is the address the provider sends the browser back to, for
+	// a sign-in that cannot use the loopback listener a desktop uses and has
+	// no sheet of the platform's own. Today that is "apple" on Android: the
+	// HTTPS page registered as the Services ID's return URL. Apple sends the
+	// answer to that page in its fragment, and the page forwards the fragment
+	// to the app at a URL the app's manifest registers (url_schemes): see
+	// auth/apple_return.html for a page to host. The app's own URL handler
+	// never sees that URL; Authenticate takes it.
+	//
+	// Ignored by the desktop flow and by the platforms' own sheets.
+	//
+	// Since: 1.14
+	RedirectURI string
 
 	// Timeout for the entire flow. Defaults to 5 minutes.
 	Timeout time.Duration

@@ -9,14 +9,13 @@ import (
 	"time"
 )
 
-// nativeSheet is a platform's own sign-in sheet for one provider: Sign in
-// with Apple on iOS, Credential Manager on Android. It hands back a signed ID
-// token, which authenticateNative verifies as the browser flow verifies its
-// own.
+// nativeSheet is a platform's own sign-in for one provider: Sign in with
+// Apple's sheet on iOS, Credential Manager on Android, or Apple's web page in a
+// Custom Tab on Android. It hands back a signed ID token, which
+// authenticateNative verifies as the browser flow verifies its own.
 type nativeSheet struct {
-	// run shows the sheet and returns what it gave, or ErrCancelled. nonce is
-	// the value the request carries, so the token carries it too.
-	run func(clientID, nonce string, timeout time.Duration) (*nativeCredential, error)
+	// run shows the sheet and returns what it gave, or ErrCancelled.
+	run func(req sheetRequest) (*nativeCredential, error)
 
 	// hashNonce sends the SHA-256 of the caller's nonce, hex-encoded, instead
 	// of the nonce itself. Apple's sheet takes the nonce that way and puts the
@@ -26,6 +25,18 @@ type nativeSheet struct {
 	// defaultClientID gives the token's audience when the caller sets no
 	// ClientID: an Apple token's audience is the app's bundle ID.
 	defaultClientID func() string
+}
+
+// sheetRequest is what a sheet is asked for.
+type sheetRequest struct {
+	clientID string
+	// nonce is the value the request carries, so the token carries it too.
+	nonce   string
+	timeout time.Duration
+	// redirectURI is OIDCConfig.RedirectURI, for a sheet that is a web page.
+	redirectURI string
+	// authEndpoint is the provider's authorization endpoint, from discovery.
+	authEndpoint string
 }
 
 // nativeCredential is what a sheet returned.
@@ -67,7 +78,13 @@ func authenticateNative(cfg OIDCConfig, sheet nativeSheet, nonce string) (*OIDCR
 	if sheet.hashNonce {
 		sent = sha256Hex(nonce)
 	}
-	cred, err := sheet.run(clientID, sent, cfg.Timeout)
+	cred, err := sheet.run(sheetRequest{
+		clientID:     clientID,
+		nonce:        sent,
+		timeout:      cfg.Timeout,
+		redirectURI:  cfg.RedirectURI,
+		authEndpoint: disc.AuthorizationEndpoint,
+	})
 	if err != nil {
 		if errors.Is(err, ErrCancelled) {
 			return nil, err

@@ -939,6 +939,11 @@ public class GoNativeActivity extends NativeActivity {
         if (data == null) {
             return;
         }
+        // The answer of a web sign-in the auth package is waiting for is its,
+        // not the app's (#1776).
+        if (authWebTakeReturn(data)) {
+            return;
+        }
         openIntent(data.toString());
     }
 
@@ -1038,6 +1043,18 @@ public class GoNativeActivity extends NativeActivity {
         setIntent(intent);
         handleIntent(intent);
         handleNotifyIntent(intent);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        authWebNotePause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        authWebNoteResume();
     }
 
     private void setupEntry() {
@@ -4964,6 +4981,133 @@ public class GoNativeActivity extends NativeActivity {
             }
         });
         return true;
+    }
+
+    // Sign in with Apple's web page, for the auth package (#1776). Apple's
+    // authorize page opens in a Custom Tab, as Apple documents for platforms
+    // without its SDK. Apple sends the tab to the app's HTTPS return page,
+    // which forwards the answer to a URL the app registers; Chrome then starts
+    // this activity with that URL, which handleIntent passes here first. The
+    // pending request's state, a random string Apple echoes back, tells its
+    // answer from any other link. A plain Custom Tab says nothing when the
+    // user closes it, so the activity resuming after the tab took over, with
+    // no answer, is the cancel.
+    //
+    // The pending request is static: Chrome starts the return with
+    // CLEAR_TOP, which re-creates this activity (#1786), and the new instance
+    // takes the answer in onCreate.
+    private static final Object authWebLock = new Object();
+    private static long authWebToken; // 0: nothing pending
+    private static String authWebState;
+    private static boolean authWebLeft; // paused since the tab was opened
+
+    private static native void authWebDone(long token, int status, String url, String err);
+
+    static void authWebSignIn(final long token, final String url, final String state) {
+        final GoNativeActivity activity = goNativeActivity;
+        if (activity == null) {
+            authWebDone(token, AUTH_FAILED, "", "no activity to open the sign-in page from");
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.doAuthWebSignIn(token, url, state);
+            }
+        });
+    }
+
+    void doAuthWebSignIn(long token, String url, String state) {
+        long superseded;
+        synchronized (authWebLock) {
+            superseded = authWebToken;
+            authWebToken = token;
+            authWebState = state;
+            authWebLeft = false;
+        }
+        if (superseded != 0) {
+            authWebDone(superseded, AUTH_CANCELLED, "", "");
+        }
+        // A Custom Tab: ACTION_VIEW with the EXTRA_SESSION key, as
+        // androidx.browser builds it. A browser without Custom Tabs ignores the
+        // extra and opens the page itself, and the return works the same.
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        Bundle session = new Bundle();
+        session.putBinder("android.support.customtabs.extra.SESSION", null);
+        intent.putExtras(session);
+        try {
+            startActivity(intent);
+        } catch (Throwable e) {
+            if (authWebClear(token)) {
+                authWebDone(token, AUTH_FAILED, "", "no browser to open the sign-in page: " + e);
+            }
+        }
+    }
+
+    // authWebCancel forgets a request the auth package stopped waiting for.
+    static void authWebCancel(long token) {
+        authWebClear(token);
+    }
+
+    // authWebClear forgets the pending request if it is token's, and reports
+    // whether it was.
+    private static boolean authWebClear(long token) {
+        synchronized (authWebLock) {
+            if (authWebToken != token || token == 0) {
+                return false;
+            }
+            authWebToken = 0;
+            authWebState = null;
+            return true;
+        }
+    }
+
+    // authWebTakeReturn hands data to the pending request when it carries the
+    // request's state, in its fragment (as Apple sends it) or its query.
+    private static boolean authWebTakeReturn(Uri data) {
+        long token;
+        synchronized (authWebLock) {
+            if (authWebToken == 0 || !authWebState.equals(authWebStateOf(data))) {
+                return false;
+            }
+            token = authWebToken;
+            authWebToken = 0;
+            authWebState = null;
+        }
+        authWebDone(token, AUTH_OK, data.toString(), "");
+        return true;
+    }
+
+    private static String authWebStateOf(Uri data) {
+        String fragment = data.getEncodedFragment();
+        if (fragment != null) {
+            String s = Uri.parse("x://x/?" + fragment).getQueryParameter("state");
+            if (s != null) {
+                return s;
+            }
+        }
+        return data.isHierarchical() ? data.getQueryParameter("state") : null;
+    }
+
+    private static void authWebNotePause() {
+        synchronized (authWebLock) {
+            if (authWebToken != 0) {
+                authWebLeft = true;
+            }
+        }
+    }
+
+    private static void authWebNoteResume() {
+        long token;
+        synchronized (authWebLock) {
+            if (authWebToken == 0 || !authWebLeft) {
+                return;
+            }
+            token = authWebToken;
+            authWebToken = 0;
+            authWebState = null;
+        }
+        authWebDone(token, AUTH_CANCELLED, "", "");
     }
 
     // Sign in with Google through Credential Manager, for the auth package

@@ -33,7 +33,9 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 	t.Cleanup(srv.Close)
 	p.issuer = srv.URL
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(discoveryDoc{Issuer: srv.URL, JwksURI: srv.URL + "/jwks"})
+		_ = json.NewEncoder(w).Encode(discoveryDoc{
+			Issuer: srv.URL, JwksURI: srv.URL + "/jwks", AuthorizationEndpoint: srv.URL + "/authorize",
+		})
 	})
 	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(jwksDoc{Keys: []jwk{rsaJWK("k1", &p.key.PublicKey)}})
@@ -72,7 +74,8 @@ func useSheet(t *testing.T, provider string, sheet nativeSheet) {
 func TestAuthenticate_NativeSheet(t *testing.T) {
 	p := newFakeProvider(t)
 	var gotClient, gotNonce string
-	useSheet(t, "native", nativeSheet{run: func(clientID, nonce string, _ time.Duration) (*nativeCredential, error) {
+	useSheet(t, "native", nativeSheet{run: func(req sheetRequest) (*nativeCredential, error) {
+		clientID, nonce := req.clientID, req.nonce
 		gotClient, gotNonce = clientID, nonce
 		return &nativeCredential{
 			IDToken:           p.token(t, clientID, nonce, map[string]any{"email": "a@example.com"}),
@@ -98,7 +101,8 @@ func TestAuthenticate_NativeSheet(t *testing.T) {
 func TestAuthenticate_NativeSheetHashedNonce(t *testing.T) {
 	p := newFakeProvider(t)
 	inToken := ""
-	useSheet(t, "native", nativeSheet{hashNonce: true, run: func(clientID, nonce string, _ time.Duration) (*nativeCredential, error) {
+	useSheet(t, "native", nativeSheet{hashNonce: true, run: func(req sheetRequest) (*nativeCredential, error) {
+		clientID, nonce := req.clientID, req.nonce
 		// shasum -a 256 of "n-1".
 		assert.Equal(t, "51aeea8ffa05d2620d35c87463465885e77df13171d5708746df1a9f36d47f35", nonce)
 		return &nativeCredential{IDToken: p.token(t, clientID, inToken, nil)}, nil
@@ -120,7 +124,8 @@ func TestAuthenticate_NativeSheetDefaultClientID(t *testing.T) {
 	p := newFakeProvider(t)
 	useSheet(t, "native", nativeSheet{
 		defaultClientID: func() string { return "com.example.app" },
-		run: func(clientID, nonce string, _ time.Duration) (*nativeCredential, error) {
+		run: func(req sheetRequest) (*nativeCredential, error) {
+			clientID, nonce := req.clientID, req.nonce
 			return &nativeCredential{IDToken: p.token(t, clientID, nonce, nil)}, nil
 		},
 	})
@@ -133,7 +138,8 @@ func TestAuthenticate_NativeSheetDefaultClientID(t *testing.T) {
 func TestAuthenticate_NativeSheetRejectsForgedToken(t *testing.T) {
 	p := newFakeProvider(t)
 	other := newRSAKey(t)
-	useSheet(t, "native", nativeSheet{run: func(clientID, nonce string, _ time.Duration) (*nativeCredential, error) {
+	useSheet(t, "native", nativeSheet{run: func(req sheetRequest) (*nativeCredential, error) {
+		clientID, nonce := req.clientID, req.nonce
 		return &nativeCredential{IDToken: signRS256(t, other, "k1", map[string]any{
 			"iss": p.issuer, "aud": clientID, "sub": "user-1", "nonce": nonce,
 			"exp": time.Now().Add(time.Hour).Unix(),
@@ -146,13 +152,13 @@ func TestAuthenticate_NativeSheetRejectsForgedToken(t *testing.T) {
 // A closed sheet is ErrCancelled, told apart with errors.Is from a failure.
 func TestAuthenticate_NativeSheetCancelled(t *testing.T) {
 	p := newFakeProvider(t)
-	useSheet(t, "native", nativeSheet{run: func(string, string, time.Duration) (*nativeCredential, error) {
+	useSheet(t, "native", nativeSheet{run: func(sheetRequest) (*nativeCredential, error) {
 		return nil, ErrCancelled
 	}})
 	_, err := Authenticate(OIDCConfig{Provider: "native", Issuer: p.issuer, ClientID: "client"})
 	assert.ErrorIs(t, err, ErrCancelled)
 
-	useSheet(t, "native", nativeSheet{run: func(string, string, time.Duration) (*nativeCredential, error) {
+	useSheet(t, "native", nativeSheet{run: func(sheetRequest) (*nativeCredential, error) {
 		return nil, errors.New("no account")
 	}})
 	_, err = Authenticate(OIDCConfig{Provider: "native", Issuer: p.issuer, ClientID: "client"})

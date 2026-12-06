@@ -61,9 +61,9 @@ func bundleID() string {
 
 // appleSheet shows Sign in with Apple. The sheet takes nonce as given, so the
 // caller hands it the hash it expects in the token.
-func appleSheet(_, nonce string, timeout time.Duration) (*nativeCredential, error) {
+func appleSheet(req sheetRequest) (*nativeCredential, error) {
 	token, ch := register()
-	cNonce := C.CString(nonce)
+	cNonce := C.CString(req.nonce)
 	defer C.free(unsafe.Pointer(cNonce))
 	C.belluiAuthAppleSignIn(C.uint64_t(token), cNonce)
 
@@ -77,9 +77,9 @@ func appleSheet(_, nonce string, timeout time.Duration) (*nativeCredential, erro
 		default:
 			return nil, fmt.Errorf("sign in with Apple failed: %s", d.msg)
 		}
-	case <-time.After(timeout):
+	case <-time.After(req.timeout):
 		forget(token)
-		return nil, fmt.Errorf("authentication timed out after %v", timeout)
+		return nil, fmt.Errorf("authentication timed out after %v", req.timeout)
 	}
 }
 

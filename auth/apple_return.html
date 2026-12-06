@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  The return page for Sign in with Apple on Android (bellui auth, #1776).
+
+  Host this page at the HTTPS address registered as your Services ID's return
+  URL, and pass the same address as auth.OIDCConfig.RedirectURI. Apple sends
+  the browser here with its answer in the fragment:
+
+      https://example.com/auth/apple#code=...&id_token=...&state=...
+
+  The fragment never reaches your server. This page passes it on to the app at
+  APP_URL, a URL your app's manifest registers (manifest.pxf url_schemes). The
+  app's own URL handler never sees it: auth.Authenticate takes it, matched by
+  its state, and verifies the ID token.
+
+  Set APP_URL below. Measured on Chrome 158 (Android 15): the browser opens the
+  app straight away, with no tap. The button is for a browser that does not.
+
+  A custom scheme can be registered by another app too. The ID token is tied
+  to the request that asked for it by its nonce, so a server that checks the
+  nonce it issued refuses a token sent from somewhere else.
+-->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Signing in</title>
+<style>
+  body { font: 18px system-ui, sans-serif; margin: 2em; text-align: center; }
+  a { display: inline-block; margin-top: 1em; padding: 0.8em 1.4em; border-radius: 0.5em;
+      background: #000; color: #fff; text-decoration: none; }
+</style>
+<p>Returning to the app…</p>
+<a id="open" href="#">Open the app</a>
+<script>
+  var APP_URL = "myapp://signin";
+
+  var target = APP_URL + location.hash;
+  document.getElementById("open").href = target;
+  if (location.hash.length > 1) {
+    location.replace(target);
+  }
+</script>
+</html>
