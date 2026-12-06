@@ -1,0 +1,9 @@
+details {
+  name = "oidcprobe"
+  id = "com.trendvidia.oidcprobe"
+  version = "1.0.0"
+  build = 1
+  url_schemes = [
+    "belluioidcprobe"
+  ]
+}
