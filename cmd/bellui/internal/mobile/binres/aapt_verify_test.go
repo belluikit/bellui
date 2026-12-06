@@ -179,6 +179,10 @@ func TestAaptDumpTemplateManifest(t *testing.T) {
 		`A: android:scheme(0x01010027)="bellui"`,
 		`A: android:mimeType(0x01010026)="text/plain"`,
 		`A: android:name(0x01010003)="android.permission.POST_NOTIFICATIONS"`,
+		// package visibility for the Auth Tab's browser lookup (#1792)
+		"E: queries",
+		`A: android:name(0x01010003)="android.support.customtabs.action.CustomTabsService"`,
+		`A: android:scheme(0x01010027)="https"`,
 	} {
 		r.Contains(dump, want)
 	}

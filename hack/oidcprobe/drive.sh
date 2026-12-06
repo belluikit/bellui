@@ -24,6 +24,15 @@
 #   android-run      install, run the plan, type on the form, check; exits 0
 #                    only when every attempt gave what it should
 #   ios-build HOST   package for iOS with the issuer at http://HOST:8080
+#   android-https-build
+#                    as android-build, with the redirect
+#                    https://daysong.app/oidcprobe/cb (#1792), signed with the
+#                    local key ~/.android/bellui-oidcprobe.jks (never
+#                    gomobile's published debug key: daysong.app's
+#                    assetlinks.json names this one)
+#   ios-https-build HOST
+#                    as ios-build, with that redirect and
+#                    webcredentials:daysong.app in the entitlements
 #   check LOG        check a captured app log (an iPad run's console)
 #
 # SERIAL=<adb serial> selects the device when several are attached. The
@@ -80,6 +89,25 @@ build_cli() {
 	(cd ../../cmd/bellui && go build -o "$CLI" .)
 }
 
+HTTPS_REDIRECT=https://daysong.app/oidcprobe/cb
+KEYSTORE=$HOME/.android/bellui-oidcprobe.jks
+
+cmd_android_https_build() {
+	build_cli
+	echo "http://localhost:8080/realms/bellui" >issuer.txt
+	echo "$HTTPS_REDIRECT" >redirect.txt
+	local ndk pass
+	ndk=$(find "$SDK/ndk" -mindepth 1 -maxdepth 1 -type d | sort | tail -1)
+	pass=$(cat "$HOME/.android/bellui-oidcprobe.pass")
+	cp manifest.pxf "${TMPDIR:-/tmp}/$$.manifest.pxf"
+	trap 'cp "${TMPDIR:-/tmp}/$$.manifest.pxf" manifest.pxf; echo belluioidcprobe:/cb >redirect.txt' RETURN
+	note "packaging a release APK signed with $KEYSTORE ..."
+	CGO_LDFLAGS='' ANDROID_HOME="$SDK" ANDROID_NDK_HOME="$ndk" \
+		"$CLI" release --target android/arm64 --android-format apk --app-id $APP --name oidcprobe \
+		--keystore "$KEYSTORE" --keystore-pass "$pass" --key-name oidcprobe --key-pass "$pass"
+	ls -la oidcprobe.apk
+}
+
 cmd_android_build() {
 	build_cli
 	echo "http://localhost:8080/realms/bellui" >issuer.txt
@@ -94,6 +122,22 @@ cmd_android_build() {
 	CGO_LDFLAGS='' ANDROID_HOME="$SDK" ANDROID_NDK_HOME="$ndk" \
 		"$CLI" package --target android/arm64 --app-id $APP --name oidcprobe
 	ls -la oidcprobe.apk
+}
+
+cmd_ios_https_build() {
+	local host=${1:?usage: ios-https-build HOST}
+	echo "$HTTPS_REDIRECT" >redirect.txt
+	mkdir -p ios
+	cat >ios/Entitlements.plist <<-PLIST
+		<?xml version="1.0" encoding="UTF-8"?>
+		<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+		<plist version="1.0"><dict>
+		<key>com.apple.developer.associated-domains</key>
+		<array><string>webcredentials:daysong.app</string></array>
+		</dict></plist>
+	PLIST
+	trap 'rm -rf ios; echo belluioidcprobe:/cb >redirect.txt' RETURN
+	cmd_ios_build "$host"
 }
 
 cmd_ios_build() {
@@ -115,7 +159,7 @@ focus() { adb shell dumpsys window | awk '/mCurrentFocus/'; }
 # waittab: until the Custom Tab has focus and has had time to load the page.
 waittab() {
 	local deadline=$((SECONDS + 30))
-	until [[ $(focus) == *CustomTabActivity* ]]; do
+	until [[ $(focus) == *CustomTabActivity* || $(focus) == *AuthTab* ]]; do
 		((SECONDS < deadline)) || { note "the Custom Tab never took focus: $(focus)"; return 1; }
 		sleep 1
 	done
@@ -147,7 +191,7 @@ cmd_android_run() {
 			login)
 				waittab
 				# The form's username field has autofocus.
-				[[ $(focus) == *CustomTabActivity* ]] || { note "focus left the tab: $(focus)"; exit 1; }
+				[[ $(focus) == *CustomTabActivity* || $(focus) == *AuthTab* ]] || { note "focus left the tab: $(focus)"; exit 1; }
 				note "attempt $n: typing on Keycloak's form"
 				adb shell input text probe
 				adb shell input keyevent KEYCODE_TAB
@@ -156,7 +200,7 @@ cmd_android_run() {
 				;;
 			back)
 				waittab
-				[[ $(focus) == *CustomTabActivity* ]] || { note "focus left the tab: $(focus)"; exit 1; }
+				[[ $(focus) == *CustomTabActivity* || $(focus) == *AuthTab* ]] || { note "focus left the tab: $(focus)"; exit 1; }
 				note "attempt $n: pressing Back on the tab"
 				adb shell input keyevent KEYCODE_BACK
 				;;
@@ -196,9 +240,11 @@ kc-logout) cmd_kc_logout ;;
 android-build) cmd_android_build ;;
 android-run) cmd_android_run ;;
 ios-build) cmd_ios_build "${2:-}" ;;
+android-https-build) cmd_android_https_build ;;
+ios-https-build) cmd_ios_https_build "${2:-}" ;;
 check) cmd_check "${2:-}" ;;
 *)
-	note "usage: $0 {kc-up|kc-down|kc-logout|android-build|android-run|ios-build HOST|check LOG}"
+	note "usage: $0 {kc-up|kc-down|kc-logout|android-build|android-https-build|android-run|ios-build HOST|ios-https-build HOST|check LOG}"
 	exit 2
 	;;
 esac

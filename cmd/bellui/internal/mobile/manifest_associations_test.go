@@ -7,6 +7,7 @@ import (
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAndroidManifestFileHandlers(t *testing.T) {
@@ -40,8 +41,13 @@ func TestAndroidManifestNoHandlers(t *testing.T) {
 	assert.NoError(t, err)
 	out := buf.String()
 
-	// only the launcher intent-filter is present
-	assert.False(t, strings.Contains(out, "android.intent.action.VIEW"))
+	// only the launcher intent-filter is present. The <queries> block names
+	// VIEW too, to find the default browser (#1792), but declares no handler.
+	before, rest, ok := strings.Cut(out, "<queries>")
+	require.True(t, ok, "the manifest has its <queries> block")
+	_, after, ok := strings.Cut(rest, "</queries>")
+	require.True(t, ok)
+	assert.False(t, strings.Contains(before+after, "android.intent.action.VIEW"))
 	assert.Equal(t, 1, strings.Count(out, "<intent-filter>"))
 }
 

@@ -73,6 +73,20 @@
 			  android:grantUriPermissions="true" />
 	</application>
 
+	<!-- Package visibility (API 30 and later): a sign-in whose redirect is an
+	     https URL runs in the default browser's Auth Tab, which the auth
+	     package finds through the browser's Custom Tabs service (#1792). -->
+	<queries>
+		<intent>
+			<action android:name="android.intent.action.VIEW" />
+			<category android:name="android.intent.category.BROWSABLE" />
+			<data android:scheme="https" />
+		</intent>
+		<intent>
+			<action android:name="android.support.customtabs.action.CustomTabsService" />
+		</intent>
+	</queries>
+
 	<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
 	<uses-permission android:name="android.permission.INTERNET" />

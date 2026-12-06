@@ -23,8 +23,9 @@
 //     scopes are asked for, and then only by POST to a server.
 //   - Any other OIDC provider (Microsoft, Okta, Keycloak, a custom one) runs
 //     the PKCE flow in ASWebAuthenticationSession on iOS and in a Custom Tab
-//     on Android. The provider redirects to [OIDCConfig.RedirectURI], a URL
-//     in a scheme the app owns.
+//     on Android. The provider redirects to [OIDCConfig.RedirectURI]: a URL
+//     in a scheme the app owns, or an https URL on a domain associated with
+//     the app, which Android catches in Chrome's Auth Tab.
 //
 // "github" returns an error on phones: its OAuth flow needs the loopback
 // listener.
@@ -82,9 +83,16 @@ type OIDCConfig struct {
 	//     scheme the app owns, such as com.example.app:/oauth2redirect,
 	//     registered with the provider as a redirect URI. On iOS
 	//     ASWebAuthenticationSession catches it. On Android the browser hands it
-	//     to the app, so the scheme must also be in the app's url_schemes. An
-	//     http or https URL is refused: it would need a universal link or an
-	//     App Link (#1792).
+	//     to the app, so the scheme must also be in the app's url_schemes.
+	//   - Or, for those providers, an https URL on a domain associated with the
+	//     app, such as https://example.com/auth/callback. The browser catches
+	//     the redirect on its host and path, so the domain never serves that
+	//     page. iOS needs iOS 17.4 or later and webcredentials:<host> in the
+	//     app's associated domains (ios/Entitlements.plist), with the domain's
+	//     apple-app-site-association listing the app under webcredentials.
+	//     Android needs a default browser with an Auth Tab (Chrome 137 or
+	//     later), and the domain's assetlinks.json naming the app and its
+	//     signing key. Plain http is refused.
 	//   - "google" on iOS: optional. Without it the redirect is the iOS
 	//     client ID reversed into a scheme, which Google registers for it.
 	//   - "apple" on Android: the HTTPS page registered as the Services ID's

@@ -12,6 +12,8 @@ void belluiAuthGoogleSignIn(uintptr_t jniEnv, uint64_t token, const char *server
 bool belluiAuthWebInit(uintptr_t jniEnv, uintptr_t ctx);
 void belluiAuthWebSignIn(uintptr_t jniEnv, uint64_t token, const char *url, const char *state);
 void belluiAuthWebCancel(uintptr_t jniEnv, uint64_t token);
+bool belluiAuthTabInit(uintptr_t jniEnv, uintptr_t ctx);
+void belluiAuthTabSignIn(uintptr_t jniEnv, uint64_t token, const char *url, const char *host, const char *path);
 */
 import "C"
 
@@ -81,25 +83,32 @@ func appleWebSheet(req sheetRequest) (*nativeCredential, error) {
 // customTabFlow runs the authorization in a Custom Tab, for a provider with
 // no sheet of the platform's own (#1049). The provider redirects to the app's
 // RedirectURI, a URL in a scheme the app registers (url_schemes), and Chrome
-// hands that URL to GoNativeActivity, which passes it here by its state.
-type customTabFlow struct{ uri string }
+// hands that URL to GoNativeActivity, which passes it here by its state. An
+// https RedirectURI runs in Chrome's Auth Tab instead (#1792), which catches
+// the redirect itself once the domain's assetlinks.json names the app.
+type customTabFlow struct{ ret phoneReturn }
 
 func newCustomTabFlow(cfg OIDCConfig) (redirectFlow, error) {
-	_, uri, err := phoneRedirect(cfg, "Android")
+	ret, err := phoneRedirect(cfg, "Android")
 	if err != nil {
 		return nil, err
 	}
-	return customTabFlow{uri: uri}, nil
+	return customTabFlow{ret: ret}, nil
 }
 
-func (f customTabFlow) RedirectURI() string { return f.uri }
+func (f customTabFlow) RedirectURI() string { return f.ret.uri }
 
 func (f customTabFlow) Authorize(authURL string, timeout time.Duration) (code, state string, err error) {
-	state, err = authURLState(authURL)
-	if err != nil {
-		return "", "", err
+	var returned string
+	if f.ret.httpsHost != "" {
+		returned, err = openAuthTab(authURL, f.ret.httpsHost, f.ret.httpsPath, timeout)
+	} else {
+		state, err = authURLState(authURL)
+		if err != nil {
+			return "", "", err
+		}
+		returned, err = openCustomTab(authURL, state, timeout)
 	}
-	returned, err := openCustomTab(authURL, state, timeout)
 	if err != nil {
 		if errors.Is(err, errTabFailed) {
 			return "", "", fmt.Errorf("browser session failed: %w", err)
@@ -111,32 +120,58 @@ func (f customTabFlow) Authorize(authURL string, timeout time.Duration) (code, s
 
 func (customTabFlow) Close() {}
 
-// errTabFailed wraps what the Custom Tab's side reported as a failure.
-var errTabFailed = errors.New("custom tab")
+// errTabFailed wraps what the browser tab's side reported as a failure.
+var errTabFailed = errors.New("browser tab")
 
 // openCustomTab opens authURL in a Custom Tab and returns the URL the app was
 // opened with whose state is state. Closing the tab, which the app sees as
 // its activity resuming with no answer, is ErrCancelled.
 func openCustomTab(authURL, state string, timeout time.Duration) (string, error) {
-	token, ch := register()
 	cURL, cState := C.CString(authURL), C.CString(state)
 	defer C.free(unsafe.Pointer(cURL))
 	defer C.free(unsafe.Pointer(cState))
+	return runTab(timeout, "browser sign-in", func(env, ctx C.uintptr_t, token C.uint64_t) bool {
+		if !bool(C.belluiAuthWebInit(env, ctx)) {
+			return false
+		}
+		C.belluiAuthWebSignIn(env, token, cURL, cState)
+		return true
+	})
+}
+
+// openAuthTab opens authURL in Chrome's Auth Tab (#1792), which catches the
+// redirect to https://host/path once Digital Asset Links say the domain
+// belongs to this app, and returns that URL. Closing the tab is ErrCancelled.
+func openAuthTab(authURL, host, path string, timeout time.Duration) (string, error) {
+	cURL, cHost, cPath := C.CString(authURL), C.CString(host), C.CString(path)
+	defer C.free(unsafe.Pointer(cURL))
+	defer C.free(unsafe.Pointer(cHost))
+	defer C.free(unsafe.Pointer(cPath))
+	return runTab(timeout, "an https redirect", func(env, ctx C.uintptr_t, token C.uint64_t) bool {
+		if !bool(C.belluiAuthWebInit(env, ctx)) || !bool(C.belluiAuthTabInit(env, ctx)) {
+			return false
+		}
+		C.belluiAuthTabSignIn(env, token, cURL, cHost, cPath)
+		return true
+	})
+}
+
+// runTab starts a browser tab through start on the main thread and waits for
+// GoNativeActivity's answer. start reports false when the app's embedded
+// Android support predates what it needs; feature names that for the error.
+func runTab(timeout time.Duration, feature string, start func(env, ctx C.uintptr_t, token C.uint64_t) bool) (string, error) {
+	token, ch := register()
 	started := false
 	err := driver.RunNative(func(ctx any) error {
 		android, ok := ctx.(*driver.AndroidContext)
 		if !ok {
 			return errors.New("no Android context")
 		}
-		if !bool(C.belluiAuthWebInit(C.uintptr_t(android.Env), C.uintptr_t(android.Ctx))) {
-			return nil
-		}
-		started = true
-		C.belluiAuthWebSignIn(C.uintptr_t(android.Env), C.uint64_t(token), cURL, cState)
+		started = start(C.uintptr_t(android.Env), C.uintptr_t(android.Ctx), C.uint64_t(token))
 		return nil
 	})
 	if err == nil && !started {
-		err = errors.New("this app's embedded Android support predates browser sign-in; rebuild it with a newer bellui")
+		err = fmt.Errorf("this app's embedded Android support predates %s; rebuild it with a newer bellui", feature)
 	}
 	if err != nil {
 		forget(token)

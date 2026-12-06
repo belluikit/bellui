@@ -8,7 +8,7 @@
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
-      "redirectUris": ["belluioidcprobe:/cb"],
+      "redirectUris": ["belluioidcprobe:/cb", "https://daysong.app/oidcprobe/cb"],
       "attributes": {"pkce.code.challenge.method": "S256"}
     }
   ],

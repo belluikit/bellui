@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -55,6 +56,9 @@ public class GoNativeActivity extends NativeActivity {
 	// a persistable grant for it without asking DocumentsContract.isTreeUri,
 	// which is API 24 and this activity targets minSdk 21 (#303).
 	private static final int FILE_OPEN_FOLDER_CODE = 4;
+	// Chrome's Auth Tab answers a sign-in with an https redirect through
+	// onActivityResult (#1792).
+	private static final int AUTH_TAB_CODE = 5;
 
 	// The shadow EditText must advertise a real text class: an inputType with
 	// no TYPE_MASK_CLASS bits reads as TYPE_NULL to the IME, and IMEs disable
@@ -2023,6 +2027,10 @@ public class GoNativeActivity extends NativeActivity {
 
 	@Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == AUTH_TAB_CODE) {
+            authTabReturned(resultCode, data);
+            return;
+        }
         if (requestCode == FILE_OPEN_MULTI_CODE) {
             // dialog was cancelled
             if (resultCode != Activity.RESULT_OK) {
@@ -5053,9 +5061,133 @@ public class GoNativeActivity extends NativeActivity {
         }
     }
 
-    // authWebCancel forgets a request the auth package stopped waiting for.
+    // authWebCancel forgets a request the auth package stopped waiting for,
+    // in a Custom Tab or an Auth Tab.
     static void authWebCancel(long token) {
         authWebClear(token);
+        authTabClear(token);
+    }
+
+    // Chrome's Auth Tab, for a sign-in whose redirect is an https URL (#1792).
+    // The browser catches the provider's redirect to https://host/path,
+    // checks with Digital Asset Links that the domain's assetlinks.json names
+    // this app and its signing key, and hands the URL back as this activity's
+    // result. The intent is built by hand, with the extras androidx.browser
+    // 1.9 sets, since the app ships no androidx; the result comes through
+    // onActivityResult, which a NativeActivity has (measured on Chrome 158,
+    // #1776). A browser without the Auth Tab would open a plain Custom Tab
+    // that never returns the redirect, so it is refused up front.
+    private static final String AUTH_TAB_CATEGORY = "androidx.browser.auth.category.AuthTab";
+    private static final int AUTH_TAB_VERIFICATION_FAILED = 2;
+    private static final int AUTH_TAB_VERIFICATION_TIMED_OUT = 3;
+    private static long authTabToken; // 0: nothing pending; under authWebLock
+
+    static void authTabSignIn(final long token, final String url, final String host, final String path) {
+        final GoNativeActivity activity = goNativeActivity;
+        if (activity == null) {
+            authWebDone(token, AUTH_FAILED, "", "no activity to open the sign-in page from");
+            return;
+        }
+        activity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                activity.doAuthTabSignIn(token, url, host, path);
+            }
+        });
+    }
+
+    void doAuthTabSignIn(long token, String url, String host, String path) {
+        String browser = authTabBrowser();
+        if (browser == null) {
+            authWebDone(token, AUTH_FAILED, "",
+                    "the default browser has no Auth Tab, which a sign-in with an https redirect needs "
+                    + "(Chrome 137 and later have one)");
+            return;
+        }
+        long superseded;
+        synchronized (authWebLock) {
+            superseded = authTabToken;
+            authTabToken = token;
+        }
+        if (superseded != 0) {
+            authWebDone(superseded, AUTH_CANCELLED, "", "");
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.setPackage(browser);
+        Bundle session = new Bundle();
+        session.putBinder("android.support.customtabs.extra.SESSION", null);
+        intent.putExtras(session);
+        intent.putExtra("androidx.browser.auth.extra.LAUNCH_AUTH_TAB", true);
+        intent.putExtra("androidx.browser.auth.extra.HTTPS_REDIRECT_HOST", host);
+        intent.putExtra("androidx.browser.auth.extra.HTTPS_REDIRECT_PATH", path);
+        try {
+            startActivityForResult(intent, AUTH_TAB_CODE);
+        } catch (Throwable e) {
+            if (authTabClear(token)) {
+                authWebDone(token, AUTH_FAILED, "", "could not open the Auth Tab: " + e);
+            }
+        }
+    }
+
+    // authTabBrowser is the default browser's package when that browser has
+    // an Auth Tab, which its Custom Tabs service declares with a category.
+    // Finding both needs the manifest's <queries> on API 30 and later.
+    private String authTabBrowser() {
+        PackageManager pm = getPackageManager();
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse("https://"));
+        view.addCategory(Intent.CATEGORY_BROWSABLE);
+        ResolveInfo def = pm.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY);
+        if (def == null || def.activityInfo == null) {
+            return null;
+        }
+        String pkg = def.activityInfo.packageName;
+        Intent service = new Intent("android.support.customtabs.action.CustomTabsService");
+        service.setPackage(pkg);
+        java.util.List<ResolveInfo> services = pm.queryIntentServices(service, PackageManager.GET_RESOLVED_FILTER);
+        if (services == null) {
+            return null;
+        }
+        for (ResolveInfo s : services) {
+            if (s.filter != null && s.filter.hasCategory(AUTH_TAB_CATEGORY)) {
+                return pkg;
+            }
+        }
+        return null;
+    }
+
+    private static boolean authTabClear(long token) {
+        synchronized (authWebLock) {
+            if (authTabToken != token || token == 0) {
+                return false;
+            }
+            authTabToken = 0;
+            return true;
+        }
+    }
+
+    private void authTabReturned(int resultCode, Intent data) {
+        long token;
+        synchronized (authWebLock) {
+            token = authTabToken;
+            authTabToken = 0;
+        }
+        if (token == 0) {
+            return;
+        }
+        Uri uri = data != null ? data.getData() : null;
+        if (resultCode == Activity.RESULT_OK && uri != null) {
+            authWebDone(token, AUTH_OK, uri.toString(), "");
+        } else if (resultCode == Activity.RESULT_CANCELED) {
+            authWebDone(token, AUTH_CANCELLED, "", "");
+        } else if (resultCode == AUTH_TAB_VERIFICATION_FAILED) {
+            authWebDone(token, AUTH_FAILED, "",
+                    "the browser could not verify the redirect's domain for this app: its "
+                    + "/.well-known/assetlinks.json must name this app and its signing key");
+        } else if (resultCode == AUTH_TAB_VERIFICATION_TIMED_OUT) {
+            authWebDone(token, AUTH_FAILED, "", "the browser timed out verifying the redirect's domain");
+        } else {
+            authWebDone(token, AUTH_FAILED, "", "the Auth Tab returned result " + resultCode);
+        }
     }
 
     // authWebClear forgets the pending request if it is token's, and reports
