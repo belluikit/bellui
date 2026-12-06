@@ -85,8 +85,19 @@ func TestPackageWindowsImportsOnlySystemOrBundledDLLs(t *testing.T) {
 	f, err := pe.Open(exe)
 	require.NoError(t, err)
 	defer f.Close()
-	imports, err := f.ImportedLibraries()
+	// debug/pe's ImportedLibraries returns nothing for a PE file; each
+	// imported symbol comes as "name:library".
+	syms, err := f.ImportedSymbols()
 	require.NoError(t, err)
+	seen := map[string]bool{}
+	var imports []string
+	for _, s := range syms {
+		_, lib, ok := strings.Cut(s, ":")
+		if ok && !seen[strings.ToLower(lib)] {
+			seen[strings.ToLower(lib)] = true
+			imports = append(imports, lib)
+		}
+	}
 	require.NotEmpty(t, imports, "the executable imports nothing: not a cgo build?")
 	t.Logf("imports: %v", imports)
 
