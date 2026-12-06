@@ -8,7 +8,9 @@ import (
 	"github.com/belluikit/bellui/geo"
 )
 
-// DividerLayer manages horizontal and vertical grid line separators.
+// DividerLayer is not used: the grid draws its lines without it (#1737).
+// It is meant to manage the horizontal and vertical lines between the body's
+// cells.
 type DividerLayer struct {
 	color     color.Color
 	thickness float32

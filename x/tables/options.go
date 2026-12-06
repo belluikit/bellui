@@ -66,8 +66,11 @@ type GridOptions struct {
 	// technologies via core.Accessible. Empty leaves the grid unnamed.
 	AccessibleLabel string
 
-	// PinnedTopRows is the number of rows pinned to the top (always visible).
+	// PinnedTopRows is not implemented yet: the grid ignores it and pins no
+	// rows (#1737). It is meant to keep rows at the top of the grid, always
+	// visible.
 	PinnedTopRows int
-	// PinnedBottomRows is the number of rows pinned to the bottom.
+	// PinnedBottomRows is not implemented yet: the grid ignores it and pins
+	// no rows (#1737). It is meant to keep rows at the bottom of the grid.
 	PinnedBottomRows int
 }
