@@ -46,3 +46,24 @@ func TestEditor_CodeStaysLeftToRight(t *testing.T) {
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(e.find.Content()), "the find bar follows the app")
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(e.entry), "the code does not")
 }
+
+// dirHighlighter colours its line as one run with a direction.
+type dirHighlighter struct{ dir bellui.TextDirection }
+
+func (h dirHighlighter) Highlight(line string, state int) ([]StyleRun, int) {
+	return []StyleRun{{Text: line, ColorName: ColorNameSyntaxString, Direction: h.dir}}, state
+}
+
+// The editor hands a run's Direction to the text widget, which makes the run a
+// bidi isolate (#1760).
+func TestEditor_PassesRunDirection(t *testing.T) {
+	test.NewTempApp(t)
+	e := NewEditor()
+	e.Highlighter = dirHighlighter{bellui.TextDirectionFirstStrong}
+	e.SetText(`"مرحبا"`)
+	test.NewTempWindow(t, e) // the highlighter is wired when the editor first renders
+	runs, _ := e.entry.LineHighlighter(`"مرحبا"`, 0)
+	if assert.Len(t, runs, 1) {
+		assert.Equal(t, bellui.TextDirectionFirstStrong, runs[0].Direction)
+	}
+}
