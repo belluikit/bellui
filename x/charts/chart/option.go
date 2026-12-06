@@ -105,7 +105,10 @@ type Title struct {
 	SubText string
 }
 
-// Grid configures the chart plot area margins.
+// Grid configures the chart plot area margins. Bottom holds a bottom X
+// axis's labels and name, with the legend below them; when it is too small for
+// them the plot moves up, so they stay clear of the legend and inside the
+// chart (#1765).
 type Grid struct {
 	Left   float32
 	Right  float32
