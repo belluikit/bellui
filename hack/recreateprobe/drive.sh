@@ -6,8 +6,9 @@
 #
 #   link       a link back into the running app, started the way Chrome
 #              returns from a Custom Tab: VIEW with NEW_TASK|CLEAR_TOP
-#              (0x14000000). The URL must arrive, and the activity must not
-#              be destroyed (the manifest's singleTop).
+#              (0x14000000). The URL must arrive once, the activity must not
+#              be destroyed (the manifest's singleTop), and the recreations
+#              below must not deliver it again.
 #   recreate   a configuration change the manifest does not declare (font
 #              scale), which destroys and re-creates the activity. The app
 #              must keep running: no lifecycle=stopped, no second started.
@@ -120,7 +121,11 @@ cmd_run() {
 	pass() { note "PASS $1"; }
 	failed() { note "FAIL $1"; fail=1; }
 	b=$RUN/before-relaunch.log
+	urls=$(grep -c 'url=recreateprobe://cb' "$b" || true)
 	if grep -q 'url=recreateprobe://cb?x=1#code=abc' "$b"; then pass "link: URL arrived with its fragment"; else failed "link: no url line"; fi
+	# A re-created activity still holds the link's intent; it must not be
+	# delivered again.
+	if ((urls == 1)); then pass "link: delivered once across the recreations"; else failed "link: delivered $urls times"; fi
 	l=$RUN/link-activities.log
 	if ! grep -q 'wm_destroy_activity' "$l" && (($(grep -c 'wm_create_activity' "$l") == 1)); then
 		pass "link: the running activity was kept (one create, no destroy)"
