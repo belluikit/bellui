@@ -54,6 +54,7 @@ void showFileOpen(JNIEnv* env, char* mimes);
 void showFileOpenMulti(JNIEnv* env, char* mimes);
 void showFileSave(JNIEnv* env, char* mimes, char* filename);
 void finish(JNIEnv* env, jobject ctx);
+bool changingConfigurations(ANativeActivity *activity);
 
 void Java_org_golang_app_GoNativeActivity_filePickerReturned(JNIEnv *env, jclass clazz, jstring str);
 void Java_org_golang_app_GoNativeActivity_filePickerMultiReturned(JNIEnv *env, jclass clazz, jstring str);
@@ -183,6 +184,13 @@ func onCreate(activity *C.ANativeActivity) {
 //export onDestroy
 func onDestroy(activity *C.ANativeActivity) {
 	if replaced(activity) {
+		return
+	}
+	// A re-creation for a configuration change is the same app run going on
+	// in a new activity: its window brings the app back to the screen, and
+	// the app never stopped. Reporting the old activity's end as the app's
+	// fired OnStopped and then OnStarted again in the same process (#1786).
+	if C.changingConfigurations(activity) {
 		return
 	}
 	activityDestroyed <- struct{}{}

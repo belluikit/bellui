@@ -39,8 +39,8 @@ func main() {
 		oh.SetOnURLOpened(func(u *url.URL) { logf("LEAK the app's URL handler got %s", u) })
 	}
 	status := widget.NewLabel("authprobe (#1776)")
-	// Once: OnStarted fires again when the return link re-creates the
-	// activity (#1786).
+	// Once: an app built before #1786 had the return link re-create the
+	// activity, and OnStarted fired again.
 	var once sync.Once
 	a.Lifecycle().SetOnStarted(func() { once.Do(func() { go run(status) }) })
 	w := a.NewWindow("authprobe")

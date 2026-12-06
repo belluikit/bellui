@@ -1026,9 +1026,16 @@ public class GoNativeActivity extends NativeActivity {
 		// Deliver a launch "open with" payload (file association / deep link).
 		// The native library is loaded above, so openIntent is safe to call; the
 		// Go side buffers it until the app registers a handler (pre-rebrand tracker #622).
-		handleIntent(getIntent());
-		// A launch from tapping a rich notification (pre-rebrand tracker #723).
-		handleNotifyIntent(getIntent());
+		// Only on a fresh start: an activity re-created for a configuration
+		// change, or restored after its process was killed, still holds the
+		// intent it was last given (onNewIntent's setIntent), and handling it
+		// again opened the same link, or ran the same notification action, a
+		// second time (#1786).
+		if (savedInstanceState == null) {
+			handleIntent(getIntent());
+			// A launch from tapping a rich notification (pre-rebrand tracker #723).
+			handleNotifyIntent(getIntent());
+		}
 
 		if (Build.VERSION.SDK_INT >= 33) {
 			BackCallback.register(this);
@@ -4993,9 +5000,11 @@ public class GoNativeActivity extends NativeActivity {
     // user closes it, so the activity resuming after the tab took over, with
     // no answer, is the cancel.
     //
-    // The pending request is static: Chrome starts the return with
-    // CLEAR_TOP, which re-creates this activity (#1786), and the new instance
-    // takes the answer in onCreate.
+    // Chrome starts the return with NEW_TASK|CLEAR_TOP. The manifest makes
+    // this activity singleTop, so the running instance takes the answer in
+    // onNewIntent, before onResume could read the tab's close as a cancel
+    // (#1786). The pending request is static all the same: an app built
+    // with an older manifest gets a new instance, which takes it in onCreate.
     private static final Object authWebLock = new Object();
     private static long authWebToken; // 0: nothing pending
     private static String authWebState;

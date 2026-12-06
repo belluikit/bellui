@@ -57,6 +57,19 @@ was **wrong**, disproven by goroutine dumps.
   and `onDestroy`, `onPause`, `onStop` and `onConfigurationChanged` from an
   activity a later one replaced are ignored. Repro and check: the two `am
   start` lines in `hack/recreateprobe`'s doc.
+- **A recreation is not a new app run (#1786)**: `onDestroy` skips the
+  StageDead step when `isChangingConfigurations()` says a new activity
+  follows, so the stage only drops to StageAlive (the window went) and
+  `OnStopped`/`OnStarted` do not fire; the foreground hooks still do. Before,
+  every recreation reported the app stopped and started again in the same
+  process. A finish (Back) still goes to StageDead, and a later launch is a
+  new run with both hooks.
+- **Links back into the app keep the activity (#1786)**: Chrome returns from a
+  Custom Tab with `NEW_TASK|CLEAR_TOP`, which finishes and re-creates a
+  standard-mode activity. The manifest template declares
+  `launchMode="singleTop"`, so the link arrives through `onNewIntent`.
+  Notification taps already set `SINGLE_TOP` on their own intents. Check:
+  `hack/recreateprobe/drive.sh run` (link, recreation, Back + relaunch).
 - **Emulator diagnostic gotcha (goldfish)**: one bad present wedges the
   emulator **host process's** GPU channel permanently — after that, every app
   launch hangs in `wgpuCreateInstance` (black screen → ANR on any start, which

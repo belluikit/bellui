@@ -59,6 +59,24 @@ static jmethodID show_file_open_multi_method;
 static jmethodID show_file_save_method;
 static jmethodID finish_method;
 
+// changingConfigurations reports whether activity is being destroyed only to
+// be re-created for a configuration change it does not handle itself (#1786).
+// Called from onDestroy, on the main thread whose env the activity carries.
+bool changingConfigurations(ANativeActivity *activity) {
+	JNIEnv *env = activity->env;
+	jclass cls = (*env)->GetObjectClass(env, activity->clazz);
+	jmethodID m = find_method(env, cls, "isChangingConfigurations", "()Z");
+	if (m == 0) {
+		return false;
+	}
+	jboolean changing = (*env)->CallBooleanMethod(env, activity->clazz, m);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionClear(env);
+		return false;
+	}
+	return changing == JNI_TRUE;
+}
+
 jint JNI_OnLoad(JavaVM* vm, void* reserved) {
 	JNIEnv* env;
 	if ((*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {

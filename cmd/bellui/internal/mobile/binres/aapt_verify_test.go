@@ -160,6 +160,9 @@ func TestAaptDumpTemplateManifest(t *testing.T) {
 		"A: android:versionCode(0x0101021b)=(type 0x10)0x7",
 		`A: android:versionName(0x0101021c)="1.2.3"`,
 		"A: android:configChanges(0x0101001f)=(type 0x11)0x23b4",
+		// singleTop, so a link back from a browser reaches the running
+		// activity instead of re-creating it (#1786)
+		"A: android:launchMode(0x0101001d)=(type 0x10)0x1",
 		"A: android:exported(0x01010010)=(type 0x12)0xffffffff",
 		"A: android:debuggable(0x0101000f)=(type 0x12)0xffffffff",
 		// the library runs from the APK, not a second extracted copy (#889)
