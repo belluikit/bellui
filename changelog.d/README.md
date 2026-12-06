@@ -39,3 +39,5 @@ One bullet in the changelog's usual style, with no heading:
     go run ./hack/changelog release [-C cmd/bellui] vX.Y.Z  # fold into CHANGELOG.md, delete fragments
 
 CI runs `check`. It does not require a pull request to add a fragment.
+
+<!-- probe for #1788 -->
