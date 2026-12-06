@@ -738,6 +738,25 @@ var checks = []check{
 			"The Start / Center / End radio row mirrors too: right-to-left each circle sits right of its label, and Start is rightmost (#1392).",
 		},
 	},
+	{
+		ID: "RTL-08", Area: "rtl", Title: "Charts in right-to-left", Refs: []string{"#1758"}, Special: true,
+		Where: gallery + ", app bar RTL toggle (⋯ icon), then Charts",
+		Steps: []string{
+			"Toggle RTL on.",
+			"On Basic, look at Line + Overlays.",
+			"On Drilldown, click a bar to drill in, then look at the breadcrumb and the title.",
+			"On Trading, look at each chart, Dashed Lines first.",
+			"Toggle RTL off.",
+		},
+		Expect: []string{
+			"No chart's title or subtitle sits under its toolbox or zoom buttons. In v1.11.1 they did on Line + Overlays and Dashed Lines (#1758).",
+			"Each Y axis's labels sit beside their own axis: none pushed against the chart's edge, none cut off. Line + Overlays has a second axis on the right.",
+			"A negative number reads with its minus sign first: the right axis of Line + Overlays shows -50, not 50-.",
+			"After drilling in, the breadcrumb's back arrow and separators point the way its segments run, and the breadcrumb sits with the title, not at the other edge.",
+			"Each legend label sits beside its colour swatch.",
+			"Toggling off restores the left-to-right charts exactly.",
+		},
+	},
 
 	// ---- a11y ----
 	{
