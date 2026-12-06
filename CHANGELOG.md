@@ -19,6 +19,61 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.12.0 — 2026-12-05
+
+Right to left, three more components now read the way they should. The date
+picker mirrors, and the time picker's text stays inside it. A code editor keeps
+its code left to right. A chart mirrors its title, legend and buttons and keeps
+its plot as it is. x/tables also gains tap feedback on DataGrid rows. The only
+API changes are two additions to x/tables, `GridOptions.HideTapFeedback` and
+`DataGrid.RowHovered` (checked with gorelease against v1.11.1).
+
+The change most likely to be noticed: in a right-to-left app, the date
+picker's grid now runs from the right, and a chart's title and buttons swap
+sides.
+
+### Added
+
+* **x/tables: a DataGrid whose rows take taps shows it**
+  ([#1763](https://github.com/belluikit/bellui/issues/1763)). While
+  `OnCellClicked` is set, a press on a row shows the pressed state across the
+  whole row, as a list row does, and on the desktop the row under the mouse
+  shows the hover state layer and the cursor over it is the pointer. A drag,
+  a scroll, a hold or the pointer leaving ends the press with nothing left;
+  group headers, the header and a disabled grid show none. The new
+  `GridOptions.HideTapFeedback` turns all of it off, for a grid where only
+  some cells act, such as an icon column that plays or deletes. A grid
+  without `OnCellClicked` looks as before.
+
+### Fixed
+
+* **The date picker mirrors in a right-to-left app; the pickers' text stays
+  inside them** ([#1762](https://github.com/belluikit/bellui/pull/1762)). Right
+  to left, the date picker's month label ran out of the picker under an
+  arrow that pointed the wrong way, and the time picker's "Select time" title
+  ran off its edge with the colon over the hour. The date picker is now its
+  left-to-right layout mirrored: the week runs from the right, the
+  previous-month button is on the right and the Left arrow key moves to the
+  next day. The time and the clock dial read the same in either direction.
+* **x/editor: code reads left to right in a right-to-left app**
+  ([#1760](https://github.com/belluikit/bellui/issues/1760)). The editor laid
+  its code out right to left: lines right-aligned, the line numbers moved to
+  the right, brackets drew mirrored (`greet(name)` as `greet)name(`) and a
+  line's tokens reordered. The code area (gutter, text and decorations) is
+  now always left to right, scroll bar at its right edge included; the find
+  bar keeps the app's direction. Strings and comments written in a
+  right-to-left language don't yet take their own direction.
+* **x/charts: a chart mirrors its chrome in a right-to-left app and keeps its
+  plot** ([#1758](https://github.com/belluikit/bellui/issues/1758)). Right to
+  left, a chart was half mirrored: its title slid under the zoom buttons and
+  toolbox, the right axis's labels moved to the chart's edge, negative numbers
+  read "50-" and a drilldown breadcrumb's arrows pointed backwards. Now, as AG
+  Charts and amCharts do, the title, breadcrumb, legend, zoom buttons, toolbox
+  and tooltip are their left-to-right layout mirrored, and they respond to
+  taps where they are drawn. Each label reads in its own letters' direction,
+  so "Growth %" stays "Growth %". The plot, the axes and their labels keep
+  their left-to-right layout, and numbers read "-50".
+
 ## v1.11.1 — 2026-12-05
 
 A patch release for x/tables: the DataGrid's popups and the Sparkline's tooltip
