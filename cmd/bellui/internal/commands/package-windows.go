@@ -107,37 +107,49 @@ func (p *Packager) packageWindows(tags []string) error {
 		return fmt.Errorf("failed to rebuild after adding metadata: %w", err)
 	}
 
-	appName := filepath.Base(p.exe)
-	if filepath.Base(p.exe) != p.Name {
-		appName = p.Name
-		if filepath.Ext(p.Name) != ".exe" {
-			appName = appName + ".exe"
-		}
-		os.Rename(filepath.Base(p.exe), appName)
+	p.exe, err = renameWindowsExe(p.exe, p.Name)
+	if err != nil {
+		return err
 	}
-	libs, err := bundleWindowsLibs(appName)
+	libs, err := bundleWindowsLibs(p.exe)
 	if err != nil {
 		return fmt.Errorf("failed to bundle the DLLs the executable needs: %w", err)
 	}
 
 	if p.install {
-		wd, err := os.Getwd()
-		if err != nil {
-			return fmt.Errorf("failed to locate current working directory")
-		}
-		appPath := filepath.Join(wd, appName)
-
-		err = runAsAdminWindows("copy", appPath, filepath.Join(p.dir, appName))
+		appName := filepath.Base(p.exe)
+		err = runAsAdminWindows("copy", p.exe, filepath.Join(p.dir, appName))
 		if err != nil {
 			return fmt.Errorf("failed to run as administrator: %w", err)
 		}
 		for _, lib := range libs {
-			if err := runAsAdminWindows("copy", filepath.Join(wd, lib), filepath.Join(p.dir, lib)); err != nil {
+			if err := runAsAdminWindows("copy", filepath.Join(filepath.Dir(p.exe), lib), filepath.Join(p.dir, lib)); err != nil {
 				return fmt.Errorf("failed to run as administrator: %w", err)
 			}
 		}
 	}
 	return nil
+}
+
+// renameWindowsExe renames the built executable exe to the app's name, with
+// .exe added when name lacks it, in the same folder, and returns its new
+// path. The Packager's exe must follow the rename: `bellui release` packs the
+// executable it names into the .appx, and its manifest names it, so a stale
+// path failed the release whenever --name differed from the module's name
+// (#1770).
+func renameWindowsExe(exe, name string) (string, error) {
+	appName := name
+	if filepath.Ext(appName) != ".exe" {
+		appName += ".exe"
+	}
+	renamed := filepath.Join(filepath.Dir(exe), appName)
+	if renamed == exe {
+		return exe, nil
+	}
+	if err := os.Rename(exe, renamed); err != nil {
+		return exe, fmt.Errorf("failed to rename the executable to %s: %w", appName, err)
+	}
+	return renamed, nil
 }
 
 func escapePowerShellArguments(args ...string) string {
