@@ -30,9 +30,15 @@
 	     (fold/unfold, split resize crossings) keep recreating as before.
 	     keyboard: plugging in or removing a hardware keyboard changes the
 	     keyboard type as well as keyboardHidden, so without it attaching a
-	     USB or Bluetooth keyboard relaunched the activity (#793). -->
+	     USB or Bluetooth keyboard relaunched the activity (#793).
+	     launchMode singleTop: a browser hands a link back to the app with
+	     FLAG_ACTIVITY_NEW_TASK|CLEAR_TOP (Chrome does, from a Custom Tab), and
+	     for a standard activity CLEAR_TOP finishes the running instance and
+	     creates a new one. singleTop keeps it and delivers the link to
+	     onNewIntent (#1786). -->
 	<activity android:name="org.golang.app.GoNativeActivity"
 		android:label="{{xml .Name}}"
+		android:launchMode="singleTop"
 		android:configChanges="orientation|keyboard|keyboardHidden|uiMode|locale|layoutDirection|screenLayout"
 		android:exported="true"
 		android:theme="@android:style/Theme">
