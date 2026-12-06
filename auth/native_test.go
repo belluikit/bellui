@@ -25,8 +25,15 @@ type fakeProvider struct {
 	key    *rsa.PrivateKey
 }
 
+// newFakeProvider serves discovery and a one-key JWKS from a fresh httptest
+// server, and starts from an empty key cache. Every fake provider publishes
+// its key as kid "k1", and the cache is keyed by URL: when a test's server is
+// given a port an earlier test's server had, the URL repeats and a stale "k1"
+// would be served from the cache, failing the signature check (#1784).
 func newFakeProvider(t *testing.T) *fakeProvider {
 	t.Helper()
+	defaultJWKS.reset()
+	t.Cleanup(defaultJWKS.reset)
 	p := &fakeProvider{key: newRSAKey(t)}
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
@@ -39,6 +46,23 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 		_ = json.NewEncoder(w).Encode(jwksDoc{Keys: []jwk{rsaJWK("k1", &p.key.PublicKey)}})
 	})
 	return p
+}
+
+// A fake provider never verifies against a key an earlier test cached: the
+// cache is keyed by URL, and an httptest port can be handed out again (#1784).
+func TestNewFakeProvider_StartsFromEmptyKeyCache(t *testing.T) {
+	stale := newRSAKey(t)
+	defaultJWKS.mu.Lock()
+	defaultJWKS.entries["http://127.0.0.1:1/jwks"] = &jwksCacheEntry{
+		keys: map[string]jwk{"k1": rsaJWK("k1", &stale.PublicKey)}, fetchedAt: time.Now(),
+	}
+	defaultJWKS.mu.Unlock()
+
+	newFakeProvider(t)
+
+	defaultJWKS.mu.Lock()
+	defer defaultJWKS.mu.Unlock()
+	assert.Empty(t, defaultJWKS.entries, "an earlier test's cached key would be used for a reused URL")
 }
 
 func (p *fakeProvider) token(t *testing.T, aud, nonce string, extra map[string]any) string {
