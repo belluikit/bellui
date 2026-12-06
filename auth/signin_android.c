@@ -112,6 +112,45 @@ void belluiAuthWebCancel(uintptr_t jniEnv, uint64_t token) {
     (*env)->ExceptionClear(env);
 }
 
+// The Auth Tab, for an https redirect (#1792). Looked up apart from the
+// Custom Tab's entry points, so an app built against a dex without it says
+// so. Cancelling goes through belluiAuthWebCancel, which forgets either.
+static jmethodID authTabSignInMethod;
+
+bool belluiAuthTabInit(uintptr_t jniEnv, uintptr_t ctx) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    if (authTabSignInMethod != NULL) {
+        return true;
+    }
+    jclass local = (*env)->GetObjectClass(env, (jobject)ctx);
+    if (local == NULL) {
+        (*env)->ExceptionClear(env);
+        return false;
+    }
+    jmethodID in = (*env)->GetStaticMethodID(env, local, "authTabSignIn",
+                                             "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
+    (*env)->DeleteLocalRef(env, local);
+    if (in == NULL) {
+        (*env)->ExceptionClear(env);
+        return false;
+    }
+    authTabSignInMethod = in;
+    return true;
+}
+
+void belluiAuthTabSignIn(uintptr_t jniEnv, uint64_t token, const char *url, const char *host,
+                         const char *path) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    jstring u = (*env)->NewStringUTF(env, url);
+    jstring h = (*env)->NewStringUTF(env, host);
+    jstring p = (*env)->NewStringUTF(env, path);
+    (*env)->CallStaticVoidMethod(env, authClass, authTabSignInMethod, (jlong)token, u, h, p);
+    (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, u);
+    (*env)->DeleteLocalRef(env, h);
+    (*env)->DeleteLocalRef(env, p);
+}
+
 static const char *chars(JNIEnv *env, jstring s) {
     return s ? (*env)->GetStringUTFChars(env, s, NULL) : "";
 }

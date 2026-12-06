@@ -9,7 +9,7 @@ package auth
 #include <stdlib.h>
 
 void belluiAuthAppleSignIn(uint64_t token, const char *nonce);
-void belluiAuthWebSession(uint64_t token, const char *url, const char *scheme);
+void belluiAuthWebSession(uint64_t token, const char *url, const char *scheme, const char *host, const char *path);
 void belluiAuthWebCancel(uint64_t token);
 char *belluiAuthBundleID(void);
 */
@@ -82,30 +82,32 @@ func appleSheet(req sheetRequest) (*nativeCredential, error) {
 }
 
 // webAuthFlow runs the authorization in ASWebAuthenticationSession, which
-// catches the redirect to the client's own URL scheme.
-type webAuthFlow struct {
-	scheme, uri string
-}
+// catches the redirect to the client's own URL scheme, or to its https URL
+// (#1792).
+type webAuthFlow struct{ ret phoneReturn }
 
 // newWebAuthFlow uses the app's RedirectURI when it gives one (#1049). Google's
 // iOS client has a redirect of its own, its client ID reversed into a scheme,
 // so "google" needs none.
 func newWebAuthFlow(cfg OIDCConfig) (redirectFlow, error) {
-	scheme, uri, err := phoneRedirect(cfg, "iOS")
+	ret, err := phoneRedirect(cfg, "iOS")
 	if err != nil {
 		return nil, err
 	}
-	return webAuthFlow{scheme: scheme, uri: uri}, nil
+	return webAuthFlow{ret: ret}, nil
 }
 
-func (f webAuthFlow) RedirectURI() string { return f.uri }
+func (f webAuthFlow) RedirectURI() string { return f.ret.uri }
 
 func (f webAuthFlow) Authorize(authURL string, timeout time.Duration) (code, state string, err error) {
 	token, ch := register()
-	cURL, cScheme := C.CString(authURL), C.CString(f.scheme)
+	cURL, cScheme := C.CString(authURL), C.CString(f.ret.scheme)
+	cHost, cPath := C.CString(f.ret.httpsHost), C.CString(f.ret.httpsPath)
 	defer C.free(unsafe.Pointer(cURL))
 	defer C.free(unsafe.Pointer(cScheme))
-	C.belluiAuthWebSession(C.uint64_t(token), cURL, cScheme)
+	defer C.free(unsafe.Pointer(cHost))
+	defer C.free(unsafe.Pointer(cPath))
+	C.belluiAuthWebSession(C.uint64_t(token), cURL, cScheme, cHost, cPath)
 
 	var d nativeDone
 	select {
