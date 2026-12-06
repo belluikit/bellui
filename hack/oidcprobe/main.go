@@ -4,7 +4,9 @@
 // on Android, the provider's redirect to this app's own scheme
 // (OIDCConfig.RedirectURI), the code exchange, and the ID token's
 // verification (signature against Keycloak's keys, issuer, audience, nonce).
-// Closing the browser must give auth.ErrCancelled.
+// Closing the browser must give auth.ErrCancelled. Built with an https
+// redirect (drive.sh https), it checks the same through Chrome's Auth Tab on
+// Android and ASWebAuthenticationSession's HTTPS callback on iOS (#1792).
 //
 // It makes one Authenticate call per mode in plan and prints a RESULT line for
 // each (stdout; logcat tag Bellui on Android, prefix OIDCPROBE). The app's own
@@ -34,9 +36,12 @@ import (
 //go:embed issuer.txt
 var issuerFile string
 
-// redirect is in the scheme manifest.pxf registers, and is the redirect URI
-// the Keycloak client allows.
-const redirect = "belluioidcprobe:/cb"
+// redirectFile is the RedirectURI, one the Keycloak client allows: by default
+// belluioidcprobe:/cb, in the scheme manifest.pxf registers; drive.sh writes
+// https://daysong.app/oidcprobe/cb for an https build (#1792).
+//
+//go:embed redirect.txt
+var redirectFile string
 
 // plan is what each attempt expects of whoever drives the browser:
 //
@@ -69,7 +74,8 @@ func main() {
 
 func run(status *widget.Label) {
 	issuer := strings.TrimSpace(issuerFile)
-	logf("issuer %s", issuer)
+	redirect := strings.TrimSpace(redirectFile)
+	logf("issuer %s redirect %s", issuer, redirect)
 	for i, mode := range plan {
 		n := i + 1
 		time.Sleep(3 * time.Second)
