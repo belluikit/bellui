@@ -21,6 +21,7 @@ import (
 	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/widget"
 
 	"github.com/belluikit/bellui/x/charts/animate"
@@ -60,6 +61,10 @@ type Chart struct {
 
 	// Renderer reference for direct rebuilds (bypassing widget.Refresh).
 	renderer *chartRenderer
+
+	// min is the size SetMinSize set; an axis at 0 keeps defaultMinSize's.
+	// Read and written on the UI thread, as layout is.
+	min geo.Size
 
 	// Drawing tools state
 	drawingStore   *interact.DrawingStore
@@ -239,9 +244,34 @@ func (c *Chart) CreateRenderer() core.WidgetRenderer {
 	return r
 }
 
-// MinSize returns the minimum size for the chart widget.
+// defaultMinSize is a chart's minimum size on an axis SetMinSize left at 0.
+var defaultMinSize = geo.NewSize(200, 150)
+
+// MinSize returns the minimum size for the chart widget: 200×150, with
+// each axis SetMinSize set above 0 in place of the default.
 func (c *Chart) MinSize() geo.Size {
-	return geo.NewSize(200, 150)
+	m := defaultMinSize
+	if c.min.Width > 0 {
+		m.Width = c.min.Width
+	}
+	if c.min.Height > 0 {
+		m.Height = c.min.Height
+	}
+	return m
+}
+
+// SetMinSize sets the smallest size the chart is laid out at, in
+// device-independent points (#1796). A chart has no natural size, so a
+// layout that sizes its children from their minimum (a VBox, an HBox) gives
+// it 200×150 otherwise, whatever it was resized to before. An axis above 0
+// replaces the default on that axis, smaller or larger; 0 keeps it. Call it
+// on the UI thread, as Resize.
+func (c *Chart) SetMinSize(min geo.Size) {
+	if c.min == min {
+		return
+	}
+	c.min = min
+	layoutgen.Changed()
 }
 
 // IsSeriesVisible returns whether a series is currently visible.

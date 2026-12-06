@@ -285,6 +285,12 @@ func (r *dataGridRenderer) MinSize() geo.Size {
 		minH += statusBarHeight
 	}
 
+	if g.min.Width > 0 {
+		minW = g.min.Width
+	}
+	if g.min.Height > 0 {
+		minH = g.min.Height
+	}
 	return geo.NewSize(minW, minH)
 }
 

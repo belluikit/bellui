@@ -15,6 +15,7 @@ import (
 	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/widget"
 
 	"github.com/belluikit/bellui/x/tables/cell"
@@ -255,6 +256,10 @@ type DataGrid struct {
 	// rendered is set once CreateRenderer has run: before that nothing in
 	// the grid can hold a focus, and no app need exist.
 	rendered bool
+
+	// min is the size SetMinSize set; an axis at 0 keeps the size the
+	// renderer works out. Read and written on the UI thread, as layout is.
+	min geo.Size
 
 	// swipe is the row a finger swipes, or that is open (#1483).
 	swipe rowSwipe
@@ -693,6 +698,20 @@ func (g *DataGrid) CreateRenderer() core.WidgetRenderer {
 	g.ExtendBaseWidget(g)
 	g.rendered = true
 	return newDataGridRenderer(g)
+}
+
+// SetMinSize sets the smallest size the grid is laid out at, in
+// device-independent points (#1796). Without it, a layout that sizes its
+// children from their minimum (a VBox, an HBox) gives the grid its header and
+// three rows, whatever it was resized to before. An axis above 0 replaces
+// that minimum on that axis, smaller or larger; 0 keeps it. Call it on the UI
+// thread, as Resize.
+func (g *DataGrid) SetMinSize(min geo.Size) {
+	if g.min == min {
+		return
+	}
+	g.min = min
+	layoutgen.Changed()
 }
 
 // API returns the programmatic control API for this grid.
