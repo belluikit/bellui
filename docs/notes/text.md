@@ -58,6 +58,7 @@ The lookup itself is `container.DirectionOf(obj)` (internally `internal/driver.D
 - **Table**: the header column and sticky columns are at the right, column 0 beside them, and an overflowing table opens at its first columns. `ScrollToOffset`'s X counts from the leading edge.
 - **x/tables DataGrid**: the grid is its own mirror image; see x/tables' CLAUDE.md.
 - **List**: a selected row's accent bar is at the leading edge (#1506).
+- **DatePicker** (and the date half of DateTimePicker): the month grid runs from the right, so the week's first day is the rightmost column, and the previous-month button is on the right; Left moves to the next day. Material's, Flutter's and iOS's calendars do the same. TimePicker does not mirror its time or its dial, as clocks don't; only its title moves to the right edge.
 - **RadioGroup, CheckGroup**: a radio's circle is right of its label, and a horizontal group runs from the right (#1392).
 - **Scroll**: the vertical bar and the strip kept for it are on the left (#1496; see docs/notes/widgets.md). List, Tree, TreeView and a scrolling RichText lay rows out across their whole width, so their rows reach under that strip on the left.
 - **Icons**: the 21 theme icons whose Material Symbols drawable is `autoMirrored` flip (`theme/directional.go`; `TestDirectionalResource_Set` pins the set). Media controls do not.

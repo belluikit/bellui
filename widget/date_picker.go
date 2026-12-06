@@ -72,11 +72,17 @@ func (d *DatePicker) TypedKey(ev *event.KeyEvent) {
 	if d.Disabled() {
 		return
 	}
+	// Left and Right move the way they point: right-to-left the week runs
+	// leftwards, so Left is the next day.
+	day := 1
+	if isRTLAt(d) {
+		day = -1
+	}
 	switch ev.Name {
 	case event.KeyLeft:
-		d.moveCursor(d.cursor.AddDate(0, 0, -1))
+		d.moveCursor(d.cursor.AddDate(0, 0, -day))
 	case event.KeyRight:
-		d.moveCursor(d.cursor.AddDate(0, 0, 1))
+		d.moveCursor(d.cursor.AddDate(0, 0, day))
 	case event.KeyUp:
 		d.moveCursor(d.cursor.AddDate(0, 0, -7))
 	case event.KeyDown:
@@ -448,22 +454,37 @@ func (r *datePickerRenderer) Layout(size geo.Size) {
 
 	r.bg.Resize(size)
 
+	// Right-to-left the picker is its left-to-right layout mirrored, as
+	// Material's, Flutter's and iOS's are: the previous-month button is on
+	// the right and the week runs from the right. at gives the x of a box of
+	// width w that sits x from the leading edge.
+	rtl := isRTLAt(r.picker)
+	at := func(x, w float32) float32 {
+		if rtl {
+			return size.Width - x - w
+		}
+		return x
+	}
+
 	// Header: prev | month label | next
 	headerY := padding
-	r.prevBtn.Move(geo.NewPos(padding, headerY))
+	r.prevBtn.Move(geo.NewPos(at(padding, cellSize), headerY))
 	r.prevBtn.Resize(geo.NewSize(cellSize, cellSize))
 
+	// The label is sized to its text, so its alignment, which a
+	// right-to-left direction flips, has nothing to move it within.
 	labelSize := r.monthLabel.MinSize()
 	cx := size.Width / 2
 	r.monthLabel.Move(geo.NewPos(cx-labelSize.Width/2, headerY+(cellSize-labelSize.Height)/2))
+	r.monthLabel.Resize(labelSize)
 
-	r.nextBtn.Move(geo.NewPos(size.Width-padding-cellSize, headerY))
+	r.nextBtn.Move(geo.NewPos(at(size.Width-padding-cellSize, cellSize), headerY))
 	r.nextBtn.Resize(geo.NewSize(cellSize, cellSize))
 
 	// Day headers.
 	y := headerY + cellSize + 8
 	for i, h := range r.dayHeaders {
-		x := padding + float32(i)*cellSize
+		x := at(padding+float32(i)*cellSize, cellSize)
 		h.Move(geo.NewPos(x, y))
 		h.Resize(geo.NewSize(cellSize, cellSize*0.6))
 	}
@@ -474,7 +495,7 @@ func (r *datePickerRenderer) Layout(size geo.Size) {
 		for col := 0; col < dpGridCols; col++ {
 			idx := row*dpGridCols + col
 			cell := r.dayCells[idx]
-			cell.Move(geo.NewPos(padding+float32(col)*cellSize, y+float32(row)*cellSize))
+			cell.Move(geo.NewPos(at(padding+float32(col)*cellSize, cellSize), y+float32(row)*cellSize))
 			cell.Resize(geo.NewSize(cellSize, cellSize))
 		}
 	}
