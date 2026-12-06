@@ -200,7 +200,7 @@ func (t *RichText) cachedBidiPlacement(objs []core.CanvasObject, runs []paint.St
 // sameStyledRun reports whether a and b shape alike.
 func sameStyledRun(a, b paint.StyledRun) bool {
 	return a.Box == b.Box && a.BoxWidth == b.BoxWidth && a.TextSize == b.TextSize &&
-		a.Style == b.Style && a.FontSource == b.FontSource && slices.Equal(a.Runes, b.Runes)
+		a.Style == b.Style && a.FontSource == b.FontSource && a.Isolate == b.Isolate && slices.Equal(a.Runes, b.Runes)
 }
 
 // placeBidiRow lays out a row's runs in bidi visual order and places each of

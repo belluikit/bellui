@@ -469,6 +469,18 @@ type StyleRun struct {
 	// Since: 1.0
 	StrikeThrough bool
 	StrikeColor   color.Color
+
+	// Direction makes the run a bidi isolate (UAX #9) when it is not
+	// TextDirectionAuto, so its text reorders on its own and the line around
+	// it stays as it is. TextDirectionFirstStrong takes the direction from
+	// the run's first strong letter, which suits a string or comment written
+	// in any language; TextDirectionLTR and TextDirectionRTL fix it.
+	// Consecutive runs with the same Direction form one isolate, so a string
+	// coloured in several runs still reads as one unit. TextDirectionAuto,
+	// the zero value, leaves the run part of the line (#1760).
+	//
+	// Since: 1.13
+	Direction bellui.TextDirection
 }
 
 // UnderlineStyle selects the shape of a [StyleRun] underline.
@@ -2675,15 +2687,18 @@ func (e *Entry) overlayRunsForRow(row int, base []StyleRun) []StyleRun {
 // overlay run is a spacer that leaves its range untouched.
 func styleRunStyled(r StyleRun) bool {
 	return r.ForegroundColor != nil || r.ColorName != "" || r.Bold || r.Italic ||
-		r.BackgroundColor != nil || r.Underline || r.StrikeThrough
+		r.BackgroundColor != nil || r.Underline || r.StrikeThrough ||
+		r.Direction != bellui.TextDirectionAuto
 }
 
 // mergeStyleRun applies ov's set fields onto dst, keeping dst's values where
 // ov is unset: a non-nil ForegroundColor or non-empty ColorName replaces the
 // foreground as a unit (so an overlay ColorName is not shadowed by a stale
 // base direct color), Bold/Italic only ever switch on, a set Underline
-// carries its style and color with it, and a set StrikeThrough carries its
-// color with it.
+// carries its style and color with it, a set StrikeThrough carries its
+// color with it, and a set Direction replaces the run's. A piece keeps the
+// Direction of the run it was cut from, so a string an overlay splits stays
+// one isolate (#1760).
 func mergeStyleRun(dst *StyleRun, ov StyleRun) {
 	if ov.ForegroundColor != nil || ov.ColorName != "" {
 		dst.ForegroundColor = ov.ForegroundColor
@@ -2706,6 +2721,9 @@ func mergeStyleRun(dst *StyleRun, ov StyleRun) {
 	if ov.StrikeThrough {
 		dst.StrikeThrough = true
 		dst.StrikeColor = ov.StrikeColor
+	}
+	if ov.Direction != bellui.TextDirectionAuto {
+		dst.Direction = ov.Direction
 	}
 }
 
