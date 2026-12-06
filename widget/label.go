@@ -1,3 +1,4 @@
+// probe for #1788, never merged.
 package widget
 
 import (
