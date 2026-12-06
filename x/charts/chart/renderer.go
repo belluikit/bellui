@@ -696,14 +696,16 @@ func axisRoom(opt Option, grid Grid, header float32, legend bool, labelSize floa
 		top = max(0, e-grid.Top)
 	}
 
-	// A bottom X axis's tick labels have always lived in grid.Bottom; only
-	// its name, a second row, can outgrow it. The legend sits 5 px below the
-	// plot's margin.
+	// A bottom X axis's tick labels and name live in grid.Bottom, the legend
+	// sitting 5 px above the chart's bottom edge. A grid.Bottom too small for
+	// them moves the plot up, so the labels stay clear of the legend and
+	// inside the chart: a grid Bottom of 10 put the legend over the first
+	// label (#1765). An axis drawing neither takes no room.
 	// An Offset moves the whole axis, so it needs that much more room on top
 	// of what the axis needed before.
 	if !xAxisOnTop(x) {
 		bottom = axisOffset(x)
-		if x.Name != "" {
+		if !x.Hide.Labels || x.Name != "" {
 			avail := grid.Bottom
 			if legend {
 				avail -= 5
