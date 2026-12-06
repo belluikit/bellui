@@ -93,6 +93,19 @@ calls, so a plain `go build` keeps about 3 MB of unused wgpu-native code.
 go build -ldflags=-extldflags=-Wl,-dead_strip ./...
 ```
 
+On Windows with llvm-mingw as the C compiler (the usual choice on Windows on
+ARM), wgpu-native's unwinder makes the app import the toolchain's
+`libunwind.dll`, which no Windows machine has. The app then doesn't start
+anywhere llvm-mingw isn't on the PATH: "libunwind.dll was not found".
+`bellui build`, `bellui package` and `bellui release` link the C runtime
+statically on Windows, which takes the import out (#1723); FFmpeg and other
+libraries linked by file path stay DLLs. With plain `go build`, add it
+yourself:
+
+```sh
+CGO_LDFLAGS=-static go build ./...
+```
+
 A target that needs the deprecated GL backend (see
 [The GL backend is deprecated](#the-gl-backend-is-deprecated)) builds it,
 with no wgpu-native, by adding `-tags gl`:
