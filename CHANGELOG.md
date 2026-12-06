@@ -19,6 +19,68 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.13.0 — 2026-12-06
+
+A string or comment written in Arabic or Hebrew now reads right to left in a
+code editor, with its punctuation at its own end, while the code around it
+stays in place. The toolkit's coloured text runs can take a direction of
+their own, and x/editor's highlighters use it. A chart's legend no longer
+covers its X axis labels in a tight grid. The `bellui` command's Windows
+builds now start on machines without llvm-mingw, and `bellui release`
+accepts a `--name` that differs from the module's. The only API change is
+an addition, `widget.StyleRun.Direction` (checked with gorelease against
+v1.12.0), and x/editor's `StyleRun.Direction` with it.
+
+The change most likely to be noticed: a highlighted Entry row holding
+right-to-left text is now drawn where its caret and selection are, so its
+tokens can move. Before, each coloured run was drawn after the text before
+it.
+
+### Added
+
+* **A coloured run can read in its own direction**
+  ([#1760](https://github.com/belluikit/bellui/issues/1760)). `widget.StyleRun`
+  has a `Direction`. `TextDirectionFirstStrong` makes the run a bidi isolate
+  that takes its direction from its own letters, and `TextDirectionLTR` or
+  `TextDirectionRTL` fix it. A string or comment in Arabic or Hebrew then
+  reads right to left, with its punctuation at its own end, and the code
+  around it stays in place. Consecutive runs with the same `Direction` form one
+  isolate, so a string that semantic colouring splits still reads as one.
+  A highlighted Entry row with right-to-left text is now also drawn where its
+  caret and selection are. Before, each coloured run was drawn after the text
+  before it, so a token could sit where the caret placed other text.
+
+### Changed
+
+* **x/tables: options that do nothing now say so**
+  ([#1737](https://github.com/belluikit/bellui/issues/1737)).
+  `ColumnDef.RowSpan`, `ColumnDef.OpenByDefault`,
+  `GridOptions.PinnedTopRows` and `PinnedBottomRows` have always been
+  ignored, and the `FilterModel` and `render.DividerLayer` types are used by
+  nothing. Their docs described them as working; they now say they are not
+  implemented yet, as `ColumnDef.HeaderComponent`'s does. Nothing behaves
+  differently. A test now fails when a grid option is added that no code
+  reads.
+
+### Fixed
+
+* **x/charts: a chart's legend no longer covers its X axis labels when the
+  grid leaves little room below the plot**
+  ([#1765](https://github.com/belluikit/bellui/issues/1765)). With a small
+  `Grid.Bottom`, 10 in the gallery's "Price (Multi-Pane)" chart, the legend was
+  drawn over the first labels, and without a legend the labels ran past the
+  chart's bottom edge. The plot now moves up to make room for them, as it
+  already did for an axis name. Charts whose `Grid.Bottom` already had room,
+  the default 40 included, are unchanged.
+* **x/editor: a string or comment written in Arabic or Hebrew reads right to
+  left** ([#1760](https://github.com/belluikit/bellui/issues/1760)). The
+  Starlark, Go, proto3 and PXF highlighters make each string and comment a
+  bidi isolate that takes its direction from its own letters
+  (`StyleRun.Direction`, new). In `# تحية!` the "!" now ends the Arabic, on its
+  left, and in `f("مرحبا ", 2)` the code after the string stays after it. The
+  comment marker belongs to the comment, so in an Arabic comment it sits at
+  the comment's right end, where an Arabic reader starts.
+
 ## v1.12.0 — 2026-12-05
 
 Right to left, three more components now read the way they should. The date

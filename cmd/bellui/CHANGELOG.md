@@ -17,6 +17,32 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.13.0 — 2026-12-06
+
+Cut with toolkit v1.13.0. Two Windows fixes: apps built with llvm-mingw
+start on machines without it, and `bellui release` works when `--name`
+differs from the module's name.
+
+### Fixed
+
+* **`bellui release -os windows --name X` works when the module has another
+  name** ([#1770](https://github.com/belluikit/bellui/issues/1770)). Packaging
+  renamed the executable to `X.exe`, but the `.appx` step still copied it by
+  its old name and failed with "copying … into the package". The `.appx` now
+  holds `X.exe`, and its manifest names it. A failed rename is now an error.
+  Before, it was silently ignored.
+* **A Windows app built with llvm-mingw starts on machines without it**
+  ([#1723](https://github.com/belluikit/bellui/issues/1723)). With llvm-mingw
+  as the C compiler, the usual one on Windows on ARM, an app with the default
+  WebGPU painter imported the toolchain's `libunwind.dll`. Nothing shipped
+  that DLL, so the packaged `.exe` or `.appx` stopped at launch with
+  "libunwind.dll was not found" on any machine without llvm-mingw; amd64
+  builds with llvm-mingw too. `bellui build`, `package` and `release` now link
+  the C runtime statically on Windows (`-static`), which takes the import
+  out. FFmpeg's libraries, which x/mmedia links by file path, stay DLLs and
+  are still bundled. A plain `go build` is unchanged; `docs/webgpu.md` gives
+  the flag to add.
+
 ## v1.12.0 — 2026-12-05
 
 Cut with toolkit v1.12.0. No changes of its own. Built against bellui
