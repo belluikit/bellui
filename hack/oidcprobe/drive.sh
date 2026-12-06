@@ -5,16 +5,21 @@
 # a provider without a sheet of the platform's own takes, and checks every
 # attempt of main.go's plan:
 #
-#   1 login  sign in on Keycloak's form: a verified token whose sub is the
+#   1 back   close the browser: ErrCancelled
+#   2 login  sign in on Keycloak's form: a verified token whose sub is the
 #            Keycloak user's id
-#   2 back   close the browser: ErrCancelled
 #   3 sso    Keycloak redirects at once on its session: verified token again
+#
+# Each run starts with the user's Keycloak sessions ended (kc-logout), so the
+# first two attempts show the form.
 #
 # and that the app's own URL handler never got the return URL (no LEAK line).
 #
 # Commands:
 #   kc-up            start Keycloak on :8080 with realm.json, wait until ready
 #   kc-down          stop and remove the container
+#   kc-logout        end the probe user's Keycloak sessions (before an iPad
+#                    run too)
 #   android-build    build the CLI from this checkout, package the arm64 APK
 #   android-run      install, run the plan, type on the form, check; exits 0
 #                    only when every attempt gave what it should
@@ -51,13 +56,21 @@ cmd_kc_up() {
 
 cmd_kc_down() { docker rm -f $KC >/dev/null; }
 
+cmd_kc_logout() {
+	curl -fs -X POST -H "Authorization: Bearer $(admin_token)" \
+		"http://localhost:8080/admin/realms/bellui/users/$(user_id)/logout"
+	note "ended the probe user's Keycloak sessions"
+}
+
+admin_token() {
+	curl -fs -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
+		http://localhost:8080/realms/master/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/'
+}
+
 # user_id prints the probe user's id, the sub its tokens must carry. Read
 # from Keycloak's admin API, independently of the app.
 user_id() {
-	local tok
-	tok=$(curl -fs -d grant_type=password -d client_id=admin-cli -d username=admin -d password=admin \
-		http://localhost:8080/realms/master/protocol/openid-connect/token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
-	curl -fs -H "Authorization: Bearer $tok" 'http://localhost:8080/admin/realms/bellui/users?username=probe&exact=true' |
+	curl -fs -H "Authorization: Bearer $(admin_token)" 'http://localhost:8080/admin/realms/bellui/users?username=probe&exact=true' |
 		sed 's/^\[{"id":"\([^"]*\)".*/\1/'
 }
 
@@ -118,6 +131,7 @@ cmd_android_run() {
 	adb reverse tcp:8080 tcp:8080 >/dev/null
 	adb shell input keyevent KEYCODE_WAKEUP
 	adb shell am force-stop $APP
+	cmd_kc_logout
 	adb logcat -b all -c
 	adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 
@@ -163,8 +177,8 @@ cmd_check() {
 	local r="${log%.log}.results"
 	pass() { note "PASS $1"; }
 	failed() { note "FAIL $1"; fail=1; }
-	for line in "RESULT 1 mode=login ok sub=$want email=probe@example.com token=true" \
-		'RESULT 2 mode=back cancelled' \
+	for line in 'RESULT 1 mode=back cancelled' \
+		"RESULT 2 mode=login ok sub=$want email=probe@example.com token=true" \
 		"RESULT 3 mode=sso ok sub=$want email=probe@example.com token=true" \
 		'DONE'; do
 		if grep -qF -- "$line" "$r"; then pass "$line"; else failed "no line: $line"; fi
@@ -178,12 +192,13 @@ check() { cmd_check "$@"; }
 case "${1:-}" in
 kc-up) cmd_kc_up ;;
 kc-down) cmd_kc_down ;;
+kc-logout) cmd_kc_logout ;;
 android-build) cmd_android_build ;;
 android-run) cmd_android_run ;;
 ios-build) cmd_ios_build "${2:-}" ;;
 check) cmd_check "${2:-}" ;;
 *)
-	note "usage: $0 {kc-up|kc-down|android-build|android-run|ios-build HOST|check LOG}"
+	note "usage: $0 {kc-up|kc-down|kc-logout|android-build|android-run|ios-build HOST|check LOG}"
 	exit 2
 	;;
 esac

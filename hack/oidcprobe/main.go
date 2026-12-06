@@ -40,11 +40,15 @@ const redirect = "belluioidcprobe:/cb"
 
 // plan is what each attempt expects of whoever drives the browser:
 //
+//	back   close the browser without signing in: ErrCancelled. First,
+//	       while Keycloak has no session: once it has one, it redirects
+//	       before anyone can close the page
 //	login  sign in on Keycloak's form
-//	back   close the browser without signing in: ErrCancelled
-//	sso    nothing: Keycloak still has the session from the first sign-in
-//	       and redirects at once, with no user gesture on the page
-var plan = []string{"login", "back", "sso"}
+//	sso    nothing: Keycloak still has the session from the sign-in and
+//	       redirects at once, with no user gesture on the page
+//
+// drive.sh ends the user's Keycloak sessions before a run (kc-logout).
+var plan = []string{"back", "login", "sso"}
 
 func logf(format string, args ...any) {
 	fmt.Printf("OIDCPROBE "+format+"\n", args...)
