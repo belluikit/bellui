@@ -558,7 +558,13 @@ void belluiWebViewSetGeometry(void *handle,
         // scale, and using pixels as points doubled every rectangle — the
         // clip box spilling over the widgets below was how #75's device
         // pass caught it.
-        CGFloat ss = [[UIScreen mainScreen] scale];
+        //
+        // nativeScale, not scale, as the driver lays out with (#1016): the
+        // canvas is the screen's physical pixels, and with Display Zoom on
+        // (or on a downsampled screen, such as a mini's) a point covers
+        // nativeScale of them, not scale. Dividing by scale made the frame
+        // too big and too far right and down by their ratio (#1778).
+        CGFloat ss = [[UIScreen mainScreen] nativeScale];
         if (ss <= 0) {
             ss = 1;
         }
