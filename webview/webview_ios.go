@@ -160,10 +160,10 @@ func (w *WebView) evalResultRaw(js string, callID uint64) {
 
 // SetGeometry places the clip view and the web view inside it.
 //
-// Bellui coordinates are device-independent points and UIKit view frames are
-// in points too, with the same top-left origin, so the canvas scale is the
-// only conversion needed — UIKit handles the denser backing store of a Retina
-// display itself.
+// Bellui points times the canvas scale are the screen's physical pixels; the
+// native side divides them by the screen's nativeScale to get UIKit points,
+// which share the top-left origin (#1778). UIKit handles the denser backing
+// store of a Retina display itself.
 func (w *WebView) SetGeometry(rect, clip geo.Rectangle, scale float32) {
 	if w.handle == nil {
 		return
