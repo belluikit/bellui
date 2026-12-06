@@ -75,6 +75,7 @@ func (h *Highlighter) Highlight(line string, state int) ([]editor.StyleRun, int)
 			Text:      tok.text,
 			ColorName: tok.colorName(),
 			Italic:    tok.kind == tokComment,
+			Direction: tok.direction(),
 		}
 	}
 	return runs, newState
@@ -98,6 +99,16 @@ const (
 type token struct {
 	kind tokenKind
 	text string
+}
+
+// direction is a token's bidi direction: a string or comment takes its own
+// from its first strong letter, so one written in a right-to-left language
+// reads right to left, and the code keeps the line's (#1760).
+func (t token) direction() bellui.TextDirection {
+	if t.kind == tokString || t.kind == tokComment {
+		return bellui.TextDirectionFirstStrong
+	}
+	return bellui.TextDirectionAuto
 }
 
 func (t token) colorName() bellui.ThemeColorName {

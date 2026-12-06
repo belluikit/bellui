@@ -807,6 +807,7 @@ func (e *Editor) applyHighlighter() {
 				Underline:       r.Underline,
 				UnderlineStyle:  r.UnderlineStyle.toWidget(),
 				UnderlineColor:  r.UnderlineColor,
+				Direction:       r.Direction,
 			}
 		}
 		return wRuns, newState

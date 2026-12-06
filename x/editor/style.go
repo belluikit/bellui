@@ -42,6 +42,13 @@ type StyleRun struct {
 	// UnderlineColor overrides the underline color. Defaults to the run's
 	// foreground color when nil.
 	UnderlineColor color.Color
+
+	// Direction makes the run a bidi isolate, as [widget.StyleRun.Direction]
+	// does: a highlighter sets bellui.TextDirectionFirstStrong on a string or
+	// comment, so text written in a right-to-left language reads right to
+	// left inside it while the code around it stays as it is. Consecutive
+	// runs with the same Direction are one isolate (#1760).
+	Direction bellui.TextDirection
 }
 
 // UnderlineStyle selects the shape of an underline, shared by [StyleRun]
