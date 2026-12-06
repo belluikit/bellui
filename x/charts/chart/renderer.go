@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 
 	"github.com/belluikit/bellui/x/charts/animate"
@@ -38,6 +39,8 @@ type renderState struct {
 	coordSystems     []coord.System // for PixelToData in gesture handlers
 	plotRect         coord.Rect     // plot area bounds
 	lying            bool           // the axis tooltip goes by the Y axis
+	rtl              bool           // laid out right to left: the chrome is mirrored (#1758)
+	width            float32        // the chart's width, across which the chrome is mirrored
 }
 
 // layoutResult holds the outputs of the layout-computation phase of rebuild().
@@ -72,6 +75,7 @@ type chartRenderer struct {
 	chart      *Chart
 	objects    []core.CanvasObject
 	textColor  color.Color // the theme's foreground, for series labels (RenderContext.TextColor)
+	rtl        bool        // the last full rebuild ran right to left (#1758)
 	rebuilding bool        // re-entrancy guard to prevent refresh feedback loops
 	pool       *pool.ObjectPool
 
@@ -288,6 +292,7 @@ func (r *chartRenderer) refreshInteractive() {
 	// Rebuild only interactive layer objects.
 	objects := make([]core.CanvasObject, 0, len(r.cachedBaseObjs)+32)
 	objects = append(objects, r.cachedBaseObjs...)
+	base := len(objects)
 
 	// Drawing preview + measure overlay.
 	if drawingGesture.Active && len(coordSystems) > 0 {
@@ -311,6 +316,9 @@ func (r *chartRenderer) refreshInteractive() {
 		objects = append(objects, tooltipObjs...)
 	}
 
+	if r.rtl { // the base is pinned already
+		pinLeftToRight(objects[base:], nil)
+	}
 	r.objects = objects
 	canvas.Refresh(r.chart)
 }
@@ -396,6 +404,11 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 		resolver.SetPalette(opt.Color)
 	}
 	r.textColor = resolver.TitleColor() // series labels on the plot (#343)
+	// Right to left the chrome mirrors and the plot's text is pinned left to
+	// right (#1758; direction.go). Layout and Refresh run in the chart's
+	// own direction, a scope around it included.
+	mirrored := lang.IsRTLDirection()
+	r.rtl = mirrored
 	r.builtTheme, r.builtVariant, r.hasBuiltLook = th, variant, true
 
 	var objects []core.CanvasObject
@@ -463,11 +476,15 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	}
 
 	// Render overlays, legend, zoom buttons, toolbox (static controls)
-	controlObjs, zoomButtonsLayout, toolboxLayout := r.renderOverlaysAndControls(
+	controlObjs, chromeStart, zoomButtonsLayout, toolboxLayout := r.renderOverlaysAndControls(
 		opt, plotRect, size, resolver, cartesianCoords,
 		layout, hitTester, seriesColors, capturing, drawingTool,
 	)
 	objects = append(objects, controlObjs...)
+	var chrome map[core.CanvasObject]bool
+	if mirrored {
+		chrome = mirrorChrome(size.Width, layout.titleObjs, layout.breadcrumbObjs, controlObjs[chromeStart:])
+	}
 
 	// Build coord.System slice for renderState and drawing rendering.
 	coordIfaces := make([]coord.System, len(cartesianCoords))
@@ -530,6 +547,8 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 		coordSystems:     coordIfaces,
 		plotRect:         plotRect,
 		lying:            r.showsLying(cartesianSeries, cartesianCoords),
+		rtl:              mirrored,
+		width:            size.Width,
 	}
 	r.chart.mu.Lock()
 	r.chart.renderSnap = snap
@@ -545,6 +564,9 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	r.cachedSize = size
 	r.hasCachedBase = true
 
+	if mirrored {
+		pinLeftToRight(objects, chrome)
+	}
 	r.objects = objects
 	canvas.Refresh(r.chart)
 }
@@ -756,9 +778,7 @@ func (r *chartRenderer) renderOverlaysAndControls(
 	seriesColors map[int]color.Color,
 	hideControls bool, // lay the zoom buttons and toolbox out, but do not draw them (a capture)
 	drawingTool interact.DrawingToolMode, // the active tool, highlighted in the toolbox's drawing tools
-) ([]core.CanvasObject, *component.ZoomButtonsLayout, *component.ToolboxLayout) {
-	var objects []core.CanvasObject
-
+) (objects []core.CanvasObject, chromeStart int, _ *component.ZoomButtonsLayout, _ *component.ToolboxLayout) {
 	// Overlays (reference lines, bands, annotations) — after series, before legend
 	if len(opt.Overlays) > 0 && len(cartesianCoords) > 0 {
 		var oLines []component.OverlayReferenceLine
@@ -792,7 +812,9 @@ func (r *chartRenderer) renderOverlaysAndControls(
 		objects = append(objects, overlayObjs...)
 	}
 
-	// Legend objects (on top of chart)
+	// Legend objects (on top of chart). The chrome starts here: the legend,
+	// the buttons and the toolbox, which mirror right to left (#1758).
+	chromeStart = len(objects)
 	objects = append(objects, layout.legendObjs...)
 
 	// The buttons go in the grid the plot was laid out in, which for a chart
@@ -835,7 +857,7 @@ func (r *chartRenderer) renderOverlaysAndControls(
 		}
 	}
 
-	return objects, zoomButtonsLayout, toolboxLayout
+	return objects, chromeStart, zoomButtonsLayout, toolboxLayout
 }
 
 // legendEntry is a legend item: a series, or a data row of a radar that names

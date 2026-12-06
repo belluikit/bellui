@@ -10,8 +10,10 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/lang"
 
 	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/x/charts/internal/rtl"
 	"github.com/belluikit/bellui/x/charts/style"
 )
 
@@ -178,13 +180,11 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 	tooltipH := padding*2 + float32(len(lines))*lineHeight
 
 	// Position: near the first hit point, offset to avoid cursor overlap
-	tx := state.Hits[0].PixelPos.X + 15
+	mirrored := lang.IsRTLDirection()
+	tx := tooltipX(state.Hits[0].PixelPos.X, tooltipW, widgetSize.Width, mirrored)
 	ty := state.Hits[0].PixelPos.Y - tooltipH/2
 
 	// Clamp to widget bounds
-	if tx+tooltipW > widgetSize.Width-5 {
-		tx = state.Hits[0].PixelPos.X - tooltipW - 15
-	}
 	if ty < 5 {
 		ty = 5
 	}
@@ -231,6 +231,13 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 		text.Resize(geo.NewSize(maxTextWidth, lineHeight))
 		objects = append(objects, text)
 	}
+	// Right to left the box is its left-to-right layout mirrored: the
+	// markers at its right edge, each line reading in its own direction
+	// (#1758). The crosshair and the axis tags below belong to the plot.
+	if mirrored {
+		rtl.Mirror(objects, tx, tooltipW)
+		rtl.Orient(objects)
+	}
 
 	// Crosshair lines (skip for pie charts where Label is set)
 	crosshairMode := CrosshairVertical
@@ -268,6 +275,22 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 	}
 
 	return objects
+}
+
+// tooltipX is where a tooltip w wide starts for a point at x in a widget
+// widgetW wide: after the point, which right to left is on its left (#1758),
+// or before it when there is no room after.
+func tooltipX(x, w, widgetW float32, mirrored bool) float32 {
+	after, before := x+15, x-w-15
+	switch {
+	case !mirrored && after+w > widgetW-5:
+		return before
+	case !mirrored:
+		return after
+	case before < 5:
+		return after
+	}
+	return before
 }
 
 type tooltipLine struct {
