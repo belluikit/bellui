@@ -8,7 +8,7 @@ module github.com/belluikit/bellui/x/mmedia/hack/mobileffmpegprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.12.0
+	github.com/belluikit/bellui v1.13.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
 )
 
