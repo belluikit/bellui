@@ -1207,7 +1207,7 @@ type LineLayout struct {
 	// to fill a box that falls inside a selection (pre-rebrand issue #41).
 	boxes []boxExtent
 	// runs holds the line's text cut at its styled runs and bidi level runs,
-	// in logical order; StyledLineVisualLayout fills it.
+	// in logical order.
 	runs []LineRun
 }
 
@@ -1220,8 +1220,8 @@ type LineRun struct {
 	RTL        bool
 }
 
-// Runs returns the line's runs (LineRun) in logical order. Only
-// StyledLineVisualLayout records them.
+// Runs returns the line's runs (LineRun) in logical order: its bidi level
+// runs, cut further at its styled runs in StyledLineVisualLayout.
 func (l LineLayout) Runs() []LineRun { return l.runs }
 
 // HasRTL reports whether the line contains any right-to-left run. When false,
@@ -1617,6 +1617,16 @@ func LineVisualLayout(faces shaping.Fontmap, runes []rune, textSize float32, sty
 	// in visual order, as walkString draws them, gives the line's bidi
 	// visual order (#341). Tabs split a run into pieces as walkString's do.
 	runs := segmenter.Split(in, withPresentation(faces, in.Text))
+	// The line's bidi level runs, in logical order: the script and face
+	// splits within one level are joined.
+	lineRuns := make([]LineRun, 0, len(runs))
+	for i, run := range runs {
+		if n := len(lineRuns); n > 0 && runs[i-1].Level == run.Level {
+			lineRuns[n-1].End = run.RunEnd
+			continue
+		}
+		lineRuns = append(lineRuns, LineRun{Start: run.RunStart, End: run.RunEnd, RTL: run.Level%2 == 1})
+	}
 	order := visualOrder(len(runs), func(i int) bidi.Level { return runs[i].Level })
 	for k, idx := range order {
 		run := runs[idx]
@@ -1652,7 +1662,7 @@ func LineVisualLayout(faces shaping.Fontmap, runes []rune, textSize float32, sty
 	// no preceding rune (upstream); fold each onto its sole defined position.
 	carets[len(carets)-1] = caretsBwd[len(caretsBwd)-1]
 	caretsBwd[0] = carets[0]
-	return LineLayout{Carets: carets, caretsBwd: caretsBwd, extents: extents, Width: x, rtl: rtl}
+	return LineLayout{Carets: carets, caretsBwd: caretsBwd, extents: extents, Width: x, rtl: rtl, runs: lineRuns}
 }
 
 // StyledRun is one contiguous logical span of runes sharing a single text style,
@@ -1673,7 +1683,32 @@ type StyledRun struct {
 	// while keeping the text-only column model (pre-rebrand issue #41).
 	Box      bool
 	BoxWidth float32
+
+	// Isolate, when not TextDirectionAuto, makes the run a bidi isolate
+	// (UAX #9 FSI, LRI or RLI … PDI): TextDirectionFirstStrong takes its
+	// direction from its own first strong letter, TextDirectionLTR and
+	// TextDirectionRTL fix it. Text inside does not reorder with the line
+	// around it, nor the line with it. Consecutive text runs with the same
+	// Isolate share one isolate, so a string coloured in several runs reads
+	// as one. The marks go into the bidi pass only, never into the text.
+	// TextDirectionAuto leaves the run part of the line (#1760).
+	Isolate bellui.TextDirection
 }
+
+// isolateMark returns the bidi isolate initiator for an Isolate direction:
+// FSI, LRI or RLI.
+func isolateMark(dir bellui.TextDirection) rune {
+	switch dir {
+	case bellui.TextDirectionLTR:
+		return '\u2066' // LRI
+	case bellui.TextDirectionRTL:
+		return '\u2067' // RLI
+	}
+	return '\u2068' // FSI
+}
+
+// popIsolate (PDI) closes an isolate.
+const popIsolate = '\u2069'
 
 // objectReplacement (U+FFFC) stands in for an opaque box during the line's single
 // bidi pass: it is a neutral (bidi class ON) character, so the box adopts the
@@ -1711,7 +1746,8 @@ func joinAdjacentStyledRuns(runs []StyledRun) []StyledRun {
 		if n := len(merged); n > 0 {
 			p := &merged[n-1]
 			if !p.Box && !run.Box && p.TextSize == run.TextSize && p.Style == run.Style &&
-				p.FontSource == run.FontSource && MayContainRTL(p.Runes) && MayContainRTL(run.Runes) {
+				p.FontSource == run.FontSource && p.Isolate == run.Isolate &&
+				MayContainRTL(p.Runes) && MayContainRTL(run.Runes) {
 				joined := make([]rune, 0, len(p.Runes)+len(run.Runes))
 				joined = append(joined, p.Runes...)
 				joined = append(joined, run.Runes...)
@@ -1861,6 +1897,8 @@ func (lb *lineFragBuilder) appendRun(frags []lineFragment, lineRuns []LineRun, i
 // (pre-rebrand issue #26). Runs differing in face, boxes, and pure-LTR neighbours are still
 // shaped separately. The line must not contain newlines. A tab goes to the tab
 // stop its run's own text is drawn with, counted from where the run starts.
+// Runs with an Isolate are bracketed by isolate marks in the bidi pass, the
+// way a box is a placeholder rune there.
 func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 	runs = joinAdjacentStyledRuns(runs)
 	// Two parallel indexings. bidiRunes drives the single bidi ordering pass and
@@ -1871,7 +1909,21 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 	textOffsets := make([]int, len(runs))
 	var bidiRunes []rune
 	textCount := 0
+	open := bellui.TextDirectionAuto // the isolate the last text run is in
 	for i := range runs {
+		var dir bellui.TextDirection
+		if !runs[i].Box {
+			dir = runs[i].Isolate
+		}
+		if open != dir {
+			if open != bellui.TextDirectionAuto {
+				bidiRunes = append(bidiRunes, popIsolate)
+			}
+			if dir != bellui.TextDirectionAuto {
+				bidiRunes = append(bidiRunes, isolateMark(dir))
+			}
+			open = dir
+		}
 		bidiOffsets[i] = len(bidiRunes)
 		textOffsets[i] = textCount
 		if runs[i].Box {
@@ -1880,6 +1932,9 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 		}
 		bidiRunes = append(bidiRunes, runs[i].Runes...)
 		textCount += len(runs[i].Runes)
+	}
+	if open != bellui.TextDirectionAuto {
+		bidiRunes = append(bidiRunes, popIsolate)
 	}
 	carets := make([]float32, textCount+1)
 	caretsBwd := make([]float32, textCount+1)
