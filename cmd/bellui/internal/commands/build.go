@@ -30,6 +30,13 @@ const (
 	// Stripping them takes ~3 MB, nearly all of it wgpu-native, out of every
 	// macOS and iOS app (#521).
 	deadStripLDFLAGSDarwin = "-Wl,-dead_strip"
+
+	// A Windows app built with llvm-mingw imports the toolchain's
+	// libunwind.dll, for wgpu-native's unwinder, and nothing ships that DLL:
+	// the app doesn't start on a machine without llvm-mingw. Linking the C
+	// runtime statically takes the import out (#1723). Libraries linked by
+	// file path, as goffmpeg's FFmpeg import libraries are, stay DLLs.
+	staticLDFLAGSWindows = "-static"
 )
 
 // Builder generate the executables.
@@ -334,6 +341,8 @@ func (b *Builder) applyCAndLDFlags(env *[]string, goos string) {
 
 		cflags = append(cflags, "-mmacosx-version-min=10.13")
 		ldflags = append(ldflags, "-mmacosx-version-min=10.13")
+	case "windows":
+		ldflags = append(ldflags, staticLDFLAGSWindows)
 	}
 
 	switch targetArch() {

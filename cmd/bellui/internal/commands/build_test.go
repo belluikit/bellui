@@ -101,6 +101,14 @@ func Test_ApplyCAndLDFlagsDarwinDeadStrips(t *testing.T) {
 	assert.Contains(t, env, "CGO_LDFLAGS="+hardeningLDFLAGSDarwin+" "+deadStripLDFLAGSDarwin+" -mmacosx-version-min=10.13")
 }
 
+// Windows builds link the C runtime statically, so an app built with
+// llvm-mingw doesn't import its libunwind.dll (#1723).
+func Test_ApplyCAndLDFlagsWindowsStatic(t *testing.T) {
+	env := []string{"CGO_LDFLAGS=-L/opt/mine"}
+	(&Builder{}).applyCAndLDFlags(&env, "windows")
+	assert.Contains(t, env, "CGO_LDFLAGS=-L/opt/mine "+staticLDFLAGSWindows, "the app's own flags are kept")
+}
+
 func Test_BuildLinuxReleaseVersion(t *testing.T) {
 	relativePath := "." + string(os.PathSeparator) + filepath.Join("cmd", "terminal")
 

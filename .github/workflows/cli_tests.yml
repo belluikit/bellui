@@ -155,6 +155,20 @@ jobs:
           foreach ($t in 'TestPackageAndroidOwnManifestWarnsTheCreditIsMissing', 'TestReleaseAndroidAPK') {
             if (-not ($out | Select-String -SimpleMatch "--- PASS: $t ")) { Write-Output "::error::$t did not PASS (skipped?)"; exit 1 }
           }
+      # A packaged Windows app may import only DLLs Windows has or the package
+      # carries (#1723: an llvm-mingw build imported libunwind.dll, which
+      # neither does). This packages a real WebGPU app with the image's
+      # MinGW-w64 gcc; the PASS check catches a skip.
+      - name: Windows package imports only system or bundled DLLs (Windows)
+        if: matrix.os == 'windows'
+        working-directory: cmd/bellui
+        env:
+          BELLUI_REQUIRE_WINDOWS_PACKAGE: "1"
+          T: TestPackageWindowsImportsOnlySystemOrBundledDLLs
+        run: |
+          go test -tags ci -count=1 -v -run "^$env:T`$" ./internal/commands/ | Tee-Object -Variable out
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not ($out | Select-String -SimpleMatch "--- PASS: $env:T ")) { Write-Output "::error::$env:T did not PASS (skipped?)"; exit 1 }
 
   cli_static_analysis:
     runs-on: ubuntu-24.04
