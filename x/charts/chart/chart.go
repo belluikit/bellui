@@ -934,9 +934,11 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 // Unlike resolveTap it changes nothing. Must be called with c.mu held.
 func (c *Chart) onControlLocked(pos geo.Position) bool {
 	snap := c.renderSnap
-	switch {
-	case snap == nil:
+	if snap == nil {
 		return false
+	}
+	pos = snap.chromePos(pos) // the controls are mirrored right to left (#1758)
+	switch {
 	case snap.zoomButtons != nil && snap.zoomButtons.HitTest(pos) != "":
 		return true
 	case snap.toolboxLayout != nil && snap.toolboxLayout.HitTest(pos) != "":
@@ -957,20 +959,22 @@ func (c *Chart) resolveTap(pos geo.Position) tapResult {
 		return tapResult{}
 	}
 
+	// The controls are mirrored right to left (#1758); the data points are not.
+	cpos := snap.chromePos(pos)
 	if snap.zoomButtons != nil {
-		if action := snap.zoomButtons.HitTest(pos); action != "" {
+		if action := snap.zoomButtons.HitTest(cpos); action != "" {
 			return tapResult{kind: "zoom", zoomAction: action}
 		}
 	}
 
 	if snap.toolboxLayout != nil {
-		if action := snap.toolboxLayout.HitTest(pos); action != "" {
+		if action := snap.toolboxLayout.HitTest(cpos); action != "" {
 			return tapResult{kind: "toolbox", toolboxAction: action}
 		}
 	}
 
 	if snap.legendLayout != nil {
-		idx := snap.legendLayout.HitTest(pos)
+		idx := snap.legendLayout.HitTest(cpos)
 		if entries := legendEntries(c.option); idx >= 0 && idx < len(entries) {
 			name := entries[idx].name
 			c.legendToggles[name] = !c.legendToggles[name]
@@ -981,7 +985,7 @@ func (c *Chart) resolveTap(pos geo.Position) tapResult {
 	}
 
 	if snap.breadcrumbLayout != nil {
-		action, depth := snap.breadcrumbLayout.HitTest(pos)
+		action, depth := snap.breadcrumbLayout.HitTest(cpos)
 		if action == "back" {
 			return tapResult{kind: "breadcrumb", bcDepth: -1}
 		}

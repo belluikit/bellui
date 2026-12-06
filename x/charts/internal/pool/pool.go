@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"sync"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/geo"
 )
@@ -158,6 +159,11 @@ func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text
 		t.Color = c
 		t.TextSize = size
 		t.Hidden = false
+		// A reused text starts as a new one does: what its last use set
+		// (bold, an alignment, a direction the chart pinned it to right to
+		// left, #1758) does not carry over to a use that does not set it.
+		t.Alignment = bellui.TextAlignLeading
+		t.TextStyle = bellui.TextStyle{}
 		return t
 	}
 

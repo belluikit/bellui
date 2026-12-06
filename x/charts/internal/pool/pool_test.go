@@ -5,6 +5,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/geo"
 )
 
@@ -185,5 +186,23 @@ func TestPolygon_NewAndReuse(t *testing.T) {
 	}
 	if again.StrokeColor != nil || again.StrokeWidth != 0 || again.Angle != 0 || again.Hidden {
 		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor, again.StrokeWidth, again.Angle, again.Hidden)
+	}
+}
+
+// A reused text starts as a new one does: the chart pins its plot's texts to
+// left to right with a swapped alignment (#1758) and skips a text that already
+// has a direction, so a text that kept the last use's would be left unpinned.
+func TestText_ReuseClearsStyle(t *testing.T) {
+	p := New()
+	first := p.Text("a", color.White, 10)
+	first.Alignment = bellui.TextAlignTrailing
+	first.TextStyle = bellui.TextStyle{Bold: true, Direction: bellui.TextDirectionLTR}
+	p.Reset()
+	again := p.Text("b", color.White, 10)
+	if again != first {
+		t.Fatal("the pool did not reuse its text")
+	}
+	if again.Alignment != bellui.TextAlignLeading || again.TextStyle != (bellui.TextStyle{}) {
+		t.Errorf("reused text kept alignment %v and style %+v", again.Alignment, again.TextStyle)
 	}
 }
