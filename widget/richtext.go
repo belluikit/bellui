@@ -1519,16 +1519,26 @@ func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool)
 // from several differently-styled TextSegments, each shaped in its own style.
 // It returns ok=false (so callers keep the legacy logical-prefix path) for rows
 // that are pure left-to-right, empty, or contain a non-text or concealed segment.
+//
+// A row a RowHighlighter colours takes the direction of its runs
+// (StyleRun.Direction) into the layout as bidi isolates (#1760).
 func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 	bound := t.rowBoundary(row)
-	if bound == nil || !rowMayReorder(bound) {
+	if bound == nil {
+		return paint.LineLayout{}, false
+	}
+	var hl []StyleRun
+	if t.RowHighlighter != nil && len(bound.segments) == 1 {
+		hl = t.RowHighlighter(row)
+	}
+	if !rowMayReorder(bound) && !hasRTLIsolate(hl) {
 		return paint.LineLayout{}, false
 	}
 	styled, ok := t.boundStyledRuns(bound)
 	if !ok {
 		return paint.LineLayout{}, false
 	}
-	return styledVisualLayout(styled)
+	return styledVisualLayout(isolateHighlightRuns(styled, hl))
 }
 
 // styledVisualLayout lays out a row's styled runs (boundStyledRuns) in bidi
@@ -1539,7 +1549,7 @@ func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 // end (#341), and its carets would jump by a kern between the two paths.
 func styledVisualLayout(styled []paint.StyledRun) (paint.LineLayout, bool) {
 	var layout paint.LineLayout
-	if len(styled) == 1 && !styled[0].Box {
+	if len(styled) == 1 && !styled[0].Box && styled[0].Isolate == bellui.TextDirectionAuto {
 		face := paint.CachedFontFace(styled[0].Style, styled[0].FontSource, nil)
 		layout = paint.LineVisualLayout(face.Fonts, styled[0].Runes, styled[0].TextSize, styled[0].Style)
 	} else {
@@ -3451,86 +3461,18 @@ func (r *textRenderer) splitIntoFragments() {
 			fragments = append(fragments, renderGutterExtras(row, pos, txt)...)
 		}
 
-		// Create colored fragments using prefix measurement for X positions.
-		baseX := pos.X
-		style := txt.TextStyle
-		source := txt.FontSource
-		runeIdx := 0
-
-		for _, run := range runs {
-			runLen := len([]rune(run.Text))
-			if runeIdx+runLen > len(txtRunes) {
-				break
-			}
-			fragText := string(txtRunes[runeIdx : runeIdx+runLen])
-
-			prefixX := float32(0)
-			if runeIdx > 0 {
-				m, _ := bellui.MeasureTextFull(string(txtRunes[:runeIdx]), textSize, style, source)
-				prefixX = m.Width
-			}
-
-			col := theme.ColorForWidget(theme.ColorNameOnSurface, r.obj)
-			if run.ForegroundColor != nil {
-				col = run.ForegroundColor
-			} else if run.ColorName != "" {
-				c := theme.ColorForWidget(run.ColorName, r.obj)
-				if _, _, _, ca := c.RGBA(); ca > 0 {
-					col = c
-				}
-			}
-			fragStyle := style
-			if run.Italic {
-				fragStyle.Italic = true
-			}
-			if run.Bold {
-				fragStyle.Bold = true
-			}
-			// Positions stay measured with the base style so fragments remain
-			// aligned with the caret/selection geometry (which also use the base
-			// style). For the monospace code-editor use case bold/italic share
-			// glyph advance, so this is exact; for proportional fonts sub-line
-			// weight assumes equal advance.
-			fragHSize, _ := bellui.MeasureTextFull(fragText, textSize, style, source)
-			fragH := fragHSize.Height
-			nextPrefixXSize, _ := bellui.MeasureTextFull(string(txtRunes[:runeIdx+runLen]), textSize, style, source)
-			nextPrefixX := nextPrefixXSize.Width
-			fragX := baseX + prefixX
-			fragW := nextPrefixX - prefixX
-
-			// Background fill sits behind the text fragment, so append it first.
-			if run.BackgroundColor != nil {
-				bg := canvas.NewRectangle(run.BackgroundColor)
-				bg.Move(geo.NewPos(fragX, pos.Y))
-				bg.Resize(geo.NewSize(fragW, fragH))
-				fragments = append(fragments, bg)
-			}
-
-			frag := canvas.NewText(fragText, col)
-			frag.TextSize = textSize
-			frag.TextStyle = fragStyle
-			frag.FontSource = source
-			frag.Move(geo.NewPos(fragX, pos.Y))
-			frag.Resize(geo.NewSize(fragW, fragH))
-			fragments = append(fragments, frag)
-
-			if run.Underline {
-				ulColor := run.UnderlineColor
-				if ulColor == nil {
-					ulColor = col
-				}
-				fragments = append(fragments,
-					newUnderlineDecoration(fragX, fragX+fragW, pos.Y+fragH, textSize, run.UnderlineStyle, ulColor)...)
-			}
-			if run.StrikeThrough {
-				stColor := run.StrikeColor
-				if stColor == nil {
-					stColor = col
-				}
-				fragments = append(fragments,
-					newStrikeDecoration(fragX, fragX+fragW, pos.Y+fragH/2, textSize, stColor)...)
-			}
-			runeIdx += runLen
+		// A row whose text reorders (bidi) draws each run's pieces where its
+		// visual layout puts them, the layout its carets, hit-testing and
+		// selection use; drawn after its logical prefix, a token read in the
+		// wrong place (#1760). Other rows draw each run after its prefix.
+		var pieces []runPiece
+		if layout, ok := r.obj.rowVisualLayout(row0); ok {
+			pieces = visualRunPieces(runs, txtRunes, layout)
+		} else {
+			pieces = prefixRunPieces(runs, txtRunes, textSize, txt.TextStyle, txt.FontSource)
+		}
+		for _, p := range pieces {
+			fragments = append(fragments, r.runFragments(runs[p.run], p, txt, textSize)...)
 		}
 	}
 
