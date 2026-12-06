@@ -67,14 +67,18 @@ func drawnLine(t *testing.T, w bellui.Window) string {
 
 // A Starlark string or comment written in Arabic reads right to left with
 // its punctuation at its own end, and the code around it stays where it is
-// (#1760): the highlighter makes each one a bidi isolate. This reads the row
+// (#1760): the highlighter makes each string, and each comment's text, a bidi
+// isolate. A comment's marker stays where the code puts it. This reads the row
 // as the editor draws it.
 func TestEditor_ArabicStringsAndCommentsRead(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(theme.DefaultTheme())
 	for _, tc := range []struct{ line, want string }{
 		{`f("مرحبا ", 2)`, `f(" ابحرم", 2)`},
 		{`x = "مرحبا!" + y`, `x = "!ابحرم" + y`},
-		{`# تحية!`, `!ةيحت #`},
+		// The marker stays on the left, as code; only the comment's text
+		// is isolated.
+		{`# تحية!`, `# !ةيحت`},
+		{`name = "Ada"  # الاسم`, `name = "Ada"  # مسالا`},
 	} {
 		e := editor.NewEditor()
 		e.Gutter = nil

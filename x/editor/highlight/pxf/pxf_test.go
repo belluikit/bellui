@@ -13,14 +13,21 @@ func TestHighlightHashComment(t *testing.T) {
 	if state != 0 {
 		t.Errorf("state = %d, want 0", state)
 	}
-	if len(runs) != 1 {
-		t.Fatalf("len(runs) = %d, want 1", len(runs))
+	// The marker and the comment's text are separate runs (#1760).
+	if len(runs) != 2 {
+		t.Fatalf("len(runs) = %d, want 2", len(runs))
 	}
-	if runs[0].ColorName != editor.ColorNameSyntaxComment {
-		t.Errorf("color = %q, want comment", runs[0].ColorName)
+	marker, text := runs[len(runs)-2], runs[len(runs)-1]
+	if marker.Text != "# " || text.Text != "this is a comment" {
+		t.Errorf("comment runs = %q + %q, want %q + %q", marker.Text, text.Text, "# ", "this is a comment")
 	}
-	if !runs[0].Italic {
-		t.Error("comment should be italic")
+	for _, r := range []editor.StyleRun{marker, text} {
+		if r.ColorName != editor.ColorNameSyntaxComment {
+			t.Errorf("run %q color = %q, want comment", r.Text, r.ColorName)
+		}
+		if !r.Italic {
+			t.Errorf("run %q should be italic", r.Text)
+		}
 	}
 }
 
@@ -31,12 +38,17 @@ func TestHighlightSlashComment(t *testing.T) {
 	if state != 0 {
 		t.Errorf("state = %d, want 0", state)
 	}
-	last := runs[len(runs)-1]
-	if last.Text != "// inline" {
-		t.Errorf("comment text = %q, want %q", last.Text, "// inline")
+	marker, text := runs[len(runs)-2], runs[len(runs)-1]
+	if marker.Text != "// " || text.Text != "inline" {
+		t.Errorf("comment runs = %q + %q, want %q + %q", marker.Text, text.Text, "// ", "inline")
 	}
-	if last.ColorName != editor.ColorNameSyntaxComment {
-		t.Errorf("color = %q, want comment", last.ColorName)
+	for _, r := range []editor.StyleRun{marker, text} {
+		if r.ColorName != editor.ColorNameSyntaxComment {
+			t.Errorf("run %q color = %q, want comment", r.Text, r.ColorName)
+		}
+		if !r.Italic {
+			t.Errorf("run %q should be italic", r.Text)
+		}
 	}
 }
 
