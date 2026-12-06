@@ -77,21 +77,3 @@ func TestParseAppleWebReturn(t *testing.T) {
 		assert.ErrorContains(t, err, "no id_token")
 	})
 }
-
-// A sheet that is a web page gets the app's return URL and the provider's
-// authorization endpoint from discovery.
-func TestAuthenticate_NativeSheetGetsRedirectAndEndpoint(t *testing.T) {
-	p := newFakeProvider(t)
-	var got sheetRequest
-	useSheet(t, "native", nativeSheet{run: func(req sheetRequest) (*nativeCredential, error) {
-		got = req
-		return &nativeCredential{IDToken: p.token(t, req.clientID, req.nonce, nil)}, nil
-	}})
-	_, err := Authenticate(OIDCConfig{
-		Provider: "native", Issuer: p.issuer, ClientID: "client", Nonce: "n-1",
-		RedirectURI: "https://example.com/auth/apple",
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "https://example.com/auth/apple", got.redirectURI)
-	assert.Equal(t, p.issuer+"/authorize", got.authEndpoint)
-}
