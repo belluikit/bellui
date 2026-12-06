@@ -16,9 +16,7 @@ char *belluiAuthBundleID(void);
 import "C"
 
 import (
-	"errors"
 	"fmt"
-	"net/url"
 	"time"
 	"unsafe"
 )
@@ -89,11 +87,11 @@ type webAuthFlow struct {
 	scheme, uri string
 }
 
+// newWebAuthFlow uses the app's RedirectURI when it gives one (#1049). Google's
+// iOS client has a redirect of its own, its client ID reversed into a scheme,
+// so "google" needs none.
 func newWebAuthFlow(cfg OIDCConfig) (redirectFlow, error) {
-	if cfg.Provider != "google" {
-		return nil, fmt.Errorf("provider %q has no sign-in flow on iOS: only \"apple\" and \"google\" do", cfg.Provider)
-	}
-	scheme, uri, err := googleIOSRedirect(cfg.ClientID)
+	scheme, uri, err := phoneRedirect(cfg, "iOS")
 	if err != nil {
 		return nil, err
 	}
@@ -125,15 +123,7 @@ func (f webAuthFlow) Authorize(authURL string, timeout time.Duration) (code, sta
 		return "", "", fmt.Errorf("browser session failed: %s", d.msg)
 	}
 
-	u, err := url.Parse(d.url)
-	if err != nil {
-		return "", "", fmt.Errorf("redirect: %w", err)
-	}
-	q := u.Query()
-	if e := q.Get("error"); e != "" {
-		return "", "", errors.New("provider returned " + e + ": " + q.Get("error_description"))
-	}
-	return q.Get("code"), q.Get("state"), nil
+	return parseRedirectReturn(d.url)
 }
 
 func (f webAuthFlow) Close() {}

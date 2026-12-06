@@ -21,8 +21,13 @@
 //     app (see [OIDCConfig.RedirectURI]). The result carries the ID token and
 //     the authorization code but no email or name: Apple gives those only when
 //     scopes are asked for, and then only by POST to a server.
+//   - Any other OIDC provider (Microsoft, Okta, Keycloak, a custom one) runs
+//     the PKCE flow in ASWebAuthenticationSession on iOS and in a Custom Tab
+//     on Android. The provider redirects to [OIDCConfig.RedirectURI], a URL
+//     in a scheme the app owns.
 //
-// Other providers return an error on phones.
+// "github" returns an error on phones: its OAuth flow needs the loopback
+// listener.
 //
 // Supported providers: Google, Microsoft (Entra ID), Apple, GitHub, Okta,
 // Keycloak, and any custom OIDC-compliant provider.
@@ -70,15 +75,25 @@ type OIDCConfig struct {
 	Nonce string
 
 	// RedirectURI is the address the provider sends the browser back to, for
-	// a sign-in that cannot use the loopback listener a desktop uses and has
-	// no sheet of the platform's own. Today that is "apple" on Android: the
-	// HTTPS page registered as the Services ID's return URL. Apple sends the
-	// answer to that page in its fragment, and the page forwards the fragment
-	// to the app at a URL the app's manifest registers (url_schemes): see
-	// auth/apple_return.html for a page to host. The app's own URL handler
-	// never sees that URL; Authenticate takes it.
+	// a sign-in on a phone, which has no loopback listener its providers
+	// accept. A desktop ignores it, and so do the platforms' own sheets.
 	//
-	// Ignored by the desktop flow and by the platforms' own sheets.
+	//   - Most providers (Microsoft, Okta, Keycloak, a custom one): a URL in a
+	//     scheme the app owns, such as com.example.app:/oauth2redirect,
+	//     registered with the provider as a redirect URI. On iOS
+	//     ASWebAuthenticationSession catches it. On Android the browser hands it
+	//     to the app, so the scheme must also be in the app's url_schemes. An
+	//     http or https URL is refused: it would need a universal link or an
+	//     App Link (#1792).
+	//   - "google" on iOS: optional. Without it the redirect is the iOS
+	//     client ID reversed into a scheme, which Google registers for it.
+	//   - "apple" on Android: the HTTPS page registered as the Services ID's
+	//     return URL. Apple sends the answer to that page in its fragment, and
+	//     the page forwards the fragment to the app at a URL in the app's
+	//     url_schemes: see auth/apple_return.html for a page to host.
+	//
+	// The app's own URL handler never sees the URL the sign-in returns on;
+	// Authenticate takes it.
 	//
 	// Since: 1.14
 	RedirectURI string
