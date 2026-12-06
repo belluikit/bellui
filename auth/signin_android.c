@@ -55,6 +55,63 @@ void belluiAuthGoogleSignIn(uintptr_t jniEnv, uint64_t token, const char *server
     (*env)->DeleteLocalRef(env, n);
 }
 
+// Sign in with Apple's web page (#1776). Its entry points are looked up apart
+// from Google's, so an app built against a dex that has Google's and not
+// these reports that, instead of calling a method that is not there.
+static jmethodID authWebSignInMethod;
+static jmethodID authWebCancelMethod;
+
+bool belluiAuthWebInit(uintptr_t jniEnv, uintptr_t ctx) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    if (authWebSignInMethod != NULL) {
+        return true;
+    }
+    jclass local = (*env)->GetObjectClass(env, (jobject)ctx);
+    if (local == NULL) {
+        (*env)->ExceptionClear(env);
+        return false;
+    }
+    jmethodID in = (*env)->GetStaticMethodID(env, local, "authWebSignIn",
+                                             "(JLjava/lang/String;Ljava/lang/String;)V");
+    if (in == NULL) {
+        (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, local);
+        return false;
+    }
+    jmethodID cancel = (*env)->GetStaticMethodID(env, local, "authWebCancel", "(J)V");
+    if (cancel == NULL) {
+        (*env)->ExceptionClear(env);
+        (*env)->DeleteLocalRef(env, local);
+        return false;
+    }
+    if (authClass == NULL) {
+        authClass = (jclass)(*env)->NewGlobalRef(env, local);
+    }
+    (*env)->DeleteLocalRef(env, local);
+    authWebCancelMethod = cancel;
+    authWebSignInMethod = in;
+    return true;
+}
+
+void belluiAuthWebSignIn(uintptr_t jniEnv, uint64_t token, const char *url, const char *state) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    jstring u = (*env)->NewStringUTF(env, url);
+    jstring s = (*env)->NewStringUTF(env, state);
+    (*env)->CallStaticVoidMethod(env, authClass, authWebSignInMethod, (jlong)token, u, s);
+    (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, u);
+    (*env)->DeleteLocalRef(env, s);
+}
+
+void belluiAuthWebCancel(uintptr_t jniEnv, uint64_t token) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    if (authWebCancelMethod == NULL) {
+        return;
+    }
+    (*env)->CallStaticVoidMethod(env, authClass, authWebCancelMethod, (jlong)token);
+    (*env)->ExceptionClear(env);
+}
+
 static const char *chars(JNIEnv *env, jstring s) {
     return s ? (*env)->GetStringUTFChars(env, s, NULL) : "";
 }
@@ -74,5 +131,13 @@ JNIEXPORT void JNICALL Java_org_golang_app_GoNativeActivity_authGoogleDone(
     release(env, idToken, t);
     release(env, email, e);
     release(env, name, nm);
+    release(env, err, m);
+}
+
+JNIEXPORT void JNICALL Java_org_golang_app_GoNativeActivity_authWebDone(
+    JNIEnv *env, jclass clazz, jlong token, jint status, jstring returned, jstring err) {
+    const char *u = chars(env, returned), *m = chars(env, err);
+    belluiAuthWebDone((uint64_t)token, status, (char *)u, (char *)m);
+    release(env, returned, u);
     release(env, err, m);
 }

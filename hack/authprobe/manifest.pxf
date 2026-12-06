@@ -1,0 +1,9 @@
+details {
+  name = "authprobe"
+  id = "com.trendvidia.authprobe"
+  version = "1.0.0"
+  build = 1
+  url_schemes = [
+    "belluiauthprobe"
+  ]
+}
