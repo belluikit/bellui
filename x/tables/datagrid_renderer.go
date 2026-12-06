@@ -53,6 +53,9 @@ func newDataGridRenderer(g *DataGrid) core.WidgetRenderer {
 		statusBar = render.NewStatusBar(g)
 	}
 
+	// The pressed state of a row, while OnCellClicked is set (#1763).
+	g.tapRipple = widget.AttachPress(&g.tapPress, g.tapPressShape)
+
 	r := &dataGridRenderer{
 		grid:              g,
 		bg:                bg,
@@ -213,6 +216,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	g.rowLiftLayer.Move(geo.NewPos(0, yOffset))
 	g.rowLiftLayer.Resize(geo.NewSize(size.Width, contentH))
 	g.layoutRowTint(size.Width)
+	g.layoutHoverTint()
 
 	// Status bar
 	if r.statusBar != nil {
@@ -329,6 +333,10 @@ func (r *dataGridRenderer) rebuildObjects() {
 		r.pinnedLeftCells,
 		g.scrollContent.Scroll,
 		r.pinnedRightCells,
+		// A row's hover and pressed states, across every band, under the
+		// group headers they never show on (#1763).
+		g.hoverTint,
+		g.tapRipple,
 		// Above every cell band: group-header rows render once here, spanning
 		// pinned-left through pinned-right.
 		g.groupRowOverlay,

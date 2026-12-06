@@ -42,6 +42,8 @@ func (g *DataGrid) Disable() {
 	editor := g.clearEdit()
 
 	g.hoveredCell = nil
+	g.cancelTapPress() // a disabled grid shows no tap feedback (#1763)
+	g.layoutHoverTint()
 	g.nearResizeBorder = false
 	g.mousePressed = false
 	g.resizeCol = -1

@@ -173,6 +173,11 @@ type DataGrid struct {
 	hold              rowHold                   // a row a hold took (#1590)
 	holdGen           int                       // counts holds, so a late callback knows its own
 	rowTint           *canvas.Rectangle         // a held or just-landed row's tint (#1590, #1593)
+	tapPress          widget.PressTarget        // a pressed row's state while OnCellClicked is set (#1763)
+	tapRipple         *canvas.Ripple            // what tapPress draws on, from the renderer
+	pressRow          int                       // the display row tapPress shows on, -1 for none
+	hoverTint         *canvas.Rectangle         // the hover state layer over the row under the mouse (#1763)
+	hovering          bool                      // the mouse is over the grid
 	landed            int                       // the display row a move just landed on, -1 for none (#1593)
 	landedGen         int                       // counts landings, so a late callback knows its own
 	liftRaw           int                       // > 0 while the lifted copy reads its row as is (rawRowAccess)
@@ -339,6 +344,8 @@ func (g *DataGrid) init() {
 	g.rowSwipeLayer = newRowSwipeLayer(g)
 	g.rowLiftLayer = newRowLiftLayer(g)
 	g.rowTint = newRowTint()
+	g.hoverTint = newHoverTint()
+	g.pressRow = -1
 	g.landed = -1
 	g.scrollContent = render.NewScrollContainer(g.cellsWidget)
 	g.scrollContent.SetOnScrolled(g.onScrolled)
@@ -632,6 +639,10 @@ func (g *DataGrid) onScrolled(pos geo.Position) {
 	if pos.Y != g.offset.Y {
 		g.releaseUndecidedHold()
 	}
+	// A press the body scrolls under taps nothing (#1763).
+	if pos != g.offset {
+		g.cancelTapPress()
+	}
 	g.offset = geo.NewPos(g.flipScrollX(pos.X), pos.Y) // from the leading edge (#779)
 	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
 	g.noteVisibleRows()
@@ -660,6 +671,8 @@ func (g *DataGrid) onScrolled(pos geo.Position) {
 	// The inline editor overlay is anchored to its cell, so it must translate
 	// with the new offset (and hide when the cell leaves the body).
 	g.layoutEditOverlay(g.Size())
+	// The mouse is over another row now.
+	g.layoutHoverTint()
 }
 
 // noteVisibleRows tells OnVisibleRowsChanged the viewport's visible rows, if
@@ -1865,6 +1878,14 @@ func (g *DataGrid) Tapped(e *event.PointEvent) {
 	// Selection is handled in MouseDown (which has modifier info).
 	// Tapped fires the click callback only.
 	if g.OnCellClicked != nil {
+		// A tap with no press before it shows one too (#1763). A held
+		// click taps while its press still shows, and its release ends it.
+		if g.PressedRow() < 0 {
+			if g.pressRow = g.tapRowAt(e.Position); g.pressRow >= 0 {
+				widget.TapPress(&g.tapPress, e)
+				g.pressRow = -1
+			}
+		}
 		g.OnCellClicked(id)
 	}
 }
@@ -2246,6 +2267,9 @@ func (g *DataGrid) Dragged(e *event.DragEvent) {
 	if g.disabled {
 		return
 	}
+	// A press that drags taps nothing: it scrolls, swipes, moves a row or a
+	// column, or resizes one (#1763).
+	g.cancelTapPress()
 	if g.mousePressed {
 		g.pressDragged = true
 	}
@@ -2419,6 +2443,7 @@ func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
 	g.lastModifier = e.Modifier
 	g.mousePressed = true
 	g.liftCancelled = false
+	g.pressTapRow(e.Position, func() { g.tapPress.MouseDown(e) })
 	// A press on a grey grip says why it is grey at once: a click that moves
 	// a little becomes a drag, which sends no tap, so the hint waited on the
 	// tap rarely showed (seen on a Mac).
@@ -2498,6 +2523,7 @@ func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
 // the gesture.
 func (g *DataGrid) MouseUp(e *desktop.MouseEvent) {
 	g.mousePressed = false
+	g.releaseTapPress(func() { g.tapPress.MouseUp(e) })
 	// A lifted row means the press dragged, though a grip took the drag and
 	// the grid's own Dragged never ran (#1512).
 	if !g.pressDragged && !g.lift.active {
@@ -2514,6 +2540,7 @@ func (g *DataGrid) HoverMoved(e *event.HoverEvent) {
 		return
 	}
 	g.lastMousePos = e.Position
+	g.hovering = true
 
 	// Check for header border proximity (for resize cursor). Header is static;
 	// use the raw pointer X (see MouseDown).
@@ -2536,6 +2563,9 @@ func (g *DataGrid) HoverMoved(e *event.HoverEvent) {
 
 func (g *DataGrid) HoverOut() {
 	g.hoveredCell = nil
+	g.hovering = false
+	// A mouse released elsewhere sends the grid no MouseUp (#1763).
+	g.cancelTapPress()
 	g.Refresh()
 }
 
@@ -2565,6 +2595,9 @@ func (g *DataGrid) Cursor() desktop.Cursor {
 	}
 	if g.nearResizeBorder || g.resizeCol >= 0 {
 		return desktop.HResizeCursor
+	}
+	if c, ok := g.tapCursor(); ok {
+		return c
 	}
 	return desktop.DefaultCursor
 }

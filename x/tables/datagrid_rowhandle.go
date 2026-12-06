@@ -224,6 +224,9 @@ func (g *DataGrid) LongPressed(e *event.PointEvent) {
 		g.Tapped(e)
 		return
 	}
+	// A hold is not a tap: a held finger's press ends, whatever the hold
+	// does (#1763).
+	g.cancelTapPress()
 	if !g.holdHasResult(e.Position) {
 		return // nothing for it to do: the cut-off cell's tooltip shows (#1550)
 	}
@@ -268,15 +271,19 @@ var afterHoldCancel = func(f func()) {
 
 // TouchDown starts a new touch: a row an earlier hold took and no drag
 // decided is let go.
-func (g *DataGrid) TouchDown(*mobile.TouchEvent) {
+func (g *DataGrid) TouchDown(e *mobile.TouchEvent) {
 	g.releaseUndecidedHold()
 	g.liftCancelled = false
+	if e != nil {
+		g.pressTapRow(e.Position, func() { g.tapPress.TouchDown(e) })
+	}
 }
 
 // TouchUp ends the touch: a row its hold took and no drag decided is let go.
 // The context menu still opens, through TappedSecondary.
-func (g *DataGrid) TouchUp(*mobile.TouchEvent) {
+func (g *DataGrid) TouchUp(e *mobile.TouchEvent) {
 	g.releaseUndecidedHold()
+	g.releaseTapPress(func() { g.tapPress.TouchUp(e) })
 }
 
 // TouchCancel ends the touch without a release. Either the system took it,
@@ -287,6 +294,7 @@ func (g *DataGrid) TouchUp(*mobile.TouchEvent) {
 // the lifted copy stayed on screen after a cancelled touch (#1512, seen on an
 // iPad).
 func (g *DataGrid) TouchCancel(*mobile.TouchEvent) {
+	g.cancelTapPress()
 	if !g.hold.active || g.hold.mode != holdUndecided {
 		return
 	}
