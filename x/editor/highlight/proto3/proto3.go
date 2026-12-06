@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/theme"
 
 	"github.com/belluikit/bellui/x/editor"
+	"github.com/belluikit/bellui/x/editor/internal/linecomment"
 )
 
 // Lexer states for multi-line constructs.
@@ -114,16 +115,30 @@ const (
 type token struct {
 	kind tokenKind
 	text string
+	// marker is a line comment's marker, kept out of the comment's isolate.
+	marker bool
 }
 
 // direction is a token's bidi direction: a string or comment takes its own
 // from its first strong letter, so one written in a right-to-left language
 // reads right to left, and the code keeps the line's (#1760).
 func (t token) direction() bellui.TextDirection {
-	if t.kind == tokString || t.kind == tokComment {
+	if (t.kind == tokString || t.kind == tokComment) && !t.marker {
 		return bellui.TextDirectionFirstStrong
 	}
 	return bellui.TextDirectionAuto
+}
+
+// lineComment is a line comment as two tokens: its marker, with the blanks
+// after it, which stays in the line's direction, and its text, which takes
+// its own (#1760).
+func lineComment(comment string, n int) []token {
+	marker, text := linecomment.Split(comment, n)
+	toks := []token{{kind: tokComment, text: marker, marker: true}}
+	if text != "" {
+		toks = append(toks, token{kind: tokComment, text: text})
+	}
+	return toks
 }
 
 func (t token) colorName() bellui.ThemeColorName {
@@ -192,7 +207,7 @@ func (h *Highlighter) tokenizeLine(line string, state int) ([]token, int) {
 		// Comments.
 		if r == '/' && i+1 < len(runes) {
 			if runes[i+1] == '/' {
-				tokens = append(tokens, token{kind: tokComment, text: string(runes[i:])})
+				tokens = append(tokens, lineComment(string(runes[i:]), 2)...)
 				return tokens, stateNormal
 			}
 			if runes[i+1] == '*' {

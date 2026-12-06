@@ -7,15 +7,15 @@ import (
 	"github.com/belluikit/bellui"
 )
 
-// Strings and comments take their direction from their own letters, so one
-// written in a right-to-left language reads right to left; the code keeps the
-// line's (#1760).
+// Strings and comment text take their direction from their own letters, so
+// one written in a right-to-left language reads right to left; the code, and a
+// comment's marker, keep the line's (#1760).
 func TestHighlight_StringAndCommentDirection(t *testing.T) {
 	runs, _ := New().Highlight(`name = "مرحبا" # تعليق`, 0)
 	isolated := 0
 	for _, r := range runs {
 		want := bellui.TextDirectionAuto
-		if strings.HasPrefix(r.Text, "\"") || strings.HasPrefix(r.Text, "#") || strings.HasPrefix(r.Text, "//") {
+		if strings.HasPrefix(r.Text, "\"") || r.Text == "تعليق" {
 			want = bellui.TextDirectionFirstStrong
 			isolated++
 		}

@@ -74,12 +74,12 @@ it.
   the default 40 included, are unchanged.
 * **x/editor: a string or comment written in Arabic or Hebrew reads right to
   left** ([#1760](https://github.com/belluikit/bellui/issues/1760)). The
-  Starlark, Go, proto3 and PXF highlighters make each string and comment a
-  bidi isolate that takes its direction from its own letters
+  Starlark, Go, proto3 and PXF highlighters make each string, and each
+  comment's text, a bidi isolate that takes its direction from its own letters
   (`StyleRun.Direction`, new). In `# تحية!` the "!" now ends the Arabic, on its
-  left, and in `f("مرحبا ", 2)` the code after the string stays after it. The
-  comment marker belongs to the comment, so in an Arabic comment it sits at
-  the comment's right end, where an Arabic reader starts.
+  left, and in `f("مرحبا ", 2)` the code after the string stays after it. A
+  line comment's marker (`#` or `//`) stays on the left, as code, so a comment
+  is now two runs: the marker with the blanks after it, then the text.
 
 ## v1.12.0 — 2026-12-05
 

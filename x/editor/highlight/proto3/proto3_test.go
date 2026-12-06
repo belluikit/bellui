@@ -148,15 +148,17 @@ func TestHighlightLineComment(t *testing.T) {
 	if state != stateNormal {
 		t.Errorf("state = %d, want normal", state)
 	}
-	last := runs[len(runs)-1]
-	if last.Text != "// primary key" {
-		t.Errorf("comment text = %q", last.Text)
+	marker, text := runs[len(runs)-2], runs[len(runs)-1]
+	if marker.Text != "// " || text.Text != "primary key" {
+		t.Errorf("comment runs = %q + %q, want %q + %q", marker.Text, text.Text, "// ", "primary key")
 	}
-	if last.ColorName != editor.ColorNameSyntaxComment {
-		t.Errorf("comment color = %q", last.ColorName)
-	}
-	if !last.Italic {
-		t.Error("comment should be italic")
+	for _, r := range []editor.StyleRun{marker, text} {
+		if r.ColorName != editor.ColorNameSyntaxComment {
+			t.Errorf("run %q color = %q, want comment", r.Text, r.ColorName)
+		}
+		if !r.Italic {
+			t.Errorf("run %q should be italic", r.Text)
+		}
 	}
 }
 
