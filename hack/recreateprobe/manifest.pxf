@@ -1,0 +1,9 @@
+details {
+  name = "recreateprobe"
+  id = "com.trendvidia.recreateprobe"
+  version = "1.0.0"
+  build = 1
+  url_schemes = [
+    "recreateprobe"
+  ]
+}

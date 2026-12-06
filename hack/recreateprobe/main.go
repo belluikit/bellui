@@ -11,7 +11,11 @@
 //
 // At a #283 hang, alive= keeps counting while tick= stops. After the fix both
 // keep counting across the recreation and the lifecycle lines show the stage
-// drop and re-entry.
+// drop (background) and re-entry (foreground). Since #1786 a recreation is not
+// a new app run, so lifecycle=started prints once per process and
+// lifecycle=stopped not at all while the app keeps running. drive.sh checks
+// that, with a link back into the running app and a recreation; a Back that
+// ends the app and a relaunch is a new run, and prints both.
 //
 // The original #283 trigger — an Android 13+ per-app locale override — stopped
 // recreating once the packaged manifest declared locale|layoutDirection
@@ -50,6 +54,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -70,6 +75,11 @@ func main() {
 	lc.SetOnStopped(func() { log.Println("recreateprobe lifecycle=stopped") })
 	lc.SetOnEnteredForeground(func() { log.Println("recreateprobe lifecycle=foreground") })
 	lc.SetOnExitedForeground(func() { log.Println("recreateprobe lifecycle=background") })
+	// A link back into the running app (#1786): with the manifest's singleTop
+	// it reaches this activity, so no lifecycle=started follows it.
+	if oh, ok := a.(bellui.OpenHandlerApp); ok {
+		oh.SetOnURLOpened(func(u *url.URL) { log.Printf("recreateprobe url=%s", u) })
+	}
 
 	go func() {
 		for i := 1; ; i++ {
