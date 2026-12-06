@@ -138,8 +138,9 @@ type ColumnDef struct {
 	// If nil or returns 1, the cell occupies a single column.
 	ColSpan func(row int) int
 
-	// RowSpan returns the number of rows this cell should span for a given row.
-	// If nil or returns 1, the cell occupies a single row.
+	// RowSpan is not implemented yet: the grid ignores it and every cell
+	// occupies a single row, whatever it returns (#1737). It is meant to
+	// return the number of rows this cell spans for a given row.
 	RowSpan func(row int) int
 
 	// TooltipGetter returns tooltip text for a cell. If nil, no tooltip is shown.
@@ -168,7 +169,11 @@ type ColumnDef struct {
 	// When Children is set, this is a column group header.
 	Children []*ColumnDef
 
-	// OpenByDefault controls whether a column group starts expanded.
+	// OpenByDefault is not implemented yet: the grid ignores it, and a column
+	// group starts expanded whatever it holds (#1737). Collapse a group with
+	// [DataGrid.ToggleColumnGroup]. It is meant to say whether the group
+	// starts expanded; as written, its zero value would collapse every group
+	// that doesn't set it, so building it needs that settled first.
 	OpenByDefault bool
 }
 
