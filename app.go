@@ -348,7 +348,16 @@ type Lifecycle interface {
 	// into the background. See Lifecycle for what that means on each platform.
 	SetOnExitedForeground(func())
 	// SetOnStarted hooks into an event that says the app is now running.
+	//
+	// It fires once per app run, not once per process. On Android, Back
+	// closes the app and fires OnStopped while the process often lives on;
+	// opening the app again is a new run in the same process and fires
+	// OnStarted again, with package-level variables still holding what the
+	// last run left. Setup that must happen once belongs before Run; what
+	// OnStopped releases, OnStarted acquires again. A configuration change
+	// that re-creates the activity is not a new run and fires neither.
 	SetOnStarted(func())
 	// SetOnStopped hooks into an event that says the app is no longer running.
+	// See SetOnStarted for when the next run starts.
 	SetOnStopped(func())
 }

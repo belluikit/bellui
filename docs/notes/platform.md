@@ -63,7 +63,11 @@ was **wrong**, disproven by goroutine dumps.
   `OnStopped`/`OnStarted` do not fire; the foreground hooks still do. Before,
   every recreation reported the app stopped and started again in the same
   process. A finish (Back) still goes to StageDead, and a later launch is a
-  new run with both hooks.
+  new run with both hooks. **Decision (owner, 2026-12-06): once per app run,
+  not once per process.** Per process would need Back to stop firing
+  `OnStopped` too, or an app that releases things there would come back
+  without them; and `analytics` starts its session on `OnStarted`, so a
+  reopened app needs it. `SetOnStarted`'s doc says so.
 - **Links back into the app keep the activity (#1786)**: Chrome returns from a
   Custom Tab with `NEW_TASK|CLEAR_TOP`, which finishes and re-creates a
   standard-mode activity. The manifest template declares
