@@ -30,9 +30,16 @@
 #                    local key ~/.android/bellui-oidcprobe.jks (never
 #                    gomobile's published debug key: daysong.app's
 #                    assetlinks.json names this one)
-#   ios-https-build HOST
+#   ios-https-build HOST [developer]
 #                    as ios-build, with that redirect and
-#                    webcredentials:daysong.app in the entitlements
+#                    webcredentials:daysong.app in the entitlements. iOS reads
+#                    the domain's apple-app-site-association through Apple's
+#                    CDN, which can serve a copy hours old, and a device that
+#                    got a copy without the app keeps the link refused
+#                    (swcd logs "sa = denied") and ends every session as a
+#                    cancel. "developer" adds ?mode=developer, so the device
+#                    reads the file from the domain itself; it needs Settings,
+#                    Developer, Associated Domains Development turned on.
 #   check LOG        check a captured app log (an iPad run's console)
 #
 # SERIAL=<adb serial> selects the device when several are attached. The
@@ -125,7 +132,8 @@ cmd_android_build() {
 }
 
 cmd_ios_https_build() {
-	local host=${1:?usage: ios-https-build HOST}
+	local host=${1:?usage: ios-https-build HOST [developer]} domain=webcredentials:daysong.app
+	[[ ${2:-} == developer ]] && domain+="?mode=developer"
 	echo "$HTTPS_REDIRECT" >redirect.txt
 	mkdir -p ios
 	cat >ios/Entitlements.plist <<-PLIST
@@ -133,11 +141,15 @@ cmd_ios_https_build() {
 		<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 		<plist version="1.0"><dict>
 		<key>com.apple.developer.associated-domains</key>
-		<array><string>webcredentials:daysong.app</string></array>
+		<array><string>$domain</string></array>
 		</dict></plist>
 	PLIST
-	trap 'rm -rf ios; echo belluioidcprobe:/cb >redirect.txt' RETURN
-	cmd_ios_build "$host"
+	# Not a RETURN trap: cmd_ios_build sets its own, which would replace it.
+	local rc=0
+	cmd_ios_build "$host" || rc=$?
+	rm -rf ios
+	echo belluioidcprobe:/cb >redirect.txt
+	return $rc
 }
 
 cmd_ios_build() {
@@ -241,7 +253,7 @@ android-build) cmd_android_build ;;
 android-run) cmd_android_run ;;
 ios-build) cmd_ios_build "${2:-}" ;;
 android-https-build) cmd_android_https_build ;;
-ios-https-build) cmd_ios_https_build "${2:-}" ;;
+ios-https-build) cmd_ios_https_build "${2:-}" "${3:-}" ;;
 check) cmd_check "${2:-}" ;;
 *)
 	note "usage: $0 {kc-up|kc-down|kc-logout|android-build|android-https-build|android-run|ios-build HOST|ios-https-build HOST|check LOG}"
