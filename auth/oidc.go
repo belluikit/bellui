@@ -90,6 +90,9 @@ type OIDCConfig struct {
 	//     page. iOS needs iOS 17.4 or later and webcredentials:<host> in the
 	//     app's associated domains (ios/Entitlements.plist), with the domain's
 	//     apple-app-site-association listing the app under webcredentials.
+	//     iOS reads that file through Apple's CDN, which can serve a copy
+	//     hours old: a device that read one without the app refuses the link
+	//     until it checks again, and every sign-in ends as ErrCancelled.
 	//     Android needs a default browser with an Auth Tab (Chrome 137 or
 	//     later), and the domain's assetlinks.json naming the app and its
 	//     signing key. Plain http is refused.
