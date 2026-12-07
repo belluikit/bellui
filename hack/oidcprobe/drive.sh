@@ -28,8 +28,12 @@
 #                    as android-build, with the redirect
 #                    https://daysong.app/oidcprobe/cb (#1792), signed with the
 #                    local key ~/.android/bellui-oidcprobe.jks (never
-#                    gomobile's published debug key: daysong.app's
-#                    assetlinks.json names this one)
+#                    gomobile's published debug key, which would let any
+#                    app verify for the domain). daysong.app named the probe
+#                    only for the #1792 proof (bfrancojr/daysong#1381); the
+#                    entries are gone again (daysong#1393), so an https run
+#                    now fails verification until they are restored: revert
+#                    that revert, then make site-deploy in daysong
 #   ios-https-build HOST [developer]
 #                    as ios-build, with that redirect and
 #                    webcredentials:daysong.app in the entitlements. iOS reads
