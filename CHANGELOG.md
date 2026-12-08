@@ -19,6 +19,160 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.14.0 — 2026-12-08
+
+This release fixes four security holes, published as GitHub security
+advisories. Pages in a web view could reach the JS bridge under an origin
+they don't have, on Android, or run as the app itself, on the web. Links in
+untrusted rich text could open local files or launch apps. And a web view
+that was destroyed and attached again let every navigation through. Phone
+sign-in now works with any OIDC provider, Sign in with Apple included on
+Android, and can return to an https URL. Charts and data grids can be given
+a minimum size, and emoji that the bundled face can't draw come from a
+colour font. The only API change is an addition, `auth.OIDCConfig.RedirectURI`
+(checked with gorelease against v1.13.0).
+
+The changes most likely to be noticed: an Android app with a web view must
+be packaged with this release's `bellui` command, or its web view has no JS
+bridge at all (logged). And on the web, `LoadHTML` content now has an opaque
+origin, base URL or not, so it no longer reaches the app's storage, and a
+bridge policy that trusts only the app's origin refuses it. HTML that has to
+run as the app is served and loaded with `LoadURL`.
+
+### Security
+
+* **Android web views: a page can no longer reach the JS bridge under
+  another origin** ([GHSA-gc7q-cwxp-c96h](https://github.com/belluikit/bellui/security/advisories/GHSA-gc7q-cwxp-c96h)). A page,
+  or an iframe inside one, could send bridge messages claiming any origin, so
+  an `OriginPolicy` did not protect `Handle` and `OnMessage` on Android.
+  The bridge now runs over a WebView message channel, handed only to the main
+  frame and only at the page's own origin, and the origin is taken from the
+  page Android loaded, never from the page's word. **Rebuild the app with this
+  release's `bellui` command:** an app packaged by an older one gets no
+  bridge at all, and logs why, rather than the vulnerable one. The bridge
+  needs Android 6 (API 23), the default minimum.
+* **On the web, `LoadHTML` content no longer runs as the app**
+  ([GHSA-qgm4-6p8q-hx7h](https://github.com/belluikit/bellui/security/advisories/GHSA-qgm4-6p8q-hx7h)). The content took the web
+  app's own origin, so it could read the app's page, storage and cookies, and
+  the bridge reported its messages as coming from the app's origin. It is now shown in a sandboxed frame with
+  an opaque origin (`OriginOpaque`), with or without a base URL; a base URL
+  still resolves its relative references. `Eval` and `Call` reach it over
+  `postMessage`. HTML that has to run as the app is served and loaded with
+  `LoadURL`. Pages from another origin now report their load too: before,
+  reading their address threw and the load event was lost.
+* **Links in untrusted rich text can no longer open local files or launch
+  apps** ([GHSA-j7j4-f4rr-82m6](https://github.com/belluikit/bellui/security/advisories/GHSA-j7j4-f4rr-82m6)). Markdown and HTML
+  links with no scheme, `#fragment` links included, are now dropped like
+  any other scheme outside `http`, `https` and `mailto`. On the desktop,
+  `OpenURL` refuses a URL that starts with `-`, which the system opener
+  would have read as an option, and on macOS `open` is passed `--` too.
+* **A web view that is destroyed and attached again keeps checking
+  navigations** ([GHSA-mx4f-rc9h-xhcg](https://github.com/belluikit/bellui/security/advisories/GHSA-mx4f-rc9h-xhcg)). On macOS,
+  iOS and Android, re-attaching left `OnNavigate` unconsulted, so every
+  navigation was allowed, and dropped bridge messages and load events. The
+  view now gets its callbacks back when it attaches again, and a navigation
+  that can't be traced to a live view is refused.
+
+### Added
+
+* **A chart and a data grid can be given a minimum size**
+  ([#1796](https://github.com/belluikit/bellui/issues/1796)). In a VBox or an
+  HBox, x/charts' `Chart` always got 200×150 and x/tables' `DataGrid` its
+  header and three rows, whatever size they were resized to first: the layout
+  sizes children from their minimum. `Chart.SetMinSize` and
+  `DataGrid.SetMinSize` set it, as `AnimatedGif.SetMinSize` does. An axis
+  above 0 replaces the built-in minimum on that axis, smaller or larger; 0
+  keeps it. Nothing changes for code that doesn't call them.
+* **Phone sign-in can return to an https URL**
+  ([#1792](https://github.com/belluikit/bellui/issues/1792)).
+  `OIDCConfig.RedirectURI` used to refuse `https` on iOS and Android, so a
+  provider or policy that allows only https redirects could not be used.
+  It now takes an https URL on a domain associated with the app; the
+  browser catches the redirect, so the domain never serves that page.
+  - **iOS** (17.4 and later): uses `ASWebAuthenticationSession`'s HTTPS
+    callback. Put `webcredentials:<host>` in the app's associated domains in
+    `ios/Entitlements.plist`. The domain's `apple-app-site-association` must
+    list the app under `webcredentials`.
+  - **Android**: uses Chrome's Auth Tab (Chrome 137 and later). The domain's
+    `assetlinks.json` must name the app and its signing key. Other browsers,
+    and a domain that doesn't verify, give a clear error. Rebuild with this
+    release's `bellui` command.
+* **Sign in with Apple works on Android**
+  ([#1776](https://github.com/belluikit/bellui/issues/1776)).
+  `auth.Authenticate` with `"apple"` used to fail on Android, so an account
+  made with Sign in with Apple on an iPhone could not be opened there. It now
+  opens Apple's sign-in page in a Custom Tab, the way Apple documents for
+  platforms without its SDK, and returns the verified ID token and the
+  authorization code. `ClientID` is the Services ID. The new
+  `OIDCConfig.RedirectURI` is the HTTPS page registered as its return URL.
+  That page passes Apple's answer on to the app: host
+  `auth/apple_return.html` there, with `APP_URL` set to a URL in the app's
+  `url_schemes`. The app's own URL handler never sees that URL. Closing the
+  tab gives `auth.ErrCancelled`. As on iOS, the token carries the SHA-256 of
+  the nonce. There is no email or name: Apple gives those only by POST to a
+  server. Rebuild the app with this release's `bellui` command, which carries
+  the Android side.
+* **Sign-in on phones works with any OIDC provider**
+  ([#1049](https://github.com/belluikit/bellui/issues/1049)). Microsoft, Okta,
+  Keycloak and custom providers used to return "no sign-in flow" on iOS and
+  Android, because a phone has no loopback listener for the provider to
+  redirect to. Set `OIDCConfig.RedirectURI` to a URL in a scheme the app owns,
+  such as `com.example.app:/oauth2redirect`, registered with the provider.
+  `auth.Authenticate` then runs the PKCE flow in `ASWebAuthenticationSession`
+  on iOS, and in a Custom Tab on Android, where the scheme must also be in the
+  app's `url_schemes`. The app's own URL handler never sees the redirect.
+  Closing the browser gives `auth.ErrCancelled`. An `https` redirect is
+  refused for now (#1792). On iOS, `"google"` also takes a `RedirectURI`, and
+  still works without one.
+
+### Fixed
+
+* **Measuring text from several goroutines no longer races**
+  ([#1808](https://github.com/belluikit/bellui/issues/1808)). Text of one
+  style shares one font lookup, which records the fonts it adds as it meets
+  new scripts and emoji. That record had no lock, so text measured off the
+  main goroutine while other text was measured or drawn could race. Since
+  #1803, two goroutines meeting emoji the bundled font lacks could crash
+  the app. The lookup is now locked; measuring a line of text costs the same
+  within noise.
+* **Emoji from a font other than the bundled one draw in colour**
+  ([#1803](https://github.com/belluikit/bellui/issues/1803)). Glyphs in the
+  COLR colour format drew nothing, so on Windows every emoji that fell through
+  to the system's Segoe UI Emoji was blank space, and so was every emoji of a
+  COLR font registered with `bellui.RegisterFontFallback`. Both COLR versions
+  now draw, with gradients, transforms and blend modes, on every painter. And
+  when the bundled emoji face can't draw an emoji (built with `-tags
+  no_emoji`, or an emoji newer than it), ⭐ ❤️ and other emoji now come from a
+  colour font — a registered one, else the system's — instead of from the
+  bundled monochrome symbol fonts. Such emoji look native to the platform.
+  Symbols that default to text, such as ❤ without U+FE0F, still draw as text.
+* **An emoji from Apple Color Emoji no longer loads the whole font**
+  ([#1802](https://github.com/belluikit/bellui/issues/1802)). When an emoji
+  isn't in the bundled emoji font (🫠 or 🥱, say) or the app is built with
+  `-tags no_emoji`, it comes from the system's emoji font. On macOS and iOS
+  that font's 192 MB of glyph images were all read into memory. Glyph images
+  are now read when a glyph is drawn, from Apple's format and from the one
+  Linux and Android use (Noto Color Emoji: 11 MB to 0.3 MB). On macOS, a
+  window drawing 🫠 peaks at 79 MB instead of 267 MB. This comes from
+  belluikit/typesetting v0.3.8.
+* **On Android, an app re-created for a configuration change no longer
+  reports that it stopped and started again**
+  ([#1786](https://github.com/belluikit/bellui/issues/1786)). When Android
+  destroys the activity and creates a new one in the same process (a font-size
+  change, for example), `Lifecycle.SetOnStopped` and then `SetOnStarted` fired
+  as if the app had ended and run again. Now neither fires. The app still
+  leaves and re-enters the foreground. An app that Back closes and that is
+  opened again is a new run, and still gets both.
+  A re-created activity also no longer opens the link it was last given, or
+  runs the notification action it was last given, a second time.
+* **On iOS a WebView sits where it was laid out, also with Display Zoom on**
+  ([#1778](https://github.com/belluikit/bellui/issues/1778)). The native web
+  view converted its rectangle with the screen's `scale` while the rest of the
+  driver uses `nativeScale`. Where the two differ the view came out the wrong
+  size and in the wrong place, by their ratio. With Display Zoom on it was too
+  big and ran off the screen. On an iPhone mini it was 4% too small and left a
+  gap on the right and below. Screens where the two are equal are unchanged.
+
 ## v1.13.0 — 2026-12-06
 
 A string or comment written in Arabic or Hebrew now reads right to left in a
