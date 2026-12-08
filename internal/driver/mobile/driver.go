@@ -111,6 +111,12 @@ type driver struct {
 	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
 	loopStarted atomic.Bool
+	// drained is set once shutdown closes queuedFuncs: work posted from then
+	// on runs where it is posted. postMu makes a post's check of drained and
+	// its send to the queue one step against closeQueue, as glfw's mainQueue
+	// does: a send after the close panicked (#1814, #1021).
+	drained atomic.Bool
+	postMu  sync.RWMutex
 
 	// keyboardType is the mobile.KeyboardType of the field the soft keyboard was
 	// last shown for, tracked so the one-writer IME reroute (pre-rebrand tracker #1061) can tell a
@@ -180,7 +186,10 @@ func (d *driver) DoFromGoroutine(fn func(), wait bool) {
 		// Before the run loop starts nothing drains the queue, and main is
 		// still building the UI, so a call on main runs now. Any other goroutine
 		// waits for the loop: run here, it would race that build (#890).
-		if d.queuedFuncs == nil || (!d.loopStarted.Load() && async.IsMainGoroutine()) {
+		// After shutdown has closed the queue, work runs where it is posted.
+		d.postMu.RLock()
+		if d.queuedFuncs == nil || d.drained.Load() || (!d.loopStarted.Load() && async.IsMainGoroutine()) {
+			d.postMu.RUnlock()
 			fn()
 			return
 		}
@@ -196,6 +205,7 @@ func (d *driver) DoFromGoroutine(fn func(), wait bool) {
 				done <- struct{}{}
 			}
 		}
+		d.postMu.RUnlock()
 
 		if wait {
 			<-done
@@ -207,6 +217,15 @@ func (d *driver) DoFromGoroutine(fn func(), wait bool) {
 	} else {
 		caller()
 	}
+}
+
+// closeQueue stops posting to queuedFuncs and closes it. Work posted from then
+// on runs where it is posted; the run loop still runs what was queued before.
+func (d *driver) closeQueue() {
+	d.postMu.Lock()
+	d.drained.Store(true)
+	d.postMu.Unlock()
+	d.queuedFuncs.Close()
 }
 
 func (d *driver) CreateWindow(title string) bellui.Window {
@@ -394,7 +413,7 @@ func (d *driver) Run() {
 			// exhaust the event queue
 			go func() {
 				l.WaitForEvents()
-				d.queuedFuncs.Close()
+				d.closeQueue()
 			}()
 			for fn := range d.queuedFuncs.Out() {
 				fn()
