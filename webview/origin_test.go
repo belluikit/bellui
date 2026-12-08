@@ -55,3 +55,24 @@ func TestSerializeOrigin_PathIsNotPartOfTheOrigin(t *testing.T) {
 	assert.False(t, policy(serializeOrigin("https://attacker.example/https://trusted.example")))
 	assert.False(t, policy(serializeOrigin("https://trusted.example.attacker.test/")))
 }
+
+// WebKit's own origin form, as the macOS and iOS backends build it, reaches a
+// policy as the other backends would report the same frame. A custom scheme
+// was passed through as "scheme://host", so a policy naming it matched only
+// on macOS and iOS (#1830).
+func TestWebkitOrigin_MatchesTheOtherBackends(t *testing.T) {
+	for _, tc := range []struct{ webkit, want string }{
+		{"https://example.com", "https://example.com"},
+		{"http://localhost:8080", "http://localhost:8080"},
+		{"file://", "file://"},
+		{"null", OriginOpaque},
+		{"app://local", OriginOpaque},
+		{"x-custom://example.com:9", OriginOpaque},
+	} {
+		assert.Equal(t, tc.want, webkitOrigin(tc.webkit), "WebKit origin %q", tc.webkit)
+		if tc.webkit != "null" && tc.webkit != "file://" {
+			assert.Equal(t, serializeOrigin(tc.webkit+"/page"), webkitOrigin(tc.webkit),
+				"the same frame on Windows (a URI) and on WebKit (an origin) for %q", tc.webkit)
+		}
+	}
+}

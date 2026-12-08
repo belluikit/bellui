@@ -9,9 +9,9 @@ import (
 // [OriginPolicy] is written against — see [OriginOpaque] for the shape.
 //
 // It exists for backends whose engine hands over the sending frame's *URI*
-// rather than an origin object. macOS gets a WKSecurityOrigin and the web
-// target gets the browser's own event.origin, so those two never need this.
-// WebView2 reports a URI, and Android reports the URL of the page it handed the
+// rather than an origin object; macOS and iOS pass their WKSecurityOrigin's
+// form through it too (webkitOrigin). The web target gets the browser's own
+// event.origin, so it never needs this. WebView2 reports a URI, and Android reports the URL of the page it handed the
 // bridge's message channel to. Turning either into an origin is exactly the
 // step that must not be skipped — a policy compared against a full URL would
 // match on a path, which is not a security boundary.
@@ -48,6 +48,15 @@ func serializeOrigin(uri string) string {
 		return scheme + "://" + host + ":" + port
 	}
 	return scheme + "://" + host
+}
+
+// webkitOrigin reduces the origin a WebKit frame reports, already serialized
+// as "scheme://host[:port]", "file://" or "null", with serializeOrigin. The
+// policy then sees on macOS and iOS what it sees on Windows, Linux and
+// Android: WebKit's form passed any scheme://host, where serializeOrigin makes
+// a scheme other than http, https or file opaque (#1830).
+func webkitOrigin(raw string) string {
+	return serializeOrigin(raw)
 }
 
 func defaultPort(scheme, port string) bool {
