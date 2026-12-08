@@ -91,7 +91,7 @@ func TestQueue(t *testing.T) {
 }
 
 // #1814: In may be called from any number of goroutines while one calls Out.
-// Out used to hand the node it unlinked to a shared pool, while an In could
+// Out hands the node it unlinks to a shared pool, and concurrent Ins could
 // still hold it as the tail: a node reused under a producer broke the list,
 // and the paint loop crashed on a nil next.
 func TestQueue_manyProducers(t *testing.T) {
@@ -132,6 +132,7 @@ func TestQueue_manyProducers(t *testing.T) {
 		case <-produced:
 			done = true // one more pass takes what the last In linked
 		default:
+			runtime.Gosched() // wasm does not preempt: let the producers run
 		}
 	}
 
