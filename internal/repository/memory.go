@@ -110,14 +110,15 @@ func (n *nodeReaderWriter) Write(p []byte) (int, error) {
 		n.writing = true
 	}
 
-	// copy the data into the node buffer
-	for start := n.writeCursor; n.writeCursor < start+len(p); n.writeCursor++ {
-		// extend the file if needed
-		if len(n.repo.Data) < n.writeCursor+len(p) {
-			n.repo.Data[n.path] = append(n.repo.Data[n.path], 0)
-		}
-		n.repo.Data[n.path][n.writeCursor] = p[n.writeCursor-start]
+	// Grow the file to hold the write, then copy it in. The growth check
+	// read the number of files, len(n.repo.Data), instead of this file's
+	// length, so a write to an empty file panicked (#1817).
+	data := n.repo.Data[n.path]
+	if end := n.writeCursor + len(p); end > len(data) {
+		data = append(data, make([]byte, end-len(data))...)
 	}
+	n.writeCursor += copy(data[n.writeCursor:], p)
+	n.repo.Data[n.path] = data
 
 	return len(p), nil
 }

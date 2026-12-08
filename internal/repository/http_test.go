@@ -212,3 +212,21 @@ func TestHTTPRepositoryCanRead(t *testing.T) {
 	assert.NotNil(t, err)
 	assert.Equal(t, false, canRead)
 }
+
+// An http URI with no extension takes its type from the server's
+// Content-Type, not from sniffing the body (#1817).
+func TestMimeType_UsesContentType(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "image/png; charset=binary")
+		io.WriteString(w, "plain looking text")
+	}))
+	defer srv.Close()
+	repository.Register("http", NewHTTPRepository())
+	u, err := storage.ParseURI(srv.URL + "/picture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := u.MimeType(); got != "image/png" {
+		t.Errorf("MimeType = %q, want image/png", got)
+	}
+}

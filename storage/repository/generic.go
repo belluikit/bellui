@@ -111,21 +111,29 @@ func GenericCopy(source bellui.URI, destination bellui.URI) error {
 		}
 	}
 
-	// Create a reader and a writer.
+	return copyContent(source, destination, srcrepo, destwrepo)
+}
+
+// copyContent copies one file's bytes from source to destination. The
+// destination counts as written only once its writer has closed without
+// error: a writer that commits on Close (a content:// stream, a buffered
+// writer) can still fail there, and a move must not delete the source
+// before that (#1817).
+func copyContent(source, destination bellui.URI, srcrepo Repository, dstrepo WritableRepository) (err error) {
 	srcReader, err := srcrepo.Reader(source)
 	if err != nil {
 		return err
 	}
 	defer srcReader.Close()
 
-	dstWriter, err := destwrepo.Writer(destination)
+	dstWriter, err := dstrepo.Writer(destination)
 	if err != nil {
 		return err
 	}
-	defer dstWriter.Close()
-
-	// Perform the copy.
 	_, err = io.Copy(dstWriter, srcReader)
+	if cerr := dstWriter.Close(); err == nil {
+		err = cerr
+	}
 	return err
 }
 
@@ -171,9 +179,6 @@ func GenericDeleteAll(u bellui.URI) error {
 //
 // Since: 1.0
 func GenericMove(source bellui.URI, destination bellui.URI) error {
-	// This looks a lot like GenericCopy(), but I duplicated the code
-	// to avoid having to look up the repositories more than once.
-
 	// Look up repositories for the source and destination.
 	srcrepo, err := ForURI(source)
 	if err != nil {
@@ -208,26 +213,10 @@ func GenericMove(source bellui.URI, destination bellui.URI) error {
 		}
 	}
 
-	// Create the reader and writer to perform the copy operation.
-	srcReader, err := srcrepo.Reader(source)
-	if err != nil {
+	if err := copyContent(source, destination, srcrepo, destwrepo); err != nil {
 		return err
 	}
-
-	dstWriter, err := destwrepo.Writer(destination)
-	if err != nil {
-		return err
-	}
-	defer dstWriter.Close()
-
-	// Perform the copy.
-	_, err = io.Copy(dstWriter, srcReader)
-	if err != nil {
-		return err
-	}
-
-	// Finally, delete the source only if the move finished without error.
-	srcReader.Close()
+	// Delete the source only once the destination is safely written.
 	return srcwrepo.Delete(source)
 }
 
