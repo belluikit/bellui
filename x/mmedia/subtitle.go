@@ -51,7 +51,8 @@ func NewSubtitleOverlay() *SubtitleOverlay {
 	return so
 }
 
-// LoadSRT loads subtitles from an SRT file.
+// LoadSRT loads subtitles from an SRT file. A cue that does not parse is
+// skipped; the error reports a file that cannot be read or holds no cue.
 func (so *SubtitleOverlay) LoadSRT(r io.Reader) error {
 	track, err := subtitle.ParseSRT(r)
 	if err != nil {
@@ -63,7 +64,9 @@ func (so *SubtitleOverlay) LoadSRT(r io.Reader) error {
 	return nil
 }
 
-// LoadWebVTT loads subtitles from a WebVTT file.
+// LoadWebVTT loads subtitles from a WebVTT file. A cue that does not parse is
+// skipped; the error reports a file that cannot be read, has no WEBVTT
+// header or holds no cue.
 func (so *SubtitleOverlay) LoadWebVTT(r io.Reader) error {
 	track, err := subtitle.ParseWebVTT(r)
 	if err != nil {

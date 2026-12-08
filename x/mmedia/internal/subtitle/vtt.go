@@ -1,7 +1,6 @@
 package subtitle
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"strings"
@@ -19,128 +18,67 @@ import (
 //	Second line of text
 //
 //	NOTE This is a comment
+//
+// A cue that does not parse is skipped, and so is one holding a line over
+// 64 KiB; the cues around it are kept. An error is returned when reading r
+// fails, when the header is missing, or when no cue parses.
 func ParseWebVTT(r io.Reader) (*Track, error) {
-	scanner := bufio.NewScanner(r)
-	track := &Track{}
-
-	// First line must be "WEBVTT" (possibly with BOM or trailing text).
-	if !scanner.Scan() {
+	blocks, err := readBlocks(r)
+	if err != nil {
+		return nil, fmt.Errorf("vtt: %w", err)
+	}
+	if len(blocks) == 0 || blocks[0].tooLong {
 		return nil, fmt.Errorf("vtt: empty file")
 	}
-	firstLine := strings.TrimSpace(scanner.Text())
-	// Strip BOM if present.
-	firstLine = strings.TrimPrefix(firstLine, "\xEF\xBB\xBF")
-	if !strings.HasPrefix(firstLine, "WEBVTT") {
+	// The header block: "WEBVTT" (after an optional BOM), then optional
+	// header lines.
+	first := strings.TrimPrefix(strings.TrimSpace(blocks[0].lines[0]), "\xEF\xBB\xBF")
+	if !strings.HasPrefix(first, "WEBVTT") {
 		return nil, fmt.Errorf("vtt: missing WEBVTT header")
 	}
 
-	index := 1
-	for {
-		cue, err := parseVTTCue(scanner, index)
-		if err != nil {
-			break
-		}
-		if cue != nil {
-			track.Cues = append(track.Cues, *cue)
-			index++
+	track := &Track{}
+	for _, b := range blocks[1:] {
+		if cue, ok := parseVTTBlock(b, len(track.Cues)+1); ok {
+			track.Cues = append(track.Cues, cue)
 		}
 	}
-
 	if len(track.Cues) == 0 {
 		return nil, fmt.Errorf("vtt: no cues found")
 	}
-
 	return track, nil
 }
 
-func parseVTTCue(scanner *bufio.Scanner, index int) (*Cue, error) {
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
-			continue
-		}
-
-		// Skip NOTE blocks.
-		if strings.HasPrefix(line, "NOTE") {
-			for scanner.Scan() {
-				if strings.TrimSpace(scanner.Text()) == "" {
-					break
-				}
-			}
-			continue
-		}
-
-		// Skip STYLE blocks.
-		if strings.HasPrefix(line, "STYLE") {
-			for scanner.Scan() {
-				if strings.TrimSpace(scanner.Text()) == "" {
-					break
-				}
-			}
-			continue
-		}
-
-		// Check if this line is a timestamp or a cue identifier.
-		if strings.Contains(line, "-->") {
-			return parseVTTTimestampLine(scanner, line, index)
-		}
-
-		// Could be a cue identifier — next line should be timestamp.
-		if scanner.Scan() {
-			nextLine := strings.TrimSpace(scanner.Text())
-			if strings.Contains(nextLine, "-->") {
-				return parseVTTTimestampLine(scanner, nextLine, index)
-			}
+// parseVTTBlock parses one cue: an optional identifier line, the timing
+// line and the text. NOTE, STYLE and REGION blocks are not cues.
+func parseVTTBlock(b block, index int) (Cue, bool) {
+	if b.tooLong {
+		return Cue{}, false
+	}
+	first := strings.TrimSpace(b.lines[0])
+	for _, kw := range []string{"NOTE", "STYLE", "REGION"} {
+		if strings.HasPrefix(first, kw) {
+			return Cue{}, false
 		}
 	}
-	return nil, io.EOF
-}
-
-func parseVTTTimestampLine(scanner *bufio.Scanner, tsLine string, index int) (*Cue, error) {
-	cue := &Cue{Index: index}
-
-	// Split timestamp and optional settings.
-	// "00:01:23.456 --> 00:01:25.789 position:50% align:center"
-	parts := strings.SplitN(tsLine, "-->", 2)
-	if len(parts) != 2 {
-		return nil, fmt.Errorf("vtt: invalid timestamp: %q", tsLine)
+	ts := 0
+	if !strings.Contains(first, "-->") {
+		ts = 1 // a cue identifier, then the timing line
+		if len(b.lines) < 2 || !strings.Contains(b.lines[1], "-->") {
+			return Cue{}, false
+		}
 	}
-
-	startStr := strings.TrimSpace(parts[0])
-	rightSide := strings.TrimSpace(parts[1])
-
-	// Right side may have settings after the end timestamp.
-	endParts := strings.Fields(rightSide)
-	if len(endParts) == 0 {
-		return nil, fmt.Errorf("vtt: missing end timestamp")
-	}
-	endStr := endParts[0]
-	if len(endParts) > 1 {
-		cue.Settings = strings.Join(endParts[1:], " ")
-	}
-
-	var err error
-	cue.Start, err = parseVTTTime(startStr)
+	start, end, settings, err := parseTimestamps(strings.TrimSpace(b.lines[ts]), parseVTTTime)
 	if err != nil {
-		return nil, err
+		return Cue{}, false
 	}
-	cue.End, err = parseVTTTime(endStr)
-	if err != nil {
-		return nil, err
-	}
-
-	// Read text lines.
-	var textLines []string
-	for scanner.Scan() {
-		line := scanner.Text()
-		if strings.TrimSpace(line) == "" {
-			break
-		}
-		textLines = append(textLines, line)
-	}
-	cue.Text = stripVTTFormatting(strings.Join(textLines, "\n"))
-
-	return cue, nil
+	return Cue{
+		Index:    index,
+		Start:    start,
+		End:      end,
+		Settings: settings,
+		Text:     stripVTTFormatting(strings.Join(b.lines[ts+1:], "\n")),
+	}, true
 }
 
 // parseVTTTime parses "00:01:23.456" or "01:23.456" (hours optional in WebVTT).
