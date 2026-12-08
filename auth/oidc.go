@@ -302,15 +302,61 @@ func discover(issuer string) (*discoveryDoc, error) {
 }
 
 // issuerMatches reports whether a discovery document's issuer matches the issuer
-// we requested. Multi-tenant providers (e.g. Microsoft's /common endpoint)
-// publish a templated issuer such as ".../{tenantid}/v2.0"; the concrete tenant
-// is only known once the ID token arrives, so a templated issuer is accepted
-// here and the concrete value is still pinned later by the token `iss` check.
+// we requested. Multi-tenant providers (Microsoft's /common endpoint) publish a
+// templated issuer such as ".../{tenantid}/v2.0"; the concrete tenant is only
+// known once the ID token arrives. Such an issuer is accepted only as the
+// template of the one requested, with {tenantid} standing for one path segment
+// of it, and the token's iss check then fills the template from the token's
+// tid claim (tokenIssuerMatches). Any issuer containing "{" used to pass here,
+// and the token was then compared with the template itself, which no
+// Microsoft token could match (#1809).
 func issuerMatches(discovered, requested string) bool {
-	if strings.Contains(discovered, "{") {
-		return true
+	if !strings.Contains(discovered, "{") {
+		return discovered == requested
 	}
-	return discovered == requested
+	_, ok := tenantSegment(discovered, requested)
+	return ok
+}
+
+// tokenIssuerMatches reports whether an ID token's iss is the issuer wanted.
+// A templated issuer is filled from the token's own tid claim, as Microsoft
+// documents for multi-tenant apps.
+func tokenIssuerMatches(c idTokenClaims, want string) bool {
+	if !strings.Contains(want, "{") {
+		return c.Iss == want
+	}
+	tenant, ok := tenantSegment(want, c.Iss)
+	return ok && tenant == c.Tid
+}
+
+// tenantPlaceholder is the one issuer template Bellui fills: Microsoft's.
+const tenantPlaceholder = "{tenantid}"
+
+// tenantSegment returns the part of issuer that stands where template has
+// {tenantid}, and whether issuer is the template filled with one non-empty
+// path segment. A template with any other placeholder, or more than one,
+// matches nothing.
+func tenantSegment(template, issuer string) (string, bool) {
+	prefix, suffix, ok := strings.Cut(template, tenantPlaceholder)
+	if !ok || strings.Contains(prefix, "{") || strings.Contains(suffix, "{") {
+		return "", false
+	}
+	// The placeholder is a whole path segment of an absolute URL: a bare
+	// "{tenantid}" would make any issuer its own template.
+	if u, err := url.Parse(prefix); err != nil || u.Scheme == "" || u.Host == "" || !strings.HasSuffix(prefix, "/") {
+		return "", false
+	}
+	if suffix != "" && suffix[0] != '/' {
+		return "", false
+	}
+	if len(issuer) <= len(prefix)+len(suffix) || !strings.HasPrefix(issuer, prefix) || !strings.HasSuffix(issuer, suffix) {
+		return "", false
+	}
+	segment := issuer[len(prefix) : len(issuer)-len(suffix)]
+	if strings.ContainsAny(segment, "/{}") {
+		return "", false
+	}
+	return segment, true
 }
 
 // tokenResponse holds the token endpoint response.
@@ -367,6 +413,9 @@ type idTokenClaims struct {
 	Aud     json.RawMessage `json:"aud"` // string or []string per JWT spec
 	Exp     int64           `json:"exp"`
 	Nonce   string          `json:"nonce"`
+	// Tid is Microsoft's tenant ID. It fills a templated issuer such as
+	// ".../{tenantid}/v2.0" for the iss check (#1809).
+	Tid string `json:"tid"`
 }
 
 // clockSkewLeeway tolerates small clock differences when checking expiry.
@@ -416,7 +465,10 @@ func parseIDToken(idToken string, checks idTokenChecks) (*OIDCResult, error) {
 
 // validateClaims enforces the registered-claim checks in idTokenChecks.
 func validateClaims(c idTokenClaims, checks idTokenChecks) error {
-	if checks.issuer != "" && c.Iss != checks.issuer {
+	if checks.issuer != "" && !tokenIssuerMatches(c, checks.issuer) {
+		if strings.Contains(checks.issuer, "{") {
+			return fmt.Errorf("issuer mismatch: token %q with tid %q, expected %q", c.Iss, c.Tid, checks.issuer)
+		}
 		return fmt.Errorf("issuer mismatch: token %q, expected %q", c.Iss, checks.issuer)
 	}
 	if checks.clientID != "" && !audienceContains(c.Aud, checks.clientID) {

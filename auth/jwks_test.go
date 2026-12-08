@@ -285,14 +285,17 @@ func TestDiscover_IssuerMismatch(t *testing.T) {
 	assert.Error(t, err, "a discovery issuer that doesn't match the requested issuer is rejected")
 }
 
-func TestDiscover_TemplatedIssuerTolerated(t *testing.T) {
-	// A multi-tenant templated issuer (Microsoft /common style) is accepted.
+// A templated issuer is accepted only as the template of the issuer
+// requested: TestAuthenticate_TemplatedIssuer drives that case end to end.
+// One that templates another host's issuer is a substituted document, and any
+// issuer containing "{" used to pass (#1809).
+func TestDiscover_TemplatedIssuerOfAnotherIssuer(t *testing.T) {
 	uri := discoveryServer(t, discoveryDoc{
 		Issuer:  "https://login.microsoftonline.com/{tenantid}/v2.0",
 		JwksURI: "https://login.microsoftonline.com/common/discovery/v2.0/keys",
 	})
 	_, err := discover(uri)
-	assert.NoError(t, err)
+	assert.Error(t, err)
 }
 
 func TestIssuerMatches(t *testing.T) {
