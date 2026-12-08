@@ -23,8 +23,8 @@ import (
 //
 // Content is loaded with LoadHTML, which shows it in a sandboxed frame with an
 // opaque origin (GHSA-qgm4-6p8q-hx7h), so Eval and the message round-trip go
-// over postMessage, for real. LoadHTML with a base URL is not sandboxed, and
-// exercises the same-origin paths.
+// over postMessage, for real. A base URL doesn't change that: it only moves
+// where relative references resolve.
 
 // newDOMView attaches a view over a stand-in canvas, since the backend
 // positions itself against the canvas bellui's driver would have created.
@@ -54,6 +54,12 @@ func newDOMView(t *testing.T, enableBridge bool) *WebView {
 // is also when the bridge shim is installed.
 func loadAndWait(t *testing.T, w *WebView, html string) {
 	t.Helper()
+	loadBaseAndWait(t, w, html, "")
+}
+
+// loadBaseAndWait is loadAndWait with a base URL.
+func loadBaseAndWait(t *testing.T, w *WebView, html, baseURL string) {
+	t.Helper()
 
 	loaded := make(chan struct{}, 1)
 	prev := w.OnLoadChanged
@@ -68,7 +74,7 @@ func loadAndWait(t *testing.T, w *WebView, html string) {
 			}
 		}
 	}
-	w.LoadHTML(html, "")
+	w.LoadHTML(html, baseURL)
 
 	select {
 	case <-loaded:
@@ -395,6 +401,38 @@ func TestWasm_LoadHTMLContentHasAnOpaqueOrigin(t *testing.T) {
 		var got string
 		require.NoError(t, m.Decode(&got))
 		assert.Equal(t, "blocked:SecurityError,no-storage", got, "the content can't reach the app's document or storage")
+		assert.Equal(t, OriginOpaque, m.Origin)
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for the page message")
+	}
+}
+
+// TestWasm_LoadHTMLWithTheAppsBaseURLIsStillSandboxed is the rest of
+// GHSA-qgm4-6p8q-hx7h. Passing your own site as the base URL, so the content's
+// relative images load, must not hand untrusted markup the app's origin: a
+// srcdoc frame would take it whatever the base says. The base URL still does
+// its one job, resolving relative references.
+func TestWasm_LoadHTMLWithTheAppsBaseURLIsStillSandboxed(t *testing.T) {
+	w := newDOMView(t, true)
+	msgs := make(chan Message, 1)
+	w.OnMessage = func(m Message) { msgs <- m }
+
+	base := appOrigin() + "/assets/"
+	loadBaseAndWait(t, w, `<html><body><script>
+		var r;
+		try { r = "reached:" + typeof parent.document.title; } catch (e) { r = "blocked:" + e.name; }
+		try { localStorage.getItem("x"); r += ",storage"; } catch (e) { r += ",no-storage"; }
+		r += "," + new URL("logo.png", document.baseURI).href;
+		window.bellui.post(r);
+	</script></body></html>`, base)
+
+	assert.Equal(t, sandboxFlags, w.frame.Call("getAttribute", "sandbox").String())
+	select {
+	case m := <-msgs:
+		var got string
+		require.NoError(t, m.Decode(&got))
+		assert.Equal(t, "blocked:SecurityError,no-storage,"+base+"logo.png", got,
+			"the content can't reach the app, and its relative references resolve against the base URL")
 		assert.Equal(t, OriginOpaque, m.Origin)
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for the page message")

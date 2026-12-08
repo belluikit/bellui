@@ -30,14 +30,15 @@ const Supported = true
 // What that costs, stated plainly rather than worked around:
 //
 //   - Eval, EvalResult, EvalFunc and Call reach same-origin content, and
-//     LoadHTML content with no base URL. Against a cross-origin page the
-//     browser refuses, and they report that error rather than hanging.
-//   - LoadHTML content with no base URL is shown in a frame sandboxed with
-//     allow-scripts and nothing else, so it has the opaque origin the
-//     LoadHTML doc promises: it can't reach the app's document, storage or
-//     cookies, and the bridge reports its origin as OriginOpaque. Without the
-//     sandbox a srcdoc frame takes on the app's own origin
-//     (GHSA-qgm4-6p8q-hx7h). Eval reaches it over postMessage instead, through
+//     LoadHTML content. Against a cross-origin page the browser refuses, and
+//     they report that error rather than hanging.
+//   - LoadHTML content is shown in a frame sandboxed with allow-scripts and
+//     nothing else, with or without a base URL, so its origin is always
+//     opaque: it can't reach the app's document, storage or cookies, and the
+//     bridge reports its origin as OriginOpaque. Without the sandbox a srcdoc
+//     frame takes on the app's own origin, whatever the base URL says
+//     (GHSA-qgm4-6p8q-hx7h). The base URL only sets where relative
+//     references resolve. Eval reaches it over postMessage instead, through
 //     a small receiver placed ahead of the content (see sandboxReceiver).
 //   - The bridge likewise needs same-origin content, since the page-side shim
 //     has to be injected into the frame. A cross-origin page never gets a
@@ -94,7 +95,7 @@ type webView struct {
 // its result posted back; this is what keeps every EvalResult answered
 // exactly once while documents come and go.
 type sandboxState struct {
-	on bool // the frame shows LoadHTML content in the sandbox
+	on bool // the frame shows LoadHTML content, which is always sandboxed
 
 	// token names the current sandboxed document. It is random, and only this
 	// view and that document know it. The receiver's ready and gone messages
@@ -424,16 +425,21 @@ func (w *WebView) loadHTMLRaw(html, baseURL string) {
 	// srcdoc is the only way to hand literal markup to a frame, and it carries
 	// the bridge in the document itself — so unlike a loaded URL the page really
 	// does get window.bellui before its own first line runs.
+	//
+	// The frame is always sandboxed, so the content gets an opaque origin. A
+	// srcdoc document would otherwise take the app's own origin whatever the
+	// base URL says: <base href> moves where relative references resolve, not
+	// the origin. Keeping the app's origin when the base URL names it was
+	// rejected, because passing your own site as the base so relative images
+	// load is the natural way to call this, and it would run untrusted markup
+	// as the app (GHSA-qgm4-6p8q-hx7h). Content that must run as the app is
+	// served and loaded with LoadURL.
 	var b strings.Builder
 	if baseURL != "" {
-		w.leaveSandbox()
 		b.WriteString(`<base href="` + escapeAttr(baseURL) + `">`)
-	} else {
-		// No base URL means no origin of its own: the frame is sandboxed so
-		// the content gets an opaque one, rather than the app's.
-		w.enterSandbox()
-		b.WriteString("<script>" + strings.Replace(sandboxReceiver, "/*TOKEN*/", w.sandbox.token, 1) + "</script>")
 	}
+	w.enterSandbox()
+	b.WriteString("<script>" + strings.Replace(sandboxReceiver, "/*TOKEN*/", w.sandbox.token, 1) + "</script>")
 	if w.shim != "" {
 		b.WriteString("<script>" + w.shim + "</script>")
 	}
