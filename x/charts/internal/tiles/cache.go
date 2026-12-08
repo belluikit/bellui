@@ -2,13 +2,18 @@
 package tiles
 
 import (
+	"bytes"
+	"container/list"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
+	"io"
 	"log"
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	// Register JPEG decoder for tile sources that serve JPEG
 	_ "image/jpeg"
@@ -19,15 +24,30 @@ import (
 // DefaultTileURL is the OpenStreetMap tile server URL template.
 const DefaultTileURL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 
-// Cache manages map tile downloading and in-memory caching.
+// The limits a downloaded tile is held to. A tile is 256 or 512 pixels
+// square; these leave room for larger ones while refusing a response that
+// would make the decoder allocate far more than a tile (#1824).
+const (
+	maxTileBytes  = 8 << 20     // the response body read at most
+	maxTilePixels = 2048 * 2048 // the image size decoded at most
+)
+
+// tileClient fetches tiles. Its timeout ends a hung request, which would
+// otherwise leave the tile marked in flight, never to be asked for again.
+var tileClient = &http.Client{Timeout: 30 * time.Second}
+
+// Cache manages map tile downloading and in-memory caching. It holds at most
+// maxTiles tiles, dropping the least recently used.
 type Cache struct {
-	baseURL   string
-	cache     sync.Map // coord.TileCoord → *image.NRGBA
-	inflight  sync.Map // coord.TileCoord → bool
-	onLoaded  func()   // callback when a tile finishes downloading
-	mu        sync.Mutex
-	maxTiles  int
-	tileCount int
+	baseURL  string
+	inflight sync.Map // coord.TileCoord → bool
+	onLoaded func()   // callback when a tile finishes downloading
+	client   *http.Client
+
+	mu       sync.Mutex
+	maxTiles int
+	tiles    map[coord.TileCoord]*list.Element // of *cachedTile, in lru
+	lru      list.List                         // most recently used first
 
 	// listeners are the per-consumer repaint callbacks. A cache is shared by
 	// URL across every map using that tile server, while the repaint seam is
@@ -44,8 +64,52 @@ func NewCache(baseURL string, onLoaded func()) *Cache {
 	return &Cache{
 		baseURL:  baseURL,
 		onLoaded: onLoaded,
+		client:   tileClient,
 		maxTiles: 256,
+		tiles:    map[coord.TileCoord]*list.Element{},
 	}
+}
+
+type cachedTile struct {
+	tc  coord.TileCoord
+	img *image.NRGBA
+}
+
+// lookup returns the cached tile tc, marking it the most recently used.
+func (c *Cache) lookup(tc coord.TileCoord) (*image.NRGBA, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.tiles[tc]
+	if !ok {
+		return nil, false
+	}
+	c.lru.MoveToFront(e)
+	return e.Value.(*cachedTile).img, true
+}
+
+// store caches img as tile tc, dropping the least recently used tiles beyond
+// maxTiles. A map drawing a tile it got from Get keeps it until it next asks.
+func (c *Cache) store(tc coord.TileCoord, img *image.NRGBA) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e, ok := c.tiles[tc]; ok {
+		e.Value.(*cachedTile).img = img
+		c.lru.MoveToFront(e)
+		return
+	}
+	c.tiles[tc] = c.lru.PushFront(&cachedTile{tc: tc, img: img})
+	for c.lru.Len() > c.maxTiles {
+		oldest := c.lru.Back()
+		delete(c.tiles, oldest.Value.(*cachedTile).tc)
+		c.lru.Remove(oldest)
+	}
+}
+
+// Len is the number of tiles cached.
+func (c *Cache) Len() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.lru.Len()
 }
 
 // SetListener registers fn to be called after each tile finishes downloading,
@@ -94,9 +158,8 @@ func (c *Cache) notifyLoaded() {
 // Get returns a cached tile image, or nil if not yet downloaded.
 // If the tile isn't cached, an async download is started.
 func (c *Cache) Get(tc coord.TileCoord) *image.NRGBA {
-	// Check cache
-	if img, ok := c.cache.Load(tc); ok {
-		return img.(*image.NRGBA)
+	if img, ok := c.lookup(tc); ok {
+		return img
 	}
 
 	// Check if already downloading
@@ -112,13 +175,13 @@ func (c *Cache) Get(tc coord.TileCoord) *image.NRGBA {
 // Seed inserts a tile directly, bypassing the network. Intended for tests and
 // benchmarks that need a populated cache.
 func (c *Cache) Seed(tc coord.TileCoord, img *image.NRGBA) {
-	c.cache.Store(tc, img)
+	c.store(tc, img)
 }
 
 // Prefetch starts downloading tiles that aren't cached yet.
 func (c *Cache) Prefetch(tiles []coord.TileCoord) {
 	for _, tc := range tiles {
-		if _, ok := c.cache.Load(tc); !ok {
+		if _, ok := c.lookup(tc); !ok {
 			if _, ok := c.inflight.LoadOrStore(tc, true); !ok {
 				go c.download(tc)
 			}
@@ -136,7 +199,7 @@ func (c *Cache) download(tc coord.TileCoord) {
 		return
 	}
 	req.Header.Set("User-Agent", "fycharts/1.0 (github.com/belluikit/bellui/x/charts)")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.client.Do(req)
 	if err != nil {
 		log.Printf("x/charts: tile download failed for %s: %v", url, err)
 		return
@@ -148,30 +211,41 @@ func (c *Cache) download(tc coord.TileCoord) {
 		return
 	}
 
-	img, _, err := image.Decode(resp.Body)
+	nrgba, err := decodeTile(resp.Body)
 	if err != nil {
 		log.Printf("x/charts: tile image decode failed for %s: %v", url, err)
 		return
 	}
 
-	// Convert to NRGBA
-	bounds := img.Bounds()
-	nrgba := image.NewNRGBA(bounds)
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			nrgba.Set(x, y, img.At(x, y))
-		}
-	}
-
-	c.cache.Store(tc, nrgba)
-
-	// Simple eviction: if too many tiles, don't add more (LRU would be better)
-	c.mu.Lock()
-	c.tileCount++
-	c.mu.Unlock()
-
-	// Notify that a tile loaded
+	c.store(tc, nrgba)
 	c.notifyLoaded()
+}
+
+// decodeTile decodes a tile image of at most maxTileBytes and maxTilePixels,
+// reading its size before decoding it, so a response declaring a huge image
+// is refused without allocating it.
+func decodeTile(r io.Reader) (*image.NRGBA, error) {
+	data, err := io.ReadAll(io.LimitReader(r, maxTileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxTileBytes {
+		return nil, fmt.Errorf("tile is over %d bytes", maxTileBytes)
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxTilePixels/cfg.Height {
+		return nil, fmt.Errorf("tile is %d×%d pixels, over %d", cfg.Width, cfg.Height, maxTilePixels)
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	nrgba := image.NewNRGBA(img.Bounds())
+	draw.Draw(nrgba, nrgba.Bounds(), img, img.Bounds().Min, draw.Src)
+	return nrgba, nil
 }
 
 func (c *Cache) tileURL(tc coord.TileCoord) string {
