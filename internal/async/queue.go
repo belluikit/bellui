@@ -6,9 +6,14 @@ import (
 	"github.com/belluikit/bellui/core"
 )
 
-// CanvasObjectQueue implements lock-free FIFO freelist based queue.
+// CanvasObjectQueue implements a lock-free FIFO queue.
 //
 // Reference: https://dl.acm.org/citation.cfm?doid=248052.248106
+//
+// The paper reuses nodes through a free list and guards them with counted
+// pointers. This queue has neither: each node is allocated fresh and left to
+// the garbage collector, which never frees one another goroutine still holds.
+// A shared pool of nodes broke the list under concurrent In calls (#1814).
 type CanvasObjectQueue struct {
 	head atomic.Pointer[itemCanvasObject]
 	tail atomic.Pointer[itemCanvasObject]
@@ -29,15 +34,13 @@ type itemCanvasObject struct {
 	v    core.CanvasObject
 }
 
-var itemCanvasObjectPool = Pool[*itemCanvasObject]{
-	New: func() *itemCanvasObject { return &itemCanvasObject{} },
-}
-
-// In puts the given value at the tail of the queue.
+// In puts the given value at the tail of the queue. It may be called from any
+// number of goroutines.
 func (q *CanvasObjectQueue) In(v core.CanvasObject) {
-	i := itemCanvasObjectPool.Get()
-	i.next.Store(nil)
-	i.v = v
+	i := &itemCanvasObject{v: v}
+	// Counted before it is linked, so Out, which can take it the moment it is
+	// linked, never counts it down first (#1814).
+	q.len.Add(1)
 
 	var last, lastnext *itemCanvasObject
 	for {
@@ -47,7 +50,6 @@ func (q *CanvasObjectQueue) In(v core.CanvasObject) {
 			if lastnext == nil {
 				if last.next.CompareAndSwap(lastnext, i) {
 					q.tail.CompareAndSwap(last, i)
-					q.len.Add(1)
 					return
 				}
 			} else {
@@ -82,7 +84,6 @@ func (q *CanvasObjectQueue) Out() core.CanvasObject {
 				if q.head.CompareAndSwap(first, firstnext) {
 					firstnext.v = nil // only Out reads it, and In wrote it before linking
 					q.len.Add(^uint64(0))
-					itemCanvasObjectPool.Put(first)
 					return v
 				}
 			}
@@ -90,7 +91,8 @@ func (q *CanvasObjectQueue) Out() core.CanvasObject {
 	}
 }
 
-// Len returns the length of the queue.
+// Len returns the length of the queue. While an In is under way it may count
+// a value Out cannot take yet.
 func (q *CanvasObjectQueue) Len() uint64 {
 	return q.len.Load()
 }
