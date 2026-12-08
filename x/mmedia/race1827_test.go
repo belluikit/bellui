@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
 )
 
 // SetLoop while the clip keeps ending: the end callback reads the loop flag
@@ -89,6 +90,7 @@ func TestSubtitlesKeepTheAppsTimeCallback(t *testing.T) {
 // The preview's size is measured where the label's text is set, on the main
 // goroutine. Measuring it from the decode goroutine raced setTime (#1827).
 func TestScrubPreviewMeasuresTheLabelOnMain(t *testing.T) {
+	codecset.NeedsMedia(t) // the fixture is a video
 	test.NewTempApp(t)
 	p := newScrubPreview(urlTestMedia)
 	defer p.close()
