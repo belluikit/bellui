@@ -48,6 +48,7 @@ func TestAttach_SessionAndBackgroundFlush(t *testing.T) {
 	// Background edge → session_end + immediate flush + ticker suspended.
 	tr.Track("mid", nil)
 	lc.exitedFg()
+	waitFlush(t, flushCh) // the worker sends it, not the hook (#1813)
 	events := sink.allEvents()
 	require.NotEmpty(t, events)
 	assert.Equal(t, "session_end", events[len(events)-1].Name, "background flush delivered session_end")
