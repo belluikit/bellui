@@ -273,3 +273,26 @@ func TestDrawString_RegisteredFallbackDrawsTheTextsWeight(t *testing.T) {
 	require.NotZero(t, regular, "the test font drew nothing")
 	assert.Greater(t, float64(bold), 1.25*float64(regular), "bold should draw clearly heavier")
 }
+
+// The store of weighted faces stays bounded however many weights are asked
+// for, as an animated weight asks for one a frame, and ClearFontCache empties
+// it (#1831).
+func TestWeighted_StoreIsBounded(t *testing.T) {
+	freshWeightedFaces(t)
+	vf := testDevanagariVFFace(t)
+	for i := 0; i < 4*maxWeightedFaces; i++ {
+		f := weighted(vf, font.Weight(100+float32(i)*800/(4*maxWeightedFaces)))
+		require.NotNil(t, f)
+	}
+	weightedMu.Lock()
+	n := len(weightedFaces)
+	weightedMu.Unlock()
+	assert.LessOrEqual(t, n, maxWeightedFaces, "the store holds %d faces", n)
+	assert.Positive(t, n)
+
+	ClearFontCache()
+	weightedMu.Lock()
+	n = len(weightedFaces)
+	weightedMu.Unlock()
+	assert.Zero(t, n, "ClearFontCache leaves %d weighted faces", n)
+}
