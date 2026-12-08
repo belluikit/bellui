@@ -8,7 +8,7 @@ require (
 	github.com/belluikit/gl-js v0.2.1
 	github.com/belluikit/glfw v1.13.0
 	github.com/belluikit/systray v1.12.2
-	github.com/belluikit/typesetting v0.3.8
+	github.com/belluikit/typesetting v0.3.9
 	// WebGPU rendering backend (#198), now the default painter: the impl in
 	// internal/painter/webgpu builds under `//go:build !gl`, so plain `go mod tidy`
 	// keeps it and GL is the opt-in fallback via `-tags gl`. belluikit/webgpu
