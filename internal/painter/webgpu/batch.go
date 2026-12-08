@@ -293,6 +293,14 @@ func (p *painter) layoutText(text *canvas.Text) *textLayout {
 	return l
 }
 
+// drawsWithoutExtents reports whether a glyph with empty extents still
+// draws: a COLR colour glyph, whose base glyph has no outline of its own in
+// COLRv1 fonts (Noto Color Emoji's), so no extents (#1803).
+func drawsWithoutExtents(face *font.Face, gid font.GID) bool {
+	_, colr := face.GlyphData(gid).(font.GlyphColor)
+	return colr
+}
+
 // glyphEntry returns the glyph's place in the atlas, rendering it there the
 // first time. It returns nil when the atlas is full.
 func (p *painter) glyphEntry(k atlasKey) *atlasEntry {
@@ -304,7 +312,8 @@ func (p *painter) glyphEntry(k atlasKey) *atlasEntry {
 	ps := p.pixScale
 	ext, ok := k.face.GlyphExtents(k.gid)
 	if !ok || ext.Width == 0 || ext.Height == 0 {
-		e := &atlasEntry{empty: true}
+		e := &atlasEntry{empty: !drawsWithoutExtents(k.face, k.gid)}
+		e.color = !e.empty
 		a.entries[k] = e
 		return e
 	}
