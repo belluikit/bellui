@@ -3,6 +3,7 @@ package editor
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/container"
@@ -160,38 +161,7 @@ func (f *findBar) updateMatches() {
 		return
 	}
 
-	text := f.getText()
-	caseSensitive := f.caseSwitch.On
-
-	var searchText, searchQuery string
-	if caseSensitive {
-		searchText = text
-		searchQuery = query
-	} else {
-		searchText = strings.ToLower(text)
-		searchQuery = strings.ToLower(query)
-	}
-
-	var matches []matchPos
-	lines := strings.Split(text, "\n")
-	searchLines := strings.Split(searchText, "\n")
-
-	for row, sline := range searchLines {
-		col := 0
-		for {
-			idx := strings.Index(sline[col:], searchQuery)
-			if idx < 0 {
-				break
-			}
-			runeCol := len([]rune(lines[row][:col+idx]))
-			matches = append(matches, matchPos{
-				row:    row,
-				col:    runeCol,
-				length: len([]rune(query)),
-			})
-			col += idx + len(searchQuery)
-		}
-	}
+	matches := findMatches(f.getText(), query, f.caseSwitch.On)
 
 	// Swap in the new set. The selection is keyed by matchPos value, so an
 	// active match that survives the re-search stays selected (and reports its
@@ -208,6 +178,39 @@ func (f *findBar) updateMatches() {
 		f.selection.SelectIndex(0)
 	}
 	f.selectCurrentMatch()
+}
+
+// findMatches returns every occurrence of query in text, line by line, with
+// columns and lengths in runes. Without caseSensitive both are lowered first.
+// strings.ToLower maps rune by rune, so a lowered line has the line's runes
+// in order but not at its byte offsets ('Ⱥ' grows from 2 bytes to 3, 'İ'
+// shrinks to 1): columns are counted in the lowered line's runes, never by
+// slicing the line with its offsets, which ran past the line's end or moved
+// the match (#1822). Each match counts on from the one before, so a line
+// with many matches is scanned once.
+func findMatches(text, query string, caseSensitive bool) []matchPos {
+	if !caseSensitive {
+		query = strings.ToLower(query)
+	}
+	length := utf8.RuneCountInString(query)
+	var matches []matchPos
+	for row, line := range strings.Split(text, "\n") {
+		if !caseSensitive {
+			line = strings.ToLower(line)
+		}
+		at, col := 0, 0 // byte offset in line, and the rune column it is at
+		for {
+			i := strings.Index(line[at:], query)
+			if i < 0 {
+				break
+			}
+			col += utf8.RuneCountInString(line[at : at+i])
+			matches = append(matches, matchPos{row: row, col: col, length: length})
+			at += i + len(query)
+			col += length
+		}
+	}
+	return matches
 }
 
 func (f *findBar) selectCurrentMatch() {
