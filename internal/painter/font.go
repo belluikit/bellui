@@ -2210,6 +2210,13 @@ type noopLogger struct{}
 func (n noopLogger) Printf(string, ...any) {}
 
 type dynamicFontMap struct {
+	// mu guards every field below that resolveFace changes: faces,
+	// systemStart, localePending and noColour. One map serves every caller
+	// measuring or drawing its style, and text may be measured off the main
+	// goroutine (canvas/text.go keeps MinSize safe to call concurrently), so
+	// resolution must not race (#1808).
+	mu sync.Mutex
+
 	faces       []*font.Face
 	family      string
 	systemStart int // index of the first host-system face in faces; 0 = none
@@ -2245,6 +2252,8 @@ var debugFontEscape = os.Getenv("BELLUI_DEBUG_FONTESCAPE") != ""
 // newer emoji) still draws in colour, rather than from a monochrome symbol
 // face that comes first in the chain (#1803). It also skips the host locale
 // face, which has no colour glyphs to give.
+//
+// d.mu must be held.
 func (d *dynamicFontMap) colourFace(r rune) *font.Face {
 	if d.noColour[r] {
 		return nil
@@ -2325,6 +2334,13 @@ func (d *dynamicFontMap) ResolveFace(r rune) *font.Face {
 // system comes before the monochrome faces of the chain (#1803): emoji then
 // look native to the platform, which the owner accepted.
 func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.resolveFaceLocked(r, asText)
+}
+
+// resolveFaceLocked is resolveFace with d.mu held.
+func (d *dynamicFontMap) resolveFaceLocked(r rune, asText bool) *font.Face {
 	if d.emoji != nil {
 		if asText {
 			for _, f := range d.faces[:d.compiled] {
@@ -2396,6 +2412,7 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 	return d.faces[0]
 }
 
+// addFace appends f to the chain. d.mu must be held.
 func (d *dynamicFontMap) addFace(f *font.Face) {
 	d.faces = append(d.faces, f)
 }
