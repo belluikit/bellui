@@ -94,6 +94,8 @@ Fonts used only by tests:
 | Font | Files | Copyright | License | License file |
 |---|---|---|---|---|
 | Noto Sans, Noto Mono, Noto Sans CJK, Noto Sans Devanagari | `internal/render/testdata/NotoSans-*.ttf`, `theme/testdata/NotoMono-Regular.ttf`, `internal/painter/testdata/NotoCJKtest.otf`, `internal/painter/testdata/NotoDevanagari*test.ttf`, `internal/painter/testdata/OtherDevanagariBoldtest.ttf` | Google / Adobe | SIL OFL 1.1 | `internal/render/testdata/OFL.txt` |
+| Noto Color Emoji, subsets of its COLRv1 and CBDT builds | `internal/render/testdata/NotoColorEmoji-*-subset.ttf`, `internal/painter/testdata/NotoColorEmoji-COLRv1-subset.ttf` | Copyright 2022 Google Inc. | SIL OFL 1.1 | `internal/render/testdata/OFL.txt` |
+| COLRv0 test font (a Noto Sans subset given COLR and CPAL tables) | `internal/render/testdata/COLRv0-test.ttf` | Copyright 2015-2021 Google LLC | SIL OFL 1.1 | `internal/render/testdata/OFL.txt` |
 | Greybeard (port of UW ttyp0) | `internal/render/testdata/Greybeard-22px.ttf` | Copyright (c) 2012-2015 Uwe Waldmann; modified work Copyright 2018 Andy Walker | MIT (ttyp0 variant) | `internal/render/testdata/LICENSE-Greybeard.txt` |
 
 ## Icons and images
