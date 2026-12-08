@@ -17,6 +17,11 @@ import "sync"
 //	firstName.Set("Jane")
 //	fmt.Println(fullName.Get()) // "Jane Doe"
 type Derived[T comparable] struct {
+	// computeMu runs one recompute at a time. compute ran outside any lock,
+	// so with two inputs set on two goroutines an older result could be
+	// stored after a newer one (#1829). The recompute that runs last started
+	// after every change that triggered one, so it reads them all.
+	computeMu sync.Mutex
 	mu        sync.RWMutex
 	value     T
 	compute   func() T
@@ -64,27 +69,38 @@ func (d *Derived[T]) OnChange(fn func()) func() {
 }
 
 func (d *Derived[T]) recompute() {
-	new := d.compute()
+	d.computeMu.Lock()
+	ls, old, new, changed := func() (ls []listener[T], old, new T, changed bool) {
+		defer d.computeMu.Unlock()
+		new = d.compute()
 
-	d.mu.Lock()
-	old := d.value
-	if old == new {
-		d.mu.Unlock()
-		return
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		old = d.value
+		if old == new {
+			return nil, old, new, false
+		}
+		d.value = new
+		ls = make([]listener[T], len(d.listeners))
+		copy(ls, d.listeners)
+		return ls, old, new, true
+	}()
+
+	if changed {
+		notify(ls, old, new)
 	}
-	d.value = new
-	ls := make([]listener[T], len(d.listeners))
-	copy(ls, d.listeners)
-	d.mu.Unlock()
-
-	notify(ls, old, new)
 }
 
 // Close unsubscribes from all source dependencies.
 // After Close, the derived value will no longer update.
+// Close may be called more than once, from any goroutine.
 func (d *Derived[T]) Close() {
-	for _, cancel := range d.cancels {
+	d.mu.Lock()
+	cancels := d.cancels
+	d.cancels = nil
+	d.mu.Unlock()
+
+	for _, cancel := range cancels {
 		cancel()
 	}
-	d.cancels = nil
 }
