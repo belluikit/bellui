@@ -2,6 +2,7 @@ package mmedia
 
 import (
 	"io"
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui/core"
@@ -26,7 +27,9 @@ type VideoPlayer struct {
 	surface *videoSurface
 	minSize geo.Size
 	opts    *options
-	loop    bool
+	// loop is read by the end-of-playback callback on the pipeline's display
+	// goroutine and set by SetLoop from any goroutine (#1827).
+	loop atomic.Bool
 
 	transport transport // orders Play/Pause/Stop/Close against a loop restart (#527)
 }
@@ -97,9 +100,9 @@ func newVideoPlayerFromPipeline(pipe *pipeline.Pipeline, o *options) (*VideoPlay
 	vp := &VideoPlayer{
 		pipe:    pipe,
 		opts:    o,
-		loop:    o.loop,
 		minSize: geo.NewSize(320, 240),
 	}
+	vp.loop.Store(o.loop)
 
 	// Set initial video size as min size.
 	if pipe.HasVideo() {
@@ -125,7 +128,7 @@ func newVideoPlayerFromPipeline(pipe *pipeline.Pipeline, o *options) (*VideoPlay
 	})
 
 	pipe.SetOnEnd(func() {
-		if vp.loop {
+		if vp.loop.Load() {
 			// Off the pipeline's goroutine, which Stop waits for (#502; see
 			// MediaPlayer).
 			go vp.transport.restart(vp.pipe)
@@ -226,7 +229,7 @@ func (vp *VideoPlayer) IsPlaying() bool {
 
 // SetLoop enables or disables looping.
 func (vp *VideoPlayer) SetLoop(loop bool) {
-	vp.loop = loop
+	vp.loop.Store(loop)
 }
 
 // Close releases all resources.

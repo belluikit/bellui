@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -28,7 +29,12 @@ type MediaPlayer struct {
 	aspect   *aspectLayout
 	controls *TransportControls
 	opts     *options
-	loop     bool
+	// loop is read by the end-of-playback callback on the pipeline's display
+	// goroutine and set by SetLoop from any goroutine (#1827).
+	loop atomic.Bool
+	// subtitles is the overlay MediaPlayerWithSubtitles attached, fed from
+	// the player's own time callback rather than a second one (#1827).
+	subtitles atomic.Pointer[SubtitleOverlay]
 
 	transport transport // orders Play/Pause/Stop/Close against a loop restart (#527)
 
@@ -41,7 +47,6 @@ type MediaPlayer struct {
 	capture *captureBinding
 
 	hasVideo bool
-	minSize  geo.Size
 }
 
 // NewMediaPlayer creates a new media player widget from an io.Reader.
@@ -131,18 +136,9 @@ func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL 
 	mp := &MediaPlayer{
 		pipe:     pipe,
 		opts:     o,
-		loop:     o.loop,
 		hasVideo: pipe.HasVideo(),
-		minSize:  geo.NewSize(400, 300),
 	}
-
-	if mp.hasVideo {
-		w, h := pipe.VideoSize()
-		if w > 0 && h > 0 {
-			// Add space for controls below video.
-			mp.minSize = geo.NewSize(float32(w), float32(h)+48)
-		}
-	}
+	mp.loop.Store(o.loop)
 
 	// Video renders through a streaming raster, which updates its GL texture
 	// in place rather than rebuilding it every frame.
@@ -159,7 +155,6 @@ func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL 
 	mp.surface.onResize = func(w, h int) {
 		bellui.Do(func() {
 			mp.aspect.width, mp.aspect.height = w, h
-			mp.minSize = geo.NewSize(float32(w), float32(h)+48)
 			mp.Refresh()
 		})
 	}
@@ -199,6 +194,9 @@ func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL 
 	pipe.SetOnTime(func(current, total time.Duration) {
 		bellui.Do(func() {
 			mp.controls.SetTime(current, total)
+			if so := mp.subtitles.Load(); so != nil {
+				so.SetPosition(current)
+			}
 		})
 		if o.onTime != nil {
 			o.onTime(current, total)
@@ -209,7 +207,7 @@ func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL 
 		bellui.Do(func() {
 			mp.controls.SetPlaying(false)
 		})
-		if mp.loop {
+		if mp.loop.Load() {
 			// Not on this goroutine: OnEnd runs on the pipeline's display
 			// goroutine, and Stop waits for it to finish (#502).
 			go func() {
@@ -336,7 +334,7 @@ func (mp *MediaPlayer) IsPlaying() bool {
 
 // SetLoop enables or disables looping.
 func (mp *MediaPlayer) SetLoop(loop bool) {
-	mp.loop = loop
+	mp.loop.Store(loop)
 }
 
 // ErrNoScrubPreviewSource reports WithScrubPreview asked of a player whose media
@@ -468,7 +466,6 @@ func (mp *MediaPlayer) applyVideoGeometry() {
 	if w <= 0 || h <= 0 {
 		return
 	}
-	mp.minSize = geo.NewSize(float32(w), float32(h)+48)
 	mp.surface.resize(w, h)
 
 	bellui.Do(func() {
