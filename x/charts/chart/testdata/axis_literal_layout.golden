@@ -100,7 +100,7 @@ line {344 100.75} {348 100.75} ffffffffffffffff 1
 text "2.50" {350 95.25} {50 15} ffffffffffffffff 11 0
 line {344 55} {348 55} ffffffffffffffff 1
 text "3" {350 49.5} {50 15} ffffffffffffffff 11 0
-text "Share" {344 0} {33 15} ffffffffffffffff 11 0
+text "Share" {344 0} {28.05 15} ffffffffffffffff 11 0
 line {344 55} {344 238} ffffffffffffffff 1
 line {344 238} {348 238} ffffffffffffffff 1
 text "0" {350 232.5} {50 15} ffffffffffffffff 11 0
@@ -150,7 +150,7 @@ text "2" {350 95.17} {50 15} ffffffffffffffff 11 0
 line {60 19} {344 19} 909090909090ffff 0.5
 line {344 19} {348 19} ffffffffffffffff 1
 text "3" {350 13.5} {50 15} ffffffffffffffff 11 0
-text "Units" {344 0} {33 15} ffffffffffffffff 11 0
+text "Units" {344 0} {25.16 15} ffffffffffffffff 11 0
 rect {268.27 19} {56.8 245} ffffc0c08080ffff nil 0
 rect {173.6 182.33} {56.8 81.67} ffffc0c08080ffff nil 0
 rect {78.93 100.67} {56.8 163.33} ffffc0c08080ffff nil 0
