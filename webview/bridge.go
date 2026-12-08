@@ -403,8 +403,8 @@ func (w *WebView) bridgeScript(post string) string {
 // bridgeShim is the page-side half of the bridge, shared by every backend so
 // that window.bellui means the same thing everywhere. /*POST*/ is replaced
 // with the platform's own way of handing a string to the host — the only part
-// that differs between WKScriptMessageHandler, @JavascriptInterface,
-// postMessage and WebMessageReceived.
+// that differs between WKScriptMessageHandler, a WebView message channel
+// (Android), postMessage and WebMessageReceived.
 //
 // It is injected at document start on every navigation, so the page can use
 // window.bellui from its first line, and re-establishes itself after a

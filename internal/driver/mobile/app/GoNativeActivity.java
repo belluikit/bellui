@@ -4096,8 +4096,8 @@ public class GoNativeActivity extends NativeActivity {
     // android.webkit.WebView hosted over the GL surface for
     // widget.NativeViewHost. The Java half necessarily lives here, in the dex
     // every app ships, because a WebView needs real Java subclasses
-    // (WebViewClient, WebChromeClient) and a @JavascriptInterface-annotated
-    // object — none of which can be created from JNI. The Go half stays an
+    // (WebViewClient, WebChromeClient, a message-channel callback) — none of
+    // which can be created from JNI. The Go half stays an
     // optional import, so an app that embeds no web content links no Go code
     // for it; these methods simply go unused, and the native up-calls they
     // would make are never bound.
@@ -4327,6 +4327,12 @@ public class GoNativeActivity extends NativeActivity {
         // Keeps the user's input from the page (webviewSetInput). UI thread.
         boolean inputOff;
 
+        // This side of the bridge's message channel for the page now shown,
+        // an android.webkit.WebMessagePort. Typed Object so the class still
+        // loads below API 23, where there is no channel (see
+        // BelluiWebViewChannel). UI thread.
+        Object port;
+
         BelluiWebViewHost(long token) {
             this.token = token;
         }
@@ -4379,12 +4385,18 @@ public class GoNativeActivity extends NativeActivity {
         web.getSettings().setDomStorageEnabled(true);
 
         // The bridge is installed here or not at all: with no script the page
-        // has neither window.bellui nor an object to post to, which is the
-        // guarantee behind webview.WebView.EnableBridge being opt-in.
+        // has neither window.bellui nor a channel to post to, which is the
+        // guarantee behind webview.WebView.EnableBridge being opt-in. The Go
+        // side sends no script when webviewChannelBridge says the device has
+        // no message channels.
+        //
+        // There is deliberately no addJavascriptInterface: an object added
+        // that way is reachable from every frame of every page, and it can't
+        // tell who called it, so a page or any iframe in it could claim any
+        // origin (GHSA-gc7q-cwxp-c96h). The page instead gets one end of a
+        // message channel after each load (BelluiWebViewChannel), and what
+        // arrives on it is attributed to the page it was handed to.
         final String shim = bridgeScript;
-        if (shim != null && shim.length() > 0) {
-            web.addJavascriptInterface(new BelluiWebViewBridge(token), "belluiHost");
-        }
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -4408,9 +4420,18 @@ public class GoNativeActivity extends NativeActivity {
             }
 
             @Override
-            public void onPageFinished(WebView view, String url) {
+            public void onPageFinished(final WebView view, final String url) {
                 if (shim != null && shim.length() > 0) {
-                    view.evaluateJavascript(shim, null); // idempotent; covers a missed start
+                    // Idempotent; covers a missed start. The port is handed
+                    // over once the script has run, so the page's listener for
+                    // it is in place: a message posted before that is dropped.
+                    webviewTrace("pageFinished " + url + " getUrl=" + view.getUrl());
+                    view.evaluateJavascript(shim, new android.webkit.ValueCallback<String>() {
+                        @Override
+                        public void onReceiveValue(String ignored) {
+                            BelluiWebViewChannel.handOver(host, view, url);
+                        }
+                    });
                 }
                 BelluiWebViewHost h = webviewHost(mWebViewIdOf(token));
                 if (h != null) {
@@ -4662,20 +4683,96 @@ public class GoNativeActivity extends NativeActivity {
         return 0;
     }
 
-    // BelluiWebViewBridge is the page-side transport of the JS bridge. The shim
-    // calls belluiHost.post(s); the origin is taken from the WebView's own
-    // current URL rather than from anything the message claims, so the Go
-    // side's OriginPolicy is deciding about the page that actually sent it.
-    private static final class BelluiWebViewBridge {
-        private final long token;
+    // webviewChannelBridge reports whether the bridge can run here: it needs
+    // WebView message channels, which arrived in API 23. The Go side asks
+    // before it hands over a bridge script, and an embedded dex that predates
+    // this method answers nothing, which Go reads as no. Either way the view
+    // gets no bridge rather than an unsafe one.
+    static boolean webviewChannelBridge() {
+        return Build.VERSION.SDK_INT >= 23;
+    }
 
-        BelluiWebViewBridge(long token) {
-            this.token = token;
+    // BelluiWebViewChannel is the transport of the JS bridge. After each page
+    // load the page's main frame is handed one end of a fresh message channel,
+    // targeted at the origin of the page that loaded, so the browser delivers
+    // it only to that page and never to an iframe in it. Everything that
+    // arrives on the other end is reported with that page's URL, from which the
+    // Go side takes the origin. Nothing the page says can change it.
+    //
+    // A page whose URL has no origin to target (data:, about:blank, LoadHTML
+    // with no base URL) is handed the port with "*", and only if the view is
+    // still on that URL. Such a page reports as OriginOpaque.
+    //
+    // A class of its own because the channel classes arrived in API 23: only
+    // webviewChannelBridge's yes leads here.
+    @android.annotation.TargetApi(23)
+    private static final class BelluiWebViewChannel {
+        static void handOver(BelluiWebViewHost host, WebView view, final String url) {
+            if (host.web != view || url == null) {
+                webviewTrace("bridge port: not handed, view gone or no url");
+                return; // destroyed meanwhile
+            }
+            android.net.Uri target = targetOrigin(url);
+            // An http or https target is enforced by the engine: the port is
+            // delivered only if the main frame still has that origin. "*" is
+            // not, so the view must still be on the page that finished. (Not
+            // checked for the others: after loadDataWithBaseURL, getUrl()
+            // says about:blank while the page has the base URL's origin.)
+            if (target.toString().equals("*")) {
+                String now = view.getUrl();
+                if (now == null || !now.equals(url)) {
+                    webviewTrace("bridge port: not handed, finished " + url + " but now at " + now);
+                    return; // it has moved on; the next page gets its own
+                }
+            }
+            close(host);
+
+            android.webkit.WebMessagePort[] ports = view.createWebMessageChannel();
+            final long token = host.token;
+            ports[0].setWebMessageCallback(new android.webkit.WebMessagePort.WebMessageCallback() {
+                @Override
+                public void onMessage(android.webkit.WebMessagePort port,
+                        android.webkit.WebMessage message) {
+                    String body = message.getData();
+                    if (body != null) {
+                        webviewMessage(token, url, body);
+                    }
+                }
+            });
+            host.port = ports[0];
+            webviewTrace("bridge port -> " + target + " for " + url);
+            view.postWebMessage(
+                    new android.webkit.WebMessage("bellui-port",
+                            new android.webkit.WebMessagePort[] {ports[1]}),
+                    target);
         }
 
-        @android.webkit.JavascriptInterface
-        public void post(String body, String origin) {
-            webviewMessage(token, origin == null ? "null" : origin, body);
+        static void close(BelluiWebViewHost host) {
+            if (host.port != null) {
+                ((android.webkit.WebMessagePort) host.port).close();
+                host.port = null;
+            }
+        }
+
+        // targetOrigin is the origin postWebMessage may deliver to: the page's
+        // own for http and https, and "*" otherwise, since an opaque origin
+        // can't be named.
+        static android.net.Uri targetOrigin(String url) {
+            android.net.Uri u = android.net.Uri.parse(url);
+            String scheme = u.getScheme();
+            String host = u.getHost();
+            if (scheme == null || host == null || host.length() == 0) {
+                return android.net.Uri.parse("*");
+            }
+            scheme = scheme.toLowerCase(java.util.Locale.ROOT);
+            if (!scheme.equals("http") && !scheme.equals("https")) {
+                return android.net.Uri.parse("*");
+            }
+            String origin = scheme + "://" + host;
+            if (u.getPort() != -1) {
+                origin += ":" + u.getPort();
+            }
+            return android.net.Uri.parse(origin);
         }
     }
 
@@ -4693,6 +4790,9 @@ public class GoNativeActivity extends NativeActivity {
                 }
                 if (host == null) {
                     return; // already destroyed
+                }
+                if (host.port != null) {
+                    BelluiWebViewChannel.close(host);
                 }
                 if (host.web != null) {
                     // Stop the engine and clear its clients before tearing the
