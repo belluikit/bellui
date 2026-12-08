@@ -183,6 +183,11 @@ func (w *WebView) Handle(name string, fn Handler) {
 // It is the counterpart of [WebView.OnMessage]. Use [WebView.Call] when an
 // answer is wanted.
 //
+// The payload goes to whatever page the view shows when it arrives. The
+// [OriginPolicy] gates what the page sends, not what it receives, so a view
+// that [WebView.OnNavigate] lets reach another site gives that site the
+// payload too (#1830).
+//
 // Since: 1.0
 func (w *WebView) Post(payload any) {
 	if !w.bridge.enabled || !w.attached() {
@@ -210,6 +215,9 @@ func (w *WebView) Post(payload any) {
 // A page handler that never settles its promise leaves the callback pending
 // until the view is destroyed, which fails it — the correlation is honoured,
 // but the page's own liveness is the page's responsibility.
+//
+// Like [WebView.Post], it reaches whatever page the view shows, which the
+// [OriginPolicy] does not check.
 //
 // Since: 1.0
 func (w *WebView) Call(name string, arg any, onResult func(json.RawMessage, error)) {
