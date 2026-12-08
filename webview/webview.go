@@ -96,6 +96,11 @@
 //     NavigateToString takes no base, and CEF has no literal-content API at
 //     all so the content travels as a data: URL — so the content's relative
 //     references do not resolve and its origin is always [OriginOpaque].
+//   - On the web [WebView.LoadHTML] content's origin is always [OriginOpaque]
+//     too, even with a baseURL, which still resolves its relative references.
+//     The content runs in a sandboxed frame, because an unsandboxed one would
+//     take the app's own origin. Load content that must run as the app with
+//     [WebView.LoadURL].
 //   - On Windows a navigation the user started is reported as
 //     [NavigationLinkClicked] whatever they did to start it, including
 //     submitting a form: WebView2 reports that the user initiated it, not how.
