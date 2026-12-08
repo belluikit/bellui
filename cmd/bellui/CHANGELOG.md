@@ -17,6 +17,54 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.14.0 — 2026-12-08
+
+Cut with toolkit v1.14.0. Android apps get the message-channel JS bridge
+that the toolkit's web view now requires, so rebuild apps that embed a web
+view with this command. Android apps can also sign in with Apple and return
+from sign-in to an https URL, and a link back into a running app no longer
+re-creates it.
+
+### Security
+
+* **Android apps get a web-view JS bridge that can't be reached under another
+  origin** ([GHSA-gc7q-cwxp-c96h](https://github.com/belluikit/bellui/security/advisories/GHSA-gc7q-cwxp-c96h)). The Java support
+  embedded in every Android app no longer adds a JavaScript interface, which
+  every frame could call claiming any origin; the bridge runs over a WebView
+  message channel instead. The toolkit's web view refuses to start a bridge in
+  an app packaged by an older `bellui` command, so rebuild apps that embed
+  a web view with this one.
+
+### Added
+
+* **Android apps can sign in with an https redirect**
+  ([#1792](https://github.com/belluikit/bellui/issues/1792)). The embedded
+  Android support opens Chrome's Auth Tab for an `auth.Authenticate` whose
+  `RedirectURI` is https. The generated manifest gains a `<queries>` block,
+  so the app can find the default browser and check that it has an Auth Tab.
+
+### Changed
+
+* **Android apps built with this release can sign in with Apple**
+  ([#1776](https://github.com/belluikit/bellui/issues/1776)). The embedded
+  Android support (`GoNativeActivity`) opens Apple's sign-in page in a Custom
+  Tab for `auth.Authenticate` and takes the answer when the return page sends
+  it back to the app. An app built with an older `bellui` reports that it must
+  be rebuilt.
+
+### Fixed
+
+* **A link back into a running Android app no longer re-creates it**
+  ([#1786](https://github.com/belluikit/bellui/issues/1786)). Chrome hands a
+  link from a Custom Tab back to the app with `FLAG_ACTIVITY_CLEAR_TOP`. The
+  generated manifest gave `GoNativeActivity` the default launch mode, so
+  Android destroyed the running activity and created a new one: the window and
+  its surfaces were rebuilt, and `OnStarted` fired again. The manifest now
+  declares `android:launchMode="singleTop"`, so the running activity gets the
+  link through `onNewIntent`. The embedded Android support also stops
+  handing a re-created activity's last link, or notification action, to the
+  app a second time. Rebuild the app with this release's `bellui` command.
+
 ## v1.13.0 — 2026-12-06
 
 Cut with toolkit v1.13.0. Two Windows fixes: apps built with llvm-mingw
