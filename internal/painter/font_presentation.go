@@ -25,7 +25,7 @@ const (
 // cannot place gets its default presentation.
 func withPresentation(faces shaping.Fontmap, text []rune) shaping.Fontmap {
 	d, ok := faces.(*dynamicFontMap)
-	if !ok || d.emoji == nil || !hasPresentationSelector(text) {
+	if !ok || !hasPresentationSelector(text) {
 		return faces
 	}
 	return &presentationFontMap{faces: d, text: text}
