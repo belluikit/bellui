@@ -122,7 +122,7 @@ func sanitizeTempName(s string) string {
 }
 
 func watchTheme(s *settings) {
-	go internalapp.WatchTheme(func() {
+	s.stopTheme = internalapp.WatchTheme(func() {
 		bellui.Do(s.setupTheme)
 	})
 }

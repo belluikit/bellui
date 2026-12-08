@@ -88,3 +88,10 @@ func TestSanitizeFileName(t *testing.T) {
 	assert.Equal(t, "My-App", sanitizeFileName(`My\App`))
 	assert.Equal(t, "a-b-c", sanitizeFileName("a/b:c"))
 }
+
+// The COM server path is quoted, so a path with a space is not split at it
+// (#1820).
+func TestLocalServerCommand(t *testing.T) {
+	assert.Equal(t, `"C:\Program Files\My App\app.exe"`, localServerCommand(`C:\Program Files\My App\app.exe`))
+	assert.Equal(t, `"C:\app.exe"`, localServerCommand(`"C:\app.exe"`), "already quoted")
+}
