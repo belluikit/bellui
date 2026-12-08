@@ -53,6 +53,9 @@ type atlasEntry struct {
 	x, y, w, h   int
 	left, top    int
 	empty, color bool // nothing to draw; not an outline (falls back)
+	// tooBig: wider or taller than the whole atlas, so it can never be
+	// placed; it falls back like a colour glyph (#1831).
+	tooBig bool
 }
 
 // glyphAtlas packs glyph bitmaps into one texture in shelves.
@@ -62,7 +65,14 @@ type glyphAtlas struct {
 	shelfX, shelfY int
 	shelfH         int
 	full           bool
+	// scratch is the bitmap buffer glyphs are rendered into, reused so a
+	// new glyph does not allocate two (#1831).
+	scratch []byte
 }
+
+// maxKeptScratch is the largest scratch buffer the atlas keeps between
+// glyphs; a larger one, for a rare huge glyph, is allocated for that glyph.
+const maxKeptScratch = 256 << 10
 
 // placedGlyph is one glyph of a laid-out text, relative to the text's origin.
 type placedGlyph struct {
@@ -226,7 +236,7 @@ func (p *painter) batchText(text *canvas.Text, pos geo.Position, frame geo.Size)
 		k := g.key
 		k.sub = sub
 		e := p.glyphEntry(k)
-		if e == nil || e.color {
+		if e == nil || e.color || e.tooBig {
 			return false
 		}
 		entries = append(entries, e)
@@ -334,6 +344,13 @@ func (p *painter) glyphEntry(k atlasKey) *atlasEntry {
 		a.entries[k] = e
 		return e
 	}
+	if w > atlasSize || h > atlasSize {
+		// It would never fit. Setting full for it wiped the atlas at every
+		// frame, and a wide one was written past the texture's edge.
+		e := &atlasEntry{tooBig: true}
+		a.entries[k] = e
+		return e
+	}
 	if a.shelfX+w > atlasSize {
 		a.shelfX, a.shelfY, a.shelfH = 0, a.shelfY+a.shelfH, 0
 	}
@@ -341,21 +358,35 @@ func (p *painter) glyphEntry(k atlasKey) *atlasEntry {
 		a.full = true
 		return nil
 	}
-	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	pix := a.scratchFor(w * h * 4)
+	img := &image.NRGBA{Pix: pix, Stride: w * 4, Rect: image.Rect(0, 0, w, h)}
 	r := render.Renderer{FontSize: k.size / ps, PixScale: ps, Color: color.White}
 	g := shaping.Glyph{GlyphID: k.gid, XOffset: floatToFixed(sub / ps)}
 	r.DrawShapedRunAt(shaping.Output{Face: k.face, Glyphs: []shaping.Glyph{g}}, img, -left, -top)
-	pix := make([]byte, w*h*4)
-	for i := 0; i < w*h; i++ {
-		a := img.Pix[i*4+3]
-		pix[i*4], pix[i*4+1], pix[i*4+2], pix[i*4+3] = a, a, a, a
-	}
+	// Uploaded as rendered: the glyph shader reads only alpha, the coverage
+	// (shaders/quad.wgsl), so the colour channels are not filled in.
+	// WriteTexture copies the data before it returns, so the buffer can be
+	// reused for the next glyph.
 	p.dev.WriteTextureRegion(a.tex, a.shelfX, a.shelfY, w, h, pix)
 	e := &atlasEntry{x: a.shelfX, y: a.shelfY, w: w, h: h, left: left, top: top}
 	a.shelfX += w + 1
 	a.shelfH = max(a.shelfH, h+1)
 	a.entries[k] = e
 	return e
+}
+
+// scratchFor returns a zeroed buffer of n bytes, reusing the atlas's own
+// unless n is over maxKeptScratch.
+func (a *glyphAtlas) scratchFor(n int) []byte {
+	if n > maxKeptScratch {
+		return make([]byte, n)
+	}
+	if cap(a.scratch) < n {
+		a.scratch = make([]byte, n, min(max(n, 2*cap(a.scratch)), maxKeptScratch))
+	}
+	b := a.scratch[:n]
+	clear(b)
+	return b
 }
 
 // resetFullAtlas starts the atlas over at a frame's start once it has filled:
