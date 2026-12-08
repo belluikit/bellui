@@ -174,11 +174,11 @@ func (o *semanticOverlay) setTokens(tokens []SemanticToken) {
 // into newText, so the overlay follows the text between analyze passes (#179).
 // Returns whether anything changed. It reuses the same splice recovery as the
 // fold/protected/redaction anchor tracking (see anchor.go).
-func (o *semanticOverlay) shift(oldText, newText string) bool {
+func (o *semanticOverlay) shift(oldIdx, newIdx *lineIndex, sp splice) bool {
 	if len(o.tokens) == 0 {
 		return false
 	}
-	shifted, dirty := shiftSemanticTokens(o.tokens, oldText, newText)
+	shifted, dirty := shiftTokens(o.tokens, oldIdx, newIdx, sp)
 	if dirty {
 		o.setTokens(shifted)
 	}
@@ -191,10 +191,17 @@ func (o *semanticOverlay) shift(oldText, newText string) bool {
 // splits across a row boundary is dropped (it re-appears on the next analyze
 // publish). dirty reports whether anything differs from the input.
 func shiftSemanticTokens(tokens []SemanticToken, oldText, newText string) ([]SemanticToken, bool) {
-	es, eeOld, eeNew, changed := spliceBounds([]rune(oldText), []rune(newText))
+	sp, changed := spliceOf(oldText, newText)
 	if !changed {
 		return tokens, false
 	}
+	return shiftTokens(tokens, newLineIndex(oldText), newLineIndex(newText), sp)
+}
+
+// shiftTokens is shiftSemanticTokens for the splice sp, with oldIdx and newIdx
+// indexing the texts before and after it.
+func shiftTokens(tokens []SemanticToken, oldIdx, newIdx *lineIndex, sp splice) ([]SemanticToken, bool) {
+	es, eeOld, eeNew := sp.start, sp.oldEnd, sp.newEnd
 	out := make([]SemanticToken, 0, len(tokens))
 	dirty := false
 	for _, t := range tokens {
@@ -202,7 +209,7 @@ func shiftSemanticTokens(tokens []SemanticToken, oldText, newText string) ([]Sem
 			out = append(out, t) // invalid token: left as published
 			continue
 		}
-		s := rowColToOffset(oldText, t.Row, t.Col)
+		s := oldIdx.rowColToOffset(t.Row, t.Col)
 		ns, ne, keep := shiftSpan(s, s+t.Length, es, eeOld, eeNew)
 		if !keep || ne <= ns {
 			// The deletion swallowed the token, or resized it to nothing (an edit
@@ -210,8 +217,8 @@ func shiftSemanticTokens(tokens []SemanticToken, oldText, newText string) ([]Sem
 			dirty = true
 			continue
 		}
-		nr, nc := offsetToRowCol(newText, ns)
-		if er, _ := offsetToRowCol(newText, ne); er != nr {
+		nr, nc := newIdx.rowCol(ns)
+		if er, _ := newIdx.rowCol(ne); er != nr {
 			dirty = true // an edit split the token across a row boundary
 			continue
 		}

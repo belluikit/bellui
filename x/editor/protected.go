@@ -1,8 +1,6 @@
 package editor
 
 import (
-	"strings"
-
 	"github.com/belluikit/bellui/widget"
 )
 
@@ -80,9 +78,9 @@ func (c *protectedController) allow(sel widget.TextRange) bool {
 	}
 	// Synchronise deferred edits (pre-rebrand tracker #129): sel indexes the live pre-edit content,
 	// so the ranges must be flattened against that same text.
-	text := c.e.docText()
+	idx := c.e.lineIndexFor(c.e.docText())
 	for _, r := range c.ranges {
-		ps, pe := rangeToOffsets(text, r)
+		ps, pe := idx.rangeOffsets(r)
 		if editTouchesRange(sel.Start, sel.End, ps, pe) {
 			if c.onAttempt != nil {
 				c.onAttempt(r)
@@ -91,40 +89,6 @@ func (c *protectedController) allow(sel widget.TextRange) bool {
 		}
 	}
 	return true
-}
-
-// rangeToOffsets flattens a (row, col) TextRange into the half-open rune offsets
-// [start, end) into text that the fork's edit gate operates on. It mirrors the
-// fork's unexported textPosFromRowCol (rowBoundary(row).begin + col): a row's
-// begin is the running sum of preceding lines' rune lengths plus one rune per
-// newline. Out-of-range rows and columns are clamped to the text.
-func rangeToOffsets(text string, r TextRange) (start, end int) {
-	lines := strings.Split(text, "\n")
-	return offsetAt(lines, r.StartRow, r.StartCol), offsetAt(lines, r.EndRow, r.EndCol)
-}
-
-// offsetAt returns the flat rune offset of (row, col) within lines (the text
-// split on "\n"). lines always has at least one element.
-func offsetAt(lines []string, row, col int) int {
-	if row < 0 {
-		row, col = 0, 0
-	}
-	if row >= len(lines) {
-		row = len(lines) - 1
-		col = len([]rune(lines[row]))
-	}
-	off := 0
-	for i := 0; i < row; i++ {
-		off += len([]rune(lines[i])) + 1 // +1 for the newline joining the rows
-	}
-	n := len([]rune(lines[row]))
-	if col < 0 {
-		col = 0
-	}
-	if col > n {
-		col = n
-	}
-	return off + col
 }
 
 // editTouchesRange mirrors the fork's unexported overlap test so fycoder's

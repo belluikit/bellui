@@ -580,11 +580,11 @@ func isIdentRune(r rune) bool {
 // the character before the cursor is not an identifier character.
 func (e *Editor) wordBeforeCursor() (prefix string, startRow, startCol, endRow, endCol int) {
 	row, col := e.entry.CursorRow, e.entry.CursorColumn
-	lines := strings.Split(e.docText(), "\n")
-	if row < 0 || row >= len(lines) {
+	line, ok := lineOf(e.docText(), row)
+	if !ok {
 		return "", row, col, row, col
 	}
-	runes := []rune(lines[row])
+	runes := []rune(line)
 	if col > len(runes) {
 		col = len(runes)
 	}
@@ -600,11 +600,11 @@ func (e *Editor) wordBeforeCursor() (prefix string, startRow, startCol, endRow, 
 // trigger characters like "(" and ",".
 func (e *Editor) charBeforeCursor() rune {
 	row, col := e.entry.CursorRow, e.entry.CursorColumn
-	lines := strings.Split(e.docText(), "\n")
-	if row < 0 || row >= len(lines) {
+	line, ok := lineOf(e.docText(), row)
+	if !ok {
 		return 0
 	}
-	runes := []rune(lines[row])
+	runes := []rune(line)
 	if col <= 0 || col > len(runes) {
 		return 0
 	}
@@ -616,33 +616,6 @@ func (e *Editor) charBeforeCursor() rune {
 // the caret left at the end of the inserted text.
 func (e *Editor) replaceRange(r TextRange, with string) {
 	e.ApplyEdit(r, with)
-}
-
-// rowColToOffset converts a 0-based (row, col) to a rune offset into text.
-func rowColToOffset(text string, row, col int) int {
-	lines := strings.Split(text, "\n")
-	off := 0
-	for i := 0; i < row && i < len(lines); i++ {
-		off += len([]rune(lines[i])) + 1 // +1 for the newline
-	}
-	return off + col
-}
-
-// offsetToRowCol converts a rune offset into text to a 0-based (row, col).
-func offsetToRowCol(text string, off int) (row, col int) {
-	runes := []rune(text)
-	if off > len(runes) {
-		off = len(runes)
-	}
-	for i := 0; i < off; i++ {
-		if runes[i] == '\n' {
-			row++
-			col = 0
-		} else {
-			col++
-		}
-	}
-	return row, col
 }
 
 // fuzzyMatch reports whether query is a (case-insensitive) subsequence of target

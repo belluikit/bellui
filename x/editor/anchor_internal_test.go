@@ -27,9 +27,14 @@ func TestSpliceBounds(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			s, oe, ne, ch := spliceBounds([]rune(tc.old), []rune(tc.new))
+			sp, ch := spliceOf(tc.old, tc.new)
+			if ch != tc.changed || (ch && (sp.start != tc.start || sp.oldEnd != tc.oldEnd || sp.newEnd != tc.newEnd)) {
+				t.Errorf("spliceOf(%q,%q) = (%d,%d,%d,%v), want (%d,%d,%d,%v)",
+					tc.old, tc.new, sp.start, sp.oldEnd, sp.newEnd, ch, tc.start, tc.oldEnd, tc.newEnd, tc.changed)
+			}
+			s, oe, ne, ch := refSpliceBounds([]rune(tc.old), []rune(tc.new))
 			if ch != tc.changed || (ch && (s != tc.start || oe != tc.oldEnd || ne != tc.newEnd)) {
-				t.Errorf("spliceBounds(%q,%q) = (%d,%d,%d,%v), want (%d,%d,%d,%v)",
+				t.Errorf("refSpliceBounds(%q,%q) = (%d,%d,%d,%v), want (%d,%d,%d,%v)",
 					tc.old, tc.new, s, oe, ne, ch, tc.start, tc.oldEnd, tc.newEnd, tc.changed)
 			}
 		})
