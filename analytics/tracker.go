@@ -1,9 +1,11 @@
 package analytics
 
 import (
+	"maps"
 	"math/rand/v2"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -16,7 +18,6 @@ const (
 	ctrlFlush   ctrl = iota // size-triggered flush request
 	ctrlSuspend             // suspend the interval ticker (backgrounded)
 	ctrlResume              // (re)start the interval ticker (foregrounded)
-	ctrlStop                // stop the worker
 )
 
 // tracker is the concrete [Tracker].
@@ -53,7 +54,16 @@ type tracker struct {
 	// file I/O, and Track must not wait for it (#681).
 	saveMu sync.Mutex
 
-	ctrlCh       chan ctrl
+	ctrlCh chan ctrl
+	// forceFlush makes the worker's next flush ignore the backoff window. It
+	// is a flag, not a command, so it holds even when the signal that asks
+	// for that flush finds ctrlCh full.
+	forceFlush atomic.Bool
+	// stop is closed by Close. A channel, not a command on ctrlCh: a full
+	// ctrlCh dropped the stop, and the worker outlived Close (#1813).
+	stop chan struct{}
+	// done is closed when the worker returns.
+	done         chan struct{}
 	closeOnce    sync.Once
 	persistErrer sync.Once // log a spool-persist failure at most once
 }
@@ -82,6 +92,8 @@ func New(sink Sink, opts ...Option) Tracker {
 		sink:   sink,
 		cfg:    cfg,
 		ctrlCh: make(chan ctrl, 8),
+		stop:   make(chan struct{}),
+		done:   make(chan struct{}),
 	}
 	t.sessionID = t.newSessionID()
 	go t.run()
@@ -104,12 +116,15 @@ func (t *tracker) newSessionID() string {
 	return strconv.FormatInt(t.cfg.clock.Now().UnixNano(), 36) + "-" + strconv.FormatUint(rand.Uint64(), 36)
 }
 
-// Track implements [Tracker]. It never performs network I/O.
+// Track implements [Tracker]. It never performs network I/O. It keeps a copy
+// of props: the caller's map was kept, so a write to it after Track raced the
+// worker encoding it, a fatal concurrent map access (#1813). The copy is
+// shallow; a map or slice inside props is still shared.
 func (t *tracker) Track(event string, props map[string]any) {
 	t.enqueue(Event{
 		Kind:      KindTrack,
 		Name:      event,
-		Props:     props,
+		Props:     maps.Clone(props),
 		Timestamp: t.cfg.clock.Now(),
 	})
 }
@@ -126,7 +141,7 @@ func (t *tracker) Identify(id string, traits map[string]any) {
 	t.enqueue(Event{
 		Kind:      KindIdentify,
 		UserID:    id,
-		Traits:    traits,
+		Traits:    maps.Clone(traits), // as Track's props
 		Timestamp: t.cfg.clock.Now(),
 	})
 }
@@ -428,13 +443,17 @@ func (t *tracker) run() {
 		}
 	}
 	defer stopTicker()
+	defer close(t.done)
 
 	for {
 		select {
+		case <-t.stop:
+			return
 		case c := <-t.ctrlCh:
-			switch c {
-			case ctrlStop:
+			if t.stopped() { // select picks at random among ready cases
 				return
+			}
+			switch c {
 			case ctrlSuspend:
 				stopTicker()
 			case ctrlResume:
@@ -443,11 +462,24 @@ func (t *tracker) run() {
 					tick = ticker.C()
 				}
 			case ctrlFlush:
-				t.notify(t.doFlush(false))
+				t.notify(t.doFlush(t.forceFlush.Swap(false)))
 			}
 		case <-tick:
-			t.notify(t.doFlush(false))
+			if t.stopped() {
+				return
+			}
+			t.notify(t.doFlush(t.forceFlush.Swap(false)))
 		}
+	}
+}
+
+// stopped reports whether Close has been called.
+func (t *tracker) stopped() bool {
+	select {
+	case <-t.stop:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -467,7 +499,7 @@ func (t *tracker) notify(err error) {
 func (t *tracker) Close() error {
 	defer t.saveNow()
 	t.closeOnce.Do(func() {
-		t.signal(ctrlStop)
+		close(t.stop)
 	})
 	return nil
 }
@@ -482,15 +514,25 @@ func (t *tracker) attach(lc bellui.Lifecycle) {
 		t.signal(ctrlResume)
 	})
 	lc.SetOnExitedForeground(func() {
-		// Background edge: track the session end, flush now (the workhorse),
-		// then suspend the interval timer — the process may be frozen next.
+		// Background edge: track the session end, put the queue on disk
+		// before the process may be frozen, have the worker send it now (the
+		// workhorse), then suspend the interval timer.
 		t.Track("session_end", nil)
-		_ = t.doFlush(true)
+		t.flushSoon()
 		t.signal(ctrlSuspend)
 	})
-	lc.SetOnStopped(func() {
-		_ = t.doFlush(true)
-	})
+	lc.SetOnStopped(t.flushSoon)
+}
+
+// flushSoon saves the spool, then has the worker send it, ignoring the backoff
+// window. The lifecycle hooks run on the main goroutine: they flushed there,
+// so a send (30 s per request) froze the window at every focus loss on a slow
+// network (#1813). Saving is local file I/O; the send is the worker's, and if
+// the process is frozen first the spool sends it on the next launch.
+func (t *tracker) flushSoon() {
+	t.saveNow()
+	t.forceFlush.Store(true)
+	t.signal(ctrlFlush)
 }
 
 // startSession rotates the ephemeral session id and records a session_start.
