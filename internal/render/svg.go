@@ -2,6 +2,7 @@ package render
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/draw"
 	"io"
@@ -28,10 +29,16 @@ func (r *Renderer) drawSVG(g shaping.Glyph, svg font.GlyphSVG, img draw.Image, x
 	return nil
 }
 
-func renderSVGStream(stream io.Reader, width, height int) (*image.NRGBA, error) {
+func renderSVGStream(stream io.Reader, width, height int) (out *image.NRGBA, err error) {
 	icon, err := oksvg.ReadIconStream(stream)
 	if err != nil {
 		return nil, err
+	}
+	// A negative viewBox size gave a negative aspect ratio, which image.Rect
+	// turned into a size many times the glyph's, or one too large to allocate;
+	// internal/svg's CheckViewBox refuses the same (#1816).
+	if icon.ViewBox.W < 0 || icon.ViewBox.H < 0 {
+		return nil, fmt.Errorf("SVG glyph has an invalid viewBox size %gx%g", icon.ViewBox.W, icon.ViewBox.H)
 	}
 
 	iconAspect := float32(icon.ViewBox.W / icon.ViewBox.H)
@@ -45,10 +52,17 @@ func renderSVGStream(stream io.Reader, width, height int) (*image.NRGBA, error) 
 
 	icon.SetTarget(icon.ViewBox.X, icon.ViewBox.Y, float64(imgW), float64(imgH))
 
-	out := image.NewNRGBA(image.Rect(0, 0, imgW, imgH))
+	out = image.NewNRGBA(image.Rect(0, 0, imgW, imgH))
 	scanner := rasterx.NewScannerGV(int(icon.ViewBox.W), int(icon.ViewBox.H), out, out.Bounds())
 	raster := rasterx.NewDasher(width, height, scanner)
 
+	// A glyph that crashes the rasterizer fails its own draw, not the text
+	// it is in, as internal/svg's drawSVGSafely does for icons.
+	defer func() {
+		if r := recover(); r != nil {
+			out, err = nil, fmt.Errorf("crash when rendering SVG glyph: %v", r)
+		}
+	}()
 	icon.Draw(raster, 1)
 	return out, nil
 }
