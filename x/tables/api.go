@@ -578,12 +578,15 @@ func exportFieldType(def *ColumnDef) export.FieldType {
 	return export.FieldUnspecified
 }
 
-// ExportCSV writes the current grid data (after filters/sort) as CSV.
+// ExportCSV writes the current grid data (after filters/sort) as CSV. Text
+// cells a spreadsheet app would run as a formula get a leading '; see
+// [export.DelimitedOptions].
 func (a *GridAPI) ExportCSV(w io.Writer) error {
 	return export.CSV(w, a.exportColumns(), &gridDataAccess{grid: a.grid})
 }
 
-// ExportTSV writes the current grid data as tab-separated values.
+// ExportTSV writes the current grid data as tab-separated values, escaping
+// text cells as [GridAPI.ExportCSV] does.
 func (a *GridAPI) ExportTSV(w io.Writer) error {
 	return export.TSV(w, a.exportColumns(), &gridDataAccess{grid: a.grid})
 }

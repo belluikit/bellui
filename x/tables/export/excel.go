@@ -10,9 +10,15 @@ import (
 // Excel writes the grid data as a minimal .xlsx file.
 // This produces a valid Excel file without external dependencies by writing
 // the minimum required XML parts of the OOXML format.
-func Excel(w io.Writer, columns []Column, data DataAccess) error {
+func Excel(w io.Writer, columns []Column, data DataAccess) (err error) {
 	zw := zip.NewWriter(w)
-	defer zw.Close()
+	defer func() {
+		// Close writes the zip's directory and flushes what is buffered: a
+		// write failing here leaves a corrupt file, so it is the result too.
+		if cerr := zw.Close(); err == nil {
+			err = cerr
+		}
+	}()
 
 	// [Content_Types].xml
 	if err := writeZipFile(zw, "[Content_Types].xml", contentTypesXML); err != nil {
@@ -46,11 +52,7 @@ func Excel(w io.Writer, columns []Column, data DataAccess) error {
 	}
 
 	sheetXML := buildSheetXML(columns, data, strings)
-	if err := writeZipFile(zw, "xl/worksheets/sheet1.xml", sheetXML); err != nil {
-		return err
-	}
-
-	return nil
+	return writeZipFile(zw, "xl/worksheets/sheet1.xml", sheetXML)
 }
 
 func writeZipFile(zw *zip.Writer, name, content string) error {
@@ -83,17 +85,7 @@ func buildSharedStrings(columns []Column, data DataAccess) (map[string]int, stri
 			continue
 		}
 		for _, col := range columns {
-			var value any
-			if col.ValueGetter != nil {
-				value = col.ValueGetter(rowData)
-			} else if m, ok := rowData.(map[string]any); ok {
-				value = m[col.Field]
-			}
-			if col.Formatter != nil {
-				addStr(col.Formatter(value))
-			} else {
-				addStr(formatAny(value))
-			}
+			addStr(cellString(col, rowData))
 		}
 	}
 
@@ -132,20 +124,8 @@ func buildSheetXML(columns []Column, data DataAccess, strIdx map[string]int) str
 		}
 		sb.WriteString(fmt.Sprintf(`<row r="%d">`, r+2))
 		for c, col := range columns {
-			var value any
-			if col.ValueGetter != nil {
-				value = col.ValueGetter(rowData)
-			} else if m, ok := rowData.(map[string]any); ok {
-				value = m[col.Field]
-			}
-			var s string
-			if col.Formatter != nil {
-				s = col.Formatter(value)
-			} else {
-				s = formatAny(value)
-			}
 			ref := cellRef(r+1, c)
-			sb.WriteString(fmt.Sprintf(`<c r="%s" t="s"><v>%d</v></c>`, ref, strIdx[s]))
+			sb.WriteString(fmt.Sprintf(`<c r="%s" t="s"><v>%d</v></c>`, ref, strIdx[cellString(col, rowData)]))
 		}
 		sb.WriteString("</row>")
 	}
