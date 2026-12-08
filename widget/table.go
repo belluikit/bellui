@@ -733,37 +733,41 @@ func (t *Table) createHeader() core.CanvasObject {
 }
 
 func (t *Table) findX(col int) (cellX float32, cellWidth float32) {
-	cellSize := t.templateSize()
-	padding := t.Theme().Size(theme.SizeNamePadding)
-	for i := 0; i <= col; i++ {
-		if cellWidth > 0 {
-			cellX += cellWidth + padding
-		}
-
-		width := cellSize.Width
-		if w, ok := t.columnWidths[i]; ok {
-			width = w
-		}
-		cellWidth = width
-	}
-	return cellX, cellWidth
+	return findCell(col, t.templateSize().Width, t.Theme().Size(theme.SizeNamePadding), t.columnWidths)
 }
 
 func (t *Table) findY(row int) (cellY float32, cellHeight float32) {
-	cellSize := t.templateSize()
-	padding := t.Theme().Size(theme.SizeNamePadding)
-	for i := 0; i <= row; i++ {
-		if cellHeight > 0 {
-			cellY += cellHeight + padding
-		}
+	return findCell(row, t.templateSize().Height, t.Theme().Size(theme.SizeNamePadding), t.rowHeights)
+}
 
-		height := cellSize.Height
-		if h, ok := t.rowHeights[i]; ok {
-			height = h
-		}
-		cellHeight = height
+// findCell is the offset and size of cell i in a run of cells that are each
+// size long unless custom says otherwise, with padding after each cell that
+// has a length. It computes them as visibleColumnWidths and visibleRowHeights
+// place cells, so a cell is scrolled to where it is drawn: by multiplying when
+// no size is custom, which no longer walks every cell before i (a keypress or
+// ScrollTo far down a long table took milliseconds, and the walk's float32 sum
+// drifted from the drawn position by thousands of pixels; #1831), and by the
+// same walk as those when one is.
+func findCell(i int, size, padding float32, custom map[int]float32) (offset, length float32) {
+	if i < 0 {
+		return 0, 0
 	}
-	return cellY, cellHeight
+	if len(custom) == 0 {
+		if size > 0 {
+			return float32(i) * (size + padding), size
+		}
+		return 0, size
+	}
+	for j := 0; j <= i; j++ {
+		if length > 0 {
+			offset += length + padding
+		}
+		length = size
+		if l, ok := custom[j]; ok {
+			length = l
+		}
+	}
+	return offset, length
 }
 
 func (t *Table) finishScroll() {
