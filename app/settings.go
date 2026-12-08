@@ -53,6 +53,9 @@ type settings struct {
 
 	listeners []func(bellui.Settings)
 	watcher   any // normally *fsnotify.Watcher or nil - avoid import in this file
+	// stopTheme stops the OS theme watcher, where the platform's can be
+	// stopped (Windows); nil otherwise.
+	stopTheme func()
 
 	schema SettingsSchema
 }

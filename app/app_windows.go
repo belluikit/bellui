@@ -107,7 +107,7 @@ func runScript(name, script string, env []string) {
 }
 
 func watchTheme(s *settings) {
-	go internalapp.WatchTheme(func() {
+	s.stopTheme = internalapp.WatchTheme(func() {
 		bellui.Do(s.setupTheme)
 	})
 }

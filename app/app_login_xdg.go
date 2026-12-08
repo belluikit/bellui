@@ -53,7 +53,7 @@ func (a *belluiApp) SetLaunchAtLogin(enabled bool) error {
 		return err
 	}
 	entry := fmt.Sprintf("[Desktop Entry]\nType=Application\nName=%s\nExec=%s\nX-GNOME-Autostart-enabled=true\n",
-		name, exe)
+		desktopEscape(name), desktopExec(exe))
 	return os.WriteFile(path, []byte(entry), 0o644)
 }
 

@@ -562,7 +562,17 @@ func registerToastActivatorCLSID(clsid windows.GUID, exe string) error {
 		return err
 	}
 	defer ls.Close()
-	return ls.SetStringValue("", exe)
+	return ls.SetStringValue("", localServerCommand(exe))
+}
+
+// localServerCommand is exe quoted as a LocalServer32 command line. COM runs
+// the value as a command line, so an unquoted path with a space is split at
+// it, and Windows tries C:\Program.exe before the real program (#1820).
+func localServerCommand(exe string) string {
+	if strings.HasPrefix(exe, `"`) {
+		return exe
+	}
+	return `"` + exe + `"`
 }
 
 // ensureStartMenuShortcut creates the Start Menu .lnk (once) carrying the AUMID

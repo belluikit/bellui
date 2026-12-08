@@ -71,6 +71,10 @@ func (s *settings) watchSettings() {
 }
 
 func (s *settings) stopWatching() {
+	if s.stopTheme != nil {
+		s.stopTheme()
+		s.stopTheme = nil
+	}
 	if s.watcher == nil {
 		return
 	}
