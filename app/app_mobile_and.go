@@ -139,6 +139,10 @@ func (a *belluiApp) SendNotificationWithOptions(opts *bellui.NotificationOptions
 	if opts.Icon != nil {
 		if p, err := writeTempNotificationIcon(opts.Icon, "bellui-notif-*.png"); err == nil {
 			iconPath = p
+			// The C side decodes the file inside RunOnJVM, which waits for
+			// it, so it can go as soon as this returns. It was never removed,
+			// one file per notification (#1819).
+			defer os.Remove(iconPath)
 		}
 	}
 
