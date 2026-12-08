@@ -48,6 +48,7 @@ func authenticateGitHub(cfg OIDCConfig) (*OIDCResult, error) {
 		"code_challenge_method": {"S256"},
 	}.Encode()
 
+	cb.expect(state)
 	if err := openBrowser(authURL); err != nil {
 		return nil, fmt.Errorf("open browser: %w", err)
 	}

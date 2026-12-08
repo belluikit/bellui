@@ -40,6 +40,11 @@ func newLoopbackFlow(OIDCConfig) (redirectFlow, error) {
 func (f loopbackFlow) RedirectURI() string { return f.cb.RedirectURI() }
 
 func (f loopbackFlow) Authorize(authURL string, timeout time.Duration) (code, state string, err error) {
+	want, err := authURLState(authURL)
+	if err != nil {
+		return "", "", err
+	}
+	f.cb.expect(want)
 	if err := openBrowser(authURL); err != nil {
 		return "", "", fmt.Errorf("failed to open browser: %w", err)
 	}

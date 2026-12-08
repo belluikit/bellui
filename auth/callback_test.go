@@ -9,10 +9,10 @@ import (
 )
 
 func TestHandleCallback_EscapesError(t *testing.T) {
-	cb := &callbackServer{codeCh: make(chan callbackResult, 1)}
+	cb := &callbackServer{codeCh: make(chan callbackResult, 1), state: "s1"}
 
 	req := httptest.NewRequest("GET",
-		"/callback?error=access_denied&error_description=<script>alert(1)</script>", nil)
+		"/callback?state=s1&error=access_denied&error_description=<script>alert(1)</script>", nil)
 	rec := httptest.NewRecorder()
 
 	cb.handleCallback(rec, req)
@@ -28,7 +28,7 @@ func TestHandleCallback_EscapesError(t *testing.T) {
 }
 
 func TestHandleCallback_Success(t *testing.T) {
-	cb := &callbackServer{codeCh: make(chan callbackResult, 1)}
+	cb := &callbackServer{codeCh: make(chan callbackResult, 1), state: "s1"}
 
 	req := httptest.NewRequest("GET", "/callback?code=abc123&state=s1", nil)
 	rec := httptest.NewRecorder()
