@@ -127,6 +127,9 @@ func (d *Decoder) Config() Config {
 }
 
 func (d *Decoder) Draw(width, height int) (*image.NRGBA, error) {
+	if err := CheckViewBox(d.icon.ViewBox.W, d.icon.ViewBox.H); err != nil {
+		return nil, fmt.Errorf("SVG render error: %w", err)
+	}
 	config := d.Config()
 
 	viewAspect := float32(width) / float32(height)
@@ -377,8 +380,23 @@ func colorToHexAndOpacity(color color.Color) (hexStr, aStr string) {
 	return hexStr, aStr
 }
 
-func drawSVGSafely(icon *oksvg.SvgIcon, raster *rasterx.Dasher) error {
-	var err error
+// CheckViewBox refuses a viewBox with a negative width or height, which the
+// SVG specification makes an error. Drawn, it gave a negative aspect ratio,
+// which image.Rect turned into a positive size many times the one asked for,
+// or one too large to allocate (#1816). A zero size is allowed: it draws
+// nothing. oksvg already reads a size that is not a finite number as no
+// viewBox at all.
+func CheckViewBox(w, h float64) error {
+	if w < 0 || h < 0 {
+		return fmt.Errorf("invalid viewBox size %gx%g", w, h)
+	}
+	return nil
+}
+
+// drawSVGSafely draws icon to raster, and reports a panic while drawing as an
+// error. Its result is named so that the recover can set it: unnamed, a
+// crashed render returned nil (#1816).
+func drawSVGSafely(icon *oksvg.SvgIcon, raster *rasterx.Dasher) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = errors.New("crash when rendering svg")
@@ -386,5 +404,5 @@ func drawSVGSafely(icon *oksvg.SvgIcon, raster *rasterx.Dasher) error {
 	}()
 	icon.Draw(raster, 1)
 
-	return err
+	return nil
 }
