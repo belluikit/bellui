@@ -1,6 +1,7 @@
 package animation
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -13,7 +14,9 @@ type anim struct {
 	reverse     bool
 	start       time.Time
 	total       int64
-	stopped     bool
+	// stopped is set by Stop, which may run on any goroutine, and read by the
+	// frame after it has let go of the runner's lock (#1815).
+	stopped atomic.Bool
 }
 
 func newAnim(a *bellui.Animation) *anim {
@@ -24,9 +27,9 @@ func newAnim(a *bellui.Animation) *anim {
 }
 
 func (a *anim) setStopped() {
-	a.stopped = true
+	a.stopped.Store(true)
 }
 
 func (a *anim) isStopped() bool {
-	return a.stopped
+	return a.stopped.Load()
 }
