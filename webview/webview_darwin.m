@@ -328,85 +328,91 @@ static NSString *belluiJSONOf(id value) {
 @end
 
 void *belluiWebViewCreate(uintptr_t nsWindow, uint64_t token, const char *bridgeScript) {
-    NSWindow *window = (NSWindow *)(void *)nsWindow;
-    NSView *content = [window contentView];
-    if (!content) {
-        return NULL;
+    @autoreleasepool {
+        NSWindow *window = (NSWindow *)(void *)nsWindow;
+        NSView *content = [window contentView];
+        if (!content) {
+            return NULL;
+        }
+
+        BelluiWebViewClip *clip = [[BelluiWebViewClip alloc] initWithFrame:NSZeroRect];
+        [clip setWantsLayer:YES];
+        [clip setLayer:[CALayer layer]];
+        [[clip layer] setMasksToBounds:YES];
+        [clip setHidden:YES]; // shown once the host reports real geometry
+
+        WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
+
+        // The bridge is installed here or not at all: with no script, the page has
+        // neither window.bellui nor a message handler to post to, which is the
+        // guarantee behind EnableBridge being opt-in.
+        if (bridgeScript && bridgeScript[0] != '\0') {
+            BelluiWebViewBridge *bridge = [[BelluiWebViewBridge alloc] init];
+            [bridge setToken:token];
+            [[config userContentController] addScriptMessageHandler:bridge name:@"bellui"];
+            [bridge release]; // the controller retains it
+
+            WKUserScript *script =
+                [[WKUserScript alloc] initWithSource:[NSString stringWithUTF8String:bridgeScript]
+                                       injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+                                    forMainFrameOnly:NO];
+            [[config userContentController] addUserScript:script];
+            [script release];
+        }
+
+        BelluiWKWebView *web = [[BelluiWKWebView alloc] initWithFrame:NSZeroRect configuration:config];
+        [config release];
+
+        BelluiWebViewDelegate *delegate = [[BelluiWebViewDelegate alloc] init];
+        [delegate setToken:token];
+        [web setNavigationDelegate:delegate]; // weak, so the clip owns the +1
+        [web setUIDelegate:delegate];
+
+        [clip addSubview:web];
+        [clip setWebView:web];
+        [clip setNavDelegate:delegate];
+        [clip setToken:token];
+
+        // Added as a subview of the GLFW content view, so it composites above
+        // everything bellui draws — the documented "nothing draws above this"
+        // property of the hole punch. addSubview: retains the web view; the clip
+        // keeps the +1 from alloc until belluiWebViewDestroy releases it.
+        [content addSubview:clip];
+        return clip;
     }
-
-    BelluiWebViewClip *clip = [[BelluiWebViewClip alloc] initWithFrame:NSZeroRect];
-    [clip setWantsLayer:YES];
-    [clip setLayer:[CALayer layer]];
-    [[clip layer] setMasksToBounds:YES];
-    [clip setHidden:YES]; // shown once the host reports real geometry
-
-    WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
-
-    // The bridge is installed here or not at all: with no script, the page has
-    // neither window.bellui nor a message handler to post to, which is the
-    // guarantee behind EnableBridge being opt-in.
-    if (bridgeScript && bridgeScript[0] != '\0') {
-        BelluiWebViewBridge *bridge = [[BelluiWebViewBridge alloc] init];
-        [bridge setToken:token];
-        [[config userContentController] addScriptMessageHandler:bridge name:@"bellui"];
-        [bridge release]; // the controller retains it
-
-        WKUserScript *script =
-            [[WKUserScript alloc] initWithSource:[NSString stringWithUTF8String:bridgeScript]
-                                   injectionTime:WKUserScriptInjectionTimeAtDocumentStart
-                                forMainFrameOnly:NO];
-        [[config userContentController] addUserScript:script];
-        [script release];
-    }
-
-    BelluiWKWebView *web = [[BelluiWKWebView alloc] initWithFrame:NSZeroRect configuration:config];
-    [config release];
-
-    BelluiWebViewDelegate *delegate = [[BelluiWebViewDelegate alloc] init];
-    [delegate setToken:token];
-    [web setNavigationDelegate:delegate]; // weak, so the clip owns the +1
-    [web setUIDelegate:delegate];
-
-    [clip addSubview:web];
-    [clip setWebView:web];
-    [clip setNavDelegate:delegate];
-    [clip setToken:token];
-
-    // Added as a subview of the GLFW content view, so it composites above
-    // everything bellui draws — the documented "nothing draws above this"
-    // property of the hole punch. addSubview: retains the web view; the clip
-    // keeps the +1 from alloc until belluiWebViewDestroy releases it.
-    [content addSubview:clip];
-    return clip;
 }
 
 void belluiWebViewLoadURL(void *handle, const char *url) {
-    if (!handle || !url) {
-        return;
+    @autoreleasepool {
+        if (!handle || !url) {
+            return;
+        }
+        BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
+        NSString *str = [NSString stringWithUTF8String:url];
+        NSURL *target = [NSURL URLWithString:str];
+        if (!target || ![target scheme]) {
+            return;
+        }
+        if ([[target scheme] isEqualToString:@"file"]) {
+            [[clip webView] loadFileURL:target allowingReadAccessToURL:[target URLByDeletingLastPathComponent]];
+            return;
+        }
+        [[clip webView] loadRequest:[NSURLRequest requestWithURL:target]];
     }
-    BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
-    NSString *str = [NSString stringWithUTF8String:url];
-    NSURL *target = [NSURL URLWithString:str];
-    if (!target || ![target scheme]) {
-        return;
-    }
-    if ([[target scheme] isEqualToString:@"file"]) {
-        [[clip webView] loadFileURL:target allowingReadAccessToURL:[target URLByDeletingLastPathComponent]];
-        return;
-    }
-    [[clip webView] loadRequest:[NSURLRequest requestWithURL:target]];
 }
 
 void belluiWebViewLoadHTML(void *handle, const char *html, const char *baseURL) {
-    if (!handle || !html) {
-        return;
+    @autoreleasepool {
+        if (!handle || !html) {
+            return;
+        }
+        BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
+        NSURL *base = nil;
+        if (baseURL && baseURL[0] != '\0') {
+            base = [NSURL URLWithString:[NSString stringWithUTF8String:baseURL]];
+        }
+        [[clip webView] loadHTMLString:[NSString stringWithUTF8String:html] baseURL:base];
     }
-    BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
-    NSURL *base = nil;
-    if (baseURL && baseURL[0] != '\0') {
-        base = [NSURL URLWithString:[NSString stringWithUTF8String:baseURL]];
-    }
-    [[clip webView] loadHTMLString:[NSString stringWithUTF8String:html] baseURL:base];
 }
 
 bool belluiWebViewNav(void *handle, int op) {
@@ -436,36 +442,41 @@ bool belluiWebViewNav(void *handle, int op) {
 }
 
 void belluiWebViewEval(void *handle, const char *js, uint64_t callID, bool wantResult) {
-    if (!handle || !js) {
-        return;
-    }
-    BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
-    NSString *source = [NSString stringWithUTF8String:js];
-    if (!wantResult) {
-        [[clip webView] evaluateJavaScript:source completionHandler:nil];
-        return;
-    }
+    // The caller is a Go thread with no autorelease pool of its own, so what
+    // this autoreleases is drained here; it leaked otherwise, one string per
+    // Eval and so per bridge Post and Call (#1830).
+    @autoreleasepool {
+        if (!handle || !js) {
+            return;
+        }
+        BelluiWebViewClip *clip = (BelluiWebViewClip *)handle;
+        NSString *source = [NSString stringWithUTF8String:js];
+        if (!wantResult) {
+            [[clip webView] evaluateJavaScript:source completionHandler:nil];
+            return;
+        }
 
-    // The completion handler runs on the main thread, and carries only scalars
-    // plus the token, so a result arriving after the view was destroyed simply
-    // finds no registry entry on the Go side.
-    uint64_t token = [clip token];
-    [[clip webView] evaluateJavaScript:source
-                     completionHandler:^(id value, NSError *error) {
-                         if (error) {
-                             // localizedDescription is only ever "A JavaScript
-                             // exception occurred"; the message the script
-                             // actually threw is in the userInfo, and is the
-                             // only part worth reporting to the app.
-                             NSString *msg = [[error userInfo] objectForKey:@"WKJavaScriptExceptionMessage"];
-                             if (!msg || [msg length] == 0) {
-                                 msg = [error localizedDescription];
+        // The completion handler runs on the main thread, and carries only scalars
+        // plus the token, so a result arriving after the view was destroyed simply
+        // finds no registry entry on the Go side.
+        uint64_t token = [clip token];
+        [[clip webView] evaluateJavaScript:source
+                         completionHandler:^(id value, NSError *error) {
+                             if (error) {
+                                 // localizedDescription is only ever "A JavaScript
+                                 // exception occurred"; the message the script
+                                 // actually threw is in the userInfo, and is the
+                                 // only part worth reporting to the app.
+                                 NSString *msg = [[error userInfo] objectForKey:@"WKJavaScriptExceptionMessage"];
+                                 if (!msg || [msg length] == 0) {
+                                     msg = [error localizedDescription];
+                                 }
+                                 belluiWebViewEvalDone(token, callID, (char *)"", cStr(msg));
+                                 return;
                              }
-                             belluiWebViewEvalDone(token, callID, (char *)"", cStr(msg));
-                             return;
-                         }
-                         belluiWebViewEvalDone(token, callID, cStr(belluiJSONOf(value)), (char *)"");
-                     }];
+                             belluiWebViewEvalDone(token, callID, cStr(belluiJSONOf(value)), (char *)"");
+                         }];
+    }
 }
 
 void belluiWebViewSetGeometry(void *handle,
