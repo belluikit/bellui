@@ -21,7 +21,8 @@ import (
 // subsets are consulted after the theme, fallback and emoji faces but before
 // any host font, keeping their metrics identical on every platform.
 //
-// Build with -tags no_symbols to strip them (~240 KB) from a binary.
+// Build with -tags no_symbols to strip them (~390 KB) from a binary; see
+// docs/binary-size.md.
 
 //go:embed font/NotoSansSymbols2-bellui.ttf
 var symbolsFallback2Data []byte
