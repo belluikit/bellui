@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -45,8 +44,6 @@ func (a *belluiApp) OpenURL(url *url.URL) error {
 	return cmd.Run()
 }
 
-var scriptNum = 0
-
 func (a *belluiApp) SendNotification(n *bellui.Notification) {
 	iconFilePath := a.cachedIconPath()
 	appID := a.UniqueID()
@@ -82,28 +79,46 @@ func (a *belluiApp) SetBadge(count int) {
 }
 
 func runScript(name, script string, env []string) {
-	scriptNum++
-	appID := bellui.CurrentApp().UniqueID()
-	fileName := fmt.Sprintf("bellui-%s-%s-%d.ps1", appID, name, scriptNum)
-
-	tmpFilePath := filepath.Join(os.TempDir(), fileName)
-	err := os.WriteFile(tmpFilePath, []byte(script), 0o600)
-	if err != nil {
-		bellui.LogError("Could not write script to show notification", err)
-		return
-	}
-	defer os.Remove(tmpFilePath)
-
-	launch := "(Get-Content -Encoding UTF8 -Path " + tmpFilePath + " -Raw) | Invoke-Expression"
-	cmd := exec.Command("PowerShell", "-ExecutionPolicy", "Bypass", launch)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
-	err = cmd.Run()
-	if err != nil {
+	if err := runScriptFile(name, script, env); err != nil {
 		bellui.LogError("Failed to launch windows notify script", err)
 	}
+}
+
+// scriptLaunch runs the script whose path is in BELLUI_SCRIPT_PATH. The path
+// travels in the environment, as the notification's text does, so a temp
+// directory with a space or a quote in it cannot split the command (#1819).
+const scriptLaunch = "(Get-Content -Encoding UTF8 -LiteralPath $env:BELLUI_SCRIPT_PATH -Raw) | Invoke-Expression"
+
+// runScriptFile writes script to a temp file of its own and runs it with
+// PowerShell. CreateTemp names each file uniquely: a shared counter let two
+// notifications at once share a file, and the first one's Remove deleted
+// the second's script (#1819).
+func runScriptFile(name, script string, env []string) error {
+	appID := bellui.CurrentApp().UniqueID()
+	f, err := os.CreateTemp("", fmt.Sprintf("bellui-%s-%s-*.ps1", sanitizeTempName(appID), name))
+	if err != nil {
+		return fmt.Errorf("writing the script: %w", err)
+	}
+	tmpFilePath := f.Name()
+	defer os.Remove(tmpFilePath)
+	_, err = f.WriteString(script)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("writing the script: %w", err)
+	}
+
+	cmd := exec.Command("PowerShell", "-ExecutionPolicy", "Bypass", scriptLaunch)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	cmd.Env = append(append(os.Environ(), env...), "BELLUI_SCRIPT_PATH="+tmpFilePath)
+	return cmd.Run()
+}
+
+// sanitizeTempName keeps a temp-file name pattern free of path separators,
+// which CreateTemp refuses.
+func sanitizeTempName(s string) string {
+	return strings.NewReplacer("/", "_", "\\", "_").Replace(s)
 }
 
 func watchTheme(s *settings) {

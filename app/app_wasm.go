@@ -24,7 +24,12 @@ func (a *belluiApp) SendNotification(n *bellui.Notification) {
 
 	permission := notification.Get("permission")
 	if permission.Type() != js.TypeString || permission.String() != "granted" {
-		request := js.FuncOf(func(this js.Value, args []js.Value) any {
+		// Released when the browser answers, not when this returns: the
+		// answer comes later, and a released callback drops it with "call
+		// to released function" (#1819).
+		var request js.Func
+		request = js.FuncOf(func(this js.Value, args []js.Value) any {
+			defer request.Release()
 			if len(args) > 0 && args[0].Type() == js.TypeString && args[0].String() == "granted" {
 				a.showNotification(n, &notification)
 			} else {
@@ -32,7 +37,6 @@ func (a *belluiApp) SendNotification(n *bellui.Notification) {
 			}
 			return nil
 		})
-		defer request.Release()
 		notification.Call("requestPermission", request)
 		return
 	}

@@ -3,6 +3,7 @@
 package app
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -31,7 +32,18 @@ var (
 	// temp icon file (if any) written for that notification, so an incoming
 	// ActionInvoked/NotificationClosed signal can be routed and cleaned up.
 	notifyState = map[uint32]notifyEntry{}
+	// closedEarly holds the ids of NotificationClosed signals that arrived
+	// for no tracked notification. One of ours can close before trackNotify
+	// stores it, between the Notify reply and the store; its close would be
+	// lost, leaking its callback token and temp icon (#1819). The signal
+	// also reports other apps' notifications, so only the newest few ids
+	// are kept.
+	closedEarly []uint32
 )
+
+// maxClosedEarly bounds closedEarly. A notification of ours closes early only
+// within the moment between its Notify reply and trackNotify.
+const maxClosedEarly = 32
 
 type notifyEntry struct {
 	token    uint64
@@ -102,9 +114,24 @@ func (a *belluiApp) SendNotificationWithOptions(opts *bellui.NotificationOptions
 		return
 	}
 
+	a.trackNotify(id, notifyEntry{token: token, iconPath: tempIcon})
+}
+
+// trackNotify records a live notification, or cleans it up at once if its
+// close already arrived.
+func (a *belluiApp) trackNotify(id uint32, entry notifyEntry) {
 	notifyStateMu.Lock()
-	notifyState[id] = notifyEntry{token: token, iconPath: tempIcon}
+	closed := slices.Contains(closedEarly, id)
+	if closed {
+		closedEarly = slices.DeleteFunc(closedEarly, func(c uint32) bool { return c == id })
+	} else {
+		notifyState[id] = entry
+	}
 	notifyStateMu.Unlock()
+	if closed {
+		a.forgetNotify(entry.token)
+		removeTempIcon(entry.iconPath)
+	}
 }
 
 // ensureNotifySignalListener subscribes once to the Notifications signals and
@@ -166,6 +193,12 @@ func (a *belluiApp) handleNotifyClosed(id uint32) {
 	notifyStateMu.Lock()
 	entry, ok := notifyState[id]
 	delete(notifyState, id)
+	if !ok {
+		closedEarly = append(closedEarly, id)
+		if len(closedEarly) > maxClosedEarly {
+			closedEarly = closedEarly[len(closedEarly)-maxClosedEarly:]
+		}
+	}
 	notifyStateMu.Unlock()
 	if !ok {
 		return
