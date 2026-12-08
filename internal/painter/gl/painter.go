@@ -85,6 +85,16 @@ type painter struct {
 	// was bound: its stencil starts empty (#1012).
 	roundClips []glRoundClip
 	clipBases  []int
+
+	// The coordinate functions build their vertices in these, reused from
+	// one draw to the next, instead of a new slice each: every backend copies
+	// the vertices before BufferData returns (#1831). Each function has its
+	// own, so two called for one draw (vecRectCoords for the bounds, then
+	// transformedAABBQuad for the points) do not share. rectCoords and
+	// transformedRectCoords are alternatives and share rectBuf.
+	lineBuf, rectBuf, vecBuf, aabbBuf []float32
+	// stencilRect is the rectangle drawStencilRect draws a clip with.
+	stencilRect *canvas.Rectangle
 }
 
 // renderTarget is one entry of the painter's render-target stack.
@@ -406,23 +416,25 @@ func (p *painter) newBlurTarget(width, height int) (Framebuffer, Texture) {
 	return fbo, tex
 }
 
+// blurQuad is the full-screen quad a blur pass draws: position (x, y, z),
+// then texture coordinate (u, v). Made once, not per pass (#1831).
+var blurQuad = [...]float32{
+	-1, -1, 0, 0, 0,
+	-1, 1, 0, 0, 1,
+	1, -1, 0, 1, 0,
+	1, 1, 0, 1, 1,
+}
+
 // blurPass draws src through one of the blur programs into fbo, which is
 // width×height, with taps step texels apart.
 func (p *painter) blurPass(program ProgramState, fbo Framebuffer, width, height int, src Texture, step float32) {
-	// Full-screen quad vertices: position (x,y,z) + texcoord (u,v)
-	quad := []float32{
-		-1, -1, 0, 0, 0,
-		-1, 1, 0, 0, 1,
-		1, -1, 0, 1, 0,
-		1, 1, 0, 1, 1,
-	}
 	p.ctx.BindFramebuffer(glFramebuffer, fbo)
 	p.ctx.Viewport(0, 0, width, height)
 	p.ctx.ClearColor(0, 0, 0, 0)
 	p.ctx.Clear(bitColorBuffer)
 
 	p.ctx.UseProgram(program.ref)
-	p.updateBuffer(program.buff, quad)
+	p.updateBuffer(program.buff, blurQuad[:]) // every backend only reads it
 	p.UpdateVertexArray(program, "vert", 3, 5, 0)
 	p.UpdateVertexArray(program, "vertTexCoord", 2, 5, 3)
 	p.SetUniform2f(program, "resolution", float32(width), float32(height))
@@ -505,11 +517,13 @@ func (p *painter) drawStencilRect(pos geo.Position, size geo.Size, radius float3
 	p.ctx.ColorMask(false, false, false, false)
 	prev := p.currentTransform
 	p.currentTransform = transform
-	r := canvas.NewRectangle(color.Transparent)
+	if p.stencilRect == nil {
+		p.stencilRect = canvas.NewRectangle(color.White) // the color doesn't matter, color writes are off
+	}
+	r := p.stencilRect // reused: drawRectangle reads only its geometry (#1831)
 	r.Resize(size)
 	r.Move(pos)
 	r.CornerRadius = radius
-	r.FillColor = color.White // doesn't matter, color writes are off
 	p.drawRectangle(r, pos, p.targetFrame())
 	p.currentTransform = prev
 	p.ctx.ColorMask(true, true, true, true)
