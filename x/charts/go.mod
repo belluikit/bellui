@@ -4,6 +4,7 @@ go 1.26.2
 
 require (
 	github.com/belluikit/bellui v1.14.0
+	github.com/stretchr/testify v1.12.1
 	golang.org/x/text v0.40.0
 )
 
@@ -32,7 +33,6 @@ require (
 	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.5.1 // indirect
 	github.com/rymdport/portal v0.4.2 // indirect
-	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/trendvidia/protowire-go v1.19.0 // indirect
 	github.com/yuin/goldmark v1.8.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect

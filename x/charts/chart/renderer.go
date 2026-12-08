@@ -458,7 +458,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	// Render cartesian series
 	var cartesianCoords []*coord.Cartesian2D
 	if len(cartesianSeries) > 0 {
-		objs, cs := r.renderCartesian(opt, cartesianSeries, plotRect, layout.grid.Left, resolver, hitTester, seriesColors, zoomWindow, animActive, animProgress)
+		objs, cs := r.renderCartesian(opt, cartesianSeries, plotRect, layout.grid.Left, size.Width, resolver, hitTester, seriesColors, zoomWindow, animActive, animProgress)
 		objects = append(objects, objs...)
 		cartesianCoords = cs
 	}
@@ -948,6 +948,7 @@ func (r *chartRenderer) renderCartesian(
 	seriesList []series.Series,
 	plotRect coord.Rect,
 	leftBand float32, // the grid's left margin, where a left Y axis puts its labels
+	chartWidth float32, // the chart's own width, which a Y axis name stays inside
 	resolver *style.Resolver,
 	hitTester *interact.HitTester,
 	seriesColors map[int]color.Color,
@@ -1016,7 +1017,7 @@ func (r *chartRenderer) renderCartesian(
 	// on the left and every other Y axis on the right (see yAxisOnRight).
 	objects = append(objects, r.renderXAxis(xConfigs[0], xScale, plotRect, resolver)...)
 	for i, ys := range yScales {
-		objects = append(objects, r.renderYAxis(yConfigs[i], ys, i, xConfigs[0], plotRect, leftBand, resolver)...)
+		objects = append(objects, r.renderYAxis(yConfigs[i], ys, i, xConfigs[0], plotRect, leftBand, chartWidth, resolver)...)
 	}
 
 	// Shared stack offsets for stacked bar/line series
@@ -1617,9 +1618,11 @@ func ySplitLines(cfg axis.Config, index int) bool {
 // and the axis name above the axis, clear of an X axis drawn at the top
 // (topX), less the parts cfg.Hide hides. A right-hand axis also draws tick
 // marks. A left-hand axis's labels and name fill a band leftBand wide (the
-// grid's left margin) ending at the axis. The first Y axis, or any with
-// SplitLineShow, also draws horizontal grid lines where splitTicks puts them.
-func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index int, topX axis.Config, plotRect coord.Rect, leftBand float32, resolver *style.Resolver) []core.CanvasObject {
+// grid's left margin) ending at the axis. A name too wide for that moves
+// along its row to stay inside the chart, 0 to chartWidth. The first Y axis,
+// or any with SplitLineShow, also draws horizontal grid lines where
+// splitTicks puts them.
+func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index int, topX axis.Config, plotRect coord.Rect, leftBand, chartWidth float32, resolver *style.Resolver) []core.CanvasObject {
 	var objects []core.CanvasObject
 	labelSize := resolver.LabelTextSize()
 	lineColor, labelColor := axisColors(cfg, resolver)
@@ -1701,14 +1704,20 @@ func (r *chartRenderer) renderYAxis(cfg axis.Config, yScale axis.Scale, index in
 		if xAxisOnTop(topX) {
 			ny -= axisOffset(topX) + xAxisExtent(topX, labelSize)
 		}
+		// The name starts at a right axis and ends at a left one. One wider
+		// than the room beyond the axis moves in along its row, which is
+		// clear of the plot, so it is not drawn past the chart's edge and
+		// clipped there (#1836).
+		w := bellui.MeasureText(cfg.Name, labelSize, bellui.TextStyle{}).Width
 		if right {
 			name.Alignment = bellui.TextAlignLeading
-			name.Move(geo.NewPos(x, ny))
-			name.Resize(geo.NewSize(textWidth(cfg.Name, labelSize), labelSize+4))
+			name.Move(geo.NewPos(max(0, min(x, chartWidth-w)), ny))
+			name.Resize(geo.NewSize(w, labelSize+4))
 		} else {
+			band := max(leftBand, w)
 			name.Alignment = bellui.TextAlignTrailing
-			name.Move(geo.NewPos(x-leftBand, ny))
-			name.Resize(geo.NewSize(leftBand, labelSize+4))
+			name.Move(geo.NewPos(max(0, x-band), ny))
+			name.Resize(geo.NewSize(band, labelSize+4))
 		}
 		objects = append(objects, name)
 	}
