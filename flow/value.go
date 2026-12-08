@@ -36,6 +36,10 @@ type Source interface {
 // Value is an observable value of type T. When the value changes via Set(),
 // all registered listeners are notified. Safe for concurrent use.
 type Value[T comparable] struct {
+	// writeMu orders writers, Set and Modify, so Modify's fn can run without
+	// mu: a Get inside it would otherwise never return, and a panic in it left
+	// mu locked (#1829).
+	writeMu   sync.Mutex
 	mu        sync.RWMutex
 	value     T
 	listeners []listener[T]
@@ -93,19 +97,29 @@ func (v *Value[T]) Get() T {
 // Set updates the value. If the new value differs from the current one,
 // all listeners are notified. Safe to call from any goroutine.
 func (v *Value[T]) Set(new T) {
+	v.writeMu.Lock()
+	ls, old, changed := v.store(new)
+	v.writeMu.Unlock()
+
+	if changed {
+		notify(ls, old, new)
+	}
+}
+
+// store sets the value under mu, and returns a copy of the listeners to
+// notify without the lock, with the value it replaced, unless it is unchanged.
+// The caller holds writeMu.
+func (v *Value[T]) store(new T) (ls []listener[T], old T, changed bool) {
 	v.mu.Lock()
-	old := v.value
+	defer v.mu.Unlock()
+	old = v.value
 	if old == new {
-		v.mu.Unlock()
-		return
+		return nil, old, false
 	}
 	v.value = new
-	// Copy listeners under lock, notify without lock.
-	ls := make([]listener[T], len(v.listeners))
+	ls = make([]listener[T], len(v.listeners))
 	copy(ls, v.listeners)
-	v.mu.Unlock()
-
-	notify(ls, old, new)
+	return ls, old, true
 }
 
 // Listen registers a typed callback that is called whenever the value changes.
@@ -124,18 +138,22 @@ func (v *Value[T]) OnChange(fn func()) func() {
 // Useful for read-modify-write operations:
 //
 //	count.Modify(func(v int) int { return v + 1 })
+//
+// fn is called once, and no other Set or Modify runs until it returns. It may
+// read the value with Get, but must not Set or Modify the same value, which
+// would wait for fn to return. Listeners are notified after fn returns,
+// without any lock held. A panic in fn leaves the value unchanged.
 func (v *Value[T]) Modify(fn func(T) T) {
-	v.mu.Lock()
-	old := v.value
-	new := fn(old)
-	if old == new {
-		v.mu.Unlock()
-		return
-	}
-	v.value = new
-	ls := make([]listener[T], len(v.listeners))
-	copy(ls, v.listeners)
-	v.mu.Unlock()
+	v.writeMu.Lock()
+	ls, old, new, changed := func() (ls []listener[T], old, new T, changed bool) {
+		defer v.writeMu.Unlock()
+		old = v.Get()
+		new = fn(old)
+		ls, _, changed = v.store(new)
+		return ls, old, new, changed
+	}()
 
-	notify(ls, old, new)
+	if changed {
+		notify(ls, old, new)
+	}
 }
