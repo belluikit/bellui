@@ -3,7 +3,6 @@
 package animation
 
 import (
-	"sync"
 	"testing"
 	"time"
 
@@ -70,56 +69,77 @@ func TestGLDriver_StopAnimation(t *testing.T) {
 	run.animationMutex.RUnlock()
 }
 
+// Each part has a runner of its own. The middle part used to start its
+// animations and then replace the runner before any frame, so it tested
+// nothing (#1815).
 func TestGLDriver_StopAnimationImmediatelyAndInsideTick(t *testing.T) {
-	var wg sync.WaitGroup
-	run := &Runner{}
+	t.Run("stopped right after start", func(t *testing.T) {
+		run := &Runner{}
+		ticks := 0
+		a := &bellui.Animation{Duration: time.Second, Tick: func(float32) { ticks++ }}
+		run.Start(a) // the first goes straight to the animation list
+		run.Stop(a)
+		tick(run)
 
-	// stopping an animation immediately after start, should be effectively removed
-	// from the internal animation list (first one is added directly to animation list)
-	a := &bellui.Animation{
-		Duration: time.Second,
-		Tick:     func(f float32) {},
-	}
-	run.Start(a)
-	go tick(run) // simulate a graphics draw loop
-	run.Stop(a)
+		assert.Zero(t, ticks)
+		assertNoAnimations(t, run)
+	})
 
-	run = &Runner{}
-	wg = sync.WaitGroup{}
-
-	// stopping animation inside tick function
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		var b *bellui.Animation
-		b = &bellui.Animation{
-			Duration: time.Second,
-			Tick: func(d float32) {
-				run.Stop(b)
-				wg.Done()
-			},
+	t.Run("stopped inside its tick", func(t *testing.T) {
+		run := &Runner{}
+		ticks := make(map[*bellui.Animation]int)
+		for i := 0; i < 10; i++ {
+			var b *bellui.Animation
+			b = &bellui.Animation{
+				Duration: time.Second,
+				Tick: func(float32) {
+					ticks[b]++
+					run.Stop(b)
+				},
+			}
+			run.Start(b)
 		}
-		run.Start(b)
-	}
+		// The first frame ticks the first animation and lists the other nine;
+		// the second ticks them. One stopped inside its tick is still listed
+		// for the frame after, which drops it without a tick.
+		for i := 0; i < 4; i++ {
+			tick(run)
+		}
 
-	run = &Runner{}
-	wg = sync.WaitGroup{}
+		assert.Len(t, ticks, 10)
+		for b, n := range ticks {
+			assert.Equal(t, 1, n, "animation %p ticked %d times", b, n)
+		}
+		assertNoAnimations(t, run)
+	})
 
-	// Similar to first part, but in this time this animation should be added and then removed
-	// from pendingAnimation slice.
-	c := &bellui.Animation{
-		Duration: time.Second,
-		Tick:     func(f float32) {},
-	}
-	run.Start(c)
-	tick(run) // simulate a graphics draw loop
+	t.Run("stopped while pending", func(t *testing.T) {
+		run := &Runner{}
+		first := &bellui.Animation{Duration: time.Second, Tick: func(float32) {}}
+		run.Start(first)
+		ticks := 0
+		c := &bellui.Animation{Duration: time.Second, Tick: func(float32) { ticks++ }}
+		run.Start(c) // the runner has started, so this one waits for the next frame
+		run.animationMutex.RLock()
+		assert.Len(t, run.pendingAnimations, 1)
+		run.animationMutex.RUnlock()
 
-	run.Stop(c)
-	tick(run) // simulate a graphics draw loop
+		run.Stop(c)
+		tick(run)
+		tick(run)
+		assert.Zero(t, ticks)
 
-	wg.Wait()
-	// animations stopped inside tick are really stopped in the next runner cycle
-	time.Sleep(time.Second/60 + 100*time.Millisecond)
+		run.Stop(first)
+		tick(run)
+		assertNoAnimations(t, run)
+	})
+}
+
+func assertNoAnimations(t *testing.T, run *Runner) {
+	t.Helper()
 	run.animationMutex.RLock()
-	assert.Zero(t, len(run.animations))
-	run.animationMutex.RUnlock()
+	defer run.animationMutex.RUnlock()
+	assert.Empty(t, run.animations)
+	assert.Empty(t, run.pendingAnimations)
+	assert.False(t, run.runnerStarted)
 }

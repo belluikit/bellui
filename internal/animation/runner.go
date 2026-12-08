@@ -169,7 +169,10 @@ func (r *Runner) tickAnimation(a *anim) bool {
 
 	delta := time.Since(a.start).Milliseconds()
 
-	val := float32(delta) / float32(a.total)
+	val := float32(1) // under a millisecond long, it is at its end (#1815)
+	if a.total > 0 {
+		val = float32(delta) / float32(a.total)
+	}
 	curve := a.a.Curve
 	if curve == nil {
 		curve = bellui.AnimationEaseInOut

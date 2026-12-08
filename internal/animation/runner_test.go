@@ -72,3 +72,39 @@ func TestRunnerStartAfterLastFrame(t *testing.T) {
 		t.Fatal("an animation started after the last frame did not tick on the next frame")
 	}
 }
+
+// #1815: Stop may be called from any goroutine while a frame runs. It marked
+// the animation stopped under the runner's lock, and the frame read the mark
+// after letting go of it: -race reported the pair.
+func TestRunner_StopWhileFrameRuns(t *testing.T) {
+	run := &Runner{}
+	frames := make(chan struct{})
+	go func() {
+		defer close(frames)
+		for i := 0; i < 2000; i++ {
+			run.TickAnimations()
+		}
+	}()
+	for i := 0; i < 200; i++ {
+		a := bellui.NewAnimation(time.Hour, func(float32) {})
+		run.Start(a)
+		run.Stop(a)
+	}
+	<-frames
+}
+
+// #1815: an animation shorter than a millisecond had a total of 0 ms, and a
+// frame within it ticked NaN.
+func TestRunner_SubMillisecondTicksNoNaN(t *testing.T) {
+	var got []float32
+	a := newAnim(bellui.NewAnimation(500*time.Microsecond, func(f float32) { got = append(got, f) }))
+	a.end = time.Now().Add(time.Hour) // a frame before it ends, however slow this machine
+	(&Runner{}).tickAnimation(a)
+
+	if len(got) != 1 {
+		t.Fatalf("ticked %d times, want 1", len(got))
+	}
+	if f := got[0]; f != f || f < 0 || f > 1 {
+		t.Fatalf("ticked %v, want a value in [0, 1]", f)
+	}
+}
