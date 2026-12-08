@@ -412,7 +412,8 @@ func (w *WebView) bridgeScript(post string) string {
 const bridgeShim = `(function () {
   if (window.__belluiDispatch) { return; }
   function __post(s) { /*POST*/ }
-  var __next = 1, __pending = {}, __handlers = {};
+  // No prototype: a name such as "toString" finds nothing (#1830).
+  var __next = 1, __pending = Object.create(null), __handlers = Object.create(null);
   function __send(env) { __post(JSON.stringify(env)); }
   function __err(e) { return String(e && e.message ? e.message : e); }
   function __value(v) { return v === undefined ? null : v; }
