@@ -11,6 +11,7 @@ package webview
 
 bool belluiWebViewInit(uintptr_t jniEnv, uintptr_t ctx);
 int belluiWebViewCreate(uintptr_t jniEnv, uint64_t token, const char *script);
+bool belluiWebViewChannelBridge(uintptr_t jniEnv);
 void belluiWebViewDestroy(uintptr_t jniEnv, int id);
 void belluiWebViewSetGeometry(uintptr_t jniEnv, int id, int clipX, int clipY, int clipW, int clipH,
                               int viewX, int viewY, int viewW, int viewH);
@@ -45,9 +46,8 @@ const Supported = true
 // WebView, plus the registry token every callback comes back with.
 //
 // Unlike the darwin backends there is no native pointer here. The view itself
-// is a Java object — a WebView needs real Java subclasses and a
-// @JavascriptInterface object, which cannot be built from JNI — so Go holds
-// only the id that names it.
+// is a Java object — a WebView needs real Java subclasses, which cannot be
+// built from JNI — so Go holds only the id that names it.
 type webView struct {
 	id    int
 	token uint64
@@ -87,8 +87,11 @@ func onMain(fn func()) {
 }
 
 //export belluiWebViewMessageGo
-func belluiWebViewMessageGo(token C.uint64_t, origin, body *C.char) {
-	o, b := C.GoString(origin), C.GoString(body)
+func belluiWebViewMessageGo(token C.uint64_t, pageURL, body *C.char) {
+	// pageURL is the URL of the page Java handed the bridge's channel to, not
+	// anything the page said, so the origin taken from it is the sender's
+	// (GHSA-gc7q-cwxp-c96h).
+	o, b := serializeOrigin(C.GoString(pageURL)), C.GoString(body)
 	tok := uint64(token)
 	onMain(func() {
 		if w := lookup(tok); w != nil {
@@ -168,24 +171,38 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 
 	// The bridge is installed as part of creating the view, so this is the one
 	// moment it can be enabled — an empty script means the page is handed no
-	// JavaScript interface and no shim at all.
-	script := w.bridgeScript("belluiHost.post(s, window.location.origin);")
-	cScript := C.CString(script)
-	defer C.free(unsafe.Pointer(cScript))
+	// channel and no shim at all.
+	script := w.bridgeScript("window.__belluiSend(s);")
+	if script != "" {
+		script += androidPortScript
+	}
 
 	var id int
-	var ready bool
+	var ready, noChannel bool
 	native.RunNative(func(ctx any) {
 		android, ok := ctx.(*driver.AndroidWindowContext)
 		if !ok {
 			return
 		}
-		if !bool(C.belluiWebViewInit(C.uintptr_t(android.Env), C.uintptr_t(android.Ctx))) {
+		env := C.uintptr_t(android.Env)
+		if !bool(C.belluiWebViewInit(env, C.uintptr_t(android.Ctx))) {
 			return
 		}
 		ready = true
-		id = int(C.belluiWebViewCreate(C.uintptr_t(android.Env), C.uint64_t(w.token), cScript))
+		// No channel means no bridge, never the old one: a dex from before
+		// GHSA-gc7q-cwxp-c96h would install a JavaScript interface for this
+		// script that any page or iframe could hand a made-up origin.
+		if script != "" && !bool(C.belluiWebViewChannelBridge(env)) {
+			script, noChannel = "", true
+		}
+		cScript := C.CString(script)
+		defer C.free(unsafe.Pointer(cScript))
+		id = int(C.belluiWebViewCreate(env, C.uint64_t(w.token), cScript))
 	})
+	if noChannel {
+		bellui.LogError("webview: the JS bridge is off for this view: it needs Android 6 (API 23) "+
+			"and an app packaged by a bellui command that has the message-channel bridge", nil)
+	}
 
 	if !ready {
 		// The activity class carries no webview entry points, which is what an
@@ -359,3 +376,28 @@ func (w *WebView) HasFocus() bool {
 	})
 	return focused
 }
+
+// androidPortScript is appended to the bridge shim on Android. Java hands the
+// page's main frame one end of a message channel after each load, posted as
+// the string "bellui-port" with no source window; this takes it, and sends the
+// shim's messages on it. Messages sent before it arrives wait in a queue.
+//
+// A message from another window, an iframe say, has a source, and is ignored:
+// only the embedder posts with none. Even a port taken some other way would
+// only report as the page Java handed it to.
+const androidPortScript = `
+(function () {
+  if (window.__belluiSend) { return; }
+  var port = null, queue = [];
+  window.__belluiSend = function (s) {
+    if (port) { port.postMessage(s); } else { queue.push(s); }
+  };
+  window.addEventListener("message", function (e) {
+    if (e.source !== null || e.data !== "bellui-port" || !e.ports || e.ports.length !== 1) { return; }
+    e.stopImmediatePropagation();
+    port = e.ports[0];
+    var q = queue;
+    queue = [];
+    for (var i = 0; i < q.length; i++) { port.postMessage(q[i]); }
+  }, true);
+})();`

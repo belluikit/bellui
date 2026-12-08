@@ -3,8 +3,8 @@
 // JNI bridge for widget.NativeViewHost on Android (#63).
 //
 // The Java half lives in GoNativeActivity.java, because a WebView needs real
-// Java subclasses and a @JavascriptInterface object, none of which can be
-// created from JNI. This file is only the two-way plumbing: down-calls invoke
+// Java subclasses (WebViewClient, a message-channel callback), none of which
+// can be created from JNI. This file is only the two-way plumbing: down-calls invoke
 // the static methods there, up-calls implement the native methods it declares.
 //
 // The native methods are bound by JNI's name-based resolution across the whole
@@ -37,6 +37,7 @@ static jmethodID webviewNavMethod;
 static jmethodID webviewHasFocusMethod;
 static jmethodID webviewSetFocusMethod;
 static jmethodID webviewSetInputMethod;
+static jmethodID webviewChannelBridgeMethod;
 
 // belluiWebViewInit caches the activity class and its methods. ctx is the
 // activity object handed out by RunNative, so its class is looked up directly
@@ -89,7 +90,23 @@ bool belluiWebViewInit(uintptr_t jniEnv, uintptr_t ctx) {
     webviewSetInputMethod =
         (*env)->GetStaticMethodID(env, webviewClass, "webviewSetInput", "(IZ)V");
     (*env)->ExceptionClear(env);
+    webviewChannelBridgeMethod =
+        (*env)->GetStaticMethodID(env, webviewClass, "webviewChannelBridge", "()Z");
+    (*env)->ExceptionClear(env);
     return true;
+}
+
+// belluiWebViewChannelBridge reports whether the bridge can be installed: the
+// device has WebView message channels (API 23) and the embedded dex carries the
+// channel transport. A dex from before GHSA-gc7q-cwxp-c96h has no such method,
+// and still holds the JavaScript interface a page could lie to, so it must be
+// handed no bridge script at all.
+bool belluiWebViewChannelBridge(uintptr_t jniEnv) {
+    JNIEnv *env = (JNIEnv *)jniEnv;
+    if (webviewClass == NULL || webviewChannelBridgeMethod == NULL) {
+        return false;
+    }
+    return (*env)->CallStaticBooleanMethod(env, webviewClass, webviewChannelBridgeMethod);
 }
 
 int belluiWebViewCreate(uintptr_t jniEnv, uint64_t token, const char *script) {

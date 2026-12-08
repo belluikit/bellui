@@ -9,11 +9,12 @@ import (
 // [OriginPolicy] is written against — see [OriginOpaque] for the shape.
 //
 // It exists for backends whose engine hands over the sending frame's *URI*
-// rather than an origin object. macOS gets a WKSecurityOrigin, the web target
-// gets the browser's own event.origin and Android reads window.location.origin,
-// so those three never need this; WebView2 reports a URI, and turning it into
-// an origin is exactly the step that must not be skipped — a policy compared
-// against a full URL would match on a path, which is not a security boundary.
+// rather than an origin object. macOS gets a WKSecurityOrigin and the web
+// target gets the browser's own event.origin, so those two never need this.
+// WebView2 reports a URI, and Android reports the URL of the page it handed the
+// bridge's message channel to. Turning either into an origin is exactly the
+// step that must not be skipped — a policy compared against a full URL would
+// match on a path, which is not a security boundary.
 //
 // It is deliberately an allowlist. A scheme that is not http, https or file
 // carries no origin a policy could meaningfully name (data:, about:blank,
