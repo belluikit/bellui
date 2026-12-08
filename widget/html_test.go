@@ -192,11 +192,14 @@ func TestRichTextHTML_CodeBlock(t *testing.T) {
 func TestRichTextHTML_LinkSchemeAllowlist(t *testing.T) {
 	// Links from untrusted markup are only honoured for safe schemes; dangerous
 	// schemes are dropped so tapping them cannot invoke an external handler (pre-rebrand tracker #285).
+	// Links with no scheme are dropped too: the desktop openers read them as
+	// paths or options (GHSA-j7j4-f4rr-82m6).
 	allowed := map[string]bool{
 		`<a href="https://bellui.io/">x</a>`:  true,
 		`<a href="http://bellui.io/">x</a>`:   true,
 		`<a href="mailto:a@b.com">x</a>`:      true,
-		`<a href="/relative/path">x</a>`:      true,
+		`<a href="/relative/path">x</a>`:      false,
+		`<a href="-aCalculator">x</a>`:        false,
 		`<a href="file:///etc/passwd">x</a>`:  false,
 		`<a href="smb://host/share">x</a>`:    false,
 		`<a href="javascript:alert(1)">x</a>`: false,

@@ -36,7 +36,11 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($appID).Show($toast);`
 
 func (a *belluiApp) OpenURL(url *url.URL) error {
-	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", url.String())
+	arg, err := openerArg(url)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", arg)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd.Run()
 }

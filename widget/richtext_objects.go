@@ -207,18 +207,24 @@ func (h *HyperlinkSegment) Unselect() {
 
 // parsedLinkURL parses a link target taken from untrusted markup (HTML/Markdown)
 // and only returns it when its scheme is safe to hand to bellui.OpenURL. Anything
-// outside the http/https/mailto allowlist (or a relative reference) — e.g.
-// file://, smb://, javascript:, or Windows handler schemes such as search-ms:
-// and ms-msdt: — is dropped (nil), so tapping such a link does nothing rather
-// than invoking a dangerous external handler (pre-rebrand tracker #285). Relative references (empty
-// scheme) are preserved as they are inert for OpenURL.
+// outside the http/https/mailto allowlist — e.g. file://, smb://, javascript:,
+// or Windows handler schemes such as search-ms: and ms-msdt: — is dropped (nil),
+// so tapping such a link does nothing rather than invoking a dangerous external
+// handler (pre-rebrand tracker #285).
+//
+// A link with no scheme is dropped too. It is not inert: the desktop openers
+// take it as a path or an option, so "/System/Applications/Calculator.app" or
+// "calc.exe" launches an application and "-aCalculator" reaches macOS open as
+// "-a Calculator" (GHSA-j7j4-f4rr-82m6). That covers "#fragment" links as well,
+// because RichText has no in-document navigation to send them to. Images
+// already refuse bare paths the same way.
 func parsedLinkURL(raw string) *url.URL {
 	u, err := url.Parse(raw)
 	if err != nil || u == nil {
 		return nil
 	}
 	switch strings.ToLower(u.Scheme) {
-	case "", "http", "https", "mailto":
+	case "http", "https", "mailto":
 		return u
 	}
 	return nil
