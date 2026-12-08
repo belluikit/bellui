@@ -55,6 +55,9 @@ func (m *Map[K, V]) LoadOrStore(key K, value V) (actual V, loaded bool) {
 // Range calls f sequentially for each key and value present in the map. If f returns false, range stops the iteration.
 func (m *Map[K, V]) Range(f func(key K, value V) bool) {
 	m.Map.Range(func(key, value any) bool {
+		if value == nil { // a nil V of interface type, as Load handles it
+			return f(key.(K), *new(V))
+		}
 		return f(key.(K), value.(V))
 	})
 }

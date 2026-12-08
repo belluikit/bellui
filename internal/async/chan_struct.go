@@ -1,11 +1,14 @@
 package async
 
+import "sync"
+
 // UnboundedStructChan is a channel with an unbounded buffer for caching
 // struct{} objects. This implementation is a specialized version that
 // optimizes for struct{} objects than other types. A channel must be
 // closed via Close method.
 type UnboundedStructChan struct {
 	in, out, close chan struct{}
+	closeOnce      sync.Once
 	n              uint64
 }
 
@@ -30,8 +33,10 @@ func (ch *UnboundedStructChan) In() chan<- struct{} { return ch.in }
 // values from the channel.
 func (ch *UnboundedStructChan) Out() <-chan struct{} { return ch.out }
 
-// Close closes the channel.
-func (ch *UnboundedStructChan) Close() { ch.close <- struct{}{} }
+// Close closes the channel: Out still delivers every value sent before it,
+// then closes. A second Close does nothing. A send to In after Close panics,
+// so a sender that can race Close must be stopped first.
+func (ch *UnboundedStructChan) Close() { ch.closeOnce.Do(func() { ch.close <- struct{}{} }) }
 
 func (ch *UnboundedStructChan) processing() {
 	for {
@@ -73,11 +78,10 @@ func (ch *UnboundedStructChan) closed() {
 	for range ch.in {
 		ch.n++
 	}
+	// Each send waits for a reader. Counting down on a failed send dropped
+	// the token (#1814).
 	for ; ch.n > 0; ch.n-- {
-		select {
-		case ch.out <- struct{}{}:
-		default:
-		}
+		ch.out <- struct{}{}
 	}
 	close(ch.out)
 	close(ch.close)

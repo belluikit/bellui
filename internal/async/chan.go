@@ -1,11 +1,15 @@
 package async
 
+import "sync"
+
 // UnboundedChan is a channel with an unbounded buffer for caching
 // Func objects. A channel must be closed via Close method.
 type UnboundedChan[T any] struct {
 	in, out chan T
 	close   chan struct{}
 	q       []T
+
+	closeOnce sync.Once
 }
 
 // NewUnboundedChan returns a unbounded channel with unlimited capacity.
@@ -29,8 +33,10 @@ func (ch *UnboundedChan[T]) In() chan<- T { return ch.in }
 // to receive values from the channel.
 func (ch *UnboundedChan[T]) Out() <-chan T { return ch.out }
 
-// Close closes the channel.
-func (ch *UnboundedChan[T]) Close() { ch.close <- struct{}{} }
+// Close closes the channel: Out still delivers every value sent before it,
+// then closes. A second Close does nothing. A send to In after Close panics,
+// so a sender that can race Close must be stopped first.
+func (ch *UnboundedChan[T]) Close() { ch.closeOnce.Do(func() { ch.close <- struct{}{} }) }
 
 func (ch *UnboundedChan[T]) processing() {
 	// This is a preallocation of the internal unbounded buffer.
@@ -84,13 +90,12 @@ func (ch *UnboundedChan[T]) closed() {
 	for e := range ch.in {
 		ch.q = append(ch.q, e)
 	}
+	// Each send waits for a reader. A select with a default here kept a core
+	// busy until one came (#1814).
 	for len(ch.q) > 0 {
-		select {
-		case ch.out <- ch.q[0]:
-			ch.q[0] = *new(T) // de-reference earlier to help GC (use clear() when Go 1.21 is base)
-			ch.q = ch.q[1:]
-		default:
-		}
+		ch.out <- ch.q[0]
+		ch.q[0] = *new(T) // de-reference earlier to help GC
+		ch.q = ch.q[1:]
 	}
 	close(ch.out)
 	close(ch.close)

@@ -98,3 +98,27 @@ func TestMap_CombinedLoad(t *testing.T) {
 	assert.Equal(t, &str, actual)
 	assert.True(t, ok)
 }
+
+// #1814: Range passes a stored nil as V's zero value, as Load does, rather
+// than panicking on the type assertion.
+func TestMap_RangeNil(t *testing.T) {
+	m := async.Map[string, *string]{}
+	m.Store("nil", nil)
+
+	var got *string
+	seen := 0
+	m.Range(func(k string, v *string) bool {
+		seen++
+		got = v
+		return true
+	})
+	assert.Equal(t, 1, seen)
+	assert.Nil(t, got)
+
+	n := async.Map[string, error]{}
+	n.Store("nil", nil)
+	n.Range(func(_ string, v error) bool {
+		assert.NoError(t, v)
+		return true
+	})
+}
