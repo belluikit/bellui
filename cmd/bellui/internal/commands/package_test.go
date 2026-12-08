@@ -1,10 +1,12 @@
 package commands
 
 import (
+	"encoding/base64"
 	"image"
 	"image/draw"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/josephspurrier/goversioninfo"
@@ -347,19 +349,29 @@ func Test_PackageWasm(t *testing.T) {
 	expectedTotalCount(t, len(expectedCopyFileRuns.expected), expectedCopyFileRuns.current)
 }
 
-func Test_PowerShellArguments(t *testing.T) {
-	tests := []struct {
-		expected string
-		args     []string
-	}{
-		{"\"/c\",'mkdir \"C:\\Program Files\\toto\"'", []string{"mkdir", "C:\\Program Files\\toto"}},
-		{"\"/c\",'copy \"C:\\Program Files\\toto\\titi.txt\" \"C:\\Program Files\\toto\\tata.txt\"'", []string{"copy", "C:\\Program Files\\toto\\titi.txt", "C:\\Program Files\\toto\\tata.txt"}},
-	}
+func Test_psQuote(t *testing.T) {
+	assert.Equal(t, `'C:\Program Files\toto'`, psQuote(`C:\Program Files\toto`))
+	assert.Equal(t, `'Bob''s App'`, psQuote("Bob's App"))
+	assert.Equal(t, "'Bob\u2019\u2019s'", psQuote("Bob\u2019s"), "a typographic quote also ends a PowerShell string")
+	assert.Equal(t, `'%PATH% $env:x `+"`"+`(1)'`, psQuote(`%PATH% $env:x `+"`"+`(1)`), "nothing expands inside single quotes")
+}
 
-	for _, test := range tests {
-		result := escapePowerShellArguments(test.args...)
-		assert.Equal(t, test.expected, result)
-	}
+func Test_psEncode(t *testing.T) {
+	// UTF-16LE, base64: what -EncodedCommand takes.
+	assert.Equal(t, "ZQB4AGkAdAAgADMA", psEncode("exit 3"))
+	assert.Equal(t, base64.StdEncoding.EncodeToString([]byte{0x19, 0x20}), psEncode("\u2019"))
+}
+
+func Test_adminScripts(t *testing.T) {
+	assert.Equal(t, `[System.IO.Directory]::CreateDirectory('C:\Program Files\Bob''s App') | Out-Null`,
+		adminMkdirScript(`C:\Program Files\Bob's App`))
+	assert.Equal(t, `[System.IO.File]::Copy('a''b.exe', 'C:\x\a''b.exe', $true)`,
+		adminCopyScript(`a'b.exe`, `C:\x\a'b.exe`))
+	s := elevatedScript("exit 0", `C:\t\err.txt`, "runAs")
+	assert.Contains(t, s, "-Verb runAs")
+	assert.Contains(t, s, "-Wait -PassThru")
+	assert.True(t, strings.HasSuffix(s, "exit $p.ExitCode"))
+	assert.NotContains(t, elevatedScript("exit 0", `C:\t\err.txt`, ""), "-Verb")
 }
 
 func Test_hasGoCode(t *testing.T) {
@@ -386,4 +398,37 @@ func Test_hasGoCode(t *testing.T) {
 	assert.NoError(t, f.Close())
 
 	assert.True(t, hasGoCode(dir))
+}
+
+// Names and IDs that cannot name a file, or that a generated build file
+// would change, are refused (#1821); ordinary ones, spaces and quotes
+// included, are not.
+func Test_checkPackageNames(t *testing.T) {
+	for _, ok := range []struct{ name, id, exe, os string }{
+		{"Bob's App", "com.example.bobs-app", "bobsapp", "linux"},
+		{"MD3 Gallery", "io.bellui.md3gallery", "gallery", "darwin"},
+		{"100% \"Café\" $", "com.example.cafe", "cafe", "windows"},
+		{"Notes", "", "notes", "linux"},
+		{"Notes", "app_id.with_underscores", "notes", "android"},
+	} {
+		assert.NoError(t, checkPackageNames(ok.name, ok.id, ok.exe, ok.os), "%+v", ok)
+	}
+	for _, bad := range []struct{ name, id, exe, os, why string }{
+		{"..", "", "x", "windows", "cannot name a file"},
+		{"a/b", "com.example.x", "x", "darwin", "path separator"},
+		{`a\b`, "com.example.x", "x", "windows", "path separator"},
+		{"two\nlines", "com.example.x", "x", "linux", "control character"},
+		{"App", "com.example/../x", "x", "linux", "path separator"},
+		{"App", "com.example.$x", "x", "ios", "holds '$'"},
+		{"App", `com."x"`, "x", "ios", `holds '"'`},
+		{"App", "com.example.x", "x$y", "linux", "Makefile"},
+		{"A`b`", "", "x", "freebsd", "Makefile"},
+	} {
+		err := checkPackageNames(bad.name, bad.id, bad.exe, bad.os)
+		if assert.Error(t, err, "%+v", bad) {
+			assert.Contains(t, err.Error(), bad.why)
+		}
+	}
+	// The Makefile is Linux and BSD only.
+	assert.NoError(t, checkPackageNames("App", "com.example.x", "x$y", "windows"))
 }

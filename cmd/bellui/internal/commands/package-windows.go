@@ -1,6 +1,9 @@
 package commands
 
 import (
+	"bytes"
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"os"
@@ -9,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
@@ -118,12 +122,12 @@ func (p *Packager) packageWindows(tags []string) error {
 
 	if p.install {
 		appName := filepath.Base(p.exe)
-		err = runAsAdminWindows("copy", p.exe, filepath.Join(p.dir, appName))
+		err = runAsAdminWindows(adminCopyScript(p.exe, filepath.Join(p.dir, appName)))
 		if err != nil {
 			return fmt.Errorf("failed to run as administrator: %w", err)
 		}
 		for _, lib := range libs {
-			if err := runAsAdminWindows("copy", filepath.Join(filepath.Dir(p.exe), lib), filepath.Join(p.dir, lib)); err != nil {
+			if err := runAsAdminWindows(adminCopyScript(filepath.Join(filepath.Dir(p.exe), lib), filepath.Join(p.dir, lib))); err != nil {
 				return fmt.Errorf("failed to run as administrator: %w", err)
 			}
 		}
@@ -152,27 +156,89 @@ func renameWindowsExe(exe, name string) (string, error) {
 	return renamed, nil
 }
 
-func escapePowerShellArguments(args ...string) string {
-	cmd := "\"/c\""
-
-	for idx, arg := range args {
-		if idx == 0 {
-			cmd += ",'" + arg
-		} else {
-			cmd += " \"" + arg + "\""
+// psQuote is s as a PowerShell single-quoted string, in which nothing
+// expands; a quote is written twice. PowerShell also takes the typographic
+// single quotes as quotes, so they are doubled too.
+func psQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range s {
+		switch r {
+		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
+			b.WriteRune(r)
 		}
+		b.WriteRune(r)
 	}
-	if len(args) != 0 {
-		cmd += "'"
-	}
-
-	return cmd
+	b.WriteByte('\'')
+	return b.String()
 }
 
-func runAsAdminWindows(args ...string) error {
-	cmd := escapePowerShellArguments(args...)
+// psEncode is script as -EncodedCommand takes it: base64 of UTF-16LE. It
+// holds only base64 characters, so no shell or quoting layer can change it.
+func psEncode(script string) string {
+	u := utf16.Encode([]rune(script))
+	b := make([]byte, 2*len(u))
+	for i, c := range u {
+		binary.LittleEndian.PutUint16(b[2*i:], c)
+	}
+	return base64.StdEncoding.EncodeToString(b)
+}
 
-	return exec.Command("powershell.exe", "Start-Process", "cmd.exe", "-Verb", "runAs", "-ArgumentList", cmd).Run()
+// adminMkdirScript and adminCopyScript are the steps an install runs as
+// administrator. Each path is a single-quoted literal, and .NET does the
+// work, so nothing in a path is a wildcard, a variable or a command.
+func adminMkdirScript(dir string) string {
+	return "[System.IO.Directory]::CreateDirectory(" + psQuote(dir) + ") | Out-Null"
+}
+
+func adminCopyScript(src, dst string) string {
+	return "[System.IO.File]::Copy(" + psQuote(src) + ", " + psQuote(dst) + ", $true)"
+}
+
+// elevatedScript is the PowerShell that runs script in a second PowerShell,
+// started with verb ("runAs" asks for elevation), waits for it and exits
+// with its exit code. The second one runs in a window of its own, so it
+// writes the message of an error that stops it to errFile.
+func elevatedScript(script, errFile, verb string) string {
+	inner := "$ErrorActionPreference = 'Stop'\ntry {\n" + script + "\n} catch {\n" +
+		"Set-Content -LiteralPath " + psQuote(errFile) + " -Value $_.Exception.Message\nexit 1\n}"
+	start := "Start-Process powershell.exe -Wait -PassThru -WindowStyle Hidden" +
+		" -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','" + psEncode(inner) + "'"
+	if verb != "" {
+		start += " -Verb " + verb
+	}
+	return "$ErrorActionPreference = 'Stop'\n$p = " + start + "\nexit $p.ExitCode"
+}
+
+// runPowerShell runs script, elevated through verb when it is not empty.
+//
+// The step used to go through cmd.exe, as a command line built by wrapping
+// each argument in quotes without escaping: an app name with a ' ended the
+// PowerShell string and failed the install, and a %VAR% in it was expanded
+// by cmd. Start-Process did not wait either, so the copy could still be
+// running, or have failed, when the install went on (#1821).
+func runPowerShell(script, verb string) error {
+	f, err := os.CreateTemp("", "bellui-admin-*.txt")
+	if err != nil {
+		return err
+	}
+	errFile := f.Name()
+	f.Close()
+	defer os.Remove(errFile)
+
+	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive",
+		"-EncodedCommand", psEncode(elevatedScript(script, errFile, verb)))
+	if err := cmd.Run(); err != nil {
+		if msg, _ := os.ReadFile(errFile); len(bytes.TrimSpace(msg)) > 0 {
+			return fmt.Errorf("%w: %s", err, bytes.TrimSpace(msg))
+		}
+		return err
+	}
+	return nil
+}
+
+func runAsAdminWindows(script string) error {
+	return runPowerShell(script, "runAs")
 }
 
 func stripPreReleaseAndBuildInfo(v string) string {
