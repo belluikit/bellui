@@ -1,7 +1,8 @@
 package repository
 
 import (
-	"bufio"
+	"errors"
+	"io"
 	"mime"
 	"path"
 	"strings"
@@ -60,8 +61,14 @@ func (u *uri) MimeType() string {
 		readCloser, err := repo.Reader(u)
 		if err == nil {
 			defer readCloser.Close()
-			scanner := bufio.NewScanner(readCloser)
-			if scanner.Scan() && !utf8.Valid(scanner.Bytes()) {
+			// A server says what it sent; the body is not read for it.
+			if typed, ok := readCloser.(interface{ ContentType() string }); ok {
+				if ct := typed.ContentType(); ct != "" {
+					mimeType, _, _ := strings.Cut(ct, ";")
+					return strings.TrimSpace(mimeType)
+				}
+			}
+			if !looksLikeText(readCloser) {
 				mimeTypeFull = "application/octet-stream"
 			}
 		}
@@ -111,4 +118,36 @@ func (u *uri) Query() string {
 
 func (u *uri) Fragment() string {
 	return u.fragment
+}
+
+// sniffLen is how much of a file looksLikeText reads, as much as
+// http.DetectContentType considers.
+const sniffLen = 512
+
+// looksLikeText reads the start of r and reports whether it is text: valid
+// UTF-8 with no control bytes but whitespace. It used to check only that
+// the first line was valid UTF-8, so a file of 0xFF bytes, or "ok\n" and
+// then binary, was text (#1817).
+func looksLikeText(r io.Reader) bool {
+	buf := make([]byte, sniffLen)
+	n, err := io.ReadFull(r, buf)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return false
+	}
+	buf = buf[:n]
+	if n == sniffLen {
+		// The read may have cut the last rune short; that is not binary.
+		for i := 0; i < utf8.UTFMax && len(buf) > 0 && !utf8.Valid(buf); i++ {
+			buf = buf[:len(buf)-1]
+		}
+	}
+	if !utf8.Valid(buf) {
+		return false
+	}
+	for _, b := range buf {
+		if b < 0x20 && b != '\t' && b != '\n' && b != '\r' && b != '\f' && b != 0x1B {
+			return false
+		}
+	}
+	return true
 }

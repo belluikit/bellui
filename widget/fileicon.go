@@ -26,6 +26,11 @@ type FileIcon struct {
 
 	resource  bellui.Resource
 	extension string
+
+	// mimeURI and mimeType are the last type looked up, and for which URI.
+	// MimeType may read the file or ask a server, and every Refresh would
+	// do it again for the same URI (#1817).
+	mimeURI, mimeType string
 }
 
 // NewFileIcon takes a filepath and creates an icon with an overlaid label using the detected mimetype and extension
@@ -90,7 +95,10 @@ func (i *FileIcon) lookupIcon(uri bellui.URI) bellui.Resource {
 	}
 
 	th := i.Theme()
-	mainMimeType, _ := mime.Split(uri.MimeType())
+	if key := uri.String(); key != i.mimeURI {
+		i.mimeURI, i.mimeType = key, uri.MimeType()
+	}
+	mainMimeType, _ := mime.Split(i.mimeType)
 	switch mainMimeType {
 	case "application":
 		return th.Icon(theme.IconNameFileApplication)

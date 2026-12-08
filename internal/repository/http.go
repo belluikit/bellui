@@ -71,6 +71,15 @@ type remoteFile struct {
 	body io.Reader // size-limited view of Response.Body
 }
 
+// ContentType is the type the server declared for the body, which
+// URI.MimeType prefers to reading the body.
+func (f *remoteFile) ContentType() string {
+	if f.Response == nil {
+		return ""
+	}
+	return f.Header.Get("Content-Type")
+}
+
 func (f *remoteFile) Close() error {
 	if f.Response == nil {
 		return nil

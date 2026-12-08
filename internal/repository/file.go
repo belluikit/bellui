@@ -264,9 +264,12 @@ func (r *FileRepository) CanList(u bellui.URI) (bool, error) {
 //
 // Since: 1.0
 func (r *FileRepository) Copy(source, destination bellui.URI) error {
-	err := fastCopy(destination.Path(), source.Path())
-	if err == nil {
-		return nil
+	// The fast path works on local paths, so only between two file URIs;
+	// any other destination is written through its own repository (#1817).
+	if bothFiles(source, destination) {
+		if err := fastCopy(destination.Path(), source.Path()); err == nil {
+			return nil
+		}
 	}
 
 	return repository.GenericCopy(source, destination)
@@ -276,9 +279,10 @@ func (r *FileRepository) Copy(source, destination bellui.URI) error {
 //
 // Since: 1.0
 func (r *FileRepository) Move(source, destination bellui.URI) error {
-	err := os.Rename(source.Path(), destination.Path())
-	if err == nil {
-		return nil
+	if bothFiles(source, destination) {
+		if err := os.Rename(source.Path(), destination.Path()); err == nil {
+			return nil
+		}
 	}
 
 	return repository.GenericMove(source, destination)
@@ -299,6 +303,12 @@ func copyFile(dst, src string) error {
 
 	_, err = io.Copy(dstFile, srcFile)
 	return err
+}
+
+// bothFiles reports whether both URIs are local files, which the fast copy
+// and rename work on by path.
+func bothFiles(a, b bellui.URI) bool {
+	return a.Scheme() == "file" && b.Scheme() == "file"
 }
 
 func fastCopy(dst, src string) error {
