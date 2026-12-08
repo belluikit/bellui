@@ -137,15 +137,13 @@ func (so *SubtitleOverlay) CreateRenderer() core.WidgetRenderer {
 // --- Integration with MediaPlayer ---
 
 // MediaPlayerWithSubtitles creates a MediaPlayer with a subtitle overlay.
-// The subtitle position auto-updates with playback time.
+// The subtitle position auto-updates with playback time. The player's
+// WithOnTimeUpdate callback keeps running alongside it.
 func MediaPlayerWithSubtitles(player *MediaPlayer, subtitleOverlay *SubtitleOverlay) *bellui.Container {
-	// Wire time updates to the subtitle overlay.
-	player.pipe.SetOnTime(func(current, total time.Duration) {
-		bellui.Do(func() {
-			player.controls.SetTime(current, total)
-			subtitleOverlay.SetPosition(current)
-		})
-	})
+	// The player's own time callback feeds the overlay. Replacing the
+	// pipeline's callback instead raced playback already running, and
+	// dropped the app's WithOnTimeUpdate (#1827).
+	player.subtitles.Store(subtitleOverlay)
 
 	// Stack the subtitle overlay on top of the video, controls at the bottom.
 	// The video sits in an aspect-preserving container because a streaming

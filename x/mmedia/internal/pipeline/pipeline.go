@@ -126,10 +126,10 @@ type Pipeline struct {
 	idle         wake
 	pausedPasses atomic.Uint64
 
-	videoWidth  int
-	videoHeight int
-	duration    time.Duration
-	framerate   float64
+	// info is the source's geometry and timing. SwapSource replaces it
+	// while the app may be reading it from another goroutine, so it is
+	// swapped whole: a reader gets one source's values, never a mix (#1827).
+	info atomic.Pointer[mediaInfo]
 
 	// Playback counters. Written from both the decode and display goroutines
 	// and read by Stats, so they are atomic rather than mutex-guarded — the
@@ -537,7 +537,12 @@ func (p *Pipeline) adoptSource(src source.Source) {
 	p.mu.Lock()
 	p.src = src // SetBuffer asks it from any goroutine
 	p.mu.Unlock()
-	p.duration = src.Duration()
+	old := p.mediaInfo()
+	info := &mediaInfo{
+		duration: src.Duration(),
+		width:    old.width,
+		height:   old.height,
+	}
 
 	// Live capture is an asserted capability, so a source that does not implement
 	// it — including the test stubs — is finite, which is the previous behaviour.
@@ -548,15 +553,16 @@ func (p *Pipeline) adoptSource(src source.Source) {
 
 	if p.hasVideo {
 		w, h := src.VideoSize()
-		p.framerate = src.Framerate()
+		info.framerate = src.Framerate()
 		// Only rebuild the pool when the geometry actually moved. A swap between
 		// two cameras of the same resolution — the common case — then costs
 		// nothing, where a rebuild would drop and reallocate the whole pool.
-		if w != p.videoWidth || h != p.videoHeight || p.pool.Load() == nil {
-			p.videoWidth, p.videoHeight = w, h
+		if w != old.width || h != old.height || p.pool.Load() == nil {
+			info.width, info.height = w, h
 			p.allocFramePool(w, h)
 		}
 	}
+	p.info.Store(info)
 
 	// Wire up source callbacks.
 	src.SetVideoCallback(p.receiveFrame)
@@ -771,14 +777,31 @@ func (p *Pipeline) VideoSize() (int, int) {
 	if pool := p.pool.Load(); pool != nil && pool.framed {
 		return pool.w, pool.h
 	}
-	return p.videoWidth, p.videoHeight
+	info := p.mediaInfo()
+	return info.width, info.height
 }
 
 // Duration returns the total media duration.
-func (p *Pipeline) Duration() time.Duration { return p.duration }
+func (p *Pipeline) Duration() time.Duration { return p.mediaInfo().duration }
 
 // Framerate returns the video framerate.
-func (p *Pipeline) Framerate() float64 { return p.framerate }
+func (p *Pipeline) Framerate() float64 { return p.mediaInfo().framerate }
+
+// mediaInfo is the current source's geometry and timing.
+type mediaInfo struct {
+	width, height int
+	duration      time.Duration
+	framerate     float64
+}
+
+// mediaInfo returns the current source's mediaInfo; zero before one is
+// adopted.
+func (p *Pipeline) mediaInfo() mediaInfo {
+	if info := p.info.Load(); info != nil {
+		return *info
+	}
+	return mediaInfo{}
+}
 
 // State returns the current playback state.
 func (p *Pipeline) State() State { return p.state.Get() }
@@ -1247,8 +1270,8 @@ func (p *Pipeline) reportEnd() {
 	// still short of the end, lands before it and not after (#1530).
 	p.audioMu.Lock()
 	p.clock.Pause()
-	if p.duration > 0 {
-		p.clock.Seek(p.duration)
+	if d := p.Duration(); d > 0 {
+		p.clock.Seek(d)
 	}
 	p.audioMu.Unlock()
 	p.reportTime()
@@ -1309,8 +1332,8 @@ func (p *Pipeline) seek(pos time.Duration, rewind bool) (from, to time.Duration)
 	if pos < 0 {
 		pos = 0
 	}
-	if p.duration > 0 && pos > p.duration {
-		pos = p.duration
+	if d := p.Duration(); d > 0 && pos > d {
+		pos = d
 	}
 
 	// Everything up to posting the target stays under seekMu, so the decoder
@@ -1414,10 +1437,11 @@ func (p *Pipeline) landSeek() bool {
 func (p *Pipeline) reportTime() {
 	if p.onTime != nil {
 		t := p.clock.Time()
-		if p.duration > 0 {
-			t = min(t, p.duration)
+		d := p.Duration()
+		if d > 0 {
+			t = min(t, d)
 		}
-		p.onTime(t, p.duration)
+		p.onTime(t, d)
 	}
 }
 
@@ -1532,8 +1556,8 @@ func (p *Pipeline) decodeAhead(stop <-chan struct{}) {
 	// fixed unit per call and ignores this, but the loop still uses it to
 	// derive the frame interval used for display pacing.
 	step := 20 * time.Millisecond
-	if p.hasVideo && p.framerate > 0 {
-		p.frameInterval = time.Duration(float64(time.Second) / p.framerate)
+	if fps := p.Framerate(); p.hasVideo && fps > 0 {
+		p.frameInterval = time.Duration(float64(time.Second) / fps)
 		step = p.frameInterval
 	}
 
@@ -1784,8 +1808,8 @@ func (p *Pipeline) showPausedSeek(step time.Duration) {
 // native framerate, but adapts naturally when the decoder is slower.
 func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 	minInterval := 10 * time.Millisecond
-	if p.hasVideo && p.framerate > 0 {
-		minInterval = time.Duration(float64(time.Second) / p.framerate)
+	if fps := p.Framerate(); p.hasVideo && fps > 0 {
+		minInterval = time.Duration(float64(time.Second) / fps)
 	}
 
 	timeTicker := time.NewTicker(100 * time.Millisecond)

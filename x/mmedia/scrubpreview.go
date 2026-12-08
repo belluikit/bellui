@@ -156,13 +156,11 @@ func (p *scrubPreview) show(frame *image.RGBA) {
 	// The first frame settles the aspect ratio, which the placeholder only
 	// guessed at. Doing it once rather than per frame keeps a 16:9 video from
 	// re-laying out the controls on every pointer move.
-	var resized *geo.Size
+	imgHeight := float32(0) // the image's height once the aspect is known
 	if !p.aspectKnown {
 		if w, h := p.thumb.Size(); w > 0 && h > 0 {
 			p.aspectKnown = true
-			s := geo.NewSize(scrubPreviewWidth,
-				scrubPreviewWidth*float32(h)/float32(w)+p.label.MinSize().Height)
-			resized = &s
+			imgHeight = scrubPreviewWidth * float32(h) / float32(w)
 		}
 	}
 	onResize := p.onResize
@@ -171,8 +169,11 @@ func (p *scrubPreview) show(frame *image.RGBA) {
 	bellui.Do(func() {
 		p.img.Image = frame
 		p.img.Refresh()
-		if resized != nil && onResize != nil {
-			onResize(*resized)
+		if imgHeight > 0 && onResize != nil {
+			// The label is measured here, on the main goroutine, which is
+			// where its text is set: measuring it from this decode goroutine
+			// raced setTime and the font lookup (#1827).
+			onResize(geo.NewSize(scrubPreviewWidth, imgHeight+p.label.MinSize().Height))
 		}
 	})
 }

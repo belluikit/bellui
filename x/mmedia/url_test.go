@@ -162,7 +162,7 @@ func TestURLConstructorsHonourOptions(t *testing.T) {
 	if got := p.Volume(); got < 0.24 || got > 0.26 {
 		t.Errorf("Volume = %v, want 0.25", got)
 	}
-	if !p.loop {
+	if !p.loop.Load() {
 		t.Error("WithLoop not applied")
 	}
 }
