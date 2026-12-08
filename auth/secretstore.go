@@ -61,6 +61,33 @@ func masterSecret() ([]byte, error) {
 	return machineKey()
 }
 
+// tokenSecrets returns every master secret a stored token may be encrypted
+// under: the OS store's, then the machine key's. masterSecret falls back to
+// the machine key whenever the store cannot be read, so a token saved while a
+// Keychain was locked is under the machine key, and one saved before is under
+// the store's secret. uncertain is the error that kept a secret from being
+// read: a token none of the secrets opens may be under that one, so it must
+// not be taken for a token that is lost (#1811).
+func tokenSecrets() (secrets [][]byte, uncertain error) {
+	if store := newSecretStore(); store != nil {
+		s, err := store.get(masterSecretAccount)
+		switch {
+		case err == nil && len(s) == 32:
+			secrets = append(secrets, s)
+		case err != nil && !errors.Is(err, errSecretNotFound):
+			uncertain = err
+		}
+	}
+	mk, err := readMachineKey()
+	if err != nil && uncertain == nil {
+		uncertain = err
+	}
+	if mk != nil {
+		secrets = append(secrets, mk)
+	}
+	return secrets, uncertain
+}
+
 // masterSecretFromStore fetches the master secret from store, generating and
 // persisting one on first use. It returns ok=false when the store is unusable,
 // signalling the caller to fall back to the file scheme.

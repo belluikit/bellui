@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -165,13 +166,23 @@ func LoadTokenFor(provider, issuer string) (refreshToken, email string, err erro
 		return "", "", err
 	}
 
-	key, err := deriveKey(appID, provider, issuer)
-	if err != nil {
-		return "", "", err
+	secrets, uncertain := tokenSecrets()
+	var plaintext []byte
+	opened := -1
+	for i, secret := range secrets {
+		if p, err := decrypt(ciphertext, deriveKeyFrom(secret, appID, provider, issuer)); err == nil {
+			plaintext, opened = p, i
+			break
+		}
 	}
-	plaintext, err := decrypt(ciphertext, key)
-	if err != nil {
-		// Corrupted or wrong key — remove the file.
+	if opened < 0 {
+		if uncertain != nil {
+			// The secret it may be under could not be read just now, a
+			// locked Keychain say. Deleting it signed the user out for good
+			// (#1811).
+			return "", "", fmt.Errorf("auth: the saved sign-in cannot be read now: %w", uncertain)
+		}
+		// Corrupted, or under a secret that is gone: remove the file.
 		os.Remove(path)
 		return "", "", nil
 	}
@@ -181,10 +192,11 @@ func LoadTokenFor(provider, issuer string) (refreshToken, email string, err erro
 		os.Remove(path)
 		return "", "", nil
 	}
-	if legacy {
+	if legacy || opened > 0 {
 		// Rewrite a token saved as JSON by an older version as PXF, so the
-		// JSON reader can go once those have been read (#523). Best effort:
-		// the token read is good either way.
+		// JSON reader can go once those have been read (#523), and one saved
+		// under the machine key while the OS store failed under the store's
+		// secret. Best effort: the token read is good either way.
 		_ = writeToken(path, appID, provider, issuer, st)
 	}
 
@@ -409,6 +421,11 @@ func deriveKey(appID, provider, issuer string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return deriveKeyFrom(secret, appID, provider, issuer), nil
+}
+
+// deriveKeyFrom is deriveKey with the master secret given.
+func deriveKeyFrom(secret []byte, appID, provider, issuer string) []byte {
 	h := sha256.New()
 	h.Write([]byte("bellui-auth-v3:"))
 	// Each field is length-prefixed, so no two (appID, provider) pairs hash
@@ -419,7 +436,7 @@ func deriveKey(appID, provider, issuer string) ([]byte, error) {
 	}
 	h.Write(lengthPrefixed(fields...))
 	h.Write(secret)
-	return h.Sum(nil), nil
+	return h.Sum(nil)
 }
 
 // machineKey returns a persistent, randomly-generated 32-byte secret unique to
@@ -440,29 +457,78 @@ func machineKey() ([]byte, error) {
 	}
 	path := filepath.Join(dir, "machine.key")
 
-	// O_EXCL so concurrent first-time writers don't clobber each other: the
-	// loser reads the winner's key rather than persisting a divergent one.
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if os.IsExist(err) {
-			data, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return nil, rerr
-			}
-			if len(data) != 32 {
-				return nil, fmt.Errorf("auth: corrupt machine key")
-			}
-			return data, nil
+	// Two tries: a writer that loses the race to create the key reads the
+	// winner's rather than persisting a divergent one.
+	for range 2 {
+		key, err := readMachineKey()
+		if err != nil || key != nil {
+			return key, err
 		}
+		key, err = createMachineKey(dir, path)
+		if !errors.Is(err, fs.ErrExist) {
+			return key, err
+		}
+	}
+	return nil, fmt.Errorf("auth: machine key keeps changing")
+}
+
+// readMachineKey returns the machine key, or nil if there is none yet. A
+// 0-byte file is none: an older version created the file and then wrote it, so
+// a crash in between left it empty, and every bellui app of the user then
+// failed on it until someone deleted it (#1811). It is removed here.
+func readMachineKey() ([]byte, error) {
+	dir, err := tokenDir()
+	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	path := filepath.Join(dir, "machine.key")
+	data, err := os.ReadFile(path)
+	switch {
+	case os.IsNotExist(err):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case len(data) == 0:
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		return nil, nil
+	case len(data) != 32:
+		return nil, fmt.Errorf("auth: corrupt machine key")
+	}
+	return data, nil
+}
 
+// createMachineKey writes a new key to a temporary file and links it into
+// place, so the key file is never seen half written. It returns an error
+// wrapping fs.ErrExist when another writer got there first.
+func createMachineKey(dir, path string) ([]byte, error) {
 	key := make([]byte, 32)
 	if _, err := io.ReadFull(rand.Reader, key); err != nil {
 		return nil, err
 	}
-	if _, err := f.Write(key); err != nil {
+	tmp, err := os.CreateTemp(dir, "machine.key.tmp*") // 0600
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(key); err != nil {
+		tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return nil, err
+	}
+	if err := tmp.Close(); err != nil {
+		return nil, err
+	}
+	// A hard link fails if the key exists, as O_EXCL does, but the file it
+	// makes is complete.
+	if err := os.Link(tmp.Name(), path); err != nil {
+		if os.IsExist(err) {
+			return nil, fmt.Errorf("auth: machine key: %w", fs.ErrExist)
+		}
 		return nil, err
 	}
 	return key, nil
