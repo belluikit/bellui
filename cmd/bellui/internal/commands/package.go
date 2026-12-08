@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode"
 
 	_ "github.com/belluikit/bellui/internal/ico" // import image encodings
 	"github.com/urfave/cli/v2"
@@ -316,7 +317,7 @@ func (p *Packager) validate() (err error) {
 		p.icon = tmp
 	}
 
-	p.AppID, err = validateAppID(p.AppID, p.os, p.Name, p.release)
+	p.AppID, err = p.checkedAppID()
 	if err != nil {
 		return err
 	}
@@ -521,4 +522,63 @@ func (p *Packager) iconCredit() string {
 		return templates.GopherCredit
 	}
 	return ""
+}
+
+// checkedAppID checks the app's name and ID, then fills in the ID a target
+// may default.
+func (p *Packager) checkedAppID() (string, error) {
+	if err := checkPackageNames(p.Name, p.AppID, filepath.Base(p.exe), p.os); err != nil {
+		return "", err
+	}
+	return validateAppID(p.AppID, p.os, p.Name, p.release)
+}
+
+// checkPackageNames refuses an app name or ID that cannot name a file, or
+// that a generated build file would change (#1821). The name and the ID
+// become file and directory names (the .app bundle, the Windows install
+// folder, the .desktop file), so a separator or ".." would put them
+// elsewhere. The ID also goes into the iOS project and the Makefile
+// unescaped, so it is held to the characters every platform's ID allows.
+// On Linux and BSD the Makefile and its shell see the executable's name, and
+// the app name when there is no ID, where a $ or a backtick expands.
+func checkPackageNames(name, appID, exe, osys string) error {
+	if err := checkFileName("app name", name); err != nil {
+		return err
+	}
+	if appID != "" {
+		if err := checkFileName("app ID", appID); err != nil {
+			return err
+		}
+		for _, r := range appID {
+			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' || r == '_') {
+				return fmt.Errorf("the app ID %q holds %q: an app ID is letters, digits, dots, dashes and underscores", appID, r)
+			}
+		}
+	}
+	switch osys {
+	case "linux", "openbsd", "freebsd", "netbsd":
+		values := map[string]string{"executable name": exe}
+		if appID == "" {
+			values["app name"] = name
+		}
+		for what, v := range values {
+			if strings.ContainsAny(v, "$`") {
+				return fmt.Errorf("the %s %q holds a $ or a backtick, which the package's Makefile would expand", what, v)
+			}
+		}
+	}
+	return nil
+}
+
+// checkFileName refuses a value that cannot be one file name.
+func checkFileName(what, v string) error {
+	switch {
+	case v == "." || v == "..":
+		return fmt.Errorf("the %s %q cannot name a file", what, v)
+	case strings.ContainsAny(v, `/\`):
+		return fmt.Errorf("the %s %q holds a path separator, so it cannot name a file", what, v)
+	case strings.IndexFunc(v, unicode.IsControl) >= 0:
+		return fmt.Errorf("the %s %q holds a control character", what, v)
+	}
+	return nil
 }

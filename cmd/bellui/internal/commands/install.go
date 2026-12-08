@@ -238,7 +238,7 @@ func (i *Installer) install() error {
 				dirName = p.Name[:len(p.Name)-4]
 			}
 			i.installDir = filepath.Join(os.Getenv("ProgramFiles"), dirName)
-			err := runAsAdminWindows("mkdir", i.installDir)
+			err := runAsAdminWindows(adminMkdirScript(i.installDir))
 			if err != nil {
 				bellui.LogError("Failed to run as windows administrator", err)
 				return err
@@ -257,15 +257,18 @@ func (i *Installer) install() error {
 	return postInstall(i)
 }
 
+// packageForInstall builds the package an install puts on the device; tests
+// replace it.
+var packageForInstall = func(p *Packager) error { return p.doPackage(nil) }
+
 func (i *Installer) installAndroid() error {
 	target := mobile.AppOutputName(i.os, i.Packager.Name, i.Packager.distribution)
 
-	_, err := os.Stat(target)
-	if os.IsNotExist(err) {
-		err := i.Packager.doPackage(nil)
-		if err != nil {
-			return nil
-		}
+	// Always rebuild: an APK left from an earlier build would install old
+	// code. A failed build is an error; it used to report success with
+	// nothing installed (#1821).
+	if err := packageForInstall(i.Packager); err != nil {
+		return err
 	}
 
 	return i.runMobileInstall("adb", target, "install")
@@ -276,8 +279,8 @@ func (i *Installer) installIOS() error {
 
 	// Always redo the package because the codesign for ios and iossimulator
 	// must be different.
-	if err := i.Packager.doPackage(nil); err != nil {
-		return nil
+	if err := packageForInstall(i.Packager); err != nil {
+		return err // it returned nil, reporting success (#1821)
 	}
 
 	switch i.os {
@@ -327,8 +330,7 @@ func (i *Installer) installToIOSSimulator(target string) error {
 		return fmt.Errorf("Install to a simulator error: %s%s", out, err)
 	}
 
-	i.runInIOSSimulator()
-	return nil
+	return i.runInIOSSimulator()
 }
 
 func (i *Installer) runInIOSSimulator() error {
