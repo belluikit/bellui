@@ -40,11 +40,13 @@ func (e *Editor) ApplyEdits(edits []TextEdit) bool {
 	if len(edits) == 0 {
 		return false
 	}
-	text := e.docText()
+	// One index for the batch: each edit used to split and decode the whole
+	// document twice (#1823).
+	idx := e.lineIndexFor(e.docText())
 	wEdits := make([]widget.TextEdit, len(edits))
 	for i, ed := range edits {
-		start := rowColToOffset(text, ed.Range.StartRow, ed.Range.StartCol)
-		end := rowColToOffset(text, ed.Range.EndRow, ed.Range.EndCol)
+		start := idx.rowColToOffset(ed.Range.StartRow, ed.Range.StartCol)
+		end := idx.rowColToOffset(ed.Range.EndRow, ed.Range.EndCol)
 		if start > end {
 			start, end = end, start
 		}

@@ -142,9 +142,9 @@ func (c *redactionController) allow(sel widget.TextRange) bool {
 	}
 	// Synchronise deferred edits (pre-rebrand tracker #129): sel indexes the live pre-edit content,
 	// so the spans must be flattened against that same text.
-	text := c.e.docText()
+	idx := c.e.lineIndexFor(c.e.docText())
 	for _, r := range c.ranges {
-		s, e := rangeToOffsets(text, r)
+		s, e := idx.rangeOffsets(r)
 		if editTouchesRangeAtomic(sel.Start, sel.End, s, e) {
 			return false
 		}
@@ -167,10 +167,10 @@ func (c *redactionController) protectedRanges() []widget.ProtectedRange {
 	if c.mode != Masked || len(c.ranges) == 0 {
 		return nil
 	}
-	text := c.e.docText()
+	idx := c.e.lineIndexFor(c.e.docText())
 	out := make([]widget.ProtectedRange, 0, len(c.ranges))
 	for _, r := range c.ranges {
-		s, e := rangeToOffsets(text, r)
+		s, e := idx.rangeOffsets(r)
 		if s >= e {
 			continue // an empty span bars nothing
 		}

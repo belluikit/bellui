@@ -1,5 +1,7 @@
 package editor
 
+import "slices"
+
 // Anchor-tracking (pre-rebrand tracker #130): protected ranges, redactions and fold regions are all
 // caller-managed (row, col) ranges. Before this file, fycoder re-derived their
 // rune offsets from the current text on each edit — robust to edits that keep
@@ -23,29 +25,6 @@ package editor
 // outside; the range shifts or stays), while an edit strictly inside a range
 // resizes it. A deletion that swallows a range drops it; one that eats its
 // head or tail truncates it.
-
-// spliceBounds recovers the single contiguous splice turning old into new: old
-// runes [start, oldEnd) were replaced by new runes [start, newEnd). changed is
-// false when the texts are identical. Offsets are rune indices.
-func spliceBounds(old, new []rune) (start, oldEnd, newEnd int, changed bool) {
-	lo, ln := len(old), len(new)
-	max := lo
-	if ln < max {
-		max = ln
-	}
-	p := 0
-	for p < max && old[p] == new[p] {
-		p++
-	}
-	if p == lo && p == ln {
-		return 0, 0, 0, false
-	}
-	s := 0
-	for s < max-p && old[lo-1-s] == new[ln-1-s] {
-		s++
-	}
-	return p, lo - s, ln - s, true
-}
 
 // shiftSpan maps an anchored span [as, ae) through the splice replacing
 // [es, eeOld) with [es, eeNew). keep is false when the deletion swallowed the
@@ -78,53 +57,35 @@ func shiftSpan(as, ae, es, eeOld, eeNew int) (newStart, newEnd int, keep bool) {
 	}
 }
 
-// shiftRanges maps caller-managed (row, col) ranges through the oldText→newText
-// edit. It returns the ranges re-anchored against newText and whether anything
-// differs from the input; swallowed ranges are dropped. Ranges that flatten to
-// empty are passed through untouched (they protect/mask/fold nothing).
-func shiftRanges(oldText, newText string, ranges []TextRange) ([]TextRange, bool) {
-	if len(ranges) == 0 {
-		return ranges, false
+// shiftRange maps one (row, col) range through the splice sp, with oldIdx and
+// newIdx indexing the texts before and after it. keep is false when the edit
+// swallowed the range. A range that flattens to empty is returned untouched
+// (it protects, masks or folds nothing).
+func shiftRange(oldIdx, newIdx *lineIndex, sp splice, r TextRange) (nr TextRange, keep bool) {
+	s, e := oldIdx.rangeOffsets(r)
+	if s >= e {
+		return r, true
 	}
-	es, eeOld, eeNew, changed := spliceBounds([]rune(oldText), []rune(newText))
-	if !changed {
-		return ranges, false
+	ns, ne, keep := shiftSpan(s, e, sp.start, sp.oldEnd, sp.newEnd)
+	if !keep {
+		return TextRange{}, false
 	}
-	out := make([]TextRange, 0, len(ranges))
-	dirty := false
-	for _, r := range ranges {
-		s, e := rangeToOffsets(oldText, r)
-		if s >= e {
-			out = append(out, r)
-			continue
-		}
-		ns, ne, keep := shiftSpan(s, e, es, eeOld, eeNew)
-		if !keep {
-			dirty = true
-			continue
-		}
-		if ns == s && ne == e {
-			// Same flat offsets, but the (row, col) shape may still change when
-			// the splice rewrites line structure before the span on its line.
-			nr := offsetsToRange(newText, ns, ne)
-			if nr != r {
-				dirty = true
-			}
-			out = append(out, nr)
-			continue
-		}
-		dirty = true
-		out = append(out, offsetsToRange(newText, ns, ne))
-	}
-	return out, dirty
+	// Even at the same flat offsets, the (row, col) shape may change when
+	// the splice rewrites line structure before the span on its line.
+	return newIdx.rangeAt(ns, ne), true
 }
 
-// offsetsToRange converts half-open flat rune offsets into a (row, col)
-// TextRange against text — the inverse of rangeToOffsets.
-func offsetsToRange(text string, start, end int) TextRange {
-	sr, sc := offsetToRowCol(text, start)
-	er, ec := offsetToRowCol(text, end)
-	return TextRange{StartRow: sr, StartCol: sc, EndRow: er, EndCol: ec}
+// shiftRanges maps caller-managed ranges through the splice sp. It returns
+// the ranges re-anchored against the new text, without the ones the edit
+// swallowed, and whether anything differs from the input.
+func shiftRanges(oldIdx, newIdx *lineIndex, sp splice, ranges []TextRange) ([]TextRange, bool) {
+	out := make([]TextRange, 0, len(ranges))
+	for _, r := range ranges {
+		if nr, keep := shiftRange(oldIdx, newIdx, sp, r); keep {
+			out = append(out, nr)
+		}
+	}
+	return out, !slices.Equal(out, ranges)
 }
 
 // trackAnchors shifts every anchored range set through the edit that produced
@@ -138,60 +99,62 @@ func (e *Editor) trackAnchors(newText string) {
 	if e.suppressChange || oldText == newText {
 		return
 	}
+	protected := e.protected != nil && len(e.protected.ranges) > 0
+	redacted := e.redaction != nil && len(e.redaction.ranges) > 0
+	folded := e.fold != nil && len(e.fold.regions) > 0
+	tokens := e.semantic != nil && len(e.semantic.tokens) > 0
+	if !protected && !redacted && !folded && !tokens {
+		return
+	}
+	// One splice and one index per text for every range set: each range used
+	// to decode the whole document again (#1823).
+	sp, changed := spliceOf(oldText, newText)
+	if !changed {
+		return
+	}
+	oldIdx := e.lineIndexFor(oldText)
+	newIdx := e.lineIndexFor(newText)
 
-	if e.protected != nil && len(e.protected.ranges) > 0 {
-		if shifted, dirty := shiftRanges(oldText, newText, e.protected.ranges); dirty {
+	if protected {
+		if shifted, dirty := shiftRanges(oldIdx, newIdx, sp, e.protected.ranges); dirty {
 			e.protected.ranges = shifted
 		}
 	}
-	if e.redaction != nil && len(e.redaction.ranges) > 0 {
-		if shifted, dirty := shiftRanges(oldText, newText, e.redaction.ranges); dirty {
+	if redacted {
+		if shifted, dirty := shiftRanges(oldIdx, newIdx, sp, e.redaction.ranges); dirty {
 			// The caller's OnChanged reconcile re-derives the caret-bar offsets
 			// from these shifted spans; the repaint re-reads Spans() live.
 			e.redaction.ranges = shifted
 			e.RefreshDecorators()
 		}
 	}
-	if e.fold != nil && len(e.fold.regions) > 0 {
-		if shifted, dirty := shiftFoldRegions(e.fold.regions, oldText, newText); dirty {
+	if folded {
+		if shifted, dirty := shiftFoldRegions(oldIdx, newIdx, sp, e.fold.regions); dirty {
 			e.fold.regions = shifted
 			e.fold.apply() // re-derive HiddenRanges from the shifted regions
 		}
 	}
 	// Semantic-token overlay (#179): shift the published tokens so the foreground
 	// follows the text until the host republishes on the next analyze pass.
-	if e.semantic != nil && e.semantic.shift(oldText, newText) {
+	if tokens && e.semantic.shift(oldIdx, newIdx, sp) {
 		e.entry.Refresh()
 	}
 }
 
-// shiftFoldRegions shifts each fold region's Range through the edit, preserving
-// Kind/Collapsed/Summary and dropping regions the edit swallowed. dirty reports
-// whether anything differs from the input.
-func shiftFoldRegions(regions []FoldRegion, oldText, newText string) ([]FoldRegion, bool) {
-	es, eeOld, eeNew, changed := spliceBounds([]rune(oldText), []rune(newText))
-	if !changed {
-		return regions, false
-	}
+// shiftFoldRegions is shiftRanges for fold regions: each region's Range
+// shifts, and its Kind, Collapsed and Summary stay.
+func shiftFoldRegions(oldIdx, newIdx *lineIndex, sp splice, regions []FoldRegion) ([]FoldRegion, bool) {
 	out := make([]FoldRegion, 0, len(regions))
 	dirty := false
 	for _, fr := range regions {
-		s, e := rangeToOffsets(oldText, fr.Range)
-		if s >= e {
+		nr, keep := shiftRange(oldIdx, newIdx, sp, fr.Range)
+		if !keep || nr != fr.Range {
+			dirty = true
+		}
+		if keep {
+			fr.Range = nr
 			out = append(out, fr)
-			continue
 		}
-		ns, ne, keep := shiftSpan(s, e, es, eeOld, eeNew)
-		if !keep {
-			dirty = true
-			continue
-		}
-		nr := offsetsToRange(newText, ns, ne)
-		if nr != fr.Range {
-			dirty = true
-		}
-		fr.Range = nr
-		out = append(out, fr)
 	}
 	return out, dirty
 }

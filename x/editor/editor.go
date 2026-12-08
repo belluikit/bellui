@@ -189,6 +189,11 @@ type Editor struct {
 	// recover the edit for anchor-tracking (pre-rebrand tracker #130); see anchor.go.
 	anchorText string
 
+	// lineIdx is the line index of lineIdxText, the text it was last built
+	// for; lineIndexFor rebuilds it when the text changes (#1823).
+	lineIdx     *lineIndex
+	lineIdxText string
+
 	// deferredSyncPending flags that a gated edit needs a sync point (pre-rebrand tracker #129);
 	// deferredLastRow/deferredLastLines are the caret row and live line count
 	// at the last consumed sync, so a row change or a newline added/removed
