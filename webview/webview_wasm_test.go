@@ -21,9 +21,10 @@ import (
 //	go install github.com/agnivade/wasmbrowsertest@latest
 //	GOOS=js GOARCH=wasm go test -exec="$(go env GOPATH)/bin/wasmbrowsertest" ./webview/
 //
-// Content is loaded with LoadHTML, whose srcdoc document inherits the embedder's
-// origin — so the same-origin paths (bridge injection, Eval, the message
-// round-trip) are exercised for real, not simulated.
+// Content is loaded with LoadHTML, which shows it in a sandboxed frame with an
+// opaque origin (GHSA-qgm4-6p8q-hx7h), so Eval and the message round-trip go
+// over postMessage, for real. LoadHTML with a base URL is not sandboxed, and
+// exercises the same-origin paths.
 
 // newDOMView attaches a view over a stand-in canvas, since the backend
 // positions itself against the canvas bellui's driver would have created.
@@ -73,6 +74,25 @@ func loadAndWait(t *testing.T, w *WebView, html string) {
 	case <-loaded:
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for the frame to load")
+	}
+}
+
+// evalResult runs EvalResult and waits for its answer.
+func evalResult(t *testing.T, w *WebView, script string) (json.RawMessage, error) {
+	t.Helper()
+
+	type answer struct {
+		v   json.RawMessage
+		err error
+	}
+	got := make(chan answer, 1)
+	w.EvalResult(script, func(v json.RawMessage, err error) { got <- answer{v, err} })
+	select {
+	case a := <-got:
+		return a.v, a.err
+	case <-time.After(5 * time.Second):
+		t.Fatalf("timed out waiting for the result of %q", script)
+		return nil, nil
 	}
 }
 
@@ -148,9 +168,9 @@ func TestWasm_BridgeOffInstallsNothing(t *testing.T) {
 
 	loadAndWait(t, w, "<html><body>hi</body></html>")
 
-	res, err := w.evalIn("typeof window.bellui")
+	res, err := evalResult(t, w, "typeof window.bellui")
 	require.NoError(t, err)
-	assert.Equal(t, "undefined", res.String(), "the page has no bridge object")
+	assert.JSONEq(t, `"undefined"`, string(res), "the page has no bridge object")
 }
 
 func TestWasm_EvalAndEvalResultReachSameOriginContent(t *testing.T) {
@@ -297,9 +317,9 @@ func TestWasm_DisabledInputStopsAtTheClip(t *testing.T) {
 	press(hit())
 	assert.Zero(t, reached, "a press stops at the clip")
 	assert.Zero(t, wheeled, "a wheel stops at the clip")
-	v, err := w.evalIn("6*7")
+	v, err := evalResult(t, w, "6*7")
 	require.NoError(t, err)
-	assert.Equal(t, 42, v.Int(), "Eval goes on")
+	assert.JSONEq(t, "42", string(v), "Eval goes on")
 
 	w.setInput(true)
 	assert.True(t, hit().Equal(w.frame))
@@ -347,6 +367,171 @@ func TestEscapeAttr(t *testing.T) {
 		"&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;",
 		escapeAttr(`"><script>alert(1)</script>`),
 		"a base URL cannot close its attribute and inject markup")
+}
+
+// appOrigin is the origin the test page itself runs in.
+func appOrigin() string {
+	return js.Global().Get("location").Get("origin").String()
+}
+
+// TestWasm_LoadHTMLContentHasAnOpaqueOrigin is GHSA-qgm4-6p8q-hx7h: content
+// loaded with no base URL must not run in the app's origin. It must not reach
+// the app's document, and the bridge must report its origin as OriginOpaque.
+func TestWasm_LoadHTMLContentHasAnOpaqueOrigin(t *testing.T) {
+	w := newDOMView(t, true)
+	msgs := make(chan Message, 1)
+	w.OnMessage = func(m Message) { msgs <- m }
+
+	loadAndWait(t, w, `<html><body><script>
+		var r;
+		try { r = "reached:" + typeof parent.document.title; } catch (e) { r = "blocked:" + e.name; }
+		try { localStorage.getItem("x"); r += ",storage"; } catch (e) { r += ",no-storage"; }
+		window.bellui.post(r);
+	</script></body></html>`)
+
+	assert.Equal(t, sandboxFlags, w.frame.Call("getAttribute", "sandbox").String())
+	select {
+	case m := <-msgs:
+		var got string
+		require.NoError(t, m.Decode(&got))
+		assert.Equal(t, "blocked:SecurityError,no-storage", got, "the content can't reach the app's document or storage")
+		assert.Equal(t, OriginOpaque, m.Origin)
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for the page message")
+	}
+}
+
+// TestWasm_OpaqueContentFailsAnAppOriginPolicy checks the other half: a policy
+// that trusts only the app's own origin now refuses LoadHTML content, as it
+// does on every other backend. Before the sandbox the content claimed the
+// app's origin and was let through.
+func TestWasm_OpaqueContentFailsAnAppOriginPolicy(t *testing.T) {
+	doc := js.Global().Get("document")
+	canvas := doc.Call("createElement", "canvas")
+	doc.Get("body").Call("appendChild", canvas)
+	w := New("")
+	w.EnableBridge(TrustOrigins(appOrigin()))
+	require.NoError(t, w.attachRaw(nil))
+	t.Cleanup(func() {
+		w.Destroy()
+		canvas.Get("parentNode").Call("removeChild", canvas)
+	})
+
+	got := make(chan Message, 1)
+	w.OnMessage = func(m Message) { got <- m }
+	loadAndWait(t, w, `<script>window.bellui.post("hi")</script>`)
+
+	select {
+	case m := <-got:
+		t.Fatalf("content with an opaque origin passed a policy for %s: %s", appOrigin(), m.Payload)
+	case <-time.After(500 * time.Millisecond):
+	}
+}
+
+// TestWasm_EvalBeforeTheContentLoadsIsHeld sends evals right after LoadHTML,
+// before the sandboxed document exists. They wait for its receiver and then
+// run in that document, in order.
+func TestWasm_EvalBeforeTheContentLoadsIsHeld(t *testing.T) {
+	w := newDOMView(t, false)
+	w.LoadHTML(`<html><body><div id="x">loaded</div></body></html>`, "")
+
+	w.Eval(`window.seen = (window.seen || "") + "a";`)
+	v, err := evalResult(t, w, `(window.seen || "") + document.getElementById("x").textContent`)
+	require.NoError(t, err)
+	assert.JSONEq(t, `"aloaded"`, string(v))
+}
+
+// TestWasm_EvalResultsAreJSON checks the values that come back over
+// postMessage keep EvalResult's contract.
+func TestWasm_EvalResultsAreJSON(t *testing.T) {
+	w := newDOMView(t, false)
+	loadAndWait(t, w, `<html><body></body></html>`)
+
+	for script, want := range map[string]string{
+		`({a: [1, "b"]})`: `{"a":[1,"b"]}`,
+		`undefined`:       `null`,
+		`(function(){})`:  `null`,
+	} {
+		v, err := evalResult(t, w, script)
+		require.NoError(t, err, script)
+		assert.JSONEq(t, want, string(v), script)
+	}
+	_, err := evalResult(t, w, `var o = {}; o.o = o; o`)
+	assert.Error(t, err, "a value JSON can't hold is an error")
+}
+
+// TestWasm_EvalAfterThePageLeavesFails navigates the sandboxed content away
+// from itself. The page it went to has no receiver, so an eval must fail at
+// once rather than wait forever.
+func TestWasm_EvalAfterThePageLeavesFails(t *testing.T) {
+	w := newDOMView(t, false)
+	loads := make(chan struct{}, 4)
+	w.OnLoadChanged = func(e LoadEvent) {
+		if e.State == LoadStateComplete {
+			loads <- struct{}{}
+		}
+	}
+	w.LoadHTML(`<html><body></body></html>`, "")
+	<-loads
+
+	_, err := evalResult(t, w, `location.href = "data:text/html,elsewhere"; 1`)
+	require.NoError(t, err)
+	select {
+	case <-loads:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the page did not navigate")
+	}
+
+	_, err = evalResult(t, w, `1`)
+	assert.EqualError(t, err, errSandboxGone.Error())
+}
+
+// TestWasm_NewContentFailsEvalsForTheOld checks that an eval held for one
+// document is not run in the next one.
+func TestWasm_NewContentFailsEvalsForTheOld(t *testing.T) {
+	w := newDOMView(t, false)
+	w.LoadHTML(`<p>one</p>`, "")
+
+	got := make(chan error, 1)
+	w.EvalResult(`1`, func(_ json.RawMessage, err error) { got <- err })
+	w.LoadHTML(`<p>two</p>`, "")
+
+	select {
+	case err := <-got:
+		assert.Error(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("an eval for replaced content was neither run nor failed")
+	}
+}
+
+// TestWasm_LoadURLLeavesTheSandbox: a loaded URL has the origin of its own
+// address, so the frame drops the sandbox for it.
+func TestWasm_LoadURLLeavesTheSandbox(t *testing.T) {
+	w := newDOMView(t, false)
+	loadAndWait(t, w, `<p>sandboxed</p>`)
+	require.True(t, w.frame.Call("hasAttribute", "sandbox").Bool())
+
+	w.LoadURL("about:blank")
+	assert.False(t, w.frame.Call("hasAttribute", "sandbox").Bool())
+	assert.False(t, w.sandbox.on)
+}
+
+// TestWasm_ForeignWindowCannotAnswerAnEval: only this view's frame can answer
+// its evals.
+func TestWasm_ForeignWindowCannotAnswerAnEval(t *testing.T) {
+	w := newDOMView(t, false)
+	loadAndWait(t, w, `<p></p>`)
+
+	got := make(chan json.RawMessage, 1)
+	w.EvalResult(`new Promise(function () {}); "real"`, func(v json.RawMessage, _ error) { got <- v })
+	js.Global().Call("postMessage", map[string]any{"belluiEvalReply": 1, "id": float64(w.eval.nextID), "value": `"forged"`}, "*")
+
+	select {
+	case v := <-got:
+		assert.JSONEq(t, `"real"`, string(v))
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out")
+	}
 }
 
 // TestWasm_CrossOriginLoadIsReported: a page from another origin reports its

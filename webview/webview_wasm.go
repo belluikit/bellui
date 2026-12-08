@@ -3,6 +3,8 @@
 package webview
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strconv"
@@ -27,9 +29,16 @@ const Supported = true
 //
 // What that costs, stated plainly rather than worked around:
 //
-//   - Eval, EvalResult, EvalFunc and Call reach same-origin content only.
-//     Against a cross-origin page the browser refuses, and they report that
-//     error rather than hanging.
+//   - Eval, EvalResult, EvalFunc and Call reach same-origin content, and
+//     LoadHTML content with no base URL. Against a cross-origin page the
+//     browser refuses, and they report that error rather than hanging.
+//   - LoadHTML content with no base URL is shown in a frame sandboxed with
+//     allow-scripts and nothing else, so it has the opaque origin the
+//     LoadHTML doc promises: it can't reach the app's document, storage or
+//     cookies, and the bridge reports its origin as OriginOpaque. Without the
+//     sandbox a srcdoc frame takes on the app's own origin
+//     (GHSA-qgm4-6p8q-hx7h). Eval reaches it over postMessage instead, through
+//     a small receiver placed ahead of the content (see sandboxReceiver).
 //   - The bridge likewise needs same-origin content, since the page-side shim
 //     has to be injected into the frame. A cross-origin page never gets a
 //     window.bellui, which is also the safe default.
@@ -72,7 +81,89 @@ type webView struct {
 	// shim is the page-side bridge script, empty when the bridge is disabled.
 	// It is captured at attach because that is when the bridge is installed.
 	shim string
+
+	// onReply hears the sandboxed frame's eval receiver: that it is ready,
+	// that its document is going away, and the results of evals.
+	onReply js.Func
+
+	sandbox sandboxState
 }
+
+// sandboxState tracks the eval receiver in a sandboxed frame. A sandboxed
+// document can only be reached by postMessage, so an eval is posted to it and
+// its result posted back; this is what keeps every EvalResult answered
+// exactly once while documents come and go.
+type sandboxState struct {
+	on bool // the frame shows LoadHTML content in the sandbox
+
+	// token names the current sandboxed document. It is random, and only this
+	// view and that document know it. The receiver's ready and gone messages
+	// carry it: a message from an older document, or from another frame, does
+	// not match. It has to be a secret rather than a counter because a gone
+	// message can't be checked by its source: the browser reports a null
+	// source for a message whose sender has already unloaded.
+	token string
+	phase sandboxPhase
+
+	queued   []sandboxEval   // asked for before the receiver was ready
+	inflight map[uint64]bool // posted, waiting for a result
+}
+
+type sandboxPhase int
+
+const (
+	sandboxLoading sandboxPhase = iota // the receiver has not announced itself yet
+	sandboxReady                       // evals can be posted
+	sandboxGone                        // the document left; nothing will answer
+)
+
+type sandboxEval struct {
+	script string
+	id     uint64
+	result bool
+}
+
+// sandboxFlags is the frame's sandbox for LoadHTML content: scripts run, and
+// nothing else is allowed. Leaving out allow-same-origin is the point: it is
+// what gives the content an opaque origin.
+const sandboxFlags = "allow-scripts"
+
+// errSandboxGone is what an eval gets when the sandboxed document it was sent
+// to has gone, by a navigation inside the page or a new load.
+var errSandboxGone = errors.New("webview: the page left its LoadHTML content before the script ran")
+
+// sandboxReceiver is placed ahead of LoadHTML content shown in the sandbox. It
+// runs scripts the parent posts and posts their results back; it announces
+// itself when it starts and when its document goes away. It only takes
+// messages from the parent window, the app. /*TOKEN*/ is the document's token.
+//
+// It is there with the bridge off too. It is not the bridge: it gives the page
+// no window.bellui and reaches none of the app's handlers. The page can post
+// replies of its own, but they can only answer evals sent to that same page,
+// which runs them anyway.
+const sandboxReceiver = `(function () {
+  var parent = window.parent, token = "/*TOKEN*/";
+  window.addEventListener("message", function (e) {
+    if (e.source !== parent) { return; }
+    var m = e.data;
+    if (!m || m.belluiEval !== 1) { return; }
+    var r = {belluiEvalReply: 1, id: m.id};
+    try {
+      var v = (0, eval)(m.script);
+      if (m.result) {
+        var s = JSON.stringify(v);
+        r.value = typeof s === "string" ? s : "null";
+      }
+    } catch (err) {
+      r.error = String(err && err.message ? err.message : err);
+    }
+    if (m.result) { parent.postMessage(r, "*"); }
+  });
+  window.addEventListener("pagehide", function () {
+    parent.postMessage({belluiEvalGone: 1, token: token}, "*");
+  });
+  parent.postMessage({belluiEvalReady: 1, token: token}, "*");
+})();`
 
 func (w *WebView) init() {}
 
@@ -143,6 +234,14 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 		w.clip.Call("addEventListener", name, w.onInput, map[string]any{"passive": false})
 	}
 
+	w.onReply = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) > 0 {
+			w.sandboxMessage(args[0])
+		}
+		return nil
+	})
+	js.Global().Call("addEventListener", "message", w.onReply)
+
 	if w.shim != "" {
 		w.onMessage = js.FuncOf(func(_ js.Value, args []js.Value) any {
 			if len(args) > 0 {
@@ -167,6 +266,10 @@ func (w *WebView) destroyRaw() {
 		w.clip.Call("removeEventListener", name, w.onInput)
 	}
 	w.onInput.Release()
+	js.Global().Call("removeEventListener", "message", w.onReply)
+	w.onReply.Release()
+	w.sandboxDrop(ErrNotAttached)
+	w.sandbox = sandboxState{}
 	if w.onMessage.Truthy() {
 		js.Global().Call("removeEventListener", "message", w.onMessage)
 		w.onMessage.Release()
@@ -185,7 +288,9 @@ func (w *WebView) destroyRaw() {
 // as a document-start user script would elsewhere — and where a completed load
 // is reported.
 func (w *WebView) frameLoaded() {
-	if w.shim != "" {
+	// Sandboxed content carries the shim in its own markup, and can't be
+	// reached by evalIn anyway.
+	if w.shim != "" && !w.sandbox.on {
 		if _, err := w.evalIn(w.shim); err != nil {
 			// Cross-origin content cannot be injected into. That is the browser
 			// enforcing the same-origin policy, not a failure to report: such a
@@ -219,12 +324,20 @@ func (w *WebView) pageMessage(event js.Value) {
 // ---- eval ----
 
 func (w *WebView) evalRaw(script string) {
+	if w.sandbox.on {
+		w.sandboxEval(sandboxEval{script: script})
+		return
+	}
 	if _, err := w.evalIn(script); err != nil {
 		bellui.LogError("webview: Eval", err)
 	}
 }
 
 func (w *WebView) evalResultRaw(script string, callID uint64) {
+	if w.sandbox.on {
+		w.sandboxEval(sandboxEval{script: script, id: callID, result: true})
+		return
+	}
 	v, err := w.evalIn(script)
 	if err != nil {
 		w.deliverEvalResult(callID, "", err.Error())
@@ -295,6 +408,10 @@ func (w *WebView) loadURLRaw(url string) {
 	if !w.decideNavigation(NavigationRequest{URL: url, Kind: NavigationOther, MainFrame: true}) {
 		return
 	}
+	// A loaded URL has the origin of its own address, so it needs no sandbox,
+	// and same-origin content keeps Eval through direct access. The attribute
+	// takes effect at the next navigation, which is the one below.
+	w.leaveSandbox()
 	w.frame.Call("removeAttribute", "srcdoc")
 	w.frame.Set("src", url)
 	w.deliverLoad(LoadStateLoading, url, "")
@@ -309,7 +426,13 @@ func (w *WebView) loadHTMLRaw(html, baseURL string) {
 	// does get window.bellui before its own first line runs.
 	var b strings.Builder
 	if baseURL != "" {
+		w.leaveSandbox()
 		b.WriteString(`<base href="` + escapeAttr(baseURL) + `">`)
+	} else {
+		// No base URL means no origin of its own: the frame is sandboxed so
+		// the content gets an opaque one, rather than the app's.
+		w.enterSandbox()
+		b.WriteString("<script>" + strings.Replace(sandboxReceiver, "/*TOKEN*/", w.sandbox.token, 1) + "</script>")
 	}
 	if w.shim != "" {
 		b.WriteString("<script>" + w.shim + "</script>")
@@ -346,6 +469,12 @@ func (w *WebView) navRaw(op navOp) bool {
 			return true
 		}
 		if doc := w.frame.Get("srcdoc"); doc.Truthy() && doc.String() != "" {
+			if w.sandbox.on {
+				// The reloaded document has the same token, so it is waited
+				// for like a new one.
+				w.sandboxDrop(errSandboxGone)
+				w.sandbox.phase = sandboxLoading
+			}
 			w.frame.Set("srcdoc", doc.String())
 			w.deliverLoad(LoadStateLoading, w.url, "")
 			return true
@@ -409,6 +538,150 @@ func (w *WebView) currentURL() (url string) {
 // Reflect.get goes through Value.Call, which does.
 func getJS(v js.Value, name string) js.Value {
 	return js.Global().Get("Reflect").Call("get", v, name)
+}
+
+// ---- the sandbox ----
+
+// enterSandbox prepares the frame for a new sandboxed document: the sandbox
+// attribute is set before srcdoc, so it applies to the load srcdoc starts.
+// Evals still waiting for the previous document fail; they were meant for it.
+func (w *WebView) enterSandbox() {
+	w.sandboxDrop(errSandboxGone)
+	w.frame.Call("setAttribute", "sandbox", sandboxFlags)
+	w.sandbox.on = true
+	w.sandbox.token = newSandboxToken()
+	w.sandbox.phase = sandboxLoading
+}
+
+func newSandboxToken() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("webview: no randomness for the sandbox token: " + err.Error())
+	}
+	return hex.EncodeToString(b[:])
+}
+
+// leaveSandbox takes the sandbox off for content that has an origin of its own.
+func (w *WebView) leaveSandbox() {
+	if !w.sandbox.on {
+		return
+	}
+	w.sandboxDrop(errSandboxGone)
+	w.frame.Call("removeAttribute", "sandbox")
+	w.sandbox.on = false
+}
+
+// sandboxEval sends an eval to the sandboxed document, or holds it until the
+// document's receiver is ready.
+func (w *WebView) sandboxEval(e sandboxEval) {
+	switch w.sandbox.phase {
+	case sandboxLoading:
+		w.sandbox.queued = append(w.sandbox.queued, e)
+	case sandboxGone:
+		if e.result {
+			w.deliverEvalResult(e.id, "", errSandboxGone.Error())
+		}
+	default:
+		w.postEval(e)
+	}
+}
+
+func (w *WebView) postEval(e sandboxEval) {
+	win := w.frame.Get("contentWindow")
+	if !win.Truthy() {
+		if e.result {
+			w.deliverEvalResult(e.id, "", ErrNotAttached.Error())
+		}
+		return
+	}
+	if e.result {
+		if w.sandbox.inflight == nil {
+			w.sandbox.inflight = map[uint64]bool{}
+		}
+		w.sandbox.inflight[e.id] = true
+	}
+	// An opaque origin can't be named as a target, so the target is "*". The
+	// receiver is in the frame, and only this frame's window is posted to.
+	win.Call("postMessage", map[string]any{
+		"belluiEval": 1,
+		"id":         float64(e.id),
+		"result":     e.result,
+		"script":     e.script,
+	}, "*")
+}
+
+// sandboxDrop fails every eval that was queued or sent and not yet answered.
+func (w *WebView) sandboxDrop(err error) {
+	queued, inflight := w.sandbox.queued, w.sandbox.inflight
+	w.sandbox.queued, w.sandbox.inflight = nil, nil
+	for _, e := range queued {
+		if e.result {
+			w.deliverEvalResult(e.id, "", err.Error())
+		}
+	}
+	for id := range inflight {
+		w.deliverEvalResult(id, "", err.Error())
+	}
+}
+
+// sandboxMessage handles what the sandboxed frame's receiver posts. Like the
+// bridge, it only listens to this view's own frame.
+func (w *WebView) sandboxMessage(event js.Value) {
+	if !w.sandbox.on || !w.frame.Truthy() {
+		return
+	}
+	data := event.Get("data")
+	if data.Type() != js.TypeObject {
+		return // the bridge's messages are strings; those are not handled here
+	}
+	src := event.Get("source")
+	fromFrame := src.Truthy() && src.Equal(w.frame.Get("contentWindow"))
+	current := func() bool {
+		t := data.Get("token")
+		return t.Type() == js.TypeString && t.String() == w.sandbox.token
+	}
+	switch {
+	case data.Get("belluiEvalReady").Truthy():
+		if !fromFrame || !current() {
+			return
+		}
+		w.sandbox.phase = sandboxReady
+		queued := w.sandbox.queued
+		w.sandbox.queued = nil
+		for _, e := range queued {
+			w.postEval(e)
+		}
+	case data.Get("belluiEvalGone").Truthy():
+		// No source check: the sender has unloaded, so the browser reports
+		// none. The token is what shows the message is this document's.
+		if !current() {
+			return
+		}
+		w.sandbox.phase = sandboxGone
+		w.sandboxDrop(errSandboxGone)
+	case data.Get("belluiEvalReply").Truthy():
+		if !fromFrame {
+			return
+		}
+		idv := data.Get("id")
+		if idv.Type() != js.TypeNumber {
+			return
+		}
+		id := uint64(idv.Float())
+		if !w.sandbox.inflight[id] {
+			return // not asked for, or already failed
+		}
+		delete(w.sandbox.inflight, id)
+		if e := data.Get("error"); e.Type() == js.TypeString {
+			w.deliverEvalResult(id, "", e.String())
+			return
+		}
+		value := "null"
+		if v := data.Get("value"); v.Type() == js.TypeString {
+			value = v.String()
+		}
+		w.deliverEvalResult(id, value, "")
+	}
 }
 
 // ---- geometry, visibility and focus ----
