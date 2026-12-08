@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -242,34 +243,48 @@ func newPreferences(app *belluiApp) *preferences {
 	return p
 }
 
+// convertLists types the lists of a legacy JSON store, which decodes every
+// array as []any. A list whose items are not all bools, all numbers or all
+// strings has no preference type, so it is dropped with an error logged: the
+// conversion used to assert each item to the first one's type, and ["a", 1]
+// panicked at every launch (#1818). An empty list stays []any, which the PXF
+// save keeps as an empty list.
 func convertLists(values map[string]any) {
 	for k, v := range values {
-		if items, ok := v.([]any); ok {
-			if len(items) == 0 {
-				continue
-			}
-
-			switch items[0].(type) {
-			case bool:
-				bools := make([]bool, len(items))
-				for i, item := range items {
-					bools[i] = item.(bool)
-				}
-				values[k] = bools
-			case float64:
-				floats := make([]float64, len(items))
-				for i, item := range items {
-					floats[i] = item.(float64)
-				}
-				values[k] = floats
-			// case int: // json has no int!
-			case string:
-				strings := make([]string, len(items))
-				for i, item := range items {
-					strings[i] = item.(string)
-				}
-				values[k] = strings
-			}
+		items, ok := v.([]any)
+		if !ok || len(items) == 0 {
+			continue
 		}
+
+		var list any
+		switch items[0].(type) {
+		case bool:
+			list, ok = typedList[bool](items)
+		case float64: // json has no int
+			list, ok = typedList[float64](items)
+		case string:
+			list, ok = typedList[string](items)
+		default:
+			ok = false
+		}
+		if !ok {
+			delete(values, k)
+			bellui.LogError(fmt.Sprintf("Preferences: dropped %q, a list whose items are not all bools, numbers or strings", k), nil)
+			continue
+		}
+		values[k] = list
 	}
+}
+
+// typedList returns items as a []T, and false if any item is not a T.
+func typedList[T any](items []any) (any, bool) {
+	list := make([]T, len(items))
+	for i, item := range items {
+		t, ok := item.(T)
+		if !ok {
+			return nil, false
+		}
+		list[i] = t
+	}
+	return list, true
 }
