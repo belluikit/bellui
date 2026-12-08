@@ -27,7 +27,6 @@ import "C"
 
 import (
 	"errors"
-	"sync"
 	"unsafe"
 
 	"github.com/belluikit/bellui"
@@ -54,29 +53,8 @@ type webView struct {
 	url   string
 }
 
-// Callbacks arrive from Java carrying a token rather than a Go pointer. The
-// registry resolves it back, mutex-guarded because Java delivers on the UI
-// thread while Attach and Destroy run on the main goroutine.
-var (
-	registryMu   sync.Mutex
-	registry     = map[uint64]*WebView{}
-	registryNext uint64
-)
-
 func (w *WebView) init() {
-	registryMu.Lock()
-	defer registryMu.Unlock()
-
-	registryNext++
-	w.token = registryNext
-	registry[w.token] = w
-}
-
-func lookup(token uint64) *WebView {
-	registryMu.Lock()
-	defer registryMu.Unlock()
-
-	return registry[token]
+	w.token = registerView(w)
 }
 
 // onMain runs fn on the bellui main goroutine, which is where every callback
@@ -91,7 +69,7 @@ func belluiWebViewMessageGo(token C.uint64_t, origin, body *C.char) {
 	o, b := C.GoString(origin), C.GoString(body)
 	tok := uint64(token)
 	onMain(func() {
-		if w := lookup(tok); w != nil {
+		if w := lookupView(tok); w != nil {
 			w.deliverMessage(o, b)
 		}
 	})
@@ -102,7 +80,7 @@ func belluiWebViewEvalDoneGo(token C.uint64_t, callID C.uint64_t, result, errMsg
 	r, e := C.GoString(result), C.GoString(errMsg)
 	tok, id := uint64(token), uint64(callID)
 	onMain(func() {
-		if w := lookup(tok); w != nil {
+		if w := lookupView(tok); w != nil {
 			w.deliverEvalResult(id, r, e)
 		}
 	})
@@ -113,7 +91,7 @@ func belluiWebViewLoadGo(token C.uint64_t, state C.int, url, errMsg *C.char) {
 	u, e := C.GoString(url), C.GoString(errMsg)
 	tok, st := uint64(token), LoadState(state)
 	onMain(func() {
-		if w := lookup(tok); w != nil {
+		if w := lookupView(tok); w != nil {
 			w.deliverLoad(st, u, e)
 		}
 	})
@@ -136,7 +114,7 @@ func belluiWebViewNavigateGo(token C.uint64_t, url *C.char, kind C.int, mainFram
 
 	allow := true
 	bellui.DoAndWait(func() {
-		if w := lookup(tok); w != nil {
+		if w := lookupView(tok); w != nil {
 			allow = w.decideNavigation(req)
 		}
 	})
@@ -161,6 +139,8 @@ func withJNI(fn func(env uintptr)) {
 
 // attachRaw creates the WebView through the activity's Java entry points.
 func (w *WebView) attachRaw(win bellui.Window) error {
+	w.registerAgain()
+
 	native, ok := win.(driver.NativeWindow)
 	if !ok {
 		return errors.New("webview: window does not expose a native handle")
@@ -203,9 +183,7 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 func (w *WebView) attachedRaw() bool { return w.id != 0 }
 
 func (w *WebView) destroyRaw() {
-	registryMu.Lock()
-	delete(registry, w.token)
-	registryMu.Unlock()
+	forgetView(w.token)
 
 	if w.id == 0 {
 		return
