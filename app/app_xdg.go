@@ -23,15 +23,19 @@ import (
 const systemTheme = bellui.ThemeVariant(99)
 
 func (a *belluiApp) OpenURL(url *url.URL) error {
+	arg, err := openerArg(url)
+	if err != nil {
+		return err
+	}
 	if build.IsFlatpak {
-		err := openuri.OpenURI("", url.String(), nil)
+		err := openuri.OpenURI("", arg, nil)
 		if err != nil {
 			bellui.LogError("Opening url in portal failed", err)
 		}
 		return err
 	}
 
-	cmd := exec.Command("xdg-open", url.String())
+	cmd := exec.Command("xdg-open", arg)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd.Start()
 }

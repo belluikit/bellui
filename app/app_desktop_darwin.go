@@ -22,7 +22,11 @@ import (
 )
 
 func (a *belluiApp) OpenURL(url *url.URL) error {
-	cmd := exec.Command("open", url.String())
+	arg, err := openerArg(url)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command("open", "--", arg)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return cmd.Run()
 }
