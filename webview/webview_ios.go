@@ -94,10 +94,7 @@ func belluiWebViewNavigate(token C.uint64_t, url *C.char, kind C.int, mainFrame,
 	}
 	tok := uint64(token)
 	bellui.Do(func() {
-		allow := true
-		if w := lookupView(tok); w != nil {
-			allow = w.decideNavigation(req)
-		}
+		allow := navigationAllowed(tok, req)
 		C.belluiWebViewNavigateDecided(decision, C.bool(allow))
 	})
 }
@@ -110,6 +107,8 @@ func belluiWebViewNavigate(token C.uint64_t, url *C.char, kind C.int, mainFrame,
 // accessor instead — and there is exactly one, since mobile shows a single
 // window at a time (pre-rebrand tracker #499).
 func (w *WebView) attachRaw(win bellui.Window) error {
+	w.registerAgain()
+
 	// The bridge is part of the configuration, so this is the one moment it
 	// can be installed — and an empty script means WebKit is handed no script
 	// message handler and no user script at all.

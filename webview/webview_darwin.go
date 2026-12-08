@@ -67,11 +67,7 @@ func belluiWebViewLoad(token C.uint64_t, state C.int, url, errMsg *C.char) {
 
 //export belluiWebViewNavigate
 func belluiWebViewNavigate(token C.uint64_t, url *C.char, kind C.int, mainFrame, newWindow C.bool) C.bool {
-	w := lookup(token)
-	if w == nil {
-		return C.bool(true)
-	}
-	return C.bool(w.decideNavigation(NavigationRequest{
+	return C.bool(navigationAllowed(uint64(token), NavigationRequest{
 		URL:       C.GoString(url),
 		Kind:      NavigationKind(kind),
 		MainFrame: bool(mainFrame),
@@ -81,6 +77,8 @@ func belluiWebViewNavigate(token C.uint64_t, url *C.char, kind C.int, mainFrame,
 
 // attachRaw creates the WKWebView inside the window's native content view.
 func (w *WebView) attachRaw(win bellui.Window) error {
+	w.registerAgain()
+
 	native, ok := win.(driver.NativeWindow)
 	if !ok {
 		return errors.New("webview: window does not expose a native handle")
