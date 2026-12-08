@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"log"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -230,11 +231,59 @@ func (c *Chart) AppendCandlestick(seriesIndex int, candles ...series.Candlestick
 	})
 }
 
-// Option returns a copy of the current chart option.
+// Option returns a copy of the current chart option. The series the chart
+// changes itself after SetOption are copied with their data: those
+// AppendData and AppendCandlestick append to (bar, line, scatter and
+// candlestick) and the map series that panning and zooming move. Reading
+// them from the result races with none of those changes, from any goroutine
+// (#1825). Every other series is the one passed to SetOption.
 func (c *Chart) Option() Option {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return c.option
+	opt := c.option
+	if c.option.Series != nil {
+		opt.Series = make([]series.Series, len(c.option.Series))
+		for i, s := range c.option.Series {
+			opt.Series[i] = snapshotSeries(s)
+		}
+	}
+	return opt
+}
+
+// snapshotSeries copies a series the chart changes after SetOption, with the
+// data it appends to; any other series is returned as it is. A map series'
+// copy shares its tile composite cache, which locks itself.
+func snapshotSeries(s series.Series) series.Series {
+	switch ts := s.(type) {
+	case *series.BarSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	case *series.LineSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	case *series.ScatterSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	case *series.CandlestickSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	case *series.MapSeries:
+		cp := *ts
+		return &cp
+	case *series.GeoScatterSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	case *series.GeoLinesSeries:
+		cp := *ts
+		cp.Data = slices.Clone(ts.Data)
+		return &cp
+	}
+	return s
 }
 
 // CreateRenderer returns the widget renderer for this chart.
