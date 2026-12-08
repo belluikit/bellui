@@ -348,3 +348,24 @@ func TestEscapeAttr(t *testing.T) {
 		escapeAttr(`"><script>alert(1)</script>`),
 		"a base URL cannot close its attribute and inject markup")
 }
+
+// TestWasm_CrossOriginLoadIsReported: a page from another origin reports its
+// load like any other. Reading its location.href throws, and js.Value.Get let
+// that exception out of the load callback, so the load was never reported.
+func TestWasm_CrossOriginLoadIsReported(t *testing.T) {
+	w := newDOMView(t, false)
+	done := make(chan LoadEvent, 1)
+	w.OnLoadChanged = func(e LoadEvent) {
+		if e.State == LoadStateComplete {
+			done <- e
+		}
+	}
+	w.LoadURL("data:text/html,another origin")
+
+	select {
+	case e := <-done:
+		assert.Equal(t, "data:text/html,another origin", e.URL, "the address asked for stands in for the one the page won't tell")
+	case <-time.After(5 * time.Second):
+		t.Fatal("a cross-origin page never reported its load")
+	}
+}

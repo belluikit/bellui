@@ -368,7 +368,7 @@ func (w *WebView) historyCall(name string) (ok bool) {
 	if !win.Truthy() {
 		return false
 	}
-	win.Get("history").Call(name)
+	getJS(win, "history").Call(name)
 	return true
 }
 
@@ -395,11 +395,20 @@ func (w *WebView) currentURL() (url string) {
 	defer catchJS(&ignored)
 
 	if win := w.frame.Get("contentWindow"); win.Truthy() {
-		if href := win.Get("location").Get("href"); href.Type() == js.TypeString {
+		if href := getJS(getJS(win, "location"), "href"); href.Type() == js.TypeString {
 			return href.String()
 		}
 	}
 	return url
+}
+
+// getJS reads a property the way js.Value.Get does, except that a JavaScript
+// exception becomes a panic that catchJS can recover. Value.Get doesn't do
+// that: reading a cross-origin frame's location.href threw out of the load
+// callback, so a cross-origin or sandboxed page never reported its load.
+// Reflect.get goes through Value.Call, which does.
+func getJS(v js.Value, name string) js.Value {
+	return js.Global().Get("Reflect").Call("get", v, name)
 }
 
 // ---- geometry, visibility and focus ----
