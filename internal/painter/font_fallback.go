@@ -58,6 +58,19 @@ func registerFallback(res bellui.Resource) {
 // is asked for), and then the
 // weight closest to the one asked for, by the rule fontscan uses for system
 // fonts. A variable face is drawn at that weight (#1741).
+// resolveColourFallback returns the first registered fallback with a colour
+// glyph for r, or nil (#1803).
+func resolveColourFallback(r rune) *font.Face {
+	fallbackMu.RLock()
+	defer fallbackMu.RUnlock()
+	for _, f := range fallbackFaces {
+		if hasColourGlyph(f.face, r) {
+			return f.face
+		}
+	}
+	return nil
+}
+
 func resolveFallback(r rune, aspect font.Aspect) *font.Face {
 	fallbackMu.RLock()
 	defer fallbackMu.RUnlock()

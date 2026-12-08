@@ -2225,6 +2225,10 @@ type dynamicFontMap struct {
 	// emoji first (#1260).
 	emoji    *font.Face
 	compiled int
+
+	// noColour holds the emoji-presentation runes no colour face covers, so
+	// they are not looked for again (#1803).
+	noColour map[rune]bool
 }
 
 // debugFontEscape, when BELLUI_DEBUG_FONTESCAPE is set, logs every rune whose
@@ -2233,6 +2237,76 @@ type dynamicFontMap struct {
 // are host-dependent: text containing such runes measures differently per OS
 // (the pre-rebrand tracker #686 diagnostic).
 var debugFontEscape = os.Getenv("BELLUI_DEBUG_FONTESCAPE") != ""
+
+// colourFace returns a face with a colour glyph for r other than the
+// bundled emoji face, or nil: one already in the chain, else an app-registered
+// fallback, else the system's emoji font. It is how a rune asking for emoji
+// presentation that the bundled emoji face can't give (built without it, or a
+// newer emoji) still draws in colour, rather than from a monochrome symbol
+// face that comes first in the chain (#1803). It also skips the host locale
+// face, which has no colour glyphs to give.
+func (d *dynamicFontMap) colourFace(r rune) *font.Face {
+	if d.noColour[r] {
+		return nil
+	}
+	for _, f := range d.faces[d.compiled:] {
+		if hasColourGlyph(f, r) {
+			return f
+		}
+	}
+	f := resolveColourFallback(r)
+	if f == nil {
+		if f = lookupEmojiFace(r); f != nil && !hasColourGlyph(f, r) {
+			f = nil
+		}
+	}
+	if f == nil {
+		if d.noColour == nil {
+			d.noColour = map[rune]bool{}
+		}
+		d.noColour[r] = true
+		return nil
+	}
+	d.addFace(f)
+	return f
+}
+
+// hasColourGlyph reports whether face draws r from colour data: a COLR
+// glyph, an SVG glyph, or bitmap strikes (sbix or CBDT, the formats of
+// Apple's and Google's emoji fonts). Nothing is decoded.
+func hasColourGlyph(face *font.Face, r rune) bool {
+	gid, ok := face.NominalGlyph(r)
+	if !ok {
+		return false
+	}
+	if face.COLR != nil {
+		if _, ok := face.COLR.Search(tables.GlyphID(gid)); ok {
+			return true
+		}
+	}
+	if _, ok := face.GlyphDataSVG(gid); ok {
+		return true
+	}
+	return len(face.BitmapSizes()) > 0
+}
+
+// lookupEmojiFace returns the system font of the generic emoji family
+// (Apple Color Emoji, Noto Color Emoji, Segoe UI Emoji) covering r, or nil.
+// A variable, so tests don't depend on the host's fonts.
+var lookupEmojiFace = func(r rune) *font.Face {
+	fontScanLock.Lock()
+	defer fontScanLock.Unlock()
+
+	if !loaded {
+		loadMap()
+	}
+	if fm == nil {
+		return nil
+	}
+	fm.SetQuery(fontscan.Query{Families: []string{fontscan.Emoji}})
+	fm.SetScript(0)
+	return fm.ResolveFace(r)
+}
 
 // ResolveFace picks the face for r drawn in its default presentation. Text
 // that may hold variation selectors is resolved through [withPresentation].
@@ -2243,8 +2317,13 @@ func (d *dynamicFontMap) ResolveFace(r rune) *font.Face {
 // resolveFace picks the face for r. With asText, the compiled-in faces other
 // than the emoji face are tried first, and the emoji face is used only when
 // none of them has r; otherwise the emoji face comes first (#1260). Either way
-// the colour glyph beats a host font, so the result does not depend on the
-// host or on what earlier text loaded.
+// the bundled colour glyph beats a host font, so the result does not depend
+// on the host or on what earlier text loaded.
+//
+// Without asText, when the bundled emoji face can't draw r (the build has
+// none, or r is newer than it), a colour face from the app's fallbacks or the
+// system comes before the monochrome faces of the chain (#1803): emoji then
+// look native to the platform, which the owner accepted.
 func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 	if d.emoji != nil {
 		if asText {
@@ -2259,6 +2338,11 @@ func (d *dynamicFontMap) resolveFace(r rune, asText bool) *font.Face {
 		}
 		if _, ok := d.emoji.NominalGlyph(r); ok {
 			return d.emoji
+		}
+	}
+	if !asText {
+		if f := d.colourFace(r); f != nil {
+			return f
 		}
 	}
 

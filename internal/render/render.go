@@ -120,6 +120,8 @@ func (r *Renderer) DrawShapedRunAt(run shaping.Output, img draw.Image, startX, s
 			_ = r.drawBitmap(g, format, img, xPos, yPos)
 		case font.GlyphSVG:
 			_ = r.drawSVG(g, format, img, xPos, yPos)
+		case font.GlyphColor:
+			r.drawColor(run.Face, g, format, img, xPos, yPos, scale)
 		}
 
 		x += fixed266ToFloat(g.Advance) * r.PixScale
