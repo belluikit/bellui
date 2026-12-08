@@ -1,7 +1,6 @@
 package subtitle
 
 import (
-	"bufio"
 	"fmt"
 	"io"
 	"strconv"
@@ -20,108 +19,65 @@ import (
 //
 //	2
 //	...
+//
+// A cue that does not parse is skipped, and so is one holding a line over
+// 64 KiB; the cues around it are kept. An error is returned when reading r
+// fails or when no cue parses.
 func ParseSRT(r io.Reader) (*Track, error) {
-	scanner := bufio.NewScanner(r)
+	blocks, err := readBlocks(r)
+	if err != nil {
+		return nil, fmt.Errorf("srt: %w", err)
+	}
 	track := &Track{}
-
-	for {
-		cue, err := parseSRTCue(scanner)
-		if err != nil {
-			break
-		}
-		if cue != nil {
-			track.Cues = append(track.Cues, *cue)
+	for _, b := range blocks {
+		if cue, ok := parseSRTBlock(b, len(track.Cues)+1); ok {
+			track.Cues = append(track.Cues, cue)
 		}
 	}
-
 	if len(track.Cues) == 0 {
 		return nil, fmt.Errorf("srt: no cues found")
 	}
-
 	return track, nil
 }
 
-func parseSRTCue(scanner *bufio.Scanner) (*Cue, error) {
-	// Skip blank lines.
-	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
-		if line != "" {
-			// This should be the cue index.
-			idx, err := strconv.Atoi(line)
-			if err != nil {
-				continue // Skip non-numeric lines.
-			}
-
-			cue := &Cue{Index: idx}
-
-			// Read timestamp line.
-			if !scanner.Scan() {
-				return nil, io.EOF
-			}
-			tsLine := strings.TrimSpace(scanner.Text())
-			start, end, err := parseSRTTimestamps(tsLine)
-			if err != nil {
-				return nil, err
-			}
-			cue.Start = start
-			cue.End = end
-
-			// Read text lines until blank line or EOF.
-			var textLines []string
-			for scanner.Scan() {
-				line := scanner.Text()
-				if strings.TrimSpace(line) == "" {
-					break
-				}
-				textLines = append(textLines, line)
-			}
-			cue.Text = stripSRTFormatting(strings.Join(textLines, "\n"))
-
-			return cue, nil
+// parseSRTBlock parses one cue: its counter, its timestamp line and its
+// text. A block without a counter line still parses, numbered next.
+func parseSRTBlock(b block, next int) (Cue, bool) {
+	if b.tooLong {
+		return Cue{}, false
+	}
+	ts := -1
+	for i, line := range b.lines {
+		if strings.Contains(line, "-->") {
+			ts = i
+			break
 		}
 	}
-	return nil, io.EOF
-}
-
-// parseSRTTimestamps parses "00:01:23,456 --> 00:01:25,789".
-func parseSRTTimestamps(line string) (start, end time.Duration, err error) {
-	parts := strings.Split(line, "-->")
-	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("srt: invalid timestamp line: %q", line)
+	if ts < 0 {
+		return Cue{}, false
 	}
-
-	start, err = parseSRTTime(strings.TrimSpace(parts[0]))
+	cue := Cue{Index: next}
+	if ts > 0 {
+		if idx, err := strconv.Atoi(strings.TrimSpace(b.lines[ts-1])); err == nil {
+			cue.Index = idx
+		}
+	}
+	start, end, _, err := parseTimestamps(strings.TrimSpace(b.lines[ts]), parseSRTTime)
 	if err != nil {
-		return 0, 0, err
+		return Cue{}, false
 	}
-	end, err = parseSRTTime(strings.TrimSpace(parts[1]))
-	if err != nil {
-		return 0, 0, err
-	}
-
-	return start, end, nil
+	cue.Start, cue.End = start, end
+	cue.Text = stripSRTFormatting(strings.Join(b.lines[ts+1:], "\n"))
+	return cue, true
 }
 
 // parseSRTTime parses "00:01:23,456" or "00:01:23.456".
 func parseSRTTime(s string) (time.Duration, error) {
-	// Normalize comma to period.
-	s = strings.Replace(s, ",", ".", 1)
-
-	var h, m, sec, ms int
-	// Try "HH:MM:SS.mmm" format.
-	n, err := fmt.Sscanf(s, "%d:%d:%d.%d", &h, &m, &sec, &ms)
-	if err != nil || n < 3 {
-		// Try without milliseconds.
-		n, err = fmt.Sscanf(s, "%d:%d:%d", &h, &m, &sec)
-		if err != nil || n < 3 {
-			return 0, fmt.Errorf("srt: invalid time: %q", s)
-		}
+	d, err := parseClock(s)
+	if err != nil {
+		return 0, fmt.Errorf("srt: %w", err)
 	}
-
-	return time.Duration(h)*time.Hour +
-		time.Duration(m)*time.Minute +
-		time.Duration(sec)*time.Second +
-		time.Duration(ms)*time.Millisecond, nil
+	return d, nil
 }
 
 // stripSRTFormatting removes HTML-like tags from SRT text.
