@@ -182,6 +182,9 @@ The above command will create a '.ipa' file that can then be uploaded to the iOS
 
 More documentation is available at the [Bellui website](https://bellui.com/) or on [pkg.go.dev](https://pkg.go.dev/github.com/belluikit/bellui?tab=doc).
 
+To make a shipped app smaller, see [docs/binary-size.md](docs/binary-size.md):
+three build tags remove most of the fixed size every app carries.
+
 # Examples
 
 The [Bellui gallery](https://github.com/belluikit/gallery) is a Material Design 3
