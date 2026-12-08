@@ -9,6 +9,7 @@ import (
 	_ "crypto/sha512" // register SHA-384/512 for crypto.Hash.New
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -24,6 +25,7 @@ type jwk struct {
 	Kty string `json:"kty"` // "RSA" or "EC"
 	Kid string `json:"kid"`
 	Alg string `json:"alg"`
+	Use string `json:"use"` // "sig" or "enc"; an encryption key never verifies
 	N   string `json:"n"`   // RSA modulus (base64url)
 	E   string `json:"e"`   // RSA exponent (base64url)
 	Crv string `json:"crv"` // EC curve ("P-256"/"P-384"/"P-521")
@@ -50,19 +52,24 @@ type jwtHeader struct {
 type sigParams struct {
 	hash   crypto.Hash
 	family string // "RSA", "RSA-PSS", or "EC"
+	crv    string // the curve an EC algorithm is defined on (RFC 7518 §3.4)
 }
 
 var supportedSigAlgs = map[string]sigParams{
-	"RS256": {crypto.SHA256, "RSA"},
-	"RS384": {crypto.SHA384, "RSA"},
-	"RS512": {crypto.SHA512, "RSA"},
-	"PS256": {crypto.SHA256, "RSA-PSS"},
-	"PS384": {crypto.SHA384, "RSA-PSS"},
-	"PS512": {crypto.SHA512, "RSA-PSS"},
-	"ES256": {crypto.SHA256, "EC"},
-	"ES384": {crypto.SHA384, "EC"},
-	"ES512": {crypto.SHA512, "EC"},
+	"RS256": {crypto.SHA256, "RSA", ""},
+	"RS384": {crypto.SHA384, "RSA", ""},
+	"RS512": {crypto.SHA512, "RSA", ""},
+	"PS256": {crypto.SHA256, "RSA-PSS", ""},
+	"PS384": {crypto.SHA384, "RSA-PSS", ""},
+	"PS512": {crypto.SHA512, "RSA-PSS", ""},
+	"ES256": {crypto.SHA256, "EC", "P-256"},
+	"ES384": {crypto.SHA384, "EC", "P-384"},
+	"ES512": {crypto.SHA512, "EC", "P-521"},
 }
+
+// minRSABits is the smallest RSA key a signature is verified with. RFC 7518
+// §3.3 requires 2048 bits; Go itself refuses only keys under 1024 (#1812).
+const minRSABits = 2048
 
 // verifyJWTSignature verifies idToken's signature using a key fetched from
 // jwksURI. It rejects "none", HMAC and any unrecognised algorithm, and requires
@@ -89,7 +96,7 @@ func verifyJWTSignature(idToken, jwksURI string) error {
 		return fmt.Errorf("unsupported or unsafe JWT alg %q", hdr.Alg)
 	}
 
-	key, err := defaultJWKS.key(jwksURI, hdr.Kid)
+	keys, err := defaultJWKS.keys(jwksURI, hdr.Kid)
 	if err != nil {
 		return err
 	}
@@ -103,10 +110,32 @@ func verifyJWTSignature(idToken, jwksURI string) error {
 	h.Write([]byte(parts[0] + "." + parts[1]))
 	digest := h.Sum(nil)
 
+	// A key set may hold more than one key under a kid, during a rotation say.
+	// Each is tried; the last one listed used to win alone (#1812).
+	var errs []error
+	for _, key := range keys {
+		err := verifyWithKey(key, hdr.Alg, params, digest, sig)
+		if err == nil {
+			return nil
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// verifyWithKey verifies sig over digest with one JWKS key, refusing a key
+// that is not for signatures or not for the token's algorithm.
+func verifyWithKey(key jwk, alg string, params sigParams, digest, sig []byte) error {
+	if key.Use != "" && key.Use != "sig" {
+		return fmt.Errorf("JWKS key %q is for %q, not signatures", key.Kid, key.Use)
+	}
+	if key.Alg != "" && key.Alg != alg {
+		return fmt.Errorf("JWKS key %q is for alg %q, not %q", key.Kid, key.Alg, alg)
+	}
 	switch params.family {
 	case "RSA", "RSA-PSS":
 		if key.Kty != "RSA" {
-			return fmt.Errorf("JWKS key type %q does not match alg %q", key.Kty, hdr.Alg)
+			return fmt.Errorf("JWKS key type %q does not match alg %q", key.Kty, alg)
 		}
 		pub, err := key.rsaPublicKey()
 		if err != nil {
@@ -118,7 +147,10 @@ func verifyJWTSignature(idToken, jwksURI string) error {
 		return rsa.VerifyPKCS1v15(pub, params.hash, digest, sig)
 	case "EC":
 		if key.Kty != "EC" {
-			return fmt.Errorf("JWKS key type %q does not match alg %q", key.Kty, hdr.Alg)
+			return fmt.Errorf("JWKS key type %q does not match alg %q", key.Kty, alg)
+		}
+		if key.Crv != params.crv {
+			return fmt.Errorf("JWKS key curve %q does not match alg %q", key.Crv, alg)
 		}
 		return key.verifyECDSA(digest, sig)
 	}
@@ -139,7 +171,11 @@ func (k jwk) rsaPublicKey() (*rsa.PublicKey, error) {
 	if !e.IsInt64() || e.Int64() < 2 || e.Int64() > 1<<31-1 {
 		return nil, fmt.Errorf("invalid RSA exponent")
 	}
-	return &rsa.PublicKey{N: new(big.Int).SetBytes(nBytes), E: int(e.Int64())}, nil
+	n := new(big.Int).SetBytes(nBytes)
+	if n.BitLen() < minRSABits {
+		return nil, fmt.Errorf("RSA key of %d bits is under %d", n.BitLen(), minRSABits)
+	}
+	return &rsa.PublicKey{N: n, E: int(e.Int64())}, nil
 }
 
 // verifyECDSA verifies a raw (r||s) JWS ECDSA signature over digest.
@@ -201,21 +237,21 @@ type jwksCache struct {
 }
 
 type jwksCacheEntry struct {
-	keys      map[string]jwk // keyed by kid
+	keys      map[string][]jwk // keyed by kid, in the set's order
 	fetchedAt time.Time
 }
 
 var defaultJWKS = &jwksCache{entries: map[string]*jwksCacheEntry{}}
 
-// key returns the signing key for kid from jwksURI, fetching (and caching) the
-// key set as needed. An unknown kid against a cached set triggers a single
+// keys returns the signing keys for kid from jwksURI, fetching (and caching)
+// the key set as needed. An unknown kid against a cached set triggers a single
 // refetch to ride out provider key rotation.
 //
 // The mutex is held across the network fetch: auth is interactive and
 // infrequent, so the simplicity is worth more than fetch concurrency here.
-func (c *jwksCache) key(jwksURI, kid string) (jwk, error) {
+func (c *jwksCache) keys(jwksURI, kid string) ([]jwk, error) {
 	if jwksURI == "" {
-		return jwk{}, fmt.Errorf("no JWKS URI available to verify the ID token signature")
+		return nil, fmt.Errorf("no JWKS URI available to verify the ID token signature")
 	}
 
 	c.mu.Lock()
@@ -227,25 +263,25 @@ func (c *jwksCache) key(jwksURI, kid string) (jwk, error) {
 		var err error
 		entry, err = c.fetchLocked(jwksURI)
 		if err != nil {
-			return jwk{}, err
+			return nil, err
 		}
 		freshlyFetched = true
 	}
 
-	if k, ok := selectKey(entry, kid); ok {
-		return k, nil
+	if ks := selectKeys(entry, kid); len(ks) > 0 {
+		return ks, nil
 	}
 	if !freshlyFetched {
 		// Unknown kid against a cached set — keys may have rotated; refetch once.
 		entry, err := c.fetchLocked(jwksURI)
 		if err != nil {
-			return jwk{}, err
+			return nil, err
 		}
-		if k, ok := selectKey(entry, kid); ok {
-			return k, nil
+		if ks := selectKeys(entry, kid); len(ks) > 0 {
+			return ks, nil
 		}
 	}
-	return jwk{}, fmt.Errorf("no signing key for kid %q in JWKS", kid)
+	return nil, fmt.Errorf("no signing key for kid %q in JWKS", kid)
 }
 
 // fetchLocked fetches and caches the key set. The caller must hold c.mu.
@@ -264,27 +300,29 @@ func (c *jwksCache) fetchLocked(jwksURI string) (*jwksCacheEntry, error) {
 		return nil, fmt.Errorf("decode JWKS: %w", err)
 	}
 
-	keys := make(map[string]jwk, len(doc.Keys))
+	keys := make(map[string][]jwk, len(doc.Keys))
 	for _, k := range doc.Keys {
-		keys[k.Kid] = k
+		keys[k.Kid] = append(keys[k.Kid], k)
 	}
 	entry := &jwksCacheEntry{keys: keys, fetchedAt: time.Now()}
 	c.entries[jwksURI] = entry
 	return entry, nil
 }
 
-// selectKey returns the key for kid, or the sole key when the token carries no
-// kid and the set holds exactly one key.
-func selectKey(e *jwksCacheEntry, kid string) (jwk, bool) {
-	if k, ok := e.keys[kid]; ok {
-		return k, true
+// selectKeys returns the keys for kid, or the sole key when the token carries
+// no kid and the set holds exactly one key.
+func selectKeys(e *jwksCacheEntry, kid string) []jwk {
+	if ks := e.keys[kid]; len(ks) > 0 {
+		return ks
 	}
 	if kid == "" && len(e.keys) == 1 {
-		for _, k := range e.keys {
-			return k, true
+		for _, ks := range e.keys {
+			if len(ks) == 1 {
+				return ks
+			}
 		}
 	}
-	return jwk{}, false
+	return nil
 }
 
 // reset clears the cache. Used by tests.

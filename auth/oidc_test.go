@@ -50,12 +50,19 @@ func TestParseIDToken_Valid(t *testing.T) {
 	assert.Equal(t, "User One", res.Name)
 }
 
+// aud may be an array. One that also names another audience is refused
+// (OIDC Core §3.1.3.7 step 3, #1812): this test used to accept
+// ["other", "client-abc"].
 func TestParseIDToken_AudienceArray(t *testing.T) {
 	claims := validClaims()
-	claims["aud"] = []string{"other", "client-abc"}
+	claims["aud"] = []string{"client-abc"}
 	res, err := parseIDToken(makeJWT(t, claims), validChecks())
 	require.NoError(t, err)
 	assert.Equal(t, "user-1", res.Sub)
+
+	claims["aud"] = []string{"other", "client-abc"}
+	_, err = parseIDToken(makeJWT(t, claims), validChecks())
+	assert.Error(t, err)
 }
 
 func TestParseIDToken_Rejections(t *testing.T) {

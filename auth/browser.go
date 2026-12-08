@@ -12,12 +12,21 @@ var openBrowser = openDefaultBrowser
 func openDefaultBrowser(url string) error {
 	switch runtime.GOOS {
 	case "darwin":
-		return exec.Command("open", url).Start()
-	case "linux":
-		return exec.Command("xdg-open", url).Start()
+		return startAndReap(exec.Command("open", url))
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+		return startAndReap(exec.Command("rundll32", "url.dll,FileProtocolHandler", url))
 	default:
-		return exec.Command("xdg-open", url).Start()
+		return startAndReap(exec.Command("xdg-open", url))
 	}
+}
+
+// startAndReap starts cmd and waits for it in the background, so its exit is
+// collected: a started command nobody waits for stays a zombie process until
+// the app exits, one per sign-in (#1812).
+func startAndReap(cmd *exec.Cmd) error {
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
 }

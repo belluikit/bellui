@@ -56,7 +56,7 @@ func TestNewFakeProvider_StartsFromEmptyKeyCache(t *testing.T) {
 	stale := newRSAKey(t)
 	defaultJWKS.mu.Lock()
 	defaultJWKS.entries["http://127.0.0.1:1/jwks"] = &jwksCacheEntry{
-		keys: map[string]jwk{"k1": rsaJWK("k1", &stale.PublicKey)}, fetchedAt: time.Now(),
+		keys: map[string][]jwk{"k1": {rsaJWK("k1", &stale.PublicKey)}}, fetchedAt: time.Now(),
 	}
 	defaultJWKS.mu.Unlock()
 
