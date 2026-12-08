@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"sort"
 
 	"github.com/belluikit/bellui/lang"
@@ -32,39 +33,57 @@ func (t *SortTransform) Apply(indices []int, source DataSource) []int {
 		return indices
 	}
 
-	result := make([]int, len(indices))
-	copy(result, indices)
+	// Each row's sort keys, read once: the comparison used to call every
+	// ValueGetter twice per comparison, O(n log n) calls instead of n.
+	type keyed struct {
+		index int
+		keys  []any
+	}
+	rows := make([]keyed, len(indices))
+	keys := make([]any, len(indices)*len(t.Fields))
+	for i, idx := range indices {
+		row := source.Row(idx)
+		k := keys[i*len(t.Fields) : (i+1)*len(t.Fields)]
+		for f, field := range t.Fields {
+			k[f] = field.ValueGetter(row)
+		}
+		rows[i] = keyed{index: idx, keys: k}
+	}
 
-	sort.SliceStable(result, func(i, j int) bool {
-		rowA := source.Row(result[i])
-		rowB := source.Row(result[j])
-		for _, field := range t.Fields {
-			valA := field.ValueGetter(rowA)
-			valB := field.ValueGetter(rowB)
+	sort.SliceStable(rows, func(i, j int) bool {
+		for f, field := range t.Fields {
+			valA, valB := rows[i].keys[f], rows[j].keys[f]
 
-			var cmp int
+			var c int
 			if field.Comparator != nil {
-				cmp = field.Comparator(valA, valB)
+				c = field.Comparator(valA, valB)
 			} else {
-				cmp = defaultCompare(valA, valB)
+				c = defaultCompare(valA, valB)
 			}
 
-			if cmp == 0 {
+			if c == 0 {
 				continue
 			}
 			if !field.Ascending {
-				cmp = -cmp
+				c = -c
 			}
-			return cmp < 0
+			return c < 0
 		}
 		return false
 	})
 
+	result := make([]int, len(rows))
+	for i, r := range rows {
+		result[i] = r.index
+	}
 	return result
 }
 
+// defaultCompare orders two values of the same kind: strings by locale-aware
+// collation, numbers numerically, false before true. nil sorts before any
+// value, and so does a NaN, which cmp.Compare puts first. Values of
+// different or unknown types compare equal.
 func defaultCompare(a, b any) int {
-	// Compare by common types
 	switch av := a.(type) {
 	case string:
 		if bv, ok := b.(string); ok {
@@ -74,39 +93,29 @@ func defaultCompare(a, b any) int {
 			return lang.Compare(av, bv)
 		}
 	case int:
-		if bv, ok := b.(int); ok {
-			return av - bv
-		}
+		return compareAs(av, b)
+	case int8:
+		return compareAs(av, b)
+	case int16:
+		return compareAs(av, b)
+	case int32:
+		return compareAs(av, b)
 	case int64:
-		if bv, ok := b.(int64); ok {
-			if av < bv {
-				return -1
-			}
-			if av > bv {
-				return 1
-			}
-			return 0
-		}
-	case float64:
-		if bv, ok := b.(float64); ok {
-			if av < bv {
-				return -1
-			}
-			if av > bv {
-				return 1
-			}
-			return 0
-		}
+		return compareAs(av, b)
+	case uint:
+		return compareAs(av, b)
+	case uint8:
+		return compareAs(av, b)
+	case uint16:
+		return compareAs(av, b)
+	case uint32:
+		return compareAs(av, b)
+	case uint64:
+		return compareAs(av, b)
 	case float32:
-		if bv, ok := b.(float32); ok {
-			if av < bv {
-				return -1
-			}
-			if av > bv {
-				return 1
-			}
-			return 0
-		}
+		return compareAs(av, b)
+	case float64:
+		return compareAs(av, b)
 	case bool:
 		if bv, ok := b.(bool); ok {
 			if av == bv {
@@ -131,4 +140,18 @@ func defaultCompare(a, b any) int {
 	}
 
 	return 0
+}
+
+// compareAs compares a with b when b has a's type. cmp.Compare cannot
+// overflow, as a subtraction did, and orders NaN before every number, so a
+// NaN no longer leaves the rest of a column unsorted.
+func compareAs[T cmp.Ordered](a T, b any) int {
+	bv, ok := b.(T)
+	if !ok {
+		if b == nil {
+			return 1 // a value sorts after nil
+		}
+		return 0
+	}
+	return cmp.Compare(a, bv)
 }
