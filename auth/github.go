@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -80,6 +81,9 @@ func authenticateGitHub(cfg OIDCConfig) (*OIDCResult, error) {
 	return user, nil
 }
 
+// githubTokenURL is GitHub's OAuth token endpoint.
+const githubTokenURL = "https://github.com/login/oauth/access_token"
+
 func exchangeGitHubCode(clientID, code, redirectURI, verifier string) (*tokenResponse, error) {
 	data := url.Values{
 		"client_id":     {clientID},
@@ -88,11 +92,13 @@ func exchangeGitHubCode(clientID, code, redirectURI, verifier string) (*tokenRes
 		"code_verifier": {verifier},
 	}
 
-	req, err := http.NewRequest("POST", "https://github.com/login/oauth/access_token", nil)
+	// The code and the PKCE verifier go in the form body, as RFC 6749 §4.1.3
+	// says, not in the URL, which proxies and server logs record (#1812).
+	req, err := http.NewRequest("POST", githubTokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
-	req.URL.RawQuery = data.Encode()
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := httpClient.Do(req)

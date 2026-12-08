@@ -42,6 +42,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -276,6 +277,9 @@ type discoveryDoc struct {
 }
 
 func discover(issuer string) (*discoveryDoc, error) {
+	if err := requireHTTPS("issuer", issuer); err != nil {
+		return nil, err
+	}
 	wellKnown := strings.TrimSuffix(issuer, "/") + "/.well-known/openid-configuration"
 	resp, err := httpClient.Get(wellKnown)
 	if err != nil {
@@ -298,7 +302,52 @@ func discover(issuer string) (*discoveryDoc, error) {
 	if !issuerMatches(doc.Issuer, issuer) {
 		return nil, fmt.Errorf("discovery issuer %q does not match requested issuer %q", doc.Issuer, issuer)
 	}
+	for _, e := range []struct{ name, url string }{
+		{"authorization_endpoint", doc.AuthorizationEndpoint},
+		{"token_endpoint", doc.TokenEndpoint},
+		{"jwks_uri", doc.JwksURI},
+	} {
+		if e.url == "" {
+			continue // each flow says which ones it needs
+		}
+		if err := requireHTTPS(e.name, e.url); err != nil {
+			return nil, err
+		}
+	}
 	return &doc, nil
+}
+
+// requireHTTPS refuses an OIDC URL that is not https, as Discovery 1.0 §3
+// requires of the issuer and the endpoints (#1812). Plain http is allowed only
+// on a loopback host, where nothing leaves the machine: a local identity
+// provider in development, and the tests' servers. The authorization endpoint
+// is also what openBrowser is handed, so this limits that to web URLs.
+func requireHTTPS(name, raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return fmt.Errorf("%s %q: %w", name, raw, err)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https":
+		if u.Host == "" {
+			return fmt.Errorf("%s %q has no host", name, raw)
+		}
+		return nil
+	case "http":
+		if isLoopbackHost(u.Hostname()) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s %q must be an https URL", name, raw)
+}
+
+// isLoopbackHost reports whether host names this machine.
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // issuerMatches reports whether a discovery document's issuer matches the issuer
@@ -365,6 +414,8 @@ type idTokenClaims struct {
 	Picture string          `json:"picture"`
 	Iss     string          `json:"iss"`
 	Aud     json.RawMessage `json:"aud"` // string or []string per JWT spec
+	Azp     string          `json:"azp"`
+	Nbf     int64           `json:"nbf"`
 	Exp     int64           `json:"exp"`
 	Nonce   string          `json:"nonce"`
 }
@@ -431,6 +482,36 @@ func validateClaims(c idTokenClaims, checks idTokenChecks) error {
 	if checks.nonce != "" && c.Nonce != checks.nonce {
 		return fmt.Errorf("nonce mismatch (replay protection)")
 	}
+	return validateAudienceAndNbf(c, checks)
+}
+
+// validateAudienceAndNbf applies the OIDC Core §3.1.3.7 checks that
+// validateClaims did not (#1812): an audience other than the client is one
+// the client does not trust, so the token is refused (step 3, a MUST); with
+// more than one audience, azp must name the client (steps 4 and 5); and a
+// token is not used before its nbf.
+//
+// azp is checked only with more than one audience. Google's Android sign-in
+// returns a token whose aud is the web client and whose azp is the Android
+// client, and it must keep passing.
+func validateAudienceAndNbf(c idTokenClaims, checks idTokenChecks) error {
+	if checks.clientID != "" {
+		auds, err := audiences(c.Aud)
+		if err != nil {
+			return err
+		}
+		for _, a := range auds {
+			if a != checks.clientID {
+				return fmt.Errorf("ID token names an audience other than the client: %q", a)
+			}
+		}
+		if len(auds) > 1 && c.Azp != checks.clientID {
+			return fmt.Errorf("ID token has %d audiences and azp %q is not the client", len(auds), c.Azp)
+		}
+	}
+	if c.Nbf != 0 && time.Now().Add(clockSkewLeeway).Before(time.Unix(c.Nbf, 0)) {
+		return fmt.Errorf("ID token not valid yet")
+	}
 	return nil
 }
 
@@ -453,6 +534,19 @@ func audienceContains(raw json.RawMessage, clientID string) bool {
 		}
 	}
 	return false
+}
+
+// audiences decodes the aud claim, a string or an array of strings.
+func audiences(raw json.RawMessage) ([]string, error) {
+	var single string
+	if err := json.Unmarshal(raw, &single); err == nil {
+		return []string{single}, nil
+	}
+	var multi []string
+	if err := json.Unmarshal(raw, &multi); err != nil {
+		return nil, fmt.Errorf("decode aud claim: %w", err)
+	}
+	return multi, nil
 }
 
 // PKCE helpers.

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 )
 
 // Sign in with Apple's web flow, for platforms without Apple's own sheet
@@ -37,6 +38,11 @@ func appleWebAuthURL(endpoint, clientID, redirectURI, state, nonce string) (stri
 	if r.Fragment != "" || r.RawFragment != "" {
 		// Apple refuses a return URL with a fragment: the answer goes there.
 		return "", fmt.Errorf("RedirectURI %q must not have a fragment", redirectURI)
+	}
+	if !strings.EqualFold(r.Scheme, "https") {
+		// The page Apple returns to carries the ID token; appRedirect refuses
+		// plain http on phones for the same reason (#1812).
+		return "", fmt.Errorf("RedirectURI %q must be an https URL", redirectURI)
 	}
 	if endpoint == "" {
 		return "", errors.New("discovery document has no authorization_endpoint")
