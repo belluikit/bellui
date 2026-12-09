@@ -32,8 +32,8 @@ github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0 h1:ukR+4wJuH4974F7pAYuU
 github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0/go.mod h1:R8fUvbRy4Z80X1S4gntJqzuKdldkrMSB78cEOXVRaTI=
 github.com/belluikit/oto/v3 v3.6.0-bellui.1 h1:jFDo16b7YzUAMGqbcKAwYyy8eOOSTeNVN/EJw5M7GWw=
 github.com/belluikit/oto/v3 v3.6.0-bellui.1/go.mod h1:8pEBo7BVDVd/Gz2Vn8HO1DsTiE7b3M2bXU693DdORN0=
-github.com/belluikit/typesetting v0.3.9 h1:jj5R5uRASHKVx9jaR85KvoH15SsnN2k9ASLmDCK2mLk=
-github.com/belluikit/typesetting v0.3.9/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
+github.com/belluikit/typesetting v0.4.0 h1:NdTgTPQKpGMAlNkTbsGL93nb2F9dQA+nuswbpBaw8Mc=
+github.com/belluikit/typesetting v0.4.0/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
 github.com/ebitengine/purego v0.11.0 h1:jhp/D+Nyv7UUW8HAcmcjt2N2rYrYi9m3SL21k0Ua/NI=
 github.com/ebitengine/purego v0.11.0/go.mod h1:DCHPP08djqhNSoTfImcnHYQRZmd0qhakvrozqaEYhGQ=
 github.com/felixge/fgprof v0.9.3 h1:VvyZxILNuCiUCSXtPtYmmtGvb65nqXh2QFWc0Wpf2/g=

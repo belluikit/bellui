@@ -31,7 +31,7 @@ require (
 	github.com/belluikit/goffmpeg-libs/windows_arm64 v0.11.0 // indirect
 	github.com/belluikit/oto/v3 v3.6.0-bellui.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
-	github.com/belluikit/typesetting v0.3.9 // indirect
+	github.com/belluikit/typesetting v0.4.0 // indirect
 	github.com/belluikit/webgpu v1.2.4 // indirect
 	github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
