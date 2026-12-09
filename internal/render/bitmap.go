@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 
 	"github.com/belluikit/typesetting/font"
+	_ "github.com/belluikit/typesetting/font/emjc" // Apple Color Emoji's bitmaps on iOS (#1873)
 	"github.com/belluikit/typesetting/shaping"
 	scale "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff" // load image formats for users of the API
@@ -31,7 +32,23 @@ func (r *Renderer) drawBitmap(g shaping.Glyph, bitmap font.GlyphBitmap, img draw
 
 		rect := image.Rect(int(x), int(top), int(right), int(bottom))
 		scale.NearestNeighbor.Scale(img, rect, sub, sub.Bounds(), draw.Over, nil)
-	case font.JPG, font.PNG, font.TIFF:
+	case font.BlackAndWhiteByteAligned:
+		// Each row starts on a byte boundary; typesetting has checked the
+		// data holds rowBytes × Height bytes.
+		rec := image.Rect(0, 0, bitmap.Width, bitmap.Height)
+		sub := image.NewPaletted(rec, color.Palette{color.Transparent, r.Color})
+		rowBytes := (bitmap.Width + 7) / 8
+		for row := 0; row < bitmap.Height; row++ {
+			src := bitmap.Data[row*rowBytes:]
+			dst := sub.Pix[row*sub.Stride:]
+			for col := 0; col < bitmap.Width; col++ {
+				dst[col] = bitAt(src, col)
+			}
+		}
+
+		rect := image.Rect(int(x), int(top), int(right), int(bottom))
+		scale.NearestNeighbor.Scale(img, rect, sub, sub.Bounds(), draw.Over, nil)
+	case font.JPG, font.PNG, font.TIFF, font.EMJC:
 		pix, err := colorprofile.Decode(bitmap.Data)
 		if err != nil {
 			return err
