@@ -196,6 +196,12 @@ func TestChart_RTLControlsTapWhereDrawn(t *testing.T) {
 		t.Errorf("a tap on the mirrored zoom-in button left the span at %v, want it smaller", span())
 	}
 
+	// A zoom tap rebuilds the chart from the event, outside any layout walk;
+	// it rebuilds in the scope's direction, not the app's left to right.
+	if got, want := chartText(t, c, "Reset").Position(), chartText(t, rtlChart(t, bellui.DirectionRTL), "Reset").Position(); got != want {
+		t.Errorf("after a zoom tap Reset is at %v, want %v as right to left", got, want)
+	}
+
 	// The breadcrumb's back button is mirrored too.
 	c.DrillInto("Q2", Option{Series: []series.Series{&series.BarSeries{SeriesName: "child", Data: []float64{1, 2}}}})
 	c.Refresh()
