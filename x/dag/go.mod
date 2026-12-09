@@ -12,7 +12,7 @@ require (
 require (
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
-	github.com/belluikit/typesetting v0.3.8 // indirect
+	github.com/belluikit/typesetting v0.3.9 // indirect
 	github.com/fredbi/uri v1.1.1 // indirect
 	github.com/go-gl/gl v0.0.0-20231021071112-07e5d0ea2e71 // indirect
 	github.com/hack-pad/go-indexeddb v0.3.2 // indirect
