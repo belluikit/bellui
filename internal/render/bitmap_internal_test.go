@@ -56,3 +56,51 @@ func TestDrawBitmapEMJC(t *testing.T) {
 	})
 	assert.Equal(t, color.NRGBA{R: 100, G: 50, B: 20, A: 200}, img.NRGBAAt(0, 0))
 }
+
+// A monochrome bitmap whose rows each start on a byte boundary is drawn row
+// by row (EBDT/CBDT image format 1). Before, the format fell through
+// drawBitmap's switch and the glyph drew nothing.
+func TestDrawBitmapBlackAndWhiteByteAligned(t *testing.T) {
+	// 3×2: row 0 is on-off-on, row 1 off-on-off, each in its own byte. Read
+	// as one unpadded bit stream, row 1 would be bits 3-5 of the first byte,
+	// all off.
+	img := drawGlyphBitmap(t, font.GlyphBitmap{
+		Data:   []byte{0b1010_0000, 0b0100_0000},
+		Format: font.BlackAndWhiteByteAligned,
+		Width:  3,
+		Height: 2,
+	})
+	on := color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0xff}
+	want := [2][3]bool{{true, false, true}, {false, true, false}}
+	for y, row := range want {
+		for x, set := range row {
+			c := color.NRGBA{}
+			if set {
+				c = on
+			}
+			assert.Equal(t, c, img.NRGBAAt(x, y), "pixel (%d, %d)", x, y)
+		}
+	}
+}
+
+// An unpadded monochrome bitmap runs its rows together in one bit stream
+// (EBDT/CBDT image formats 2 and 5).
+func TestDrawBitmapBlackAndWhite(t *testing.T) {
+	img := drawGlyphBitmap(t, font.GlyphBitmap{
+		Data:   []byte{0b1010_1000},
+		Format: font.BlackAndWhite,
+		Width:  3,
+		Height: 2,
+	})
+	on := color.NRGBA{R: 0x10, G: 0x20, B: 0x30, A: 0xff}
+	want := [2][3]bool{{true, false, true}, {false, true, false}}
+	for y, row := range want {
+		for x, set := range row {
+			c := color.NRGBA{}
+			if set {
+				c = on
+			}
+			assert.Equal(t, c, img.NRGBAAt(x, y), "pixel (%d, %d)", x, y)
+		}
+	}
+}
