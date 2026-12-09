@@ -14,8 +14,8 @@ github.com/belluikit/gocef v0.5.0 h1:ZfmzCS4CC4EFdvlkPhjSUmEluS+prSbm1iqRUxeGeHI
 github.com/belluikit/gocef v0.5.0/go.mod h1:TNOi0I+bD7NYO4FdPj7XrgjxMBRNbIf+NnWuY3y1Boc=
 github.com/belluikit/systray v1.12.2 h1:bWDRI+uX3DntAvul2DxdMC1wPD/sa31vtBnxEvYo0sw=
 github.com/belluikit/systray v1.12.2/go.mod h1:peb+/O80A/aXu5fUel0gSgeAsAVYz5x01SZF5mnyErU=
-github.com/belluikit/typesetting v0.4.0 h1:NdTgTPQKpGMAlNkTbsGL93nb2F9dQA+nuswbpBaw8Mc=
-github.com/belluikit/typesetting v0.4.0/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
+github.com/belluikit/typesetting v0.4.1 h1:+OWi74nVEBs15bGgOos9Mkl5la3rEjpXPKVJgGS8X8A=
+github.com/belluikit/typesetting v0.4.1/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
 github.com/belluikit/webgpu v1.2.4 h1:lOCL1tBRFNCUyGn5JQYvTbRXMyk3ognepMeEXvqlqtQ=
 github.com/belluikit/webgpu v1.2.4/go.mod h1:Z9urUnak04MsHA808QpcLQsIX+A2vkpwDaUc3Zn32c8=
 github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45 h1:zukD+VBfKJpZYGaVEEpSb4JEg0gIj/srV6SB3r5kBDk=
