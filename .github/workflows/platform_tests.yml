@@ -405,7 +405,9 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/llvm-mingw.zip" \
             "https://github.com/mstorsjo/llvm-mingw/releases/download/20261006/${LLVM_MINGW}.zip"
           echo "$LLVM_MINGW_SHA256  $RUNNER_TEMP/llvm-mingw.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/llvm-mingw.zip" -d "$RUNNER_TEMP"
+          # Windows' own tar.exe (bsdtar) reads zip; the runner image stopped
+          # shipping unzip in 20261207 (#1878).
+          "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$RUNNER_TEMP/llvm-mingw.zip")" -C "$(cygpath -w "$RUNNER_TEMP")"
           bin="$(cygpath -w "$RUNNER_TEMP/$LLVM_MINGW/bin")"
           echo "$bin" >> "$GITHUB_PATH"
           echo "CC=$bin\\clang.exe" >> "$GITHUB_ENV"
