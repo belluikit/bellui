@@ -1,4 +1,4 @@
-//go:build no_emoji || !(bundled_emoji || ci || wasm || android)
+//go:build no_emoji || !(bundled_emoji || ci || wasm)
 
 package theme
 

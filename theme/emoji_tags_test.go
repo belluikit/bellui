@@ -10,8 +10,8 @@ import (
 
 // TestEmojiFontBuildTags pins where the bundled emoji font is embedded
 // (#1806): every build compiles exactly one of bundled-emoji.go and
-// unbundled-emoji.go, and the bundled one only with bundled_emoji, ci, on
-// WebAssembly and on Android. A platform moved from one list to the other
+// unbundled-emoji.go, and the bundled one only with bundled_emoji, ci and
+// on WebAssembly. A platform moved from one list to the other
 // changes a row here on purpose.
 func TestEmojiFontBuildTags(t *testing.T) {
 	for _, c := range []struct {
@@ -23,7 +23,8 @@ func TestEmojiFontBuildTags(t *testing.T) {
 		{"windows", "amd64", "", false},
 		{"freebsd", "amd64", "", false},
 		{"ios", "arm64", "mobile", false},
-		{"android", "arm64", "mobile", true},
+		{"android", "arm64", "mobile", false},
+		{"android", "arm64", "mobile,bundled_emoji", true},
 		{"js", "wasm", "", true},
 		{"wasip1", "wasm", "", true},
 		{"darwin", "arm64", "ci", true},

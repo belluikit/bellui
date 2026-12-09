@@ -6,10 +6,10 @@ import (
 
 // DefaultEmojiFont returns the font resource for the built-in emoji font.
 // It returns nil when the application has no bundled emoji font, which is the
-// default on macOS, Windows, Linux and iOS: emoji are drawn with the
-// platform's own emoji font there. Build with the bundled_emoji tag to embed
-// the bundled font (EmojiOne) on every platform. WebAssembly and Android
-// builds embed it by default; the no_emoji tag leaves it out there.
+// default on macOS, Windows, Linux, iOS and Android: emoji are drawn with
+// the platform's own emoji font there. Build with the bundled_emoji tag to
+// embed the bundled font (EmojiOne) on every platform. WebAssembly builds
+// embed it by default; the no_emoji tag leaves it out there.
 //
 // Since: 1.0
 func DefaultEmojiFont() bellui.Resource {
