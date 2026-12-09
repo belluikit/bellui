@@ -17,6 +17,30 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.15.0 — 2026-12-08
+
+Cut with toolkit v1.15.0. `bellui install` now reports a failed mobile
+build instead of claiming success, works on Windows for any app name, and
+refuses app names and IDs that cannot name a file.
+
+### Fixed
+
+* **bellui CLI: `install` reports a failed mobile build, and Windows installs
+  work for any app name**
+  ([#1821](https://github.com/belluikit/bellui/issues/1821)).
+  - `bellui install --target android|ios|iossimulator` returns the build's
+    error. It reported success with nothing installed. Android always
+    rebuilds, instead of installing an APK left from an earlier build.
+  - On Windows, the steps `install` runs as administrator no longer go
+    through `cmd`. An app name with a `'` ("Bob's App") failed the
+    install, and a `%VAR%` in a name was expanded. The steps now wait for
+    the elevated copy to finish and report its error.
+  - `package`, `release` and `install` refuse an app name or ID that
+    cannot name a file (a `/`, a `\`, `..`, a control character), an app
+    ID with characters outside letters, digits, `.`, `-` and `_`, and on
+    Linux and BSD a `$` or backtick in what the generated Makefile
+    expands.
+
 ## v1.14.0 — 2026-12-08
 
 Cut with toolkit v1.14.0. Android apps get the message-channel JS bridge

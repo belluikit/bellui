@@ -19,6 +19,310 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.15.0 — 2026-12-08
+
+This release fixes the crashes, races, leaks and hardening gaps from an
+outside review of the toolkit. Several could take an app down: refreshing
+from several goroutines at once, a preferences file with a mixed-type list,
+case-insensitive find in x/editor, and untrusted SVGs and images, which
+could also exhaust memory. Others lost data: a storage move that deleted
+the source before the copy was committed, a keychain hiccup that signed the
+user out, and an xlsx export that hid a failed write. Sign-in follows the
+OpenID and JOSE rules more closely, and the Microsoft preset works. Web
+views on iOS and macOS no longer keep every script in memory, and on
+Windows the WebView2 loader is no longer searched for in the current
+directory and `PATH`. The API changes are additions only: the
+`hack/sizeprobe` package, and `CSVWithOptions`, `TSVWithOptions` and
+`DelimitedOptions` in x/tables (checked with gorelease against v1.14.0 for
+the toolkit and each x/ module that changed).
+
+The changes most likely to be noticed: x/tables CSV and TSV exports put a
+`'` before a text cell that starts like a formula, so a spreadsheet shows
+it as text; `DelimitedOptions{KeepFormulas: true}` turns that off. On
+macOS and iOS a page with a custom scheme (`app://…`) now has origin
+`"null"`, as on the other platforms, so a bridge policy that named that
+origin refuses it. An OIDC issuer must be https outside loopback. And an
+image that declares more than 16384×16384 pixels is refused.
+
+### Security
+
+* **webview (Windows): `WebView2Loader.dll` is loaded only from the
+  executable's folder**
+  ([#1830](https://github.com/belluikit/bellui/issues/1830)). An app that
+  ships no loader, which is the documented default, searched the current
+  directory and `PATH` for one, so a planted DLL there was loaded into the
+  app. The installed runtime is still found through the registry as before.
+* **Untrusted SVG and images can no longer crash an app or exhaust its
+  memory** ([#1816](https://github.com/belluikit/bellui/issues/1816)). An SVG
+  whose viewBox has a negative width or height made Bellui allocate an image
+  many times the size asked for, or crash outright; it is now refused with an
+  error, as the SVG specification says. An image file that declares more than
+  2^28 pixels (16384×16384) is refused before decoding: a 75-byte PNG
+  declaring 20000×20000 used to allocate 1.5 GB. Both reach any app that shows
+  images it did not ship, such as a file viewer or markdown with
+  `AllowRemoteContent` on. A crash while drawing an SVG is also reported as an
+  error now, where it used to read as success.
+* **Sign-in checks follow the OpenID and JOSE specifications more closely**
+  ([#1812](https://github.com/belluikit/bellui/issues/1812)). None of these
+  can be exploited with the built-in providers, whose own servers control the
+  values involved. Each makes a misconfigured or hostile provider harder to
+  abuse.
+  - An OIDC issuer and the endpoints its discovery document lists must be
+    https; plain http is allowed only on a loopback host.
+  - A signing key must suit the token's algorithm: an EC key's curve must
+    match it, a key marked for encryption or for another algorithm is not
+    used, and RSA keys under 2048 bits are refused. When a key set lists two
+    keys under one ID, each is tried.
+  - An ID token that names an audience other than the app is refused. With
+    more than one audience, its `azp` must name the app. A token is not
+    accepted before its `nbf` time.
+  - GitHub sign-in sends the code and PKCE verifier in the request body, not
+    the URL.
+  - Sign in with Apple on the web refuses a plain http `RedirectURI`.
+  - The browser opened for sign-in no longer leaves a zombie process behind.
+* **Another program can no longer cancel a sign-in in progress**
+  ([#1810](https://github.com/belluikit/bellui/issues/1810)). On desktops the
+  sign-in redirect comes back to a temporary server on a random local port.
+  Any request to that port ended the sign-in, so any local process, or a web
+  page that found the port, could cancel it. Only a redirect carrying the
+  sign-in's own state counts now, and anything else gets an error page and
+  is ignored. A repeated redirect, from reloading the page for example, no
+  longer leaves a goroutine and a connection open for the life of the app.
+
+### Added
+
+* **A guide to making apps smaller** ([#1801](https://github.com/belluikit/bellui/issues/1801)).
+  [`docs/binary-size.md`](docs/binary-size.md) lists the three build tags that
+  remove most of an app's fixed size, `no_emoji`, `no_symbols` and `gl`. For
+  each it gives the measured saving and what the app gives up. On macOS arm64
+  they take a minimal app from 34.3 MiB to 21.5 MiB.
+
+### Fixed
+
+* **x/charts: a long Y axis name stays inside the chart**
+  ([#1836](https://github.com/belluikit/bellui/issues/1836)). A left axis
+  name wider than the chart's left margin was drawn past the chart's left
+  edge and clipped ("Caption: Before" showed as "ption: Before"). A right
+  axis name could run past the right edge the same way. A name that does not
+  fit beside its axis now moves inward along its row above the plot. Names
+  that fit are drawn where they were.
+* **Rendering: fewer per-frame costs, and `Table.ScrollTo` lands on the row
+  in very long tables**
+  ([#1831](https://github.com/belluikit/bellui/issues/1831)).
+  - `Table`: `ScrollTo`, `Select` and the arrow keys found a cell by walking
+    every row or column before it. Far down a long table this took
+    milliseconds per keypress, and the result drifted from where the row is
+    drawn: `ScrollTo` row 999,000 of a million showed rows about 8,000
+    earlier. Without custom row or column sizes it is now computed directly.
+  - WebGPU: a glyph larger than the 2048 px glyph atlas no longer makes every
+    glyph be rasterised again each frame, and a very wide one is no longer
+    written past the atlas's edge. Such glyphs take the per-text path.
+  - Theme overrides: overriding a large subtree took time quadratic in its
+    size (654 ms for 32,000 objects, now 5 ms), and reset the theme caches
+    once per widget in it instead of once.
+  - Variable fonts: animating `TextStyle.Weight` no longer grows a cache of
+    font faces without limit, and `ClearFontCache` now empties it.
+  - GL painter (`-tags gl`, and the BSDs): drawing a line, rectangle, image,
+    blur or rounded clip no longer allocates per draw.
+* **webview: iOS and macOS no longer leak every script, and the bridge
+  behaves the same on every platform**
+  ([#1830](https://github.com/belluikit/bellui/issues/1830)).
+  - iOS and macOS: `Eval`, and so every bridge `Post` and `Call`, kept its
+    script's text in memory for the life of the process. On macOS, 40,000
+    4 KB scripts grew the process by 214 MiB; now they grow it by 5 MiB.
+  - Windows: an `EvalResult` or `Call` whose script has a NUL in it, or whose
+    `ExecuteScript` call fails, now reports an error instead of waiting until
+    `Destroy`.
+  - A Go `Call` for a name the page never registered, such as `toString` or
+    `constructor`, now fails with "no page handler" instead of running a
+    built-in JavaScript method.
+  - macOS and iOS report a page with a custom scheme (`app://…`) as origin
+    `"null"`, as Windows, Linux and Android do. A policy that named such an
+    origin matched only on macOS and iOS.
+  - `Post` and `Call` now document that they reach whatever page the view
+    shows, since the `OriginPolicy` checks only what a page sends.
+* **`flow.Value.Modify` no longer deadlocks, and `flow.Derived` no longer
+  keeps a stale value** ([#1829](https://github.com/belluikit/bellui/issues/1829)).
+  A `Modify` function that read the value with `Get` never returned, and a
+  panic inside one left the value locked for good. A `Derived` whose inputs
+  were set from two goroutines at once could keep the older result until the
+  next change. `Derived.Close` may now be called from more than one goroutine.
+* **x/tables: CSV export escapes formulas, xlsx export reports write
+  failures, and sorting orders every number**
+  ([#1828](https://github.com/belluikit/bellui/issues/1828)).
+  - CSV and TSV exports put a `'` before a text cell that starts with `=`,
+    `+`, `-`, `@`, a tab or a carriage return. A spreadsheet app opening
+    the file then shows the cell as text instead of running it as a
+    formula. Numbers are never escaped, so `-5` stays `-5`. To write
+    text cells unchanged, use `export.CSVWithOptions` or
+    `export.TSVWithOptions` with `DelimitedOptions{KeepFormulas: true}`.
+  - `export.Excel` returns the error when a write fails while the file is
+    being finished. It used to return nil and leave a corrupt .xlsx.
+  - The default sort orders `math.MinInt` and other extreme ints
+    correctly, sorts every integer type (it used to leave int8–int32 and
+    unsigned columns in their original order), and puts NaN first instead
+    of leaving the rest of a float column unsorted.
+  - Sorting reads each row's sort keys once, not twice per comparison.
+* **x/mmedia: data races in the players, the scrub preview and the
+  pipeline**
+  ([#1827](https://github.com/belluikit/bellui/issues/1827)).
+  - `SetLoop` on `MediaPlayer` and `VideoPlayer` no longer races the
+    end-of-playback callback.
+  - The scrub preview measures its time label on the main goroutine,
+    where the label's text is set.
+  - `MediaPlayerWithSubtitles` no longer replaces the pipeline's time
+    callback, which raced playback already running and stopped the
+    player's `WithOnTimeUpdate` callback from firing. The player's own
+    callback now feeds the overlay, and the app's keeps running.
+  - The pipeline's duration, framerate and video size can be read from
+    any goroutine while a capture device is switched. A reader could see
+    the width of one source and the height of the other.
+* **x/mmedia: a bad subtitle cue no longer drops the rest, and short
+  fractions are read correctly**
+  ([#1826](https://github.com/belluikit/bellui/issues/1826)).
+  - SRT and WebVTT parsing skip a cue that does not parse, or one with a
+    line over 64 KiB, and keep the cues after it. Either used to end the
+    parse silently with every later cue lost. A failing reader is now
+    reported as an error instead of ending the track early.
+  - A time's fraction is read as a decimal fraction of a second whatever
+    its length: `00:00:01.5` is 1.5 s, not 1.005 s, and `00:00:01,5000`
+    is 1.5 s, not 6 s.
+* **x/charts: `Chart.Option()` can be read while data is appended**
+  ([#1825](https://github.com/belluikit/bellui/issues/1825)). `Option()`
+  returned the chart's own series, so reading their data raced with
+  `AppendData` or `AppendCandlestick` on another goroutine. It now copies
+  the series the chart changes itself (bar, line, scatter, candlestick and
+  the map series), with their data. Changing a returned series no longer
+  changes the chart until it is passed back to `SetOption`.
+* **x/charts: the map tile cache is bounded and retries hung downloads**
+  ([#1824](https://github.com/belluikit/bellui/issues/1824)).
+  - The cache now holds at most 256 tiles, dropping the least recently
+    used. Before, it never dropped a tile, so memory grew with every tile a
+    map ever showed.
+  - Tile requests time out after 30 seconds. A hung request used to leave
+    its tile marked as downloading, so it never loaded.
+  - A tile is refused before decoding if its body is over 8 MB or it
+    declares more than 2048×2048 pixels.
+* **x/editor: typing no longer slows down with document size and anchored ranges**
+  ([#1823](https://github.com/belluikit/bellui/issues/1823)).
+  - Protected ranges, redactions, folds and semantic tokens now follow an
+    edit at the same cost however many there are. On a 50,000-line
+    document, one keystroke with 100 of each took 2.1 s and now takes 2.5 ms.
+  - `ApplyEdits` no longer walks the whole document for each edit in the
+    batch: 1000 edits on that document took 1.9 s and now take 94 ms. The
+    rest of that cost is in the text widget (#1851).
+  - Completion no longer splits the whole document on each keystroke.
+* **x/editor: case-insensitive find no longer crashes or misplaces matches
+  around some letters** ([#1822](https://github.com/belluikit/bellui/issues/1822)).
+  - A document containing a letter whose lowercase form takes more bytes,
+    such as 'Ⱥ', crashed the app when searched.
+  - Letters whose lowercase form takes fewer bytes, such as 'İ' and 'ẞ',
+    moved the reported matches.
+  - Finding many matches on one long line is now linear: a 200 KB line with
+    100,000 matches takes 2 ms, down from 2.8 s.
+* **app: launch-at-login works from an install path with a space or `%`,
+  and the Windows theme watcher can no longer spin**
+  ([#1820](https://github.com/belluikit/bellui/issues/1820)).
+  - Linux and BSD: the autostart entry quotes the program's path per the
+    Desktop Entry spec. A path with a space, a quote or a backslash was
+    split or mangled, and a `%` made GNOME refuse the entry.
+  - Windows: the dark/light theme watcher ends if the theme key is deleted,
+    instead of calling back in a tight loop (measured: about 640,000 calls
+    a second). It also stops when the app quits.
+  - Windows: the COM server path written for toast activation is quoted,
+    so a path with a space can no longer run a program planted where it
+    splits.
+* **app: notifications are no longer lost on Windows, wasm and Linux, and
+  Android no longer leaks a file per notification**
+  ([#1819](https://github.com/belluikit/bellui/issues/1819)).
+  - Windows: a temp directory with a space in its path no longer loses
+    every notification, and two notifications sent at once each run their
+    own script. They could share one file, and the first to finish deleted
+    the other's.
+  - wasm: the first notification after the user grants permission is
+    shown. The callback that receives the answer was released before the
+    browser called it.
+  - Android: the temp PNG written for a notification's icon is removed
+    once the notification is posted.
+  - Linux and BSD: a notification closed before bellui finished recording
+    it no longer leaks its callbacks and temp icon.
+* **A preferences file with a mixed-type list no longer crashes the app at
+  launch** ([#1818](https://github.com/belluikit/bellui/issues/1818)). Reading
+  a legacy JSON preferences store, the app gave each list the type of its
+  first item. A list such as `["a", 1]`, from a hand edit or a damaged file,
+  then panicked at every launch and on every reload, until the file was
+  deleted. Such a list is now dropped with an error logged, and the other
+  preferences load as before.
+* **storage: moves no longer lose data, copies honour the destination's
+  scheme, and binary files are not called text**
+  ([#1817](https://github.com/belluikit/bellui/issues/1817)).
+  - `GenericMove` deletes the source only after the destination's writer
+    has closed without error. It used to delete it first and ignore the
+    close, so a destination that commits on close (a content:// stream, a
+    buffered writer) could lose the data. `GenericCopy` reports that error
+    too, and both close the source reader whatever fails.
+  - Copying or moving a `file://` URI to another scheme writes through
+    that scheme's repository. It used to write a local file at the
+    destination's path and leave the destination empty.
+  - `URI.MimeType()` for a file without an extension reads its first 512
+    bytes and calls it text only if they are valid UTF-8 with no control
+    bytes. For http(s) it uses the server's `Content-Type`. `FileIcon`
+    looks the type up once per URI, not on every refresh.
+  - `InMemoryRepository` no longer panics on a write to an empty entry.
+* **Stopping an animation from another goroutine no longer races its frame**
+  ([#1815](https://github.com/belluikit/bellui/issues/1815)). `Animation.Stop`
+  is safe off the main goroutine, but the frame read the stopped mark without
+  the lock Stop wrote it under, so the race detector reported it and the
+  animation could tick once more. An animation shorter than a millisecond
+  also ticked `NaN` for one frame; it now ticks its end value.
+* **Refreshing from several goroutines at once no longer crashes the paint
+  loop** ([#1814](https://github.com/belluikit/bellui/issues/1814)). Refreshes
+  wait in a lock-free queue that the paint loop empties. The queue reused its
+  list nodes through a shared pool, so a node could be handed back out while
+  another refresh was still linking onto it. The list then broke and the next
+  paint dereferenced nil. Calling `Refresh` off the main goroutine is still
+  logged as a misuse, but it no longer brings the app down.
+* **analytics: going to the background no longer freezes the window, and
+  `Track` and `Close` are safe under load**
+  ([#1813](https://github.com/belluikit/bellui/issues/1813)).
+  - The lifecycle hooks no longer send on the main goroutine. On desktop,
+    every focus loss with a queued `session_end` sent it there, so a slow
+    network froze the window. The hooks now save the spool and leave the
+    send to the background worker, which ignores the backoff window for
+    it.
+  - `Track` and `Identify` keep copies of the `props` and `traits` maps.
+    Changing a map after the call raced the worker encoding it, which is
+    a fatal concurrent map access. The copy is shallow.
+  - `Close` stops the worker even when its command queue is full. The
+    stop could be dropped, and the worker went on sending after `Close`.
+* **A keychain that fails for a while no longer signs the user out, and an
+  empty `machine.key` no longer breaks sign-in**
+  ([#1811](https://github.com/belluikit/bellui/issues/1811)). Saved sign-ins
+  are encrypted with a secret from the OS keychain, or from a key file when
+  there is none. When the keychain failed, in an SSH session with a locked
+  macOS Keychain for example, Bellui read the token with the key file
+  instead, could not decrypt it, and deleted it. It now tries both, keeps a
+  token it cannot read at that moment, and returns an error instead. A
+  0-byte `machine.key`, left by a crash while it was being created, made
+  every Bellui app of that user fail with "corrupt machine key" until the
+  file was deleted by hand; it is now replaced, and the key file is written
+  so that it never appears half written.
+* **Signing in with the `"microsoft"` preset works**
+  ([#1809](https://github.com/belluikit/bellui/issues/1809)). Microsoft's
+  multi-tenant endpoint publishes its issuer as a template,
+  `https://login.microsoftonline.com/{tenantid}/v2.0`. Bellui compared each
+  ID token's issuer with that template itself, so every Microsoft sign-in
+  failed with `issuer mismatch`. The template is now filled from the token's
+  own `tid` claim, as Microsoft documents. A discovery document's templated
+  issuer is also accepted only as the template of the issuer that was asked
+  for: any issuer containing `{` used to pass.
+* **Less memory for the first character the bundled fonts don't have**
+  ([#1804](https://github.com/belluikit/bellui/issues/1804)). The first such
+  character made the font index be validated and written again on every
+  launch, even when nothing had changed. On macOS, the first 🫠 now raises
+  peak memory by 17 MB instead of 48 MB, and the first 中文 by 11 MB instead
+  of 42 MB. This comes from `belluikit/typesetting` v0.3.9.
+
 ## v1.14.0 — 2026-12-08
 
 This release fixes four security holes, published as GitHub security
