@@ -27,8 +27,8 @@ on other platforms differ; measure there before quoting them.
 
 ## Emoji: the platform's font, or `bundled_emoji` (4.1 MiB)
 
-On macOS, Windows, Linux and iOS, emoji are drawn with the system's colour
-emoji font: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji. They look
+On macOS, Windows, Linux, iOS and Android, emoji are drawn with the system's
+colour emoji font: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji. They look
 native and stay current with the OS, but they look different on each
 platform, and lines with emoji may measure differently. A system with no
 emoji font at all (a minimal Linux install, say) cannot draw them.
@@ -38,11 +38,9 @@ emoji look the same everywhere, as they did before #1806. An app that wants
 a newer emoji font than EmojiOne can instead register one with
 `RegisterFontFallback`: a registered colour font wins over the system's.
 
-WebAssembly and Android builds still embed EmojiOne by default:
-WebAssembly has no system fonts to scan, and Android switches once a device
-check confirms its emoji font is found within the memory bar. There, the
-`no_emoji` tag leaves the font out (4.1 MiB); elsewhere `no_emoji` changes
-nothing. Test builds with the `ci` tag embed it too, so golden images do not
+WebAssembly builds still embed EmojiOne by default, because WebAssembly has
+no system fonts to scan. There, the `no_emoji` tag leaves the font out
+(4.1 MiB); elsewhere `no_emoji` changes nothing. Test builds with the `ci` tag embed it too, so golden images do not
 depend on the host.
 
 ## `no_symbols`: drop the bundled symbol fonts (0.4 MiB)
