@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/widget"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
@@ -138,4 +139,46 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 			})
 		})
 	}
+}
+
+// A widget put in a window's content is found where it is laid out in the
+// same main-goroutine turn, before a frame has walked it, as it is after: the
+// canvas map does not know it yet, and the driver looks in the trees (#1880).
+func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
+	// Another window, opened first: the driver looks in every window's trees.
+	other := createWindow("Other")
+	other.SetContent(widget.NewLabel("other"))
+	w := createWindow("Test")
+	closeWhenDone(t, other.window, w.window)
+	w.SetContent(widget.NewLabel("first"))
+	w.Resize(geo.NewSize(300, 200))
+	ensureCanvasSize(t, w, geo.NewSize(300, 200))
+	repaintWindow(w)
+
+	play := widget.NewButton("play", nil)
+	content := container.NewBorder(nil, play, nil, nil, widget.NewLabel("song"))
+	var before, point, back geo.Position
+	var unmapped, backOK bool
+	runOnMain(func() {
+		w.window.SetContent(content)
+		unmapped = cache.GetCanvasForObject(play) == nil
+		before = d.AbsolutePositionForObject(play)
+		point = d.AbsolutePositionForPoint(play, geo.NewPos(1, 2))
+		back, backOK = d.PositionForAbsolutePoint(play, before.Add(geo.NewPos(3, 4)))
+	})
+	require.True(t, unmapped, "the canvas map knew the button before a frame: this test no longer reaches the case")
+
+	repaintWindow(w)
+	var after geo.Position
+	var mapped bool
+	runOnMain(func() {
+		after = d.AbsolutePositionForObject(play)
+		mapped = cache.GetCanvasForObject(play) != nil
+	})
+	require.True(t, mapped, "no frame walked the button")
+	assert.Greater(t, after.Y, float32(100), "the button sits at the bottom of a 200-high window")
+	assert.Equal(t, after, before, "position before the first frame")
+	assert.Equal(t, after.Add(geo.NewPos(1, 2)), point, "AbsolutePositionForPoint before the first frame")
+	assert.True(t, backOK, "PositionForAbsolutePoint found the button")
+	assert.Equal(t, geo.NewPos(3, 4), back, "PositionForAbsolutePoint before the first frame")
 }

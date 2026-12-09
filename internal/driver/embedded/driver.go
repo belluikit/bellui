@@ -57,31 +57,33 @@ func (n *noosDriver) CanvasForObject(obj core.CanvasObject) core.Canvas {
 }
 
 func (n *noosDriver) AbsolutePositionForObject(o core.CanvasObject) geo.Position {
-	c := n.CanvasForObject(o)
-	if c == nil {
-		return geo.NewPos(0, 0)
-	}
-
-	pos := intdriver.AbsolutePositionForObject(o, []core.CanvasObject{c.Content()})
-	return pos
+	return intdriver.AbsolutePositionForObject(o, n.treesFor(o))
 }
 
 // AbsolutePositionForPoint implements bellui.PositionMappingDriver.
 func (n *noosDriver) AbsolutePositionForPoint(co core.CanvasObject, pos geo.Position) geo.Position {
-	c := n.CanvasForObject(co)
-	if c == nil {
-		return pos
-	}
-	return intdriver.AbsolutePositionForPoint(co, pos, []core.CanvasObject{c.Content()})
+	return intdriver.AbsolutePositionForPoint(co, pos, n.treesFor(co))
 }
 
 // PositionForAbsolutePoint implements bellui.PositionMappingDriver.
 func (n *noosDriver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Position) (geo.Position, bool) {
-	c := n.CanvasForObject(co)
-	if c == nil {
-		return abs, false
+	return intdriver.PositionForAbsolutePoint(co, abs, n.treesFor(co))
+}
+
+// treesFor returns the object trees to find o in: the content of the canvas
+// the canvas map gives it, or of every window when the map has none. A frame's
+// walk fills the map, so an object put on a canvas since its last frame is
+// found only in the trees, and its position was {0 0} until a frame came
+// (#1880).
+func (n *noosDriver) treesFor(o core.CanvasObject) []core.CanvasObject {
+	if c := n.CanvasForObject(o); c != nil {
+		return []core.CanvasObject{c.Content()}
 	}
-	return intdriver.PositionForAbsolutePoint(co, abs, []core.CanvasObject{c.Content()})
+	trees := make([]core.CanvasObject, 0, len(n.wins))
+	for _, w := range n.wins {
+		trees = append(trees, w.Canvas().Content())
+	}
+	return trees
 }
 
 func (n *noosDriver) Device() bellui.Device {
