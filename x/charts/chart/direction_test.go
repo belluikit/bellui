@@ -5,6 +5,7 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
@@ -18,13 +19,10 @@ import (
 
 const rtlChartW, rtlChartH = 800, 500
 
-// rtlChart is a chart with every piece of chrome and a second Y axis that
-// goes negative, laid out in dir.
-func rtlChart(t *testing.T, dir bellui.Direction) *Chart {
-	t.Helper()
-	bellui.SetLayoutDirection(dir)
-	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
-	c := New(Option{
+// rtlOption is a chart with every piece of chrome and a second Y axis that
+// goes negative.
+func rtlOption() Option {
+	return Option{
 		Title: &Title{Text: "Sales", SubText: "By day"},
 		XAxis: []axis.Config{{Type: axis.TypeCategory, Data: []string{"Mon", "Tue", "Wed"}}},
 		YAxis: []axis.Config{axis.DefaultConfig(axis.TypeValue), {Type: axis.TypeValue, Position: axis.PositionRight}},
@@ -37,10 +35,18 @@ func rtlChart(t *testing.T, dir bellui.Direction) *Chart {
 		DataZoom:  &interact.ZoomConfig{Enabled: true, MinSpan: 0.01, MaxSpan: 1, ZoomSensitivity: 0.05},
 		Toolbox:   &component.ToolboxConfig{SaveAsImage: true},
 		Drilldown: &DrilldownConfig{},
-	})
-	w := test.NewTempWindow(t, c)
+	}
+}
+
+// rtlChart is rtlOption's chart in a window, laid out in dir. A scope holds
+// it there, so a test can change the app's direction and keep it as a
+// reference.
+func rtlChart(t *testing.T, dir bellui.Direction) *Chart {
+	t.Helper()
+	c := New(rtlOption())
+	w := test.NewTempWindow(t, container.NewDirectionScope(c, dir))
 	w.Resize(geo.NewSize(rtlChartW, rtlChartH))
-	test.WidgetRenderer(c).Refresh()
+	c.Refresh() // in the scope's direction, as the toolkit refreshes it
 	return c
 }
 
@@ -72,7 +78,7 @@ func TestChart_RTLMirrorsChromeKeepsPlot(t *testing.T) {
 
 	// A rebuild reuses the pool's texts, which must not keep what the last
 	// build pinned them to.
-	test.WidgetRenderer(rtl).Refresh()
+	rtl.refreshDirty(dirtyFull)
 	checkMirroredChrome(t, ltr, rtl)
 }
 
@@ -122,6 +128,55 @@ func checkMirroredChrome(t *testing.T, ltr, rtl *Chart) {
 	}
 }
 
+// A chart already drawn when the direction changes is drawn again in the new
+// one (#1758): switching the app to right to left mirrored its text but left
+// its chrome where it was, the title under the zoom buttons, until something
+// else rebuilt it. So it did in the gallery, whose first tab is drawn before
+// its RTL toggle can be pressed.
+func TestChart_RTLFollowsADirectionChange(t *testing.T) {
+	test.NewTempApp(t)
+	ltr, rtl := rtlChart(t, bellui.DirectionLTR), rtlChart(t, bellui.DirectionRTL)
+
+	t.Run("app", func(t *testing.T) {
+		t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
+		bellui.SetLayoutDirection(bellui.DirectionLTR)
+		c := New(rtlOption())
+		w := test.NewTempWindow(t, c)
+		w.Resize(geo.NewSize(rtlChartW, rtlChartH))
+		checkSameChrome(t, ltr, c)
+
+		bellui.SetLayoutDirection(bellui.DirectionRTL)
+		checkMirroredChrome(t, ltr, c)
+		bellui.SetLayoutDirection(bellui.DirectionLTR)
+		checkSameChrome(t, ltr, c)
+	})
+
+	t.Run("scope", func(t *testing.T) {
+		c := New(rtlOption())
+		scope := container.NewDirectionScope(c, bellui.DirectionLTR)
+		w := test.NewTempWindow(t, scope)
+		w.Resize(geo.NewSize(rtlChartW, rtlChartH))
+		checkSameChrome(t, ltr, c)
+
+		scope.SetDirection(bellui.DirectionRTL)
+		checkSameChrome(t, rtl, c)
+		scope.SetDirection(bellui.DirectionLTR)
+		checkSameChrome(t, ltr, c)
+	})
+}
+
+// checkSameChrome fails unless c's chrome and axis labels are where want's are.
+func checkSameChrome(t *testing.T, want, c *Chart) {
+	t.Helper()
+	for _, s := range []string{"Sales", "By day", "Revenue", "Growth %", "Reset", "+", "-50", "Mon"} {
+		w, g := chartText(t, want, s), chartText(t, c, s)
+		if g.Position() != w.Position() || g.Size() != w.Size() || g.Alignment != w.Alignment || g.TextStyle.Direction != w.TextStyle.Direction {
+			t.Errorf("%q at %v %v (align %v, dir %v), want %v %v (align %v, dir %v)", s,
+				g.Position(), g.Size(), g.Alignment, g.TextStyle.Direction, w.Position(), w.Size(), w.Alignment, w.TextStyle.Direction)
+		}
+	}
+}
+
 // The chrome's taps follow what is drawn: right to left the zoom-in button is
 // on the left, where a tap zooms, and its left-to-right place no longer does.
 func TestChart_RTLControlsTapWhereDrawn(t *testing.T) {
@@ -141,9 +196,15 @@ func TestChart_RTLControlsTapWhereDrawn(t *testing.T) {
 		t.Errorf("a tap on the mirrored zoom-in button left the span at %v, want it smaller", span())
 	}
 
+	// A zoom tap rebuilds the chart from the event, outside any layout walk;
+	// it rebuilds in the scope's direction, not the app's left to right.
+	if got, want := chartText(t, c, "Reset").Position(), chartText(t, rtlChart(t, bellui.DirectionRTL), "Reset").Position(); got != want {
+		t.Errorf("after a zoom tap Reset is at %v, want %v as right to left", got, want)
+	}
+
 	// The breadcrumb's back button is mirrored too.
 	c.DrillInto("Q2", Option{Series: []series.Series{&series.BarSeries{SeriesName: "child", Data: []float64{1, 2}}}})
-	test.WidgetRenderer(c).Refresh()
+	c.Refresh()
 	back := c.renderSnap.breadcrumbLayout.BackButton
 	c.Tapped(&event.PointEvent{Position: geo.NewPos(c.Size().Width-back.Pos.X-back.Size.Width/2, back.Pos.Y+back.Size.Height/2)})
 	if p := c.DrillPath(); len(p) != 0 {
@@ -158,7 +219,7 @@ func TestChart_RTLTooltipMirrored(t *testing.T) {
 	c := rtlChart(t, bellui.DirectionRTL)
 	point := geo.NewPos(400, 250)
 	c.tooltipState = component.TooltipState{Visible: true, Hits: []interact.HitResult{{SeriesIndex: 0, SeriesName: "Revenue", PixelPos: point}}}
-	c.renderer.refreshInteractive()
+	c.refreshDirty(dirtyTooltip) // as a hover refreshes it, in the chart's direction
 
 	var marker *canvas.Circle
 	var text *canvas.Text

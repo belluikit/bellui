@@ -204,12 +204,15 @@ func (r *chartRenderer) Refresh() {
 	}
 }
 
-// lookChanged reports whether the theme or variant differs from what the last
+// lookChanged reports whether the theme, variant or direction differs from what the last
 // full rebuild drew with. Before any rebuild there is nothing to compare, so it
 // reports false and the dirty flags decide.
 func (r *chartRenderer) lookChanged() bool {
 	if !r.hasBuiltLook {
 		return false
+	}
+	if r.directionChanged() {
+		return true
 	}
 	variant := bellui.CurrentApp().Settings().ThemeVariant()
 	if variant != r.builtVariant {
@@ -222,6 +225,15 @@ func (r *chartRenderer) lookChanged() bool {
 	// A theme of the same type that cannot be compared: fall back to the
 	// colours the chart's frame is drawn in.
 	return themeColors(th, variant) != themeColors(r.builtTheme, variant)
+}
+
+// directionChanged reports whether the chart now sits in the other direction
+// from the one its last full rebuild ran in (#1758). Refresh runs in the
+// chart's own direction, so a scope around it counts, and the app's toggle and
+// a scope's SetDirection both refresh it. Before any rebuild there is nothing
+// to compare.
+func (r *chartRenderer) directionChanged() bool {
+	return r.hasBuiltLook && lang.IsRTLDirection() != r.rtl
 }
 
 // sameTheme reports whether a and b are the same theme, and ok=false when

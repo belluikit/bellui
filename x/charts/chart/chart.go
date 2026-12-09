@@ -22,6 +22,7 @@ import (
 	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/widget"
 
@@ -839,8 +840,13 @@ func (c *Chart) emitZoomChange(w interact.DataWindow, onZoom func(interact.DataW
 	// Note: rangeDirty is NOT set here — the range stays frozen so the axis
 	// doesn't shift on every scroll tick during streaming. The range is
 	// rebuilt on zoom reset (resetZoom) instead.
-	if c.renderer != nil {
-		c.renderer.fullRebuild(c.Size())
+	//
+	// An event arrives outside any layout walk, in the app's direction, so the
+	// rebuild runs in the chart's own: a DirectionScope's, if one is around it.
+	// Otherwise a zoom tap redrew a right-to-left chart in a left-to-right app
+	// left to right (#1758).
+	if r := c.renderer; r != nil {
+		intdriver.InDirectionOf(c, func() { r.fullRebuild(c.Size()) })
 	}
 }
 
