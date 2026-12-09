@@ -115,3 +115,42 @@ func buildAndDrop(w bellui.Window, override, shown bool) weak.Pointer[bellui.Con
 	}
 	return weak.Make(box)
 }
+
+// Overriding a subtree resets the theme caches once, not once per widget in
+// it, which cleared them n times for n widgets (#1831).
+func TestOverridingASubtreeResetsTheCachesOnce(t *testing.T) {
+	test.NewApp()
+	objs := make([]core.CanvasObject, 50)
+	for i := range objs {
+		objs[i] = widget.NewLabel("item")
+	}
+	box := container.NewVBox(objs...)
+	before := cache.ThemeCacheGeneration()
+	cache.OverrideTheme(box, test.NewTheme())
+	if n := cache.ThemeCacheGeneration() - before; n != 1 {
+		t.Errorf("overriding 50 labels reset the theme caches %d times, want 1", n)
+	}
+}
+
+// Objects that DeleteOverride released from a scope are stored again when a
+// later walk reaches them. The scope's set of stored objects has to drop
+// them with the list, or the walk would skip them as already stored (#1831).
+func TestAReleasedObjectIsStoredAgainByTheNextWalk(t *testing.T) {
+	test.NewApp()
+	label := widget.NewLabel("item")
+	box := container.NewVBox(label)
+	cache.OverrideTheme(box, test.NewTheme())
+	scope := cache.WidgetScopeID(box)
+	if scope == "" || cache.WidgetScopeID(label) != scope {
+		t.Fatalf("the label is not in the box's scope (%q, %q)", cache.WidgetScopeID(label), scope)
+	}
+
+	cache.DeleteOverride(label)
+	if got := cache.WidgetScopeID(label); got != "" {
+		t.Fatalf("DeleteOverride left the label in scope %q", got)
+	}
+	cache.OverrideThemeMatchingScope(label, box)
+	if got := cache.WidgetScopeID(label); got != scope {
+		t.Errorf("after the next walk the label's scope is %q, want the box's %q", got, scope)
+	}
+}

@@ -741,7 +741,7 @@ func (p *painter) lineCoords(pos, pos1, pos2 geo.Position, lineWidth, feather fl
 	halfWidth := (roundToPixel(lineWidth+feather, p.pixScale) * 0.5) / widthMultiplier
 	featherWidth := feather / widthMultiplier
 
-	return []float32{
+	p.lineBuf = append(p.lineBuf[:0],
 		// coord x, y normal x, y
 		x1, y1, normalX, normalY,
 		x2, y2, normalX, normalY,
@@ -749,7 +749,8 @@ func (p *painter) lineCoords(pos, pos1, pos2 geo.Position, lineWidth, feather fl
 		x2, y2, -normalX, -normalY,
 		x1, y1, normalX, normalY,
 		x1, y1, -normalX, -normalY,
-	}, halfWidth, featherWidth
+	)
+	return p.lineBuf, halfWidth, featherWidth
 }
 
 // rectCoords calculates the openGL coordinate space of a rectangle
@@ -788,13 +789,14 @@ func (p *painter) rectCoords(size geo.Size, pos geo.Position, frame geo.Size,
 
 	insets := [4]float32{xInset, yInset, 1.0 - xInset, 1.0 - yInset}
 
-	return []float32{
+	p.rectBuf = append(p.rectBuf[:0],
 		// coord x, y, z texture x, y
 		x1, y2, 0, insets[0], insets[3], // top left
 		x1, y1, 0, insets[0], insets[1], // bottom left
 		x2, y2, 0, insets[2], insets[3], // top right
 		x2, y1, 0, insets[2], insets[1], // bottom right
-	}, insets
+	)
+	return p.rectBuf, insets
 }
 
 func rectInnerCoords(size geo.Size, pos geo.Position, fill canvas.ImageFill, aspect float32) (geo.Size, geo.Position) {
@@ -861,14 +863,14 @@ func (p *painter) vecRectCoordsWithPad(pos geo.Position, rect core.CanvasObject,
 	y2Norm := 1 - (y2Pos+edgeSoftnessScaled)*2/frame.Height
 
 	// output a norm for the fill and the vert is unused, but we pass 0 to avoid optimisation issues
-	coords := []float32{
+	p.vecBuf = append(p.vecBuf[:0],
 		0, 0, x1Norm, y1Norm, // first triangle
 		0, 0, x2Norm, y1Norm, // second triangle
 		0, 0, x1Norm, y2Norm,
 		0, 0, x2Norm, y2Norm,
-	}
+	)
 
-	return [4]float32{x1Pos, y1Pos, x2Pos, y2Pos}, coords
+	return [4]float32{x1Pos, y1Pos, x2Pos, y2Pos}, p.vecBuf
 }
 
 func (p *painter) vecSquareCoords(pos geo.Position, rect core.CanvasObject, frame geo.Size) ([4]float32, []float32) {
@@ -1197,12 +1199,13 @@ func (p *painter) transformedAABBQuad(pos geo.Position, size geo.Size, frame geo
 	ndcY2 := 1 - (maxY/frame.Height)*2
 
 	bounds := [4]float32{minX, minY, maxX, maxY}
-	coords := []float32{
+	p.aabbBuf = append(p.aabbBuf[:0],
 		0, 0, ndcX1, ndcY1,
 		0, 0, ndcX2, ndcY1,
 		0, 0, ndcX1, ndcY2,
 		0, 0, ndcX2, ndcY2,
-	}
+	)
+	coords := p.aabbBuf
 
 	return bounds, coords
 }
@@ -1251,7 +1254,7 @@ func (p *painter) transformedRectCoords(size geo.Size, pos geo.Position, frame g
 	}
 	insets := [4]float32{xInset, yInset, 1.0 - xInset, 1.0 - yInset}
 
-	return []float32{
+	p.rectBuf = append(p.rectBuf[:0],
 		// top left
 		tlNX, tlNY, 0, insets[0], insets[3],
 		// bottom left
@@ -1260,5 +1263,6 @@ func (p *painter) transformedRectCoords(size geo.Size, pos geo.Position, frame g
 		trNX, trNY, 0, insets[2], insets[3],
 		// bottom right
 		brNX, brNY, 0, insets[2], insets[1],
-	}, insets
+	)
+	return p.rectBuf, insets
 }

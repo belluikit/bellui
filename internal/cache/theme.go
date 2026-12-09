@@ -37,6 +37,9 @@ type overrideScope struct {
 	mu      sync.Mutex
 	objects []core.CanvasObject // everything the scope put in the map, in walk order
 	markers []anchorMark        // one per anchor (widget or container) of this scope
+	// stored holds what objects holds, so store finds a repeat without
+	// scanning the list: a scan made a walk of n objects cost O(n²) (#1831).
+	stored map[core.CanvasObject]struct{}
 }
 
 // OverrideTheme allows an app to specify that a single object should use a different theme to the app.
@@ -87,7 +90,7 @@ func destroyExpiredScopes(now time.Time) {
 func (s *overrideScope) release() {
 	s.mu.Lock()
 	objs := s.objects
-	s.objects, s.markers = nil, nil
+	s.objects, s.markers, s.stored = nil, nil, nil
 	s.mu.Unlock()
 
 	for _, obj := range objs {
@@ -159,6 +162,9 @@ func DeleteOverride(o core.CanvasObject) {
 		end = s.markers[marked+1].start
 	}
 	release := append([]core.CanvasObject(nil), s.objects[s.markers[marked].start:end]...)
+	for _, obj := range release {
+		delete(s.stored, obj)
+	}
 	s.objects = append(s.objects[:s.markers[marked].start], s.objects[end:]...)
 	shift := end - s.markers[marked].start
 	for j := marked + 1; j < len(s.markers); j++ {
@@ -168,7 +174,7 @@ func DeleteOverride(o core.CanvasObject) {
 	var rest []core.CanvasObject
 	if len(s.markers) == 0 {
 		rest = s.objects
-		s.objects = nil
+		s.objects, s.stored = nil, nil
 	}
 	s.mu.Unlock()
 
@@ -191,11 +197,13 @@ func deleteIfScope(o core.CanvasObject, s *overrideScope) {
 func (s *overrideScope) store(o core.CanvasObject, anchor bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, existing := range s.objects {
-		if existing == o {
-			return
-		}
+	if _, ok := s.stored[o]; ok {
+		return
 	}
+	if s.stored == nil {
+		s.stored = map[core.CanvasObject]struct{}{}
+	}
+	s.stored[o] = struct{}{}
 	overrides.Store(o, s)
 	s.objects = append(s.objects, o)
 	if anchor {
@@ -203,42 +211,58 @@ func (s *overrideScope) store(o core.CanvasObject, anchor bool) {
 	}
 }
 
-func overrideContainer(c *bellui.Container, s *overrideScope) {
+// overrideWalk is one walk of a subtree into a scope.
+type overrideWalk struct {
+	s *overrideScope
+	// reset is set once the theme caches were reset for this walk. They are
+	// reset before the first widget is stored, once: resetting at every
+	// widget cleared them n times for a subtree of n widgets (#1831).
+	reset bool
+}
+
+func overrideTheme(o core.CanvasObject, s *overrideScope) {
+	(&overrideWalk{s: s}).object(o)
+}
+
+func (w *overrideWalk) container(c *bellui.Container) {
 	// A container has no renderer of its own, so it anchors its scope here.
 	// Its part goes with the whole scope when the scope's owner is gone
 	// (OverrideThemeFor, #1065), or else when CleanCanvas runs for the window
 	// it belongs to.
-	s.store(c, true)
+	w.s.store(c, true)
 	for _, o := range c.Objects {
-		overrideTheme(o, s)
+		w.object(o)
 	}
 }
 
-func overrideTheme(o core.CanvasObject, s *overrideScope) {
+func (w *overrideWalk) object(o core.CanvasObject) {
 	if _, ok := o.(interface{ SetDeviceIsMobile(bool) }); ok { // ThemeOverride without the import loop
 		return // do not apply this theme over a new scope
 	}
 
 	switch c := o.(type) {
 	case core.Widget:
-		overrideWidget(c, s)
+		w.widget(c)
 	case *bellui.Container:
-		overrideContainer(c, s)
+		w.container(c)
 	default:
-		s.store(o, false)
+		w.s.store(o, false)
 	}
 }
 
-func overrideWidget(w core.Widget, s *overrideScope) {
-	ResetThemeCaches()
-	s.store(w, true)
+func (w *overrideWalk) widget(wid core.Widget) {
+	if !w.reset {
+		ResetThemeCaches()
+		w.reset = true
+	}
+	w.s.store(wid, true)
 
-	r := Renderer(w)
+	r := Renderer(wid)
 	if r == nil {
 		return
 	}
 
 	for _, o := range r.Objects() {
-		overrideTheme(o, s)
+		w.object(o)
 	}
 }

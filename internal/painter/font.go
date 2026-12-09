@@ -118,11 +118,16 @@ type weightedKey struct {
 	weight font.Weight
 }
 
-// weightedFaces holds the faces weighted has made.
+// weightedFaces holds the faces weighted has made, at most maxWeightedFaces
+// of them: each distinct weight adds one, so a weight being animated would
+// add one a frame. Past the limit the store starts over; a face handed out
+// stays usable, and one asked for again is made again (#1831).
 var (
 	weightedMu    sync.Mutex
 	weightedFaces = map[weightedKey]*font.Face{}
 )
+
+const maxWeightedFaces = 256
 
 // wghtAxis is the OpenType weight axis.
 var wghtAxis = font.Tag(ot.MustNewTag("wght"))
@@ -152,6 +157,9 @@ func weighted(f *font.Face, w font.Weight) *font.Face {
 	v.SetVariations([]font.Variation{{Tag: wghtAxis, Value: float32(w)}})
 	if !slices.ContainsFunc(v.Coords(), func(c tables.Coord) bool { return c != 0 }) {
 		v = f
+	}
+	if len(weightedFaces) >= maxWeightedFaces {
+		clear(weightedFaces)
 	}
 	weightedFaces[key] = v
 	return v
@@ -337,6 +345,9 @@ func ClearFontCache() {
 	fontCache.Clear()
 	fontCustomCache.Clear()
 	parsedFonts.Clear()
+	weightedMu.Lock()
+	clear(weightedFaces) // its keys are fonts the caches above no longer hold (#1831)
+	weightedMu.Unlock()
 	fontCacheGen.Add(1)
 }
 
