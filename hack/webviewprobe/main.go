@@ -99,8 +99,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -152,6 +154,7 @@ var dumpDir = flag.String("dump", "", "write the -auto captures to this director
 
 func main() {
 	auto := flag.Bool("auto", false, "run the scripted measurements and exit")
+	evalLeak := flag.Int("evalleak", 0, "run this many 4 KB Evals once the page loads, print the process's RSS before and after, and exit (#1830)")
 	flag.Parse()
 
 	if !webview.Supported {
@@ -162,6 +165,9 @@ func main() {
 	w := a.NewWindow("NativeViewHost / WebView probe (#45)")
 
 	host, view := webview.NewHost(page)
+	if *evalLeak > 0 {
+		go measureEvalLeak(a, view, *evalLeak)
+	}
 	host.SetMinSize(geo.NewSize(420, 260))
 
 	// The bridge is opt-in and has to be enabled before the view attaches. The
@@ -1325,4 +1331,36 @@ func pct(a, b uint64) float64 {
 		return 0
 	}
 	return float64(a) / float64(b) * 100
+}
+
+// measureEvalLeak runs n Evals of a 4 KB script, from the main goroutine as an
+// app would, and prints the resident set before and after. Each Eval turned
+// its script into an autoreleased NSString on a thread with no pool to drain
+// it, so the set grew by about the scripts' total size (#1830).
+func measureEvalLeak(a bellui.App, view *webview.WebView, n int) {
+	time.Sleep(3 * time.Second) // the page loads
+	script := "/*" + strings.Repeat("x", 4096) + "*/ void 0"
+	before := residentKB()
+	for i := 0; i < n; i += 500 {
+		bellui.DoAndWait(func() {
+			for j := i; j < min(i+500, n); j++ {
+				view.Eval(script)
+			}
+		})
+	}
+	time.Sleep(3 * time.Second) // the engine runs what is queued
+	after := residentKB()
+	fmt.Printf("evalleak evals=%d script_bytes=%d rss_before_kb=%d rss_after_kb=%d growth_kb=%d\n",
+		n, len(script), before, after, after-before)
+	bellui.Do(a.Quit)
+}
+
+// residentKB is this process's resident set size in KiB, as ps reports it.
+func residentKB() int {
+	out, err := exec.Command("ps", "-o", "rss=", "-p", strconv.Itoa(os.Getpid())).Output()
+	if err != nil {
+		return -1
+	}
+	kb, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return kb
 }

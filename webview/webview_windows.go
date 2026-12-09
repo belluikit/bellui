@@ -449,9 +449,11 @@ func (w *WebView) evalResultRaw(js string, callID uint64) {
 // itself. Android's evaluateJavascript has the same shape and the same caveat.
 func (w *WebView) execute(js string, callID uint64) {
 	w.whenReady(func() {
+		// A script the engine never runs must still answer its caller: the
+		// callback waited until Destroy (#1830).
 		p, err := windows.UTF16PtrFromString(js)
 		if err != nil {
-			bellui.LogError("webview: cannot encode script", err)
+			w.deliverEvalResult(callID, "", "webview: cannot pass the script: "+err.Error())
 			return
 		}
 
@@ -461,8 +463,11 @@ func (w *WebView) execute(js string, callID uint64) {
 		h := newHandler(handlerExecuteScriptDone, &iidExecuteScriptDone, w.token, callID)
 		defer h.release()
 
-		w.core.call(coreExecuteScript, uintptr(unsafe.Pointer(p)), h.ptr())
+		hr := w.core.call(coreExecuteScript, uintptr(unsafe.Pointer(p)), h.ptr())
 		runtime.KeepAlive(p)
+		if hr < 0 { // the completion handler will not run
+			w.deliverEvalResult(callID, "", fmt.Sprintf("webview: ExecuteScript failed (0x%08x)", uint32(hr)))
+		}
 	})
 }
 

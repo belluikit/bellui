@@ -87,9 +87,11 @@ func resolveWebView2Runtime() {
 	// names it. Honoured on both paths below.
 	webview2.browserDir = os.Getenv("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER")
 
-	// The SDK loader, if the app ships one. LoadLibrary's ordinary search finds
-	// it beside the executable, which is where the SDK puts it.
-	if mod, err := windows.LoadLibrary("WebView2Loader.dll"); err == nil {
+	// The SDK loader, if the app ships one, beside the executable, where the
+	// SDK puts it. Only there: the ordinary search goes on to the current
+	// directory and PATH, where a planted WebView2Loader.dll would load into
+	// an app that ships none, the documented default (#1830).
+	if mod, err := loadAppDLL("WebView2Loader.dll"); err == nil {
 		if proc, err := windows.GetProcAddress(mod, "CreateCoreWebView2EnvironmentWithOptions"); err == nil {
 			webview2.loaderProc = proc
 			return
@@ -232,4 +234,9 @@ func webview2UserDataFolder() (string, error) {
 		return "", err
 	}
 	return dir, nil
+}
+
+// loadAppDLL loads name from the executable's own directory and nowhere else.
+func loadAppDLL(name string) (windows.Handle, error) {
+	return windows.LoadLibraryEx(name, 0, windows.LOAD_LIBRARY_SEARCH_APPLICATION_DIR)
 }

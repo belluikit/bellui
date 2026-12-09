@@ -47,7 +47,7 @@ func lookup(token C.uint64_t) *WebView {
 //export belluiWebViewMessage
 func belluiWebViewMessage(token C.uint64_t, origin, body *C.char) {
 	if w := lookup(token); w != nil {
-		w.deliverMessage(C.GoString(origin), C.GoString(body))
+		w.deliverMessage(webkitOrigin(C.GoString(origin)), C.GoString(body))
 	}
 }
 

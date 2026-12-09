@@ -50,7 +50,7 @@ func lookup(token C.uint64_t) *WebView {
 
 //export belluiWebViewMessage
 func belluiWebViewMessage(token C.uint64_t, origin, body *C.char) {
-	tok, o, b := uint64(token), C.GoString(origin), C.GoString(body)
+	tok, o, b := uint64(token), webkitOrigin(C.GoString(origin)), C.GoString(body)
 	bellui.Do(func() {
 		if w := lookupView(tok); w != nil {
 			w.deliverMessage(o, b)
