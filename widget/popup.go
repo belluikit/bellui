@@ -702,14 +702,26 @@ func (r *modalPopUpRenderer) Refresh() {
 
 func withRelativePosition(rel geo.Position, to core.CanvasObject, f func(position geo.Position)) {
 	d := bellui.CurrentApp().Driver()
-	c := d.CanvasForObject(to)
-	if c == nil {
+	if d.CanvasForObject(to) == nil && !inWindowTrees(d, to) {
 		bellui.LogError("Could not locate parent object to display relative to", nil)
 		f(rel)
 		return
 	}
 
 	f(bellui.AbsolutePositionForPoint(to, rel))
+}
+
+// inWindowTrees reports whether d finds obj in a window's trees. The canvas
+// map knows an object only once a frame has walked it, so one put on a canvas
+// since that canvas's last frame is found there alone, and a pop-up anchored
+// to it went to rel, unmoved (#1880).
+func inWindowTrees(d bellui.Driver, obj core.CanvasObject) bool {
+	m, ok := d.(bellui.PositionMappingDriver)
+	if !ok {
+		return false
+	}
+	_, found := m.PositionForAbsolutePoint(obj, geo.Position{})
+	return found
 }
 
 // SetPadded controls whether the pop-up surrounds its content with inner
