@@ -494,7 +494,8 @@ func drawDecorationLine(dst draw.Image, clr color.Color, y, x0, x1 int, scale fl
 
 // loadMeasureFont returns the face parsed from a font resource. A font file is
 // parsed once while anything holds its face: every text style's chain includes
-// the bundled text and emoji fonts, and the emoji font alone is 4.2 MB (#446).
+// the bundled text fonts and, where it is built in, the emoji font, which alone
+// is 4.2 MB (#446).
 // The faces are held weakly here, so a font nothing uses is still released,
 // and one a swept chain left behind in use is found again, not parsed again
 // (#1066).

@@ -2,7 +2,7 @@
 // measured on: one window showing one line of text. Build it with the tags
 // being compared, stripped as a release would be:
 //
-//	go build -trimpath -ldflags='-s -w' -tags 'gl no_emoji' -o /tmp/sizeprobe ./hack/sizeprobe
+//	go build -trimpath -ldflags='-s -w' -tags 'gl bundled_emoji' -o /tmp/sizeprobe ./hack/sizeprobe
 //
 // Unused widgets cost nothing (the linker drops what the app does not reach),
 // so this app's size is Bellui's fixed cost (#1801).

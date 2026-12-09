@@ -3,10 +3,11 @@
 // whether it came out in colour. It needs no window or GPU, so it runs over
 // SSH on a desktop VM.
 //
-// Build with -tags no_emoji to see the platform's own emoji, which is what
-// draws when the bundled emoji face is left out (#1801, #1803):
+// A default build shows the platform's own emoji, which native builds draw
+// since #1806; build with -tags bundled_emoji to see the bundled face
+// instead (#1801, #1803):
 //
-//	GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go build -tags no_emoji ./hack/emojiprobe
+//	GOOS=windows GOARCH=arm64 CGO_ENABLED=0 go build ./hack/emojiprobe
 //	emojiprobe -o emoji.png
 //
 // Each emoji prints as "U+1FAE0 🫠 face=Segoe UI Emoji chroma=212". Chroma is
