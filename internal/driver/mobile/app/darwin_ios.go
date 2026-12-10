@@ -200,8 +200,21 @@ func updateConfig(width, height, orientation int32) {
 // small, stable ids the rest of bellui sees.
 var touchIDs touchSlots
 
-//export touchesFresh
-func touchesFresh() { sendTouchEvents(touchIDs.reset()) }
+// touchesBegin is called once per touchesBegan, before the touches that are
+// beginning are reported, with the n UITouch pointers at live: every touch
+// still down other than those. It cancels the ids of touches whose end UIKit
+// never reported (#426).
+//
+//export touchesBegin
+func touchesBegin(live unsafe.Pointer, n C.int) {
+	var down []uintptr
+	if n > 0 {
+		down = unsafe.Slice((*uintptr)(live), int(n))
+	}
+	lost := touchIDs.begin(down)
+	traceBegin(down, lost)
+	sendTouchEvents(lost)
+}
 
 // sendTouch reports one UITouch. precise is set for a pointer (a mouse or a
 // trackpad) or the Pencil, whose position is exact, unlike a finger's (#1532).
@@ -210,7 +223,11 @@ func touchesFresh() { sendTouchEvents(touchIDs.reset()) }
 //
 //export sendTouch
 func sendTouch(cTouch, cTouchType uintptr, x, y float32, precise uintptr, age float64) {
+	if dropTouch(cTouch, touch.Type(cTouchType), x) {
+		return
+	}
 	events := touchIDs.events(cTouch, touch.Type(cTouchType), x, y, precise != 0)
+	traceTouch(cTouch, touch.Type(cTouchType), events)
 	at := eventTime(time.Now(), time.Duration(age*float64(time.Second)))
 	for i := range events {
 		events[i].Time = at

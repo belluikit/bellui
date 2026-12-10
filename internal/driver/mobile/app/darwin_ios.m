@@ -720,24 +720,23 @@ continueUserActivity:(NSUserActivity *)userActivity
 #define TOUCH_TYPE_END   2 // touch.TypeEnd
 #define TOUCH_TYPE_CANCEL 3 // touch.TypeCancel
 
-// sendTouches reports touches to Go. When touches begin and no other touch is
-// down (every touch of the event is one of these), any id Go still holds is
-// from a touch whose end UIKit never reported: touchesFresh frees them, once,
-// before the first of these touches is given an id. Freeing them per touch
-// gave two fingers that landed together the same id (#392).
+// sendTouches reports touches to Go. When touches begin, Go is first told
+// which other touches are still down, once, before the first of these touches
+// is given an id: an id Go holds for any other touch is from a touch whose
+// end UIKit never reported, and is freed (#426). Doing that per touch gave two
+// fingers that landed together the same id (#392). allTouches lists at most
+// one touch per finger, pointer and Pencil; the table never holds more than 11.
 static void sendTouches(int change, NSSet* touches, UIEvent* event) {
 	CGFloat scale = [UIScreen mainScreen].nativeScale;
 	if (change == TOUCH_TYPE_BEGIN) {
-		BOOL fresh = YES;
+		uintptr_t live[32];
+		int n = 0;
 		for (UITouch* t in [event allTouches]) {
-			if (![touches containsObject:t]) {
-				fresh = NO;
-				break;
+			if (n < 32 && ![touches containsObject:t]) {
+				live[n++] = (uintptr_t)t;
 			}
 		}
-		if (fresh) {
-			touchesFresh();
-		}
+		touchesBegin(live, n);
 	}
 	NSTimeInterval uptime = [[NSProcessInfo processInfo] systemUptime];
 	for (UITouch* touch in touches) {
