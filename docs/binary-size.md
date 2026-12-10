@@ -40,8 +40,25 @@ a newer emoji font than EmojiOne can instead register one with
 
 WebAssembly builds still embed EmojiOne by default, because WebAssembly has
 no system fonts to scan. There, the `no_emoji` tag leaves the font out
-(4.1 MiB); elsewhere `no_emoji` changes nothing. Test builds with the `ci` tag embed it too, so golden images do not
-depend on the host.
+(4.1 MiB), and emoji then have no font to draw from unless the app registers
+one. Elsewhere `no_emoji` changes nothing. Test builds with the `ci` tag embed
+EmojiOne too, so golden images do not depend on the host.
+
+A web app built with `no_emoji` can bring its own emoji font: a smaller or
+newer one it embeds, or one it downloads at startup. Register it before
+building the UI:
+
+```go
+//go:embed NotoColorEmoji.ttf
+var emojiFont []byte
+
+func main() {
+	bellui.RegisterFontFallback(bellui.NewStaticResource("NotoColorEmoji.ttf", emojiFont))
+	// ... build and show the UI
+}
+```
+
+Emoji then draw in colour from that font, as they do from EmojiOne.
 
 ## `no_symbols`: drop the bundled symbol fonts (0.4 MiB)
 

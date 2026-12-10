@@ -28,6 +28,8 @@ func SetFontFallbackRegister(fn func(Resource)) {
 // include — most commonly CJK. Unlike system-font scanning it works on every
 // platform, including WebAssembly, where there are no scannable system fonts, so
 // a compiled-in fallback is the only way to render such scripts in the browser.
+// The same goes for emoji in a WebAssembly build with the no_emoji tag:
+// registering a colour emoji font makes emoji draw in colour from it.
 //
 // Register fallbacks once at startup, before building the UI. Registering after
 // text has been measured is supported but invalidates the font caches.
