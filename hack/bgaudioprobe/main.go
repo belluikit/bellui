@@ -87,7 +87,6 @@ func main() {
 		go func() {
 			err := startAudio()
 			msg := "playing a beep; press Home and keep listening"
-			//lint:ignore SA4023 always an error off iOS and Android (audio_other.go); on iOS it is nil once audio starts
 			if err != nil {
 				log.Printf("bgaudioprobe audio=error %v", err)
 				msg = "audio error: " + err.Error()
