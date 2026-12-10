@@ -608,10 +608,10 @@ func (f *fileDialog) refreshDir(dir bellui.ListableURI) {
 			continue
 		}
 
-		listable, err := storage.ListerForURI(file)
-		if f.file.isDirectory() && err != nil {
+		listable, isFolder := folderEntry(file)
+		if f.file.isDirectory() && !isFolder {
 			continue
-		} else if err == nil { // URI points to a directory
+		} else if isFolder {
 			icons = append(icons, listable)
 		} else if f.file.filter == nil || f.file.filter.Matches(file) {
 			icons = append(icons, file)
@@ -1603,4 +1603,40 @@ func (f *FileDialog) SetWindowed(windowed bool) {
 // Since: 1.0
 func (f *FileDialog) SetWindowHosted(hosted bool) {
 	f.windowHosted = hosted
+}
+
+// folderClassifier is a repository that tells a folder from a file without
+// opening it (internal/repository.FileRepository).
+type folderClassifier interface {
+	IsDir(bellui.URI) (bool, error)
+}
+
+// folderEntry reports whether an entry of the folder being shown is itself a
+// folder, and returns it as one. Where the repository can tell from the
+// entry's mode it does not open the folder: listing a folder used to open
+// every subfolder to check it could be read, and one open that waits (a
+// cloud or network mount) froze the dialog before it drew (#1889). Whether
+// a folder can be read is checked when the user enters it (setLocation, and
+// setSelected's CanList), which reports it as before.
+func folderEntry(file bellui.URI) (bellui.ListableURI, bool) {
+	if repo, err := repository.ForURI(file); err == nil {
+		if c, ok := repo.(folderClassifier); ok {
+			isDir, err := c.IsDir(file)
+			if err != nil || !isDir {
+				return nil, false
+			}
+			return folderURI{file}, true
+		}
+	}
+	listable, err := storage.ListerForURI(file)
+	return listable, err == nil
+}
+
+// folderURI is a folder entry not yet opened; List lists it when entered.
+type folderURI struct {
+	bellui.URI
+}
+
+func (u folderURI) List() ([]bellui.URI, error) {
+	return storage.List(u.URI)
 }
