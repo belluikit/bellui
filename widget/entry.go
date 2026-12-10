@@ -606,23 +606,28 @@ func (e *Entry) AccessibleState() core.AccessibleState {
 // Action). Gated on availability like the context menu: none while read-only
 // or on a password field, and each direction only while its history is
 // non-empty. Cut/copy/paste/select-all are not declared here — they travel
-// through the standard editable-text protocols instead.
+// through the standard editable-text protocols instead. While a selection is
+// active it also declares the actions that extend or shrink it (#592; see
+// entry_accessible_select.go).
 func (e *Entry) AccessibleActions() []core.AccessibleAction {
-	if e.isReadOnly() || e.Password {
-		return nil
-	}
 	var acts []core.AccessibleAction
-	if e.undoStack.CanUndo() {
-		acts = append(acts, core.AccessibleAction{Name: core.ActionUndo, Description: lang.L("Undo")})
+	if !e.isReadOnly() && !e.Password {
+		if e.undoStack.CanUndo() {
+			acts = append(acts, core.AccessibleAction{Name: core.ActionUndo, Description: lang.L("Undo")})
+		}
+		if e.undoStack.CanRedo() {
+			acts = append(acts, core.AccessibleAction{Name: core.ActionRedo, Description: lang.L("Redo")})
+		}
 	}
-	if e.undoStack.CanRedo() {
-		acts = append(acts, core.AccessibleAction{Name: core.ActionRedo, Description: lang.L("Redo")})
-	}
-	return acts
+	// A read-only field still selects, to copy (#592).
+	return append(acts, e.selectionAdjustActions()...)
 }
 
 // PerformAccessibleAction invokes the named accessible action.
 func (e *Entry) PerformAccessibleAction(name string) {
+	if e.adjustSelection(name) {
+		return
+	}
 	switch name {
 	case core.ActionUndo, core.ActionRedo:
 		// An in-flight IME composition is display-only — outside the

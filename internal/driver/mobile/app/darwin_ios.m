@@ -1221,6 +1221,31 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     return a11yActive;
 }
 
+// VoiceOver passes a double-tap-and-hold through at the element's activation
+// point, by default the centre of the field: every hold selected the word in
+// the middle, wherever the user had put the caret (#592, bench 2026-12-10).
+// While editing, the point is the caret instead, so a hold selects the word at
+// the caret the user moved with the rotor, and the entry's selection actions
+// adjust it from there. With no caret rectangle (none published yet, or the
+// caret outside the window the sidecar covers) it stays the centre.
+- (CGPoint)accessibilityActivationPoint {
+    if (!a11yActive || belluiLayoutCount == 0) {
+        return [super accessibilityActivationPoint];
+    }
+    NSUInteger caret = _selectedRange.length == 0 ? _selectedRange.location : NSMaxRange(_selectedRange);
+    CGRect c = belluiCaretRectFromArray(belluiLayoutRects, belluiLayoutBase, belluiLayoutCount, caret);
+    if (CGRectIsNull(c) || !CGRectContainsPoint(self.bounds, CGPointMake(c.origin.x, CGRectGetMidY(c)))) {
+        return [super accessibilityActivationPoint];
+    }
+    CGRect onScreen = UIAccessibilityConvertFrameToScreenCoordinates(
+        CGRectMake(c.origin.x, CGRectGetMidY(c), 0, 0), self);
+    if (belluiA11yTraceGeometry) {
+        NSLog(@"a11ydbg geom activationPoint caret %lu -> %.0f,%.0f", (unsigned long)caret,
+              onScreen.origin.x, onScreen.origin.y);
+    }
+    return onScreen.origin;
+}
+
 // pre-rebrand tracker #570 keyboard-raise handshake: when VoiceOver moves focus onto this element the
 // bridge arms belluiKeyboardRaisePending; re-claim first responder so iOS raises the
 // software keyboard (it only does so when VO focus sits on the real first responder).
