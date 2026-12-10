@@ -13,6 +13,9 @@
 //   - labels: n labels in a scroll container (default 2000), all re-texted every frame
 //   - tiles: n cards with a label, progress bar and button (default 500), all updated every frame
 //   - spinner: the same n cards left static, plus one infinite progress bar
+//   - blur: n moving shapes (default 2000) under four backdrop blurs of radius
+//     20, each re-captured every frame, as a frosted panel over moving content
+//     is (#1871)
 //
 // The window is 1920×1080. -screen opens it on the display whose name
 // contains the given text, shrunk to fit, to measure that display's frame
@@ -66,7 +69,7 @@ import (
 )
 
 var (
-	scene      = flag.String("scene", "spinner", "shapes, labels, tiles or spinner")
+	scene      = flag.String("scene", "spinner", "shapes, labels, tiles, spinner or blur")
 	count      = flag.Int("n", 0, "object count (0: the scene's default)")
 	secs       = flag.Float64("secs", 8, "seconds measured")
 	warm       = flag.Float64("warm", 2, "seconds of warm-up before measuring")
@@ -183,6 +186,36 @@ func build(name string, mark *canvas.Raster) (core.CanvasObject, func(frame int)
 			for i, o := range objs {
 				t := float64(f+i) * 0.01
 				o.Move(geo.NewPos(float32(900+800*math.Sin(t*1.3+float64(i))), float32(500+450*math.Cos(t+float64(i)*0.7))))
+			}
+			content.Refresh()
+		}, nil
+
+	case "blur":
+		n := objectCount(2000)
+		objs := make([]core.CanvasObject, 0, n+5)
+		for i := 0; i < n; i++ {
+			c := color.NRGBA{R: uint8(i), G: uint8(i * 7), B: uint8(i * 13), A: 255}
+			o := canvas.NewCircle(c)
+			o.Resize(geo.NewSize(24, 24))
+			objs = append(objs, o)
+		}
+		shapes := objs
+		blurs := make([]*canvas.BackdropBlur, 4)
+		for i := range blurs {
+			blurs[i] = canvas.NewBackdropBlur(20)
+			blurs[i].Resize(geo.NewSize(420, 320))
+			blurs[i].Move(geo.NewPos(float32(80+i%2*900), float32(80+i/2*520)))
+			objs = append(objs, blurs[i])
+		}
+		mark.Resize(geo.NewSize(1, 1))
+		content := container.NewWithoutLayout(append(objs, mark)...)
+		return content, func(f int) {
+			for i, o := range shapes {
+				t := float64(f+i) * 0.01
+				o.Move(geo.NewPos(float32(900+800*math.Sin(t*1.3+float64(i))), float32(500+450*math.Cos(t+float64(i)*0.7))))
+			}
+			for _, b := range blurs {
+				b.Refresh()
 			}
 			content.Refresh()
 		}, nil
