@@ -81,7 +81,9 @@ type Event struct {
 }
 
 // Sink delivers a batch of events to a backend. Implementations should gzip the
-// body and perform exactly one request per Send. A Sink is invoked only from the
+// body and perform exactly one request per Send. A backend that takes at most
+// so many events per request implements [BatchLimiter] as well, so that the
+// tracker never hands it more. A Sink is invoked only from the
 // tracker's background worker or from an explicit [Tracker.Flush]; it is never
 // called on the [Tracker.Track] hot path.
 //
@@ -92,6 +94,18 @@ type Sink interface {
 	// in the spool and retried later with backoff; Send must not block
 	// indefinitely.
 	Send(batch []Event) error
+}
+
+// BatchLimiter is an optional capability of a [Sink] whose backend accepts at
+// most MaxBatch events per request. The tracker never passes such a sink more
+// than that in one Send: a flush sends the queue in chunks of at most
+// MaxBatch, in order, until it is empty or a chunk fails. A failed chunk and
+// the ones after it stay queued for the retry; the chunks before it were
+// delivered and are not sent again. A MaxBatch of zero or less means no limit.
+//
+// Since: 1.16
+type BatchLimiter interface {
+	MaxBatch() int
 }
 
 // Tracker is the consent-gated event queue. Obtain one from [New].

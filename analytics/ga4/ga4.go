@@ -1,6 +1,6 @@
 // Package ga4 is a dumb [analytics.Sink] over the Google Analytics 4
 // Measurement Protocol. It maps each analytics event to a GA4 event and POSTs
-// one gzipped batch per flush. Apps that need a different mapping can bring
+// one gzipped request of at most 25 events per Send. Apps that need a different mapping can bring
 // their own sink.
 //
 // GA4 requires a client_id. This package uses the app-supplied identity from
@@ -24,7 +24,13 @@ type Sink struct {
 	url           string
 }
 
-var _ analytics.Sink = (*Sink)(nil)
+var (
+	_ analytics.Sink         = (*Sink)(nil)
+	_ analytics.BatchLimiter = (*Sink)(nil)
+)
+
+// maxPerRequest is the most events GA4 accepts in one request.
+const maxPerRequest = 25
 
 // New returns a GA4 [analytics.Sink]. measurementID is the "G-XXXX" stream id
 // and apiSecret is a Measurement Protocol API secret.
@@ -50,10 +56,16 @@ type ga4Payload struct {
 	Events   []ga4Event `json:"events"`
 }
 
-// Send implements [analytics.Sink]. GA4 accepts up to 25 events per request; a
-// larger batch is split into successive requests.
+// MaxBatch implements [analytics.BatchLimiter]: GA4 accepts up to 25 events
+// per request, so the tracker hands Send no more than that, and each Send is
+// one request.
+func (s *Sink) MaxBatch() int { return maxPerRequest }
+
+// Send implements [analytics.Sink]. The tracker passes at most [Sink.MaxBatch]
+// events. A larger batch from another caller is split into successive
+// requests, and an error from one of them means the ones before it were
+// delivered.
 func (s *Sink) Send(batch []analytics.Event) error {
-	const maxPerRequest = 25
 	for start := 0; start < len(batch); start += maxPerRequest {
 		end := min(start+maxPerRequest, len(batch))
 		chunk := batch[start:end]

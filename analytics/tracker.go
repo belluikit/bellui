@@ -384,23 +384,64 @@ func (t *tracker) doFlush(force bool) error {
 		t.mu.Unlock()
 		return nil // radio backoff: do not retry into a dead radio
 	}
-	// Take the batch out of the queue up front so events appended during the
+	// The flush drains what is queued now, one Send per chunk when the sink
+	// has a batch limit (#1813). Events tracked during the sends wait for the
+	// next flush, so a steady stream of them cannot keep this one going.
+	remaining := len(t.queue)
+	t.mu.Unlock()
+
+	limit := 0
+	if l, ok := t.sink.(BatchLimiter); ok {
+		limit = l.MaxBatch()
+	}
+	for remaining > 0 {
+		n := remaining
+		if limit > 0 && n > limit {
+			n = limit
+		}
+		sent, more, err := t.sendChunk(n, now)
+		if err != nil || !more {
+			return err
+		}
+		remaining -= sent
+		if remaining > 0 {
+			// Delivered chunks leave the spool before the next send, so a
+			// crash mid-drain does not send them again.
+			t.saveNow()
+		}
+	}
+	return nil
+}
+
+// sendChunk sends the first n events of the queue, or all of it when it is
+// shorter, and reports how many it sent. more is false when the flush must
+// stop: the send failed, consent was withdrawn, or the queue is empty.
+func (t *tracker) sendChunk(n int, now time.Time) (sent int, more bool, err error) {
+	t.mu.Lock()
+	if !t.enabled || len(t.queue) == 0 {
+		t.mu.Unlock()
+		return 0, false, nil
+	}
+	n = min(n, len(t.queue))
+	// Take the chunk out of the queue up front so events appended during the
 	// (unlocked) send are preserved, and concurrent eviction — which trims the
 	// front, i.e. the very events being sent — cannot corrupt the post-send
-	// accounting. On failure the batch is returned to the front of the queue.
-	// The batch stays on disk until the outcome is known: it is kept as
+	// accounting. On failure the chunk is returned to the front of the queue.
+	// The chunk stays on disk until the outcome is known: it is kept as
 	// inflight, which spoolLocked puts ahead of the queue, so a Track during
 	// the send cannot save a spool without it, and a crash mid-send still
-	// recovers it on the next launch (at-least-once, #670).
-	batch, batchPieces := t.queue, t.queuePieces
-	t.queue, t.queuePieces = nil, nil
+	// recovers it on the next launch (at-least-once, #670). New slices, so
+	// that appends to the queue never write into the chunk's backing array.
+	batch, batchPieces := t.queue[:n:n], t.queuePieces[:n:n]
+	t.queue, t.queuePieces = t.queue[n:], t.queuePieces[n:]
 	t.inflight, t.inflightPieces = batch, batchPieces
 	t.mu.Unlock()
 
 	// Network happens with mu released so Track never blocks behind a send.
-	err := t.sink.Send(batch)
+	err = t.sink.Send(batch)
 
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.inflight, t.inflightPieces = nil, nil
 	if !t.enabled {
 		// Consent was withdrawn during the send: SetEnabled(false) already
@@ -409,28 +450,25 @@ func (t *tracker) doFlush(force bool) error {
 		// empty spool *after* SetEnabled's store.Clear(), resurrecting a
 		// spool the user opted out of (a rare drain-race, but real).
 		t.queue, t.queuePieces = nil, nil
-		t.mu.Unlock()
-		return err
+		return 0, false, err
 	}
 	if err != nil {
 		// Return the events to the front (oldest lead), re-bound the spool, and
-		// schedule a backed-off retry.
+		// schedule a backed-off retry. Chunks already delivered stay delivered.
 		t.queue = append(batch, t.queue...)
 		t.queuePieces = append(batchPieces, t.queuePieces...)
 		t.evictLocked()
 		t.attempt++
 		t.nextRetryAt = now.Add(t.backoff(t.attempt))
 		// The spool does not change: it already has the batch ahead of the queue.
-		t.mu.Unlock()
-		return err
+		return 0, false, err
 	}
-	// Success: the batch is already removed; only events appended during the
-	// send remain. Reset backoff and checkpoint the (now shorter) spool.
+	// Success: the chunk is already removed. Reset backoff and checkpoint
+	// the (now shorter) spool.
 	t.attempt = 0
 	t.nextRetryAt = time.Time{}
-	t.dirty = true // saved as doFlush returns
-	t.mu.Unlock()
-	return nil
+	t.dirty = true // saved before the next chunk, or as doFlush returns
+	return n, len(t.queue) > 0, nil
 }
 
 // run is the background worker: it owns the interval ticker and performs all
