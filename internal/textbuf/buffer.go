@@ -370,7 +370,8 @@ func (b *Buffer) ensureCum() {
 	if cap(b.cum) >= len(b.chunks)+1 {
 		b.cum = b.cum[:len(b.chunks)+1]
 	} else {
-		b.cum = make([]counts, len(b.chunks)+1)
+		n := len(b.chunks) + 1
+		b.cum = make([]counts, n, n+n/4+8) // headroom, as spliceSlice (#1851)
 	}
 	acc := counts{}
 	for i, c := range b.chunks {
@@ -472,7 +473,10 @@ func spliceSlice[T any](s []T, low, high int, ins []T) []T {
 		copy(s[low:], ins)
 		return s
 	}
-	ns := make([]T, newLen)
+	// Grown with headroom: an exact fit reallocated the whole slice on every
+	// splice that added an element, so a batch of n such edits copied it n
+	// times (#1851).
+	ns := make([]T, newLen, newLen+newLen/4+8)
 	copy(ns, s[:low])
 	copy(ns[low:], ins)
 	copy(ns[low+len(ins):], s[high:])
