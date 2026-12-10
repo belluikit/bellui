@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -253,6 +255,8 @@ func TestEntryApplyEdits_Deferred(t *testing.T) {
 
 	// The batch stayed in the buffer: Text and notifications wait for a sync
 	// point while rendering reads the live content.
+	assert.True(t, p.deferText, "still deferred after the batch")
+	assert.False(t, p.splicing)
 	assert.Equal(t, "aa\nbb\ncc", e.Text)
 	assert.Zero(t, changed)
 	assert.True(t, p.deferredDirty)
@@ -280,6 +284,8 @@ func TestEntryApplyEdits_KeepsLazyFastPath(t *testing.T) {
 		{Start: 3, End: 4, Text: "B"},
 	}))
 	assert.Equal(t, "\taa\nBb\ncc", e.Text)
+	assert.False(t, p.deferText, "the batch left the entry undeferred")
+	assert.False(t, p.splicing, "and out of its batch")
 
 	// The identity chain survived the batch: subsequent edits stay incremental.
 	e.CursorRow, e.CursorColumn = 0, 0
@@ -287,4 +293,59 @@ func TestEntryApplyEdits_KeepsLazyFastPath(t *testing.T) {
 	e.Undo()
 	e.Redo()
 	assert.Equal(t, builds, p.lazyFullBuilds, "batch edits must not degrade to full rebuilds")
+}
+
+// allocated is the heap bytes f allocates.
+func allocated(f func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	f()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+// scatteredInserts is n inserts of a character and a newline spread through
+// a document of size runes, so each edit also adds a line.
+func scatteredInserts(n, size int) []TextEdit {
+	edits := make([]TextEdit, n)
+	for i := range edits {
+		at := (i + 1) * size / (n + 1)
+		edits[i] = TextEdit{Start: at, End: at, Text: "x\n"}
+	}
+	return edits
+}
+
+// One batch builds the document string at most once, whatever its size, and
+// so does replaying it: more edits do not cost more documents (#1851). Before,
+// each splice built the whole string again, and each splice that added a rope
+// chunk copied the chunk spine and its index, so 50 more edits into a 4 MB
+// document cost 50 more documents. What an edit still costs is the chunk it
+// rebuilds and its undo record, the same at any document size.
+func TestEntryApplyEdits_BuildsTheDocumentOnce(t *testing.T) {
+	doc := strings.Repeat(strings.Repeat("a", 49)+"\n", 80000) // 4,000,000 bytes
+	size := len(doc)
+
+	measure := func(n int) (apply, undo, redo uint64) {
+		e, w := newLazyEntry(t, doc)
+		defer w.Close()
+		edits := scatteredInserts(n, size)
+		apply = allocated(func() { require.True(t, e.ApplyEdits(edits)) })
+		undo = allocated(e.Undo)
+		redo = allocated(e.Redo)
+		assert.Len(t, e.Text, size+2*n, "the edits all landed")
+		assert.Equal(t, 80000+n+1, e.LineCount())
+		assert.True(t, e.textProvider().lazyCanEdit(), "the identity chain holds after the replay")
+		return apply, undo, redo
+	}
+
+	a10, u10, r10 := measure(10)
+	a60, u60, r60 := measure(60)
+	t.Logf("10 edits: apply %d, undo %d, redo %d bytes; 60 edits: apply %d, undo %d, redo %d", a10, u10, r10, a60, u60, r60)
+	for _, c := range []struct {
+		name      string
+		few, many uint64
+	}{{"apply", a10, a60}, {"undo", u10, u60}, {"redo", r10, r60}} {
+		assert.Less(t, c.many, c.few+uint64(size)/2, "%s: 50 more edits cost less than half a document more", c.name)
+	}
 }

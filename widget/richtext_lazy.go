@@ -570,6 +570,28 @@ func (t *RichText) lazySpliceText(low, high int, ins []rune) []rune {
 	return removed
 }
 
+// spliceBatch runs f, a run of splices, with the per-splice document
+// materialization deferred, then builds the document string once (#1851).
+// Each splice on the lazy path otherwise builds the whole string to refresh
+// seg.Text and lazyStr, so a batch of n edits cost n documents. Deferred,
+// seg.Text and lazyStr stay the same stale object, so lazyCanEdit keeps every
+// splice of the batch on the fast path, and lazyMaterialize re-anchors both on
+// one new string at the end. An entry already under DeferTextSync is left
+// deferred, as each splice would have left it. The line-to-row prefix sums,
+// rebuilt after each splice that changes a row count, are left to the first
+// reader after the batch.
+func (t *RichText) spliceBatch(f func()) {
+	was := t.deferText
+	t.deferText, t.splicing = true, true
+	defer func() {
+		t.deferText, t.splicing = was, false
+		if !was {
+			t.lazyMaterialize()
+		}
+	}()
+	f()
+}
+
 // lazyMaterialize re-anchors seg.Text and lazyStr to the buffer's current
 // materialization after deferred edits (pre-rebrand tracker #410) — the one document-sized
 // alloc+memcpy the deferred mode postpones to a sync point. A no-op when
@@ -659,7 +681,10 @@ func (t *RichText) repairLazyLineCaches(a, z int, ins []rune) {
 			t.ensureLineMeasured(k)
 		}
 	}
-	t.ensurePrefix()
+	if !t.splicing {
+		// in a batch every reader rebuilds it on demand, once (#1851)
+		t.ensurePrefix()
+	}
 
 	// Let per-line caches layered above the provider (Entry's highlight cache)
 	// splice themselves in step with the line index (pre-rebrand tracker #401).
@@ -689,7 +714,10 @@ func spliceSlice[T any](s []T, low, high int, ins []T) []T {
 		copy(s[low:], ins)
 		return s
 	}
-	ns := make([]T, newLen)
+	// Grown with headroom: an exact fit reallocated the whole slice on every
+	// splice that added an element, so a batch of n such edits copied it n
+	// times (#1851).
+	ns := make([]T, newLen, newLen+newLen/4+8)
 	copy(ns, s[:low])
 	copy(ns[low:], ins)
 	copy(ns[low+len(ins):], s[high:])

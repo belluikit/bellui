@@ -166,18 +166,20 @@ func (e *Entry) applyEdits(edits []TextEdit) bool {
 	// apply-time position, making the compound replays self-consistent: redo
 	// re-runs the same descending sequence, undo inverts it in reverse.
 	batch := &entryBatchModifyAction{}
-	for i := len(norm) - 1; i >= 0; i-- {
-		ed := norm[i]
-		if ed.Start < ed.End {
-			erased := provider.deleteFromTo(ed.Start, ed.End)
-			batch.actions = append(batch.actions, &entryModifyAction{Delete: true, Position: ed.Start, Text: erased})
+	provider.spliceBatch(func() {
+		for i := len(norm) - 1; i >= 0; i-- {
+			ed := norm[i]
+			if ed.Start < ed.End {
+				erased := provider.deleteFromTo(ed.Start, ed.End)
+				batch.actions = append(batch.actions, &entryModifyAction{Delete: true, Position: ed.Start, Text: erased})
+			}
+			if ed.Text != "" {
+				runes := []rune(ed.Text)
+				provider.insertAt(ed.Start, runes)
+				batch.actions = append(batch.actions, &entryModifyAction{Position: ed.Start, Text: runes})
+			}
 		}
-		if ed.Text != "" {
-			runes := []rune(ed.Text)
-			provider.insertAt(ed.Start, runes)
-			batch.actions = append(batch.actions, &entryModifyAction{Position: ed.Start, Text: runes})
-		}
-	}
+	})
 
 	// The caret lands after the last (document-order) edit's replacement,
 	// shifted by the length deltas of the edits before it; undo restores it to
@@ -228,14 +230,20 @@ type entryBatchModifyAction struct {
 }
 
 func (b *entryBatchModifyAction) Apply(p *RichText, redo bool) int {
-	if redo {
-		for _, a := range b.actions {
-			a.Apply(p, true)
+	// one document string per replay, as for the batch itself (#1851)
+	p.spliceBatch(func() {
+		if redo {
+			for _, a := range b.actions {
+				a.Apply(p, true)
+			}
+			return
 		}
+		for i := len(b.actions) - 1; i >= 0; i-- {
+			b.actions[i].Apply(p, false)
+		}
+	})
+	if redo {
 		return b.caretRedo
-	}
-	for i := len(b.actions) - 1; i >= 0; i-- {
-		b.actions[i].Apply(p, false)
 	}
 	return b.caretUndo
 }
