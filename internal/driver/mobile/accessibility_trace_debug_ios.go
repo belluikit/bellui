@@ -2,11 +2,22 @@
 
 package mobile
 
+/*
+void belluiSetA11yTraceGeometry(int on);
+*/
+import "C"
+
 import (
 	"fmt"
 	"log"
 	"strings"
 )
+
+// The editing proxy logs VoiceOver's caret moves and the rectangles it asks
+// for (#194); see belluiA11yTraceGeometry in app/darwin_ios.m.
+func init() {
+	C.belluiSetA11yTraceGeometry(1)
+}
 
 // traceA11yElements logs the element list handed to VoiceOver, in the order
 // it is published, which is the order a swipe moves through (#592).

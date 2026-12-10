@@ -412,7 +412,7 @@ func (w *window) a11yWireNode(n *accessibility.Node, st *a11yWindowState, focuse
 			if node.flags&mobileA11yFlagFocused != 0 && node.text != "" && node.selStart >= 0 {
 				if lay, ok := n.Object.(core.AccessibleTextLayouter); ok {
 					node.textLayout = mobileA11yTextLayout(lay, node.text,
-						node.selStart, node.selEnd, n.Pos,
+						node.selStart, node.selEnd, n.Pos, bounds,
 						func(v float32) int { return scale.ToScreenCoordinate(w.canvas, v) })
 				}
 			}
@@ -460,9 +460,13 @@ type a11yVisualLayout interface {
 //	                    the Java side indexes by UTF-16 char directly.
 //
 // selStart/selEnd are rune offsets (the wire selection); origin is the
-// node's absolute canvas position in dp; toPx converts dp to native pixels.
+// node's absolute canvas position in dp; visible is the part of the node a
+// screen reader may focus (a11yVisibleBounds), in the same space, and every
+// rectangle is clipped to it, so an entry inside a scroll area that shows
+// only part of it never reports a line outside that part (#194); toPx
+// converts dp to native pixels.
 func mobileA11yTextLayout(lay a11yVisualLayout, text string,
-	selStart, selEnd int, origin geo.Position, toPx func(float32) int,
+	selStart, selEnd int, origin geo.Position, visible geo.Rectangle, toPx func(float32) int,
 ) string {
 	ix := accessibility.BuildTextIndex(text)
 	lineCount := lay.AccessibleLineCount()
@@ -528,11 +532,13 @@ func mobileA11yTextLayout(lay a11yVisualLayout, text string,
 		}
 		entry := "-"
 		if rects := lay.AccessibleRangeBounds(i, i+1); len(rects) > 0 {
-			r := rects[0]
-			entry = strconv.Itoa(toPx(origin.X+r.Pos.X)) + "," +
-				strconv.Itoa(toPx(origin.Y+r.Pos.Y)) + "," +
-				strconv.Itoa(toPx(r.Size.Width)) + "," +
-				strconv.Itoa(toPx(r.Size.Height))
+			r := a11yIntersectRects(geo.Rectangle{Pos: origin.Add(rects[0].Pos), Size: rects[0].Size}, visible)
+			if r.Size.Width > 0 && r.Size.Height > 0 {
+				entry = strconv.Itoa(toPx(r.Pos.X)) + "," +
+					strconv.Itoa(toPx(r.Pos.Y)) + "," +
+					strconv.Itoa(toPx(r.Size.Width)) + "," +
+					strconv.Itoa(toPx(r.Size.Height))
+			}
 		}
 		b.WriteString(entry)
 		if runes[i] > 0xFFFF {
