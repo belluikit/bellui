@@ -17,9 +17,13 @@ name: Nightly Performance
 on:
   schedule:
     - cron: "17 7 * * *"
-  # A change to this workflow or to hack/perfscenes is proven before it lands
-  # by starting it by hand on its branch (`make ci` does, for such a branch).
   workflow_dispatch:
+  # Run on the PRs that change this workflow or the scenes, so a change to the
+  # job is proven before it lands.
+  pull_request:
+    paths:
+      - .github/workflows/nightly_perf.yml
+      - hack/perfscenes/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
