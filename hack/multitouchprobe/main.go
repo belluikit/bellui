@@ -127,9 +127,10 @@ func (p *pad) TouchDown(e *mobile.TouchEvent) {
 	p.mu.Lock()
 	p.origin = e.AbsolutePosition.Subtract(e.Position)
 	p.mu.Unlock()
+	log.Printf("multitouch down at %.0f,%.0f", e.Position.X, e.Position.Y)
 }
-func (p *pad) TouchUp(*mobile.TouchEvent)     {}
-func (p *pad) TouchCancel(*mobile.TouchEvent) {}
+func (p *pad) TouchUp(*mobile.TouchEvent)     { log.Print("multitouch up") }
+func (p *pad) TouchCancel(*mobile.TouchEvent) { log.Print("multitouch cancel") }
 
 func (p *pad) Dragged(e *event.DragEvent) {
 	if p.drags == 0 {
@@ -140,11 +141,13 @@ func (p *pad) Dragged(e *event.DragEvent) {
 	dot.Resize(geo.NewSize(6, 6))
 	dot.Move(e.Position.Subtract(geo.NewPos(3, 3)))
 	p.trail.Add(dot)
+	log.Printf("multitouch drag %+.0f,%+.0f at %.0f,%.0f", e.Dragged.DX, e.Dragged.DY, e.Position.X, e.Position.Y)
 	p.setDrag(fmt.Sprintf("dragging: %d steps", p.drags), white)
 }
 
 func (p *pad) DragEnd() {
 	p.ends++
+	log.Printf("multitouch drag end after %d steps (ends %d)", p.drags, p.ends)
 	p.setDrag(fmt.Sprintf("drag ended after %d steps (drag ends so far: %d)", p.drags, p.ends), green)
 	p.drags = 0
 }
