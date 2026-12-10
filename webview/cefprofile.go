@@ -77,9 +77,11 @@ func SetCEFProfileDir(dir string) error {
 // The engine still writes a little installation-specific data (its
 // process-singleton lock among it); that goes to a fresh directory under
 // [os.TempDir], so concurrent instances never contend. The directory is
-// removed when the app stops, but the engine can write a few small files into
-// it again before the process exits, so a run can still leave a small
-// directory behind, as a crash or a kill does.
+// removed when the app stops, but the engine writes a few small files into it
+// again before the process exits, so each run leaves a small directory behind
+// (a few files, about 20 KB at most), as a crash or a kill does. Nothing
+// removes those; the operating system's temporary-file cleaning does, and on
+// systems where the temporary directory is a tmpfs it empties at every boot.
 //
 // The same restrictions as [SetCEFProfileDir] apply: call it before the first
 // [WebView.Attach], on the main goroutine; it has no effect off Linux.
@@ -139,12 +141,14 @@ func tempCEFRoot() string {
 // directory is removed: one left by a crash or a kill stays, because telling
 // another process's live directory from a dead one's is not reliable.
 //
-// This does not yet leave nothing behind. Measured on Linux (arm64, CEF 156):
-// Chromium's background writers (the HTTP cache index, network state,
-// session storage) keep running until the process exits, after every browser
-// has closed, and recreate a few files after the removal. A run leaves 4–20
-// KB in 1–6 files instead of about 3 MB in 170; what would remove the rest is
-// still open on #1830.
+// This does not leave nothing behind, by decision. Measured on Linux (arm64,
+// CEF 156): Chromium's background writers (the HTTP cache index, network
+// state, session storage) keep running until the process exits, after every
+// browser has closed, and recreate a few files after the removal. A run
+// leaves 4–20 KB in 1–6 files instead of about 3 MB in 170. The owner chose
+// to document that remainder rather than sweep at startup or shut CEF down
+// (#1830; the rejected options and what would reopen them are in
+// docs/notes/native-embedding.md).
 func removeWhenStopped(dir string) {
 	a := bellui.CurrentApp()
 	if a == nil {
