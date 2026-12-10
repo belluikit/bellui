@@ -197,7 +197,13 @@ func (i *Image) load() bool {
 			bellui.LogError("Failed to load image", err)
 			return false
 		}
-		rc = io.NopCloser(r)
+		// A streaming resource can open to no reader at all; keep rc nil
+		// then, so the check below sees it. A NopCloser around nil is not
+		// nil, and decoding it panicked (#1888).
+		rc = nil
+		if r != nil {
+			rc = io.NopCloser(r)
+		}
 		i.propMu.Lock()
 		if i.isSVG {
 			i.iconFile, i.iconRes = file, res
