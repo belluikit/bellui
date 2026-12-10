@@ -236,3 +236,49 @@ func TestTouchHandler_PanStartsAScrollSession(t *testing.T) {
 	require.NotEmpty(t, *moves, "precondition: the fingers pan")
 	assert.NotEqual(t, session, h.ScrollSession())
 }
+
+// A drag whose release never arrives must not hold the screen (#417): every
+// later finger would be "a second finger beside the drag" and could never
+// drag. iOS cancels the lost touch's id as the next finger lands (touchSlots
+// .begin, #426), and Android gives the next finger the lost one's id, the
+// lowest free one. Either way, a new contact drags, and the stale drag ends
+// exactly once.
+func TestTouchHandler_LostReleaseFreesTheDrag(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		land func(h *TouchHandler, pos geo.Position) int
+	}{
+		{"iOS: the lost id is cancelled, the new finger is id 1", func(h *TouchHandler, pos geo.Position) int {
+			h.TapCancel(geo.Position{}, 0)
+			h.TapDown(pos, 1)
+			return 1
+		}},
+		{"Android: the new finger reuses id 0", func(h *TouchHandler, pos geo.Position) int {
+			h.TapDown(pos, 0)
+			return 0
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pad := newHoldPad()
+			h, _, _ := newScrollTestHandler(pad)
+
+			h.TapDown(geo.NewPos(50, 50), 0)
+			h.TapMove(geo.NewPos(60, 50), 0, dispatchDrag)
+			h.TapMove(geo.NewPos(70, 50), 0, dispatchDrag)
+			require.Len(t, pad.dragged, 2, "precondition: finger 0 drags")
+			// Finger 0 lifts, and its release is lost.
+
+			id := tc.land(h, geo.NewPos(100, 100))
+			assert.Equal(t, 1, pad.ends, "the stale drag ended")
+			for i := 1; i <= 4; i++ {
+				h.TapMove(geo.NewPos(100, 100+float32(i*10)), id, dispatchDrag)
+			}
+			assert.Len(t, pad.dragged, 6, "the new finger drags")
+			for _, d := range pad.dragged[2:] {
+				assert.Equal(t, geo.Delta{DY: 10}, d)
+			}
+			release(h, geo.NewPos(100, 140), id)
+			assert.Equal(t, 2, pad.ends, "its release ends its own drag")
+		})
+	}
+}

@@ -299,9 +299,12 @@ func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 	h.trackVelocity(tapID, pos, true)
 	// A drag or scroll belongs to the finger that started it (#1529): another
 	// finger landing leaves it going. One whose finger is no longer down is
-	// dropped, as is one this same id started, which shows its release was
-	// lost.
+	// ended, as is one this same id started, which shows its release was
+	// lost. Both end as TapCancel ends them: the drag gets its DragEnd, so a
+	// widget that commits on it is not left mid-drag (#417), and the scroll
+	// stops where it stands, with no momentum.
 	if h.Dragging != nil && !h.otherDown(h.draggingID, tapID) {
+		h.Dragging.DragEnd()
 		h.Dragging = nil
 		h.draggingID = 0
 	}
