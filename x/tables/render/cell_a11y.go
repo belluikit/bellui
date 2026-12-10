@@ -143,28 +143,51 @@ type RowActioner interface {
 	PerformAccessibleRowAction(row int, name string)
 }
 
-// AccessibleActions returns the "select" action (mirroring fyne's own
-// tableCellHost), then the row's actions when the grid has some (RowActioner).
+// CellClicker is what a grid that reports clicks adds to GridAccess (#1891).
+// A cell of such a grid offers "press", which does what a tap does, so a
+// screen-reader user's activation reaches the app's click callback. Without
+// it, activation ran "select", which a grid with no selection ignores.
+type CellClicker interface {
+	// ClicksCells reports whether the grid has a click callback.
+	ClicksCells() bool
+	// ClickCell does what a tap on the cell at the display row and absolute
+	// column does: the tap's selection, then the click callback.
+	ClickCell(row, col int)
+}
+
+// AccessibleActions returns "press" when the grid reports clicks
+// (CellClicker), then the "select" action (mirroring fyne's own
+// tableCellHost), then the row's actions when the grid has some
+// (RowActioner). "press" comes first because the platform bridges activate a
+// node with its first press-like action, and an activation is a tap.
 // Declaring "select" is what makes the platform expose the cell's UIA
 // SelectionItem pattern — carrying AccessibleState's StateSelected — and lets
 // assistive tech select the cell; without it the bridge drops selection state
 // on a RoleTableCell entirely.
 func (h *cellHost) AccessibleActions() []core.AccessibleAction {
-	actions := []core.AccessibleAction{{Name: core.ActionSelect, Description: "Select this cell"}}
+	var actions []core.AccessibleAction
+	if c, ok := h.grid.(CellClicker); ok && h.col >= 0 && c.ClicksCells() {
+		actions = append(actions, core.AccessibleAction{Name: core.ActionPress, Description: "Activate this cell"})
+	}
+	actions = append(actions, core.AccessibleAction{Name: core.ActionSelect, Description: "Select this cell"})
 	if ra, ok := h.grid.(RowActioner); ok {
 		actions = append(actions, ra.AccessibleRowActions(h.row)...)
 	}
 	return actions
 }
 
-// PerformAccessibleAction selects the cell like a pointer tap would, or runs
-// one of the row's actions.
+// PerformAccessibleAction taps the cell, selects it like a pointer tap would,
+// or runs one of the row's actions.
 func (h *cellHost) PerformAccessibleAction(name string) {
 	if gridDisabled(h.grid) {
 		return
 	}
 	if name == core.ActionSelect {
 		h.grid.SelectCell(h.row, h.col)
+		return
+	}
+	if c, ok := h.grid.(CellClicker); ok && name == core.ActionPress && h.col >= 0 {
+		c.ClickCell(h.row, h.col)
 		return
 	}
 	if ra, ok := h.grid.(RowActioner); ok {
