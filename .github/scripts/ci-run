@@ -7,7 +7,8 @@
 #   - every branch: static_analysis
 #   - unless the change is only Markdown, changelog fragments or docs/:
 #     platform, mobile, web and x/ tests
-#   - when it touches cmd/bellui, GoNativeActivity's Java or cli_tests.yml:
+#   - when it touches cmd/bellui, GoNativeActivity's Java, the translation
+#     catalogs (cmd/bellui's catalog tests read them) or cli_tests.yml:
 #     cli_tests
 #   - when it touches nightly_perf.yml or hack/perfscenes: nightly_perf
 # On main every workflow but nightly_perf runs (the release gate, step 2 of
@@ -51,7 +52,7 @@ else
 	if grep -qvE '(\.md$|(^|/)changelog\.d/|^docs/)' <<<"$changed"; then
 		wf+=(platform_tests mobile_tests web_tests x_tests)
 	fi
-	if grep -qE '^(cmd/bellui/|internal/driver/mobile/app/[^/]*\.java$|\.github/workflows/cli_tests\.yml$)' <<<"$changed"; then
+	if grep -qE '^(cmd/bellui/|internal/driver/mobile/app/[^/]*\.java$|lang/translations/|\.github/workflows/cli_tests\.yml$)' <<<"$changed"; then
 		wf+=(cli_tests)
 	fi
 	if grep -qE '^(\.github/workflows/nightly_perf\.yml$|hack/perfscenes/)' <<<"$changed"; then
