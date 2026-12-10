@@ -430,7 +430,9 @@ func (l *dialogLayout) titleMin(label core.CanvasObject) geo.Size {
 }
 
 func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
-	btnMin := obj[3].MinSize()
+	// the buttons fit inside the padding: a row too wide for it stacks (#1895)
+	btnSize := buttonsSize(obj[3], size.Width-padWidth)
+	btnY := size.Height - padHeight - btnSize.Height
 	labelMin := l.titleMin(obj[4])
 
 	// icon, as tall with a title as without one
@@ -444,13 +446,13 @@ func (l *dialogLayout) Layout(obj []core.CanvasObject, size geo.Size) {
 
 	// content
 	contentStart := obj[4].Position().Y + labelMin.Height + padHeight
-	contentEnd := obj[3].Position().Y - theme.Padding()
+	contentEnd := btnY - theme.Padding()
 	obj[2].Move(geo.NewPos(padWidth/2, labelMin.Height+padHeight))
 	obj[2].Resize(geo.NewSize(size.Width-padWidth, contentEnd-contentStart))
 
 	// buttons
-	obj[3].Resize(btnMin)
-	obj[3].Move(geo.NewPos(size.Width/2-(btnMin.Width/2), size.Height-padHeight-btnMin.Height))
+	obj[3].Resize(btnSize)
+	obj[3].Move(geo.NewPos(size.Width/2-(btnSize.Width/2), btnY))
 
 	// title, across the top: a label of no width drew its text from its
 	// origin, so a title aligned to its leading edge spilled out of the

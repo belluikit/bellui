@@ -5,7 +5,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -18,7 +17,7 @@ func createInformationDialog(title, message string, icon bellui.Resource, parent
 		OnTapped: d.Hide,
 	}
 	d.dismiss.ExtendBaseWidget(d.dismiss)
-	d.create(container.NewGridWithColumns(1, d.dismiss))
+	d.create(newButtonRow(d.dismiss))
 	return d
 }
 

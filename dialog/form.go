@@ -2,7 +2,6 @@ package dialog
 
 import (
 	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
 )
@@ -71,7 +70,7 @@ func NewForm(title, confirm, dismiss string, items []*widget.FormItem, callback 
 	formDialog.setSubmitState(form.Validate())
 	form.SetOnValidationChanged(formDialog.setSubmitState)
 
-	d.create(container.NewGridWithColumns(2, d.dismiss, confirmBtn))
+	d.create(newButtonRow(d.dismiss, confirmBtn))
 	return formDialog
 }
 
