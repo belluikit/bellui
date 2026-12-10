@@ -1,6 +1,8 @@
 package layout
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/theme"
@@ -110,4 +112,29 @@ func (b *borderLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	}
 
 	return minSize
+}
+
+// ReadingOrder returns objects in the order a screen reader reads a border
+// layout: top, left, the centre objects in their own order, right, bottom.
+// Under a right-to-left direction the left object is drawn on the right, so
+// it is still the leading side and still read second. The accessibility
+// walker uses this in place of child order, because container.NewBorder
+// lists the centre objects first (#592).
+func (b *borderLayout) ReadingOrder(objects []core.CanvasObject) []core.CanvasObject {
+	order := make([]core.CanvasObject, 0, len(objects))
+	side := func(o core.CanvasObject) {
+		if o != nil && slices.Contains(objects, o) {
+			order = append(order, o)
+		}
+	}
+	side(b.top)
+	side(b.left)
+	for _, o := range objects {
+		if o != b.top && o != b.bottom && o != b.left && o != b.right {
+			order = append(order, o)
+		}
+	}
+	side(b.right)
+	side(b.bottom)
+	return order
 }

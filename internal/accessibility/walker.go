@@ -5,6 +5,7 @@ package accessibility
 import (
 	"sort"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
@@ -64,6 +65,7 @@ func BuildTree(roots ...core.CanvasObject) []*Node {
 
 		var stack []*Node
 		var scrollStack []core.CanvasObject // nearest-scrollable-ancestor stack
+		var orders orderStack               // containers whose layout declares a reading order
 		beforeChildren := func(obj core.CanvasObject, pos geo.Position, clipPos geo.Position, clipSize geo.Size) bool {
 			// Capture the enclosing scroller before pushing this object, so a
 			// node's ScrollAncestor is a genuine ancestor and never itself.
@@ -79,6 +81,9 @@ func BuildTree(roots ...core.CanvasObject) []*Node {
 
 			snapshot, ok := core.SnapshotAccessible(obj)
 			if !ok {
+				// A container is never a node itself (it is not
+				// Accessible), so its nodes attach to the stack's top.
+				orders.enter(obj, stack, &forest)
 				return false
 			}
 
@@ -97,7 +102,8 @@ func BuildTree(roots ...core.CanvasObject) []*Node {
 			stack = append(stack, node)
 			return false
 		}
-		afterChildren := func(obj core.CanvasObject, _ geo.Position, _ core.CanvasObject) {
+		afterChildren := func(obj core.CanvasObject, _ geo.Position, parent core.CanvasObject) {
+			orders.leave(obj, parent)
 			if len(scrollStack) > 0 && scrollStack[len(scrollStack)-1] == obj {
 				scrollStack = scrollStack[:len(scrollStack)-1]
 			}
@@ -298,4 +304,104 @@ func Flatten(nodes []*Node) []*Node {
 		flat = append(flat, Flatten(n.Children)...)
 	}
 	return flat
+}
+
+// ReadingOrderLayout is a layout whose reading order is not the order of its
+// container's Objects: [layout.NewBorderLayout] reads its top, leading side,
+// centre, trailing side and bottom, while container.NewBorder lists the
+// centre objects first (#592). The walker emits a container's children in the
+// order ReadingOrder returns instead of child order. Painting order and
+// Objects are untouched.
+type ReadingOrderLayout interface {
+	// ReadingOrder returns objects in reading order. It may leave objects
+	// out; those keep their child order after the ones it returns.
+	ReadingOrder(objects []core.CanvasObject) []core.CanvasObject
+}
+
+// orderFrame records, for one container whose layout is a
+// [ReadingOrderLayout], which run of its owner's children each of the
+// container's own children produced, so the runs can be put in reading
+// order when the container is left.
+type orderFrame struct {
+	container *bellui.Container
+	owner     *Node    // the node the container's nodes attach to; nil means forest
+	forest    *[]*Node // the forest, when owner is nil
+	start     int      // first index of the container's nodes in the list
+	next      int      // first index not yet assigned to a child's run
+	runs      map[core.CanvasObject][2]int
+}
+
+func (f *orderFrame) list() *[]*Node {
+	if f.owner != nil {
+		return &f.owner.Children
+	}
+	return f.forest
+}
+
+type orderStack []*orderFrame
+
+// enter starts a frame when obj is a container whose layout declares a
+// reading order. stack is the walker's node stack, whose top is the node the
+// container's nodes attach to.
+func (s *orderStack) enter(obj core.CanvasObject, stack []*Node, forest *[]*Node) {
+	c, ok := obj.(*bellui.Container)
+	if !ok {
+		return
+	}
+	if _, ok := c.Layout.(ReadingOrderLayout); !ok {
+		return
+	}
+	f := &orderFrame{container: c, forest: forest, runs: map[core.CanvasObject][2]int{}}
+	if len(stack) > 0 {
+		f.owner = stack[len(stack)-1]
+	}
+	f.start = len(*f.list())
+	f.next = f.start
+	*s = append(*s, f)
+}
+
+// leave records the run of nodes a child of the innermost frame's container
+// produced, and puts the runs in reading order when the container itself is
+// left. The walker calls it before pruning the children of the node on top
+// of its stack, so the reordered runs are what the pruning sees.
+func (s *orderStack) leave(obj, parent core.CanvasObject) {
+	if len(*s) == 0 {
+		return
+	}
+	f := (*s)[len(*s)-1]
+	if obj == f.container {
+		*s = (*s)[:len(*s)-1]
+		f.reorder()
+		if len(*s) == 0 {
+			return
+		}
+		f = (*s)[len(*s)-1] // the container may be a child of the next one
+	}
+	if parent == f.container {
+		end := len(*f.list())
+		f.runs[obj] = [2]int{f.next, end}
+		f.next = end
+	}
+}
+
+func (f *orderFrame) reorder() {
+	list := *f.list()
+	nodes := list[f.start:]
+	if len(nodes) < 2 {
+		return
+	}
+	ordered := make([]*Node, 0, len(nodes))
+	take := func(o core.CanvasObject) {
+		if r, ok := f.runs[o]; ok {
+			delete(f.runs, o) // an object listed twice is read once
+			ordered = append(ordered, list[r[0]:r[1]]...)
+		}
+	}
+	for _, o := range f.container.Layout.(ReadingOrderLayout).ReadingOrder(f.container.Objects) {
+		take(o)
+	}
+	for _, o := range f.container.Objects {
+		take(o)
+	}
+	copy(nodes, ordered)
 }
