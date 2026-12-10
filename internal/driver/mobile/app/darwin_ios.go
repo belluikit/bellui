@@ -223,7 +223,7 @@ func touchesBegin(live unsafe.Pointer, n C.int) {
 //
 //export sendTouch
 func sendTouch(cTouch, cTouchType uintptr, x, y float32, precise uintptr, age float64) {
-	if dropTouch(touch.Type(cTouchType), x) {
+	if dropTouch(cTouch, touch.Type(cTouchType), x) {
 		return
 	}
 	events := touchIDs.events(cTouch, touch.Type(cTouchType), x, y, precise != 0)

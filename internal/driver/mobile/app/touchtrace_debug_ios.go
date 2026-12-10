@@ -38,12 +38,13 @@ func traceTouch(ptr uintptr, t touch.Type, events []touch.Event) {
 		log.Printf("touchdbg %v ptr=%x dropped (not in the table)", t, ptr)
 		return
 	}
-	log.Printf("touchdbg %v ptr=%x id=%d", t, ptr, events[0].Sequence)
+	e := events[0]
+	log.Printf("touchdbg %v ptr=%x id=%d x=%.0f y=%.0f", t, ptr, e.Sequence, e.X, e.Y)
 }
 
-func dropTouch(t touch.Type, x float32) bool {
+func dropTouch(ptr uintptr, t touch.Type, x float32) bool {
 	if (t == touch.TypeEnd || t == touch.TypeCancel) && x < lostEndZone {
-		log.Printf("touchdbg %v at x=%.0f: end dropped (lost-end zone)", t, x)
+		log.Printf("touchdbg %v dropped id=%d ptr=%x x=%.0f (lost-end zone)", t, touchIDs.find(ptr), ptr, x)
 		return true
 	}
 	return false

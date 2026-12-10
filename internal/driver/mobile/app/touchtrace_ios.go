@@ -9,4 +9,4 @@ import "github.com/belluikit/bellui/internal/driver/mobile/event/touch"
 
 func traceBegin([]uintptr, []touch.Event)           {}
 func traceTouch(uintptr, touch.Type, []touch.Event) {}
-func dropTouch(touch.Type, float32) bool            { return false }
+func dropTouch(uintptr, touch.Type, float32) bool   { return false }
