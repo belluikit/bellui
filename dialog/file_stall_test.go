@@ -20,6 +20,8 @@ import (
 
 // stallingFileRepo is the file repository with one folder whose readability
 // check never returns until released, as a cloud-drive shortcut did (#1889).
+// The folder is matched by name: a URI's path uses forward slashes on
+// Windows, where filepath.Join's do not.
 type stallingFileRepo struct {
 	*intrepo.FileRepository
 	stall   string
@@ -27,7 +29,7 @@ type stallingFileRepo struct {
 }
 
 func (r *stallingFileRepo) CanList(u bellui.URI) (bool, error) {
-	if u.Path() == r.stall {
+	if u.Name() == r.stall {
 		<-r.release
 	}
 	return r.FileRepository.CanList(u)
@@ -39,8 +41,8 @@ func (r *stallingFileRepo) CanList(u bellui.URI) (bool, error) {
 func TestFileDialog_ShowDoesNotOpenEverySubfolder(t *testing.T) {
 	test.NewTempApp(t)
 	dir := t.TempDir()
-	stall := filepath.Join(dir, "cloud drive")
-	require.NoError(t, os.Mkdir(stall, 0o755))
+	const stall = "cloud drive"
+	require.NoError(t, os.Mkdir(filepath.Join(dir, stall), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "note.txt"), nil, 0o600))
 
 	orig, err := repository.ForScheme("file")
@@ -79,7 +81,7 @@ func TestFileDialog_ShowDoesNotOpenEverySubfolder(t *testing.T) {
 	require.NotNil(t, d.dialog)
 	var listed bellui.URI
 	for _, u := range d.dialog.data {
-		if u.Path() == stall {
+		if u.Name() == stall {
 			listed = u
 		}
 	}
