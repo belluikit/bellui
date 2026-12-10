@@ -1,0 +1,67 @@
+#!/bin/bash
+# Starts CI by hand on a pushed branch. The workflows no longer run on every
+# pull request or push; CI runs at checkpoints, and this is how one starts.
+#
+# It starts the workflows the branch's change needs, as the old automatic
+# triggers chose them:
+#   - every branch: static_analysis
+#   - unless the change is only Markdown, changelog fragments or docs/:
+#     platform, mobile, web and x/ tests
+#   - when it touches cmd/bellui, GoNativeActivity's Java or cli_tests.yml:
+#     cli_tests
+#   - when it touches nightly_perf.yml or hack/perfscenes: nightly_perf
+# On main every workflow but nightly_perf runs (the release gate, step 2 of
+# docs/RELEASING.md).
+#
+# usage, from the repository root:
+#   .github/scripts/ci-run [REF]       REF defaults to the current branch
+#   WORKFLOWS="web_tests x_tests" .github/scripts/ci-run   start just these
+set -euo pipefail
+
+ref=${1:-$(git branch --show-current)}
+if [ -z "$ref" ]; then
+	echo "ci-run: no branch checked out; name one: .github/scripts/ci-run <branch>" >&2
+	exit 1
+fi
+
+# The run tests what GitHub holds, so refuse when that is not this checkout:
+# an unpushed commit would otherwise read as tested.
+if ! git fetch -q origin "$ref" 2>/dev/null; then
+	echo "ci-run: origin has no branch $ref; push it first" >&2
+	exit 1
+fi
+remote=$(git rev-parse FETCH_HEAD)
+if [ "$(git branch --show-current)" = "$ref" ] && [ "$(git rev-parse HEAD)" != "$remote" ]; then
+	echo "ci-run: origin/$ref is $remote but HEAD is $(git rev-parse HEAD); push first" >&2
+	exit 1
+fi
+
+if [ -n "${WORKFLOWS:-}" ]; then
+	read -r -a wf <<<"$WORKFLOWS"
+elif [ "$ref" = main ]; then
+	wf=(static_analysis platform_tests mobile_tests web_tests x_tests cli_tests)
+else
+	git fetch -q origin main
+	changed=$(git diff --name-only "$(git merge-base origin/main "$remote")" "$remote")
+	if [ -z "$changed" ]; then
+		echo "ci-run: $ref has no change from main; nothing to run" >&2
+		exit 1
+	fi
+	wf=(static_analysis)
+	if grep -qvE '(\.md$|(^|/)changelog\.d/|^docs/)' <<<"$changed"; then
+		wf+=(platform_tests mobile_tests web_tests x_tests)
+	fi
+	if grep -qE '^(cmd/bellui/|internal/driver/mobile/app/[^/]*\.java$|\.github/workflows/cli_tests\.yml$)' <<<"$changed"; then
+		wf+=(cli_tests)
+	fi
+	if grep -qE '^(\.github/workflows/nightly_perf\.yml$|hack/perfscenes/)' <<<"$changed"; then
+		wf+=(nightly_perf)
+	fi
+fi
+
+for w in "${wf[@]}"; do
+	gh workflow run "$w.yml" --ref "$ref"
+	echo "started $w on $ref ($remote)"
+done
+echo
+echo "Follow them with: gh run list --branch $ref --event workflow_dispatch"

@@ -1,15 +1,8 @@
 name: Mobile Tests
 on:
-  push:
-    branches: [main]
-  pull_request:
-    # A PR that changes only Markdown, changelog fragments or docs/ cannot
-    # fail these tests, so it skips them (#1788). Pushes to main stay
-    # unfiltered: the release gate needs a run on the tagged commit.
-    paths-ignore:
-      - "**/*.md"
-      - "**/changelog.d/**"
-      - "docs/**"
+  # Runs only when started by hand (`make ci`, or the Actions tab), not on
+  # every pull request or push: CI is run at checkpoints, before a merge
+  # that needs it and before a release tag (docs/RELEASING.md step 2).
   workflow_dispatch:
 
 concurrency:

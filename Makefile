@@ -144,6 +144,12 @@ tools: ## Install the lint tools CI uses
 	go install github.com/fzipp/gocyclo/cmd/gocyclo@latest
 	go install golang.org/x/perf/cmd/benchstat@latest
 
+##@ CI (it runs only when started)
+
+.PHONY: ci
+ci: ## Start CI on the pushed branch: make ci, or make ci REF=main before a tag
+	.github/scripts/ci-run $(REF)
+
 ##@ Release check (hack/releasecheck)
 
 .PHONY: release-setup

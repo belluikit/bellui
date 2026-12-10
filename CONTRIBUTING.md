@@ -61,7 +61,8 @@ line tool in `cmd/bellui`, and the extensions in `x/charts`, `x/dag`,
 
 ## Checks
 
-CI runs these on every pull request; running them first saves a round trip.
+CI does not run by itself on a pull request: it is started by hand at
+checkpoints (`make ci` on a pushed branch). Run these locally on every change.
 
 ```sh
 go test ./...                  # in each module you changed

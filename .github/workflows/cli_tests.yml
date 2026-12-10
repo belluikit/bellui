@@ -10,18 +10,10 @@ name: CLI Tests
 # `go install .../bellui/cmd/bellui@…` still works for consumers.
 
 on:
-  push:
-    paths:
-      - "cmd/bellui/**"
-      - "internal/driver/mobile/app/*.java"
-      - ".github/workflows/cli_tests.yml"
-  pull_request:
-    paths:
-      - "cmd/bellui/**"
-      - "internal/driver/mobile/app/*.java"
-      - ".github/workflows/cli_tests.yml"
-      # A PR whose only changes here are Markdown skips the run (#1788).
-      - "!**/*.md"
+  # Runs only when started by hand (`make ci`, or the Actions tab), not on
+  # every pull request or push: CI is run at checkpoints. `make ci` starts
+  # this workflow only when the branch changes cmd/bellui or the Java.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -227,7 +219,6 @@ jobs:
   # compiled, so the regenerated dex.go would be identical and git would
   # show no change to commit (#366).
   dex_regenerated_with_java:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -235,10 +226,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Java change requires a dex regen
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+        # Started by hand on a branch, the change is everything since it left
+        # main. On main itself that is nothing, so the check passes.
         run: |
+          BASE=$(git merge-base origin/main HEAD)
+          HEAD=$(git rev-parse HEAD)
           changed=$(git diff --name-only "$BASE" "$HEAD")
           java=$(echo "$changed" | grep -c '^internal/driver/mobile/app/GoNativeActivity\.java$' || true)
           dex=$(echo "$changed" | grep -c '^cmd/bellui/internal/mobile/dex\.go$' || true)
