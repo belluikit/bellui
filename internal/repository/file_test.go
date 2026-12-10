@@ -592,3 +592,31 @@ func TestFileRepositoryDeleteAll(t *testing.T) {
 	assert.False(t, checkExistance(fooBarPath))
 	assert.False(t, checkExistance(fooBarAPath))
 }
+
+func TestFileRepositoryIsDir(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "f.txt")
+	assert.NoError(t, os.WriteFile(file, nil, 0o600))
+	r := &FileRepository{}
+
+	isDir, err := r.IsDir(storage.NewFileURI(dir))
+	assert.NoError(t, err)
+	assert.True(t, isDir)
+
+	isDir, err = r.IsDir(storage.NewFileURI(file))
+	assert.NoError(t, err)
+	assert.False(t, isDir)
+
+	isDir, err = r.IsDir(storage.NewFileURI(filepath.Join(dir, "missing")))
+	assert.NoError(t, err, "a missing entry is not a folder, not an error")
+	assert.False(t, isDir)
+
+	if runtime.GOOS != "windows" {
+		locked := filepath.Join(dir, "locked")
+		assert.NoError(t, os.Mkdir(locked, 0o000))
+		t.Cleanup(func() { os.Chmod(locked, 0o700) })
+		isDir, err = r.IsDir(storage.NewFileURI(locked))
+		assert.NoError(t, err)
+		assert.True(t, isDir, "a folder that cannot be read is still a folder; CanList decides whether it opens")
+	}
+}

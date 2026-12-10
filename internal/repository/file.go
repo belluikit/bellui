@@ -219,6 +219,21 @@ func (r *FileRepository) CreateListable(u bellui.URI) error {
 	return os.Mkdir(path, 0o755)
 }
 
+// IsDir reports whether u is a folder from its mode alone. Unlike CanList it
+// does not open the folder to see whether it can be read: on a slow network
+// or cloud-backed mount that open can wait indefinitely, and the file dialog
+// classifies every entry of a folder before it can draw (#1889).
+func (r *FileRepository) IsDir(u bellui.URI) (bool, error) {
+	info, err := os.Stat(u.Path())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return info.IsDir(), nil
+}
+
 // CanList checks if the given URI can be listed.
 //
 // Since: 1.0
