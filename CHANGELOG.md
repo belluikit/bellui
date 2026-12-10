@@ -19,6 +19,181 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.16.0 — 2026-12-09
+
+This release is mostly about screen readers and touch on phones and
+tablets, plus emoji that now come from the system. VoiceOver reads a
+border layout's header before its content, closes a text field's menu with
+the two-finger scrub, and can extend or shrink a selection. A screen
+reader's activation of an x/tables cell now does what a tap does. On iOS a
+finger still down keeps its id when touches go missing. Emoji draw with the
+platform's own emoji font, which makes apps 4.1 MiB smaller, and Apple's
+compressed emoji now draw on iPhone and iPad. The file dialog no longer
+freezes on a folder holding a slow or cloud-backed mount. GA4 no longer
+receives events twice after a partly failed send. The API changes are
+additions only: `bellui.ObservableLifecycle`, `analytics.BatchLimiter`, and
+`DataGrid.ClickCell` and `render.CellClicker` in x/tables (checked with
+gorelease against v1.15.0 for the toolkit and each x/ module).
+
+The changes most likely to be noticed: emoji look different on each
+platform, and a Linux system with no emoji font draws none (build with
+`-tags bundled_emoji` for the old look). A folder that cannot be read now
+shows in the file dialog as a folder. A border layout's reading order
+changes on every platform's screen reader. The iOS halves of the VoiceOver
+changes are unit-tested but not yet checked on a device (#592).
+
+### Added
+
+* **Libraries can follow the app's lifecycle without taking the app's
+  handlers** ([#1863](https://github.com/belluikit/bellui/issues/1863)).
+  `bellui.ObservableLifecycle`, found by type assertion on
+  `App.Lifecycle()`, adds `AddOnStarted`, `AddOnStopped`,
+  `AddOnEnteredForeground` and `AddOnExitedForeground`. Each adds a handler
+  that runs after the one the matching `SetOn…` setter holds, and returns a
+  func that removes it. `analytics.Attach` now uses them, so it no longer
+  replaces the app's lifecycle handlers, and an app setting a handler after
+  `Attach` no longer drops the tracker's session end and background flush.
+  Attaching a tracker again moves it rather than running it twice, and
+  `analytics.Close` removes its handlers.
+* **Screen readers can adjust a text selection**
+  ([#592](https://github.com/belluikit/bellui/issues/592)). While an `Entry`
+  has a selection it offers four actions: extend or shrink the selection by
+  a character or a word. VoiceOver lists them in its actions rotor, TalkBack
+  in its actions menu. The selection handles cannot be reached with a
+  screen reader, so a selection could not be changed before. A read-only
+  field offers them too; a password field does not. On iOS, VoiceOver's
+  double-tap-and-hold in a field being edited now lands at the caret, so it
+  selects the word there instead of the word in the middle of the field.
+
+### Changed
+
+* **Chinese and Japanese text costs less memory the first time it draws**
+  ([#1876](https://github.com/belluikit/bellui/pull/1876)). On macOS, iOS,
+  Linux and Android, system fonts are now read through a read-only memory
+  mapping of the font file rather than copied into the app's memory
+  (`belluikit/typesetting` v0.5.0). On an iPad the first CJK text adds about
+  19 to 21 MB instead of 25 to 26 MB. Windows still copies. A font file
+  rewritten in place while the app has it open now crashes the app; system
+  fonts never change that way, and installers replace a font file rather than
+  rewrite it.
+* **The Linux web view's in-memory profile leaves far less behind in the
+  temporary directory** ([#1830](https://github.com/belluikit/bellui/issues/1830)).
+  With `webview.SetCEFProfileInMemory`, or when the app has no storage root,
+  each run made a `bellui-webview-cef-*` directory that was never removed:
+  about 3 MB in 170 files. It is now removed when the app stops. Chromium
+  keeps writing to it until the process exits, so a run still leaves a small
+  directory, 4 to 20 KB in a few files; removing that too is still open.
+* **Emoji use the system's emoji font, and apps are 4.1 MiB smaller**
+  ([#1806](https://github.com/belluikit/bellui/issues/1806)). On macOS,
+  Windows, Linux, iOS and Android, Bellui no longer embeds its own emoji font
+  (EmojiOne). Emoji now draw with Apple Color Emoji, Segoe UI Emoji or Noto
+  Color Emoji, so they look native and include emoji newer than EmojiOne. They
+  also look different on each platform, and a Linux system with no emoji font
+  cannot draw them. Build with `-tags bundled_emoji` to keep the old look
+  everywhere. WebAssembly still embeds EmojiOne by default, as do test builds
+  with the `ci` tag; `no_emoji` still leaves it out there and changes nothing
+  elsewhere. A web app built with `no_emoji` can register its own emoji font
+  with `RegisterFontFallback` (see `docs/binary-size.md`).
+
+### Fixed
+
+* **x/tables: a screen reader's activation of a `DataGrid` cell now does
+  what a tap does** ([#1891](https://github.com/belluikit/bellui/issues/1891)).
+  VoiceOver, TalkBack and the desktop screen readers activated a cell
+  through its "select" action, which never called `OnCellClicked`. In a
+  grid with no selection nothing happened: a play button in a cell could not
+  be pressed. When the grid has an `OnCellClicked`, each cell now offers a
+  "press" action first, which selects as a tap does and then calls it.
+  `DataGrid.ClickCell` does the same from code.
+* **The file dialog no longer freezes on a folder that holds a slow mount**
+  ([#1889](https://github.com/belluikit/bellui/issues/1889)). Showing a
+  folder opened each of its subfolders to check it could be read, before
+  the dialog drew. One subfolder whose open waited, such as a cloud-drive
+  shortcut or a stalled network mount, froze the dialog and the app with
+  it. Subfolders are now told apart by their type alone and are opened
+  when entered. A folder that cannot be read is now listed as a folder,
+  and entering it fails as before.
+* **A `canvas.Image` whose streaming resource opens to no reader no longer
+  crashes** ([#1888](https://github.com/belluikit/bellui/issues/1888)). When
+  a `StreamingResource`'s `Open` returned neither a reader nor an error, and
+  the image also had an `Image` set, `Refresh` panicked with a nil pointer
+  dereference. It now draws nothing, as the code always meant to.
+* **Snackbars and pop-ups placed against a widget land in the right place
+  before its window draws it**
+  ([#1880](https://github.com/belluikit/bellui/issues/1880)). On the desktop
+  and embedded drivers, `AbsolutePositionForObject`, `AbsolutePositionForPoint`
+  and `PositionForAbsolutePoint` answered as if a widget sat at the canvas's
+  top-left corner until a frame had drawn it, and a pop-up shown relative to
+  such a widget went to the bare offset, often off the top of the window, with
+  "Could not locate parent object". Both happened when the widget was put up in
+  the same turn as the show, right after `SetContent`. The drivers now look in
+  the windows' trees when no frame has drawn the widget yet.
+  `CanvasForObject` still answers only for widgets a frame has drawn.
+* **Emoji from the system font draw on iPhone and iPad**
+  ([#1873](https://github.com/belluikit/bellui/issues/1873)). Apple Color
+  Emoji stores its glyphs there in Apple's compressed `emjc` format rather
+  than PNG, and they used to draw as nothing — any emoji the bundled font
+  lacks, such as 🫠. They now draw in colour, decoded by
+  `belluikit/typesetting` v0.4.1. That release also stops the emoji font's
+  ligature tables being copied many times over when it loads, so on an iPad
+  the first such emoji adds about 5 to 12 MB instead of 18 to 23 MB.
+* **Monochrome bitmap fonts draw their byte-aligned glyphs**
+  ([#1873](https://github.com/belluikit/bellui/issues/1873)). A glyph stored
+  as a black-and-white bitmap with each row padded to a whole byte (EBDT or
+  CBDT image format 1) drew as nothing; it now draws in the text colour.
+  Glyphs whose rows are not padded already drew.
+* **GA4 no longer receives events twice after a partly failed send**
+  ([#1813](https://github.com/belluikit/bellui/issues/1813)). GA4 takes at
+  most 25 events per request, so its sink split a larger batch, and when a
+  later request failed the tracker queued the whole batch again, including
+  the requests that had gone through. A sink can now say how many events it
+  takes per request with the new optional `analytics.BatchLimiter`
+  (`MaxBatch() int`), and the GA4 sink says 25. The tracker sends such a sink
+  the queue in chunks of that size until it is empty or a chunk fails; only
+  the failed chunk and the ones after it are kept for the retry. Sinks
+  without it still get the whole queue in one `Send`.
+* **x/charts: a chart drawn before the app switches to right to left now
+  mirrors too** ([#1758](https://github.com/belluikit/bellui/issues/1758)).
+  v1.12.0 mirrored a chart's chrome only when the chart was first drawn in a
+  right-to-left layout. A chart already on screen when the direction changed
+  kept its left-to-right layout while its text flipped: the title under the
+  zoom buttons, "50-" on the axis, "% Growth" in the legend. It now redraws
+  in the new direction, both ways, whether the app or a `DirectionScope`
+  changes. A zoom tap on a chart in a right-to-left scope inside a
+  left-to-right app no longer redraws it left to right.
+* **Screen readers read a `container.NewBorder` top to bottom**
+  ([#592](https://github.com/belluikit/bellui/issues/592)). A border's header
+  was read after its content, because `NewBorder` lists the centre objects
+  first and the accessibility tree followed that order. With VoiceOver, a
+  swipe from the header could not reach the content. A border is now read
+  top, leading side, centre, trailing side, bottom, on every platform. What
+  is drawn and the container's `Objects` do not change.
+* **iOS and Android: a text field partly scrolled out of view no longer
+  reports lines outside the part shown**
+  ([#592](https://github.com/belluikit/bellui/issues/592)). The rectangles
+  the screen reader draws its editing ring from are now cut to the part of
+  the field on screen, not only to the field.
+* **iOS: VoiceOver's two-finger scrub closes a menu or dialog from any of
+  its items** ([#592](https://github.com/belluikit/bellui/issues/592)). A
+  text field's Cut/Copy/Paste menu could not be closed with VoiceOver: the
+  scrub beeped and the user had to pick an item. It now closes the
+  innermost menu, pop-up or dialog, as the Escape key does for pop-ups and
+  dialogs, and still beeps when there is nothing to close. When a menu
+  opens over the text field, VoiceOver moves to its first item.
+* **Touch: a finger still down on iOS keeps its id, and a drag whose
+  release was lost ends properly**
+  ([#417](https://github.com/belluikit/bellui/issues/417)). When UIKit lost
+  some touches' ends and the 11-slot id table filled up, every finger still
+  down was given a new id. It then arrived as a touch that had never gone
+  down, and could pan or tap. Now, when a finger lands, only the ids of
+  touches UIKit no longer holds are cancelled, and a move or end for a touch
+  the table does not hold is dropped. A lost touch is also cancelled as soon
+  as another finger lands, not only once every finger has lifted, so a drag
+  whose release was lost no longer blocks later drags. On every platform, a
+  drag dropped because its release was lost now gets its `DragEnd`, so a
+  widget that commits on it (a slider's `OnChangeEnded`) is not left
+  mid-drag.
+
 ## v1.15.0 — 2026-12-08
 
 This release fixes the crashes, races, leaks and hardening gaps from an
