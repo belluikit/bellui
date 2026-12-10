@@ -19,7 +19,7 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
-## v1.16.0 — 2026-12-09
+## v1.16.0 — 2026-12-10
 
 This release is mostly about screen readers and touch on phones and
 tablets, plus emoji that now come from the system. VoiceOver reads a
@@ -30,9 +30,13 @@ finger still down keeps its id when touches go missing. Emoji draw with the
 platform's own emoji font, which makes apps 4.1 MiB smaller, and Apple's
 compressed emoji now draw on iPhone and iPad. The file dialog no longer
 freezes on a folder holding a slow or cloud-backed mount. GA4 no longer
-receives events twice after a partly failed send. The API changes are
-additions only: `bellui.ObservableLifecycle`, `analytics.BatchLimiter`, and
-`DataGrid.ClickCell` and `render.CellClicker` in x/tables (checked with
+receives events twice after a partly failed send. Large text fields type
+and take batched edits without copying the whole document, a dialog's
+buttons stack when the dialog is too narrow for them, and on macOS the
+sign-in master secret no longer shows in the process list while it is
+saved. The API changes are additions only: `bellui.ObservableLifecycle`,
+`analytics.BatchLimiter`, `ga4.Sink.MaxBatch`, and `DataGrid.ClickCell`,
+`DataGrid.ClicksCells` and `render.CellClicker` in x/tables (checked with
 gorelease against v1.15.0 for the toolkit and each x/ module).
 
 The changes most likely to be noticed: emoji look different on each
@@ -41,6 +45,15 @@ platform, and a Linux system with no emoji font draws none (build with
 shows in the file dialog as a folder. A border layout's reading order
 changes on every platform's screen reader. The iOS halves of the VoiceOver
 changes are unit-tested but not yet checked on a device (#592).
+
+### Security
+
+* **On macOS, the sign-in master secret no longer shows in the process list
+  while it is saved to the Keychain**
+  ([#1812](https://github.com/belluikit/bellui/issues/1812)). It was passed to
+  the `security` tool as a command-line argument, which any process on the
+  machine can read with `ps`. It now goes to `security` on stdin. Where it is
+  stored, and how it is read back, are unchanged. Linux already used stdin.
 
 ### Added
 
@@ -97,6 +110,21 @@ changes are unit-tested but not yet checked on a device (#592).
 
 ### Fixed
 
+* **Typing and moving the caret in a large text field no longer copy the
+  document several times over** ([#1901](https://github.com/belluikit/bellui/issues/1901)).
+  Checking whether the caret's row holds right-to-left text converted the
+  whole document to characters, several times per keystroke: in a 1 MB
+  document a caret move allocated 8 MB and a keystroke 9 MB. Only the row is
+  read now: 88 KB and 1.1 MB. A row of right-to-left text typed with
+  `Entry.DeferTextSync` on is also recognized as such before the next sync
+  point, where it was read from the text not yet synced.
+* **A dialog's buttons stack when the dialog is too narrow for them side by
+  side** ([#1895](https://github.com/belluikit/bellui/issues/1895)). On a phone,
+  a dialog with long button labels drew its buttons past both of its edges.
+  They now stack, each the dialog's width, with the confirming button on top,
+  as Material 3's dialogs do, in either direction. Where they fit, they stay
+  side by side as before. The dialog asks for the row's width throughout, so
+  it goes back to a row when its window widens again.
 * **x/tables: a screen reader's activation of a `DataGrid` cell now does
   what a tap does** ([#1891](https://github.com/belluikit/bellui/issues/1891)).
   VoiceOver, TalkBack and the desktop screen readers activated a cell
@@ -142,6 +170,13 @@ changes are unit-tested but not yet checked on a device (#592).
   as a black-and-white bitmap with each row padded to a whole byte (EBDT or
   CBDT image format 1) drew as nothing; it now draws in the text colour.
   Glyphs whose rows are not padded already drew.
+* **Many edits at once into a large text field no longer cost a copy of the
+  document each** ([#1851](https://github.com/belluikit/bellui/issues/1851)).
+  `Entry.ApplyEdits` built the whole document again for every edit in the
+  batch, and so did undoing or redoing it: 1000 edits into a 2.1 MB document
+  took 108 ms and allocated 2.5 GB. A batch now builds the document once, and
+  the same 1000 edits take 10 ms and 34 MB. Undo, redo, `OnChanged` and
+  `DeferTextSync` behave as before.
 * **GA4 no longer receives events twice after a partly failed send**
   ([#1813](https://github.com/belluikit/bellui/issues/1813)). GA4 takes at
   most 25 events per request, so its sink split a larger batch, and when a
