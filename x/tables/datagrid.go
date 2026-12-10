@@ -868,6 +868,22 @@ func (g *DataGrid) IsFocused(row, col int) bool {
 		g.currentFocus.Row == row && g.currentFocus.Col == col
 }
 
+// ClicksCells reports whether the grid has an OnCellClicked, so its cells
+// offer screen readers a "press" action (render.CellClicker, #1891).
+func (g *DataGrid) ClicksCells() bool { return g.OnCellClicked != nil }
+
+// ClickCell does what a tap on the cell at the display row and absolute column
+// does, for a screen reader's activation (render.CellClicker, #1891): it
+// selects as the tap's press would, then calls OnCellClicked. A disabled grid
+// does nothing, as it ignores a tap.
+func (g *DataGrid) ClickCell(row, col int) {
+	if g.disabled || g.OnCellClicked == nil || col < 0 {
+		return
+	}
+	g.SelectCell(row, col)
+	g.OnCellClicked(CellID{Row: g.shownRow(row), Col: col})
+}
+
 // SelectCell selects the cell at the given display row and absolute (layout)
 // column, as a pointer tap would. It backs the cell host's accessible "select"
 // action (render.cellHost); a negative column — the checkbox host's sentinel —
