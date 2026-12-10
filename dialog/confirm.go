@@ -2,7 +2,6 @@ package dialog
 
 import (
 	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -54,7 +53,7 @@ func NewConfirm(title, message string, callback func(bool), parent bellui.Window
 		},
 	}
 	confirm.ExtendBaseWidget(confirm)
-	d.create(container.NewGridWithColumns(2, d.dismiss, confirm))
+	d.create(newButtonRow(d.dismiss, confirm))
 
 	return &ConfirmDialog{dialog: d, confirm: confirm}
 }

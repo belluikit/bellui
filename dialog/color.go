@@ -140,10 +140,10 @@ func (p *ColorPickerDialog) updateUI() {
 			},
 		}
 		confirm.ExtendBaseWidget(confirm)
-		p.dialog.create(container.NewGridWithColumns(2, p.dialog.dismiss, confirm))
+		p.dialog.create(newButtonRow(p.dialog.dismiss, confirm))
 	} else {
 		p.dialog.content = container.NewVBox(p.createSimplePickers()...)
-		p.dialog.create(container.NewGridWithColumns(1, p.dialog.dismiss))
+		p.dialog.create(newButtonRow(p.dialog.dismiss))
 	}
 }
 

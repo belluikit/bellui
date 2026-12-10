@@ -2,7 +2,6 @@ package dialog
 
 import (
 	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -25,7 +24,7 @@ func NewCustom(title, dismiss string, content core.CanvasObject, parent bellui.W
 
 	d.dismiss = &widget.Button{Text: dismiss, OnTapped: d.Hide}
 	d.dismiss.ExtendBaseWidget(d.dismiss)
-	d.create(container.NewGridWithColumns(1, d.dismiss))
+	d.create(newButtonRow(d.dismiss))
 
 	return &CustomDialog{dialog: d}
 }
@@ -43,7 +42,7 @@ func ShowCustom(title, dismiss string, content core.CanvasObject, parent bellui.
 // Since: 1.0
 func NewCustomWithoutButtons(title string, content core.CanvasObject, parent bellui.Window) *CustomDialog {
 	d := &dialog{content: content, title: title, parent: parent, windowed: true}
-	d.create(container.NewGridWithColumns(1))
+	d.create(newButtonRow())
 
 	return &CustomDialog{dialog: d}
 }
@@ -54,7 +53,7 @@ func NewCustomWithoutButtons(title string, content core.CanvasObject, parent bel
 // Since: 1.0
 func (d *CustomDialog) SetButtons(buttons []core.CanvasObject) {
 	d.dismiss = nil // New button row invalidates possible dismiss button.
-	d.setButtons(container.NewGridWithRows(1, buttons...))
+	d.setButtons(newButtonRow(buttons...))
 }
 
 // SetIcon sets an icon to be shown in the top right of the dialog.
@@ -95,7 +94,7 @@ func NewCustomConfirm(title, confirm, dismiss string, content core.CanvasObject,
 		},
 	}
 	ok.ExtendBaseWidget(ok)
-	d.create(container.NewGridWithColumns(2, d.dismiss, ok))
+	d.create(newButtonRow(d.dismiss, ok))
 
 	return &ConfirmDialog{dialog: d, confirm: ok}
 }
