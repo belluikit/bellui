@@ -17,7 +17,7 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
-## v1.16.0 — 2026-12-09
+## v1.16.0 — 2026-12-10
 
 Cut with toolkit v1.16.0. No changes of its own. Built against bellui
 v1.16.0.
