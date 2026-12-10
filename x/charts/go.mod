@@ -3,7 +3,7 @@ module github.com/belluikit/bellui/x/charts
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.15.0
+	github.com/belluikit/bellui v1.16.0
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/text v0.40.0
 )
