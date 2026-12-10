@@ -42,6 +42,8 @@ enum {
 	BELLUI_FLAG_DISMISSABLE = 1 << 6,
 	BELLUI_FLAG_FOCUSED     = 1 << 7,
 	BELLUI_FLAG_SCROLLABLE  = 1 << 8,
+	// 1 << 9 (long-pressable) and 1 << 10 (text-editable) are read elsewhere.
+	BELLUI_FLAG_ESCAPES     = 1 << 11,
 };
 
 enum {
@@ -51,6 +53,7 @@ enum {
 	BELLUI_A11Y_DISMISS         = 4,
 	BELLUI_A11Y_SCROLL_FORWARD  = 6,
 	BELLUI_A11Y_SCROLL_BACKWARD = 7,
+	BELLUI_A11Y_ESCAPE          = 9,
 	// Custom-action kind block (pre-rebrand tracker #1027): a declared widget action with no
 	// standard iOS semantic dispatches as base + its Go registry id. Keep in
 	// sync with accessibility.go's mobileA11yActionCustom.
@@ -152,6 +155,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	BOOL pressable;
 	BOOL adjustable;
 	BOOL dismissable;
+	BOOL escapes; // the scrub closes the innermost overlay (#592)
 	BOOL scrollable;
 	uintptr_t gridHandle; // enclosing BELLUI_ROLE_GRID element, 0 when none (pre-rebrand tracker #817)
 	long cellRow, cellCol; // display grid coordinates, -1 when not a grid item
@@ -208,12 +212,21 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	}
 }
 
+// The scrub. Natively it climbs from the focused element through its
+// containers to the first that takes it; bellui's elements are a flat list,
+// so an element that is not dismissable itself stands in for the climb:
+// while something would close (escapes, set by Go each frame), it asks Go
+// to close the innermost overlay (#592). Otherwise VoiceOver hears NO.
 - (BOOL)accessibilityPerformEscape {
-	if (!dismissable) {
-		return NO;
+	if (dismissable) {
+		belluiMobileA11yAction(handle, BELLUI_A11Y_DISMISS);
+		return YES;
 	}
-	belluiMobileA11yAction(handle, BELLUI_A11Y_DISMISS);
-	return YES;
+	if (escapes) {
+		belluiMobileA11yAction(handle, BELLUI_A11Y_ESCAPE);
+		return YES;
+	}
+	return NO;
 }
 
 // VoiceOver's three-finger scroll (pre-rebrand tracker #952): an element inside a scroll area
@@ -537,6 +550,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	elem->pressable = (flags & BELLUI_FLAG_PRESSABLE) != 0;
 	elem->adjustable = (flags & BELLUI_FLAG_ADJUSTABLE) != 0;
 	elem->dismissable = (flags & BELLUI_FLAG_DISMISSABLE) != 0;
+	elem->escapes = (flags & BELLUI_FLAG_ESCAPES) != 0;
 	elem->scrollable = (flags & BELLUI_FLAG_SCROLLABLE) != 0;
 	elem->gridHandle = gridHandle;
 	elem->cellRow = cellRow;
@@ -754,6 +768,30 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			}
 			container.accessibilityElements = elems;
 
+			// When VoiceOver's element leaves the list, as the text field does
+			// when its menu opens over it, VoiceOver focus lands on nothing
+			// and the user cannot find the menu (#592). Move it to the first
+			// element that was not in the list before: the new surface's
+			// first item, as with a native menu. nil when nothing is new.
+			BOOL (^inList)(id) = ^BOOL(id obj) {
+				if ([elems containsObject:obj]) {
+					return YES;
+				}
+				for (NSNumber *gridKey in gridCells) {
+					if ([gridCells[gridKey] containsObject:obj]) {
+						return YES;
+					}
+				}
+				return NO;
+			};
+			id firstNew = nil;
+			for (id e in elems) {
+				if (current == nil || ![current containsObject:e]) {
+					firstNew = e;
+					break;
+				}
+			}
+
 			if (swapped != 0 && swapped != prevSwapped) {
 				// Editing starts: move VoiceOver onto the swap element. It
 				// re-claims first responder for the keyboard sink when the focus
@@ -784,11 +822,34 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 					[parkElem setAccessibilityCustomActions:nil];
 				}
 				if (hadCursor) {
-					BelluiA11yElement *back = belluiA11yElements[[NSNumber numberWithUnsignedLong:(unsigned long)prevSwapped]];
+					id back = belluiA11yElements[[NSNumber numberWithUnsignedLong:(unsigned long)prevSwapped]];
+					if (back == nil || !inList(back)) {
+						back = firstNew; // the field left with editing: a menu covers it
+					}
 					UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, back);
 				}
 			} else {
-				UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
+				// Only an element of ours that left because a surface covered
+				// it: not a keyboard key VoiceOver sits on, and not a row
+				// scrolled out of view, where VoiceOver's own page-scroll
+				// handling applies.
+				id voFocus = UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier);
+				BOOL ours = [voFocus isKindOfClass:[BelluiA11yElement class]] ||
+					(voFocus != nil && [current containsObject:voFocus]);
+				BOOL surfaceReplaced = YES;
+				for (id e in current) {
+					if (inList(e)) {
+						surfaceReplaced = NO;
+						break;
+					}
+				}
+				BOOL scrolledOut = [voFocus isKindOfClass:[BelluiA11yElement class]] &&
+					((BelluiA11yElement *)voFocus)->scrollable;
+				id target = nil;
+				if (ours && !inList(voFocus) && (surfaceReplaced || !scrolledOut)) {
+					target = firstNew;
+				}
+				UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, target);
 			}
 		}
 	});

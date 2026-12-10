@@ -170,3 +170,58 @@ func TestHandleEscape_PopUpRunsItsHostCloseHook(t *testing.T) {
 	assert.Equal(t, 1, closed)
 	assert.False(t, pop.Visible())
 }
+
+func TestEscapeWouldDismiss(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, widget.NewLabel("content"))
+	c := w.Canvas()
+
+	assert.False(t, driver.EscapeWouldDismiss(c), "nothing to close")
+
+	under := newEscapeOverlay(true)
+	c.Overlays().Add(under)
+	assert.True(t, driver.EscapeWouldDismiss(c))
+	assert.Zero(t, under.asked, "asking must not close anything")
+
+	c.Overlays().Add(widget.NewLabel("menu stand-in"))
+	assert.False(t, driver.EscapeWouldDismiss(c), "an overlay the walk cannot ask ends it, as in HandleEscape")
+}
+
+// passThroughOverlay is a transient surface (a toast) that input passes
+// through.
+type passThroughOverlay struct{ *escapeOverlay }
+
+func (*passThroughOverlay) PassesInputThrough() bool { return true }
+
+func TestEscapeWouldDismiss_SkipsHiddenAndPassThrough(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, widget.NewLabel("content"))
+	c := w.Canvas()
+
+	hidden := newEscapeOverlay(true)
+	c.Overlays().Add(hidden)
+	hidden.Hide()
+	assert.False(t, driver.EscapeWouldDismiss(c), "a hidden overlay declines")
+
+	toast := &passThroughOverlay{newEscapeOverlay(false)}
+	c.Overlays().Add(toast)
+	assert.False(t, driver.EscapeWouldDismiss(c), "a pass-through overlay declines")
+}
+
+func TestEscapeWouldDismiss_FocusedFieldClaimsIt(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, widget.NewLabel("content"))
+	w.Resize(geo.NewSize(300, 200))
+
+	entry := widget.NewEntry()
+	pop := widget.NewModalPopUp(entry, w.Canvas())
+	pop.Show()
+	w.Canvas().Focus(entry)
+	require.Same(t, entry, w.Canvas().Focused())
+
+	entry.OnEscape = func() {}
+	assert.False(t, driver.EscapeWouldDismiss(w.Canvas()), "the focused field's own state comes first")
+	entry.OnEscape = nil
+	assert.True(t, driver.EscapeWouldDismiss(w.Canvas()))
+	assert.True(t, pop.Visible(), "asking must not close the pop-up")
+}

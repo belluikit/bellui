@@ -79,6 +79,7 @@ const (
 	mobileA11yFlagScrollable                // inside a scroll area: AT scroll gesture pages it
 	mobileA11yFlagLongPressable             // AT long-press maps to LongPressed/TappedSecondary
 	mobileA11yFlagTextEditable              // editable-text node protocol enabled (pre-rebrand tracker #974 option D)
+	mobileA11yFlagEscapes                   // the dismiss gesture closes the innermost overlay (#592)
 )
 
 // Action kinds the bridges send back through the dispatch exports. 5 is the
@@ -91,6 +92,7 @@ const (
 	mobileA11yActionScrollForward  = 6
 	mobileA11yActionScrollBackward = 7
 	mobileA11yActionLongPress      = 8
+	mobileA11yActionEscape         = 9 // the dismiss gesture on an element that is not itself dismissable (#592)
 
 	// mobileA11yActionCustom is the base of the custom-action kind block
 	// (pre-rebrand tracker #1025): a declared widget action with no native semantic (undo, redo,
@@ -190,6 +192,11 @@ type a11yWindowState struct {
 	// the same NodeID scrolls into the walked window, or with the window.
 	realized      map[any]uintptr
 	realizedOrder []any // FIFO of realized NodeIDs, oldest first, for eviction
+
+	// escapes is whether the dismiss gesture would close something this
+	// frame (mobileA11yEscapeCloser); every element then carries
+	// mobileA11yFlagEscapes.
+	escapes bool
 }
 
 // The gather runs on the main goroutine (from the paint loop), but the
@@ -249,6 +256,7 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 		a11yWindows[w] = st
 	}
 
+	st.escapes = mobileA11yEscapeCloser(c) != nil
 	seen := make(map[core.CanvasObject]bool, len(st.handles))
 	seenVirtual := make(map[any]bool, len(st.virtual))
 	for _, n := range forest {
@@ -364,6 +372,9 @@ func (w *window) a11yWireNode(n *accessibility.Node, st *a11yWindowState, focuse
 	a11yTargets[handle] = a11yTarget{win: w, node: n, grid: gridHandle}
 
 	flags := mobileA11yFlags(n)
+	if st.escapes {
+		flags |= mobileA11yFlagEscapes // a dismissable element still uses its own action first
+	}
 	if n.Object != nil && n.Object == focusedObj {
 		flags |= mobileA11yFlagFocused
 	}
@@ -986,6 +997,10 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 		mobileA11yScroll(n, false)
 	case mobileA11yActionLongPress:
 		mobileA11yLongPress(n)
+	case mobileA11yActionEscape:
+		if closeIt := mobileA11yEscapeCloser(t.win.canvas); closeIt != nil {
+			closeIt()
+		}
 	}
 }
 

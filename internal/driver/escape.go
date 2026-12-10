@@ -46,3 +46,40 @@ func HandleEscape(c core.Canvas) bool {
 	}
 	return false
 }
+
+// EscapeWouldDismiss reports whether [HandleEscape] would find a surface to
+// close, without closing it. A screen reader's dismiss gesture (VoiceOver's
+// two-finger scrub) needs the answer at once, while the gesture is still in
+// progress, and the key itself is delivered later (#592).
+//
+// It walks the overlays as HandleEscape does, skipping the ones that pass
+// input through or are hidden, which decline the key. It cannot ask an
+// overlay whether it would decline for a reason of its own (a snackbar that
+// manages its own dismissal), so for such an overlay it answers yes and
+// HandleEscape then closes nothing.
+func EscapeWouldDismiss(c core.Canvas) bool {
+	if c == nil {
+		return false
+	}
+	if h, ok := c.Focused().(event.EscapeHandler); ok && h.HandlesEscape() {
+		return false
+	}
+	overlays := c.Overlays()
+	if overlays == nil {
+		return false
+	}
+	list := overlays.List()
+	for i := len(list) - 1; i >= 0; i-- {
+		if _, ok := list[i].(event.EscapeDismissible); !ok {
+			return false
+		}
+		if pt, ok := list[i].(InputPassThrough); ok && pt.PassesInputThrough() {
+			continue
+		}
+		if !list[i].Visible() {
+			continue
+		}
+		return true
+	}
+	return false
+}
