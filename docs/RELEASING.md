@@ -95,8 +95,11 @@ with `no unmarshaler registered for pxf`.
 
 ### 2. Green CI on main
 
-The tag should name a verified commit. Wait for main's checks — a tag is
-cheap to cut and awkward to move.
+The tag should name a verified commit. CI does not run on its own when main
+moves, so start it on main's head with `make ci REF=main` and wait until every
+run is green — a tag is cheap to cut and awkward to move. Check that the runs
+name the commit you are about to tag (`gh run list --branch main --event
+workflow_dispatch`).
 
 ### 3. Tag the main module
 
@@ -150,7 +153,7 @@ cd ../..
 ```
 
 **Why this is manual even though `x_tests.yml` exists.** That workflow builds,
-vets and tests all five modules on every PR — but it first rewrites each
+vets and tests all five modules whenever CI runs — but it first rewrites each
 `go.mod` with an ephemeral `replace` pointing at the checkout (its "Resolve the
 toolkit from this checkout" step, never committed). So CI proves the *code*
 works against the current tree; it never resolves the module against a

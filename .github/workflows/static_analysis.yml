@@ -1,8 +1,8 @@
 name: Static Analysis
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # Runs only when started by hand (`make ci`, or the Actions tab), not on
+  # every pull request or push: CI is run at checkpoints, before a merge
+  # that needs it and before a release tag (docs/RELEASING.md step 2).
   workflow_dispatch:
 
 concurrency:
