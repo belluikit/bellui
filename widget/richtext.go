@@ -1503,10 +1503,10 @@ func (t *RichText) boundStyledRuns(bound *rowBoundary) ([]paint.StyledRun, bool)
 		if concealed(seg) {
 			return nil, false
 		}
-		runes := []rune(text.Text)
-		start, end := bound.segmentRange(i, len(runes))
+		n, runes := t.segmentRunes(text)
+		start, end := bound.segmentRange(i, n)
 		runs = append(runs, paint.StyledRun{
-			Runes:      runes[start:end],
+			Runes:      runes(start, end),
 			TextSize:   text.size(),
 			Style:      bound.textStyle(text),
 			FontSource: text.Style.FontSource,
@@ -1532,7 +1532,7 @@ func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 	if t.RowHighlighter != nil && len(bound.segments) == 1 {
 		hl = t.RowHighlighter(row)
 	}
-	if !rowMayReorder(bound) && !hasRTLIsolate(hl) {
+	if !t.rowMayReorder(bound) && !hasRTLIsolate(hl) {
 		return paint.LineLayout{}, false
 	}
 	styled, ok := t.boundStyledRuns(bound)
@@ -1890,8 +1890,8 @@ func baseRTL(style bellui.TextStyle) bool {
 // its logical order: some text on it may hold right-to-left characters, or its
 // base direction is right-to-left. There, neutrals at the ends of Latin text
 // take the paragraph's direction, so "Hello!" is drawn "!Hello" (#341).
-func rowMayReorder(bound *rowBoundary) bool {
-	if rowHasRTL(bound) {
+func (t *RichText) rowMayReorder(bound *rowBoundary) bool {
+	if t.rowHasRTL(bound) {
 		return true
 	}
 	for _, seg := range bound.segments {
@@ -1904,26 +1904,39 @@ func rowMayReorder(bound *rowBoundary) bool {
 
 // rowHasRTL reports whether any text on the row may hold right-to-left
 // characters.
-func rowHasRTL(bound *rowBoundary) bool {
+func (t *RichText) rowHasRTL(bound *rowBoundary) bool {
 	last := len(bound.segments) - 1
 	for i, seg := range bound.segments {
 		ts, ok := seg.(*TextSegment)
 		if !ok {
 			continue
 		}
-		runes := []rune(ts.Text)
-		lo, hi := 0, len(runes)
+		n, runes := t.segmentRunes(ts)
+		lo, hi := 0, n
 		if i == 0 {
 			lo = min(bound.begin, hi)
 		}
 		if i == last {
 			hi = min(bound.end, hi)
 		}
-		if lo < hi && paint.MayContainRTL(runes[lo:hi]) {
+		if lo < hi && paint.MayContainRTL(runes(lo, hi)) {
 			return true
 		}
 	}
 	return false
+}
+
+// segmentRunes returns ts's length in runes and a reader of its runes [lo, hi).
+// On the lazy path the one segment is the whole document, and its rows are
+// addressed in the buffer, so they are read from there: a row costs its own
+// runes, not a conversion of the document (#1901). Under DeferTextSync the
+// buffer is also the current text, where ts.Text may lag behind it.
+func (t *RichText) segmentRunes(ts *TextSegment) (int, func(lo, hi int) []rune) {
+	if t.lazy && t.buf != nil && len(t.Segments) == 1 && t.Segments[0] == RichTextSegment(ts) {
+		return t.buf.Len(), t.buf.Slice
+	}
+	runes := []rune(ts.Text)
+	return len(runes), func(lo, hi int) []rune { return runes[lo:hi] }
 }
 
 // rtlCaretX returns the visual x and height of logical column col within a row

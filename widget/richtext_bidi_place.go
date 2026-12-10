@@ -33,7 +33,7 @@ import (
 func (t *RichText) bidiRowPlacement(bound *rowBoundary, objs []core.CanvasObject, align bellui.TextAlign,
 	lineWidth, breakSpace float32, breakLeft bool,
 ) rowPlacement {
-	if len(objs) < 2 || len(objs) != len(bound.segments) || !rowMayReorder(bound) {
+	if len(objs) < 2 || len(objs) != len(bound.segments) || !t.rowMayReorder(bound) {
 		return rowPlacement{}
 	}
 	styled, ok := t.boundStyledRuns(bound)

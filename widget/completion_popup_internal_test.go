@@ -194,7 +194,7 @@ func TestCompletionPopup_InfoIconRectFlipsWithDirection(t *testing.T) {
 	assert.Greater(t, ltr.Pos.X, p.Size().Width/2, "info icon trails on the right in LTR")
 
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
-	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionLTR) })
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	rtl := p.infoIconRect(0)
 	assert.Less(t, rtl.Pos.X, p.Size().Width/2, "info icon leads on the left in RTL")
 
@@ -222,7 +222,7 @@ func TestCompletionPopup_Renders(t *testing.T) {
 
 func TestCompletionPopup_InfoIconLeadsTextInRTL(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
-	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionLTR) })
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	_, p := newTestCompletionPopup(t, []CompletionItem{{Text: "alpha", Detail: "info"}})
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
@@ -453,7 +453,7 @@ func TestCompletionPopup_DocPanelHitTesting(t *testing.T) {
 	assert.Equal(t, -1, p.rowAt(geo.NewPos(listX0+listW+10, yFirst)), "doc panel is not a row (LTR)")
 
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
-	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionLTR) })
+	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	listX0, _ = m.listArea(p.Size().Width, true)
 	assert.Equal(t, -1, p.rowAt(geo.NewPos(m.docW/2, yFirst)), "doc panel is not a row (RTL, leading side)")
 	assert.Equal(t, 0, p.rowAt(geo.NewPos(listX0+m.pad, yFirst)), "list area shifted past the panel in RTL")
