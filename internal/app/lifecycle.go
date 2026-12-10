@@ -1,11 +1,13 @@
 package app
 
 import (
+	"sync"
+
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/internal/async"
 )
 
-var _ bellui.Lifecycle = (*Lifecycle)(nil)
+var _ bellui.ObservableLifecycle = (*Lifecycle)(nil)
 
 // Lifecycle represents the various phases that an app can transition through.
 //
@@ -17,6 +19,13 @@ type Lifecycle struct {
 	onStopped    func()
 
 	onStoppedHookExecuted func()
+
+	// The handlers added through bellui.ObservableLifecycle, in the order they
+	// were added. They run after the slot's handler. Guarded by mu, because a
+	// library may add or remove one from any goroutine.
+	mu                               sync.Mutex
+	addedForeground, addedBackground []*lifecycleHandler
+	addedStarted, addedStopped       []*lifecycleHandler
 
 	eventQueue *async.UnboundedChan[func()]
 }
@@ -49,24 +58,99 @@ func (l *Lifecycle) SetOnStopped(f func()) {
 	l.onStopped = f
 }
 
-// OnEnteredForeground returns the focus gained hook, if one is registered.
+// lifecycleHandler is one added handler. It is a pointer so that its remove
+// func finds this entry even when the same func value was added twice.
+type lifecycleHandler struct{ fn func() }
+
+// AddOnEnteredForeground adds a handler for the app becoming foreground, run
+// after the one SetOnEnteredForeground holds.
+func (l *Lifecycle) AddOnEnteredForeground(f func()) func() {
+	return l.add(&l.addedForeground, f)
+}
+
+// AddOnExitedForeground adds a handler for the app moving to the background,
+// run after the one SetOnExitedForeground holds.
+func (l *Lifecycle) AddOnExitedForeground(f func()) func() {
+	return l.add(&l.addedBackground, f)
+}
+
+// AddOnStarted adds a handler for the app starting, run after the one
+// SetOnStarted holds.
+func (l *Lifecycle) AddOnStarted(f func()) func() {
+	return l.add(&l.addedStarted, f)
+}
+
+// AddOnStopped adds a handler for the app stopping, run after the one
+// SetOnStopped holds and before Bellui's own clean-up.
+func (l *Lifecycle) AddOnStopped(f func()) func() {
+	return l.add(&l.addedStopped, f)
+}
+
+func (l *Lifecycle) add(list *[]*lifecycleHandler, f func()) func() {
+	if f == nil {
+		return func() {}
+	}
+	h := &lifecycleHandler{fn: f}
+	l.mu.Lock()
+	*list = append(*list, h)
+	l.mu.Unlock()
+
+	// The entry is found by identity, so a second call finds nothing to remove.
+	return func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		for i, e := range *list {
+			if e == h {
+				// A new slice, so that a snapshot taken by a getter and
+				// still being run is not changed under it.
+				*list = append((*list)[:i:i], (*list)[i+1:]...)
+				return
+			}
+		}
+	}
+}
+
+// withAdded returns slot followed by the handlers added to list, as one func,
+// or nil when there is nothing to run. The added handlers are the ones present
+// now: one added or removed while the result runs takes effect next time.
+func (l *Lifecycle) withAdded(slot func(), list *[]*lifecycleHandler) func() {
+	l.mu.Lock()
+	added := *list
+	l.mu.Unlock()
+	if len(added) == 0 {
+		return slot
+	}
+	return func() {
+		if slot != nil {
+			slot()
+		}
+		for _, h := range added {
+			h.fn()
+		}
+	}
+}
+
+// OnEnteredForeground returns the focus gained hooks, or nil when none is
+// registered.
 func (l *Lifecycle) OnEnteredForeground() func() {
-	return l.onForeground
+	return l.withAdded(l.onForeground, &l.addedForeground)
 }
 
-// OnExitedForeground returns the focus lost hook, if one is registered.
+// OnExitedForeground returns the focus lost hooks, or nil when none is
+// registered.
 func (l *Lifecycle) OnExitedForeground() func() {
-	return l.onBackground
+	return l.withAdded(l.onBackground, &l.addedBackground)
 }
 
-// OnStarted returns the started hook, if one is registered.
+// OnStarted returns the started hooks, or nil when none is registered.
 func (l *Lifecycle) OnStarted() func() {
-	return l.onStarted
+	return l.withAdded(l.onStarted, &l.addedStarted)
 }
 
-// OnStopped returns the stopped hook, if one is registered.
+// OnStopped returns the stopped hooks, followed by Bellui's own clean-up, or
+// nil when there is none of either.
 func (l *Lifecycle) OnStopped() func() {
-	stopped := l.onStopped
+	stopped := l.withAdded(l.onStopped, &l.addedStopped)
 	stopHook := l.onStoppedHookExecuted
 	if stopped == nil && stopHook == nil {
 		return nil

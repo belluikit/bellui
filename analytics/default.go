@@ -48,6 +48,13 @@ func SetEnabled(enabled bool) { Default().SetEnabled(enabled) }
 // the background-edge flush) to a [bellui.Lifecycle], obtained from
 // bellui.App.Lifecycle(). It is the only toolkit integration point. Trackers that
 // were not created by [New] are ignored.
+//
+// The tracker's handlers are added beside the app's through
+// [bellui.ObservableLifecycle], so the app keeps the handlers its SetOn…
+// setters hold, whether it sets them before or after Attach. Attaching again
+// moves the tracker to the new lifecycle, and Close removes its handlers. A
+// lifecycle without that capability gets the tracker's handlers through its
+// setters instead, which replaces the app's; Attach logs when that happens.
 func Attach(t Tracker, lc bellui.Lifecycle) {
 	if a, ok := t.(interface{ attach(bellui.Lifecycle) }); ok {
 		a.attach(lc)
