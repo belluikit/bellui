@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	intapp "github.com/belluikit/bellui/internal/app"
 	"github.com/belluikit/bellui/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -98,4 +99,31 @@ func TestCEFProfile_LockedAfterEngineStart(t *testing.T) {
 	cache, root := resolveCEFProfile()
 	assert.Equal(t, dir, cache, "the refused calls changed nothing")
 	assert.Equal(t, dir, root)
+}
+
+// TestCEFProfile_InMemoryRootRemovedWhenStopped pins #1830's last item: the
+// per-run directory goes when the app stops, and a persistent profile stays.
+func TestCEFProfile_InMemoryRootRemovedWhenStopped(t *testing.T) {
+	resetCEFProfile(t)
+	a := test.NewTempApp(t)
+	persistent := t.TempDir()
+
+	require.NoError(t, SetCEFProfileInMemory())
+	_, root := resolveCEFProfile()
+	require.NotEmpty(t, root)
+	t.Cleanup(func() { os.RemoveAll(root) })
+	require.NoError(t, SetCEFProfileDir(persistent))
+	resolveCEFProfile()
+
+	_, err := os.Stat(root)
+	require.NoError(t, err, "the directory lives while the app runs")
+
+	stopped := a.Lifecycle().(*intapp.Lifecycle).OnStopped()
+	require.NotNil(t, stopped, "a stopped handler was added")
+	stopped()
+
+	_, err = os.Stat(root)
+	assert.True(t, os.IsNotExist(err), "the in-memory root is removed when the app stops: %v", err)
+	_, err = os.Stat(persistent)
+	assert.NoError(t, err, "a persistent profile is never removed")
 }

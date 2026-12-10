@@ -66,6 +66,10 @@ type tracker struct {
 	done         chan struct{}
 	closeOnce    sync.Once
 	persistErrer sync.Once // log a spool-persist failure at most once
+
+	// detach removes the lifecycle handlers attach added; nil when it added
+	// none. Guarded by mu.
+	detach func()
 }
 
 var _ Tracker = (*tracker)(nil)
@@ -498,6 +502,7 @@ func (t *tracker) notify(err error) {
 // Safe to call multiple times.
 func (t *tracker) Close() error {
 	defer t.saveNow()
+	t.detachLifecycle()
 	t.closeOnce.Do(func() {
 		close(t.stop)
 	})
@@ -506,22 +511,66 @@ func (t *tracker) Close() error {
 
 // attach wires the tracker's session lifecycle to a [bellui.Lifecycle].
 func (t *tracker) attach(lc bellui.Lifecycle) {
-	lc.SetOnStarted(func() {
+	started := func() {
 		t.startSession()
 		t.signal(ctrlResume)
-	})
-	lc.SetOnEnteredForeground(func() {
+	}
+	entered := func() {
 		t.signal(ctrlResume)
-	})
-	lc.SetOnExitedForeground(func() {
+	}
+	exited := func() {
 		// Background edge: track the session end, put the queue on disk
 		// before the process may be frozen, have the worker send it now (the
 		// workhorse), then suspend the interval timer.
 		t.Track("session_end", nil)
 		t.flushSoon()
 		t.signal(ctrlSuspend)
-	})
-	lc.SetOnStopped(t.flushSoon)
+	}
+	stopped := t.flushSoon
+
+	ol, ok := lc.(bellui.ObservableLifecycle)
+	if !ok {
+		// No way to run beside the app's handlers: take the four slots, and
+		// say so, because the app loses any handler it set before (#1863).
+		bellui.LogError("analytics: the lifecycle cannot add handlers, so Attach replaces "+
+			"the app's started, stopped, foreground and background handlers", nil)
+		t.detachLifecycle()
+		lc.SetOnStarted(started)
+		lc.SetOnEnteredForeground(entered)
+		lc.SetOnExitedForeground(exited)
+		lc.SetOnStopped(stopped)
+		return
+	}
+
+	removers := []func(){
+		ol.AddOnStarted(started),
+		ol.AddOnEnteredForeground(entered),
+		ol.AddOnExitedForeground(exited),
+		ol.AddOnStopped(stopped),
+	}
+	t.mu.Lock()
+	previous := t.detach
+	t.detach = func() {
+		for _, remove := range removers {
+			remove()
+		}
+	}
+	t.mu.Unlock()
+	if previous != nil {
+		// Attaching again moves the tracker; it does not run it twice.
+		previous()
+	}
+}
+
+// detachLifecycle removes the handlers attach added, if it added any.
+func (t *tracker) detachLifecycle() {
+	t.mu.Lock()
+	detach := t.detach
+	t.detach = nil
+	t.mu.Unlock()
+	if detach != nil {
+		detach()
+	}
 }
 
 // flushSoon saves the spool, then has the worker send it, ignoring the backoff

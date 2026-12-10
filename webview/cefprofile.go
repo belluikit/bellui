@@ -76,8 +76,10 @@ func SetCEFProfileDir(dir string) error {
 //
 // The engine still writes a little installation-specific data (its
 // process-singleton lock among it); that goes to a fresh directory under
-// [os.TempDir], so concurrent instances never contend and nothing durable is
-// left behind.
+// [os.TempDir], so concurrent instances never contend. The directory is
+// removed when the app stops, but the engine can write a few small files into
+// it again before the process exits, so a run can still leave a small
+// directory behind, as a crash or a kill does.
 //
 // The same restrictions as [SetCEFProfileDir] apply: call it before the first
 // [WebView.Attach], on the main goroutine; it has no effect off Linux.
@@ -128,7 +130,38 @@ func tempCEFRoot() string {
 		bellui.LogError("webview: no temporary directory for CEF's installation data", err)
 		return ""
 	}
+	removeWhenStopped(tmp)
 	return tmp
+}
+
+// removeWhenStopped removes dir when the app stops (#1830). CEF is never shut
+// down (cefruntime_linux.go), so nothing else would. Only this process's own
+// directory is removed: one left by a crash or a kill stays, because telling
+// another process's live directory from a dead one's is not reliable.
+//
+// This does not yet leave nothing behind. Measured on Linux (arm64, CEF 156):
+// Chromium's background writers (the HTTP cache index, network state,
+// session storage) keep running until the process exits, after every browser
+// has closed, and recreate a few files after the removal. A run leaves 4–20
+// KB in 1–6 files instead of about 3 MB in 170; what would remove the rest is
+// still open on #1830.
+func removeWhenStopped(dir string) {
+	a := bellui.CurrentApp()
+	if a == nil {
+		bellui.LogError("webview: no app to remove CEF's temporary directory when it stops; it will be left behind: "+dir, nil)
+		return
+	}
+	ol, ok := a.Lifecycle().(bellui.ObservableLifecycle)
+	if !ok {
+		bellui.LogError("webview: the app's lifecycle cannot add a stopped handler; CEF's temporary directory will be left behind: "+dir, nil)
+		return
+	}
+	ol.AddOnStopped(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			// Usually CEF writing into it during the removal (see above).
+			bellui.LogError("webview: could not remove all of CEF's temporary directory", err)
+		}
+	})
 }
 
 // defaultCEFProfileDir is the profile location when the app chose nothing:

@@ -361,3 +361,37 @@ type Lifecycle interface {
 	// See SetOnStarted for when the next run starts.
 	SetOnStopped(func())
 }
+
+// ObservableLifecycle is an optional capability of a [Lifecycle]: each AddOn…
+// method adds a handler that runs in addition to the one handler the matching
+// SetOn… setter holds. A library can follow the app's lifecycle this way
+// without taking the app's handler, and an app that sets its own handler
+// later does not remove the library's.
+//
+// The handler a setter holds runs first, then the added handlers in the order
+// they were added. Each AddOn… method returns a func that removes the handler
+// it added; calling it again does nothing. Handlers may be added and removed
+// from any goroutine, and they run where the setter's handler runs.
+//
+// Find it with a type assertion on App.Lifecycle(). Every Lifecycle that
+// Bellui's own apps return implements it, the test app's included:
+//
+//	if ol, ok := app.Lifecycle().(bellui.ObservableLifecycle); ok {
+//		remove := ol.AddOnStopped(saveState)
+//		defer remove()
+//	}
+//
+// Since: 1.16
+type ObservableLifecycle interface {
+	Lifecycle
+
+	// AddOnEnteredForeground adds a handler for the app becoming foreground.
+	AddOnEnteredForeground(func()) (remove func())
+	// AddOnExitedForeground adds a handler for the app going into the
+	// background.
+	AddOnExitedForeground(func()) (remove func())
+	// AddOnStarted adds a handler for the app starting a run.
+	AddOnStarted(func()) (remove func())
+	// AddOnStopped adds a handler for the app no longer running.
+	AddOnStopped(func()) (remove func())
+}
