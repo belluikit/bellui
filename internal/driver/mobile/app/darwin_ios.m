@@ -1046,6 +1046,23 @@ static void belluiParseLineWire(const char *wire, int **outBounds, int *outCount
 
 // belluiCharRectFromArray returns the local-point rectangle for a UTF-16 offset,
 // or CGRectNull when the sidecar has no geometry for it.
+// belluiA11yTraceGeometry is set by a -tags a11ydebug build (#592, #194): the
+// editing proxy then logs, as a11ydbg lines, each caret move VoiceOver makes
+// and each rectangle it asks for, so a device run shows where the editing
+// ring came from.
+static BOOL belluiA11yTraceGeometry = NO;
+
+void belluiSetA11yTraceGeometry(int on) {
+    belluiA11yTraceGeometry = on != 0;
+}
+
+static NSString *belluiTraceRect(CGRect r) {
+    if (CGRectIsNull(r)) {
+        return @"null";
+    }
+    return [NSString stringWithFormat:@"%.0f,%.0f %.0fx%.0f", r.origin.x, r.origin.y, r.size.width, r.size.height];
+}
+
 static CGRect belluiCharRectFromArray(CGRect *rects, int base, int count, NSInteger off) {
     NSInteger i = off - base;
     if (i < 0 || i >= count) {
@@ -1202,6 +1219,31 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // invisible to VoiceOver instead of floating as a stray text-input element (pre-rebrand tracker #951).
 - (BOOL)isAccessibilityElement {
     return a11yActive;
+}
+
+// VoiceOver passes a double-tap-and-hold through at the element's activation
+// point, by default the centre of the field: every hold selected the word in
+// the middle, wherever the user had put the caret (#592, bench 2026-12-10).
+// While editing, the point is the caret instead, so a hold selects the word at
+// the caret the user moved with the rotor, and the entry's selection actions
+// adjust it from there. With no caret rectangle (none published yet, or the
+// caret outside the window the sidecar covers) it stays the centre.
+- (CGPoint)accessibilityActivationPoint {
+    if (!a11yActive || belluiLayoutCount == 0) {
+        return [super accessibilityActivationPoint];
+    }
+    NSUInteger caret = _selectedRange.length == 0 ? _selectedRange.location : NSMaxRange(_selectedRange);
+    CGRect c = belluiCaretRectFromArray(belluiLayoutRects, belluiLayoutBase, belluiLayoutCount, caret);
+    if (CGRectIsNull(c) || !CGRectContainsPoint(self.bounds, CGPointMake(c.origin.x, CGRectGetMidY(c)))) {
+        return [super accessibilityActivationPoint];
+    }
+    CGRect onScreen = UIAccessibilityConvertFrameToScreenCoordinates(
+        CGRectMake(c.origin.x, CGRectGetMidY(c), 0, 0), self);
+    if (belluiA11yTraceGeometry) {
+        NSLog(@"a11ydbg geom activationPoint caret %lu -> %.0f,%.0f", (unsigned long)caret,
+              onScreen.origin.x, onScreen.origin.y);
+    }
+    return onScreen.origin;
 }
 
 // pre-rebrand tracker #570 keyboard-raise handshake: when VoiceOver moves focus onto this element the
@@ -1368,6 +1410,9 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 - (void)setSelectedTextRange:(UITextRange *)selectedTextRange {
     NSRange nr = selectedTextRange ? ((BelluiTextRange *)selectedTextRange).range
                                    : NSMakeRange(_text.length, 0);
+    if (belluiA11yTraceGeometry && !syncingFromGo) {
+        NSLog(@"a11ydbg geom setSelection %lu+%lu", (unsigned long)nr.location, (unsigned long)nr.length);
+    }
     _selectedRange = [self clampRange:nr];
     if (syncingFromGo) {
         return;
@@ -1649,6 +1694,16 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 #pragma mark UITextInput — geometry (fed from the #1107 sidecar)
 
 - (CGRect)firstRectForRange:(UITextRange *)range {
+    CGRect r = [self belluiFirstRectForRange:range];
+    if (belluiA11yTraceGeometry) {
+        NSRange nr = ((BelluiTextRange *)range).range;
+        NSLog(@"a11ydbg geom firstRect %lu+%lu -> %@ in %@", (unsigned long)nr.location,
+              (unsigned long)nr.length, belluiTraceRect(r), belluiTraceRect(self.bounds));
+    }
+    return r;
+}
+
+- (CGRect)belluiFirstRectForRange:(UITextRange *)range {
     if (belluiLayoutCount == 0) {
         return CGRectZero;
     }
@@ -1675,6 +1730,15 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 }
 
 - (CGRect)caretRectForPosition:(UITextPosition *)position {
+    CGRect r = [self belluiCaretRectForPosition:position];
+    if (belluiA11yTraceGeometry) {
+        NSLog(@"a11ydbg geom caret %lu -> %@ in %@", (unsigned long)((BelluiTextPosition *)position).index,
+              belluiTraceRect(r), belluiTraceRect(self.bounds));
+    }
+    return r;
+}
+
+- (CGRect)belluiCaretRectForPosition:(UITextPosition *)position {
     if (belluiLayoutCount == 0) {
         return CGRectZero;
     }
@@ -1690,6 +1754,20 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // selectionRectsForRange: is what VoiceOver queries to draw the editing/line
 // ring (pre-rebrand tracker #1107). One sidecar-derived rectangle per visual line the range covers.
 - (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range {
+    NSArray<UITextSelectionRect *> *out = [self belluiSelectionRectsForRange:range];
+    if (belluiA11yTraceGeometry) {
+        NSRange nr = ((BelluiTextRange *)range).range;
+        NSMutableArray<NSString *> *rs = [NSMutableArray array];
+        for (UITextSelectionRect *sr in out) {
+            [rs addObject:belluiTraceRect(sr.rect)];
+        }
+        NSLog(@"a11ydbg geom selectionRects %lu+%lu -> [%@] in %@", (unsigned long)nr.location,
+              (unsigned long)nr.length, [rs componentsJoinedByString:@"; "], belluiTraceRect(self.bounds));
+    }
+    return out;
+}
+
+- (NSArray<UITextSelectionRect *> *)belluiSelectionRectsForRange:(UITextRange *)range {
     NSMutableArray<UITextSelectionRect *> *out = [NSMutableArray array];
     if (belluiLayoutCount == 0) {
         return out;
@@ -1719,9 +1797,6 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     }
     if (!CGRectIsNull(cur)) {
         [out addObject:[BelluiTextSelectionRect withRect:cur]];
-    }
-    if (out.count > 0) {
-        CGRect f = [(UITextSelectionRect *)out[0] rect];
     }
     return out;
 }
@@ -1850,11 +1925,28 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 }
 
 - (void)belluiSetTextLayoutWire:(const char *)wire originX:(double)originX originY:(double)originY scale:(double)scale {
+    CGRect before = belluiCaretRectFromArray(belluiLayoutRects, belluiLayoutBase, belluiLayoutCount,
+                                             _selectedRange.location);
     free(belluiLayoutRects);
     belluiParseLayoutWire(wire, originX, originY, scale,
                         &belluiLayoutRects, &belluiLayoutBase, &belluiLayoutCount);
     free(belluiLineBounds);
     belluiParseLineWire(wire, &belluiLineBounds, &belluiLineCount);
+
+    // VoiceOver moves the caret and asks for the ring's rectangle at once,
+    // before bellui has scrolled the line into view, so a caret moved off
+    // screen first has no rectangle and VoiceOver draws the ring where it
+    // guesses: below the box (#194). Once bellui has scrolled and the caret
+    // has one, a layout change makes VoiceOver ask again.
+    CGRect after = belluiCaretRectFromArray(belluiLayoutRects, belluiLayoutBase, belluiLayoutCount,
+                                            _selectedRange.location);
+    if (belluiA11yTraceGeometry) {
+        NSLog(@"a11ydbg geom layout base=%d n=%d caret %lu: %@ -> %@", belluiLayoutBase, belluiLayoutCount,
+              (unsigned long)_selectedRange.location, belluiTraceRect(before), belluiTraceRect(after));
+    }
+    if (a11yActive && CGRectIsNull(before) && !CGRectIsNull(after)) {
+        UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
+    }
 }
 
 @end

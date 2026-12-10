@@ -31,7 +31,12 @@
 // Nodes are emitted in tree order — the order children appear in their
 // container, parents before children, content roots before menu before
 // overlays. This is the logical reading order of the UI and is what
-// assistive technologies use for sequential navigation. Under a
+// assistive technologies use for sequential navigation. A container whose
+// layout is a [ReadingOrderLayout] is the exception: its children are read
+// in the order the layout declares, each with all of its nodes. The border
+// layout declares top, leading side, centre, trailing side, bottom, because
+// container.NewBorder lists the centre objects first and a header read after
+// the content cannot lead into it (#592). Painting order is unchanged. Under a
 // right-to-left layout direction (global, per-canvas, or a
 // container.DirectionScope subtree) the emitted order does not change:
 // mirroring only moves objects, so bounds reflect the mirrored positions

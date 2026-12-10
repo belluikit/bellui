@@ -92,6 +92,7 @@ func (w *window) updateAccessibility() {
 	}
 	iosA11yLastOrder = handles
 	iosA11yLastFocusText = focusText
+	traceA11yElements(nodes)
 
 	var handlePtr *C.uintptr_t
 	if len(handles) > 0 {
@@ -161,6 +162,7 @@ func (w *window) cleanupAccessibilityForWindow() {
 //
 //export belluiMobileA11yAction
 func belluiMobileA11yAction(handle C.uintptr_t, action C.int) {
+	traceA11yAction(uintptr(handle), int(action))
 	mobileA11yDispatch(uintptr(handle), int(action))
 }
 
@@ -222,5 +224,6 @@ func belluiMobileA11yRealizeCell(grid C.uintptr_t, row, col C.long, out *C.Bellu
 //
 //export belluiMobileA11ySetFocus
 func belluiMobileA11ySetFocus(handle C.uintptr_t, focused C.int) {
+	traceA11yFocus(uintptr(handle), focused != 0)
 	mobileA11ySetFocus(uintptr(handle), focused != 0)
 }

@@ -562,10 +562,11 @@ func (f *fakeTextLayouter) AccessibleRangeBounds(start, end int) []geo.Rectangle
 
 func TestMobileA11yTextLayout(t *testing.T) {
 	idPx := func(v float32) int { return int(v) }
+	everything := geo.Rectangle{Size: geo.NewSize(10000, 10000)}
 
 	// Two visual lines: "abc" / "de". Caret at end.
 	lay := &fakeTextLayouter{starts: []int{0, 3, 5}}
-	blob := mobileA11yTextLayout(lay, "abcde", 5, 5, geo.NewPos(100, 200), idPx)
+	blob := mobileA11yTextLayout(lay, "abcde", 5, 5, geo.NewPos(100, 200), everything, idPx)
 	require.NotEmpty(t, blob)
 	// Line boundaries: starts 0, 3 plus the end of the last line (5).
 	assert.Contains(t, blob, "L:0,3,5")
@@ -580,7 +581,7 @@ func TestMobileA11yTextLayout(t *testing.T) {
 	// line boundaries are UTF-16 offsets: "x😀y" is one visual line of 3
 	// runes = 4 UTF-16 units.
 	lay = &fakeTextLayouter{starts: []int{0, 3}}
-	blob = mobileA11yTextLayout(lay, "x😀y", 0, 0, geo.Position{}, idPx)
+	blob = mobileA11yTextLayout(lay, "x😀y", 0, 0, geo.Position{}, everything, idPx)
 	assert.Contains(t, blob, "L:0,4")
 	body := blob[strings.Index(blob, "\nC:0:")+len("\nC:0:"):]
 	entries := strings.Split(body, ";")
@@ -589,12 +590,25 @@ func TestMobileA11yTextLayout(t *testing.T) {
 
 	// Offscreen runes encode as '-' (no geometry).
 	lay = &fakeTextLayouter{starts: []int{0, 3}, offscreen: map[int]bool{1: true}}
-	blob = mobileA11yTextLayout(lay, "abc", 0, 0, geo.Position{}, idPx)
+	blob = mobileA11yTextLayout(lay, "abc", 0, 0, geo.Position{}, everything, idPx)
 	assert.Contains(t, blob, ";-;")
+
+	// Rectangles are clipped to the visible part of the node (#194): an
+	// entry at (100, 200) whose scroll area shows only its first 30 dp keeps
+	// line 0 whole, line 1 (y 220..240) cut at 230, and no rectangle below.
+	lay = &fakeTextLayouter{starts: []int{0, 3, 5, 7}}
+	blob = mobileA11yTextLayout(lay, "abcdefg", 0, 0, geo.NewPos(100, 200),
+		geo.Rectangle{Pos: geo.NewPos(100, 200), Size: geo.NewSize(500, 30)}, idPx)
+	body = blob[strings.Index(blob, "\nC:0:")+len("\nC:0:"):]
+	assert.Equal(t, []string{
+		"100,200,10,20", "110,200,10,20", "120,200,10,20", // line 0
+		"100,220,10,10", "110,220,10,10", // line 1, cut at the bottom
+		"-", "-", // line 2, not visible
+	}, strings.Split(body, ";"))
 
 	// Empty layout yields no sidecar.
 	lay = &fakeTextLayouter{starts: []int{0}}
-	assert.Empty(t, mobileA11yTextLayout(lay, "", 0, 0, geo.Position{}, idPx))
+	assert.Empty(t, mobileA11yTextLayout(lay, "", 0, 0, geo.Position{}, everything, idPx))
 }
 
 // groupHeaderStub mirrors a virtualized grid's group-header row (fytables'
