@@ -69,3 +69,12 @@ func TestSink_ChunksOver25(t *testing.T) {
 	require.NoError(t, s.Send(batch))
 	assert.Equal(t, 2, count, "30 events split into 25 + 5")
 }
+
+// MaxBatch tells the tracker GA4's per-request limit, so each Send is one
+// request (#1813).
+func TestSink_MaxBatchIsGA4Limit(t *testing.T) {
+	var s analytics.Sink = New("G-TEST", "secret")
+	l, ok := s.(analytics.BatchLimiter)
+	require.True(t, ok)
+	assert.Equal(t, 25, l.MaxBatch())
+}
