@@ -11,6 +11,12 @@
 // unbroken line under the first finger, and "drag ended" must appear once,
 // when the first finger lifts.
 //
+// A palm the system rejects must not tap (#425, Android 13+): rest a finger
+// on the pad, then lay a palm on it and lift both. The touch line counts
+// downs, ups, cancels and taps; the palm must end in a cancel, never a tap.
+// Run `adb shell getevent -lt` alongside to see whether the touchscreen
+// reported the palm (ABS_MT_TOOL_TYPE MT_TOOL_PALM).
+//
 // The iOS touch-id table (#426) needs the debug trace:
 //
 //	cd hack/multitouchprobe && bellui package -os ios --tags touchdebug ...
@@ -79,11 +85,14 @@ type pad struct {
 	ptrID  map[string]int
 
 	landings, problems, drags, ends int
+	downs, ups, cancels, taps       int
+	touches                         *canvas.Text
 }
 
 var (
 	_ mobile.Touchable = (*pad)(nil)
 	_ event.Draggable  = (*pad)(nil)
+	_ event.Tappable   = (*pad)(nil)
 )
 
 func newPad(w bellui.Window) *pad {
@@ -98,6 +107,7 @@ func newPad(w bellui.Window) *pad {
 		verdict: big("touch the pad", 34),
 		detail:  big("lift a finger in the red strip to lose its lift", 20),
 		drag:    big("", 22),
+		touches: big("", 22),
 		markers: container.NewWithoutLayout(),
 		trail:   container.NewWithoutLayout(),
 		ids:     map[int]*marker{},
@@ -115,7 +125,7 @@ func (p *pad) CreateRenderer() core.WidgetRenderer {
 	stripText := canvas.NewText("lost-lift strip", white)
 	stripText.TextStyle.Bold = true
 	stripBox := container.NewGridWrap(geo.NewSize(120, 4000), container.NewStack(strip, container.NewVBox(stripText)))
-	text := container.NewVBox(p.verdict, p.detail, p.drag)
+	text := container.NewVBox(p.verdict, p.detail, p.drag, p.touches)
 	return widget.NewSimpleRenderer(container.NewStack(bg,
 		container.NewBorder(nil, nil, stripBox, nil, container.NewPadded(text)),
 		p.trail, p.markers))
@@ -128,9 +138,40 @@ func (p *pad) TouchDown(e *mobile.TouchEvent) {
 	p.origin = e.AbsolutePosition.Subtract(e.Position)
 	p.mu.Unlock()
 	log.Printf("multitouch down at %.0f,%.0f", e.Position.X, e.Position.Y)
+	p.downs++
+	p.showTouches("")
 }
-func (p *pad) TouchUp(*mobile.TouchEvent)     { log.Print("multitouch up") }
-func (p *pad) TouchCancel(*mobile.TouchEvent) { log.Print("multitouch cancel") }
+
+func (p *pad) TouchUp(*mobile.TouchEvent) {
+	log.Print("multitouch up")
+	p.ups++
+	p.showTouches("")
+}
+
+// TouchCancel is what a touch the system rejects (a palm, #425) must end in:
+// a cancel, never a tap.
+func (p *pad) TouchCancel(*mobile.TouchEvent) {
+	log.Print("multitouch cancel")
+	p.cancels++
+	p.showTouches("last: cancelled")
+}
+
+func (p *pad) Tapped(e *event.PointEvent) {
+	log.Printf("multitouch tap at %.0f,%.0f", e.Position.X, e.Position.Y)
+	p.taps++
+	p.showTouches(fmt.Sprintf("last: TAP at %.0f,%.0f", e.Position.X, e.Position.Y))
+}
+
+// showTouches puts the touch counts on screen, the readout on Android, where
+// there is no touchdbg trace.
+func (p *pad) showTouches(last string) {
+	s := fmt.Sprintf("downs %d · ups %d · cancelled %d · taps %d", p.downs, p.ups, p.cancels, p.taps)
+	if last != "" {
+		s += "   " + last
+	}
+	p.touches.Text = s
+	p.touches.Refresh()
+}
 
 func (p *pad) Dragged(e *event.DragEvent) {
 	if p.drags == 0 {
