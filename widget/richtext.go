@@ -365,6 +365,7 @@ type RichText struct {
 	// cleared when lazyMaterialize re-anchors the pair, or when a full rebuild
 	// resets buf from seg.Text (an external write wins over deferred edits).
 	deferText     bool // skip materialization in lazySpliceText (set by Entry)
+	splicing      bool // inside spliceBatch: prefix sums rebuilt by their next reader
 	deferredDirty bool // buf holds edits not yet reflected in seg.Text/lazyStr
 
 	// onLazyLinesEdited, when set, is called after an incremental edit replaced
