@@ -95,11 +95,10 @@ with `no unmarshaler registered for pxf`.
 
 ### 2. Green CI on main
 
-The tag should name a verified commit. CI does not run on its own when main
-moves, so start it on main's head with `make ci REF=main` and wait until every
-run is green — a tag is cheap to cut and awkward to move. Check that the runs
-name the commit you are about to tag (`gh run list --branch main --event
-workflow_dispatch`).
+The tag should name a verified commit. Wait for main's checks on the commit
+you are about to tag — a tag is cheap to cut and awkward to move
+(`gh run list --branch main --commit <sha>`). `make ci REF=main` starts them
+again by hand, for instance after a flaky run.
 
 ### 3. Tag the main module
 

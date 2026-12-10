@@ -10,9 +10,21 @@ name: CLI Tests
 # `go install .../bellui/cmd/bellui@…` still works for consumers.
 
 on:
-  # Runs only when started by hand (`make ci`, or the Actions tab), not on
-  # every pull request or push: CI is run at checkpoints. `make ci` starts
-  # this workflow only when the branch changes cmd/bellui or the Java.
+  push:
+    paths:
+      - "cmd/bellui/**"
+      - "internal/driver/mobile/app/*.java"
+      # cmd/bellui's catalog tests read the bundled translation catalogs.
+      - "lang/translations/**"
+      - ".github/workflows/cli_tests.yml"
+  pull_request:
+    paths:
+      - "cmd/bellui/**"
+      - "internal/driver/mobile/app/*.java"
+      - "lang/translations/**"
+      - ".github/workflows/cli_tests.yml"
+      # A PR whose only changes here are Markdown skips the run (#1788).
+      - "!**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -226,8 +238,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Java change requires a dex regen
-        # Started by hand on a branch, the change is everything since it left
-        # main. On main itself that is nothing, so the check passes.
+        # The change is everything since the branch left main: a pull
+        # request's merge commit, a pushed branch, or a branch started by
+        # hand. On main itself that is nothing, so the check passes.
         run: |
           BASE=$(git merge-base origin/main HEAD)
           HEAD=$(git rev-parse HEAD)

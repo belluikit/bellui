@@ -1,6 +1,6 @@
 #!/bin/bash
-# Starts CI by hand on a pushed branch. The workflows no longer run on every
-# pull request or push; CI runs at checkpoints, and this is how one starts.
+# Starts CI by hand on a pushed branch, for instance to rerun it. The
+# workflows also run by themselves on every pull request and push to main.
 #
 # It starts the workflows the branch's change needs, as the old automatic
 # triggers chose them:
@@ -11,8 +11,7 @@
 #     catalogs (cmd/bellui's catalog tests read them) or cli_tests.yml:
 #     cli_tests
 #   - when it touches nightly_perf.yml or hack/perfscenes: nightly_perf
-# On main every workflow but nightly_perf runs (the release gate, step 2 of
-# docs/RELEASING.md).
+# On main every workflow but nightly_perf runs.
 #
 # usage, from the repository root:
 #   .github/scripts/ci-run [REF]       REF defaults to the current branch
