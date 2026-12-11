@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // FieldType declares the protobuf field type of an exported column.
@@ -24,7 +25,8 @@ const (
 	// rejects it, except on Formatter columns, which are FieldString
 	// by definition (formatted cells always emit as quoted strings).
 	FieldUnspecified FieldType = iota
-	// FieldString accepts string cell values.
+	// FieldString accepts string cell values, which must be valid UTF-8.
+	// For raw bytes, use a []byte value and FieldBytes.
 	FieldString
 	// FieldBool accepts bool cell values.
 	FieldBool
@@ -36,7 +38,8 @@ const (
 	FieldDouble
 	// FieldBytes accepts []byte cell values.
 	FieldBytes
-	// FieldTimestamp is google.protobuf.Timestamp; accepts time.Time cell values.
+	// FieldTimestamp is google.protobuf.Timestamp; accepts time.Time cell
+	// values from year 1 to year 9999 in UTC, the range of that type.
 	FieldTimestamp
 	// FieldDuration is google.protobuf.Duration; accepts time.Duration cell values.
 	FieldDuration
@@ -101,8 +104,11 @@ func (t FieldType) String() string {
 // declaration governs the data export. Every other column must
 // declare a type, and a cell value whose Go type does not match the
 // declaration (see the FieldType constants for the accepted Go types)
-// fails the export — cells are never coerced or stringified. Field
-// numbers are assigned in column order, starting at 1. Note the
+// fails the export — cells are never coerced or stringified. So does a
+// value the declared type cannot hold: a string that is not valid UTF-8
+// (a Formatter's result included), or a time outside years 1 to 9999.
+//
+// Field numbers are assigned in column order, starting at 1. Note the
 // embedded schema is authoritative for decoders (draft §3.4.5); if
 // the rows are meant to bind to an externally defined type, the
 // declared field types and numbers must match that definition.
@@ -116,6 +122,9 @@ func (t FieldType) String() string {
 //     integers, floats (inf/-inf/nan), booleans, bare RFC 3339
 //     timestamps for time.Time, Go duration literals for
 //     time.Duration, and b"…" base64 for []byte
+//   - a time keeps its zone offset, or is written in UTC when RFC 3339
+//     cannot express it there (an offset with seconds, or a year past
+//     9999 in that zone); the instant is the same
 //
 // On error the document is invalid; nothing already written to w is
 // unwound.
@@ -312,14 +321,12 @@ func writePXFCell(bw *bufio.Writer, col Column, kind FieldType, rowData any) err
 		return nil // empty cell — field absent
 	}
 	if col.Formatter != nil && kind == FieldString {
-		writePXFString(bw, col.Formatter(value))
-		return nil
+		return writePXFString(bw, col, col.Formatter(value))
 	}
 	switch kind {
 	case FieldString:
 		if v, ok := value.(string); ok {
-			writePXFString(bw, v)
-			return nil
+			return writePXFString(bw, col, v)
 		}
 	case FieldBool:
 		if v, ok := value.(bool); ok {
@@ -358,8 +365,7 @@ func writePXFCell(bw *bufio.Writer, col Column, kind FieldType, rowData any) err
 		}
 	case FieldTimestamp:
 		if v, ok := value.(time.Time); ok {
-			bw.WriteString(v.Format(time.RFC3339Nano))
-			return nil
+			return writePXFTimestamp(bw, col, v)
 		}
 	case FieldDuration:
 		if v, ok := value.(time.Duration); ok {
@@ -417,8 +423,32 @@ func writePXFFloat(bw *bufio.Writer, f float64, bits int) {
 	}
 }
 
-// writePXFString writes a Go-style quoted PXF string literal.
-func writePXFString(bw *bufio.Writer, s string) {
+// writePXFTimestamp writes an RFC 3339 timestamp literal, in the value's own
+// zone where the literal can say it exactly and in UTC otherwise. Format does
+// not check: it drops the seconds of a zone offset, which moves the instant,
+// and writes years and offsets that no decoder reads.
+func writePXFTimestamp(bw *bufio.Writer, col Column, v time.Time) error {
+	utc := v.UTC()
+	if y := utc.Year(); y < 1 || y > 9999 {
+		return fmt.Errorf("column %q: time %v is outside the years 1 to 9999 a %s holds",
+			col.Field, utc, FieldTimestamp)
+	}
+	_, offset := v.Zone()
+	const day = 24 * 60 * 60
+	if y := v.Year(); y < 1 || y > 9999 || offset%60 != 0 || offset <= -day || offset >= day {
+		v = utc
+	}
+	bw.WriteString(v.Format(time.RFC3339Nano))
+	return nil
+}
+
+// writePXFString writes a Go-style quoted PXF string literal. A protobuf
+// string is UTF-8 by definition, so any other bytes are an error.
+func writePXFString(bw *bufio.Writer, col Column, s string) error {
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("column %q: string %q is not valid UTF-8, which a protobuf string must be",
+			col.Field, s)
+	}
 	bw.WriteByte('"')
 	for i := 0; i < len(s); i++ {
 		ch := s[i]
@@ -444,4 +474,5 @@ func writePXFString(bw *bufio.Writer, s string) {
 		}
 	}
 	bw.WriteByte('"')
+	return nil
 }
