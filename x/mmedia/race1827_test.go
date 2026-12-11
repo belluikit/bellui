@@ -47,7 +47,8 @@ func TestSetLoopWhilePlaying(t *testing.T) {
 				p.SetLoop(true)
 				time.Sleep(time.Millisecond)
 			}
-			if !p.IsPlaying() {
+			// Not a single look: the player reads as stopped while it wraps.
+			if !playingWithin(p.IsPlaying, 500*time.Millisecond) {
 				t.Error("not playing: the loop did not keep the clip going")
 			}
 		})
