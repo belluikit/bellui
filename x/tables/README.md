@@ -137,6 +137,7 @@ api.SizeColumnsToFit()
 // Export
 var buf bytes.Buffer
 api.ExportCSV(&buf)
+api.ExportCSVWithOptions(&buf, export.DelimitedOptions{KeepFormulas: true})
 api.ExportExcel(&buf)
 api.ExportPDF(&buf, export.PDFOptions{Title: "Trades", Landscape: true})
 api.ExportPXF(&buf, "trades.v1.Trade")

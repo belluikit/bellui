@@ -2,6 +2,7 @@ package tables
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -105,6 +106,59 @@ func TestDataGrid_ExportTSV(t *testing.T) {
 
 	if !strings.Contains(buf.String(), "X\n") || !strings.Contains(buf.String(), "a\n") {
 		t.Errorf("expected TSV output, got %q", buf.String())
+	}
+}
+
+// The WithOptions exports pass KeepFormulas on and, like ExportCSV and
+// ExportTSV, follow what the grid shows: its filter, its sort, and the columns
+// the user hid or moved (#1913).
+func TestDataGrid_ExportDelimitedWithOptions(t *testing.T) {
+	data := []map[string]any{
+		{"name": "Bob", "note": "=1+1", "qty": -5, "secret": "x"},
+		{"name": "Alice", "note": "@home", "qty": 2, "secret": "y"},
+		{"name": "Zed", "note": "plain", "qty": 9, "secret": "z"},
+	}
+	g := newTestGrid(t, data, []*ColumnDef{
+		{Field: "name", HeaderName: "Name"},
+		{Field: "secret", HeaderName: "Secret"},
+		{Field: "qty", HeaderName: "Qty", Type: ColumnNumber},
+		{Field: "note", HeaderName: "Note"},
+	})
+	api := g.API()
+	api.SetColumnVisible("secret", false)
+	api.MoveColumn(3, 0) // Note first
+	api.SetSort(SortItem{ColID: "name", Direction: SortAscending})
+	api.SetColumnFilter("name", func(v any) bool { return v != "Zed" })
+
+	type write func(w io.Writer) error
+	withOptions := func(f func(io.Writer, export.DelimitedOptions) error, keep bool) write {
+		return func(w io.Writer) error { return f(w, export.DelimitedOptions{KeepFormulas: keep}) }
+	}
+	const (
+		kept    = "Note,Name,Qty\n@home,Alice,2\n=1+1,Bob,-5\n"
+		escaped = "Note,Name,Qty\n'@home,Alice,2\n'=1+1,Bob,-5\n"
+	)
+	tabs := func(s string) string { return strings.ReplaceAll(s, ",", "\t") }
+	for name, tt := range map[string]struct {
+		write write
+		want  string
+	}{
+		"CSV keeps formulas": {withOptions(api.ExportCSVWithOptions, true), kept},
+		"CSV zero options":   {withOptions(api.ExportCSVWithOptions, false), escaped},
+		"CSV":                {api.ExportCSV, escaped},
+		"TSV keeps formulas": {withOptions(api.ExportTSVWithOptions, true), tabs(kept)},
+		"TSV zero options":   {withOptions(api.ExportTSVWithOptions, false), tabs(escaped)},
+		"TSV":                {api.ExportTSV, tabs(escaped)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := tt.write(&buf); err != nil {
+				t.Fatal(err)
+			}
+			if got := buf.String(); got != tt.want {
+				t.Errorf("wrote %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

@@ -582,13 +582,29 @@ func exportFieldType(def *ColumnDef) export.FieldType {
 // cells a spreadsheet app would run as a formula get a leading '; see
 // [export.DelimitedOptions].
 func (a *GridAPI) ExportCSV(w io.Writer) error {
-	return export.CSV(w, a.exportColumns(), &gridDataAccess{grid: a.grid})
+	return a.ExportCSVWithOptions(w, export.DelimitedOptions{})
+}
+
+// ExportCSVWithOptions is [GridAPI.ExportCSV] with options, such as
+// [export.DelimitedOptions.KeepFormulas] (#1913).
+//
+// Since: 1.17
+func (a *GridAPI) ExportCSVWithOptions(w io.Writer, opts export.DelimitedOptions) error {
+	return export.CSVWithOptions(w, a.exportColumns(), &gridDataAccess{grid: a.grid}, opts)
 }
 
 // ExportTSV writes the current grid data as tab-separated values, escaping
 // text cells as [GridAPI.ExportCSV] does.
 func (a *GridAPI) ExportTSV(w io.Writer) error {
-	return export.TSV(w, a.exportColumns(), &gridDataAccess{grid: a.grid})
+	return a.ExportTSVWithOptions(w, export.DelimitedOptions{})
+}
+
+// ExportTSVWithOptions is [GridAPI.ExportTSV] with options, as
+// [GridAPI.ExportCSVWithOptions] takes.
+//
+// Since: 1.17
+func (a *GridAPI) ExportTSVWithOptions(w io.Writer, opts export.DelimitedOptions) error {
+	return export.TSVWithOptions(w, a.exportColumns(), &gridDataAccess{grid: a.grid}, opts)
 }
 
 // ExportExcel writes the current grid data as an Excel (.xlsx) file.
