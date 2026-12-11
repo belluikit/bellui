@@ -68,6 +68,94 @@ func TestIsRTLDirection(t *testing.T) {
 	assert.True(t, IsRTLDirection(), "explicit RTL override wins over LTR locale")
 }
 
+// forceRTL makes the faked Android developer option read on or off from now
+// on, and returns the app's window refreshes and the locale notifications
+// counted since.
+func forceRTL(t *testing.T) (set func(bool), refreshes, notified *int) {
+	t.Helper()
+	snapshotLocaleState(t)
+	prevAsk, prevForced, prevRefresh := systemForcesRTL, forcedRTL.Load(), localeChangeRefresh.Load()
+	refreshes, notified = new(int), new(int)
+	RegisterLocaleChangeRefresh(func() { *refreshes++ })
+	remove := AddLocaleChangeListener(func() { *notified++ })
+	t.Cleanup(func() {
+		remove()
+		systemForcesRTL = prevAsk
+		forcedRTL.Store(prevForced)
+		localeChangeRefresh.Store(prevRefresh)
+		bellui.SetLayoutDirection(bellui.DirectionAuto)
+	})
+	return func(on bool) { systemForcesRTL = func() bool { return on } }, refreshes, notified
+}
+
+// TestIsRTLDirection_ForcedByTheSystem pins #1912: Android's "Force RTL layout
+// direction" developer option mirrors an app left at Auto, whatever its
+// language, and nothing that chose a direction itself.
+func TestIsRTLDirection_ForcedByTheSystem(t *testing.T) {
+	set, _, _ := forceRTL(t)
+	SetLocale("en-US")
+	set(true)
+	ResolveSystemLocale()
+
+	assert.True(t, IsRTLDirection(), "auto is RTL for an LTR locale while forced")
+	assert.False(t, IsRTL(), "the locale itself is still LTR")
+
+	bellui.SetLayoutDirection(bellui.DirectionLTR)
+	assert.False(t, IsRTLDirection(), "an explicit LTR wins over the option")
+	bellui.SetLayoutDirection(bellui.DirectionAuto)
+
+	uidir.Push(bellui.DirectionLTR)
+	assert.False(t, IsRTLDirection(), "an LTR scope wins over the option")
+	uidir.Pop(bellui.DirectionLTR)
+
+	set(false)
+	ResolveSystemLocale()
+	assert.False(t, IsRTLDirection(), "off again, auto follows the locale")
+	SetLocale("he")
+	assert.True(t, IsRTLDirection(), "the option being off does not force LTR")
+}
+
+// The option changes neither the language nor, with SetLocale, anything
+// ResolveSystemLocale looks up, so it needs its own relayout (#1912).
+func TestResolveSystemLocale_RelaysOutOnForcedRTL(t *testing.T) {
+	for name, locale := range map[string]bellui.Locale{"system locale": "", "SetLocale": "fr"} {
+		t.Run(name, func(t *testing.T) {
+			set, refreshes, notified := forceRTL(t)
+			SetLocale(locale)
+			ResolveSystemLocale()
+			*refreshes, *notified = 0, 0
+
+			set(true)
+			ResolveSystemLocale()
+			assert.Equal(t, 1, *refreshes, "switching the option on relays out the windows")
+			ResolveSystemLocale()
+			assert.Equal(t, 1, *refreshes, "an unchanged option does not")
+			set(false)
+			ResolveSystemLocale()
+			assert.Equal(t, 2, *refreshes, "switching it off does")
+			assert.Zero(t, *notified, "the locale did not change")
+		})
+	}
+}
+
+// A locale change that arrives together with the option lays out once.
+func TestResolveSystemLocale_ForcedRTLWithLocaleChange(t *testing.T) {
+	set, refreshes, notified := forceRTL(t)
+	prevGet := getLocales
+	t.Cleanup(func() { getLocales = prevGet })
+	localeOverride.Store(false)
+	getLocales = func() ([]string, error) { return []string{"pt-BR"}, nil }
+	ResolveSystemLocale()
+	*refreshes, *notified = 0, 0
+
+	getLocales = func() ([]string, error) { return []string{"de-DE"}, nil }
+	set(true)
+	ResolveSystemLocale()
+	assert.Equal(t, 1, *refreshes)
+	assert.Equal(t, 1, *notified)
+	assert.True(t, IsRTLDirection())
+}
+
 func TestIsRTLDirection_AmbientScopeWins(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 

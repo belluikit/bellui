@@ -78,7 +78,11 @@ func refreshLocaleChange() {
 	for _, fn := range fns {
 		fn()
 	}
+	refreshWindows()
+}
 
+// refreshWindows invokes the registered app-level refresh callback, if any.
+func refreshWindows() {
 	if refresh := localeChangeRefresh.Load(); refresh != nil && *refresh != nil {
 		(*refresh)()
 	}

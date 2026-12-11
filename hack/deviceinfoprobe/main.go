@@ -9,7 +9,7 @@
 // stdout (logcat tag Bellui on Android) two seconds after launch, once the
 // first size event has landed:
 //
-//	deviceinfo trigger=timer scale=2.6250 sizePt=411x891 locales=["en-US"] localesErr=<nil> system=en-US current=en-US
+//	deviceinfo trigger=timer scale=2.6250 sizePt=411x891 locales=["en-US"] localesErr=<nil> system=en-US current=en-US rtl=false first.x=0
 //
 // current is lang.CurrentLocale — the tag driving translations, CLDR
 // formatting, collation and direction. On a healthy start it matches the
@@ -26,6 +26,11 @@
 // trigger=foreground line around it — the change arrived as an in-place
 // onConfigurationChanged, not a recreation or foregrounding. The "report
 // again" button re-reads on demand.
+//
+// rtl is lang.IsRTLDirection and first.x where the first label of a row sits.
+// With the "Force RTL layout direction" developer option on (#1912), rtl is
+// true for an English device and first.x is near the right edge. Toggling the
+// option and returning must print a trigger=settings line with the new values.
 //
 // Android: package with `bellui package --target android/arm64` from this
 // directory, install, launch, then `adb logcat -d -s Bellui | grep deviceinfo`.
@@ -53,16 +58,25 @@ func main() {
 	localeLabel := widget.NewLabel("locales: collecting…")
 	localeLabel.Wrapping = bellui.TextWrapWord
 	var report func(trigger string)
+	// Mirrored, "first" is at the right edge (#1912).
+	first := widget.NewLabel("first")
 	w.SetContent(container.NewVBox(scaleLabel, localeLabel,
-		widget.NewButton("report again", func() { report("button") })))
+		container.NewHBox(first, widget.NewLabel("second")), widget.NewLabel("Hello!"),
+		widget.NewButton("report again", func() { report("button") }),
+		widget.NewButton("SetLocale fr", func() { lang.SetLocale("fr") }),
+		widget.NewButton("SetLayoutDirection LTR", func() {
+			bellui.SetLayoutDirection(bellui.DirectionLTR)
+			report("ltr")
+		})))
 
 	report = func(trigger string) {
 		c := w.Canvas()
 		// GetLocales is what lang.updateLocalizer consults; log it with %q so
 		// an empty or vendor-form entry is visible verbatim (#271).
 		locs, err := locale.GetLocales()
-		line := fmt.Sprintf("deviceinfo trigger=%s scale=%.4f sizePt=%.0fx%.0f locales=%q localesErr=%v system=%s current=%s",
-			trigger, c.Scale(), c.Size().Width, c.Size().Height, locs, err, lang.SystemLocale(), lang.CurrentLocale())
+		line := fmt.Sprintf("deviceinfo trigger=%s scale=%.4f sizePt=%.0fx%.0f locales=%q localesErr=%v system=%s current=%s rtl=%v first.x=%.0f",
+			trigger, c.Scale(), c.Size().Width, c.Size().Height, locs, err, lang.SystemLocale(), lang.CurrentLocale(),
+			lang.IsRTLDirection(), first.Position().X)
 		log.Println(line)
 		scaleLabel.SetText(fmt.Sprintf("scale: %.4f (size %.0fx%.0f pt)", c.Scale(), c.Size().Width, c.Size().Height))
 		localeLabel.SetText(fmt.Sprintf("locales: %q (err %v)\nsystem: %s\ncurrent: %s", locs, err, lang.SystemLocale(), lang.CurrentLocale()))
@@ -86,6 +100,13 @@ func main() {
 	// and the driver re-resolves the locale from the config-change event — so
 	// this line must appear with the new current= and no foreground line.
 	lang.AddLocaleChangeListener(func() { report("localechange") })
+
+	// Report after every relayout of the windows. Toggling the "Force RTL layout
+	// direction" developer option (#1912) relays out with no locale change, so
+	// this is the line that shows it. Queued, so that the relayout is done.
+	a.Settings().AddListener(func(bellui.Settings) {
+		go bellui.Do(func() { report("settings") })
+	})
 
 	bellui.ShowAndRun(w)
 }

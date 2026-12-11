@@ -46,8 +46,9 @@ type Direction int
 const (
 	// DirectionAuto derives the direction from the ambient user-interface
 	// direction: the [SetLayoutDirection] override when set, otherwise the
-	// active locale (right-to-left for Arabic, Hebrew and similar locales). It
-	// is the default (zero) value.
+	// active locale (right-to-left for Arabic, Hebrew and similar locales). On
+	// Android, the "Force RTL layout direction" developer option makes it
+	// right-to-left for every locale. It is the default (zero) value.
 	//
 	// Since: 1.0
 	DirectionAuto Direction = iota
