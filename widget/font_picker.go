@@ -701,7 +701,10 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 			fp.familySelect.SetPreferred(fp.recentFonts)
 			fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
 			if fp.Config.Family != "" {
+				fp.settingValue = true
 				fp.familySelect.SetSelected(fp.Config.Family)
+				fp.settingValue = false
+				fp.syncStyleButtons()
 			}
 			fp.familySelect.Refresh()
 			fp.syncPreview()
