@@ -2,8 +2,10 @@ package widget
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/test"
@@ -176,6 +178,31 @@ func TestFontPicker_OnChanged(t *testing.T) {
 
 	fp.sizeSpinBox.SetValue(20)
 	assert.Equal(t, 3, callCount)
+}
+
+func TestFontPicker_SystemFontsDoNotNotifyOnLoad(t *testing.T) {
+	test.NewTempApp(t)
+	const family = "Example Font"
+	var fp *FontPicker
+	var changes []FontPickerConfig
+	bellui.DoAndWait(func() {
+		fp = NewFontPickerWithSystemFonts(FontPickerConfig{Family: family}, func(config FontPickerConfig) {
+			changes = append(changes, config)
+		})
+	})
+	t.Cleanup(func() { fp.cancelled.Store(true) })
+
+	require.Eventually(t, func() bool {
+		var loaded bool
+		bellui.DoAndWait(func() { loaded = fp.familySelect.PlaceHolder == fontPickerFamilyPlaceHolder() })
+		return loaded
+	}, 5*time.Second, 5*time.Millisecond)
+	assert.Empty(t, changes, "loading system fonts is not a user edit")
+	assert.Equal(t, family, fp.familySelect.Selected)
+
+	bellui.DoAndWait(func() { test.Tap(fp.underlineBtn) })
+	require.Len(t, changes, 1)
+	assert.True(t, changes[0].Underline)
 }
 
 func TestFontPickerConfig_TextStyle(t *testing.T) {
