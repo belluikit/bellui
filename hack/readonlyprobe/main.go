@@ -106,7 +106,11 @@ func main() {
 		}
 	}()
 	if os.Getenv("READONLYPROBE_AUTO") != "" {
-		go auto(w.Canvas(), entry, rich, other, setReadOnly)
+		go func() {
+			auto(w.Canvas(), entry, rich, other, setReadOnly)
+			menus(w.Canvas())
+			log.Print("readonlyprobe auto done")
+		}()
 	}
 	bellui.ShowAndRun(w)
 }
@@ -132,5 +136,24 @@ func auto(c core.Canvas, entry, rich, other event.Focusable, setReadOnly func(bo
 		bellui.Do(step.run)
 		time.Sleep(3 * time.Second)
 	}
-	log.Print("readonlyprobe auto done")
+}
+
+// menus opens and closes a menu 20 times. Each one replaces the list of
+// elements a screen reader sees, which crashed iOS builds with -tags
+// accessibility (#1929). NSZombieEnabled=YES in the app's environment names a
+// freed object it touches.
+func menus(c core.Canvas) {
+	for i := 1; i <= 20; i++ {
+		log.Printf("readonlyprobe step: menu %d", i)
+		var menu *widget.PopUpMenu
+		bellui.DoAndWait(func() {
+			menu = widget.NewPopUpMenu(bellui.NewMenu("",
+				bellui.NewMenuItem("Copy", func() {}),
+				bellui.NewMenuItem("Select all", func() {})), c)
+			menu.ShowAtPosition(geo.NewPos(60, 120))
+		})
+		time.Sleep(400 * time.Millisecond)
+		bellui.DoAndWait(menu.Hide)
+		time.Sleep(400 * time.Millisecond)
+	}
 }
