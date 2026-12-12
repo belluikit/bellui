@@ -19,3 +19,10 @@ const (
 // no mobile.KeyboardType counterpart: the driver picks it, after the public
 // codes 0–3.
 const KeysKeyboard KeyboardType = 4
+
+// ReadOnlyKeyboard is no soft keyboard at all, for a focused text input the
+// user cannot change (#1922). The field still holds the native input focus and
+// its text is still mirrored, so a hardware keyboard and VoiceOver reach it as
+// they reach an editable one. Like KeysKeyboard it has no mobile.KeyboardType
+// counterpart.
+const ReadOnlyKeyboard KeyboardType = 5

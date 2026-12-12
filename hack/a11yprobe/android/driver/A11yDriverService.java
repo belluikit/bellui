@@ -24,6 +24,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
  *   adb shell am broadcast -a com.trendvidia.a11ydriver.DUMP
  *   adb shell am broadcast -a com.trendvidia.a11ydriver.SCROLLTO --ei row 400 --ei col 0
  *   adb shell am broadcast -a com.trendvidia.a11ydriver.FOCUS --ei row 400 --ei col 0
+ *   adb shell am broadcast -a com.trendvidia.a11ydriver.ACT --es text alpha --es action next-word
+ *
+ * ACT takes expand, collapse, click, focus, a custom action's label, or for a
+ * text field copy, select-all and the caret moves TalkBack makes: next-char,
+ * prev-char, next-word and prev-word.
  *
  * Watch:  adb logcat -s BelluiA11yDriver
  */
@@ -90,7 +95,20 @@ public class A11yDriverService extends AccessibilityService {
                 return;
             }
             int id;
-            if ("expand".equals(name)) id = AccessibilityNodeInfo.ACTION_EXPAND;
+            Bundle args = new Bundle();
+            if (name.startsWith("next-") || name.startsWith("prev-")) {
+                id = name.startsWith("next-")
+                        ? AccessibilityNodeInfo.ACTION_NEXT_AT_MOVEMENT_GRANULARITY
+                        : AccessibilityNodeInfo.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY;
+                args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_MOVEMENT_GRANULARITY_INT,
+                        name.endsWith("word") ? AccessibilityNodeInfo.MOVEMENT_GRANULARITY_WORD
+                                : AccessibilityNodeInfo.MOVEMENT_GRANULARITY_CHARACTER);
+            } else if ("copy".equals(name)) id = AccessibilityNodeInfo.ACTION_COPY;
+            else if ("select-all".equals(name)) {
+                id = AccessibilityNodeInfo.ACTION_SET_SELECTION;
+                args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0);
+                args.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, node.getText().length());
+            } else if ("expand".equals(name)) id = AccessibilityNodeInfo.ACTION_EXPAND;
             else if ("collapse".equals(name)) id = AccessibilityNodeInfo.ACTION_COLLAPSE;
             else if ("click".equals(name)) id = AccessibilityNodeInfo.ACTION_CLICK;
             else if ("focus".equals(name)) id = AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS;
@@ -109,7 +127,7 @@ public class A11yDriverService extends AccessibilityService {
             }
             Log.i(TAG, "node [" + node.getText() + "] class=" + node.getClassName()
                     + " actions=" + node.getActionList());
-            boolean ok = node.performAction(id);
+            boolean ok = node.performAction(id, args);
             Log.i(TAG, name + " on [" + node.getText() + "] -> " + ok);
             return;
         }

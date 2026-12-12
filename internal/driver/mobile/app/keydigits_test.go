@@ -14,6 +14,7 @@ func TestNativeDigitIsEcho(t *testing.T) {
 		{'0', SingleLineKeyboard, true},
 		{'9', NumberKeyboard, true},
 		{'5', KeysKeyboard, false},
+		{'5', ReadOnlyKeyboard, false},
 		{'a', DefaultKeyboard, false},
 		{'a', KeysKeyboard, false},
 	} {

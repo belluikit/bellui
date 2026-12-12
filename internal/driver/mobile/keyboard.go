@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/event"
+	intdriver "github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/driver/mobile/app"
 )
 
@@ -34,7 +35,8 @@ func (d *device) dismissKeyboard() {
 	d.keyboardDismissed = true
 }
 
-// handleKeyboard shows the keyboard for obj, or hides it for none. It is the
+// handleKeyboard shows the keyboard for obj, or hides it for none. A read-only
+// obj takes the native input focus without showing a soft keyboard. It is the
 // response to a focus change or a tap on the focused widget, so it ends a
 // dismissal (keyboardDismissed).
 func (d *device) handleKeyboard(obj event.Focusable) {
@@ -56,8 +58,17 @@ func (d *device) handleKeyboard(obj event.Focusable) {
 // the default one for a text editor, and otherwise a keyboard that sends key
 // presses. A soft keyboard composes and commits text, which reaches only an
 // editor, so a widget that takes keys but no text (a chart waiting for a
-// label) would never see the letters typed on it (#666).
+// label) would never see the letters typed on it (#666). A read-only object gets
+// no soft keyboard, whichever it asks for: nothing typed on it changes the text,
+// and it would cover what the user is there to read and copy (#1922).
 func nativeKeyboard(obj event.Focusable) (mobile.KeyboardType, app.KeyboardType) {
+	if intdriver.IsReadOnly(obj) {
+		kind := mobile.DefaultKeyboard
+		if keyb, ok := obj.(mobile.Keyboardable); ok {
+			kind = keyb.Keyboard()
+		}
+		return kind, app.ReadOnlyKeyboard
+	}
 	if keyb, ok := obj.(mobile.Keyboardable); ok {
 		return keyb.Keyboard(), app.KeyboardType(keyb.Keyboard())
 	}
@@ -80,7 +91,7 @@ func (d *device) showNativeKeyboard(keyboard mobile.KeyboardType, native app.Key
 			return
 		}
 
-		d.keyboardShown = true
+		d.keyboardShown = native != app.ReadOnlyKeyboard
 		// Remember the field type so the one-writer IME reroute only suppresses
 		// native text-key echoes for prose fields, where Gboard writes through
 		// the InputConnection (pre-rebrand tracker #1061). Password/number fields have no IC writer.

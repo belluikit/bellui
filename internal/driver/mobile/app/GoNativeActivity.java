@@ -94,6 +94,9 @@ public class GoNativeActivity extends NativeActivity {
 	// A focused widget that takes keys but is not a text editor (app.KeysKeyboard
 	// in internal/driver/mobile/app/keyboard.go, no public counterpart).
 	private static final int KEYS_KEYBOARD_CODE = 4;
+	// A focused read-only text input (app.ReadOnlyKeyboard): the shadow takes
+	// the input focus, for hardware keys, and no keyboard is shown (#1922).
+	private static final int READONLY_KEYBOARD_CODE = 5;
 
     private native void filePickerReturned(String str);
     private native void filePickerMultiReturned(String str);
@@ -358,7 +361,8 @@ public class GoNativeActivity extends NativeActivity {
 
     static void showKeyboard(int keyboardType) {
         goNativeActivity.doShowKeyboard(keyboardType);
-        goNativeActivity.keyboardUp = true;
+        // With no keyboard up, Back is not used up closing it.
+        goNativeActivity.keyboardUp = keyboardType != READONLY_KEYBOARD_CODE;
     }
 
     void doShowKeyboard(final int keyboardType) {
@@ -398,10 +402,17 @@ public class GoNativeActivity extends NativeActivity {
                         // non-editor gets its letters as keys (#666).
                         inputType = InputType.TYPE_NULL;
                         break;
+                    case READONLY_KEYBOARD_CODE:
+                        // TYPE_NULL here too, so no IME edits a text that
+                        // cannot change, and onKeyPreIme sends the arrows to
+                        // bellui.
+                        inputType = InputType.TYPE_NULL;
+                        break;
                     default:
                         Log.e("Bellui", "unknown keyboard type, use default");
                 }
                 imeOptions |= EditorInfo.IME_FLAG_NO_FULLSCREEN;
+                final boolean wantKeyboard = keyboardType != READONLY_KEYBOARD_CODE;
 
                 // Idempotence gate (pre-rebrand tracker #1016, pre-rebrand tracker #1006 Phase 5). doShowKeyboard is
                 // called on EVERY focus or overlay change — canvas.go's
@@ -446,7 +457,7 @@ public class GoNativeActivity extends NativeActivity {
                 // any focus/overlay change reconnects a lost IME rather than
                 // restarting a healthy one.
                 InputMethodManager m = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                // The keyboard must also be on screen: Back, or the keyboard's
+                // The keyboard must also be on screen, unless none is wanted: Back, or the keyboard's
                 // own hide key, closes it without doHideKeyboard, leaving the
                 // shadow focused and served, so a re-show after it (a tap on
                 // the still-focused field) was skipped and the keyboard stayed
@@ -457,7 +468,7 @@ public class GoNativeActivity extends NativeActivity {
                         && mTextEdit.getVisibility() == View.VISIBLE
                         && mTextEdit.isFocused()
                         && m.isActive(mTextEdit)
-                        && imeShown()) {
+                        && imeShown() == wantKeyboard) {
                     return;
                 }
 
@@ -502,7 +513,14 @@ public class GoNativeActivity extends NativeActivity {
                 mTextEdit.bringToFront();
                 mTextEdit.requestFocus();
 
-                m.showSoftInput(mTextEdit, 0);
+                // Off, this also stops the system raising the keyboard itself
+                // for a focused editor, as it may when the window comes back.
+                mTextEdit.setShowSoftInputOnFocus(wantKeyboard);
+                if (wantKeyboard) {
+                    m.showSoftInput(mTextEdit, 0);
+                } else {
+                    m.hideSoftInputFromWindow(mTextEdit.getWindowToken(), 0);
+                }
 
                 mAppliedKeyboardType = keyboardType;
                 mAppliedInputType = inputType;

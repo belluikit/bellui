@@ -1,0 +1,136 @@
+// Command readonlyprobe live-verifies read-only text inputs on a phone or
+// tablet (#1922): focusing one opens no soft keyboard, and selecting, copying
+// and moving the caret still work, by touch, from a hardware keyboard and with
+// a screen reader.
+//
+// It shows a read-only Entry, a read-only RichEntry and an editable Entry.
+// "Editable" makes the first two editable, and "Read-only" puts them back.
+// Every change of state is logged (Android: logcat tag Bellui) as
+//
+//	readonlyprobe focus=<field> ro=<bool> text=<...> sel=<...> caret=<n> clip=<...> bottom=<inset>
+//
+// bottom is the space the keyboard covers, in dp, so a run is read from the
+// log and not the screen. The centre of each target is logged once in native
+// pixels, for `adb shell input tap`. On Android,
+// `adb shell dumpsys input_method | grep mInputShown` gives the system's own
+// answer, and keyboard.sh in this directory plugs in a virtual USB keyboard
+// and presses the keys that matter. An emulator's Gboard drops hardware typing
+// and arrows in an editable field, so compare those on a real device.
+//
+// Package with -tags accessibility for the TalkBack and VoiceOver legs.
+// hack/a11yprobe/android/driver moves the caret as TalkBack does, over adb.
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/app"
+	"github.com/belluikit/bellui/container"
+	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/widget"
+)
+
+func main() {
+	a := app.NewWithID("io.bellui.readonlyprobe")
+	w := a.NewWindow("readonlyprobe (#1922)")
+
+	entry := widget.NewEntry()
+	entry.SetText("alpha beta gamma")
+	rich := widget.NewRichEntry()
+	rich.SetSegments([]widget.RichTextSegment{
+		&widget.TextSegment{Style: widget.RichTextStyleInline, Text: "delta epsilon zeta"},
+	})
+	other := widget.NewEntry()
+	other.SetPlaceHolder("Always editable")
+	setReadOnly := func(on bool) {
+		entry.ReadOnly, rich.ReadOnly = on, on
+		entry.Refresh()
+		rich.Refresh()
+	}
+	setReadOnly(true)
+	editable := widget.NewButton("Editable", func() { setReadOnly(false) })
+	readOnly := widget.NewButton("Read-only", func() { setReadOnly(true) })
+
+	w.SetContent(container.NewVBox(
+		widget.NewLabel("readonlyprobe (#1922)"),
+		entry, rich, other,
+		container.NewGridWithColumns(2, editable, readOnly),
+	))
+
+	fields := map[any]string{entry: "entry", rich: "rich", other: "other"}
+	last := ""
+	report := func() {
+		name, text, sel, caret := "none", "", "", 0
+		if f := w.Canvas().Focused(); f != nil {
+			name = fmt.Sprintf("%T", f)
+			if n, ok := fields[f]; ok {
+				name = n
+			}
+			if t, ok := f.(core.AccessibleTexter); ok {
+				text, caret = t.AccessibleText(), t.AccessibleCaret()
+				start, end := t.AccessibleSelection()
+				sel = string([]rune(text)[start:end])
+			}
+		}
+		pos, size := w.Canvas().InteractiveArea()
+		s := fmt.Sprintf("readonlyprobe focus=%s ro=%v text=%q sel=%q caret=%d clip=%q bottom=%.0f",
+			name, entry.ReadOnly, text, sel, caret, a.Clipboard().Content(),
+			w.Canvas().Size().Height-pos.Y-size.Height)
+		if s != last {
+			last = s
+			log.Print(s)
+		}
+	}
+	where := func() {
+		scale := w.Canvas().Scale()
+		for _, o := range []struct {
+			name string
+			obj  core.CanvasObject
+		}{{"entry", entry}, {"rich", rich}, {"other", other}, {"editable", editable}, {"readonly", readOnly}} {
+			p := a.Driver().AbsolutePositionForObject(o.obj)
+			c := geo.NewPos(p.X+o.obj.Size().Width/2, p.Y+o.obj.Size().Height/2)
+			log.Printf("readonlyprobe target %s left=%.0f x=%.0f y=%.0f", o.name, p.X*scale, c.X*scale, c.Y*scale)
+		}
+	}
+	go func() {
+		time.Sleep(2 * time.Second)
+		bellui.Do(where)
+		for range time.Tick(200 * time.Millisecond) {
+			bellui.Do(report)
+		}
+	}()
+	if os.Getenv("READONLYPROBE_AUTO") != "" {
+		go auto(w.Canvas(), entry, rich, other, setReadOnly)
+	}
+	bellui.ShowAndRun(w)
+}
+
+// auto focuses each field from code and logs a step line before each, for a
+// simulator nobody taps:
+//
+//	SIMCTL_CHILD_READONLYPROBE_AUTO=1 xcrun simctl launch --console-pty booted io.bellui.readonlyprobe
+func auto(c core.Canvas, entry, rich, other event.Focusable, setReadOnly func(bool)) {
+	time.Sleep(3 * time.Second)
+	for _, step := range []struct {
+		name string
+		run  func()
+	}{
+		{"focus the read-only entry", func() { c.Focus(entry) }},
+		{"focus the editable entry", func() { c.Focus(other) }},
+		{"focus the read-only rich entry", func() { c.Focus(rich) }},
+		{"make them editable, focus the entry", func() { setReadOnly(false); c.Focus(entry) }},
+		{"make them read-only, focus the rich entry", func() { setReadOnly(true); c.Focus(rich) }},
+		{"unfocus", c.Unfocus},
+	} {
+		log.Printf("readonlyprobe step: %s", step.name)
+		bellui.Do(step.run)
+		time.Sleep(3 * time.Second)
+	}
+	log.Print("readonlyprobe auto done")
+}
