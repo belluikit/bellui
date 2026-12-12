@@ -9,14 +9,17 @@
 // text, for the Tab key of a hardware keyboard (#1928).
 // Every change of state is logged (Android: logcat tag Bellui) as
 //
-//	readonlyprobe focus=<field> ro=<bool> text=<...> sel=<...> caret=<n> clip=<...> bottom=<inset>
+//	readonlyprobe focus=<field> ro=<bool> text=<...> sel=<...> caret=<n> clip=<...> menu=<bool> bottom=<inset>
 //
 // bottom is the space the keyboard covers, in dp, so a run is read from the
 // log and not the screen. The centre of each target is logged once in native
 // pixels, for `adb shell input tap`. On Android,
 // `adb shell dumpsys input_method | grep mInputShown` gives the system's own
 // answer, and keyboard.sh in this directory plugs in a virtual USB keyboard
-// and presses the keys that matter. An emulator's Gboard drops hardware typing
+// and presses the keys that matter. On an iOS simulator, simtest/run.sh does the
+// same with a hardware keyboard's keys (#1927). iOS asks before an app reads
+// what another one copied, and the app waits for the answer, so run with
+// READONLYPROBE_NOCLIP=1 when the clipboard holds that: clip then stays empty. An emulator's Gboard drops hardware typing
 // and arrows in an editable field, so compare those on a real device.
 //
 // Package with -tags accessibility for the TalkBack and VoiceOver legs.
@@ -74,6 +77,7 @@ func main() {
 		entry: "entry", rich: "rich", other: "other",
 		password: "password", multi: "multi", editable: "editable", readOnly: "readonly",
 	}
+	noClip := os.Getenv("READONLYPROBE_NOCLIP") != ""
 	last := ""
 	report := func() {
 		name, text, sel, caret := "none", "", "", 0
@@ -88,9 +92,13 @@ func main() {
 				sel = string([]rune(text)[start:end])
 			}
 		}
+		clip := ""
+		if !noClip {
+			clip = a.Clipboard().Content()
+		}
 		pos, size := w.Canvas().InteractiveArea()
-		s := fmt.Sprintf("readonlyprobe focus=%s ro=%v text=%q sel=%q caret=%d clip=%q bottom=%.0f",
-			name, entry.ReadOnly, text, sel, caret, a.Clipboard().Content(),
+		s := fmt.Sprintf("readonlyprobe focus=%s ro=%v text=%q sel=%q caret=%d clip=%q menu=%v bottom=%.0f",
+			name, entry.ReadOnly, text, sel, caret, clip, w.Canvas().Overlays().Top() != nil,
 			w.Canvas().Size().Height-pos.Y-size.Height)
 		if s != last {
 			last = s
@@ -123,6 +131,21 @@ func main() {
 			bellui.Do(report)
 		}
 	}()
+	// READONLYPROBE_FOCUS names the field to focus at the start. A tap on a slow
+	// simulator counts as a long press and opens the field's menu instead.
+	if want := os.Getenv("READONLYPROBE_FOCUS"); want != "" {
+		go func() {
+			time.Sleep(3 * time.Second)
+			bellui.Do(func() {
+				setReadOnly(os.Getenv("READONLYPROBE_EDITABLE") == "")
+				for f, name := range fields {
+					if name == want {
+						w.Canvas().Focus(f.(event.Focusable))
+					}
+				}
+			})
+		}()
+	}
 	if os.Getenv("READONLYPROBE_AUTO") != "" {
 		go func() {
 			auto(w.Canvas(), entry, rich, other, setReadOnly)

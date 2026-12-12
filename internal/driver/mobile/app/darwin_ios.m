@@ -1324,7 +1324,56 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // over the entry (pre-rebrand tracker #1126). Suppress every edit action (classic UIMenuController
 // path) and the modern edit menu (iOS 16+).
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-    return NO;
+    // undoManager is what UIKit asks about for Cmd+Z and Shift+Cmd+Z, before it
+    // sends them to the manager below (#1927). Neither is on the callout.
+    return action == @selector(belluiKeyCommand:) || action == @selector(undoManager);
+}
+
+#pragma mark hardware keyboard
+
+// The editing shortcuts and Tab of a hardware keyboard. UIKit turns the shortcuts
+// into copy:, paste: and the like, which canPerformAction: above refuses along
+// with the callout, and it types Tab as text. So the view takes the keys
+// themselves, and bellui acts on them as it does on Android (#1927). Undo and
+// redo are not here: UIKit takes those keys to the undoManager above whatever
+// the view asks for.
+//
+// None while an input method is composing: Japanese and Chinese input use Tab
+// themselves, and a shortcut would act on text bellui hasn't got yet.
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    if (_markedRange.location != NSNotFound) {
+        return nil;
+    }
+    static NSArray<UIKeyCommand *> *commands;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableArray<UIKeyCommand *> *all = [NSMutableArray array];
+        void (^add)(NSString *, UIKeyModifierFlags) = ^(NSString *input, UIKeyModifierFlags flags) {
+            UIKeyCommand *c = [UIKeyCommand keyCommandWithInput:input
+                                                  modifierFlags:flags
+                                                         action:@selector(belluiKeyCommand:)];
+            if (@available(iOS 15.0, *)) {
+                // Otherwise the system keeps Tab for moving its own focus.
+                c.wantsPriorityOverSystemBehavior = YES;
+            }
+            [all addObject:c];
+        };
+        for (NSString *input in @[ @"a", @"c", @"v", @"x" ]) {
+            add(input, UIKeyModifierCommand);
+        }
+        add(@"\t", 0);
+        add(@"\t", UIKeyModifierShift);
+        add(@"\t", UIKeyModifierControl);
+        add(@"\t", UIKeyModifierControl | UIKeyModifierShift);
+        commands = [all copy];
+    });
+    return commands;
+}
+
+- (void)belluiKeyCommand:(UIKeyCommand *)command {
+    UIKeyModifierFlags flags = command.modifierFlags;
+    keyboardCommand([command.input characterAtIndex:0], (flags & UIKeyModifierShift) != 0, (flags & UIKeyModifierControl) != 0,
+                    (flags & UIKeyModifierCommand) != 0);
 }
 
 - (UIMenu *)editMenuForTextRange:(UITextRange *)textRange
