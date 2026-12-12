@@ -34,3 +34,25 @@ func Test_driver_CtrlTabLeavesMultiLineEntry(t *testing.T) {
 	d.typeDownCanvas(c, 0, key.CodeTab, key.ModControl|key.ModShift)
 	assert.Equal(t, button, c.Focused(), "Ctrl+Shift+Tab leaves backwards (wraps to the only other focusable)")
 }
+
+// Tab with a modifier types nothing. Ctrl+Tab in a single-line Entry is left
+// for a shortcut, and Shift+Tab in a multi-line one, which keeps Tab, must not
+// add the tab that plain Tab does (#1928).
+func Test_driver_ModifiedTabTypesNothing(t *testing.T) {
+	c := newCanvas(bellui.CurrentDevice()).(*canvas)
+	single, multi := widget.NewEntry(), widget.NewMultiLineEntry()
+	c.SetContent(container.NewVBox(single, multi))
+	c.Resize(geo.NewSize(200, 200))
+
+	c.Focus(single)
+	d.typeDownCanvas(c, 0, key.CodeTab, key.ModControl)
+	assert.Equal(t, single, c.Focused(), "Ctrl+Tab is not a focus key here")
+	assert.Empty(t, single.Text)
+
+	c.Focus(multi)
+	d.typeDownCanvas(c, 0, key.CodeTab, key.ModShift)
+	assert.Equal(t, multi, c.Focused(), "Shift+Tab stays in an entry that keeps Tab")
+	assert.Empty(t, multi.Text)
+	d.typeDownCanvas(c, 0, key.CodeTab, 0)
+	assert.Equal(t, "\t", multi.Text)
+}

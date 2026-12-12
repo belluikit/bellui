@@ -5,6 +5,8 @@
 //
 // It shows a read-only Entry, a read-only RichEntry and an editable Entry.
 // "Editable" makes the first two editable, and "Read-only" puts them back.
+// Below them are a password field and a multi-line Entry, which keeps Tab as
+// text, for the Tab key of a hardware keyboard (#1928).
 // Every change of state is logged (Android: logcat tag Bellui) as
 //
 //	readonlyprobe focus=<field> ro=<bool> text=<...> sel=<...> caret=<n> clip=<...> bottom=<inset>
@@ -48,6 +50,10 @@ func main() {
 	})
 	other := widget.NewEntry()
 	other.SetPlaceHolder("Always editable")
+	password := widget.NewPasswordEntry()
+	password.SetPlaceHolder("Password")
+	multi := widget.NewMultiLineEntry()
+	multi.SetPlaceHolder("Multi-line")
 	setReadOnly := func(on bool) {
 		entry.ReadOnly, rich.ReadOnly = on, on
 		entry.Refresh()
@@ -61,9 +67,13 @@ func main() {
 		widget.NewLabel("readonlyprobe (#1922)"),
 		entry, rich, other,
 		container.NewGridWithColumns(2, editable, readOnly),
+		password, multi,
 	))
 
-	fields := map[any]string{entry: "entry", rich: "rich", other: "other"}
+	fields := map[any]string{
+		entry: "entry", rich: "rich", other: "other",
+		password: "password", multi: "multi", editable: "editable", readOnly: "readonly",
+	}
 	last := ""
 	report := func() {
 		name, text, sel, caret := "none", "", "", 0
@@ -92,7 +102,15 @@ func main() {
 		for _, o := range []struct {
 			name string
 			obj  core.CanvasObject
-		}{{"entry", entry}, {"rich", rich}, {"other", other}, {"editable", editable}, {"readonly", readOnly}} {
+		}{
+			{"entry", entry},
+			{"rich", rich},
+			{"other", other},
+			{"editable", editable},
+			{"readonly", readOnly},
+			{"password", password},
+			{"multi", multi},
+		} {
 			p := a.Driver().AbsolutePositionForObject(o.obj)
 			c := geo.NewPos(p.X+o.obj.Size().Width/2, p.Y+o.obj.Size().Height/2)
 			log.Printf("readonlyprobe target %s left=%.0f x=%.0f y=%.0f", o.name, p.X*scale, c.X*scale, c.Y*scale)
