@@ -1857,6 +1857,19 @@ public class GoNativeActivity extends NativeActivity {
 	                consumedDownKey = code;
 	                return true;
 	            }
+	            if (code == KeyEvent.KEYCODE_TAB) {
+	                // Tab carries a unicode char (9), so the printable-key
+	                // branch below sent it on as typed text, which has no key
+	                // code: bellui dropped it as unprintable and the focus never
+	                // left the field (#1928). Forward it as the key it is, with
+	                // its meta-state so Shift+Tab goes backwards.
+	                if (deferCommitted()) {
+	                    flushBatchDiff();
+	                }
+	                keyboardShortcut(code, meta);
+	                consumedDownKey = code;
+	                return true;
+	            }
 	            if (code == KeyEvent.KEYCODE_DEL) {
 	                // Soft/hardware backspace: delete the selection, else one code
 	                // point before the caret, through bellui's delete path. Maintain

@@ -1908,6 +1908,12 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 		}
 		return
 	}
+	// Only plain Tab types a tab. The desktop driver turns Ctrl+Tab into a
+	// shortcut, but on mobile and embedded it arrives here, and so does
+	// Shift+Tab on all of them (#1928).
+	if key.Name == event.KeyTab && key.Modifier != 0 {
+		return
+	}
 	// ReadOnly: allow navigation and selection keys, block text mutation.
 	if e.ReadOnly {
 		switch key.Name {
