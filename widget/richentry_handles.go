@@ -92,7 +92,8 @@ func (e *RichEntry) MouseUp(*desktop.MouseEvent) {
 }
 
 // TappedSecondary opens the editor's context menu (Undo/Redo when available,
-// Cut, Copy, Paste, Select all) at the tapped position. On mobile it is also
+// Cut, Copy, Paste, Select all; only Copy and Select all while read-only) at
+// the tapped position. On mobile it is also
 // re-summoned after a long-press release or a handle adjustment — the native
 // "text toolbar reappears" behavior (pre-rebrand tracker #945).
 func (e *RichEntry) TappedSecondary(pe *event.PointEvent) {
@@ -114,6 +115,35 @@ func (e *RichEntry) showContextMenu(pos geo.Position) {
 		return
 	}
 
+	copyItem := bellui.NewMenuItem(lang.L("Copy"), func() {
+		e.copyToClipboard(clipboard)
+	})
+	selectAllItem := bellui.NewMenuItem(lang.L("Select all"), func() {
+		e.selectAll()
+		if e.touchPointer {
+			e.markTouchSelection() // Select all from the touch menu gets handles
+			// Re-present the menu over the now-full selection so Cut/Copy
+			// stay reachable (native toolbar parity, pre-rebrand tracker #1128); the current
+			// menu is dismissing as part of this tap.
+			bellui.Do(func() { e.showContextMenu(pos) })
+		}
+	})
+
+	var menuItems []*bellui.MenuItem
+	if e.ReadOnly {
+		menuItems = []*bellui.MenuItem{copyItem, selectAllItem}
+	} else {
+		menuItems = e.editMenuItems(clipboard, copyItem, selectAllItem)
+	}
+
+	pop := NewPopUpMenu(bellui.NewMenu("", menuItems...), c)
+	InheritDirection(pop, super) // #749
+	pop.ShowAtPosition(pos)
+}
+
+// editMenuItems is the context menu of an editable editor: Undo and Redo when
+// available, then Cut, Copy, Paste and Select all.
+func (e *RichEntry) editMenuItems(clipboard bellui.Clipboard, copyItem, selectAllItem *bellui.MenuItem) []*bellui.MenuItem {
 	menuItems := make([]*bellui.MenuItem, 0, 7)
 	canUndo, canRedo := e.undo.canUndo(), e.undo.canRedo()
 	if canUndo {
@@ -125,30 +155,15 @@ func (e *RichEntry) showContextMenu(pos geo.Position) {
 	if canUndo || canRedo {
 		menuItems = append(menuItems, bellui.NewMenuItemSeparator())
 	}
-	menuItems = append(menuItems,
+	return append(menuItems,
 		bellui.NewMenuItem(lang.L("Cut"), func() {
 			e.cutToClipboard(clipboard)
 		}),
-		bellui.NewMenuItem(lang.L("Copy"), func() {
-			e.copyToClipboard(clipboard)
-		}),
+		copyItem,
 		bellui.NewMenuItem(lang.L("Paste"), func() {
 			e.pasteFromClipboard(clipboard)
 		}),
-		bellui.NewMenuItem(lang.L("Select all"), func() {
-			e.selectAll()
-			if e.touchPointer {
-				e.markTouchSelection() // Select all from the touch menu gets handles
-				// Re-present the menu over the now-full selection so Cut/Copy
-				// stay reachable (native toolbar parity, pre-rebrand tracker #1128); the current
-				// menu is dismissing as part of this tap.
-				bellui.Do(func() { e.showContextMenu(pos) })
-			}
-		}))
-
-	pop := NewPopUpMenu(bellui.NewMenu("", menuItems...), c)
-	InheritDirection(pop, super) // #749
-	pop.ShowAtPosition(pos)
+		selectAllItem)
 }
 
 // markTouchSelection flags the current selection as touch-initiated and

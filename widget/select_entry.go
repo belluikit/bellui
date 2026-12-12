@@ -91,6 +91,9 @@ func (e *SelectEntry) SetOptions(options []string) {
 	for i, option := range options {
 		option := option // capture
 		items[i] = bellui.NewMenuItem(option, func() {
+			if e.isReadOnly() { // it may have become read-only under the open menu
+				return
+			}
 			e.SetText(option)
 			if f := e.OnOptionSelected; f != nil {
 				f(option)
@@ -113,6 +116,9 @@ func (e *SelectEntry) popUpPos() geo.Position {
 
 func (e *SelectEntry) setupDropDown() *Button {
 	dropDownButton := NewButton("", func() {
+		if e.isReadOnly() {
+			return
+		}
 		c := bellui.CurrentApp().Driver().CanvasForObject(e.super())
 		if c == nil {
 			return

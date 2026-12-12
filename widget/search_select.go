@@ -30,6 +30,14 @@ type SearchSelect struct {
 	PlaceHolder string       // Text shown when nothing is selected
 	OnChanged   func(string) `json:"-"`
 
+	// ReadOnly stops the user from changing the value while keeping the normal
+	// look (no dimming): a tap does not open the list. Unlike Disable(), it
+	// says the value is fixed, not unavailable. SetSelected and ClearSelected
+	// still set the value.
+	//
+	// Since: 1.17
+	ReadOnly bool
+
 	entry  *Entry
 	list   *List
 	popUp  *PopUp
@@ -69,9 +77,15 @@ func (s *SearchSelect) ClearSelected() {
 	s.Refresh()
 }
 
-// Tapped opens the search popup.
+// isReadOnly reports whether the user cannot change the value, being disabled
+// or [SearchSelect.ReadOnly].
+func (s *SearchSelect) isReadOnly() bool {
+	return s.Disabled() || s.ReadOnly
+}
+
+// Tapped opens the search popup, unless the widget is disabled or read-only.
 func (s *SearchSelect) Tapped(ev *event.PointEvent) {
-	if s.Disabled() {
+	if s.isReadOnly() {
 		return
 	}
 	internalWidget.TapPress(&s.pressTarget, ev)
@@ -90,9 +104,10 @@ func (s *SearchSelect) HoverOut() {
 	internalWidget.CancelPress(&s.pressTarget)
 }
 
-// pressShape is the whole field, in OnSurface, unless it is disabled (#1091).
+// pressShape is the whole field, in OnSurface, unless a press does nothing: it
+// is disabled (#1091) or read-only (#1274).
 func (s *SearchSelect) pressShape() (internalWidget.PressShape, bool) {
-	if s.Disabled() {
+	if s.isReadOnly() {
 		return internalWidget.PressShape{}, false
 	}
 	return selectPressShape(s.Theme(), s.Size()), true
@@ -250,7 +265,9 @@ func (s *SearchSelect) showPopUp() {
 			s.list.UnselectAll()
 			return
 		}
-		s.updateSelected(di.text)
+		if !s.isReadOnly() { // it may have become read-only under the open list
+			s.updateSelected(di.text)
+		}
 		if s.popUp != nil {
 			s.popUp.Hide()
 			s.popUp = nil

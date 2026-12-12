@@ -91,6 +91,9 @@ func (sf *SearchField) MinSize() geo.Size {
 
 func (sf *SearchField) setupClearButton() *Button {
 	btn := NewButton("", func() {
+		if sf.isReadOnly() {
+			return
+		}
 		sf.Entry.SetText("")
 		sf.updateClearButtonVisibility()
 	})

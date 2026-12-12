@@ -49,6 +49,18 @@ func (e *RichEntry) AccessibleValue() string { return e.AccessibleText() }
 // AccessibleRange is not applicable to text editors; it returns zeros.
 func (e *RichEntry) AccessibleRange() (min, max, current float64) { return 0, 0, 0 }
 
+// AccessibleState returns the disabled and read-only state.
+func (e *RichEntry) AccessibleState() core.AccessibleState {
+	var s core.AccessibleState
+	if e.Disabled() {
+		s |= core.StateDisabled
+	}
+	if e.ReadOnly {
+		s |= core.StateReadOnly
+	}
+	return s
+}
+
 // AccessibleActions declares the editor's undo/redo actions (pre-rebrand tracker #1025), each
 // gated on its history being non-empty — the same availability rule as
 // [Entry.AccessibleActions] and the TappedSecondary context menu. The
@@ -56,8 +68,8 @@ func (e *RichEntry) AccessibleRange() (min, max, current float64) { return 0, 0,
 // actions menu, AT-SPI Action) now that the editor carries its semantic role.
 func (e *RichEntry) AccessibleActions() []core.AccessibleAction {
 	var acts []core.AccessibleAction
-	if e.Disabled() {
-		return acts // a disabled editor offers no edits (#1216)
+	if e.Disabled() || e.ReadOnly {
+		return acts // a disabled or read-only editor offers no edits (#1216, #1274)
 	}
 	if e.undo.canUndo() {
 		acts = append(acts, core.AccessibleAction{Name: core.ActionUndo, Description: lang.L("Undo")})
