@@ -467,7 +467,9 @@ func (e *RichEntry) TypedKey(key *event.KeyEvent) {
 		}
 		return // other keys are owned by the IME while composing
 	}
-	extend := e.selectKeyDown
+	// The mobile driver sends no KeyDown for Shift, only the modifier on the key
+	// it is held with.
+	extend := e.selectKeyDown || key.Modifier&event.KeyModifierShift != 0
 	switch key.Name {
 	case event.KeyBackspace:
 		if e.deleteSelection() {

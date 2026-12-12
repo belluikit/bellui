@@ -115,7 +115,19 @@ static CGFloat keyboardHeight;
     // line k; line k spans [belluiLineBounds[k], belluiLineBounds[k+1]).
     int *belluiLineBounds;
     int belluiLineCount;
+    // The empty view shown in place of the soft keyboard while belluiReadOnly.
+    UIView *_belluiNoKeyboard;
+    // The iPad shortcut bar's button groups, taken off it while belluiReadOnly.
+    NSArray<UIBarButtonItemGroup *> *_belluiLeadingGroups;
+    NSArray<UIBarButtonItemGroup *> *_belluiTrailingGroups;
 }
+// belluiReadOnly is YES while the focused field is one the user cannot change
+// (#1922). The view stays first responder, so a hardware keyboard and VoiceOver
+// keep working, but shows no soft keyboard and leaves its document alone.
+@property(nonatomic) BOOL belluiReadOnly;
+// belluiShowReadOnly sets belluiReadOnly and shows or hides what goes with the
+// keyboard.
+- (void)belluiShowReadOnly:(BOOL)readOnly;
 @property(nonatomic, assign) id<UITextInputDelegate> inputDelegate;
 @property(nonatomic, copy) NSDictionary *markedTextStyle;
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
@@ -1135,7 +1147,46 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     [_markedTextStyle release];
     [_belluiUndoManager removeAllActionsWithTarget:self];
     [_belluiUndoManager release];
+    [_belluiNoKeyboard release];
+    [_belluiLeadingGroups release];
+    [_belluiTrailingGroups release];
     [super dealloc];
+}
+
+// The iPad shows a bar of shortcuts (undo, redo, paste) at the bottom of the
+// screen for any first responder, with or without a keyboard. It has no use on
+// a read-only field, and goes when it has no buttons.
+- (void)belluiShowReadOnly:(BOOL)readOnly {
+    if (readOnly == self.belluiReadOnly) {
+        return;
+    }
+    self.belluiReadOnly = readOnly;
+    UITextInputAssistantItem *bar = self.inputAssistantItem;
+    if (readOnly) {
+        _belluiLeadingGroups = [bar.leadingBarButtonGroups copy];
+        _belluiTrailingGroups = [bar.trailingBarButtonGroups copy];
+        bar.leadingBarButtonGroups = @[];
+        bar.trailingBarButtonGroups = @[];
+        return;
+    }
+    bar.leadingBarButtonGroups = _belluiLeadingGroups;
+    bar.trailingBarButtonGroups = _belluiTrailingGroups;
+    [_belluiLeadingGroups release];
+    [_belluiTrailingGroups release];
+    _belluiLeadingGroups = nil;
+    _belluiTrailingGroups = nil;
+}
+
+// inputView replaces the soft keyboard when it is not nil. An empty view is
+// UIKit's way of showing none while staying first responder.
+- (UIView *)inputView {
+    if (!self.belluiReadOnly) {
+        return nil;
+    }
+    if (_belluiNoKeyboard == nil) {
+        _belluiNoKeyboard = [[UIView alloc] initWithFrame:CGRectZero];
+    }
+    return _belluiNoKeyboard;
 }
 
 - (BOOL)canBecomeFirstResponder {
@@ -1328,6 +1379,13 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         });
         return;
     }
+    if (self.belluiReadOnly) {
+        // Nothing typed here changes the text, so neither may the mirror: Go
+        // refuses the edit and pushes nothing back to correct it. Tab and the
+        // like still mean something to the app.
+        keyboardTyped((char *)[text UTF8String]);
+        return;
+    }
     BOOL wasComposing = _markedRange.location != NSNotFound;
     NSRange rr = wasComposing ? _markedRange : _selectedRange;
     // Rune offsets must be read from the pre-edit mirror.
@@ -1348,6 +1406,10 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 }
 
 - (void)deleteBackward {
+    if (self.belluiReadOnly) {
+        keyboardDelete();
+        return;
+    }
     if (_selectedRange.length > 0) {
         NSRange rr = _selectedRange;
         int rs = belluiRuneOffset(_text, rr.location);
@@ -1389,6 +1451,9 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 - (void)replaceRange:(UITextRange *)range withText:(NSString *)text {
     if (text == nil) {
         text = @"";
+    }
+    if (self.belluiReadOnly) {
+        return;
     }
     NSRange rr = [self clampRange:((BelluiTextRange *)range).range];
     int rs = belluiRuneOffset(_text, rr.location);
@@ -1472,6 +1537,9 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 - (void)setMarkedText:(NSString *)markedText selectedRange:(NSRange)selectedRange {
     if (markedText == nil) {
         markedText = @"";
+    }
+    if (self.belluiReadOnly) {
+        return;
     }
     NSRange replace = _markedRange.location != NSNotFound ? _markedRange : _selectedRange;
     [_text replaceCharactersInRange:replace withString:markedText];
@@ -2094,6 +2162,8 @@ void localTimeZone(void **data, int *len, char **abbr, int *offset) {
 // A focused non-editor (app.KeysKeyboard): the default keyboard without
 // autocorrect. The proxy's insertText: reaches it as typed keys (#666).
 #define KEYS_KEYBOARD_CODE 4
+// A focused read-only text input (app.ReadOnlyKeyboard): no soft keyboard (#1922).
+#define READONLY_KEYBOARD_CODE 5
 
 void showKeyboard(int keyboardType) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
@@ -2104,6 +2174,7 @@ void showKeyboard(int keyboardType) {
         {
             case DEFAULT_KEYBOARD_CODE:
             case KEYS_KEYBOARD_CODE:
+            case READONLY_KEYBOARD_CODE:
                 [view setKeyboardType:UIKeyboardTypeDefault];
                 [view setReturnKeyType:UIReturnKeyDefault];
                 break;
@@ -2131,6 +2202,9 @@ void showKeyboard(int keyboardType) {
         } else {
             [view setAutocorrectionType:UITextAutocorrectionTypeDefault];
             [view setSpellCheckingType:UITextSpellCheckingTypeDefault];
+        }
+        if ([view isKindOfClass:[BelluiTextInputView class]]) {
+            [(BelluiTextInputView *)view belluiShowReadOnly:keyboardType == READONLY_KEYBOARD_CODE];
         }
         // refresh settings if keyboard is already open
         [view reloadInputViews];

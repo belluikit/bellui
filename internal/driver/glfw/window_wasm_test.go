@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,4 +48,25 @@ func TestWrapInner_RunNativeDelegatesToRoot(t *testing.T) {
 	bctx, ok := got.(driver.BrowserWindowContext)
 	require.True(t, ok, "the delegated context must be the root's BrowserWindowContext")
 	assert.True(t, bctx.Canvas.Equal(sentinel), "the extra window must report the root window's canvas")
+}
+
+// A focused read-only input still focuses the page's hidden input, which a
+// hardware keyboard needs, but asks for no soft keyboard (#1922).
+func TestHandleKeyboard_ReadOnly(t *testing.T) {
+	oldEntry, oldFocus := dummyEntry, focusDummyEntry
+	t.Cleanup(func() { dummyEntry, focusDummyEntry = oldEntry, oldFocus })
+	dummyEntry = js.Global().Get("Object").New()
+	var modes []string // the input mode at each focus
+	focusDummyEntry = func(...any) js.Value {
+		modes = append(modes, dummyEntry.Get("inputMode").String())
+		return js.Undefined()
+	}
+
+	d := &glDevice{}
+	e := widget.NewEntry()
+	e.ReadOnly = true
+	d.handleKeyboard(e)
+	e.ReadOnly = false
+	d.handleKeyboard(e)
+	assert.Equal(t, []string{"none", ""}, modes)
 }

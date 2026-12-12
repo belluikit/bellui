@@ -17,6 +17,9 @@ var (
 
 	setCursor func(name string)
 
+	// dummyEntry is the page's hidden input, whose focus brings up the soft
+	// keyboard. Undefined on a page without one.
+	dummyEntry      js.Value
 	blurDummyEntry  func(...any) js.Value
 	focusDummyEntry func(...any) js.Value
 
@@ -39,10 +42,11 @@ func init() {
 		setStyleProperty.Invoke("cursor", name)
 	}
 
-	dummyEntry := document.Call("getElementById", "dummyEntry")
-	if dummyEntry.IsNull() {
+	entry := document.Call("getElementById", "dummyEntry")
+	if entry.IsNull() {
 		return
 	}
+	dummyEntry = entry
 
 	blurDummyEntry = dummyEntry.Get("blur").Call("bind", dummyEntry).Invoke
 	focusDummyEntry = dummyEntry.Get("focus").Call("bind", dummyEntry).Invoke
@@ -129,10 +133,17 @@ func (*glDevice) hideVirtualKeyboard() {
 	blurDummyEntry()
 }
 
-func (*glDevice) showVirtualKeyboard() {
+func (*glDevice) showVirtualKeyboard(readOnly bool) {
 	if focusDummyEntry == nil {
 		return
 	}
+	// inputMode "none" focuses the input without a soft keyboard, so a
+	// hardware one keeps working on a field the user cannot change (#1922).
+	mode := ""
+	if readOnly {
+		mode = "none"
+	}
+	dummyEntry.Set("inputMode", mode)
 	focusDummyEntry()
 }
 

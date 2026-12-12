@@ -154,6 +154,21 @@ func TestRichEntry_ShiftSelectionAndCopy(t *testing.T) {
 	assert.Equal(t, "Hello", e.SelectedText())
 }
 
+// The mobile driver sends no KeyDown for Shift, only the modifier on the arrow.
+func TestRichEntry_ShiftModifierSelection(t *testing.T) {
+	for _, readOnly := range []bool{false, true} {
+		e, w := newTestRichEntry(t)
+		defer w.Close()
+		e.ReadOnly = readOnly
+		e.caret, e.anchor = 5, 5 // after "Hello"
+		e.TypedKey(&event.KeyEvent{Name: event.KeyLeft, Modifier: event.KeyModifierShift})
+		e.TypedKey(&event.KeyEvent{Name: event.KeyLeft, Modifier: event.KeyModifierShift})
+		assert.Equal(t, "lo", e.SelectedText())
+		e.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
+		assert.Empty(t, e.SelectedText(), "an arrow without Shift drops the selection")
+	}
+}
+
 func TestRichEntry_ApplyStyleToSelection(t *testing.T) {
 	e, w := newTestRichEntry(t)
 	defer w.Close()

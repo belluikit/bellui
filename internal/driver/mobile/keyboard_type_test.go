@@ -48,6 +48,23 @@ func TestNativeKeyboard(t *testing.T) {
 		"rich entry": {mobile.DefaultKeyboard, app.DefaultKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			return nativeKeyboard(widget.NewRichEntry())
 		}},
+		"read-only single-line entry": {mobile.SingleLineKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
+			e := widget.NewEntry()
+			e.ReadOnly = true
+			return nativeKeyboard(e)
+		}},
+		"read-only rich entry": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
+			e := widget.NewRichEntry()
+			e.ReadOnly = true
+			return nativeKeyboard(e)
+		}},
+		"entry made editable again": {mobile.SingleLineKeyboard, app.SingleLineKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
+			e := widget.NewEntry()
+			e.ReadOnly = true
+			nativeKeyboard(e)
+			e.ReadOnly = false
+			return nativeKeyboard(e)
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			kind, native := tt.got()
