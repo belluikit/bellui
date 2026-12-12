@@ -65,7 +65,9 @@ func IsRTLLocale(l bellui.Locale) bool {
 // right-to-left. It resolves the process-wide direction setting
 // ([github.com/belluikit/bellui.CurrentLayoutDirection]): an explicit
 // LTR/RTL override wins, while the default [github.com/belluikit/bellui.DirectionAuto]
-// defers to the active locale via [IsRTL]. Layout mirroring, direction-aware
+// defers to the active locale via [IsRTL]. On an Android device whose "Force RTL
+// layout direction" developer option is on, Auto is right-to-left for every
+// locale, as it is for native apps. Layout mirroring, direction-aware
 // text alignment and the default text base direction all consult this; it
 // returns false (left-to-right) by default, keeping the non-RTL path unchanged.
 //
@@ -86,7 +88,7 @@ func IsRTLDirection() bool {
 	case bellui.DirectionRTL:
 		return true
 	default:
-		return IsRTL()
+		return forcedRTL.Load() || IsRTL()
 	}
 }
 

@@ -86,6 +86,10 @@ var (
 	// runs triggered by AddTranslations*) must not replace the override (#282).
 	localeOverride atomic.Bool
 
+	// forcedRTL is what [systemForcesRTL] last answered. It is read again by
+	// [ResolveSystemLocale], the toolkit's pickup for changes to the system.
+	forcedRTL atomic.Bool
+
 	//go:embed translations
 	translations embed.FS
 	translated   []language.Tag
@@ -322,9 +326,13 @@ func SetLocale(l bellui.Locale) {
 
 // ResolveSystemLocale re-runs the operating-system locale lookup and applies
 // the result to translations, formatting, collation and text direction. When
-// an explicit [SetLocale] (or test) override is active it does nothing, and
-// when the resolved locale actually changes it triggers the same running-app
-// relayout and listener notifications as [SetLocale].
+// an explicit [SetLocale] (or test) override is active it leaves the locale
+// alone, and when the resolved locale actually changes it triggers the same
+// running-app relayout and listener notifications as [SetLocale].
+//
+// On Android it also re-reads the "Force RTL layout direction" developer
+// option, which [IsRTLDirection] follows whatever the locale. A change there
+// alone triggers the relayout but no locale listener.
 //
 // It exists for the Android start sequence: this package's initial lookup runs
 // during the shared library's global constructor, before the Java runtime is
@@ -340,14 +348,20 @@ func SetLocale(l bellui.Locale) {
 //
 // Since: 1.0
 func ResolveSystemLocale() {
-	if localeOverride.Load() {
-		return
-	}
+	// Before the override check: the option mirrors an app whatever language
+	// the app chose for itself (#1912).
+	forced := systemForcesRTL()
+	forcedChanged := forcedRTL.Swap(forced) != forced
 
 	prev := getCurrentTag()
-	updateLocalizer()
-	if getCurrentTag() != prev {
-		refreshLocaleChange()
+	if !localeOverride.Load() {
+		updateLocalizer()
+	}
+	switch {
+	case getCurrentTag() != prev:
+		refreshLocaleChange() // relays out the windows too
+	case forcedChanged:
+		refreshWindows()
 	}
 }
 

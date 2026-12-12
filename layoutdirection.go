@@ -41,8 +41,9 @@ func SetLayoutDirection(d Direction) {
 
 // CurrentLayoutDirection returns the process-wide user-interface direction
 // setting as configured by [SetLayoutDirection]. The default is
-// [DirectionAuto], which defers to the active locale; use lang.IsRTLDirection
-// for the resolved right-to-left boolean.
+// [DirectionAuto], which defers to the active locale (and, on Android, to the
+// "Force RTL layout direction" developer option); use lang.IsRTLDirection for
+// the resolved right-to-left boolean.
 //
 // Since: 1.0
 func CurrentLayoutDirection() Direction {
