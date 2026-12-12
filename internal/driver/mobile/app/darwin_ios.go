@@ -45,6 +45,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
 	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
@@ -412,6 +413,29 @@ func SetKeyboardUndoState(canUndo, canRedo bool) {
 // the view, so there is no cross-push session state to reset the way Android's
 // composing flag + echo filters require.
 func KeyboardEditorChanged() {}
+
+// keyboardCommand delivers an editing shortcut or Tab from a hardware keyboard
+// (see keyCommands in darwin_ios.m, #1927). r is the key's character.
+//
+//export keyboardCommand
+func keyboardCommand(r, shift, control, command C.int) {
+	code := getCodeFromRune(rune(r))
+	if r == '\t' {
+		code = key.CodeTab
+	}
+	var mod key.Modifiers
+	if shift != 0 {
+		mod |= key.ModShift
+	}
+	if control != 0 {
+		mod |= key.ModControl
+	}
+	if command != 0 {
+		mod |= key.ModMeta
+	}
+	theApp.events.In() <- key.Event{Code: code, Modifiers: mod, Direction: key.DirPress}
+	theApp.events.In() <- key.Event{Code: code, Modifiers: mod, Direction: key.DirRelease}
+}
 
 // driverHideVirtualKeyboard requests the driver to hide any visible virtual keyboard
 func driverHideVirtualKeyboard() {
