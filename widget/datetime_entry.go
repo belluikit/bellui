@@ -158,6 +158,9 @@ func (e *DateTimeEntry) validate(s string) error {
 
 func (e *DateTimeEntry) setupPickerButton() *Button {
 	btn := NewButton("", func() {
+		if e.isReadOnly() {
+			return
+		}
 		c := bellui.CurrentApp().Driver().CanvasForObject(e.super())
 		if c == nil {
 			return
@@ -188,7 +191,9 @@ func (e *DateTimeEntry) showPickerPopup(c core.Canvas) {
 
 	var popUp *PopUp
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
-		e.SetDateTime(picker.Selected)
+		if !e.isReadOnly() { // it may have become read-only under the open popup
+			e.SetDateTime(picker.Selected)
+		}
 		if popUp != nil {
 			popUp.Hide()
 		}

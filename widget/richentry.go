@@ -74,6 +74,15 @@ type RichEntry struct {
 	// Since: 1.0
 	TypingStyle RichTextStyle
 
+	// ReadOnly prevents editing while keeping the normal look (no dimming) and
+	// allowing focus, selection, copy and navigation, as [Entry.ReadOnly] does.
+	// It refuses every undoable edit, so [RichEntry.ApplyStyle] on a selection,
+	// the InsertImage methods, [RichEntry.Undo] and [RichEntry.Redo] do nothing
+	// while it is set; [RichEntry.SetSegments] still replaces the content.
+	//
+	// Since: 1.17
+	ReadOnly bool
+
 	doc      *richEntryDoc
 	provider RichText
 
@@ -247,6 +256,9 @@ func (e *RichEntry) insertAtom(seg RichTextSegment) {
 //
 // Since: 1.0
 func (e *RichEntry) Undo() {
+	if e.ReadOnly {
+		return
+	}
 	if ed := e.undo.undo(); ed != nil {
 		e.caret = ed.apply(e.doc, false)
 		e.anchor, e.selecting = e.caret, false
@@ -259,6 +271,9 @@ func (e *RichEntry) Undo() {
 //
 // Since: 1.0
 func (e *RichEntry) Redo() {
+	if e.ReadOnly {
+		return
+	}
 	if ed := e.undo.redo(); ed != nil {
 		e.caret = ed.apply(e.doc, true)
 		e.anchor, e.selecting = e.caret, false
@@ -293,7 +308,13 @@ func (e *RichEntry) selection() (from, to int, ok bool) {
 // step. `do` must mutate the document and set the caret but must not itself
 // notify (mutate does). The replaced range is derived from the document length
 // change, so mutate works for insert, delete, replace and restyle uniformly.
+//
+// Every edit but undo and redo comes through here, so this is where a read-only
+// editor refuses them (#1274).
 func (e *RichEntry) mutate(from, to int, do func()) {
+	if e.ReadOnly {
+		return
+	}
 	caretBefore := e.caret
 	lenBefore := e.doc.len()
 	before := e.doc.segmentsBetween(from, to)
@@ -814,7 +835,7 @@ func (e *RichEntry) Disable() {
 // Compose sets or replaces the inline preedit text shown at the caret. It does
 // not change the document, undo history or change callbacks.
 func (e *RichEntry) Compose(ev *event.PreeditEvent) {
-	if e.Disabled() {
+	if e.Disabled() || e.ReadOnly {
 		return
 	}
 	if !e.composing {
@@ -835,6 +856,9 @@ func (e *RichEntry) Compose(ev *event.PreeditEvent) {
 func (e *RichEntry) ComposeCommit(text string) {
 	if e.Disabled() {
 		return
+	}
+	if e.ReadOnly {
+		text = "" // it became read-only while composing: drop the composition
 	}
 	e.clearPreedit()
 	if text == "" {

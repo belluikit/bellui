@@ -149,6 +149,9 @@ func (e *DateEntry) validate(s string) error {
 
 func (e *DateEntry) setupCalendarButton() *Button {
 	btn := NewButton("", func() {
+		if e.isReadOnly() {
+			return
+		}
 		c := bellui.CurrentApp().Driver().CanvasForObject(e.super())
 		if c == nil {
 			return
@@ -179,7 +182,9 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 
 	var popUp *PopUp
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
-		e.SetDate(picker.Selected)
+		if !e.isReadOnly() { // it may have become read-only under the open popup
+			e.SetDate(picker.Selected)
+		}
 		if popUp != nil {
 			popUp.Hide()
 		}

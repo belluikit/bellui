@@ -96,6 +96,9 @@ type Entry struct {
 	// ReadOnly prevents text editing while keeping full visual styling
 	// (no dimming) and allowing text selection, copy, and navigation.
 	// Unlike Disable(), read-only entries are focusable and selectable.
+	// It stops the user's edits, including those of a widget that embeds Entry
+	// (a clear button, a drop-down, a picker popup); SetText still sets the
+	// text.
 	//
 	// Since: 1.0
 	ReadOnly bool
@@ -1357,10 +1360,14 @@ func (e *Entry) MouseUp(m *desktop.MouseEvent) {
 // Redo un-does the last undo action.
 //
 // Like [Entry.Undo], Redo replays recorded history verbatim and is not re-gated
-// against [Entry.ProtectedRanges].
+// against [Entry.ProtectedRanges]. It does nothing while the entry is read-only
+// or disabled; the history is kept for when it can be edited again.
 //
 // Since: 1.0
 func (e *Entry) Redo() {
+	if e.isReadOnly() {
+		return
+	}
 	action := e.undoStack.Redo()
 	if action == nil {
 		return
@@ -1983,10 +1990,14 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 // Undo replays the recorded document history verbatim; it is not re-gated
 // against [Entry.ProtectedRanges], so it may reconstruct text overlapping a
 // range protected after the undone edit was recorded. Protection applies to new
-// interactive edits, not history replay.
+// interactive edits, not history replay. It does nothing while the entry is
+// read-only or disabled; the history is kept for when it can be edited again.
 //
 // Since: 1.0
 func (e *Entry) Undo() {
+	if e.isReadOnly() {
+		return
+	}
 	action := e.undoStack.Undo()
 	if action == nil {
 		return
@@ -2195,6 +2206,9 @@ func (e *Entry) typedKeyDocEnd(provider *RichText) {
 // handler for Ctrl+[backspace/delete] - delete the word
 // to the left or right of the cursor
 func (e *Entry) deleteWord(right bool) {
+	if e.isReadOnly() {
+		return
+	}
 	provider := e.textProvider()
 	cursorRow, cursorCol := e.CursorRow, e.CursorColumn
 
@@ -2451,6 +2465,9 @@ func (e *Entry) Compose(ev *event.PreeditEvent) {
 // Since: 1.0
 func (e *Entry) ComposeCommit(text string) {
 	onMain(func() {
+		if e.isReadOnly() {
+			text = "" // it became read-only while composing: drop the composition
+		}
 		composing := e.composing
 		anchor := e.preeditAnchor
 		applied := e.preeditApplied
@@ -2807,13 +2824,17 @@ func (e *Entry) copyToClipboard(clipboard bellui.Clipboard) {
 }
 
 // cutToClipboard copies the current selection to a given clipboard and then removes the selected text.
-// This does nothing if it is a concealed entry.
+// This does nothing if it is a concealed entry. A read-only or disabled entry
+// only copies: nothing is removed, so nothing is reported as changed.
 func (e *Entry) cutToClipboard(clipboard bellui.Clipboard) {
 	if !e.sel.selecting || e.Password {
 		return
 	}
 
 	e.copyToClipboard(clipboard)
+	if e.isReadOnly() {
+		return
+	}
 	e.eraseSelectionAndUpdate()
 	// Deferred text sync (pre-rebrand tracker #410): notifications wait for the sync point.
 	if e.text.deferredDirty {
