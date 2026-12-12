@@ -516,15 +516,21 @@ func (s *selectRenderer) Refresh() {
 }
 
 func (s *selectRenderer) bgColor(th bellui.Theme, v bellui.ThemeVariant) color.Color {
+	return selectBgColor(th, v, s.combo.Disabled(), s.combo.focused, s.combo.hovered)
+}
+
+// selectBgColor is the fill of a select field, [Select] or [SearchSelect], in
+// the given state.
+func selectBgColor(th bellui.Theme, v bellui.ThemeVariant, disabled, focused, hovered bool) color.Color {
 	base := th.Color(theme.ColorNameInputBackground, v)
-	if s.combo.Disabled() {
+	if disabled {
 		return th.Color(theme.ColorNameDisabledButton, v)
 	}
 	onSurface := th.Color(theme.ColorNameOnSurface, v)
-	if s.combo.focused {
+	if focused {
 		return blendColor(base, theme.StateLayerFocus(onSurface))
 	}
-	if s.combo.hovered {
+	if hovered {
 		return blendColor(base, theme.StateLayerHover(onSurface))
 	}
 	return base

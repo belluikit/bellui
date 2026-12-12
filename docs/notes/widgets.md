@@ -156,7 +156,7 @@ A read-only input takes focus, selection, navigation and Copy but **no edit by t
 - **Its button stays visible and does nothing.** Hiding or dimming it would change the look.
 - **`Entry.Undo`/`Redo` and delete-word** check it too, and Cut only copies, reporting no change. Before #1274, Undo after `ReadOnly` was set still edited the text.
 - **`RichEntry`** refuses edits in `mutate`, which every edit but undo and redo goes through, and in `Undo`/`Redo`. So the undoable methods a toolbar calls (`ApplyStyle` on a selection, the `InsertImage` family) do nothing while read-only, like `Entry.ApplyEdits`.
-- **`SearchSelect`** is a picker: read-only, it shows its value undimmed and a tap opens no list (owner, 2026-11-19). It can't take the focus in any state yet (#1921).
+- **`SearchSelect`** is a picker: read-only, it shows its value undimmed and takes the focus, but neither a tap nor a key opens the list (owner, 2026-11-19; focus since #1921).
 - On mobile, focusing a read-only input still opens the soft keyboard (#1922).
 - Locked by `TestReadOnly_*` (`widget/readonly_internal_test.go`), which drives every path into each input.
 

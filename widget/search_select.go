@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"image/color"
 	"strings"
 
 	"github.com/belluikit/bellui"
@@ -14,8 +15,11 @@ import (
 )
 
 var (
-	_ core.Widget      = (*SearchSelect)(nil)
-	_ core.Disableable = (*SearchSelect)(nil)
+	_ core.Widget             = (*SearchSelect)(nil)
+	_ core.Disableable        = (*SearchSelect)(nil)
+	_ event.Focusable         = (*SearchSelect)(nil)
+	_ core.Accessible         = (*SearchSelect)(nil)
+	_ core.AccessibleStateful = (*SearchSelect)(nil)
 )
 
 // SearchSelect is a dropdown widget with text search filtering and support for
@@ -31,17 +35,19 @@ type SearchSelect struct {
 	OnChanged   func(string) `json:"-"`
 
 	// ReadOnly stops the user from changing the value while keeping the normal
-	// look (no dimming): a tap does not open the list. Unlike Disable(), it
-	// says the value is fixed, not unavailable. SetSelected and ClearSelected
-	// still set the value.
+	// look (no dimming): it takes the focus, but neither a tap nor a key opens
+	// the list. Unlike Disable(), it says the value is fixed, not unavailable.
+	// SetSelected and ClearSelected still set the value.
 	//
 	// Since: 1.17
 	ReadOnly bool
 
-	entry  *Entry
-	list   *List
-	popUp  *PopUp
-	filter string
+	entry   *Entry
+	list    *List
+	popUp   *PopUp
+	filter  string
+	focused bool
+	hovered bool
 }
 
 // NewSearchSelect creates a new SearchSelect with the given options and change handler.
@@ -49,10 +55,39 @@ func NewSearchSelect(options []string, changed func(string)) *SearchSelect {
 	s := &SearchSelect{
 		Options:     options,
 		OnChanged:   changed,
-		PlaceHolder: "(Select one)",
+		PlaceHolder: defaultPlaceHolder,
 	}
 	s.ExtendBaseWidget(s)
 	return s
+}
+
+// AccessibleRole returns [core.RoleComboBox].
+func (s *SearchSelect) AccessibleRole() core.AccessibleRole { return core.RoleComboBox }
+
+// AccessibleLabel returns the selected value or the placeholder text.
+func (s *SearchSelect) AccessibleLabel() string { return s.shownText() }
+
+// AccessibleState returns the disabled and read-only states.
+func (s *SearchSelect) AccessibleState() core.AccessibleState {
+	var st core.AccessibleState
+	if s.Disabled() {
+		st |= core.StateDisabled
+	}
+	if s.ReadOnly {
+		st |= core.StateReadOnly
+	}
+	return st
+}
+
+// shownText is what the field shows: the selected value, or the placeholder.
+func (s *SearchSelect) shownText() string {
+	if s.Selected != "" {
+		return s.Selected
+	}
+	if s.PlaceHolder != "" {
+		return s.PlaceHolder
+	}
+	return defaultPlaceHolder
 }
 
 // SetSelected sets the current option and updates the displayed label.
@@ -83,8 +118,19 @@ func (s *SearchSelect) isReadOnly() bool {
 	return s.Disabled() || s.ReadOnly
 }
 
-// Tapped opens the search popup, unless the widget is disabled or read-only.
+// Tapped focuses the field, except on mobile, and opens the search popup. A
+// read-only field only takes the focus. A disabled one does nothing: a canvas
+// gives it no focus.
 func (s *SearchSelect) Tapped(ev *event.PointEvent) {
+	if !s.focused {
+		focusIfNotMobile(s.super())
+	}
+	s.open(ev)
+}
+
+// open presses the field, at ev or from a key when it is nil, and opens the
+// search popup, unless the user cannot change the value.
+func (s *SearchSelect) open(ev *event.PointEvent) {
 	if s.isReadOnly() {
 		return
 	}
@@ -92,16 +138,45 @@ func (s *SearchSelect) Tapped(ev *event.PointEvent) {
 	s.showPopUp()
 }
 
-// HoverIn does nothing: the field is Hoverable for HoverOut.
-func (s *SearchSelect) HoverIn(*event.HoverEvent) {}
+// FocusGained is called when the field has gained the focus.
+func (s *SearchSelect) FocusGained() {
+	s.focused = true
+	s.Refresh()
+}
+
+// FocusLost is called when the field has lost the focus.
+func (s *SearchSelect) FocusLost() {
+	s.focused = false
+	s.Refresh()
+}
+
+// TypedKey opens the search popup on the keys that open a [Select]: Space, Up
+// and Down.
+func (s *SearchSelect) TypedKey(ev *event.KeyEvent) {
+	switch ev.Name {
+	case event.KeySpace, event.KeyUp, event.KeyDown:
+		s.open(nil)
+	}
+}
+
+// TypedRune does nothing: the field takes no text, only its popup does.
+func (s *SearchSelect) TypedRune(rune) {}
+
+// HoverIn highlights the field.
+func (s *SearchSelect) HoverIn(*event.HoverEvent) {
+	s.hovered = true
+	s.Refresh()
+}
 
 // HoverMoved does nothing.
 func (s *SearchSelect) HoverMoved(*event.HoverEvent) {}
 
-// HoverOut ends a press the pointer took off the field: it gets no MouseUp
-// for a release elsewhere.
+// HoverOut ends the highlight, and a press the pointer took off the field: it
+// gets no MouseUp for a release elsewhere.
 func (s *SearchSelect) HoverOut() {
 	internalWidget.CancelPress(&s.pressTarget)
+	s.hovered = false
+	s.Refresh()
 }
 
 // pressShape is the whole field, in OnSurface, unless a press does nothing: it
@@ -217,6 +292,12 @@ func (s *SearchSelect) showPopUp() {
 	// Search entry at top.
 	s.entry = NewEntry()
 	s.entry.PlaceHolder = "Search..."
+	// The Space that opens the popup arrives here too: the drivers send the key
+	// to the field, which moves the focus, and then the character to whatever
+	// is focused. A search has no use for a leading space, so none is typed.
+	s.entry.BeforeChange = func(sel TextRange, next string) bool {
+		return sel.Start > 0 || next != " "
+	}
 	s.entry.OnChanged = func(text string) {
 		s.filter = text
 		s.list.Refresh()
@@ -313,7 +394,7 @@ func (s *SearchSelect) showPopUp() {
 type searchSelectRenderer struct {
 	label   *RichText
 	icon    *Icon
-	bg      core.CanvasObject
+	bg      *canvas.Rectangle
 	objects []core.CanvasObject
 	combo   *SearchSelect
 }
@@ -350,7 +431,7 @@ func (r *searchSelectRenderer) MinSize() geo.Size {
 
 	placeholder := r.combo.PlaceHolder
 	if placeholder == "" {
-		placeholder = "(Select one)"
+		placeholder = defaultPlaceHolder
 	}
 	minW := bellui.MeasureText(placeholder, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
 	min := r.label.MinSize()
@@ -362,6 +443,9 @@ func (r *searchSelectRenderer) MinSize() geo.Size {
 func (r *searchSelectRenderer) Refresh() {
 	r.updateLabel()
 	r.updateIcon()
+	th := r.combo.Theme()
+	r.bg.FillColor = r.combo.bgColor(th)
+	r.bg.CornerRadius = buttonRadius(th)
 	r.bg.Refresh()
 	r.Layout(r.combo.Size())
 }
@@ -374,14 +458,7 @@ func (r *searchSelectRenderer) updateLabel() {
 	} else {
 		seg.Style.ColorName = theme.ColorNameForeground
 	}
-	if r.combo.Selected == "" {
-		seg.Text = r.combo.PlaceHolder
-		if seg.Text == "" {
-			seg.Text = "(Select one)"
-		}
-	} else {
-		seg.Text = r.combo.Selected
-	}
+	seg.Text = r.combo.shownText()
 	r.label.segmentEdited(seg, oldText, oldStyle)
 	r.label.Refresh()
 }
@@ -400,10 +477,13 @@ func (r *searchSelectRenderer) updateIcon() {
 // newSelectBackground creates a themed background rectangle matching Select's appearance.
 func newSelectBackground(s *SearchSelect) *canvas.Rectangle {
 	th := s.Theme()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bg := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
+	bg := canvas.NewRectangle(s.bgColor(th))
 	bg.CornerRadius = buttonRadius(th)
 	return bg
+}
+
+func (s *SearchSelect) bgColor(th bellui.Theme) color.Color {
+	return selectBgColor(th, bellui.CurrentApp().Settings().ThemeVariant(), s.Disabled(), s.focused, s.hovered)
 }
 
 // fixedSizeLayout constrains children to a fixed width and height.
