@@ -762,7 +762,9 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			uintptr_t prevSwapped = belluiA11ySwappedHandle;
 			belluiA11ySwappedHandle = swapped;
 
-			NSArray *current = container.accessibilityElements;
+			// Kept alive to the end of this block: the assignment below makes the
+			// view drop its list, and the checks after it still read the old one.
+			NSArray *current = [[container.accessibilityElements retain] autorelease];
 			if (!gridChanged && current != nil && [current isEqualToArray:elems]) {
 				return; // same membership and order: keep VoiceOver's cursor
 			}
