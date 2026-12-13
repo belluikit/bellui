@@ -343,3 +343,25 @@ func TestChooseInstanceBackendsEnv(t *testing.T) {
 		t.Fatalf("override 0x%x includes the native backend 0x%x, so it would find an adapter", uint32(got), uint32(native))
 	}
 }
+
+// TestDeviceDescriptorMemoryHints: Android asks for small GPU memory blocks
+// that don't grow, and only Android (belluikit/webgpu#40).
+func TestDeviceDescriptorMemoryHints(t *testing.T) {
+	d := deviceDescriptor("android")
+	if d.MemoryHints != wgpu.MemoryHintsManual {
+		t.Errorf("android: memory hints %v, want %v", d.MemoryHints, wgpu.MemoryHintsManual)
+	}
+	start, end := d.SuballocatedDeviceMemoryBlockSizeStart, d.SuballocatedDeviceMemoryBlockSizeEnd
+	if start != androidMemoryBlock || end != androidMemoryBlock {
+		t.Errorf("android: blocks from %d to %d bytes, want %d for both", start, end, androidMemoryBlock)
+	}
+	// A full-screen texture on a 1080x2404 phone must not fit in a block.
+	if full := uint64(1080 * 2404 * 4); end >= full {
+		t.Errorf("a block of %d bytes holds a full-screen texture of %d", end, full)
+	}
+	for _, goos := range []string{"ios", "darwin", "linux", "windows"} {
+		if got := deviceDescriptor(goos).MemoryHints; got != wgpu.MemoryHintsUndefined {
+			t.Errorf("%s: memory hints %v, want wgpu's default", goos, got)
+		}
+	}
+}
