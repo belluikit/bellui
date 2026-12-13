@@ -292,7 +292,6 @@ func (s *SearchSelect) showPopUp() {
 	// Search entry at top.
 	s.entry = NewEntry()
 	s.entry.PlaceHolder = "Search..."
-	s.entry.keyHook = s.typedListKey
 	// The Space that opens the popup arrives here too: the drivers send the key
 	// to the field, which moves the focus, and then the character to whatever
 	// is focused. A search has no use for a leading space, so none is typed.
@@ -304,6 +303,7 @@ func (s *SearchSelect) showPopUp() {
 		s.list.Refresh()
 		s.list.moveFocus(s.firstRow())
 	}
+	s.entry.keyHook = s.typedListKey
 
 	// Build display items.
 	popWidth := geo.Max(s.Size().Width, float32(250))
