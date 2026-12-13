@@ -125,6 +125,14 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 		return nil, err
 	}
 
+	// Only now: extractPkgs and dropUnlinkedSceneManifest read the symbols, and
+	// xcodebuild signs the result below.
+	if release {
+		if err := stripIOSBinaries(bins); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := runCmd(cmd); err != nil {
 		return nil, err
 	}
@@ -189,6 +197,19 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 	}
 
 	return nmpkgs, nil
+}
+
+// stripIOSBinaries removes the symbol tables of the per-architecture binaries,
+// as Xcode does for an app it archives (STRIP_STYLE = all). The symbols dyld
+// binds stay, and so does the Go function table, so a panic's stack trace
+// still names its functions. Android's is stripLibrary.
+func stripIOSBinaries(bins []string) error {
+	for _, bin := range bins {
+		if err := runCmd(exec.Command("xcrun", "strip", bin)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // dropUnlinkedSceneManifest rewrites the Info.plist without the scene manifest
