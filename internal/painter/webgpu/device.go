@@ -581,6 +581,24 @@ func instanceBackendName(b wgpu.InstanceBackend) string {
 	return fmt.Sprintf("backend 0x%x", uint32(b))
 }
 
+// deviceDescriptor is what the painter asks of its device on goos.
+//
+// On Android it asks wgpu for small GPU memory blocks. A phone's GPU memory is
+// the phone's own memory and is never swapped out, and wgpu's default blocks
+// are sized for a game: 64 MB and up, each kept while anything is in it. With
+// small ones DaySong holds 82 MB instead of 216 MB when it opens on a Pixel 10
+// Pro XL (belluikit/webgpu#40).
+//
+// Elsewhere wgpu's default stays: nobody has measured a desktop, and Metal
+// takes no such hint.
+func deviceDescriptor(goos string) *wgpu.DeviceDescriptor {
+	desc := &wgpu.DeviceDescriptor{}
+	if goos == "android" {
+		desc.MemoryHints = wgpu.MemoryHintsMemoryUsage
+	}
+	return desc
+}
+
 // NewDevice brings up WebGPU against the given surface (created from a native
 // window handle by the platform surface bridge) at the initial pixel size.
 func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (d *Device, err error) {
@@ -612,7 +630,7 @@ func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (d *Device, err er
 		bellui.LogError(fmt.Sprintf("webgpu adapter: name=%q backend=%v type=%v", info.Device, info.BackendType, info.AdapterType), nil)
 	}
 
-	d.device, err = d.adapter.RequestDevice(nil)
+	d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
 	if err != nil {
 		return d, fmt.Errorf("request device: %w", err)
 	}

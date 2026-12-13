@@ -343,3 +343,19 @@ func TestChooseInstanceBackendsEnv(t *testing.T) {
 		t.Fatalf("override 0x%x includes the native backend 0x%x, so it would find an adapter", uint32(got), uint32(native))
 	}
 }
+
+// TestDeviceDescriptorMemoryHints: Android asks for small GPU memory blocks,
+// and only Android (belluikit/webgpu#40).
+func TestDeviceDescriptorMemoryHints(t *testing.T) {
+	for goos, want := range map[string]wgpu.MemoryHints{
+		"android": wgpu.MemoryHintsMemoryUsage,
+		"ios":     wgpu.MemoryHintsUndefined,
+		"darwin":  wgpu.MemoryHintsUndefined,
+		"linux":   wgpu.MemoryHintsUndefined,
+		"windows": wgpu.MemoryHintsUndefined,
+	} {
+		if got := deviceDescriptor(goos).MemoryHints; got != want {
+			t.Errorf("%s: memory hints %v, want %v", goos, got, want)
+		}
+	}
+}
