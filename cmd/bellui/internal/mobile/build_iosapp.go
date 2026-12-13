@@ -85,29 +85,11 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 		"-o", filepath.Join(tmpdir, "main/main"),
 		"-create",
 	)
-	var nmpkgs map[string]bool
-	var bins []string
-	for _, arch := range archs {
-		path := filepath.Join(tmpdir, arch)
-		cflags, ldflags := iosLinkFlags(perArch[arch])
-		env, err := withIOSFlags(darwinEnv[arch], cflags, ldflags)
-		if err != nil {
-			return nil, err
-		}
-		// Disable DWARF; see golang.org/issues/25148.
-		if err := goBuild(src, env, "-ldflags="+iosGoLdflags(entitlements != nil), "-o="+path); err != nil {
-			return nil, err
-		}
-		if nmpkgs == nil {
-			var err error
-			nmpkgs, err = extractPkgs(darwinArmNM, path)
-			if err != nil {
-				return nil, err
-			}
-		}
-		cmd.Args = append(cmd.Args, path)
-		bins = append(bins, path)
+	bins, nmpkgs, err := buildIOSArchBinaries(src, archs, perArch, entitlements != nil)
+	if err != nil {
+		return nil, err
 	}
+	cmd.Args = append(cmd.Args, bins...)
 
 	// The project is written after the build: what the binaries load from
 	// their Go modules is embedded too, and only the build tells.
@@ -123,6 +105,14 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 
 	if err := dropUnlinkedSceneManifest(appDir, infoData, filepath.Join(tmpdir, archs[0])); err != nil {
 		return nil, err
+	}
+
+	// Only now: extractPkgs and dropUnlinkedSceneManifest read the symbols, and
+	// xcodebuild signs the result below.
+	if release {
+		if err := stripIOSBinaries(bins); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := runCmd(cmd); err != nil {
@@ -189,6 +179,48 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 	}
 
 	return nmpkgs, nil
+}
+
+// buildIOSArchBinaries builds the app once per architecture in archs, each
+// into tmpdir/<arch> with that architecture's frameworks linked, and returns
+// the binaries in archs' order. The packages the app links are read from the
+// first binary's symbols, before anything strips them.
+func buildIOSArchBinaries(src string, archs []string, perArch map[string][]iosFramework, entitled bool) ([]string, map[string]bool, error) {
+	var nmpkgs map[string]bool
+	var bins []string
+	for _, arch := range archs {
+		path := filepath.Join(tmpdir, arch)
+		cflags, ldflags := iosLinkFlags(perArch[arch])
+		env, err := withIOSFlags(darwinEnv[arch], cflags, ldflags)
+		if err != nil {
+			return nil, nil, err
+		}
+		// Disable DWARF; see golang.org/issues/25148.
+		if err := goBuild(src, env, "-ldflags="+iosGoLdflags(entitled), "-o="+path); err != nil {
+			return nil, nil, err
+		}
+		if nmpkgs == nil {
+			nmpkgs, err = extractPkgs(darwinArmNM, path)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
+		bins = append(bins, path)
+	}
+	return bins, nmpkgs, nil
+}
+
+// stripIOSBinaries removes the symbol tables of the per-architecture binaries,
+// as Xcode does for an app it archives (STRIP_STYLE = all). The symbols dyld
+// binds stay, and so does the Go function table, so a panic's stack trace
+// still names its functions. Android's is stripLibrary.
+func stripIOSBinaries(bins []string) error {
+	for _, bin := range bins {
+		if err := runCmd(exec.Command("xcrun", "strip", bin)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // dropUnlinkedSceneManifest rewrites the Info.plist without the scene manifest
