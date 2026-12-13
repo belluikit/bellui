@@ -1244,7 +1244,10 @@ func (e *Entry) Hide() {
 func (e *Entry) Keyboard() mobile.KeyboardType {
 	if e.MultiLine {
 		return mobile.DefaultKeyboard
-	} else if e.Password {
+	}
+	// Showing the password clears Password, but what is typed is still secret:
+	// the normal keyboard may be a third party's, and learns words.
+	if _, shown := e.ActionItem.(*passwordRevealer); shown || e.Password {
 		return mobile.PasswordKeyboard
 	}
 

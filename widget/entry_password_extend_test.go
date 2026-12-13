@@ -5,6 +5,8 @@ import (
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/test"
 
 	"github.com/stretchr/testify/assert"
@@ -37,4 +39,41 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	texts = test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
 	assert.Equal(t, "Pass", texts[0].(*canvas.Text).Text)
 	assert.Equal(t, entry, w.Canvas().Focused())
+}
+
+// Showing a password must not hand the field to the normal keyboard, which may
+// be a third party's and learns what is typed.
+func TestEntry_Password_KeepsItsKeyboardWhileShown(t *testing.T) {
+	test.NewTempApp(t)
+	extended := &extendEntry{}
+	extended.ExtendBaseWidget(extended)
+	extended.Password = true
+
+	for name, e := range map[string]interface {
+		core.Widget
+		Keyboard() mobile.KeyboardType
+	}{
+		"NewPasswordEntry": NewPasswordEntry(),
+		"Password set":     &Entry{Password: true},
+		"extended":         extended,
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempWindow(t, e)
+			entry, ok := e.(*Entry)
+			if !ok {
+				entry = &extended.Entry
+			}
+			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
+
+			test.Tap(entry.ActionItem.(*passwordRevealer))
+			assert.False(t, entry.Password, "the password is shown")
+			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
+
+			test.Tap(entry.ActionItem.(*passwordRevealer))
+			assert.True(t, entry.Password)
+			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
+		})
+	}
+
+	assert.Equal(t, mobile.SingleLineKeyboard, NewEntry().Keyboard())
 }
