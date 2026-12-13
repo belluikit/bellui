@@ -140,6 +140,9 @@ static CGFloat keyboardHeight;
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIReturnKeyType returnKeyType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
+// YES while the focused field is a password field: iOS then shows its own
+// keyboard in place of a third-party one, and offers no suggestions.
+@property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
 // belluiLineRangeForOffset returns the visual-line range (UTF-16) enclosing an
@@ -2253,6 +2256,7 @@ void localTimeZone(void **data, int *len, char **abbr, int *offset) {
 #define DEFAULT_KEYBOARD_CODE 0
 #define SINGLELINE_KEYBOARD_CODE 1
 #define NUMBER_KEYBOARD_CODE 2
+#define PASSWORD_KEYBOARD_CODE 3
 // A focused non-editor (app.KeysKeyboard): the default keyboard without
 // autocorrect. The proxy's insertText: reaches it as typed keys (#666).
 #define KEYS_KEYBOARD_CODE 4
@@ -2267,6 +2271,7 @@ void showKeyboard(int keyboardType) {
         switch (keyboardType)
         {
             case DEFAULT_KEYBOARD_CODE:
+            case PASSWORD_KEYBOARD_CODE:
             case KEYS_KEYBOARD_CODE:
             case READONLY_KEYBOARD_CODE:
                 [view setKeyboardType:UIKeyboardTypeDefault];
@@ -2289,8 +2294,11 @@ void showKeyboard(int keyboardType) {
         // The keys keyboard is iOS's "no text field": autocorrect and spell
         // checking off, so the keyboard sends what was typed. A correction
         // arrives as a replacement of text the non-editor never held, and is
-        // lost (#666). Every other keyboard gets them back.
-        if (keyboardType == KEYS_KEYBOARD_CODE) {
+        // lost (#666). A password is no word to correct or learn either. Every
+        // other keyboard gets them back.
+        BOOL password = keyboardType == PASSWORD_KEYBOARD_CODE;
+        [view setSecureTextEntry:password];
+        if (password || keyboardType == KEYS_KEYBOARD_CODE) {
             [view setAutocorrectionType:UITextAutocorrectionTypeNo];
             [view setSpellCheckingType:UITextSpellCheckingTypeNo];
         } else {
