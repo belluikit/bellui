@@ -1,10 +1,13 @@
 #!/bin/bash
-# Fails when a go.mod or go.sum under x/ is not what `go mod tidy` would write
-# (#13, #365). Two kinds of module, checked the way each is built:
+# Fails when a go.mod or go.sum under x/ or cmd/bellui is not what `go mod
+# tidy` would write (#13, #365). Two kinds of module, checked the way each is
+# built:
 #
-#   x/<name>            pins a released toolkit, so it is tidied against the
-#                       checkout through a replace, as x_tests.yml builds it.
-#                       Against the pin it would always differ between releases.
+#   x/<name>, cmd/bellui
+#                       pin a released toolkit, so they are tidied against the
+#                       checkout through a replace, as x_tests.yml and
+#                       cli_tests.yml build them. Against the pin they would
+#                       always differ between releases.
 #   x/<name>/hack/...   and examples build their x/ module through a committed
 #                       replace ../.., and are checked as they are.
 #
@@ -46,7 +49,7 @@ top=$(find x -mindepth 2 -maxdepth 2 -name go.mod -exec dirname {} \; | sort)
 for m in $nested; do
 	check "$m" '^$'
 done
-for m in $top; do
+for m in $top cmd/bellui; do
 	(cd "$m" && go mod edit -replace github.com/belluikit/bellui="$tmp/src")
 	# The replaced toolkit needs no checksum of its own.
 	check "$m" '^-github\.com/belluikit/bellui v[^ ]+ h1:'

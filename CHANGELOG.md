@@ -19,6 +19,174 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.17.0 — 2026-12-13
+
+This release fixes two security problems and makes text fields work better
+on phones and tablets, above all with a hardware keyboard or a screen
+reader. Password fields on iPhone and iPad now get Apple's secure
+keyboard, and a crafted piece of HTML no longer takes very long to parse.
+Editing shortcuts and Tab work from a hardware keyboard on iOS, and Tab
+leaves a field on Android tablets again. `ReadOnly` now holds on every
+text input, and focusing a read-only one opens no on-screen keyboard. Two
+crashes on iOS are fixed, one when a menu opens in an app built with
+screen-reader support and one while typing with VoiceOver on. VoiceOver
+now also reads the text as the arrow keys move through it, and can touch a
+button inside a field. Apps use less video memory, most of all on Android.
+The API changes are additions only: `ReadOnly` on `RichEntry` and
+`SearchSelect`, focus and screen-reader methods on those two, and
+`GridAPI.ExportCSVWithOptions` and `GridAPI.ExportTSVWithOptions` in
+x/tables (checked with gorelease against v1.16.0 for the toolkit and each
+x/ module).
+
+The changes most likely to be noticed: a password shown with the eye button
+hides again when the field is left, and `SearchSelect` is now a Tab stop. On
+Android, the Enter key in a multi-line password field is now Done. Build
+apps with Go 1.27.5 or 1.26.12 or later: one of the problems below is in Go
+itself.
+
+### Security
+
+* **Password fields on iPhone and iPad use the secure keyboard.** They used the
+  normal one, so a third-party keyboard stayed active and Apple's offered
+  suggestions. On iOS and Android, a password field also keeps the password
+  keyboard while its password is shown. So does a multi-line one; on Android
+  its Enter key is now Done, which adds a line break and closes the keyboard.
+* **Parsing a crafted piece of HTML no longer takes quadratic time**
+  ([#1937](https://github.com/belluikit/bellui/issues/1937)). `golang.org/x/net`
+  goes from v0.57.0 to v0.64.0 in every module, for GO-2026-6860: HTML with many
+  short text runs separated by ignored end tags took time growing with the
+  square of its length. Bellui parses HTML in `NewRichTextFromHTML`,
+  `RichText.ParseHTML` and `RichText.AppendHTML`, and in the HTML inside
+  Markdown. `golang.org/x/sys` (v0.50.0) and `golang.org/x/text` (v0.44.0)
+  move with it.
+* **Build apps with Go 1.27.5 or 1.26.12 or later.** GO-2026-7051: converting
+  a long Unicode hostname to ASCII had no length limit, so one URL could stall
+  a request for seconds. That copy is inside Go's own `net/http`, so updating
+  x/net does not fix it, only the Go an app is built with. Bellui's minimum Go
+  version is unchanged.
+
+### Added
+
+* **x/tables: a grid can export CSV and TSV with its formulas kept**
+  ([#1913](https://github.com/belluikit/bellui/issues/1913)). The exports put
+  a `'` before text that a spreadsheet app would run as a formula, and the
+  option that turns this off, `KeepFormulas`, could not be reached from a
+  grid: an app had to list the columns and adapt the rows itself.
+  `GridAPI.ExportCSVWithOptions` and `GridAPI.ExportTSVWithOptions` now take
+  it, and follow the grid's filter, sort, and hidden or moved columns.
+  `ExportCSV` and `ExportTSV` still escape.
+* **`ReadOnly` on RichEntry and SearchSelect**
+  ([#1274](https://github.com/belluikit/bellui/issues/1274)). As on `Entry`,
+  the user can't change the content and the widget keeps its normal look. A
+  read-only `RichEntry` can still be focused, selected and copied; a read-only
+  `SearchSelect` doesn't open its list. `SetSegments` and `SetSelected` still
+  set the value.
+
+### Changed
+
+* **A password shown with the eye button hides again when you leave the field** ([#1952](https://github.com/belluikit/bellui/issues/1952)).
+  It also hides when you switch to another window and when the app goes to the
+  background. Opening the field's menu to copy or paste leaves it shown. Two
+  password fields can no longer both show their password at once. A field whose
+  `Password` the app itself sets to false isn't affected.
+* **A hidden phone app gives GPU memory back**
+  ([#1949](https://github.com/belluikit/bellui/issues/1949)). With the WebGPU
+  painter, an app that left the screen kept its full-screen textures, and on
+  Android its screen buffers. It now frees them, and makes them again for the
+  first frame when it's shown. Loaded images and drawn text are kept.
+* **Text takes 12 MB less video memory in every app**
+  ([#1946](https://github.com/belluikit/bellui/issues/1946)). The WebGPU
+  painter kept drawn letters in a 16 MB texture and used one of its four
+  channels. It now stores that one alone, in 4 MB. Text looks the same.
+
+### Fixed
+
+* **The calendar's month buttons no longer get stuck or skip a month**
+  ([#1964](https://github.com/belluikit/bellui/issues/1964)). With the calendar on
+  the 29th, 30th or 31st, "Previous month" from 31 March stayed on March, and
+  "Next month" from 31 January went to March. Both now go exactly one month, and
+  so do Page Up and Page Down, which land on the last day of a shorter month. This
+  covers `DatePicker`, `DateTimePicker`, `DateEntry`, `DateTimeEntry` and
+  `ShowDatePicker`.
+* **iOS: VoiceOver can touch a button inside a field** ([#1954](https://github.com/belluikit/bellui/issues/1954)).
+  Touching the eye of a password field, or the calendar button of a date field,
+  selected the field. The button could only be reached by swiping to it.
+* **Android apps hold much less GPU memory**
+  ([#1945](https://github.com/belluikit/bellui/pull/1945)). The WebGPU painter
+  let wgpu reserve memory in blocks of 64 MB and more; on Android it now asks
+  for blocks of 8 MB. On a Pixel 10 Pro XL, DaySong's GPU memory went from
+  216 MB to 69 MB when it opens, and to 78 MB with a menu open. Other platforms
+  are unchanged.
+* **Undo no longer takes back more than the last thing typed**
+  ([#1943](https://github.com/belluikit/bellui/issues/1943)). In `Entry` and
+  `RichEntry`, letters typed after leaving a field and coming back, after a
+  paste or after an undo were joined to the text before them, so one undo removed
+  both. Each is now a step of its own. A word typed in one go is still one step.
+* **VoiceOver on iOS now reads the text as the arrow keys move through it**
+  ([#1940](https://github.com/belluikit/bellui/issues/1940)). With a hardware
+  keyboard, moving the caret in a text field was silent. VoiceOver now says the
+  character or word the caret passes, the line Up and Down go to, and what
+  Shift with an arrow key selects. A password field says only bullets.
+* **Typing on iOS with VoiceOver on no longer crashes the app**
+  ([#1938](https://github.com/belluikit/bellui/issues/1938)). After VoiceOver
+  moved the caret, Bellui could keep that caret for a text that had since become
+  shorter, for example in another field or after typing over a selection. The
+  next key then edited past the end of the text.
+* **An iPhone or iPad app built with `-tags accessibility` no longer crashes
+  when a menu opens** ([#1929](https://github.com/belluikit/bellui/issues/1929)).
+  Since v1.16.0 the app could crash when the elements on screen changed, with
+  VoiceOver on or off. The code that tells VoiceOver what is on screen kept
+  reading the previous list after UIKit had freed it.
+* **Tab on a hardware keyboard leaves a text field on Android tablets**
+  ([#1928](https://github.com/belluikit/bellui/issues/1928)). With recent
+  versions of Gboard, Tab and Shift+Tab did nothing in an `Entry` or a
+  `RichEntry`, and typed no tab in a multi-line `Entry`. They now do what they
+  do on the desktop, and so does the Tab key some on-screen keyboards have.
+  Ctrl+Tab in a single-line field and Shift+Tab in a multi-line one no longer
+  type a tab on phones and tablets.
+* **Editing shortcuts and Tab work from a hardware keyboard on iOS**
+  ([#1927](https://github.com/belluikit/bellui/issues/1927)). On an iPad or
+  iPhone, Cmd+A, C, X, V, Z and Shift+Cmd+Z did nothing in an `Entry` or a
+  `RichEntry`, and Tab did nothing either. They now do what they do on the
+  desktop. A read-only field keeps its text.
+* **Focusing a read-only text input no longer opens the on-screen keyboard**
+  ([#1922](https://github.com/belluikit/bellui/issues/1922)). On phones and
+  tablets, and in a mobile browser, it covered half the screen although nothing
+  typed on it could change the text. Selecting, copying, a hardware keyboard
+  and screen readers work as before.
+* **Shift and an arrow key select text in `RichEntry` on phones and tablets**
+  ([#1922](https://github.com/belluikit/bellui/issues/1922)). With a hardware
+  keyboard attached, only `Entry` did.
+* **`SearchSelect` works from the keyboard and with a screen reader**
+  ([#1921](https://github.com/belluikit/bellui/issues/1921)). Tab now reaches
+  it, Space, Up and Down open its list, and the focus returns to it when the
+  list closes. It reports the combo box role, its value, and whether it is
+  disabled or read-only. The field also draws its focused, hovered and disabled
+  states as `Select` does, and follows a theme change; before, its background
+  never changed.
+* **A grid's PXF export no longer writes values that cannot be read back**
+  ([#1915](https://github.com/belluikit/bellui/issues/1915)). A text cell that is
+  not valid UTF-8, or a time outside the years 1 to 9999, was written without an
+  error. `GridAPI.ExportPXF` and `export.PXF` now fail and name the row and
+  column. A time whose zone offset has seconds, as some zones had before 1972,
+  read back up to a minute wrong. It is now written in UTC.
+* **Android: an app now follows the "Force RTL layout direction" developer
+  option** ([#1912](https://github.com/belluikit/bellui/issues/1912)). Native apps
+  mirror while it is on, whatever the language, and a bellui app stayed left to
+  right. An app that leaves its direction at `DirectionAuto` now mirrors too, and
+  switching the option applies without a restart. `SetLayoutDirection` and
+  `DirectionScope` still win.
+* **FontPicker no longer calls `OnChanged` when system fonts finish loading**
+  ([#1910](https://github.com/belluikit/bellui/issues/1910)). The picker restores
+  the configured family without reporting an edit.
+* **A read-only text input can no longer be edited through its button, its
+  popup or undo** ([#1274](https://github.com/belluikit/bellui/issues/1274)).
+  With `ReadOnly` set, the clear button of `SearchField`, the calendar of
+  `DateEntry` and `DateTimeEntry`, and the drop-down of `SelectEntry` still
+  changed the text. So did Undo, Redo and delete-word on every `Entry`. Cut on
+  a read-only `Entry` still copies, and no longer calls `OnChanged`. A disabled
+  `Entry` now refuses `Undo` and `Redo` too.
+
 ## v1.16.0 — 2026-12-10
 
 This release is mostly about screen readers and touch on phones and
