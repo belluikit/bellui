@@ -141,7 +141,7 @@ func Test_canvas_PointerTouchpadBeganEndsTheLastGesture(t *testing.T) {
 func Test_driver_PointerScrollConvertsPixels(t *testing.T) {
 	d := &driver{}
 	w := d.CreateWindow("wheel").(*window)
-	t.Cleanup(w.Close)
+	t.Cleanup(func() { bellui.DoAndWait(w.Close) }) // a pending double tap walks the window there
 	top, bottom := newScrollRecorder(), newScrollRecorder()
 	w.SetContent(container.NewGridWithRows(2, top, bottom))
 	w.Show()

@@ -20,7 +20,7 @@ import (
 func passwordWindow(t *testing.T) (w *window, password, other *widget.Entry, tap func(core.CanvasObject)) {
 	t.Helper()
 	w = d.CreateWindow("password").(*window)
-	t.Cleanup(w.Close)
+	t.Cleanup(func() { bellui.DoAndWait(w.Close) }) // a pending double tap walks the window there
 	password, other = widget.NewPasswordEntry(), widget.NewEntry()
 	password.SetText("secret")
 	w.SetContent(container.NewVBox(password, other))
