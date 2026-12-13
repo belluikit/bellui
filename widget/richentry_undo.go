@@ -95,15 +95,21 @@ func cloneSegs(segs []RichTextSegment) []RichTextSegment {
 type richEntryUndoStack struct {
 	items []*richEntryEdit
 	index int // number of applied edits (items[:index] are undoable)
+	// runEnded keeps the next edit from being merged into the last one.
+	runEnded bool
 }
 
+// endRun makes the next edit a step of its own (see entryUndoStack.EndRun).
+func (s *richEntryUndoStack) endRun() { s.runEnded = true }
+
 func (s *richEntryUndoStack) add(e *richEntryEdit) {
-	if s.index > 0 && s.items[s.index-1].tryMerge(e) {
-		s.items = s.items[:s.index] // a merge may have followed a truncation
+	// No merge follows an undo, so there is no redo tail to drop here.
+	if s.index > 0 && !s.runEnded && s.items[s.index-1].tryMerge(e) {
 		return
 	}
 	s.items = append(s.items[:s.index], e)
 	s.index++
+	s.runEnded = false
 }
 
 func (s *richEntryUndoStack) canUndo() bool { return s.index > 0 }
@@ -114,6 +120,7 @@ func (s *richEntryUndoStack) undo() *richEntryEdit {
 		return nil
 	}
 	s.index--
+	s.endRun()
 	return s.items[s.index]
 }
 

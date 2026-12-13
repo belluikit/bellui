@@ -433,6 +433,7 @@ func (e *RichEntry) FocusLost() {
 	if e.composing {
 		e.ComposeCancel()
 	}
+	e.undo.endRun()
 	e.focused = false
 	e.selectKeyDown = false
 	e.Refresh()
@@ -761,6 +762,8 @@ func (e *RichEntry) cutToClipboard(clipboard bellui.Clipboard) {
 // segments; otherwise plain text (line endings normalized to '\n'). Each paste is
 // one undo step.
 func (e *RichEntry) pasteFromClipboard(clipboard bellui.Clipboard) {
+	e.undo.endRun() // a paste is a step of its own
+	defer e.undo.endRun()
 	if ic, has := clipboard.(bellui.ImageClipboard); has {
 		if img, ok := ic.Image(); ok && img != nil {
 			e.InsertImage(img)
