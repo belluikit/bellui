@@ -124,6 +124,9 @@ func (n *noosDriver) doRun() {
 			switch t := e.(type) {
 			case *embedded.CharacterEvent:
 				w.tabEscape.Disarm()
+				if w.openingSpace.Drops(t.Rune) {
+					continue
+				}
 				if focused := w.c.Focused(); focused != nil {
 					focused.TypedRune(t.Rune)
 				} else if tr := w.c.OnTypedRune(); tr != nil {
@@ -135,6 +138,7 @@ func (n *noosDriver) doRun() {
 				keyEvent := &event.KeyEvent{Name: t.Name, Modifier: t.Modifiers}
 
 				if t.Direction == embedded.KeyReleased {
+					w.openingSpace.Released(t.Name)
 					// No desktop events so key/up down not reported
 					continue // ignore key up in other core events
 				}
@@ -167,6 +171,8 @@ func (n *noosDriver) doRun() {
 				} else if tk := w.c.OnTypedKey(); tk != nil {
 					tk(keyEvent)
 				}
+				// A host may send no releases, so a press without one is a new press.
+				w.openingSpace.Pressed(t.Name, w.c.Focused() != focused, false)
 
 				n.renderWindow(n.wins[n.current])
 			case *embedded.TouchDownEvent:

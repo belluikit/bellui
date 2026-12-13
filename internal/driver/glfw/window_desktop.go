@@ -113,6 +113,8 @@ var (
 type window struct {
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
+	// openingSpace keeps a Space out of the field it opened (#1924).
+	openingSpace intdriver.OpeningSpace
 
 	viewport  *glfw.Window
 	created   bool

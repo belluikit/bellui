@@ -1996,7 +1996,8 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 		}
 	}
 
-	if canvas.Focused() != nil {
+	focused := canvas.Focused()
+	if focused != nil {
 		if keyName != "" {
 			// Keyboard-activation parity with taps (pre-rebrand tracker #700).
 			if act, ok := canvas.Focused().(event.Activatable); ok && act.ActivatedByKey(keyEvent) {
@@ -2004,11 +2005,9 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 					core.NotifyActivation(co, true)
 				}
 			}
-			canvas.Focused().TypedKey(keyEvent)
+			focused.TypedKey(keyEvent)
 		}
-		if r > 0 {
-			canvas.Focused().TypedRune(r)
-		}
+		typeIntoFocused(canvas, r, keyName, focused)
 	} else {
 		if keyName != "" {
 			if canvas.onTypedKey != nil {
@@ -2020,6 +2019,18 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 		if r > 0 && canvas.onTypedRune != nil {
 			canvas.onTypedRune(r)
 		}
+	}
+}
+
+// typeIntoFocused types the character of a key that keyTarget was given. The
+// key may have moved the focus, or left none. A Space is not typed into the
+// field it opened (#1924). Unlike intdriver.OpeningSpace this covers the press
+// alone: a held key goes on through the keyboard app, and its release may never
+// arrive here.
+func typeIntoFocused(canvas *canvas, r rune, name event.KeyName, keyTarget event.Focusable) {
+	focused := canvas.Focused()
+	if r > 0 && focused != nil && (focused == keyTarget || name != event.KeySpace) {
+		focused.TypedRune(r)
 	}
 }
 
