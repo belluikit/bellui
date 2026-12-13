@@ -118,6 +118,8 @@ static CGFloat keyboardHeight;
     // line k; line k spans [belluiLineBounds[k], belluiLineBounds[k+1]).
     int *belluiLineBounds;
     int belluiLineCount;
+    // The arrow key held down on a hardware keyboard, 0 when none is (#1940).
+    UIKeyboardHIDUsage _arrowKey;
     // The empty view shown in place of the soft keyboard while belluiReadOnly.
     UIView *_belluiNoKeyboard;
     // The iPad shortcut bar's button groups, taken off it while belluiReadOnly.
@@ -1379,6 +1381,37 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
                     (flags & UIKeyModifierCommand) != 0);
 }
 
+// The arrow keys are UIKit's: it moves the caret through setSelectedTextRange:,
+// which also takes moves made by VoiceOver, a backspace or the soft keyboard.
+// Only an arrow key's move needs saying (#1940), so note when one is down.
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    for (UIPress *press in presses) {
+        UIKeyboardHIDUsage code = press.key.keyCode;
+        if (code >= UIKeyboardHIDUsageKeyboardRightArrow && code <= UIKeyboardHIDUsageKeyboardUpArrow) {
+            _arrowKey = code;
+        }
+    }
+    [super pressesBegan:presses withEvent:event];
+}
+
+- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    [self belluiArrowKeyUp:presses];
+    [super pressesEnded:presses withEvent:event];
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    [self belluiArrowKeyUp:presses];
+    [super pressesCancelled:presses withEvent:event];
+}
+
+- (void)belluiArrowKeyUp:(NSSet<UIPress *> *)presses {
+    for (UIPress *press in presses) {
+        if (press.key.keyCode == _arrowKey) {
+            _arrowKey = 0;
+        }
+    }
+}
+
 - (UIMenu *)editMenuForTextRange:(UITextRange *)textRange
                 suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions API_AVAILABLE(ios(16.0)) {
     return nil;
@@ -1571,8 +1604,14 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     _awaitingSel = _selectedRange;
     _awaitingConfirm = YES;
     _awaitingPushes = 0;
-    keyboardSetSelection((int)belluiRuneOffset(_text, _selectedRange.location),
-                         (int)belluiRuneOffset(_text, _selectedRange.location + _selectedRange.length));
+    int start = belluiRuneOffset(_text, _selectedRange.location);
+    int end = belluiRuneOffset(_text, NSMaxRange(_selectedRange));
+    if (_arrowKey != 0) {
+        keyboardArrowSelection(start, end, _arrowKey == UIKeyboardHIDUsageKeyboardUpArrow ||
+                                               _arrowKey == UIKeyboardHIDUsageKeyboardDownArrow);
+        return;
+    }
+    keyboardSetSelection(start, end);
 }
 
 #pragma mark UITextInput — marked (IME preedit) text

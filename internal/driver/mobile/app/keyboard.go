@@ -82,6 +82,23 @@ func keyboardSetSelection(start, end C.int) {
 	}
 }
 
+// keyboardArrowSelection is keyboardSetSelection for a change that a hardware
+// arrow key made: left or right, or up or down when line is not 0 (#1940).
+//
+//export keyboardArrowSelection
+func keyboardArrowSelection(start, end, line C.int) {
+	arrow := textedit.ArrowAcross
+	if line != 0 {
+		arrow = textedit.ArrowLine
+	}
+	theApp.events.In() <- textedit.Event{
+		Start:     int(start),
+		End:       int(end),
+		Selection: true,
+		Arrow:     arrow,
+	}
+}
+
 // keyboardUndoRedo forwards a native undo/redo invocation — the iPad soft
 // keyboard's undo/redo bar keys, three-finger swipe gestures or shake-to-undo,
 // all fired through the proxy actions bellui registered in the input view's

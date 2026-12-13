@@ -14,7 +14,7 @@ import XCTest
 final class Keys: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "io.bellui.readonlyprobe")
     let named: [String: XCUIKeyboardKey] = [
-        "tab": .tab, "left": .leftArrow, "right": .rightArrow,
+        "tab": .tab, "left": .leftArrow, "right": .rightArrow, "up": .upArrow, "down": .downArrow,
     ]
     let modifiers: [String: XCUIElement.KeyModifierFlags] = [
         "cmd": .command, "shift": .shift, "ctrl": .control, "alt": .option,

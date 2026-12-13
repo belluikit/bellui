@@ -23,4 +23,21 @@ type Event struct {
 	// an unforwarded selection is invisible and collapses on the next state
 	// push.
 	Selection bool
+
+	// Arrow names the hardware arrow key that made a Selection change on iOS,
+	// where the native text system moves the caret and the key never reaches
+	// bellui. VoiceOver says nothing about such a move by itself (#1940).
+	Arrow Arrow
 }
+
+// Arrow says which way a hardware arrow key moved the caret.
+type Arrow int
+
+const (
+	// ArrowNone is a change no arrow key made.
+	ArrowNone Arrow = iota
+	// ArrowAcross is a left or right key, with or without modifiers.
+	ArrowAcross
+	// ArrowLine is an up or down key, with or without modifiers.
+	ArrowLine
+)
