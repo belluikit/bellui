@@ -1200,6 +1200,7 @@ func (e *Entry) FocusLost() {
 		// it live to be implicitly committed by the next interaction (pre-rebrand tracker #354).
 		e.ComposeCancel()
 	}
+	e.undoStack.EndRun()
 	e.focused = false
 	e.selectKeyDown = false
 
@@ -2996,6 +2997,7 @@ func (e *Entry) pasteFromClipboard(clipboard bellui.Clipboard) {
 		Position: pos,
 		Text:     runes,
 	})
+	e.undoStack.EndRun()
 	// Deferred text sync (pre-rebrand tracker #410): the paste splice stayed in the buffer.
 	deferred := e.editDeferred()
 	var content string
@@ -4920,6 +4922,15 @@ type entryUndoStack struct {
 	// items[index-1] and below are the possible undo actions.
 	// items[index] and above are the possible redo actions.
 	index int
+	// runEnded keeps the next action from being merged into the last one.
+	runEnded bool
+}
+
+// EndRun makes the next action a step of its own, even where it could continue
+// the last one: undo takes back what was typed in one go, not what was typed
+// before the user left the field or pasted something.
+func (u *entryUndoStack) EndRun() {
+	u.runEnded = true
 }
 
 // Undo pops the most recent action off the stack and returns it (nil when the
@@ -4929,6 +4940,7 @@ func (u *entryUndoStack) Undo() entryUndoAction {
 		return nil
 	}
 	u.index--
+	u.EndRun()
 	return u.items[u.index]
 }
 
@@ -4958,13 +4970,14 @@ func (u *entryUndoStack) Add(a entryUndoAction) {
 	u.items = u.items[:u.index]
 	u.items = append(u.items, a)
 	u.index++
+	u.runEnded = false
 }
 
 // Tries to merge the action with the last item on the undo stack.
-// If it can't be merged, it calls Add().
+// If it can't be merged, or EndRun was called since, it calls Add().
 func (u *entryUndoStack) MergeOrAdd(a entryUndoAction) {
 	u.items = u.items[:u.index]
-	if u.index == 0 {
+	if u.index == 0 || u.runEnded {
 		u.Add(a)
 		return
 	}

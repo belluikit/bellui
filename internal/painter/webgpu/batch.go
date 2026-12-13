@@ -363,11 +363,14 @@ func (p *painter) glyphEntry(k atlasKey) *atlasEntry {
 	r := render.Renderer{FontSize: k.size / ps, PixScale: ps, Color: color.White}
 	g := shaping.Glyph{GlyphID: k.gid, XOffset: floatToFixed(sub / ps)}
 	r.DrawShapedRunAt(shaping.Output{Face: k.face, Glyphs: []shaping.Glyph{g}}, img, -left, -top)
-	// Uploaded as rendered: the glyph shader reads only alpha, the coverage
-	// (shaders/quad.wgsl), so the colour channels are not filled in.
-	// WriteTexture copies the data before it returns, so the buffer can be
-	// reused for the next glyph.
-	p.dev.WriteTextureRegion(a.tex, a.shelfX, a.shelfY, w, h, pix)
+	// The atlas holds the coverage alone, which is the bitmap's alpha, moved
+	// together at the buffer's start. WriteTexture copies the data before it
+	// returns, so the buffer can be reused for the next glyph.
+	coverage := pix[:w*h]
+	for i := range coverage {
+		coverage[i] = pix[i*4+3]
+	}
+	p.dev.WriteAtlasRegion(a.tex, a.shelfX, a.shelfY, w, h, coverage)
 	e := &atlasEntry{x: a.shelfX, y: a.shelfY, w: w, h: h, left: left, top: top}
 	a.shelfX += w + 1
 	a.shelfH = max(a.shelfH, h+1)

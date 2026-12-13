@@ -22,6 +22,10 @@ func webgpuSurfaceDescriptor(*window) *wgpu.SurfaceDescriptor { return nil }
 // builds of this package (only iOS re-sizes its CAMetalLayer, pre-rebrand tracker #243).
 func syncNativeSurfaceSize(int, int) {}
 
+// releaseHiddenSurface is a no-op: there is no native surface on
+// non-mobile builds of this package.
+func (d *driver) releaseHiddenSurface() {}
+
 // detachWindowSurface is a no-op: only the iOS WebGPU backend stacks a
 // per-window CAMetalLayer that must be detached on Close (pre-rebrand tracker #645).
 func (d *driver) detachWindowSurface(*window) {}
