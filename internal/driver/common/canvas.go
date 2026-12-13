@@ -25,6 +25,7 @@ import (
 	"github.com/belluikit/bellui/internal/paintgen"
 	"github.com/belluikit/bellui/internal/theme"
 	"github.com/belluikit/bellui/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/internal/widget"
 )
 
 // SizeableCanvas defines a canvas with size related functions.
@@ -972,6 +973,10 @@ func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
 		focused := c.contentFocusMgr.Focused()
 		if focused != nil {
 			newFocusMgr.Focus(focused) // Focus old object if possible.
+			if newFocusMgr.Focused() != focused {
+				// It went with the old content and isn't told (#1952).
+				internalwidget.HideRevealedIn(focused)
+			}
 		}
 	}
 	c.contentFocusMgr = newFocusMgr

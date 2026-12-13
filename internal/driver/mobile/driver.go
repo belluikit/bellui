@@ -46,6 +46,7 @@ import (
 	"github.com/belluikit/bellui/internal/scale"
 	"github.com/belluikit/bellui/internal/textinput"
 	"github.com/belluikit/bellui/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -877,6 +878,8 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 			f()
 		}
 	case lifecycle.CrossOff: // will enter background
+		// Before the frame painted below, which the app switcher shows.
+		internalwidget.HideRevealed()
 		if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
 			if !d.renderReady(w) {
 				return

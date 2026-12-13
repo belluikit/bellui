@@ -966,7 +966,11 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 		if f, isFocusable := n.Object.(event.Focusable); isFocusable && wantsKeyboard {
 			t.win.canvas.Focus(f)
 		} else if cur := t.win.canvas.Focused(); cur != nil {
-			if obj, isObj := cur.(core.CanvasObject); !isObj || obj != n.Object {
+			// A part of the focused widget, such as a password field's
+			// button, can ask to leave the focus alone, as for a touch.
+			rf, ok := n.Object.(interface{ RetainsFocus() bool })
+			retains := ok && rf.RetainsFocus()
+			if obj, isObj := cur.(core.CanvasObject); !retains && (!isObj || obj != n.Object) {
 				t.win.canvas.Unfocus()
 			}
 		}

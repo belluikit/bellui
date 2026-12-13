@@ -24,6 +24,9 @@ type passwordRevealer struct {
 
 	icon  *canvas.Image
 	entry *Entry
+	// shown is true while the password shows because of this button, and not
+	// because the app cleared Entry.Password.
+	shown bool
 }
 
 func newPasswordRevealer(e *Entry) *passwordRevealer {
@@ -90,8 +93,31 @@ func (r *passwordRevealer) Tapped(ev *event.PointEvent) {
 	r.entry.setFieldsAndRefresh(func() {
 		r.entry.Password = !r.entry.Password
 	})
+	r.setShown(!r.entry.Password)
 	if c := bellui.CurrentApp().Driver().CanvasForObject(r); c != nil {
 		c.Focus(r.entry.super().(event.Focusable))
+	}
+}
+
+// RetainsFocus keeps a press on the button from unfocusing the field, which
+// would hide the password just before the press shows it again (#1952).
+func (r *passwordRevealer) RetainsFocus() bool { return true }
+
+func (r *passwordRevealer) setShown(shown bool) {
+	r.shown = shown
+	if field := r.entry.super(); shown {
+		internalwidget.SetRevealed(field, func() { r.entry.setFieldsAndRefresh(r.entry.hidePassword) })
+	} else {
+		internalwidget.ClearRevealed(field)
+	}
+}
+
+// hidePassword hides the password again if the button showed it. The caller
+// refreshes.
+func (e *Entry) hidePassword() {
+	if r, ok := e.ActionItem.(*passwordRevealer); ok && r.shown {
+		e.Password = true
+		r.setShown(false)
 	}
 }
 

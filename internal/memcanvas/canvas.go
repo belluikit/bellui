@@ -25,6 +25,7 @@ import (
 	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/scale"
 	"github.com/belluikit/bellui/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -331,9 +332,11 @@ func (c *Canvas) Scale() float32 {
 func (c *Canvas) SetContent(content core.CanvasObject) {
 	c.propertyLock.Lock()
 	c.content = content
+	focused := c.focusMgr.Focused()
 	c.focusMgr = intapp.NewFocusManager(c.content)
 	resized := c.resized
 	c.propertyLock.Unlock()
+	internalwidget.HideRevealedIn(focused) // it isn't told that it lost the focus (#1952)
 
 	if content == nil {
 		return

@@ -81,6 +81,7 @@ func (s *OverlayStack) Remove(overlay core.CanvasObject) {
 	}
 	// set removed elements in backing array to nil to release memory references
 	removed := make([]core.CanvasObject, 0, len(s.overlays)-overlayIdx)
+	managers := slices.Clone(s.focusManagers[overlayIdx:])
 	for i := overlayIdx; i < len(s.overlays); i++ {
 		removed = append(removed, s.overlays[i])
 		s.overlays[i] = nil
@@ -90,7 +91,7 @@ func (s *OverlayStack) Remove(overlay core.CanvasObject) {
 	s.focusManagers = s.focusManagers[:overlayIdx]
 
 	s.mu.Unlock()
-	s.removed(removed)
+	s.removed(removed, managers)
 }
 
 // RemoveOnly deletes one overlay from the stack and keeps the overlays above
@@ -104,9 +105,10 @@ func (s *OverlayStack) RemoveOnly(overlay core.CanvasObject) {
 		return
 	}
 	s.overlays = slices.Delete(s.overlays, i, i+1)
+	managers := []*app.FocusManager{s.focusManagers[i]}
 	s.focusManagers = slices.Delete(s.focusManagers, i, i+1)
 	s.mu.Unlock()
-	s.removed([]core.CanvasObject{overlay})
+	s.removed([]core.CanvasObject{overlay}, managers)
 }
 
 // Index returns where overlay sits in the stack, counted from the bottom, or
@@ -127,7 +129,12 @@ func (s *OverlayStack) indexLocked(overlay core.CanvasObject) int {
 }
 
 // removed finishes a removal once the lock is released.
-func (s *OverlayStack) removed(removed []core.CanvasObject) {
+func (s *OverlayStack) removed(removed []core.CanvasObject, managers []*app.FocusManager) {
+	// The focused widget went with its overlay and isn't told. A password it
+	// shows must not show when the app opens the overlay again (#1952).
+	for _, mgr := range managers {
+		widget.HideRevealedIn(mgr.Focused())
+	}
 	// A removed overlay no longer takes its opener's direction (#749).
 	for _, o := range removed {
 		uidir.ForgetInherited(o)
