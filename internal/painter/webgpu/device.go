@@ -1457,34 +1457,19 @@ func (d *Device) WriteTexturePixels(t *Texture, pix []byte, w, h int) error {
 	return nil
 }
 
-// CreateAtlasTexture creates an empty w×h RGBA texture that WriteTextureRegion
-// fills piece by piece: the glyph atlas of the batched painter (#475).
+// CreateAtlasTexture creates an empty w×h texture of one byte a pixel that
+// WriteAtlasRegion fills piece by piece: the glyph atlas of the batched painter
+// (#475). A glyph's bitmap is only its coverage, so four bytes a pixel kept
+// 16 MB where 4 MB do (#1946).
 func (d *Device) CreateAtlasTexture(w, h int) (*Texture, error) {
-	tex, err := d.device.TryCreateTexture(&wgpu.TextureDescriptor{
-		Label:         "glyph-atlas",
-		Size:          wgpu.Extent3D{Width: uint32(w), Height: uint32(h), DepthOrArrayLayers: 1},
-		MipLevelCount: 1,
-		SampleCount:   1,
-		Dimension:     wgpu.TextureDimension2D,
-		Format:        wgpu.TextureFormatRGBA8Unorm,
-		Usage:         wgpu.TextureUsageTextureBinding | wgpu.TextureUsageCopyDst,
-	})
-	if err != nil {
-		return nil, err
-	}
-	view, err := tex.TryCreateView(nil)
-	if err != nil {
-		destroyTexture(tex)
-		return nil, err
-	}
-	return &Texture{tex: tex, view: view, w: w, h: h}, nil
+	return d.newTexture("glyph-atlas", w, h, wgpu.TextureFormatR8Unorm, wgpu.TextureUsageTextureBinding|wgpu.TextureUsageCopyDst)
 }
 
-// WriteTextureRegion uploads w×h RGBA pixels into t at (x, y).
-func (d *Device) WriteTextureRegion(t *Texture, x, y, w, h int, pix []byte) {
+// WriteAtlasRegion uploads w×h pixels, one byte each, into t at (x, y).
+func (d *Device) WriteAtlasRegion(t *Texture, x, y, w, h int, pix []byte) {
 	extent := wgpu.Extent3D{Width: uint32(w), Height: uint32(h), DepthOrArrayLayers: 1}
 	d.queue.WriteTexture(&wgpu.TexelCopyTextureInfo{Texture: t.tex, Origin: wgpu.Origin3D{X: uint32(x), Y: uint32(y)}, Aspect: wgpu.TextureAspectAll},
-		pix, &wgpu.TexelCopyBufferLayout{BytesPerRow: uint32(w * 4), RowsPerImage: uint32(h)}, &extent)
+		pix, &wgpu.TexelCopyBufferLayout{BytesPerRow: uint32(w), RowsPerImage: uint32(h)}, &extent)
 }
 
 // validateTextureWrite reports whether pix can be uploaded into t as w×h

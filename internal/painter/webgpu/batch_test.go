@@ -247,7 +247,17 @@ func TestBatchedTextDraws(t *testing.T) {
 	on := b.frame(t, true, draw)
 	require.Greater(t, ink(off), 100, "the text drew nothing")
 	assert.InEpsilon(t, ink(off), ink(on), 0.15, "atlas text should cover about as many pixels")
+	// Glyphs sit at quarter pixels in the atlas, so edges differ a little.
+	assert.Zero(t, diffPixels(off, on, 64), "atlas text should look like the texture path's")
 	assert.NotEmpty(t, b.batch.atlas.entries, "the text should have gone through the atlas")
+}
+
+// TestGlyphAtlasIsOneByteAPixel: the atlas holds coverage alone, so it takes
+// 4 MB, not 16 (#1946).
+func TestGlyphAtlasIsOneByteAPixel(t *testing.T) {
+	b := newBatchPainter(t)
+	require.True(t, b.ensureAtlas())
+	assert.Equal(t, wgpu.TextureFormatR8Unorm, b.batch.atlas.tex.tex.GetFormat())
 }
 
 // TestFullAtlasFallsBackAndResets checks that text which no longer fits the
