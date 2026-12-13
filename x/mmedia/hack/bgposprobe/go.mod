@@ -5,7 +5,7 @@ module github.com/belluikit/bellui/x/mmedia/hack/bgposprobe
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.16.0
+	github.com/belluikit/bellui v1.17.0
 	github.com/belluikit/bellui/x/mmedia v0.0.0
 )
 
@@ -30,8 +30,8 @@ require (
 	github.com/belluikit/oto/v3 v3.6.0-bellui.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.5.0 // indirect
-	github.com/belluikit/webgpu v1.2.4 // indirect
-	github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45 // indirect
+	github.com/belluikit/webgpu v1.2.5 // indirect
+	github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
 	github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 // indirect
 	github.com/belluikit/webgpu/libs-linux v0.0.0-20261111082701-57a52ab65675 // indirect

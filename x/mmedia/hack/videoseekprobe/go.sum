@@ -2,8 +2,8 @@ github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY=
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
-github.com/belluikit/bellui v1.16.0 h1:BtnBba7C2kX56UrsonmGuZtLf5d6c5EvckwGAgtvGVw=
-github.com/belluikit/bellui v1.16.0/go.mod h1:OJMmMelxYNcs/XMhczRIXQfg/HmsGiyFEJF8Ou22bng=
+github.com/belluikit/bellui v1.17.0 h1:WlI76YyQOzCkY08Sz2IFvptEz9dPnYmoRy7WwzCPz2A=
+github.com/belluikit/bellui v1.17.0/go.mod h1:alOnWqKOtLONQbzB5y8F6u5Ap+NaB8DN+TsUy5yFH30=
 github.com/belluikit/fsnotify v1.10.2 h1:Kbop0VxWluUIAKunk+4op1v0KCkHfAFnAGAmVrD3Lc8=
 github.com/belluikit/fsnotify v1.10.2/go.mod h1:Zn9GYvdu+eJ1E+cDTkxZNY53ykn9kVXly2SAPLfPpLk=
 github.com/belluikit/gl-js v0.2.1 h1:DWtRW7ztetpAfztJ3msW9YWFWVaydmMlfT2sa6GrAEY=
@@ -40,10 +40,10 @@ github.com/belluikit/systray v1.12.2 h1:bWDRI+uX3DntAvul2DxdMC1wPD/sa31vtBnxEvYo
 github.com/belluikit/systray v1.12.2/go.mod h1:peb+/O80A/aXu5fUel0gSgeAsAVYz5x01SZF5mnyErU=
 github.com/belluikit/typesetting v0.5.0 h1:DpxI4eEJpcnfKx0V76EHWS5z8QRyaTp2Dr5+cLOwn8w=
 github.com/belluikit/typesetting v0.5.0/go.mod h1:vOvJAyUaoKpOpxqHeDglX6xNuG1zv2C3IOG3yEnHuLQ=
-github.com/belluikit/webgpu v1.2.4 h1:lOCL1tBRFNCUyGn5JQYvTbRXMyk3ognepMeEXvqlqtQ=
-github.com/belluikit/webgpu v1.2.4/go.mod h1:Z9urUnak04MsHA808QpcLQsIX+A2vkpwDaUc3Zn32c8=
-github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45 h1:zukD+VBfKJpZYGaVEEpSb4JEg0gIj/srV6SB3r5kBDk=
-github.com/belluikit/webgpu/libs-android v0.0.0-20261111082704-bbaa548a1d45/go.mod h1:7SKumYToQp8dWW7oHl0JNZ7fnGW6LR212OGLdvp84y8=
+github.com/belluikit/webgpu v1.2.5 h1:PzYqRkV1HPsvVf4/ldodEivQBv7ZnFKRawm/LGxv0lg=
+github.com/belluikit/webgpu v1.2.5/go.mod h1:kXPoW6cJZgNgDwArgItXcPJAA5BShh9E68NzHnYulRk=
+github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 h1:3DiRKG5L5j+6GikEy+FBdgByfWj0r2+MrK57VHYIYuI=
+github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8/go.mod h1:7SKumYToQp8dWW7oHl0JNZ7fnGW6LR212OGLdvp84y8=
 github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e h1:qdtV7PVAxAl2WuuyOdwXaA0R++uwab6qF+bigTspzwk=
 github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e/go.mod h1:xdmr3pcj6YRcsScZySstJaHRKBjwQWU2whxW6AkP+oQ=
 github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 h1:xSk+RDE3wM9+5d2ikE7ji4ocNsJR7HUzoVqpHy5p7bA=
