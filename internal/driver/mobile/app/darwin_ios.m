@@ -23,6 +23,11 @@ static CGFloat keyboardHeight;
 // hostInputViewIn puts the hidden text-input view into window, which a scene
 // that reconnects replaces (#1117).
 - (void)hostInputViewIn:(UIWindow *)window;
+// renewInputView puts a new, empty text-input view in the place of the old one.
+// Go pushes the focused field's text into it. It returns the old view, which the
+// caller takes out of the window once the new one is first responder: a gap
+// between the two makes the keyboard drop and come back.
+- (UIView *)renewInputView;
 @end
 
 // BelluiTextInputProxy is the interface the app controller and the C entry points
@@ -143,6 +148,12 @@ static CGFloat keyboardHeight;
 // YES while the focused field is a password field: iOS then shows its own
 // keyboard in place of a third-party one, and offers no suggestions.
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
+// What the view has served, for good: iOS goes on offering passwords in a view
+// that was a password field once, in place of word suggestions, and offers none
+// in one that was another field, whatever its traits say later. So a field of
+// the other kind gets a new view (renewInputView).
+@property(nonatomic) BOOL belluiServedPassword;
+@property(nonatomic) BOOL belluiServedOther;
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
 // belluiLineRangeForOffset returns the visual-line range (UTF-16) enclosing an
@@ -640,10 +651,9 @@ continueUserActivity:(NSUserActivity *)userActivity
 	// scroll knobs — it owns its document model directly. A non-No autocorrection
 	// type is required for the IME suggestion / CJK candidate bar to appear over
 	// the hidden proxy (pre-rebrand tracker #771); it is suppressed entirely when set to No.
-	BelluiTextInputView *bare = [[BelluiTextInputView alloc] initWithFrame:CGRectMake(0, 0, 0, 0)];
-	bare.autocapitalizationType = UITextAutocapitalizationTypeNone;
-	bare.autocorrectionType = UITextAutocorrectionTypeDefault;
+	BelluiTextInputView *bare = [GoAppAppController newInputView];
 	self.inputView = bare;
+	[bare release]; // the property keeps it
 	// Host the input view OUTSIDE the GLKView — the render view whose layer
 	// carries the CAMetalLayer (metalLayerForKeyWindow adds it as a sublayer of
 	// rootViewController.view.layer). Flutter's separate inputHider model: as a
@@ -699,6 +709,24 @@ continueUserActivity:(NSUserActivity *)userActivity
 
 - (void)hostInputViewIn:(UIWindow *)window {
 	[window addSubview:self.inputView];
+}
+
++ (BelluiTextInputView *)newInputView {
+	BelluiTextInputView *bare = [[BelluiTextInputView alloc] initWithFrame:CGRectZero];
+	bare.autocapitalizationType = UITextAutocapitalizationTypeNone;
+	bare.autocorrectionType = UITextAutocorrectionTypeDefault;
+	return bare;
+}
+
+- (UIView *)renewInputView {
+	BelluiTextInputView *old = (BelluiTextInputView *)self.inputView;
+	BelluiTextInputView *fresh = [GoAppAppController newInputView];
+	// Go pushes the text again for a field it shows, but these only on change.
+	[fresh belluiSetUndoState:old.undoManager.canUndo canRedo:old.undoManager.canRedo];
+	[old.superview addSubview:fresh];
+	self.inputView = fresh;
+	[fresh release];
+	return old; // its superview keeps it
 }
 
 - (void)viewWillTransitionToSize:(CGSize)ptSize withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator {
@@ -1454,7 +1482,8 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // optimistically, then forward at source:
 //   - committing an active preedit -> keyboardComposeCommit;
 //   - a caret insert -> keyboardTyped (per-rune, so NumericEntry's filter runs);
-//   - typing over a selection -> keyboardReplace (pre-rebrand tracker #748).
+//   - typing over a selection -> keyboardReplace (pre-rebrand tracker #748);
+//   - Return, selection or not -> keyboardTyped.
 - (void)insertText:(NSString *)text {
     if (text == nil) {
         text = @"";
@@ -1487,7 +1516,9 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 
     if (wasComposing) {
         keyboardComposeCommit((char *)[text UTF8String]);
-    } else if (rr.length == 0) {
+    } else if (rr.length == 0 || [text isEqualToString:@"\n"]) {
+        // Return goes as a key also over a selection: a single-line field
+        // submits on it and keeps its text, which only bellui knows.
         keyboardTyped((char *)[text UTF8String]);
     } else {
         keyboardReplace(rs, re, (char *)[text UTF8String]);
@@ -2265,9 +2296,18 @@ void localTimeZone(void **data, int *len, char **abbr, int *offset) {
 
 void showKeyboard(int keyboardType) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
-    UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
 
     dispatch_async(dispatch_get_main_queue(), ^{
+        BOOL password = keyboardType == PASSWORD_KEYBOARD_CODE;
+        BelluiTextInputView *served = (BelluiTextInputView *)appDelegate.controller.inputView;
+        // Not while VoiceOver edits through the view: it would lose its place.
+        // The next field gets the new one.
+        BOOL otherKind = password ? served.belluiServedOther : served.belluiServedPassword;
+        UIView *old = nil;
+        if (otherKind && !served->a11yActive) {
+            old = [appDelegate.controller renewInputView];
+        }
+        UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
         switch (keyboardType)
         {
             case DEFAULT_KEYBOARD_CODE:
@@ -2296,8 +2336,12 @@ void showKeyboard(int keyboardType) {
         // arrives as a replacement of text the non-editor never held, and is
         // lost (#666). A password is no word to correct or learn either. Every
         // other keyboard gets them back.
-        BOOL password = keyboardType == PASSWORD_KEYBOARD_CODE;
         [view setSecureTextEntry:password];
+        if (password) {
+            ((BelluiTextInputView *)view).belluiServedPassword = YES;
+        } else {
+            ((BelluiTextInputView *)view).belluiServedOther = YES;
+        }
         if (password || keyboardType == KEYS_KEYBOARD_CODE) {
             [view setAutocorrectionType:UITextAutocorrectionTypeNo];
             [view setSpellCheckingType:UITextSpellCheckingTypeNo];
@@ -2324,14 +2368,16 @@ void showKeyboard(int keyboardType) {
 
         BOOL ret = [view becomeFirstResponder];
         (void)ret;
+        [old removeFromSuperview];
     });
 }
 
 void hideKeyboard() {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
-    UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
 
     dispatch_async(dispatch_get_main_queue(), ^{
+        // Looked up here: showKeyboard may have put a new view in its place.
+        UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
         belluiKeyboardRaisePending = NO;
         [view resignFirstResponder];
         // Restore the empty frame (the pre-rebrand tracker #570 VoiceOver "not overlaid" sentinel).
@@ -2350,10 +2396,10 @@ void hideKeyboard() {
 // in belluiSetDocument).
 void setKeyboardState(char *text, int selStart, int selEnd) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
-    UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
     NSString *s = text != NULL ? [NSString stringWithUTF8String:text] : @"";
 
     dispatch_async(dispatch_get_main_queue(), ^{
+        UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
         [view belluiSetDocument:s selStart:selStart selEnd:selEnd];
     });
 }
@@ -2364,9 +2410,10 @@ void setKeyboardState(char *text, int selStart, int selEnd) {
 // the per-repaint keyboard-state sync.
 void setKeyboardUndoState(int canUndo, int canRedo) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
-    UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
 
     dispatch_async(dispatch_get_main_queue(), ^{
+        // Looked up here: showKeyboard may have put a new view in its place.
+        UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
         if ([view isKindOfClass:[BelluiTextInputView class]]) {
             [(BelluiTextInputView *)view belluiSetUndoState:canUndo != 0 canRedo:canRedo != 0];
         }
