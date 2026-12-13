@@ -92,9 +92,9 @@ func (d *DatePicker) TypedKey(ev *event.KeyEvent) {
 	case event.KeyEnd:
 		d.moveCursor(d.cursor.AddDate(0, 0, 6-lang.WeekdayOffset(d.cursor)))
 	case event.KeyPageUp:
-		d.moveCursor(d.cursor.AddDate(0, -1, 0))
+		d.moveCursor(addMonths(d.cursor, -1))
 	case event.KeyPageDown:
-		d.moveCursor(d.cursor.AddDate(0, 1, 0))
+		d.moveCursor(addMonths(d.cursor, 1))
 	case event.KeyReturn, event.KeyEnter, event.KeySpace:
 		if d.cursor.IsZero() {
 			return
@@ -165,7 +165,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		if d.Disabled() {
 			return
 		}
-		d.viewing = d.viewing.AddDate(0, -1, 0)
+		d.viewing = addMonths(d.viewing, -1)
 		d.Refresh()
 	})
 	prevBtn.SetAccessibilityLabel(lang.L("Previous month"))
@@ -173,7 +173,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		if d.Disabled() {
 			return
 		}
-		d.viewing = d.viewing.AddDate(0, 1, 0)
+		d.viewing = addMonths(d.viewing, 1)
 		d.Refresh()
 	})
 	nextBtn.SetAccessibilityLabel(lang.L("Next month"))
@@ -624,6 +624,16 @@ func (d *DatePicker) selectDay(c *dateDayCell) {
 		d.OnChanged(d.Selected)
 	}
 	d.Refresh()
+}
+
+// addMonths returns t moved n months, on the last day of a month too short for
+// t's day. AddDate turns 31 February into 3 March instead, which kept the
+// month buttons in the same month or skipped one (#1964).
+func addMonths(t time.Time, n int) time.Time {
+	first := time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, t.Location())
+	day := min(t.Day(), daysIn(first.Month(), first.Year()))
+	return time.Date(first.Year(), first.Month(), day,
+		t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), t.Location())
 }
 
 func daysIn(m time.Month, year int) int {
