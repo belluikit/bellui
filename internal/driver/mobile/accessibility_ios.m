@@ -655,23 +655,28 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props) {
 	});
 }
 
-// belluiA11yElementAt returns the topmost of elems at point, in the root view's
-// coordinates, nil when there is none. Later elements lie on top, as in Android's
-// a11yNodeAt: a button follows the field it sits in, and an overlay follows the
-// content. A grid answers with its cells.
-static id belluiA11yElementAt(NSArray *elems, CGPoint point) {
-	for (id elem in [elems reverseObjectEnumerator]) {
-		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
-			id cell = belluiA11yElementAt([elem accessibilityElements], point);
-			if (cell != nil) {
-				return cell;
+// belluiA11yControlAt returns the topmost control of elems at point, in the root
+// view's coordinates, nil when there is none. Later elements lie on top: a button
+// follows the field it sits in. An element that does nothing, such as the label
+// in a table cell, doesn't hide the control under it, which a double-tap is for.
+static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
+	for (id e in [elems reverseObjectEnumerator]) {
+		if (![e isKindOfClass:[BelluiA11yElement class]]) { // the input view, standing in for a field
+			if (CGRectContainsPoint(((UIView *)e).frame, point)) {
+				return e;
 			}
 			continue;
 		}
-		CGRect frame = [elem isKindOfClass:[BelluiA11yElement class]]
-			? ((BelluiA11yElement *)elem)->frameInView
-			: ((UIView *)elem).frame; // the input view, standing in for a field
-		if (CGRectContainsPoint(frame, point)) {
+		BelluiA11yElement *elem = (BelluiA11yElement *)e;
+		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
+			id inGrid = belluiA11yControlAt(elem.accessibilityElements, point);
+			if (inGrid != nil) {
+				return inGrid;
+			}
+			continue;
+		}
+		BOOL control = elem->pressable || elem->adjustable || belluiA11yIsTextRole(elem->role);
+		if (control && CGRectContainsPoint(elem->frameInView, point)) {
 			return elem;
 		}
 	}
@@ -685,8 +690,8 @@ static id belluiA11yElementAt(NSArray *elems, CGPoint point) {
 @implementation GLKView (BelluiA11yHitTest)
 
 - (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent *)event {
-	id top = self == belluiA11yContainerView() ? belluiA11yElementAt(self.accessibilityElements, point) : nil;
-	return top != nil ? top : [super accessibilityHitTest:point withEvent:event];
+	id control = self == belluiA11yContainerView() ? belluiA11yControlAt(self.accessibilityElements, point) : nil;
+	return control != nil ? control : [super accessibilityHitTest:point withEvent:event];
 }
 
 @end
