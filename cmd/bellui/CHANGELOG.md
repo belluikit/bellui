@@ -17,6 +17,18 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.17.0 — 2026-12-13
+
+Cut with toolkit v1.17.0. Release builds for iOS are smaller, because they no
+longer carry the app's symbol table. Built against bellui v1.17.0.
+
+### Fixed
+
+* **`bellui package --release` and `bellui release` strip iOS binaries**
+  The app's symbol table no longer ships, as on Android since #895. A real
+  app's executable gets about 9% smaller. A panic's stack trace still names its
+  functions (#1958)
+
 ## v1.16.0 — 2026-12-10
 
 Cut with toolkit v1.16.0. No changes of its own. Built against bellui
