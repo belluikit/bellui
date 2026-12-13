@@ -691,7 +691,12 @@ func (d *driver) handleTextEdit(c *canvas, e textedit.Event) {
 		return
 	}
 	if e.Selection {
+		before, _ := d.textInput.View()
 		d.textInput.SetSelection(e.Start, e.End)
+		if e.Arrow != textedit.ArrowNone {
+			after, _ := d.textInput.View()
+			d.AnnounceToScreenReader(spokenCaretMove(before, after, e.Arrow, d.focusedTextLayout()), true)
+		}
 		return
 	}
 	d.textInput.Replace(e.Start, e.End, e.Text)
