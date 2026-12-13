@@ -826,6 +826,24 @@ func (d *driver) surfaceShown(c *canvas) {
 	}
 }
 
+// releaseWhileHidden gives back the GPU memory a hidden app has no use for: the
+// native surface with its screen buffers, where the OS takes the window away
+// (Android), and each window's full-screen textures. Nothing paints until the
+// app is shown again (renderReady), and that frame is a full repaint, which
+// makes them again. No-op on GL, whose painter has no such method (#1949).
+func (d *driver) releaseWhileHidden() {
+	d.releaseHiddenSurface()
+	for _, win := range d.AllWindows() {
+		w, ok := win.(*window)
+		if !ok || w.canvas == nil {
+			continue
+		}
+		if p, ok := w.canvas.Painter().(interface{ ReleaseWhileHidden() }); ok {
+			p.ReleaseWhileHidden()
+		}
+	}
+}
+
 func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 	c := w.Canvas().(*canvas)
 	switch e.Crosses(lifecycle.StageAlive) {
@@ -847,6 +865,7 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 		d.glctx = nil
 		d.surfaceVisible = false
 		d.surfaceWasHidden = true
+		d.releaseWhileHidden()
 	}
 	switch e.Crosses(lifecycle.StageFocused) {
 	case lifecycle.CrossOn: // foregrounding
@@ -909,7 +928,11 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 		// External return so a resume rebuilds on the handle-carrying event
 		// rather than waiting for the next draw tick (#312).
 		w.surfaceStale = false
-		d.recreateSurface(c, w)
+		// Unless another window took the native surface over meanwhile: two
+		// can't hold it, and claimNativeSurface below moves it here.
+		if d.surfaceOwner == nil || d.surfaceOwner == w {
+			d.recreateSurface(c, w)
+		}
 	}
 	if e.External {
 		return

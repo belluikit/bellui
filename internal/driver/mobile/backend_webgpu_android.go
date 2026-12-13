@@ -75,6 +75,22 @@ func (d *driver) claimNativeSurface(c *canvas, w *window) {
 	}
 }
 
+// releaseHiddenSurface releases the surface of the window that owns it when the
+// app is hidden: Android has destroyed the ANativeWindow by then, and the
+// surface only keeps its screen buffers, about 50 MB on a phone, allocated
+// (#1949). The window's surface is rebuilt on the native window that arrives
+// when the app is shown again, even one with the same handle as before.
+func (d *driver) releaseHiddenSurface() {
+	w := d.surfaceOwner
+	if w == nil || !w.canvas.initialized {
+		return
+	}
+	if p, ok := w.canvas.Painter().(interface{ ReleaseSurface() }); ok {
+		p.ReleaseSurface()
+		w.surfaceStale = true
+	}
+}
+
 // detachWindowSurface releases a closed/hidden window's surface so it stops
 // holding the shared ANativeWindow; the caller (window close, shared path) then
 // drops surface ownership so the revealed window reclaims it on its next paint
