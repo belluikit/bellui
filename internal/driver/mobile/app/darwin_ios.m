@@ -101,7 +101,10 @@ static CGFloat keyboardHeight;
     // reject every push whose selection differs from the awaited range, until bellui
     // echoes back exactly that range (it has caught up) — then normal sync resumes.
     // _awaitingPushes bounds the wait (a never-echoed native set, e.g. one bellui
-    // clamped, can't wedge the sync forever). Text always syncs regardless.
+    // clamped, can't wedge the sync forever). The wait is about one caret in one
+    // text: an edit made here and a push with another text both end it, so a held
+    // caret is never left outside the text (#1938). bellui does not echo a move to
+    // the caret it already has, so such a wait lasts until one of these.
     NSRange _awaitingSel;
     BOOL _awaitingConfirm;
     int _awaitingPushes;
@@ -1435,6 +1438,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         keyboardTyped((char *)[text UTF8String]);
         return;
     }
+    _awaitingConfirm = NO;
     BOOL wasComposing = _markedRange.location != NSNotFound;
     NSRange rr = wasComposing ? _markedRange : _selectedRange;
     // Rune offsets must be read from the pre-edit mirror.
@@ -1459,6 +1463,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         keyboardDelete();
         return;
     }
+    _awaitingConfirm = NO;
     if (_selectedRange.length > 0) {
         NSRange rr = _selectedRange;
         int rs = belluiRuneOffset(_text, rr.location);
@@ -1504,6 +1509,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     if (self.belluiReadOnly) {
         return;
     }
+    _awaitingConfirm = NO;
     NSRange rr = [self clampRange:((BelluiTextRange *)range).range];
     int rs = belluiRuneOffset(_text, rr.location);
     int re = belluiRuneOffset(_text, rr.location + rr.length);
@@ -1590,6 +1596,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     if (self.belluiReadOnly) {
         return;
     }
+    _awaitingConfirm = NO;
     NSRange replace = _markedRange.location != NSNotFound ? _markedRange : _selectedRange;
     [_text replaceCharactersInRange:replace withString:markedText];
     _markedRange = NSMakeRange(replace.location, markedText.length);
@@ -2015,12 +2022,14 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     // — then clear the wait and resume normal sync. A differing selection is a
     // stale push from before bellui applied the move; reject it (hold _selectedRange)
     // so it can't collapse VoiceOver's caret. _awaitingPushes bounds the wait in
-    // case bellui never echoes an exact match (e.g. a clamped range). Text always
-    // syncs; a non-awaiting push accepts the selection as before.
+    // case bellui never echoes an exact match (e.g. a clamped range). A push with
+    // another text ends the wait: the held caret belongs to the old one, and may
+    // lie past the end of this one (#1938).
+    BOOL sameText = [_text isEqualToString:want];
     BOOL applySelection = YES;
     if (_awaitingConfirm) {
-        if (NSEqualRanges(newSel, _awaitingSel)) {
-            _awaitingConfirm = NO; // bellui echoed the awaited move — caught up
+        if (!sameText || NSEqualRanges(newSel, _awaitingSel)) {
+            _awaitingConfirm = NO; // a new text, or bellui echoed the awaited move
         } else if (++_awaitingPushes > 30) {
             _awaitingConfirm = NO; // safety valve: never wedge the sync
         } else {
@@ -2028,16 +2037,13 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         }
     }
 
-    if ([_text isEqualToString:want] &&
-        (!applySelection || NSEqualRanges(newSel, _selectedRange))) {
-        return;
+    if (!applySelection || (sameText && NSEqualRanges(newSel, _selectedRange))) {
+        return; // only a push with the same text is ever stale
     }
 
     syncingFromGo = YES;
     [_text setString:want];
-    if (applySelection) {
-        _selectedRange = newSel;
-    }
+    _selectedRange = newSel;
     syncingFromGo = NO;
 }
 
