@@ -44,17 +44,78 @@ func TestDatePicker_Renderer(t *testing.T) {
 func TestDatePicker_MonthNavigation(t *testing.T) {
 	test.NewTempApp(t)
 	dp := NewDatePicker(time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC), nil)
+	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 	assert.Equal(t, time.June, dp.viewing.Month())
 
-	// Navigate forward.
-	dp.viewing = dp.viewing.AddDate(0, 1, 0)
-	dp.Refresh()
+	test.Tap(r.nextBtn)
 	assert.Equal(t, time.July, dp.viewing.Month())
 
-	// Navigate backward.
-	dp.viewing = dp.viewing.AddDate(0, -2, 0)
-	dp.Refresh()
+	test.Tap(r.prevBtn)
+	test.Tap(r.prevBtn)
 	assert.Equal(t, time.May, dp.viewing.Month())
+}
+
+// From every day of three years, one of them a leap year, the month buttons and
+// Page Up/Down go one month, never zero or two (#1964).
+func TestDatePicker_MonthStepFromEveryDay(t *testing.T) {
+	test.NewTempApp(t)
+	dp := NewDatePicker(time.Date(2023, 1, 1, 0, 0, 0, 0, time.UTC), nil)
+	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
+	dp.FocusGained()
+
+	steps := []struct {
+		name   string
+		months int
+		step   func()
+	}{
+		{"previous button", -1, func() { test.Tap(r.prevBtn) }},
+		{"next button", 1, func() { test.Tap(r.nextBtn) }},
+		{"Page Up", -1, func() { dp.TypedKey(&event.KeyEvent{Name: event.KeyPageUp}) }},
+		{"Page Down", 1, func() { dp.TypedKey(&event.KeyEvent{Name: event.KeyPageDown}) }},
+	}
+	days := 0
+	for day := dp.Selected; day.Year() < 2026; day = day.AddDate(0, 0, 1) {
+		days++
+		first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC)
+		for _, s := range steps {
+			dp.viewing, dp.cursor = day, day
+			s.step()
+			want := first.AddDate(0, s.months, 0) // the 1st is in every month
+			if dp.viewing.Year() != want.Year() || dp.viewing.Month() != want.Month() {
+				t.Fatalf("%s from %s shows %s, want %s", s.name,
+					day.Format(time.DateOnly), dp.viewing.Format("2006-01"), want.Format("2006-01"))
+			}
+			assert.Equal(t, lang.FormatMonthYear(want), r.monthLabel.Text)
+		}
+	}
+	assert.Equal(t, 365+366+365, days)
+}
+
+// Page Up and Page Down keep the day, or take the last one of a shorter month.
+func TestDatePicker_PageKeysKeepTheDay(t *testing.T) {
+	test.NewTempApp(t)
+	date := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+	for _, tt := range []struct {
+		from time.Time
+		key  event.KeyName
+		want time.Time
+	}{
+		{date(2025, 3, 31), event.KeyPageUp, date(2025, 2, 28)},
+		{date(2024, 3, 31), event.KeyPageUp, date(2024, 2, 29)}, // leap year
+		{date(2025, 1, 29), event.KeyPageDown, date(2025, 2, 28)},
+		{date(2024, 1, 29), event.KeyPageDown, date(2024, 2, 29)},
+		{date(2025, 5, 31), event.KeyPageDown, date(2025, 6, 30)},
+		{date(2025, 1, 31), event.KeyPageUp, date(2024, 12, 31)},
+		{date(2025, 12, 31), event.KeyPageDown, date(2026, 1, 31)},
+		{date(2025, 6, 15), event.KeyPageDown, date(2025, 7, 15)},
+	} {
+		var picked time.Time
+		dp := NewDatePicker(tt.from, func(d time.Time) { picked = d })
+		dp.FocusGained()
+		dp.TypedKey(&event.KeyEvent{Name: tt.key})
+		dp.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
+		assert.Equal(t, tt.want, picked, "%s from %s", tt.key, tt.from.Format(time.DateOnly))
+	}
 }
 
 // dayCellFor returns the realized cell widget for the given day of the
