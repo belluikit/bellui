@@ -344,18 +344,24 @@ func TestChooseInstanceBackendsEnv(t *testing.T) {
 	}
 }
 
-// TestDeviceDescriptorMemoryHints: Android asks for small GPU memory blocks,
-// and only Android (belluikit/webgpu#40).
+// TestDeviceDescriptorMemoryHints: Android asks for small GPU memory blocks
+// that don't grow, and only Android (belluikit/webgpu#40).
 func TestDeviceDescriptorMemoryHints(t *testing.T) {
-	for goos, want := range map[string]wgpu.MemoryHints{
-		"android": wgpu.MemoryHintsMemoryUsage,
-		"ios":     wgpu.MemoryHintsUndefined,
-		"darwin":  wgpu.MemoryHintsUndefined,
-		"linux":   wgpu.MemoryHintsUndefined,
-		"windows": wgpu.MemoryHintsUndefined,
-	} {
-		if got := deviceDescriptor(goos).MemoryHints; got != want {
-			t.Errorf("%s: memory hints %v, want %v", goos, got, want)
+	d := deviceDescriptor("android")
+	if d.MemoryHints != wgpu.MemoryHintsManual {
+		t.Errorf("android: memory hints %v, want %v", d.MemoryHints, wgpu.MemoryHintsManual)
+	}
+	start, end := d.SuballocatedDeviceMemoryBlockSizeStart, d.SuballocatedDeviceMemoryBlockSizeEnd
+	if start != androidMemoryBlock || end != androidMemoryBlock {
+		t.Errorf("android: blocks from %d to %d bytes, want %d for both", start, end, androidMemoryBlock)
+	}
+	// A full-screen texture on a 1080x2404 phone must not fit in a block.
+	if full := uint64(1080 * 2404 * 4); end >= full {
+		t.Errorf("a block of %d bytes holds a full-screen texture of %d", end, full)
+	}
+	for _, goos := range []string{"ios", "darwin", "linux", "windows"} {
+		if got := deviceDescriptor(goos).MemoryHints; got != wgpu.MemoryHintsUndefined {
+			t.Errorf("%s: memory hints %v, want wgpu's default", goos, got)
 		}
 	}
 }

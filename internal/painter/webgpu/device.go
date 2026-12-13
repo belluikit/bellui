@@ -581,20 +581,29 @@ func instanceBackendName(b wgpu.InstanceBackend) string {
 	return fmt.Sprintf("backend 0x%x", uint32(b))
 }
 
+// androidMemoryBlock is the size of the blocks wgpu reserves GPU memory in on
+// Android. It is below what a full-screen texture takes on a phone (about
+// 10 MB), so that one gets a block of its own size, which is freed with it.
+const androidMemoryBlock = 8 << 20
+
 // deviceDescriptor is what the painter asks of its device on goos.
 //
 // On Android it asks wgpu for small GPU memory blocks. A phone's GPU memory is
 // the phone's own memory and is never swapped out, and wgpu's default blocks
-// are sized for a game: 64 MB and up, each kept while anything is in it. With
-// small ones DaySong holds 82 MB instead of 216 MB when it opens on a Pixel 10
-// Pro XL (belluikit/webgpu#40).
+// are sized for a game: 64 MB and up, each kept while anything is in it.
+// wgpu's own low-memory setting (MemoryHintsMemoryUsage) starts at 8 MB but
+// doubles every new block, up to 64 MB. With a menu open, DaySong on a Pixel 10
+// Pro XL holds 216 MB by default, 148 MB with that setting and 78 MB with
+// blocks of 8 MB (belluikit/webgpu#40).
 //
 // Elsewhere wgpu's default stays: nobody has measured a desktop, and Metal
 // takes no such hint.
 func deviceDescriptor(goos string) *wgpu.DeviceDescriptor {
 	desc := &wgpu.DeviceDescriptor{}
 	if goos == "android" {
-		desc.MemoryHints = wgpu.MemoryHintsMemoryUsage
+		desc.MemoryHints = wgpu.MemoryHintsManual
+		desc.SuballocatedDeviceMemoryBlockSizeStart = androidMemoryBlock
+		desc.SuballocatedDeviceMemoryBlockSizeEnd = androidMemoryBlock
 	}
 	return desc
 }
