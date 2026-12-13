@@ -1242,13 +1242,15 @@ func (e *Entry) Hide() {
 
 // Keyboard implements the Keyboardable interface
 func (e *Entry) Keyboard() mobile.KeyboardType {
-	if e.MultiLine {
-		return mobile.DefaultKeyboard
-	}
 	// Showing the password clears Password, but what is typed is still secret:
-	// the normal keyboard may be a third party's, and learns words.
+	// the normal keyboard may be a third party's, and learns words. That goes
+	// before a multi-line field's Enter key, which Android's password keyboard
+	// doesn't have.
 	if _, shown := e.ActionItem.(*passwordRevealer); shown || e.Password {
 		return mobile.PasswordKeyboard
+	}
+	if e.MultiLine {
+		return mobile.DefaultKeyboard
 	}
 
 	return mobile.SingleLineKeyboard

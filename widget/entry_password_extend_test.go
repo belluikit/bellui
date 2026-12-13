@@ -56,6 +56,7 @@ func TestEntry_Password_KeepsItsKeyboardWhileShown(t *testing.T) {
 		"NewPasswordEntry": NewPasswordEntry(),
 		"Password set":     &Entry{Password: true},
 		"extended":         extended,
+		"multi-line":       &Entry{Password: true, MultiLine: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			test.NewTempWindow(t, e)
@@ -76,4 +77,5 @@ func TestEntry_Password_KeepsItsKeyboardWhileShown(t *testing.T) {
 	}
 
 	assert.Equal(t, mobile.SingleLineKeyboard, NewEntry().Keyboard())
+	assert.Equal(t, mobile.DefaultKeyboard, NewMultiLineEntry().Keyboard())
 }
