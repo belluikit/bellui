@@ -1,5 +1,6 @@
 //go:build accessibility && ios
 
+#import <GLKit/GLKit.h>
 #import <UIKit/UIKit.h>
 
 #include <string.h>
@@ -653,6 +654,47 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props) {
 		}
 	});
 }
+
+// belluiA11yControlAt returns the topmost control of elems at point, in the root
+// view's coordinates, nil when there is none. Later elements lie on top: a button
+// follows the field it sits in. An element that does nothing, such as the label
+// in a table cell, doesn't hide the control under it, which a double-tap is for.
+static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
+	for (id e in [elems reverseObjectEnumerator]) {
+		if (![e isKindOfClass:[BelluiA11yElement class]]) { // the input view, standing in for a field
+			if (CGRectContainsPoint(((UIView *)e).frame, point)) {
+				return e;
+			}
+			continue;
+		}
+		BelluiA11yElement *elem = (BelluiA11yElement *)e;
+		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
+			id inGrid = belluiA11yControlAt(elem.accessibilityElements, point);
+			if (inGrid != nil) {
+				return inGrid;
+			}
+			continue;
+		}
+		BOOL control = elem->pressable || elem->adjustable || belluiA11yIsTextRole(elem->role);
+		if (control && CGRectContainsPoint(elem->frameInView, point)) {
+			return elem;
+		}
+	}
+	return nil;
+}
+
+// UIKit answers a touch with the first element that contains it, which made a
+// button inside a field unreachable: the field comes first, so that VoiceOver
+// reads it first (#1954). GLKView has no accessibilityHitTest of its own, so
+// this category replaces none, and super is UIKit's.
+@implementation GLKView (BelluiA11yHitTest)
+
+- (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent *)event {
+	id control = self == belluiA11yContainerView() ? belluiA11yControlAt(self.accessibilityElements, point) : nil;
+	return control != nil ? control : [super accessibilityHitTest:point withEvent:event];
+}
+
+@end
 
 void BelluiA11ySetElements(uintptr_t *handles, int count) {
 	// Copy the handle list; the Go slice backing it is reused after return.
