@@ -1273,6 +1273,13 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // default, so opt in (a UITextView already is) — but ONLY while actually standing
 // in for an edited entry: parked (zero-frame, no editing), the view must stay
 // invisible to VoiceOver instead of floating as a stray text-input element (pre-rebrand tracker #951).
+// While this view stands in for a field, it lies over the canvas, buttons inside
+// the field included. Passing the point on lets the canvas answer, which returns
+// this view where nothing lies on top of it (accessibility_ios.m, #1954).
+- (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    return nil;
+}
+
 - (BOOL)isAccessibilityElement {
     return a11yActive;
 }

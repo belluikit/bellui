@@ -1,5 +1,6 @@
 //go:build accessibility && ios
 
+#import <GLKit/GLKit.h>
 #import <UIKit/UIKit.h>
 
 #include <string.h>
@@ -653,6 +654,42 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props) {
 		}
 	});
 }
+
+// belluiA11yElementAt returns the topmost of elems at point, in the root view's
+// coordinates, nil when there is none. Later elements lie on top, as in Android's
+// a11yNodeAt: a button follows the field it sits in, and an overlay follows the
+// content. A grid answers with its cells.
+static id belluiA11yElementAt(NSArray *elems, CGPoint point) {
+	for (id elem in [elems reverseObjectEnumerator]) {
+		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
+			id cell = belluiA11yElementAt([elem accessibilityElements], point);
+			if (cell != nil) {
+				return cell;
+			}
+			continue;
+		}
+		CGRect frame = [elem isKindOfClass:[BelluiA11yElement class]]
+			? ((BelluiA11yElement *)elem)->frameInView
+			: ((UIView *)elem).frame; // the input view, standing in for a field
+		if (CGRectContainsPoint(frame, point)) {
+			return elem;
+		}
+	}
+	return nil;
+}
+
+// UIKit answers a touch with the first element that contains it, which made a
+// button inside a field unreachable: the field comes first, so that VoiceOver
+// reads it first (#1954). GLKView has no accessibilityHitTest of its own, so
+// this category replaces none, and super is UIKit's.
+@implementation GLKView (BelluiA11yHitTest)
+
+- (id)accessibilityHitTest:(CGPoint)point withEvent:(UIEvent *)event {
+	id top = self == belluiA11yContainerView() ? belluiA11yElementAt(self.accessibilityElements, point) : nil;
+	return top != nil ? top : [super accessibilityHitTest:point withEvent:event];
+}
+
+@end
 
 void BelluiA11ySetElements(uintptr_t *handles, int count) {
 	// Copy the handle list; the Go slice backing it is reused after return.
