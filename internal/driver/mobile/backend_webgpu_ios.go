@@ -206,6 +206,10 @@ func webgpuSurfaceDescriptor(w *window) *wgpu.SurfaceDescriptor {
 // contention to hand over — that is the Android-only pre-rebrand tracker #753 problem.
 func (d *driver) claimNativeSurface(*canvas, *window) {}
 
+// releaseHiddenSurface is a no-op: the CAMetalLayer stays with
+// the view while the app is hidden, and iOS draws the app switcher from it.
+func (d *driver) releaseHiddenSurface() {}
+
 // detachWindowSurface removes a closed window's CAMetalLayer from the view so it
 // stops covering the window revealed beneath it (pre-rebrand tracker #645). If the removed layer was
 // the one tracked for resizing, re-point the resize state at the now-current

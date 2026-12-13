@@ -62,6 +62,32 @@ func (p *painter) MarkCanvasFBORetentionUnreliable() {
 	p.fboRetentionUnreliable = true
 }
 
+// ReleaseWhileHidden frees the full-screen textures of a window that left the
+// screen: the canvas FBO and the depth and stencil. The next frame makes them
+// again, and as the FBO is new, clears and draws it in full. The driver calls
+// it when the app is hidden, which a music app is for hours (#1949).
+//
+// The device, its pipelines and the textures drawn from images and text stay:
+// those are what takes time to make again.
+func (p *painter) ReleaseWhileHidden() {
+	if p.dev == nil {
+		return
+	}
+	if p.framing && p.dev.HasOpenFrame() {
+		p.dev.DiscardFrame()
+		p.framing = false
+	}
+	if p.canvasFBO != nil && p.canvasFBO.tex != nil {
+		p.canvasFBO.tex.Release()
+	}
+	p.canvasFBO = nil
+	p.dev.releaseDepthStencils()
+	// wgpu frees what was destroyed when the device is polled and the GPU is
+	// done with it. A hidden app submits nothing more to poll for, so wait for
+	// the last frame here.
+	p.dev.device.Poll(true, nil)
+}
+
 // BindCanvasFBO begins the frame (if not already begun) and redirects subsequent
 // content draws into the persistent canvas FBO, opened with LoadOp=Load so the
 // previous frame's pixels are retained for dirty-region partial repaints.

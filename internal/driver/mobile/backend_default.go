@@ -38,6 +38,10 @@ func (d *driver) setPainterOutputSize(*canvas, int, int) {}
 // re-creates the GL context across background/resume itself (pre-rebrand tracker #310 is WebGPU-only).
 func (d *driver) recreateSurface(*canvas, *window) {}
 
+// releaseHiddenSurface is a no-op: gomobile owns the EGL surface and
+// destroys it with the native window.
+func (d *driver) releaseHiddenSurface() {}
+
 // detachWindowSurface is a no-op: only the iOS WebGPU backend stacks a
 // per-window CAMetalLayer that must be detached on Close (pre-rebrand tracker #645).
 func (d *driver) detachWindowSurface(*window) {}
