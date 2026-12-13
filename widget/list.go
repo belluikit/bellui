@@ -81,6 +81,8 @@ type List struct {
 
 	currentFocus  ListItemID
 	focused       bool
+	remoteFocus   bool                       // another widget has the focus and moves currentFocus for this list
+	keyHook       func(*event.KeyEvent) bool // handles a key before the list, and reports whether it did
 	scroller      *widget.Scroll
 	selected      []ListItemID
 	itemMin       geo.Size
@@ -167,7 +169,7 @@ func (l *List) RefreshItem(id ListItemID) {
 	lo := l.scroller.Content.(*bellui.Container).Layout.(*listLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
-		lo.setupListItem(item, id, l.focused && l.currentFocus == id)
+		lo.setupListItem(item, id, l.showsFocus(id))
 	}
 }
 
@@ -345,31 +347,46 @@ func (l *List) TypedKey(ev *event.KeyEvent) {
 	if l.Disabled() {
 		return
 	}
+	if l.keyHook != nil && l.keyHook(ev) {
+		return
+	}
 	switch ev.Name {
 	case event.KeySpace:
-		l.Select(l.currentFocus)
-		// Keyboard activation targets the focused item; report the realized
-		// item object (not the List) so autocapture sees RoleListItem, matching
-		// the pointer path which hit-tests the item (pre-rebrand tracker #834, pre-rebrand tracker #700).
-		if item := l.focusedItemObject(); item != nil {
-			core.NotifyActivation(item, true)
-		}
+		l.selectFocused()
 	case event.KeyDown:
 		if f := l.Length; f != nil && l.currentFocus >= f()-1 {
 			return
 		}
-		l.RefreshItem(l.currentFocus)
-		l.currentFocus++
-		l.scrollTo(l.currentFocus)
-		l.RefreshItem(l.currentFocus)
+		l.moveFocus(l.currentFocus + 1)
 	case event.KeyUp:
 		if l.currentFocus <= 0 {
 			return
 		}
-		l.RefreshItem(l.currentFocus)
-		l.currentFocus--
-		l.scrollTo(l.currentFocus)
-		l.RefreshItem(l.currentFocus)
+		l.moveFocus(l.currentFocus - 1)
+	}
+}
+
+// showsFocus reports whether the row id is drawn as the one the keys act on.
+func (l *List) showsFocus(id ListItemID) bool {
+	return (l.focused || l.remoteFocus) && l.currentFocus == id
+}
+
+// moveFocus makes the row id the one the keys act on, and scrolls to it.
+func (l *List) moveFocus(id ListItemID) {
+	l.RefreshItem(l.currentFocus)
+	l.currentFocus = id
+	l.scrollTo(id)
+	l.RefreshItem(id)
+}
+
+// selectFocused selects the row the keys act on.
+func (l *List) selectFocused() {
+	l.Select(l.currentFocus)
+	// Keyboard activation targets the focused item; report the realized
+	// item object (not the List) so autocapture sees RoleListItem, matching
+	// the pointer path which hit-tests the item (pre-rebrand tracker #834, pre-rebrand tracker #700).
+	if item := l.focusedItemObject(); item != nil {
+		core.NotifyActivation(item, true)
 	}
 }
 
@@ -946,12 +963,12 @@ func (l *listLayout) updateList(newOnly bool) {
 	if newOnly {
 		for _, vis := range l.visible {
 			if _, ok := l.searchVisible(l.wasVisible, vis.id); !ok {
-				l.setupListItem(vis.item, vis.id, l.list.focused && l.list.currentFocus == vis.id)
+				l.setupListItem(vis.item, vis.id, l.list.showsFocus(vis.id))
 			}
 		}
 	} else {
 		for _, vis := range l.visible {
-			l.setupListItem(vis.item, vis.id, l.list.focused && l.list.currentFocus == vis.id)
+			l.setupListItem(vis.item, vis.id, l.list.showsFocus(vis.id))
 		}
 
 		// a full refresh may change theme, we should drain the pool of unused items instead of refreshing them.
