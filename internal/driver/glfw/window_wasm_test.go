@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"runtime"
 	"syscall/js"
 	"testing"
 
@@ -50,23 +51,179 @@ func TestWrapInner_RunNativeDelegatesToRoot(t *testing.T) {
 	assert.True(t, bctx.Canvas.Equal(sentinel), "the extra window must report the root window's canvas")
 }
 
+// usePageInput puts the hidden input of the page template in the page, with the
+// driver's listeners on it, for the length of the test.
+func usePageInput(t *testing.T) {
+	t.Helper()
+	oldEntry, oldPassword := dummyEntry, passwordEntry
+	doc := js.Global().Get("document")
+	dummyEntry, passwordEntry = doc.Call("createElement", "input"), js.Undefined()
+	dummyEntry.Set("id", "dummyEntry")
+	doc.Get("body").Call("append", dummyEntry)
+	connectComposition(dummyEntry)
+	connectInput(dummyEntry)
+	t.Cleanup(func() {
+		dummyEntry.Call("remove")
+		if passwordEntry.Truthy() {
+			passwordEntry.Call("remove")
+		}
+		dummyEntry, passwordEntry = oldEntry, oldPassword
+	})
+}
+
+func activeInput() js.Value {
+	return js.Global().Get("document").Get("activeElement")
+}
+
 // A focused read-only input still focuses the page's hidden input, which a
 // hardware keyboard needs, but asks for no soft keyboard (#1922).
 func TestHandleKeyboard_ReadOnly(t *testing.T) {
-	oldEntry, oldFocus := dummyEntry, focusDummyEntry
-	t.Cleanup(func() { dummyEntry, focusDummyEntry = oldEntry, oldFocus })
-	dummyEntry = js.Global().Get("Object").New()
-	var modes []string // the input mode at each focus
-	focusDummyEntry = func(...any) js.Value {
-		modes = append(modes, dummyEntry.Get("inputMode").String())
-		return js.Undefined()
+	usePageInput(t)
+	d := &glDevice{}
+	for _, e := range []*widget.Entry{widget.NewEntry(), widget.NewPasswordEntry()} {
+		for _, readOnly := range []bool{true, false} {
+			e.ReadOnly = readOnly
+			d.handleKeyboard(e)
+			mode := ""
+			if readOnly {
+				mode = "none"
+			}
+			assert.Equal(t, "INPUT", activeInput().Get("nodeName").String())
+			assert.Equal(t, mode, activeInput().Get("inputMode").String())
+		}
+	}
+}
+
+// A password field gets an input of its own, whose keyboard knows that the text
+// is secret, also while the password is shown.
+func TestHandleKeyboard_Password(t *testing.T) {
+	usePageInput(t)
+	d := &glDevice{}
+	text, password, multi := widget.NewEntry(), widget.NewPasswordEntry(), widget.NewMultiLineEntry()
+	shown := widget.NewPasswordEntry()
+	shown.Password = false
+	multi.Password = true
+
+	for _, tt := range []struct {
+		name  string
+		entry *widget.Entry
+		kind  string
+	}{
+		{"text first", text, "text"},
+		{"password", password, "password"},
+		{"text after a password", text, "text"},
+		{"shown password", shown, "password"},
+		{"multi-line password", multi, "password"},
+		{"text again", text, "text"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d.handleKeyboard(tt.entry)
+			active := activeInput()
+			assert.Equal(t, tt.kind, active.Get("type").String())
+			assert.Equal(t, tt.kind == "text", active.Equal(dummyEntry), "text keeps the input that was never a password")
+			assert.Equal(t, 0, active.Get("tabIndex").Int())
+			for _, entry := range []js.Value{dummyEntry, passwordEntry} {
+				if entry.Truthy() && !entry.Equal(active) {
+					assert.Equal(t, -1, entry.Get("tabIndex").Int(), "the phone's Enter key can't move to the other input")
+				}
+			}
+		})
+	}
+	assert.Equal(t, "one-time-code", passwordEntry.Get("autocomplete").String())
+	assert.Equal(t, 2, js.Global().Get("document").Call("querySelectorAll", "input").Length(), "the password input is made once")
+
+	d.handleKeyboard(password)
+	d.hideVirtualKeyboard()
+	assert.Equal(t, "BODY", activeInput().Get("nodeName").String(), "no input keeps the focus")
+}
+
+// The text a soft keyboard enters without composing it reaches the focused
+// field, and the page keeps no copy of it.
+func TestInputEvent(t *testing.T) {
+	usePageInput(t)
+	text, password := widget.NewEntry(), widget.NewPasswordEntry()
+	w := keyWindow(container.NewVBox(text, password))
+	oldWindow := curWindow
+	curWindow = w
+	t.Cleanup(func() { curWindow = oldWindow })
+	d := &glDevice{}
+
+	input := func(kind any, value string) {
+		entry := activeInput()
+		entry.Set("value", value)
+		entry.Call("dispatchEvent", js.Global().Get("InputEvent").New("input", map[string]any{"inputType": kind}))
+		assert.Empty(t, entry.Get("value").String())
+		for {
+			select {
+			case f := <-funcQueue.Out():
+				f.f()
+				funcQueue.pending.Add(-1)
+				continue
+			default:
+			}
+			if funcQueue.pending.Load() == 0 {
+				return
+			}
+			runtime.Gosched()
+		}
 	}
 
-	d := &glDevice{}
-	e := widget.NewEntry()
-	e.ReadOnly = true
-	d.handleKeyboard(e)
-	e.ReadOnly = false
-	d.handleKeyboard(e)
-	assert.Equal(t, []string{"none", ""}, modes)
+	for _, e := range []*widget.Entry{text, password} {
+		w.canvas.Focus(e)
+		d.handleKeyboard(e)
+		input("insertText", "a")
+		input("insertText", "é😀")
+		assert.Equal(t, "aé😀", e.Text)
+		input("deleteContentBackward", "")
+		assert.Equal(t, "aé😀", e.Text, "Backspace is a key press")
+		input("insertFromPaste", "b")
+		assert.Equal(t, "aé😀b", e.Text)
+	}
+
+	input("", "saved") // as Chrome fills in a saved password
+	assert.Equal(t, "saved", password.Text, "in place of what was typed")
+	dummyEntry.Set("value", "user")
+	dummyEntry.Call("dispatchEvent", js.Global().Get("Event").New("input"))
+	assert.Empty(t, dummyEntry.Get("value").String())
+	assert.Zero(t, funcQueue.pending.Load(), "the user name filled in with it is not for this field")
+
+	w.canvas.Focus(text)
+	d.handleKeyboard(text)
+	text.SetText("")
+	input("insertText", "ab")
+	input("", "c")
+	assert.Equal(t, "abc", text.Text, "only a password takes the place of what is there")
+
+	// A word being composed comes from the composition events alone.
+	imeComposing = true
+	t.Cleanup(func() { imeComposing = false })
+	entry := activeInput()
+	entry.Set("value", "word")
+	entry.Call("dispatchEvent", js.Global().Get("InputEvent").New("input", map[string]any{"inputType": "insertCompositionText"}))
+	assert.Equal(t, "word", entry.Get("value").String(), "or the keyboard loses its place")
+	assert.Zero(t, funcQueue.pending.Load())
+}
+
+// A browser that fills in an input sends key events without a key, which must
+// not reach glfw-js: it panics on them, and that ends the app.
+func TestInputKeyEventWithoutKey(t *testing.T) {
+	usePageInput(t)
+	(&glDevice{}).handleKeyboard(widget.NewPasswordEntry())
+	var got []string
+	doc := js.Global().Get("document")
+	listener := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		got = append(got, args[0].Get("type").String()+" "+args[0].Get("constructor").Get("name").String())
+		return nil
+	})
+	defer listener.Release()
+	for _, name := range []string{"keydown", "keyup"} {
+		doc.Call("addEventListener", name, listener)
+		defer doc.Call("removeEventListener", name, listener)
+		for _, kind := range []string{"Event", "KeyboardEvent"} {
+			for _, entry := range []js.Value{dummyEntry, passwordEntry} {
+				entry.Call("dispatchEvent", js.Global().Get(kind).New(name, map[string]any{"bubbles": true}))
+			}
+		}
+	}
+	assert.Equal(t, []string{"keydown KeyboardEvent", "keydown KeyboardEvent", "keyup KeyboardEvent", "keyup KeyboardEvent"}, got)
 }

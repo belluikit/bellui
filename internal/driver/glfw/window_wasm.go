@@ -621,6 +621,17 @@ func (w *window) processComposeCommit(text string) {
 	}
 }
 
+// processTextInput enters text in the focused widget, in place of what it holds
+// when replace is set.
+func (w *window) processTextInput(text string, replace bool) {
+	if s, ok := w.canvas.Focused().(bellui.Shortcutable); ok && replace {
+		s.TypedShortcut(&bellui.ShortcutSelectAll{})
+	}
+	for _, r := range text {
+		w.processCharInput(r)
+	}
+}
+
 func (w *window) focused(_ *glfw.Window, focused bool) {
 	runOnMainAsync(func() {
 		w.processFocused(focused)

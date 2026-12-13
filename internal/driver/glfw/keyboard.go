@@ -5,6 +5,7 @@ package glfw
 import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/internal/driver"
 )
@@ -23,14 +24,17 @@ func handleKeyboard(obj event.Focusable) {
 
 // handleKeyboard focuses the page's hidden input for obj, which brings up the
 // soft keyboard of a touch device unless obj is read-only, or blurs it when
-// there is nothing to type into.
+// there is nothing to type into. The input is a password one for an obj that
+// asks for the password keyboard, as an Entry does also while it shows the
+// password.
 func (d *glDevice) handleKeyboard(obj event.Focusable) {
 	isDisabled := false
 	if disWid, ok := obj.(core.Disableable); ok {
 		isDisabled = disWid.Disabled()
 	}
 	if obj != nil && !isDisabled {
-		d.showVirtualKeyboard(driver.IsReadOnly(obj))
+		k, ok := obj.(mobile.Keyboardable)
+		d.showVirtualKeyboard(driver.IsReadOnly(obj), ok && k.Keyboard() == mobile.PasswordKeyboard)
 	} else {
 		d.hideVirtualKeyboard()
 	}
