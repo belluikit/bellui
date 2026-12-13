@@ -556,6 +556,11 @@ func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 		return
 	}
 	d.handleKeyEvent(c, e)
+	if runtime.GOOS == "ios" && d.textInput != nil && e.Code == key.CodeReturnEnter {
+		// The input view has put the line break in its own copy of the text. A
+		// single-line field doesn't take it, so nothing else would correct that.
+		d.textInput.Invalidate()
+	}
 	d.syncKeyboardState()
 }
 

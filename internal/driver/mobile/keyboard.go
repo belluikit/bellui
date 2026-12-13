@@ -3,6 +3,8 @@
 package mobile
 
 import (
+	"runtime"
+
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/driver/mobile"
@@ -114,6 +116,11 @@ func (d *device) showNativeKeyboard(keyboard mobile.KeyboardType, native app.Key
 				if c, ok := w.Canvas().(*canvas); ok {
 					if drv.textInput.Bind(c.Focused()) {
 						app.KeyboardEditorChanged()
+					}
+					if runtime.GOOS == "ios" {
+						// The same field can come back on a new input view, which
+						// knows nothing yet (a password field turned read-only).
+						drv.textInput.Invalidate()
 					}
 					drv.syncKeyboardState()
 				}
