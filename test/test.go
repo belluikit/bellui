@@ -356,6 +356,12 @@ func handleFocusOnTap(c core.Canvas, obj any) {
 		}
 	}
 
+	// The drivers leave the focus alone for a part of the focused widget, such as
+	// a password field's button.
+	if rf, ok := obj.(interface{ RetainsFocus() bool }); ok && rf.RetainsFocus() {
+		return
+	}
+
 	c.Unfocus()
 }
 

@@ -543,7 +543,8 @@ func NewMultiLineEntry() *Entry {
 	return e
 }
 
-// NewPasswordEntry creates a new entry password widget
+// NewPasswordEntry creates a new entry password widget. Its button shows the
+// password until the entry loses the focus or the app goes to the background.
 func NewPasswordEntry() *Entry {
 	e := &Entry{Password: true, Wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
 	e.ExtendBaseWidget(e)
@@ -1203,6 +1204,7 @@ func (e *Entry) FocusLost() {
 	e.undoStack.EndRun()
 	e.focused = false
 	e.selectKeyDown = false
+	e.hidePassword()
 
 	// Focus loss is a deferred-mode sync point (pre-rebrand tracker #410): the composition was
 	// cancelled above, so pending edits materialize into Text here and the
@@ -1237,6 +1239,7 @@ func (e *Entry) Hide() {
 		e.selHandles.hide()
 	}
 	e.hideCaretHandle()
+	e.hidePassword()
 	e.DisableableWidget.Hide()
 }
 

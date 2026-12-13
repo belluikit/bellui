@@ -1268,6 +1268,8 @@ func (w *window) processFocused(focus bool) {
 		w.canvas.FocusGained()
 	} else {
 		w.canvas.FocusLost()
+		// With a menu open, the line above told the menu, not the field under it.
+		internalWidget.HideRevealed()
 		w.tabEscape.Disarm()
 		w.mousePos = geo.Position{}
 		// Avoid triggering menu on Alt+Tab: glfw sends a fake "alt key released" event immediately after
