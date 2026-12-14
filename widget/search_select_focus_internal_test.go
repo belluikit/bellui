@@ -114,12 +114,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 		t.Run(string(key), func(t *testing.T) {
 			c, _, s, _ := newFocusWindow(t)
 			press := func() {
-				// As the drivers do: the key, then its character to whatever
-				// has the focus by then.
 				c.Focused().TypedKey(&event.KeyEvent{Name: key})
-				if key == event.KeySpace && c.Focused() != nil {
-					c.Focused().TypedRune(' ')
-				}
 			}
 
 			c.Focus(s)
@@ -132,12 +127,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 			press()
 			require.NotNil(t, c.Overlays().Top(), "the key opens the list")
 			require.Equal(t, event.Focusable(s.entry), c.Focused(), "the search box is ready to type in")
-			assert.Empty(t, s.entry.Text, "the key that opened the list is not typed into it")
 			assert.Len(t, s.filteredItems(), 2)
-			s.entry.TypedRune('p')
-			s.entry.TypedRune(' ')
-			assert.Equal(t, "p ", s.entry.Text, "a space inside a search is typed")
-			s.entry.SetText("")
 
 			s.list.Select(1)
 			assert.Equal(t, "pear", s.Selected)

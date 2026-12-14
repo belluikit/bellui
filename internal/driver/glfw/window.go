@@ -1144,6 +1144,10 @@ func (w *window) processKeyReleased(keyEvent *event.KeyEvent, pendingMenuToggle,
 func (w *window) processKeyPressed(keyName event.KeyName, keyASCII event.KeyName, scancode int, action action, keyDesktopModifier event.KeyModifier) {
 	activity.Stamp()
 	keyEvent := &event.KeyEvent{Name: keyName, Physical: event.HardwareKey{ScanCode: scancode}, Modifier: keyDesktopModifier}
+	if action != release {
+		before := w.canvas.Focused()
+		defer func() { w.openingSpace.Pressed(keyName, w.canvas.Focused() != before, action == repeat) }()
+	}
 	// Set when KeyDown moved focus, as the Linux web view's Ctrl+Tab escape
 	// does: the Tab handling below then treats the press as handled.
 	keyDownMovedFocus := false
@@ -1154,6 +1158,7 @@ func (w *window) processKeyPressed(keyName event.KeyName, keyASCII event.KeyName
 	w.menuDeactivationPending = desktop.KeyNone
 	switch action {
 	case release:
+		w.openingSpace.Released(keyName)
 		w.processKeyReleased(keyEvent, pendingMenuToggle, pendingMenuDeactivation)
 		return // ignore key up in other core events
 	case press:
@@ -1232,6 +1237,9 @@ func (w *window) processKeyPressed(keyName event.KeyName, keyASCII event.KeyName
 func (w *window) processCharInput(char rune) {
 	activity.Stamp()
 	w.tabEscape.Disarm()
+	if w.openingSpace.Drops(char) {
+		return
+	}
 	if focused := w.canvas.Focused(); focused != nil {
 		focused.TypedRune(char)
 	} else if w.canvas.onTypedRune != nil {
@@ -1271,6 +1279,7 @@ func (w *window) processFocused(focus bool) {
 		// With a menu open, the line above told the menu, not the field under it.
 		internalWidget.HideRevealed()
 		w.tabEscape.Disarm()
+		w.openingSpace.Reset()
 		w.mousePos = geo.Position{}
 		// Avoid triggering menu on Alt+Tab: glfw sends a fake "alt key released" event immediately after
 		// unfocusing the window, and it should be ignored.

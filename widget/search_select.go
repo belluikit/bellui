@@ -292,12 +292,6 @@ func (s *SearchSelect) showPopUp() {
 	// Search entry at top.
 	s.entry = NewEntry()
 	s.entry.PlaceHolder = "Search..."
-	// The Space that opens the popup arrives here too: the drivers send the key
-	// to the field, which moves the focus, and then the character to whatever
-	// is focused. A search has no use for a leading space, so none is typed.
-	s.entry.BeforeChange = func(sel TextRange, next string) bool {
-		return sel.Start > 0 || next != " "
-	}
 	s.entry.OnChanged = func(text string) {
 		s.filter = text
 		s.list.Refresh()
