@@ -342,6 +342,8 @@ type Entry struct {
 	// useful for Form validation (as the error text should only be shown when
 	// the entry is unfocused)
 	onFocusChanged func(bool)
+	// keyHook handles a key before the entry, and reports whether it did.
+	keyHook func(*event.KeyEvent) bool
 
 	// selectKeyDown indicates whether left shift or right shift is currently held down
 	selectKeyDown bool
@@ -1905,6 +1907,9 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 	}
 	// Keyboard interaction dismisses the mobile caret drag-handle (pre-rebrand tracker #943).
 	e.hideCaretHandle()
+	if e.keyHook != nil && !e.composing && e.keyHook(key) {
+		return
+	}
 	if key.Name == event.KeyEscape {
 		if e.composing {
 			// Esc discards an in-progress IME composition without committing,

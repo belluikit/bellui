@@ -301,7 +301,9 @@ func (s *SearchSelect) showPopUp() {
 	s.entry.OnChanged = func(text string) {
 		s.filter = text
 		s.list.Refresh()
+		s.list.moveFocus(s.firstRow())
 	}
+	s.entry.keyHook = s.typedListKey
 
 	// Build display items.
 	popWidth := geo.Max(s.Size().Width, float32(250))
@@ -336,6 +338,7 @@ func (s *SearchSelect) showPopUp() {
 		},
 	)
 	s.list.HideSeparators = true
+	s.list.keyHook = s.typedListKey
 	s.list.OnSelected = func(id ListItemID) {
 		items := s.displayItems()
 		if id >= len(items) {
@@ -385,8 +388,49 @@ func (s *SearchSelect) showPopUp() {
 	InheritDirection(s.popUp, s.super()) // a scope around the SearchSelect applies to its list (#749, #1744)
 	s.popUp.Show()
 
-	// Focus the search entry.
+	// Focus the search entry. It sends the keys that choose to the list, which
+	// shows where they are.
 	c.Focus(s.entry)
+	s.list.remoteFocus = true
+	s.list.moveFocus(s.firstRow())
+}
+
+// firstRow is the row the keys start on: the first match of a search, and
+// without one the current value, so that Return alone changes nothing.
+func (s *SearchSelect) firstRow() ListItemID {
+	if s.filter == "" && s.Selected != "" {
+		for i, item := range s.displayItems() {
+			if !item.divider && item.text == s.Selected {
+				return i
+			}
+		}
+	}
+	return 0
+}
+
+// typedListKey handles the keys that choose in the open list, whether the
+// search entry or the list has the focus, and reports whether ev was one.
+func (s *SearchSelect) typedListKey(ev *event.KeyEvent) bool {
+	step := 1
+	switch ev.Name {
+	case event.KeyReturn, event.KeyEnter:
+		s.list.selectFocused()
+		return true
+	case event.KeyUp:
+		step = -1
+	case event.KeyDown:
+	default:
+		return false
+	}
+	items := s.displayItems()
+	row := min(s.list.currentFocus+step, len(items)-1) // the options may have changed under the list
+	if row >= 0 && items[row].divider {
+		row += step // there is an option on either side of it
+	}
+	if row >= 0 {
+		s.list.moveFocus(row)
+	}
+	return true
 }
 
 // --- renderer ---
