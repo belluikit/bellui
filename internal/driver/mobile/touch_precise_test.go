@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/event"
@@ -43,7 +44,7 @@ func spotWindow(t *testing.T, d *driver) (*window, *spot) {
 	w.SetContent(s)
 	w.Show()
 	w.canvas.Resize(geo.NewSize(200, 200))
-	t.Cleanup(w.Close)
+	t.Cleanup(func() { bellui.DoAndWait(w.Close) }) // a pending double tap walks the window there
 	return w, s
 }
 

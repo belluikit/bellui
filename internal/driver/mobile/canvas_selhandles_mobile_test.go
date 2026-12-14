@@ -23,7 +23,7 @@ import (
 // only, never require (FailNow would Goexit the loop and deadlock the test).
 func Test_canvas_SelectionHandleDragAdjustsSelection(t *testing.T) {
 	w := d.CreateWindow("selhandles").(*window)
-	t.Cleanup(w.Close)
+	t.Cleanup(func() { bellui.DoAndWait(w.Close) }) // a pending double tap walks the window there
 	e := widget.NewMultiLineEntry()
 	w.SetContent(e)
 	c := w.canvas
