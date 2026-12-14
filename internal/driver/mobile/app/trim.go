@@ -17,19 +17,12 @@ const (
 )
 
 // trimCleans reports whether an onTrimMemory level gives Go's memory back
-// (cleanCaches). It does once the process is on the cached list
-// (TRIM_MEMORY_BACKGROUND, the level Android 14+ sends there, and the older
-// MODERATE and COMPLETE above it), where the low-memory killer takes apps, and
-// when a running app is told memory is low or critical. It doesn't for
-// UI_HIDDEN, which comes as the app leaves the screen while it may still be
-// playing, or for RUNNING_MODERATE, which older Android sends while nothing is
-// short yet: a collection there would cost CPU for nothing.
+// (cleanCaches): any from RUNNING_LOW up, so a running app short of memory and
+// a process on the cached list (BACKGROUND, the level Android 14+ sends there,
+// and the older MODERATE and COMPLETE), where the low-memory killer takes
+// apps. Not UI_HIDDEN, which comes as the app leaves the screen while it may
+// still be playing, nor RUNNING_MODERATE, which older Android sends while
+// nothing is short yet: a collection there would cost CPU for nothing.
 func trimCleans(level int) bool {
-	switch {
-	case level >= trimBackground:
-		return true
-	case level == trimUIHidden:
-		return false
-	}
-	return level >= trimRunningLow
+	return level >= trimRunningLow && level != trimUIHidden
 }
