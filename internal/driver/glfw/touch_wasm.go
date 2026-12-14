@@ -19,7 +19,8 @@ import (
 // It uses Pointer Events and handles only pointerType "touch"; mouse and pen
 // keep arriving through glfw-js's mouse callbacks. Cancelling pointerdown
 // suppresses the browser's compatibility mouse events, so a tap is delivered
-// once, by the touch handler. touch-action: none stops the browser panning and
+// once, by the touch handler; Safari needs cancelFingerMouseEvents as well.
+// touch-action: none stops the browser panning and
 // zooming the page, which also stops the address bar toggling (and resizing
 // the canvas) when the user swipes inside the app.
 func installTouchInput(w *window) {
@@ -29,6 +30,8 @@ func installTouchInput(w *window) {
 	// An inline canvas leaves a descender gap below it, which made the page a
 	// few pixels taller than the viewport and therefore scrollable.
 	style.Call("setProperty", "display", "block")
+
+	cancelFingerMouseEvents(canvas)
 
 	listen := func(name string, phase touchPhase) {
 		canvas.Call("addEventListener", name, js.FuncOf(func(_ js.Value, args []js.Value) any {
@@ -62,4 +65,23 @@ func installTouchInput(w *window) {
 	listen("pointermove", touchMove)
 	listen("pointerup", touchEnd)
 	listen("pointercancel", touchCancel)
+}
+
+// cancelFingerMouseEvents cancels a finger's touchend. Safari on iOS sends the
+// compatibility mouse events even when pointerdown was cancelled (#1970). Their
+// press lands where the mouse last was, and takes the focus from the field just
+// tapped. A pen's touchend is left alone: those mouse events are how its taps
+// reach the app.
+func cancelFingerMouseEvents(canvas js.Value) {
+	finger := false
+	canvas.Call("addEventListener", "pointerdown", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		finger = args[0].Get("pointerType").String() == "touch"
+		return nil
+	}))
+	canvas.Call("addEventListener", "touchend", js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if finger && args[0].Get("cancelable").Bool() {
+			args[0].Call("preventDefault")
+		}
+		return nil
+	}), map[string]any{"passive": false})
 }
