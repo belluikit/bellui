@@ -347,6 +347,16 @@ func onLowMemory(activity *C.ANativeActivity) {
 	cleanCaches()
 }
 
+// onTrimMemory hears the activity's onTrimMemory(level) (#1980), which recent
+// Android sends in place of onLowMemory.
+//
+//export onTrimMemory
+func onTrimMemory(level C.int) {
+	if trimCleans(int(level)) {
+		cleanCaches()
+	}
+}
+
 var (
 	inputQueue         = make(chan queueChange)
 	inputQueueDone     = make(chan struct{})

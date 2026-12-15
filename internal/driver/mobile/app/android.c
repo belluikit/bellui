@@ -501,6 +501,10 @@ void Java_org_golang_app_GoNativeActivity_backPressed(JNIEnv *env, jclass clazz)
     onBackPressed();
 }
 
+void Java_org_golang_app_GoNativeActivity_trimMemory(JNIEnv *env, jclass clazz, jint level) {
+    onTrimMemory((int)level);
+}
+
 void Java_org_golang_app_GoNativeActivity_setDarkMode(JNIEnv *env, jclass clazz, jboolean dark) {
     setDarkMode((bool)dark);
 }

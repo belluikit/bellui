@@ -112,6 +112,7 @@ public class GoNativeActivity extends NativeActivity {
     private native void keyboardShortcut(int keyCode, int metaState);
     private native void keyboardSetSelection(int start, int end);
     private native void backPressed();
+    private native void trimMemory(int level);
     private native void setDarkMode(boolean dark);
     private native void accessibilityAction(int id, int kind);
     private native void accessibilityActionScrollTo(int id, int row, int col);
@@ -1084,6 +1085,14 @@ public class GoNativeActivity extends NativeActivity {
     protected void onResume() {
         super.onResume();
         authWebNoteResume();
+    }
+
+    // Recent Android reports memory pressure here, not to NativeActivity's
+    // onLowMemory: Go decides which levels give its memory back (#1980).
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        trimMemory(level);
     }
 
     private void setupEntry() {
