@@ -134,8 +134,10 @@ jobs:
           bash .github/scripts/painter-linked webgpu "${{ matrix.tags }}"
           bash .github/scripts/painter-linked gl "${{ matrix.gl_tags }}"
 
+      # The widget package takes up to ~9 minutes on the macOS runner, so Go's
+      # default 10-minute limit failed slow runs with no test wrong (#1989).
       - name: Tests (WebGPU, default)
-        run: ${{ matrix.runner }} go test -race -tags "${{ matrix.tags }}" -covermode=atomic -coverprofile=coverage.out ./...
+        run: ${{ matrix.runner }} go test -race -timeout 20m -tags "${{ matrix.tags }}" -covermode=atomic -coverprofile=coverage.out ./...
 
       # Runs even when the WebGPU run failed, so one CI round reports both.
       - name: Tests (GL fallback)
@@ -143,7 +145,7 @@ jobs:
         env:
           CC: ${{ runner.os == 'Linux' && 'clang' || '' }}
           CGO_LDFLAGS: ${{ runner.os == 'Linux' && '-fuse-ld=lld' || '' }}
-        run: ${{ matrix.runner }} go test -race -tags "${{ matrix.gl_tags }}" ./...
+        run: ${{ matrix.runner }} go test -race -timeout 20m -tags "${{ matrix.gl_tags }}" ./...
 
       # Accessibility semantic layer (pre-rebrand tracker #484) + platform backends (pre-rebrand tracker #485): the
       # tree walker and the NSAccessibility bridge only compile under
