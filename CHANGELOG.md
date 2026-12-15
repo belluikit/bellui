@@ -19,6 +19,68 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.17.1 — 2026-12-14
+
+This release fixes a security problem in web builds and several bugs in
+text input, most of them on the web. Password fields in a web build now tell
+the phone's keyboard that their text is secret. On the web, a word being
+typed stays in its field when another field is tapped, a tap in iPhone Safari
+keeps the keyboard up, and Copy, Cut and Paste no longer stop an app served
+over plain http. Shift+Cmd+Z now redoes, the arrow keys and Return work in a
+`SearchSelect`'s open list, and Space no longer types a space into the field
+it opens. On Android, Go's memory goes back to the system when Android asks.
+There are no API changes (checked with gorelease against v1.17.0).
+
+### Security
+
+* **Password fields in a web build use a password input.** Every field typed
+  into the page's one hidden text input, so a phone's keyboard took a password
+  for ordinary text: it suggested words, and could learn it. A password field
+  now gets an input of its own that is a password one. A saved password the
+  user picks above the keyboard fills the field, and the page keeps no copy of
+  the text.
+
+### Fixed
+
+* **Shift+Cmd+Z redoes in text fields**
+  ([#1985](https://github.com/belluikit/bellui/issues/1985)). On a Mac, in a
+  native app or a web build, only Cmd+Y and the field's menu redid. Shift+Ctrl+Z
+  now redoes on Windows, Linux and Android too, next to Ctrl+Y.
+* **Copy, Cut and Paste no longer stop a web app served over plain http**
+  ([#1983](https://github.com/belluikit/bellui/issues/1983)). Browsers give
+  such a page no clipboard, and the app ended there. Copy and Cut now work on
+  it, and Paste reports that the browser doesn't allow it.
+* **On Android, Go's memory goes back to the system when Android asks**
+  ([#1980](https://github.com/belluikit/bellui/issues/1980)). The activity's
+  `onTrimMemory` now runs the same cleanup as `onLowMemory`: a collection and
+  `debug.FreeOSMemory`, once the app is on the cached list or a running app is
+  short of memory. Recent Android sends only `onTrimMemory`, so before this a
+  backgrounded app kept Go's garbage until it was killed.
+* **In a web build, a word being typed stays in its field when another field
+  is tapped** ([#1976](https://github.com/belluikit/bellui/issues/1976)). On
+  Android, and with Chinese or Japanese input on a desktop, the keyboard went on
+  with the word in the next field, or it was lost. The word now goes into the
+  field it was typed in, and the next field starts a new one.
+* **In iPhone Safari, a tap on a text field keeps the keyboard up**
+  ([#1970](https://github.com/belluikit/bellui/issues/1970)). In a web build the
+  field took the focus and lost it again at once, because Safari follows a tap
+  with mouse events that the app took for a second press.
+* **The arrow keys and Return work in a `SearchSelect`'s open list**
+  ([#1968](https://github.com/belluikit/bellui/issues/1968)). Up and Down move
+  a highlight through the options while you type in the search box, and Return
+  chooses the highlighted one. It starts on the current value, or on the first
+  match once you search. Before, the keys did nothing until Tab moved the focus
+  into the list, and Return didn't choose there either.
+* **Space no longer types a space into the field it opens**
+  ([#1924](https://github.com/belluikit/bellui/issues/1924)). Pressing Space on
+  a button or a list row that opens a dialog and focuses its text field left a
+  space in the field, on every platform with a keyboard. The Space is now
+  dropped until the key is released. A letter that moves the focus to a field is
+  still typed there, so an app can start a search on any letter.
+* **On phones, a key that leaves nothing focused no longer crashes the app**
+  ([#1924](https://github.com/belluikit/bellui/issues/1924)). With a hardware
+  keyboard, a letter key whose handler took the focus away stopped the app.
+
 ## v1.17.0 — 2026-12-13
 
 This release fixes two security problems and makes text fields work better
