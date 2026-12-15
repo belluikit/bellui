@@ -1314,8 +1314,11 @@ func (w *window) triggersShortcut(localizedKeyName event.KeyName, key event.KeyN
 	}
 
 	var shortcut core.Shortcut
-	if modifier == ctrlMod {
+	switch modifier {
+	case ctrlMod:
 		shortcut = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
+	case ctrlMod | event.KeyModifierShift:
+		shortcut = common.BuiltinShiftedKeyboardShortcut(keyName)
 	}
 
 	if modifier == event.KeyModifierShift {

@@ -1940,29 +1940,35 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 	// arrive via the IME's sendKeyEvent, forwarded through keyboardShortcut(...)
 	// as a modified key event (pre-rebrand tracker #1077) — the mobile mirror of the desktop
 	// driver's triggersShortcut. Fire only when the modifier is EXACTLY the
-	// shortcut modifier (Control, or Meta/Cmd), never combined with Shift — so a
-	// Shift+Ctrl+key combo still reaches TypedKey with its modifier (pre-rebrand tracker #1042).
+	// shortcut modifier (Control, or Meta/Cmd), or that with Shift for the one
+	// shifted shortcut, Shift+Ctrl+Z for redo (#1985). Any other Shift+Ctrl+key
+	// combo still reaches TypedKey with its modifier (pre-rebrand tracker #1042).
 	// Dispatch to the focused Shortcutable and stop, so it never also fires
 	// TypedKey/TypedRune.
-	if mod == key.ModControl || mod == key.ModMeta {
-		if sc := common.BuiltinKeyboardShortcut(keyName, NewClipboard()); sc != nil {
-			if focused, ok := canvas.Focused().(bellui.Shortcutable); ok {
-				run := true
-				type selectableText interface {
-					core.Disableable
-					SelectedText() string
-				}
-				if st, ok := focused.(selectableText); ok && st.Disabled() {
-					run = sc.ShortcutName() == "Copy" // a disabled field only allows Copy
-				}
-				if run {
-					focused.TypedShortcut(sc)
-				}
-			} else {
-				canvas.TypedShortcut(sc)
+	var sc core.Shortcut
+	switch mod {
+	case key.ModControl, key.ModMeta:
+		sc = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
+	case key.ModControl | key.ModShift, key.ModMeta | key.ModShift:
+		sc = common.BuiltinShiftedKeyboardShortcut(keyName)
+	}
+	if sc != nil {
+		if focused, ok := canvas.Focused().(bellui.Shortcutable); ok {
+			run := true
+			type selectableText interface {
+				core.Disableable
+				SelectedText() string
 			}
-			return
+			if st, ok := focused.(selectableText); ok && st.Disabled() {
+				run = sc.ShortcutName() == "Copy" // a disabled field only allows Copy
+			}
+			if run {
+				focused.TypedShortcut(sc)
+			}
+		} else {
+			canvas.TypedShortcut(sc)
 		}
+		return
 	}
 
 	r = runeToPrintable(r)
