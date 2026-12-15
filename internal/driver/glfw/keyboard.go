@@ -11,6 +11,7 @@ import (
 )
 
 func hideVirtualKeyboard() {
+	endComposition(nil)
 	if d, ok := bellui.CurrentDevice().(*glDevice); ok {
 		d.hideVirtualKeyboard()
 	}
@@ -28,6 +29,7 @@ func handleKeyboard(obj event.Focusable) {
 // asks for the password keyboard, as an Entry does also while it shows the
 // password.
 func (d *glDevice) handleKeyboard(obj event.Focusable) {
+	endComposition(obj)
 	isDisabled := false
 	if disWid, ok := obj.(core.Disableable); ok {
 		isDisabled = disWid.Disabled()

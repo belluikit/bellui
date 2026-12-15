@@ -27,6 +27,23 @@ var (
 	// keyboard stays the password one after its type is set back to text.
 	passwordEntry js.Value
 
+	// spareEntry is a second text input, made from dummyEntry the first time the
+	// focus moves while a word is composed, and useSpare says which of the two
+	// is in use. A keyboard only ends its composition when its input loses the
+	// focus, so the next field gets the other one.
+	spareEntry js.Value
+	useSpare   bool
+
+	// composeOwner is the widget the word being composed belongs to, and
+	// composeText the word so far. Both are only used on the main goroutine.
+	composeOwner event.Composable
+	composeText  string
+
+	// composeInput is the input the keyboard composes in. endedInput is one
+	// whose composition the driver ended when the focus moved on: the events the
+	// browser still sends for it are ignored.
+	composeInput, endedInput js.Value
+
 	// imeComposing is true between an IME compositionstart and compositionend.
 	// While set, charInput drops glfw-js character events so composed text is
 	// not inserted twice (once via the composition events, once as plain runes).
@@ -114,11 +131,30 @@ func connectInput(entry js.Value) {
 	entry.Call("addEventListener", "keyup", noKey)
 }
 
+// newSpareEntry adds a second text input, a copy of the page's hidden one.
+func newSpareEntry() js.Value {
+	entry := dummyEntry.Call("cloneNode")
+	entry.Set("id", "dummySpareEntry")
+	entry.Set("value", "")
+	dummyEntry.Call("after", entry)
+	connectComposition(entry)
+	connectInput(entry)
+	return entry
+}
+
+// textEntry is the hidden input that text fields use now.
+func textEntry() js.Value {
+	if useSpare {
+		return spareEntry
+	}
+	return dummyEntry
+}
+
 // connectComposition wires the browser IME composition (preedit) events on the
 // hidden input to the focused widget via the active window. The browser
 // positions the candidate window against the focused input automatically, so no
 // caret geometry needs to be exported.
-func connectComposition(dummyEntry js.Value) {
+func connectComposition(entry js.Value) {
 	addListener := func(name string, fn func(data string)) {
 		cb := js.FuncOf(func(_ js.Value, args []js.Value) any {
 			data := ""
@@ -130,29 +166,64 @@ func connectComposition(dummyEntry js.Value) {
 			fn(data)
 			return nil
 		})
-		dummyEntry.Call("addEventListener", name, cb)
+		entry.Call("addEventListener", name, cb)
 	}
 
 	addListener("compositionstart", func(string) {
 		imeComposing = true
+		composeInput = entry
 	})
 	addListener("compositionupdate", func(data string) {
+		if entry.Equal(endedInput) {
+			return
+		}
 		runOnMainAsync(func() {
 			if w := composeTargetWindow(); w != nil {
+				if c, ok := w.canvas.Focused().(event.Composable); ok && composeOwner == nil {
+					composeOwner = c
+				}
+				composeText = data
 				w.processCompose(&event.PreeditEvent{Text: data, CursorPos: len([]rune(data))})
 			}
 		})
 	})
 	addListener("compositionend", func(data string) {
-		imeComposing = false
 		// Clear the hidden input so the next composition starts empty.
-		dummyEntry.Set("value", "")
+		entry.Set("value", "")
+		if entry.Equal(endedInput) {
+			endedInput = js.Undefined() // its word is in the field it was typed in
+			return
+		}
+		imeComposing = false
 		runOnMainAsync(func() {
+			composeOwner, composeText = nil, ""
 			if w := composeTargetWindow(); w != nil {
 				w.processComposeCommit(data)
 			}
 		})
 	})
+}
+
+// endComposition puts the word being composed into the field it was typed in,
+// when the focus moves on to next before the keyboard has finished the word.
+// Otherwise the next events of the composition would carry the word into next.
+// The field has already dropped its unfinished word on losing the focus, so
+// this commits it there again.
+func endComposition(next event.Focusable) {
+	owner, text := composeOwner, composeText
+	if owner == nil || any(owner) == any(next) {
+		return
+	}
+	composeOwner, composeText = nil, ""
+	if imeComposing {
+		imeComposing = false
+		endedInput = composeInput
+	}
+	owner.ComposeCommit(text)
+	// A field that holds its edits back until it loses the focus has lost it.
+	if s, ok := owner.(interface{ SyncText() string }); ok {
+		s.SyncText()
+	}
 }
 
 // composeTargetWindow resolves the window IME composition should reach.
@@ -187,7 +258,7 @@ func (*glDevice) SystemScaleForWindow(w bellui.Window) float32 {
 }
 
 func (*glDevice) hideVirtualKeyboard() {
-	for _, entry := range []js.Value{dummyEntry, passwordEntry} {
+	for _, entry := range []js.Value{dummyEntry, spareEntry, passwordEntry} {
 		if entry.Truthy() {
 			entry.Call("blur") // does nothing to the one without the focus
 		}
@@ -198,20 +269,29 @@ func (*glDevice) showVirtualKeyboard(readOnly, password bool) {
 	if !dummyEntry.Truthy() {
 		return
 	}
-	entry, other := dummyEntry, passwordEntry
+	entry := textEntry()
 	if password {
 		if !passwordEntry.Truthy() {
 			passwordEntry = newPasswordEntry()
 		}
-		entry, other = passwordEntry, dummyEntry
+		entry = passwordEntry
+	} else if entry.Equal(endedInput) {
+		// The keyboard would go on with the word it composed there.
+		if !spareEntry.Truthy() {
+			spareEntry = newSpareEntry()
+		}
+		useSpare = !useSpare
+		entry = textEntry()
 	}
 	// Only the input in use can be reached from the page. Otherwise a phone's
-	// Enter key becomes "next field" and moves to the other input, from a
-	// password to the one whose keyboard learns words.
-	entry.Set("tabIndex", 0)
-	if other.Truthy() {
-		other.Set("tabIndex", -1)
+	// Enter key becomes "next field" and moves to another input, from a
+	// password to one whose keyboard learns words.
+	for _, other := range []js.Value{dummyEntry, spareEntry, passwordEntry} {
+		if other.Truthy() {
+			other.Set("tabIndex", -1)
+		}
 	}
+	entry.Set("tabIndex", 0)
 	// inputMode "none" focuses the input without a soft keyboard, so a
 	// hardware one keeps working on a field the user cannot change (#1922).
 	mode := ""
