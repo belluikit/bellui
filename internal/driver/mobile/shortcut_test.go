@@ -65,4 +65,13 @@ func Test_mobileDriver_HardwareShortcut(t *testing.T) {
 	// A bare key is unaffected.
 	d.typeDownCanvas(c, 'b', key.CodeB, 0)
 	assert.Len(t, rec.shortcuts, 5)
+
+	// Shift+Ctrl+Z and Shift+Cmd+Z redo, like Ctrl+Y (#1985).
+	keys := len(rec.keys)
+	for _, mod := range []key.Modifiers{key.ModControl | key.ModShift, key.ModMeta | key.ModShift} {
+		d.typeDownCanvas(c, 0, key.CodeZ, mod)
+		assert.Equal(t, "Redo", rec.shortcuts[len(rec.shortcuts)-1].ShortcutName())
+	}
+	assert.Len(t, rec.shortcuts, 7)
+	assert.Len(t, rec.keys, keys, "not also a key")
 }

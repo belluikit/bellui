@@ -28,3 +28,14 @@ func BuiltinKeyboardShortcut(key event.KeyName, clip bellui.Clipboard) core.Shor
 	}
 	return nil
 }
+
+// BuiltinShiftedKeyboardShortcut returns the standard editing shortcut bound to
+// a key pressed with the platform shortcut modifier and Shift, or nil. That is
+// only Redo, on Z: the redo key of macOS, and the second one, after Ctrl+Y, of
+// most Windows and Linux programs (#1985).
+func BuiltinShiftedKeyboardShortcut(key event.KeyName) core.Shortcut {
+	if key == event.KeyZ {
+		return &bellui.ShortcutRedo{}
+	}
+	return nil
+}
