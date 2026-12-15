@@ -17,6 +17,17 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.17.1 — 2026-12-14
+
+### Fixed
+
+* **An Android app hears `onTrimMemory`**
+  ([#1980](https://github.com/belluikit/bellui/issues/1980)). The activity the
+  command builds into every APK passes Android's memory-pressure levels to the
+  app, which gives Go's memory back once it is in the cached list or short of
+  memory. A test now fails when the activity's Java changes and the compiled
+  activity isn't regenerated.
+
 ## v1.17.0 — 2026-12-13
 
 Cut with toolkit v1.17.0. Release builds for iOS are smaller, because they no
