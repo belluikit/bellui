@@ -52,7 +52,7 @@ func TestDatePicker_RTLMirrors(t *testing.T) {
 	// move it: before, a right-to-left label drew leftwards from the
 	// centre, out of the picker and under the previous-month button.
 	for _, r := range []*datePickerRenderer{ltr, rtl} {
-		label := r.monthLabel
+		label := r.monthBtn
 		assert.Equal(t, label.MinSize(), label.Size())
 		assert.InDelta(t, width/2, label.Position().X+label.Size().Width/2, 0.5)
 	}

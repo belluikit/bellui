@@ -29,6 +29,17 @@ type DateTimeEntry struct {
 	// Set automatically from the locale by NewDateTimeEntry.
 	Use24Hour bool
 
+	// Min is the earliest date the user can pick, and Max the latest, as
+	// [DateEntry.Min] describes them. Only the date counts, not the time of
+	// day.
+	//
+	// Since: 1.18
+	Min time.Time
+	// Max is the latest date the user can pick; see Min.
+	//
+	// Since: 1.18
+	Max time.Time
+
 	popUp *PopUp
 }
 
@@ -147,6 +158,9 @@ func (e *DateTimeEntry) validate(s string) error {
 	if err != nil {
 		return fmt.Errorf("invalid date/time")
 	}
+	if outsideLimits(t, e.Min, e.Max) {
+		return fmt.Errorf("date out of range")
+	}
 	if !t.Equal(e.Selected) {
 		e.Selected = t
 		if e.OnChanged != nil {
@@ -188,6 +202,7 @@ func (e *DateTimeEntry) showPickerPopup(c core.Canvas) {
 	}
 
 	picker := NewDateTimePicker(sel, e.Use24Hour, nil)
+	picker.Min, picker.Max = e.Min, e.Max
 
 	var popUp *PopUp
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {

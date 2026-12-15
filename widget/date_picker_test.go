@@ -85,7 +85,7 @@ func TestDatePicker_MonthStepFromEveryDay(t *testing.T) {
 				t.Fatalf("%s from %s shows %s, want %s", s.name,
 					day.Format(time.DateOnly), dp.viewing.Format("2006-01"), want.Format("2006-01"))
 			}
-			assert.Equal(t, lang.FormatMonthYear(want), r.monthLabel.Text)
+			assert.Equal(t, lang.FormatMonthYear(want), r.monthBtn.Text)
 		}
 	}
 	assert.Equal(t, 365+366+365, days)
