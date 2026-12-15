@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
 
 	"github.com/stretchr/testify/assert"
@@ -16,8 +17,8 @@ var popUpDismissPaths = []struct {
 	dismiss func(*PopUp)
 }{
 	{"Escape", func(p *PopUp) { p.DismissOnEscape() }},
-	{"OutsideTap", func(p *PopUp) { test.Tap(p) }},
-	{"SecondaryTap", func(p *PopUp) { test.TapSecondary(p) }},
+	{"OutsideTap", func(p *PopUp) { test.TapAt(p, farCorner(p)) }},
+	{"SecondaryTap", func(p *PopUp) { test.TapSecondaryAt(p, farCorner(p)) }},
 	{"AccessibleDismiss", func(p *PopUp) { p.PerformAccessibleAction(core.ActionDismiss) }},
 }
 
@@ -107,4 +108,11 @@ func TestPopUp_OnDismissed_ModalIgnoresTapAndAccessibleDismiss(t *testing.T) {
 			assert.True(t, pop.Visible())
 		})
 	}
+}
+
+// farCorner is the canvas's bottom-right corner, as a point on p, which
+// spans the canvas. A pop-up never moved is drawn from the top left, so a
+// tap there is outside it; a tap at the top left would be inside (#1996).
+func farCorner(p *PopUp) geo.Position {
+	return geo.NewPos(p.Size().Width-1, p.Size().Height-1)
 }
