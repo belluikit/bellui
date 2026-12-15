@@ -27,6 +27,18 @@ type DateEntry struct {
 	// OnChanged is called when the selected date changes.
 	OnChanged func(time.Time) `json:"-"`
 
+	// Min is the earliest date the user can pick, and Max the latest. The
+	// calendar treats them as [DatePicker.Min] describes, and a typed date
+	// outside them fails validation. A zero Min or Max sets no limit on a
+	// typed date; the calendar then offers 1900 to 2100.
+	//
+	// Since: 1.18
+	Min time.Time
+	// Max is the latest date the user can pick; see Min.
+	//
+	// Since: 1.18
+	Max time.Time
+
 	popUp *PopUp
 }
 
@@ -138,6 +150,9 @@ func (e *DateEntry) validate(s string) error {
 	if err != nil {
 		return fmt.Errorf("invalid date")
 	}
+	if outsideLimits(t, e.Min, e.Max) {
+		return fmt.Errorf("date out of range")
+	}
 	if !t.Equal(e.Selected) {
 		e.Selected = t
 		if e.OnChanged != nil {
@@ -179,6 +194,7 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 	}
 
 	picker := NewDatePicker(sel, nil)
+	picker.Min, picker.Max = e.Min, e.Max
 
 	var popUp *PopUp
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {

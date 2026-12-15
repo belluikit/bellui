@@ -23,6 +23,17 @@ type DateTimePicker struct {
 	OnChanged func(time.Time) `json:"-"`
 	Use24Hour bool
 
+	// Min is the earliest date the user can pick, and Max the latest, as
+	// [DatePicker.Min] describes them. Only the date counts, not the time of
+	// day. Call Refresh after changing them.
+	//
+	// Since: 1.18
+	Min time.Time
+	// Max is the latest date the user can pick; see Min.
+	//
+	// Since: 1.18
+	Max time.Time
+
 	datePicker *DatePicker
 	timePicker *TimePicker
 	tabs       *SegmentedButton // built by the renderer
@@ -131,6 +142,7 @@ func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 	}
 	dt.tabs = tabs
 	dt.timePicker.Hide()
+	dt.datePicker.Min, dt.datePicker.Max = dt.Min, dt.Max
 
 	return &dateTimePickerRenderer{
 		picker:     dt,
@@ -245,6 +257,7 @@ func (r *dateTimePickerRenderer) Layout(size geo.Size) {
 
 func (r *dateTimePickerRenderer) Refresh() {
 	r.tabs.Refresh()
+	r.datePicker.Min, r.datePicker.Max = r.picker.Min, r.picker.Max
 	r.datePicker.Refresh()
 	r.timePicker.Refresh()
 	canvas.Refresh(r.picker.super())
