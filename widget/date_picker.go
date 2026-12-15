@@ -597,6 +597,8 @@ type datePickerRenderer struct {
 	yearGrid   *bellui.Container
 	yearCells  []*dateYearCell // one per year between the limits
 	yearFirst  int             // the year of yearCells[0]
+	yearsShown bool            // the year list was open at the last Refresh
+	scrolledTo int             // the year cursor the list was last scrolled to
 	picker     *DatePicker
 }
 
@@ -806,14 +808,19 @@ func (r *datePickerRenderer) Refresh() {
 	if years { // after Layout, which sizes the list it scrolls
 		r.refreshYears(lo.Year(), hi.Year())
 	}
+	r.yearsShown = years
 	canvas.Refresh(r.picker.super())
 }
 
-// refreshYears fills the year list with first to last, marks the year shown
-// and the keyboard cursor, and scrolls the cursor into view.
+// refreshYears fills the year list with first to last and marks the year
+// shown and the keyboard cursor. It scrolls the cursor into view when the
+// list opens and when the cursor moves, and not on any other Refresh: a
+// touch redraws the picker as it changes the focus, and scrolling then would
+// undo the user's own scroll (#1963).
 func (r *datePickerRenderer) refreshYears(first, last int) {
 	n := last - first + 1
-	if len(r.yearCells) != n || r.yearFirst != first {
+	rebuilt := len(r.yearCells) != n || r.yearFirst != first
+	if rebuilt {
 		r.yearCells = make([]*dateYearCell, n)
 		objects := make([]core.CanvasObject, n)
 		for i := range r.yearCells {
@@ -838,16 +845,21 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 		c.Refresh()
 	}
 
+	gridH := r.yearGrid.MinSize().Height
+	r.yearGrid.Resize(geo.NewSize(r.yearScroll.Size().Width, gridH))
+	r.yearGrid.Layout.Layout(r.yearGrid.Objects, r.yearGrid.Size()) // the cells may be new
+	if r.yearsShown && !rebuilt && r.scrolledTo == r.picker.yearCursor {
+		return
+	}
+
 	// Scroll the cursor's row to the middle of the list.
 	cellH := th.Size(theme.SizeNameIconButtonSize)
 	row := float32((r.picker.yearCursor - first) / yearCols)
-	gridH := r.yearGrid.MinSize().Height
 	viewH := r.yearScroll.Size().Height
 	off := row*cellH - (viewH-cellH)/2
 	off = geo.Max(0, geo.Min(off, gridH-viewH))
-	r.yearGrid.Resize(geo.NewSize(r.yearScroll.Size().Width, gridH))
-	r.yearGrid.Layout.Layout(r.yearGrid.Objects, r.yearGrid.Size()) // the cells may be new
 	r.yearScroll.ScrollToOffset(geo.NewPos(0, off))
+	r.scrolledTo = r.picker.yearCursor
 }
 
 // setEnabled enables or disables d.

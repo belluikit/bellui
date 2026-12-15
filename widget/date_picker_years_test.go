@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/test"
 	"github.com/belluikit/bellui/theme"
 )
@@ -414,4 +415,69 @@ func TestDatePicker_LimitsFocusInFirstMonth(t *testing.T) {
 	dp.Refresh()
 	w.Canvas().Focus(dp)
 	assert.Equal(t, day(2020, time.March, 10), dp.cursor, "the cursor starts before the earliest day")
+}
+
+func TestDatePicker_YearListKeepsTheUsersScroll(t *testing.T) {
+	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
+	dp.showYears()
+	opened := r.yearScroll.Offset
+	require.Greater(t, opened.Y, float32(0), "the list did not open at the year shown")
+
+	// The user scrolls up, and the picker is redrawn, as a touch's focus
+	// change redraws it: the list stays where the user put it.
+	r.yearScroll.ScrollToOffset(geo.NewPos(0, opened.Y/2))
+	dp.Refresh()
+	assert.Equal(t, opened.Y/2, r.yearScroll.Offset.Y, "a redraw scrolled the list back to the year cursor")
+
+	// A key that moves the cursor still brings it into view.
+	dp.TypedKey(&event.KeyEvent{Name: event.KeyDown})
+	cell := yearCellFor(t, r, 2029)
+	y := cell.Position().Y - r.yearScroll.Offset.Y
+	assert.True(t, y >= 0 && y+cell.Size().Height <= r.yearScroll.Size().Height, "the cursor's year is outside the view")
+}
+
+func TestDatePicker_YearListReopensAtTheYearShown(t *testing.T) {
+	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
+	dp.showYears()
+	opened := r.yearScroll.Offset
+	r.yearScroll.ScrollToOffset(geo.NewPos(0, 0))
+	dp.hideYears()
+	dp.showYears()
+	assert.Equal(t, opened, r.yearScroll.Offset, "the list reopened where it was scrolled, not at the year shown")
+}
+
+func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	e := NewDateTimeEntry()
+	e.Min, e.Max = day(1950, time.January, 1), day(2030, time.December, 31)
+	e.Selected = day(2015, time.December, 15)
+	// The probe's layout on a 443×986 phone: the entry sits low enough that
+	// its pop-up runs past the bottom of the window.
+	above := NewDatePicker(day(2026, time.June, 15), nil)
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{above, NewDateEntry(), e}})
+	w.Resize(geo.NewSize(443, 986))
+	e.showPickerPopup(w.Canvas())
+	require.NotNil(t, e.popUp)
+	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker).datePicker
+	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
+	dp.showYears()
+
+	// The first row the list shows, cut off by its top edge.
+	off := r.yearScroll.Offset.Y
+	var top *dateYearCell
+	for _, c := range r.yearCells {
+		if c.Position().Y+c.Size().Height > off {
+			top = c
+			break
+		}
+	}
+	require.NotNil(t, top)
+	require.Less(t, top.Position().Y, off, "the top row is not cut off; the test needs a different scroll")
+	list := bellui.CurrentApp().Driver().AbsolutePositionForObject(r.yearScroll)
+	cell := bellui.CurrentApp().Driver().AbsolutePositionForObject(top)
+	test.TapCanvas(w.Canvas(), geo.NewPos(cell.X+top.Size().Width/2, list.Y+3))
+
+	assert.True(t, e.popUp != nil && e.popUp.Visible(), "a tap on a year cut off at the top closed the pop-up")
+	assert.Equal(t, top.year, dp.viewing.Year(), "the tap did not pick the year it landed on")
 }
