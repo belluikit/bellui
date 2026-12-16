@@ -230,6 +230,21 @@ func (p *PopUp) SetMaxSize(max geo.Size) {
 // their share of the area, then grown to the content's minimum size and held
 // to the cap from SetMaxSize. With neither set it is the size from Resize,
 // grown to the minimum, as it always was.
+// refitKeepingTop lays the pop-up out again after its content changed size.
+// Its top edge stays where it was drawn while the pop-up fits below it, and
+// otherwise moves up just enough, so what the user just tapped near the top
+// doesn't jump (#2008). A pop-up that is not shown is left alone.
+func (p *PopUp) refitKeepingTop() {
+	if !p.overlayShown || p.drawnSize.IsZero() {
+		return
+	}
+	top := p.drawnPos
+	if h, ch := p.MinSize().Height, p.Canvas.Size().Height; top.Y+h > ch {
+		top.Y = max(0, ch-h)
+	}
+	p.Move(top)
+}
+
 func (p *PopUp) wantedSize(area geo.Size) geo.Size {
 	size := p.innerSize
 	if p.sizeShare.Width > 0 {

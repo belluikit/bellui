@@ -56,8 +56,13 @@ type DatePicker struct {
 	focused bool
 	cursor  time.Time // keyboard focus within the day grid (pre-rebrand tracker #534)
 
-	years      bool // the year list is shown instead of the days (#1963)
-	yearCursor int  // the year the keyboard cursor is on in the year list
+	years bool // the year list is shown instead of the days (#1963)
+	// In a pop-up the picker is as tall as what it shows: the year list is
+	// shorter than the days, and onShownResized tells the pop-up (#2008). In
+	// a layout it keeps one size, so the widgets around it don't move.
+	fitShown       bool
+	onShownResized func()
+	yearCursor     int // the year the keyboard cursor is on in the year list
 }
 
 var (
@@ -405,6 +410,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 	picker.Min, picker.Max = min, max
 
 	var popUp *PopUp
+	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
@@ -622,7 +628,22 @@ func (r *datePickerRenderer) MinSize() geo.Size {
 	cellSize, padding := r.sizes()
 	w := dpGridCols*cellSize + padding*2
 	h := padding + cellSize + 8 + cellSize + dpGridRows*cellSize + padding
+	if r.picker.fitShown && r.picker.years {
+		h = padding + cellSize + 8 + dpPopUpYearRows*cellSize + padding
+	}
 	return geo.NewSize(w, h)
+}
+
+// dpPopUpYearRows is how many rows of years the year list shows in a pop-up,
+// where the pop-up takes the size of what it shows (#2008). The list
+// scrolls, so this is only how much of it is in view.
+const dpPopUpYearRows = 4
+
+// fitToShown makes the picker as tall as what it shows, and has it call
+// resized when that changes, for a pop-up to follow (#2008).
+func (d *DatePicker) fitToShown(resized func()) {
+	d.fitShown = true
+	d.onShownResized = resized
 }
 
 func (r *datePickerRenderer) Layout(size geo.Size) {
@@ -818,8 +839,12 @@ func (r *datePickerRenderer) Refresh() {
 	if years { // after Layout, which sizes the list it scrolls
 		r.refreshYears(lo.Year(), hi.Year())
 	}
+	changed := years != r.yearsShown
 	r.yearsShown = years
 	canvas.Refresh(r.picker.super())
+	if changed && r.picker.fitShown && r.picker.onShownResized != nil {
+		r.picker.onShownResized()
+	}
 }
 
 // refreshYears fills the year list with first to last and marks the year

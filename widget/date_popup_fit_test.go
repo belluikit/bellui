@@ -1,0 +1,191 @@
+package widget
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/theme"
+)
+
+// The date pop-ups take the size of what they show (#2008): the Date tab the
+// calendar's height and the Time tab the clock's, and the year list is
+// shorter than the days. Pickers in a layout keep their size.
+
+// dateTimePopUp opens a DateTimeEntry's pop-up in a window of the given
+// height, with the entry at the bottom so the pop-up is pushed up from the
+// window's bottom edge, as on a phone.
+func dateTimePopUp(t *testing.T, height float32) (*DateTimeEntry, *DateTimePicker) {
+	t.Helper()
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	e := NewDateTimeEntry()
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewBorderLayout(nil, e, nil, nil), Objects: []core.CanvasObject{e}})
+	w.Resize(geo.NewSize(500, height))
+	e.Selected = time.Date(2026, time.December, 15, 9, 30, 0, 0, time.Local)
+	e.showPickerPopup(w.Canvas())
+	require.NotNil(t, e.popUp)
+	picker := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+	return e, picker
+}
+
+func switchTab(dt *DateTimePicker, i int) {
+	dt.tabs.Selected = i
+	dt.tabs.OnChanged(i)
+}
+
+func TestDateTimeEntry_PopUpTakesTheShownTabsHeight(t *testing.T) {
+	e, dt := dateTimePopUp(t, 1200)
+	dateH := e.popUp.drawnSize.Height
+	dateMin, timeMin := dt.datePicker.MinSize(), dt.timePicker.MinSize()
+	require.Greater(t, timeMin.Height, dateMin.Height, "the clock is the taller page")
+
+	switchTab(dt, 1)
+	timeH := e.popUp.drawnSize.Height
+	assert.Equal(t, timeMin.Height-dateMin.Height, timeH-dateH, "the Time tab adds the clock's extra height, no more")
+
+	switchTab(dt, 0)
+	assert.Equal(t, dateH, e.popUp.drawnSize.Height, "back on the Date tab")
+}
+
+func TestDateTimeEntry_YearListShrinksThePopUpAndKeepsItsTop(t *testing.T) {
+	e, dt := dateTimePopUp(t, 700) // short: the pop-up is pushed up from the bottom
+	top, h := e.popUp.drawnPos.Y, e.popUp.drawnSize.Height
+	require.Less(t, top, e.Position().Y, "the pop-up was not pushed up over the entry, so the test proves nothing")
+
+	dt.datePicker.showYears()
+	assert.Less(t, e.popUp.drawnSize.Height, h, "the year list did not make the pop-up shorter")
+	assert.Equal(t, top, e.popUp.drawnPos.Y, "the top edge moved when the year list opened")
+	// A real driver lays the window out again after a size changes, which
+	// moves and resizes the entry where it already is. That is no reason to
+	// put the pop-up back under it; the test driver doesn't do it on its own.
+	e.Resize(e.Size())
+	e.Move(e.Position())
+	assert.Equal(t, top, e.popUp.drawnPos.Y, "laying the entry out where it was moved the pop-up's top edge")
+
+	dt.datePicker.pickYear(1986)
+	assert.Equal(t, h, e.popUp.drawnSize.Height, "picking a year did not restore the height")
+	assert.Equal(t, top, e.popUp.drawnPos.Y, "the top edge moved when the days came back")
+}
+
+// The year list shows four rows of years in a pop-up, which is three rows
+// of days fewer than the six weeks and the weekday names.
+func TestDateEntry_YearListShrinksThePopUp(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	e := NewDateEntry()
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{e}})
+	w.Resize(geo.NewSize(500, 1200))
+	e.showCalendarPopup(w.Canvas())
+	require.NotNil(t, e.popUp)
+	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+	h := e.popUp.drawnSize.Height
+	cell := dp.Theme().Size(theme.SizeNameIconButtonSize)
+
+	dp.showYears()
+	assert.Equal(t, 3*cell, h-e.popUp.drawnSize.Height, "the year list should be three rows of days shorter")
+	dp.hideYears()
+	assert.Equal(t, h, e.popUp.drawnSize.Height)
+}
+
+func TestShowDatePicker_YearListShrinksThePopUp(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, NewLabel(""))
+	w.Resize(geo.NewSize(600, 900))
+	ShowDatePicker(time.Date(2026, time.June, 1, 0, 0, 0, 0, time.Local), nil, w.Canvas())
+	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
+	require.True(t, ok)
+	dp := popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+	h := popUp.drawnSize.Height
+
+	dp.showYears()
+	assert.Less(t, popUp.drawnSize.Height, h)
+}
+
+func TestShowDateTimePicker_PopUpTakesTheShownTabsHeight(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, NewLabel(""))
+	w.Resize(geo.NewSize(600, 1200))
+	ShowDateTimePicker(time.Date(2026, time.June, 1, 9, 0, 0, 0, time.Local), true, nil, w.Canvas())
+	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
+	require.True(t, ok)
+	dt := popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+	h := popUp.drawnSize.Height
+
+	switchTab(dt, 1)
+	assert.Greater(t, popUp.drawnSize.Height, h, "the Time tab should be taller")
+	switchTab(dt, 0)
+	dt.datePicker.showYears()
+	assert.Less(t, popUp.drawnSize.Height, h, "the year list should be shorter")
+}
+
+// A picker placed in a layout keeps its size whatever it shows, so the
+// widgets around it don't move.
+func TestDatePickers_InALayoutKeepTheirSize(t *testing.T) {
+	test.NewTempApp(t)
+	dp := NewDatePicker(time.Date(2026, time.June, 1, 0, 0, 0, 0, time.Local), nil)
+	dt := NewDateTimePicker(time.Date(2026, time.June, 1, 9, 0, 0, 0, time.Local), true, nil)
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{dp, dt}})
+	w.Resize(geo.NewSize(500, 1400))
+	dpMin, dtMin := dp.MinSize(), dt.MinSize()
+
+	dp.showYears()
+	assert.Equal(t, dpMin, dp.MinSize(), "an inline DatePicker changed size with the year list")
+	switchTab(dt, 1)
+	assert.Equal(t, dtMin, dt.MinSize(), "an inline DateTimePicker changed size with the tab")
+	switchTab(dt, 0)
+	dt.datePicker.showYears()
+	assert.Equal(t, dtMin, dt.MinSize(), "an inline DateTimePicker changed size with the year list")
+}
+
+// A pop-up that grows below a kept top edge moves up rather than run past
+// the window's bottom: the centred one has nothing else that keeps it in.
+func TestShowDateTimePicker_GrowingKeepsTheBottomEdgeInTheWindow(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, NewLabel(""))
+	w.Resize(geo.NewSize(600, 500))
+	ShowDateTimePicker(time.Date(2026, time.June, 1, 9, 0, 0, 0, time.Local), true, nil, w.Canvas())
+	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
+	require.True(t, ok)
+	dt := popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+	require.LessOrEqual(t, popUp.drawnSize.Height, float32(500))
+
+	switchTab(dt, 1)
+	assert.LessOrEqual(t, popUp.drawnPos.Y+popUp.drawnSize.Height, w.Canvas().Size().Height,
+		"the Time tab ran past the bottom of the window")
+}
+
+// When the entry itself moves, its pop-up follows it, as before.
+func TestDateTimeEntry_PopUpFollowsTheEntryWhenItMoves(t *testing.T) {
+	e, _ := dateTimePopUp(t, 700)
+	e.Move(geo.NewPos(0, 0)) // room below it now
+	assert.Equal(t, e.popUpPos(), e.popUp.drawnPos, "the pop-up did not follow the entry")
+}
+
+func TestDateEntry_LayingOutInPlaceKeepsThePopUpsTop(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	e := NewDateEntry()
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewBorderLayout(nil, e, nil, nil), Objects: []core.CanvasObject{e}})
+	w.Resize(geo.NewSize(500, 600))
+	e.showCalendarPopup(w.Canvas())
+	require.NotNil(t, e.popUp)
+	top := e.popUp.drawnPos.Y
+	require.Less(t, top, e.Position().Y, "the pop-up was not pushed up over the entry, so the test proves nothing")
+	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+
+	dp.showYears()
+	e.Resize(e.Size())
+	e.Move(e.Position())
+	assert.Equal(t, top, e.popUp.drawnPos.Y)
+	e.Move(geo.NewPos(0, 0)) // room below it now
+	assert.Equal(t, e.popUpPos(), e.popUp.drawnPos, "the pop-up did not follow the entry")
+}

@@ -37,6 +37,20 @@ type DateTimePicker struct {
 	datePicker *DatePicker
 	timePicker *TimePicker
 	tabs       *SegmentedButton // built by the renderer
+
+	// In a pop-up the picker is as tall as the tab it shows, and
+	// onShownResized tells the pop-up when that changes (#2008).
+	fitShown       bool
+	onShownResized func()
+}
+
+// fitToShown makes the picker as tall as what it shows, the Date tab or
+// the Time tab and the date picker's days or years, and has it call resized
+// when that changes, for a pop-up to follow (#2008).
+func (dt *DateTimePicker) fitToShown(resized func()) {
+	dt.fitShown = true
+	dt.onShownResized = resized
+	dt.datePicker.fitToShown(resized)
 }
 
 var _ core.Disableable = (*DateTimePicker)(nil)
@@ -135,6 +149,9 @@ func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 			dt.timePicker.Show()
 		}
 		dt.Refresh()
+		if dt.fitShown && dt.onShownResized != nil {
+			dt.onShownResized()
+		}
 	})
 	tabs.Selected = 0
 	if dt.Disabled() {
@@ -193,6 +210,7 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 	picker := NewDateTimePicker(selected, use24h, nil)
 
 	var popUp *PopUp
+	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
@@ -235,6 +253,12 @@ func (r *dateTimePickerRenderer) MinSize() geo.Size {
 	timeMin := r.timePicker.MinSize()
 	contentW := geo.Max(dateMin.Width, timeMin.Width)
 	contentH := geo.Max(dateMin.Height, timeMin.Height)
+	if r.picker.fitShown { // as tall as the tab shown; the width stays (#2008)
+		contentH = timeMin.Height
+		if r.datePicker.Visible() {
+			contentH = dateMin.Height
+		}
+	}
 	return geo.NewSize(
 		geo.Max(contentW, tabsMin.Width)+16,
 		tabsMin.Height+8+contentH+8,
