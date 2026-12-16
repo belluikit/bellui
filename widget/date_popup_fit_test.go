@@ -76,8 +76,8 @@ func TestDateTimeEntry_YearListShrinksThePopUpAndKeepsItsTop(t *testing.T) {
 	assert.Equal(t, top, e.popUp.drawnPos.Y, "the top edge moved when the days came back")
 }
 
-// The year list shows four rows of years in a pop-up, which is three rows
-// of days fewer than the six weeks and the weekday names.
+// The year list shows four rows of years in a pop-up, in place of the
+// weekday names (0.7 of a row) and six weeks of days.
 func TestDateEntry_YearListShrinksThePopUp(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
@@ -91,7 +91,7 @@ func TestDateEntry_YearListShrinksThePopUp(t *testing.T) {
 	cell := dp.Theme().Size(theme.SizeNameIconButtonSize)
 
 	dp.showYears()
-	assert.Equal(t, 3*cell, h-e.popUp.drawnSize.Height, "the year list should be three rows of days shorter")
+	assert.Equal(t, (0.7+6-4)*cell, h-e.popUp.drawnSize.Height, "the year list should be 2.7 rows of days shorter")
 	dp.hideYears()
 	assert.Equal(t, h, e.popUp.drawnSize.Height)
 }

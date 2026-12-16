@@ -261,7 +261,7 @@ func (r *dateTimePickerRenderer) MinSize() geo.Size {
 	}
 	return geo.NewSize(
 		geo.Max(contentW, tabsMin.Width)+16,
-		tabsMin.Height+8+contentH+8,
+		tabsMin.Height+8+contentH+4, // as Layout uses it: 4 more was empty (#2008)
 	)
 }
 

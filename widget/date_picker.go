@@ -627,7 +627,9 @@ func (r *datePickerRenderer) sizes() (cellSize, padding float32) {
 func (r *datePickerRenderer) MinSize() geo.Size {
 	cellSize, padding := r.sizes()
 	w := dpGridCols*cellSize + padding*2
-	h := padding + cellSize + 8 + cellSize + dpGridRows*cellSize + padding
+	// The day names take 0.7 of a row, as Layout places them; a whole row
+	// left 12 dp empty under the days (#2008).
+	h := padding + cellSize + 8 + cellSize*0.7 + dpGridRows*cellSize + padding
 	if r.picker.fitShown && r.picker.years {
 		h = padding + cellSize + 8 + dpPopUpYearRows*cellSize + padding
 	}
