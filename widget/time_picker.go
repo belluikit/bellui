@@ -39,6 +39,8 @@ type TimePicker struct {
 	// it so a buffered 0 is distinguishable from "no partial".
 	partial    int
 	hasPartial bool
+
+	fitShown bool // in a pop-up: a smaller bottom padding (#2008)
 }
 
 // Keyboard focus fields, in left-to-right header order.
@@ -856,7 +858,11 @@ func (r *timePickerRenderer) MinSize() geo.Size {
 		headerRight = ampmX + ampmW
 	}
 	w = geo.Max(w, headerRight+padding)
-	h := padding + headerH + dialSize + padding
+	bottom := padding
+	if r.picker.fitShown { // the pop-up's background: only a gap (#2008)
+		bottom = popUpPickerBottom
+	}
+	h := padding + headerH + dialSize + bottom
 	return geo.NewSize(w, h)
 }
 

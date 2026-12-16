@@ -629,12 +629,26 @@ func (r *datePickerRenderer) MinSize() geo.Size {
 	w := dpGridCols*cellSize + padding*2
 	// The day names take 0.7 of a row, as Layout places them; a whole row
 	// left 12 dp empty under the days (#2008).
-	h := padding + cellSize + 8 + cellSize*0.7 + dpGridRows*cellSize + padding
+	h := padding + cellSize + 8 + cellSize*0.7 + dpGridRows*cellSize + r.bottomPadding(padding)
 	if r.picker.fitShown && r.picker.years {
-		h = padding + cellSize + 8 + dpPopUpYearRows*cellSize + padding
+		h = padding + cellSize + 8 + dpPopUpYearRows*cellSize + r.bottomPadding(padding)
 	}
 	return geo.NewSize(w, h)
 }
+
+// bottomPadding is the space under the days or the years. In a pop-up the
+// picker's background is the pop-up's, so its padding there drew only a gap
+// above the buttons (#2008).
+func (r *datePickerRenderer) bottomPadding(padding float32) float32 {
+	if r.picker.fitShown {
+		return popUpPickerBottom
+	}
+	return padding
+}
+
+// popUpPickerBottom is a picker's bottom padding in a pop-up: with the 4 dp
+// above the buttons, they sit 8 dp below what the picker shows (#2008).
+const popUpPickerBottom = 4
 
 // dpPopUpYearRows is how many rows of years the year list shows in a pop-up,
 // where the pop-up takes the size of what it shows (#2008). The list
@@ -690,7 +704,7 @@ func (r *datePickerRenderer) Layout(size geo.Size) {
 	// The year list takes the place of the day headers and the days.
 	y := headerY + cellSize + 8
 	r.yearScroll.Move(geo.NewPos(ox+padding, y))
-	r.yearScroll.Resize(geo.NewSize(cardW-2*padding, cardH-y-padding))
+	r.yearScroll.Resize(geo.NewSize(cardW-2*padding, cardH-y-r.bottomPadding(padding)))
 	r.yearGrid.Resize(geo.NewSize(cardW-2*padding, r.yearGrid.MinSize().Height))
 
 	// Day headers.

@@ -189,3 +189,64 @@ func TestDateEntry_LayingOutInPlaceKeepsThePopUpsTop(t *testing.T) {
 	e.Move(geo.NewPos(0, 0)) // room below it now
 	assert.Equal(t, e.popUpPos(), e.popUp.drawnPos, "the pop-up did not follow the entry")
 }
+
+// In a pop-up the buttons follow what the picker shows 8 dp below it: the
+// picker's own bottom padding drew nothing there, as its background is the
+// pop-up's (#2008).
+func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
+	jan2027 := time.Date(2027, time.January, 15, 21, 22, 0, 0, time.Local) // six weeks
+	d := func() bellui.Driver { return bellui.CurrentApp().Driver() }
+	bottom := func(o core.CanvasObject) float32 { return d().AbsolutePositionForObject(o).Y + o.Size().Height }
+	okTop := func(p *PopUp) float32 {
+		return d().AbsolutePositionForObject(p.Content.(*bellui.Container).Objects[1].(*bellui.Container).Objects[2]).Y
+	}
+
+	t.Run("DateTimeEntry", func(t *testing.T) {
+		e, dt := dateTimePopUp(t, 1200)
+		e.popUp.Hide()
+		e.Selected = jan2027
+		e.showPickerPopup(e.popUp.Canvas)
+		dt = e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+		dr := test.TempWidgetRenderer(t, dt.datePicker).(*datePickerRenderer)
+		require.True(t, dr.dayCells[35].Visible(), "January 2027 should use its sixth week")
+		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.dayCells[35]), "days")
+
+		dt.datePicker.showYears()
+		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.yearScroll), "years")
+		dt.datePicker.hideYears()
+
+		switchTab(dt, 1)
+		tr := test.TempWidgetRenderer(t, dt.timePicker).(*timePickerRenderer)
+		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(tr.clockFace), "dial")
+	})
+	t.Run("DateEntry", func(t *testing.T) {
+		test.NewTempApp(t)
+		e := NewDateEntry()
+		e.Selected = jan2027
+		w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{e}})
+		w.Resize(geo.NewSize(500, 1000))
+		e.showCalendarPopup(w.Canvas())
+		dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+		dr := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
+		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.dayCells[35]), "days")
+		dp.showYears()
+		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.yearScroll), "years")
+	})
+}
+
+// A picker in a layout keeps its bottom padding, which shows there: its
+// background is not the window's.
+func TestDatePickers_InALayoutKeepTheirBottomPadding(t *testing.T) {
+	test.NewTempApp(t)
+	dp := NewDatePicker(time.Date(2027, time.January, 15, 0, 0, 0, 0, time.Local), nil)
+	tp := NewTimePicker(9, 30, true, nil)
+	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{dp, tp}})
+	w.Resize(geo.NewSize(500, 1400))
+	dr := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
+	_, padding := dr.sizes()
+	last := dr.dayCells[35]
+	assert.Equal(t, padding, dp.Size().Height-(last.Position().Y+last.Size().Height))
+	tr := test.TempWidgetRenderer(t, tp).(*timePickerRenderer)
+	_, tpad, _, _, _, _, _, _ := tr.sizes()
+	assert.Equal(t, tpad, tp.MinSize().Height-(tr.clockFace.Position().Y+tr.clockFace.Size().Height))
+}

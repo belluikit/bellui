@@ -51,6 +51,16 @@ func (dt *DateTimePicker) fitToShown(resized func()) {
 	dt.fitShown = true
 	dt.onShownResized = resized
 	dt.datePicker.fitToShown(resized)
+	dt.timePicker.fitShown = true
+}
+
+// bottomMargin is the space under the page: none in a pop-up, where the
+// page's own padding is enough above the buttons (#2008).
+func (dt *DateTimePicker) bottomMargin() float32 {
+	if dt.fitShown {
+		return 0
+	}
+	return 4
 }
 
 var _ core.Disableable = (*DateTimePicker)(nil)
@@ -261,7 +271,7 @@ func (r *dateTimePickerRenderer) MinSize() geo.Size {
 	}
 	return geo.NewSize(
 		geo.Max(contentW, tabsMin.Width)+16,
-		tabsMin.Height+8+contentH+4, // as Layout uses it: 4 more was empty (#2008)
+		tabsMin.Height+8+contentH+r.picker.bottomMargin(), // as Layout uses it (#2008)
 	)
 }
 
@@ -272,7 +282,7 @@ func (r *dateTimePickerRenderer) Layout(size geo.Size) {
 	r.tabs.Resize(geo.NewSize(tabsW, tabsMin.Height))
 
 	contentY := tabsMin.Height + 8
-	contentH := size.Height - contentY - 4
+	contentH := size.Height - contentY - r.picker.bottomMargin()
 	r.datePicker.Move(geo.NewPos(8, contentY))
 	r.datePicker.Resize(geo.NewSize(size.Width-16, contentH))
 	r.timePicker.Move(geo.NewPos(8, contentY))
