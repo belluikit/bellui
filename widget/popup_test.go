@@ -247,7 +247,7 @@ func TestPopUp_Tapped(t *testing.T) {
 	pop.Show()
 
 	assert.True(t, pop.Visible())
-	test.Tap(pop)
+	test.TapAt(pop, farCorner(pop))
 	assert.False(t, pop.Visible())
 	assert.Empty(t, test.Canvas().Overlays().List())
 }
@@ -258,7 +258,7 @@ func TestPopUp_TappedSecondary(t *testing.T) {
 	pop.Show()
 
 	assert.True(t, pop.Visible())
-	test.TapSecondary(pop)
+	test.TapSecondaryAt(pop, farCorner(pop))
 	assert.False(t, pop.Visible())
 	assert.Empty(t, test.Canvas().Overlays().List())
 }

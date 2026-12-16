@@ -38,8 +38,10 @@ type PopUp struct {
 	innerPos          geo.Position
 	innerPosMoved     bool // true if Move was called explicitly
 	innerSize         geo.Size
-	sizeShare         geo.Size // per axis, above 0: that fraction of the usable area replaces innerSize (#1697)
-	maxSize           geo.Size // per axis, above 0: the most the pop-up may take, content included (#1697)
+	drawnPos          geo.Position // where the last layout drew the pop-up's background
+	drawnSize         geo.Size     // and its size; zero before the first layout (#1996)
+	sizeShare         geo.Size     // per axis, above 0: that fraction of the usable area replaces innerSize (#1697)
+	maxSize           geo.Size     // per axis, above 0: the most the pop-up may take, content included (#1697)
 	modal             bool
 	modalDismissOnTap bool    // when true, modal popups dismiss on outside tap (for drawers)
 	passThrough       bool    // when true, input outside the content passes to the UI beneath (pre-rebrand tracker #569)
@@ -425,10 +427,20 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 	}
 }
 
+// isInsideContent reports whether pos falls on the pop-up as it is drawn.
+// That is where the last layout put its background, which is not always
+// where Move and Resize asked: a pop-up never resized is drawn at its
+// content's minimum size, the layout pulls one back inside the canvas, and it
+// centres a modal one that was never moved (#1996). Before the first layout
+// the requested rectangle is all there is.
 func (p *PopUp) isInsideContent(pos geo.Position) bool {
-	return pos.X >= p.innerPos.X && pos.Y >= p.innerPos.Y &&
-		pos.X <= p.innerPos.X+p.innerSize.Width &&
-		pos.Y <= p.innerPos.Y+p.innerSize.Height
+	at, size := p.drawnPos, p.drawnSize
+	if size.IsZero() {
+		at, size = p.innerPos, p.innerSize
+	}
+	return pos.X >= at.X && pos.Y >= at.Y &&
+		pos.X <= at.X+size.Width &&
+		pos.Y <= at.Y+size.Height
 }
 
 // ShowPopUpAtPosition creates a new popUp for the specified content at the specified absolute position.
@@ -549,6 +561,7 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 
 	r.background.Resize(innerSize)
 	r.background.Move(innerPos)
+	r.popUp.drawnPos, r.popUp.drawnSize = innerPos, innerSize
 	r.LayoutShadow(innerSize, innerPos)
 }
 
@@ -640,6 +653,7 @@ func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
 	innerPos := pos.Subtract(r.offset())
 	r.background.Move(innerPos)
 	r.background.Resize(size.Add(padding))
+	r.popUp.drawnPos, r.popUp.drawnSize = innerPos, size.Add(padding)
 	r.LayoutShadow(innerSize, innerPos)
 }
 
