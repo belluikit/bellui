@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -99,6 +100,7 @@ func (sf *SearchField) setupClearButton() *Button {
 	})
 	btn.Importance = LowImportance
 	btn.SetIcon(sf.Theme().Icon(theme.IconNameCancel))
+	btn.SetAccessibilityLabel(lang.L("Clear search")) // icon only (#1956)
 	return btn
 }
 

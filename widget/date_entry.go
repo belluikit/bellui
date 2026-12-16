@@ -202,6 +202,7 @@ func (e *DateEntry) setupCalendarButton() *Button {
 	})
 	btn.Importance = LowImportance
 	btn.SetIcon(e.Theme().Icon(theme.IconNameCalendar))
+	btn.SetAccessibilityLabel(lang.L("Choose date")) // icon only (#1956)
 	return btn
 }
 

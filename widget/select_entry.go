@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 )
 
@@ -130,5 +131,6 @@ func (e *SelectEntry) setupDropDown() *Button {
 	})
 	dropDownButton.Importance = LowImportance
 	dropDownButton.SetIcon(e.Theme().Icon(theme.IconNameArrowDropDown))
+	dropDownButton.SetAccessibilityLabel(lang.L("Show options")) // icon only (#1956)
 	return dropDownButton
 }
