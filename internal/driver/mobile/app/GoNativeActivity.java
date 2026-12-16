@@ -4015,14 +4015,63 @@ public class GoNativeActivity extends NativeActivity {
         return null;
     }
 
+    // a11yControlAt returns the topmost control among ids at a point, looking
+    // into virtualized grids, or A11Y_NO_NODE when there is none. A control is
+    // something a double-tap or a swipe up and down acts on: pressable,
+    // adjustable, or a text field.
+    private static int a11yControlAt(java.util.ArrayList<Integer> ids, float x, float y) {
+        for (int i = ids.size() - 1; i >= 0; i--) {
+            int id = ids.get(i).intValue();
+            A11yProxy p = mA11yProxies.get(id);
+            if (p == null) {
+                continue;
+            }
+            if (p.role == A11Y_ROLE_GRID) {
+                java.util.ArrayList<Integer> cells = mA11yChildOrder.get(id);
+                if (cells != null && a11yContains(p, x, y)) {
+                    int inGrid = a11yControlAt(cells, x, y);
+                    if (inGrid != A11Y_NO_NODE) {
+                        return inGrid;
+                    }
+                }
+                continue;
+            }
+            boolean control = (p.flags & (A11Y_FLAG_PRESSABLE | A11Y_FLAG_ADJUSTABLE)) != 0
+                || a11yIsTextField(p.role);
+            if (control && a11yContains(p, x, y)) {
+                return id;
+            }
+        }
+        return A11Y_NO_NODE;
+    }
+
+    private static boolean a11yIsTextField(int role) {
+        switch (role) {
+            case A11Y_ROLE_TEXTFIELD:
+            case A11Y_ROLE_TEXTAREA:
+            case A11Y_ROLE_PASSWORD:
+            case A11Y_ROLE_SEARCH:
+                return true;
+        }
+        return false;
+    }
+
     // The virtual node under a container-relative point, for touch
     // exploration. Later wire entries stack on top (overlays are appended
     // last), so the walk is back-to-front; a grid container only matches
-    // where none of its cells do.
+    // where none of its cells do. The topmost control at the point wins over
+    // what lies on it (#1957): an element that does nothing, such as the text
+    // in a table cell, must not hide the cell a double-tap is for. iOS answers
+    // the same way (belluiA11yControlAt). A button inside a field still wins,
+    // as it follows the field.
     private static int a11yNodeAt(float x, float y) {
         java.util.ArrayList<Integer> roots = mA11yChildOrder.get(A11Y_NO_NODE);
         if (roots == null) {
             return A11Y_NO_NODE;
+        }
+        int control = a11yControlAt(roots, x, y);
+        if (control != A11Y_NO_NODE) {
+            return control;
         }
         int gridHit = A11Y_NO_NODE;
         for (int i = roots.size() - 1; i >= 0; i--) {
