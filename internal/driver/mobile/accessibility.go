@@ -259,8 +259,9 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 	st.escapes = mobileA11yEscapeCloser(c) != nil
 	seen := make(map[core.CanvasObject]bool, len(st.handles))
 	seenVirtual := make(map[any]bool, len(st.virtual))
+	named := make(map[*accessibility.Node]bool) // texts read as part of a cell's name
 	for _, n := range forest {
-		nodes = w.flattenA11yNode(n, st, focusedObj, seen, seenVirtual, 0, nodes)
+		nodes = w.flattenA11yNode(n, st, focusedObj, seen, seenVirtual, named, 0, nodes)
 	}
 	mobileA11ySortGridChildren(nodes)
 
@@ -287,23 +288,65 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 // handle of the nearest enclosing virtualized-grid element (0 outside one);
 // a virtualized grid keeps a container element of its own — the one container
 // the flat sequence preserves — and its descendants carry its handle (pre-rebrand tracker #817).
+// named holds the text nodes a cell or row above took for its name (#1965);
+// they are skipped here.
 func (w *window) flattenA11yNode(n *accessibility.Node, st *a11yWindowState, focusedObj core.CanvasObject,
-	seen map[core.CanvasObject]bool, seenVirtual map[any]bool, gridHandle uintptr, out []mobileA11yNode,
+	seen map[core.CanvasObject]bool, seenVirtual map[any]bool, named map[*accessibility.Node]bool,
+	gridHandle uintptr, out []mobileA11yNode,
 ) []mobileA11yNode {
+	if named[n] {
+		return out
+	}
 	if n.HasClip && !n.Size.IsZero() && !a11yRectsOverlap(geo.Rectangle{Pos: n.Pos, Size: n.Size}, n.Clip) {
 		return out
 	}
 
 	if node, ok := w.a11yWireNode(n, st, focusedObj, seen, seenVirtual, gridHandle); ok {
+		if node.label == "" && node.value == "" && mobileA11yNamedByContent(node.role) {
+			node.label = strings.Join(mobileA11yContentText(n, named, nil), ", ")
+		}
 		out = append(out, node)
 		if node.role == mobileRoleGrid {
 			gridHandle = node.handle
 		}
 	}
 	for _, c := range n.Children {
-		out = w.flattenA11yNode(c, st, focusedObj, seen, seenVirtual, gridHandle, out)
+		out = w.flattenA11yNode(c, st, focusedObj, seen, seenVirtual, named, gridHandle, out)
 	}
 	return out
+}
+
+// mobileA11yNamedByContent reports whether an element of this role, when it
+// has no name of its own, is named by the text inside it: a table cell, a
+// list or grid item, a tree row (#1965). Mobile screen readers read the one
+// element under the finger, and iOS picks the cell, which is what a double-tap
+// selects; without a name it could only say "selected".
+func mobileA11yNamedByContent(role int) bool {
+	return role == mobileRoleCell || role == mobileRoleListItem || role == mobileRoleTreeItem
+}
+
+// mobileA11yContentText appends to texts, in reading order, the text of the
+// plain-text nodes below n (labels, headings, named images and the like),
+// and marks each in named so it is not a stop of its own. It does not look
+// inside a control: a button or field in a cell keeps its own element, and
+// its name stays its own.
+func mobileA11yContentText(n *accessibility.Node, named map[*accessibility.Node]bool, texts []string) []string {
+	for _, c := range n.Children {
+		role, ok := mobileA11yRole(c)
+		switch {
+		case !ok:
+			// A container, or text with nothing to say: look inside it.
+			texts = mobileA11yContentText(c, named, texts)
+		case role == mobileRoleText || role == mobileRoleHeading || role == mobileRoleImage:
+			if t := c.Label; t != "" {
+				texts = append(texts, t)
+			} else {
+				texts = append(texts, c.Value)
+			}
+			named[c] = true
+		}
+	}
+	return texts
 }
 
 func (w *window) a11yWireNode(n *accessibility.Node, st *a11yWindowState, focusedObj core.CanvasObject,
