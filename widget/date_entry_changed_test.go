@@ -245,3 +245,21 @@ func TestDateTimeEntry_LimitsCompareInTheAppsZone(t *testing.T) {
 	}
 	assert.Len(t, got, 2, "one report per date in range")
 }
+
+// A pick that changes the value but not the text still reports. The field
+// already shows "12/03/1986 4:06 PM" for 4:06 PM UTC; picking 4:06 PM Pacific
+// leaves the text as it is, so no validation runs to report it.
+func TestDateTimeEntry_PopUpReportsAChangeTheTextDoesNotShow(t *testing.T) {
+	test.NewTempApp(t)
+	lang.SetLocaleForTests(t, "en-US")
+	inZone(t, pacific)
+	var got changes
+	e := NewDateTimeEntry()
+	e.SetDateTimeSilently(time.Date(1986, time.December, 3, 16, 6, 0, 0, time.UTC))
+	e.OnChanged = got.add
+
+	sel := time.Date(1986, time.December, 3, 16, 6, 0, 0, pacific)
+	pickInDateTimePopUp(t, e, sel)
+	assert.Equal(t, "12/03/1986 4:06 PM", e.Text)
+	got.assertOnly(t, sel, "OK in the pop-up")
+}
