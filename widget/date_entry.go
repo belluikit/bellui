@@ -97,8 +97,22 @@ func (e *DateEntry) Resize(size geo.Size) {
 	}
 }
 
-// SetDate sets the entry text to the locale-formatted representation of t.
+// SetDate selects t and shows it in the locale's date format. When t is not
+// the date already selected, it calls OnChanged with t. The pop-up's OK uses
+// it too.
 func (e *DateEntry) SetDate(t time.Time) {
+	old := e.Selected
+	e.SetDateSilently(t)
+	if !t.Equal(old) && e.OnChanged != nil {
+		e.OnChanged(t)
+	}
+}
+
+// SetDateSilently selects t and shows it, as SetDate does, without calling
+// OnChanged.
+//
+// Since: 1.18
+func (e *DateEntry) SetDateSilently(t time.Time) {
 	e.Selected = t
 	e.SetText(lang.FormatDate(t))
 }
@@ -150,16 +164,29 @@ func (e *DateEntry) validate(s string) error {
 	if err != nil {
 		return fmt.Errorf("invalid date")
 	}
+	t = inEntryZone(t, e.Selected)
 	if outsideLimits(t, e.Min, e.Max) {
 		return fmt.Errorf("date out of range")
 	}
-	if !t.Equal(e.Selected) {
-		e.Selected = t
-		if e.OnChanged != nil {
-			e.OnChanged(t)
-		}
+	if lang.FormatDate(t) == lang.FormatDate(e.Selected) {
+		return nil // the text shows the date already selected (#2000)
+	}
+	e.Selected = t
+	if e.OnChanged != nil {
+		e.OnChanged(t)
 	}
 	return nil
+}
+
+// inEntryZone reads the clock time of t, a value lang's parsers returned in
+// UTC, in the zone the date entries work in: the zone of the value already
+// selected, or the app's (time.Local) when nothing is (#2000).
+func inEntryZone(t, selected time.Time) time.Time {
+	loc := time.Local
+	if !selected.IsZero() {
+		loc = selected.Location()
+	}
+	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), loc)
 }
 
 func (e *DateEntry) setupCalendarButton() *Button {
