@@ -5,7 +5,10 @@
 // It shows a DatePicker, a DateEntry and a DateTimeEntry limited to 1950–2030,
 // and a button for ShowDatePickerWithLimits. Each picked date is logged as
 //
-//	yearprobe picked=<widget> date=<yyyy-mm-dd>
+//	yearprobe picked=<widget> date=<yyyy-mm-dd> value=<RFC 3339>
+//
+// with the value's zone (#2000), after a first line with Go's local zone:
+// "yearprobe zone=<abbreviation> <offset>".
 //
 // With -open it opens the year list from the keyboard and stays open, for an
 // accessibility client such as hack/a11yprobe/darwin/axlist (build with -tags
@@ -59,8 +62,11 @@ func main() {
 	minDate := time.Date(1950, time.January, 1, 0, 0, 0, 0, time.Local)
 	maxDate := time.Date(2030, time.December, 31, 0, 0, 0, 0, time.Local)
 	logPick := func(name string) func(time.Time) {
-		return func(t time.Time) { log.Printf("yearprobe picked=%s date=%s", name, t.Format(time.DateOnly)) }
+		return func(t time.Time) {
+			log.Printf("yearprobe picked=%s date=%s value=%s", name, t.Format(time.DateOnly), t.Format(time.RFC3339Nano))
+		}
 	}
+	log.Printf("yearprobe zone=%s", time.Now().Format("MST -0700"))
 
 	picker := widget.NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.Local), logPick("picker"))
 	entry := widget.NewDateEntry()
