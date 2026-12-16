@@ -27,6 +27,9 @@ import (
 // instead of the days, opened at the year shown. Picking a year shows the
 // same month in it and goes back to the days (#1963).
 //
+// Given more room than it needs, the picker draws its card at its own size,
+// centred across the width and at the top, rather than stretching it (#1998).
+//
 // Since: 1.0
 type DatePicker struct {
 	DisableableWidget
@@ -625,18 +628,25 @@ func (r *datePickerRenderer) MinSize() geo.Size {
 func (r *datePickerRenderer) Layout(size geo.Size) {
 	cellSize, padding := r.sizes()
 
-	r.bg.Resize(size)
+	// The card keeps the picker's own size: given more width, it is centred
+	// in it, and given more height, it keeps to the top. The days are never
+	// stretched apart from the header above them (#1998).
+	natural := r.MinSize()
+	cardW, cardH := geo.Min(size.Width, natural.Width), geo.Min(size.Height, natural.Height)
+	ox := (size.Width - cardW) / 2
+	r.bg.Move(geo.NewPos(ox, 0))
+	r.bg.Resize(geo.NewSize(cardW, cardH))
 
 	// Right-to-left the picker is its left-to-right layout mirrored, as
 	// Material's, Flutter's and iOS's are: the previous-month button is on
 	// the right and the week runs from the right. at gives the x of a box of
-	// width w that sits x from the leading edge.
+	// width w that sits x from the card's leading edge.
 	rtl := isRTLAt(r.picker)
 	at := func(x, w float32) float32 {
 		if rtl {
-			return size.Width - x - w
+			return ox + cardW - x - w
 		}
-		return x
+		return ox + x
 	}
 
 	// Header: prev | month label | next
@@ -646,19 +656,19 @@ func (r *datePickerRenderer) Layout(size geo.Size) {
 
 	// The button is sized to its text, centred between the month buttons.
 	btnSize := r.monthBtn.MinSize()
-	btnSize.Width = geo.Min(btnSize.Width, size.Width-2*(padding+cellSize))
-	cx := size.Width / 2
+	btnSize.Width = geo.Min(btnSize.Width, cardW-2*(padding+cellSize))
+	cx := ox + cardW/2
 	r.monthBtn.Move(geo.NewPos(cx-btnSize.Width/2, headerY+(cellSize-btnSize.Height)/2))
 	r.monthBtn.Resize(btnSize)
 
-	r.nextBtn.Move(geo.NewPos(at(size.Width-padding-cellSize, cellSize), headerY))
+	r.nextBtn.Move(geo.NewPos(at(cardW-padding-cellSize, cellSize), headerY))
 	r.nextBtn.Resize(geo.NewSize(cellSize, cellSize))
 
 	// The year list takes the place of the day headers and the days.
 	y := headerY + cellSize + 8
-	r.yearScroll.Move(geo.NewPos(padding, y))
-	r.yearScroll.Resize(geo.NewSize(size.Width-2*padding, size.Height-y-padding))
-	r.yearGrid.Resize(geo.NewSize(size.Width-2*padding, r.yearGrid.MinSize().Height))
+	r.yearScroll.Move(geo.NewPos(ox+padding, y))
+	r.yearScroll.Resize(geo.NewSize(cardW-2*padding, cardH-y-padding))
+	r.yearGrid.Resize(geo.NewSize(cardW-2*padding, r.yearGrid.MinSize().Height))
 
 	// Day headers.
 	for i, h := range r.dayHeaders {
