@@ -202,11 +202,11 @@ func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
 	}
 
 	t.Run("DateTimeEntry", func(t *testing.T) {
-		e, dt := dateTimePopUp(t, 1200)
+		e, _ := dateTimePopUp(t, 1200)
 		e.popUp.Hide()
 		e.Selected = jan2027
 		e.showPickerPopup(e.popUp.Canvas)
-		dt = e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+		dt := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
 		dr := test.TempWidgetRenderer(t, dt.datePicker).(*datePickerRenderer)
 		require.True(t, dr.dayCells[35].Visible(), "January 2027 should use its sixth week")
 		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.dayCells[35]), "days")
