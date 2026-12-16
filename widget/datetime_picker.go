@@ -37,6 +37,30 @@ type DateTimePicker struct {
 	datePicker *DatePicker
 	timePicker *TimePicker
 	tabs       *SegmentedButton // built by the renderer
+
+	// In a pop-up the picker is as tall as the tab it shows, and
+	// onShownResized tells the pop-up when that changes (#2008).
+	fitShown       bool
+	onShownResized func()
+}
+
+// fitToShown makes the picker as tall as what it shows, the Date tab or
+// the Time tab and the date picker's days or years, and has it call resized
+// when that changes, for a pop-up to follow (#2008).
+func (dt *DateTimePicker) fitToShown(resized func()) {
+	dt.fitShown = true
+	dt.onShownResized = resized
+	dt.datePicker.fitToShown(resized)
+	dt.timePicker.fitShown = true
+}
+
+// bottomMargin is the space under the page: none in a pop-up, where the
+// page's own padding is enough above the buttons (#2008).
+func (dt *DateTimePicker) bottomMargin() float32 {
+	if dt.fitShown {
+		return 0
+	}
+	return 4
 }
 
 var _ core.Disableable = (*DateTimePicker)(nil)
@@ -135,6 +159,9 @@ func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 			dt.timePicker.Show()
 		}
 		dt.Refresh()
+		if dt.fitShown && dt.onShownResized != nil {
+			dt.onShownResized()
+		}
 	})
 	tabs.Selected = 0
 	if dt.Disabled() {
@@ -193,6 +220,7 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 	picker := NewDateTimePicker(selected, use24h, nil)
 
 	var popUp *PopUp
+	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
@@ -235,9 +263,15 @@ func (r *dateTimePickerRenderer) MinSize() geo.Size {
 	timeMin := r.timePicker.MinSize()
 	contentW := geo.Max(dateMin.Width, timeMin.Width)
 	contentH := geo.Max(dateMin.Height, timeMin.Height)
+	if r.picker.fitShown { // as tall as the tab shown; the width stays (#2008)
+		contentH = timeMin.Height
+		if r.datePicker.Visible() {
+			contentH = dateMin.Height
+		}
+	}
 	return geo.NewSize(
 		geo.Max(contentW, tabsMin.Width)+16,
-		tabsMin.Height+8+contentH+8,
+		tabsMin.Height+8+contentH+r.picker.bottomMargin(), // as Layout uses it (#2008)
 	)
 }
 
@@ -248,7 +282,7 @@ func (r *dateTimePickerRenderer) Layout(size geo.Size) {
 	r.tabs.Resize(geo.NewSize(tabsW, tabsMin.Height))
 
 	contentY := tabsMin.Height + 8
-	contentH := size.Height - contentY - 4
+	contentH := size.Height - contentY - r.picker.bottomMargin()
 	r.datePicker.Move(geo.NewPos(8, contentY))
 	r.datePicker.Resize(geo.NewSize(size.Width-16, contentH))
 	r.timePicker.Move(geo.NewPos(8, contentY))

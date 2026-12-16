@@ -56,8 +56,13 @@ type DatePicker struct {
 	focused bool
 	cursor  time.Time // keyboard focus within the day grid (pre-rebrand tracker #534)
 
-	years      bool // the year list is shown instead of the days (#1963)
-	yearCursor int  // the year the keyboard cursor is on in the year list
+	years bool // the year list is shown instead of the days (#1963)
+	// In a pop-up the picker is as tall as what it shows: the year list is
+	// shorter than the days, and onShownResized tells the pop-up (#2008). In
+	// a layout it keeps one size, so the widgets around it don't move.
+	fitShown       bool
+	onShownResized func()
+	yearCursor     int // the year the keyboard cursor is on in the year list
 }
 
 var (
@@ -405,6 +410,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 	picker.Min, picker.Max = min, max
 
 	var popUp *PopUp
+	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
@@ -621,8 +627,39 @@ func (r *datePickerRenderer) sizes() (cellSize, padding float32) {
 func (r *datePickerRenderer) MinSize() geo.Size {
 	cellSize, padding := r.sizes()
 	w := dpGridCols*cellSize + padding*2
-	h := padding + cellSize + 8 + cellSize + dpGridRows*cellSize + padding
+	// The day names take 0.7 of a row, as Layout places them; a whole row
+	// left 12 dp empty under the days (#2008).
+	h := padding + cellSize + 8 + cellSize*0.7 + dpGridRows*cellSize + r.bottomPadding(padding)
+	if r.picker.fitShown && r.picker.years {
+		h = padding + cellSize + 8 + dpPopUpYearRows*cellSize + r.bottomPadding(padding)
+	}
 	return geo.NewSize(w, h)
+}
+
+// bottomPadding is the space under the days or the years. In a pop-up the
+// picker's background is the pop-up's, so its padding there drew only a gap
+// above the buttons (#2008).
+func (r *datePickerRenderer) bottomPadding(padding float32) float32 {
+	if r.picker.fitShown {
+		return popUpPickerBottom
+	}
+	return padding
+}
+
+// popUpPickerBottom is a picker's bottom padding in a pop-up: with the 4 dp
+// above the buttons, they sit 8 dp below what the picker shows (#2008).
+const popUpPickerBottom = 4
+
+// dpPopUpYearRows is how many rows of years the year list shows in a pop-up,
+// where the pop-up takes the size of what it shows (#2008). The list
+// scrolls, so this is only how much of it is in view.
+const dpPopUpYearRows = 4
+
+// fitToShown makes the picker as tall as what it shows, and has it call
+// resized when that changes, for a pop-up to follow (#2008).
+func (d *DatePicker) fitToShown(resized func()) {
+	d.fitShown = true
+	d.onShownResized = resized
 }
 
 func (r *datePickerRenderer) Layout(size geo.Size) {
@@ -667,7 +704,7 @@ func (r *datePickerRenderer) Layout(size geo.Size) {
 	// The year list takes the place of the day headers and the days.
 	y := headerY + cellSize + 8
 	r.yearScroll.Move(geo.NewPos(ox+padding, y))
-	r.yearScroll.Resize(geo.NewSize(cardW-2*padding, cardH-y-padding))
+	r.yearScroll.Resize(geo.NewSize(cardW-2*padding, cardH-y-r.bottomPadding(padding)))
 	r.yearGrid.Resize(geo.NewSize(cardW-2*padding, r.yearGrid.MinSize().Height))
 
 	// Day headers.
@@ -818,8 +855,12 @@ func (r *datePickerRenderer) Refresh() {
 	if years { // after Layout, which sizes the list it scrolls
 		r.refreshYears(lo.Year(), hi.Year())
 	}
+	changed := years != r.yearsShown
 	r.yearsShown = years
 	canvas.Refresh(r.picker.super())
+	if changed && r.picker.fitShown && r.picker.onShownResized != nil {
+		r.picker.onShownResized()
+	}
 }
 
 // refreshYears fills the year list with first to last and marks the year

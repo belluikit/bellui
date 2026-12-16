@@ -462,9 +462,11 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker).datePicker
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 	dp.showYears()
-	// Scroll half a row on, so that the top row is cut off by the list's
-	// edge whatever the layout's own scroll left there.
-	r.yearScroll.ScrollToOffset(geo.NewPos(0, r.yearScroll.Offset.Y+r.yearCells[0].Size().Height/2))
+	// Scroll to half way through a row, so that the top row is cut off by
+	// the list's edge whatever the layout's own scroll left there.
+	rowH := r.yearCells[0].Size().Height
+	rows := float32(int(r.yearScroll.Offset.Y / rowH))
+	r.yearScroll.ScrollToOffset(geo.NewPos(0, rows*rowH+rowH/2))
 
 	// The first row the list shows, cut off by its top edge.
 	off := r.yearScroll.Offset.Y

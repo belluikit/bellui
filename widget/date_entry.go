@@ -39,7 +39,8 @@ type DateEntry struct {
 	// Since: 1.18
 	Max time.Time
 
-	popUp *PopUp
+	popUp   *PopUp
+	popUpAt geo.Position // where the entry last placed it; see placePopUp
 }
 
 // NewDateEntry creates a new DateEntry with a calendar action button and
@@ -81,20 +82,16 @@ func (e *DateEntry) Disable() {
 	e.Entry.Disable()
 }
 
-// Move repositions the entry and any open popup.
+// Move repositions the entry, and any open popup with it.
 func (e *DateEntry) Move(pos geo.Position) {
 	e.Entry.Move(pos)
-	if e.popUp != nil {
-		e.popUp.Move(e.popUpPos())
-	}
+	e.placePopUp()
 }
 
-// Resize resizes the entry and repositions any open popup.
+// Resize resizes the entry, and moves any open popup that it moved.
 func (e *DateEntry) Resize(size geo.Size) {
 	e.Entry.Resize(size)
-	if e.popUp != nil {
-		e.popUp.Move(e.popUpPos())
-	}
+	e.placePopUp()
 }
 
 // SetDate selects t and shows it in the locale's date format. When t is not
@@ -225,6 +222,7 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 	picker.Min, picker.Max = e.Min, e.Max
 
 	var popUp *PopUp
+	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
 			e.SetDate(picker.Selected)
@@ -257,8 +255,23 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 	popUp = NewPopUp(content, c)
 	popUp.bgColor = bgColor
 	InheritDirection(popUp, e.super()) // #749
-	popUp.ShowAtPosition(e.popUpPos())
+	e.popUpAt = e.popUpPos()
+	popUp.ShowAtPosition(e.popUpAt)
 	e.popUp = popUp
+}
+
+// placePopUp moves an open pop-up to the entry when the entry has moved. A
+// layout pass that leaves the entry where it was leaves the pop-up where it
+// is too: the pop-up keeps its top edge as its content changes height, and
+// a driver lays the window out again after each such change (#2008).
+func (e *DateEntry) placePopUp() {
+	if e.popUp == nil {
+		return
+	}
+	if pos := e.popUpPos(); pos != e.popUpAt {
+		e.popUpAt = pos
+		e.popUp.Move(pos)
+	}
 }
 
 // isDateSeparator returns true for characters commonly used in date formats.
