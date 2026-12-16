@@ -18,6 +18,14 @@
 // <check>" for one that does not, writes the open year list left to right and
 // right to left, and the days under a Min, as PNGs into -out, and exits 0
 // only when every check held.
+//
+// With -popups (macOS) it does the same in each pop-up, the DateEntry's, the
+// DateTimeEntry's and ShowDatePickerWithLimits', with real key events sent to
+// its window through AppKit, so the driver's own Tab and Escape handling
+// decides where each key goes: Tab to the opener, Space, Tab into the pop-up
+// to its month and year, Space, 13 rows up and one year left, Enter twice,
+// Tab to OK, Space. It checks that Escape closes the last one, and prints and
+// exits as -auto does.
 package main
 
 import (
@@ -40,6 +48,7 @@ import (
 
 func main() {
 	auto := flag.Bool("auto", false, "drive the picker from the keyboard, check, and exit")
+	popups := flag.Bool("popups", false, "drive the three pop-ups with real key events (macOS), check, and exit")
 	open := flag.Bool("open", false, "open the year list and stay open, for an accessibility client")
 	out := flag.String("out", ".", "where -auto writes its screenshots")
 	flag.Parse()
@@ -60,8 +69,12 @@ func main() {
 	dtEntry := widget.NewDateTimeEntry()
 	dtEntry.Min, dtEntry.Max = minDate, maxDate
 	dtEntry.OnChanged = logPick("datetime-entry")
+	var dialogPicked time.Time
 	show := widget.NewButton("ShowDatePickerWithLimits", func() {
-		widget.ShowDatePickerWithLimits(time.Now(), minDate, maxDate, logPick("dialog"), w.Canvas())
+		widget.ShowDatePickerWithLimits(time.Now(), minDate, maxDate, func(t time.Time) {
+			dialogPicked = t
+			logPick("dialog")(t)
+		}, w.Canvas())
 	})
 
 	w.SetContent(container.NewVBox(picker, entry, dtEntry, show))
@@ -74,7 +87,7 @@ func main() {
 			fmt.Println("yearprobe open")
 		}()
 	}
-	if *auto {
+	if *auto || *popups {
 		go func() {
 			time.Sleep(time.Second)
 			ok := true
@@ -86,7 +99,15 @@ func main() {
 					fmt.Println("yearprobe FAIL", name, detail)
 				}
 			}
-			bellui.DoAndWait(func() { drive(w, picker, *out, check) })
+			if *popups {
+				drivePopups(w.Canvas(), []popupTarget{
+					{"entry", entry.ActionItem, func() time.Time { return entry.Selected }},
+					{"datetime-entry", dtEntry.ActionItem, func() time.Time { return dtEntry.Selected }},
+					{"dialog", show, func() time.Time { return dialogPicked }},
+				}, check)
+			} else {
+				bellui.DoAndWait(func() { drive(w, picker, *out, check) })
+			}
 			if ok {
 				fmt.Println("yearprobe PASS")
 			}
