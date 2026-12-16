@@ -100,8 +100,22 @@ func (e *DateTimeEntry) Resize(size geo.Size) {
 	}
 }
 
-// SetDateTime sets the entry text to the locale-formatted representation of t.
+// SetDateTime selects t and shows it in the locale's date and time format.
+// When t is not the moment already selected, it calls OnChanged with t. The
+// pop-up's OK uses it too.
 func (e *DateTimeEntry) SetDateTime(t time.Time) {
+	old := e.Selected
+	e.SetDateTimeSilently(t)
+	if !t.Equal(old) && e.OnChanged != nil {
+		e.OnChanged(t)
+	}
+}
+
+// SetDateTimeSilently selects t and shows it, as SetDateTime does, without
+// calling OnChanged.
+//
+// Since: 1.18
+func (e *DateTimeEntry) SetDateTimeSilently(t time.Time) {
 	e.Selected = t
 	e.SetText(lang.FormatDateTime(t))
 }
@@ -158,14 +172,18 @@ func (e *DateTimeEntry) validate(s string) error {
 	if err != nil {
 		return fmt.Errorf("invalid date/time")
 	}
+	t = inEntryZone(t, e.Selected)
 	if outsideLimits(t, e.Min, e.Max) {
 		return fmt.Errorf("date out of range")
 	}
-	if !t.Equal(e.Selected) {
-		e.Selected = t
-		if e.OnChanged != nil {
-			e.OnChanged(t)
-		}
+	if lang.FormatDateTime(t) == lang.FormatDateTime(e.Selected) {
+		// The text shows the moment already selected, which keeps the
+		// seconds the text leaves out (#2000).
+		return nil
+	}
+	e.Selected = t
+	if e.OnChanged != nil {
+		e.OnChanged(t)
 	}
 	return nil
 }
@@ -183,6 +201,7 @@ func (e *DateTimeEntry) setupPickerButton() *Button {
 	})
 	btn.Importance = LowImportance
 	btn.SetIcon(e.Theme().Icon(theme.IconNameCalendar))
+	btn.SetAccessibilityLabel(lang.L("Choose date and time")) // icon only (#1956)
 	return btn
 }
 
