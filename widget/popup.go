@@ -49,6 +49,7 @@ type PopUp struct {
 	overlayShown      bool
 	bgColor           color.Color // custom background color; nil = use overlay background
 	noPadding         bool        // when true, skip inner padding (used for tooltips)
+	edgeToEdge        bool        // the host places it against the canvas's edges, under the system bars, and slides it in from beyond them (a drawer, a bottom sheet): the layout keeps its size to the canvas and its position as set (#2003)
 	noDismissOnTap    bool        // when true, outside taps don't dismiss (for snackbars)
 	isHiding          bool        // true during hide animation — absorb taps, don't act
 	showAnim          *bellui.Animation
@@ -437,8 +438,8 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 	}
 	objects := []core.CanvasObject{background, p.Content}
 	return &popUpRenderer{
-		widget.NewShadowingRenderer(objects, widget.PopUpLevel),
-		popUpBaseRenderer{popUp: p, background: background},
+		ShadowingRenderer: widget.NewShadowingRenderer(objects, widget.PopUpLevel),
+		popUpBaseRenderer: popUpBaseRenderer{popUp: p, background: background},
 	}
 }
 
@@ -541,37 +542,33 @@ func (r *popUpBaseRenderer) offset() geo.Position {
 type popUpRenderer struct {
 	*widget.ShadowingRenderer
 	popUpBaseRenderer
+
+	// areaPos and areaSize are the canvas's interactive area at the last
+	// layout, so a change in it (a keyboard, a rotation) lays out again.
+	areaPos  geo.Position
+	areaSize geo.Size
 }
 
 func (r *popUpRenderer) Layout(_ geo.Size) {
-	_, area := r.popUp.Canvas.InteractiveArea()
-	innerSize := r.popUp.wantedSize(area)
-	canvasSize := r.popUp.Canvas.Size()
+	areaPos, area := r.popUp.Canvas.InteractiveArea()
+	r.areaPos, r.areaSize = areaPos, area
 	pad := r.padding()
 
-	// Clamp popup size to canvas bounds so content doesn't overflow.
-	if innerSize.Width > canvasSize.Width {
-		innerSize.Width = canvasSize.Width
-	}
-	if innerSize.Height > canvasSize.Height {
-		innerSize.Height = canvasSize.Height
-	}
-
-	r.popUp.Content.Resize(innerSize.Subtract(pad))
-
+	// The pop-up stays inside the interactive area, not just the window: on a
+	// phone the window runs under the status bar, the gesture bar and an
+	// on-screen keyboard (#2003). It is moved the least distance that does it.
+	// A surface its host places against the edges is no larger than the
+	// canvas, and stays where the host put it: it slides in from beyond an
+	// edge, as a modal pop-up placed with Move does.
+	var innerSize geo.Size
 	innerPos := r.popUp.innerPos
-	if innerPos.X+innerSize.Width > canvasSize.Width {
-		innerPos.X = canvasSize.Width - innerSize.Width
-		if innerPos.X < 0 {
-			innerPos.X = 0
-		}
+	if r.popUp.edgeToEdge {
+		innerSize = r.popUp.wantedSize(area).Min(r.popUp.Canvas.Size())
+	} else {
+		innerSize = r.popUp.wantedSize(area).Min(area)
+		innerPos = keepInside(innerPos, innerSize, areaPos, area)
 	}
-	if innerPos.Y+innerSize.Height > canvasSize.Height {
-		innerPos.Y = canvasSize.Height - innerSize.Height
-		if innerPos.Y < 0 {
-			innerPos.Y = 0
-		}
-	}
+	r.popUp.Content.Resize(innerSize.Subtract(pad))
 	r.popUp.Content.Move(innerPos.Add(r.offset()))
 
 	r.background.Resize(innerSize)
@@ -604,10 +601,13 @@ func (r *popUpRenderer) Refresh() {
 	}
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
-	_, area := r.popUp.Canvas.InteractiveArea()
+	areaPos, area := r.popUp.Canvas.InteractiveArea()
 	wanted := r.popUp.wantedSize(area)
 	expectedContentSize := wanted.Subtract(r.padding())
 	shouldRelayout := r.popUp.Content.Size() != expectedContentSize
+	if areaPos != r.areaPos || area != r.areaSize {
+		shouldRelayout = true // a keyboard opened or closed, or the bars moved
+	}
 
 	if r.background.Size() != wanted || r.background.Position() != r.popUp.innerPos || shouldRelayout {
 		r.Layout(r.popUp.Size())

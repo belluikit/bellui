@@ -253,6 +253,7 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 		d.popUp.modalDismissOnTap = true
 	} else {
 		d.popUp = NewPopUp(scroll, c)
+		d.popUp.edgeToEdge = true // it keeps its destinations clear of the bars itself
 	}
 	d.popUp.coverTop = top
 	driver.ApplyDirection(d.popUp, d.Direction) // the canvas forgets it when the drawer closes (#1744)

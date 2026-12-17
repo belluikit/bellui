@@ -194,15 +194,18 @@ func TestPopUp_Move_Constrained(t *testing.T) {
 	pos := geo.NewPos(30, 20)
 	pop.Move(pos)
 
+	// The test canvas reports an interactive area inset from its edges, as a
+	// phone's is by its system bars; the pop-up keeps inside it (#2003).
+	areaPos, area := win.Canvas().InteractiveArea()
 	innerPos := pop.Content.Position()
 	assert.Less(t, innerPos.X-theme.Padding(), pos.X,
-		"content X position is adjusted to keep the content inside the window")
+		"content X position is adjusted to keep the content inside the interactive area")
 	assert.Less(t, innerPos.Y-theme.Padding(), pos.Y,
-		"content Y position is adjusted to keep the content inside the window")
-	assert.Equal(t, win.Canvas().Size().Width-pop.Content.Size().Width-theme.Padding(), innerPos.X,
-		"content X position is adjusted to keep the content inside the window")
-	assert.Equal(t, win.Canvas().Size().Height-pop.Content.Size().Height-theme.Padding(), innerPos.Y,
-		"content Y position is adjusted to keep the content inside the window")
+		"content Y position is adjusted to keep the content inside the interactive area")
+	assert.Equal(t, areaPos.X+area.Width-pop.Content.Size().Width-theme.Padding(), innerPos.X,
+		"content X position is adjusted to keep the content inside the interactive area")
+	assert.Equal(t, areaPos.Y+area.Height-pop.Content.Size().Height-theme.Padding(), innerPos.Y,
+		"content Y position is adjusted to keep the content inside the interactive area")
 }
 
 func TestPopUp_Move_ConstrainedWindowToSmall(t *testing.T) {
@@ -217,9 +220,10 @@ func TestPopUp_Move_ConstrainedWindowToSmall(t *testing.T) {
 	pos := geo.NewPos(20, 10)
 	pop.Move(pos)
 
+	areaPos, _ := win.Canvas().InteractiveArea()
 	innerPos := pop.Content.Position()
-	assert.Equal(t, theme.Padding(), innerPos.X, "content X position is adjusted but the window is too small")
-	assert.Equal(t, theme.Padding(), innerPos.Y, "content Y position is adjusted but the window is too small")
+	assert.Equal(t, areaPos.X+theme.Padding(), innerPos.X, "content X position is adjusted but the window is too small")
+	assert.Equal(t, areaPos.Y+theme.Padding(), innerPos.Y, "content Y position is adjusted but the window is too small")
 }
 
 func TestPopUp_Resize(t *testing.T) {

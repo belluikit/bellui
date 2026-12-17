@@ -56,12 +56,15 @@ func showFABMenuAt(t *testing.T, pos geo.Position) (geo.Position, geo.Size, core
 	return pop.Content.Position(), pop.Content.Size(), c
 }
 
-func assertOnCanvas(t *testing.T, p geo.Position, s geo.Size, c core.Canvas) {
+// assertInArea checks the menu is inside the canvas's interactive area, which
+// the test canvas insets from its edges as a phone's system bars do (#2003).
+func assertInArea(t *testing.T, p geo.Position, s geo.Size, c core.Canvas) {
 	t.Helper()
-	assert.GreaterOrEqual(t, p.X, float32(0), "left edge")
-	assert.GreaterOrEqual(t, p.Y, float32(0), "top edge")
-	assert.LessOrEqual(t, p.X+s.Width, c.Size().Width, "right edge")
-	assert.LessOrEqual(t, p.Y+s.Height, c.Size().Height, "bottom edge")
+	areaPos, area := c.InteractiveArea()
+	assert.GreaterOrEqual(t, p.X, areaPos.X, "left edge")
+	assert.GreaterOrEqual(t, p.Y, areaPos.Y, "top edge")
+	assert.LessOrEqual(t, p.X+s.Width, areaPos.X+area.Width, "right edge")
+	assert.LessOrEqual(t, p.Y+s.Height, areaPos.Y+area.Height, "bottom edge")
 }
 
 // A 56 dp FAB 16 dp in from a side of a 412-wide canvas, its top at y 728.
@@ -79,18 +82,20 @@ func TestFABMenu_Show_LTR_TrailingFAB(t *testing.T) {
 	p, s, c := showFABMenuAt(t, fabTopRightOfRightFAB)
 	assert.Equal(t, fabTopRightOfRightFAB.X, p.X+s.Width, "right edge on pos.X")
 	assert.Equal(t, fabTopRightOfRightFAB.Y-8, p.Y+s.Height, "bottom edge 8 above pos")
-	assertOnCanvas(t, p, s, c)
+	assertInArea(t, p, s, c)
 }
 
 // Left to right, a FAB at the leading edge: opening up and to the left would
 // put the menu off the canvas, so it is moved inside, flush with the left
-// edge. Both corners the issue tried are covered (#1424).
+// edge of the interactive area. Both corners the issue tried are covered
+// (#1424).
 func TestFABMenu_Show_LTR_LeadingFABStaysOnCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	for _, pos := range []geo.Position{fabTopRightOfLeftFAB, fabTopLeftOfLeftFAB} {
 		p, s, c := showFABMenuAt(t, pos)
-		assert.Equal(t, float32(0), p.X, "flush with the left edge, for pos %v", pos)
-		assertOnCanvas(t, p, s, c)
+		areaPos, _ := c.InteractiveArea()
+		assert.Equal(t, areaPos.X, p.X, "flush with the left edge, for pos %v", pos)
+		assertInArea(t, p, s, c)
 	}
 }
 
@@ -103,25 +108,28 @@ func TestFABMenu_Show_RTL_TrailingFAB(t *testing.T) {
 	p, s, c := showFABMenuAt(t, fabTopLeftOfLeftFAB)
 	assert.Equal(t, fabTopLeftOfLeftFAB.X, p.X, "left edge on pos.X")
 	assert.Equal(t, fabTopLeftOfLeftFAB.Y-8, p.Y+s.Height, "bottom edge 8 above pos")
-	assertOnCanvas(t, p, s, c)
+	assertInArea(t, p, s, c)
 }
 
 // Right to left, a FAB at the right (leading) edge: the menu is moved inside,
-// flush with the right edge (#1424).
+// flush with the right edge of the interactive area (#1424).
 func TestFABMenu_Show_RTL_LeadingFABStaysOnCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	p, s, c := showFABMenuAt(t, fabTopLeftOfRightFAB)
-	assert.Equal(t, c.Size().Width, p.X+s.Width, "flush with the right edge")
-	assertOnCanvas(t, p, s, c)
+	areaPos, area := c.InteractiveArea()
+	assert.Equal(t, areaPos.X+area.Width, p.X+s.Width, "flush with the right edge")
+	assertInArea(t, p, s, c)
 }
 
 // A FAB near the top: the menu cannot fit above it, so it is pinned to the
-// top edge rather than opening above the canvas.
+// top edge of the interactive area rather than opening above the canvas or
+// under its status bar.
 func TestFABMenu_Show_NearTopStaysOnCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	p, s, c := showFABMenuAt(t, geo.NewPos(412-16, 40))
-	assert.Equal(t, float32(0), p.Y, "pinned to the top edge")
-	assertOnCanvas(t, p, s, c)
+	areaPos, _ := c.InteractiveArea()
+	assert.Equal(t, areaPos.Y, p.Y, "pinned to the top edge")
+	assertInArea(t, p, s, c)
 }
