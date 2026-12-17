@@ -633,6 +633,9 @@ func (c *Chart) MagicTypeSwitch(targetType string) {
 	}
 	if changed {
 		c.option.Series = newSeries
+		// A bar series' range takes in zero and a line's need not: the axes
+		// are worked out again for the new series (#1932).
+		c.rangeDirty = true
 	}
 	c.mu.Unlock()
 	if changed {
