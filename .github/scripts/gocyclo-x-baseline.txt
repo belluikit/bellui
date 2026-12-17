@@ -13,6 +13,6 @@
 37 render (*pinnedCellsRenderer).refresh x/tables/render/pinned_cells.go
 35 dag LayeredLayout x/dag/dag/layout.go
 35 chart TestAxisHide_Parts x/charts/chart/axis_parts_test.go
-34 chart (*Chart).Tapped x/charts/chart/chart.go
 33 dag TestSerializationRoundtrip x/dag/dag/graph_test.go
+32 chart (*Chart).Tapped x/charts/chart/chart.go
 32 component RenderTooltip x/charts/component/tooltip.go
