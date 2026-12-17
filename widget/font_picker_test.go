@@ -293,3 +293,140 @@ func TestShowFontPickerPopup(t *testing.T) {
 	_ = received
 	_ = called
 }
+
+// loadFakeSystemFamilies gives fp two system families, as the font scan
+// would: "Full" has a bold and an italic file, "Plain" has neither. The paths
+// do not exist; the preview then draws with the default font.
+func loadFakeSystemFamilies(fp *FontPicker) {
+	fp.applySystemFamilies(
+		[]string{"Full", "Plain"},
+		map[string]string{"Full": "/nonexistent/full.ttf", "Plain": "/nonexistent/plain.ttf"},
+		map[string]string{"Full": "/nonexistent/full-bold.ttf"},
+		map[string]string{"Full": "/nonexistent/full-italic.ttf"},
+		map[string]string{},
+	)
+}
+
+// newSystemFontPicker is a picker with system fonts that are never scanned:
+// the test loads its families with loadFakeSystemFamilies.
+func newSystemFontPicker(t *testing.T, config FontPickerConfig, changed func(FontPickerConfig)) *FontPicker {
+	t.Helper()
+	fp := &FontPicker{
+		Config:      config,
+		OnChanged:   changed,
+		fontCache:   make(map[string]bellui.Resource),
+		familyFiles: make(map[string]string),
+	}
+	fp.ExtendBaseWidget(fp)
+	fp.setupUI()
+	test.NewTempWindow(t, fp)
+	return fp
+}
+
+// A disabled picker keeps Bold and Italic disabled when the fonts load and
+// when the config is set, although the family has both styles (#1916).
+func TestFontPicker_DisabledStaysDisabledThroughLoadAndSetConfig(t *testing.T) {
+	var changes []FontPickerConfig
+	fp := newSystemFontPicker(t, FontPickerConfig{Family: "Full", Size: 14}, func(c FontPickerConfig) {
+		changes = append(changes, c)
+	})
+	fp.Disable()
+
+	loadFakeSystemFamilies(fp)
+	assert.True(t, fp.boldBtn.Disabled(), "Bold after the load")
+	assert.True(t, fp.italicBtn.Disabled(), "Italic after the load")
+
+	fp.SetConfig(FontPickerConfig{Family: "Full", Size: 14})
+	assert.True(t, fp.boldBtn.Disabled(), "Bold after SetConfig")
+	assert.True(t, fp.italicBtn.Disabled(), "Italic after SetConfig")
+
+	test.Tap(fp.boldBtn)
+	assert.False(t, fp.Config.Bold, "a tap on a disabled Bold changes nothing")
+	assert.Empty(t, changes)
+
+	fp.Enable()
+	assert.False(t, fp.boldBtn.Disabled(), "Bold once enabled, the family has it")
+	assert.False(t, fp.italicBtn.Disabled(), "Italic once enabled, the family has it")
+}
+
+// Enabling the picker does not enable a style the family has no file for
+// (#1916).
+func TestFontPicker_EnableKeepsMissingStylesDisabled(t *testing.T) {
+	fp := newSystemFontPicker(t, FontPickerConfig{Family: "Plain", Size: 14}, nil)
+	loadFakeSystemFamilies(fp)
+	require.True(t, fp.boldBtn.Disabled())
+
+	fp.Disable()
+	fp.Enable()
+	assert.True(t, fp.boldBtn.Disabled(), "Bold after Disable and Enable")
+	assert.True(t, fp.italicBtn.Disabled(), "Italic after Disable and Enable")
+	assert.False(t, fp.underlineBtn.Disabled(), "Underline does not depend on the family")
+
+	test.Tap(fp.boldBtn)
+	assert.False(t, fp.Config.Bold)
+}
+
+// The buttons follow the family after the load; without the sync there,
+// they keep the state they had before the families were known (#1916).
+func TestFontPicker_LoadSyncsStyleButtons(t *testing.T) {
+	fp := newSystemFontPicker(t, FontPickerConfig{Family: "Plain", Size: 14}, nil)
+	require.False(t, fp.boldBtn.Disabled(), "before the load nothing is known about the family")
+
+	loadFakeSystemFamilies(fp)
+	assert.True(t, fp.boldBtn.Disabled())
+	assert.True(t, fp.italicBtn.Disabled())
+}
+
+// A style the family has no file for stays in the config, through the load,
+// SetConfig and the user's pick of a family; only its button is disabled.
+// Decided by the owner on #1916.
+func TestFontPicker_MissingStyleStaysInConfig(t *testing.T) {
+	var changes []FontPickerConfig
+	config := FontPickerConfig{Family: "Plain", Size: 14, Weight: bellui.WeightBold, Bold: true, Italic: true}
+	fp := newSystemFontPicker(t, config, func(c FontPickerConfig) {
+		changes = append(changes, c)
+	})
+
+	loadFakeSystemFamilies(fp)
+	assert.Equal(t, config, fp.Config, "the load")
+	assert.True(t, fp.boldBtn.Disabled())
+	assert.True(t, fp.italicBtn.Disabled())
+	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.Style, "the button still shows Bold is on")
+	assert.Empty(t, changes, "the load reports nothing")
+
+	fp.SetConfig(config)
+	assert.Equal(t, config, fp.Config, "SetConfig")
+	assert.True(t, fp.boldBtn.Disabled())
+
+	fp.familySelect.SetSelected("Full")
+	require.Len(t, changes, 1)
+	assert.True(t, changes[0].Bold, "Bold is back with a family that has it")
+	assert.True(t, changes[0].Italic)
+	assert.False(t, fp.boldBtn.Disabled())
+
+	fp.familySelect.SetSelected("Plain")
+	require.Len(t, changes, 2)
+	assert.True(t, changes[1].Bold, "picking a family without bold keeps Bold")
+	assert.True(t, changes[1].Italic, "picking a family without italic keeps Italic")
+	assert.True(t, fp.boldBtn.Disabled())
+	assert.True(t, fp.italicBtn.Disabled())
+}
+
+// SetFamilies restores the selection without reporting a change or adding
+// the family to the recent fonts (#1916).
+func TestFontPicker_SetFamiliesIsNotAPick(t *testing.T) {
+	var changes []FontPickerConfig
+	fp := NewFontPicker(FontPickerConfig{Size: 14, Family: "Sans"}, nil, func(c FontPickerConfig) {
+		changes = append(changes, c)
+	})
+	test.NewTempWindow(t, fp)
+
+	fp.SetFamilies([]FontFamily{{Name: "Sans"}, {Name: "Serif"}})
+	assert.Equal(t, "Sans", fp.familySelect.Selected)
+	assert.Empty(t, changes)
+	assert.Empty(t, fp.recentFonts)
+
+	fp.familySelect.SetSelected("Serif")
+	require.Len(t, changes, 1, "a user's pick still reports")
+	assert.Equal(t, []string{"Serif"}, fp.recentFonts)
+}
