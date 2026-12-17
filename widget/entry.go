@@ -1922,6 +1922,12 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 		}
 		return
 	}
+	if e.composing {
+		// Other keys belong to the input method while it composes, as in
+		// RichEntry. The edit tail below would copy the unfinished word,
+		// which the display buffer holds, into Text (#1977).
+		return
+	}
 	// Only plain Tab types a tab. The desktop driver turns Ctrl+Tab into a
 	// shortcut, but on mobile and embedded it arrives here, and so does
 	// Shift+Tab on all of them (#1928).

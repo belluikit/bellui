@@ -321,3 +321,35 @@ func TestEntry_ComposeCancel_AfterMidCompositionSelection(t *testing.T) {
 	assert.Equal(t, "beta", entry.SelectedText(),
 		"the mid-composition selection survives the cancel")
 }
+
+// A key that reaches the entry while a word is composed leaves the text
+// alone: the input method owns it until the commit, which then gives the
+// finished word alone (#1977).
+func TestEntry_KeyDuringCompositionKeepsText(t *testing.T) {
+	keys := []event.KeyName{
+		event.KeyDown, event.KeyUp, event.KeyReturn, event.KeyEnter, event.KeyLeft, event.KeyRight,
+		event.KeyHome, event.KeyEnd, event.KeyBackspace, event.KeyDelete, event.KeyTab,
+	}
+	for _, multiLine := range []bool{false, true} {
+		for _, key := range keys {
+			test.NewTempApp(t)
+			entry := widget.NewEntry()
+			entry.MultiLine = multiLine
+			var changes []string
+			entry.OnChanged = func(s string) { changes = append(changes, s) }
+			submitted := false
+			entry.OnSubmitted = func(string) { submitted = true }
+			entry.FocusGained()
+
+			entry.Compose(&event.PreeditEvent{Text: "a", CursorPos: 1})
+			entry.TypedKey(&event.KeyEvent{Name: key})
+			assert.Equal(t, "", entry.Text, "%s (multi-line %v): Text during the composition", key, multiLine)
+			assert.Empty(t, changes, "%s (multi-line %v): OnChanged during the composition", key, multiLine)
+			assert.False(t, submitted, "%s (multi-line %v): OnSubmitted during the composition", key, multiLine)
+
+			entry.ComposeCommit("ba")
+			assert.Equal(t, "ba", entry.Text, "%s (multi-line %v): Text after the commit", key, multiLine)
+			assert.Equal(t, []string{"ba"}, changes, "%s (multi-line %v): OnChanged", key, multiLine)
+		}
+	}
+}
