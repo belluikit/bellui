@@ -1089,10 +1089,18 @@ public class GoNativeActivity extends NativeActivity {
 
     // Recent Android reports memory pressure here, not to NativeActivity's
     // onLowMemory: Go decides which levels give its memory back (#1980).
+    // A bellui library older than v1.17.1 has no trimMemory, and Android 14
+    // calls this each time the app leaves the screen: without the catch,
+    // such an app would crash there (#1992). The bellui command refuses to
+    // package that mix; the catch covers an APK made another way.
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        trimMemory(level);
+        try {
+            trimMemory(level);
+        } catch (UnsatisfiedLinkError e) {
+            Log.w("Bellui", "onTrimMemory: this app's bellui library has no trimMemory (#1992): " + e);
+        }
     }
 
     private void setupEntry() {

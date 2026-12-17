@@ -26,6 +26,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/util"
@@ -134,7 +135,17 @@ func gendex() error {
 		piece, data = data[:l], data[l:]
 		fmt.Fprintf(buf, "\t`%s` + \n", piece)
 	}
-	fmt.Fprintf(buf, "\t``")
+	fmt.Fprintf(buf, "\t``\n\n")
+	natives, err := activityNatives("../../../../internal/driver/mobile/app")
+	if err != nil {
+		return err
+	}
+	fmt.Fprint(buf, nativesDoc)
+	fmt.Fprintf(buf, "var activityNatives = []string{\n")
+	for _, n := range natives {
+		fmt.Fprintf(buf, "\t%q,\n", n)
+	}
+	fmt.Fprintf(buf, "}\n")
 	out, err := format.Source(buf.Bytes())
 	if err != nil {
 		buf.WriteTo(os.Stderr)
@@ -315,3 +326,62 @@ var header = `// Copyright 2015 The Go Authors.  All rights reserved.
 package mobile
 
 var dexStr = `
+
+const nativesDoc = `// activityNatives are the JNI functions that the activity's native methods
+// call and that bellui's own Android driver defines, so every bellui app's
+// library exports them. The command checks a library it builds does: one
+// from an older bellui lacks the newer ones, and the activity would fail on
+// calling them (#1992). Methods whose functions are in packages an app may
+// leave out (auth, webview) aren't listed: without the package nothing calls
+// them.
+`
+
+var (
+	javaNative = regexp.MustCompile(`(?m)^\s*(?:private |public |protected |static )*native [\w<>\[\]]+ (\w+)\(`)
+	cNative    = regexp.MustCompile(`Java_org_golang_app_GoNativeActivity_(\w+)\(`)
+	plainName  = regexp.MustCompile(`^[A-Za-z0-9]+$`)
+)
+
+// activityNatives reads dir, the Android driver's sources: the native methods
+// GoNativeActivity.java declares whose JNI functions the driver's C and Go
+// files define, as sorted JNI symbol names.
+func activityNatives(dir string) ([]string, error) {
+	java, err := os.ReadFile(filepath.Join(dir, "GoNativeActivity.java"))
+	if err != nil {
+		return nil, err
+	}
+	defined := map[string]bool{}
+	for _, pattern := range []string{"*.c", "*.go"} {
+		files, err := filepath.Glob(filepath.Join(dir, pattern))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range files {
+			src, err := os.ReadFile(f)
+			if err != nil {
+				return nil, err
+			}
+			for _, m := range cNative.FindAllSubmatch(src, -1) {
+				defined[string(m[1])] = true
+			}
+		}
+	}
+	var natives []string
+	for _, m := range javaNative.FindAllSubmatch(java, -1) {
+		name := string(m[1])
+		if !defined[name] {
+			continue
+		}
+		// JNI escapes '_' and anything outside [A-Za-z0-9] in a symbol;
+		// no method needs it, so one that would is an error, not a guess.
+		if !plainName.MatchString(name) {
+			return nil, fmt.Errorf("native method %s needs JNI name escaping, which gendex doesn't do", name)
+		}
+		natives = append(natives, "Java_org_golang_app_GoNativeActivity_"+name)
+	}
+	if len(natives) < 20 {
+		return nil, fmt.Errorf("found %d of the activity's native methods in %s; the patterns no longer read it", len(natives), dir)
+	}
+	sort.Strings(natives)
+	return natives, nil
+}
