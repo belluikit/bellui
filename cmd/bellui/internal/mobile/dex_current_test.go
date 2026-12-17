@@ -35,3 +35,25 @@ func TestTheDexHasTheActivitysNativeMethods(t *testing.T) {
 		}
 	}
 }
+
+// Android 14 calls onTrimMemory each time the app leaves the screen. Should
+// the app's bellui library lack trimMemory, the activity catches the
+// failure instead of crashing (#1992), in the Java and in the dex built
+// from it.
+func TestTheActivityCatchesAMissingTrimMemory(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "internal", "driver", "mobile", "app", "GoNativeActivity.java"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := regexp.MustCompile(`(?s)public void onTrimMemory\(int level\) \{\s*super\.onTrimMemory\(level\);\s*try \{\s*trimMemory\(level\);\s*\} catch \(UnsatisfiedLinkError e\)`)
+	if !guarded.Match(src) {
+		t.Error("onTrimMemory doesn't catch UnsatisfiedLinkError around trimMemory(level)")
+	}
+	dex, err := base64.StdEncoding.DecodeString(dexStr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(dex, []byte("Ljava/lang/UnsatisfiedLinkError;")) {
+		t.Error("dex.go has no UnsatisfiedLinkError: run go generate in cmd/bellui/internal/mobile")
+	}
+}

@@ -518,6 +518,11 @@ func buildAndroidLib(pkg *packages.Package, arch, libName string, env []string, 
 	if err != nil {
 		return nil, nil, err
 	}
+	if !buildN {
+		if err := checkActivityNatives(libAbsPath); err != nil {
+			return nil, nil, err
+		}
+	}
 	pkgs, err := extractPkgs(toolchain.Path(ndkRoot, "nm"), libAbsPath)
 	if err != nil {
 		return nil, nil, err
