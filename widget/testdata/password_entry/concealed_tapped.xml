@@ -11,8 +11,8 @@
 				</widget>
 			</widget>
 			<rectangle fillColor="primary" pos="2,26" size="126x4" strokeColor="primary"/>
-			<widget pos="92,2" size="36x28" type="*widget.passwordRevealer">
-				<image pos="8,4" rsc="visibilityOffIcon" size="iconInlineSize" themed="foreground"/>
+			<widget pos="92,2" size="36x24" type="*widget.passwordRevealer">
+				<image pos="8,2" rsc="visibilityOffIcon" size="iconInlineSize" themed="foreground"/>
 			</widget>
 		</widget>
 	</content>

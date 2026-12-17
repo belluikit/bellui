@@ -24,6 +24,7 @@ func (*Button) DrawsDisabledLook() bool            { return true }
 func (*Carousel) DrawsDisabledLook() bool          { return true }
 func (*Check) DrawsDisabledLook() bool             { return true }
 func (*Chip) DrawsDisabledLook() bool              { return true }
+func (*entryActionButton) DrawsDisabledLook() bool { return true }
 func (*DatePicker) DrawsDisabledLook() bool        { return true }
 func (*Entry) DrawsDisabledLook() bool             { return true }
 func (*FAB) DrawsDisabledLook() bool               { return true }

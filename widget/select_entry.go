@@ -115,8 +115,8 @@ func (e *SelectEntry) popUpPos() geo.Position {
 	return bellui.AbsolutePositionForPoint(e.super(), geo.NewPos(0, e.Size().Height-e.Theme().Size(theme.SizeNameInputBorder)))
 }
 
-func (e *SelectEntry) setupDropDown() *Button {
-	dropDownButton := NewButton("", func() {
+func (e *SelectEntry) setupDropDown() *entryActionButton {
+	return newEntryActionButton(e.Theme().Icon(theme.IconNameArrowDropDown), lang.L("Show options"), func() {
 		if e.isReadOnly() {
 			return
 		}
@@ -128,9 +128,5 @@ func (e *SelectEntry) setupDropDown() *Button {
 		InheritDirection(e.popUp, e.super()) // #749
 		e.popUp.ShowAtPosition(e.popUpPos())
 		e.popUp.Resize(geo.NewSize(e.Size().Width, e.popUp.MinSize().Height))
-	})
-	dropDownButton.Importance = LowImportance
-	dropDownButton.SetIcon(e.Theme().Icon(theme.IconNameArrowDropDown))
-	dropDownButton.SetAccessibilityLabel(lang.L("Show options")) // icon only (#1956)
-	return dropDownButton
+	}) // icon only, named for a screen reader (#1956)
 }
