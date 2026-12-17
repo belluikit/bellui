@@ -624,7 +624,17 @@ continueUserActivity:(NSUserActivity *)userActivity
 @property (strong, nonatomic) EAGLContext *context;
 @property (strong, nonatomic) GLKView *glview;
 @property (strong, nonatomic) UIView<BelluiTextInputProxy, UITextInputTraits> *inputView;
+// keyView takes the hardware keyboard while no field has the native focus
+// (BelluiKeyView, #1935). Not the controller itself: UIKit would show the
+// inputView property above as the controller's keyboard.
+@property (strong, nonatomic) UIView *keyView;
 @end
+
+@interface BelluiKeyView : UIView
+@end
+
+static void belluiClaimKeys(void);
+static void belluiSendPress(NSInteger code, UTF32Char r, UIKeyModifierFlags flags, BOOL down);
 
 @implementation GoAppAppController
 - (void)viewWillAppear:(BOOL)animated
@@ -654,6 +664,11 @@ continueUserActivity:(NSUserActivity *)userActivity
 	BelluiTextInputView *bare = [GoAppAppController newInputView];
 	self.inputView = bare;
 	[bare release]; // the property keeps it
+	BelluiKeyView *keys = [[BelluiKeyView alloc] initWithFrame:CGRectZero];
+	keys.isAccessibilityElement = NO;
+	keys.accessibilityElementsHidden = YES;
+	self.keyView = keys;
+	[keys release];
 	// Host the input view OUTSIDE the GLKView — the render view whose layer
 	// carries the CAMetalLayer (metalLayerForKeyWindow adds it as a sublayer of
 	// rootViewController.view.layer). Flutter's separate inputHider model: as a
@@ -709,6 +724,12 @@ continueUserActivity:(NSUserActivity *)userActivity
 
 - (void)hostInputViewIn:(UIWindow *)window {
 	[window addSubview:self.inputView];
+	[window addSubview:self.keyView];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+	[super viewDidAppear:animated];
+	belluiClaimKeys();
 }
 
 + (BelluiTextInputView *)newInputView {
@@ -842,6 +863,9 @@ static void sendPan(UIPanGestureRecognizer *g, BOOL touchpad, int phase) {
 }
 
 - (void)touchesBegan:(NSSet*)touches withEvent:(UIEvent*)event {
+	// Nothing may have the native focus after a web view had it, or after the
+	// keyboard was put away: a touch on bellui gives the keys back to it.
+	belluiClaimKeys();
 	sendTouches(TOUCH_TYPE_BEGIN, touches, event);
 }
 
@@ -970,6 +994,99 @@ static NSUInteger belluiCommonSuffix(NSString *a, NSString *b, NSUInteger maxLen
 // the editing/line cursor ring (device-confirmed; it does not call
 // firstRectForRange: for this). UITextSelectionRect is abstract, so a concrete
 // subclass overriding the geometry getters is required.
+#pragma mark hardware keys outside a field
+
+// BelluiKeyView takes the hardware keyboard while no field has the native focus.
+// Only the input view took keys, so with a menu or dialog open and no field
+// focused, Escape, the arrows and Return went nowhere (#1935). It is first
+// responder when nothing else is, and hands every key to Go as it goes down
+// and up, as Android's input queue does. It is no text input, so it brings up
+// no keyboard, and a field that takes the focus takes the keys back.
+@implementation BelluiKeyView
+
+- (BOOL)canBecomeFirstResponder {
+    return YES;
+}
+
+- (BOOL)belluiForward:(NSSet<UIPress *> *)presses down:(BOOL)down {
+    BOOL forwarded = NO;
+    for (UIPress *press in presses) {
+        UIKey *k = press.key;
+        if (k == nil) {
+            continue;
+        }
+        UTF32Char r = 0;
+        NSString *chars = k.characters;
+        if (chars.length > 0) {
+            r = [chars characterAtIndex:0];
+            if (CFStringIsSurrogateHighCharacter(r) && chars.length > 1) {
+                r = CFStringGetLongCharacterForSurrogatePair(r, [chars characterAtIndex:1]);
+            }
+        }
+        belluiSendPress(k.keyCode, r, k.modifierFlags, down);
+        forwarded = YES;
+    }
+    return forwarded;
+}
+
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    if (![self belluiForward:presses down:YES]) {
+        [super pressesBegan:presses withEvent:event];
+    }
+}
+
+- (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    if (![self belluiForward:presses down:NO]) {
+        [super pressesEnded:presses withEvent:event];
+    }
+}
+
+- (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    if (![self belluiForward:presses down:NO]) {
+        [super pressesCancelled:presses withEvent:event];
+    }
+}
+
+@end
+
+static void belluiSendPress(NSInteger code, UTF32Char r, UIKeyModifierFlags flags, BOOL down) {
+    keyboardPress((int)code, (int)r, (flags & UIKeyModifierShift) != 0, (flags & UIKeyModifierControl) != 0,
+                  (flags & UIKeyModifierAlternate) != 0, (flags & UIKeyModifierCommand) != 0, down);
+}
+
+// The responder that answers belluiFindFirstResponder:, sent to the first
+// responder. UIKit has no public way to ask for it.
+static UIResponder *belluiFoundResponder;
+
+@interface UIResponder (BelluiFirstResponder)
+- (void)belluiFindFirstResponder:(id)sender;
+@end
+
+@implementation UIResponder (BelluiFirstResponder)
+- (void)belluiFindFirstResponder:(id)sender {
+    belluiFoundResponder = self;
+}
+@end
+
+// belluiClaimKeys makes the key view first responder if nothing is: a field's
+// input view or a web view that has the native focus keeps it. With none, the
+// action below reaches the window or the app, which are not first responder.
+static void belluiClaimKeys(void) {
+    GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
+    UIView *keys = appDelegate.controller.keyView;
+    if (keys == nil || keys.window == nil) {
+        return;
+    }
+    belluiFoundResponder = nil;
+    [[UIApplication sharedApplication] sendAction:@selector(belluiFindFirstResponder:) to:nil from:nil forEvent:nil];
+    UIResponder *current = belluiFoundResponder;
+    belluiFoundResponder = nil;
+    if (current != nil && current.isFirstResponder) {
+        return;
+    }
+    [keys becomeFirstResponder];
+}
+
 @interface BelluiTextSelectionRect : UITextSelectionRect {
     CGRect _belluiRect;
 }
@@ -1382,7 +1499,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // the view asks for.
 //
 // None while an input method is composing: Japanese and Chinese input use Tab
-// themselves, and a shortcut would act on text bellui hasn't got yet.
+// and Escape themselves, and a shortcut would act on text bellui hasn't got yet.
 - (NSArray<UIKeyCommand *> *)keyCommands {
     if (_markedRange.location != NSNotFound) {
         return nil;
@@ -1408,6 +1525,9 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         add(@"\t", UIKeyModifierShift);
         add(@"\t", UIKeyModifierControl);
         add(@"\t", UIKeyModifierControl | UIKeyModifierShift);
+        // Escape closes a pop-up or dialog over the field, and lets Tab leave
+        // a multi-line Entry (#1935).
+        add(UIKeyInputEscape, 0);
         commands = [all copy];
     });
     return commands;
@@ -1415,6 +1535,11 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 
 - (void)belluiKeyCommand:(UIKeyCommand *)command {
     UIKeyModifierFlags flags = command.modifierFlags;
+    if ([command.input isEqualToString:UIKeyInputEscape]) {
+        belluiSendPress(UIKeyboardHIDUsageKeyboardEscape, 0, flags, YES);
+        belluiSendPress(UIKeyboardHIDUsageKeyboardEscape, 0, flags, NO);
+        return;
+    }
     keyboardCommand([command.input characterAtIndex:0], (flags & UIKeyModifierShift) != 0, (flags & UIKeyModifierControl) != 0,
                     (flags & UIKeyModifierCommand) != 0);
 }
@@ -1500,6 +1625,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     if ([text isEqualToString:@"\n"] && self.returnKeyType == UIReturnKeyDone) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [self resignFirstResponder];
+            belluiClaimKeys();
         });
         return;
     }
@@ -2387,6 +2513,11 @@ void hideKeyboard() {
         UIView<BelluiTextInputProxy, UITextInputTraits> *view = appDelegate.controller.inputView;
         belluiKeyboardRaisePending = NO;
         [view resignFirstResponder];
+        // Queued, so a field that takes the focus straight after keeps it
+        // without the keyboard dropping in between.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            belluiClaimKeys();
+        });
         // Restore the empty frame (the pre-rebrand tracker #570 VoiceOver "not overlaid" sentinel).
         // Under VoiceOver the accessibility bridge owns the frame and clears it
         // itself; guard so we do not fight an active overlay.

@@ -437,6 +437,34 @@ func keyboardCommand(r, shift, control, command C.int) {
 	theApp.events.In() <- key.Event{Code: code, Modifiers: mod, Direction: key.DirRelease}
 }
 
+// keyboardPress delivers one hardware key, pressed (down != 0) or released, from
+// a view that takes keys outside the text system: the key view, which has the
+// native focus while no field does, and the input view's key command for
+// Escape (#1935). code is the key's USB HID usage, which key.Code numbers
+// follow; r is the character it types, or 0.
+//
+//export keyboardPress
+func keyboardPress(code, r, shift, control, alt, command, down C.int) {
+	var mod key.Modifiers
+	if shift != 0 {
+		mod |= key.ModShift
+	}
+	if control != 0 {
+		mod |= key.ModControl
+	}
+	if alt != 0 {
+		mod |= key.ModAlt
+	}
+	if command != 0 {
+		mod |= key.ModMeta
+	}
+	dir := key.DirRelease
+	if down != 0 {
+		dir = key.DirPress
+	}
+	theApp.events.In() <- key.Event{Code: key.Code(code), Rune: rune(r), Modifiers: mod, Direction: dir}
+}
+
 // driverHideVirtualKeyboard requests the driver to hide any visible virtual keyboard
 func driverHideVirtualKeyboard() {
 	C.hideKeyboard()
