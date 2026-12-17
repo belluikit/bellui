@@ -121,5 +121,5 @@ func (r *pictorialRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 	}
 
-	return clipX(objects, ctx.Viewport) // #1396
+	return clipBars(objects, ctx.Viewport) // #1396, #1932
 }

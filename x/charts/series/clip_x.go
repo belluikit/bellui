@@ -20,9 +20,10 @@ import (
 // only when it lies inside. Anything else is a symbol or a label, which cannot
 // be cut, and is kept when its middle is inside: one at an edge, such as an
 // unzoomed point at the axis minimum, still overhangs by up to half its size.
-// Nothing is clipped above or below, where the axis range already keeps the
-// shapes. It edits and returns objects in place. A context with no viewport,
-// as a caller drawing a series on its own may pass, clips nothing.
+// Nothing is clipped above or below, where the axis range keeps the shapes;
+// a bar's baseline is the exception, which clipBars handles. It edits and
+// returns objects in place. A context with no viewport, as a caller drawing
+// a series on its own may pass, clips nothing.
 func clipX(objects []core.CanvasObject, vp coord.Rect) []core.CanvasObject {
 	if vp.W <= 0 {
 		return objects
@@ -52,6 +53,41 @@ func clipX(objects []core.CanvasObject, vp coord.Rect) []core.CanvasObject {
 			if mid < minX-slack || mid > maxX+slack {
 				continue
 			}
+		}
+		kept = append(kept, o)
+	}
+	return kept
+}
+
+// clipBars is clipX for a series that draws bars from a baseline, a bar or a
+// pictorial series, and keeps them within the plot's top and bottom too. Its
+// value axis need not take in the baseline: an axis from 100 to 300 put zero
+// below the plot, and the bars ran down over the category labels and the
+// legend (#1932). A rectangle is cut at the top and bottom, and dropped when
+// nothing of it is left, which a bar of value 0 inside the plot never is;
+// anything else, a symbol, is kept when its middle is inside.
+func clipBars(objects []core.CanvasObject, vp coord.Rect) []core.CanvasObject {
+	objects = clipX(objects, vp)
+	if vp.H <= 0 {
+		return objects
+	}
+	minY, maxY := vp.Y, vp.Y+vp.H
+	const slack = 0.5 // a shape on the edge is not past it
+	kept := objects[:0]
+	for _, o := range objects {
+		if v, ok := o.(*canvas.Rectangle); ok {
+			y0 := v.Position().Y
+			y1 := y0 + v.Size().Height
+			lo, hi := max(y0, minY), min(y1, maxY)
+			if hi < lo || hi == lo && y1 > y0 { // a bar of value 0 has no height of its own
+				continue
+			}
+			if lo-y0 > slack || y1-hi > slack {
+				v.Move(geo.NewPos(v.Position().X, lo))
+				v.Resize(geo.NewSize(v.Size().Width, hi-lo))
+			}
+		} else if mid := o.Position().Y + o.Size().Height/2; mid < minY-slack || mid > maxY+slack {
+			continue
 		}
 		kept = append(kept, o)
 	}

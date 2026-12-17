@@ -89,7 +89,7 @@ func (s *BarSeries) RegisterHitAreas(collector HitAreaCollector, seriesIndex int
 			// The category and the value, whichever axes they are on.
 			Value: HitValue{X: float64(i), Y: v, StackBase: base},
 		}
-		if barInView(&bar, plotRect) {
+		if barInPlot(&bar, plotRect) {
 			bars = append(bars, bar)
 		}
 	}
@@ -222,7 +222,7 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		objects = append(objects, rect)
 	}
 
-	return withDecals(ctx, clipX(objects, ctx.Viewport)) // #1396
+	return withDecals(ctx, clipBars(objects, ctx.Viewport)) // #1396, #1932
 }
 
 // withDecals is bars with the series' pattern over each.

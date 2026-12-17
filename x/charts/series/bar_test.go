@@ -45,6 +45,9 @@ func TestBarRenderer_BasicData(t *testing.T) {
 
 func TestBarRenderer_NegativeValues(t *testing.T) {
 	cs := makeTestCoordForSeries()
+	// The value axis takes in the negative value, as a chart's does: a bar
+	// below the axis's minimum is not drawn (#1932).
+	cs.YScale().SetRange(-20, 100)
 	bs := &BarSeries{
 		SeriesName: "test",
 		Data:       []float64{-10, 50},
