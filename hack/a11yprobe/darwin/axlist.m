@@ -1,6 +1,7 @@
-// axlist: prints every element of a process's windows with its role and
-// label, indented by depth, for checking what a screen reader can reach
-// (#1172). Usage: axlist <pid>
+// axlist: prints every element of a process's windows with its role, label
+// and selected state, indented by depth, for checking what a screen reader
+// can reach (#1172) and what it says is selected (#1993). selected is empty
+// when the element has no AXSelected attribute. Usage: axlist <pid>
 #import <Cocoa/Cocoa.h>
 #import <ApplicationServices/ApplicationServices.h>
 
@@ -16,11 +17,12 @@ static NSString* strAttr(AXUIElementRef el, CFStringRef attr) {
 
 static void dump(AXUIElementRef el, int depth) {
     if (depth > 30) return;
-    printf("%*s%s title='%s' desc='%s' placeholder='%s'\n", depth * 2, "",
+    printf("%*s%s title='%s' desc='%s' placeholder='%s' selected='%s'\n", depth * 2, "",
            strAttr(el, kAXRoleAttribute).UTF8String,
            strAttr(el, kAXTitleAttribute).UTF8String,
            strAttr(el, kAXDescriptionAttribute).UTF8String,
-           strAttr(el, kAXPlaceholderValueAttribute).UTF8String);
+           strAttr(el, kAXPlaceholderValueAttribute).UTF8String,
+           strAttr(el, kAXSelectedAttribute).UTF8String);
     CFTypeRef children = NULL;
     AXUIElementCopyAttributeValue(el, kAXChildrenAttribute, &children);
     if (!children) return;
