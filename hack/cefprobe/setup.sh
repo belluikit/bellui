@@ -14,9 +14,9 @@
 
 set -euo pipefail
 
-CEF_VERSION="156.0.30+g6028375+chromium-156.0.8078.96"
+CEF_VERSION="158.0.7+g8900448+chromium-158.0.8127.108"
 CEF_PLATFORM="${CEF_PLATFORM:-linux64}"
-CEF_SHA1_linux64="0b4c2189e3b93033bbef13add1a86f66849c1e62"
+CEF_SHA1_linux64="8254a68ce46a6eff19c76ad964dcab5f5d50b02d"
 
 cd "$(dirname "$0")"
 ROOT="$PWD/cefroot"
