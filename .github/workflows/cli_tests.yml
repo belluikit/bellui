@@ -136,6 +136,19 @@ jobs:
           for t in TestPackageAndroidOwnManifestWarnsTheCreditIsMissing TestReleaseAndroidAPK; do
             grep -q -- "--- PASS: $t " "$RUNNER_TEMP/android-ndk.log" || { echo "::error::$t did not PASS (skipped?)"; exit 1; }
           done
+      # The command refuses an Android library that lacks a function its
+      # activity calls (#1992): the pins build real libraries with the NDK.
+      - name: Android activity natives with the NDK (macOS)
+        if: matrix.os == 'macos'
+        working-directory: cmd/bellui
+        env:
+          BELLUI_REQUIRE_ANDROID_NDK: "1"
+        run: |
+          go test -count=1 -v -run 'TestCheckActivityNativesReadsALibrary$|TestBuildAndroidLibChecksTheActivityNatives$' ./internal/mobile/ | tee "$RUNNER_TEMP/android-natives.log"
+          test "${PIPESTATUS[0]}" -eq 0
+          for t in TestCheckActivityNativesReadsALibrary TestBuildAndroidLibChecksTheActivityNatives; do
+            grep -q -- "--- PASS: $t " "$RUNNER_TEMP/android-natives.log" || { echo "::error::$t did not PASS (skipped?)"; exit 1; }
+          done
       # The iOS privacy manifest declares what the Go runtime imports (#932).
       # The pin builds a Go program for iOS, which needs Xcode's iOS SDK;
       # BELLUI_REQUIRE_IOS_SDK=1 turns a missing SDK into a failure, and the

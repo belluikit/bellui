@@ -74,7 +74,7 @@ func TestMissingNatives(t *testing.T) {
 func TestCheckActivityNativesReadsALibrary(t *testing.T) {
 	clangs, _ := filepath.Glob(filepath.Join(os.Getenv("ANDROID_NDK_HOME"), "toolchains", "llvm", "prebuilt", "*", "bin", "aarch64-linux-android2*-clang"))
 	if len(clangs) == 0 {
-		t.Skip("no NDK clang: set ANDROID_NDK_HOME")
+		ndkOrSkip(t, "no NDK clang in $ANDROID_NDK_HOME")
 	}
 	dir := t.TempDir()
 	build := func(name string, skip string) string {
@@ -115,13 +115,13 @@ func TestCheckActivityNativesReadsALibrary(t *testing.T) {
 func TestBuildAndroidLibChecksTheActivityNatives(t *testing.T) {
 	root, err := ndkRoot()
 	if err != nil {
-		t.Skip(err)
+		ndkOrSkip(t, err.Error())
 	}
 	prevTmp, prevEnv := tmpdir, androidEnv
 	tmpdir = t.TempDir()
 	t.Cleanup(func() { tmpdir, androidEnv = prevTmp, prevEnv })
 	if err := envInit(); err != nil {
-		t.Skip(err)
+		ndkOrSkip(t, err.Error())
 	}
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.dev/nonatives\n\ngo 1.22\n"), 0o644); err != nil {
@@ -141,4 +141,15 @@ func TestBuildAndroidLibChecksTheActivityNatives(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "libnonatives.so") || !strings.Contains(err.Error(), "trimMemory") {
 		t.Fatalf("building a library without the activity's functions: got %v, want the check's refusal naming trimMemory", err)
 	}
+}
+
+// ndkOrSkip skips t for want of the NDK, or fails it under
+// BELLUI_REQUIRE_ANDROID_NDK=1, as the CI leg that runs these sets: that leg
+// can't pass by skipping (androidNDKOrSkip in internal/commands).
+func ndkOrSkip(t *testing.T, msg string) {
+	t.Helper()
+	if os.Getenv("BELLUI_REQUIRE_ANDROID_NDK") == "1" {
+		t.Fatalf("BELLUI_REQUIRE_ANDROID_NDK=1 but %s", msg)
+	}
+	t.Skipf("%s (set BELLUI_REQUIRE_ANDROID_NDK=1 to make this a failure)", msg)
 }
