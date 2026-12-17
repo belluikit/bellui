@@ -2,8 +2,6 @@ package mobile
 
 import (
 	"os"
-
-	"golang.org/x/tools/go/packages"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -11,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"golang.org/x/tools/go/packages"
 )
 
 const driverDir = "../../../../internal/driver/mobile/app"
