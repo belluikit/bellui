@@ -1936,42 +1936,18 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 		return
 	}
 
-	// Hardware-keyboard editing shortcuts (Ctrl+A/C/V/X/Z/Y). On Android these
-	// arrive via the IME's sendKeyEvent, forwarded through keyboardShortcut(...)
-	// as a modified key event (pre-rebrand tracker #1077) — the mobile mirror of the desktop
-	// driver's triggersShortcut. Fire only when the modifier is EXACTLY the
-	// shortcut modifier (Control, or Meta/Cmd), or that with Shift for the one
-	// shifted shortcut, Shift+Ctrl+Z for redo (#1985). Any other Shift+Ctrl+key
-	// combo still reaches TypedKey with its modifier (pre-rebrand tracker #1042).
-	// Dispatch to the focused Shortcutable and stop, so it never also fires
-	// TypedKey/TypedRune.
-	var sc core.Shortcut
-	switch mod {
-	case key.ModControl, key.ModMeta:
-		sc = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
-	case key.ModControl | key.ModShift, key.ModMeta | key.ModShift:
-		sc = common.BuiltinShiftedKeyboardShortcut(keyName)
-	}
-	if sc != nil {
-		if focused, ok := canvas.Focused().(bellui.Shortcutable); ok {
-			run := true
-			type selectableText interface {
-				core.Disableable
-				SelectedText() string
-			}
-			if st, ok := focused.(selectableText); ok && st.Disabled() {
-				run = sc.ShortcutName() == "Copy" // a disabled field only allows Copy
-			}
-			if run {
-				focused.TypedShortcut(sc)
-			}
-		} else {
-			canvas.TypedShortcut(sc)
+	r = runeToPrintable(r)
+	if d.triggersShortcut(canvas, keyName, mod) {
+		// A key with Ctrl or Cmd carries no character, but Alt may type one
+		// (AltGr+e is é): it is typed as well, as the desktop's separate
+		// character callback types it.
+		if r > 0 && mod&(key.ModControl|key.ModMeta) == 0 {
+			canvas.tabEscape.Disarm()
+			typeIntoFocused(canvas, r, keyName, canvas.Focused())
 		}
 		return
 	}
 
-	r = runeToPrintable(r)
 	if r > 0 {
 		canvas.tabEscape.Disarm() // the key may have no name, but it typed text
 	}
@@ -2026,6 +2002,52 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 			canvas.onTypedRune(r)
 		}
 	}
+}
+
+// triggersShortcut makes a shortcut of a key pressed with a modifier and sends
+// it to the focused widget, or to the canvas when no Shortcutable has the focus,
+// as the desktop driver's triggersShortcut does. It reports whether the key was
+// used, so it goes no further to TypedKey.
+//
+// Ctrl or Cmd with A, C, V, X, Z or Y is a built-in editing shortcut, and with
+// Shift added, Z is redo (#1985). Android hands these over through the keyboard
+// app's sendKeyEvent (keyboardShortcut, pre-rebrand tracker #1077), iOS through
+// the input view's key commands (#1927). Any other key with a modifier but
+// Shift alone is a desktop.CustomShortcut, so a shortcut the app registered
+// fires for it (#1933). That includes Ctrl with an arrow, which the Entry takes
+// as a word move, as on the desktop. Shift alone with an arrow is left to
+// TypedKey, which selects with it (pre-rebrand tracker #1083).
+func (d *driver) triggersShortcut(canvas *canvas, keyName event.KeyName, mod key.Modifiers) bool {
+	if keyName == "" {
+		return false
+	}
+	var sc core.Shortcut
+	switch mod {
+	case key.ModControl, key.ModMeta:
+		sc = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
+	case key.ModControl | key.ModShift, key.ModMeta | key.ModShift:
+		sc = common.BuiltinShiftedKeyboardShortcut(keyName)
+	}
+	if sc == nil {
+		sc = common.CustomKeyboardShortcut(keyName, keyEventModifier(mod))
+	}
+	if sc == nil {
+		return false
+	}
+	focused, ok := canvas.Focused().(bellui.Shortcutable)
+	if !ok {
+		canvas.TypedShortcut(sc)
+		return true
+	}
+	type selectableText interface {
+		core.Disableable
+		SelectedText() string
+	}
+	if st, ok := focused.(selectableText); ok && st.Disabled() && sc.ShortcutName() != "Copy" {
+		return false // a disabled field only allows Copy
+	}
+	focused.TypedShortcut(sc)
+	return true
 }
 
 // typeIntoFocused types the character of a key that keyTarget was given. The

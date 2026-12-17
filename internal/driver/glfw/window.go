@@ -1334,11 +1334,8 @@ func (w *window) triggersShortcut(localizedKeyName event.KeyName, key event.KeyN
 		}
 	}
 
-	if shortcut == nil && modifier != 0 && !isKeyModifier(keyName) && modifier != event.KeyModifierShift {
-		shortcut = &desktop.CustomShortcut{
-			KeyName:  keyName,
-			Modifier: modifier,
-		}
+	if shortcut == nil {
+		shortcut = common.CustomKeyboardShortcut(keyName, modifier)
 	}
 
 	if shortcut != nil {
@@ -1521,11 +1518,4 @@ func (d *gLDriver) CreateSplashWindow() bellui.Window {
 
 func (d *gLDriver) AllWindows() []bellui.Window {
 	return d.windows
-}
-
-func isKeyModifier(keyName event.KeyName) bool {
-	return keyName == desktop.KeyShiftLeft || keyName == desktop.KeyShiftRight ||
-		keyName == desktop.KeyControlLeft || keyName == desktop.KeyControlRight ||
-		keyName == desktop.KeyAltLeft || keyName == desktop.KeyAltRight ||
-		keyName == desktop.KeySuperLeft || keyName == desktop.KeySuperRight
 }

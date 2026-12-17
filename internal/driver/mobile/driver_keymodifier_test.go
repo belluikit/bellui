@@ -37,7 +37,9 @@ func (r *keyModRecorder) TypedKey(ev *event.KeyEvent) {
 }
 
 // Test_mobileDriver_TypedKeyCarriesModifier pins pre-rebrand tracker #1042 on the mobile driver:
-// hardware-keyboard modifiers reported by the platform reach TypedKey.
+// hardware-keyboard modifiers reported by the platform reach TypedKey. Only
+// Shift does: a key with Ctrl, Alt or Cmd is a shortcut, as on the desktop
+// (#1933).
 func Test_mobileDriver_TypedKeyCarriesModifier(t *testing.T) {
 	d := &driver{}
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
@@ -46,11 +48,12 @@ func Test_mobileDriver_TypedKeyCarriesModifier(t *testing.T) {
 	c.Focus(rec)
 
 	d.typeDownCanvas(c, 0, key.CodeA, 0)
+	d.typeDownCanvas(c, 0, key.CodeLeftArrow, key.ModShift)
 	d.typeDownCanvas(c, 0, key.CodeA, key.ModShift|key.ModMeta)
 
 	require.Len(t, rec.keys, 2)
 	assert.Equal(t, event.KeyA, rec.keys[0].Name)
 	assert.Equal(t, event.KeyModifier(0), rec.keys[0].Modifier)
-	assert.Equal(t, event.KeyA, rec.keys[1].Name)
-	assert.Equal(t, event.KeyModifierShift|event.KeyModifierSuper, rec.keys[1].Modifier)
+	assert.Equal(t, event.KeyLeft, rec.keys[1].Name)
+	assert.Equal(t, event.KeyModifierShift, rec.keys[1].Modifier)
 }

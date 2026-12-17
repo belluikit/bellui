@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/test"
 )
@@ -37,4 +38,28 @@ func TestBuiltinKeyboardShortcut(t *testing.T) {
 	if sc, ok := BuiltinKeyboardShortcut(event.KeyC, clip).(*bellui.ShortcutCopy); assert.True(t, ok) {
 		assert.Equal(t, clip, sc.Clipboard)
 	}
+}
+
+func TestCustomKeyboardShortcut(t *testing.T) {
+	ctrlK := CustomKeyboardShortcut(event.KeyK, event.KeyModifierControl)
+	if sc, ok := ctrlK.(*desktop.CustomShortcut); assert.True(t, ok) {
+		assert.Equal(t, event.KeyK, sc.KeyName)
+		assert.Equal(t, event.KeyModifierControl, sc.Modifier)
+	}
+	// Every modifier but Shift alone makes one, Shift added included.
+	for _, mod := range []event.KeyModifier{
+		event.KeyModifierAlt,
+		event.KeyModifierSuper,
+		event.KeyModifierControl | event.KeyModifierShift,
+		event.KeyModifierAlt | event.KeyModifierShift,
+	} {
+		assert.NotNil(t, CustomKeyboardShortcut(event.KeyLeft, mod), "modifier %v", mod)
+	}
+
+	// Shift alone with an arrow selects; it is no shortcut.
+	assert.Nil(t, CustomKeyboardShortcut(event.KeyLeft, event.KeyModifierShift))
+	assert.Nil(t, CustomKeyboardShortcut(event.KeyK, 0))
+	// A modifier key pressed with another held is no shortcut either.
+	assert.Nil(t, CustomKeyboardShortcut(desktop.KeyShiftLeft, event.KeyModifierControl))
+	assert.Nil(t, CustomKeyboardShortcut(desktop.KeySuperRight, event.KeyModifierAlt))
 }

@@ -3,6 +3,7 @@ package common
 import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/driver/desktop"
 	"github.com/belluikit/bellui/event"
 )
 
@@ -38,4 +39,29 @@ func BuiltinShiftedKeyboardShortcut(key event.KeyName) core.Shortcut {
 		return &bellui.ShortcutRedo{}
 	}
 	return nil
+}
+
+// CustomKeyboardShortcut returns the desktop.CustomShortcut that a key makes
+// with mod held, or nil. Any modifier but Shift alone makes one, as long as the
+// key is not itself a modifier. It is what a key that is not a
+// built-in shortcut becomes, so a shortcut an app registers with AddShortcut
+// fires for it. Shared by the desktop and mobile drivers: before #1933 only the
+// desktop made one, and a phone's hardware keyboard never fired an app's own
+// shortcut.
+func CustomKeyboardShortcut(key event.KeyName, mod event.KeyModifier) core.Shortcut {
+	if mod == 0 || mod == event.KeyModifierShift || isModifierKey(key) {
+		return nil
+	}
+	return &desktop.CustomShortcut{KeyName: key, Modifier: mod}
+}
+
+func isModifierKey(key event.KeyName) bool {
+	switch key {
+	case desktop.KeyShiftLeft, desktop.KeyShiftRight,
+		desktop.KeyControlLeft, desktop.KeyControlRight,
+		desktop.KeyAltLeft, desktop.KeyAltRight,
+		desktop.KeySuperLeft, desktop.KeySuperRight:
+		return true
+	}
+	return false
 }
