@@ -153,6 +153,41 @@ func TestCatalog_PlaceholdersMatchSource(t *testing.T) {
 	t.Logf("checked %d messages in %d catalogs", checked, len(entries))
 }
 
+// TestCatalog_EveryMessageTranslated: every message of the English catalog is
+// in every other bundled catalog. One that only English has is English in
+// every language, and a screen reader says it so: a German phone heard "Show
+// password" and "Next month" (#2005).
+func TestCatalog_EveryMessageTranslated(t *testing.T) {
+	read := func(name string) map[string]any {
+		data, err := fs.ReadFile(translations, path.Join("translations", name))
+		require.NoError(t, err)
+		m, err := readCatalog(t, string(data))
+		require.NoError(t, err, name)
+		return m
+	}
+	source := read("base.en.pxf")
+	entries, err := fs.ReadDir(translations, "translations")
+	require.NoError(t, err)
+	catalogs := 0
+	for _, e := range entries {
+		if e.Name() == "base.en.pxf" {
+			continue
+		}
+		catalogs++
+		have := read(e.Name())
+		var missing []string
+		for id := range source {
+			if _, ok := have[id]; !ok {
+				missing = append(missing, id)
+			}
+		}
+		sort.Strings(missing)
+		assert.Empty(t, missing, "%s lacks %d of base.en.pxf's %d messages", e.Name(), len(missing), len(source))
+	}
+	assert.GreaterOrEqual(t, catalogs, 14, "the bundled catalogs were read")
+	assert.Greater(t, len(source), 100, "base.en.pxf was read")
+}
+
 // ReadCatalog is the reader the toolkit loads catalogs with (#667): what it
 // returns is what go-i18n is given, for a valid catalog and an invalid one.
 func TestReadCatalog_IsTheLoadersReader(t *testing.T) {
