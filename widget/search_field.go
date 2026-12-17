@@ -28,7 +28,7 @@ type SearchField struct {
 	// OnChanged is called on every text change for live filtering.
 	OnChanged func(string) `json:"-"`
 
-	clearBtn *Button
+	clearBtn *entryActionButton
 	reported string // the text OnChanged last reported
 }
 
@@ -90,18 +90,14 @@ func (sf *SearchField) MinSize() geo.Size {
 	return sf.Entry.MinSize()
 }
 
-func (sf *SearchField) setupClearButton() *Button {
-	btn := NewButton("", func() {
+func (sf *SearchField) setupClearButton() *entryActionButton {
+	return newEntryActionButton(sf.Theme().Icon(theme.IconNameCancel), lang.L("Clear search"), func() {
 		if sf.isReadOnly() {
 			return
 		}
 		sf.Entry.SetText("")
 		sf.updateClearButtonVisibility()
-	})
-	btn.Importance = LowImportance
-	btn.SetIcon(sf.Theme().Icon(theme.IconNameCancel))
-	btn.SetAccessibilityLabel(lang.L("Clear search")) // icon only (#1956)
-	return btn
+	}) // icon only, named for a screen reader (#1956)
 }
 
 // textChecked runs after each text change (and at other validation points):

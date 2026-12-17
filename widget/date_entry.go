@@ -186,8 +186,8 @@ func inEntryZone(t, selected time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), loc)
 }
 
-func (e *DateEntry) setupCalendarButton() *Button {
-	btn := NewButton("", func() {
+func (e *DateEntry) setupCalendarButton() *entryActionButton {
+	return newEntryActionButton(e.Theme().Icon(theme.IconNameCalendar), lang.L("Choose date"), func() {
 		if e.isReadOnly() {
 			return
 		}
@@ -196,11 +196,7 @@ func (e *DateEntry) setupCalendarButton() *Button {
 			return
 		}
 		e.showCalendarPopup(c)
-	})
-	btn.Importance = LowImportance
-	btn.SetIcon(e.Theme().Icon(theme.IconNameCalendar))
-	btn.SetAccessibilityLabel(lang.L("Choose date")) // icon only (#1956)
-	return btn
+	}) // icon only, named for a screen reader (#1956)
 }
 
 func (e *DateEntry) popUpPos() geo.Position {

@@ -185,8 +185,8 @@ func (e *DateTimeEntry) validate(s string) error {
 	return nil
 }
 
-func (e *DateTimeEntry) setupPickerButton() *Button {
-	btn := NewButton("", func() {
+func (e *DateTimeEntry) setupPickerButton() *entryActionButton {
+	return newEntryActionButton(e.Theme().Icon(theme.IconNameCalendar), lang.L("Choose date and time"), func() {
 		if e.isReadOnly() {
 			return
 		}
@@ -195,11 +195,7 @@ func (e *DateTimeEntry) setupPickerButton() *Button {
 			return
 		}
 		e.showPickerPopup(c)
-	})
-	btn.Importance = LowImportance
-	btn.SetIcon(e.Theme().Icon(theme.IconNameCalendar))
-	btn.SetAccessibilityLabel(lang.L("Choose date and time")) // icon only (#1956)
-	return btn
+	}) // icon only, named for a screen reader (#1956)
 }
 
 func (e *DateTimeEntry) popUpPos() geo.Position {

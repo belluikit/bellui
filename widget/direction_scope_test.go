@@ -255,7 +255,7 @@ func TestSelect_PopUpInRTLScope(t *testing.T) {
 func TestDateEntry_PopUpButtonsMirrorInRTLScope(t *testing.T) {
 	e := widget.NewDateEntry()
 	w := inRTLScope(t, container.NewVBox(e))
-	test.Tap(e.ActionItem.(*widget.Button))
+	test.Tap(e.ActionItem.(event.Tappable))
 
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the calendar popup is open")

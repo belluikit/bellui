@@ -4208,6 +4208,13 @@ func (r *entryRenderer) Layout(size geo.Size) {
 
 	pad := theme.InputBorderSize()
 	actionIconSize := geo.NewSize(0, size.Height-pad*2)
+	if r.entry.Style != EntryStyleOutlined {
+		// The filled style's underline runs along the bottom, two input
+		// borders thick at most (focused). The action item stops above its
+		// thickest, so nothing it draws covers the line, and it does not
+		// move when the focus thickens the line (#2024).
+		actionIconSize.Height -= borderSize * 2
+	}
 	if r.entry.ActionItem != nil {
 		actionIconSize.Width = r.entry.ActionItem.MinSize().Width
 		r.entry.ActionItem.Resize(actionIconSize)

@@ -13,9 +13,9 @@
 				</widget>
 			</widget>
 			<rectangle fillColor="disabled" pos="2,28" size="126x2" strokeColor="disabled"/>
-			<widget pos="92,2" size="36x28" type="*widget.Button">
-				<rectangle radius="20" size="36x28"/>
-				<image fillMode="contain" pos="8,4" rsc="menuDropDownIcon" size="iconInlineSize" themed="disabled"/>
+			<widget pos="92,2" size="36x24" type="*widget.entryActionButton">
+				<rectangle pos="5,0" radius="12.203125" size="24x24"/>
+				<image fillMode="contain" pos="8,2" rsc="menuDropDownIcon" size="iconInlineSize" themed="disabled"/>
 			</widget>
 		</widget>
 	</content>
