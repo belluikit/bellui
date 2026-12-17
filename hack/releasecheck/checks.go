@@ -1294,11 +1294,11 @@ var checks = []check{
 		},
 	},
 	{
-		ID: "CLI-08", Area: "cli", Title: "Linux web views bundle Chromium 156", Platforms: desktop, Refs: []string{"#1112"},
+		ID: "CLI-08", Area: "cli", Title: "Linux web views bundle Chromium 158", Platforms: desktop, Refs: []string{"#1112", "#1986"},
 		Where: "Linux only: hack/webviewprobe",
 		Steps: []string{"In hack/webviewprobe run: bellui package -os linux. Then start the packaged probe."},
 		Expect: []string{
-			"The command prints \"bundled CEF 156.0.30…\" (Chromium 156), with no checksum error.",
+			"The command prints \"bundled CEF 158.0.7…\" (Chromium 158), with no checksum error.",
 			"The probe's web view draws its page.",
 		},
 	},
