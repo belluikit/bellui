@@ -101,8 +101,8 @@ func main() {
 		Drilldown: &chart.DrilldownConfig{
 			DataProvider: func(hit interact.HitResult, path []string) *chart.Option {
 				labels := []string{"Q1", "Q2", "Q3", "Q4"}
-				if hit.DataIndex >= len(labels) {
-					return nil
+				if len(path) > 0 || hit.DataIndex >= len(labels) {
+					return nil // the months are the deepest level
 				}
 				q := labels[hit.DataIndex]
 				data, ok := quarterData[q]
