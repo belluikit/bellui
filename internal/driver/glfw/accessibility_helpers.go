@@ -100,10 +100,16 @@ func n2AbsCenter(n *accessibility.Node) geo.Position {
 	return geo.NewPos(n.Pos.X+n.Size.Width/2, n.Pos.Y+n.Size.Height/2)
 }
 
-// a11ySelected reports AXSelected/SelectionItem state for selectable items:
-// -1 not applicable, 0 not selected, 1 selected. Radio buttons and tabs are
-// excluded — their selection travels as the checked value (darwin) or
-// SelectionItem pattern (windows) already.
+// a11ySelected reports the AXSelected (macOS) and AT-SPI selectable/selected
+// (Linux) state: -1 not applicable, 0 not selected, 1 selected. Radio
+// buttons and tabs are excluded: their selection travels as the checked
+// value already.
+//
+// Items of a list, tree or table are selectable by role, so they report 0
+// when not selected. Any other role reports 1 when it is selected and
+// nothing otherwise, as the mobile bridge does: the calendar's day and year
+// buttons, a filter chip and a drawer destination say "selected", and an
+// ordinary button does not become selectable (#1993).
 func a11ySelected(n *accessibility.Node) int {
 	switch n.Role {
 	case core.RoleTableCell, core.RoleListItem, core.RoleTreeItem, core.RoleTableRow:
@@ -111,6 +117,11 @@ func a11ySelected(n *accessibility.Node) int {
 			return 1
 		}
 		return 0
+	case core.RoleRadioButton, core.RoleTab:
+		return -1
+	}
+	if n.State.Has(core.StateSelected) {
+		return 1
 	}
 	return -1
 }

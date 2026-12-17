@@ -520,13 +520,19 @@ func a11yToggleState(n *accessibility.Node) int {
 
 // a11ySelectable reports SelectionItem pattern support: -1 none, else the
 // current IsSelected as 0/1. One-of-N items get the pattern from their role;
-// anything else that declares a "select" action (table cells, day cells)
-// gets it too.
+// anything else that declares a "select" action (table cells, drawer
+// destinations) gets it too. Any other node gets it while it is selected,
+// as the mobile bridge reports the selected flag on any role: the calendar's
+// day and year buttons and a filter chip declare a press action, not select,
+// and a screen reader still says they are selected (#1993).
 func a11ySelectable(n *accessibility.Node) int {
 	switch n.Role {
 	case core.RoleRadioButton, core.RoleTab, core.RoleListItem, core.RoleTreeItem:
 	default:
 		if !a11yHasAction(n, core.ActionSelect) {
+			if n.State.Has(core.StateSelected) {
+				return 1
+			}
 			return -1
 		}
 	}

@@ -4,9 +4,14 @@ package glfw
 
 import (
 	"testing"
+	"time"
 
+	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -48,8 +53,48 @@ func TestA11ySelectable(t *testing.T) {
 	assert.Equal(t, 1, a11ySelectable(stateNode(core.RoleTab, core.StateSelected)))
 	assert.Equal(t, 1, a11ySelectable(stateNode(core.RoleRadioButton, core.StateChecked)))
 	assert.Equal(t, 0, a11ySelectable(stateNode(core.RoleListItem, 0, core.ActionSelect)))
-	// Anything else needs a declared "select" action (table cells, day cells).
+	// Anything else that declares a "select" action gets the pattern
+	// (table cells, the drawer's destinations).
 	assert.Equal(t, 1, a11ySelectable(stateNode(core.RoleTableCell, core.StateSelected, core.ActionSelect)))
+	assert.Equal(t, 0, a11ySelectable(stateNode(core.RoleMenuItem, 0, core.ActionSelect)))
 	assert.Equal(t, -1, a11ySelectable(stateNode(core.RoleTableCell, 0)))
 	assert.Equal(t, -1, a11ySelectable(stateNode(core.RoleButton, 0)))
+	// Any node gets it while it is selected, as on mobile: the calendar's
+	// day and year buttons and a filter chip declare press, not select
+	// (#1993).
+	assert.Equal(t, 1, a11ySelectable(stateNode(core.RoleButton, core.StateSelected, core.ActionPress)))
+	assert.Equal(t, -1, a11ySelectable(stateNode(core.RoleButton, 0, core.ActionPress)))
+}
+
+// TestA11ySelectable_Widgets: the calendar's selected day, a selected filter
+// chip and the drawer's current destination carry the SelectionItem pattern
+// with IsSelected; the other days and chips carry none (#1993).
+func TestA11ySelectable_Widgets(t *testing.T) {
+	test.NewTempApp(t)
+	dp := widget.NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.Local), nil)
+	cal := test.NewTempWindow(t, dp)
+	cal.Resize(geo.NewSize(400, 500))
+	days := 0
+	for _, n := range accessibility.Flatten(accessibility.CanvasNodes(cal.Canvas(), nil)) {
+		if n.Role == core.RoleButton && n.State.Has(core.StateSelected) {
+			days++
+			assert.Equal(t, 1, a11ySelectable(n), n.Label)
+		}
+	}
+	assert.Equal(t, 1, days, "the selected day")
+
+	on := widget.NewChip("Rock", nil)
+	on.Style, on.Selected = widget.ChipStyleFilter, true
+	off := widget.NewChip("Jazz", nil)
+	off.Style = widget.ChipStyleFilter
+	chips := test.NewTempWindow(t, container.NewVBox(on, off))
+	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Rock")))
+	assert.Equal(t, -1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Jazz")))
+
+	nav := test.NewTempWindow(t, widget.NewLabel("content"))
+	nav.Resize(geo.NewSize(400, 600))
+	d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "Inbox"}, {Label: "Sent"}}, nil)
+	d.Show(nav.Canvas())
+	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Inbox")))
+	assert.Equal(t, 0, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Sent")))
 }
