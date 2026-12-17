@@ -3148,11 +3148,12 @@ func (r *textRenderer) lazyWindowRowText(txt *canvas.Text, bound rowBoundary, se
 	begin := min(bound.begin, runeLen)
 	end := min(bound.end, runeLen)
 	txt.Text = buf.Substring(begin, end)
+	if concealed(seg) {
+		// One dot per character of this row only (#1950).
+		txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+	}
 	if bound.ellipsis {
 		txt.Text = txt.Text + "…"
-	}
-	if concealed(seg) {
-		txt.Text = strings.Repeat(passwordChar, runeLen)
 	}
 	return true
 }
@@ -3264,12 +3265,12 @@ func (r *textRenderer) Refresh() {
 			} else if i == len(bound.segments)-1 && len(bound.segments) > 1 {
 				txt.Text = string(runes[:end])
 			}
+			if concealed(seg) {
+				// One dot per character of this row's part only (#1950).
+				txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+			}
 			if bound.ellipsis && i == len(bound.segments)-1 {
 				txt.Text = txt.Text + "…"
-			}
-
-			if concealed(seg) {
-				txt.Text = strings.Repeat(passwordChar, len(runes))
 			}
 
 			objs = append(objs, txt)

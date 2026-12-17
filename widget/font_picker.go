@@ -113,6 +113,10 @@ func indexFromWeight(w bellui.TextWeight) int {
 }
 
 // FontPicker is a composite widget for selecting font family, size, weight, and style.
+//
+// The Bold and Italic buttons are disabled for a system family that has no
+// bold or italic file. The picker never takes such a style out of [Config]: it
+// stays set, and comes back into effect when a family that has it is picked.
 type FontPicker struct {
 	DisableableWidget
 
@@ -195,8 +199,14 @@ func (fp *FontPicker) SetFamilies(families []FontFamily) {
 	fp.familySelect.SetOptions(opts)
 	fp.familySelect.SetPreferred(fp.recentFonts)
 	if fp.Config.Family != "" {
+		// Restoring the selection is not a user's pick: it neither reports
+		// a change nor adds the family to the recent fonts.
+		fp.settingValue = true
 		fp.familySelect.SetSelected(fp.Config.Family)
+		fp.settingValue = false
 	}
+	fp.syncStyleButtons()
+	fp.syncPreview()
 }
 
 // CreateRenderer returns the renderer for the font picker.
@@ -237,9 +247,9 @@ func (fp *FontPicker) Enable() {
 		fp.familySelect.Enable()
 		fp.sizeSpinBox.Enable()
 		fp.weightSelect.Enable()
-		fp.boldBtn.Enable()
-		fp.italicBtn.Enable()
 		fp.underlineBtn.Enable()
+		// Bold and Italic also depend on the family having the style.
+		fp.syncStyleButtons()
 	}
 }
 
@@ -422,47 +432,30 @@ func (fp *FontPicker) hasItalic() bool {
 	return fp.familyItalicFiles[fp.Config.Family] != "" || fp.familyBoldItalicFiles[fp.Config.Family] != ""
 }
 
-// syncStyleButtons enables/disables B/I buttons based on available font variants.
-// If a style is active but the variant is unavailable, the style is turned off.
-// When no system font files are loaded (user-provided families or no selection),
-// buttons are always enabled.
-func (fp *FontPicker) syncStyleButtons() {
+// styleAvailable reports whether the selected family can be drawn bold and
+// italic. A family without a system font file of its own (none selected, one
+// the app provides, or the system fonts not loaded yet) offers both.
+func (fp *FontPicker) styleAvailable() (bold, italic bool) {
 	family := fp.Config.Family
-	if family == "" || len(fp.familyFiles) == 0 {
-		fp.boldBtn.Enable()
-		fp.italicBtn.Enable()
-		return
+	if family == "" {
+		return true, true
 	}
-
-	// If the family is user-provided (not from system scan), keep buttons enabled.
 	if _, fromSystem := fp.familyFiles[family]; !fromSystem {
-		fp.boldBtn.Enable()
-		fp.italicBtn.Enable()
-		return
+		return true, true
 	}
+	return fp.hasBold(), fp.hasItalic()
+}
 
-	bold := fp.hasBold()
-	italic := fp.hasItalic()
-
-	if bold {
-		fp.boldBtn.Enable()
-	} else {
-		if fp.Config.Bold {
-			fp.Config.Bold = false
-			fp.updateToggleStyle(fp.boldBtn, false)
-		}
-		fp.boldBtn.Disable()
-	}
-
-	if italic {
-		fp.italicBtn.Enable()
-	} else {
-		if fp.Config.Italic {
-			fp.Config.Italic = false
-			fp.updateToggleStyle(fp.italicBtn, false)
-		}
-		fp.italicBtn.Disable()
-	}
+// syncStyleButtons enables the Bold and Italic buttons when the picker is
+// enabled and the selected family has the style, and disables them
+// otherwise. It never changes [FontPickerConfig.Bold] or
+// [FontPickerConfig.Italic]: a style the family lacks stays in the config,
+// with its button disabled, so it is back when a family that has it is
+// picked (#1916).
+func (fp *FontPicker) syncStyleButtons() {
+	bold, italic := fp.styleAvailable()
+	setEnabled(fp.boldBtn, bold && !fp.Disabled())
+	setEnabled(fp.italicBtn, italic && !fp.Disabled())
 }
 
 func (fp *FontPicker) toggleStyle(active bool) ButtonStyle {
@@ -693,23 +686,32 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 			if fp.cancelled.Load() {
 				return
 			}
-			fp.familyFiles = fileMap
-			fp.familyBoldFiles = boldMap
-			fp.familyItalicFiles = italicMap
-			fp.familyBoldItalicFiles = boldItalicMap
-			fp.familySelect.SetOptions(names)
-			fp.familySelect.SetPreferred(fp.recentFonts)
-			fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
-			if fp.Config.Family != "" {
-				fp.settingValue = true
-				fp.familySelect.SetSelected(fp.Config.Family)
-				fp.settingValue = false
-				fp.syncStyleButtons()
-			}
-			fp.familySelect.Refresh()
-			fp.syncPreview()
+			fp.applySystemFamilies(names, fileMap, boldMap, italicMap, boldItalicMap)
 		})
 	}()
+}
+
+// applySystemFamilies takes the scanned system fonts: their names, and each
+// family's regular, bold, italic and bold-italic file. It runs on the main
+// goroutine. Loading is not a user's edit, so it reports no change and leaves
+// the config alone; it only brings the buttons and the preview in line with
+// the families now known.
+func (fp *FontPicker) applySystemFamilies(names []string, files, bold, italic, boldItalic map[string]string) {
+	fp.familyFiles = files
+	fp.familyBoldFiles = bold
+	fp.familyItalicFiles = italic
+	fp.familyBoldItalicFiles = boldItalic
+	fp.familySelect.SetOptions(names)
+	fp.familySelect.SetPreferred(fp.recentFonts)
+	fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
+	if fp.Config.Family != "" {
+		fp.settingValue = true
+		fp.familySelect.SetSelected(fp.Config.Family)
+		fp.settingValue = false
+	}
+	fp.syncStyleButtons()
+	fp.familySelect.Refresh()
+	fp.syncPreview()
 }
 
 // ShowFontPickerPopup shows the font picker in a modal popup with OK/Cancel buttons.

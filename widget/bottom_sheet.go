@@ -62,20 +62,23 @@ func (s *BottomSheet) Show(c core.Canvas) {
 		s.popUp = NewModalPopUp(sheetContent, c)
 	} else {
 		s.popUp = NewPopUp(sheetContent, c)
+		s.popUp.edgeToEdge = true // it rests on the bottom edge of the canvas
 	}
 	driver.ApplyDirection(s.popUp, s.Direction) // the canvas forgets it when the sheet closes (#1746)
 
-	// Position at bottom.
+	// Position at bottom. The pop-up's height includes its padding, which
+	// the layout used to hide by pulling the sheet back onto the canvas; it
+	// now leaves the sheet where it is put, so it slides in (#2003).
 	canvasSize := c.Size()
-	contentSize := sheetContent.MinSize()
+	height := s.popUp.MinSize().Height
 	width := canvasSize.Width
 	if width > 640 {
 		width = 640 // max width per MD3
 	}
 	x := (canvasSize.Width - width) / 2
-	y := canvasSize.Height - contentSize.Height
+	y := canvasSize.Height - height
 
-	s.popUp.Resize(geo.NewSize(width, contentSize.Height))
+	s.popUp.Resize(geo.NewSize(width, height))
 
 	// Animate slide up from bottom.
 	if bellui.CurrentApp().Settings().ShowAnimations() {

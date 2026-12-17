@@ -2,6 +2,7 @@ package widget
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -843,11 +844,12 @@ func (r *textRenderer) denseIncrRowObjects(bounds []rowBoundary, lo, hi int, buf
 			} else if i == len(bound.segments)-1 && len(bound.segments) > 1 {
 				txt.Text = string(runes[:end])
 			}
+			if concealed(seg) {
+				// One dot per character of this row's part only (#1950).
+				txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+			}
 			if bound.ellipsis && i == len(bound.segments)-1 {
 				txt.Text = txt.Text + "…"
-			}
-			if concealed(seg) {
-				txt.Text = strings.Repeat(passwordChar, len(runes))
 			}
 			buf = append(buf, txt)
 		}
