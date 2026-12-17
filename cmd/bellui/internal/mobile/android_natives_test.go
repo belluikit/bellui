@@ -2,6 +2,8 @@ package mobile
 
 import (
 	"os"
+
+	"golang.org/x/tools/go/packages"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -68,7 +70,7 @@ func TestMissingNatives(t *testing.T) {
 
 // A real Android library: built with the NDK from C that defines the
 // functions, all of them or all but trimMemory, as a bellui v1.17.0 library
-// lacks it.
+// lacks it; that one calls trimMemory, so the name is there, undefined.
 func TestCheckActivityNativesReadsALibrary(t *testing.T) {
 	clangs, _ := filepath.Glob(filepath.Join(os.Getenv("ANDROID_NDK_HOME"), "toolchains", "llvm", "prebuilt", "*", "bin", "aarch64-linux-android2*-clang"))
 	if len(clangs) == 0 {
@@ -79,6 +81,8 @@ func TestCheckActivityNativesReadsALibrary(t *testing.T) {
 		var c strings.Builder
 		for _, n := range activityNatives {
 			if strings.HasSuffix(n, "_"+skip) {
+				// referenced, not defined: an undefined symbol is no export
+				c.WriteString("extern void " + n + "(void);\nvoid callsIt(void) { " + n + "(); }\n")
 				continue
 			}
 			c.WriteString("void " + n + "(void) {}\n")
@@ -102,5 +106,39 @@ func TestCheckActivityNativesReadsALibrary(t *testing.T) {
 	}
 	if err := checkActivityNatives(filepath.Join(dir, "current.c")); err == nil {
 		t.Error("a file that isn't a library: no error")
+	}
+}
+
+// The Android build runs the check on each library it builds: a Go library
+// with none of the activity's functions, as a non-bellui c-shared library
+// has, is refused, and no APK is made from it (#1992).
+func TestBuildAndroidLibChecksTheActivityNatives(t *testing.T) {
+	root, err := ndkRoot()
+	if err != nil {
+		t.Skip(err)
+	}
+	prevTmp, prevEnv := tmpdir, androidEnv
+	tmpdir = t.TempDir()
+	t.Cleanup(func() { tmpdir, androidEnv = prevTmp, prevEnv })
+	if err := envInit(); err != nil {
+		t.Skip(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.dev/nonatives\n\ngo 1.22\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nimport \"C\"\n\nfunc main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.NeedName}, ".")
+	if err != nil || len(pkgs) != 1 {
+		t.Fatalf("loading the package: %v %v", pkgs, err)
+	}
+	// a host's macOS linker flags would break the Android link
+	env := append(os.Environ(), "CGO_LDFLAGS=", "CGO_CFLAGS=")
+	_, _, err = buildAndroidLib(pkgs[0], "arm64", "nonatives", env, root, false)
+	if err == nil || !strings.Contains(err.Error(), "libnonatives.so") || !strings.Contains(err.Error(), "trimMemory") {
+		t.Fatalf("building a library without the activity's functions: got %v, want the check's refusal naming trimMemory", err)
 	}
 }
