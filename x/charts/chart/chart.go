@@ -853,6 +853,10 @@ func (c *Chart) emitZoomChange(w interact.DataWindow, onZoom func(interact.DataW
 // --- Tappable ---
 
 // tapResult describes the result of tap hit-testing, resolved under lock.
+// tapHitThreshold is how far from a data point, in pixels, a tap still lands
+// on it.
+const tapHitThreshold = 20
+
 type tapResult struct {
 	kind          string // "zoom", "toolbox", "legend", "breadcrumb", "datapoint", ""
 	zoomAction    string
@@ -883,61 +887,32 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		cv.Focus(c)
 	}
 
-	// Pinned tooltip: click to pin visible tooltip, click again to dismiss.
-	// Skip pin logic when a drawing tool is active — drawing takes priority —
-	// and for a tap on one of the chart's controls, which an axis tooltip
-	// following the pointer's x is up over just as much as over the plot.
+	// A click with a tooltip open pins it, and a click on a pinned one
+	// dismisses it. A drawing tool takes priority, and so does a tap on one
+	// of the chart's controls, which an axis tooltip following the pointer's
+	// x is up over just as much as over the plot. A click on a point still
+	// reaches the app either way, and on a chart with a drilldown it drills
+	// instead, and the tooltip goes with the view it was on (#1931).
 	c.mu.Lock()
 	hasDrawingTool := c.drawingTool != interact.DrawingToolNone
 	onControl := c.onControlLocked(e.Position)
-	if c.tooltipState.Pinned && !hasDrawingTool && !onControl {
-		// Dismiss pinned tooltip.
-		c.tooltipState.Pinned = false
-		c.tooltipState.Visible = false
-		c.tooltipState.Hits = nil
-		c.pendingDirty |= dirtyTooltip
-		c.mu.Unlock()
-		c.Refresh()
-		return
-	}
 	if c.tooltipState.Pinned && hasDrawingTool {
 		// Clear pin silently so drawing can proceed.
 		c.tooltipState.Pinned = false
 	}
-	if !hasDrawingTool && !onControl && c.tooltipState.Visible && len(c.tooltipState.Hits) > 0 {
-		// A click on a drawing selects it rather than pinning the tooltip the
-		// hover over it opened: with a tooltip on, a drawing was otherwise
-		// never selectable (#343).
-		c.mu.Unlock()
-		if c.handleDrawingSelect(e.Position) {
-			c.Refresh()
-			return
-		}
-		c.mu.Lock()
-		// Pin the current tooltip.
-		c.tooltipState.Pinned = true
-		c.tooltipState.PinTime = time.Now()
-		c.mu.Unlock()
-		// Schedule auto-dismiss.
-		dur := 15 * time.Second
-		if c.option.Tooltip != nil && c.option.Tooltip.PinDuration > 0 {
-			dur = c.option.Tooltip.PinDuration
-		}
-		go func() {
-			time.Sleep(dur)
-			c.mu.Lock()
-			if c.tooltipState.Pinned && c.tooltipState.IsPinExpired(dur) {
-				c.tooltipState.Pinned = false
-				c.tooltipState.Visible = false
-				c.tooltipState.Hits = nil
-				c.pendingDirty |= dirtyTooltip
-			}
-			c.mu.Unlock()
-			bellui.Do(func() { c.Refresh() })
-		}()
+	tooltipClick := !hasDrawingTool && !onControl &&
+		(c.tooltipState.Pinned || (c.tooltipState.Visible && len(c.tooltipState.Hits) > 0))
+	var point *interact.HitResult
+	if tooltipClick {
+		point = c.pointAtLocked(e.Position)
+	}
+	drills := point != nil && c.option.Drilldown != nil && c.option.Drilldown.DataProvider != nil
+	onClick := c.OnClick
+	c.mu.Unlock()
+	if tooltipClick && !drills {
+		c.tooltipClicked(e.Position, point, onClick)
 		return
 	}
-	c.mu.Unlock()
 
 	// Check UI controls first — zoom buttons, toolbox, legend, breadcrumb
 	// must always be clickable regardless of drawing tool mode.
@@ -981,16 +956,8 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		}
 
 		hit := result.hit
-		c.Events.Emit(interact.DataPointEvent{
-			Event:       interact.Event{Type: interact.EventClick},
-			SeriesIndex: hit.SeriesIndex,
-			SeriesName:  hit.SeriesName,
-			DataIndex:   hit.DataIndex,
-			Value:       hit.Value,
-		})
-		if result.onClick != nil {
-			result.onClick(*hit)
-		}
+		c.pointClicked(hit, result.onClick)
+		drilled := false
 		if result.drillCfg != nil && result.drillCfg.DataProvider != nil {
 			childOpt := result.drillCfg.DataProvider(*hit, c.DrillPath())
 			if childOpt != nil {
@@ -998,8 +965,15 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 				if hit.Value.Label != "" {
 					label = hit.Value.Label
 				}
+				c.hideTooltip() // it was about the view the drill replaces
 				c.drillInto(label, *childOpt, hit)
+				drilled = true
 			}
+		}
+		if tooltipClick && !drilled {
+			// A point with no level below it: the click pins or dismisses
+			// the tooltip, as on a chart without a drilldown.
+			c.toggleTooltipPin()
 		}
 	default:
 		// Click on empty area — try drawing tool, then try selection/deselection.
@@ -1010,6 +984,93 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		c.handleDrawingSelect(e.Position)
 		c.Refresh()
 	}
+}
+
+// tooltipClicked handles a click while a tooltip shows, on a chart that does
+// not drill at pos: a click on a drawing selects it, and any other click pins
+// the tooltip or dismisses a pinned one. A click on a point also reaches the
+// app (#1931); point is that point, or nil.
+func (c *Chart) tooltipClicked(pos geo.Position, point *interact.HitResult, onClick func(interact.HitResult)) {
+	c.mu.Lock()
+	pinned := c.tooltipState.Pinned
+	c.mu.Unlock()
+	if !pinned && c.handleDrawingSelect(pos) {
+		// A click on a drawing selects it rather than pinning the tooltip
+		// the hover over it opened: with a tooltip on, a drawing was
+		// otherwise never selectable (#343).
+		c.Refresh()
+		return
+	}
+	if point != nil {
+		c.pointClicked(point, onClick)
+	}
+	c.toggleTooltipPin()
+}
+
+// toggleTooltipPin dismisses a pinned tooltip, or pins the one showing and
+// dismisses it after the pin duration.
+func (c *Chart) toggleTooltipPin() {
+	c.mu.Lock()
+	if c.tooltipState.Pinned {
+		c.mu.Unlock()
+		c.hideTooltip()
+		c.Refresh()
+		return
+	}
+	c.tooltipState.Pinned = true
+	c.tooltipState.PinTime = time.Now()
+	c.mu.Unlock()
+	// Schedule auto-dismiss.
+	dur := 15 * time.Second
+	if c.option.Tooltip != nil && c.option.Tooltip.PinDuration > 0 {
+		dur = c.option.Tooltip.PinDuration
+	}
+	go func() {
+		time.Sleep(dur)
+		c.mu.Lock()
+		if c.tooltipState.Pinned && c.tooltipState.IsPinExpired(dur) {
+			c.tooltipState.Pinned = false
+			c.tooltipState.Visible = false
+			c.tooltipState.Hits = nil
+			c.pendingDirty |= dirtyTooltip
+		}
+		c.mu.Unlock()
+		bellui.Do(func() { c.Refresh() })
+	}()
+}
+
+// hideTooltip hides the tooltip and unpins it.
+func (c *Chart) hideTooltip() {
+	c.mu.Lock()
+	c.tooltipState.Pinned = false
+	c.tooltipState.Visible = false
+	c.tooltipState.Hits = nil
+	c.pendingDirty |= dirtyTooltip
+	c.mu.Unlock()
+}
+
+// pointClicked tells the app a data point was clicked: the click event, then
+// OnClick.
+func (c *Chart) pointClicked(hit *interact.HitResult, onClick func(interact.HitResult)) {
+	c.Events.Emit(interact.DataPointEvent{
+		Event:       interact.Event{Type: interact.EventClick},
+		SeriesIndex: hit.SeriesIndex,
+		SeriesName:  hit.SeriesName,
+		DataIndex:   hit.DataIndex,
+		Value:       hit.Value,
+	})
+	if onClick != nil {
+		onClick(*hit)
+	}
+}
+
+// pointAtLocked returns the data point a click at pos lands on, as resolveTap
+// finds it once no control is there, or nil. Must be called with c.mu held.
+func (c *Chart) pointAtLocked(pos geo.Position) *interact.HitResult {
+	if snap := c.renderSnap; snap != nil && snap.hitTester != nil {
+		return snap.hitTester.FindNearest(pos, tapHitThreshold)
+	}
+	return nil
 }
 
 // resolveTap determines what was tapped under a single lock/unlock cycle.
@@ -1080,7 +1141,7 @@ func (c *Chart) resolveTap(pos geo.Position) tapResult {
 	}
 
 	if snap.hitTester != nil {
-		if hit := snap.hitTester.FindNearest(pos, 20); hit != nil {
+		if hit := snap.hitTester.FindNearest(pos, tapHitThreshold); hit != nil {
 			return tapResult{
 				kind:     "datapoint",
 				hit:      hit,
