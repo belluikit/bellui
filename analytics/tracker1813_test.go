@@ -1,9 +1,9 @@
 package analytics
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -42,7 +42,7 @@ func TestLifecycleHooks_DoNotWaitForTheSend(t *testing.T) {
 				t.Fatal("the hook waited for the sink")
 			}
 			store.mu.Lock()
-			saved := bytes.Contains(store.data, []byte("queued"))
+			saved := spoolHasEvent(t, store.data, "queued")
 			store.mu.Unlock()
 			assert.True(t, saved, "the queue was not on disk when the hook returned")
 
@@ -165,6 +165,20 @@ func (s *limitedSink) Send(batch []Event) error {
 	return s.fakeSink.Send(batch)
 }
 
+// spoolHasEvent reports whether the spool holds an event with this name. It
+// decodes the spool and compares names rather than searching its text: every
+// spooled event also carries the session ID, whose random base-36 digits spell
+// a short name like "e00" about once in 5,000 runs (#2012).
+func spoolHasEvent(t *testing.T, spool []byte, name string) bool {
+	t.Helper()
+	if len(spool) == 0 {
+		return false // nothing saved yet
+	}
+	events, err := unmarshalSpool(spool)
+	require.NoError(t, err)
+	return slices.Contains(eventNamesOf(events), name)
+}
+
 func trackNumbered(tr *tracker, n int) {
 	for i := 0; i < n; i++ {
 		tr.Track(fmt.Sprintf("e%02d", i), nil)
@@ -223,8 +237,8 @@ func TestBatchLimit_FailedChunkKeepsOnlyTheRest(t *testing.T) {
 	store.mu.Lock()
 	spool := store.data
 	store.mu.Unlock()
-	assert.False(t, bytes.Contains(spool, []byte("e00")), "a delivered chunk leaves the spool")
-	assert.True(t, bytes.Contains(spool, []byte("e25")), "an undelivered one stays")
+	assert.False(t, spoolHasEvent(t, spool, "e00"), "a delivered chunk leaves the spool")
+	assert.True(t, spoolHasEvent(t, spool, "e25"), "an undelivered one stays")
 
 	require.NoError(t, tr.Flush())
 	assert.Equal(t, []int{25, 25, 10}, batchSizes(sink.fakeSink))
@@ -312,8 +326,8 @@ func TestBatchLimit_SpoolDuringDrainAndLateEvents(t *testing.T) {
 	store.mu.Lock()
 	spool := store.data
 	store.mu.Unlock()
-	assert.False(t, bytes.Contains(spool, []byte("e00")), "the delivered chunk left the spool")
-	assert.True(t, bytes.Contains(spool, []byte("e25")), "the chunk in flight is still on disk")
+	assert.False(t, spoolHasEvent(t, spool, "e00"), "the delivered chunk left the spool")
+	assert.True(t, spoolHasEvent(t, spool, "e25"), "the chunk in flight is still on disk")
 
 	for i := 0; i < 30; i++ {
 		tr.Track(fmt.Sprintf("late%02d", i), nil)
