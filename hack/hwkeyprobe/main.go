@@ -96,6 +96,7 @@ func main() {
 		w.Canvas().AddShortcut(sc, func(s core.Shortcut) { p.log("shortcut %s", s.ShortcutName()) })
 	}
 	w.Canvas().SetOnTypedKey(func(e *event.KeyEvent) { p.log("canvas key %s mod=%d", e.Name, e.Modifier) })
+	w.Canvas().SetOnTypedRune(func(r rune) { p.log("canvas rune %q", r) })
 
 	names := map[event.Focusable]string{single: "Entry", multi: "multi-line Entry"}
 	go func() {
