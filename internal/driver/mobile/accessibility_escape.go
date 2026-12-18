@@ -4,6 +4,7 @@ package mobile
 
 import (
 	"runtime"
+	"slices"
 
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
@@ -107,4 +108,49 @@ func a11yClosesOnTapOutside(o core.CanvasObject) bool {
 		}
 	}
 	return false
+}
+
+// a11yOpener is an overlay that hides what lies under it from the screen
+// reader, and what opened it.
+type a11yOpener struct {
+	overlay, opener core.CanvasObject
+}
+
+// trackOpeners records what opened each overlay the screen reader is shut
+// into, and returns, for the overlays that closed since the last gather, what
+// opened them, the lowest first: where the reader's cursor goes back to when a
+// menu closes, as with a native menu (#592). What opened an overlay is the
+// element the cursor was on when it appeared, or the canvas focus when the
+// cursor was on none of ours.
+func (st *a11yWindowState) trackOpeners(w *window, c core.Canvas) (returnTo []core.CanvasObject) {
+	var shown []core.CanvasObject
+	var barrier core.CanvasObject
+	if overlays := c.Overlays(); overlays != nil {
+		shown = overlays.List()
+		for i := len(shown) - 1; i >= 0; i-- {
+			if pt, ok := shown[i].(intdriver.InputPassThrough); ok && pt.PassesInputThrough() {
+				continue
+			}
+			barrier = shown[i]
+			break
+		}
+	}
+	kept := st.openers[:0]
+	for _, o := range st.openers {
+		if o.overlay.Visible() && slices.Contains(shown, o.overlay) {
+			kept = append(kept, o)
+		} else if o.opener != nil {
+			returnTo = append(returnTo, o.opener)
+		}
+	}
+	st.openers = kept
+	if barrier != nil && barrier.Visible() &&
+		!slices.ContainsFunc(st.openers, func(o a11yOpener) bool { return o.overlay == barrier }) {
+		opener := st.focused
+		if t, ok := a11yTargets[a11yFocusedHandle.Load()]; ok && t.win == w && t.node.Object != nil {
+			opener = t.node.Object
+		}
+		st.openers = append(st.openers, a11yOpener{barrier, opener})
+	}
+	return returnTo
 }

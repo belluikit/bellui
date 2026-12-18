@@ -46,6 +46,7 @@ enum {
 	// 1 << 9 (long-pressable) and 1 << 10 (text-editable) are read elsewhere.
 	BELLUI_FLAG_ESCAPES     = 1 << 11,
 	BELLUI_FLAG_BACKDROP    = 1 << 12,
+	BELLUI_FLAG_RETURN      = 1 << 13,
 };
 
 enum {
@@ -742,10 +743,16 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			id swapView = nil;
 			NSMutableDictionary<NSNumber *, NSMutableArray *> *gridCells =
 				[NSMutableDictionary dictionary];
+			// What opened a pop-up that closed this frame: VoiceOver goes back
+			// to it, as from a native menu (#592).
+			BelluiA11yElement *returnElem = nil;
 			for (NSNumber *key in keys) {
 				BelluiA11yElement *elem = belluiA11yElements[key];
 				if (elem == nil) {
 					continue;
+				}
+				if ((elem->flags & BELLUI_FLAG_RETURN) != 0 && returnElem == nil) {
+					returnElem = elem;
 				}
 				if (elem->gridHandle != 0 && ![elem isKindOfClass:[BelluiA11yGridElement class]]) {
 					NSNumber *gridKey =
@@ -909,7 +916,7 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 					((BelluiA11yElement *)voFocus)->scrollable;
 				id target = nil;
 				if (ours && !inList(voFocus) && (surfaceReplaced || !scrolledOut)) {
-					target = firstNew;
+					target = (returnElem != nil && inList(returnElem)) ? returnElem : firstNew;
 				}
 				UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, target);
 			}

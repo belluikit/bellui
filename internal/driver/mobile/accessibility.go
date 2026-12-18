@@ -81,6 +81,7 @@ const (
 	mobileA11yFlagTextEditable              // editable-text node protocol enabled (pre-rebrand tracker #974 option D)
 	mobileA11yFlagEscapes                   // the dismiss gesture closes the innermost overlay (#592)
 	mobileA11yFlagBackdrop                  // the backdrop behind a pop-up: under every other element at a touch (#592)
+	mobileA11yFlagReturnFocus               // a pop-up it opened closed this frame: the reader's cursor goes back to it (#592)
 )
 
 // Action kinds the bridges send back through the dispatch exports. 5 is the
@@ -198,6 +199,14 @@ type a11yWindowState struct {
 	// frame (mobileA11yEscapeCloser); every element then carries
 	// mobileA11yFlagEscapes.
 	escapes bool
+
+	// openers holds, bottom first, each overlay that hides what lies under
+	// it from the screen reader, with what opened it (mobileA11yOpeners).
+	openers []a11yOpener
+	// focused is the canvas focus at the last gather: what opened an
+	// overlay when the reader's cursor was on no element, as it is while a
+	// field is edited.
+	focused core.CanvasObject
 }
 
 // The gather runs on the main goroutine (from the paint loop), but the
@@ -258,6 +267,8 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 	}
 
 	st.escapes = mobileA11yEscapeCloser(c) != nil
+	returnTo := st.trackOpeners(w, c)
+	st.focused = focusedObj
 	seen := make(map[core.CanvasObject]bool, len(st.handles))
 	seenVirtual := make(map[any]bool, len(st.virtual))
 	named := make(map[*accessibility.Node]bool) // texts read as part of a cell's name
@@ -265,6 +276,16 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 		nodes = w.flattenA11yNode(n, st, focusedObj, seen, seenVirtual, named, 0, nodes)
 	}
 	mobileA11ySortGridChildren(nodes)
+	for _, o := range returnTo {
+		if h, ok := st.handles[o]; ok && seen[o] {
+			for i := range nodes {
+				if nodes[i].handle == h {
+					nodes[i].flags |= mobileA11yFlagReturnFocus
+				}
+			}
+			break
+		}
+	}
 	if mobileA11yBackdrops {
 		if n := mobileA11yBackdropNode(c); n != nil {
 			if node, ok := w.a11yWireNode(n, st, focusedObj, seen, seenVirtual, 0); ok {
