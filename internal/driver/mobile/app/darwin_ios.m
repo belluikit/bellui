@@ -1017,6 +1017,11 @@ static NSUInteger belluiCommonSuffix(NSString *a, NSString *b, NSUInteger maxLen
         }
         UTF32Char r = 0;
         NSString *chars = k.characters;
+        // A key that types nothing, such as an arrow, F1 or Page Up, gives
+        // its name (UIKeyInputDownArrow) as its characters: it is no text.
+        if ([chars hasPrefix:@"UIKeyInput"]) {
+            chars = @"";
+        }
         if (chars.length > 0) {
             r = [chars characterAtIndex:0];
             if (CFStringIsSurrogateHighCharacter(r) && chars.length > 1) {
