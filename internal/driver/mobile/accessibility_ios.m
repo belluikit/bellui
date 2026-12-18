@@ -849,9 +849,12 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 				// so it does not reset to the first element on screen; when
 				// the user is already elsewhere (they activated another
 				// control), leave their cursor alone.
+				// VoiceOver may still be on the field's own element, which a
+				// menu opened by a hold takes out of the list along with the
+				// editing (#592): that is no cursor elsewhere either.
 				id parkElem = belluiTextEditingA11yElement();
-				BOOL hadCursor = parkElem != nil &&
-					UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier) == parkElem;
+				id voFocus = UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier);
+				BOOL hadCursor = voFocus == nil || voFocus == parkElem || !inList(voFocus);
 				if (inputView != nil) {
 					// Park the input view (zero frame, a11y-invisible, pre-rebrand tracker #951)
 					// and drop the sidecar so a later focus on a field without
