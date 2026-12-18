@@ -94,6 +94,7 @@ func main() {
 		{KeyName: event.KeyK, Modifier: event.KeyModifierSuper},
 	} {
 		w.Canvas().AddShortcut(sc, func(s core.Shortcut) { p.log("shortcut %s", s.ShortcutName()) })
+		single.AddShortcut(sc, func(s core.Shortcut) { p.log("entry shortcut %s", s.ShortcutName()) })
 	}
 	w.Canvas().SetOnTypedKey(func(e *event.KeyEvent) { p.log("canvas key %s mod=%d", e.Name, e.Modifier) })
 	w.Canvas().SetOnTypedRune(func(r rune) { p.log("canvas rune %q", r) })
