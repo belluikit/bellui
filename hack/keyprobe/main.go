@@ -27,6 +27,7 @@ import (
 	"github.com/belluikit/bellui/app"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/driver/mobile"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/widget"
 )
@@ -40,14 +41,30 @@ func main() {
 	entry.OnChanged = func(s string) { log.Printf("keyprobe target=entry text=%q", s) }
 
 	sink := newKeySink()
+	// A password and a number field: the keyboard app leaves their keys to
+	// the app, digits included (#1974).
+	pw := widget.NewPasswordEntry()
+	pw.SetPlaceHolder("Password")
+	pw.OnChanged = func(s string) { log.Printf("keyprobe target=password text=%q", s) }
+	num := &numberEntry{}
+	num.ExtendBaseWidget(num)
+	num.SetPlaceHolder("Number")
+	num.OnChanged = func(s string) { log.Printf("keyprobe target=number text=%q", s) }
 	w.SetContent(container.NewVBox(
 		widget.NewLabel("keyprobe (#793): read logcat, tag Bellui"),
 		entry,
+		pw,
+		num,
 		sink,
 	))
 	log.Print("keyprobe ready")
 	bellui.ShowAndRun(w)
 }
+
+// numberEntry is an Entry that asks for the number keyboard.
+type numberEntry struct{ widget.Entry }
+
+func (n *numberEntry) Keyboard() mobile.KeyboardType { return mobile.NumberKeyboard }
 
 // keySink is a focusable widget that takes keys but no text, like a chart.
 type keySink struct {
