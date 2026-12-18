@@ -12,6 +12,7 @@ messages = {
   Cut: "வெட்டு"
   Date: "தேதி"
   Delete: "நீக்கு"
+  Dismiss: "மூடு"
   "Enter filename": "கோப்பு பெயரை உள்ளிடவும்"
   Error: "பிழை"
   Expand: "விரி"

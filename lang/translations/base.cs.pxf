@@ -12,6 +12,7 @@ messages = {
   Cut: "Vyjmout"
   Date: "Datum"
   Delete: "Smazat"
+  Dismiss: "Zavřít"
   "Enter filename": "Zadejte název souboru"
   Error: "Chyba"
   Expand: "Rozbalit"

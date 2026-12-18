@@ -80,6 +80,7 @@ const (
 	mobileA11yFlagLongPressable             // AT long-press maps to LongPressed/TappedSecondary
 	mobileA11yFlagTextEditable              // editable-text node protocol enabled (pre-rebrand tracker #974 option D)
 	mobileA11yFlagEscapes                   // the dismiss gesture closes the innermost overlay (#592)
+	mobileA11yFlagBackdrop                  // the backdrop behind a pop-up: under every other element at a touch (#592)
 )
 
 // Action kinds the bridges send back through the dispatch exports. 5 is the
@@ -264,6 +265,14 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 		nodes = w.flattenA11yNode(n, st, focusedObj, seen, seenVirtual, named, 0, nodes)
 	}
 	mobileA11ySortGridChildren(nodes)
+	if mobileA11yBackdrops {
+		if n := mobileA11yBackdropNode(c); n != nil {
+			if node, ok := w.a11yWireNode(n, st, focusedObj, seen, seenVirtual, 0); ok {
+				node.flags |= mobileA11yFlagBackdrop
+				nodes = append(nodes, node)
+			}
+		}
+	}
 
 	for obj, h := range st.handles {
 		if !seen[obj] {
@@ -977,6 +986,15 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 		return
 	}
 	n := t.node
+	// The backdrop behind a pop-up closes it, as a tap outside it does.
+	if _, ok := n.NodeID.(a11yBackdropID); ok {
+		if action == mobileA11yActionActivate || action == mobileA11yActionEscape {
+			if closeIt := mobileA11yEscapeCloser(t.win.canvas); closeIt != nil {
+				closeIt()
+			}
+		}
+		return
+	}
 	// A custom action (pre-rebrand tracker #1025): resolve the registry id back to its name and
 	// perform it — mobileA11yPerform re-validates against the node's current
 	// declaration, so a stale menu pick (the action list changed while the

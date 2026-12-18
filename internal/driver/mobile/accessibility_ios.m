@@ -45,6 +45,7 @@ enum {
 	BELLUI_FLAG_SCROLLABLE  = 1 << 8,
 	// 1 << 9 (long-pressable) and 1 << 10 (text-editable) are read elsewhere.
 	BELLUI_FLAG_ESCAPES     = 1 << 11,
+	BELLUI_FLAG_BACKDROP    = 1 << 12,
 };
 
 enum {
@@ -157,6 +158,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	BOOL adjustable;
 	BOOL dismissable;
 	BOOL escapes; // the scrub closes the innermost overlay (#592)
+	BOOL backdrop; // behind a pop-up: under every other element at a touch (#592)
 	BOOL scrollable;
 	uintptr_t gridHandle; // enclosing BELLUI_ROLE_GRID element, 0 when none (pre-rebrand tracker #817)
 	long cellRow, cellCol; // display grid coordinates, -1 when not a grid item
@@ -552,6 +554,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	elem->adjustable = (flags & BELLUI_FLAG_ADJUSTABLE) != 0;
 	elem->dismissable = (flags & BELLUI_FLAG_DISMISSABLE) != 0;
 	elem->escapes = (flags & BELLUI_FLAG_ESCAPES) != 0;
+	elem->backdrop = (flags & BELLUI_FLAG_BACKDROP) != 0;
 	elem->scrollable = (flags & BELLUI_FLAG_SCROLLABLE) != 0;
 	elem->gridHandle = gridHandle;
 	elem->cellRow = cellRow;
@@ -659,7 +662,10 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props) {
 // view's coordinates, nil when there is none. Later elements lie on top: a button
 // follows the field it sits in. An element that does nothing, such as the label
 // in a table cell, doesn't hide the control under it, which a double-tap is for.
+// The backdrop behind a pop-up comes last in the list but lies under everything:
+// it answers only a touch that finds nothing else (#592).
 static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
+	id backdrop = nil;
 	for (id e in [elems reverseObjectEnumerator]) {
 		if (![e isKindOfClass:[BelluiA11yElement class]]) { // the input view, standing in for a field
 			if (CGRectContainsPoint(((UIView *)e).frame, point)) {
@@ -668,6 +674,12 @@ static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
 			continue;
 		}
 		BelluiA11yElement *elem = (BelluiA11yElement *)e;
+		if (elem->backdrop) {
+			if (CGRectContainsPoint(elem->frameInView, point)) {
+				backdrop = elem;
+			}
+			continue;
+		}
 		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
 			id inGrid = belluiA11yControlAt(elem.accessibilityElements, point);
 			if (inGrid != nil) {
@@ -680,7 +692,7 @@ static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
 			return elem;
 		}
 	}
-	return nil;
+	return backdrop;
 }
 
 // UIKit answers a touch with the first element that contains it, which made a
@@ -830,6 +842,9 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			};
 			id firstNew = nil;
 			for (id e in elems) {
+				if ([e isKindOfClass:[BelluiA11yElement class]] && ((BelluiA11yElement *)e)->backdrop) {
+					continue; // a pop-up's first item, not what lies behind it
+				}
 				if (current == nil || ![current containsObject:e]) {
 					firstNew = e;
 					break;

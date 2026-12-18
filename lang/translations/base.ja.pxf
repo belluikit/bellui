@@ -12,6 +12,7 @@ messages = {
   Cut: "切り取り"
   Date: "日付"
   Delete: "削除"
+  Dismiss: "閉じる"
   "Enter filename": "ファイル名を入力"
   Error: "エラー"
   Expand: "展開する"

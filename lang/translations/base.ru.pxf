@@ -12,6 +12,7 @@ messages = {
   Cut: "Вырезать"
   Date: "Дата"
   Delete: "Удалить"
+  Dismiss: "Закрыть"
   "Enter filename": "Введите имя файла"
   Error: "Ошибка"
   Expand: "Развернуть"

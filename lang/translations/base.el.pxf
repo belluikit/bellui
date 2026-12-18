@@ -12,6 +12,7 @@ messages = {
   Cut: "Αποκοπή"
   Date: "Ημερομηνία"
   Delete: "Διαγραφή"
+  Dismiss: "Κλείσιμο"
   "Enter filename": "Εισαγωγή ονόματος αρχείου"
   Error: "Σφάλμα"
   Expand: "Ανάπτυξη"
