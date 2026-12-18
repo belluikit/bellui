@@ -234,6 +234,7 @@ void ANativeActivity_onCreate(ANativeActivity *activity, void* savedState, size_
 		if (setenv("FILESDIR", filesdir, 1) != 0) {
 			LOG_INFO("setenv(\"FILESDIR\", \"%s\", 1) failed: %d", activity->internalDataPath, errno);
 		}
+		(*env)->ReleaseStringUTFChars(env, jpath, filesdir);
 
 		// Set TMPDIR.
 		jmethodID gettmpdir = find_method(env, current_class, "getTmpdir", "()Ljava/lang/String;");
@@ -455,6 +456,8 @@ void Java_org_golang_app_GoNativeActivity_insetsChanged(JNIEnv *env, jclass claz
 void Java_org_golang_app_GoNativeActivity_keyboardTyped(JNIEnv *env, jclass clazz, jstring str) {
     const char* cstr = (*env)->GetStringUTFChars(env, str, JNI_FALSE);
 	keyboardTyped((char*)cstr);
+	// The Go side copies the string before returning (C.GoString).
+	(*env)->ReleaseStringUTFChars(env, str, cstr);
 }
 
 void Java_org_golang_app_GoNativeActivity_keyboardDone(JNIEnv *env, jclass clazz) {
@@ -474,11 +477,13 @@ void Java_org_golang_app_GoNativeActivity_keyboardReplace(JNIEnv *env, jclass cl
 void Java_org_golang_app_GoNativeActivity_keyboardComposing(JNIEnv *env, jclass clazz, jstring str, jint cursor) {
     const char* cstr = (*env)->GetStringUTFChars(env, str, JNI_FALSE);
 	keyboardComposing((char*)cstr, (int)cursor);
+	(*env)->ReleaseStringUTFChars(env, str, cstr);
 }
 
 void Java_org_golang_app_GoNativeActivity_keyboardComposeCommit(JNIEnv *env, jclass clazz, jstring str) {
     const char* cstr = (*env)->GetStringUTFChars(env, str, JNI_FALSE);
 	keyboardComposeCommit((char*)cstr);
+	(*env)->ReleaseStringUTFChars(env, str, cstr);
 }
 
 void Java_org_golang_app_GoNativeActivity_keyboardDelete(JNIEnv *env, jclass clazz) {
