@@ -69,3 +69,37 @@ func TestMenu_ItemWithChildTapped(t *testing.T) {
 	test.Tap(sub2Widget)
 	assert.False(t, sub2subWidget.child.Visible(), "2nd level submenu is hidden when re-entering its parent")
 }
+
+// On a touch device the item a hardware keyboard's arrows reach is drawn, as
+// on the desktop, or the arrows would move a selection nobody can see. A tap
+// draws none: it shows its own feedback (#1935).
+func TestMenu_KeyActivatedItemIsDrawn(t *testing.T) {
+	test.NewTempApp(t)
+	sub := bellui.NewMenuItem("Sub", nil)
+	sub.ChildMenu = bellui.NewMenu("", bellui.NewMenuItem("Sub A", nil))
+	m := NewMenu(bellui.NewMenu("",
+		bellui.NewMenuItem("One", func() {}),
+		bellui.NewMenuItem("Two", func() {}),
+		sub,
+	))
+	m.Resize(m.MinSize())
+	drawn := func(i int) bool {
+		item := m.Items[i].(*menuItem)
+		return test.WidgetRenderer(item).(*menuItemRenderer).background.Visible()
+	}
+
+	m.ActivateNext()
+	assert.True(t, drawn(0), "the first item, reached with Down, is drawn")
+	m.ActivateNext()
+	assert.False(t, drawn(0), "the item left behind is no longer drawn")
+	assert.True(t, drawn(1), "the next item is drawn")
+
+	test.Tap(m.Items[2].(*menuItem))
+	assert.False(t, drawn(1))
+	assert.False(t, drawn(2), "a tapped item with a submenu is active but not drawn")
+
+	// The arrows now move in the open submenu, and draw what they reach.
+	m.ActivateNext()
+	child := m.Items[2].(*menuItem).Child().Items[0].(*menuItem)
+	assert.True(t, test.WidgetRenderer(child).(*menuItemRenderer).background.Visible())
+}
