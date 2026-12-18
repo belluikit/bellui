@@ -93,6 +93,17 @@ func mobileA11yBackdropNode(c core.Canvas) *accessibility.Node {
 	}
 }
 
+// mobileA11yBackdropAction performs action on the backdrop element of c: a
+// double-tap or the scrub closes the pop-up, as a tap outside it does.
+func mobileA11yBackdropAction(c core.Canvas, action int) {
+	if action != mobileA11yActionActivate && action != mobileA11yActionEscape {
+		return
+	}
+	if closeIt := mobileA11yEscapeCloser(c); closeIt != nil {
+		closeIt()
+	}
+}
+
 // a11yClosesOnTapOutside reports whether a tap outside the overlay o closes
 // it: a menu's overlay, or a pop-up that offers to be dismissed (a modal one,
 // such as a dialog, doesn't).

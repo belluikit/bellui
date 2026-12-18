@@ -1007,13 +1007,8 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 		return
 	}
 	n := t.node
-	// The backdrop behind a pop-up closes it, as a tap outside it does.
 	if _, ok := n.NodeID.(a11yBackdropID); ok {
-		if action == mobileA11yActionActivate || action == mobileA11yActionEscape {
-			if closeIt := mobileA11yEscapeCloser(t.win.canvas); closeIt != nil {
-				closeIt()
-			}
-		}
+		mobileA11yBackdropAction(t.win.canvas, action)
 		return
 	}
 	// A custom action (pre-rebrand tracker #1025): resolve the registry id back to its name and
