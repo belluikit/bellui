@@ -972,11 +972,12 @@ func processKey(env *C.JNIEnv, e *C.AInputEvent) {
 // / androidKeyModifiers, unlike the cross-platform keyboard.go up-calls.
 //
 // keyboardArrowKey routes an IME-delivered arrow key (soft editing-panel or a
-// hardware DPAD forwarded through sendKeyEvent) into bellui's key path. Arrow keys
-// never reach the native input queue (`convAndroidKeyCode` leaves DPAD
-// unmapped), so this is their sole delivery — it now carries the meta-state so
-// an editor extends its selection on Shift+Arrow (pre-rebrand tracker #1083). Android-tagged beside
-// androidKeyModifiers, like keyboardShortcutKey.
+// hardware DPAD forwarded through sendKeyEvent) into bellui's key path. An arrow
+// key the keyboard app takes this way does not also come on the native input
+// queue; one it leaves does, and only there (convAndroidKeyCode). It carries
+// the meta-state so an editor extends its selection on Shift+Arrow (pre-rebrand
+// tracker #1083). Android-tagged beside androidKeyModifiers, like
+// keyboardShortcutKey.
 //
 //export keyboardArrowKey
 func keyboardArrowKey(code, metaState C.int) {
@@ -1167,6 +1168,15 @@ var androidKeycoe = map[int32]key.Code{
 	C.AKEYCODE_NUMPAD_ENTER:    key.CodeKeypadEnter,
 	C.AKEYCODE_NUMPAD_EQUALS:   key.CodeKeypadEqualSign,
 	C.AKEYCODE_VOLUME_MUTE:     key.CodeMute,
+	// An arrow key comes on the raw queue when no keyboard app takes it: with
+	// nothing focused, and in a field whose keyboard app leaves the keys to the
+	// app (Gboard 12.4.05). A keyboard app that does take it, as Gboard 18 does,
+	// sends it through the input connection instead (keyboardArrowKey) and not
+	// here as well, so it is never typed twice (#1935, #1974).
+	C.AKEYCODE_DPAD_UP:    key.CodeUpArrow,
+	C.AKEYCODE_DPAD_DOWN:  key.CodeDownArrow,
+	C.AKEYCODE_DPAD_LEFT:  key.CodeLeftArrow,
+	C.AKEYCODE_DPAD_RIGHT: key.CodeRightArrow,
 }
 
 func convAndroidKeyCode(aKeyCode int32) key.Code {
@@ -1189,10 +1199,6 @@ func convAndroidKeyCode(aKeyCode int32) key.Code {
 	C.AKEYCODE_ENDCALL
 	C.AKEYCODE_STAR
 	C.AKEYCODE_POUND
-	C.AKEYCODE_DPAD_UP
-	C.AKEYCODE_DPAD_DOWN
-	C.AKEYCODE_DPAD_LEFT
-	C.AKEYCODE_DPAD_RIGHT
 	C.AKEYCODE_DPAD_CENTER
 	C.AKEYCODE_POWER
 	C.AKEYCODE_CAMERA

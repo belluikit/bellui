@@ -1850,7 +1850,8 @@ public class GoNativeActivity extends NativeActivity {
 	                || arrowCode == KeyEvent.KEYCODE_DPAD_LEFT || arrowCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
 	            if (event.getAction() == KeyEvent.ACTION_DOWN) {
 	                // Forward the meta-state so Shift+Arrow extends the selection
-	                // (pre-rebrand tracker #1083); arrow keys never reach the native input queue.
+	                // (pre-rebrand tracker #1083). An arrow the keyboard app sends
+	                // here does not also come on the native input queue.
 	                keyboardArrow(arrowCode, event.getMetaState());
 	            }
 	            return true;
