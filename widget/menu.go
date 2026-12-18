@@ -32,6 +32,10 @@ type Menu struct {
 	activeItem    *menuItem
 	customSized   bool
 	containsCheck bool
+	// keyed is set while the active item was reached with a key. A touch
+	// device draws the active item only then: a tap shows its own feedback,
+	// but a hardware keyboard's arrows would move an unseen selection (#1935).
+	keyed bool
 }
 
 // NewMenu creates a new Menu.
@@ -71,6 +75,7 @@ func (m *Menu) ActivateNext() {
 	for _, item := range m.Items {
 		if mItem, ok := item.(*menuItem); ok {
 			if found {
+				m.keyed = true
 				m.activateItem(mItem)
 				return
 			}
@@ -96,6 +101,7 @@ func (m *Menu) ActivatePrevious() {
 		item := m.Items[i]
 		if mItem, ok := item.(*menuItem); ok {
 			if found {
+				m.keyed = true
 				m.activateItem(mItem)
 				return
 			}

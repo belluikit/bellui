@@ -108,6 +108,7 @@ public class GoNativeActivity extends NativeActivity {
     private native void keyboardComposing(String str, int cursor);
     private native void keyboardComposeCommit(String str);
     private native void keyboardDelete();
+    private native void keyboardInputMethod(String id);
     private native void keyboardArrow(int code, int metaState);
     private native void keyboardShortcut(int keyCode, int metaState);
     private native void keyboardSetSelection(int start, int end);
@@ -1208,6 +1209,12 @@ public class GoNativeActivity extends NativeActivity {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             outAttrs.setInitialSurroundingText(mBelluiBuffer);
                         }
+                        // Hardware keys are learned per keyboard app (#1974), and
+                        // a field connects anew when the user switches to another.
+                        String ime = android.provider.Settings.Secure.getString(
+                                getContext().getContentResolver(),
+                                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+                        keyboardInputMethod(ime == null ? "" : ime);
                         return new BelluiInputConnection();
                     }
                 };
@@ -1843,7 +1850,8 @@ public class GoNativeActivity extends NativeActivity {
 	                || arrowCode == KeyEvent.KEYCODE_DPAD_LEFT || arrowCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
 	            if (event.getAction() == KeyEvent.ACTION_DOWN) {
 	                // Forward the meta-state so Shift+Arrow extends the selection
-	                // (pre-rebrand tracker #1083); arrow keys never reach the native input queue.
+	                // (pre-rebrand tracker #1083). An arrow the keyboard app sends
+	                // here does not also come on the native input queue.
 	                keyboardArrow(arrowCode, event.getMetaState());
 	            }
 	            return true;

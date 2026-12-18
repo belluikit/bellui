@@ -434,13 +434,30 @@ func init() {
 	}()
 }
 
-// shownKeyboard is the soft keyboard last asked for, read by the native key
-// path (processKey) on the input goroutine (#824).
-var shownKeyboard atomic.Int32
+// inputMethod names the keyboard app the focused field was last connected to,
+// as Android's settings name it (its component), or is nil before any was.
+var inputMethod atomic.Pointer[string]
+
+// keyboardInputMethod is told the keyboard app each time a field connects to
+// one, which is also when the user has switched to another.
+//
+//export keyboardInputMethod
+func keyboardInputMethod(id *C.char) {
+	s := C.GoString(id)
+	inputMethod.Store(&s)
+}
+
+// KeyboardInputMethod names the keyboard app a field was last connected to, or
+// is "" before any was. Hardware keys are learned per keyboard app (#1974).
+func KeyboardInputMethod() string {
+	if s := inputMethod.Load(); s != nil {
+		return *s
+	}
+	return ""
+}
 
 // driverShowVirtualKeyboard requests the driver to show a virtual keyboard for text input
 func driverShowVirtualKeyboard(keyboard KeyboardType) {
-	shownKeyboard.Store(int32(keyboard))
 	keyboardOps.In() <- func() {
 		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
 			env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
@@ -936,9 +953,6 @@ func processKey(env *C.JNIEnv, e *C.AInputEvent) {
 		Modifiers: androidKeyModifiers(int32(C.AKeyEvent_getMetaState(e))),
 		Native:    true, // raw input queue — hardware/injected, never an IC edit
 	}
-	if nativeDigitIsEcho(k.Rune, KeyboardType(shownKeyboard.Load())) {
-		return // the text keyboard delivers this digit as text
-	}
 	dir, ok := nativeKeyDirection(int32(C.AKeyEvent_getAction(e)), int32(C.AKeyEvent_getRepeatCount(e)), k.Code)
 	if !ok {
 		return
@@ -958,11 +972,12 @@ func processKey(env *C.JNIEnv, e *C.AInputEvent) {
 // / androidKeyModifiers, unlike the cross-platform keyboard.go up-calls.
 //
 // keyboardArrowKey routes an IME-delivered arrow key (soft editing-panel or a
-// hardware DPAD forwarded through sendKeyEvent) into bellui's key path. Arrow keys
-// never reach the native input queue (`convAndroidKeyCode` leaves DPAD
-// unmapped), so this is their sole delivery — it now carries the meta-state so
-// an editor extends its selection on Shift+Arrow (pre-rebrand tracker #1083). Android-tagged beside
-// androidKeyModifiers, like keyboardShortcutKey.
+// hardware DPAD forwarded through sendKeyEvent) into bellui's key path. An arrow
+// key the keyboard app takes this way does not also come on the native input
+// queue; one it leaves does, and only there (convAndroidKeyCode). It carries
+// the meta-state so an editor extends its selection on Shift+Arrow (pre-rebrand
+// tracker #1083). Android-tagged beside androidKeyModifiers, like
+// keyboardShortcutKey.
 //
 //export keyboardArrowKey
 func keyboardArrowKey(code, metaState C.int) {
@@ -1153,6 +1168,15 @@ var androidKeycoe = map[int32]key.Code{
 	C.AKEYCODE_NUMPAD_ENTER:    key.CodeKeypadEnter,
 	C.AKEYCODE_NUMPAD_EQUALS:   key.CodeKeypadEqualSign,
 	C.AKEYCODE_VOLUME_MUTE:     key.CodeMute,
+	// An arrow key comes on the raw queue when no keyboard app takes it: with
+	// nothing focused, and in a field whose keyboard app leaves the keys to the
+	// app (Gboard 12.4.05). A keyboard app that does take it, as Gboard 18 does,
+	// sends it through the input connection instead (keyboardArrowKey) and not
+	// here as well, so it is never typed twice (#1935, #1974).
+	C.AKEYCODE_DPAD_UP:    key.CodeUpArrow,
+	C.AKEYCODE_DPAD_DOWN:  key.CodeDownArrow,
+	C.AKEYCODE_DPAD_LEFT:  key.CodeLeftArrow,
+	C.AKEYCODE_DPAD_RIGHT: key.CodeRightArrow,
 }
 
 func convAndroidKeyCode(aKeyCode int32) key.Code {
@@ -1175,10 +1199,6 @@ func convAndroidKeyCode(aKeyCode int32) key.Code {
 	C.AKEYCODE_ENDCALL
 	C.AKEYCODE_STAR
 	C.AKEYCODE_POUND
-	C.AKEYCODE_DPAD_UP
-	C.AKEYCODE_DPAD_DOWN
-	C.AKEYCODE_DPAD_LEFT
-	C.AKEYCODE_DPAD_RIGHT
 	C.AKEYCODE_DPAD_CENTER
 	C.AKEYCODE_POWER
 	C.AKEYCODE_CAMERA

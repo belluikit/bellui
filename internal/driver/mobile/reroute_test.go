@@ -40,6 +40,16 @@ func TestIMEOwnsNativeKey(t *testing.T) {
 		assert.False(t, bound(mobile.PasswordKeyboard).imeOwnsNativeKey(del))
 		assert.False(t, bound(mobile.NumberKeyboard).imeOwnsNativeKey(printable))
 	})
+	// A digit is a text key like any other. A current Gboard writes it in a
+	// prose field and hands it back, unwritten, in a password or number field,
+	// from the hardware keyboard and from its own number pad alike; a rule that
+	// dropped every native digit in a text field lost them all there (#1974).
+	digit := key.Event{Rune: '7', Code: key.Code7, Native: true, Direction: key.DirPress}
+	t.Run("digits follow the same rule", func(t *testing.T) {
+		assert.True(t, bound(mobile.DefaultKeyboard).imeOwnsNativeKey(digit))
+		assert.False(t, bound(mobile.NumberKeyboard).imeOwnsNativeKey(digit))
+		assert.False(t, bound(mobile.PasswordKeyboard).imeOwnsNativeKey(digit))
+	})
 	t.Run("no focused editor keeps the native key", func(t *testing.T) {
 		d := &driver{textInput: textinput.NewSession(keyboardStateBackend{}), keyboardType: mobile.DefaultKeyboard}
 		assert.False(t, d.imeOwnsNativeKey(printable), "unbound session")

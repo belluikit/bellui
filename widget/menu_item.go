@@ -190,6 +190,11 @@ func (i *menuItem) activate() {
 	if i.Child() != nil {
 		i.Child().Show()
 	}
+	if i.parent.keyed {
+		// A tap or a pointer now has it: a touch device stops drawing it.
+		i.parent.keyed = false
+		defer i.Refresh()
+	}
 	i.parent.activateItem(i)
 }
 
@@ -367,7 +372,7 @@ func (r *menuItemRenderer) updateVisuals() {
 	th := r.i.parent.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	if bellui.CurrentDevice().IsMobile() {
+	if bellui.CurrentDevice().IsMobile() && !r.i.parent.keyed {
 		r.background.Hide()
 	} else if r.i.isActive() {
 		r.background.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v))

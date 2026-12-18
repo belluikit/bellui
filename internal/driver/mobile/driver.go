@@ -108,6 +108,10 @@ type driver struct {
 	// also routes IME composition back to the editor's event.Composable.
 	textInput   *textinput.Session
 	queuedFuncs *async.UnboundedChan[func()]
+
+	// keyHold holds a raw hardware key that the keyboard app may have written
+	// (#1974). Main goroutine only.
+	keyHold *nativeKeyHold
 	// wake makes the run loop take another round (wakeLoop).
 	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
@@ -552,6 +556,9 @@ func (d *driver) runLoop(a app.App) {
 // keyboard state.
 func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 	activity.Stamp()
+	if runtime.GOOS == "android" && !e.Native {
+		d.nativeKeys().written() // a key the keyboard app sent on itself
+	}
 	if d.suppressNativeTextKey(e) {
 		return
 	}
@@ -582,6 +589,11 @@ func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 // Ignoring the native echo makes the IC the sole writer, so autocorrect /
 // auto-capitalization simply land as the committed edits Gboard already sends.
 //
+// A keyboard app that writes nothing for a hardware key hands it all back
+// instead, so a pressed text key is held for a moment to see which this one is
+// (nativeKeyHold, #1974): dropped if it wrote, delivered late if not, and from
+// then on not dropped for that keyboard app.
+//
 // Only bare printable keys and Backspace are suppressed. Non-text keys (arrows,
 // Enter, Tab, Esc, function keys) and any Ctrl/Alt/Super combination (hardware
 // shortcuts) are left for bellui — the IME does not consume those, so the native
@@ -590,7 +602,29 @@ func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 func (d *driver) suppressNativeTextKey(e key.Event) bool {
 	// Android-only: iOS delivers text through its input view as textedit
 	// events, never as Native key events, so there is nothing to reconcile there.
-	return runtime.GOOS == "android" && d.imeOwnsNativeKey(e)
+	if runtime.GOOS != "android" || !e.Native {
+		return false
+	}
+	return !d.nativeKeys().pass(e, d.imeOwnsNativeKey(e), app.KeyboardInputMethod())
+}
+
+// nativeKeys is the hold on raw hardware keys, made on first use.
+func (d *driver) nativeKeys() *nativeKeyHold {
+	if d.keyHold == nil {
+		d.keyHold = newNativeKeyHold(d.deliverHeldKey, func(f func()) { d.DoFromGoroutine(f, false) })
+	}
+	return d.keyHold
+}
+
+// deliverHeldKey delivers a raw key the hold let through late, to the window
+// current then.
+func (d *driver) deliverHeldKey(e key.Event) {
+	w := d.currentWindow()
+	if w == nil {
+		return
+	}
+	d.handleKeyEvent(w.Canvas().(*canvas), e)
+	d.syncKeyboardState()
 }
 
 // imeOwnsNativeKey is the platform-independent core of suppressNativeTextKey,
@@ -647,6 +681,7 @@ func (d *driver) handleKeyEvent(c *canvas, e key.Event) {
 // preedit/commit pair below — no dual-writer reconciliation is needed.
 func (d *driver) handleComposition(e composition.Event) {
 	activity.Stamp()
+	d.nativeKeys().written()
 	if d.textInput == nil {
 		return
 	}
@@ -695,6 +730,9 @@ func (d *driver) handleTextEdit(c *canvas, e textedit.Event) {
 			}
 		}
 		return
+	}
+	if !e.Selection {
+		d.nativeKeys().written()
 	}
 	if e.Selection {
 		before, _ := d.textInput.View()
@@ -1936,42 +1974,18 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 		return
 	}
 
-	// Hardware-keyboard editing shortcuts (Ctrl+A/C/V/X/Z/Y). On Android these
-	// arrive via the IME's sendKeyEvent, forwarded through keyboardShortcut(...)
-	// as a modified key event (pre-rebrand tracker #1077) — the mobile mirror of the desktop
-	// driver's triggersShortcut. Fire only when the modifier is EXACTLY the
-	// shortcut modifier (Control, or Meta/Cmd), or that with Shift for the one
-	// shifted shortcut, Shift+Ctrl+Z for redo (#1985). Any other Shift+Ctrl+key
-	// combo still reaches TypedKey with its modifier (pre-rebrand tracker #1042).
-	// Dispatch to the focused Shortcutable and stop, so it never also fires
-	// TypedKey/TypedRune.
-	var sc core.Shortcut
-	switch mod {
-	case key.ModControl, key.ModMeta:
-		sc = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
-	case key.ModControl | key.ModShift, key.ModMeta | key.ModShift:
-		sc = common.BuiltinShiftedKeyboardShortcut(keyName)
-	}
-	if sc != nil {
-		if focused, ok := canvas.Focused().(bellui.Shortcutable); ok {
-			run := true
-			type selectableText interface {
-				core.Disableable
-				SelectedText() string
-			}
-			if st, ok := focused.(selectableText); ok && st.Disabled() {
-				run = sc.ShortcutName() == "Copy" // a disabled field only allows Copy
-			}
-			if run {
-				focused.TypedShortcut(sc)
-			}
-		} else {
-			canvas.TypedShortcut(sc)
+	r = runeToPrintable(r)
+	if d.triggersShortcut(canvas, keyName, mod) {
+		// A key with Ctrl or Cmd carries no character, but Alt may type one
+		// (AltGr+e is é): it is typed as well, as the desktop's separate
+		// character callback types it.
+		if r > 0 && mod&(key.ModControl|key.ModMeta) == 0 {
+			canvas.tabEscape.Disarm()
+			typeIntoFocused(canvas, r, keyName, canvas.Focused())
 		}
 		return
 	}
 
-	r = runeToPrintable(r)
 	if r > 0 {
 		canvas.tabEscape.Disarm() // the key may have no name, but it typed text
 	}
@@ -2014,6 +2028,19 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 			focused.TypedKey(keyEvent)
 		}
 		typeIntoFocused(canvas, r, keyName, focused)
+	} else if menu := canvas.UnfocusedOverlay(); menu != nil {
+		// An open menu takes the keys, as the desktop's focused menu does.
+		// Back closes it, as Escape does: it backs out of the innermost
+		// surface (#259).
+		if keyName == mobile.KeyBack {
+			keyEvent.Name = event.KeyEscape
+		}
+		if keyName != "" {
+			menu.TypedKey(keyEvent)
+		}
+		if r > 0 {
+			menu.TypedRune(r)
+		}
 	} else {
 		if keyName != "" {
 			if canvas.onTypedKey != nil {
@@ -2026,6 +2053,52 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 			canvas.onTypedRune(r)
 		}
 	}
+}
+
+// triggersShortcut makes a shortcut of a key pressed with a modifier and sends
+// it to the focused widget, or to the canvas when no Shortcutable has the focus,
+// as the desktop driver's triggersShortcut does. It reports whether the key was
+// used, so it goes no further to TypedKey.
+//
+// Ctrl or Cmd with A, C, V, X, Z or Y is a built-in editing shortcut, and with
+// Shift added, Z is redo (#1985). Android hands these over through the keyboard
+// app's sendKeyEvent (keyboardShortcut, pre-rebrand tracker #1077), iOS through
+// the input view's key commands (#1927). Any other key with a modifier but
+// Shift alone is a desktop.CustomShortcut, so a shortcut the app registered
+// fires for it (#1933). That includes Ctrl with an arrow, which the Entry takes
+// as a word move, as on the desktop. Shift alone with an arrow is left to
+// TypedKey, which selects with it (pre-rebrand tracker #1083).
+func (d *driver) triggersShortcut(canvas *canvas, keyName event.KeyName, mod key.Modifiers) bool {
+	if keyName == "" {
+		return false
+	}
+	var sc core.Shortcut
+	switch mod {
+	case key.ModControl, key.ModMeta:
+		sc = common.BuiltinKeyboardShortcut(keyName, NewClipboard())
+	case key.ModControl | key.ModShift, key.ModMeta | key.ModShift:
+		sc = common.BuiltinShiftedKeyboardShortcut(keyName)
+	}
+	if sc == nil {
+		sc = common.CustomKeyboardShortcut(keyName, keyEventModifier(mod))
+	}
+	if sc == nil {
+		return false
+	}
+	focused, ok := canvas.Focused().(bellui.Shortcutable)
+	if !ok {
+		canvas.TypedShortcut(sc)
+		return true
+	}
+	type selectableText interface {
+		core.Disableable
+		SelectedText() string
+	}
+	if st, ok := focused.(selectableText); ok && st.Disabled() && sc.ShortcutName() != "Copy" {
+		return false // a disabled field only allows Copy
+	}
+	focused.TypedShortcut(sc)
+	return true
 }
 
 // typeIntoFocused types the character of a key that keyTarget was given. The
