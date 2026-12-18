@@ -414,6 +414,10 @@ func SetKeyboardUndoState(canUndo, canRedo bool) {
 // composing flag + echo filters require.
 func KeyboardEditorChanged() {}
 
+// KeyboardInputMethod is Android's: iOS hands no hardware key to bellui that its
+// keyboard also writes.
+func KeyboardInputMethod() string { return "" }
+
 // keyboardCommand delivers an editing shortcut or Tab from a hardware keyboard
 // (see keyCommands in darwin_ios.m, #1927). r is the key's character.
 //

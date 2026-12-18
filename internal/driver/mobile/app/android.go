@@ -438,6 +438,28 @@ func init() {
 // path (processKey) on the input goroutine (#824).
 var shownKeyboard atomic.Int32
 
+// inputMethod names the keyboard app the focused field was last connected to,
+// as Android's settings name it (its component), or is nil before any was.
+var inputMethod atomic.Pointer[string]
+
+// keyboardInputMethod is told the keyboard app each time a field connects to
+// one, which is also when the user has switched to another.
+//
+//export keyboardInputMethod
+func keyboardInputMethod(id *C.char) {
+	s := C.GoString(id)
+	inputMethod.Store(&s)
+}
+
+// KeyboardInputMethod names the keyboard app a field was last connected to, or
+// is "" before any was. Hardware keys are learned per keyboard app (#1974).
+func KeyboardInputMethod() string {
+	if s := inputMethod.Load(); s != nil {
+		return *s
+	}
+	return ""
+}
+
 // driverShowVirtualKeyboard requests the driver to show a virtual keyboard for text input
 func driverShowVirtualKeyboard(keyboard KeyboardType) {
 	shownKeyboard.Store(int32(keyboard))

@@ -15,6 +15,10 @@ func SetKeyboardState(text string, selStart, selEnd int) {}
 // identity changes.
 func KeyboardEditorChanged() {}
 
+// KeyboardInputMethod is the desktop/host counterpart of Android's: there is no
+// keyboard app.
+func KeyboardInputMethod() string { return "" }
+
 // SetKeyboardUndoState is the desktop/host no-op counterpart of the iOS
 // NSUndoManager state mirror (pre-rebrand tracker #1134); only iOS surfaces native undo/redo UI
 // (keyboard bar keys, gestures) driven by the first responder's undo manager.

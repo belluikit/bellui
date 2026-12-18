@@ -486,6 +486,12 @@ void Java_org_golang_app_GoNativeActivity_keyboardComposeCommit(JNIEnv *env, jcl
 	(*env)->ReleaseStringUTFChars(env, str, cstr);
 }
 
+void Java_org_golang_app_GoNativeActivity_keyboardInputMethod(JNIEnv *env, jclass clazz, jstring str) {
+    const char* cstr = (*env)->GetStringUTFChars(env, str, JNI_FALSE);
+	keyboardInputMethod((char*)cstr);
+	(*env)->ReleaseStringUTFChars(env, str, cstr);
+}
+
 void Java_org_golang_app_GoNativeActivity_keyboardDelete(JNIEnv *env, jclass clazz) {
     keyboardDelete();
 }

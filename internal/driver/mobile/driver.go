@@ -108,6 +108,10 @@ type driver struct {
 	// also routes IME composition back to the editor's event.Composable.
 	textInput   *textinput.Session
 	queuedFuncs *async.UnboundedChan[func()]
+
+	// keyHold holds a raw hardware key that the keyboard app may have written
+	// (#1974). Main goroutine only.
+	keyHold *nativeKeyHold
 	// wake makes the run loop take another round (wakeLoop).
 	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
@@ -552,6 +556,9 @@ func (d *driver) runLoop(a app.App) {
 // keyboard state.
 func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 	activity.Stamp()
+	if runtime.GOOS == "android" && !e.Native {
+		d.nativeKeys().written() // a key the keyboard app sent on itself
+	}
 	if d.suppressNativeTextKey(e) {
 		return
 	}
@@ -582,6 +589,11 @@ func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 // Ignoring the native echo makes the IC the sole writer, so autocorrect /
 // auto-capitalization simply land as the committed edits Gboard already sends.
 //
+// A keyboard app that writes nothing for a hardware key hands it all back
+// instead, so a pressed text key is held for a moment to see which this one is
+// (nativeKeyHold, #1974): dropped if it wrote, delivered late if not, and from
+// then on not dropped for that keyboard app.
+//
 // Only bare printable keys and Backspace are suppressed. Non-text keys (arrows,
 // Enter, Tab, Esc, function keys) and any Ctrl/Alt/Super combination (hardware
 // shortcuts) are left for bellui — the IME does not consume those, so the native
@@ -590,7 +602,29 @@ func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 func (d *driver) suppressNativeTextKey(e key.Event) bool {
 	// Android-only: iOS delivers text through its input view as textedit
 	// events, never as Native key events, so there is nothing to reconcile there.
-	return runtime.GOOS == "android" && d.imeOwnsNativeKey(e)
+	if runtime.GOOS != "android" || !e.Native {
+		return false
+	}
+	return !d.nativeKeys().pass(e, d.imeOwnsNativeKey(e), app.KeyboardInputMethod())
+}
+
+// nativeKeys is the hold on raw hardware keys, made on first use.
+func (d *driver) nativeKeys() *nativeKeyHold {
+	if d.keyHold == nil {
+		d.keyHold = newNativeKeyHold(d.deliverHeldKey, func(f func()) { d.DoFromGoroutine(f, false) })
+	}
+	return d.keyHold
+}
+
+// deliverHeldKey delivers a raw key the hold let through late, to the window
+// current then.
+func (d *driver) deliverHeldKey(e key.Event) {
+	w := d.currentWindow()
+	if w == nil {
+		return
+	}
+	d.handleKeyEvent(w.Canvas().(*canvas), e)
+	d.syncKeyboardState()
 }
 
 // imeOwnsNativeKey is the platform-independent core of suppressNativeTextKey,
@@ -647,6 +681,7 @@ func (d *driver) handleKeyEvent(c *canvas, e key.Event) {
 // preedit/commit pair below — no dual-writer reconciliation is needed.
 func (d *driver) handleComposition(e composition.Event) {
 	activity.Stamp()
+	d.nativeKeys().written()
 	if d.textInput == nil {
 		return
 	}
@@ -695,6 +730,9 @@ func (d *driver) handleTextEdit(c *canvas, e textedit.Event) {
 			}
 		}
 		return
+	}
+	if !e.Selection {
+		d.nativeKeys().written()
 	}
 	if e.Selection {
 		before, _ := d.textInput.View()
