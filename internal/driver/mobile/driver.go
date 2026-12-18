@@ -2028,6 +2028,19 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 			focused.TypedKey(keyEvent)
 		}
 		typeIntoFocused(canvas, r, keyName, focused)
+	} else if menu := canvas.UnfocusedOverlay(); menu != nil {
+		// An open menu takes the keys, as the desktop's focused menu does.
+		// Back closes it, as Escape does: it backs out of the innermost
+		// surface (#259).
+		if keyName == mobile.KeyBack {
+			keyEvent.Name = event.KeyEscape
+		}
+		if keyName != "" {
+			menu.TypedKey(keyEvent)
+		}
+		if r > 0 {
+			menu.TypedRune(r)
+		}
 	} else {
 		if keyName != "" {
 			if canvas.onTypedKey != nil {

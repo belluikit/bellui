@@ -373,6 +373,26 @@ func (c *Canvas) Focused() event.Focusable {
 	return mgr.Focused()
 }
 
+// UnfocusedOverlay returns the content of the overlay that owns the keyboard,
+// when nothing in that overlay has the focus and the content takes keys
+// itself: a pop-up menu. The desktop focuses a menu when it opens, so the menu
+// gets the keys. A mobile driver leaves it unfocused, because a focused widget
+// that takes keys gets a soft keyboard there. So a mobile driver sends it the
+// keys instead, or a hardware keyboard could not move through it, choose from
+// it or close it (#1935). It returns nil in every other case.
+func (c *Canvas) UnfocusedOverlay() event.Focusable {
+	top, mgr := c.overlays.TopFocus()
+	if top == nil || top == c.bandFocus || mgr.Focused() != nil {
+		return nil
+	}
+	oc, ok := top.(*internalwidget.OverlayContainer)
+	if !ok {
+		return nil
+	}
+	f, _ := oc.Content.(event.Focusable)
+	return f
+}
+
 // FocusGained signals to the manager that its content got focus.
 // Valid only on Desktop.
 func (c *Canvas) FocusGained() {
