@@ -125,6 +125,9 @@ static CGFloat keyboardHeight;
     int belluiLineCount;
     // The arrow key held down on a hardware keyboard, 0 when none is (#1940).
     UIKeyboardHIDUsage _arrowKey;
+    // The keys held down that went to bellui as shortcuts, by HID usage, one
+    // bit each: their releases go there too (#1933).
+    uint8_t _belluiShortcutKeys[32];
     // The empty view shown in place of the soft keyboard while belluiReadOnly.
     UIView *_belluiNoKeyboard;
     // The iPad shortcut bar's button groups, taken off it while belluiReadOnly.
@@ -1549,10 +1552,70 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
                     (flags & UIKeyModifierCommand) != 0);
 }
 
+// belluiTakesShortcut says whether k, with Command or Control held, goes to
+// bellui as a shortcut for the focused widget. UIKit would keep it, so an
+// app's own shortcut on a field never fired (#1933). Left to UIKit: whatever an
+// input method is composing, the keys the text system edits and moves with
+// (the arrows, Tab, Return, Escape, Space, Backspace and the like), and the
+// Command keys that already reach bellui by their own path, select all, copy,
+// paste and cut (keyCommands above), and undo and redo (the undoManager).
+- (BOOL)belluiTakesShortcut:(UIKey *)k {
+    if (_markedRange.location != NSNotFound) {
+        return NO;
+    }
+    UIKeyModifierFlags flags = k.modifierFlags;
+    if ((flags & (UIKeyModifierCommand | UIKeyModifierControl)) == 0) {
+        return NO;
+    }
+    NSString *chars = k.charactersIgnoringModifiers.lowercaseString;
+    if (chars.length != 1) {
+        return NO; // a named key, such as UIKeyInputLeftArrow
+    }
+    unichar c = [chars characterAtIndex:0];
+    if (c <= ' ' || c == 0x7f) {
+        return NO;
+    }
+    if ((flags & UIKeyModifierCommand) != 0 && (c == 'a' || c == 'c' || c == 'v' || c == 'x' || c == 'z')) {
+        return NO;
+    }
+    return YES;
+}
+
+// belluiShortcutPresses hands bellui the presses that are its shortcuts, down
+// or up, and returns the rest, which are UIKit's.
+- (NSSet<UIPress *> *)belluiShortcutPresses:(NSSet<UIPress *> *)presses down:(BOOL)down {
+    NSMutableSet<UIPress *> *rest = [NSMutableSet setWithCapacity:presses.count];
+    for (UIPress *press in presses) {
+        UIKey *k = press.key;
+        NSInteger code = k.keyCode;
+        if (k == nil || code < 0 || code >= 256) {
+            [rest addObject:press];
+            continue;
+        }
+        uint8_t bit = (uint8_t)(1 << (code % 8));
+        BOOL held = (_belluiShortcutKeys[code / 8] & bit) != 0;
+        if (down ? ![self belluiTakesShortcut:k] : !held) {
+            [rest addObject:press];
+            continue;
+        }
+        if (down) {
+            _belluiShortcutKeys[code / 8] |= bit;
+        } else {
+            _belluiShortcutKeys[code / 8] &= (uint8_t)~bit;
+        }
+        belluiSendPress(code, 0, k.modifierFlags, down);
+    }
+    return rest;
+}
+
 // The arrow keys are UIKit's: it moves the caret through setSelectedTextRange:,
 // which also takes moves made by VoiceOver, a backspace or the soft keyboard.
 // Only an arrow key's move needs saying (#1940), so note when one is down.
 - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    presses = [self belluiShortcutPresses:presses down:YES];
+    if (presses.count == 0) {
+        return;
+    }
     for (UIPress *press in presses) {
         UIKeyboardHIDUsage code = press.key.keyCode;
         if (code >= UIKeyboardHIDUsageKeyboardRightArrow && code <= UIKeyboardHIDUsageKeyboardUpArrow) {
@@ -1563,11 +1626,19 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 }
 
 - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    presses = [self belluiShortcutPresses:presses down:NO];
+    if (presses.count == 0) {
+        return;
+    }
     [self belluiArrowKeyUp:presses];
     [super pressesEnded:presses withEvent:event];
 }
 
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    presses = [self belluiShortcutPresses:presses down:NO];
+    if (presses.count == 0) {
+        return;
+    }
     [self belluiArrowKeyUp:presses];
     [super pressesCancelled:presses withEvent:event];
 }
