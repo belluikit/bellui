@@ -434,10 +434,6 @@ func init() {
 	}()
 }
 
-// shownKeyboard is the soft keyboard last asked for, read by the native key
-// path (processKey) on the input goroutine (#824).
-var shownKeyboard atomic.Int32
-
 // inputMethod names the keyboard app the focused field was last connected to,
 // as Android's settings name it (its component), or is nil before any was.
 var inputMethod atomic.Pointer[string]
@@ -462,7 +458,6 @@ func KeyboardInputMethod() string {
 
 // driverShowVirtualKeyboard requests the driver to show a virtual keyboard for text input
 func driverShowVirtualKeyboard(keyboard KeyboardType) {
-	shownKeyboard.Store(int32(keyboard))
 	keyboardOps.In() <- func() {
 		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
 			env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
@@ -957,9 +952,6 @@ func processKey(env *C.JNIEnv, e *C.AInputEvent) {
 		Code:      convAndroidKeyCode(int32(C.AKeyEvent_getKeyCode(e))),
 		Modifiers: androidKeyModifiers(int32(C.AKeyEvent_getMetaState(e))),
 		Native:    true, // raw input queue — hardware/injected, never an IC edit
-	}
-	if nativeDigitIsEcho(k.Rune, KeyboardType(shownKeyboard.Load())) {
-		return // the text keyboard delivers this digit as text
 	}
 	dir, ok := nativeKeyDirection(int32(C.AKeyEvent_getAction(e)), int32(C.AKeyEvent_getRepeatCount(e)), k.Code)
 	if !ok {
