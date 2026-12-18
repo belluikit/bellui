@@ -12,6 +12,7 @@ messages = {
   Cut: "Вирізати"
   Date: "Дата"
   Delete: "Видалити"
+  Dismiss: "Закрити"
   "Enter filename": "Введіть назву теки"
   Error: "Помилка"
   Expand: "Розгорнути"

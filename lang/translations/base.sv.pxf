@@ -12,6 +12,7 @@ messages = {
   Cut: "Klipp ut"
   Date: "Datum"
   Delete: "Ta bort"
+  Dismiss: "Stäng"
   "Enter filename": "Ange filnamn"
   Error: "Fel"
   Expand: "Fäll ut"

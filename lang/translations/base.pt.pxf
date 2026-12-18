@@ -12,6 +12,7 @@ messages = {
   Cut: "Recortar"
   Date: "Data"
   Delete: "Eliminar"
+  Dismiss: "Fechar"
   "Enter filename": "Digite o nome do ficheiro"
   Error: "Erro"
   Expand: "Expandir"

@@ -45,6 +45,8 @@ enum {
 	BELLUI_FLAG_SCROLLABLE  = 1 << 8,
 	// 1 << 9 (long-pressable) and 1 << 10 (text-editable) are read elsewhere.
 	BELLUI_FLAG_ESCAPES     = 1 << 11,
+	BELLUI_FLAG_BACKDROP    = 1 << 12,
+	BELLUI_FLAG_RETURN      = 1 << 13,
 };
 
 enum {
@@ -157,6 +159,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	BOOL adjustable;
 	BOOL dismissable;
 	BOOL escapes; // the scrub closes the innermost overlay (#592)
+	BOOL backdrop; // behind a pop-up: under every other element at a touch (#592)
 	BOOL scrollable;
 	uintptr_t gridHandle; // enclosing BELLUI_ROLE_GRID element, 0 when none (pre-rebrand tracker #817)
 	long cellRow, cellCol; // display grid coordinates, -1 when not a grid item
@@ -552,6 +555,7 @@ static void belluiA11yApplyProps(BelluiA11yElement *elem, int role, int flags,
 	elem->adjustable = (flags & BELLUI_FLAG_ADJUSTABLE) != 0;
 	elem->dismissable = (flags & BELLUI_FLAG_DISMISSABLE) != 0;
 	elem->escapes = (flags & BELLUI_FLAG_ESCAPES) != 0;
+	elem->backdrop = (flags & BELLUI_FLAG_BACKDROP) != 0;
 	elem->scrollable = (flags & BELLUI_FLAG_SCROLLABLE) != 0;
 	elem->gridHandle = gridHandle;
 	elem->cellRow = cellRow;
@@ -659,7 +663,10 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props) {
 // view's coordinates, nil when there is none. Later elements lie on top: a button
 // follows the field it sits in. An element that does nothing, such as the label
 // in a table cell, doesn't hide the control under it, which a double-tap is for.
+// The backdrop behind a pop-up comes last in the list but lies under everything:
+// it answers only a touch that finds nothing else (#592).
 static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
+	id backdrop = nil;
 	for (id e in [elems reverseObjectEnumerator]) {
 		if (![e isKindOfClass:[BelluiA11yElement class]]) { // the input view, standing in for a field
 			if (CGRectContainsPoint(((UIView *)e).frame, point)) {
@@ -668,6 +675,12 @@ static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
 			continue;
 		}
 		BelluiA11yElement *elem = (BelluiA11yElement *)e;
+		if (elem->backdrop) {
+			if (CGRectContainsPoint(elem->frameInView, point)) {
+				backdrop = elem;
+			}
+			continue;
+		}
 		if ([elem isKindOfClass:[BelluiA11yGridElement class]]) {
 			id inGrid = belluiA11yControlAt(elem.accessibilityElements, point);
 			if (inGrid != nil) {
@@ -680,7 +693,7 @@ static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
 			return elem;
 		}
 	}
-	return nil;
+	return backdrop;
 }
 
 // UIKit answers a touch with the first element that contains it, which made a
@@ -730,10 +743,16 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			id swapView = nil;
 			NSMutableDictionary<NSNumber *, NSMutableArray *> *gridCells =
 				[NSMutableDictionary dictionary];
+			// What opened a pop-up that closed this frame: VoiceOver goes back
+			// to it, as from a native menu (#592).
+			BelluiA11yElement *returnElem = nil;
 			for (NSNumber *key in keys) {
 				BelluiA11yElement *elem = belluiA11yElements[key];
 				if (elem == nil) {
 					continue;
+				}
+				if ((elem->flags & BELLUI_FLAG_RETURN) != 0 && returnElem == nil) {
+					returnElem = elem;
 				}
 				if (elem->gridHandle != 0 && ![elem isKindOfClass:[BelluiA11yGridElement class]]) {
 					NSNumber *gridKey =
@@ -830,6 +849,9 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			};
 			id firstNew = nil;
 			for (id e in elems) {
+				if ([e isKindOfClass:[BelluiA11yElement class]] && ((BelluiA11yElement *)e)->backdrop) {
+					continue; // a pop-up's first item, not what lies behind it
+				}
 				if (current == nil || ![current containsObject:e]) {
 					firstNew = e;
 					break;
@@ -849,9 +871,12 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 				// so it does not reset to the first element on screen; when
 				// the user is already elsewhere (they activated another
 				// control), leave their cursor alone.
+				// VoiceOver may still be on the field's own element, which a
+				// menu opened by a hold takes out of the list along with the
+				// editing (#592): that is no cursor elsewhere either.
 				id parkElem = belluiTextEditingA11yElement();
-				BOOL hadCursor = parkElem != nil &&
-					UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier) == parkElem;
+				id voFocus = UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier);
+				BOOL hadCursor = voFocus == nil || voFocus == parkElem || !inList(voFocus);
 				if (inputView != nil) {
 					// Park the input view (zero frame, a11y-invisible, pre-rebrand tracker #951)
 					// and drop the sidecar so a later focus on a field without
@@ -891,7 +916,7 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 					((BelluiA11yElement *)voFocus)->scrollable;
 				id target = nil;
 				if (ours && !inList(voFocus) && (surfaceReplaced || !scrolledOut)) {
-					target = firstNew;
+					target = (returnElem != nil && inList(returnElem)) ? returnElem : firstNew;
 				}
 				UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, target);
 			}

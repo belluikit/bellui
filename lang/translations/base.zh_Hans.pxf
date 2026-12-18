@@ -12,6 +12,7 @@ messages = {
   Cut: "剪切"
   Date: "日期"
   Delete: "删除"
+  Dismiss: "关闭"
   "Enter filename": "输入文件名"
   Error: "错误"
   Expand: "展开"
