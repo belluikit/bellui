@@ -17,6 +17,46 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.18.0 — 2026-12-21
+
+### Security
+
+* **Linux web views bundle Chromium 158**
+  ([#1986](https://github.com/belluikit/bellui/issues/1986)). `bellui package`
+  now lays out CEF 158.0.7 (Chromium 158.0.8127.108) beside a Linux app,
+  replacing CEF 156, which had fallen three major versions behind Chrome
+  stable. It is one major behind now: CEF has published no stable 159 build.
+  The payload comes from gocef-libs v0.4.1, and its checksums are verified as
+  before. Its helper runs on x86_64 CPUs without AVX2 again: the CEF 156
+  payload's needed x86-64-v3, so a Linux web view aborted on pre-Haswell
+  machines ([gocef-libs#7](https://github.com/belluikit/gocef-libs/issues/7)).
+
+### Added
+
+* **iOS permission prompts in the phone's language**
+  ([#2048](https://github.com/belluikit/bellui/issues/2048)). `manifest.pxf`
+  takes `details.ios_localized_usage_descriptions`: the usage descriptions in
+  other languages, a block per language tag. `bellui package -os ios` writes
+  each as `<lang>.lproj/InfoPlist.strings` in the app, so a German phone shows
+  the app's German reason under Apple's German buttons, where it showed the
+  Info.plist text in one language. A key the Info.plist lacks, a language that
+  is not a tag, or two languages differing only in case stop packaging. The
+  macOS bundle does not take the translations yet
+  ([#2049](https://github.com/belluikit/bellui/issues/2049)).
+
+### Fixed
+
+* **Android packaging refuses a library that lacks the activity's natives**
+  ([#1992](https://github.com/belluikit/bellui/issues/1992)). On Android,
+  `bellui package` refuses an app whose bellui library lacks a function the
+  command's activity calls, and names the functions and the library version
+  to move to. An app built with this command on an older library (such as
+  cmd/bellui v1.17.1 on bellui v1.17.0) would otherwise fail when Android
+  calls into it: onTrimMemory runs each time the app leaves the screen on
+  Android 14. Functions of packages an app may leave out (sign-in, web views)
+  aren't required. The activity also catches a missing `trimMemory` instead of
+  crashing, for an APK made another way.
+
 ## v1.17.1 — 2026-12-14
 
 ### Fixed

@@ -19,6 +19,270 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.18.0 — 2026-12-21
+
+This release makes a hardware keyboard and a screen reader on a phone or
+tablet work much as they do on the desktop, and adds a list of years and date
+limits to the calendars. With a hardware keyboard on iOS or Android, an app's
+own shortcuts fire, Escape and the arrow keys work in menus and dialogs, and
+typing reaches a field with every Android keyboard app. A text field's edit
+menu is now the platform's own on iOS and Android, so the keyboard stays up
+while it shows. On iOS, VoiceOver's Edit rotor offers Cut, Copy, Paste and
+Select All, its ring follows the line in a scrolling text box, and fields
+capitalize the first letter of a sentence. Screen readers on the desktop say
+which calendar day or year is selected, pop-ups keep clear of a phone's system
+bars, and the built-in strings are translated into every bundled language.
+The `bellui` command now bundles Chromium 158 for Linux web views and can give
+an iOS app's permission prompts in other languages; see its own changelog.
+The API changes are additions only (checked with gorelease against v1.17.1).
+
+### Added
+
+* **Pick a year in the calendars, and set the earliest and latest date**
+  ([#1963](https://github.com/belluikit/bellui/issues/1963)). A date decades
+  away used to take a page per month. Now the month and year above the days
+  is a button that shows a list of years: pick one and the calendar shows the
+  same month in that year, 29 February becoming 28 February where it must.
+  It works by touch, mouse, keyboard (Space opens the list, the arrows move,
+  Enter picks, Escape goes back) and screen reader, which hears whether the
+  list is open. Shift with Page Up or Page Down now moves the day a year.
+  The list runs from 1900 to 2100 unless the app sets new `Min` and `Max`
+  dates on `DatePicker`, `DateTimePicker`, `DateEntry` or `DateTimeEntry`, or
+  calls the new `ShowDatePickerWithLimits`. Days outside them are greyed and
+  can't be picked, the month buttons stop at them, and a date typed into an
+  entry outside them fails validation. A date already selected outside them
+  is still shown. An entry with no `Min` or `Max` set still takes any date
+  typed into it.
+
+### Changed
+
+* **Date pop-ups are as tall as what they show**
+  ([#2008](https://github.com/belluikit/bellui/issues/2008)). The date-and-time
+  pop-up's Date tab no longer keeps empty room for the clock, so the pop-up
+  grows only when the Time tab is shown. The year list now shows four rows of
+  years, so the pop-up shrinks while it is open; its top edge stays where it
+  was, so the month and year just tapped don't move. OK and Cancel now sit
+  8 dp below the days, the years or the clock, where up to 48 dp of empty
+  space used to be. Pickers placed in a layout keep their size and padding,
+  apart from 12 dp the calendar reserved under the days and never used.
+
+### Fixed
+
+* **VoiceOver's Edit rotor offers Cut, Copy, Paste and Select All in a text
+  field** ([#2046](https://github.com/belluikit/bellui/issues/2046)). On iOS it
+  offered only Undo and Redo. Each command now acts as its ⌘ shortcut does, so a
+  password field offers no Cut or Copy, and a read-only one no Cut or Paste.
+* **Text fields on iOS start a sentence with a capital letter**
+  ([#2035](https://github.com/belluikit/bellui/issues/2035)). The keyboard
+  never capitalized the first letter in a Bellui field, unlike in a native one
+  and unlike Bellui on Android. Single-line and multi-line fields now do.
+  Password and number fields still don't.
+* **On a phone or tablet, a text field's edit menu no longer hides the keyboard**
+  ([#2034](https://github.com/belluikit/bellui/issues/2034)). bellui's own menu
+  took the focus from the field. The keyboard went down, nothing could be typed
+  until the menu was closed, and the menu covered the text. The menu is now the
+  platform's own: on iOS 16 and later, the system edit menu; on Android, the
+  floating text toolbar. The keyboard stays up and typing goes on while the menu
+  shows, and the platform places the menu beside the selection. Typing, a key,
+  or a touch anywhere in the app closes it. This holds for `Entry`, `RichEntry`
+  and selectable text. Earlier iOS, and the desktop, keep bellui's menu.
+* **The trailing buttons of `DateEntry`, `DateTimeEntry`, `SelectEntry` and
+  `SearchField` no longer cover the field's underline**
+  ([#2024](https://github.com/belluikit/bellui/issues/2024)). They were tinted
+  pill buttons as tall as the field, drawn over the filled style's underline.
+  They are now drawn as Material 3 draws a text field's trailing icon, and as
+  the password eye already was: an icon with no container, whose hover, focus
+  and press layers are a circle around it. They keep what they did before: Tab
+  reaches them, Space presses them, a screen reader names them, and they are
+  disabled with their field. An entry also lays out any `ActionItem` an app
+  supplies above the filled style's underline, at its focused thickness, so
+  nothing it draws covers the line; its icon sits 1 px higher with the default
+  theme. Outlined entries are unchanged.
+* **x/charts: the drilldown breadcrumb names the category you clicked**
+  ([#2017](https://github.com/belluikit/bellui/issues/2017)). A click on the
+  Q2 bar of a "Revenue" series showed "Root > Revenue"; it now shows
+  "Root > Q2", for vertical and horizontal bars and for the other series drawn
+  by category. A category without a name still gives the point's own label or
+  the series' name.
+* **A `BottomSheet`'s content keeps clear of a phone's system bars**
+  ([#2016](https://github.com/belluikit/bellui/issues/2016)). The sheet's
+  last row sat under the gesture bar or the home indicator. The sheet still
+  runs to the bottom edge of the screen, and its content now ends above the
+  bar, above an on-screen keyboard, and beside a notch. An open sheet follows
+  a rotation and a keyboard that opens or closes. Before, it kept the place it
+  opened at.
+* **The built-in strings are translated into every bundled language**
+  ([#2005](https://github.com/belluikit/bellui/issues/2005)). 25 strings that
+  only the English catalog had stayed English in the other 14 languages, among
+  them what a screen reader says: "Show password", "Next month", "More
+  options", "Expand", "{Text}, selected", and the "space", "tab" and "new
+  line" read out while moving the caret. They are now in all 15 catalogs, as
+  are the `LSelect` example messages `items_shared` and `profile_updated`,
+  which were only in English and German. A test now fails when a message of
+  the English catalog is missing from another.
+* **Pop-ups keep clear of a phone's system bars**
+  ([#2003](https://github.com/belluikit/bellui/issues/2003)). A pop-up that
+  did not fit below where it was opened moved up only as far as the bottom of
+  the window, which on a phone is behind the gesture bar or the home indicator:
+  the `DateTimeEntry` picker drew its Cancel button across the home handle on
+  Android. A pop-up is now kept inside the canvas's interactive area, clear of
+  the status bar, the gesture bar and an on-screen keyboard, and moves when
+  that area changes. A standard `NavigationDrawer` and a `BottomSheet` still
+  run to the screen edge, and now slide in from beyond it as they were meant
+  to: the old layout pulled an end-side drawer and a sheet straight to their
+  resting place.
+* **A date entry reports the date and time that was picked, every time**
+  ([#2000](https://github.com/belluikit/bellui/issues/2000)). `DateEntry`
+  and `DateTimeEntry` called `OnChanged` with the clock time picked but in
+  UTC, so 4:06 PM picked in Pacific time arrived as 4:06 PM UTC, eight hours
+  off. They now report the value in the zone of the date already selected, or
+  in the app's local zone. Pressing OK in the pop-up sometimes did not call
+  `OnChanged` at all; it now does whenever the value changed. `SetDate` and
+  `SetDateTime` now report a changed value as other setters do; the new
+  `SetDateSilently` and `SetDateTimeSilently` set one without a report.
+* **A calendar given more room than it needs is centred**
+  ([#1998](https://github.com/belluikit/bellui/issues/1998)). A
+  `DatePicker` or `DateTimePicker` in a layout that made it wider, such as a
+  `VBox`, stretched its card across the width but left the days against one
+  side, with an empty band beside them. The card now keeps the picker's own
+  size, centred across the width and at the top, and the days, the header and
+  the year list sit inside it. The days are not stretched. A picker at or
+  below its own size looks as it did.
+* **A pop-up no longer closes on a tap inside it**
+  ([#1996](https://github.com/belluikit/bellui/issues/1996)). A tap on part
+  of a pop-up that isn't a control, such as its padding or the weekday row of
+  the date entry's calendar, could close it as if the tap were outside, and
+  the date being chosen was lost. That happened whenever the pop-up was drawn
+  somewhere other than the position and size its app asked for: when the app
+  never resized it, when it was moved to fit inside the window, and when a
+  modal pop-up that closes on an outside tap was centred. A tap now counts as
+  outside only when it is outside the pop-up as drawn.
+* **Screen readers on macOS, Linux and Windows say which calendar day, year,
+  filter chip and drawer destination is selected**
+  ([#1993](https://github.com/belluikit/bellui/issues/1993)). The desktop
+  bridges reported selection only for list, tree and table items (and, on
+  Windows, for nodes with a select action), so a selected button stayed
+  silent: the calendar's day and year, a selected filter `Chip`, and on macOS
+  and Linux the `NavigationDrawer`'s current destination. A node of any role
+  that reports `core.StateSelected` is now reported as selected, as on
+  Android and iOS. A node of such a role that is not selected reports no
+  selection state, so ordinary buttons do not become selectable.
+* **A key during an input method's composition no longer copies the
+  unfinished word into an `Entry`**
+  ([#1977](https://github.com/belluikit/bellui/issues/1977)). An arrow, Home,
+  Return or another key that reached an `Entry` while a word was composed put
+  the unfinished word into `Text` and called `OnChanged`; the commit then added
+  the finished word next to it. While a word is composed, keys other than
+  Escape now go to the input method, as they already did in `RichEntry`.
+  Escape still cancels the composition.
+* **A hardware keyboard types into a text field on Android with every
+  keyboard app** ([#1974](https://github.com/belluikit/bellui/issues/1974)).
+  Letters, Space and Backspace from a USB or Bluetooth keyboard were lost when
+  the on-screen keyboard app left hardware keys to the app, as older Gboard
+  versions do. bellui now learns this per keyboard app: while a field has the
+  focus, a key that comes back raw is held for 200 ms, and if the keyboard app
+  writes nothing for it, the key is typed and that keyboard app's keys are no
+  longer held. So the first key after launch with such a keyboard app is up to
+  200 ms late, and later ones are not. With a keyboard app that writes the
+  keys itself, such as current Gboard, nothing changes, nothing is typed
+  twice, and its autocorrect still works. The arrow keys now also reach bellui
+  when no keyboard app takes them. A dead key on the raw path still types
+  nothing ([#2027](https://github.com/belluikit/bellui/issues/2027)).
+* **Digits reach password and number fields on Android**
+  ([#1974](https://github.com/belluikit/bellui/issues/1974)). Every digit
+  that came as a key was dropped, on the premise that Gboard also sends it as
+  text, which it doesn't. So digits from a hardware keyboard in a password or
+  number field were lost, and so were those from Gboard's own number pad.
+  They are now typed once, as letters are.
+* **VoiceOver and TalkBack read a table cell's or list row's text when it
+  is touched** ([#1965](https://github.com/belluikit/bellui/issues/1965)).
+  A cell of a `Table`, a row of a `List` or `Tree` and an item of a
+  `GridWrap` had no name of their own, so on iOS touching one read only
+  "selected". On iOS and Android they now take the text inside them, and
+  that text is no longer a separate stop, so swiping reads each text once.
+  A button, checkbox or field inside a cell is still reached on its own.
+  Desktop screen readers are unchanged.
+* **TalkBack selects a table cell that is touched and double-tapped**
+  ([#1957](https://github.com/belluikit/bellui/issues/1957)). On Android,
+  touching a cell with TalkBack picked the text inside it, so a double-tap
+  selected nothing. Touch now picks the topmost element at the point that can
+  be pressed, adjusted or typed into, as on iOS, so the cell is picked, and a
+  button or checkbox inside a cell, or a button inside a field, still wins.
+* **Screen readers name the buttons inside date, select and search
+  fields** ([#1956](https://github.com/belluikit/bellui/issues/1956)). The
+  calendar button of `DateEntry` and `DateTimeEntry`, the drop-down button of
+  `SelectEntry` and the clear button of `SearchField` showed only an icon and
+  had no name, so a screen reader said just "button". They are now "Choose
+  date", "Choose date and time", "Show options" and "Clear search", in every
+  bundled language.
+* **A multi-line password draws its own dots on each line**
+  ([#1950](https://github.com/belluikit/bellui/issues/1950)). Each line of an
+  `Entry` with `Password` and `MultiLine` drew one dot for every character of
+  the whole text, so `"ab\ncde"` showed six dots on both lines. Each line, and
+  each wrapped part of one, now shows one dot per character of its own, and the
+  caret sits after the last dot.
+* **Escape and the arrow keys work in an open menu or dialog on a phone or
+  tablet** ([#1935](https://github.com/belluikit/bellui/issues/1935)). With a
+  hardware keyboard, keys went past an open pop-up menu to the app, and on
+  iOS they went nowhere at all when no text field had the focus. Now Escape
+  closes the innermost menu, pop-up or dialog, the arrow keys move through a
+  menu and Return picks the item, on iOS and Android. The item the arrows
+  reach is highlighted; an item a tap opened stays unhighlighted, as before.
+  Android's Back closes a menu, as Escape does. On iOS, Escape and then Tab
+  now leaves a multi-line `Entry`, and an input method that is composing
+  keeps its Escape. Also fixed on iOS: every arrow key typed a "U". The menu
+  still takes no focus, so no on-screen keyboard comes up for it.
+* **An app's own keyboard shortcuts work from a hardware keyboard on a phone
+  or tablet** ([#1933](https://github.com/belluikit/bellui/issues/1933)). A
+  shortcut registered with `Canvas.AddShortcut` or on a widget, such as Ctrl+K
+  as a `desktop.CustomShortcut`, never fired on mobile; only undo, redo, cut,
+  copy, paste and select all did. A key pressed with Ctrl, Alt or Cmd now
+  becomes a `desktop.CustomShortcut`, as on the desktop. It goes to the
+  focused widget, or to the canvas when nothing that takes shortcuts has the
+  focus. On iOS this now holds inside a text field too, where UIKit used to
+  keep every Cmd and Ctrl key. UIKit still handles the keys it edits with,
+  Cmd+A/C/V/X, undo, and anything an input method is composing. One
+  consequence: Ctrl+A in a field on iOS now selects all, as on Android. Shift
+  with an arrow still selects, and Ctrl+Tab still leaves a widget that keeps
+  Tab. Meta+K never reaches an Android app
+  ([#2031](https://github.com/belluikit/bellui/issues/2031)).
+* **x/charts: bars stay inside the plot whatever range their axis shows**
+  ([#1932](https://github.com/belluikit/bellui/issues/1932)). A bar is drawn
+  from zero, and on a value axis that starts above zero, such as one from 100
+  to 300, it ran down past the plot over the category labels and the legend.
+  Bars and pictorial bars are now cut at the plot's top and bottom, as they
+  already were at its sides: such a bar starts at the bottom of the plot, and
+  a value below the axis's minimum draws nothing. The part below the plot no
+  longer catches clicks either. The toolbox's bar button also works out the
+  axes again: the bars it makes from lines start at zero, where it used to
+  keep the lines' range.
+* **x/charts: one mouse click on a point with the tooltip up drills, or
+  reaches the app**
+  ([#1931](https://github.com/belluikit/bellui/issues/1931)). Hovering a point
+  opens its tooltip, and the click that followed only pinned it: a drilldown
+  took three clicks, and `OnClick` and the data point event were not called at
+  all. Now a click on a point of a chart with a drilldown drills and closes the
+  tooltip, and `OnClick` and the data point event fire on every click on a
+  point, including the one that pins or unpins the tooltip. A chart with
+  neither still pins its tooltip on a click, and so does a drilldown chart on a
+  point its `DataProvider` has no level for.
+* **`FontPicker` keeps its style buttons and its config straight**
+  ([#1916](https://github.com/belluikit/bellui/issues/1916)). A disabled picker
+  no longer gets working Bold and Italic buttons when the system fonts finish
+  loading or `SetConfig` is called, and `Enable` no longer turns them on for a
+  family that has no bold or italic file. `SetFamilies` no longer calls
+  `OnChanged` or adds the family to the recent fonts. Bold and Italic now stay
+  in `Config` when the family has no file for them, through the font load,
+  `SetConfig` and the user's pick of a family: the button is only disabled, and
+  the style is back once a family that has it is picked.
+* **VoiceOver's ring stays on the line in a scrolling text box**
+  ([#592](https://github.com/belluikit/bellui/issues/592)). On iOS, moving
+  line by line past the top or bottom of a multi-line `Entry` no longer leaves
+  the ring shrunk, between two lines, or past the box's border: once the box
+  scrolls the line in, VoiceOver is told to ask for its ring again. The ring
+  also no longer surrounds only the last few characters of a line far from the
+  caret.
+
 ## v1.17.1 — 2026-12-14
 
 This release fixes a security problem in web builds and several bugs in
