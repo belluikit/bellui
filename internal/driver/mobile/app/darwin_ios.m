@@ -1489,12 +1489,52 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 // an invisible off-screen IME sink. It must NOT present the native selection UI
 // / edit menu (the Cut/Copy/Paste callout), which is a duplicate of bellui's own
 // menu and, for a bare UITextInput first responder with a selection, pops up
-// over the entry (pre-rebrand tracker #1126). Suppress every edit action (classic UIMenuController
-// path) and the modern edit menu (iOS 16+).
+// over the entry (pre-rebrand tracker #1126). editMenuForTextRange: below keeps
+// the modern edit menu (iOS 16+) away.
+//
+// Cut, copy, paste and select all are allowed where they apply, because
+// VoiceOver's rotor builds its Edit item from them: refused, it offered only
+// Undo and Redo (#2046). Each goes to bellui as its Command shortcut, the path
+// a hardware keyboard's takes, so the focused widget decides what it does.
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
     // undoManager is what UIKit asks about for Cmd+Z and Shift+Cmd+Z, before it
-    // sends them to the manager below (#1927). Neither is on the callout.
-    return action == @selector(belluiKeyCommand:) || action == @selector(undoManager);
+    // sends them to the manager below (#1927).
+    if (action == @selector(belluiKeyCommand:) || action == @selector(undoManager)) {
+        return YES;
+    }
+    if (_markedRange.location != NSNotFound) {
+        return NO; // the input method owns the text while it composes
+    }
+    BOOL selected = _selectedRange.length > 0;
+    if (action == @selector(copy:)) {
+        return selected && !self.secureTextEntry;
+    }
+    if (action == @selector(cut:)) {
+        return selected && !self.secureTextEntry && !self.belluiReadOnly;
+    }
+    if (action == @selector(paste:)) {
+        return !self.belluiReadOnly && UIPasteboard.generalPasteboard.hasStrings;
+    }
+    if (action == @selector(selectAll:)) {
+        return _text.length > 0 && _selectedRange.length < _text.length;
+    }
+    return NO;
+}
+
+- (void)cut:(id)sender {
+    keyboardCommand('x', 0, 0, 1);
+}
+
+- (void)copy:(id)sender {
+    keyboardCommand('c', 0, 0, 1);
+}
+
+- (void)paste:(id)sender {
+    keyboardCommand('v', 0, 0, 1);
+}
+
+- (void)selectAll:(id)sender {
+    keyboardCommand('a', 0, 0, 1);
 }
 
 #pragma mark hardware keyboard
