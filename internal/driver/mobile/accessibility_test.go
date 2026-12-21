@@ -5,6 +5,7 @@ package mobile
 import (
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -609,6 +610,45 @@ func TestMobileA11yTextLayout(t *testing.T) {
 	// Empty layout yields no sidecar.
 	lay = &fakeTextLayouter{starts: []int{0}}
 	assert.Empty(t, mobileA11yTextLayout(lay, "", 0, 0, geo.Position{}, everything, idPx))
+}
+
+// The character window is capped around the caret, and the cap rounds out to
+// whole lines: VoiceOver draws a line's ring from its characters'
+// rectangles, and a window that began mid-line drew it around the line's
+// last few characters only (#592: "selectionRects 591+25 -> [133,0 22x9]").
+func TestMobileA11yTextLayout_WindowCoversWholeLines(t *testing.T) {
+	idPx := func(v float32) int { return int(v) }
+	everything := geo.Rectangle{Size: geo.NewSize(100000, 100000)}
+	const lines, perLine = 40, 25
+	starts := make([]int, lines+1)
+	for i := range starts {
+		starts[i] = i * perLine
+	}
+	lay := &fakeTextLayouter{starts: starts}
+	text := strings.Repeat("x", lines*perLine)
+	caret := 30*perLine + 15 // mid-line, so caret-128 and caret+128 both fall mid-line
+
+	blob := mobileA11yTextLayout(lay, text, caret, caret, geo.Position{}, everything, idPx)
+	at := strings.Index(blob, "\nC:")
+	require.GreaterOrEqual(t, at, 0)
+	head, body, _ := strings.Cut(blob[at+len("\nC:"):], ":")
+	first, err := strconv.Atoi(head)
+	require.NoError(t, err)
+	n := len(strings.Split(body, ";"))
+	assert.Zero(t, first%perLine, "the window starts at a line's start, not at %d", first)
+	assert.Zero(t, (first+n)%perLine, "and ends at a line's end, not at %d", first+n)
+	assert.LessOrEqual(t, first, caret-mobileA11yCharWindowMax/2)
+	assert.GreaterOrEqual(t, first+n, first+mobileA11yCharWindowMax)
+
+	// One line longer than the cap (a one-line field) keeps the cap.
+	lay = &fakeTextLayouter{starts: []int{0, 5000}}
+	blob = mobileA11yTextLayout(lay, strings.Repeat("x", 5000), 2500, 2500, geo.Position{}, everything, idPx)
+	at = strings.Index(blob, "\nC:")
+	head, body, _ = strings.Cut(blob[at+len("\nC:"):], ":")
+	first, err = strconv.Atoi(head)
+	require.NoError(t, err)
+	assert.Equal(t, 2500-mobileA11yCharWindowMax/2, first)
+	assert.Len(t, strings.Split(body, ";"), mobileA11yCharWindowMax)
 }
 
 // groupHeaderStub mirrors a virtualized grid's group-header row (fytables'

@@ -607,6 +607,7 @@ func mobileA11yTextLayout(lay a11yVisualLayout, text string,
 	if c1-c0 > mobileA11yCharWindowMax {
 		c0 = max(c0, selEnd-mobileA11yCharWindowMax/2)
 		c1 = min(c1, c0+mobileA11yCharWindowMax)
+		c0, c1 = mobileA11yWholeLines(lay, c0, c1)
 	}
 	b.WriteString("\nC:")
 	b.WriteString(strconv.Itoa(ix.UTF16FromRune(c0)))
@@ -634,6 +635,25 @@ func mobileA11yTextLayout(lay a11yVisualLayout, text string,
 		}
 	}
 	return b.String()
+}
+
+// mobileA11yWholeLines widens the character window [c0, c1) to the edges of
+// the visual lines it cuts, by at most half the window's cap on each side.
+// VoiceOver's ring for a line is the union of its characters' rectangles, so
+// a window that began mid-line drew the ring around the line's last few
+// characters only (#592). The bound keeps a single very long line, as in a
+// one-line field, from undoing the cap.
+func mobileA11yWholeLines(lay a11yVisualLayout, c0, c1 int) (int, int) {
+	limit := mobileA11yCharWindowMax / 2
+	if start, _, ok := lay.AccessibleLineRange(lay.AccessibleLineForOffset(c0)); ok && start < c0 && c0-start <= limit {
+		c0 = start
+	}
+	if c1 > c0 {
+		if _, end, ok := lay.AccessibleLineRange(lay.AccessibleLineForOffset(c1 - 1)); ok && end > c1 && end-c1 <= limit {
+			c1 = end
+		}
+	}
+	return c0, c1
 }
 
 // mobileA11yTextInputRole reports whether the wire role is a text-input field

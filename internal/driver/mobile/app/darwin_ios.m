@@ -2339,17 +2339,27 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     belluiParseLineWire(wire, &belluiLineBounds, &belluiLineCount);
 
     // VoiceOver moves the caret and asks for the ring's rectangle at once,
-    // before bellui has scrolled the line into view, so a caret moved off
-    // screen first has no rectangle and VoiceOver draws the ring where it
-    // guesses: below the box (#194). Once bellui has scrolled and the caret
-    // has one, a layout change makes VoiceOver ask again.
+    // before bellui has scrolled the line into view, and doesn't ask again
+    // unless told the layout changed. A caret moved off screen first has no
+    // rectangle, and VoiceOver drew the ring below the box (#194). A caret
+    // moved to a line half out of the box has one clipped to the box's edge,
+    // and the ring stayed there, across the line beside it, once the line
+    // had scrolled in (#592). So any frame that scrolls the caret's line
+    // tells VoiceOver: the caret's rectangle appeared, or moved up or down
+    // or changed its height (a clipped one grows as it scrolls in) with its
+    // x unchanged, which typing never does.
     CGRect after = belluiCaretRectFromArray(belluiLayoutRects, belluiLayoutBase, belluiLayoutCount,
                                             _selectedRange.location);
+    BOOL appeared = CGRectIsNull(before) && !CGRectIsNull(after);
+    BOOL scrolled = !CGRectIsNull(before) && !CGRectIsNull(after) &&
+        fabs(after.origin.x - before.origin.x) < 0.5 &&
+        (fabs(after.origin.y - before.origin.y) >= 0.5 || fabs(after.size.height - before.size.height) >= 0.5);
     if (belluiA11yTraceGeometry) {
-        NSLog(@"a11ydbg geom layout base=%d n=%d caret %lu: %@ -> %@", belluiLayoutBase, belluiLayoutCount,
-              (unsigned long)_selectedRange.location, belluiTraceRect(before), belluiTraceRect(after));
+        NSLog(@"a11ydbg geom layout base=%d n=%d caret %lu: %@ -> %@%@", belluiLayoutBase, belluiLayoutCount,
+              (unsigned long)_selectedRange.location, belluiTraceRect(before), belluiTraceRect(after),
+              (a11yActive && (appeared || scrolled)) ? @" (layout changed)" : @"");
     }
-    if (a11yActive && CGRectIsNull(before) && !CGRectIsNull(after)) {
+    if (a11yActive && (appeared || scrolled)) {
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, nil);
     }
 }
