@@ -16,6 +16,12 @@ var (
 )
 
 // CustomShortcut describes a shortcut desktop event.
+//
+// It also fires from a hardware keyboard on a phone or tablet, with one
+// exception: on Android a shortcut with [event.KeyModifierSuper] never does,
+// because the system keeps the Windows key's combinations for itself. Give
+// such a shortcut a second one with [event.KeyModifierControl] there, or use
+// [event.KeyModifierShortcutDefault], which is Control on Android.
 type CustomShortcut struct {
 	event.KeyName
 	Modifier event.KeyModifier
