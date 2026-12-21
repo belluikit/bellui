@@ -91,5 +91,8 @@ const (
 	KeyModifierShift KeyModifier = 1 << iota
 	KeyModifierControl
 	KeyModifierAlt
+	// KeyModifierSuper is the Command key on Apple devices and the Windows key
+	// on a PC keyboard. Android keeps that key's combinations for itself, so no
+	// key event or shortcut with this modifier reaches an app there.
 	KeyModifierSuper
 )
