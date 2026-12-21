@@ -1149,6 +1149,31 @@ func byIndex(s series.Series) bool {
 	return false
 }
 
+// categoryName is the name of the category hit is in, or "" when its series
+// is not drawn by category or the axis names none. The categories are on the X
+// axis, or on the series' Y axis when it lies along the X axis, as lies says.
+func categoryName(opt Option, hit *interact.HitResult) string {
+	if hit.SeriesIndex < 0 || hit.SeriesIndex >= len(opt.Series) || len(opt.XAxis) == 0 {
+		return "" // a chart with no X axis config has categories without names
+	}
+	s := opt.Series[hit.SeriesIndex]
+	if !byIndex(s) {
+		return ""
+	}
+	cfg := opt.XAxis[0]
+	if cfg.Type != axis.TypeCategory && len(opt.YAxis) > 0 {
+		yIdx := seriesYAxisIndex(s)
+		if yIdx >= len(opt.YAxis) {
+			yIdx = 0 // as renderCartesian falls back
+		}
+		cfg = opt.YAxis[yIdx]
+	}
+	if cfg.Type != axis.TypeCategory || hit.DataIndex < 0 || hit.DataIndex >= len(cfg.Data) {
+		return ""
+	}
+	return cfg.Data[hit.DataIndex]
+}
+
 // showsLying reports whether any visible series lies along the X axis.
 func (r *chartRenderer) showsLying(seriesList []series.Series, coords []*coord.Cartesian2D) bool {
 	if len(coords) == 0 {

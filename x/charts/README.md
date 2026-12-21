@@ -416,6 +416,10 @@ type DrilldownConfig struct {
 }
 ```
 
+The breadcrumb names the new level by the category that was clicked, `Q2` say. A
+point in no named category gives its own label (a pie slice, a region), or else
+its series' name. Call `DrillInto` for a name of your own.
+
 `hit.Value` is the data that was hit. On a map, a choropleth region has its name
 as `Label`, its value as `Y` and its index as `X`; a geo scatter point has its
 longitude as `X` and its latitude as `Y`.
