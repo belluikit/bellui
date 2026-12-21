@@ -5,6 +5,7 @@ import XCTest
 //
 //	tap:X:Y  hold:X:Y      touch a point, in points
 //	text:abc               type letters, one key at a time
+//	soft:abc               tap letters on the on-screen keyboard, in the case it shows
 //	cmd+a  cmd+shift+z     a key with modifiers (cmd, shift, ctrl, alt)
 //	tab  left  right       a key with a name
 //	wait:S                 wait S seconds
@@ -45,6 +46,14 @@ final class Keys: XCTestCase {
             if args[0] == "tap" { point.tap() } else { point.press(forDuration: 1.2) }
         case "text":
             for c in args[1] { app.typeKey(String(c), modifierFlags: []) }
+        case "soft":
+            for c in args[1] {
+                let upper = app.keyboards.keys[String(c).uppercased()], lower = app.keyboards.keys[String(c).lowercased()]
+                XCTAssertTrue(upper.waitForExistence(timeout: 2) || lower.exists, "no key \(c): is the keyboard up?")
+                let key = upper.exists ? upper : lower
+                print("SOFT \(key.label)") // a password's text is not logged, so this is its case
+                key.tap()
+            }
         case "wait":
             Thread.sleep(forTimeInterval: try XCTUnwrap(Double(args[1])))
         default:

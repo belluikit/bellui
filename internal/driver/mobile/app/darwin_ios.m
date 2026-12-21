@@ -2558,6 +2558,12 @@ void showKeyboard(int keyboardType) {
             [view setAutocorrectionType:UITextAutocorrectionTypeDefault];
             [view setSpellCheckingType:UITextSpellCheckingTypeDefault];
         }
+        // Text for people starts its sentences with a capital, as in a native
+        // field and on Android (TEXT_SUGGEST_FLAGS, GoNativeActivity.java). It
+        // is set for every keyboard, as one view serves all the fields (#2035).
+        BOOL prose = keyboardType == DEFAULT_KEYBOARD_CODE || keyboardType == SINGLELINE_KEYBOARD_CODE;
+        [view setAutocapitalizationType:prose ? UITextAutocapitalizationTypeSentences
+                                              : UITextAutocapitalizationTypeNone];
         if ([view isKindOfClass:[BelluiTextInputView class]]) {
             [(BelluiTextInputView *)view belluiShowReadOnly:keyboardType == READONLY_KEYBOARD_CODE];
         }
