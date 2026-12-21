@@ -20,8 +20,11 @@ import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.method.DigitsKeyListener;
 import android.util.Log;
+import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.KeyCharacterMap;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -112,6 +115,8 @@ public class GoNativeActivity extends NativeActivity {
     private native void keyboardArrow(int code, int metaState);
     private native void keyboardShortcut(int keyCode, int metaState);
     private native void keyboardSetSelection(int start, int end);
+    private native void editMenuAction(int menu, int index);
+    private native void editMenuDismissed(int menu);
     private native void backPressed();
     private native void trimMemory(int level);
     private native void setDarkMode(boolean dark);
@@ -359,6 +364,80 @@ public class GoNativeActivity extends NativeActivity {
             }
             imeWasVisible = ime;
         }
+    }
+
+    // The edit menu of a text widget is Android's floating text toolbar
+    // (#2034). bellui's own menu took the focus from the field, so the
+    // keyboard went down while it was up, and it covered the text. The
+    // toolbar is a window that takes no focus: mTextEdit keeps the keyboard,
+    // and typing goes on. Its items are bellui's, picked by index.
+    private ActionMode editMenuMode;
+
+    static void showEditMenu(final int menu, final String labels, final int x, final int y, final int w, final int h) {
+        goNativeActivity.doShowEditMenu(menu, labels.split("\n", -1), new Rect(x, y, x + w, y + h));
+    }
+
+    static void hideEditMenu() {
+        goNativeActivity.runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (goNativeActivity.editMenuMode != null) {
+                    goNativeActivity.editMenuMode.finish();
+                }
+            }
+        });
+    }
+
+    void doShowEditMenu(final int menu, final String[] labels, final Rect target) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (editMenuMode != null) {
+                    editMenuMode.finish(); // reports the old menu closed
+                }
+                View anchor = getWindow().getDecorView();
+                editMenuMode = anchor.startActionMode(new ActionMode.Callback2() {
+                    @Override
+                    public boolean onCreateActionMode(ActionMode mode, Menu m) {
+                        for (int i = 0; i < labels.length; i++) {
+                            m.add(Menu.NONE, i, i, labels[i]);
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onPrepareActionMode(ActionMode mode, Menu m) {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                        editMenuAction(menu, item.getItemId());
+                        mode.finish();
+                        return true;
+                    }
+
+                    @Override
+                    public void onDestroyActionMode(ActionMode mode) {
+                        if (editMenuMode == mode) {
+                            editMenuMode = null;
+                        }
+                        editMenuDismissed(menu);
+                    }
+
+                    // The toolbar goes above or below the whole selection,
+                    // not over it. The decor view starts at the screen's
+                    // corner, as bellui's canvas does.
+                    @Override
+                    public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+                        outRect.set(target);
+                    }
+                }, ActionMode.TYPE_FLOATING);
+                if (editMenuMode == null) {
+                    editMenuDismissed(menu);
+                }
+            }
+        });
     }
 
     static void showKeyboard(int keyboardType) {

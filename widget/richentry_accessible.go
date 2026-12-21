@@ -181,6 +181,7 @@ func (e *RichEntry) ReplaceAccessibleSelection(text string) {
 		if e.Disabled() {
 			return
 		}
+		e.hideNativeEditMenu() // an edit closes the platform's edit menu (#2034)
 		if text == "" {
 			e.deleteSelection()
 			return

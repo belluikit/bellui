@@ -30,6 +30,9 @@ void showKeyboard(int keyboardType);
 void hideKeyboard();
 void setKeyboardState(char* text, int selStart, int selEnd);
 void setKeyboardUndoState(int canUndo, int canRedo);
+int belluiEditMenuAvailable(void);
+void belluiShowEditMenu(int menu, char *labels, double x, double y, double w, double h);
+void belluiHideEditMenu(void);
 
 void showFileOpenPicker(char* mimes, char *exts);
 void showFileOpenMultiPicker(char* mimes, char *exts);
@@ -406,6 +409,22 @@ func SetKeyboardUndoState(canUndo, canRedo bool) {
 	}
 	C.setKeyboardUndoState(C.int(int32(cu)), C.int(int32(cr)))
 }
+
+// EditMenuAvailable reports whether iOS has the edit menu bellui shows for
+// text, UIEditMenuInteraction: iOS 16 and later (#2034).
+func EditMenuAvailable() bool { return C.belluiEditMenuAvailable() != 0 }
+
+// ShowEditMenu shows iOS's edit menu with labels, for the rectangle at x, y of
+// size w×h in screen pixels. A pick comes back as an EditMenuActionEvent and
+// the close as an EditMenuDismissedEvent, both carrying menu.
+func ShowEditMenu(menu int, labels []string, x, y, w, h int) {
+	clabels := C.CString(strings.Join(labels, "\n"))
+	defer C.free(unsafe.Pointer(clabels))
+	C.belluiShowEditMenu(C.int(int32(menu)), clabels, C.double(x), C.double(y), C.double(w), C.double(h))
+}
+
+// HideEditMenu closes the edit menu if it is up.
+func HideEditMenu() { C.belluiHideEditMenu() }
 
 // KeyboardEditorChanged is a no-op on iOS (pre-rebrand tracker #966): BelluiTextInputView keeps no
 // per-editor diff state — its whole mirror is reseeded by setKeyboardState —

@@ -352,6 +352,10 @@ type Entry struct {
 	popUp      *PopUpMenu
 	selHandles *entrySelectionHandles // mobile selection-handle overlay (pre-rebrand tracker #758)
 
+	// nativeMenu is set while the platform's own edit menu may be up for
+	// this entry: the phone or tablet one that replaces popUp (#2034).
+	nativeMenu bool
+
 	caretHandle *entryCaretHandle // mobile caret drag-handle overlay (pre-rebrand tracker #943)
 
 	// touchPointer notes whether the most recent pointer-down was a touch;
@@ -1207,6 +1211,7 @@ func (e *Entry) FocusLost() {
 	e.focused = false
 	e.selectKeyDown = false
 	e.hidePassword()
+	e.hideNativeEditMenu()
 
 	// Focus loss is a deferred-mode sync point (pre-rebrand tracker #410): the composition was
 	// cancelled above, so pending edits materialize into Text here and the
@@ -1237,6 +1242,7 @@ func (e *Entry) Hide() {
 		e.popUp.Hide()
 		e.popUp = nil
 	}
+	e.hideNativeEditMenu()
 	if e.selHandles != nil {
 		e.selHandles.hide()
 	}
@@ -1809,9 +1815,18 @@ func (e *Entry) showContextMenu(pos geo.Position) {
 	if c == nil {
 		return
 	}
-	e.popUp = NewPopUpMenu(bellui.NewMenu("", menuItems...), c)
-	InheritDirection(e.popUp, super) // #749
-	e.popUp.ShowAtPosition(pos)
+	e.popUp = showTextEditMenu(e, c, menuItems, pos)
+	e.nativeMenu = e.popUp == nil
+}
+
+// hideNativeEditMenu closes the platform's edit menu if this entry showed it:
+// typing, a key, a touch in the field or the loss of the focus closes it, as
+// in a native field (#2034).
+func (e *Entry) hideNativeEditMenu() {
+	if e.nativeMenu {
+		e.nativeMenu = false
+		hideTextEditMenu()
+	}
 }
 
 // TouchDown is called when this entry gets a touch down event on mobile device, we ensure we have focus.
@@ -1905,8 +1920,10 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 	if e.Disabled() {
 		return
 	}
-	// Keyboard interaction dismisses the mobile caret drag-handle (pre-rebrand tracker #943).
+	// Keyboard interaction dismisses the mobile caret drag-handle (pre-rebrand tracker #943),
+	// and the platform's edit menu, as in a native field (#2034).
 	e.hideCaretHandle()
+	e.hideNativeEditMenu()
 	if e.keyHook != nil && !e.composing && e.keyHook(key) {
 		return
 	}
@@ -2324,6 +2341,7 @@ func (e *Entry) insertRunesAtCursor(runes []rune) {
 	if e.popUp != nil {
 		e.popUp.Hide()
 	}
+	e.hideNativeEditMenu()
 
 	// Gate the edit (selection replacement or caret insertion) before mutating.
 	delStart, delEnd := e.editTargetForInsert()
@@ -4149,6 +4167,7 @@ func (r *entryRenderer) Destroy() {
 		r.entry.popUp.Hide()
 		r.entry.popUp = nil
 	}
+	r.entry.hideNativeEditMenu()
 }
 
 // RoundedClipCornerRadius implements the rounded clipping interface (the

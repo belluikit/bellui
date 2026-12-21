@@ -388,9 +388,7 @@ func (s *selectable) TappedSecondary(ev *event.PointEvent) {
 				s.markTouchSelection() // Select all from the touch menu gets handles
 			}
 		}))
-	pop := NewPopUpMenu(m, c)
-	InheritDirection(pop, s) // #749
-	pop.ShowAtPosition(ev.AbsolutePosition)
+	showTextEditMenu(s, c, m.Items, ev.AbsolutePosition)
 }
 
 func (s *selectable) TouchCancel(m *mobile.TouchEvent) {

@@ -136,9 +136,16 @@ func (e *RichEntry) showContextMenu(pos geo.Position) {
 		menuItems = e.editMenuItems(clipboard, copyItem, selectAllItem)
 	}
 
-	pop := NewPopUpMenu(bellui.NewMenu("", menuItems...), c)
-	InheritDirection(pop, super) // #749
-	pop.ShowAtPosition(pos)
+	e.nativeMenu = showTextEditMenu(e, c, menuItems, pos) == nil
+}
+
+// hideNativeEditMenu closes the platform's edit menu if this editor showed it
+// (#2034).
+func (e *RichEntry) hideNativeEditMenu() {
+	if e.nativeMenu {
+		e.nativeMenu = false
+		hideTextEditMenu()
+	}
 }
 
 // editMenuItems is the context menu of an editable editor: Undo and Redo when

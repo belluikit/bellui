@@ -266,7 +266,7 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 		a11yWindows[w] = st
 	}
 
-	st.escapes = mobileA11yEscapeCloser(c) != nil
+	st.escapes = mobileA11yWindowEscapeCloser(w) != nil
 	returnTo := st.trackOpeners(w, c)
 	st.focused = focusedObj
 	seen := make(map[core.CanvasObject]bool, len(st.handles))
@@ -287,9 +287,11 @@ func (w *window) mobileA11yGather() (nodes []mobileA11yNode, removed []uintptr) 
 		}
 	}
 	if mobileA11yBackdrops {
-		if n := mobileA11yBackdropNode(c); n != nil {
+		if n := mobileA11yWindowBackdropNode(w); n != nil {
 			if node, ok := w.a11yWireNode(n, st, focusedObj, seen, seenVirtual, 0); ok {
-				node.flags |= mobileA11yFlagBackdrop
+				// Pressable even with no object to tap: a double-tap on it closes
+				// what it lies behind (the edit menu's has none, #2034).
+				node.flags |= mobileA11yFlagBackdrop | mobileA11yFlagPressable
 				nodes = append(nodes, node)
 			}
 		}
@@ -1008,8 +1010,14 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 	}
 	n := t.node
 	if _, ok := n.NodeID.(a11yBackdropID); ok {
-		mobileA11yBackdropAction(t.win.canvas, action)
+		mobileA11yBackdropAction(t.win, action)
 		return
+	}
+	if action == mobileA11yActionActivate || action == mobileA11yActionLongPress {
+		// A double-tap is VoiceOver's tap, and a tap anywhere closes the
+		// platform's edit menu (handleTouch); it never reaches the touch
+		// path, so it closes the menu here (#2034).
+		t.win.driver.HideEditMenu()
 	}
 	// A custom action (pre-rebrand tracker #1025): resolve the registry id back to its name and
 	// perform it — mobileA11yPerform re-validates against the node's current
@@ -1079,7 +1087,7 @@ func mobileA11yDispatchOnMain(handle uintptr, action int) {
 	case mobileA11yActionLongPress:
 		mobileA11yLongPress(n)
 	case mobileA11yActionEscape:
-		if closeIt := mobileA11yEscapeCloser(t.win.canvas); closeIt != nil {
+		if closeIt := mobileA11yWindowEscapeCloser(t.win); closeIt != nil {
 			closeIt()
 		}
 	}

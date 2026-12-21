@@ -50,6 +50,9 @@ void showKeyboard(JNIEnv* env, int keyboardType);
 void hideKeyboard(JNIEnv* env);
 void setKeyboardState(JNIEnv* env, char* text, int selStart, int selEnd);
 void keyboardEditorChanged(JNIEnv* env);
+void showEditMenu(JNIEnv* env, int menu, char* labels, int x, int y, int w, int h);
+void hideEditMenu(JNIEnv* env);
+extern int belluiSdkVersion;
 void showFileOpen(JNIEnv* env, char* mimes);
 void showFileOpenMulti(JNIEnv* env, char* mimes);
 void showFileSave(JNIEnv* env, char* mimes, char* filename);
@@ -462,6 +465,44 @@ func driverShowVirtualKeyboard(keyboard KeyboardType) {
 		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
 			env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
 			C.showKeyboard(env, C.int(int32(keyboard)))
+			return nil
+		})
+		if err != nil {
+			log.Fatalf("app: %v", err)
+		}
+	}
+}
+
+// EditMenuAvailable reports whether Android has the edit menu bellui shows for
+// text, the floating text toolbar: API 23 and later (#2034).
+func EditMenuAvailable() bool { return C.belluiSdkVersion >= 23 }
+
+// ShowEditMenu shows Android's floating text toolbar with labels, for the
+// rectangle at x, y of size w×h in screen pixels. A pick comes back as an
+// EditMenuActionEvent and the close as an EditMenuDismissedEvent, both
+// carrying menu. Ordered behind the keyboard calls, off the main goroutine,
+// as they are.
+func ShowEditMenu(menu int, labels []string, x, y, w, h int) {
+	joined := strings.Join(labels, "\n")
+	keyboardOps.In() <- func() {
+		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
+			env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
+			clabels := C.CString(joined)
+			C.showEditMenu(env, C.int(int32(menu)), clabels, C.int(int32(x)), C.int(int32(y)), C.int(int32(w)), C.int(int32(h)))
+			C.free(unsafe.Pointer(clabels))
+			return nil
+		})
+		if err != nil {
+			log.Fatalf("app: %v", err)
+		}
+	}
+}
+
+// HideEditMenu closes the floating text toolbar if it is up.
+func HideEditMenu() {
+	keyboardOps.In() <- func() {
+		err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
+			C.hideEditMenu((*C.JNIEnv)(unsafe.Pointer(jniEnv))) // not a Go heap pointer
 			return nil
 		})
 		if err != nil {
