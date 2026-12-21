@@ -11,6 +11,8 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/geo"
+	internaldriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/widget"
 )
 
@@ -268,4 +270,134 @@ func TestMobileA11yReturnFocus_RecordsEachOverlayOnce(t *testing.T) {
 	a11yMu.Lock()
 	defer a11yMu.Unlock()
 	assert.Len(t, a11yWindows[w].openers, 1)
+}
+
+// withEditMenu stands in for the platform's edit menu (#2034) and shows it
+// for w, as an Entry's hold does; it returns how often the platform was
+// asked to close it.
+func withEditMenu(t *testing.T, w *window) *int {
+	t.Helper()
+	old := editMenuPlatform
+	hides := 0
+	editMenuPlatform.available = func() bool { return true }
+	editMenuPlatform.show = func(int, []string, int, int, int, int) {}
+	editMenuPlatform.hide = func() { hides++ }
+	t.Cleanup(func() { editMenuPlatform = old })
+	require.True(t, w.driver.ShowEditMenu(w.canvas, geo.NewRectangle(10, 10, 40, 20),
+		[]internaldriver.EditMenuItem{{Label: "Copy"}}))
+	return &hides
+}
+
+// While the platform's edit menu is up, VoiceOver's scrub closes it from any
+// of bellui's elements: the cursor stays on the field when the menu opens,
+// and the field's own scrub did nothing (#2034).
+func TestMobileA11yEditMenu_ScrubClosesIt(t *testing.T) {
+	w := newA11yTestWindow(t)
+	w.SetContent(widget.NewLabel("content"))
+	w.Resize(geo.NewSize(300, 200))
+	nodes, _ := w.mobileA11yGather()
+	label := nodeLabelled(t, nodes, "content")
+	assert.Zero(t, label.flags&mobileA11yFlagEscapes, "nothing to close yet")
+
+	hides := withEditMenu(t, w)
+	nodes, _ = w.mobileA11yGather()
+	label = nodeLabelled(t, nodes, "content")
+	assert.NotZero(t, label.flags&mobileA11yFlagEscapes, "the scrub reaches bellui")
+	mobileA11yDispatchOnMain(label.handle, mobileA11yActionEscape)
+	assert.Equal(t, 1, *hides)
+	assert.False(t, w.driver.editMenuShown())
+
+	nodes, _ = w.mobileA11yGather()
+	assert.Zero(t, nodeLabelled(t, nodes, "content").flags&mobileA11yFlagEscapes)
+}
+
+// It comes before a dialog under it: the scrub closes the menu, not the
+// dialog.
+func TestMobileA11yEditMenu_ScrubLeavesTheDialog(t *testing.T) {
+	w := newA11yTestWindow(t)
+	w.SetContent(widget.NewLabel("content"))
+	w.Resize(geo.NewSize(300, 200))
+	closed := 0
+	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
+	pop.OnDismissed = func() { closed++ }
+	pop.Show()
+	hides := withEditMenu(t, w)
+
+	nodes, _ := w.mobileA11yGather()
+	mobileA11yDispatchOnMain(nodeLabelled(t, nodes, "OK").handle, mobileA11yActionEscape)
+	assert.Equal(t, 1, *hides)
+	assert.Zero(t, closed)
+	assert.True(t, pop.Visible())
+}
+
+// On iOS a backdrop lies behind the edit menu, as behind bellui's menus: a
+// touch on an empty part of the screen finds it, and a double-tap or the
+// scrub on it closes the menu. Over a pop-up that closes on a tap outside,
+// it is the menu's backdrop, not the pop-up's.
+func TestMobileA11yEditMenu_Backdrop(t *testing.T) {
+	withBackdrops(t, true)
+	w := newA11yTestWindow(t)
+	w.SetContent(widget.NewLabel("content"))
+	w.Resize(geo.NewSize(300, 200))
+	pop := widget.NewPopUp(widget.NewButton("Inside", nil), w.Canvas())
+	pop.Show()
+	hides := withEditMenu(t, w)
+
+	nodes, _ := w.mobileA11yGather()
+	back := backdrops(nodes)
+	require.Len(t, back, 1)
+	last := nodes[len(nodes)-1]
+	assert.Equal(t, back[0].handle, last.handle, "read last")
+	assert.Equal(t, "Dismiss", last.label)
+	assert.Equal(t, mobileRoleButton, last.role)
+	assert.NotZero(t, last.flags&mobileA11yFlagPressable)
+	assert.NotZero(t, last.flags&mobileA11yFlagEscapes)
+	assert.Equal(t, [4]int{0, 0, 600, 400}, [4]int{last.x, last.y, last.w, last.h}, "the whole canvas, in pixels at scale 2")
+	again, _ := w.mobileA11yGather()
+	assert.Equal(t, last.handle, again[len(again)-1].handle, "one handle while the menu is up")
+
+	mobileA11yDispatchOnMain(last.handle, mobileA11yActionActivate)
+	assert.Equal(t, 1, *hides, "a double-tap on it closes the menu")
+	assert.True(t, pop.Visible(), "and leaves the pop-up")
+
+	nodes, removed := w.mobileA11yGather()
+	assert.Contains(t, removed, last.handle)
+	require.Len(t, backdrops(nodes), 1, "the pop-up's own comes back")
+
+	withEditMenu(t, w)
+	nodes, _ = w.mobileA11yGather()
+	mobileA11yDispatchOnMain(backdrops(nodes)[0].handle, mobileA11yActionEscape)
+	assert.False(t, w.driver.editMenuShown(), "the scrub on it closes the menu")
+}
+
+// A double-tap on another element is VoiceOver's tap there, and a tap closes
+// the edit menu; it never reaches the touch path that closes it otherwise.
+func TestMobileA11yEditMenu_ActivatingAnotherElementClosesIt(t *testing.T) {
+	w := newA11yTestWindow(t)
+	tapped := 0
+	w.SetContent(widget.NewButton("Go", func() { tapped++ }))
+	w.Resize(geo.NewSize(300, 200))
+	hides := withEditMenu(t, w)
+
+	nodes, _ := w.mobileA11yGather()
+	mobileA11yDispatchOnMain(nodeLabelled(t, nodes, "Go").handle, mobileA11yActionActivate)
+	assert.Equal(t, 1, *hides)
+	assert.Equal(t, 1, tapped, "and the button still acts")
+}
+
+// The menu's opening and closing ask for a frame, so the elements follow it
+// even when nothing else is redrawn: a close by UIKit itself (the scrub
+// within the menu) changes nothing bellui draws.
+func TestMobileA11yEditMenu_OpenAndCloseAskForAFrame(t *testing.T) {
+	w := newA11yTestWindow(t)
+	w.SetContent(widget.NewLabel("content"))
+	w.Resize(geo.NewSize(300, 200))
+	w.canvas.CheckDirtyAndClear()
+
+	withEditMenu(t, w)
+	assert.True(t, w.canvas.CheckDirtyAndClear(), "opening")
+	w.driver.editMenuClosed(app.EditMenuDismissedEvent{Menu: w.driver.editMenu.n})
+	assert.True(t, w.canvas.CheckDirtyAndClear(), "a close by the platform")
+	w.driver.editMenuClosed(app.EditMenuDismissedEvent{Menu: w.driver.editMenu.n})
+	assert.False(t, w.canvas.CheckDirtyAndClear(), "a second close changes nothing")
 }

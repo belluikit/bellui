@@ -44,6 +44,7 @@ func (d *driver) ShowEditMenu(c core.Canvas, target geo.Rectangle, items []inter
 	d.editMenu.n++
 	d.editMenu.items = items
 	d.editMenu.shown = true
+	d.editMenuChanged()
 	x, y := scale.ToScreenCoordinate(c, target.Pos.X), scale.ToScreenCoordinate(c, target.Pos.Y)
 	w, h := scale.ToScreenCoordinate(c, target.Size.Width), scale.ToScreenCoordinate(c, target.Size.Height)
 	editMenuPlatform.show(d.editMenu.n, labels, x, y, w, h)
@@ -52,10 +53,11 @@ func (d *driver) ShowEditMenu(c core.Canvas, target geo.Rectangle, items []inter
 
 // HideEditMenu implements internaldriver.EditMenuShower.
 func (d *driver) HideEditMenu() {
-	if !d.editMenu.shown {
+	if !d.editMenuShown() {
 		return
 	}
 	d.editMenu.shown = false
+	d.editMenuChanged()
 	editMenuPlatform.hide()
 }
 
@@ -67,6 +69,7 @@ func (d *driver) editMenuPicked(e app.EditMenuActionEvent) {
 		return
 	}
 	d.editMenu.shown = false
+	d.editMenuChanged()
 	if act := d.editMenu.items[e.Index].Action; act != nil {
 		act()
 	}
@@ -74,7 +77,22 @@ func (d *driver) editMenuPicked(e app.EditMenuActionEvent) {
 
 // editMenuClosed notes that the menu shown last is no longer up.
 func (d *driver) editMenuClosed(e app.EditMenuDismissedEvent) {
-	if e.Menu == d.editMenu.n {
+	if e.Menu == d.editMenu.n && d.editMenu.shown {
 		d.editMenu.shown = false
+		d.editMenuChanged()
+	}
+}
+
+// editMenuShown reports whether the platform's edit menu is up.
+func (d *driver) editMenuShown() bool {
+	return d != nil && d.editMenu.shown
+}
+
+// editMenuChanged asks for a frame when the menu opens or closes, so the
+// screen reader's elements follow it: while it is up, the scrub and a
+// backdrop close it (#2034). Nothing else in the picture changes with it.
+func (d *driver) editMenuChanged() {
+	if w := d.currentWindow(); w != nil {
+		w.canvas.SetDirty()
 	}
 }

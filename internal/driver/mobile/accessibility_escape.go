@@ -55,6 +55,18 @@ func mobileA11yEscapeCloser(c core.Canvas) func() {
 	return nil
 }
 
+// mobileA11yWindowEscapeCloser is mobileA11yEscapeCloser for the window w,
+// with the platform's own edit menu first (#2034): it lies over everything
+// bellui draws, a dialog included, and VoiceOver's cursor may be on a bellui
+// element while it is up, so the scrub there has to close it. Within the
+// menu's own items UIKit handles the scrub itself.
+func mobileA11yWindowEscapeCloser(w *window) func() {
+	if w.driver.editMenuShown() {
+		return w.driver.HideEditMenu
+	}
+	return mobileA11yEscapeCloser(w.canvas)
+}
+
 // mobileA11yBackdrops says whether a pop-up that a tap outside closes gets a
 // backdrop element. iOS's own menus and popovers have one, read as "Dismiss
 // popup": with VoiceOver on, a touch beside the menu lands on it, and a
@@ -64,8 +76,29 @@ func mobileA11yEscapeCloser(c core.Canvas) func() {
 var mobileA11yBackdrops = runtime.GOOS == "ios"
 
 // a11yBackdropID is the NodeID of the backdrop behind overlay, so its element
-// keeps one handle while the overlay is up.
+// keeps one handle while the overlay is up. The backdrop behind the
+// platform's edit menu has a nil overlay.
 type a11yBackdropID struct{ overlay core.CanvasObject }
+
+// mobileA11yWindowBackdropNode returns the backdrop element of w: behind the
+// platform's edit menu while it is up (#2034), else behind the top overlay
+// (mobileA11yBackdropNode). The edit menu's comes first because it is the
+// one a touch beside it closes, and one backdrop is all a touch can find.
+// Unlike a bellui menu, the edit menu leaves the elements under it in place,
+// so the backdrop is what a touch on an empty part of the screen finds.
+func mobileA11yWindowBackdropNode(w *window) *accessibility.Node {
+	if !w.driver.editMenuShown() {
+		return mobileA11yBackdropNode(w.canvas)
+	}
+	return &accessibility.Node{
+		AccessibleNode: core.AccessibleNode{
+			Role:   core.RoleButton,
+			Label:  lang.L("Dismiss"),
+			NodeID: a11yBackdropID{},
+		},
+		Size: w.canvas.Size(),
+	}
+}
 
 // mobileA11yBackdropNode returns the backdrop element for the top overlay of
 // c, or nil when that overlay doesn't close on a tap outside it. It covers
@@ -93,13 +126,14 @@ func mobileA11yBackdropNode(c core.Canvas) *accessibility.Node {
 	}
 }
 
-// mobileA11yBackdropAction performs action on the backdrop element of c: a
-// double-tap or the scrub closes the pop-up, as a tap outside it does.
-func mobileA11yBackdropAction(c core.Canvas, action int) {
+// mobileA11yBackdropAction performs action on the backdrop element of w: a
+// double-tap or the scrub closes the pop-up, or the edit menu, as a tap
+// outside it does.
+func mobileA11yBackdropAction(w *window, action int) {
 	if action != mobileA11yActionActivate && action != mobileA11yActionEscape {
 		return
 	}
-	if closeIt := mobileA11yEscapeCloser(c); closeIt != nil {
+	if closeIt := mobileA11yWindowEscapeCloser(w); closeIt != nil {
 		closeIt()
 	}
 }
