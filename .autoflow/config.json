@@ -1,0 +1,14 @@
+{
+  "source": "issues",
+  "scope": {
+    "require": "label",
+    "label": "autofix-ok"
+  },
+  "_scope_note": "Only issues carrying autofix-ok are started. The owner adds the label; everything else stays in the backlog.",
+  "merge_method": "merge",
+  "_merge_note": "How main has always merged. The daily job never merges: the owner does.",
+  "skip_labels": ["tracker", "wont-autofix"],
+  "strip_env": ["GH_TOKEN", "GITHUB_TOKEN", "CGO_ENABLED"],
+  "_strip_env_note": "Carried over from hack/autofix/config.json.",
+  "mutation_evidence": true
+}
