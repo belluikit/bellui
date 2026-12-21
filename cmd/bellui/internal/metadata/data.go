@@ -47,6 +47,15 @@ type AppDetails struct {
 	// an Associated Domains entitlement so tapped https://<domain>/… links
 	// (Universal Links) route to the app.
 	AssociatedDomains []string
+
+	// IOSLocalizedUsageDescriptions are the usage descriptions in other
+	// languages: language tag ("de", "pt-BR", "zh-Hans") to Info.plist key to
+	// text. The packaging tool writes each language's texts to
+	// <lang>.lproj/InfoPlist.strings in an iOS app, where iOS reads the text for
+	// the phone's language; a language without a key shows the Info.plist text.
+	// Every key must also be in the app's Info.plist, from IOSUsageDescriptions
+	// or the app's ios/Info.plist. Ignored on other platforms.
+	IOSLocalizedUsageDescriptions map[string]map[string]string
 }
 
 // FileAssociation declares a single document type that the application can open.

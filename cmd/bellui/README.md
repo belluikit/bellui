@@ -53,6 +53,38 @@ linux_and_bsd {
 - A name without a pack is an error that lists the names there are. Region
   names need their own pack: `de` serves Austria, and there is no `de-AT`.
 
+## iOS: permission texts in other languages
+
+iOS shows an app's permission prompt with its own buttons in the phone's
+language, and the app's reason in whatever the app gives for that language.
+`ios_usage_descriptions` is the text in the Info.plist, shown when the app has
+nothing in the phone's language. The same texts in other languages go in
+`ios_localized_usage_descriptions`, a block per language tag (#2048):
+
+```
+details {
+  ios_usage_descriptions = {
+    NSCameraUsageDescription: "The camera scans your documents."
+  }
+  ios_localized_usage_descriptions = {
+    de: { texts = { NSCameraUsageDescription: "Die Kamera scannt deine Dokumente." } }
+    "pt-BR": { texts = { NSCameraUsageDescription: "A câmera digitaliza seus documentos." } }
+  }
+}
+```
+
+- `bellui package -os ios` writes each language's texts to
+  `<lang>.lproj/InfoPlist.strings`, which Xcode compiles into the app and signs
+  with it. A language left out, or a key left out of a language, shows the
+  Info.plist text.
+- Every key must be in the Info.plist, from `ios_usage_descriptions` or from
+  `ios/Info.plist` (below), or packaging stops: iOS asks for a permission only
+  when its key is in the Info.plist, and ends an app that asks without one.
+- A language is a tag such as `de`, `pt-BR` or `zh-Hans`, quoted when it has
+  a hyphen. Two that differ only in case are an error.
+- The desktop macOS bundle takes `ios_usage_descriptions` too, but not these
+  translations yet (#2049).
+
 ## iOS: the `ios/` directory
 
 `bellui package -os ios` reads three optional things from an `ios/` directory
