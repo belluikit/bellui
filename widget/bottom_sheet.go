@@ -29,6 +29,10 @@ type BottomSheet struct {
 
 	canvas core.Canvas
 	popUp  *PopUp
+	layout *bottomSheetLayout
+	slide  *bellui.Animation // the slide in, until it ends or is stopped
+	// placedFor is the canvas geometry the open sheet was placed for (#2016).
+	placedFor drawerPlacement
 }
 
 // NewBottomSheet creates a bottom sheet with the given content.
@@ -53,9 +57,10 @@ func (s *BottomSheet) Show(c core.Canvas) {
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	bg.CornerRadius = 28 // MD3: extra-large top corners
 
+	s.layout = &bottomSheetLayout{handle: handle, bg: bg}
 	sheetContent := &bellui.Container{
 		Objects: []core.CanvasObject{bg, handle, s.Content},
-		Layout:  &bottomSheetLayout{handle: handle, bg: bg},
+		Layout:  s.layout,
 	}
 
 	if s.Modal {
@@ -66,34 +71,62 @@ func (s *BottomSheet) Show(c core.Canvas) {
 	}
 	driver.ApplyDirection(s.popUp, s.Direction) // the canvas forgets it when the sheet closes (#1746)
 
-	// Position at bottom. The pop-up's height includes its padding, which
-	// the layout used to hide by pulling the sheet back onto the canvas; it
-	// now leaves the sheet where it is put, so it slides in (#2003).
-	canvasSize := c.Size()
-	height := s.popUp.MinSize().Height
-	width := canvasSize.Width
-	if width > 640 {
-		width = 640 // max width per MD3
-	}
-	x := (canvasSize.Width - width) / 2
-	y := canvasSize.Height - height
-
-	s.popUp.Resize(geo.NewSize(width, height))
+	p := s.popUp
+	pos, size := s.place()
+	p.Resize(size)
 
 	// Animate slide up from bottom.
 	if bellui.CurrentApp().Settings().ShowAnimations() {
-		startY := canvasSize.Height // off-screen bottom
-		endY := y
-		s.popUp.ShowAtPosition(geo.NewPos(x, startY))
-		anim := bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
-			cy := startY + (endY-startY)*done
-			s.popUp.Move(geo.NewPos(x, cy))
+		startY := c.Size().Height // off-screen bottom
+		p.ShowAtPosition(geo.NewPos(pos.X, startY))
+		s.slide = bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
+			p.Move(geo.NewPos(pos.X, startY+(pos.Y-startY)*done))
 		})
-		anim.Curve = bellui.AnimationEaseStandardDecelerate
-		anim.Start()
+		s.slide.Curve = bellui.AnimationEaseStandardDecelerate
+		s.slide.Start()
 	} else {
-		s.popUp.ShowAtPosition(geo.NewPos(x, y))
+		p.ShowAtPosition(pos)
 	}
+	// Set last: the calls above refresh the pop-up, and the sheet is already
+	// placed for this canvas.
+	p.onRefresh = func() { s.canvasChanged(p) }
+}
+
+// place works out where the sheet rests on its canvas, and its size. The
+// surface runs to the bottom edge, and the content keeps clear of the system
+// insets: the gesture bar or home indicator, an on-screen keyboard, a notch
+// (#2016). It sets the layout's insets, and records what the geometry was
+// worked out from.
+func (s *BottomSheet) place() (geo.Position, geo.Size) {
+	s.placedFor = placementOf(s.popUp.Canvas)
+	canvasSize, areaPos, areaSize := s.placedFor.size, s.placedFor.areaPos, s.placedFor.areaSize
+
+	width := min(canvasSize.Width, 640) // max width per MD3
+	x := (canvasSize.Width - width) / 2
+	s.layout.insetBottom = max(canvasSize.Height-areaPos.Y-areaSize.Height, 0)
+	s.layout.insetLeft = max(areaPos.X-x, 0)
+	s.layout.insetRight = max(x+width-areaPos.X-areaSize.Width, 0)
+
+	// The pop-up's height includes its padding.
+	height := min(s.popUp.MinSize().Height, canvasSize.Height)
+	return geo.NewPos(x, canvasSize.Height-height), geo.NewSize(width, height)
+}
+
+// canvasChanged places the open sheet again when its canvas changed size or
+// insets since it was placed, as a rotation or a keyboard does. A slide in
+// still running ends where the sheet now rests. The pop-up calls it from its
+// Refresh, so it sets the geometry without refreshing the pop-up again, as
+// NavigationDrawer.canvasChanged does.
+func (s *BottomSheet) canvasChanged(p *PopUp) {
+	if p != s.popUp || placementOf(p.Canvas) == s.placedFor {
+		return // a sheet that is closing, or nothing changed
+	}
+	if s.slide != nil {
+		s.slide.Stop()
+		s.slide = nil
+	}
+	p.innerPos, p.innerSize = s.place()
+	p.innerPosMoved = true
 }
 
 // Hide dismisses the bottom sheet.
@@ -115,6 +148,9 @@ func ShowBottomSheet(content core.CanvasObject, c core.Canvas) {
 type bottomSheetLayout struct {
 	handle *canvas.Rectangle
 	bg     *canvas.Rectangle
+
+	// What the content keeps clear of; the background fills it (#2016).
+	insetBottom, insetLeft, insetRight float32
 }
 
 func (l *bottomSheetLayout) MinSize(objects []core.CanvasObject) geo.Size {
@@ -122,7 +158,8 @@ func (l *bottomSheetLayout) MinSize(objects []core.CanvasObject) geo.Size {
 		return geo.NewSize(0, 0)
 	}
 	contentMin := objects[2].MinSize()
-	return geo.NewSize(contentMin.Width+32, contentMin.Height+28) // padding + handle
+	// padding + handle + insets
+	return geo.NewSize(contentMin.Width+32+l.insetLeft+l.insetRight, contentMin.Height+28+l.insetBottom)
 }
 
 func (l *bottomSheetLayout) Layout(objects []core.CanvasObject, size geo.Size) {
@@ -132,7 +169,7 @@ func (l *bottomSheetLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	l.handle.Move(geo.NewPos((size.Width-32)/2, 12))
 
 	if len(objects) >= 3 {
-		objects[2].Move(geo.NewPos(16, 24))
-		objects[2].Resize(geo.NewSize(size.Width-32, size.Height-28))
+		objects[2].Move(geo.NewPos(16+l.insetLeft, 24))
+		objects[2].Resize(size.SubtractWidthHeight(32+l.insetLeft+l.insetRight, 28+l.insetBottom))
 	}
 }
