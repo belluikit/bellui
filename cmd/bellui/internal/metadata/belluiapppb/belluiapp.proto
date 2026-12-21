@@ -46,6 +46,21 @@ message AppDetails {
   // Links) route to the app via application:continueUserActivity: (pre-rebrand tracker #622),
   // and the matching intent-filter autoVerify on Android.
   repeated string associated_domains = 9;
+
+  // IOSLocalizedUsageDescriptions are the usage descriptions in other
+  // languages, keyed by language tag ("de", "pt-BR", "zh-Hans"). The packaging
+  // tool writes each language's texts to <lang>.lproj/InfoPlist.strings in the
+  // app, where iOS reads the text for the phone's language; a language without
+  // a key shows the Info.plist text. Every key must also be in the app's
+  // Info.plist, from ios_usage_descriptions or the app's ios/Info.plist
+  // (bellui#2048).
+  map<string, LocalizedUsageDescriptions> ios_localized_usage_descriptions = 10;
+}
+
+// LocalizedUsageDescriptions are one language's usage descriptions, by
+// Info.plist key, as in ios_usage_descriptions.
+message LocalizedUsageDescriptions {
+  map<string, string> texts = 1;
 }
 
 // FileAssociation declares a single document type the application can open.

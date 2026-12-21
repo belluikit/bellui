@@ -59,6 +59,11 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 		return nil, err
 	}
 
+	localizations, err := writeIOSLocalizations(tmpdir+"/main", infoplistBytes, buildIOSLocalizedUsageDescriptions)
+	if err != nil {
+		return nil, err
+	}
+
 	files := []projectFile{
 		{tmpdir + "/main/Info.plist", infoplistBytes},
 		{tmpdir + "/main/" + iosPrivacyManifest, privacyInfo},
@@ -99,6 +104,7 @@ func goIOSBuild(pkg *packages.Package, bundleID string, archs []string,
 	}
 	projData := iosProjectData(bundleID, cert, profile, teamID, release)
 	projData.Entitlements = entitlements != nil
+	projData.Localizations = localizations
 	if err := writeIOSProject(projData, embed); err != nil {
 		return nil, err
 	}
@@ -764,6 +770,9 @@ type projPbxprojTmplData struct {
 	// IOSDeploymentTarget. It used to be a fixed 14.0, which Xcode 27 rejects
 	// (#410).
 	DeploymentTarget string
+	// Localizations are the languages of the InfoPlist.strings variant group,
+	// from ios_localized_usage_descriptions (bellui#2048).
+	Localizations []iosLocalization
 }
 
 var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF8*$!
@@ -779,6 +788,9 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
     254BB8681B1FD16500C56DE9 /* main in Resources */ = {isa = PBXBuildFile; fileRef = 254BB8671B1FD16500C56DE9 /* main */; };
     25FB30331B30FDEE0005924C /* assets in Resources */ = {isa = PBXBuildFile; fileRef = 25FB30321B30FDEE0005924C /* assets */; };
     B5E1F0D10000000000000000 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5E1F0D00000000000000000 /* PrivacyInfo.xcprivacy */; };
+{{- if .Localizations}}
+    B5E1F0E20000000000000000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B5E1F0E00000000000000000 /* InfoPlist.strings */; };
+{{- end}}
 {{- range .Embeds}}
     {{.BuildFile}} /* {{.Name}} in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = {{.FileRef}} /* {{.Name}} */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 {{- end}}
@@ -791,6 +803,9 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
     254BB8671B1FD16500C56DE9 /* main */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = main; sourceTree = "<group>"; };
     25FB30321B30FDEE0005924C /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; name = assets; path = main/assets; sourceTree = "<group>"; };
     B5E1F0D00000000000000000 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+{{- range .Localizations}}
+    {{.FileRef}} /* {{.Lang}} */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{{.Lang}}"; path = "{{.Lang}}.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+{{- end}}
 {{- range .Embeds}}
     {{.FileRef}} /* {{.Name}} */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = "{{.Name}}"; path = "main/Frameworks/{{.Name}}"; sourceTree = "<group>"; };
 {{- end}}
@@ -824,6 +839,9 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
         254BB8671B1FD16500C56DE9 /* main */,
         254BB84E1B1FD08900C56DE9 /* Images.xcassets */,
         B5E1F0D00000000000000000 /* PrivacyInfo.xcprivacy */,
+{{- if .Localizations}}
+        B5E1F0E00000000000000000 /* InfoPlist.strings */,
+{{- end}}
         254BB8411B1FD08900C56DE9 /* Supporting Files */,
       );
       path = main;
@@ -838,6 +856,21 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
       sourceTree = "<group>";
     };
 /* End PBXGroup section */
+
+{{- if .Localizations}}
+/* Begin PBXVariantGroup section */
+    B5E1F0E00000000000000000 /* InfoPlist.strings */ = {
+      isa = PBXVariantGroup;
+      children = (
+{{- range .Localizations}}
+        {{.FileRef}} /* {{.Lang}} */,
+{{- end}}
+      );
+      name = InfoPlist.strings;
+      sourceTree = "<group>";
+    };
+/* End PBXVariantGroup section */
+{{- end}}
 
 {{- if .Embeds}}
 /* Begin PBXCopyFilesBuildPhase section */
@@ -899,6 +932,9 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
       knownRegions = (
         en,
         Base,
+{{- range .Localizations}}{{if ne .Lang "en"}}
+        "{{.Lang}}",
+{{- end}}{{end}}
       );
       mainGroup = 254BB8351B1FD08900C56DE9;
       productRefGroup = 254BB83F1B1FD08900C56DE9 /* Products */;
@@ -919,6 +955,9 @@ var projPbxprojTmpl = template.Must(template.New("projPbxproj").Parse(`// !$*UTF
         254BB8681B1FD16500C56DE9 /* main in Resources */,
         254BB84F1B1FD08900C56DE9 /* Images.xcassets in Resources */,
         B5E1F0D10000000000000000 /* PrivacyInfo.xcprivacy in Resources */,
+{{- if .Localizations}}
+        B5E1F0E20000000000000000 /* InfoPlist.strings in Resources */,
+{{- end}}
       );
       runOnlyForDeploymentPostprocessing = 0;
     };

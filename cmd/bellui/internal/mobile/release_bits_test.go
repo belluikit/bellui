@@ -56,3 +56,14 @@ func TestRunNewBuildClearsOutputName(t *testing.T) {
 	assert.Error(t, RunNewBuild(BuildOptions{Target: "plan9"}))
 	assert.Empty(t, buildO)
 }
+
+// RunNewBuild hands the per-language usage descriptions to the iOS build
+// (bellui#2048).
+func TestRunNewBuildLocalizedUsageDescriptions(t *testing.T) {
+	prev, prevTarget := buildIOSLocalizedUsageDescriptions, buildTarget
+	t.Cleanup(func() { buildIOSLocalizedUsageDescriptions, buildTarget = prev, prevTarget })
+	loc := map[string]map[string]string{"de": {"NSCameraUsageDescription": "Dokumente scannen."}}
+
+	assert.Error(t, RunNewBuild(BuildOptions{Target: "plan9", IOSLocalizedUsageDescriptions: loc}))
+	assert.Equal(t, loc, buildIOSLocalizedUsageDescriptions)
+}

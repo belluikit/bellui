@@ -22,6 +22,8 @@ func (f *BelluiApp) toProto() *belluiapppb.BelluiApp {
 			UrlSchemes:           f.Details.URLSchemes,
 			IosUsageDescriptions: f.Details.IOSUsageDescriptions,
 			AssociatedDomains:    f.Details.AssociatedDomains,
+			IosLocalizedUsageDescriptions: localizedUsageToProto(
+				f.Details.IOSLocalizedUsageDescriptions),
 		},
 		Development: f.Development,
 		Release:     f.Release,
@@ -79,6 +81,8 @@ func fromProto(msg *belluiapppb.BelluiApp) *BelluiApp {
 			URLSchemes:           d.GetUrlSchemes(),
 			IOSUsageDescriptions: d.GetIosUsageDescriptions(),
 			AssociatedDomains:    d.GetAssociatedDomains(),
+			IOSLocalizedUsageDescriptions: localizedUsageFromProto(
+				d.GetIosLocalizedUsageDescriptions()),
 		}
 	}
 	if ai := msg.GetAdaptiveIcon(); ai != nil {
@@ -140,6 +144,28 @@ func fileAssociationsFromProto(assocs []*belluiapppb.FileAssociation) []FileAsso
 			Role:        a.GetRole(),
 			Icon:        a.GetIcon(),
 		}
+	}
+	return r
+}
+
+func localizedUsageToProto(m map[string]map[string]string) map[string]*belluiapppb.LocalizedUsageDescriptions {
+	if len(m) == 0 {
+		return nil
+	}
+	r := make(map[string]*belluiapppb.LocalizedUsageDescriptions, len(m))
+	for lang, texts := range m {
+		r[lang] = &belluiapppb.LocalizedUsageDescriptions{Texts: texts}
+	}
+	return r
+}
+
+func localizedUsageFromProto(m map[string]*belluiapppb.LocalizedUsageDescriptions) map[string]map[string]string {
+	if len(m) == 0 {
+		return nil
+	}
+	r := make(map[string]map[string]string, len(m))
+	for lang, l := range m {
+		r[lang] = l.GetTexts()
 	}
 	return r
 }

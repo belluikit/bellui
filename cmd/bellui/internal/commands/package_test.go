@@ -167,6 +167,21 @@ func Test_MergeMetadata(t *testing.T) {
 	assert.Equal(t, "test.png", p.icon)
 }
 
+// The manifest's usage descriptions, in every language, reach the iOS build
+// (bellui#2048).
+func Test_IOSUsageDescriptionsReachTheBuild(t *testing.T) {
+	usage := map[string]string{"NSCameraUsageDescription": "Scan documents."}
+	loc := map[string]map[string]string{"de": {"NSCameraUsageDescription": "Dokumente scannen."}}
+	p := &Packager{appData: &appData{}}
+	p.appData.mergeMetadata(&metadata.BelluiApp{Details: metadata.AppDetails{
+		IOSUsageDescriptions:          usage,
+		IOSLocalizedUsageDescriptions: loc,
+	}})
+	o := p.iosBuildOptions("iossimulator", nil)
+	assert.Equal(t, usage, o.IOSUsageDescriptions)
+	assert.Equal(t, loc, o.IOSLocalizedUsageDescriptions)
+}
+
 func Test_validateAppID(t *testing.T) {
 	id, err := validateAppID("myApp", "windows", "myApp", false)
 	assert.NoError(t, err)

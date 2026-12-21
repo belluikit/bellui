@@ -18,6 +18,10 @@ type appData struct {
 	// manifest.pxf (details.ios_usage_descriptions), injected into the generated
 	// Info.plist by packageIOS. Empty on non-iOS packaging.
 	IOSUsageDescriptions map[string]string
+	// IOSLocalizedUsageDescriptions are those strings in other languages
+	// (details.ios_localized_usage_descriptions): language, then key, then
+	// text. packageIOS writes them as <lang>.lproj/InfoPlist.strings.
+	IOSLocalizedUsageDescriptions map[string]map[string]string
 	// AssociatedDomains holds the Universal-Link domains from manifest.pxf
 	// (details.associated_domains); packageIOS emits them as an Associated
 	// Domains entitlement. Empty on non-iOS packaging.
@@ -81,5 +85,6 @@ func (a *appData) mergeMetadata(data *metadata.BelluiApp) {
 	a.FileAssociations = data.Details.FileAssociations
 	a.URLSchemes = data.Details.URLSchemes
 	a.IOSUsageDescriptions = data.Details.IOSUsageDescriptions
+	a.IOSLocalizedUsageDescriptions = data.Details.IOSLocalizedUsageDescriptions
 	a.AssociatedDomains = data.Details.AssociatedDomains
 }

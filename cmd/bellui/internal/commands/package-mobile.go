@@ -113,9 +113,16 @@ func declaresExtractNativeLibs(manifest []byte) bool {
 func (p *Packager) packageIOS(target string, tags []string) error {
 	// The app icon is compiled by Xcode inside this build, so it is signed
 	// with the rest of the bundle (#677).
+	return mobile.RunNewBuild(p.iosBuildOptions(target, tags))
+}
+
+// iosBuildOptions are an iOS build's settings: the mobile ones, its signing
+// and the manifest's usage descriptions.
+func (p *Packager) iosBuildOptions(target string, tags []string) mobile.BuildOptions {
 	o := p.mobileBuildOptions(target, tags)
 	o.Certificate = p.certificate
 	o.Profile = p.profile
 	o.IOSUsageDescriptions = p.IOSUsageDescriptions
-	return mobile.RunNewBuild(o)
+	o.IOSLocalizedUsageDescriptions = p.IOSLocalizedUsageDescriptions
+	return o
 }

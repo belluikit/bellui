@@ -284,6 +284,11 @@ var (
 	// Info.plist for -os=ios. Ignored for Android. No command-line flag.
 	buildIOSUsageDescriptions map[string]string
 
+	// buildIOSLocalizedUsageDescriptions are those entries in other
+	// languages, written as <lang>.lproj/InfoPlist.strings for -os=ios
+	// (bellui#2048). No command-line flag.
+	buildIOSLocalizedUsageDescriptions map[string]map[string]string
+
 	// buildAssociatedDomains carries the Universal-Link domains from manifest.pxf
 	// into the generated iOS Associated Domains entitlement (applinks:<domain>).
 	// Ignored for Android for now. No command-line flag.
@@ -340,6 +345,9 @@ type BuildOptions struct {
 	// Info.plist and entitlements.
 	IOSUsageDescriptions map[string]string
 	AssociatedDomains    []string
+	// IOSLocalizedUsageDescriptions are the usage descriptions in other
+	// languages: language, then Info.plist key, then text.
+	IOSLocalizedUsageDescriptions map[string]map[string]string
 }
 
 // RunNewBuild executes a new mobile build for the specified configuration.
@@ -356,6 +364,7 @@ func RunNewBuild(o BuildOptions) error {
 	buildURLSchemes = o.URLSchemes
 	buildFileMimeTypes = o.FileMimeTypes
 	buildIOSUsageDescriptions = o.IOSUsageDescriptions
+	buildIOSLocalizedUsageDescriptions = o.IOSLocalizedUsageDescriptions
 	buildAssociatedDomains = o.AssociatedDomains
 	buildIconCredit = o.IconCredit
 	if buildAndroidAPI < buildAndroidMinSDK {
