@@ -441,6 +441,21 @@ func (c *Chart) drillToDepth(depth int) {
 	c.refreshDirty(dirtyFull)
 }
 
+// drillLabel names the level a click on hit drills into, for the breadcrumb:
+// by the category hit is in, else by its own label (a pie slice or a region),
+// else by its series (#2017).
+func (c *Chart) drillLabel(hit *interact.HitResult) string {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if name := categoryName(c.option, hit); name != "" {
+		return name
+	}
+	if hit.Value.Label != "" {
+		return hit.Value.Label
+	}
+	return hit.SeriesName
+}
+
 // DrillPath returns the current breadcrumb path labels.
 func (c *Chart) DrillPath() []string {
 	c.mu.RLock()
@@ -962,12 +977,9 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		c.pointClicked(hit, result.onClick)
 		drilled := false
 		if result.drillCfg != nil && result.drillCfg.DataProvider != nil {
+			label := c.drillLabel(hit)
 			childOpt := result.drillCfg.DataProvider(*hit, c.DrillPath())
 			if childOpt != nil {
-				label := hit.SeriesName
-				if hit.Value.Label != "" {
-					label = hit.Value.Label
-				}
 				c.hideTooltip() // it was about the view the drill replaces
 				c.drillInto(label, *childOpt, hit)
 				drilled = true
