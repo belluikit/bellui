@@ -2679,6 +2679,108 @@ id belluiTextEditingA11yElement(void) {
 // (pre-rebrand tracker #1124): while it stands in for the entry's synthetic element it needs a real
 // on-screen frame (UIKit deems a zero-frame view invisible and VoiceOver refuses
 // to focus it) and a clear caret tint so it stays visually silent.
+#pragma mark edit menu
+
+// The edit menu of a text widget is iOS's own (#2034): bellui's menu took the
+// focus from the field, so the keyboard went down and typing stopped while it
+// was up, and it covered the text. UIEditMenuInteraction presents from the GL
+// view and leaves the first responder, the input view, as it is, so the
+// keyboard stays. Its items are bellui's, picked by index; the actions iOS
+// suggests are not offered, because they would act on the input view's mirror
+// of the text, not on the field.
+API_AVAILABLE(ios(16.0))
+@interface BelluiEditMenuDelegate : NSObject <UIEditMenuInteractionDelegate>
+@property (nonatomic) int menu;           // Go's number for the menu shown
+@property (nonatomic, copy) NSArray<NSString *> *labels;
+@property (nonatomic) CGRect target;      // the selection, in the view's points
+@property (nonatomic) BOOL shown;
+@end
+
+@implementation BelluiEditMenuDelegate
+- (UIMenu *)editMenuInteraction:(UIEditMenuInteraction *)interaction
+           menuForConfiguration:(UIEditMenuConfiguration *)configuration
+               suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions {
+    NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithCapacity:self.labels.count];
+    int menu = self.menu;
+    [self.labels enumerateObjectsUsingBlock:^(NSString *label, NSUInteger i, BOOL *stop) {
+        [items addObject:[UIAction actionWithTitle:label image:nil identifier:nil handler:^(UIAction *action) {
+            editMenuAction(menu, (int)i);
+        }]];
+    }];
+    return [UIMenu menuWithChildren:items];
+}
+
+// The menu goes above or below the whole selection, not over it.
+- (CGRect)editMenuInteraction:(UIEditMenuInteraction *)interaction
+   targetRectForConfiguration:(UIEditMenuConfiguration *)configuration {
+    return self.target;
+}
+
+- (void)editMenuInteraction:(UIEditMenuInteraction *)interaction
+    willDismissMenuForConfiguration:(UIEditMenuConfiguration *)configuration
+                           animator:(id<UIEditMenuInteractionAnimating>)animator {
+    // Only the menu still shown: a menu shown again in its place (Select all
+    // shows it over the new selection) has a number of its own.
+    if ([configuration.identifier isEqual:@(self.menu)]) {
+        self.shown = NO;
+        editMenuDismissed(self.menu);
+    }
+}
+@end
+
+static id belluiEditMenuInteraction; // UIEditMenuInteraction, iOS 16+
+static id belluiEditMenuDelegate;    // BelluiEditMenuDelegate
+
+int belluiEditMenuAvailable(void) {
+    if (@available(iOS 16.0, *)) {
+        return 1;
+    }
+    return 0;
+}
+
+void belluiShowEditMenu(int menu, char *labels, double x, double y, double w, double h) {
+    if (@available(iOS 16.0, *)) {
+      @autoreleasepool {
+        // Read here: Go frees labels when this returns. The block keeps list.
+        NSArray<NSString *> *list = [[NSString stringWithUTF8String:labels] componentsSeparatedByString:@"\n"];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
+            UIView *view = appDelegate.controller.view;
+            if (view == nil) {
+                editMenuDismissed(menu);
+                return;
+            }
+            if (belluiEditMenuInteraction == nil) {
+                belluiEditMenuDelegate = [[BelluiEditMenuDelegate alloc] init];
+                belluiEditMenuInteraction = [[UIEditMenuInteraction alloc] initWithDelegate:belluiEditMenuDelegate];
+                [view addInteraction:belluiEditMenuInteraction];
+            }
+            BelluiEditMenuDelegate *d = belluiEditMenuDelegate;
+            UIEditMenuInteraction *in = belluiEditMenuInteraction;
+            CGFloat scale = [UIScreen mainScreen].nativeScale;
+            d.menu = menu;
+            d.labels = list;
+            d.target = CGRectMake(x / scale, y / scale, w / scale, h / scale);
+            d.shown = YES;
+            CGPoint source = CGPointMake(CGRectGetMidX(d.target), CGRectGetMinY(d.target));
+            [in presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:@(menu)
+                                                                                         sourcePoint:source]];
+        });
+      }
+    }
+}
+
+void belluiHideEditMenu(void) {
+    if (@available(iOS 16.0, *)) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BelluiEditMenuDelegate *d = belluiEditMenuDelegate;
+            if (d.shown) {
+                [(UIEditMenuInteraction *)belluiEditMenuInteraction dismissMenu];
+            }
+        });
+    }
+}
+
 void belluiPrepareSwapSurrogateFrame(CGRect entryFrameInView) {
     GoAppAppDelegate *appDelegate = (GoAppAppDelegate *)[[UIApplication sharedApplication] delegate];
     UIView *input = appDelegate.controller.inputView;

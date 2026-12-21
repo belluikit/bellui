@@ -117,6 +117,7 @@ func (e *Entry) applyEdits(edits []TextEdit) bool {
 		return false
 	}
 	e.cancelComposition()
+	e.hideNativeEditMenu() // an edit closes the platform's edit menu (#2034)
 
 	provider := e.textProvider()
 	n := provider.len()

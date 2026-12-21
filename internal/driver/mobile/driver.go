@@ -109,6 +109,10 @@ type driver struct {
 	textInput   *textinput.Session
 	queuedFuncs *async.UnboundedChan[func()]
 
+	// editMenu is the platform's edit menu for text the driver showed
+	// last (#2034).
+	editMenu editMenu
+
 	// keyHold holds a raw hardware key that the keyboard app may have written
 	// (#1974). Main goroutine only.
 	keyHold *nativeKeyHold
@@ -533,6 +537,10 @@ func (d *driver) runLoop(a app.App) {
 				d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirPress})
 				d.dispatchKeyEvent(c, key.Event{Rune: '\n', Code: key.CodeReturnEnter, Direction: key.DirRelease})
 				d.device.dismissKeyboard()
+			case app.EditMenuActionEvent:
+				d.editMenuPicked(e)
+			case app.EditMenuDismissedEvent:
+				d.editMenuClosed(e)
 			case app.KeyboardDismissedEvent:
 				// The user closed the keyboard; it stays closed until a
 				// tap on the focused widget or a focus change (#806).
@@ -1707,6 +1715,10 @@ func (d *driver) routeTouch(current *window, e touch.Event, exploring bool) {
 // down, whose touch handler is waiting for them (#392).
 func (d *driver) handleTouch(current *window, e touch.Event) {
 	if e.Type == touch.TypeBegin {
+		// A touch anywhere in the app closes the platform's edit menu, as in
+		// a native app; a touch on the menu itself never reaches bellui
+		// (#2034). The widget that wants it shows it again.
+		d.HideEditMenu()
 		if d.touchWindows == nil {
 			d.touchWindows = make(map[touch.Sequence]*window)
 		}

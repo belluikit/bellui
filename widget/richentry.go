@@ -115,6 +115,9 @@ type RichEntry struct {
 	// pressedWord is the word a long-press selected, which a drag extends a
 	// word at a time (#1267).
 	pressedWord pressedWord
+	// nativeMenu is set while the platform's own edit menu may be up for
+	// this editor (#2034).
+	nativeMenu bool
 
 	// caretHandle is the mobile caret drag-handle overlay (pre-rebrand tracker #999, parity with
 	// Entry's pre-rebrand tracker #943): a single draggable dot summoned after a plain touch tap so
@@ -436,6 +439,7 @@ func (e *RichEntry) FocusLost() {
 	e.undo.endRun()
 	e.focused = false
 	e.selectKeyDown = false
+	e.hideNativeEditMenu()
 	e.Refresh()
 }
 
@@ -446,8 +450,10 @@ func (e *RichEntry) TypedRune(r rune) {
 	if e.Disabled() {
 		return
 	}
-	// Typing dismisses the mobile caret drag-handle (pre-rebrand tracker #999).
+	// Typing dismisses the mobile caret drag-handle (pre-rebrand tracker #999), and the
+	// platform's edit menu, as in a native field (#2034).
 	e.hideCaretHandle()
+	e.hideNativeEditMenu()
 	if e.composing {
 		e.ComposeCommit(string(r))
 		return
@@ -460,8 +466,10 @@ func (e *RichEntry) TypedKey(key *event.KeyEvent) {
 	if e.Disabled() {
 		return
 	}
-	// Keyboard interaction dismisses the mobile caret drag-handle (pre-rebrand tracker #999).
+	// Keyboard interaction dismisses the mobile caret drag-handle (pre-rebrand tracker #999),
+	// and the platform's edit menu (#2034).
 	e.hideCaretHandle()
+	e.hideNativeEditMenu()
 	if e.composing {
 		if key.Name == event.KeyEscape {
 			e.ComposeCancel()
@@ -817,6 +825,7 @@ func (e *RichEntry) dismissTouchOverlays() {
 		e.selHandles.hide()
 	}
 	e.hideCaretHandle()
+	e.hideNativeEditMenu()
 }
 
 // Disable makes the editor visible but inert (#1216): its text is drawn
@@ -844,6 +853,7 @@ func (e *RichEntry) Compose(ev *event.PreeditEvent) {
 		return
 	}
 	if !e.composing {
+		e.hideNativeEditMenu()
 		e.deleteSelection() // replace any selection when composition starts
 		e.composing = true
 	}

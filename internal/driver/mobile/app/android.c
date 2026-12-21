@@ -58,6 +58,11 @@ static jmethodID show_file_open_method;
 static jmethodID show_file_open_multi_method;
 static jmethodID show_file_save_method;
 static jmethodID finish_method;
+static jmethodID show_edit_menu_method;
+static jmethodID hide_edit_menu_method;
+
+// The device's Android API level, from the activity (#2034).
+int belluiSdkVersion;
 
 // changingConfigurations reports whether activity is being destroyed only to
 // be re-created for a configuration change it does not handle itself (#1786).
@@ -215,6 +220,9 @@ void ANativeActivity_onCreate(ANativeActivity *activity, void* savedState, size_
 		hide_keyboard_method = find_static_method(env, current_class, "hideKeyboard", "()V");
 		set_keyboard_state_method = find_static_method(env, current_class, "setKeyboardState", "(Ljava/lang/String;II)V");
 		keyboard_editor_changed_method = find_static_method(env, current_class, "keyboardEditorChanged", "()V");
+		show_edit_menu_method = find_static_method(env, current_class, "showEditMenu", "(ILjava/lang/String;IIII)V");
+		hide_edit_menu_method = find_static_method(env, current_class, "hideEditMenu", "()V");
+		belluiSdkVersion = activity->sdkVersion;
 		show_file_open_method = find_static_method(env, current_class, "showFileOpen", "(Ljava/lang/String;)V");
 		show_file_open_multi_method = find_static_method(env, current_class, "showFileOpenMulti", "(Ljava/lang/String;)V");
 		show_file_save_method = find_static_method(env, current_class, "showFileSave", "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -388,6 +396,26 @@ void keyboardEditorChanged(JNIEnv* env) {
 		current_class,
 		keyboard_editor_changed_method
 	);
+}
+
+// showEditMenu shows Android's floating text toolbar with labels, one per
+// line, for the rectangle at x, y of size w×h in screen pixels (#2034).
+void showEditMenu(JNIEnv* env, int menu, char* labels, int x, int y, int w, int h) {
+	jstring jlabels = (*env)->NewStringUTF(env, labels);
+	(*env)->CallStaticVoidMethod(env, current_class, show_edit_menu_method, menu, jlabels, x, y, w, h);
+	(*env)->DeleteLocalRef(env, jlabels);
+}
+
+void hideEditMenu(JNIEnv* env) {
+	(*env)->CallStaticVoidMethod(env, current_class, hide_edit_menu_method);
+}
+
+void Java_org_golang_app_GoNativeActivity_editMenuAction(JNIEnv *env, jclass clazz, jint menu, jint index) {
+	editMenuAction(menu, index);
+}
+
+void Java_org_golang_app_GoNativeActivity_editMenuDismissed(JNIEnv *env, jclass clazz, jint menu) {
+	editMenuDismissed(menu);
 }
 
 void setKeyboardState(JNIEnv* env, char* text, int selStart, int selEnd) {
