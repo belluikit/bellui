@@ -123,3 +123,16 @@ func TestEditMenu_TouchClosesIt(t *testing.T) {
 	d.routeTouch(w, touch.Event{X: 1, Y: 1, Sequence: 0, Type: touch.TypeEnd}, false)
 	assert.Equal(t, 1, f.hides, "only the touch's start")
 }
+
+// A pick closes the menu on the platform's side: closing it afterwards asks
+// the platform for nothing.
+func TestEditMenu_PickClosesIt(t *testing.T) {
+	f := useFakeEditMenu(t)
+	d := &driver{}
+	c := newCanvas(bellui.CurrentDevice()).(*canvas)
+	d.ShowEditMenu(c, geo.Rectangle{}, []internaldriver.EditMenuItem{{Label: "Copy", Action: func() {}}})
+
+	d.editMenuPicked(app.EditMenuActionEvent{Menu: f.shown[0], Index: 0})
+	d.HideEditMenu()
+	assert.Zero(t, f.hides)
+}
