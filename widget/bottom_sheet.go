@@ -30,6 +30,7 @@ type BottomSheet struct {
 	canvas core.Canvas
 	popUp  *PopUp
 	layout *bottomSheetLayout
+	box    *bellui.Container // the surface: background, handle and content
 	slide  *bellui.Animation // the slide in, until it ends or is stopped
 	// placedFor is the canvas geometry the open sheet was placed for (#2016).
 	placedFor drawerPlacement
@@ -62,6 +63,7 @@ func (s *BottomSheet) Show(c core.Canvas) {
 		Objects: []core.CanvasObject{bg, handle, s.Content},
 		Layout:  s.layout,
 	}
+	s.box = sheetContent
 
 	if s.Modal {
 		s.popUp = NewModalPopUp(sheetContent, c)
@@ -106,6 +108,13 @@ func (s *BottomSheet) place() (geo.Position, geo.Size) {
 	s.layout.insetBottom = max(canvasSize.Height-areaPos.Y-areaSize.Height, 0)
 	s.layout.insetLeft = max(areaPos.X-x, 0)
 	s.layout.insetRight = max(x+width-areaPos.X-areaSize.Width, 0)
+
+	// Lay the content out at the width it gets before taking its height: a
+	// word-wrapped label reports one line until it has a width, and a sheet
+	// sized for one line pushes the rows below it under the gesture bar
+	// (#2055).
+	pad := s.popUp.MinSize().Subtract(s.box.MinSize())
+	s.box.Resize(geo.NewSize(width-pad.Width, s.box.MinSize().Height))
 
 	// The pop-up's height includes its padding.
 	height := min(s.popUp.MinSize().Height, canvasSize.Height)
