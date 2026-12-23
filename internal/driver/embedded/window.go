@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/cache"
 	intdriver "github.com/belluikit/bellui/internal/driver"
 )
 
@@ -128,6 +129,7 @@ func (w *noosWindow) Close() {
 	if w.onClosed != nil {
 		w.onClosed()
 	}
+	cache.CleanCanvas(w.c)
 	if wasCurrent {
 		w.d.renderCurrent() // the loop draws after input only
 	}
