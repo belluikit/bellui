@@ -3,14 +3,18 @@
 package widget_test
 
 import (
+	"image/color"
 	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/widget"
 )
 
 func TestPopUpMenu_KeyboardControl(t *testing.T) {
@@ -115,4 +119,23 @@ func TestPopUpMenu_KeyboardControl(t *testing.T) {
 	assert.Nil(t, c.Focused())
 	assert.Equal(t, "none", lastTriggered)
 	test.AssertRendersToMarkup(t, "popup_menu/desktop/kbd_ctrl_dismissed.xml", c)
+}
+
+func setupPopUpMenuWithSubmenusTest(t *testing.T, callback func(string)) (*widget.PopUpMenu, bellui.Window) {
+	test.NewApp()
+
+	w := test.NewTempWindow(t, canvas.NewRectangle(color.NRGBA{G: 150, B: 150, A: 255}))
+	t.Cleanup(func() { test.NewApp() })
+
+	w.Resize(geo.NewSize(800, 600))
+	itemA := bellui.NewMenuItem("Option A", func() { callback("Option A") })
+	itemB := bellui.NewMenuItem("Option B", func() { callback("Option B") })
+	itemBA := bellui.NewMenuItem("Sub Option A", func() { callback("Sub Option A") })
+	itemBB := bellui.NewMenuItem("Sub Option B", func() { callback("Sub Option B") })
+	itemBBA := bellui.NewMenuItem("Sub Sub Option A", func() { callback("Sub Sub Option A") })
+	itemBBB := bellui.NewMenuItem("Sub Sub Option B", func() { callback("Sub Sub Option B") })
+	itemB.ChildMenu = bellui.NewMenu("", itemBA, itemBB)
+	itemBB.ChildMenu = bellui.NewMenu("", itemBBA, itemBBB)
+	m := widget.NewPopUpMenu(bellui.NewMenu("", itemA, itemB), w.Canvas())
+	return m, w
 }
