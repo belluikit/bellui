@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/activity"
+	intapp "github.com/belluikit/bellui/internal/app"
 	"github.com/belluikit/bellui/internal/async"
 	"github.com/belluikit/bellui/internal/cache"
 	intdriver "github.com/belluikit/bellui/internal/driver"
@@ -100,6 +101,7 @@ func (n *noosDriver) doRun() {
 	// and under -tags mobile every goroutine counted as main, so a wait from
 	// any of them returned before its function ran (#1132).
 	async.SetMainGoroutine()
+	n.followSettings()
 	for _, w := range n.wins {
 		n.renderWindow(w)
 	}
@@ -184,6 +186,24 @@ func (n *noosDriver) doRun() {
 			}
 		}
 	}
+}
+
+// followSettings re-themes every window when the settings change, as the glfw
+// and mobile drivers do, and draws the current one. Without it a theme change
+// reached no open window (#2060).
+func (n *noosDriver) followSettings() {
+	bellui.CurrentApp().Settings().AddListener(func(s bellui.Settings) {
+		painter.ClearFontCache()
+		cache.ResetThemeCaches()
+		intapp.ApplySettingsWithCallback(s, bellui.CurrentApp(), func(w bellui.Window) {
+			w.SetPadded(w.Padded()) // the theme sets the padding: fit the content to what it leaves
+		})
+
+		// No frame follows on its own: the loop draws after input only.
+		if n.current < len(n.wins) {
+			n.renderWindow(n.wins[n.current])
+		}
+	})
 }
 
 func (n *noosDriver) handleTouchDown(ev *embedded.TouchDownEvent, w *noosWindow) {
