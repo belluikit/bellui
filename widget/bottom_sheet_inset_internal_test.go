@@ -7,8 +7,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/test"
 )
 
@@ -138,4 +140,37 @@ func TestBottomSheet_InsetChangesWhileSlidingIn(t *testing.T) {
 	assert.Contains(t, drv.stopped, slide, "the slide in stops")
 	_, bottom, _ := popUpBox(t, sheet.popUp)
 	assert.Equal(t, float32(800), bottom)
+}
+
+// A word-wrapped label reports one line until it has a width, and the sheet
+// is sized before its content is laid out. Sized for one line, a sheet whose
+// label then takes two pushes the rows below it under the gesture bar
+// (#2055, belluikit/player#1030). The sheet lays its content out at the width
+// it gets before taking its height.
+func TestBottomSheet_SizedForAWrappedLabel(t *testing.T) {
+	for name, modal := range map[string]bool{"standard": false, "modal": true} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			w := test.NewTempWindow(t, NewLabel("content"))
+			w.Resize(geo.NewSize(412, 915))
+			c := &insetCanvas{Canvas: w.Canvas(), bottom: 48}
+
+			why := NewLabel("Everyone in the party hears the same song at the same moment, and anyone can skip it.")
+			why.Wrapping = bellui.TextWrapWord
+			oneLine := why.MinSize().Height
+			last := NewButton("Play it", nil)
+			sheet := NewBottomSheet(&bellui.Container{
+				Layout:  layout.NewVBoxLayout(),
+				Objects: []core.CanvasObject{NewLabel("Listen together?"), why, last},
+			})
+			sheet.Modal = modal
+			sheet.Show(c)
+			defer sheet.Hide()
+
+			require.Greater(t, why.Size().Height, oneLine, "the label doesn't take two lines at the sheet's width")
+			top := bellui.CurrentApp().Driver().AbsolutePositionForObject(last).Y
+			assert.LessOrEqual(t, top+last.Size().Height, float32(915-48), "the last row is under the gesture bar")
+			assert.Equal(t, last.MinSize().Height, last.Size().Height, "the last row is squeezed")
+		})
+	}
 }
