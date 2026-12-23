@@ -16,7 +16,8 @@ type noosWindow struct {
 	// openingSpace keeps a Space out of the field it opened (#1924).
 	openingSpace intdriver.OpeningSpace
 
-	title string
+	title    string
+	onClosed func()
 }
 
 func (w *noosWindow) Title() string {
@@ -97,12 +98,12 @@ func (w *noosWindow) SetMainMenu(menu *bellui.MainMenu) {
 }
 
 func (w *noosWindow) SetOnClosed(f func()) {
-	// TODO implement me
+	w.onClosed = f
 }
 
-func (w *noosWindow) SetCloseIntercept(f func()) {
-	// TODO implement me
-}
+// SetCloseIntercept does nothing: an intercept runs when the user asks to
+// close a window, and an embedded window has no control for that.
+func (w *noosWindow) SetCloseIntercept(func()) {}
 
 func (w *noosWindow) SetOnDropped(func(geo.Position, []bellui.URI)) {}
 
@@ -113,23 +114,22 @@ func (w *noosWindow) Show() {
 func (w *noosWindow) Hide() {}
 
 func (w *noosWindow) Close() {
-	i := -1
-	for _, win := range w.d.wins {
-		if win == w {
-			break
-		}
-		i++
-	}
-	if i == -1 {
-		return
+	wasCurrent, ok := w.d.removeWindow(w)
+	if !ok {
+		return // closed already
 	}
 
-	copy(w.d.wins[i:], w.d.wins[i+1:])
-	w.d.wins[len(w.d.wins)-1] = nil // Allow the garbage collector to reclaim the memory.
-	w.d.wins = w.d.wins[:len(w.d.wins)-1]
+	w.c.CancelPendingTap() // its timer would tap a widget of a closed window (#310)
+	w.d.cancelTouches(w)
+	if wasCurrent {
+		w.d.coast.Stop()
+	}
 
-	if w.d.current > 0 {
-		w.d.current--
+	if w.onClosed != nil {
+		w.onClosed()
+	}
+	if wasCurrent {
+		w.d.renderCurrent() // the loop draws after input only
 	}
 }
 

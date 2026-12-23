@@ -32,6 +32,14 @@ type noosDriver struct {
 	coast   common.DragCoast // a released drag coasting on; the next touch stops it (#751)
 	current int
 	device  noosDevice
+	// closed is set once a window has closed. With none left open, Run then
+	// returns; an app that has yet to open its first window keeps running.
+	closed bool
+
+	// touches holds the window each finger went down on, which gets the rest
+	// of its touch. It is nil once that window closed: the window behind must
+	// not take the finger's release for a press of its own (#2061).
+	touches map[int]*noosWindow
 }
 
 func (n *noosDriver) CreateWindow(_ string) bellui.Window {
@@ -43,6 +51,45 @@ func (n *noosDriver) CreateWindow(_ string) bellui.Window {
 		w.Resize(f())
 	}
 	return w
+}
+
+// removeWindow takes w out of the window list, and reports whether it was the
+// current window and whether it was open. The current window stays current.
+// When it is the one removed, the window opened before it takes its place, or
+// the first one left if there is none.
+func (n *noosDriver) removeWindow(w *noosWindow) (wasCurrent, ok bool) {
+	for i, win := range n.wins {
+		if win != w {
+			continue
+		}
+		wasCurrent = i == n.current
+		// A new slice: App.Quit closes the windows while it ranges over the old one.
+		n.wins = append(n.wins[:i:i], n.wins[i+1:]...)
+		if i <= n.current && n.current > 0 {
+			n.current--
+		}
+		n.closed = true
+		return wasCurrent, true
+	}
+	return false, false
+}
+
+// cancelTouches ends the touches that began on w, and has the rest of each ignored.
+func (n *noosDriver) cancelTouches(w *noosWindow) {
+	for id, began := range n.touches {
+		if began == w {
+			n.touches[id] = nil
+			w.c.TapCancel(geo.Position{}, id)
+		}
+	}
+}
+
+// touchWindow returns the window that gets the rest of touch id, nil for none.
+func (n *noosDriver) touchWindow(id int) *noosWindow {
+	if w, began := n.touches[id]; began {
+		return w
+	}
+	return n.wins[n.current].(*noosWindow)
 }
 
 func (n *noosDriver) AllWindows() []bellui.Window {
@@ -106,7 +153,10 @@ func (n *noosDriver) doRun() {
 		n.renderWindow(w)
 	}
 
-	for !n.done {
+	// The last window closing ends the app, as on the desktop (#2061). It is
+	// checked between handlers, so one that closes the only window and opens
+	// another keeps the app running.
+	for !n.done && (len(n.wins) > 0 || !n.closed) {
 		select {
 		case fn := <-n.queue:
 			fn.f()
@@ -121,6 +171,9 @@ func (n *noosDriver) doRun() {
 			}
 			activity.Stamp() // every embedded event is a touch or a key (#1108)
 
+			if len(n.wins) == 0 {
+				continue // no window opened yet: nothing takes the input
+			}
 			w := n.wins[n.current].(*noosWindow)
 
 			switch t := e.(type) {
@@ -135,7 +188,7 @@ func (n *noosDriver) doRun() {
 					tr(t.Rune)
 				}
 
-				n.renderWindow(n.wins[n.current])
+				n.renderCurrent()
 			case *embedded.KeyEvent:
 				keyEvent := &event.KeyEvent{Name: t.Name, Modifier: t.Modifiers}
 
@@ -146,7 +199,7 @@ func (n *noosDriver) doRun() {
 				}
 
 				if w.tabEscape.MoveTabFocus(w.Canvas(), t.Name, t.Modifiers) {
-					n.renderWindow(n.wins[n.current])
+					n.renderCurrent()
 					continue
 				}
 
@@ -154,7 +207,7 @@ func (n *noosDriver) doRun() {
 				// focused widget is using it for a state of its own.
 				if keyEvent.Name == event.KeyEscape {
 					if intdriver.HandleEscape(w.c) {
-						n.renderWindow(n.wins[n.current])
+						n.renderCurrent()
 						continue
 					}
 					w.tabEscape.EscapeNotConsumed(w.c.Focused())
@@ -176,13 +229,13 @@ func (n *noosDriver) doRun() {
 				// A host may send no releases, so a press without one is a new press.
 				w.openingSpace.Pressed(t.Name, w.c.Focused() != focused, false)
 
-				n.renderWindow(n.wins[n.current])
+				n.renderCurrent()
 			case *embedded.TouchDownEvent:
-				n.handleTouchDown(t, n.wins[n.current].(*noosWindow))
+				n.handleTouchDown(t, w)
 			case *embedded.TouchMoveEvent:
-				n.handleTouchMove(t, n.wins[n.current].(*noosWindow))
+				n.handleTouchMove(t)
 			case *embedded.TouchUpEvent:
-				n.handleTouchUp(t, n.wins[n.current].(*noosWindow))
+				n.handleTouchUp(t)
 			}
 		}
 	}
@@ -200,9 +253,7 @@ func (n *noosDriver) followSettings() {
 		})
 
 		// No frame follows on its own: the loop draws after input only.
-		if n.current < len(n.wins) {
-			n.renderWindow(n.wins[n.current])
-		}
+		n.renderCurrent()
 	})
 }
 
@@ -210,18 +261,28 @@ func (n *noosDriver) handleTouchDown(ev *embedded.TouchDownEvent, w *noosWindow)
 	if n.coast.Stop() { // a new touch stops a coasting drag dead (#751)
 		w.c.CatchCoast(ev.ID) // and only stops it (#792)
 	}
+	n.touches[ev.ID] = w
 	w.c.TapDown(ev.Position, ev.ID)
-	n.renderWindow(w)
+	n.renderCurrent()
 }
 
-func (n *noosDriver) handleTouchMove(ev *embedded.TouchMoveEvent, w *noosWindow) {
+func (n *noosDriver) handleTouchMove(ev *embedded.TouchMoveEvent) {
+	w := n.touchWindow(ev.ID)
+	if w == nil {
+		return
+	}
 	w.c.TapMove(ev.Position, ev.ID, func(wid event.Draggable, ev *event.DragEvent) {
 		wid.Dragged(ev)
 	})
-	n.renderWindow(w)
+	n.renderCurrent()
 }
 
-func (n *noosDriver) handleTouchUp(ev *embedded.TouchUpEvent, w *noosWindow) {
+func (n *noosDriver) handleTouchUp(ev *embedded.TouchUpEvent) {
+	w := n.touchWindow(ev.ID)
+	delete(n.touches, ev.ID)
+	if w == nil {
+		return
+	}
 	w.c.TapUp(ev.Position, ev.ID, func(wid event.Tappable, ev *event.PointEvent) {
 		wid.Tapped(ev)
 		if co, ok := wid.(core.CanvasObject); ok {
@@ -236,7 +297,7 @@ func (n *noosDriver) handleTouchUp(ev *embedded.TouchUpEvent, w *noosWindow) {
 	}, func(wid event.Draggable, ev *event.DragEvent) {
 		n.coast.Release(wid, ev, func(f func()) { n.DoFromGoroutine(f, false) })
 	})
-	n.renderWindow(w)
+	n.renderCurrent()
 }
 
 func (n *noosDriver) Quit() {
@@ -274,6 +335,15 @@ func (n *noosDriver) DoFromGoroutine(fn func(), wait bool) {
 	}
 }
 
+// renderCurrent draws the current window, if one is open. After input it is
+// drawn rather than the window that took the input, which may have closed or
+// opened another.
+func (n *noosDriver) renderCurrent() {
+	if len(n.wins) > 0 {
+		n.renderWindow(n.wins[n.current])
+	}
+}
+
 // TODO add some caching to stop allocating images...
 func (n *noosDriver) renderWindow(w bellui.Window) {
 	img := w.Canvas().Capture()
@@ -285,6 +355,7 @@ func NewNoOSDriver(render func(img image.Image), run func(func()), events chan e
 	return &noosDriver{
 		events: events, queue: make(chan funcData), size: size,
 		render: render, run: run, wins: make([]bellui.Window, 0),
+		touches: make(map[int]*noosWindow),
 	}
 }
 
