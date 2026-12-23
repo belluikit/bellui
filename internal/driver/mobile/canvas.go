@@ -256,6 +256,11 @@ func (c *canvas) applyThemeOutOfTreeObjects() {
 	if c.windowHead != nil {
 		app.ApplyThemeTo(c.windowHead, c) // Ensure our child windows get the theme change message as it's out-of-tree
 	}
+
+	// The theme sets the padding and the window head's height, so fit the
+	// content to what they leave. It kept its old place and size until the
+	// next rotation or inset change (#2030).
+	c.sizeContent(c.size)
 }
 
 // FindObjectAtPositionMatching is the dispatch hit-walk: overlays, then the
@@ -322,6 +327,24 @@ func (c *canvas) setContent(content core.CanvasObject) {
 func (c *canvas) setMenu(menu core.CanvasObject) {
 	c.menu = menu
 	c.SetMenuTreeAndFocusMgr(menu)
+}
+
+// setPadded turns the padding around the content and the window head on or
+// off, and fits both to the canvas again.
+func (c *canvas) setPadded(padded bool) {
+	if padded == c.padded {
+		return
+	}
+	head := c.windowHead
+	if head != nil && c.padded {
+		head = head.(*bellui.Container).Objects[0] // out of its padded container
+	}
+	c.padded = padded
+	if head != nil {
+		c.setWindowHead(head)
+	}
+	c.sizeContent(c.size)
+	c.SetDirty()
 }
 
 func (c *canvas) setWindowHead(head core.CanvasObject) {

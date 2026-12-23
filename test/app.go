@@ -332,7 +332,13 @@ func (s *testSettings) apply() {
 		s.app.propertyLock.Lock()
 		painter.ClearFontCache()
 		cache.ResetThemeCaches()
-		intapp.ApplySettings(s, s.app)
+		intapp.ApplySettingsWithCallback(s, s.app, func(w bellui.Window) {
+			// The theme sets the padding, so fit the content to the canvas
+			// again, as the real drivers do (#2030).
+			if tw, ok := w.(*window); ok {
+				tw.canvas.RefitContent()
+			}
+		})
 		s.app.propertyLock.Unlock()
 
 		for _, l := range listenersFns {

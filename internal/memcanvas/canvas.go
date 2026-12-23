@@ -57,6 +57,10 @@ type Canvas struct {
 	resized bool
 	scale   float32
 
+	// placedSize and placedPos are where doResize last left the content.
+	placedSize geo.Size
+	placedPos  geo.Position
+
 	content        core.CanvasObject
 	overlays       internal.OverlayStack
 	focusMgr       *intapp.FocusManager
@@ -277,6 +281,25 @@ func (c *Canvas) doResize(size geo.Size) {
 	} else {
 		content.Resize(size)
 		content.Move(geo.NewPos(0, 0))
+	}
+
+	c.propertyLock.Lock()
+	c.placedSize, c.placedPos = content.Size(), content.Position()
+	c.propertyLock.Unlock()
+}
+
+// RefitContent fits the content to the canvas again, at the size the canvas
+// has. The test driver calls it after a theme change, which can alter the
+// padding (#2030). Content that a test sized or moved by hand stays where the
+// test put it.
+func (c *Canvas) RefitContent() {
+	c.propertyLock.RLock()
+	content, size := c.content, c.size
+	placed := content != nil && content.Size() == c.placedSize && content.Position() == c.placedPos
+	c.propertyLock.RUnlock()
+
+	if placed {
+		c.doResize(size)
 	}
 }
 

@@ -283,7 +283,25 @@ func (c *glCanvas) SetOnTypedRune(typed func(rune)) {
 func (c *glCanvas) SetPadded(padded bool) {
 	c.padded = padded
 
+	c.placeContent()
+}
+
+// placeContent fits the content, and the menu bar above it, to the size the
+// canvas has. Call it when what surrounds the content changes: its padding,
+// the theme that sets the padding, or the menu bar. Moving the content alone
+// left it at its old size until the window was resized (#2030).
+func (c *glCanvas) placeContent() {
+	if c.content == nil {
+		return
+	}
+	if !c.size.IsZero() { // no size yet: the first Resize fits the content
+		c.content.Resize(c.contentSize(c.size))
+	}
 	c.content.Move(c.contentPos())
+
+	if c.menu != nil && !c.size.IsZero() {
+		c.menu.Resize(geo.NewSize(c.size.Width, c.menuHeight()))
+	}
 }
 
 func (c *glCanvas) reloadScale() {
@@ -817,11 +835,8 @@ func (c *glCanvas) setMenuOverlay(b core.CanvasObject) {
 	c.SetMenuTreeAndFocusMgr(b)
 
 	if c.menu != nil && !c.size.IsZero() {
-		c.content.Resize(c.contentSize(c.size))
-		c.content.Move(c.contentPos())
-
 		c.menu.Refresh()
-		c.menu.Resize(geo.NewSize(c.size.Width, c.menu.MinSize().Height))
+		c.placeContent()
 	}
 }
 
@@ -830,7 +845,7 @@ func (c *glCanvas) applyThemeOutOfTreeObjects() {
 		app.ApplyThemeTo(c.menu, c) // Ensure our menu gets the theme change message as it's out-of-tree
 	}
 
-	c.SetPadded(c.padded) // refresh the padding for potential theme differences
+	c.placeContent() // the theme sets the padding and the menu bar's height
 }
 
 func newCanvas() *glCanvas {

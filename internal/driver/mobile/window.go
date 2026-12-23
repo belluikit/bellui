@@ -78,7 +78,7 @@ func (w *window) Padded() bool {
 }
 
 func (w *window) SetPadded(padded bool) {
-	w.canvas.padded = padded
+	w.canvas.setPadded(padded)
 }
 
 func (w *window) SelectableMode() bellui.SelectableMode {
