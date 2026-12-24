@@ -127,7 +127,7 @@ func compare(o compareOptions) int {
 // capture left from another run would be compared as if this run took it.
 func newOutput(dir string) string {
 	if dir == "" {
-		tmp, err := os.MkdirTemp("", "releasecheck-compare-")
+		tmp, err := os.MkdirTemp("", "releasecheck-")
 		if err != nil {
 			fatalf("%v", err)
 		}
@@ -166,11 +166,7 @@ func extract(repo, ref, dir string) {
 // buildGallery builds a copy of the gallery, with the walker in it, against
 // the bellui checkout toolkit.
 func buildGallery(o compareOptions, toolkit, dir, bin string) {
-	if o.galleryRef == "" {
-		command(o.gallery, "git", "fetch", "-q", "origin")
-		o.galleryRef = "origin/main"
-	}
-	extract(o.gallery, o.galleryRef, dir)
+	copyGallery(o.gallery, o.galleryRef, toolkit, dir)
 	if err := os.WriteFile(filepath.Join(dir, "releasecheck_walk.go"), galleryWalker, 0o644); err != nil {
 		fatalf("%v", err)
 	}
@@ -178,9 +174,19 @@ func buildGallery(o compareOptions, toolkit, dir, bin string) {
 		// Not fatal: the page's captures are then listed as unsteady.
 		fmt.Printf("The gallery's Pickers page shows the real time: %v\n", err)
 	}
-	command(dir, "go", append([]string{"mod", "edit"}, replaces(toolkit)...)...)
 	command(dir, "go", "mod", "tidy")
 	command(dir, "go", "build", "-buildvcs=false", "-o", bin, ".")
+}
+
+// copyGallery writes the gallery's files at ref (its origin/main when empty) to
+// dir, set to use the bellui checkout toolkit.
+func copyGallery(gallery, ref, toolkit, dir string) {
+	if ref == "" {
+		command(gallery, "git", "fetch", "-q", "origin")
+		ref = "origin/main"
+	}
+	extract(gallery, ref, dir)
+	command(dir, "go", append([]string{"mod", "edit"}, replaces(toolkit)...)...)
 }
 
 // pinClock gives one page of the gallery's copy a fixed time to start from.
@@ -484,10 +490,13 @@ func (r report) markdown() string {
 		a.write(&b)
 	}
 	b.WriteString("\n## Left to a person\n\n")
-	b.WriteString("Every change above: is it meant? Then these desktop checks, which no script here covers:\n\n")
+	b.WriteString("Every change above: is it meant? Then these desktop checks, which this comparison does not cover:\n\n")
 	ran := slices.ContainsFunc(r.apps, func(a appResult) bool { return a.app == "companion" })
 	for _, c := range filter(checks, "desktop", "") {
-		if !ran || !slices.Contains(probed, c.ID) {
+		switch {
+		case slices.Contains(packaged, c.ID):
+			fmt.Fprintf(&b, "- %s %s: `make release-packages` does what a script can of it\n", c.ID, c.Title)
+		case !ran || !slices.Contains(probed, c.ID):
 			fmt.Fprintf(&b, "- %s %s\n", c.ID, c.Title)
 		}
 	}

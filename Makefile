@@ -164,6 +164,10 @@ release-run: ## Walk through the checks and write a report: make release-run P=w
 release-compare: ## macOS: list the captures that changed since the last release (moves the mouse)
 	go run ./hack/releasecheck compare -gallery $(GALLERY)
 
+.PHONY: release-packages
+release-packages: ## Package both apps and check the result: make release-packages P=android
+	go run ./hack/releasecheck packages -platform $(P) -gallery $(GALLERY)
+
 .PHONY: release-list
 release-list: ## Write the whole checklist to release-validation-$(VERSION).md
 	go run ./hack/releasecheck list > release-validation-$(VERSION).md

@@ -56,6 +56,39 @@ and the screen does not show. Keep the window uncovered while it runs. It exits
 1 when an assertion fails on this checkout, and 0 when captures changed, since
 a release changes some on purpose: a person says which.
 
+## Packaging and the bellui command
+
+```sh
+go run ./hack/releasecheck packages -platform android   # or desktop, ios, web
+```
+
+It builds the `bellui` command from this checkout, packages copies of the
+companion app and the gallery with it, and checks the result. The report gives a
+verdict and what was read for each check, then every check left to a person. It
+exits 1 when a check failed. A check this computer cannot run is BLOCKED, which
+is not a pass. It takes about a minute once Go's build cache is warm.
+
+| Check | Scripted | Left to a person |
+|---|---|---|
+| CLI-01 | Android: both apps package, are signed, and use the newest build-tools | installing and starting; Windows |
+| CLI-02 | iOS: the signature, profile and icon | installing and starting |
+| CLI-03 | macOS: `Info.plist` | |
+| CLI-04 | web: `bellui serve` names each app, serves it, and stops on Ctrl-C | |
+| CLI-05 | every FFmpeg library is in the package and found there; on a Mac the app is also started | playing something; Windows |
+| CLI-06 | Android: 16 KB alignment, one copy of the library, a signed store bundle | installed size, Back, a keyboard |
+| CLI-07 | iOS: the privacy and scene manifests | starting on the newest iOS; `bellui release` |
+| CLI-08 | Linux: the bundled Chromium version | the web view draws |
+| CLI-09, CLI-10 | all of it | |
+| CLI-11 | the https addresses, the certificate and its fingerprint | opening it on a phone; `--tunnel` |
+
+- **Android** needs `ANDROID_HOME`, an NDK, a JDK and `bundletool`. It packages
+  arm64 only.
+- **iOS** needs a Mac with Xcode, and an installed profile and certificate that
+  cover the gallery's app ID; a team's wildcard profile does. `bellui package`
+  lets Xcode register app IDs and make profiles in the Apple account. This
+  command takes that permission away, so it changes nothing there.
+- **On a Mac**, `desktop` opens the packaged gallery for five seconds.
+
 ## The macOS probe
 
 On a Mac, the companion app can walk the checks a script can drive by itself:
@@ -89,6 +122,8 @@ No check covers a build for a device: that needs the device's own Go toolchain.
 ## Keeping the checks current
 
 The checks live in `checks.go`. For each release, add what its changes need and
-drop what no longer applies. The reports take the version from the newest
+drop what no longer applies. When a check becomes scripted, add its ID to
+`probed` (`compare.go`) or `packaged` (`packages.go`), so the reports stop
+listing it as untouched. The reports take the version from the newest
 section of `CHANGELOG.md`. Once that version is tagged, a later checkout is
 named after it with its commit, such as `v1.19.0+1a2b3c4d`.

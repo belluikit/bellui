@@ -1235,7 +1235,7 @@ var checks = []check{
 		ID: "CLI-01", Area: "cli", Title: "Android packaging", Platforms: []string{"android"}, Refs: []string{"#672", "#674"},
 		Where:  "The gallery and companion builds from setup",
 		Steps:  []string{"Run setup's packaging steps with the newest build-tools and SDK platform installed (including a minor platform such as android-36.1 if available)."},
-		Expect: []string{"Both packages build, install and start; the newest build-tools are used (the command prints which)."},
+		Expect: []string{"Both packages build, install and start; the newest build-tools are used (make release-packages P=android checks which ran)."},
 		Per:    map[string]string{"android": "On Windows hosts too, if one is available (#674)."},
 	},
 	{
