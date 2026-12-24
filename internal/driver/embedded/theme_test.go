@@ -38,6 +38,7 @@ type plainSettings struct {
 }
 
 func (s *plainSettings) Theme() bellui.Theme                 { return s.theme }
+func (s *plainSettings) ShowAnimations() bool                { return false } // as build.NoAnimations has it here
 func (s *plainSettings) AddListener(f func(bellui.Settings)) { s.listeners = append(s.listeners, f) }
 
 func (s *plainSettings) SetTheme(t bellui.Theme) {
