@@ -54,7 +54,8 @@ type PopUp struct {
 	isHiding          bool        // true during hide animation — absorb taps, don't act
 	showAnim          *bellui.Animation
 	hideAnim          *bellui.Animation
-	hidingAbove       []core.CanvasObject // overlays above this one when Hide began; its fade's end removes them too
+	hidingAbove       []core.CanvasObject // overlays above this one when it began to close; they go when it goes
+	aboveNoted        bool                // hidingAbove is set for the close in progress (noteAbove)
 	opacity           float32             // 0.0–1.0 for animation; 1.0 when fully visible
 	// onRefresh, when set, runs first in each Refresh, before the content is
 	// laid out. Every driver tells an open pop-up its canvas was resized by
@@ -76,7 +77,7 @@ func (p *PopUp) Hide() {
 		if p.hideAnim != nil {
 			p.hideAnim.Stop()
 		}
-		p.hidingAbove = p.overlaysAbove()
+		p.noteAbove()
 		p.hideAnim = bellui.NewAnimation(canvas.DurationShort2, func(done float32) {
 			p.opacity = 1 - done
 			p.Refresh()
@@ -89,7 +90,7 @@ func (p *PopUp) Hide() {
 		return
 	}
 
-	p.hidingAbove = p.overlaysAbove()
+	p.noteAbove()
 	p.finishHide()
 }
 
@@ -120,7 +121,7 @@ func (p *PopUp) removeNow() {
 	if p.hideAnim != nil {
 		p.hideAnim.Stop()
 	}
-	p.hidingAbove = p.overlaysAbove()
+	p.noteAbove()
 	p.finishHide()
 }
 
@@ -129,7 +130,7 @@ func (p *PopUp) finishHide() {
 		p.removeOverlay()
 		p.overlayShown = false
 	}
-	p.hidingAbove = nil
+	p.forgetAbove()
 	p.isHiding = false
 	p.opacity = 0
 	p.BaseWidget.Hide()
@@ -154,6 +155,24 @@ func (p *PopUp) overlaysAbove() []core.CanvasObject {
 		}
 	}
 	return nil
+}
+
+// noteAbove records which overlays go with this pop-up: the ones above it now.
+// The first call of a close decides, and later ones change nothing. Hide calls
+// it; a host whose close begins before Hide, as a drawer's does with its slide
+// out, calls it then, so that what opens in between stays (#2084).
+func (p *PopUp) noteAbove() {
+	if p.aboveNoted {
+		return
+	}
+	p.aboveNoted = true
+	p.hidingAbove = p.overlaysAbove()
+}
+
+// forgetAbove ends what noteAbove began: the pop-up is gone, or shown again.
+func (p *PopUp) forgetAbove() {
+	p.aboveNoted = false
+	p.hidingAbove = nil
 }
 
 // removeOverlay takes the pop-up off its canvas. Overlays that were above it
@@ -269,6 +288,8 @@ func (p *PopUp) Show() {
 	if p.hideAnim != nil {
 		p.hideAnim.Stop()
 	}
+	p.forgetAbove()
+	p.isHiding = false // shown again while it faded out: it takes input again
 
 	if !p.overlayShown {
 		p.Canvas.Overlays().Add(p)
