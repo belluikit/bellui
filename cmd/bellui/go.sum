@@ -2,8 +2,8 @@ github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/akavel/rsrc v0.10.2 h1:Zxm8V5eI1hW4gGaYsJQUhxpjkENuG91ki8B4zCrvEsw=
 github.com/akavel/rsrc v0.10.2/go.mod h1:uLoCtb9J+EyAqh+26kdrTgmzRBFPGOolLWKpdxkKq+c=
-github.com/belluikit/bellui v1.18.0 h1:COrWL1mpk+fVzCKv/9uoYmhyvehtBJKbo/IhOlDYhfM=
-github.com/belluikit/bellui v1.18.0/go.mod h1:alOnWqKOtLONQbzB5y8F6u5Ap+NaB8DN+TsUy5yFH30=
+github.com/belluikit/bellui v1.19.0 h1:zhUSHE5T4C6HFuX4cisuJjF0dO+xZH2Xh/hE7B/yiqM=
+github.com/belluikit/bellui v1.19.0/go.mod h1:alOnWqKOtLONQbzB5y8F6u5Ap+NaB8DN+TsUy5yFH30=
 github.com/belluikit/gl-js v0.2.1 h1:DWtRW7ztetpAfztJ3msW9YWFWVaydmMlfT2sa6GrAEY=
 github.com/belluikit/gl-js v0.2.1/go.mod h1:2/qoK/hK1zTuTBiZ7DYdMS6vapNN3KoYhAfpUb2vh1k=
 github.com/belluikit/gocef-libs v0.4.1 h1:79AXuvblRPRFp/PCq+xT0aAW2FLMBi9AD/N8GmkYXr0=
