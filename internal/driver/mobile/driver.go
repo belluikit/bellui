@@ -120,6 +120,9 @@ type driver struct {
 	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
 	loopStarted atomic.Bool
+	// loopEnded is set once the run loop has returned: the platform's event
+	// channel is closed, and nothing may be sent on it.
+	loopEnded atomic.Bool
 	// drained is set once shutdown closes queuedFuncs: work posted from then
 	// on runs where it is posted. postMu makes a post's check of drained and
 	// its send to the queue one step against closeQueue, as glfw's mainQueue
@@ -228,6 +231,27 @@ func (d *driver) DoFromGoroutine(fn func(), wait bool) {
 	}
 }
 
+// inputDone is an event of the driver's own: a function to run once the events
+// sent before it are handled (afterQueuedInput).
+type inputDone func()
+
+// afterQueuedInput runs f on the main goroutine once the platform events that
+// are already waiting have been handled. DoFromGoroutine alone does not do
+// that: its queue is separate from the events', and the loop takes from either
+// (#2073). A touch waits in the event queue however busy the app is, since the
+// platform's own thread puts it there. Once the loop has ended f is dropped.
+func (d *driver) afterQueuedInput(f func()) {
+	if d.app == nil {
+		bellui.Do(f) // no platform, so no events to wait for
+		return
+	}
+	d.DoFromGoroutine(func() {
+		if !d.loopEnded.Load() {
+			d.app.Send(inputDone(f))
+		}
+	}, false)
+}
+
 // closeQueue stops posting to queuedFuncs and closes it. Work posted from then
 // on runs where it is posted; the run loop still runs what was queued before.
 func (d *driver) closeQueue() {
@@ -244,6 +268,7 @@ func (d *driver) CreateWindow(title string) bellui.Window {
 	// refresh, and a Refresh can look up the window list (AllWindows).
 	c.setContent(&belluicanvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
 	c.SetPainter(newCanvasPainter(c, ret))
+	c.AfterQueuedInput = d.afterQueuedInput
 	d.windowsMu.Lock()
 	d.windows = append(d.windows, ret)
 	d.windowsMu.Unlock()
@@ -432,6 +457,7 @@ func (d *driver) Run() {
 		}()
 
 		d.runLoop(a)
+		d.loopEnded.Store(true) // the platform's event channel is closed
 	})
 }
 
@@ -529,6 +555,8 @@ func (d *driver) runLoop(a app.App) {
 				// (pre-rebrand tracker #1104). exploreTouch suppresses the former and routes
 				// qualified passthrough streams into the normal pipeline.
 				d.routeTouch(current, e, app.TouchExplorationEnabled())
+			case inputDone:
+				e()
 			case scroll.Event:
 				d.handlePointerScroll(current, e)
 			case app.KeyboardDoneEvent:
@@ -1618,7 +1646,7 @@ func (d *driver) exploreTouch(w *window, e touch.Event) {
 		gen := t.gen
 		// Qualify a stationary hold even if no further events arrive.
 		time.AfterFunc(common.TapSecondaryDelay, func() {
-			bellui.Do(func() { d.tbHoldQualify(gen) })
+			d.afterQueuedInput(func() { d.tbHoldQualify(gen) })
 		})
 	// Past its Begin, a stream goes to the window it began in (t.win), like
 	// any other touch (#392): the current window may have changed since.
@@ -1658,8 +1686,8 @@ func (d *driver) exploreTouch(w *window, e touch.Event) {
 
 // tbHoldQualify dispatches a still-held, still-stationary gated stream after
 // the long-press delay — the double-tap-and-hold passthrough. Runs on the
-// main goroutine via bellui.Do; gen guards against a stream that ended or
-// qualified meanwhile.
+// main goroutine via afterQueuedInput; gen guards against a stream that ended
+// or qualified meanwhile.
 func (d *driver) tbHoldQualify(gen int) {
 	t := &d.tbPass
 	if !t.tracking || t.gen != gen || d.currentWindow() != t.win {
