@@ -24,7 +24,10 @@ import (
 // zooming the page, which also stops the address bar toggling (and resizing
 // the canvas) when the user swipes inside the app.
 func installTouchInput(w *window) {
-	canvas := w.viewport.GetCanvas()
+	w.listenForTouches(w.viewport.GetCanvas())
+}
+
+func (w *window) listenForTouches(canvas js.Value) {
 	style := canvas.Get("style")
 	style.Call("setProperty", "touch-action", "none")
 	// An inline canvas leaves a descender gap below it, which made the page a
@@ -51,12 +54,14 @@ func installTouchInput(w *window) {
 			dpr := js.Global().Get("devicePixelRatio").Float()
 			x := ev.Get("clientX").Float() * dpr // same space as glfw-js's mouse positions
 			y := ev.Get("clientY").Float() * dpr
+			at := domEventTime(ev)
 			runOnMainAsync(func() {
 				pos := geo.NewPos(
 					scale.ToBelluiCoordinate(w.canvas, int(w.scaleInput(x))),
 					scale.ToBelluiCoordinate(w.canvas, int(w.scaleInput(y))),
 				)
-				w.handleTouch(id, phase, pos)
+				w.ensureTouchHandler()
+				w.touch.WithEventTime(at, func() { w.handleTouch(id, phase, pos) })
 			})
 			return nil
 		}), map[string]any{"passive": false})

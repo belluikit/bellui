@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"syscall/js"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -66,6 +67,47 @@ func (d *gLDriver) runEventLoop() {
 // synchronously on main inside pollEvents.
 func runOnMainAsync(fn func()) {
 	runOnMainWithWait(fn, false)
+}
+
+// inputWait is how long the browser gets to hand over the input that waited out
+// a busy spell. Chromium does it within a millisecond, but lets a few timers
+// set for no delay at all run before a touch.
+const inputWait = 16 * time.Millisecond
+
+// afterQueuedInput runs f on the main goroutine once the input that is already
+// waiting has been handled. Once the loop has ended f is dropped.
+//
+// The browser hands over input only while no Go code runs, and after a busy
+// spell Go runs the timers that are due before it lets the browser go on. So a
+// timer's work came before a release that had been waiting all along (#2081).
+// This leaves the browser inputWait first. The listeners post the input to the
+// queue, so f, posted behind it, runs after it.
+func (d *gLDriver) afterQueuedInput(f func()) {
+	afterBrowserTurn(5, func() {
+		runOnMainAsync(func() {
+			if !funcQueue.drained.Load() {
+				f()
+			}
+		})
+	})
+}
+
+// afterBrowserTurn runs f, in a timer of the browser's, once the browser has had
+// inputWait to itself. If the app was busy meanwhile, as when it repaints after
+// a busy spell, it had no such time, so this waits again, up to tries times.
+func afterBrowserTurn(tries int, f func()) {
+	asked := time.Now()
+	var turn js.Func
+	turn = js.FuncOf(func(js.Value, []js.Value) any {
+		turn.Release()
+		if tries > 1 && time.Since(asked) >= 2*inputWait {
+			afterBrowserTurn(tries-1, f)
+		} else {
+			f()
+		}
+		return nil
+	})
+	js.Global().Call("setTimeout", turn, inputWait.Milliseconds())
 }
 
 func (d *gLDriver) Terminate() {
