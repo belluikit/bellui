@@ -1,8 +1,11 @@
 package tables
 
 import (
+	"fmt"
 	"maps"
 	"slices"
+
+	"github.com/belluikit/bellui/core"
 )
 
 // GridState represents the serializable state of a DataGrid for save/restore.
@@ -15,7 +18,8 @@ import (
 //     the grid is laid out;
 //   - which column the rows are grouped by ([GridAPI.SetRowGroupColumn]) and
 //     which column groups are collapsed ([DataGrid.IsGroupCollapsed]);
-//   - which tree nodes and detail rows are expanded (#2075).
+//   - which detail rows are expanded, unless [MasterDetailConfig.RowID] names
+//     them.
 type GridState struct {
 	Columns    []ColumnState `json:"columns"`
 	SortModel  []SortItem    `json:"sortModel,omitempty"`
@@ -38,6 +42,23 @@ type GridState struct {
 	//
 	// Since: 1.20
 	TextFilters map[string]string `json:"textFilters,omitzero"`
+
+	// ExpandedTreeNodes lists the expanded tree nodes, sorted: the text, as
+	// [fmt.Sprint] writes it, of the ID that the getID of [GridAPI.SetTreeData]
+	// returns. It is nil without tree data. Restoring nil leaves the nodes as
+	// they are, and an empty list collapses every node. The rows must be there
+	// when it is restored: a node whose row isn't stays collapsed.
+	//
+	// Since: 1.20
+	ExpandedTreeNodes []string `json:"expandedTreeNodes,omitzero"`
+
+	// ExpandedDetails lists the rows whose detail is expanded, sorted, by
+	// [MasterDetailConfig.RowID]; it is nil without one. Restoring nil leaves
+	// the details as they are, and an empty list collapses every detail. The
+	// rows must be there when it is restored, as for ExpandedTreeNodes.
+	//
+	// Since: 1.20
+	ExpandedDetails []string `json:"expandedDetails,omitzero"`
 }
 
 // ColumnState stores the state of a single column.
@@ -147,4 +168,86 @@ func (g *DataGrid) restoreTextFilters(texts map[string]string) {
 			g.filterModel[id] = newTextFilter(text)
 		}
 	}
+}
+
+// expandedTreeNodes lists the expanded tree nodes' IDs as text, sorted; nil
+// without tree data.
+func (g *DataGrid) expandedTreeNodes() []string {
+	if g.treeTransform == nil {
+		return nil
+	}
+	ids := []string{}
+	for id, expanded := range g.treeTransform.Expanded {
+		if expanded {
+			ids = append(ids, fmt.Sprint(id))
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// restoreTreeNodes expands the tree nodes ids names and collapses the rest.
+// The transform keys a node by the ID itself, whose type its text doesn't
+// tell, so the IDs come from the rows. The caller rebuilds the pipeline.
+func (g *DataGrid) restoreTreeNodes(ids []string) {
+	if ids == nil || g.treeTransform == nil {
+		return
+	}
+	g.treeTransform.CollapseAll()
+	named := textSet(ids)
+	if len(named) == 0 {
+		return
+	}
+	src := g.pipe.Source()
+	for row := range src.Length() {
+		if id := g.treeTransform.GetID(src.Row(row)); named[fmt.Sprint(id)] {
+			g.treeTransform.Expanded[id] = true
+		}
+	}
+}
+
+// detailIDs lists the IDs of the rows whose detail is expanded, sorted; nil
+// when the grid has no details or the app gives no IDs.
+func (g *DataGrid) detailIDs() []string {
+	if !g.masterDetailActive() || g.MasterDetail.RowID == nil {
+		return nil
+	}
+	ids := []string{}
+	n := g.pipe.Source().Length()
+	for row, expanded := range g.expandedDetails {
+		if !expanded || row >= n { // a row since removed has no ID to ask for
+			continue
+		}
+		if id := g.MasterDetail.RowID(row); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// restoreDetails expands the detail of the rows ids names and collapses the
+// rest. The caller rebuilds the pipeline, which works out the row heights.
+func (g *DataGrid) restoreDetails(ids []string) {
+	if ids == nil || !g.masterDetailActive() || g.MasterDetail.RowID == nil {
+		return
+	}
+	expanded := make(expandedDetails)
+	if named := textSet(ids); len(named) > 0 {
+		for row := range g.pipe.Source().Length() {
+			if id := g.MasterDetail.RowID(row); id != "" && named[id] && g.isRowMaster(row) {
+				expanded[row] = true
+			}
+		}
+	}
+	g.expandedDetails = expanded
+	maps.DeleteFunc(g.detailContent, func(row int, _ core.CanvasObject) bool { return !expanded[row] })
+}
+
+func textSet(texts []string) map[string]bool {
+	set := make(map[string]bool, len(texts))
+	for _, text := range texts {
+		set[text] = true
+	}
+	return set
 }

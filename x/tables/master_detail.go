@@ -21,6 +21,14 @@ type MasterDetailConfig struct {
 	// returned object is cached per source row until the data is refreshed, so it
 	// may carry its own state.
 	DetailRenderer func(sourceRow int) core.CanvasObject
+	// RowID returns an ID for the record at the given SOURCE row, the same one
+	// wherever the record is in the data. A [GridState] names the rows whose
+	// detail is expanded by it, so the right ones open again when rows were
+	// added, removed or moved in between. Without it, and for a row it returns
+	// "" for, the state leaves the detail out. It is used for nothing else.
+	//
+	// Since: 1.20
+	RowID func(sourceRow int) string
 }
 
 // expandedDetails tracks which SOURCE rows have their detail expanded. Keying by

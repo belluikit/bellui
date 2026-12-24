@@ -489,6 +489,8 @@ func (a *GridAPI) GetGridState() *GridState {
 		PageNumber:         a.grid.CurrentPage(),
 		CollapsedRowGroups: a.grid.collapsedRowGroups(),
 		TextFilters:        a.grid.textFilters(),
+		ExpandedTreeNodes:  a.grid.expandedTreeNodes(),
+		ExpandedDetails:    a.grid.detailIDs(),
 	}
 	copy(state.SortModel, a.grid.sortModel)
 	for i, col := range a.grid.resolvedCols {
@@ -506,13 +508,15 @@ func (a *GridAPI) GetGridState() *GridState {
 
 // SetGridState restores the grid state from a previous save: the columns'
 // widths, order, pinning and visibility, the sort, the text filters, the
-// collapsed row groups, and the page. It calls none of the grid's callbacks.
+// collapsed row groups, the expanded tree nodes and details, and the page. It
+// calls none of the grid's callbacks.
 //
 // A saved width counts as whoever's it was ([ColumnState.WidthSetBy]): later
 // ColumnDefs don't change the user's, and a flex column nobody sized goes on
 // flexing. Columns the state doesn't name keep their place among the others
-// (#1732). Group the rows first ([GridAPI.SetRowGroupColumn]): without
-// grouping the collapsed groups are ignored. A page past the last shows the
+// (#1732). Group the rows or set the tree data first
+// ([GridAPI.SetRowGroupColumn], [GridAPI.SetTreeData]): without them the
+// collapsed groups and expanded nodes are ignored. A page past the last shows the
 // last; without pagination the page is ignored.
 func (a *GridAPI) SetGridState(state *GridState) {
 	if state == nil {
@@ -538,6 +542,8 @@ func (a *GridAPI) SetGridState(state *GridState) {
 	}
 	a.grid.restoreTextFilters(state.TextFilters)
 	a.grid.restoreRowGroups(state.CollapsedRowGroups)
+	a.grid.restoreTreeNodes(state.ExpandedTreeNodes)
+	a.grid.restoreDetails(state.ExpandedDetails)
 	if a.grid.paginateTransform != nil {
 		a.grid.paginateTransform.SetPage(state.PageNumber)
 	}
