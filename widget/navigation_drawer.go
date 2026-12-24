@@ -226,6 +226,9 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 					return // a drawer sliding out takes no choice
 				}
 				d.Selected = idx
+				// The tap closes the drawer, so what OnChanged opens is not
+				// the drawer's to take with it (#2084).
+				d.popUp.noteAbove()
 				if d.OnChanged != nil {
 					d.OnChanged(idx)
 				}
@@ -421,6 +424,7 @@ func (d *NavigationDrawer) Hide() {
 	slide := p != nil && p.Visible() && bellui.CurrentApp().Settings().ShowAnimations()
 	if slide {
 		d.stopSlide()
+		p.noteAbove() // before OnOpenChanged and the slide: what they open stays (#2084)
 		d.popUp = nil
 	} else {
 		d.hideNow()
