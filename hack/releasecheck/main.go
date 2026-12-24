@@ -31,6 +31,9 @@ import (
 
 var platforms = []string{"desktop", "android", "ios", "web"}
 
+// version names the build under test, for the reports. main sets it.
+var version string
+
 func main() {
 	if len(os.Args) < 2 {
 		usage()
@@ -50,6 +53,7 @@ func main() {
 		fatalf("unknown -platform %q: want one of %s", *platform, strings.Join(platforms, ", "))
 	}
 	selected := filter(checks, *platform, *areas)
+	version = checkedVersion(repoRoot())
 
 	switch cmd {
 	case "list":
@@ -70,7 +74,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintf(os.Stderr, `releasecheck validates bellui %s by hand.
+	fmt.Fprintf(os.Stderr, `releasecheck validates a bellui release by hand.
 
   go run ./hack/releasecheck list   [-platform P] [-area A]
   go run ./hack/releasecheck setup  -platform P [-gallery DIR] [-run]
@@ -78,7 +82,7 @@ func usage() {
 
 platforms: %s
 areas:     %s
-`, version, strings.Join(platforms, ", "), strings.Join(allAreas(), ", "))
+`, strings.Join(platforms, ", "), strings.Join(allAreas(), ", "))
 }
 
 func requirePlatform(p string) {
