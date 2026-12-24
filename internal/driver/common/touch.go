@@ -170,6 +170,14 @@ type TouchHandler struct {
 	// (#1589). One that lifts like that is decided at its release.
 	undecided map[int]bool
 
+	// Busy, when set by the driver, is the total time its event loop has spent
+	// handling input and drawing. A touch does not count it as holding: a
+	// release that comes meanwhile waits, and a tap during a slow frame would
+	// be handled as a long press (#2071). Read on the event goroutine only.
+	Busy func() time.Duration
+	// busyAtTapDown is what Busy gave when each touch went down.
+	busyAtTapDown map[int]time.Duration
+
 	contacts   map[int]geo.Position
 	pinch      *pinchState
 	pinchSpent map[int]bool
@@ -243,6 +251,7 @@ func (h *TouchHandler) InitTouchHandler(finder ObjectFinder) {
 	h.Finder = finder
 	h.LastTapDown = make(map[int]time.Time)
 	h.LastTapDownPos = make(map[int]geo.Position)
+	h.busyAtTapDown = make(map[int]time.Duration)
 	h.LastTapDelta = make(map[int]geo.Delta)
 	h.Touched = make(map[int]mobile.Touchable)
 	h.longPressArmed = make(map[int]int)
@@ -295,6 +304,9 @@ func (h *TouchHandler) TapDown(pos geo.Position, tapID int) {
 func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 	delete(h.unfocusOnTap, tapID)
 	h.LastTapDown[tapID] = time.Now()
+	if h.Busy != nil {
+		h.busyAtTapDown[tapID] = h.Busy()
+	}
 	h.LastTapDownPos[tapID] = pos
 	h.trackVelocity(tapID, pos, true)
 	// A drag or scroll belongs to the finger that started it (#1529): another
@@ -442,11 +454,25 @@ func (h *TouchHandler) armLongPress(pos geo.Position, tapID int) {
 	h.longPressArmed[tapID] = seq
 	delete(h.longPressFired, tapID)
 	h.TouchCancelLock.Unlock()
-	time.AfterFunc(TapSecondaryDelay, func() {
+	h.fireLongPressAfter(TapSecondaryDelay, pos, tapID, seq)
+}
+
+func (h *TouchHandler) fireLongPressAfter(delay time.Duration, pos geo.Position, tapID, seq int) {
+	time.AfterFunc(delay, func() {
 		bellui.CurrentApp().Driver().DoFromGoroutine(func() {
 			h.fireLongPress(pos, tapID, seq)
 		}, true)
 	})
+}
+
+// heldFor is how long the touch has been down, less the time the driver was
+// busy meanwhile.
+func (h *TouchHandler) heldFor(tapID int) time.Duration {
+	held := time.Since(h.LastTapDown[tapID])
+	if h.Busy != nil {
+		held -= h.Busy() - h.busyAtTapDown[tapID]
+	}
+	return held
 }
 
 // fireLongPress runs on the event goroutine when the hold timer elapses. It
@@ -455,6 +481,15 @@ func (h *TouchHandler) armLongPress(pos geo.Position, tapID int) {
 func (h *TouchHandler) fireLongPress(pos geo.Position, tapID, seq int) {
 	h.TouchCancelLock.Lock()
 	current, armed := h.longPressArmed[tapID]
+	if armed && current == seq && h.Busy != nil {
+		// The timer ran on while the driver was busy. Wait out the rest: the
+		// release may be in the queue behind this (#2071).
+		if left := TapSecondaryDelay - h.heldFor(tapID); left > 0 {
+			h.TouchCancelLock.Unlock()
+			h.fireLongPressAfter(left, pos, tapID, seq)
+			return
+		}
+	}
 	if armed && current == seq {
 		delete(h.longPressArmed, tapID) // this timer has resolved, whatever it decides below
 	}
@@ -737,7 +772,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return
 	}
 
-	duration := time.Since(h.LastTapDown[tapID])
+	duration := h.heldFor(tapID)
 
 	co, objPos, _ := h.findPressable(pos, func(object core.CanvasObject) bool {
 		if _, ok := object.(event.Tappable); ok {
@@ -865,6 +900,7 @@ func (h *TouchHandler) forgetTouch(tapID int) {
 	delete(h.unfocusOnTap, tapID)
 	delete(h.undecided, tapID)
 	delete(h.LastTapDown, tapID)
+	delete(h.busyAtTapDown, tapID)
 	delete(h.LastTapDownPos, tapID)
 	delete(h.LastTapDelta, tapID)
 	delete(h.Touched, tapID)

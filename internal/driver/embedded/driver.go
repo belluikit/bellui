@@ -32,6 +32,9 @@ type noosDriver struct {
 	coast   common.DragCoast // a released drag coasting on; the next touch stops it (#751)
 	current int
 	device  noosDevice
+	// busy is the time the loop has spent on input, queued functions and
+	// frames. Input that comes meanwhile waits (#2071).
+	busy time.Duration
 	// closed is set once a window has closed. With none left open, Run then
 	// returns; an app that has yet to open its first window keeps running.
 	closed bool
@@ -185,87 +188,96 @@ func (n *noosDriver) doRun() {
 	// checked between handlers, so one that closes the only window and opens
 	// another keeps the app running.
 	for !n.done && (len(n.wins) > 0 || !n.closed) {
+		var start time.Time // once there is something to do: waiting is not busy
 		select {
 		case fn := <-n.queue:
+			start = time.Now()
 			fn.f()
 			if fn.done != nil {
 				fn.done <- struct{}{}
 			}
 		case e := <-n.events:
+			start = time.Now()
 			if e == nil {
 				// closing
 				n.Quit()
 				continue
 			}
-			activity.Stamp() // every embedded event is a touch or a key (#1108)
-
-			if len(n.wins) == 0 {
-				continue // no window opened yet: nothing takes the input
-			}
-			w := n.wins[n.current].(*noosWindow)
-
-			switch t := e.(type) {
-			case *embedded.CharacterEvent:
-				w.tabEscape.Disarm()
-				if w.openingSpace.Drops(t.Rune) {
-					continue
-				}
-				if focused := w.c.Focused(); focused != nil {
-					focused.TypedRune(t.Rune)
-				} else if tr := w.c.OnTypedRune(); tr != nil {
-					tr(t.Rune)
-				}
-
-				n.renderCurrent()
-			case *embedded.KeyEvent:
-				keyEvent := &event.KeyEvent{Name: t.Name, Modifier: t.Modifiers}
-
-				if t.Direction == embedded.KeyReleased {
-					w.openingSpace.Released(t.Name)
-					// No desktop events so key/up down not reported
-					continue // ignore key up in other core events
-				}
-
-				if w.tabEscape.MoveTabFocus(w.Canvas(), t.Name, t.Modifiers) {
-					n.renderCurrent()
-					continue
-				}
-
-				// Escape closes the innermost pop-up, menu or dialog unless the
-				// focused widget is using it for a state of its own.
-				if keyEvent.Name == event.KeyEscape {
-					if intdriver.HandleEscape(w.c) {
-						n.renderCurrent()
-						continue
-					}
-					w.tabEscape.EscapeNotConsumed(w.c.Focused())
-				}
-
-				// No shortcut detected, pass down to TypedKey
-				focused := w.c.Focused()
-				if focused != nil {
-					// Keyboard-activation parity with taps (pre-rebrand tracker #700).
-					if act, ok := focused.(event.Activatable); ok && act.ActivatedByKey(keyEvent) {
-						if co, ok := focused.(core.CanvasObject); ok {
-							core.NotifyActivation(co, true)
-						}
-					}
-					focused.TypedKey(keyEvent)
-				} else if tk := w.c.OnTypedKey(); tk != nil {
-					tk(keyEvent)
-				}
-				// A host may send no releases, so a press without one is a new press.
-				w.openingSpace.Pressed(t.Name, w.c.Focused() != focused, false)
-
-				n.renderCurrent()
-			case *embedded.TouchDownEvent:
-				n.handleTouchDown(t, w)
-			case *embedded.TouchMoveEvent:
-				n.handleTouchMove(t)
-			case *embedded.TouchUpEvent:
-				n.handleTouchUp(t)
-			}
+			n.handleEvent(e)
 		}
+		n.busy += time.Since(start)
+	}
+}
+
+// handleEvent passes one input event to the current window, and draws.
+func (n *noosDriver) handleEvent(e embedded.Event) {
+	activity.Stamp() // every embedded event is a touch or a key (#1108)
+
+	if len(n.wins) == 0 {
+		return // no window opened yet: nothing takes the input
+	}
+	w := n.wins[n.current].(*noosWindow)
+
+	switch t := e.(type) {
+	case *embedded.CharacterEvent:
+		w.tabEscape.Disarm()
+		if w.openingSpace.Drops(t.Rune) {
+			return
+		}
+		if focused := w.c.Focused(); focused != nil {
+			focused.TypedRune(t.Rune)
+		} else if tr := w.c.OnTypedRune(); tr != nil {
+			tr(t.Rune)
+		}
+
+		n.renderCurrent()
+	case *embedded.KeyEvent:
+		keyEvent := &event.KeyEvent{Name: t.Name, Modifier: t.Modifiers}
+
+		if t.Direction == embedded.KeyReleased {
+			w.openingSpace.Released(t.Name)
+			// No desktop events so key/up down not reported
+			return // ignore key up in other core events
+		}
+
+		if w.tabEscape.MoveTabFocus(w.Canvas(), t.Name, t.Modifiers) {
+			n.renderCurrent()
+			return
+		}
+
+		// Escape closes the innermost pop-up, menu or dialog unless the
+		// focused widget is using it for a state of its own.
+		if keyEvent.Name == event.KeyEscape {
+			if intdriver.HandleEscape(w.c) {
+				n.renderCurrent()
+				return
+			}
+			w.tabEscape.EscapeNotConsumed(w.c.Focused())
+		}
+
+		// No shortcut detected, pass down to TypedKey
+		focused := w.c.Focused()
+		if focused != nil {
+			// Keyboard-activation parity with taps (pre-rebrand tracker #700).
+			if act, ok := focused.(event.Activatable); ok && act.ActivatedByKey(keyEvent) {
+				if co, ok := focused.(core.CanvasObject); ok {
+					core.NotifyActivation(co, true)
+				}
+			}
+			focused.TypedKey(keyEvent)
+		} else if tk := w.c.OnTypedKey(); tk != nil {
+			tk(keyEvent)
+		}
+		// A host may send no releases, so a press without one is a new press.
+		w.openingSpace.Pressed(t.Name, w.c.Focused() != focused, false)
+
+		n.renderCurrent()
+	case *embedded.TouchDownEvent:
+		n.handleTouchDown(t, w)
+	case *embedded.TouchMoveEvent:
+		n.handleTouchMove(t)
+	case *embedded.TouchUpEvent:
+		n.handleTouchUp(t)
 	}
 }
 
