@@ -237,6 +237,9 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	// Refresh all children.
 	g.cellsWidget.Refresh()
 	g.headerWidget.Refresh()
+	if r.floatingFilterRow != nil {
+		r.floatingFilterRow.Refresh() // its fields follow the columns
+	}
 	g.pinnedLeftCells.Refresh()
 	g.pinnedRightCells.Refresh()
 	g.groupRowOverlay.Refresh()

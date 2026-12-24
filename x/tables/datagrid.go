@@ -272,6 +272,7 @@ type DataGrid struct {
 // filterState holds the active filter for a column.
 type filterState struct {
 	matches func(value any) bool
+	text    string // what the user typed, "" for a filter the app set as a func
 }
 
 // undoEntry records a cell edit for undo/redo.
@@ -910,6 +911,30 @@ func (g *DataGrid) ScrollToRow(displayRow int) {
 	g.scrollToCell(CellID{Row: displayRow, Col: -1})
 }
 
+// GetScrollOffset returns how far the rows are scrolled down from the top, in
+// device-independent points. Give it to [DataGrid.ScrollToOffset] to come back
+// to the same place. When rows go away, as a filter makes them, an offset past
+// the new end is brought back at the next layout, not at once. The horizontal
+// offset is [DataGrid.ScrollOffsetX].
+//
+// Since: 1.20
+func (g *DataGrid) GetScrollOffset() float32 {
+	return g.offset.Y
+}
+
+// ScrollToOffset scrolls the rows down to offset, as [DataGrid.GetScrollOffset]
+// gives it, clamped to the rows there are. The horizontal offset stays.
+//
+// A grid that hasn't been laid out yet keeps the offset and shows it once it
+// is, clamped again to the size it gets; [widget.List] ignores one set that
+// early. Either way the rows must be there: with no rows the offset is 0.
+//
+// Since: 1.20
+func (g *DataGrid) ScrollToOffset(offset float32) {
+	s := g.scrollContent.Scroll
+	s.ScrollToOffset(geo.NewPos(s.Offset.X, offset))
+}
+
 func (g *DataGrid) IsHovered(row, col int) bool {
 	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.isCellHovered(row, col)
@@ -1435,10 +1460,32 @@ func (g *DataGrid) multiSortColumn(colID string, order []SortDirection) {
 
 // setColumnFilter sets or clears a filter for the given column.
 func (g *DataGrid) setColumnFilter(colID string, matches func(value any) bool) {
-	if matches == nil {
+	g.setFilter(colID, filterState{matches: matches})
+}
+
+// setTextFilter filters the given column by text the user typed, or clears its
+// filter when text is empty.
+func (g *DataGrid) setTextFilter(colID, text string) {
+	g.setFilter(colID, newTextFilter(text))
+}
+
+// newTextFilter is the filter text typed by the user stands for: the values
+// that contain it, in either case. Empty text is no filter.
+func newTextFilter(text string) filterState {
+	if text == "" {
+		return filterState{}
+	}
+	lower := toLower(text)
+	return filterState{text: text, matches: func(v any) bool {
+		return containsLower(formatForFilter(v), lower)
+	}}
+}
+
+func (g *DataGrid) setFilter(colID string, f filterState) {
+	if f.matches == nil {
 		delete(g.filterModel, colID)
 	} else {
-		g.filterModel[colID] = filterState{matches: matches}
+		g.filterModel[colID] = f
 	}
 	g.rebuildPipeline()
 	if g.OnFilterChanged != nil {
@@ -1543,6 +1590,9 @@ func (g *DataGrid) rebuildPipeline() {
 	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
+	if g.floatingFilterRow != nil {
+		g.floatingFilterRow.Refresh() // a filter set elsewhere shows in its field
+	}
 	g.followSwipedRow()
 }
 
@@ -3330,15 +3380,20 @@ func (g *DataGrid) OnFloatingFilterChanged(col int, text string) {
 	if rc == nil {
 		return
 	}
-	colID := rc.def.ID()
-	if text == "" {
-		g.setColumnFilter(colID, nil)
-	} else {
-		lower := toLower(text)
-		g.setColumnFilter(colID, func(v any) bool {
-			return containsLower(fmt.Sprint(v), lower)
-		})
+	g.setTextFilter(rc.def.ID(), text)
+}
+
+// FloatingFilterText is the text the column at an absolute display index is
+// filtered by, "" for none, so the floating filter row shows a filter that was
+// restored, or typed in the popup.
+//
+// Since: 1.20
+func (g *DataGrid) FloatingFilterText(col int) string {
+	rc := g.visibleCol(col)
+	if rc == nil {
+		return ""
 	}
+	return g.filterModel[rc.def.ID()].text
 }
 
 // --- Loading Overlay ---

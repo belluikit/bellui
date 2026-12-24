@@ -143,8 +143,12 @@ api.ExportPDF(&buf, export.PDFOptions{Title: "Trades", Landscape: true})
 api.ExportPXF(&buf, "trades.v1.Trade")
 
 // State
-state := api.GetGridState()
+state := api.GetGridState() // columns, sort, typed filters, collapsed groups, page
 api.SetGridState(state)
+
+// Vertical scroll position
+offset := grid.GetScrollOffset()
+grid.ScrollToOffset(offset)
 
 // Editing
 api.Undo()

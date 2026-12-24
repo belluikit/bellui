@@ -32,6 +32,7 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 
 	entry := widget.NewEntry()
 	entry.PlaceHolder = "Filter " + rc.def.Header() + "..."
+	entry.SetText(g.filterModel[colID].text) // the filter to change, if any
 
 	clearBtn := widget.NewButton("Clear", nil)
 	applyBtn := widget.NewButton("Apply", nil)
@@ -51,15 +52,7 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 	}
 
 	applyBtn.OnTapped = func() {
-		text := entry.Text
-		if text == "" {
-			g.setColumnFilter(colID, nil)
-		} else {
-			lower := toLower(text)
-			g.setColumnFilter(colID, func(v any) bool {
-				return containsLower(formatForFilter(v), lower)
-			})
-		}
+		g.setTextFilter(colID, entry.Text)
 		popup.Hide()
 	}
 
