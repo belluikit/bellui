@@ -3,8 +3,6 @@
 package glfw
 
 import (
-	"unsafe"
-
 	"github.com/belluikit/bellui/driver"
 	"github.com/belluikit/bellui/internal/build"
 
@@ -19,23 +17,13 @@ var _ driver.NativeWindow = (*window)(nil)
 // accessors; build.IsWayland (set by the driver after glfw.Init) picks the live
 // one.
 func (w *window) RunNative(f func(any)) {
-	v := w.view()
-
 	if build.IsWayland {
-		context := driver.WaylandWindowContext{}
-		if v != nil {
-			context.WaylandSurface = uintptr(unsafe.Pointer(v.GetWaylandWindow()))
-			if h, err := v.ExportWaylandHandle(); err == nil {
-				context.ExportedHandle = h
-			}
-		}
-
-		f(context)
+		f(w.waylandContext())
 		return
 	}
 
 	context := driver.X11WindowContext{}
-	if v != nil {
+	if v := w.view(); v != nil {
 		context.WindowHandle = uintptr(v.GetX11Window())
 	}
 

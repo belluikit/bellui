@@ -3,8 +3,6 @@
 package glfw
 
 import (
-	"unsafe"
-
 	"github.com/belluikit/bellui/driver"
 
 	"github.com/belluikit/glfw"
@@ -14,15 +12,7 @@ import (
 var _ driver.NativeWindow = (*window)(nil)
 
 func (w *window) RunNative(f func(any)) {
-	context := driver.WaylandWindowContext{}
-	if v := w.view(); v != nil {
-		context.WaylandSurface = uintptr(unsafe.Pointer(v.GetWaylandWindow()))
-		if h, err := v.ExportWaylandHandle(); err == nil {
-			context.ExportedHandle = h
-		}
-	}
-
-	f(context)
+	f(w.waylandContext())
 }
 
 // doSetParentNative sets the xdg_toplevel parent via the glfw fork so the

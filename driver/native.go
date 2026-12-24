@@ -7,6 +7,10 @@ package driver
 type NativeWindow interface {
 	// RunNative  provides a way to execute code within the platform-specific runtime context for a window.
 	// The context types are defined in the `driver` package and the specific context passed will differ by platform.
+	//
+	// On a desktop it can be called from any goroutine, and the function runs on the one that called.
+	// On Wayland a call from another goroutine than the main one waits for the main one,
+	// so the main goroutine must not be waiting for the caller.
 	RunNative(func(context any))
 }
 
