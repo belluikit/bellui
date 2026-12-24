@@ -248,13 +248,23 @@ release-proxy: ## Step 3: check proxy.golang.org serves the main module's $(VERS
 release-proxy-modules: ## Step 5: check proxy.golang.org serves $(VERSION) of each x/ module and cmd/bellui
 	$(call proxy_check,$(PROXY_MODS_X))
 
+# In a module with a single main package, a plain `go build ./...` writes the
+# program next to its source, and `git add -A` then commits it (#2096). Hence
+# -o /dev/null, which still compiles and links everything. The second loop is
+# the modules nested in the x/ ones: probes and examples.
 .PHONY: release-pins
 release-pins: ## Step 4: move the x/ and cmd/bellui pins to the tagged $(VERSION) and verify each
 	@set -e; for m in $(addprefix x/,$(X)) cmd/bellui; do \
 		echo "== $$m"; \
 		( cd $$m && go get github.com/belluikit/bellui@$(VERSION) && go mod tidy && \
-		  go build ./... && go vet ./... && go test ./... ); \
+		  go build -o /dev/null ./... && go vet ./... && go test ./... ); \
 	done
+	@set -e; for d in $$(find $(addprefix x/,$(X)) -mindepth 2 -name go.mod -exec dirname {} \; | sort); do \
+		echo "== $$d"; \
+		( cd $$d && go mod tidy && go build -o /dev/null ./... && go vet ./... ); \
+	done
+	@case " $(X) " in *" editor "*) echo "== x/editor/examples/wasm (js/wasm)"; \
+		cd x/editor/examples/wasm && CGO_ENABLED=0 GOOS=js GOARCH=wasm go build -o /dev/null ./... ;; esac
 
 # The smoke check resolves everything as a consumer without GOPRIVATE does:
 # - through the public proxy alone. With no ",direct" fallback, a module the
