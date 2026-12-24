@@ -19,7 +19,8 @@ const activateEvent = "ui.activate"
 // screen-reader press/toggle/select (both route through the same driver Tapped
 // dispatch). The event is derived from the PUBLIC accessibility snapshot
 // ([core.SnapshotAccessible]): its properties are the widget's semantic role,
-// its label, and its boolean state — and nothing else.
+// its label, and its boolean state — and nothing else from the widget. The
+// app's own properties ([SetProps]) are added as they are to every event.
 //
 // Everything inherits phase 1's guarantees: the event goes through t.Track, so
 // it rides the same consent gate, disk spool, batching loop and backoff. It is

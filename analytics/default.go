@@ -72,12 +72,33 @@ func Close(t Tracker) error {
 	return nil
 }
 
+// SetProps sets the app's own properties, such as its version and OS, which the
+// tracker then adds to every event it records: the ones passed to
+// [Tracker.Track], those of [EnableAutoCapture], and its own session_start and
+// session_end. A property the event already has keeps the event's value.
+// [Tracker.Identify] carries traits, not properties, and is left alone.
+//
+// Each call replaces the properties set before; nil removes them. They apply to
+// events recorded from then on, so set them before [Attach] for the first
+// session_start to have them. An event keeps the properties it was recorded
+// with, also when it is sent by a later version of the app. SetProps queues and
+// sends nothing, and works while disabled. Do not put an identifier of the user
+// or device in them: use Identify, which [Reset] undoes. Trackers not created
+// by [New] are ignored.
+//
+// Since: 1.19
+func SetProps(t Tracker, props map[string]any) {
+	if s, ok := t.(interface{ setProps(map[string]any) }); ok {
+		s.setProps(props)
+	}
+}
+
 // Reset forgets the identity an app gave [Tracker.Identify] and starts a new
 // ephemeral session id, so the events that follow are anonymous and not linked
 // to the ones before: the sign-out counterpart of Identify (PostHog's reset).
 // It queues and sends nothing, and works while disabled. Events already queued
-// keep the identity they were recorded under. Trackers not created by [New]
-// are ignored (#1076).
+// keep the identity they were recorded under, and the properties given to
+// [SetProps] stay. Trackers not created by [New] are ignored (#1076).
 func Reset(t Tracker) {
 	if r, ok := t.(interface{ reset() }); ok {
 		r.reset()
