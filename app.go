@@ -334,7 +334,8 @@ type AppMetadata struct {
 //     another application, and on Quit; entered when one of its windows
 //     gains focus again. Focus moving between the app's own windows fires
 //     neither. Nothing is suspended: the app keeps running and painting
-//     while unfocused.
+//     while unfocused. To learn that the app went out of sight, its
+//     windows minimized or the app hidden, use desktop.AppVisibilityDriver.
 //
 // On mobile, exiting the foreground is the moment to pause sensors and save
 // state: the operating system may suspend the process soon after.

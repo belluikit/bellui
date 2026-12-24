@@ -134,6 +134,7 @@ type window struct {
 	fullScreenSecondary bool
 	centered            bool
 	visible             bool
+	iconified           bool // minimized, as last told by GLFW; Wayland never tells
 	onTop               bool
 	wantAttention       bool
 
@@ -1363,6 +1364,7 @@ func (w *window) create() {
 	win.SetKeyCallback(w.keyPressed)
 	win.SetCharCallback(w.charInput)
 	win.SetFocusCallback(w.focused)
+	win.SetIconifyCallback(w.iconifyChanged)
 	win.SetPreeditCallback(w.preeditInput)
 	w.canvas.OnFocus = w.imeFocusChanged
 
