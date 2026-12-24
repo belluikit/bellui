@@ -40,6 +40,20 @@ func NewSideSheet(content core.CanvasObject) *SideSheet {
 
 // Show displays the side sheet on the right side of the canvas.
 func (s *SideSheet) Show(c core.Canvas) {
+	s.show(c, bellui.CurrentApp().Settings().ShowAnimations())
+}
+
+// ShowInPlace displays the sheet at once where it rests, without the slide in
+// or a fade. Use it to replace an open one, as when an app builds its screen
+// again and shows the new screen's sheet over the old: hide the old one, then
+// show the new one in place, in the same turn. Show slides in again.
+//
+// Since: 1.20
+func (s *SideSheet) ShowInPlace(c core.Canvas) {
+	s.show(c, false)
+}
+
+func (s *SideSheet) show(c core.Canvas, slide bool) {
 	s.canvas = c
 	s.Hide()
 
@@ -70,7 +84,7 @@ func (s *SideSheet) Show(c core.Canvas) {
 	endX := canvasSize.Width - sheetWidth
 	s.popUp.Resize(geo.NewSize(sheetWidth, canvasSize.Height))
 
-	if bellui.CurrentApp().Settings().ShowAnimations() {
+	if slide {
 		startX := canvasSize.Width // off-screen right
 		p := s.popUp               // the slide moves this one, whatever the sheet shows next (#2088)
 		p.ShowAtPosition(geo.NewPos(startX, 0))
@@ -80,7 +94,7 @@ func (s *SideSheet) Show(c core.Canvas) {
 		s.slide.Curve = bellui.AnimationEaseStandardDecelerate
 		s.slide.Start()
 	} else {
-		s.popUp.ShowAtPosition(geo.NewPos(endX, 0))
+		s.popUp.showInPlace(geo.NewPos(endX, 0))
 	}
 }
 

@@ -285,6 +285,17 @@ func (p *PopUp) wantedSize(area geo.Size) geo.Size {
 
 // Show this pop-up as overlay if not already shown.
 func (p *PopUp) Show() {
+	p.show(bellui.CurrentApp().Settings().ShowAnimations())
+}
+
+// showInPlace shows the pop-up at pos at once, without the fade in, for a host
+// that puts it where an open one already is (#2089).
+func (p *PopUp) showInPlace(pos geo.Position) {
+	p.Move(pos)
+	p.show(false)
+}
+
+func (p *PopUp) show(fade bool) {
 	if p.hideAnim != nil {
 		p.hideAnim.Stop()
 	}
@@ -296,7 +307,7 @@ func (p *PopUp) Show() {
 		p.overlayShown = true
 	}
 
-	if bellui.CurrentApp().Settings().ShowAnimations() {
+	if fade {
 		p.opacity = 0
 		p.BaseWidget.Show()
 		p.Refresh()
