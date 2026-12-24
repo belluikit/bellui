@@ -30,6 +30,7 @@ type SideSheet struct {
 
 	canvas core.Canvas
 	popUp  *PopUp
+	slide  *bellui.Animation // the slide in, until the sheet is hidden
 }
 
 // NewSideSheet creates a side sheet with the given content.
@@ -71,13 +72,13 @@ func (s *SideSheet) Show(c core.Canvas) {
 
 	if bellui.CurrentApp().Settings().ShowAnimations() {
 		startX := canvasSize.Width // off-screen right
-		s.popUp.ShowAtPosition(geo.NewPos(startX, 0))
-		anim := bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
-			cx := startX + (endX-startX)*done
-			s.popUp.Move(geo.NewPos(cx, 0))
+		p := s.popUp               // the slide moves this one, whatever the sheet shows next (#2088)
+		p.ShowAtPosition(geo.NewPos(startX, 0))
+		s.slide = bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
+			p.Move(geo.NewPos(startX+(endX-startX)*done, 0))
 		})
-		anim.Curve = bellui.AnimationEaseStandardDecelerate
-		anim.Start()
+		s.slide.Curve = bellui.AnimationEaseStandardDecelerate
+		s.slide.Start()
 	} else {
 		s.popUp.ShowAtPosition(geo.NewPos(endX, 0))
 	}
@@ -85,6 +86,10 @@ func (s *SideSheet) Show(c core.Canvas) {
 
 // Hide dismisses the side sheet.
 func (s *SideSheet) Hide() {
+	if s.slide != nil {
+		s.slide.Stop()
+		s.slide = nil
+	}
 	if s.popUp != nil {
 		s.popUp.Hide()
 		s.popUp = nil
