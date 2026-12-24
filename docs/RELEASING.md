@@ -150,8 +150,14 @@ it about 90 minutes later, and pkg.go.dev listed it only then
 
 ### 4. Bump the `x/*` and `cmd/bellui` pins, and verify each by hand
 
-`make release-pins VERSION=v1.0.0-rc.7` runs the loop below for every module
-(`X="charts tables"` narrows the `x/*` ones; `cmd/bellui` is always included).
+`make release-pins VERSION=v1.0.0-rc.7` runs both loops below and the wasm
+build (`X="charts tables"` narrows the `x/*` modules; `cmd/bellui` is always
+included). Afterwards `git status` lists only `go.mod` and `go.sum` files.
+
+Keep the `-o /dev/null`. In a module with a single main package, a plain
+`go build ./...` writes the program next to its source. Four probe programs,
+196 MB together, were committed that way with v1.12.0's pins
+([#2096](https://github.com/belluikit/bellui/issues/2096)).
 
 For each of `x/charts x/dag x/editor x/mmedia x/tables cmd/bellui`:
 
@@ -159,7 +165,7 @@ For each of `x/charts x/dag x/editor x/mmedia x/tables cmd/bellui`:
 cd $m
 go get github.com/belluikit/bellui@v1.0.0-rc.7
 go mod tidy          # see below — not optional
-go build ./... && go vet ./... && go test ./...
+go build -o /dev/null ./... && go vet ./... && go test ./...
 cd ../..
 ```
 
@@ -179,11 +185,11 @@ the rebased WebGPU bindings pull in per-OS `wgpu-native` libs modules whose
 
 Then tidy the nested modules that build against an `x/*` checkout through
 `replace ../..` (today `x/editor/examples/wasm`, `x/mmedia/hack/*` and
-`x/tables/hack/a11yprobe`):
+`x/tables/hack/*`):
 
 ```sh
 for d in $(find x -mindepth 3 -name go.mod -exec dirname {} \;); do
-  (cd "$d" && go mod tidy && go build -o "$(mktemp -d)/" ./... && go vet ./...) || echo "FAILED: $d"
+  (cd "$d" && go mod tidy && go build -o /dev/null ./... && go vet ./...) || echo "FAILED: $d"
 done
 ```
 
@@ -192,7 +198,11 @@ Nothing else resolves them: the loop above names only the five modules, and
 requirements move, each of them stops resolving (`go: updates to go.mod
 needed`) until it is tidied — v1.1.0's fsnotify bump did that to
 `x/editor/examples/wasm`. The wasm example builds for `GOOS=js GOARCH=wasm`;
-build it that way too.
+build it that way too:
+
+```sh
+(cd x/editor/examples/wasm && CGO_ENABLED=0 GOOS=js GOARCH=wasm go build -o /dev/null ./...)
+```
 
 Commit all of these `go.mod`/`go.sum` changes together, push.
 

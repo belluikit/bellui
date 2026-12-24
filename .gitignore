@@ -87,5 +87,14 @@ coverage.txt
 /singleinstance
 /wasm
 
+# Each probe under x/*/hack is its own module, so a plain `go build` there
+# writes the program next to its source (#2096). The second line keeps a source
+# directory of that name from being ignored.
+x/*/hack/*/*probe
+!x/*/hack/*/*probe/
+
+# apksigner's sidecar, written next to an APK
+*.apk.idsig
+
 # Release check reports and checklists (make release-run, make release-list)
 release-validation-*.md
