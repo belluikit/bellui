@@ -19,6 +19,68 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.19.0 — 2026-12-23
+
+This release lets an app put its own properties on every analytics event, and
+fixes windows on embedded devices. `analytics.SetProps` adds properties such as
+the app's version and OS to each event, the tracker's own `session_start` and
+`session_end` included. With the embedded driver, lists, menus and dialogs open
+and take touches, a theme change reaches the open windows, and closing a window
+closes that window. On every platform, a window's content fits again after its
+padding changes, and a bottom sheet with wrapped text is tall enough for its
+last row. The one API change is an addition (checked with gorelease against
+v1.18.0).
+
+### Added
+
+* **An app can add its own properties to every analytics event**
+  ([#1947](https://github.com/belluikit/bellui/issues/1947)).
+  `analytics.SetProps(tracker, props)` takes properties such as the app's
+  version and OS, and the tracker adds them to every event it records. That
+  includes its own `session_start` and `session_end`, which an app could not
+  reach before, so a breakdown by version left sessions out. A property passed
+  to `Track` wins over one of the same name. `Identify` is unchanged.
+
+### Fixed
+
+* **Lists, menus and dialogs work on embedded devices**
+  ([#2063](https://github.com/belluikit/bellui/issues/2063)). With the embedded
+  driver (tamago, noos, tinygo), tapping a `Select` opened no list, and other
+  widgets that ask for their canvas, to open a menu or take the focus, did
+  nothing. `Driver.CanvasForObject` now finds the canvas once a frame has drawn
+  the object. A touch reaches an open list, menu or dialog, where it used to go
+  to the content beneath. `Settings.ShowAnimations` reports false in these
+  builds, whose driver runs no animations: a dialog that waited for its fade
+  was never drawn and never closed.
+* **Closing a window on embedded devices closes that window**
+  ([#2061](https://github.com/belluikit/bellui/issues/2061)). With the embedded
+  driver (tamago, noos, tinygo), `Window.Close` closed a different window, and
+  the first one could not be closed. The window now goes, the one that takes its
+  place is drawn at once, and `SetOnClosed` runs. A finger still down on
+  the closed window presses nothing in the window behind it. Closing the last
+  window ends the app, as on the desktop: `App.Run` returns, so an app that must
+  keep running keeps a window open.
+* **A theme change reaches the open windows on embedded devices**
+  ([#2060](https://github.com/belluikit/bellui/issues/2060)). With the embedded
+  driver (tamago, noos, tinygo), changing the theme while the app ran left every
+  window in the old colours, sizes and layout until something else refreshed
+  it. The windows now take the new theme and the current one is drawn at once,
+  as on desktop and mobile. A change of layout direction or language at run
+  time is drawn at once too.
+* **A bottom sheet with wrapped text is tall enough for its content**
+  ([#2055](https://github.com/belluikit/bellui/issues/2055)). A `BottomSheet`
+  holding a word-wrapped label was sized as if the text took one line, so its
+  last row ended under the gesture bar or the home indicator. The sheet now
+  takes its height from the text as it wraps at the sheet's width.
+* **A window's content fills the window again after its padding changes**
+  ([#2030](https://github.com/belluikit/bellui/issues/2030)). Switching to a
+  theme with a different padding, or calling `SetPadded` on an open window,
+  left the content at its old size until the window was resized; on iOS and
+  Android it kept its old position too. The content is now fitted at once, and
+  so are a desktop window's menu bar and a mobile child window's title bar. The
+  test driver does the same, but leaves content that a test sized or moved by
+  hand where the test put it.
+
 ## v1.18.0 — 2026-12-21
 
 This release makes a hardware keyboard and a screen reader on a phone or
