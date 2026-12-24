@@ -92,8 +92,12 @@ func (d *gLDriver) initGLFW() {
 	glfwMu.Unlock()
 }
 
+// pollPlatform hands the callbacks the input waiting in the platform's queue.
+// Tests replace it to decide what is waiting there.
+var pollPlatform = glfw.PollEvents
+
 func (d *gLDriver) pollEvents() {
-	glfw.PollEvents() // This call blocks while window is being resized, which prevents freeDirtyTextures from being called
+	pollPlatform() // This call blocks while window is being resized, which prevents freeDirtyTextures from being called
 }
 
 // wakeMainLoop interrupts the event loop's native wait so freshly queued

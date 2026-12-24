@@ -1,7 +1,6 @@
 package common
 
 import (
-	"context"
 	"math"
 	"sync"
 	"time"
@@ -82,17 +81,12 @@ type TouchHandler struct {
 	draggingID int
 
 	Touched         map[int]mobile.Touchable
-	TouchCancelFunc context.CancelFunc
 	TouchCancelLock sync.Mutex
-	TouchLastTapped core.CanvasObject
-	TouchTapCount   int
 
-	// tapGeneration is bumped by CancelPendingTap. A waitForDoubleTap
-	// goroutine captures it when it starts and refuses to dispatch once it
-	// has moved on: the goroutine cannot be interrupted while it waits, so
-	// this is how a teardown tells it that the object it captured is no
-	// longer anyone's to call (#310).
-	tapGeneration uint64
+	// waitingTap is the tap on a DoubleTappable that waits for a second one,
+	// nil when none does. Guarded by TouchCancelLock. Its timer delivers it
+	// only while it is still the one here, so clearing this abandons it.
+	waitingTap *waitingTap
 
 	// OnTapFocused, when set, is called for a tap on the widget that already
 	// has the focus, before the tap is delivered. The mobile driver uses it to
@@ -147,12 +141,16 @@ type TouchHandler struct {
 	// handling in TapUp unchanged.
 	LongPressCallback func(event.LongPressable, *event.PointEvent)
 
-	// longPressGen/longPressArmed/longPressFired are guarded by
-	// TouchCancelLock: the hold timer fires off the event goroutine (like
-	// waitForDoubleTap) before hopping back via DoFromGoroutine.
+	// longPressGen/longPressArmed/longPressFired/holdTimer are guarded by
+	// TouchCancelLock: the hold timer fires off the event goroutine before
+	// hopping back via DoFromGoroutine.
 	longPressGen   int          // monotonic arm generation, never reused
 	longPressArmed map[int]int  // generation of the pending fire per touch; dropping it cancels the fire
 	longPressFired map[int]bool // hold-fire happened for this touch
+	// holdTimer is the generation of the hold timer of each touch that is down
+	// and whose timer has not been handled yet. Moving the finger does not
+	// drop it, as it does longPressArmed. See heldLong.
+	holdTimer map[int]int
 
 	// contacts, pinch and pinchSpent recognise two-finger pinches (pinch.go,
 	// #379): every contact that is down, the pinch in progress, and the
@@ -182,6 +180,10 @@ type TouchHandler struct {
 	// long-press timer goes through it, so that a release the platform reported
 	// while the app was busy is handled first and the touch stays a tap
 	// (#2073). Without it the timer only hops to the event goroutine.
+	//
+	// A driver that has it but no platform times for its touches (glfw) gets
+	// their length from that timer too: a touch released before the timer is
+	// handled is a tap (#2077).
 	AfterQueuedInput func(func())
 
 	contacts   map[int]geo.Position
@@ -273,6 +275,7 @@ func (h *TouchHandler) InitTouchHandler(finder ObjectFinder) {
 	h.Touched = make(map[int]mobile.Touchable)
 	h.longPressArmed = make(map[int]int)
 	h.longPressFired = make(map[int]bool)
+	h.holdTimer = make(map[int]int)
 	h.contacts = make(map[int]geo.Position)
 	h.pinchSpent = make(map[int]bool)
 	h.caught = make(map[int]bool)
@@ -470,6 +473,7 @@ func (h *TouchHandler) armLongPress(pos geo.Position, tapID int) {
 	h.longPressGen++
 	seq := h.longPressGen
 	h.longPressArmed[tapID] = seq
+	h.holdTimer[tapID] = seq
 	delete(h.longPressFired, tapID)
 	h.TouchCancelLock.Unlock()
 	h.fireLongPressAfter(TapSecondaryDelay, pos, tapID, seq)
@@ -477,13 +481,33 @@ func (h *TouchHandler) armLongPress(pos geo.Position, tapID int) {
 
 func (h *TouchHandler) fireLongPressAfter(delay time.Duration, pos geo.Position, tapID, seq int) {
 	fire := func() { h.fireLongPress(pos, tapID, seq) }
-	time.AfterFunc(delay, func() {
-		if h.AfterQueuedInput != nil {
-			h.AfterQueuedInput(fire)
-			return
-		}
-		bellui.CurrentApp().Driver().DoFromGoroutine(fire, true)
-	})
+	time.AfterFunc(delay, func() { h.runOnEvents(fire, true) })
+}
+
+// runOnEvents runs f on the event goroutine, called from a timer's. With
+// afterInput, the input already waiting is handled first, if the driver can
+// tell (AfterQueuedInput).
+func (h *TouchHandler) runOnEvents(f func(), afterInput bool) {
+	if afterInput && h.AfterQueuedInput != nil {
+		h.AfterQueuedInput(f)
+		return
+	}
+	bellui.CurrentApp().Driver().DoFromGoroutine(f, true)
+}
+
+// heldLong reports whether the touch being released was down long enough for a
+// long press.
+func (h *TouchHandler) heldLong(tapID int) bool {
+	if h.eventAt.IsZero() && h.AfterQueuedInput != nil && h.LongPressCallback != nil {
+		// No platform time, so the clock would count the time the release
+		// waited for a busy app. The hold timer does not: it lets waiting input
+		// go first, so one still to be handled means a tap (#2077).
+		h.TouchCancelLock.Lock()
+		defer h.TouchCancelLock.Unlock()
+		_, waiting := h.holdTimer[tapID]
+		return !waiting
+	}
+	return h.heldFor(tapID) >= TapSecondaryDelay
 }
 
 // heldFor is how long the touch has been down, less the time the driver was
@@ -510,6 +534,9 @@ func (h *TouchHandler) fireLongPress(pos geo.Position, tapID, seq int) {
 			h.fireLongPressAfter(left, pos, tapID, seq)
 			return
 		}
+	}
+	if h.holdTimer[tapID] == seq {
+		delete(h.holdTimer, tapID)
 	}
 	if armed && current == seq {
 		delete(h.longPressArmed, tapID) // this timer has resolved, whatever it decides below
@@ -793,7 +820,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return
 	}
 
-	duration := h.heldFor(tapID)
+	long := h.heldLong(tapID)
 
 	co, objPos, _ := h.findPressable(pos, func(object core.CanvasObject) bool {
 		if _, ok := object.(event.Tappable); ok {
@@ -841,23 +868,9 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return
 	}
 
-	if duration < TapSecondaryDelay {
-		_, doubleTap := co.(event.DoubleTappable)
-		if doubleTap {
-			h.TouchCancelLock.Lock()
-			h.TouchTapCount++
-			h.TouchLastTapped = co
-			cancel := h.TouchCancelFunc
-			// Read the generation HERE, not inside the goroutine: between
-			// `go` and the goroutine's first statement a teardown can bump it,
-			// and a generation captured after the bump looks current (#310).
-			gen := h.tapGeneration
-			h.TouchCancelLock.Unlock()
-			if cancel != nil {
-				cancel()
-				return
-			}
-			go h.waitForDoubleTap(co, ev, gen, tapCallback, doubleTapCallback)
+	if !long {
+		if _, ok := co.(event.DoubleTappable); ok {
+			h.tapDoubleTappable(&waitingTap{co: co, ev: ev, at: h.eventAt, tapped: tapCallback}, doubleTapCallback)
 		} else {
 			if wid, ok := co.(event.Tappable); ok {
 				tapCallback(wid, ev)
@@ -926,28 +939,18 @@ func (h *TouchHandler) forgetTouch(tapID int) {
 	delete(h.LastTapDelta, tapID)
 	delete(h.Touched, tapID)
 	delete(h.velocity, tapID)
+	h.TouchCancelLock.Lock()
+	delete(h.holdTimer, tapID)
+	h.TouchCancelLock.Unlock()
 }
 
-// CancelPendingTap abandons a double-tap wait that has not fired yet. Call it
+// CancelPendingTap abandons a tap that still waits for a second one. Call it
 // when the canvas those taps were dispatched against goes away — a window
-// closing, a driver shutting down.
-//
-// Cancelling the context alone is not enough and never was: that is how a
-// SECOND tap tells the waiter to fire early as a double tap, so it makes the
-// dispatch happen rather than preventing it. The generation bump is what
-// distinguishes "fire now" from "do not fire at all".
+// closing, a driver shutting down (#310).
 func (h *TouchHandler) CancelPendingTap() {
 	h.TouchCancelLock.Lock()
-	cancel := h.TouchCancelFunc
-	h.TouchCancelFunc = nil
-	h.TouchTapCount = 0
-	h.TouchLastTapped = nil
-	h.tapGeneration++
+	h.waitingTap = nil
 	h.TouchCancelLock.Unlock()
-
-	if cancel != nil {
-		cancel() // wake the waiter; the generation check stops it dispatching
-	}
 }
 
 // tapTargetLive reports whether co is still on the canvas the taps came from.
@@ -987,52 +990,75 @@ func (h *TouchHandler) tapTargetLive(co core.CanvasObject) bool {
 	return false
 }
 
-func (h *TouchHandler) waitForDoubleTap(co core.CanvasObject, ev *event.PointEvent, gen uint64,
-	tapCallback func(event.Tappable, *event.PointEvent),
-	doubleTapCallback func(event.DoubleTappable, *event.PointEvent),
-) {
-	ctx, cancel := context.WithDeadline(context.TODO(), time.Now().Add(TapDoubleDelay))
+// waitingTap is a tap on a DoubleTappable, delivered as a tap only once no
+// second one can make it a double tap.
+type waitingTap struct {
+	co     core.CanvasObject
+	ev     *event.PointEvent
+	at     time.Time // when the platform saw the release; zero if it gave no time
+	tapped func(event.Tappable, *event.PointEvent)
+}
+
+// doubles reports whether second makes a double tap with t. Their platform
+// times decide when both have one: the app may be handling them long after
+// they happened, and closer together (#2078). Without them, second came before
+// t's timer was handled, which is all there is to go by.
+func (t *waitingTap) doubles(second *waitingTap) bool {
+	if t.co != second.co {
+		return false
+	}
+	return t.at.IsZero() || second.at.IsZero() || second.at.Sub(t.at) < TapDoubleDelay
+}
+
+// tapDoubleTappable handles a tap on a DoubleTappable: the second of a double
+// tap, or one that now waits for its second. The wait is recorded here and not
+// by its timer, since the second tap may be handled right after this (#2078).
+func (h *TouchHandler) tapDoubleTappable(tap *waitingTap, doubleTapped func(event.DoubleTappable, *event.PointEvent)) {
 	h.TouchCancelLock.Lock()
-	if h.tapGeneration != gen { // abandoned before this goroutine got going
-		h.TouchCancelLock.Unlock()
-		cancel()
+	first := h.waitingTap
+	double := first != nil && first.doubles(tap)
+	if double {
+		h.waitingTap = nil
+	} else {
+		h.waitingTap = tap
+	}
+	h.TouchCancelLock.Unlock()
+
+	if double {
+		doubleTapped(first.co.(event.DoubleTappable), first.ev)
 		return
 	}
-	h.TouchCancelFunc = cancel
+	// With platform times the timer lets a second tap that is waiting go first,
+	// and its time decides. Without them it does not: two slow taps, both
+	// waiting, would count as a double tap.
+	time.AfterFunc(TapDoubleDelay, func() {
+		h.runOnEvents(func() { h.endTapWait(tap) }, !tap.at.IsZero())
+	})
+	if first != nil {
+		h.deliverTap(first) // this tap is not its second, so nothing else will be
+	}
+}
+
+// endTapWait delivers tap as a tap, unless it was the first of a double tap,
+// already delivered, or abandoned (CancelPendingTap).
+func (h *TouchHandler) endTapWait(tap *waitingTap) {
+	h.TouchCancelLock.Lock()
+	waiting := h.waitingTap == tap
+	if waiting {
+		h.waitingTap = nil
+	}
 	h.TouchCancelLock.Unlock()
-	defer cancel()
+	if waiting {
+		h.deliverTap(tap)
+	}
+}
 
-	<-ctx.Done()
-	bellui.CurrentApp().Driver().DoFromGoroutine(func() {
-		h.TouchCancelLock.Lock()
-		stale := h.tapGeneration != gen
-		touchCount := h.TouchTapCount
-		touchLast := h.TouchLastTapped
-		h.TouchCancelLock.Unlock()
-
-		// Abandoned while we waited — the canvas these taps belonged to is
-		// gone — or the object has since left the tree. Either way co is no
-		// longer ours to call (#310).
-		if stale || !h.tapTargetLive(co) {
-			return
-		}
-
-		if touchCount == 2 && touchLast == co {
-			if wid, ok := co.(event.DoubleTappable); ok {
-				doubleTapCallback(wid, ev)
-			}
-		} else {
-			if wid, ok := co.(event.Tappable); ok {
-				tapCallback(wid, ev)
-			}
-		}
-
-		h.TouchCancelLock.Lock()
-		h.TouchTapCount = 0
-		h.TouchCancelFunc = nil
-		h.TouchLastTapped = nil
-		h.TouchCancelLock.Unlock()
-	}, true)
+// deliverTap taps the object tap was on, if it has not left the tree since
+// (#310).
+func (h *TouchHandler) deliverTap(tap *waitingTap) {
+	if wid, ok := tap.co.(event.Tappable); ok && h.tapTargetLive(tap.co) {
+		tap.tapped(wid, tap.ev)
+	}
 }
 
 // DragDecay implements momentum-based scroll decay after a drag ends.

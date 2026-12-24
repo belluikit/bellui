@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/async"
 	"github.com/belluikit/bellui/internal/driver/common"
@@ -136,4 +137,63 @@ func Test_driver_HoldFiresWhileDown(t *testing.T) {
 	a.Send(inputDone(func() { close(handled) }))
 	<-handled
 	on(func() { assert.Equal(t, pressCounts{long: 1, secondary: 1}, r.counts()) })
+}
+
+// doubleTapRecorder is a longPressRecorder that also takes double taps.
+type doubleTapRecorder struct {
+	*longPressRecorder
+	doubled int
+}
+
+func (r *doubleTapRecorder) DoubleTapped(*event.PointEvent) { r.doubled++ }
+
+// Two taps handled late because the app was busy are a double tap if the
+// platform saw them close enough together, and two taps if not, whether the
+// app was busy before both of them or between them (#2078).
+func Test_driver_BusyAppDoubleTap(t *testing.T) {
+	const slow = common.TapDoubleDelay + 100*time.Millisecond
+	for name, tt := range map[string]struct {
+		firstWaits   bool          // the first tap waits too
+		apart        time.Duration // between the two releases, by the platform's clock
+		tapped, both int
+	}{
+		"quick, busy between": {apart: 200 * time.Millisecond, both: 1},
+		"slow, busy between":  {apart: slow, tapped: 2},
+		"quick, both waiting": {firstWaits: true, apart: 200 * time.Millisecond, both: 1},
+		"slow, both waiting":  {firstWaits: true, apart: slow, tapped: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, w, a, plain, on := newBusyLoop(t)
+			r := &doubleTapRecorder{longPressRecorder: plain}
+			on(func() {
+				w.SetContent(r)
+				w.canvas.Resize(geo.NewSize(200, 200))
+			})
+			m := middle(w)
+			start := time.Now()
+			tap := func(send func(touch.Event), at time.Time) {
+				send(touch.Event{X: m, Y: m, Type: touch.TypeBegin, Time: at.Add(-50 * time.Millisecond)})
+				send(touch.Event{X: m, Y: m, Type: touch.TypeEnd, Time: at})
+			}
+			wait := func(e touch.Event) { a.Send(e) }
+			on(func() {
+				if !tt.firstWaits {
+					tap(func(e touch.Event) { d.routeTouch(w, e, false) }, start)
+				}
+				a.held.Store(true)
+			})
+			if tt.firstWaits {
+				tap(wait, start)
+			}
+			tap(wait, start.Add(tt.apart))
+			time.Sleep(common.TapDoubleDelay + 100*time.Millisecond) // a first tap's timer goes off meanwhile
+			on(func() { a.held.Store(false) })
+
+			time.Sleep(common.TapDoubleDelay + 200*time.Millisecond) // a second tap waits for a third
+			on(func() {
+				assert.Equal(t, tt.both, r.doubled, "double taps")
+				assert.Equal(t, pressCounts{tapped: tt.tapped}, r.counts())
+			})
+		})
+	}
 }
