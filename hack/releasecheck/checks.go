@@ -6,11 +6,6 @@ import (
 	"strings"
 )
 
-// version is the release these checks validate. A later release copies this
-// file, keeps the checks that still apply and replaces the ones that named
-// this release's changes.
-const version = "v1.3.0"
-
 // Where the checks run. "Gallery" is github.com/belluikit/gallery built from
 // this checkout; "Companion" is ./app. Both are built by `setup`.
 const (
@@ -1391,6 +1386,19 @@ var checks = []check{
 		Expect: []string{
 			"The app fills the whole screen, with no black bands (#1016).",
 			"The drawer reaches the screen's edge and leaves a strip to tap beside it (#1238).",
+		},
+	},
+	{
+		ID: "ED-08", Area: "edge", Title: "The embedded driver takes touches, opens overlays and closes windows", Platforms: desktop, Refs: []string{"#2060", "#2061", "#2063"},
+		Where: "A terminal in the bellui checkout; it needs no device and opens no window",
+		Steps: []string{
+			"Run `make release-embedded`.",
+			"Look at the pictures in the directory it names.",
+		},
+		Expect: []string{
+			"Every line says PASS, and it exits 0.",
+			"The pictures show the page, the open list under its field, the dialog, the page in dark, the second window, and the first one again, each filling the screen.",
+			"It does not show that bellui builds for a device, which needs that device's own Go toolchain.",
 		},
 	},
 }

@@ -4,7 +4,7 @@
 # as a CI leg. Variables you can set on the command line:
 #
 #   P=desktop|android|ios|web   platform for the release check (default desktop)
-#   VERSION=v1.3.0              release version (default: the release check's)
+#   VERSION=v1.20.0             release version (default: the newest in CHANGELOG.md)
 #   PKG=./widget/...            packages for test-pkg, test-wasm, stress, bench
 #   RUN=TestName                test name pattern for test-pkg, stress, bench
 #   COUNT=50                    repetitions for stress and bench
@@ -15,7 +15,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 P       ?= desktop
-VERSION ?= v1.3.0
+VERSION ?= $(shell awk '$$2 ~ /^v[0-9]/ && length($$1) == 2 {print $$2; exit}' CHANGELOG.md)
 PKG     ?= ./...
 RUN     ?= .
 COUNT   ?= 50
@@ -165,6 +165,10 @@ release-list: ## Write the whole checklist to release-validation-$(VERSION).md
 	go run ./hack/releasecheck list > release-validation-$(VERSION).md
 	@echo "wrote release-validation-$(VERSION).md"
 
+.PHONY: release-embedded
+release-embedded: ## Drive the embedded driver with a screen in memory (check ED-08)
+	@d=$$(mktemp -d) && go run -tags no_animations ./hack/releasecheck/embedded $$d
+
 .PHONY: release-app
 release-app: ## Run the companion app on the desktop
 	go run ./hack/releasecheck/app
@@ -194,7 +198,10 @@ release-status: ## Open milestone items, open PRs and main's CI
 	gh run list --branch main --limit 8
 
 .PHONY: release-changelog
-release-changelog: ## Step 1: fold changelog.d into CHANGELOG.md (deletes the fragments)
+release-changelog: ## Step 1: fold changelog.d into CHANGELOG.md (deletes the fragments); needs VERSION=
+	@# The default is the newest section there is, so it would be added twice.
+	@case "$(origin VERSION)" in "command line"|environment*) ;; *) \
+		echo "name the new release: make release-changelog VERSION=v1.20.0"; exit 1;; esac
 	go run ./hack/changelog release $(VERSION)
 	@go run ./hack/changelog release -C cmd/bellui $(VERSION) || \
 		echo "# cmd/bellui: write its $(VERSION) section by hand (docs/RELEASING.md, step 1)"

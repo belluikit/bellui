@@ -46,6 +46,16 @@ moves the mouse pointer while it runs: leave the mouse alone until it quits**
 gallery, a screen reader, sound, the OS appearance switch or dragging the
 window by hand; those checks stay with `run`.
 
-The checks live in `checks.go` and name the release they were written for. For
-the next release, copy them forward: keep what still applies and replace the
-checks that named this release's changes.
+## The embedded driver
+
+`make release-embedded` runs the driver for devices with no windowing system,
+with a screen in memory (`embedded/`). It taps, types and closes windows through
+the driver's own event queue, needs no display, and takes a few seconds.
+No check covers a build for a device: that needs the device's own Go toolchain.
+
+## Keeping the checks current
+
+The checks live in `checks.go`. For each release, add what its changes need and
+drop what no longer applies. The reports take the version from the newest
+section of `CHANGELOG.md`. Once that version is tagged, a later checkout is
+named after it with its commit, such as `v1.19.0+1a2b3c4d`.
