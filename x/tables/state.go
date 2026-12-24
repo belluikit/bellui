@@ -83,7 +83,7 @@ type WidthSetter int
 
 const (
 	// WidthSetUnknown is a state that doesn't say, such as one saved before
-	// 1.20. Restored, a width other than the one the column's def asks for
+	// 1.19. Restored, a width other than the one the column's def asks for
 	// counts as the user's.
 	WidthSetUnknown WidthSetter = iota
 	// WidthSetByGrid is the def's width, a flex column's share, or a width
