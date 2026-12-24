@@ -3,7 +3,6 @@
 package glfw
 
 import (
-	"context"
 	"image"
 	_ "image/png" // for the icon
 	"os"
@@ -155,10 +154,14 @@ type window struct {
 	mouseButton          desktop.MouseButton
 	mouseOver            event.Hoverable
 	tooltipObj           core.CanvasObject // current driver-level tooltip target under the pointer (pre-rebrand tracker #800)
-	mouseLastClick       core.CanvasObject
 	mousePressed         core.CanvasObject
-	mouseClickCount      int
-	mouseCancelFunc      context.CancelFunc
+
+	// waitingClick is the click on a DoubleTappable that waits for a second
+	// one, nil when none does.
+	waitingClick *waitingClick
+	// clickAt is when the platform saw the mouse button event being handled;
+	// zero if it gave no time.
+	clickAt time.Time
 
 	// touch is the touchscreen gesture state machine (#266) — the same
 	// common.TouchHandler the mobile driver runs, fed from the glfw fork's

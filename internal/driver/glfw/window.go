@@ -1,7 +1,6 @@
 package glfw
 
 import (
-	"context"
 	"image/color"
 	_ "image/png" // for the icon
 	"math"
@@ -972,57 +971,78 @@ func (w *window) mouseClickedHandleTapDoubleTap(co core.CanvasObject, ev *event.
 		return
 	}
 
-	_, doubleTap := co.(event.DoubleTappable)
-	if doubleTap {
-		w.mouseClickCount++
-		w.mouseLastClick = co
+	click := &waitingClick{co: co, ev: ev, at: w.clickAt, pressed: co == w.mousePressed}
+	w.mousePressed = nil
+	if _, ok := co.(event.DoubleTappable); ok {
+		w.clickDoubleTappable(click)
+	} else {
+		click.deliver()
+	}
+}
 
-		mouseCancelFunc := w.mouseCancelFunc
-		if mouseCancelFunc != nil {
-			mouseCancelFunc()
+// waitingClick is a click on a DoubleTappable, delivered as a click only once
+// no second one can make it a double click.
+type waitingClick struct {
+	co      core.CanvasObject
+	ev      *event.PointEvent
+	at      time.Time // when the platform saw the release; zero if it gave no time
+	pressed bool      // the button went down on co too
+}
+
+// doubles reports whether second makes a double click with c. Their platform
+// times decide when both have one: a busy app may handle them long after they
+// happened, and closer together (#2081). Without them, second came before c's
+// timer was handled, which is all there is to go by.
+func (c *waitingClick) doubles(second *waitingClick, delay time.Duration) bool {
+	if c.co != second.co {
+		return false
+	}
+	return c.at.IsZero() || second.at.IsZero() || second.at.Sub(c.at) < delay
+}
+
+func (c *waitingClick) deliver() {
+	if wid, ok := c.co.(event.Tappable); ok && c.pressed {
+		wid.Tapped(c.ev)
+		core.NotifyActivation(c.co, false)
+	}
+}
+
+// clickDoubleTappable handles a click on a DoubleTappable: the second of a
+// double click, or one that now waits for its second. The wait is recorded here
+// and not by its timer, since the second may be handled right after this.
+func (w *window) clickDoubleTappable(click *waitingClick) {
+	delay := w.driver.DoubleTapDelay()
+	first := w.waitingClick
+	if first != nil && first.doubles(click, delay) {
+		w.waitingClick = nil
+		first.co.(event.DoubleTappable).DoubleTapped(first.ev)
+		return
+	}
+
+	w.waitingClick = click
+	time.AfterFunc(delay, func() {
+		end := func() { w.endClickWait(click) }
+		if click.at.IsZero() {
+			// Two slow clicks, both waiting for a busy app, would count as a
+			// double click if they were let in first: nothing tells how far
+			// apart they were.
+			runOnMainWithWait(end, false)
 			return
 		}
-
-		go w.waitForDoubleTap(co, ev)
-	} else {
-		if wid, ok := co.(event.Tappable); ok && co == w.mousePressed {
-			wid.Tapped(ev)
-			core.NotifyActivation(co, false)
-		}
-		w.mousePressed = nil
+		w.driver.afterQueuedInput(end)
+	})
+	if first != nil {
+		first.deliver() // this click is not its second, so nothing else will be
 	}
 }
 
-func (w *window) waitForDoubleTap(co core.CanvasObject, ev *event.PointEvent) {
-	ctx, mouseCancelFunc := context.WithDeadline(context.TODO(), time.Now().Add(w.driver.DoubleTapDelay()))
-	defer runOnMain(mouseCancelFunc)
-	runOnMain(func() {
-		w.mouseCancelFunc = mouseCancelFunc
-	})
-
-	<-ctx.Done()
-
-	runOnMain(func() {
-		w.waitForDoubleTapEnded(co, ev)
-	})
-}
-
-func (w *window) waitForDoubleTapEnded(co core.CanvasObject, ev *event.PointEvent) {
-	if w.mouseClickCount == 2 && w.mouseLastClick == co {
-		if wid, ok := co.(event.DoubleTappable); ok {
-			wid.DoubleTapped(ev)
-		}
-	} else if co == w.mousePressed {
-		if wid, ok := co.(event.Tappable); ok {
-			wid.Tapped(ev)
-			core.NotifyActivation(co, false)
-		}
+// endClickWait delivers click as a click, unless it was the first of a double
+// click or is already delivered.
+func (w *window) endClickWait(click *waitingClick) {
+	if w.waitingClick == click {
+		w.waitingClick = nil
+		click.deliver()
 	}
-
-	w.mouseClickCount = 0
-	w.mousePressed = nil
-	w.mouseCancelFunc = nil
-	w.mouseLastClick = nil
 }
 
 func (w *window) processMouseScrolled(xoff float64, yoff float64) {

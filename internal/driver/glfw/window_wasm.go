@@ -3,7 +3,6 @@
 package glfw
 
 import (
-	"context"
 	"time"
 
 	_ "image/png" // for the icon
@@ -97,10 +96,14 @@ type window struct {
 	mouseButton          desktop.MouseButton
 	mouseOver            event.Hoverable
 	tooltipObj           core.CanvasObject // current driver-level tooltip target under the pointer (pre-rebrand tracker #800)
-	mouseLastClick       core.CanvasObject
 	mousePressed         core.CanvasObject
-	mouseClickCount      int
-	mouseCancelFunc      context.CancelFunc
+
+	// waitingClick is the click on a DoubleTappable that waits for a second
+	// one, nil when none does.
+	waitingClick *waitingClick
+	// clickAt is when the platform saw the mouse button event being handled;
+	// zero if it gave no time.
+	clickAt time.Time
 
 	// Press-and-hold long-press dispatch (#266); see window_desktop.go.
 	longPressSeq   int
@@ -294,7 +297,10 @@ func (w *window) mouseMoved(viewport *glfw.Window, xpos, ypos float64) {
 
 func (w *window) mouseClicked(viewport *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
 	current := wasmCurrentKeyModifiers(mods)
+	at := takeMouseButtonTime()
 	runOnMainAsync(func() {
+		w.clickAt = at
+		defer func() { w.clickAt = time.Time{} }()
 		w.driver.setCurrentKeyModifiers(current)
 		button, modifiers := convertMouseButton(btn, mods)
 		mouseAction := convertAction(action)
@@ -710,6 +716,7 @@ func (w *window) create() {
 
 	installNativeDragOut(w) // HTML5 drag-and-drop out of the canvas (pre-rebrand tracker #857/#874)
 	installTouchInput(w)    // finger input via Pointer Events (#378)
+	noteMouseButtonTimes()  // for double clicks (#2081)
 
 	w.canvas.detectedScale = w.detectScale()
 	w.canvas.scale = w.calculatedScale()

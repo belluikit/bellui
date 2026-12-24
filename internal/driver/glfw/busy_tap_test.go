@@ -18,21 +18,6 @@ import (
 	"github.com/belluikit/glfw"
 )
 
-// pressLog records what a press on it came to, in order. Main goroutine only.
-type pressLog struct {
-	*canvas.Rectangle
-	got []string
-}
-
-var (
-	_ event.LongPressable     = (*pressLog)(nil)
-	_ event.SecondaryTappable = (*pressLog)(nil)
-)
-
-func (l *pressLog) Tapped(*event.PointEvent)          { l.got = append(l.got, "tap") }
-func (l *pressLog) TappedSecondary(*event.PointEvent) { l.got = append(l.got, "secondary") }
-func (l *pressLog) LongPressed(*event.PointEvent)     { l.got = append(l.got, "long") }
-
 // menuLog is a pressLog without the long press: a touch held on it is a
 // secondary tap, decided at its release.
 type menuLog struct {
@@ -122,4 +107,86 @@ func TestWindow_BusyAppPress(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Two clicks are a double click or not by when the platform saw them, however
+// late a busy app gets to them. Without its times, two handled one right after
+// the other are one: the first must not need anything to run in between before
+// the second can find it (#2081).
+func TestWindow_BusyAppDoubleClick(t *testing.T) {
+	for name, tt := range map[string]struct {
+		apart time.Duration // by the platform's clock
+		timed bool          // it gives one
+		busy  bool          // for longer than the delay, between the two
+		want  []string
+	}{
+		"back to back, no times": {want: []string{"double"}},
+		"quick, both waiting":    {timed: true, apart: d.DoubleTapDelay() - time.Millisecond, want: []string{"double"}},
+		"slow, both waiting":     {timed: true, apart: d.DoubleTapDelay(), want: []string{"tap", "tap"}},
+		"quick, busy between":    {timed: true, apart: d.DoubleTapDelay() - time.Millisecond, busy: true, want: []string{"double"}},
+		"slow, busy between":     {timed: true, apart: d.DoubleTapDelay(), busy: true, want: []string{"tap", "tap"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := createWindow("Busy")
+			log := &pressLog{Rectangle: canvas.NewRectangle(color.White)}
+			prop := canvas.NewRectangle(color.White)
+			prop.SetMinSize(geo.NewSquareSize(100))
+			w.SetContent(container.NewStack(prop, &doubleLog{Rectangle: log.Rectangle, log: log}))
+			repaintWindow(w)
+
+			first := time.Now()
+			click := func(at time.Time) {
+				if tt.timed {
+					w.clickAt = at
+				}
+				w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
+				w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
+				w.clickAt = time.Time{}
+			}
+			runOnMain(func() {
+				w.mousePos = geo.NewPos(50, 60)
+				click(first)
+				if !tt.busy {
+					click(first.Add(tt.apart))
+					return
+				}
+				time.Sleep(d.DoubleTapDelay() + 100*time.Millisecond) // the first click's timer goes off
+				real := pollPlatform
+				pollPlatform = func() {
+					pollPlatform = real
+					click(first.Add(tt.apart))
+					real()
+				}
+			})
+			time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond) // a second click waits for a third
+			runOnMain(func() { assert.Equal(t, tt.want, log.got) })
+		})
+	}
+}
+
+// Quick clicks on two widgets that take double clicks are a click on each. The
+// second used to be lost.
+func TestWindow_QuickClicksOnTwoWidgets(t *testing.T) {
+	w := createWindow("Two")
+	log := func() *pressLog {
+		r := canvas.NewRectangle(color.White)
+		r.SetMinSize(geo.NewSquareSize(100))
+		return &pressLog{Rectangle: r}
+	}
+	left, right := log(), log()
+	w.SetContent(container.NewGridWithColumns(2, &doubleLog{left.Rectangle, left}, &doubleLog{right.Rectangle, right}))
+	repaintWindow(w)
+
+	runOnMain(func() {
+		for _, x := range []float32{50, 160} {
+			w.mousePos = geo.NewPos(x, 50)
+			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Press, 0)
+			w.window.mouseClicked(w.viewport, glfw.MouseButton1, glfw.Release, 0)
+		}
+	})
+	time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
+	runOnMain(func() {
+		assert.Equal(t, []string{"tap"}, left.got, "left")
+		assert.Equal(t, []string{"tap"}, right.got, "right")
+	})
 }

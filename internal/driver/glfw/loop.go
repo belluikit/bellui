@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/app"
 	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver/common"
 	"github.com/belluikit/bellui/internal/gpu"
@@ -210,29 +209,6 @@ func (d *gLDriver) shutdownLoop() {
 	}
 
 	funcQueue.close()
-}
-
-// afterQueuedInput runs f on the main goroutine once the input that is already
-// waiting has been handled. runOnMain alone does not do that: the loop runs its
-// queue before it polls, so after a busy spell a timer's work came before a
-// release that had been waiting all along (#2077). Once the loop has ended f is
-// dropped.
-//
-// In the browser the poll does nothing: input reaches the queue from event
-// listeners, and f only runs in its turn there.
-func (d *gLDriver) afterQueuedInput(f func()) {
-	runOnMainWithWait(func() {
-		if funcQueue.drained.Load() {
-			return // run where it was posted: not on main, and GLFW has ended
-		}
-		d.pollEvents()
-		if build.IsWayland {
-			// A Wayland poll that finds events already read from the
-			// connection handles those and leaves what is still on it.
-			d.pollEvents()
-		}
-		f()
-	}, false)
 }
 
 // close stops posting to q, closes it and releases everything still in it.
