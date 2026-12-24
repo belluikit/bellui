@@ -100,3 +100,19 @@ func TestPopUp_SecondHideKeepsOverlaysAddedSinceTheFirst(t *testing.T) {
 	dialog.hideAnim.Tick(1)
 	assert.Equal(t, []core.CanvasObject{later}, c.Overlays().List())
 }
+
+// A pop-up shown again while it fades out is open as any other: the user can
+// dismiss it, and hiding it takes what is above it then (#2084).
+func TestPopUp_ShownAgainDuringFade(t *testing.T) {
+	c := holdAnimations(t)
+	p := NewPopUp(NewLabel("Pop-up"), c)
+	p.Show()
+	p.Hide()
+	p.Show()
+	menu := NewPopUp(NewLabel("Opened by it since"), c)
+	menu.Show()
+
+	assert.True(t, p.DismissOnEscape(), "Escape closes it")
+	p.hideAnim.Tick(1)
+	assert.Empty(t, c.Overlays().List())
+}

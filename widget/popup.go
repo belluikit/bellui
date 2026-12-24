@@ -289,6 +289,7 @@ func (p *PopUp) Show() {
 		p.hideAnim.Stop()
 	}
 	p.forgetAbove()
+	p.isHiding = false // shown again while it faded out: it takes input again
 
 	if !p.overlayShown {
 		p.Canvas.Overlays().Add(p)
