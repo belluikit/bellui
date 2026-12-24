@@ -5,6 +5,7 @@
 //	go run ./hack/releasecheck setup  -platform P [-run]        # how to build what the checks use
 //	go run ./hack/releasecheck run    -platform P [-area A] [-from ID] [-report FILE]
 //	go run ./hack/releasecheck compare [-since TAG] [-app A]     # captures that changed since a release
+//	go run ./hack/releasecheck packages -platform P              # package both apps and check the result
 //
 // P is one of desktop, android, ios, web. A is a comma-separated list of areas
 // (see -h). The checks themselves are in checks.go. They run against the
@@ -46,12 +47,12 @@ func main() {
 	areas := fs.String("area", "", "only these areas, comma-separated: "+strings.Join(allAreas(), ","))
 	from := fs.String("from", "", "run: start at this check ID")
 	report := fs.String("report", "", "run: report file (default release-validation-<version>-<platform>-<date>.md)")
-	gallery := fs.String("gallery", "", "setup, compare: the gallery checkout (default ../gallery next to this repository)")
+	gallery := fs.String("gallery", "", "setup, compare, packages: the gallery checkout (default ../gallery next to this repository)")
 	doRun := fs.Bool("run", false, "setup: run the build steps instead of only printing them")
 	since := fs.String("since", "", "compare: the release to compare with (default the last one tagged)")
 	apps := fs.String("app", "companion,gallery", "compare: companion, gallery or both; companion moves the mouse pointer")
-	galleryRef := fs.String("gallery-ref", "", "compare: the gallery commit to build (default its origin/main, fetched first)")
-	out := fs.String("out", "", "compare: a new or empty directory for the report and captures (default a temporary one)")
+	galleryRef := fs.String("gallery-ref", "", "compare, packages: the gallery commit to build (default its origin/main, fetched first)")
+	out := fs.String("out", "", "compare, packages: a new or empty directory for the report and what it is about (default a temporary one)")
 	_ = fs.Parse(args)
 
 	if *platform != "" && !slices.Contains(platforms, *platform) {
@@ -74,6 +75,9 @@ func main() {
 		os.Exit(runInteractive(selected, *platform, *from, *report))
 	case "compare":
 		os.Exit(compare(compareOptions{since: *since, apps: *apps, gallery: *gallery, galleryRef: *galleryRef, out: *out}))
+	case "packages":
+		requirePlatform(*platform)
+		os.Exit(packages(packagesOptions{platform: *platform, gallery: *gallery, galleryRef: *galleryRef, out: *out}))
 	default:
 		usage()
 		os.Exit(2)
@@ -87,6 +91,7 @@ func usage() {
   go run ./hack/releasecheck setup  -platform P [-gallery DIR] [-run]
   go run ./hack/releasecheck run    -platform P [-area A] [-from ID] [-report FILE]
   go run ./hack/releasecheck compare [-since TAG] [-app companion,gallery] [-gallery DIR] [-gallery-ref REF] [-out DIR]
+  go run ./hack/releasecheck packages -platform P [-gallery DIR] [-gallery-ref REF] [-out DIR]
 
 platforms: %s
 areas:     %s

@@ -48,6 +48,12 @@ captures both, and lists the captures that differ. It also runs the checks a
 script can do on the desktop and lists the ones left to a person. Look at each
 change and decide whether it is meant.
 
+`make release-packages P=android` does the packaging checks (`CLI-*`): it
+packages both apps with this checkout's `bellui` command, reads what comes out,
+and lists the checks still left to a person. Run it once for each `P`, and for
+`desktop` on Linux as well as on a Mac. The README says which checks are
+scripted.
+
 `P` is `desktop`, `android`, `ios` or `web`. `make gallery`, `make gallery-web`,
 `make release-app` and `make release-app-web` start the apps the checks open.
 Tag only on reports with no failure; file each failure first.
