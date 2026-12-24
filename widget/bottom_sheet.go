@@ -51,7 +51,7 @@ func (s *BottomSheet) Show(c core.Canvas) {
 // again and shows the new screen's sheet over the old: hide the old one, then
 // show the new one in place, in the same turn. Show slides in again.
 //
-// Since: 1.20
+// Since: 1.19
 func (s *BottomSheet) ShowInPlace(c core.Canvas) {
 	s.show(c, false)
 }

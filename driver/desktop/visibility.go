@@ -27,7 +27,7 @@ package desktop
 // drivers do not; on mobile the [bellui.Lifecycle] foreground hooks report the
 // app going off screen.
 //
-// Since: 1.20
+// Since: 1.19
 type AppVisibilityDriver interface {
 	// AppHidden reports whether the app is hidden, as last told to the
 	// listeners. It is false until the app has shown its first window. Call on

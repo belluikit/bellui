@@ -917,7 +917,7 @@ func (g *DataGrid) ScrollToRow(displayRow int) {
 // the new end is brought back at the next layout, not at once. The horizontal
 // offset is [DataGrid.ScrollOffsetX].
 //
-// Since: 1.20
+// Since: 1.19
 func (g *DataGrid) GetScrollOffset() float32 {
 	return g.offset.Y
 }
@@ -929,7 +929,7 @@ func (g *DataGrid) GetScrollOffset() float32 {
 // is, clamped again to the size it gets; [widget.List] ignores one set that
 // early. Either way the rows must be there: with no rows the offset is 0.
 //
-// Since: 1.20
+// Since: 1.19
 func (g *DataGrid) ScrollToOffset(offset float32) {
 	s := g.scrollContent.Scroll
 	s.ScrollToOffset(geo.NewPos(s.Offset.X, offset))
@@ -3387,7 +3387,7 @@ func (g *DataGrid) OnFloatingFilterChanged(col int, text string) {
 // filtered by, "" for none, so the floating filter row shows a filter that was
 // restored, or typed in the popup.
 //
-// Since: 1.20
+// Since: 1.19
 func (g *DataGrid) FloatingFilterText(col int) string {
 	rc := g.visibleCol(col)
 	if rc == nil {

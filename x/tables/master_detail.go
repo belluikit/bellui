@@ -27,7 +27,7 @@ type MasterDetailConfig struct {
 	// added, removed or moved in between. Without it, and for a row it returns
 	// "" for, the state leaves the detail out. It is used for nothing else.
 	//
-	// Since: 1.20
+	// Since: 1.19
 	RowID func(sourceRow int) string
 }
 
