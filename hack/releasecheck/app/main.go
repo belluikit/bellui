@@ -36,9 +36,18 @@ const (
 	greetingAR = `messages = { "release.greeting": "مرحبا {Name}" }`
 )
 
+// now is the clock the app shows. The probe sets it to probeTime, so two runs
+// draw the same text.
+var now = time.Now
+
+var probeTime = time.Date(2026, 3, 9, 9, 30, 15, 0, time.UTC)
+
 func main() {
 	probeDir := flag.String("probe", "", "macOS: drive the scripted release checks, write DIR/report.md and captures, then quit")
 	flag.Parse()
+	if *probeDir != "" {
+		now = func() time.Time { return probeTime }
+	}
 	a := app.NewWithID("io.bellui.releasecheck")
 	if err := lang.AddTranslationsForLocale([]byte(greetingEN), "en"); err != nil {
 		bellui.LogError("English catalog", err)
@@ -59,6 +68,7 @@ func main() {
 		container.NewTabItem("Swipes", swipesTab()),
 		container.NewTabItem("Text", textTab(w)),
 		container.NewTabItem("Chips & layout", chipsTab()),
+		container.NewTabItem("Fit", fitTab(w)),
 	)
 	w.SetMainMenu(bellui.NewMainMenu(demoMenu("Check")))
 	w.SetContent(tabs)
@@ -89,7 +99,7 @@ func localeTab(w bellui.Window) core.CanvasObject {
 			lang.X("release.greeting", "Hello {Name}", map[string]any{"Name": "Ada"}),
 			lang.L("Cancel"),
 			lang.FormatDate(time.Date(2026, 3, 9, 0, 0, 0, 0, time.UTC)),
-			lang.FormatTime(time.Now().Hour(), time.Now().Minute()), time.Now().Format("MST"),
+			lang.FormatTime(now().Hour(), now().Minute()), now().Format("MST"),
 			lang.FormatDecimal(1234567.891, 2),
 			lang.FormatCurrency(1234.5, "EUR"),
 			lang.FormatList([]string{"red", "green", "blue"}),

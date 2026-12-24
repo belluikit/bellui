@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/hack/releasecheck/settle"
 	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
@@ -144,6 +145,8 @@ func runProbe(a bellui.App, w bellui.Window, tabs *container.AppTabs, dir string
 		{"I18N-01 / 03 / 04 Locale", p.locales},
 		{"WG-05 Drawer", p.drawer},
 		{"SM-06 Theme override", p.override},
+		{"SM-09 Theme padding", p.padding},
+		{"WG-09 Bottom sheet", p.sheet},
 		{"SM-07 Window size", p.windowSize},
 		{"ED-05 Fast repeated input", p.fast},
 	} {
@@ -172,14 +175,13 @@ func (p *probe) settle(d time.Duration) {
 	bellui.DoAndWait(func() {})
 }
 
-// captureTries is how many times capture asks for a frame before it gives up.
-const captureTries = 5
-
 // capture returns a capture of the window, or nil after recording a failure.
 // Capture returns nil when the frame painted for it never began: on macOS a
 // window something else covers gets none (#631), and the first frame after a
 // theme change can be late. It asks again a few times, a frame apart, and
-// then fails this capture rather than abort the run (#1415).
+// then fails this capture rather than abort the run (#1415). It waits until the
+// window stops changing, so a tap highlight has faded and two runs of one build
+// give the same picture (#2068).
 func (p *probe) capture(name string) image.Image {
 	grab := p.grab
 	if grab == nil {
@@ -188,15 +190,16 @@ func (p *probe) capture(name string) image.Image {
 			return img
 		}
 	}
-	for i := 0; i < captureTries; i++ {
-		if img := grab(); img != nil {
-			return img
-		}
-		p.settle(100 * time.Millisecond)
+	img, moving := settle.Frame(grab)
+	if img == nil {
+		p.expect(false, "capture "+name+": the window gave a frame",
+			fmt.Sprintf("no frame in %d tries; is something covering the window?", settle.NilTries))
+		return nil
 	}
-	p.expect(false, "capture "+name+": the window gave a frame",
-		fmt.Sprintf("no frame in %d tries; is something covering the window?", captureTries))
-	return nil
+	if moving > 0 {
+		p.logf("- STILL MOVING `%s.png`: %.1f%% of it never stops and is painted grey\n", name, 100*moving)
+	}
+	return img
 }
 
 func (p *probe) shot(name, note string) {
@@ -859,6 +862,51 @@ func (p *probe) override() {
 		p.shot("sm06-list-"+name, "SM-06: list rows yellow, separators and the tab accent orange, "+name+" app theme")
 	}
 	p.variant(theme.VariantLight)
+}
+
+// padding switches to a theme with another padding and back, and checks that
+// the content fits the window each time with no resize (#2030).
+func (p *probe) padding() {
+	p.selectTab("Fit")
+	fits := func(what string) {
+		var canvasSize, size geo.Size
+		var pos geo.Position
+		var pad float32
+		bellui.DoAndWait(func() {
+			canvasSize, size, pos, pad = p.w.Canvas().Size(), p.tabs.Size(), p.tabs.Position(), theme.Padding()
+		})
+		want := canvasSize.Subtract(geo.NewSquareSize(2 * pad))
+		near := func(a, b float32) bool { return a-b < 0.5 && b-a < 0.5 }
+		p.expect(near(size.Width, want.Width) && near(size.Height, want.Height) && near(pos.X, pad),
+			"SM-09 (#2030): the content fills the window less the padding, "+what,
+			fmt.Sprintf("padding %.0f, content %.0fx%.0f at x=%.0f, want %.0fx%.0f", pad, size.Width, size.Height, pos.X, want.Width, want.Height))
+	}
+	fits("before")
+	wide := check("Use a theme with wide padding")
+	p.click("the padding box", wide)
+	p.expect(theme.Padding() == widePadding, "control: the theme's padding changed", fmt.Sprint(theme.Padding()))
+	fits("after a theme with wide padding")
+	p.shot("sm09-wide-padding", "SM-09: the tab bar and card end the same distance from every edge of the window")
+	p.click("the padding box", wide)
+	fits("back with the default theme")
+}
+
+// sheet opens a bottom sheet with a label that wraps, and checks that its last
+// button is all in the window (#2055).
+func (p *probe) sheet() {
+	p.selectTab("Fit")
+	p.click("the sheet button", button("Open a bottom sheet"))
+	p.settle(500 * time.Millisecond)
+	f := p.must("the sheet's last button", button("Close the sheet"))
+	var bottom, height float32
+	bellui.DoAndWait(func() {
+		bottom, height = f.pos.Y+f.obj.Size().Height, p.w.Canvas().Size().Height
+	})
+	p.expect(bottom <= height, "WG-09 (#2055): the sheet is tall enough for its wrapped text, so its last button is in the window",
+		fmt.Sprintf("the button ends at %.1f of %.1f", bottom, height))
+	p.shot("wg09-sheet", "WG-09: the text on several lines, the whole button under it")
+	bellui.DoAndWait(func() { f.obj.(*widget.Button).OnTapped() })
+	p.settle(500 * time.Millisecond)
 }
 
 // windowSize checks the window keeps its size when the tabs with wrapping

@@ -25,7 +25,7 @@ func disabledTab() core.CanvasObject {
 	status := widget.NewLabel("Everything below is enabled.")
 	status.Wrapping = bellui.TextWrapWord
 	tapped := func(what string) func() {
-		return func() { status.SetText(fmt.Sprintf("%s tapped at %s", what, time.Now().Format("15:04:05"))) }
+		return func() { status.SetText(fmt.Sprintf("%s tapped at %s", what, now().Format("15:04:05"))) }
 	}
 
 	entry := widget.NewEntry()

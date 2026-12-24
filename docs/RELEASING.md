@@ -42,6 +42,12 @@ make release-run P=desktop      # one check at a time; exits non-zero if any fai
 make release-list               # the whole checklist as release-validation-<version>.md
 ```
 
+On a Mac, `make release-compare` first shows what changed on screen: it builds
+the companion app and the gallery against the last release and this checkout,
+captures both, and lists the captures that differ. It also runs the checks a
+script can do on the desktop and lists the ones left to a person. Look at each
+change and decide whether it is meant.
+
 `P` is `desktop`, `android`, `ios` or `web`. `make gallery`, `make gallery-web`,
 `make release-app` and `make release-app-web` start the apps the checks open.
 Tag only on reports with no failure; file each failure first.
