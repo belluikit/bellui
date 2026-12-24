@@ -31,7 +31,7 @@ type GridState struct {
 	// saved before this field existed changes none. An empty list expands
 	// every group.
 	//
-	// Since: 1.20
+	// Since: 1.19
 	CollapsedRowGroups []string `json:"collapsedRowGroups,omitzero"`
 
 	// TextFilters holds the text the user filters each column by, typed in the
@@ -40,7 +40,7 @@ type GridState struct {
 	// existed changes none. An empty map clears the text filters, and leaves
 	// those set with [GridAPI.SetColumnFilter].
 	//
-	// Since: 1.20
+	// Since: 1.19
 	TextFilters map[string]string `json:"textFilters,omitzero"`
 
 	// ExpandedTreeNodes lists the expanded tree nodes, sorted: the text, as
@@ -49,7 +49,7 @@ type GridState struct {
 	// they are, and an empty list collapses every node. The rows must be there
 	// when it is restored: a node whose row isn't stays collapsed.
 	//
-	// Since: 1.20
+	// Since: 1.19
 	ExpandedTreeNodes []string `json:"expandedTreeNodes,omitzero"`
 
 	// ExpandedDetails lists the rows whose detail is expanded, sorted, by
@@ -57,7 +57,7 @@ type GridState struct {
 	// the details as they are, and an empty list collapses every detail. The
 	// rows must be there when it is restored, as for ExpandedTreeNodes.
 	//
-	// Since: 1.20
+	// Since: 1.19
 	ExpandedDetails []string `json:"expandedDetails,omitzero"`
 }
 
@@ -72,18 +72,18 @@ type ColumnState struct {
 	// WidthSetBy says whose width Width is, so a flex column that nobody
 	// sized goes on flexing when the state is restored.
 	//
-	// Since: 1.20
+	// Since: 1.19
 	WidthSetBy WidthSetter `json:"widthSetBy,omitempty"`
 }
 
 // WidthSetter says who gave a column its width.
 //
-// Since: 1.20
+// Since: 1.19
 type WidthSetter int
 
 const (
 	// WidthSetUnknown is a state that doesn't say, such as one saved before
-	// 1.20. Restored, a width other than the one the column's def asks for
+	// 1.19. Restored, a width other than the one the column's def asks for
 	// counts as the user's.
 	WidthSetUnknown WidthSetter = iota
 	// WidthSetByGrid is the def's width, a flex column's share, or a width

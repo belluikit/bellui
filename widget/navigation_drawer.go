@@ -175,7 +175,7 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 // show the new one in place, in the same turn. Show slides in again.
 // Hiding it slides it out as usual.
 //
-// Since: 1.20
+// Since: 1.19
 func (d *NavigationDrawer) ShowInPlace(c core.Canvas) {
 	d.show(c, false)
 }

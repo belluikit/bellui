@@ -19,20 +19,54 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
-## v1.19.0 — 2026-12-23
+## v1.19.0 — 2026-12-24
 
-This release lets an app put its own properties on every analytics event, and
-fixes windows on embedded devices. `analytics.SetProps` adds properties such as
-the app's version and OS to each event, the tracker's own `session_start` and
-`session_end` included. With the embedded driver, lists, menus and dialogs open
-and take touches, a theme change reaches the open windows, and closing a window
-closes that window. On every platform, a window's content fits again after its
-padding changes, and a bottom sheet with wrapped text is tall enough for its
-last row. The one API change is an addition (checked with gorelease against
+This release keeps a tap a tap while the app is busy, lets an app put its own
+properties on every analytics event, and lets an app that rebuilds its screen
+replace an open sheet or drawer without it sliding in again. On phones, on the
+desktop and in the browser, a quick tap or click handled late no longer counts
+as a long press. `analytics.SetProps` adds properties such as the app's version
+to each event, the tracker's own `session_start` and `session_end` included.
+A desktop app can tell when none of its windows can be seen. In `x/tables`, a
+saved `GridState` holds the rest of what a user changes. Hiding a side sheet
+while it slides in no longer crashes, and what opens while a drawer closes stays
+open. With the embedded driver, lists, menus and dialogs open and take touches,
+a theme change reaches the open windows, and closing a window closes that
+window. The API changes are additions only (checked with gorelease against
 v1.18.0).
 
 ### Added
 
+* **`BottomSheet`, `SideSheet` and `NavigationDrawer` have `ShowInPlace`**
+  ([#2089](https://github.com/belluikit/bellui/issues/2089)). It shows one at
+  once where it rests, without the slide or the fade in, so an app that builds
+  its screen again can replace an open sheet or drawer without it leaving and
+  coming back. `Show` slides in as before.
+* **x/tables: a saved `GridState` holds the open tree nodes and detail rows**
+  ([#2075](https://github.com/belluikit/bellui/issues/2075)).
+  `ExpandedTreeNodes` names the nodes by their ID's text. `ExpandedDetails`
+  names the detail rows by the new `MasterDetailConfig.RowID`, so the right
+  ones open again when the data changed in between. Without a `RowID` the
+  details are left out.
+* **x/tables: a saved `GridState` holds the rest of what a user changes**
+  ([#2074](https://github.com/belluikit/bellui/issues/2074)). It now says who set each
+  column's width (`ColumnState.WidthSetBy`), so a flex column nobody dragged
+  goes on flexing after a restore. It also holds the collapsed row groups
+  (`CollapsedRowGroups`) and the text typed in the filter popup or the floating
+  filter row (`TextFilters`). A filter set with `SetColumnFilter` is a func and
+  can't be saved. States saved by earlier versions restore as before.
+* **x/tables: a `DataGrid`'s vertical scroll position can be read and set**
+  ([#2057](https://github.com/belluikit/bellui/issues/2057)). `GetScrollOffset` and
+  `ScrollToOffset` work as they do on a `List`, clamped to the rows there are.
+  An offset set before the grid is first laid out is kept and shows once it is.
+* **A desktop app can tell when it goes out of sight**
+  ([#2054](https://github.com/belluikit/bellui/issues/2054)). The driver's new
+  `desktop.AppVisibilityDriver` interface calls a listener when the last of the
+  app's windows is minimized or hidden, or the user hides the app on macOS, and
+  again when one can be seen. That is the moment to pause work nobody sees. The
+  lifecycle's foreground hooks are unchanged: they follow the focus, which an app
+  loses each time the user clicks another window. Wayland does not tell an app
+  that its window was minimized, so there only `Window.Hide` counts.
 * **An app can add its own properties to every analytics event**
   ([#1947](https://github.com/belluikit/bellui/issues/1947)).
   `analytics.SetProps(tracker, props)` takes properties such as the app's
@@ -43,6 +77,66 @@ v1.18.0).
 
 ### Fixed
 
+* **A `SideSheet` hidden while it slides in no longer crashes the app**
+  ([#2088](https://github.com/belluikit/bellui/issues/2088)). The slide kept
+  running and moved a pop-up that was gone. Hiding the sheet, or showing it
+  again, now ends the slide.
+* **On Wayland, calling `NativeWindow.RunNative` off the main goroutine no longer
+  crashes or blocks forever** ([#2086](https://github.com/belluikit/bellui/issues/2086)).
+  It asked the compositor for the window's handle while the event loop read from
+  the same connection. The handles are now read on the main goroutine; the
+  function passed to `RunNative` still runs on the goroutine that called.
+* **A dialog opened while a `NavigationDrawer` closes stays open**
+  ([#2084](https://github.com/belluikit/bellui/issues/2084)). A dialog, or a
+  second drawer, opened while a drawer slid shut disappeared with it, and its
+  `OnClosed` never ran. So did one opened by the destination the user tapped,
+  with animations on or off. A closing drawer now takes with it only what was
+  above it before the tap or the `Hide` that closed it.
+* **A `PopUp` shown again while it fades out can be dismissed**
+  ([#2084](https://github.com/belluikit/bellui/issues/2084)). It stayed marked
+  as closing, so it ignored Escape and taps outside it.
+* **In the browser, a tap or a double tap stays one while the app is busy**
+  ([#2081](https://github.com/belluikit/bellui/issues/2081)). When the app was
+  busy after a press, a quick tap or click could count as a long press, and a
+  quick double tap or double click as two single ones. Waiting input is now
+  handled first, and the browser's own event times decide. On the desktop and in
+  the browser, quick clicks on two different widgets that take double clicks now
+  click both; one used to be lost.
+* **A double tap on a phone stays a double tap while the app is busy**
+  ([#2078](https://github.com/belluikit/bellui/issues/2078)). When the app was
+  busy during or between the two taps, they could arrive as two single taps.
+  The time between them is now measured by the phone's own clock. Quick taps on
+  two different widgets that take double taps now tap both; the second one used
+  to be lost.
+* **On the desktop, a click or a tap stays one while the app is busy**
+  ([#2077](https://github.com/belluikit/bellui/issues/2077)). When the app was
+  busy for 300 ms or more after a press, a quick click or touch could count as
+  a long press, and the click was lost. A release that is already waiting is
+  now handled before a long press is decided. A double click handled late can
+  still count as two clicks there.
+* **x/tables: rows group by values of any type**
+  ([#2074](https://github.com/belluikit/bellui/issues/2074)). Grouping by an `int64`, a date
+  or any type other than string, int, float64 and bool put every row in one
+  group, and a group keyed by a fraction didn't collapse when tapped. A group's
+  key is now the text its header shows, which for a whole `float64` of a
+  million or more is `1e+06` rather than `1000000`.
+* **x/tables: filter fields show the filter that is on**
+  ([#2074](https://github.com/belluikit/bellui/issues/2074)). A floating filter field kept its
+  old text when the filter was cleared or set elsewhere, and stayed in place
+  when its column moved. The filter popup opened empty over an active filter.
+  Text typed in a floating field no longer matches blank cells as `<nil>`.
+* **A tap on a phone stays a tap while the app is busy**
+  ([#2073](https://github.com/belluikit/bellui/issues/2073)). When the app was
+  busy for 300 ms or more between a finger landing and its release being
+  handled, the tap could count as a long press, and a button ignored it. How
+  long a finger was down is now measured by the phone's own clock, and a
+  release that is already waiting is handled before a long press is decided.
+* **Taps work on an embedded device that draws slowly**
+  ([#2071](https://github.com/belluikit/bellui/issues/2071)). When a frame took
+  300 ms or more, the embedded driver counted it as part of the touch, so every
+  tap became a long press and buttons did nothing. Time the driver spends
+  handling input and drawing no longer counts as holding. A long press on such
+  a device takes that much longer.
 * **Lists, menus and dialogs work on embedded devices**
   ([#2063](https://github.com/belluikit/bellui/issues/2063)). With the embedded
   driver (tamago, noos, tinygo), tapping a `Select` opened no list, and other
