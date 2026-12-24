@@ -177,6 +177,12 @@ type TouchHandler struct {
 	Busy func() time.Duration
 	// busyAtTapDown is what Busy gave when each touch went down.
 	busyAtTapDown map[int]time.Duration
+	// AfterQueuedInput, when set by the driver, runs a function on the event
+	// goroutine once the input that is already waiting has been handled. The
+	// long-press timer goes through it, so that a release the platform reported
+	// while the app was busy is handled first and the touch stays a tap
+	// (#2073). Without it the timer only hops to the event goroutine.
+	AfterQueuedInput func(func())
 
 	contacts   map[int]geo.Position
 	pinch      *pinchState
@@ -189,7 +195,7 @@ type TouchHandler struct {
 	// set it to drive release speeds deterministically.
 	now func() time.Time
 	// eventAt is when the platform saw the event being handled, while
-	// WithEventTime runs it; zero otherwise (#752).
+	// WithEventTime runs it; zero otherwise (#752). See touchTime.
 	eventAt time.Time
 }
 
@@ -214,6 +220,17 @@ func (h *TouchHandler) clock() time.Time {
 	}
 	if h.now != nil {
 		return h.now()
+	}
+	return time.Now()
+}
+
+// touchTime is when the touch event being handled happened, for how long a
+// touch is held: the platform's time for it, or now when the driver gave none.
+// An event the app was too busy to handle at once is not held longer for it
+// (#2073).
+func (h *TouchHandler) touchTime() time.Time {
+	if !h.eventAt.IsZero() {
+		return h.eventAt
 	}
 	return time.Now()
 }
@@ -280,10 +297,11 @@ func (h *TouchHandler) CatchCoast(tapID int) {
 // WithEventTime runs f, which hands the handler one event (a TapDown,
 // TapMove or TapUp, through whatever wraps them), as an event the platform
 // saw at at. A driver whose platform stamps its touches (Android, iOS) passes
-// that time, so a drag's speed and its DragEvent.Time are measured on it
-// rather than on when the app got round to the event (#752). A zero at is
-// the handler's clock, as without it. It wraps a call instead of adding
-// timed variants of the three, so that a canvas's own TapDown still runs.
+// that time, so a drag's speed and its DragEvent.Time (#752), and how long a
+// touch was held (#2073), are measured on it rather than on when the app got
+// round to the event. A zero at is the handler's clock, as without it. It
+// wraps a call instead of adding timed variants of the three, so that a
+// canvas's own TapDown still runs.
 func (h *TouchHandler) WithEventTime(at time.Time, f func()) {
 	h.eventAt = at
 	defer func() { h.eventAt = time.Time{} }()
@@ -303,7 +321,7 @@ func (h *TouchHandler) TapDown(pos geo.Position, tapID int) {
 // two-finger gesture — also used when such a gesture dissolves (pinch.go).
 func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 	delete(h.unfocusOnTap, tapID)
-	h.LastTapDown[tapID] = time.Now()
+	h.LastTapDown[tapID] = h.touchTime()
 	if h.Busy != nil {
 		h.busyAtTapDown[tapID] = h.Busy()
 	}
@@ -458,17 +476,20 @@ func (h *TouchHandler) armLongPress(pos geo.Position, tapID int) {
 }
 
 func (h *TouchHandler) fireLongPressAfter(delay time.Duration, pos geo.Position, tapID, seq int) {
+	fire := func() { h.fireLongPress(pos, tapID, seq) }
 	time.AfterFunc(delay, func() {
-		bellui.CurrentApp().Driver().DoFromGoroutine(func() {
-			h.fireLongPress(pos, tapID, seq)
-		}, true)
+		if h.AfterQueuedInput != nil {
+			h.AfterQueuedInput(fire)
+			return
+		}
+		bellui.CurrentApp().Driver().DoFromGoroutine(fire, true)
 	})
 }
 
 // heldFor is how long the touch has been down, less the time the driver was
 // busy meanwhile.
 func (h *TouchHandler) heldFor(tapID int) time.Duration {
-	held := time.Since(h.LastTapDown[tapID])
+	held := h.touchTime().Sub(h.LastTapDown[tapID])
 	if h.Busy != nil {
 		held -= h.Busy() - h.busyAtTapDown[tapID]
 	}
