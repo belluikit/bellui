@@ -73,6 +73,7 @@ func (w *window) ensureTouchHandler() {
 	}
 	w.touchActive = make(map[int]bool)
 	w.touch.InitTouchHandler(&touchFinder{w: w})
+	w.touch.AfterQueuedInput = w.driver.afterQueuedInput
 	w.touch.LongPressCallback = func(wid event.LongPressable, ev *event.PointEvent) {
 		wid.LongPressed(ev)
 	}

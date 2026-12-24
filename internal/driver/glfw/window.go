@@ -890,13 +890,13 @@ func (w *window) armLongPress(button desktop.MouseButton, pos geo.Position) {
 	w.longPressPos = pos
 	seq := w.longPressSeq
 	time.AfterFunc(common.TapSecondaryDelay, func() {
-		runOnMain(func() {
-			w.fireLongPress(seq)
-		})
+		w.driver.afterQueuedInput(func() { w.fireLongPress(seq) })
 	})
 }
 
-// fireLongPress runs on the main goroutine when the hold timer elapses. It
+// fireLongPress runs on the main goroutine when the hold timer elapses, after
+// the input that was waiting then: a release among it makes the press a click,
+// however late the busy app gets to it (#2077). It
 // re-resolves the target under the pointer — overlays may have changed since
 // the press was armed — and dispatches LongPressed if the press is still a
 // stationary, un-chorded primary hold.
