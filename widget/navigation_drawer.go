@@ -166,6 +166,21 @@ func NewNavigationDrawer(items []*NavigationDrawerItem, changed func(int)) *Navi
 
 // Show displays the drawer on the given canvas.
 func (d *NavigationDrawer) Show(c core.Canvas) {
+	d.show(c, bellui.CurrentApp().Settings().ShowAnimations())
+}
+
+// ShowInPlace displays the drawer at once where it rests, without the slide in
+// or a fade. Use it to replace an open one, as when an app builds its screen
+// again and shows the new screen's drawer over the old: hide the old one, then
+// show the new one in place, in the same turn. Show slides in again.
+// Hiding it slides it out as usual.
+//
+// Since: 1.20
+func (d *NavigationDrawer) ShowInPlace(c core.Canvas) {
+	d.show(c, false)
+}
+
+func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.canvas = c
 	d.hideNow()
 
@@ -265,11 +280,11 @@ func (d *NavigationDrawer) Show(c core.Canvas) {
 	d.popUp.OnDismissed = d.Hide
 
 	d.popUp.Resize(size)
-	d.popUp.Show()
-	if bellui.CurrentApp().Settings().ShowAnimations() {
+	if slide {
+		d.popUp.Show()
 		d.slideIn(x, top, size.Width, c.Size().Width, atRight)
 	} else {
-		d.popUp.Move(geo.NewPos(x, top))
+		d.popUp.showInPlace(geo.NewPos(x, top))
 	}
 	// Set last: the Show and Move above refresh the pop-up, and the drawer
 	// is already placed for this canvas.

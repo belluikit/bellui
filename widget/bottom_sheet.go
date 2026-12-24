@@ -43,6 +43,20 @@ func NewBottomSheet(content core.CanvasObject) *BottomSheet {
 
 // Show displays the bottom sheet on the given canvas.
 func (s *BottomSheet) Show(c core.Canvas) {
+	s.show(c, bellui.CurrentApp().Settings().ShowAnimations())
+}
+
+// ShowInPlace displays the sheet at once where it rests, without the slide in
+// or a fade. Use it to replace an open one, as when an app builds its screen
+// again and shows the new screen's sheet over the old: hide the old one, then
+// show the new one in place, in the same turn. Show slides in again.
+//
+// Since: 1.20
+func (s *BottomSheet) ShowInPlace(c core.Canvas) {
+	s.show(c, false)
+}
+
+func (s *BottomSheet) show(c core.Canvas, slide bool) {
 	s.canvas = c
 	s.Hide()
 
@@ -78,7 +92,7 @@ func (s *BottomSheet) Show(c core.Canvas) {
 	p.Resize(size)
 
 	// Animate slide up from bottom.
-	if bellui.CurrentApp().Settings().ShowAnimations() {
+	if slide {
 		startY := c.Size().Height // off-screen bottom
 		p.ShowAtPosition(geo.NewPos(pos.X, startY))
 		s.slide = bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
@@ -87,7 +101,7 @@ func (s *BottomSheet) Show(c core.Canvas) {
 		s.slide.Curve = bellui.AnimationEaseStandardDecelerate
 		s.slide.Start()
 	} else {
-		p.ShowAtPosition(pos)
+		p.showInPlace(pos)
 	}
 	// Set last: the calls above refresh the pop-up, and the sheet is already
 	// placed for this canvas.
