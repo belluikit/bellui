@@ -910,6 +910,30 @@ func (g *DataGrid) ScrollToRow(displayRow int) {
 	g.scrollToCell(CellID{Row: displayRow, Col: -1})
 }
 
+// GetScrollOffset returns how far the rows are scrolled down from the top, in
+// device-independent points. Give it to [DataGrid.ScrollToOffset] to come back
+// to the same place. When rows go away, as a filter makes them, an offset past
+// the new end is brought back at the next layout, not at once. The horizontal
+// offset is [DataGrid.ScrollOffsetX].
+//
+// Since: 1.20
+func (g *DataGrid) GetScrollOffset() float32 {
+	return g.offset.Y
+}
+
+// ScrollToOffset scrolls the rows down to offset, as [DataGrid.GetScrollOffset]
+// gives it, clamped to the rows there are. The horizontal offset stays.
+//
+// A grid that hasn't been laid out yet keeps the offset and shows it once it
+// is, clamped again to the size it gets; [widget.List] ignores one set that
+// early. Either way the rows must be there: with no rows the offset is 0.
+//
+// Since: 1.20
+func (g *DataGrid) ScrollToOffset(offset float32) {
+	s := g.scrollContent.Scroll
+	s.ScrollToOffset(geo.NewPos(s.Offset.X, offset))
+}
+
 func (g *DataGrid) IsHovered(row, col int) bool {
 	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	return g.isCellHovered(row, col)
