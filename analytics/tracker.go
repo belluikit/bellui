@@ -44,6 +44,8 @@ type tracker struct {
 	nextRetryAt time.Time
 	sessionID   string
 	userID      string
+	// props are the app's own, added to every tracked event (see SetProps).
+	props map[string]any
 	// dirty says the queue has changed since the spool was last saved, and
 	// saving that a saveLoop is running and will see it.
 	dirty  bool
@@ -150,7 +152,8 @@ func (t *tracker) Identify(id string, traits map[string]any) {
 	})
 }
 
-// enqueue appends an event to the queue (dropping it when disabled), asks for
+// enqueue appends an event to the queue (dropping it when disabled), adding the
+// app's properties to it, so e.Props must be a map the tracker owns. It asks for
 // the spool to be saved, and — never synchronously sending — asks the worker to
 // flush when the batch threshold is reached.
 func (t *tracker) enqueue(e Event) {
@@ -162,6 +165,16 @@ func (t *tracker) enqueue(e Event) {
 	e.SessionID = t.sessionID
 	if e.UserID == "" {
 		e.UserID = t.userID
+	}
+	if e.Kind == KindTrack && len(t.props) > 0 {
+		if e.Props == nil {
+			e.Props = make(map[string]any, len(t.props))
+		}
+		for k, v := range t.props {
+			if _, set := e.Props[k]; !set { // the event's own value wins
+				e.Props[k] = v
+			}
+		}
 	}
 	piece, _ := spoolPiece(e)
 	t.queue = append(t.queue, e)
@@ -628,6 +641,14 @@ func (t *tracker) startSession() {
 	t.sessionID = t.newSessionID()
 	t.mu.Unlock()
 	t.Track("session_start", nil)
+}
+
+// setProps replaces the app's properties (see [SetProps]).
+func (t *tracker) setProps(props map[string]any) {
+	props = maps.Clone(props) // as Track's props
+	t.mu.Lock()
+	t.props = props
+	t.mu.Unlock()
 }
 
 // reset forgets the app's identity and rotates the session id (see [Reset]).
