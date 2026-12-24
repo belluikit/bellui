@@ -236,6 +236,18 @@ var checks = []check{
 			"The small ring's stroke does not fill it in.",
 		},
 	},
+	{
+		ID: "SM-09", Area: "smoke", Title: "Content fits when the theme's padding changes", Refs: []string{"#2030"},
+		Where: companion + " → Fit",
+		Steps: []string{
+			"Tick \"Use a theme with wide padding\", without resizing or rotating.",
+			"Untick it.",
+		},
+		Expect: []string{
+			"Ticked, the tab bar and the card move in and end the same distance from every edge; nothing runs off the window.",
+			"Unticked, they reach out to where they were.",
+		},
+	},
 
 	// ---- widgets ----
 	{
@@ -378,6 +390,14 @@ var checks = []check{
 		Expect: []string{
 			"Text, Outlined and Elevated buttons draw their label and icon in red (Outlined its outline too); Filled is filled red and FilledTonal with the pale error colour; the danger icon buttons are red or red-filled.",
 			"Each still shows a pressed state, in both themes.",
+		},
+	},
+	{
+		ID: "WG-09", Area: "widgets", Title: "A bottom sheet is as tall as its wrapped text needs", Refs: []string{"#2055", "#2016"},
+		Where: companion + " → Fit → Open a bottom sheet",
+		Steps: []string{"Open the sheet. On a phone, rotate it with the sheet open."},
+		Expect: []string{
+			"The text takes several lines, and the whole \"Close the sheet\" button shows under it, above the gesture bar on a phone.",
 		},
 	},
 

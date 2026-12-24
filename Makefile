@@ -160,6 +160,10 @@ release-setup: ## Build what the checks open: make release-setup P=android
 release-run: ## Walk through the checks and write a report: make release-run P=web
 	go run ./hack/releasecheck run -platform $(P)
 
+.PHONY: release-compare
+release-compare: ## macOS: list the captures that changed since the last release (moves the mouse)
+	go run ./hack/releasecheck compare -gallery $(GALLERY)
+
 .PHONY: release-list
 release-list: ## Write the whole checklist to release-validation-$(VERSION).md
 	go run ./hack/releasecheck list > release-validation-$(VERSION).md

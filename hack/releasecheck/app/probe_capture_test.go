@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/hack/releasecheck/settle"
 	"github.com/belluikit/bellui/test"
 )
 
@@ -27,8 +28,8 @@ func TestProbeShot_NoFrameFailsTheCapture(t *testing.T) {
 	p.shot("blank", "a capture of nothing")
 	p.out.Flush()
 
-	if tries != captureTries {
-		t.Errorf("asked for a frame %d times, want %d", tries, captureTries)
+	if tries != settle.NilTries {
+		t.Errorf("asked for a frame %d times, want %d", tries, settle.NilTries)
 	}
 	if p.fails != 1 || p.shots != 0 {
 		t.Errorf("fails=%d shots=%d, want 1 and 0", p.fails, p.shots)
