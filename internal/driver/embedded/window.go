@@ -1,6 +1,8 @@
 package embedded
 
 import (
+	"time"
+
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
@@ -158,5 +160,7 @@ func (w *noosWindow) Clipboard() bellui.Clipboard {
 }
 
 func newWindow(d *noosDriver) bellui.Window {
-	return &noosWindow{c: newTouchCanvas(), d: d}
+	c := newTouchCanvas()
+	c.Busy = func() time.Duration { return d.busy }
+	return &noosWindow{c: c, d: d}
 }
