@@ -485,28 +485,35 @@ func (a *GridAPI) GetPivotColumns() []string {
 // GetGridState returns the current grid state for persistence.
 func (a *GridAPI) GetGridState() *GridState {
 	state := &GridState{
-		SortModel:  make([]SortItem, len(a.grid.sortModel)),
-		PageNumber: a.grid.CurrentPage(),
+		SortModel:          make([]SortItem, len(a.grid.sortModel)),
+		PageNumber:         a.grid.CurrentPage(),
+		CollapsedRowGroups: a.grid.collapsedRowGroups(),
+		TextFilters:        a.grid.textFilters(),
 	}
 	copy(state.SortModel, a.grid.sortModel)
 	for i, col := range a.grid.resolvedCols {
 		state.Columns = append(state.Columns, ColumnState{
-			ColID:  col.def.ID(),
-			Width:  col.width,
-			Pinned: col.def.Pinned,
-			Hidden: col.def.Hidden,
-			Index:  i,
+			ColID:      col.def.ID(),
+			Width:      col.width,
+			Pinned:     col.def.Pinned,
+			Hidden:     col.def.Hidden,
+			Index:      i,
+			WidthSetBy: col.widthSetBy(),
 		})
 	}
 	return state
 }
 
 // SetGridState restores the grid state from a previous save: the columns'
-// widths, order, pinning and visibility, the sort, and the page. A saved width
-// other than the one the column's def asks for counts as the user's, and later
-// ColumnDefs don't change it. Columns the state doesn't name keep their place
-// among the others (#1732). A page past the last shows the last; without
-// pagination the page is ignored.
+// widths, order, pinning and visibility, the sort, the text filters, the
+// collapsed row groups, and the page. It calls none of the grid's callbacks.
+//
+// A saved width counts as whoever's it was ([ColumnState.WidthSetBy]): later
+// ColumnDefs don't change the user's, and a flex column nobody sized goes on
+// flexing. Columns the state doesn't name keep their place among the others
+// (#1732). Group the rows first ([GridAPI.SetRowGroupColumn]): without
+// grouping the collapsed groups are ignored. A page past the last shows the
+// last; without pagination the page is ignored.
 func (a *GridAPI) SetGridState(state *GridState) {
 	if state == nil {
 		return
@@ -515,7 +522,7 @@ func (a *GridAPI) SetGridState(state *GridState) {
 	for _, cs := range state.Columns {
 		for _, col := range a.grid.resolvedCols {
 			if col.def.ID() == cs.ColID {
-				col.width, col.userSized = cs.Width, cs.Width != col.defWidth
+				col.restoreWidth(cs)
 				col.def.Pinned = cs.Pinned
 				col.def.Hidden = cs.Hidden
 				break
@@ -529,10 +536,15 @@ func (a *GridAPI) SetGridState(state *GridState) {
 	} else {
 		a.grid.sortModel = nil
 	}
+	a.grid.restoreTextFilters(state.TextFilters)
+	a.grid.restoreRowGroups(state.CollapsedRowGroups)
 	if a.grid.paginateTransform != nil {
 		a.grid.paginateTransform.SetPage(state.PageNumber)
 	}
 	a.grid.rebuildPipeline()
+	// Lay a grid already on show out again: its flex columns share the width
+	// the restored ones leave, and its pinned bands follow the pins.
+	a.grid.Refresh()
 }
 
 // --- Export ---

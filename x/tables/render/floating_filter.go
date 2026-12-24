@@ -17,6 +17,13 @@ type FloatingFilterAccess interface {
 	OnFloatingFilterChanged(col int, text string)
 }
 
+// floatingFilterTexts is a grid that says what each column is filtered by, so
+// the row's fields show a filter set elsewhere: restored from a saved state, or
+// typed in the filter popup (#2074).
+type floatingFilterTexts interface {
+	FloatingFilterText(col int) string
+}
+
 // FloatingFilterRow renders inline filter Entry widgets below the column headers.
 // Its columns share the body's region layout: the main band scrolls horizontally
 // with the content while the pinned-left/right bands stay fixed.
@@ -26,6 +33,8 @@ type FloatingFilterRow struct {
 	Grid     FloatingFilterAccess
 	viewport *Viewport
 	entries  []*widget.Entry
+	// texts is the filter text each entry was last known to show.
+	texts []string
 }
 
 // NewFloatingFilterRow creates a floating filter row.
@@ -51,6 +60,27 @@ func (f *FloatingFilterRow) HoldsFocusable(o any) bool {
 func (f *FloatingFilterRow) CreateRenderer() core.WidgetRenderer {
 	f.ExtendBaseWidget(f)
 	return &floatingFilterRenderer{row: f}
+}
+
+// syncTexts shows each column's filter text in its entry, when it is another
+// than the entry was last known to show, without reporting it as typed.
+func (f *FloatingFilterRow) syncTexts(colCount int) {
+	grid, ok := f.Grid.(floatingFilterTexts)
+	if !ok {
+		return
+	}
+	for col := range colCount {
+		text := grid.FloatingFilterText(col)
+		if text == f.texts[col] {
+			continue
+		}
+		f.texts[col] = text
+		e := f.entries[col]
+		report := e.OnChanged
+		e.OnChanged = nil
+		e.SetText(text)
+		e.OnChanged = report
+	}
 }
 
 type floatingFilterRenderer struct {
@@ -93,10 +123,13 @@ func (r *floatingFilterRenderer) rebuild(size geo.Size) {
 		e := widget.NewEntry()
 		e.PlaceHolder = "Filter..."
 		e.OnChanged = func(text string) {
+			r.row.texts[absCol] = text
 			grid.OnFloatingFilterChanged(absCol, text)
 		}
 		r.row.entries = append(r.row.entries, e)
+		r.row.texts = append(r.row.texts, "")
 	}
+	r.row.syncTexts(colCount)
 
 	// Lay the entries out in the three bands (pinned-left / clipped main /
 	// pinned-right); the shared helper owns the geometry and the clip.
