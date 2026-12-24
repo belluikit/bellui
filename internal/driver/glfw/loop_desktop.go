@@ -86,6 +86,7 @@ func (d *gLDriver) initGLFW() {
 		build.IsWayland = true
 	}
 
+	watchAppHidden()
 	initCursors()
 	glfwMu.Lock()
 	glfwLive = true
@@ -166,6 +167,7 @@ func (d *gLDriver) runEventLoop() {
 			}
 		}
 	drained:
+		d.checkAppHidden()
 
 		now := time.Now()
 		frame := d.frameInterval(now)

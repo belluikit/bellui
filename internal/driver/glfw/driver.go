@@ -55,6 +55,12 @@ type gLDriver struct {
 	modListeners      []keyModifierListener
 	nextModListenerID int
 
+	// appHidden is whether none of the app's windows can be seen, as last told
+	// to appHiddenListeners (desktop.AppVisibilityDriver, #2054). Desktop only;
+	// main goroutine only.
+	appHidden          bool
+	appHiddenListeners []*appHiddenListener
+
 	trayStart, trayStop func()        // shut down the system tray, if used
 	systrayMenu         *bellui.Menu  // cache the menu set so we know when to refresh
 	systrayClickDone    chan struct{} // closed before each rebuild to stop the prior menu's click listeners
@@ -63,6 +69,10 @@ type gLDriver struct {
 	// computed at frameChecked (loop_desktop.go, #480).
 	frameDur     time.Duration
 	frameChecked time.Time
+}
+
+type appHiddenListener struct {
+	fn func(hidden bool)
 }
 
 type keyModifierListener struct {
