@@ -1,5 +1,7 @@
 package pipeline
 
+import "fmt"
+
 // GroupRow represents either a group header or a data row in the grouped output.
 type GroupRow struct {
 	// IsGroup is true for group header rows.
@@ -152,60 +154,12 @@ func (t *GroupTransform) CollapseAll(source DataSource, indices []int) {
 	}
 }
 
+// formatGroupKey is a group's key as text, which Collapsed and ToggleGroup take.
+// It is the text the grid shows and toggles a group by, so every value has its
+// own: an int64, a date or a fraction too (#2074).
 func formatGroupKey(key any) string {
-	if key == nil {
-		return "<nil>"
-	}
 	if s, ok := key.(string); ok {
 		return s
 	}
-	return stringOf(key)
-}
-
-func stringOf(v any) string {
-	switch val := v.(type) {
-	case string:
-		return val
-	case int:
-		return intToStr(val)
-	case float64:
-		return floatToStr(val)
-	case bool:
-		if val {
-			return "true"
-		}
-		return "false"
-	}
-	return "<unknown>"
-}
-
-func intToStr(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf) - 1
-	for n > 0 {
-		buf[i] = byte('0' + n%10)
-		n /= 10
-		i--
-	}
-	if neg {
-		buf[i] = '-'
-		i--
-	}
-	return string(buf[i+1:])
-}
-
-func floatToStr(f float64) string {
-	// Simple formatting — adequate for group keys
-	if f == float64(int(f)) {
-		return intToStr(int(f))
-	}
-	// Fallback
-	return stringOf(int(f*100)/100) + "." + intToStr(int(f*100)%100)
+	return fmt.Sprint(key)
 }
