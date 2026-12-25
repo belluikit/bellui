@@ -20,7 +20,8 @@ type appData struct {
 	IOSUsageDescriptions map[string]string
 	// IOSLocalizedUsageDescriptions are those strings in other languages
 	// (details.ios_localized_usage_descriptions): language, then key, then
-	// text. packageIOS writes them as <lang>.lproj/InfoPlist.strings.
+	// text. packageIOS and packageDarwin write them as
+	// <lang>.lproj/InfoPlist.strings.
 	IOSLocalizedUsageDescriptions map[string]map[string]string
 	// AssociatedDomains holds the Universal-Link domains from manifest.pxf
 	// (details.associated_domains); packageIOS emits them as an Associated
