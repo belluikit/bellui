@@ -1,0 +1,5 @@
+# Incompatible API changes that are meant, for .github/scripts/api-compat.
+# API marked "Experimental:" may change; anything else here is a decision to
+# break a v1 module. One line each: the module path, a space, then the line the
+# check printed, starting "- ". Say why in a comment above it. A line can go
+# once the release that has the change is tagged.

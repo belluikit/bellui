@@ -1,0 +1,49 @@
+name: API Compatibility
+
+# Compares the exported API of every published library module with its last
+# release and fails on an incompatible change (#1602). Two of them, in x/tables
+# and x/mmedia, passed review and every test and sat on main until a manual run
+# before v1.7.0. A change that is meant goes in .github/api-compat-allow.txt.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # As in x_tests.yml: these cannot change an API (#1788).
+    paths-ignore:
+      - "**/*.md"
+      - "**/changelog.d/**"
+      - "docs/**"
+  workflow_dispatch:
+
+concurrency:
+  # cancel superseded runs on PR/feature branches, but never on main
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  api_compat:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The released side is built from its tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Get dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev libasound2-dev
+
+      - name: Compare with each module's last release
+        run: |
+          go install golang.org/x/exp/cmd/apidiff@latest
+          PATH="$PATH:$(go env GOPATH)/bin" .github/scripts/api-compat
