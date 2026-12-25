@@ -184,6 +184,15 @@ jobs:
       - name: Install wasmbrowsertest
         run: go install github.com/agnivade/wasmbrowsertest@v0.11.0
 
+      # The browser's own notifications and URL opening, which the ci tag of the
+      # run below leaves out (#1858).
+      - name: App and config without the ci tag (headless Chromium)
+        env:
+          GOOS: js
+          GOARCH: wasm
+          CGO_ENABLED: "0"
+        run: .github/scripts/noci-tests -timeout 240s -exec="$(go env GOPATH)/bin/wasmbrowsertest"
+
       - name: Test WebAssembly (headless Chromium)
         env:
           GOOS: js

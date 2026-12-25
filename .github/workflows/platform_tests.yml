@@ -262,6 +262,32 @@ jobs:
       - name: WebGPU windowed present + Capture, nopartialrepaint (#496)
         run: ${{ matrix.runner }} go test -v -tags nopartialrepaint -run 'TestWindowedSurfaceCapture|TestWindowCloseReleasesGPUDevice' -count=1 -timeout 120s ./internal/driver/glfw/
 
+      # The platform's own notifications, login items, URL opening, tray and
+      # config: the ci tag, which every other test run here sets, leaves them
+      # and their tests out (#1858). The Windows jobs and web_tests.yml run the
+      # same script.
+      - name: App and config without the ci tag
+        env:
+          RUNNER: ${{ matrix.runner }}
+        run: .github/scripts/noci-tests
+
+      # The Android and iOS halves of the same files, tests included. They
+      # cannot run here, so this only type-checks them. The macOS image ships
+      # both SDKs.
+      - name: Vet app and config for Android and iOS
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_NDK_HOME:-}" || { echo "::error::no Android NDK on the runner image"; exit 1; }
+          cc=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android26-clang)
+          CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$cc" go vet ./app/ ./internal/app/
+          echo "android: vetted"
+          sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+          flags="-isysroot $sdk -miphoneos-version-min=15.0"
+          CGO_ENABLED=1 GOOS=ios GOARCH=arm64 CC="$(xcrun --sdk iphoneos --find clang)" \
+            CGO_CFLAGS="$flags -w" CGO_LDFLAGS="$flags" go vet ./app/ ./internal/app/
+          echo "ios: vetted"
+        if: ${{ runner.os == 'macOS' }}
+
 
   windows_tests:
     runs-on: windows-2025
@@ -344,6 +370,14 @@ jobs:
           CGO_LDFLAGS: ""
           CGO_CFLAGS: ""
         run: go build ./...
+
+      # As in webgpu_tests: the platform files the ci tag leaves out (#1858).
+      - name: App and config without the ci tag
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+        run: .github/scripts/noci-tests
 
       # Headless readback via the default all-backends instance. The hosted
       # runner has no GPU, so D3D12 runs on whatever adapter the image offers
@@ -488,6 +522,14 @@ jobs:
           CGO_LDFLAGS: ""
           CGO_CFLAGS: ""
         run: go build ./...
+
+      # As in webgpu_tests: the platform files the ci tag leaves out (#1858).
+      - name: App and config without the ci tag
+        shell: bash
+        env:
+          CGO_LDFLAGS: ""
+          CGO_CFLAGS: ""
+        run: .github/scripts/noci-tests
 
       # The x64 job's two GPU steps. The hosted windows-11-arm image
       # offers a D3D12 adapter, WARP (software, like x64's), so the goldens
