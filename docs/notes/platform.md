@@ -412,6 +412,23 @@ description is in `cmd/bellui/README.md`, the code in
 - **Verify** with `hack/androidlibprobe` (androidx.core 1.3.2 closure; expects
   `androidlibprobe ok color=#ff9e9e9e overflow=999+ arrayset=2`).
 
+### Release builds shrink their Java with R8 (#2099)
+From 2027-02-15, Google Play limits an app with more than 10 MB of uncompressed DEX unless at least 25% of it is obfuscated, optimized and shrunk. An app that bundles Google's ads, sign-in, billing and push libraries is over 10 MB from the libraries alone. DaySong's bundle was 21.1 MB, and Play Console showed its obfuscation at 0% (daysong#1701). A `--release` build (`bellui package --release` and `bellui release`) now runs R8 where the others run d8. Code: `cmd/bellui/internal/mobile/r8.go`.
+
+- **Release only.** R8 is slower than d8, and a debug build is for iterating. `package --release` shrinks too, so a cable install tests exactly what Play gets.
+- **The activity ships as class files too.** R8 refuses dex input ("R8 does not support compiling DEX inputs"). So gendex writes the same classes as a jar, `classesJarStr`, from the same javac run as `dexStr`.
+- **Keep rules, in order:**
+  - `r8-rules.pro`: the Android Gradle plugin's defaults (`proguard-common.txt`, AGP 8.7.3), the activity, and the classes it loads by reflection, which are Google sign-in's Credential Manager and Google ID classes.
+  - A keep for every class in the app's `android/*.java`, because Go calls them by name over JNI.
+  - Each AAR's `proguard.txt`.
+  - aapt2 link's `--proguard` output, covering the classes the merged manifest and the resources name.
+  - The app's `android/proguard-rules.pro`.
+  - R8 reads a jar's own `META-INF/proguard` and `META-INF/com.android.tools/r8*` rules itself, and picks the set for its version (measured with kotlinx-coroutines), so bellui doesn't extract them.
+- **Measured on DaySong's 110 libraries** (R8 8.10.9, 2026-12-25): 20.7 MB of dex became 5.1 MB, 19,930 classes became 5,315, and zipped it went from 7.7 MB to 2.5 MB. Before the sign-in rules, R8 renamed `androidx.credentials.CredentialManager` (to `r.c`), which `Class.forName` would then not find. `TestEveryClassTheActivityLoadsByNameIsKept` reads the activity's Java for such names.
+- **Missing classes stop the build**, as in Gradle. `-dontwarn androidx.**` comes with AGP's defaults; anything else is the app's rule to add.
+- **The mapping** goes in the `.aab` as `BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`, where Play reads it to decode crash reports. A copy is left beside the package as `<name>.mapping.txt`, for `retrace`.
+- **Not measured here:** that every library works at run time after R8, which only a device shows. DaySong's check (sign-in, a purchase, an ad, a push, background play) is recorded on daysong#1701.
+
 ### macOS 26+: late wakes for `Do` / `DoAndWait` (#1033, accepted)
 On macOS 26 and later, a wake posted to the main thread from another thread reaches the main loop late, on a grid of about 7 ms: AppKit holds the event between accepting it and `nextEventMatchingMask:untilDate:` returning it. A `bellui.Do` lands anywhere from 0.35 to 7 ms after the call, and back-to-back `DoAndWait` calls from one goroutine run at about 145 a second. Plain GLFW with no bellui code shows the same delay, and four wake mechanisms all measured the same (GLFW's `PostEmptyEvent`, that plus `CFRunLoopWakeUp`, an NSEvent posted from `dispatch_async` on the main queue, and one from `CFRunLoopPerformBlock`). macOS 15 has no grid: post-to-wake p50 0.45 ms on a hosted M1 VM, against about 9 ms on macOS 26.6 on the same VM type and 3.3 ms on macOS 27 on an M3 Max.
 

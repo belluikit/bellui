@@ -363,7 +363,7 @@ func TestPackageAndroidLibs(t *testing.T) {
 	assert.Equal(t, []string{"lib/arm64-v8a/libgreet.so"}, libs.nativeFiles)
 	require.NotNil(t, libs.linked)
 
-	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava())
+	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava(), nil)
 	require.NoError(t, err)
 	require.NotEmpty(t, dex)
 	d8, _ := util.AndroidBuildTool("d8")
@@ -477,7 +477,7 @@ func TestPackageAndroidJarsOnlyKeepsBinresPath(t *testing.T) {
 	assert.Nil(t, libs.linked)
 	assert.Empty(t, libs.nativeFiles)
 
-	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava())
+	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava(), nil)
 	require.NoError(t, err)
 	require.NotEmpty(t, dex, "a jar alone is dexed even without android/*.java")
 	out, err := exec.Command(filepath.Join(buildTools, util.BuildToolFile("dexdump")), dex[0]).CombinedOutput()
@@ -535,7 +535,7 @@ func TestDryRunSkipsLibraryTools(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, libs.nativeFiles)
 	assert.Nil(t, libs.linked)
-	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava())
+	dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava(), nil)
 	require.NoError(t, err)
 	assert.Nil(t, dex)
 
@@ -644,7 +644,7 @@ func TestPackageAndroidAppRes(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, libs.linked, "android/res switches resources to aapt2")
 
-		dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava())
+		dex, err := mergeAppJavaDex(app, libs.libs.jars, libs.rJava(), nil)
 		require.NoError(t, err)
 		assert.Nil(t, dex, "with no Java or jar to read them, the R classes are not dexed")
 

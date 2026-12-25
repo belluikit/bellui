@@ -235,9 +235,14 @@ func goAndroidBuild(pkg *packages.Package, bundleID string, androidArchs []strin
 		out = apkFile
 	}
 
-	appDex, err := mergeAppJavaDex(dir, libs.libs.jars, libs.rJava())
+	shrink := javaShrink(release, libs)
+	appDex, err := mergeAppJavaDex(dir, libs.libs.jars, libs.rJava(), shrink)
 	if err != nil {
 		return nil, err
+	}
+	mapping := ""
+	if shrink != nil && appDex != nil {
+		mapping = shrink.mapping
 	}
 
 	apkw, err := buildAPK(out, nmpkgs, libFiles, androidArchs, appDex)
@@ -285,8 +290,15 @@ func goAndroidBuild(pkg *packages.Package, bundleID string, androidArchs []strin
 			_, _ = fmt.Fprint(os.Stderr, "For more information see https://developer.android.com/tools/bundletool.\n")
 			return nil, fmt.Errorf("bundletool: command not found")
 		}
-		err = convertAPKToAAB(buildO)
+		err = convertAPKToAAB(buildO, mapping)
 		if err != nil {
+			return nil, err
+		}
+	}
+	if mapping != "" {
+		// Beside the package, to read a stack trace from a phone with
+		// retrace; Play reads the copy in the bundle.
+		if err := util.CopyFile(mapping, mappingPath(buildO)); err != nil {
 			return nil, err
 		}
 	}
@@ -773,34 +785,49 @@ func writeDebugSigningFiles() (keyPath, certPath string, cleanup func(), err err
 	return keyPath, certPath, cleanup, nil
 }
 
+// javaShrink says how a build shrinks its Java: a release build with R8, so
+// that a store build's libraries aren't shipped whole (bellui#2099); nil, for
+// the others, which d8 dexes as they are, more quickly.
+func javaShrink(release bool, libs *preparedLibs) *r8Inputs {
+	if !release || buildN {
+		return nil
+	}
+	return &r8Inputs{rules: libs.r8Rules(), mapping: filepath.Join(tmpdir, "mapping.txt")}
+}
+
 // mergeAppJavaDex compiles any android/*.java the app ships in its main package
 // directory, plus extraJava (the R classes generated for library resources),
 // against android.jar and the library jars, then merges the classes and the
 // jars with bellui's built-in dex. It returns the dex files d8 wrote
 // (classes.dex, then classes2.dex… when the methods overflow one file), or nil
 // when the app ships neither android/*.java nor android/libs (the common
-// case), in which case the built-in dex is used unchanged.
+// case), in which case the built-in dex is used unchanged. With shrink, R8
+// takes the place of d8 (r8Dex).
 //
 // This lets apps provide small JNI shims (e.g. a LocationListener for GPS)
 // and library dependencies (#672) without a gradle project: drop a .java in
 // <appdir>/android/, or a .jar/.aar in <appdir>/android/libs/, and `bellui
 // package` compiles and bundles it. Requires ANDROID_HOME (javac + android.jar)
 // and the build-tools (d8) on the system.
-func mergeAppJavaDex(dir string, jars, extraJava []string) ([]string, error) {
-	javaFiles, err := filepath.Glob(filepath.Join(dir, "android", "*.java"))
+func mergeAppJavaDex(dir string, jars, extraJava []string, shrink *r8Inputs) ([]string, error) {
+	appJava, err := filepath.Glob(filepath.Join(dir, "android", "*.java"))
 	if err != nil {
 		return nil, err
 	}
-	if len(javaFiles) == 0 && len(jars) == 0 {
+	if len(appJava) == 0 && len(jars) == 0 {
 		// Nothing would read the R classes: an app whose only extra is
 		// android/res keeps the built-in dex (#928).
 		return nil, nil
 	}
-	javaFiles = append(javaFiles, extraJava...)
+	javaFiles := append(slices.Clip(appJava), extraJava...)
 	if buildN {
 		// -n only prints commands; javac and d8 would write under the
 		// literal "$WORK".
-		printcmd("# javac android/*.java and d8 them with android/libs into classes*.dex (not run under -n)")
+		if shrink != nil {
+			printcmd("# javac android/*.java and shrink them with android/libs and the activity with r8 into classes*.dex (not run under -n)")
+		} else {
+			printcmd("# javac android/*.java and d8 them with android/libs into classes*.dex (not run under -n)")
+		}
 		return nil, nil
 	}
 
@@ -818,6 +845,9 @@ func mergeAppJavaDex(dir string, jars, extraJava []string) ([]string, error) {
 	classFiles, err := compileAppJava(javaFiles, jars, androidJar)
 	if err != nil {
 		return nil, err
+	}
+	if shrink != nil {
+		return r8Dex(dir, appJava, classFiles, jars, androidJar, shrink)
 	}
 
 	// Write bellui's built-in dex so d8 can merge into it.
@@ -1002,7 +1032,20 @@ func androidPkgName(name string) string {
 // 16 KB (#1115).
 const bundleConfig = `{"optimizations": {"uncompressNativeLibraries": {"enabled": true, "alignment": "PAGE_ALIGNMENT_16K"}}}`
 
-func convertAPKToAAB(aabPath string) error {
+// obfuscationMapMetadata is where a bundle's metadata holds R8's mapping, the
+// name Play and bundletool read it by.
+const obfuscationMapMetadata = "com.android.tools.build.obfuscation/proguard.map"
+
+// mappingPath is where a release build leaves R8's mapping: Daysong.aab's is
+// Daysong.mapping.txt.
+func mappingPath(out string) string {
+	return strings.TrimSuffix(out, filepath.Ext(out)) + ".mapping.txt"
+}
+
+// convertAPKToAAB turns the APK at aabPath's name into the bundle. mapping,
+// when not "", is R8's mapping, which goes in the bundle's metadata where
+// Play reads it to show readable stack traces (bellui#2099).
+func convertAPKToAAB(aabPath, mapping string) error {
 	apkPath := buildO[:len(aabPath)-3] + "apk"
 	apkProtoPath := buildO[:len(aabPath)-3] + "apk-proto"
 	tmpPath := filepath.Join(filepath.Dir(aabPath), "tmpbundle")
@@ -1058,7 +1101,11 @@ func convertAPKToAAB(aabPath string) error {
 	}
 	defer os.Remove(configPath)
 
-	cmd = exec.Command("bundletool", "build-bundle", "--output", aabPath, "--modules", basePath, "--config", configPath)
+	args := []string{"build-bundle", "--output", aabPath, "--modules", basePath, "--config", configPath}
+	if mapping != "" {
+		args = append(args, "--metadata-file="+obfuscationMapMetadata+":"+mapping)
+	}
+	cmd = exec.Command("bundletool", args...)
 	cmd.Stderr = os.Stderr
 	cmd.Stdout = os.Stdout
 	return cmd.Run()
