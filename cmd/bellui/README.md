@@ -175,6 +175,21 @@ build-tools).
   `android:dataExtractionRules="@xml/rules"` in your own
   `AndroidManifest.xml`). They are linked after the libraries' resources and
   the generated icon, so the app's resource wins a name clash.
+- A release build (`bellui package --release`, and `bellui release`) runs
+  R8 on that Java, the libraries and bellui's activity, as a Gradle release
+  build does. Code nothing uses is removed, and the rest is optimized and
+  renamed. Google Play limits an app with more than 10 MB of DEX that isn't
+  shrunk this way, from 2027-02-15. Other builds dex with d8, which is
+  quicker. Kept by name: every class of your `android/*.java`, because Go
+  calls them by name; bellui's activity and the classes it loads by
+  reflection; what each library's own rules keep (an AAR's `proguard.txt`,
+  a jar's `META-INF` rules); and what aapt2 finds named in the manifest and
+  the resources. Anything else your code reaches only by reflection needs
+  a rule in `android/proguard-rules.pro`, in ProGuard syntax. So does a
+  missing class that R8 stops on, with `-dontwarn`. R8 needs `java` on
+  `PATH`. It writes its mapping of old names to new beside the package, as
+  `<name>.mapping.txt`, for reading a stack trace with `retrace`. A `.aab`
+  also carries it in its metadata, which is how Play decodes crash reports.
 
 Limits:
 

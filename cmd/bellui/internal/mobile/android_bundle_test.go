@@ -58,7 +58,7 @@ func TestConvertAPKToAABAlignment(t *testing.T) {
 	require.NoError(t, apkw.Close())
 	require.NoError(t, f.Close())
 
-	require.NoError(t, convertAPKToAAB(buildO))
+	require.NoError(t, convertAPKToAAB(buildO, ""))
 	for _, left := range []string{"base.zip", "BundleConfig.json", "tmpbundle"} {
 		assert.NoFileExists(t, filepath.Join(out, left))
 	}

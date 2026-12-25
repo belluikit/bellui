@@ -54,6 +54,7 @@ type aarLib struct {
 	dir      string // extraction directory
 	pkg      string // the manifest's package attribute
 	manifest []byte
+	rules    string // its proguard.txt, R8's keep rules for it, or ""
 }
 
 func (l *androidLibs) empty() bool { return l == nil || (len(l.jars) == 0 && len(l.aars) == 0) }
@@ -120,6 +121,9 @@ func extractAAR(path, dest string) (*aarLib, []string, error) {
 	aar.pkg, err = manifestPackage(aar.manifest)
 	if err != nil {
 		return nil, nil, err
+	}
+	if p := filepath.Join(dest, "proguard.txt"); util.Exists(p) {
+		aar.rules = p
 	}
 
 	var jars []string
@@ -668,6 +672,7 @@ func qualifyClassName(name, pkg string) string {
 type linkedResources struct {
 	arsc, resDir, manifest string // resources.arsc, res/ tree, binary manifest
 	rJava                  []string
+	rules                  string // aapt2's keep rules for the classes the manifest and layouts name
 }
 
 // linkResourcesWithLibs compiles and links the app's resources (its icon, then
@@ -745,6 +750,10 @@ func linkResourcesWithLibs(work string, manifest []byte, libs *androidLibs, ownR
 		"-I", androidJar,
 		"--auto-add-overlay",
 		"--java", gen,
+		// Keep rules for every class the manifest and the resources name
+		// (activities, services, a layout's views), which a release build's
+		// R8 can't see used from code (bellui#2099).
+		"--proguard", filepath.Join(work, aapt2RulesFile),
 	}
 	if len(extraPkgs) > 0 {
 		args = append(args, "--extra-packages", strings.Join(extraPkgs, ":"))
@@ -766,6 +775,7 @@ func collectLinkOutputs(work, apk, gen string) (*linkedResources, error) {
 		arsc:     filepath.Join(work, "resources.arsc"),
 		resDir:   filepath.Join(work, "linked_res"),
 		manifest: filepath.Join(work, "AndroidManifest.bin.xml"),
+		rules:    filepath.Join(work, aapt2RulesFile),
 	}
 	if err := extractFileFromZip(apk, "resources.arsc", linked.arsc); err != nil {
 		return nil, err
@@ -903,6 +913,26 @@ type preparedLibs struct {
 	libs        *androidLibs
 	nativeFiles []string
 	linked      *linkedResources
+}
+
+// aapt2RulesFile is the name of the keep rules aapt2's link writes.
+const aapt2RulesFile = "aapt2-rules.pro"
+
+// r8Rules are the keep rules the libraries bring for a release build's R8:
+// each AAR's proguard.txt and aapt2's rules for the classes the merged
+// manifest and the resources name. A jar's own rules, in its META-INF, R8
+// reads from the jar.
+func (p *preparedLibs) r8Rules() []string {
+	var rules []string
+	for _, a := range p.libs.aars {
+		if a.rules != "" {
+			rules = append(rules, a.rules)
+		}
+	}
+	if p.linked != nil && util.Exists(p.linked.rules) {
+		rules = append(rules, p.linked.rules)
+	}
+	return rules
 }
 
 func (p *preparedLibs) rJava() []string {
