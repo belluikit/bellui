@@ -23,13 +23,16 @@ import (
 func TestEveryClassTheActivityLoadsByNameIsKept(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "internal", "driver", "mobile", "app", "GoNativeActivity.java"))
 	require.NoError(t, err)
+	// A Windows checkout may write the rules with CRLF line ends, where $
+	// would not match before the \r (bellui#2100's first Windows run).
+	rules := strings.ReplaceAll(r8Rules, "\r\n", "\n")
 
 	loaded := regexp.MustCompile(`Class\.forName\(\s*"([\w.$]+)"`).FindAllSubmatch(src, -1)
 	require.GreaterOrEqual(t, len(loaded), 7, "found %d Class.forName calls in GoNativeActivity.java; the pattern no longer reads it", len(loaded))
 	for _, m := range loaded {
 		name := string(m[1])
 		rule := regexp.MustCompile(`(?m)^-keep (class|interface) ` + regexp.QuoteMeta(name) + ` \{ \*; \}$`)
-		assert.Regexp(t, rule, r8Rules, "GoNativeActivity.java loads %s by name: r8-rules.pro needs -keep class %s { *; }", name, name)
+		assert.Regexp(t, rule, rules, "GoNativeActivity.java loads %s by name: r8-rules.pro needs -keep class %s { *; }", name, name)
 	}
 
 	compared := regexp.MustCompile(`\.equals\("((?:androidx|com\.google)\.[\w.$]+)"\)`).FindAllSubmatch(src, -1)
@@ -37,7 +40,7 @@ func TestEveryClassTheActivityLoadsByNameIsKept(t *testing.T) {
 	for _, m := range compared {
 		name := string(m[1])
 		rule := regexp.MustCompile(`(?m)^-keep(names)? class ` + regexp.QuoteMeta(name) + `( |$)`)
-		assert.Regexp(t, rule, r8Rules, "GoNativeActivity.java compares a class name with %s: r8-rules.pro needs -keepnames class %s", name, name)
+		assert.Regexp(t, rule, rules, "GoNativeActivity.java compares a class name with %s: r8-rules.pro needs -keepnames class %s", name, name)
 	}
 }
 
