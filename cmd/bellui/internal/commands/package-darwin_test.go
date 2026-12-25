@@ -192,7 +192,8 @@ func TestDarwinUsageTranslations(t *testing.T) {
 	// The Info.plist's own texts are the ones for every other language.
 	info, err := os.ReadFile(filepath.Join(res, "..", "Info.plist"))
 	require.NoError(t, err)
-	assert.Contains(t, string(info), "<key>CFBundleDevelopmentRegion</key>\n\t<string>en</string>")
+	lines := strings.ReplaceAll(string(info), "\r\n", "\n") // a Windows checkout of the template
+	assert.Contains(t, lines, "<key>CFBundleDevelopmentRegion</key>\n\t<string>en</string>")
 
 	// Packaged again over the same bundle, a language taken out of the
 	// manifest goes, and files bellui did not write stay.
