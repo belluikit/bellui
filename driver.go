@@ -219,7 +219,7 @@ func DoRunsInline() bool {
 // frame; this is for the work done before refreshing (#1061).
 //
 // Falls back to obj.Visible() if the driver doesn't implement [OnScreenDriver].
-func IsOnScreen(obj core.CanvasObject) bool {
+func IsOnScreen(obj core.CanvasObject, _ ...int) bool {
 	if a := CurrentApp(); a != nil {
 		if osd, ok := a.Driver().(OnScreenDriver); ok {
 			return osd.IsOnScreen(obj)
