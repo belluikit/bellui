@@ -15,6 +15,7 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
@@ -28,6 +29,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"time"
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/util"
 )
@@ -121,21 +123,20 @@ func gendex() error {
 	if err != nil {
 		return err
 	}
-	data := base64.StdEncoding.EncodeToString(src)
+	// The same classes as a jar, for a release build: R8 shrinks the app's
+	// Java and its libraries together, and it reads class files, not dex
+	// (bellui#2099).
+	jar, err := classesJar(tmpdir+"/work", classFiles)
+	if err != nil {
+		return err
+	}
 
 	buf := new(bytes.Buffer)
 	fmt.Fprint(buf, header)
-
-	var piece string
-	for len(data) > 0 {
-		l := 70
-		if l > len(data) {
-			l = len(data)
-		}
-		piece, data = data[:l], data[l:]
-		fmt.Fprintf(buf, "\t`%s` + \n", piece)
-	}
-	fmt.Fprintf(buf, "\t``\n\n")
+	writeBase64(buf, src)
+	fmt.Fprint(buf, classesJarDoc)
+	fmt.Fprint(buf, "var classesJarStr = ")
+	writeBase64(buf, jar)
 	natives, err := activityNatives("../../../../internal/driver/mobile/app")
 	if err != nil {
 		return err
@@ -163,6 +164,57 @@ func gendex() error {
 		return err
 	}
 	return nil
+}
+
+// writeBase64 writes data to buf as a Go string expression in base64, 70
+// characters a line.
+func writeBase64(buf *bytes.Buffer, data []byte) {
+	s := base64.StdEncoding.EncodeToString(data)
+	var piece string
+	for len(s) > 0 {
+		l := min(70, len(s))
+		piece, s = s[:l], s[l:]
+		fmt.Fprintf(buf, "\t`%s` + \n", piece)
+	}
+	fmt.Fprintf(buf, "\t``\n\n")
+}
+
+// classesJar zips the class files, named relative to root, in name order and
+// with a fixed time, so the same classes always make the same jar and dex.go
+// changes only when the Java does.
+func classesJar(root string, classFiles []string) ([]byte, error) {
+	names := make([]string, 0, len(classFiles))
+	for _, f := range classFiles {
+		rel, err := filepath.Rel(root, f)
+		if err != nil {
+			return nil, err
+		}
+		names = append(names, filepath.ToSlash(rel))
+	}
+	sort.Strings(names)
+	var out bytes.Buffer
+	zw := zip.NewWriter(&out)
+	for _, name := range names {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err != nil {
+			return nil, err
+		}
+		w, err := zw.CreateHeader(&zip.FileHeader{
+			Name:     name,
+			Method:   zip.Deflate,
+			Modified: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC),
+		})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := w.Write(data); err != nil {
+			return nil, err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
 }
 
 // stripMethodParameters rewrites a .class file in place, removing every
@@ -326,6 +378,11 @@ var header = `// Copyright 2015 The Go Authors.  All rights reserved.
 package mobile
 
 var dexStr = `
+
+const classesJarDoc = `// classesJarStr is a jar of the classes dexStr holds, compiled in the same
+// run. A release build gives it to R8, which reads class files and refuses
+// dex (bellui#2099).
+`
 
 const nativesDoc = `// activityNatives are the JNI functions that the activity's native methods
 // call and that bellui's own Android driver defines, so every bellui app's
