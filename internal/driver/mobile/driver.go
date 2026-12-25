@@ -116,6 +116,9 @@ type driver struct {
 	// keyHold holds a raw hardware key that the keyboard app may have written
 	// (#1974). Main goroutine only.
 	keyHold *nativeKeyHold
+	// deadKeys composes the dead keys among the raw hardware keys that are
+	// delivered (#2027). Main goroutine only.
+	deadKeys deadKeys
 	// wake makes the run loop take another round (wakeLoop).
 	wake chan struct{}
 	// loopStarted is set once the run loop is draining queuedFuncs.
@@ -593,12 +596,12 @@ func (d *driver) runLoop(a app.App) {
 func (d *driver) dispatchKeyEvent(c *canvas, e key.Event) {
 	activity.Stamp()
 	if runtime.GOOS == "android" && !e.Native {
-		d.nativeKeys().written() // a key the keyboard app sent on itself
+		d.keyboardAppWrote() // a key the keyboard app sent on itself
 	}
 	if d.suppressNativeTextKey(e) {
 		return
 	}
-	d.handleKeyEvent(c, e)
+	d.deliverKeyEvent(c, e)
 	if runtime.GOOS == "ios" && d.textInput != nil && e.Code == key.CodeReturnEnter {
 		// The input view has put the line break in its own copy of the text. A
 		// single-line field doesn't take it, so nothing else would correct that.
@@ -659,8 +662,29 @@ func (d *driver) deliverHeldKey(e key.Event) {
 	if w == nil {
 		return
 	}
-	d.handleKeyEvent(w.Canvas().(*canvas), e)
+	d.deliverKeyEvent(w.Canvas().(*canvas), e)
 	d.syncKeyboardState()
+}
+
+// deliverKeyEvent handles e, after composing it if it is a raw Android key that
+// follows a dead key, or is one.
+func (d *driver) deliverKeyEvent(c *canvas, e key.Event) {
+	if runtime.GOOS != "android" || !e.Native {
+		d.handleKeyEvent(c, e)
+		return
+	}
+	if d.deadKeys.combine == nil {
+		d.deadKeys.combine = app.DeadChar
+	}
+	for _, k := range d.deadKeys.keys(e, c.Focused()) {
+		d.handleKeyEvent(c, k)
+	}
+}
+
+// keyboardAppWrote notes that the keyboard app wrote into the focused field.
+func (d *driver) keyboardAppWrote() {
+	d.nativeKeys().written()
+	d.deadKeys.reset()
 }
 
 // imeOwnsNativeKey is the platform-independent core of suppressNativeTextKey,
@@ -717,7 +741,7 @@ func (d *driver) handleKeyEvent(c *canvas, e key.Event) {
 // preedit/commit pair below — no dual-writer reconciliation is needed.
 func (d *driver) handleComposition(e composition.Event) {
 	activity.Stamp()
-	d.nativeKeys().written()
+	d.keyboardAppWrote()
 	if d.textInput == nil {
 		return
 	}
@@ -768,7 +792,7 @@ func (d *driver) handleTextEdit(c *canvas, e textedit.Event) {
 		return
 	}
 	if !e.Selection {
-		d.nativeKeys().written()
+		d.keyboardAppWrote()
 	}
 	if e.Selection {
 		before, _ := d.textInput.View()

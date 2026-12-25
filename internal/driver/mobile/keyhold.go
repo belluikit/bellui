@@ -43,6 +43,11 @@ type nativeKeyHold struct {
 	silent    map[string]bool // keyboard apps learned to write nothing
 	lastWrite time.Time       // when the keyboard app last wrote
 
+	// dead is a dead key's press that was dropped, since it does not show who
+	// writes. If the next key shows that the keyboard app writes nothing, it is
+	// delivered first (#2027).
+	dead *key.Event
+
 	held     []key.Event // the key held, and keys that came back after it
 	heldAt   time.Time
 	heldFor  string // the keyboard app the held key was pressed in
@@ -64,6 +69,7 @@ func newNativeKeyHold(deliver func(key.Event), post func(func())) *nativeKeyHold
 // sent on itself. A held key was its copy, and is dropped.
 func (h *nativeKeyHold) written() {
 	h.lastWrite = h.now()
+	h.dead = nil
 	if len(h.held) > 0 {
 		h.release(false)
 	}
@@ -79,9 +85,15 @@ func (h *nativeKeyHold) pass(e key.Event, owned bool, ime string) bool {
 		return false
 	}
 	if !owned || h.silent[ime] {
+		if e.Direction == key.DirPress && !modifierKey(e.Code) {
+			h.dead = nil // this key came after it
+		}
 		return true
 	}
 	if !teachesKeyboardApp(e) {
+		if _, dead := deadAccent(e.Rune); dead && e.Direction == key.DirPress {
+			h.dead = &e
+		}
 		return false // an echo, as before #1974
 	}
 	if !h.lastWrite.IsZero() && h.now().Sub(h.lastWrite) < keyHoldWindow {
@@ -119,7 +131,10 @@ func (h *nativeKeyHold) expire() {
 
 func (h *nativeKeyHold) release(deliver bool) {
 	keys := h.held
-	h.held = nil
+	if h.dead != nil {
+		keys = append([]key.Event{*h.dead}, keys...)
+	}
+	h.held, h.dead = nil, nil
 	if h.stopTime != nil {
 		h.stopTime()
 		h.stopTime = nil

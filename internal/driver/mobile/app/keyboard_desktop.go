@@ -19,6 +19,10 @@ func KeyboardEditorChanged() {}
 // keyboard app.
 func KeyboardInputMethod() string { return "" }
 
+// DeadChar is the desktop/host counterpart of Android's: no raw key reaches it
+// there, so nothing combines.
+func DeadChar(accent, c rune) rune { return 0 }
+
 // SetKeyboardUndoState is the desktop/host no-op counterpart of the iOS
 // NSUndoManager state mirror (pre-rebrand tracker #1134); only iOS surfaces native undo/redo UI
 // (keyboard bar keys, gestures) driven by the first responder's undo manager.
