@@ -742,6 +742,14 @@ func resignDebugAPK(apkPath string) error {
 // --key/--cert. The certificate is deterministic (fixed serial/subject/validity,
 // identical to the internal JAR signer's) so every build produces the same
 // signing identity and installed debug apps stay upgradable in place.
+//
+// It stays SHA-1 for that reason (#1860). Android compares the certificate's
+// bytes, so the same certificate signed with SHA-256 is refused over an
+// installed app (INSTALL_FAILED_UPDATE_INCOMPATIBLE, measured on Android 14)
+// until that app is uninstalled, data included. A stronger signature would
+// protect nobody: the key is public, and only debug builds use it. If Android
+// ever refuses SHA-1 here, "apksigner rotate" gives a proof that lets the new
+// certificate install over the old one from Android 9.
 func writeDebugSigningFiles() (keyPath, certPath string, cleanup func(), err error) {
 	block, _ := pem.Decode([]byte(debugCert))
 	if block == nil {

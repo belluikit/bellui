@@ -179,13 +179,14 @@ jobs:
       # neither does). This packages a real WebGPU app with the image's
       # MinGW-w64 gcc; the PASS check catches a skip.
       # A real build, package and release (makeappx, signtool, a self-signed
-      # certificate the test makes): each test must PASS, not skip (#1723, #1770).
+      # certificate the test makes): each test must PASS, not skip (#1723, #1770,
+      # #1860).
       - name: Windows package and release (Windows)
         if: matrix.os == 'windows'
         working-directory: cmd/bellui
         env:
           BELLUI_REQUIRE_WINDOWS_PACKAGE: "1"
-          TESTS: TestPackageWindowsImportsOnlySystemOrBundledDLLs TestReleaseWindowsAppxHoldsTheRenamedExe
+          TESTS: TestPackageWindowsImportsOnlySystemOrBundledDLLs TestReleaseWindowsAppxHoldsTheRenamedExe TestSigntoolReadsTheResponseFile
         run: |
           $tests = $env:TESTS -split ' '
           go test -tags ci -count=1 -v -run "^($($tests -join '|'))`$" ./internal/commands/ | Tee-Object -Variable out
