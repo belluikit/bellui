@@ -36,9 +36,8 @@ func TestEveryClassTheActivityLoadsByNameIsKept(t *testing.T) {
 	require.NotEmpty(t, compared, "found no class name compared in GoNativeActivity.java; the pattern no longer reads it")
 	for _, m := range compared {
 		name := string(m[1])
-		pkg := name[:strings.LastIndex(name, ".")]
-		rule := regexp.MustCompile(`(?m)^-keep(names)? class (` + regexp.QuoteMeta(name) + `|` + regexp.QuoteMeta(pkg) + `\.\*\*) `)
-		assert.Regexp(t, rule, r8Rules, "GoNativeActivity.java compares a class name with %s: r8-rules.pro needs to keep that name", name)
+		rule := regexp.MustCompile(`(?m)^-keep(names)? class ` + regexp.QuoteMeta(name) + `( |$)`)
+		assert.Regexp(t, rule, r8Rules, "GoNativeActivity.java compares a class name with %s: r8-rules.pro needs -keepnames class %s", name, name)
 	}
 }
 

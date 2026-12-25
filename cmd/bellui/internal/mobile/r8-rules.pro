@@ -71,6 +71,8 @@
 -keep class androidx.credentials.GetCredentialResponse { *; }
 -keep class androidx.credentials.Credential { *; }
 -keep class * extends androidx.credentials.Credential { *; }
--keepnames class androidx.credentials.exceptions.** { *; }
+# authGoogleError compares the error's class name with this one. Other errors
+# reach Go only as text, with R8's names (retrace reads them).
+-keepnames class androidx.credentials.exceptions.GetCredentialCancellationException
 -keep class com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption$Builder { *; }
 -keep class com.google.android.libraries.identity.googleid.GoogleIdTokenCredential { *; }
