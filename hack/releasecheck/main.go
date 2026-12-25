@@ -52,7 +52,9 @@ func main() {
 	since := fs.String("since", "", "compare: the release to compare with (default the last one tagged)")
 	apps := fs.String("app", "companion,gallery", "compare: companion, gallery or both; companion moves the mouse pointer")
 	galleryRef := fs.String("gallery-ref", "", "compare, packages: the gallery commit to build (default its origin/main, fetched first)")
-	out := fs.String("out", "", "compare, packages: a new or empty directory for the report and what it is about (default a temporary one)")
+	out := fs.String("out", "", "compare, packages, web: a new or empty directory for the report and what it is about (default a temporary one)")
+	chrome := fs.String("chrome", "", "web: the Chrome or Chromium to use (default the installed one)")
+	show := fs.Bool("show", false, "web: open a browser window instead of running without one")
 	_ = fs.Parse(args)
 
 	if *platform != "" && !slices.Contains(platforms, *platform) {
@@ -78,6 +80,8 @@ func main() {
 	case "packages":
 		requirePlatform(*platform)
 		os.Exit(packages(packagesOptions{platform: *platform, gallery: *gallery, galleryRef: *galleryRef, out: *out}))
+	case "web":
+		os.Exit(web(webOptions{chrome: *chrome, show: *show, out: *out}))
 	default:
 		usage()
 		os.Exit(2)
@@ -92,6 +96,7 @@ func usage() {
   go run ./hack/releasecheck run    -platform P [-area A] [-from ID] [-report FILE]
   go run ./hack/releasecheck compare [-since TAG] [-app companion,gallery] [-gallery DIR] [-gallery-ref REF] [-out DIR]
   go run ./hack/releasecheck packages -platform P [-gallery DIR] [-gallery-ref REF] [-out DIR]
+  go run ./hack/releasecheck web    [-chrome PATH] [-show] [-out DIR]
 
 platforms: %s
 areas:     %s

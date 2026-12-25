@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -35,6 +36,9 @@ import (
 // and saves real-painter captures for the checks judged by eye. It writes
 // DIR/report.md and DIR/*.png, then quits. It does not replace a person for
 // the screen reader, sound, the OS appearance switch or dragging the window.
+//
+// "releasecheck web" runs the same scenarios in a browser, with the browser's
+// own mouse and key events and its screenshots (probe_host_js.go).
 
 type mouseKind int
 
@@ -46,21 +50,24 @@ const (
 )
 
 type probeKey struct {
+	name  string // what a browser calls it
 	code  uint16 // macOS virtual key code
 	chars string
 }
 
 var (
-	keyTab    = probeKey{48, "\t"}
-	keyReturn = probeKey{36, "\r"}
-	keyEscape = probeKey{53, "\x1b"}
-	keyLeft   = probeKey{123, ""}
-	keyA      = probeKey{0, "a"}
+	keyTab    = probeKey{"Tab", 48, "\t"}
+	keyReturn = probeKey{"Enter", 36, "\r"}
+	keyEscape = probeKey{"Escape", 53, "\x1b"}
+	keyLeft   = probeKey{"ArrowLeft", 123, ""}
+	keyA      = probeKey{"a", 0, "a"}
 )
 
 type probeInput interface {
 	contentWidth() (float32, error)
 	mouse(k mouseKind, x, y float32) // points from the content's top-left
+	// clicks clicks each point, a gap apart, without waiting for the app.
+	clicks(at [][2]float32, gap time.Duration)
 	key(k probeKey)
 }
 
@@ -86,18 +93,12 @@ type probe struct {
 // runProbe runs every scenario, writes the report and quits the app.
 func runProbe(a bellui.App, w bellui.Window, tabs *container.AppTabs, dir string) {
 	probing = true
-	// os.Exit, not a.Quit: quitting returns from main before the code is set.
-	exit := os.Exit
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		fmt.Fprintln(os.Stderr, "probe:", err)
-		exit(2)
-	}
-	f, err := os.Create(filepath.Join(dir, "report.md"))
+	f, err := probeFile(dir, "report.md")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "probe:", err)
-		exit(2)
+		probeExit(2)
 	}
-	p := &probe{a: a, w: w, tabs: tabs, dir: dir, out: bufio.NewWriter(f)}
+	p := &probe{a: a, w: w, tabs: tabs, dir: dir, out: bufio.NewWriter(f), grab: probeGrab}
 	defer func() {
 		if r := recover(); r != nil {
 			p.logf("\n**PROBE ABORTED:** %v\n\n```\n%s```\n", r, debug.Stack())
@@ -105,13 +106,16 @@ func runProbe(a bellui.App, w bellui.Window, tabs *container.AppTabs, dir string
 		}
 		p.logf("\n%d failed assertion(s), %d capture(s).\n", p.fails, p.shots)
 		p.out.Flush()
-		f.Close()
+		if err := f.Close(); err != nil {
+			fmt.Fprintln(os.Stderr, "probe:", err)
+			p.fails++
+		}
 		fmt.Printf("probe: %d failed, report %s\n", p.fails, filepath.Join(dir, "report.md"))
 		code := 0
 		if p.fails > 0 {
 			code = 1
 		}
-		exit(code)
+		probeExit(code)
 	}()
 
 	time.Sleep(1500 * time.Millisecond) // first frames
@@ -127,8 +131,8 @@ func runProbe(a bellui.App, w bellui.Window, tabs *container.AppTabs, dir string
 	var canvasW float32
 	bellui.DoAndWait(func() { canvasW = w.Canvas().Size().Width })
 	p.scale = cw / canvasW
-	p.logf("# Release check probe, macOS desktop\n\nbellui companion app, %s. Window content %.0f pt wide, canvas %.0f dp: %.3f pt per dp.\n",
-		time.Now().Format(time.RFC3339), cw, canvasW, p.scale)
+	p.logf("# Release check probe, %s\n\nbellui companion app, %s. Window content %.0f pt wide, canvas %.0f dp: %.3f pt per dp.\n",
+		probeTitle, time.Now().Format(time.RFC3339), cw, canvasW, p.scale)
 
 	for _, s := range []struct {
 		name string
@@ -207,11 +211,9 @@ func (p *probe) shot(name, note string) {
 	if img == nil {
 		return
 	}
-	path := filepath.Join(p.dir, name+".png")
-	f, err := os.Create(path)
+	f, err := probeFile(p.dir, name+".png")
 	if err == nil {
-		err = png.Encode(f, img)
-		f.Close()
+		err = errors.Join(png.Encode(f, img), f.Close())
 	}
 	if err != nil {
 		p.logf("- capture %s failed: %v\n", name, err)
@@ -348,6 +350,26 @@ func (p *probe) drag(x, y, dx, dy float32) {
 	}
 	p.in.mouse(mouseUp, (x+dx)*p.scale, (y+dy)*p.scale)
 	p.settle(900 * time.Millisecond)
+}
+
+// furthest is how far right of its place o gets while do runs. A card that is
+// thrown and one that springs back both end up in place, so only the way there
+// tells them apart.
+func (p *probe) furthest(o core.CanvasObject, do func()) float32 {
+	done := make(chan struct{})
+	go func() { do(); close(done) }()
+	is := func(x core.CanvasObject) bool { return x == o }
+	start, most := p.must("what moves", is).pos.X, float32(0)
+	for {
+		select {
+		case <-done:
+			return most
+		case <-time.After(8 * time.Millisecond):
+			if f, ok := p.find(is); ok { // a card in flight is drawn elsewhere on the canvas
+				most = max(most, f.pos.X-start)
+			}
+		}
+	}
 }
 
 func (p *probe) press(k probeKey) {
@@ -752,8 +774,11 @@ func (p *probe) swipes() {
 	x, y = centre(f)
 	var before core.CanvasObject
 	bellui.DoAndWait(func() { before = f.obj.(*widget.SwipeArea).Content })
-	p.drag(x, y, 260, 0)
+	const pull = 260
+	furthest := p.furthest(before, func() { p.drag(x, y, pull, 0) })
 	got = p.text("directions status", labelPrefix("Directions card:"))
+	p.expect(furthest > pull/2 && furthest <= pull+1, "TK-13 (#1103): let go to the right, the card goes no further that way",
+		fmt.Sprintf("pulled %d, went %.0f", pull, furthest))
 	var after core.CanvasObject
 	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
 	p.expect(got == "Directions card: swiped right (1 so far)" && after == before,
@@ -869,17 +894,18 @@ func (p *probe) override() {
 func (p *probe) padding() {
 	p.selectTab("Fit")
 	fits := func(what string) {
+		at := p.must("the content", func(o core.CanvasObject) bool { return o == core.CanvasObject(p.tabs) }).pos
 		var canvasSize, size geo.Size
-		var pos geo.Position
 		var pad float32
 		bellui.DoAndWait(func() {
-			canvasSize, size, pos, pad = p.w.Canvas().Size(), p.tabs.Size(), p.tabs.Position(), theme.Padding()
+			canvasSize, size, pad = p.w.Canvas().Size(), p.tabs.Size(), theme.Padding()
 		})
-		want := canvasSize.Subtract(geo.NewSquareSize(2 * pad))
+		// Above it there may be a menu bar, where the system has none of its own.
+		right, bottom := canvasSize.Width-at.X-size.Width, canvasSize.Height-at.Y-size.Height
 		near := func(a, b float32) bool { return a-b < 0.5 && b-a < 0.5 }
-		p.expect(near(size.Width, want.Width) && near(size.Height, want.Height) && near(pos.X, pad),
+		p.expect(near(at.X, pad) && near(right, pad) && near(bottom, pad) && at.Y >= pad-0.5 && at.Y < pad+40,
 			"SM-09 (#2030): the content fills the window less the padding, "+what,
-			fmt.Sprintf("padding %.0f, content %.0fx%.0f at x=%.0f, want %.0fx%.0f", pad, size.Width, size.Height, pos.X, want.Width, want.Height))
+			fmt.Sprintf("padding %.0f, distances left %.0f, top %.0f, right %.0f, bottom %.0f", pad, at.X, at.Y, right, bottom))
 	}
 	fits("before")
 	wide := check("Use a theme with wide padding")
@@ -912,6 +938,10 @@ func (p *probe) sheet() {
 // windowSize checks the window keeps its size when the tabs with wrapping
 // content open, and can be made smaller again.
 func (p *probe) windowSize() {
+	if noResize {
+		p.logf("- NOT RUN: the app cannot size its window here\n")
+		return
+	}
 	var start, after geo.Size
 	bellui.DoAndWait(func() { start = p.w.Canvas().Size() })
 	for _, t := range []string{"Chips & layout", "Text"} {
@@ -983,14 +1013,15 @@ func (p *probe) fast() {
 			offStart = scroll.Offset.Y
 		}
 	})
-	startT := time.Now()
-	for i := 0; i < 60; i++ {
+	var at [][2]float32
+	for i := range 60 {
 		c := pos[locs[i%len(locs)]]
-		p.in.mouse(mouseMove, c[0]*p.scale, c[1]*p.scale)
-		p.in.mouse(mouseDown, c[0]*p.scale, c[1]*p.scale)
-		p.in.mouse(mouseUp, c[0]*p.scale, c[1]*p.scale)
-		time.Sleep(15 * time.Millisecond)
+		at = append(at, [2]float32{c[0] * p.scale, c[1] * p.scale})
 	}
+	startT := time.Now()
+	p.in.clicks(at, 15*time.Millisecond)
+	// AppKit takes each click in turn, so on a Mac this follows the app's pace.
+	p.logf("- INFO: ED-05: %d clicks posted in %v\n", len(at), time.Since(startT).Round(time.Millisecond))
 	done := make(chan struct{})
 	go func() { bellui.DoAndWait(func() {}); close(done) }()
 	select {
@@ -1001,6 +1032,13 @@ func (p *probe) fast() {
 	}
 	p.settle(800 * time.Millisecond)
 	p.fastRecord(scroll, offStart)
+	var reached int
+	bellui.DoAndWait(func() { reached = len(localePresses) })
+	if clicksInOrder {
+		p.expect(reached == len(at), "ED-05: every fast click presses a button", fmt.Sprintf("%d of %d", reached, len(at)))
+	} else {
+		p.logf("- KNOWN (#2105): %d of %d fast clicks pressed a button, not all the right one\n", reached, len(at))
+	}
 	last := locs[(60-1)%len(locs)]
 	got := p.text("locale info", labelPrefix("Locale:"))
 	p.expect(strings.HasPrefix(got, "Locale: "+last[:2]), fmt.Sprintf("ED-05: after 60 fast clicks it ends on the last one, %s", last),
