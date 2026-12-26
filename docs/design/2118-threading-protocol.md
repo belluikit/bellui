@@ -115,9 +115,21 @@ The decisions interact, so three coherent combinations:
   call Bellui and what #1033 asks of them. Cost: apps must use `Do`, and the
   README's "goroutine-safe" claim goes.
 - **P2, self-hopping boundary:** D1-B, D2-A, D3-B, D4-B. What #2118 option A
-  asked for. Cost: the internal split (D3-B), a wake per call from a goroutine
-  (7 ms on macOS 26), and a deadlock whenever the owner waits on a goroutine
-  that calls a widget method.
+  asked for. **Its real advantage:** code that forgets `Do` is correct but
+  slow, where under P1 it is a silent data race. It also keeps read-your-writes
+  on the caller's goroutine. And it contains P1: work wrapped in `Do` runs on
+  main, where the methods run inline, so an app that batches pays no more than
+  under P1. **Its limit:** the guarantee covers methods only. Widget types in
+  `widget/` and `container/` also export 397 fields, 129 of them callbacks
+  such as `OnChanged` (**measured**: AST count on main at 84c949de), against
+  about 330 wrapped methods. Add the `CanvasObject` methods that can't hop
+  (`Show`, `Hide`, `Move`, `Resize`, `Size`, `Position`, `Visible`, `Theme`:
+  hangs 1–3 and the 32-bit Android cost) and an app's own widgets, which
+  don't hop unless their author wraps them. Apps therefore still need P1's
+  rule for about half of what they touch, and P2 adds a second rule beside
+  it. Cost: the internal split (D3-B), a wake per call from a goroutine (7 ms
+  on macOS 26), and a deadlock whenever the owner waits on a goroutine that
+  calls a widget method.
 - **P3, UI lock:** D1-C, D2-A (methods take the lock instead of hopping), D3-B,
   D4-B. Cost: no wake latency, but every driver's loop changes, and
   re-entrancy and the OS-thread rule need their own answers. **Inferred**
@@ -129,6 +141,10 @@ live* (player, studio and gallery call Bellui from goroutines today). Evidence
 for it: consumers already work this way, and #1033 already tells apps to batch
 into one call. Mobile's pre-loop rule (D1-B) is the only part tested: with it,
 the mutators-only variant passed the mobile driver suite.
+
+**P1 against P2, in one line:** P2 makes a forgotten `Do` safe for methods
+only; P1 with D4-B makes a forgotten `Do` loud, for methods, under the race
+detector or debug tag. Fields stay unguarded under either.
 
 **What would flip it:**
 - a consumer that calls widget methods from goroutines without `Do` and relies
