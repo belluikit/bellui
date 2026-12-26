@@ -61,8 +61,9 @@ var DebugLayout bool
 
 // BaseWidget provides a helper that handles basic widget behaviours.
 type BaseWidget struct {
-	v2mu   sync.RWMutex
-	noCopy noCopy // so `go vet` can complain if a widget is passed by value (copied)
+	v2pending bool // Refresh was asked for and not run yet
+	v2mu      sync.RWMutex
+	noCopy    noCopy // so `go vet` can complain if a widget is passed by value (copied)
 
 	size     geo.Size
 	position geo.Position
@@ -195,6 +196,9 @@ func (w *BaseWidget) Move(pos geo.Position) {
 // MinSize for the widget - it should never be resized below this value.
 // Enable widget.DebugLayout to trace MinSize calculations.
 func (w *BaseWidget) MinSize() geo.Size {
+	if v2mode.Redraw && w.v2pending {
+		w.v2flush() // a question sees the change
+	}
 	impl := w.super()
 
 	r := cache.Renderer(impl)
@@ -296,6 +300,35 @@ func (w *BaseWidget) Hide() {
 // Widgets should implement [StateSyncer] instead of overriding Refresh()
 // to ensure state is always synced before rendering.
 func (w *BaseWidget) Refresh() {
+	if v2mode.Redraw && !w.refreshing {
+		impl := w.super()
+		if impl == nil {
+			return
+		}
+		if w.v2pending {
+			return
+		}
+		if c, ok := cache.GetCanvasForObject(impl).(interface{ Pend(func()) bool }); ok {
+			w.v2pending = true
+			w.themeCache.Store(nil)
+			if c.Pend(w.v2flush) {
+				return
+			}
+			w.v2pending = false
+		}
+	}
+	w.refreshNow()
+}
+
+// v2flush runs the refresh asked for, if none has run since.
+func (w *BaseWidget) v2flush() {
+	if w.v2pending {
+		w.v2pending = false
+		w.refreshNow()
+	}
+}
+
+func (w *BaseWidget) refreshNow() {
 	// 1. Re-entrance guard.
 	if w.refreshing {
 		return

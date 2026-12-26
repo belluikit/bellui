@@ -29,13 +29,13 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	padding := theme.Padding()
 	var topSize, bottomSize, leftSize, rightSize geo.Size
 	if b.top != nil && b.top.Visible() {
-		topHeight := b.top.MinSize().Height
+		topHeight := core.HeightAt(b.top, size.Width)
 		b.top.Resize(geo.NewSize(size.Width, topHeight))
 		b.top.Move(geo.NewPos(0, 0))
 		topSize = geo.NewSize(size.Width, topHeight+padding)
 	}
 	if b.bottom != nil && b.bottom.Visible() {
-		bottomHeight := b.bottom.MinSize().Height
+		bottomHeight := core.HeightAt(b.bottom, size.Width)
 		b.bottom.Resize(geo.NewSize(size.Width, bottomHeight))
 		b.bottom.Move(geo.NewPos(0, size.Height-bottomHeight))
 		bottomSize = geo.NewSize(size.Width, bottomHeight+padding)

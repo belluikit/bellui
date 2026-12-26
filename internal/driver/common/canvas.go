@@ -25,6 +25,7 @@ import (
 	"github.com/belluikit/bellui/internal/paintgen"
 	"github.com/belluikit/bellui/internal/theme"
 	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/internal/v2mode"
 	internalwidget "github.com/belluikit/bellui/internal/widget"
 )
 
@@ -37,6 +38,7 @@ type SizeableCanvas interface {
 
 // Canvas defines common canvas implementation.
 type Canvas struct {
+	v2 v2pend
 	// visiting is the node a walk's cull is asked about, for CullOffClip;
 	// nil outside a cull call. Walks run on the main goroutine.
 	visiting *RenderCacheNode
@@ -230,6 +232,9 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 //
 // This function uses lock.
 func (c *Canvas) EnsureMinSize() bool {
+	if v2mode.Redraw {
+		c.flushPending()
+	}
 	if c.impl.Content() == nil {
 		return false
 	}

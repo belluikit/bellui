@@ -20,7 +20,15 @@ type host struct {
 	common.SizeableCanvas
 	content core.CanvasObject
 	size    geo.Size
+	c       *common.Canvas
 }
+
+func (h *host) Refresh(o core.CanvasObject)          { h.c.Refresh(o) }
+func (h *host) MarkMinSizeDirty(o core.CanvasObject) { h.c.MarkMinSizeDirty(o) }
+func (h *host) SetDirty()                            { h.c.SetDirty() }
+func (h *host) Pend(f func()) bool                   { pended++; return h.c.Pend(f) }
+
+var pended int
 
 func (h *host) Size() geo.Size             { return h.size }
 func (h *host) Scale() float32             { return 1 }
@@ -50,12 +58,23 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 	thread.SetMainGoroutine()
 	hst := &host{content: content, size: geo.NewSize(w, h)}
 	c := &common.Canvas{}
+	hst.c = c
 	c.Initialize(hst, func() {})
 	c.SetContentTreeAndFocusMgr(content)
 	content.Resize(hst.size)
 	frame := func() { c.EnsureMinSize(); c.WalkTrees(none, none) }
 	for i := 0; i < 4; i++ {
 		frame()
+	}
+	if os.Getenv("V2RESIZE") != "" { // one figure, long enough to compare
+		for i := 0; i < 4; i++ {
+			t := median(700*time.Millisecond, func(i int) {
+				content.Resize(geo.NewSize(w-float32(i%40), h))
+				frame()
+			})
+			fmt.Printf("V2R\t%d\n", t.Nanoseconds())
+		}
+		return
 	}
 	if os.Getenv("V2DUMP") != "" {
 		dump(content, 0)
@@ -72,7 +91,70 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 		frame()
 	}))
 	content.Resize(hst.size)
+	frame()
+	var ws []core.Widget
+	c.WalkTrees(func(n *common.RenderCacheNode, _ geo.Position) {
+		if wd, ok := n.Obj().(core.Widget); ok && len(ws) < 40 {
+			ws = append(ws, wd)
+		}
+	}, none)
+	for _, k := range []int{1, 5} {
+		out(fmt.Sprintf("burst%d", k), median(d, func(int) {
+			for i := 0; i < k; i++ {
+				for _, wd := range ws {
+					wd.Refresh()
+				}
+			}
+			frame()
+		}))
+	}
+	// how much of the first frame after a new width is still wrong
+	place := func() map[core.CanvasObject][4]float32 {
+		m := map[core.CanvasObject][4]float32{}
+		c.WalkTrees(func(n *common.RenderCacheNode, p geo.Position) {
+			s := n.Obj().Size()
+			if _, prim := n.Obj().(core.Widget); !prim {
+				if _, box := n.Obj().(*bellui.Container); !box {
+					return
+				}
+			}
+			m[n.Obj()] = [4]float32{p.X, p.Y, s.Width, s.Height}
+		}, none)
+		return m
+	}
+	wrong, late := 0, 0
+	for _, nw := range []float32{w * 0.8, w * 1.5, w * 0.7, w} {
+		content.Resize(geo.NewSize(nw, h))
+		frame()
+		first := place()
+		last := first
+		for i := 0; i < 6; i++ {
+			content.Refresh()
+			frame()
+			now := place()
+			if !same(last, now) {
+				late = max(late, i+1)
+			}
+			last = now
+		}
+		for o, p := range last {
+			if q, ok := first[o]; ok && q != p {
+				wrong++
+			}
+		}
+	}
+	out("wrong-first", time.Duration(wrong)*1000)
+	out("late-frames", time.Duration(late)*1000)
 	out("refresh", median(d, func(int) { content.Refresh(); frame() }))
+}
+
+func same(a, b map[core.CanvasObject][4]float32) bool {
+	for o, p := range a {
+		if q, ok := b[o]; ok && q != p {
+			return false
+		}
+	}
+	return true
 }
 
 // Report prints the calls the owner check caught, most frequent first.
@@ -83,7 +165,7 @@ func Report() {
 		ks = append(ks, k)
 	}
 	slices.SortFunc(ks, func(a, b string) int { return m[b] - m[a] })
-	fmt.Printf("WRONG kinds=%d\n", len(ks))
+	fmt.Printf("WRONG kinds=%d\nPENDED %d\n", len(ks), pended)
 	for _, k := range ks[:min(25, len(ks))] {
 		fmt.Printf("WRONG %d %s\n", m[k], k)
 	}

@@ -75,7 +75,7 @@ func (v vBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		}
 
 		visibleObjects++
-		total += child.MinSize().Height
+		total += core.HeightAt(child, size.Width)
 	}
 
 	padding := v.paddingFunc()
@@ -103,7 +103,7 @@ func (v vBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		}
 		child.Move(geo.NewPos(x, y))
 
-		height := child.MinSize().Height
+		height := core.HeightAt(child, size.Width)
 		y += padding + height
 		child.Resize(geo.NewSize(size.Width, height))
 	}
