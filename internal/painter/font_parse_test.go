@@ -36,6 +36,9 @@ func TestFontChainsShareParsedFonts(t *testing.T) {
 // TestSweepReleasesUnusedParsedFonts checks parsed fonts live as long as
 // something uses them, so an idle app still releases them.
 func TestSweepReleasesUnusedParsedFonts(t *testing.T) {
+	// The first chain also loads fonts the package keeps for good. Load them
+	// before the clear, or they count below when this test runs first.
+	CachedFontFace(bellui.TextStyle{}, nil, nil)
 	ClearFontCache()
 	t.Cleanup(ClearFontCache)
 

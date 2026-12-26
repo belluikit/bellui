@@ -348,6 +348,7 @@ func ClearFontCache() {
 	weightedMu.Lock()
 	clear(weightedFaces) // its keys are fonts the caches above no longer hold (#1831)
 	weightedMu.Unlock()
+	dropShapers()
 	fontCacheGen.Add(1)
 }
 
@@ -375,6 +376,8 @@ func SweepFontCache(expiry time.Duration) {
 		}
 		return true
 	})
+
+	dropShapers() // they hold the faces they shaped with
 
 	// A parsed font lives while anything holds its face, which is more than
 	// the chains above: a cached text layout or a glyph atlas keeps the faces
@@ -646,6 +649,8 @@ func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Co
 	runs = resolveRunsFirstStrong(runs)
 	// First pass: find max ascent across all runs for shared baseline.
 	maxAscent := float32(0)
+	shaper := AcquireShaper()
+	defer shaper.Release()
 	for _, run := range runs {
 		if run.Text == "" {
 			continue
@@ -664,7 +669,6 @@ func DrawStyledRuns(dst draw.Image, runs []canvas.TextRun, defaultColor color.Co
 			Face:      face.Fonts.ResolveFace(' '),
 			Size:      float32ToFixed266(sz),
 		}
-		shaper := &shaping.HarfbuzzShaper{}
 		out := shaper.Shape(in)
 		ascent := fixed266ToFloat32(out.LineBounds.Ascent) * scale
 		if ascent > maxAscent {
@@ -955,7 +959,8 @@ func walkString(faces shaping.Fontmap, s string, textSize fixed.Int26_6, style b
 		Face:      faces.ResolveFace(' '),
 		Size:      textSize,
 	}
-	shaper := &shaping.HarfbuzzShaper{}
+	shaper := AcquireShaper()
+	defer shaper.Release()
 	segmenter := &shaping.Segmenter{}
 	out := shaper.Shape(in)
 
@@ -1608,7 +1613,8 @@ func LineVisualLayout(faces shaping.Fontmap, runes []rune, textSize float32, sty
 		Face:      faces.ResolveFace(' '),
 		Size:      size,
 	}
-	shaper := &shaping.HarfbuzzShaper{}
+	shaper := AcquireShaper()
+	defer shaper.Release()
 	segmenter := &shaping.Segmenter{}
 
 	letterSpacing := style.ResolvedLetterSpacing()
@@ -1801,7 +1807,7 @@ type lineFragment struct {
 // lineFragBuilder holds what StyledLineVisualLayout's text runs share while
 // they are cut into fragments.
 type lineFragBuilder struct {
-	shaper    *shaping.HarfbuzzShaper
+	shaper    *Shaper
 	segmenter *shaping.Segmenter
 	baseDir   di.Direction
 	visualSeq []int
@@ -1971,8 +1977,10 @@ func StyledLineVisualLayout(runs []StyledRun) LineLayout {
 
 	var frags []lineFragment
 
+	shaper := AcquireShaper()
+	defer shaper.Release()
 	lb := lineFragBuilder{
-		shaper: &shaping.HarfbuzzShaper{}, segmenter: &shaping.Segmenter{},
+		shaper: shaper, segmenter: &shaping.Segmenter{},
 		baseDir: baseDir, visualSeq: visualSeq, levels: levels,
 	}
 	boxLogical := 0

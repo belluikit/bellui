@@ -242,7 +242,8 @@ func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
 			Face: face.Fonts.ResolveFace(' '),
 			Size: float32ToFixed266(top.TextSize),
 		}
-		shaper := &shaping.HarfbuzzShaper{}
+		shaper := AcquireShaper()
+		defer shaper.Release()
 		return shaper.Shape(in).LineBounds
 	}().LineThickness())
 

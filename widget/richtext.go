@@ -4205,7 +4205,8 @@ func truncateLimit(s string, text *canvas.Text, limit float32, ellipsis []rune) 
 		Face:      face.Fonts.ResolveFace(ellipsis[0]),
 		Size:      float32ToFixed266(text.TextSize),
 	}
-	shaper := &shaping.HarfbuzzShaper{}
+	shaper := paint.AcquireShaper()
+	defer shaper.Release()
 	segmenter := &shaping.Segmenter{}
 
 	conf := shaping.WrapConfig{}
