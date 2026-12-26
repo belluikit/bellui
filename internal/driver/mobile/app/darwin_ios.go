@@ -437,6 +437,9 @@ func KeyboardEditorChanged() {}
 // keyboard also writes.
 func KeyboardInputMethod() string { return "" }
 
+// DeadChar is Android's: iOS composes its own dead keys.
+func DeadChar(accent, c rune) rune { return 0 }
+
 // keyboardCommand delivers an editing shortcut or Tab from a hardware keyboard
 // (see keyCommands in darwin_ios.m, #1927). r is the key's character.
 //

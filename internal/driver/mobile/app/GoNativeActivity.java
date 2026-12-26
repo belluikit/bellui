@@ -1268,6 +1268,20 @@ public class GoNativeActivity extends NativeActivity {
                         }
                         return super.onKeyPreIme(keyCode, event);
                     }
+                    // A modifier key pressed on a hardware keyboard comes here
+                    // after the app has had it. TextView notes it in its own
+                    // text and then reports that text's caret to the keyboard
+                    // app: 0, since this view's text is always empty. Gboard
+                    // took that for a caret that had moved and ended the accent
+                    // it was composing, so Shift+6 then o typed "ˆo" (#2026).
+                    @Override
+                    public boolean onKeyDown(int keyCode, KeyEvent event) {
+                        return !KeyEvent.isModifierKey(keyCode) && super.onKeyDown(keyCode, event);
+                    }
+                    @Override
+                    public boolean onKeyUp(int keyCode, KeyEvent event) {
+                        return !KeyEvent.isModifierKey(keyCode) && super.onKeyUp(keyCode, event);
+                    }
                     @Override
                     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
                         // Let EditText fill outAttrs (inputType / imeOptions / IME

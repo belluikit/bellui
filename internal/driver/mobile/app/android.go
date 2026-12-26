@@ -42,6 +42,7 @@ extern EGLSurface surface;
 char* createEGLSurface(ANativeWindow* window);
 char* destroyEGLSurface();
 int32_t getKeyRune(JNIEnv* env, AInputEvent* e);
+int32_t deadChar(JNIEnv* env, int32_t accent, int32_t c);
 int32_t motionClassification(AInputEvent* e);
 int64_t motionAge(AInputEvent* e);
 extern float scroll_factor_v, scroll_factor_h;
@@ -457,6 +458,23 @@ func KeyboardInputMethod() string {
 		return *s
 	}
 	return ""
+}
+
+// DeadChar returns the character that a dead key's accent and the character c
+// make in Android's own table, the accent itself if c is a Space or the same
+// accent, or 0 if they make none (#2027).
+func DeadChar(accent, c rune) rune {
+	var r rune
+	err := mobileinit.RunOnJVM(func(vm, jniEnv, ctx uintptr) error {
+		env := (*C.JNIEnv)(unsafe.Pointer(jniEnv)) // not a Go heap pointer
+		r = rune(C.deadChar(env, C.int32_t(accent), C.int32_t(c)))
+		return nil
+	})
+	if err != nil {
+		log.Printf("app: composing a dead key: %v", err)
+		return 0
+	}
+	return r
 }
 
 // driverShowVirtualKeyboard requests the driver to show a virtual keyboard for text input

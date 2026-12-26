@@ -373,6 +373,22 @@ int32_t getKeyRune(JNIEnv* env, AInputEvent* e) {
 	);
 }
 
+// KeyCharacterMap.getDeadChar, a class of the platform's, so it needs no Java
+// of ours.
+int32_t deadChar(JNIEnv* env, int32_t accent, int32_t c) {
+	jclass map = (*env)->FindClass(env, "android/view/KeyCharacterMap");
+	jmethodID get = map == NULL ? NULL : (*env)->GetStaticMethodID(env, map, "getDeadChar", "(II)I");
+	int32_t r = get == NULL ? 0 : (int32_t)(*env)->CallStaticIntMethod(env, map, get, accent, c);
+	if ((*env)->ExceptionCheck(env)) {
+		(*env)->ExceptionClear(env);
+		r = 0;
+	}
+	if (map != NULL) {
+		(*env)->DeleteLocalRef(env, map);
+	}
+	return r;
+}
+
 void showKeyboard(JNIEnv* env, int keyboardType) {
 	(*env)->CallStaticVoidMethod(
 		env,
