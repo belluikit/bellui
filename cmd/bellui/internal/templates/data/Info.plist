@@ -30,6 +30,10 @@
 	{{- end}}
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	{{- if .DevelopmentRegion}}
+	<key>CFBundleDevelopmentRegion</key>
+	<string>{{xml .DevelopmentRegion}}</string>
+	{{- end}}
 	{{- if .Languages}}
 	<key>CFBundleLocalizations</key>
 	<array>

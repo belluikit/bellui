@@ -14,6 +14,9 @@ import (
 // one InfoPlist.strings, which Xcode compiles and copies to the app's root
 // and signs with the rest of the bundle.
 
+// InfoStringsHeader is the first line of every InfoPlist.strings bellui writes.
+const InfoStringsHeader = "/* Written by bellui package from ios_localized_usage_descriptions in manifest.pxf. */"
+
 // iosLanguageTag is what a language's key must look like: a BCP 47 tag of
 // letters, digits and hyphens ("de", "pt-BR", "zh-Hans"). It names a folder in
 // the app, so nothing else is let through.
@@ -92,6 +95,40 @@ func writeIOSLocalizations(dir string, infoPlist []byte, loc map[string]map[stri
 	return locs, writeProjectFiles(pf)
 }
 
+// MacLocalizedInfoStrings returns each language's InfoPlist.strings for a macOS
+// bundle, by language, checked against the bundle's Info.plist as an iOS app's
+// are (bellui#2049). A key only the app's ios/Info.plist has is left out: it is
+// an iOS permission the macOS bundle does not declare. appDir is the directory
+// of the app's main package.
+func MacLocalizedInfoStrings(appDir string, infoPlist []byte, loc map[string]map[string]string) (map[string][]byte, error) {
+	if len(loc) == 0 {
+		return nil, nil
+	}
+	info, err := parsePlist(infoPlist)
+	if err != nil {
+		return nil, fmt.Errorf("generated Info.plist: %w", err)
+	}
+	ios, err := readIOSFragment(appDir, iosInfoPlistFragment)
+	if err != nil {
+		return nil, err
+	}
+	mac := make(map[string]map[string]string, len(loc))
+	for lang, texts := range loc {
+		kept := make(map[string]string, len(texts))
+		for key, text := range texts {
+			if info.get(key) == nil && ios != nil && ios.get(key) != nil {
+				continue
+			}
+			kept[key] = text
+		}
+		if len(kept) > 0 || len(texts) == 0 {
+			mac[lang] = kept
+		}
+	}
+	files, _, err := iosLocalizedInfoStrings(infoPlist, mac)
+	return files, err
+}
+
 // encodeInfoPlistStrings writes texts as a .strings file, by key, in UTF-8.
 func encodeInfoPlistStrings(texts map[string]string) []byte {
 	keys := make([]string, 0, len(texts))
@@ -100,7 +137,7 @@ func encodeInfoPlistStrings(texts map[string]string) []byte {
 	}
 	sort.Strings(keys)
 	var b strings.Builder
-	b.WriteString("/* Written by bellui package from ios_localized_usage_descriptions in manifest.pxf. */\n")
+	b.WriteString(InfoStringsHeader + "\n")
 	for _, k := range keys {
 		fmt.Fprintf(&b, "%s = %s;\n", quoteStringsValue(k), quoteStringsValue(texts[k]))
 	}

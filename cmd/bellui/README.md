@@ -82,8 +82,11 @@ details {
   when its key is in the Info.plist, and ends an app that asks without one.
 - A language is a tag such as `de`, `pt-BR` or `zh-Hans`, quoted when it has
   a hyphen. Two that differ only in case are an error.
-- The desktop macOS bundle takes `ios_usage_descriptions` too, but not these
-  translations yet (#2049).
+- `bellui package -os darwin` puts both in the macOS bundle, the translations
+  under `Contents/Resources/<lang>.lproj/` (#2049). A key that only
+  `ios/Info.plist` has is left out there. Write `ios_usage_descriptions` in
+  English: both bundles say that is its language, and a Mac or an iPhone in a
+  language the app has nothing in shows it.
 
 ## iOS: the `ios/` directory
 

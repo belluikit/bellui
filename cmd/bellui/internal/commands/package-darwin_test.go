@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"encoding/xml"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestDarwinLangs(t *testing.T) {
@@ -145,4 +148,74 @@ func TestInfoPlistDarwinCategory(t *testing.T) {
 	withCategory := strings.ReplaceAll(render("utilities"), "\r\n", "\n")
 	assert.Contains(t, withCategory,
 		"<key>LSApplicationCategoryType</key>\n\t<string>public.app-category.utilities</string>")
+}
+
+// The usage descriptions in other languages reach a macOS bundle as
+// Contents/Resources/<lang>.lproj/InfoPlist.strings (#2049).
+func TestDarwinUsageTranslations(t *testing.T) {
+	const mic, camera, tracking = "NSMicrophoneUsageDescription", "NSCameraUsageDescription", "NSUserTrackingUsageDescription"
+	src, out := t.TempDir(), t.TempDir()
+	exe := filepath.Join(src, "app")
+	require.NoError(t, os.WriteFile(exe, []byte("binary"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(src, "ios"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(src, "ios", "Info.plist"),
+		[]byte(`<plist version="1.0"><dict><key>`+tracking+`</key><string>Ads.</string></dict></plist>`), 0o644))
+
+	pack := func(loc map[string]map[string]string) error {
+		p := &Packager{
+			appData: &appData{
+				Name: "T [1]", AppID: "com.example.t", AppVersion: "1.0", AppBuild: 1, icon: filepath.Join("testdata", "icon.png"),
+				IOSUsageDescriptions:          map[string]string{mic: "Record a take."},
+				IOSLocalizedUsageDescriptions: loc,
+			},
+			srcDir: src, dir: out, exe: exe, os: "darwin",
+		}
+		return p.writeDarwinApp()
+	}
+	res := filepath.Join(out, "T [1].app", "Contents", "Resources")
+	read := func(lang string) string {
+		data, err := os.ReadFile(filepath.Join(res, lang+".lproj", "InfoPlist.strings"))
+		require.NoError(t, err)
+		return string(data)
+	}
+
+	require.NoError(t, pack(map[string]map[string]string{
+		"de":    {mic: "Nimm einen \"Take\" auf.", tracking: "Werbung."},
+		"pt-BR": {mic: "Grave uma tomada."},
+		"fr":    {tracking: "Publicités."},
+	}))
+	assert.Contains(t, read("de"), `"`+mic+`" = "Nimm einen \"Take\" auf.";`)
+	assert.Contains(t, read("pt-BR"), `"`+mic+`" = "Grave uma tomada.";`)
+	// A key only ios/Info.plist has is an iOS permission.
+	assert.NotContains(t, read("de"), tracking)
+	assert.NoDirExists(t, filepath.Join(res, "fr.lproj"))
+	// The Info.plist's own texts are the ones for every other language.
+	info, err := os.ReadFile(filepath.Join(res, "..", "Info.plist"))
+	require.NoError(t, err)
+	lines := strings.ReplaceAll(string(info), "\r\n", "\n") // a Windows checkout of the template
+	assert.Contains(t, lines, "<key>CFBundleDevelopmentRegion</key>\n\t<string>en</string>")
+
+	// Packaged again over the same bundle, a language taken out of the
+	// manifest goes, and files bellui did not write stay.
+	other := filepath.Join(res, "it.lproj", "InfoPlist.strings")
+	require.NoError(t, os.MkdirAll(filepath.Dir(other), 0o755))
+	require.NoError(t, os.WriteFile(other, []byte(`"CFBundleName" = "Prova";`), 0o644))
+	require.NoError(t, pack(map[string]map[string]string{"de": {mic: "Aufnahme."}}))
+	assert.Contains(t, read("de"), "Aufnahme.")
+	assert.NoDirExists(t, filepath.Join(res, "pt-BR.lproj"))
+	assert.FileExists(t, other)
+
+	require.NoError(t, pack(nil))
+	info, err = os.ReadFile(filepath.Join(res, "..", "Info.plist"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(info), "CFBundleDevelopmentRegion", "unchanged without translations")
+
+	for want, loc := range map[string]map[string]map[string]string{
+		"de translates " + camera:   {"de": {camera: "Kamera."}},
+		`"../de" is not a language`: {"../de": {mic: "x"}},
+		"are the same language":     {"pt-BR": {mic: "x"}, "pt-br": {mic: "y"}},
+		"de has no texts":           {"de": {}},
+	} {
+		assert.ErrorContains(t, pack(loc), want)
+	}
 }
