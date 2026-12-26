@@ -53,6 +53,11 @@ two driver test packages hang until the 20-minute timeout. Three ways:
 
 ### Constraints any option must meet
 
+- **One loop may serve many canvases.** A wasm app is to render widgets into
+  several `<canvas>` elements on one page (#2129), all driven by one JS
+  thread. Ownership therefore belongs to the event loop, never to a window or
+  canvas, and nothing may find "the" canvas by assuming there is only one.
+
 - **Cross-thread wakes are slow on macOS 26+.** A `Do` lands 0.35–7 ms after
   the call, and back-to-back `DoAndWait` calls from one goroutine run at about
   145 a second. Decision on #1033 (owner, 2026-11-11): accept it, and apps
