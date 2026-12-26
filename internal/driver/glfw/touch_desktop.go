@@ -47,18 +47,22 @@ import (
 
 // touchEvent is the glfw callback. It converts the content-area position to
 // bellui coordinates and the glfw phase to touchPhase, then dispatches through
-// the shared handleTouch (touch.go).
+// the shared handleTouch (touch.go), with the time the platform gave the event
+// (#2081).
 func (w *window) touchEvent(_ *glfw.Window, id int, phase glfw.TouchPhase, x, y float64) {
 	pos := geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(x)), scale.ToBelluiCoordinate(w.canvas, int(y)))
 
-	switch phase {
-	case glfw.TouchBegin:
-		w.handleTouch(id, touchBegin, pos)
-	case glfw.TouchMove:
-		w.handleTouch(id, touchMove, pos)
-	case glfw.TouchEnd:
-		w.handleTouch(id, touchEnd, pos)
-	case glfw.TouchCancel:
-		w.handleTouch(id, touchCancel, pos)
-	}
+	w.ensureTouchHandler()
+	w.touch.WithEventTime(inputEventTime(), func() {
+		switch phase {
+		case glfw.TouchBegin:
+			w.handleTouch(id, touchBegin, pos)
+		case glfw.TouchMove:
+			w.handleTouch(id, touchMove, pos)
+		case glfw.TouchEnd:
+			w.handleTouch(id, touchEnd, pos)
+		case glfw.TouchCancel:
+			w.handleTouch(id, touchCancel, pos)
+		}
+	})
 }

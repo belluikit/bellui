@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/scale"
 
 	"github.com/belluikit/glfw"
 )
@@ -189,4 +190,88 @@ func TestWindow_QuickClicksOnTwoWidgets(t *testing.T) {
 		assert.Equal(t, []string{"tap"}, left.got, "left")
 		assert.Equal(t, []string{"tap"}, right.got, "right")
 	})
+}
+
+// reportAs makes f's click or touch one the platform saw at a time and place of
+// its own, as glfw reports them while its callback runs.
+func reportAs(at time.Duration, x, y float64, f func()) {
+	oldTime, oldPos, oldRefresh := platformEventTime, clickPos, refreshCursorOnClick
+	defer func() { platformEventTime, clickPos, refreshCursorOnClick = oldTime, oldPos, oldRefresh }()
+	platformEventTime = func() (time.Duration, bool) { return at, true }
+	clickPos = func(*glfw.Window) (float64, float64) { return x, y }
+	refreshCursorOnClick = true
+	f()
+}
+
+// A click lands where it was made, though the app handles it after the pointer
+// went elsewhere (#2112), and two are a double click by the platform's times
+// (#2081). The next click without a time does not get the last one's.
+func TestWindow_LateClickKeepsItsPlaceAndTime(t *testing.T) {
+	w := createWindow("Late")
+	log := func() *pressLog {
+		r := canvas.NewRectangle(color.White)
+		r.SetMinSize(geo.NewSquareSize(100))
+		return &pressLog{Rectangle: r}
+	}
+	left, right := log(), log()
+	w.SetContent(container.NewGridWithColumns(2, &doubleLog{left.Rectangle, left}, &doubleLog{right.Rectangle, right}))
+	repaintWindow(w)
+
+	click := func(at time.Duration) {
+		x := float64(scale.ToScreenCoordinate(w.canvas, 50))
+		for _, action := range []glfw.Action{glfw.Press, glfw.Release} {
+			reportAs(at, x, x, func() { w.window.mouseClicked(w.viewport, glfw.MouseButton1, action, 0) })
+			w.mousePos = geo.NewPos(160, 50) // the pointer has moved on
+		}
+	}
+	runOnMain(func() {
+		w.mousePos = geo.NewPos(160, 50)
+		click(time.Hour)
+		click(time.Hour + d.DoubleTapDelay())
+	})
+	time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
+	runOnMain(func() {
+		assert.Equal(t, []string{"tap", "tap"}, left.got, "slow clicks, both waiting")
+		left.got = nil
+		click(2 * time.Hour)
+		click(2*time.Hour + d.DoubleTapDelay() - time.Millisecond)
+		assert.Equal(t, []string{"double"}, left.got, "quick clicks, both waiting")
+		assert.Empty(t, right.got, "a click went to where the pointer was later")
+		assert.True(t, w.clickAt.IsZero(), "a click's time outlived it")
+	})
+}
+
+// Two taps on a touchscreen are a double tap by the platform's times too.
+func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
+	for name, tt := range map[string]struct {
+		apart time.Duration
+		want  []string
+	}{
+		"quick": {apart: d.DoubleTapDelay() - 50*time.Millisecond, want: []string{"double"}},
+		"slow":  {apart: d.DoubleTapDelay() + 50*time.Millisecond, want: []string{"tap", "tap"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			old := bellui.CurrentApp()
+			bellui.SetCurrentApp(busyDriverApp{old})
+			t.Cleanup(func() { bellui.SetCurrentApp(old) })
+
+			w := createWindow("Late")
+			log := &pressLog{Rectangle: canvas.NewRectangle(color.White)}
+			prop := canvas.NewRectangle(color.White)
+			prop.SetMinSize(geo.NewSquareSize(100))
+			w.SetContent(container.NewStack(prop, &doubleLog{Rectangle: log.Rectangle, log: log}))
+			repaintWindow(w)
+
+			tap := func(at time.Duration) {
+				reportAs(at, 0, 0, func() { w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60) })
+				reportAs(at+10*time.Millisecond, 0, 0, func() { w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 60) })
+			}
+			runOnMain(func() {
+				tap(time.Hour)
+				tap(time.Hour + tt.apart)
+			})
+			time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
+			runOnMain(func() { assert.Equal(t, tt.want, log.got) })
+		})
+	}
 }
