@@ -7,13 +7,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const (
 	probeTitle = "macOS desktop"
 	noResize   = false
-	// clicksInOrder says whether the platform handles every click in turn.
-	clicksInOrder = true
+	// fastLimit is how long the app may take to handle ED-05's clicks.
+	fastLimit = 10 * time.Second
 )
 
 // pageProbe is for a browser, which has no command line.

@@ -126,8 +126,7 @@ without a window (`-show` opens one), with an empty profile, and leaves the
 mouse alone. It takes about two minutes and exits 1 on a failure.
 
 The report lists the captures to look at and every web check left to a person.
-SM-07 is one: an app cannot size its window in a browser. ED-05 records how many
-fast clicks arrived but does not require all of them there (#2105). The gallery and touch
+SM-07 is one: an app cannot size its window in a browser. The gallery and touch
 input are not covered, and the captures are not compared with the last release.
 It needs Chrome or Chromium on macOS or Linux; `-chrome` names one.
 

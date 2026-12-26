@@ -811,6 +811,22 @@ func (w *window) mouseMoved(_ *glfw.Window, xpos, ypos float64) {
 	w.processMouseMoved(xpos, ypos)
 }
 
+// refreshCursorOnClick makes a click re-query the OS cursor position
+// instead of trusting the cached w.mousePos. The click callback carries no
+// coordinates and the cache is only as fresh as the last move callback — which
+// may never have fired (unfocused window, darwin mostly) or may still be in
+// flight when a synthesized click arrives (pre-rebrand tracker #482). Driver tests disable this as
+// they simulate input by invoking the callbacks directly, where the live OS
+// cursor is unrelated to the simulated positions.
+var refreshCursorOnClick = true
+
+func (w *window) refreshMousePosOnClick() {
+	if view := w.view(); refreshCursorOnClick && view != nil {
+		xpos, ypos := view.GetCursorPos()
+		w.mousePos = geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(xpos)), scale.ToBelluiCoordinate(w.canvas, int(ypos)))
+	}
+}
+
 func (w *window) mouseClicked(_ *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
 	button, modifiers := convertMouseButton(btn, mods)
 	mouseAction := convertAction(action)

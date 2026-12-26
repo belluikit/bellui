@@ -1026,19 +1026,24 @@ func (p *probe) fast() {
 	go func() { bellui.DoAndWait(func() {}); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
-		p.expect(false, "ED-05: the app keeps up with 60 clicks in about a second", "the main loop did not answer in 10 s")
+	case <-time.After(fastLimit):
+		p.expect(false, "ED-05: the app keeps up with 60 clicks in about a second", fmt.Sprintf("the main loop did not answer in %v", fastLimit))
 		return
 	}
 	p.settle(800 * time.Millisecond)
 	p.fastRecord(scroll, offStart)
-	var reached int
-	bellui.DoAndWait(func() { reached = len(localePresses) })
-	if clicksInOrder {
-		p.expect(reached == len(at), "ED-05: every fast click presses a button", fmt.Sprintf("%d of %d", reached, len(at)))
-	} else {
-		p.logf("- KNOWN (#2105): %d of %d fast clicks pressed a button, not all the right one\n", reached, len(at))
+	var presses []string
+	bellui.DoAndWait(func() { presses = append(presses, localePresses...) })
+	p.expect(len(presses) == len(at), "ED-05: every fast click presses a button", fmt.Sprintf("%d of %d", len(presses), len(at)))
+	// A right-to-left locale mirrors the row, so the buttons are not locs in
+	// turn. But each round starts from the same locale, so it is like the first.
+	inTurn := 0
+	for i, l := range presses {
+		if l == presses[i%len(locs)] {
+			inTurn++
+		}
 	}
+	p.expect(inTurn == len(at), "ED-05 (#2105): every round of fast clicks presses the same buttons", fmt.Sprintf("%d of %d", inTurn, len(at)))
 	last := locs[(60-1)%len(locs)]
 	got := p.text("locale info", labelPrefix("Locale:"))
 	p.expect(strings.HasPrefix(got, "Locale: "+last[:2]), fmt.Sprintf("ED-05: after 60 fast clicks it ends on the last one, %s", last),
