@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# noci-tests [GO TEST FLAG...]
+#
+# Vets and tests app and internal/app without the ci build tag. Every other CI
+# test run sets that tag, which swaps the platform's own notifications, login
+# items, URL opening, config and tray for stand-ins, so neither those files nor
+# their tests ran anywhere (#1858).
+#
+# RUNNER names a command that runs the test command (xvfb-run-safe on Linux).
+# Every test that only this build has must have run and passed: a skipped test,
+# or one a build tag left out, prints the same "ok" as a pass.
+set -euo pipefail
+
+pkgs=(./app ./internal/app)
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+go version
+go vet "${pkgs[@]}"
+${RUNNER:-} go test -count=1 -v "$@" "${pkgs[@]}" | tee "$log"
+
+files() { go list "$@" -f '{{range .TestGoFiles}}{{$.ImportPath}}/{{.}}{{"\n"}}{{end}}{{range .XTestGoFiles}}{{$.ImportPath}}/{{.}}{{"\n"}}{{end}}' "${pkgs[@]}" | sort; }
+only=$(comm -23 <(files) <(files -tags ci))
+echo "Test files only this build has:"
+echo "${only:-none}"
+
+want=0
+missing=0
+for f in $only; do
+	for t in $(sed -nE 's/^func (Test[A-Za-z0-9_]+)\(t \*testing\.T\).*/\1/p' "${f#github.com/belluikit/bellui/}"); do
+		want=$((want + 1))
+		if ! grep -qE -- "^--- PASS: $t( |$)" "$log"; then
+			echo "::error::$t ($f) did not run and pass"
+			missing=1
+		fi
+	done
+done
+echo "$want tests that only this build has"
+if [ "$want" -eq 0 ]; then
+	echo "::error::no test files are left out by the ci tag here, so this checked nothing"
+	exit 1
+fi
+exit "$missing"
