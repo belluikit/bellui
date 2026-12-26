@@ -5,7 +5,8 @@
 # windows, so they run on Linux, where xvfb-run-safe gives them a headless
 # display. They run twice, as platform_tests does (#1617): in the default
 # build, WebGPU on Mesa's lavapipe, which is what apps ship, and then in the
-# GL fallback build (-tags gl).
+# GL fallback build (-tags gl). A window manager runs on that display, because
+# only one can minimize a window (#2098).
 name: Local GLFW Suite
 
 on:
@@ -24,6 +25,8 @@ jobs:
   local_glfw_suite:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
+    env:
+      XVFB_WM: openbox
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,7 +38,7 @@ jobs:
       - name: Get dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends bc clang lld libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev xvfb language-pack-en mesa-vulkan-drivers libvulkan1
+          sudo apt-get install -y --no-install-recommends bc clang lld libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev xvfb openbox language-pack-en mesa-vulkan-drivers libvulkan1
 
       - name: Painter each build links
         run: |
