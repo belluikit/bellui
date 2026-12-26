@@ -58,6 +58,24 @@ scripted.
 `make release-app` and `make release-app-web` start the apps the checks open.
 Tag only on reports with no failure; file each failure first.
 
+## API compatibility
+
+The `API Compatibility` workflow (`.github/workflows/api_compat.yml`) compares
+the exported API of the main module and each `x/*` module with its last stable
+tag, on every pull request and on main. An incompatible change fails it. Before
+tagging, check that it is green on the commit, and read
+`.github/api-compat-allow.txt`: it lists the incompatible changes that were let
+through on purpose, and each belongs in the changelog. Lines for a version
+already released can go.
+
+It builds for Linux only, so API that exists on another platform alone is not
+compared. To run it by hand:
+
+```sh
+go install golang.org/x/exp/cmd/apidiff@latest
+.github/scripts/api-compat          # or name modules: api-compat x/tables
+```
+
 ## The one trap: ordering is forced
 
 **The main-module tag must exist and be fetchable before the `x/*` pins move.**

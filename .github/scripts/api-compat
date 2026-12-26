@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# api-compat [MODULE_DIR...]
+#
+# Compares each module's exported API with its latest stable tag and fails on
+# an incompatible change (#1602). With no arguments it checks every published
+# library module. cmd/bellui is not one: it is a program, and everything else
+# in it is internal, which is asserted below.
+#
+# apidiff rather than gorelease, which is built on it: gorelease builds each x/
+# module against the toolkit release it pins, so it would fail on a module that
+# uses toolkit API not released yet. Here the x/ modules get this checkout, as
+# x_tests.yml gives them. The tagged side is built as it was released.
+#
+# An intended change is listed in .github/api-compat-allow.txt. It checks the
+# host platform's build only.
+#
+# Needs the tags (git fetch --tags) and apidiff on PATH:
+#   go install golang.org/x/exp/cmd/apidiff@latest
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+root=github.com/belluikit/bellui
+allow=.github/api-compat-allow.txt
+mods=("$@")
+[ ${#mods[@]} -gt 0 ] || mods=(. x/charts x/dag x/editor x/mmedia x/tables)
+
+if [ $# -eq 0 ]; then
+	# A new module must not go unchecked because this list was not told.
+	have=$(git ls-files 'x/*/go.mod' | grep -E '^x/[^/]+/go\.mod$' | xargs -n1 dirname | sort | xargs)
+	[ "$have" = "$(printf '%s\n' "${mods[@]:1}" | sort | xargs)" ] ||
+		{ echo "::error::modules under x/ are '$have': add the new one to $0"; exit 1; }
+	pub=$(cd cmd/bellui && go list -f '{{if ne .Name "main"}}{{.ImportPath}}{{end}}' ./... | grep -v /internal/ || true)
+	[ -z "$pub" ] || { echo "::error::cmd/bellui now has importable packages: check it too: $pub"; exit 1; }
+fi
+
+tmp=$(mktemp -d)
+cleanup() {
+	git worktree list --porcelain | sed -n "s#^worktree \(.*$(basename "$tmp")/.*\)#\1#p" |
+		while read -r w; do git worktree remove --force "$w"; done
+	rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# export DIR MODULE FILE: write MODULE's API. apidiff writes a partial API for
+# a package that does not compile, which would read as removals or as nothing.
+export_api() {
+	(cd "$1" && go build ./... && apidiff -m -w "$3" "$2") 2>"$tmp/err" ||
+		{ echo "::error::could not read the API of $2 in $1"; cat "$tmp/err"; return 1; }
+	[ -s "$3" ] || { echo "::error::no API was written for $2"; return 1; }
+}
+
+# The new side in a copy, so that the checkout's go.mod files stay as committed.
+mkdir "$tmp/new"
+git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
+	[ ! -e "$f" ] || printf '%s\0' "$f"
+done | tar --null -T - -cf - | tar -xf - -C "$tmp/new"
+
+bad=0
+for m in "${mods[@]}"; do
+	path=$root/$m prefix=$m/
+	[ "$m" != . ] || { path=$root prefix=; }
+	tag=$(git tag --list "${prefix}v1.*" --sort=-v:refname | grep -v -- - | head -1 || true)
+	[ -n "$tag" ] || { echo "::error::$path has no stable v1 tag here: fetch the tags"; exit 1; }
+	id=$(tr '/.' '__' <<<"$m")
+
+	git worktree add -q --detach "$tmp/old$id" "$tag"
+	export_api "$tmp/old$id/$m" "$path" "$tmp/$id.old"
+	[ "$m" = . ] || (cd "$tmp/new/$m" && go mod edit -replace "$root=$tmp/new" && go mod tidy >/dev/null 2>&1)
+	export_api "$tmp/new/$m" "$path" "$tmp/$id.new"
+
+	apidiff -m -incompatible "$tmp/$id.old" "$tmp/$id.new" 2>/dev/null >"$tmp/$id.diff"
+	found=0
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		if grep -qxF -- "$path $line" "$allow"; then
+			echo "$path: allowed since $tag: $line"
+		else
+			echo "::error::$path: incompatible with $tag: $line"
+			found=1
+		fi
+	done < <(grep '^- ' "$tmp/$id.diff" || true)
+	if [ -s "$tmp/$id.diff" ] && ! grep -q '^- ' "$tmp/$id.diff"; then
+		echo "::error::apidiff printed something this script does not read:"
+		cat "$tmp/$id.diff"
+		found=1
+	fi
+	if [ "$found" -eq 0 ]; then echo "$path: compatible with $tag"; else bad=1; fi
+done
+
+if [ "$bad" -ne 0 ]; then
+	echo "A v1 module keeps its exported API. Keep the old form, or, if the change is"
+	echo "meant (API marked Experimental:, say), add the line to $allow."
+fi
+exit "$bad"
