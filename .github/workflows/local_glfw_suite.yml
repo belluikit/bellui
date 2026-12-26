@@ -5,8 +5,12 @@
 # windows, so they run on Linux, where xvfb-run-safe gives them a headless
 # display. They run twice, as platform_tests does (#1617): in the default
 # build, WebGPU on Mesa's lavapipe, which is what apps ship, and then in the
-# GL fallback build (-tags gl). A window manager runs on that display, because
-# only one can minimize a window (#2098).
+# GL fallback build (-tags gl).
+#
+# TestAppHidden_RealWindow runs on its own, with a window manager on the
+# display: only one can minimize a window (#2098). The other tests run without,
+# as with one a new window's size arrives later than some of them read it. If
+# the test is renamed, the suite steps no longer skip it, and it fails there.
 name: Local GLFW Suite
 
 on:
@@ -25,8 +29,6 @@ jobs:
   local_glfw_suite:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
-    env:
-      XVFB_WM: openbox
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,7 +53,14 @@ jobs:
       - name: Local glfw suite (WebGPU, default)
         env:
           BELLUI_REQUIRE_WEBGPU: "1"
-        run: ./.github/scripts/xvfb-run-safe go test -timeout 20m ./internal/driver/glfw/
+        run: ./.github/scripts/xvfb-run-safe go test -skip '^TestAppHidden_RealWindow$' -timeout 20m ./internal/driver/glfw/
+
+      - name: Minimized window (WebGPU, default)
+        if: ${{ !cancelled() }}
+        env:
+          BELLUI_REQUIRE_WEBGPU: "1"
+          XVFB_WM: openbox
+        run: ./.github/scripts/xvfb-run-safe go test -v -run '^TestAppHidden_RealWindow$' -timeout 5m ./internal/driver/glfw/
 
       # Runs even when the WebGPU run failed, so one night reports both.
       - name: Local glfw suite (GL fallback)
@@ -59,4 +68,12 @@ jobs:
         env:
           CC: clang
           CGO_LDFLAGS: -fuse-ld=lld
-        run: ./.github/scripts/xvfb-run-safe go test -tags gl -timeout 20m ./internal/driver/glfw/
+        run: ./.github/scripts/xvfb-run-safe go test -tags gl -skip '^TestAppHidden_RealWindow$' -timeout 20m ./internal/driver/glfw/
+
+      - name: Minimized window (GL fallback)
+        if: ${{ !cancelled() }}
+        env:
+          CC: clang
+          CGO_LDFLAGS: -fuse-ld=lld
+          XVFB_WM: openbox
+        run: ./.github/scripts/xvfb-run-safe go test -tags gl -v -run '^TestAppHidden_RealWindow$' -timeout 5m ./internal/driver/glfw/
