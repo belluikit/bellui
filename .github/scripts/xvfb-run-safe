@@ -12,11 +12,17 @@
 # report it back — the mechanism behind modern xvfb-run's `-d`, which the
 # runner boxes' older xvfb-run lacks. Screen geometry matches xvfb-run's
 # default so test behavior is unchanged.
+#
+# XVFB_WM=openbox also runs that window manager on the display. A bare X server
+# has none, and only a window manager minimizes a window: the app asks, and
+# nobody answers (#2098).
 set -euo pipefail
 
 tmp=$(mktemp -d)
 xpid=""
+wmpid=""
 cleanup() {
+	[ -n "$wmpid" ] && kill "$wmpid" 2>/dev/null
 	[ -n "$xpid" ] && kill "$xpid" 2>/dev/null
 	rm -rf "$tmp"
 }
@@ -35,6 +41,24 @@ xpid=$!
 if ! read -t 60 -r display <"$tmp/displayfd"; then
 	echo "xvfb-run-safe: Xvfb did not report a display within 60s; its log follows" >&2
 	cat "$tmp/xvfb.log" >&2 || true
+	exit 1
+fi
+
+if [ "${XVFB_WM:-}" = openbox ]; then
+	# openbox runs the startup command once it manages the display.
+	DISPLAY=":$display" openbox --sm-disable --startup "touch $tmp/wm-ready" >"$tmp/wm.log" 2>&1 &
+	wmpid=$!
+	for _ in $(seq 100); do
+		[ -e "$tmp/wm-ready" ] && break
+		sleep 0.1
+	done
+	if [ ! -e "$tmp/wm-ready" ]; then
+		echo "xvfb-run-safe: openbox was not ready within 10s; its log follows" >&2
+		cat "$tmp/wm.log" >&2 || true
+		exit 1
+	fi
+elif [ -n "${XVFB_WM:-}" ]; then
+	echo "xvfb-run-safe: XVFB_WM=$XVFB_WM: only openbox is known" >&2
 	exit 1
 fi
 

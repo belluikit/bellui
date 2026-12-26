@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/driver/common"
 	"github.com/belluikit/bellui/internal/scale"
 
 	"github.com/belluikit/glfw"
@@ -243,12 +244,15 @@ func TestWindow_LateClickKeepsItsPlaceAndTime(t *testing.T) {
 
 // Two taps on a touchscreen are a double tap by the platform's times too.
 func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
+	// Touch has its own delay, the same on every platform: DoubleTapDelay is
+	// the mouse's, and shorter on Linux and Windows (#2138).
+	const delay = common.TapDoubleDelay
 	for name, tt := range map[string]struct {
 		apart time.Duration
 		want  []string
 	}{
-		"quick": {apart: d.DoubleTapDelay() - 50*time.Millisecond, want: []string{"double"}},
-		"slow":  {apart: d.DoubleTapDelay() + 50*time.Millisecond, want: []string{"tap", "tap"}},
+		"quick": {apart: delay - 50*time.Millisecond, want: []string{"double"}},
+		"slow":  {apart: delay + 50*time.Millisecond, want: []string{"tap", "tap"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			old := bellui.CurrentApp()
@@ -270,7 +274,7 @@ func TestWindow_LateTouchKeepsItsTime(t *testing.T) {
 				tap(time.Hour)
 				tap(time.Hour + tt.apart)
 			})
-			time.Sleep(d.DoubleTapDelay() + 200*time.Millisecond)
+			time.Sleep(delay + 200*time.Millisecond)
 			runOnMain(func() { assert.Equal(t, tt.want, log.got) })
 		})
 	}
