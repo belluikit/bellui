@@ -84,6 +84,9 @@ renderers read it under the widget's guard at frame time. The owner raised
 that model, and it is not yet listed below as an option. The steps, getter
 naming, callbacks, construction and the removal release, are open on #2126.
 
+**Decided (owner, 2026-12-26):** in v2, the accessors and this protocol are
+designed together, before any field is converted.
+
 ## The decisions
 
 ### D1. What makes code the owner of widget state
@@ -91,7 +94,7 @@ naming, callbacks, construction and the removal release, are open on #2126.
 | | Option | What changes | Reverts by | Notes |
 |---|---|---|---|---|
 | A | **The registered main goroutine** (today) | nothing | — | hang 3 stays; hang 1 stays on every driver without mobile's pre-loop rule |
-| **B** | **The main goroutine once the loop runs; before that, whoever calls** (mobile's rule, on every driver) | each driver's `DoFromGoroutine` runs a waiting call inline until its loop starts | revert | fixes hang 1. Setup code may then run on any goroutine and must not overlap the loop, which it can't, since the loop hasn't started. Changes what `DoAndWait` does before `Run` on desktop and embedded: it runs at once instead of waiting. |
+| **B** | **The main goroutine once the loop runs; before that, the setup goroutine** (the glfw and mobile rule, on every driver) | the embedded driver runs a call from its setup goroutine inline until its loop starts, and stops blocking `Do` on an unbuffered queue (#2128) | revert | fixes hang 1. glfw (`loop.go:83`) and mobile (#890) already do this. Other goroutines still wait for the loop, since running them inline would race the setup (#890). **Measured** on embedded at 84c949de: before `Run`, both `Do` and `DoAndWait` block (#2128). |
 | C | **Whoever holds a UI lock.** The loop holds it while handling events and drawing; any goroutine may take it (Shirei's frame lock; Bellui's test driver already works this way with `doMutex`) | new lock, held by every driver's loop; methods take the lock instead of hopping | migration (drivers, every hop site) | removes the wake latency (no cross-thread wake, only a mutex) and hangs 1 and 3 (the lock exists before the loop and isn't tied to identity). Doesn't move work to the OS main thread, so platform calls still hop. Needs re-entrancy: a callback run under the lock that calls a method would deadlock on a plain mutex. The test driver solves this by owner goroutine ID, which brings identity back. |
 
 ### D2. How code outside the owner reaches widget state
@@ -150,8 +153,9 @@ The decisions interact, so three coherent combinations:
 (ADR-level), reversible by a revert, the hangs measured, the rest inferred,
 live* (player, studio and gallery call Bellui from goroutines today). Evidence
 for it: consumers already work this way, and #1033 already tells apps to batch
-into one call. Mobile's pre-loop rule (D1-B) is the only part tested: with it,
-the mutators-only variant passed the mobile driver suite.
+into one call. The pre-loop rule (D1-B) is the only part tested: glfw and mobile
+already have it, and with it the mutators-only variant passed the mobile
+driver suite. The embedded driver lacks it; that is #2128, fixed on v1.
 
 **P1 against P2, in one line:** P2 makes a forgotten `Do` safe for methods
 only; P1 with D4-B makes a forgotten `Do` loud, for methods, under the race
@@ -167,7 +171,7 @@ detector or debug tag. Fields stay unguarded under either.
 
 ## Not measured yet
 
-- D1-B on the embedded and desktop drivers.
+- D1-B on the embedded driver (#2128).
 - How many internal call sites read or write widgets through public methods
   (D3-B's size).
 - P3 at all.
