@@ -45,15 +45,27 @@ func (d *device) handleKeyboard(obj event.Focusable) {
 	if d != nil {
 		d.keyboardDismissed = false
 	}
-	isDisabled := false
-	if disWid, ok := obj.(core.Disableable); ok {
-		isDisabled = disWid.Disabled()
-	}
-	if obj != nil && !isDisabled {
+	if takesNativeInput(obj, runtime.GOOS) {
 		d.showNativeKeyboard(nativeKeyboard(obj))
 	} else {
 		d.hideVirtualKeyboard()
 	}
+}
+
+// takesNativeInput reports whether the platform's text input gets the native
+// focus on goos while obj has bellui's. Not for a disabled object.
+//
+// On iOS, not for one that takes keys but never text either, such as a calendar
+// (#2121): the text input would keep a hardware keyboard's arrows, to move a
+// caret in text the object does not have, while with none in the way every key
+// comes to bellui (#2131). Android's passes the keys on, and has to stay there:
+// with the text input let go, a key press brought the soft keyboard back.
+func takesNativeInput(obj event.Focusable, goos string) bool {
+	if obj == nil || goos == "ios" && intdriver.KeysOnly(obj) {
+		return false
+	}
+	d, ok := obj.(core.Disableable)
+	return !ok || !d.Disabled()
 }
 
 // nativeKeyboard picks the keyboard for a focused object: the one it asks for,

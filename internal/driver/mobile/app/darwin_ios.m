@@ -125,7 +125,7 @@ static CGFloat keyboardHeight;
     int belluiLineCount;
     // The arrow key held down on a hardware keyboard, 0 when none is (#1940).
     UIKeyboardHIDUsage _arrowKey;
-    // The keys held down that went to bellui as shortcuts, by HID usage, one
+    // The keys held down that went to bellui rather than UIKit, by HID usage, one
     // bit each: their releases go there too (#1933).
     uint8_t _belluiShortcutKeys[32];
     // The empty view shown in place of the soft keyboard while belluiReadOnly.
@@ -138,6 +138,9 @@ static CGFloat keyboardHeight;
 // (#1922). The view stays first responder, so a hardware keyboard and VoiceOver
 // keep working, but shows no soft keyboard and leaves its document alone.
 @property(nonatomic) BOOL belluiReadOnly;
+// belluiNoEditor is YES while the focused widget is not a text editor, and so
+// has no caret for UIKit to move.
+@property(nonatomic) BOOL belluiNoEditor;
 // belluiShowReadOnly sets belluiReadOnly and shows or hides what goes with the
 // keyboard.
 - (void)belluiShowReadOnly:(BOOL)readOnly;
@@ -1499,7 +1502,10 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
     // undoManager is what UIKit asks about for Cmd+Z and Shift+Cmd+Z, before it
     // sends them to the manager below (#1927).
-    if (action == @selector(belluiKeyCommand:) || action == @selector(undoManager)) {
+    // belluiClaimKeys asks the first responder to name itself. Refused, the
+    // question went to the window, and the key view took the keys from this one.
+    if (action == @selector(belluiKeyCommand:) || action == @selector(undoManager) ||
+        action == @selector(belluiFindFirstResponder:)) {
         return YES;
     }
     if (_markedRange.location != NSNotFound) {
@@ -1621,8 +1627,34 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
     return YES;
 }
 
-// belluiShortcutPresses hands bellui the presses that are its shortcuts, down
-// or up, and returns the rest, which are UIKit's.
+// belluiTakesNavigation says whether k is a key that moves rather than types,
+// or a function key, for a widget that is no editor. UIKit would move the caret
+// in this view's empty text and the widget would never hear of the key.
+- (BOOL)belluiTakesNavigation:(UIKey *)k {
+    if (!self.belluiNoEditor) {
+        return NO;
+    }
+    UIKeyboardHIDUsage code = k.keyCode;
+    switch (code) {
+        case UIKeyboardHIDUsageKeyboardLeftArrow:
+        case UIKeyboardHIDUsageKeyboardRightArrow:
+        case UIKeyboardHIDUsageKeyboardUpArrow:
+        case UIKeyboardHIDUsageKeyboardDownArrow:
+        case UIKeyboardHIDUsageKeyboardHome:
+        case UIKeyboardHIDUsageKeyboardEnd:
+        case UIKeyboardHIDUsageKeyboardPageUp:
+        case UIKeyboardHIDUsageKeyboardPageDown:
+        case UIKeyboardHIDUsageKeyboardInsert:
+        case UIKeyboardHIDUsageKeyboardDeleteForward:
+            return YES;
+        default:
+            return code >= UIKeyboardHIDUsageKeyboardF1 && code <= UIKeyboardHIDUsageKeyboardF12;
+    }
+}
+
+// belluiShortcutPresses hands bellui the presses that are its shortcuts, or that
+// a widget which is no editor takes, down or up, and returns the rest, which are
+// UIKit's.
 - (NSSet<UIPress *> *)belluiShortcutPresses:(NSSet<UIPress *> *)presses down:(BOOL)down {
     NSMutableSet<UIPress *> *rest = [NSMutableSet setWithCapacity:presses.count];
     for (UIPress *press in presses) {
@@ -1634,7 +1666,7 @@ static CGRect belluiCaretRectFromArray(CGRect *rects, int base, int count, NSInt
         }
         uint8_t bit = (uint8_t)(1 << (code % 8));
         BOOL held = (_belluiShortcutKeys[code / 8] & bit) != 0;
-        if (down ? ![self belluiTakesShortcut:k] : !held) {
+        if (down ? !([self belluiTakesShortcut:k] || [self belluiTakesNavigation:k]) : !held) {
             [rest addObject:press];
             continue;
         }
@@ -2616,6 +2648,7 @@ void showKeyboard(int keyboardType) {
                                               : UITextAutocapitalizationTypeNone];
         if ([view isKindOfClass:[BelluiTextInputView class]]) {
             [(BelluiTextInputView *)view belluiShowReadOnly:keyboardType == READONLY_KEYBOARD_CODE];
+            ((BelluiTextInputView *)view).belluiNoEditor = keyboardType == KEYS_KEYBOARD_CODE;
         }
         // refresh settings if keyboard is already open
         [view reloadInputViews];
