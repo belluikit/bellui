@@ -486,3 +486,57 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	assert.True(t, e.popUp != nil && e.popUp.Visible(), "a tap on a year cut off at the top closed the pop-up")
 	assert.Equal(t, top.year, dp.viewing.Year(), "the tap did not pick the year it landed on")
 }
+
+// Picking a year removes the year from the screen, so a screen reader that was
+// on it needs a place to go: the picker takes the focus, and names the day its
+// cursor is on (#2036).
+func TestDatePicker_YearPickFocusesTheDay(t *testing.T) {
+	for name, tt := range map[string]struct {
+		sel  time.Time
+		year int
+		want time.Time
+	}{
+		"same day":            {day(2026, time.June, 15), 2027, day(2027, time.June, 15)},
+		"29 February":         {day(2024, time.February, 29), 2023, day(2023, time.February, 28)},
+		"day before the Min":  {day(2026, time.March, 1), 2020, day(2020, time.March, 5)},
+		"month after the Max": {day(2026, time.December, 9), 2030, day(2030, time.November, 20)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dp, r, w := yearPicker(t, tt.sel)
+			dp.Min, dp.Max = day(2020, time.March, 5), day(2030, time.November, 20)
+			assert.Nil(t, dp.AccessibleActiveDescendant(), "an unfocused picker names a day")
+
+			r.monthBtn.PerformAccessibleAction(core.ActionPress)
+			assert.Nil(t, w.Canvas().Focused(), "opening the list took the focus from the month and year")
+			yearCellFor(t, r, tt.year).PerformAccessibleAction(core.ActionPress)
+
+			assert.Equal(t, event.Focusable(dp), w.Canvas().Focused())
+			cell, ok := dp.AccessibleActiveDescendant().(*dateDayCell)
+			require.True(t, ok, "the picker names no day")
+			assert.Equal(t, tt.want.Format(time.DateOnly), cell.date().Format(time.DateOnly))
+			assert.True(t, cell.Visible())
+			assert.True(t, cell.AccessibleState().Has(core.StateFocused), "the day named does not report the focus")
+
+			w.Canvas().Unfocus()
+			assert.Nil(t, dp.AccessibleActiveDescendant(), "an unfocused picker names a day")
+		})
+	}
+}
+
+// In the year list the picker names the year its cursor is on, until the user
+// scrolls it out of sight.
+func TestDatePicker_NamesTheYearUnderTheCursor(t *testing.T) {
+	dp, r, w := yearPicker(t, day(2026, time.June, 15))
+	w.Canvas().Focus(dp)
+	test.Tap(r.monthBtn)
+	w.Canvas().Focus(dp)
+	assert.Same(t, yearCellFor(t, r, 2026), dp.AccessibleActiveDescendant())
+	dp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
+	assert.Same(t, yearCellFor(t, r, 2027), dp.AccessibleActiveDescendant())
+
+	r.yearScroll.ScrollToTop()
+	assert.Nil(t, dp.AccessibleActiveDescendant(), "a year out of sight is named")
+
+	dp.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
+	assert.Same(t, dayCellFor(t, dp, 15), dp.AccessibleActiveDescendant())
+}

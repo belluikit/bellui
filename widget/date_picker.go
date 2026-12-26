@@ -63,12 +63,18 @@ type DatePicker struct {
 	fitShown       bool
 	onShownResized func()
 	yearCursor     int // the year the keyboard cursor is on in the year list
+
+	// cursorCell is the renderer's: the day or year cell the keyboard cursor
+	// is on, nil while the picker isn't focused or the cell can't be seen.
+	cursorCell func() core.CanvasObject
 }
 
 var (
 	_ event.Focusable     = (*DatePicker)(nil)
 	_ event.EscapeHandler = (*DatePicker)(nil)
 	_ core.Disableable    = (*DatePicker)(nil)
+
+	_ core.AccessibleActiveDescendant = (*DatePicker)(nil)
 )
 
 // limits returns the earliest and latest day the user can pick.
@@ -109,6 +115,10 @@ func (d *DatePicker) hideYears() {
 // pickYear shows the viewing month in year y, and goes back to the days. A
 // month outside the limits in that year gives way to the nearest one inside
 // them; a day past the end of the month, 29 February, to its last day.
+//
+// The picker takes the keyboard focus, its cursor on that day: the year picked
+// is gone from the screen, and a screen reader that was on it moves to the day
+// instead of staying where the year was (#2036).
 func (d *DatePicker) pickYear(y int) {
 	if d.Disabled() {
 		return
@@ -120,9 +130,14 @@ func (d *DatePicker) pickYear(y int) {
 		if monthIndex(d.cursor) != monthIndex(d.viewing) {
 			d.cursor = d.viewing
 		}
+	} else {
+		d.cursor = d.viewing
 	}
 	d.years = false
 	d.Refresh()
+	if c := bellui.CurrentApp().Driver().CanvasForObject(d); c != nil {
+		c.Focus(d)
+	}
 }
 
 // FocusGained is called when the picker gains keyboard focus; the day
@@ -276,6 +291,19 @@ func (d *DatePicker) AccessibleValue() string {
 	return lang.FormatDate(d.Selected)
 }
 
+// AccessibleActiveDescendant returns the day the keyboard cursor is on, or the
+// year while the year list is shown, so a screen reader follows the cursor
+// rather than staying on the picker as a whole (#2036).
+func (d *DatePicker) AccessibleActiveDescendant() any {
+	if d.cursorCell == nil {
+		return nil
+	}
+	if cell := d.cursorCell(); cell != nil {
+		return cell
+	}
+	return nil
+}
+
 // AccessibleRange is not applicable to date pickers; it returns zeros.
 func (d *DatePicker) AccessibleRange() (min, max, current float64) { return 0, 0, 0 }
 
@@ -363,6 +391,8 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		yearGrid:   yearGrid,
 		picker:     d,
 	}
+
+	d.cursorCell = r.cursorCell
 
 	// Build objects list.
 	var objects []core.CanvasObject
@@ -911,6 +941,25 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 	off = geo.Max(0, geo.Min(off, gridH-viewH))
 	r.yearScroll.ScrollToOffset(geo.NewPos(0, off))
 	r.scrolledTo = r.picker.yearCursor
+}
+
+// cursorCell returns the day or year cell the keyboard cursor is on, or nil.
+func (r *datePickerRenderer) cursorCell() core.CanvasObject {
+	if !r.picker.years {
+		for _, c := range r.dayCells {
+			if c.focused {
+				return c
+			}
+		}
+		return nil
+	}
+	top := r.yearScroll.Offset.Y
+	for _, c := range r.yearCells {
+		if c.focused && c.Position().Y+c.Size().Height > top && c.Position().Y < top+r.yearScroll.Size().Height {
+			return c
+		}
+	}
+	return nil
 }
 
 // setEnabled enables or disables d.
