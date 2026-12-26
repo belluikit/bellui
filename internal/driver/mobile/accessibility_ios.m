@@ -898,7 +898,10 @@ void BelluiA11ySetElements(uintptr_t *handles, int count, uintptr_t moveTo, int 
 				if (parkElem != nil) {
 					[parkElem setAccessibilityCustomActions:nil];
 				}
-				if (hadCursor) {
+				if (cursorElem != nil && inList(cursorElem)) {
+					// Tab, or a tap on a calendar's day, ended the editing.
+					UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, cursorElem);
+				} else if (hadCursor) {
 					id back = belluiA11yElements[[NSNumber numberWithUnsignedLong:(unsigned long)prevSwapped]];
 					if (back == nil || !inList(back)) {
 						back = firstNew; // the field left with editing: a menu covers it

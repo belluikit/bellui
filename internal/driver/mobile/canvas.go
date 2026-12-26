@@ -37,6 +37,11 @@ type canvas struct {
 
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
+	// tabbedTo is what Tab last moved the focus to, and tabMoves counts its
+	// moves: a screen reader follows them (#2135). The accessibility bridge
+	// clears tabbedTo once the reader has no more to follow.
+	tabbedTo event.Focusable
+	tabMoves uint
 
 	// touchScrollGen is bumped by every contact that lands, which stops the
 	// momentum of an earlier pan; touchScroll is the current pan's scroll

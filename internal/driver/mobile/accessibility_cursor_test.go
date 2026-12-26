@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
 	"github.com/belluikit/bellui/widget"
 )
 
@@ -122,4 +123,65 @@ func TestMobileA11yCursor_ScrolledBack(t *testing.T) {
 
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.Equal(t, []string{"2027"}, cursorLabels(t, w))
+}
+
+func pressTab(w *window, mod key.Modifiers) {
+	d.typeDownCanvas(w.canvas, '\t', key.CodeTab, mod)
+}
+
+// Tab takes the reader along onto a control that is no text field, or it is
+// told of nothing and Space acts on a widget it is not on (#2135).
+func TestMobileA11yCursor_Tab(t *testing.T) {
+	w := d.CreateWindow("a11ycursor").(*window)
+	t.Cleanup(func() {
+		mobileA11yForgetWindow(w)
+		bellui.DoAndWait(w.Close)
+	})
+	dp := widget.NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.UTC), nil)
+	w.SetContent(container.NewVBox(dp, widget.NewEntry()))
+	w.canvas.Resize(geo.NewSize(400, 700))
+
+	pressTab(w, 0)
+	assert.Equal(t, []string{"06/15/2026"}, cursorLabels(t, w))
+	pressTab(w, 0)
+	assert.Equal(t, []string{"June 2026"}, cursorLabels(t, w))
+	assert.Equal(t, []string{"June 2026"}, cursorLabels(t, w), "and it keeps the mark")
+	pressTab(w, 0)
+	require.IsType(t, (*widget.Entry)(nil), w.canvas.Focused())
+	assert.Empty(t, cursorLabels(t, w), "the editing code takes the reader to a text field")
+	pressTab(w, key.ModShift)
+	require.Equal(t, []string{"June 2026"}, cursorLabels(t, w))
+
+	d.typeDownCanvas(w.canvas, ' ', key.CodeSpacebar, 0)
+	assert.Equal(t, []string{"2026"}, cursorLabels(t, w), "Space opened the years")
+}
+
+// A label that changes by itself does not pull back a reader that has gone on,
+// nor does focus that comes back other than by Tab.
+func TestMobileA11yCursor_TabOnce(t *testing.T) {
+	w := newA11yTestWindow(t)
+	first, clock := widget.NewButton("Send", nil), widget.NewButton("Wait 3 s", nil)
+	w.SetContent(container.NewVBox(first, clock))
+	w.canvas.Resize(geo.NewSize(400, 300))
+
+	w.canvas.Focus(first)
+	pressTab(w, 0)
+	require.Equal(t, []string{"Wait 3 s"}, cursorLabels(t, w))
+	clock.SetText("Wait 2 s")
+	assert.Empty(t, cursorLabels(t, w))
+	clock.SetText("Wait 3 s")
+	assert.Empty(t, cursorLabels(t, w))
+
+	w.canvas.Focus(first)
+	pressTab(w, 0)
+	require.Equal(t, []string{"Wait 3 s"}, cursorLabels(t, w), "a new Tab is followed again")
+	w.canvas.Focus(first)
+	assert.Empty(t, cursorLabels(t, w))
+	w.canvas.Focus(clock)
+	assert.Empty(t, cursorLabels(t, w))
+
+	w.canvas.Focus(first)
+	pressTab(w, 0)
+	w.canvas.Focus(first)
+	assert.Empty(t, cursorLabels(t, w), "code moved the focus on before the reader heard of it")
 }

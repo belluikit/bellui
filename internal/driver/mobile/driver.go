@@ -2035,6 +2035,8 @@ func (d *driver) typeDownCanvas(canvas *canvas, r rune, code key.Code, mod key.M
 	d.setKeyMods(keyEventModifier(mod))
 	keyName := keyToName(code)
 	if canvas.tabEscape.MoveTabFocus(canvas, keyName, keyEventModifier(mod)) {
+		canvas.tabbedTo = canvas.Focused()
+		canvas.tabMoves++
 		return
 	}
 
