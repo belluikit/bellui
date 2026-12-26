@@ -1,4 +1,4 @@
-//go:build !ci && !ios && !wasm && !mobile
+//go:build !ci && !ios && !wasm && !mobile && !tinygo && !noos && !tamago
 
 package app
 

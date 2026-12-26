@@ -1,4 +1,4 @@
-//go:build !ci && !ios && !wasm && !mobile && !tinygo
+//go:build !ci && !ios && !wasm && !mobile && !tinygo && !noos && !tamago
 
 // app_badge_darwin.go holds the macOS-only pieces split out of app_darwin.go in
 // pre-rebrand tracker #739: the AppKit dock-tile badge and the osascript notification fallback. It
