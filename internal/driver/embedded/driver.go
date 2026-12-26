@@ -2,6 +2,8 @@ package embedded
 
 import (
 	"image"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -22,7 +24,10 @@ var _ bellui.PositionMappingDriver = (*noosDriver)(nil)
 
 type noosDriver struct {
 	events chan embedded.Event
-	queue  chan funcData
+	// queue holds the functions posted for the loop. It is unbounded, as the
+	// glfw and mobile drivers' are, so a post never waits for the loop: one
+	// made before Run runs once the loop starts (#2128).
+	queue  *async.UnboundedChan[funcData]
 	render func(image.Image)
 	run    func(func())
 	size   func() geo.Size
@@ -43,6 +48,18 @@ type noosDriver struct {
 	// of its touch. It is nil once that window closed: the window behind must
 	// not take the finger's release for a press of its own (#2061).
 	touches map[int]*noosWindow
+
+	// startMu makes a call run on the setup goroutine before the loop starts
+	// one step against the loop starting: the call finishes first, or the loop
+	// starts first and the call is queued. Without it a call could run on the
+	// setup goroutine while the loop drew its first frame, when Run is called
+	// from another goroutine (#2128).
+	startMu sync.Mutex
+	// started is set, under startMu, once the loop is the main goroutine.
+	started atomic.Bool
+	// inline counts the calls running on the setup goroutine before the loop
+	// starts. Only that goroutine, holding startMu, reads or writes it.
+	inline int
 }
 
 func (n *noosDriver) CreateWindow(_ string) bellui.Window {
@@ -177,8 +194,13 @@ func (n *noosDriver) doRun() {
 	// The loop is the main goroutine, as the glfw and mobile drivers record
 	// theirs: unrecorded, a wait queued from the loop itself deadlocked it,
 	// and under -tags mobile every goroutine counted as main, so a wait from
-	// any of them returned before its function ran (#1132).
+	// any of them returned before its function ran (#1132). The setup
+	// goroutine was main until now (NewNoOSDriver); the embedder's run decides
+	// where the loop runs, so it is recorded again here.
+	n.startMu.Lock()
 	async.SetMainGoroutine()
+	n.started.Store(true)
+	n.startMu.Unlock()
 	n.followSettings()
 	for _, w := range n.wins {
 		n.renderWindow(w)
@@ -190,7 +212,7 @@ func (n *noosDriver) doRun() {
 	for !n.done && (len(n.wins) > 0 || !n.closed) {
 		var start time.Time // once there is something to do: waiting is not busy
 		select {
-		case fn := <-n.queue:
+		case fn := <-n.queue.Out():
 			start = time.Now()
 			fn.f()
 			if fn.done != nil {
@@ -342,10 +364,7 @@ func (n *noosDriver) handleTouchUp(ev *embedded.TouchUpEvent) {
 
 func (n *noosDriver) Quit() {
 	n.done = true
-
-	go func() {
-		n.queue <- funcData{f: func() {}}
-	}()
+	n.queue.In() <- funcData{f: func() {}} // wakes the loop to see done
 }
 
 func (n *noosDriver) StartAnimation(*bellui.Animation) {
@@ -363,16 +382,44 @@ func (n *noosDriver) DoubleTapDelay() time.Duration {
 func (n *noosDriver) SetDisableScreenBlanking(bool) {}
 
 func (n *noosDriver) DoFromGoroutine(fn func(), wait bool) {
-	if wait {
-		async.EnsureNotMain(func() {
-			done := make(chan struct{})
-
-			n.queue <- funcData{f: fn, done: done}
-			<-done
-		})
-	} else {
-		n.queue <- funcData{f: fn}
+	if n.runBeforeLoop(fn) {
+		return
 	}
+	if !wait {
+		n.queue.In() <- funcData{f: fn}
+		return
+	}
+	// Before the loop starts only the setup goroutine is main, and its calls
+	// ran above, so a wait from any other is drained once the loop starts.
+	async.EnsureNotMain(func() {
+		done := make(chan struct{})
+		n.queue.In() <- funcData{f: fn, done: done}
+		<-done
+	})
+}
+
+// runBeforeLoop runs fn now, and reports true, when it comes from the setup
+// goroutine before the loop starts, as the glfw and mobile drivers run such a
+// call: nothing drains the queue yet, and the setup goroutine is still building
+// the UI. A call from any other goroutine waits for the loop instead: run where
+// it was made, it would race that build (#890, #2128).
+func (n *noosDriver) runBeforeLoop(fn func()) bool {
+	if n.started.Load() || !async.IsMainGoroutine() {
+		return false
+	}
+	if n.inline > 0 { // inside such a call already, which holds startMu
+		fn()
+		return true
+	}
+	n.startMu.Lock()
+	defer n.startMu.Unlock()
+	if n.started.Load() {
+		return false // the loop started meanwhile: queue it
+	}
+	n.inline++
+	defer func() { n.inline-- }()
+	fn()
+	return true
 }
 
 // renderCurrent draws the current window, if one is open. After input it is
@@ -392,9 +439,13 @@ func (n *noosDriver) renderWindow(w bellui.Window) {
 	n.render(img)
 }
 
+// NewNoOSDriver returns the embedded driver. The goroutine that calls it is the
+// setup goroutine, which builds the UI: until the loop starts it is the main
+// goroutine, so its bellui.Do and DoAndWait calls run at once (#2128).
 func NewNoOSDriver(render func(img image.Image), run func(func()), events chan embedded.Event, size func() geo.Size) bellui.Driver {
+	async.SetMainGoroutine()
 	return &noosDriver{
-		events: events, queue: make(chan funcData), size: size,
+		events: events, queue: async.NewUnboundedChan[funcData](), size: size,
 		render: render, run: run, wins: make([]bellui.Window, 0),
 		touches: make(map[int]*noosWindow),
 	}
