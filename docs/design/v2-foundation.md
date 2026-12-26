@@ -158,9 +158,9 @@ themselves, so read anything under 5% as "no difference seen".
 - **Redraw once per frame.** Every widget refreshed once: −15% on the gallery,
   −8% on DaySong. Refreshed five times: **−74%** and **−39%**.
 - **All rules together:** static −1% on both, refresh +3% on the gallery and −4%
-  on DaySong, resize +1% on the gallery. DaySong's resize read +12%, in the same
-  short runs whose +16% for the owner check became +1% when timed longer. It has
-  not been timed longer for all rules, so it is **open**, not passed.
+  on DaySong, resize +1% on the gallery. DaySong's resize read +12% in short runs;
+  timed longer (20 samples each, alternating) it is **+2%**: 2.45 ms against
+  2.50. That is inside the 5% limit below, for the layouts converted so far.
 
 What the suites said with a rule on: **layout** broke nothing in `widget`,
 `layout`, `container` and `dialog`. **Redraw** broke two of the mobile driver's
@@ -210,8 +210,8 @@ wrapped labels, so read the ratios and not the times):
   `HBox` layouts, misplaced objects fall by half (1977 to 1007) and one page is
   fixed. The other 9 still have something wrong. Which layouts are left is not
   traced, so "one pass settles" is **not shown** for whole screens yet.
-- It cost nothing visible on the gallery (−3%), and +5% on DaySong's resize,
-  within the noise of those runs.
+- It cost nothing visible on the gallery (−3%), nor on DaySong's resize
+  (−2%, timed longer).
 - DaySong's main screen has no wrong first frame to fix.
 - Player works around this today: its headless render lays the whole tree out
   again, up to three times, until two pictures match (**read**,
