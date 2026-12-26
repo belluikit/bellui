@@ -1255,6 +1255,8 @@ public class GoNativeActivity extends NativeActivity {
                                 case KeyEvent.KEYCODE_DPAD_DOWN:
                                 case KeyEvent.KEYCODE_DPAD_LEFT:
                                 case KeyEvent.KEYCODE_DPAD_RIGHT:
+                                case KeyEvent.KEYCODE_MOVE_HOME:
+                                case KeyEvent.KEYCODE_MOVE_END:
                                     if (event.getAction() == KeyEvent.ACTION_DOWN) {
                                         keyboardArrow(keyCode, event.getMetaState());
                                     }
@@ -1932,7 +1934,7 @@ public class GoNativeActivity extends NativeActivity {
 
 	    @Override
 	    public boolean sendKeyEvent(KeyEvent event) {
-	        // The IME's editing-panel arrow keys arrive here, not through the
+	        // The IME's editing-panel arrow keys, and Home and End (#2043), arrive here, not through the
 	        // native input queue; delegating them to super would deliver them to
 	        // the focused IME-host EditText, whose empty document swallows them —
 	        // bellui's caret never moved (pre-rebrand tracker #1029). Route the DOWN into bellui's key
@@ -1940,7 +1942,8 @@ public class GoNativeActivity extends NativeActivity {
 	        // directions so the shadow never sees a stray UP.
 	        int arrowCode = event.getKeyCode();
 	        if (arrowCode == KeyEvent.KEYCODE_DPAD_UP || arrowCode == KeyEvent.KEYCODE_DPAD_DOWN
-	                || arrowCode == KeyEvent.KEYCODE_DPAD_LEFT || arrowCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+	                || arrowCode == KeyEvent.KEYCODE_DPAD_LEFT || arrowCode == KeyEvent.KEYCODE_DPAD_RIGHT
+	                || arrowCode == KeyEvent.KEYCODE_MOVE_HOME || arrowCode == KeyEvent.KEYCODE_MOVE_END) {
 	            if (event.getAction() == KeyEvent.ACTION_DOWN) {
 	                // Forward the meta-state so Shift+Arrow extends the selection
 	                // (pre-rebrand tracker #1083). An arrow the keyboard app sends
