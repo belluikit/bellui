@@ -27,7 +27,7 @@ var galleryWalker []byte
 // lists every other desktop check as left to a person.
 var probed = []string{
 	"SM-07", "SM-08", "SM-09", "WG-01", "WG-02", "WG-03", "WG-05", "WG-07", "WG-09",
-	"RTL-04", "RTL-07", "TK-06", "TK-13", "I18N-01", "I18N-03", "I18N-04", "ED-05",
+	"RTL-04", "RTL-07", "TK-03", "TK-06", "TK-08", "TK-13", "I18N-01", "I18N-03", "I18N-04", "ED-05",
 }
 
 type compareOptions struct {

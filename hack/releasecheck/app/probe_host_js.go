@@ -128,3 +128,6 @@ func send(what string, q url.Values) {
 		panic(err)
 	}
 }
+
+// ctrlTabLeaves: the browser keeps Ctrl+Tab for its own tabs.
+const ctrlTabLeaves = false

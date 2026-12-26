@@ -64,8 +64,9 @@ static void probeMouse(int kind, double x, double y) {
 }
 
 // probeKey sends the window a key down and up with the virtual key code and
-// the characters it types.
-static void probeKey(unsigned short code, const char* chars) {
+// the characters it types, with Control held if ctrl is set.
+// They go through the application, which can keep a key from the window.
+static void probeKey(unsigned short code, const char* chars, int ctrl) {
 	NSString* s = [NSString stringWithUTF8String:chars];
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSWindow* w = probeWindow();
@@ -74,10 +75,10 @@ static void probeKey(unsigned short code, const char* chars) {
 		}
 		NSEventType types[2] = {NSEventTypeKeyDown, NSEventTypeKeyUp};
 		for (int i = 0; i < 2; i++) {
-			NSEvent* e = [NSEvent keyEventWithType:types[i] location:NSZeroPoint modifierFlags:0
+			NSEvent* e = [NSEvent keyEventWithType:types[i] location:NSZeroPoint modifierFlags:(ctrl ? NSEventModifierFlagControl : 0)
 				timestamp:[[NSProcessInfo processInfo] systemUptime] windowNumber:[w windowNumber]
 				context:nil characters:s charactersIgnoringModifiers:s isARepeat:NO keyCode:code];
-			[w sendEvent:e];
+			[NSApp sendEvent:e];
 		}
 	});
 }
@@ -119,5 +120,9 @@ func (m macInput) clicks(at [][2]float32, gap time.Duration) {
 func (macInput) key(k probeKey) {
 	cs := C.CString(k.chars)
 	defer C.free(unsafe.Pointer(cs))
-	C.probeKey(C.ushort(k.code), cs)
+	ctrl := C.int(0)
+	if k.ctrl {
+		ctrl = 1
+	}
+	C.probeKey(C.ushort(k.code), cs, ctrl)
 }

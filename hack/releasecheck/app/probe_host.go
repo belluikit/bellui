@@ -32,3 +32,6 @@ func probeExit(code int) { os.Exit(code) }
 
 // probeGrab is nil: the window's own Capture.
 var probeGrab func() image.Image
+
+// ctrlTabLeaves: Ctrl+Tab moves the focus out of a widget that keeps Tab.
+const ctrlTabLeaves = true
