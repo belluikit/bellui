@@ -93,6 +93,7 @@ func newCloseRig(t *testing.T) *closeRig {
 		close(r.events)
 		<-r.stopped
 	})
+	waitForLoop(r.Driver)
 	r.on(func() { r.shown = nil })
 	return r
 }

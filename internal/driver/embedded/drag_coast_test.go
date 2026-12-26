@@ -72,6 +72,7 @@ func coastDriver(t *testing.T) (bellui.Driver, chan embedded.Event, *coastRecord
 		close(events)
 		<-stopped
 	})
+	waitForLoop(d)
 	return d, events, rec, hold
 }
 

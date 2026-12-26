@@ -123,6 +123,7 @@ func TestNoOSDriver_ThemeChangeReachesOpenWindows(t *testing.T) {
 		close(events)
 		<-stopped
 	}()
+	waitForLoop(d)
 
 	for _, step := range []struct {
 		name               string
@@ -167,6 +168,7 @@ func TestNoOSDriver_ThemeChangeWithoutWindows(t *testing.T) {
 		d.Run()
 		close(stopped)
 	}()
+	waitForLoop(d)
 	d.DoFromGoroutine(func() { settings.SetTheme(theme.DefaultTheme()) }, true)
 	close(events)
 	<-stopped
