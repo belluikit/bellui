@@ -77,3 +77,24 @@ func TestNativeKeyboard(t *testing.T) {
 		})
 	}
 }
+
+// The platform's text input gets the native focus for a widget that may take
+// text. A calendar takes keys only: on iOS the text input would keep its arrows
+// (#2131), and on Android it holds the soft keyboard back (#2121).
+func TestTakesNativeInput(t *testing.T) {
+	calendar := widget.NewDatePicker(time.Time{}, nil)
+	readOnly := widget.NewEntry()
+	readOnly.ReadOnly = true
+	disabled := widget.NewEntry()
+	disabled.Disable()
+
+	assert.False(t, takesNativeInput(calendar, "ios"))
+	assert.True(t, takesNativeInput(calendar, "android"))
+	for _, goos := range []string{"ios", "android"} {
+		assert.True(t, takesNativeInput(widget.NewEntry(), goos), goos)
+		assert.True(t, takesNativeInput(readOnly, goos), "its text can be selected and copied")
+		assert.True(t, takesNativeInput(newKeyRecorder(), goos), "it may be waiting for text")
+		assert.False(t, takesNativeInput(disabled, goos), goos)
+		assert.False(t, takesNativeInput(nil, goos), goos)
+	}
+}

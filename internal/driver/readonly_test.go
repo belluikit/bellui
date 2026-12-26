@@ -30,6 +30,13 @@ type keysOnlyFocusable struct {
 
 func (k *keysOnlyFocusable) NoSoftKeyboard() bool { return k.keysOnly }
 
+func TestKeysOnly(t *testing.T) {
+	assert.False(t, KeysOnly(nil))
+	assert.False(t, KeysOnly(&statefulFocusable{state: core.StateReadOnly}), "its text can still be read and copied")
+	assert.False(t, KeysOnly(&keysOnlyFocusable{}))
+	assert.True(t, KeysOnly(&keysOnlyFocusable{keysOnly: true}))
+}
+
 func TestNoSoftKeyboard(t *testing.T) {
 	assert.False(t, NoSoftKeyboard(nil))
 	assert.False(t, NoSoftKeyboard(plainFocusable{}), "an object that may be waiting for text")
