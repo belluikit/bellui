@@ -1720,6 +1720,21 @@ func (p *Pipeline) waitWhilePaused(stop <-chan struct{}) bool {
 	}
 }
 
+// endStands reports whether the end marker the display took, of seek generation
+// gen, is still the end of what plays. A Pause made just as the display took it
+// holds the end until playback goes on. After a seek or a Stop it is no end:
+// Stop sets the state before it closes stop, and that wakes a paused display,
+// which could run through the queue to the marker and report the end of a clip
+// the user had stopped (#2140).
+func (p *Pipeline) endStands(stop <-chan struct{}, gen uint64) bool {
+	for p.state.IsPaused() {
+		if !p.waitWhilePaused(stop) {
+			return false
+		}
+	}
+	return p.state.IsPlaying() && p.seekGen.Load() == gen
+}
+
 // dueResult is how waitDue's wait for a frame's time ended.
 type dueResult int
 
@@ -1862,6 +1877,9 @@ func (p *Pipeline) displayLoop(stop <-chan struct{}) {
 				}
 				switch p.awaitPlayedOut(stop, timeTicker.C, tf.gen) {
 				case playedOut:
+					if !p.endStands(stop, tf.gen) {
+						continue
+					}
 					p.reportEnd()
 					return
 				case stopped:
