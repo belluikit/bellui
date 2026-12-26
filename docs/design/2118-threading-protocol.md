@@ -73,6 +73,17 @@ two driver test packages hang until the 20-minute timeout. Three ways:
   repo, 2026-12-26. Whether other consumers exist, and how they call Bellui, is
   not known from here.
 
+### Decided input: exported fields are deprecated (owner, 2026-12-26, #2126)
+
+Widget state is to be reached through methods only. That changes what the
+options below can promise. Once fields are gone, every access goes through a
+method, so a protocol applied at the methods covers the whole API, not half
+of it. It also makes it possible to keep state in the widget and let rendering
+pull it at its own pace: setters change state at once, getters read it, and
+renderers read it under the widget's guard at frame time. The owner raised
+that model, and it is not yet listed below as an option. The steps, getter
+naming, callbacks, construction and the removal release, are open on #2126.
+
 ## The decisions
 
 ### D1. What makes code the owner of widget state
