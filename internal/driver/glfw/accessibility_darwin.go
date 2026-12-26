@@ -140,7 +140,7 @@ func (w *window) updateAccessibility() {
 	// descendant (a grid cell, tree/list row) by stable identity (pre-rebrand tracker #688); when
 	// it does, AXFocused (and AXFocusedUIElement) resolves to that descendant
 	// rather than the container.
-	activeDescendant := a11yActiveDescendant(focusedObj)
+	activeDescendant := accessibility.ActiveDescendant(focusedObj)
 
 	forest := accessibility.CanvasNodes(w.canvas, w.canvas.menu)
 
@@ -276,7 +276,7 @@ type a11yReconcile struct {
 }
 
 func (w *window) reconcileA11yNode(rc *a11yReconcile, n *accessibility.Node, changed *bool) (ref C.AccessibilityElementRef, ok bool) {
-	focused := a11yNodeFocused(n, rc.focusedObj, rc.activeDescendant)
+	focused := accessibility.NodeFocused(n, rc.focusedObj, rc.activeDescendant)
 	if n.HasClip && !n.Size.IsZero() && !rectsOverlap(geo.Rectangle{Pos: n.Pos, Size: n.Size}, n.Clip) {
 		// The focused element (the container, or the active descendant the
 		// cursor scrolled to) is exempt from culling: destroying its element

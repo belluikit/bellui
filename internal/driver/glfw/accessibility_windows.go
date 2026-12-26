@@ -124,7 +124,7 @@ func (w *window) updateAccessibility() {
 	// A focusable container may delegate AT focus to an internal-cursor
 	// descendant (a grid cell, tree/list row) by stable identity (pre-rebrand tracker #688); when
 	// it does, focus resolves to that descendant rather than the container.
-	activeDescendant := a11yActiveDescendant(focusedObj)
+	activeDescendant := accessibility.ActiveDescendant(focusedObj)
 
 	forest := accessibility.CanvasNodes(w.canvas, w.canvas.menu)
 
@@ -236,7 +236,7 @@ func (w *window) cleanupAccessibilityForWindow() {
 func (w *window) reconcileA11yNode(st *a11yState, n *accessibility.Node, hwnd unsafe.Pointer,
 	focusedObj core.CanvasObject, activeDescendant any, seen map[core.CanvasObject]bool, seenVirtual map[any]bool,
 ) (ref C.WinAccessibilityElementRef, ok bool) {
-	focused := a11yNodeFocused(n, focusedObj, activeDescendant)
+	focused := accessibility.NodeFocused(n, focusedObj, activeDescendant)
 	culled := n.HasClip && !n.Size.IsZero() && !rectsOverlap(geo.Rectangle{Pos: n.Pos, Size: n.Size}, n.Clip)
 	// The focused element (the container, or the active descendant the cursor
 	// scrolled to) is exempt from culling — destroying its provider would drop

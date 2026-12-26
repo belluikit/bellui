@@ -45,8 +45,10 @@ void BelluiA11yUpdateElement(uintptr_t handle, BelluiA11yProps props);
 
 // BelluiA11ySetElements publishes the ordered element list for the current
 // frame on the root view, posting a layout-changed notification only when
-// membership or order actually changed.
-void BelluiA11ySetElements(uintptr_t *handles, int count);
+// membership or order actually changed. moveTo is the element VoiceOver should
+// go to, the part of the focused widget its cursor has moved to, or 0. With
+// reread, VoiceOver reads it again when it is there already.
+void BelluiA11ySetElements(uintptr_t *handles, int count, uintptr_t moveTo, int reread);
 
 // BelluiA11yDestroyElements releases the elements for handles that left the
 // tree.

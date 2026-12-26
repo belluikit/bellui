@@ -195,7 +195,7 @@ func (p *atspiProvider) reconcileWindowLocked(w *window, events *[]func()) {
 	rc := &atspiReconcile{
 		p: p, w: w, ws: ws,
 		focusedObj:       focusedObj,
-		activeDescendant: a11yActiveDescendant(focusedObj),
+		activeDescendant: accessibility.ActiveDescendant(focusedObj),
 		seen:             map[*atspiNode]bool{},
 		events:           events,
 	}
@@ -295,7 +295,7 @@ func (p *atspiProvider) reconcileWindowLocked(w *window, events *[]func()) {
 // nearest enclosing grid (pre-rebrand tracker #988), threaded down so cells learn their owning
 // Table's exported path at any nesting depth. Caller holds p.mu.
 func (p *atspiProvider) reconcileNodeLocked(rc *atspiReconcile, sn *accessibility.Node, parent, table *atspiNode) *atspiNode {
-	focused := a11yNodeFocused(sn, rc.focusedObj, rc.activeDescendant)
+	focused := accessibility.NodeFocused(sn, rc.focusedObj, rc.activeDescendant)
 	if sn.HasClip && !sn.Size.IsZero() &&
 		!rectsOverlap(geo.Rectangle{Pos: sn.Pos, Size: sn.Size}, sn.Clip) && !focused {
 		return nil
