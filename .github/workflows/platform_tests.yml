@@ -288,6 +288,24 @@ jobs:
           echo "ios: vetted"
         if: ${{ runner.os == 'macOS' }}
 
+      # The embedded tags (tamago, noos, tinygo) put app_other.go, app_noos.go
+      # and the other stand-ins in place of the platform's files, so every
+      # platform file has to leave all three out. Several did not, and ./app
+      # built with none of the tags on any host. Each leg builds for its own
+      # platform with cgo, since nearly all of the darwin files are cgo files,
+      # and for Windows, whose files in ./app use no cgo. Built, not vetted:
+      # vet compiles the tests too, and bellui/test leaves out noos and tamago
+      # (#2133).
+      - name: Build app with the embedded tags
+        run: |
+          set -euo pipefail
+          for tag in tamago noos tinygo; do
+            go build -tags "$tag" -o /dev/null ./app/
+            echo "$(go env GOOS) -tags $tag: built"
+            GOOS=windows CGO_ENABLED=0 go build -tags "$tag" -o /dev/null ./app/
+            echo "windows -tags $tag: built"
+          done
+
 
   windows_tests:
     runs-on: windows-2025
