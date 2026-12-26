@@ -282,6 +282,8 @@ func TestDatePicker_Limits(t *testing.T) {
 	assert.Equal(t, day(2020, time.March, 10), dp.Selected)
 
 	// Nor does Enter take it.
+	w.Canvas().Unfocus()
+	dp.cursor = time.Time{} // the tap put it on the 10th
 	dp.Selected = day(2020, time.March, 5)
 	w.Canvas().Focus(dp)
 	require.Equal(t, day(2020, time.March, 5), dp.cursor)
@@ -595,4 +597,33 @@ func TestDatePicker_MonthButtonGivesUpTheFocus(t *testing.T) {
 	w.Canvas().Focus(r.monthBtn)
 	r.nextBtn.PerformAccessibleAction(core.ActionPress)
 	assert.Equal(t, event.Focusable(r.monthBtn), w.Canvas().Focused())
+}
+
+// A click on a day drops the focus, so the picker takes it back with its cursor
+// on that day: a screen reader says the day, and the arrows go on from it. An
+// OnChanged that moves the focus itself has the last word (#2036).
+func TestDatePicker_DayPickFocusesTheDay(t *testing.T) {
+	dp, _, w := yearPicker(t, day(2026, time.June, 15))
+	for name, pick := range map[string]func(*dateDayCell){
+		"tap":   func(c *dateDayCell) { test.Tap(c) },
+		"press": func(c *dateDayCell) { c.PerformAccessibleAction(core.ActionPress) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dp.cursor = day(2026, time.June, 3) // where the keys left it
+			w.Canvas().Unfocus()                // as the driver does for a click on a day
+			cell := dayCellFor(t, dp, 20)
+			pick(cell)
+			assert.Equal(t, day(2026, time.June, 20), dp.Selected)
+			require.Equal(t, event.Focusable(dp), w.Canvas().Focused())
+			assert.Same(t, cell, dp.AccessibleActiveDescendant())
+			assert.True(t, cell.AccessibleState().Has(core.StateFocused|core.StateSelected))
+
+			dp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
+			assert.Same(t, dayCellFor(t, dp, 21), dp.AccessibleActiveDescendant())
+		})
+	}
+
+	dp.OnChanged = func(time.Time) { w.Canvas().Unfocus() }
+	test.Tap(dayCellFor(t, dp, 22))
+	assert.Nil(t, w.Canvas().Focused(), "the picker took the focus back from OnChanged")
 }

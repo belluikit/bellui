@@ -1006,12 +1006,18 @@ func showIf(o core.CanvasObject, show bool) {
 	}
 }
 
-// selectDay commits a tapped day cell as the picker's selection.
+// selectDay commits a tapped day cell as the picker's selection, and moves the
+// keyboard cursor to it.
 func (d *DatePicker) selectDay(c *dateDayCell) {
 	if d.Disabled() {
 		return
 	}
 	d.Selected = time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, d.viewing.Location())
+	// A click drops the focus. The picker takes it back, its cursor on the day,
+	// for a screen reader to say the day and the arrows to go on from it
+	// (#2036); before OnChanged, which may close the picker or move the focus.
+	d.cursor = d.Selected
+	d.takeFocus()
 	if d.OnChanged != nil {
 		d.OnChanged(d.Selected)
 	}
