@@ -6,8 +6,8 @@ options are set out in full in the record of #2125; this one places them beside
 the other three, because each limits the others.
 
 Every claim is marked **measured** (with how), **read** (in the code or an
-issue) or **inferred**. The probes are on branch `probe/v2-foundation`, not for
-merge.
+issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
+`probe/v2-prototype`, not for merge.
 
 ## What the user would get
 
@@ -78,9 +78,9 @@ Each was fixed where it showed. The fixes are most of the global maps above.
   `layout`, the embedded, mobile and common drivers, `webview`, `dev`, and
   player's `engine`, `registry` and `catalog`. A planted case was reported, so
   the probe works.
-- **Where that is weak:** test trees are small. The DaySong render it also ran
-  on was the empty shell of the main screen (237 objects, network blocked). The
-  gallery, `x/`, and a live app moving content around were not covered.
+- **Where that is weak:** nothing moved content between places on purpose. It
+  did also run clean on 26 gallery pages at three widths, with the chart, table,
+  editor and DAG modules in them, and on DaySong's main screen (238 objects).
 - **B's own risk:** the node tree is updated by a walk, so between a change and
   the walk it is behind. #749 and #973 are that gap. B closes it only with rule
   T2.
@@ -122,6 +122,55 @@ Read through the parent chain and cached on the node, so an override is one
 value on one node instead of an entry per descendant. `DirectionScope` and
 `ThemeOverride` stay as API. The process-wide defaults stay as the root's.
 
+## C. What the rules cost
+
+**Measured** 2026-12-26 by building the same apps both ways: the rules sit
+behind build tags in Bellui itself (branch `probe/v2-prototype`), so the
+gallery (26 pages, phone width) and DaySong's main screen (238 objects, against
+its local fake server) run unchanged. The bench uses the production canvas code
+without painting. M3 Max, macOS 27.3. Runs differ by several percent by
+themselves, so read anything under 5% as "no difference seen".
+
+| Against v1 (gallery, DaySong) | Static frame | Resize | Refresh |
+|---|---|---|---|
+| **No locks, no check** (a v2 release build) | −6%, −7% | −3%, 0% | −2%, −11% |
+| **No locks, owner check in every base accessor** | 0%, −1% | +1%, +1% | +1%, −7% |
+| **A lock in every object, widgets too** | +2%, 0% | +3%, not settled | +1%, −8% |
+
+(Gallery figures are the median page.)
+
+- **Accessors are free.** A getter costs what the field read costs, on arm64 and
+  in WebAssembly.
+- **v1 already pays for locks.** Every `canvas` object takes one in `Size`,
+  `Position` and `Visible`. One owner makes them unnecessary, and that pays for
+  the owner check. So on the desktop the check could stay on in release builds.
+- **In WebAssembly the check is not free:** 8–11 ns against 3–5 ns for the read
+  (node, not a browser). There it belongs in debug builds.
+- **The hop is the expensive part.** On the real macOS driver, a goroutine
+  changing ten labels:
+
+| How | Time for the goroutine (median, two runs) |
+|---|---|
+| Each setter hops by itself (#2125's P2) | 25 and 60 ms |
+| All ten in one `DoAndWait` | 0.2 and 0.6 ms |
+| All ten in one `Do` | 0.01 and 0.04 ms |
+
+- **Redraw once per frame.** Every widget refreshed once: −15% on the gallery,
+  −8% on DaySong. Refreshed five times: **−74%** and **−39%**.
+- **All rules together:** static −1% on both, refresh +3% on the gallery and −4%
+  on DaySong, resize +1% on the gallery. DaySong's resize read +12%, in the same
+  short runs whose +16% for the owner check became +1% when timed longer. It has
+  not been timed longer for all rules, so it is **open**, not passed.
+
+What the suites said with a rule on: **layout** broke nothing in `widget`,
+`layout`, `container` and `dialog`. **Redraw** broke two of the mobile driver's
+tests, one counting direction lookups and one reading the dirty region before a
+frame. The `widget` suite barely tests redraw, since its test canvas never
+registers objects.
+
+Not in these numbers: painting, phones, a browser, the glfw window tests (CI's
+tags leave them out), and setters other than the base types'.
+
 ## L. Layout
 
 ### L1. How a parent asks
@@ -153,6 +202,21 @@ wrapped labels, so read the ratios and not the times):
 
 #1196's own prototype, on DaySong's main screen, cost about 5%.
 
+**Measured on real screens** (as in section C):
+
+- **v1's first frame after a resize is wrong on 10 of 26 gallery pages.** A
+  widget in it moves or changes size on the next refresh.
+- With `HeightFor` in text and in only the stack, padded, border, `VBox` and
+  `HBox` layouts, misplaced objects fall by half (1977 to 1007) and one page is
+  fixed. The other 9 still have something wrong. Which layouts are left is not
+  traced, so "one pass settles" is **not shown** for whole screens yet.
+- It cost nothing visible on the gallery (−3%), and +5% on DaySong's resize,
+  within the noise of those runs.
+- DaySong's main screen has no wrong first frame to fix.
+- Player works around this today: its headless render lays the whole tree out
+  again, up to three times, until two pictures match (**read**,
+  `engine/headless.go`, player #630 and #833).
+
 So C carries two conditions: **text must reuse the wrap it answered with, and
 answers are cached per object** until its content, theme or scale changes. The
 cache belongs on the T1 node, which is why layout depends on the tree.
@@ -173,10 +237,11 @@ The aspect-ratio stack (#993) is the one to try first.
 
 **Leaning: B.**
 
-- **The reason is correctness, not speed.** **Measured:** `Label.SetText` and
+- **The reason is correctness, not speed.** **Measured** on single widgets: `Label.SetText` and
   `Button.SetText` cost 1–2 µs each, in a run of 100, with today's immediate
   refresh. That is 0.1–0.2 ms for the handler. That alone would not justify the change.
-- **Where it does save:** 100 `Add` calls on a `VBox` take 3.3 ms, because each
+- **Where it does save:** a widget refreshed several times before a frame
+  (section C). 100 `Add` calls on a `VBox` take 3.3 ms, because each
   lays out everything added so far, and a visible `List.Refresh` is 30 µs.
 - **What B needs:** `SetText` then `MinSize` in one handler must see the new
   text. So a question brings the widget up to date first, as in T2.
@@ -225,11 +290,11 @@ a value, not a change made of several.
 
 **This differs from the decision on #2118** (option A: every mutator and getter
 hops by itself). That was made for v1, where nothing has landed: the work is
-uncommitted because it hung two driver suites. **Whether v1 still gets it is
-open**, and separate from v2.
+uncommitted because it hung two driver suites. **v1 does not get it** (owner,
+2026-12-26).
 
 **What would flip it:** wanting a forgotten `Do` to be slow and not wrong. P2
-gives that, at up to 7 ms per call on macOS 26 and later (#1033).
+gives that, at 2.5–6 ms per call on macOS 27 (section C).
 
 ## What an accessor looks like
 
@@ -286,9 +351,10 @@ aren't redesigned.
 
 ## Not measured yet
 
-- T2's cost, and the whole of option B on a real driver.
-- The one-parent rule on the gallery, the `x/` modules and a live, signed-in
-  DaySong.
+- T2's cost, and the whole of option B. The prototype has the redraw, layout and
+  threading rules so far, not the tree.
+- Two canvases on one web page.
+- The one-parent rule while a live app moves content around.
 - `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
 - How many of the 225 renderers copy state at creation.
 - Anything here on a phone or in a browser.
