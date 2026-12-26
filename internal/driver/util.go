@@ -608,6 +608,7 @@ func WalkVisibleObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	defer probeTree(obj)
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, false, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, true)
 }
@@ -647,6 +648,9 @@ func WalkVisibleSubtreeCulled(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	if parent == nil {
+		defer probeTree(obj)
+	}
 	return walkObjectTree(obj, false, parent, offset, clipPos, clipSize, xf, cull, hidden, beforeChildren, afterChildren, true)
 }
 
