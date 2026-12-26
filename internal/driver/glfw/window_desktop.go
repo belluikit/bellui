@@ -811,26 +811,54 @@ func (w *window) mouseMoved(_ *glfw.Window, xpos, ypos float64) {
 	w.processMouseMoved(xpos, ypos)
 }
 
-// refreshCursorOnClick makes a click re-query the OS cursor position
-// instead of trusting the cached w.mousePos. The click callback carries no
-// coordinates and the cache is only as fresh as the last move callback — which
-// may never have fired (unfocused window, darwin mostly) or may still be in
-// flight when a synthesized click arrives (pre-rebrand tracker #482). Driver tests disable this as
-// they simulate input by invoking the callbacks directly, where the live OS
-// cursor is unrelated to the simulated positions.
+// refreshCursorOnClick makes a click take its position from the click itself
+// instead of trusting the cached w.mousePos, which is only as fresh as the last
+// move callback: one may never have fired (unfocused window, darwin mostly) or
+// may still be in flight when a synthesized click arrives (pre-rebrand tracker
+// #482). Driver tests disable this as they simulate input by invoking the
+// callbacks directly, where no click is being reported.
 var refreshCursorOnClick = true
+
+// clickPos is where the click being reported happened. The cursor may be
+// elsewhere by now, when the click waited for a busy app (#2112).
+var clickPos = (*glfw.Window).GetMouseButtonPos
 
 func (w *window) refreshMousePosOnClick() {
 	if view := w.view(); refreshCursorOnClick && view != nil {
-		xpos, ypos := view.GetCursorPos()
+		xpos, ypos := clickPos(view)
 		w.mousePos = geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(xpos)), scale.ToBelluiCoordinate(w.canvas, int(ypos)))
 	}
+}
+
+// inputClock is the zero of the platform's event clock, taken from the first
+// event with a time. Only how far apart two events are is exact: that first one
+// may have waited before it was handled.
+var inputClock time.Time
+
+// platformEventTime is glfw.GetInputEventTime; the driver's tests replace it.
+var platformEventTime = glfw.GetInputEventTime
+
+// inputEventTime is when the platform saw the click or touch being reported,
+// or zero if it gave no time (#2081).
+func inputEventTime() time.Time {
+	at, ok := platformEventTime()
+	if !ok {
+		return time.Time{}
+	}
+	if inputClock.IsZero() {
+		inputClock = time.Now().Add(-at)
+	}
+	return inputClock.Add(at)
 }
 
 func (w *window) mouseClicked(_ *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
 	button, modifiers := convertMouseButton(btn, mods)
 	mouseAction := convertAction(action)
 
+	if at := inputEventTime(); !at.IsZero() {
+		w.clickAt = at
+		defer func() { w.clickAt = time.Time{} }()
+	}
 	w.processMouseClicked(button, mouseAction, modifiers)
 }
 
