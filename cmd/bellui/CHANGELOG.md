@@ -17,6 +17,43 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview -C cmd/bellui` to see them assembled; the release folds them
 into a section below.
 
+## v1.20.0 — 2026-12-26
+
+Cut with toolkit v1.20.0. An Android release build shrinks its Java with R8,
+since Google Play limits apps with more than 10 MB of unshrunk DEX from
+15 February 2027. `bellui
+release` for Windows keeps the certificate's password off signtool's command
+line, and a macOS bundle carries its permission texts in each language. Built
+against bellui v1.20.0.
+
+### Added
+
+* **A macOS app shows its permission reasons in the user's language**
+  ([#2049](https://github.com/belluikit/bellui/issues/2049)).
+  `bellui package -os darwin` now writes `ios_localized_usage_descriptions`
+  into the bundle, as `-os ios` does. The macOS bundle took only
+  `ios_usage_descriptions`, one language for everyone.
+
+### Changed
+
+* **An Android release build shrinks its Java with R8**
+  ([#2099](https://github.com/belluikit/bellui/issues/2099)). From 2027-02-15,
+  Google Play limits apps with more than 10 MB of DEX that isn't shrunk,
+  optimized and renamed. `bellui package --release` and `bellui release` now
+  run R8 over the app's `android/*.java`, its `android/libs` and bellui's
+  activity, where they used to dex everything with d8. DaySong's DEX went from
+  20.7 MB to 5.1 MB. The app's own Java, bellui's activity, what each library's
+  rules keep and what the manifest and resources name are kept by name. Rules
+  of the app's own go in `android/proguard-rules.pro`. R8 needs `java` on
+  `PATH`. The mapping file is left beside the package as `<name>.mapping.txt`,
+  and a `.aab` carries it for Play. Debug builds still use d8.
+* **`bellui release` for Windows keeps the certificate's password off
+  signtool's command line** ([#1860](https://github.com/belluikit/bellui/issues/1860)).
+  Other programs of the same user, and logs that record started programs,
+  could read it there. If the password or a file's path has a character that
+  signtool cannot read another way, signing works as before and prints a
+  warning.
+
 ## v1.19.0 — 2026-12-24
 
 Cut with toolkit v1.19.0. No changes of its own. Built against bellui

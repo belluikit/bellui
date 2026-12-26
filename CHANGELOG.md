@@ -19,6 +19,114 @@ one per change, so that open pull requests do not conflict here. Run
 `go run ./hack/changelog preview` to see them assembled; the release folds them
 into a section below.
 
+## v1.20.0 — 2026-12-26
+
+This release makes the calendar work from the keyboard and with screen
+readers, and makes text cheaper to show the first time. In `DatePicker`, the
+arrow keys and screen readers on phones and desktops follow the cursor through
+the days and years, and tapping a day on a phone no longer opens the on-screen
+keyboard. The font work behind new text is now kept between strings instead of
+redone for each one, which saves CPU and memory in counters, clocks, logs and
+scrolling lists. A click or tap that waits while the app is busy keeps the place and time
+it was made at, on the desktop and on the web. Hardware keyboards on phones get
+dead keys and Shift accents on Android, Home and End on Android, and arrow keys
+for widgets other than text fields on iOS. With the embedded driver, `Do`,
+`DoAndWait` and widget setters work before `Run`, and apps build with the
+embedded tags on every host OS. In `x/mmedia`, stopping a paused clip no longer
+reports its end. The API changes are additions only (checked with gorelease
+against v1.19.0).
+
+### Changed
+
+* **Text shown for the first time costs much less**
+  ([#2116](https://github.com/belluikit/bellui/issues/2116)). The work of
+  preparing a font for shaping is now kept between strings instead of being
+  redone for each one, so counters, clocks, logs and scrolling lists use less
+  CPU and memory. In a test window that changed 2,000 labels to new text every
+  frame, CPU per frame fell from about 145 ms to 36 ms on an M1.
+
+### Fixed
+
+* **Media player: Stop on a paused clip no longer reports its end**
+  ([#2140](https://github.com/belluikit/bellui/issues/2140)). With the clip
+  paused a few frames before its end, `Stop` could call `OnEnd` too. An app
+  that plays the next track there then did, and a looping player could start
+  over.
+* **Phones: a screen reader follows Tab onto a button**
+  ([#2135](https://github.com/belluikit/bellui/issues/2135)). With a hardware
+  keyboard, VoiceOver and TalkBack stayed where they were and said nothing until
+  Tab came to a text field, so in a calendar it seemed to skip the month and
+  year. Focus from a tap or from code still moves no reader.
+* **Apps build with the `tamago`, `noos` and `tinygo` tags on macOS, Linux and
+  Windows** ([#2134](https://github.com/belluikit/bellui/pull/2134)). With any
+  of the three tags, the `app` package failed to build on every host, because
+  platform files and their embedded stand-ins declared the same names. Builds
+  without those tags are unchanged. Tests that use `bellui/test` still do not
+  compile with `noos` or `tamago`
+  ([#2133](https://github.com/belluikit/bellui/issues/2133)).
+* **iOS: a hardware keyboard's arrows reach a focused widget that isn't a text
+  field** ([#2131](https://github.com/belluikit/bellui/issues/2131)). iOS often
+  kept them to move a caret in an empty hidden text field, so in a calendar they
+  could move through the days but not through the years. Home, End, Page Up, Page
+  Down and the function keys go the same way.
+* **Embedded devices: `bellui.Do`, `bellui.DoAndWait` and widget setters work
+  before `Run`** ([#2128](https://github.com/belluikit/bellui/issues/2128)).
+  With the embedded driver, any of them called before the app's `Run` blocked
+  forever, `Label.SetText` and the other setters included. Called from the
+  goroutine that set the app up, they now run at once, as on the desktop and
+  on phones. Called from another goroutine, `Do` returns at once and
+  `DoAndWait` returns once the app is running; both run their function then.
+* **Phones: tapping a day in a calendar no longer opens the on-screen keyboard**
+  ([#2121](https://github.com/belluikit/bellui/issues/2121)). `DatePicker`
+  takes the focus on a tap since #2036, and a phone showed a keyboard for it.
+  It now shows none, closes one that is open, and a hardware keyboard's arrows
+  still move through the days and years.
+* **Phones: TalkBack and VoiceOver follow a calendar's cursor**
+  ([#2113](https://github.com/belluikit/bellui/issues/2113)). After a year was
+  picked, the screen reader landed on the month and year at the top instead of
+  on the day. It now goes to the day, and to the year shown when the year list
+  opens. With a hardware keyboard it follows the arrow keys from day to day,
+  which it did not do at all. `DataGrid` cells use the same path.
+* **Desktop: a click presses what was under the pointer when it was made**
+  ([#2112](https://github.com/belluikit/bellui/issues/2112)). A click that
+  waited while the app was busy was given the pointer's position at the time
+  it was handled, so it could press something else.
+* **macOS: Ctrl+Tab leaves a multi-line entry**
+  ([#2111](https://github.com/belluikit/bellui/pull/2111)). macOS kept Ctrl+Tab and
+  Ctrl+Shift+Tab from the window, so they could not move the focus out of a
+  widget that keeps Tab, and an app's own shortcut on them never ran.
+* **Web: fast clicks press the widget they were made on**
+  ([#2105](https://github.com/belluikit/bellui/issues/2105)). A click that
+  waited while the app was busy was given the pointer's position at the time
+  it was handled, so quick clicks at different places could all land on the
+  last one.
+* **Desktop: a busy app no longer splits or joins clicks**
+  ([#2081](https://github.com/belluikit/bellui/issues/2081)). Whether two
+  clicks, or two taps on a touchscreen, are a double click now goes by when
+  they were made, not by when the app got to them.
+* **Android: Home and End on a hardware keyboard move the caret**
+  ([#2043](https://github.com/belluikit/bellui/issues/2043)). They did
+  nothing in a text field. They now go to the start and the end of the line,
+  and with Shift they extend the selection.
+* **Date picker: the arrow keys and screen readers follow a click**
+  ([#2036](https://github.com/belluikit/bellui/issues/2036)). Opened with a
+  click, a touch or a screen reader, the year list ignored the arrow keys, and
+  VoiceOver on macOS stayed where a day had been. Nor did VoiceOver say a day
+  that was clicked. The calendar now takes the keyboard focus when the list
+  opens, on the year shown, and when it closes, or a year or a day is picked,
+  on the day. Desktop screen readers also follow its cursor from day to day
+  instead of staying on the calendar as a whole.
+* **Android: dead keys work where the keyboard app leaves the keys to the app**
+  ([#2027](https://github.com/belluikit/bellui/issues/2027)), as Gboard does in
+  password and number fields and older versions of it do everywhere. The accent
+  key typed nothing and the letter after it came bare; `'` then `e` now types
+  `é`, and an accent that does not combine is typed before the next character.
+* **Android: accents typed with Shift on a hardware keyboard compose again**
+  ([#2026](https://github.com/belluikit/bellui/issues/2026)). With an
+  International layout, Shift+6 then `o` typed `ˆo` instead of `ô`. Pressing
+  Shift told the keyboard app that the caret had jumped to the start of the
+  text, so it ended the accent it had begun.
+
 ## v1.19.0 — 2026-12-24
 
 This release keeps a tap a tap while the app is busy, lets an app put its own
