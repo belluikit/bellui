@@ -295,6 +295,12 @@ func (w *window) mouseMoved(viewport *glfw.Window, xpos, ypos float64) {
 	})
 }
 
+// refreshMousePosOnClick does nothing in a browser. The page's moves come before
+// the click in the same queue, so w.mousePos is where the click happened. The
+// pointer's position now is not: a click that waited for a busy app would press
+// what the pointer is over by then (#2105).
+func (w *window) refreshMousePosOnClick() {}
+
 func (w *window) mouseClicked(viewport *glfw.Window, btn glfw.MouseButton, action glfw.Action, mods glfw.ModifierKey) {
 	current := wasmCurrentKeyModifiers(mods)
 	at := takeMouseButtonTime()

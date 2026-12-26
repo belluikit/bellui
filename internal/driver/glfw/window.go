@@ -723,21 +723,9 @@ func (w *window) finishDragTarget(pos geo.Position) {
 	w.dndDrag = false
 }
 
-// refreshCursorOnClick makes processMouseClicked re-query the OS cursor position
-// instead of trusting the cached w.mousePos. The click callback carries no
-// coordinates and the cache is only as fresh as the last move callback — which
-// may never have fired (unfocused window, darwin mostly) or may still be in
-// flight when a synthesized click arrives (pre-rebrand tracker #482). Driver tests disable this as
-// they simulate input by invoking the callbacks directly, where the live OS
-// cursor is unrelated to the simulated positions.
-var refreshCursorOnClick = true
-
 func (w *window) processMouseClicked(button desktop.MouseButton, action action, modifiers event.KeyModifier) {
 	activity.Stamp()
-	if view := w.view(); refreshCursorOnClick && view != nil {
-		xpos, ypos := view.GetCursorPos()
-		w.mousePos = geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(xpos)), scale.ToBelluiCoordinate(w.canvas, int(ypos)))
-	}
+	w.refreshMousePosOnClick()
 	w.mouseDragPos = w.mousePos
 	mousePos := w.mousePos
 	mouseDragStarted := w.mouseDragStarted

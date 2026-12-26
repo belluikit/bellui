@@ -26,9 +26,9 @@ const probeTitle = "web"
 // noResize: the canvas fills the page, so the app cannot size its window.
 const noResize = true
 
-// clicksInOrder: a browser build handles input events out of order (#2105), so
-// a fast click can be lost. Make it true when that is fixed.
-const clicksInOrder = false
+// fastLimit is longer than on a desktop: each of ED-05's 60 clicks switches the
+// language, which takes headless Chrome about 0.2 s.
+const fastLimit = 30 * time.Second
 
 // pageProbe is "web" when the page was opened with ?probe, which is how a
 // browser is told what -probe says elsewhere.
