@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/hack/releasecheck/settle"
 	"github.com/belluikit/bellui/internal/driver"
@@ -53,14 +54,16 @@ type probeKey struct {
 	name  string // what a browser calls it
 	code  uint16 // macOS virtual key code
 	chars string
+	ctrl  bool // with Control held; the desktop only
 }
 
 var (
-	keyTab    = probeKey{"Tab", 48, "\t"}
-	keyReturn = probeKey{"Enter", 36, "\r"}
-	keyEscape = probeKey{"Escape", 53, "\x1b"}
-	keyLeft   = probeKey{"ArrowLeft", 123, ""}
-	keyA      = probeKey{"a", 0, "a"}
+	keyTab    = probeKey{name: "Tab", code: 48, chars: "\t"}
+	keyReturn = probeKey{name: "Enter", code: 36, chars: "\r"}
+	keyEscape = probeKey{name: "Escape", code: 53, chars: "\x1b"}
+	keyLeft   = probeKey{name: "ArrowLeft", code: 123, chars: ""}
+	keyA      = probeKey{name: "a", chars: "a"}
+	keyLeave  = probeKey{name: "Tab", code: 48, chars: "\t", ctrl: true}
 )
 
 type probeInput interface {
@@ -145,7 +148,9 @@ func runProbe(a bellui.App, w bellui.Window, tabs *container.AppTabs, dir string
 		{"RTL-07 Chip rows and layouts", p.layouts},
 		{"SM-08 SVG strokes", p.strokes},
 		{"TK-13 Swipe cards", p.swipes},
+		{"TK-03 Carousel", p.carousel},
 		{"TK-06 Key target", p.keys},
+		{"TK-08 Leaving a widget that keeps Tab", p.leaveTab},
 		{"I18N-01 / 03 / 04 Locale", p.locales},
 		{"WG-05 Drawer", p.drawer},
 		{"SM-06 Theme override", p.override},
@@ -338,16 +343,21 @@ func (p *probe) click(what string, match func(core.CanvasObject) bool) {
 }
 
 // drag presses at (x, y), moves by (dx, dy) in steps and releases.
-func (p *probe) drag(x, y, dx, dy float32) {
+func (p *probe) drag(x, y, dx, dy float32) { p.dragIn(x, y, dx, dy, 12, 16*time.Millisecond, 0) }
+
+// dragIn drags in the given number of steps, a pause after each, and holds
+// still before letting go.
+func (p *probe) dragIn(x, y, dx, dy float32, steps int, pause, hold time.Duration) {
 	p.moveTo(x, y)
 	p.in.mouse(mouseDown, x*p.scale, y*p.scale)
 	p.settle(30 * time.Millisecond)
-	const steps = 12
 	for i := 1; i <= steps; i++ {
-		fx, fy := x+dx*float32(i)/steps, y+dy*float32(i)/steps
+		done := float32(i) / float32(steps)
+		fx, fy := x+dx*done, y+dy*done
 		p.in.mouse(mouseDrag, fx*p.scale, fy*p.scale)
-		time.Sleep(16 * time.Millisecond)
+		time.Sleep(pause)
 	}
+	time.Sleep(hold)
 	p.in.mouse(mouseUp, (x+dx)*p.scale, (y+dy)*p.scale)
 	p.settle(900 * time.Millisecond)
 }
@@ -356,17 +366,23 @@ func (p *probe) drag(x, y, dx, dy float32) {
 // thrown and one that springs back both end up in place, so only the way there
 // tells them apart.
 func (p *probe) furthest(o core.CanvasObject, do func()) float32 {
+	_, right := p.travel(o, do)
+	return right
+}
+
+// travel is how far left and right of its place o gets while do runs.
+func (p *probe) travel(o core.CanvasObject, do func()) (left, right float32) {
 	done := make(chan struct{})
 	go func() { do(); close(done) }()
 	is := func(x core.CanvasObject) bool { return x == o }
-	start, most := p.must("what moves", is).pos.X, float32(0)
+	start := p.must("what moves", is).pos.X
 	for {
 		select {
 		case <-done:
-			return most
+			return left, right
 		case <-time.After(8 * time.Millisecond):
 			if f, ok := p.find(is); ok { // a card in flight is drawn elsewhere on the canvas
-				most = max(most, f.pos.X-start)
+				left, right = max(left, start-f.pos.X), max(right, f.pos.X-start)
 			}
 		}
 	}
@@ -791,6 +807,87 @@ func (p *probe) swipes() {
 	got = p.text("directions status", labelPrefix("Directions card:"))
 	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
 	p.expect(got == "Directions card: swiped left (2 so far)" && after != before, "TK-13 (#1103): left throws it and a new card comes", got)
+}
+
+func (p *probe) carousel() {
+	p.selectTab("Touch & keys")
+	label := labelPrefix("Carousel page")
+	page := func(n int) (o core.CanvasObject, x, y float32) {
+		f := p.reveal("a carousel page", card(fmt.Sprintf("Page %d", n)))
+		x, y = centre(f)
+		return f.obj, x, y
+	}
+	at := func(o core.CanvasObject) float32 {
+		return p.must("a carousel page", func(x core.CanvasObject) bool { return x == o }).pos.X
+	}
+	flick := func(n int) { // too short to page by its length, so only its speed can
+		_, x, y := page(n)
+		p.dragIn(x, y, -50, 0, 4, 8*time.Millisecond, 0)
+	}
+
+	first, x, y := page(1)
+	rest := at(first)
+	const quarter = 55 // of a page, and under the fifth of the carousel that pages
+	left, _ := p.travel(first, func() { p.dragIn(x, y, -quarter, 0, 11, 30*time.Millisecond, 200*time.Millisecond) })
+	p.expect(left > quarter/2 && left <= quarter+1, "TK-03: the page follows a slow drag", fmt.Sprintf("dragged %d, went %.0f", quarter, left))
+	got := p.text("carousel page", label)
+	p.expect(got == "Carousel page 1 of 3" && at(first) == rest, "TK-03: let go, it goes back to page 1",
+		fmt.Sprintf("%s, %.1f from its place", got, at(first)-rest))
+
+	flick(1)
+	got = p.text("carousel page", label)
+	p.expect(got == "Carousel page 2 of 3", "TK-03 (#751): a flick no longer than that pages", got)
+
+	p.click("the add button", button("Add a carousel page"))
+	p.click("the add button", button("Add a carousel page"))
+	for n := 2; n < 5; n++ {
+		flick(n)
+	}
+	got = p.text("carousel page", label)
+	p.expect(got == "Carousel page 5 of 5", "TK-03 (#761): the added pages can be reached", got)
+
+	last, x, y := page(5)
+	rest = at(last)
+	const past = 90
+	left, _ = p.travel(last, func() { p.drag(x, y, -past, 0) })
+	got = p.text("carousel page", label)
+	p.expect(left > 5 && left < past/2, "TK-03: past the last page it resists", fmt.Sprintf("dragged %d, went %.0f", past, left))
+	p.expect(got == "Carousel page 5 of 5" && at(last) == rest, "TK-03: it springs back and does not wrap round",
+		fmt.Sprintf("%s, %.1f from its place", got, at(last)-rest))
+}
+
+// leaveTab checks the ways out of an entry that types a tab (#340, #357).
+func (p *probe) leaveTab() {
+	p.selectTab("Swipes")
+	multi := func(o core.CanvasObject) bool { e, ok := o.(*widget.Entry); return ok && e.MultiLine }
+	entry := p.reveal("the multi-line entry", multi).obj.(*widget.Entry)
+	tabs := func() (n int, focused bool) {
+		bellui.DoAndWait(func() {
+			n = strings.Count(entry.Text, "\t")
+			focused = p.w.Canvas().Focused() == event.Focusable(entry)
+		})
+		return n, focused
+	}
+	leaves := func(how string, keys ...probeKey) {
+		p.click("the multi-line entry", multi)
+		before, focused := tabs()
+		p.expect(focused, "TK-08: a click focuses the entry", fmt.Sprintf("focused %v", focused))
+		p.press(keyTab)
+		n, focused := tabs()
+		p.expect(n == before+1 && focused, "TK-08: Tab types a tab and stays", fmt.Sprintf("%d typed, focused %v", n-before, focused))
+		for _, k := range keys {
+			p.press(k)
+		}
+		after, focused := tabs()
+		var next string
+		bellui.DoAndWait(func() { next = fmt.Sprintf("%T", p.w.Canvas().Focused()) })
+		p.expect(after == n && !focused && next != "<nil>", "TK-08: "+how+" moves on to the next control",
+			fmt.Sprintf("%d typed, focus on %s", after-n, next))
+	}
+	leaves("Escape, then Tab", keyEscape, keyTab)
+	if ctrlTabLeaves {
+		leaves("Ctrl+Tab", keyLeave)
+	}
 }
 
 func (p *probe) keys() {

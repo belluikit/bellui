@@ -87,6 +87,7 @@ func (d *gLDriver) initGLFW() {
 	}
 
 	watchAppHidden()
+	d.watchCtrlTab()
 	initCursors()
 	glfwMu.Lock()
 	glfwLive = true

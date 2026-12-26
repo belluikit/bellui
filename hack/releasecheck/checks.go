@@ -498,7 +498,7 @@ var checks = []check{
 	},
 	{
 		ID: "TK-08", Area: "touch", Title: "Leaving a widget that keeps Tab", Platforms: keyed, Refs: []string{"#340", "#357"},
-		Where: gallery + " → Scrolling, the multi-line entry",
+		Where: companion + " → Swipes → the multi-line entry (and " + gallery + " → Scrolling)",
 		Steps: []string{
 			"Click into the multi-line entry and press Tab.",
 			"Desktop: press Ctrl+Tab. Then click back in and, on desktop and web, press Escape, then Tab.",
