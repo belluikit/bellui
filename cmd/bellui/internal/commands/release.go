@@ -363,12 +363,23 @@ func (r *Releaser) signWindows(appx string) error {
 		return errors.New("cannot find signtool.exe, make sure you have installed the Windows SDK")
 	}
 
-	cmd := exec.Command(filepath.Join(binDir, "signtool.exe"),
-		"sign", "/a", "/v", "/fd", "SHA256", "/f", r.certificate, "/p", r.password, appx)
+	cmd, cleanup, hidden, err := signtoolCommand(filepath.Join(binDir, "signtool.exe"),
+		signtoolArgs(r.certificate, r.password, appx))
+	if err != nil {
+		return err
+	}
+	if !hidden {
+		log.Println("Warning: the certificate's password is on signtool's command line, where other programs of this user can read it.",
+			"signtool cannot read a character of the password or of a file's path any other way on this system.")
+	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin
-	return cmd.Run()
+	return runThenClean(cmd, cleanup)
+}
+
+func signtoolArgs(certificate, password, appx string) []string {
+	return []string{"sign", "/a", "/v", "/fd", "SHA256", "/f", certificate, "/p", password, appx}
 }
 
 func (r *Releaser) validate() error {

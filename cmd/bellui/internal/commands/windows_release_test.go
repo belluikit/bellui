@@ -93,7 +93,7 @@ func makeTestCodeSigningCert(t *testing.T, subject, password, pfx string) {
 	script := `$c = New-SelfSignedCertificate -Type Custom -Subject '` + subject + `' -KeyUsage DigitalSignature ` +
 		`-FriendlyName 'bellui test' -CertStoreLocation Cert:\CurrentUser\My ` +
 		`-TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'); ` +
-		`$p = ConvertTo-SecureString -String '` + password + `' -Force -AsPlainText; ` +
+		`$p = ConvertTo-SecureString -String '` + strings.ReplaceAll(password, "'", "''") + `' -Force -AsPlainText; ` +
 		`Export-PfxCertificate -Cert $c -FilePath '` + pfx + `' -Password $p | Out-Null; ` +
 		`Write-Output $c.Thumbprint`
 	out, err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).CombinedOutput()
