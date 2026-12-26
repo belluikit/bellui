@@ -507,7 +507,7 @@ func TestDatePicker_YearPickFocusesTheDay(t *testing.T) {
 			assert.Nil(t, dp.AccessibleActiveDescendant(), "an unfocused picker names a day")
 
 			r.monthBtn.PerformAccessibleAction(core.ActionPress)
-			assert.Nil(t, w.Canvas().Focused(), "opening the list took the focus from the month and year")
+			w.Canvas().Unfocus() // as the driver does for a click on a year
 			yearCellFor(t, r, tt.year).PerformAccessibleAction(core.ActionPress)
 
 			assert.Equal(t, event.Focusable(dp), w.Canvas().Focused())
@@ -539,4 +539,60 @@ func TestDatePicker_NamesTheYearUnderTheCursor(t *testing.T) {
 
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
 	assert.Same(t, dayCellFor(t, dp, 15), dp.AccessibleActiveDescendant())
+}
+
+// The list opens with its cursor on the year shown, whichever way it is opened:
+// the arrows move through the years at once, and a screen reader moves to a
+// year instead of staying where a day was. Closing it with the same button
+// goes back to a day (#2036).
+func TestDatePicker_YearListTakesTheFocus(t *testing.T) {
+	for name, open := range map[string]func(*dateMonthButton){
+		"tap":    func(b *dateMonthButton) { test.Tap(b) },
+		"press":  func(b *dateMonthButton) { b.PerformAccessibleAction(core.ActionPress) },
+		"expand": func(b *dateMonthButton) { b.PerformAccessibleAction(core.ActionExpand) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dp, r, w := yearPicker(t, day(2026, time.June, 15))
+			open(r.monthBtn)
+			require.True(t, dp.years)
+			require.Equal(t, event.Focusable(dp), w.Canvas().Focused(), "the arrows do not reach the list")
+			assert.Same(t, yearCellFor(t, r, 2026), dp.AccessibleActiveDescendant())
+
+			w.Canvas().Focused().TypedKey(&event.KeyEvent{Name: event.KeyRight})
+			w.Canvas().Focused().TypedKey(&event.KeyEvent{Name: event.KeyDown})
+			cell := yearCellFor(t, r, 2030)
+			assert.Same(t, cell, dp.AccessibleActiveDescendant())
+			assert.True(t, cell.AccessibleState().Has(core.StateFocused))
+
+			test.Tap(r.monthBtn)
+			require.False(t, dp.years)
+			assert.Equal(t, event.Focusable(dp), w.Canvas().Focused())
+			assert.Same(t, dayCellFor(t, dp, 15), dp.AccessibleActiveDescendant())
+		})
+	}
+}
+
+// A month button takes the days the keyboard cursor was on off the screen. The
+// picker gives the focus up, so a screen reader stays on the button; when it
+// comes back the cursor is in the month shown (#2036).
+func TestDatePicker_MonthButtonGivesUpTheFocus(t *testing.T) {
+	dp, r, w := yearPicker(t, day(2026, time.June, 15))
+	for _, tt := range []struct {
+		btn  *IconButton
+		want time.Month
+	}{{r.nextBtn, time.July}, {r.prevBtn, time.June}} {
+		w.Canvas().Focus(dp)
+		tt.btn.PerformAccessibleAction(core.ActionPress)
+		assert.Equal(t, tt.want, dp.viewing.Month())
+		assert.Nil(t, w.Canvas().Focused(), "the picker keeps a focus that names no day")
+		assert.Nil(t, dp.AccessibleActiveDescendant())
+
+		w.Canvas().Focus(dp)
+		assert.Equal(t, tt.want, dp.cursor.Month())
+	}
+
+	// Another widget's focus is left alone.
+	w.Canvas().Focus(r.monthBtn)
+	r.nextBtn.PerformAccessibleAction(core.ActionPress)
+	assert.Equal(t, event.Focusable(r.monthBtn), w.Canvas().Focused())
 }
