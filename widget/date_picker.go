@@ -135,8 +135,29 @@ func (d *DatePicker) pickYear(y int) {
 	}
 	d.years = false
 	d.Refresh()
+	d.takeFocus()
+}
+
+// takeFocus gives the picker the keyboard focus, for the keys to move its
+// cursor and a screen reader to follow it.
+func (d *DatePicker) takeFocus() {
 	if c := bellui.CurrentApp().Driver().CanvasForObject(d); c != nil {
 		c.Focus(d)
+	}
+}
+
+// showMonth shows the month n away, for the month buttons. The keyboard cursor
+// is not in that month, so a picker that holds the focus gives it up, as a
+// click beside the days makes it do: it would otherwise name no day, and pull
+// a screen reader off the button it is on (#2036).
+func (d *DatePicker) showMonth(n int) {
+	d.viewing = addMonths(d.viewing, n)
+	d.Refresh()
+	if !d.focused {
+		return
+	}
+	if c := bellui.CurrentApp().Driver().CanvasForObject(d); c != nil {
+		c.Focus(nil)
 	}
 }
 
@@ -328,6 +349,13 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		} else {
 			d.showYears()
 		}
+		// What the keyboard cursor and a screen reader were on is gone from
+		// the screen, and a tap has dropped the focus: without this the
+		// arrows did nothing in the list, and a screen reader's ring stayed
+		// where a day had been (#2036).
+		if !d.Disabled() {
+			d.takeFocus()
+		}
 	}
 	monthBtn.picker = d
 	monthBtn.ExtendBaseWidget(monthBtn)
@@ -339,8 +367,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		if lo, _ := d.limits(); monthIndex(d.viewing) <= monthIndex(lo) {
 			return
 		}
-		d.viewing = addMonths(d.viewing, -1)
-		d.Refresh()
+		d.showMonth(-1)
 	})
 	prevBtn.SetAccessibilityLabel(lang.L("Previous month"))
 	nextBtn := NewIconButton(theme.NavigateNextIcon(), func() {
@@ -350,8 +377,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		if _, hi := d.limits(); monthIndex(d.viewing) >= monthIndex(hi) {
 			return
 		}
-		d.viewing = addMonths(d.viewing, 1)
-		d.Refresh()
+		d.showMonth(1)
 	})
 	nextBtn.SetAccessibilityLabel(lang.L("Next month"))
 
@@ -980,12 +1006,18 @@ func showIf(o core.CanvasObject, show bool) {
 	}
 }
 
-// selectDay commits a tapped day cell as the picker's selection.
+// selectDay commits a tapped day cell as the picker's selection, and moves the
+// keyboard cursor to it.
 func (d *DatePicker) selectDay(c *dateDayCell) {
 	if d.Disabled() {
 		return
 	}
 	d.Selected = time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, d.viewing.Location())
+	// A click drops the focus. The picker takes it back, its cursor on the day,
+	// for a screen reader to say the day and the arrows to go on from it
+	// (#2036); before OnChanged, which may close the picker or move the focus.
+	d.cursor = d.Selected
+	d.takeFocus()
 	if d.OnChanged != nil {
 		d.OnChanged(d.Selected)
 	}
