@@ -62,9 +62,10 @@ func (d *device) handleKeyboard(obj event.Focusable) {
 // editor, so a widget that takes keys but no text (a chart waiting for a
 // label) would never see the letters typed on it (#666). A read-only object gets
 // no soft keyboard, whichever it asks for: nothing typed on it changes the text,
-// and it would cover what the user is there to read and copy (#1922).
+// and it would cover what the user is there to read and copy (#1922). Nor does
+// one that takes keys but never text, such as a calendar (#2121).
 func nativeKeyboard(obj event.Focusable) (mobile.KeyboardType, app.KeyboardType) {
-	if intdriver.IsReadOnly(obj) {
+	if intdriver.NoSoftKeyboard(obj) {
 		kind := mobile.DefaultKeyboard
 		if keyb, ok := obj.(mobile.Keyboardable); ok {
 			kind = keyb.Keyboard()

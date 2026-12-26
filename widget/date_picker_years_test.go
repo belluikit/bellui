@@ -627,3 +627,21 @@ func TestDatePicker_DayPickFocusesTheDay(t *testing.T) {
 	test.Tap(dayCellFor(t, dp, 22))
 	assert.Nil(t, w.Canvas().Focused(), "the picker took the focus back from OnChanged")
 }
+
+// A phone shows an on-screen keyboard for a focused widget unless it says that
+// it takes no text. The month and year has the focus after Space (#2121).
+func TestDatePicker_NoSoftKeyboard(t *testing.T) {
+	dp, r, w := yearPicker(t, day(2026, time.June, 15))
+	// The list opens with the focus on the picker, and closes with it on the
+	// button.
+	for _, focus := range []event.Focusable{dp, r.monthBtn} {
+		open := focus == event.Focusable(dp)
+		w.Canvas().Focus(r.monthBtn)
+		w.Canvas().Focused().TypedKey(&event.KeyEvent{Name: event.KeySpace})
+		require.Equal(t, open, dp.years)
+		require.Equal(t, focus, w.Canvas().Focused())
+		k, ok := w.Canvas().Focused().(interface{ NoSoftKeyboard() bool })
+		require.True(t, ok, "%T", w.Canvas().Focused())
+		assert.True(t, k.NoSoftKeyboard())
+	}
+}

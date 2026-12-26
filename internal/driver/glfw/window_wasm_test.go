@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"syscall/js"
 	"testing"
+	"time"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/canvas"
@@ -157,6 +158,18 @@ func TestHandleKeyboard_Password(t *testing.T) {
 	d.handleKeyboard(password)
 	d.hideVirtualKeyboard()
 	assert.Equal(t, "BODY", activeInput().Get("nodeName").String(), "no input keeps the focus")
+}
+
+// A calendar takes keys but never text, so it gets the page's input without a
+// soft keyboard, and the next field gets one again (#2121).
+func TestHandleKeyboard_Calendar(t *testing.T) {
+	usePageInput(t)
+	d := &glDevice{}
+	d.handleKeyboard(widget.NewDatePicker(time.Time{}, nil))
+	assert.Equal(t, "INPUT", activeInput().Get("nodeName").String(), "a hardware keyboard needs the input focused")
+	assert.Equal(t, "none", activeInput().Get("inputMode").String())
+	d.handleKeyboard(widget.NewEntry())
+	assert.Empty(t, activeInput().Get("inputMode").String())
 }
 
 // The text a soft keyboard enters without composing it reaches the focused

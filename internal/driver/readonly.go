@@ -12,3 +12,14 @@ func IsReadOnly(obj event.Focusable) bool {
 	s, ok := obj.(core.AccessibleStateful)
 	return ok && s.AccessibleState().Has(core.StateReadOnly)
 }
+
+// NoSoftKeyboard reports whether obj takes the focus without a soft keyboard:
+// it is read-only, or it says that it takes keys but never text, as a calendar
+// does. A hardware keyboard's keys still reach it. Any other object may be
+// waiting for text, so it gets one (#666, #2121).
+func NoSoftKeyboard(obj event.Focusable) bool {
+	if k, ok := obj.(interface{ NoSoftKeyboard() bool }); ok && k.NoSoftKeyboard() {
+		return true
+	}
+	return IsReadOnly(obj)
+}
