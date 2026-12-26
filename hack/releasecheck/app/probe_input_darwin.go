@@ -86,6 +86,7 @@ import "C"
 
 import (
 	"errors"
+	"time"
 	"unsafe"
 )
 
@@ -104,6 +105,15 @@ func (macInput) contentWidth() (float32, error) {
 
 func (macInput) mouse(kind mouseKind, x, y float32) {
 	C.probeMouse(C.int(kind), C.double(x), C.double(y))
+}
+
+func (m macInput) clicks(at [][2]float32, gap time.Duration) {
+	for _, c := range at {
+		m.mouse(mouseMove, c[0], c[1])
+		m.mouse(mouseDown, c[0], c[1])
+		m.mouse(mouseUp, c[0], c[1])
+		time.Sleep(gap)
+	}
 }
 
 func (macInput) key(k probeKey) {

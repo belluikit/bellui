@@ -112,6 +112,25 @@ moves the mouse pointer while it runs: leave the mouse alone until it quits**
 gallery, a screen reader, sound, the OS appearance switch or dragging the
 window by hand; those checks stay with `run`.
 
+## The web probe
+
+```sh
+go run ./hack/releasecheck web          # or make release-web
+```
+
+It serves the companion app with this checkout's `bellui serve`, opens it in
+Chrome and runs the macOS probe's scenarios there. Clicks, drags and keys are
+the browser's own input events, and the captures are its screenshots, not the
+painter's, so a fault between the painter and the page shows too. It runs
+without a window (`-show` opens one), with an empty profile, and leaves the
+mouse alone. It takes about two minutes and exits 1 on a failure.
+
+The report lists the captures to look at and every web check left to a person.
+SM-07 is one: an app cannot size its window in a browser. ED-05 records how many
+fast clicks arrived but does not require all of them there (#2105). The gallery and touch
+input are not covered, and the captures are not compared with the last release.
+It needs Chrome or Chromium on macOS or Linux; `-chrome` names one.
+
 ## The embedded driver
 
 `make release-embedded` runs the driver for devices with no windowing system,

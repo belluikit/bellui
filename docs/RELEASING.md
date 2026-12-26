@@ -54,6 +54,9 @@ and lists the checks still left to a person. Run it once for each `P`, and for
 `desktop` on Linux as well as on a Mac. The README says which checks are
 scripted.
 
+`make release-web` walks the companion app in Chrome with real browser input and
+lists the web checks still left to a person. It leaves the mouse alone.
+
 `P` is `desktop`, `android`, `ios` or `web`. `make gallery`, `make gallery-web`,
 `make release-app` and `make release-app-web` start the apps the checks open.
 Tag only on reports with no failure; file each failure first.

@@ -177,6 +177,10 @@ release-list: ## Write the whole checklist to release-validation-$(VERSION).md
 release-embedded: ## Drive the embedded driver with a screen in memory (check ED-08)
 	@d=$$(mktemp -d) && go run -tags no_animations ./hack/releasecheck/embedded $$d
 
+.PHONY: release-web
+release-web: ## Walk the companion app in Chrome and list the web checks left to a person
+	go run ./hack/releasecheck web
+
 .PHONY: release-app
 release-app: ## Run the companion app on the desktop
 	go run ./hack/releasecheck/app

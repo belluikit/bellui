@@ -45,6 +45,9 @@ var probeTime = time.Date(2026, 3, 9, 9, 30, 15, 0, time.UTC)
 func main() {
 	probeDir := flag.String("probe", "", "macOS: drive the scripted release checks, write DIR/report.md and captures, then quit")
 	flag.Parse()
+	if *probeDir == "" {
+		*probeDir = pageProbe()
+	}
 	if *probeDir != "" {
 		now = func() time.Time { return probeTime }
 	}
