@@ -161,6 +161,13 @@ func (d *DatePicker) showMonth(n int) {
 	}
 }
 
+// NoSoftKeyboard reports true: the picker takes keys but never text, so a
+// phone or tablet shows no on-screen keyboard while it has the focus. A
+// hardware keyboard still works. The drivers ask; apps have no need to.
+//
+// Since: 1.20
+func (d *DatePicker) NoSoftKeyboard() bool { return true }
+
 // FocusGained is called when the picker gains keyboard focus; the day
 // cursor starts on the selected date (or today) in the viewing month.
 func (d *DatePicker) FocusGained() {
@@ -1065,6 +1072,9 @@ func (b *dateMonthButton) TypedKey(ev *event.KeyEvent) {
 		c.Focus(b)
 	}
 }
+
+// NoSoftKeyboard is as for the picker: the button takes the focus after Space.
+func (b *dateMonthButton) NoSoftKeyboard() bool { return true }
 
 // AccessibleState reports the year list open as expanded.
 func (b *dateMonthButton) AccessibleState() core.AccessibleState {

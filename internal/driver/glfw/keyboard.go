@@ -24,7 +24,7 @@ func handleKeyboard(obj event.Focusable) {
 }
 
 // handleKeyboard focuses the page's hidden input for obj, which brings up the
-// soft keyboard of a touch device unless obj is read-only, or blurs it when
+// soft keyboard of a touch device unless obj needs none, or blurs it when
 // there is nothing to type into. The input is a password one for an obj that
 // asks for the password keyboard, as an Entry does also while it shows the
 // password.
@@ -36,7 +36,7 @@ func (d *glDevice) handleKeyboard(obj event.Focusable) {
 	}
 	if obj != nil && !isDisabled {
 		k, ok := obj.(mobile.Keyboardable)
-		d.showVirtualKeyboard(driver.IsReadOnly(obj), ok && k.Keyboard() == mobile.PasswordKeyboard)
+		d.showVirtualKeyboard(driver.NoSoftKeyboard(obj), ok && k.Keyboard() == mobile.PasswordKeyboard)
 	} else {
 		d.hideVirtualKeyboard()
 	}

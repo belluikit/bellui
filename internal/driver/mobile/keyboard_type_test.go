@@ -4,6 +4,7 @@ package mobile
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -47,6 +48,9 @@ func TestNativeKeyboard(t *testing.T) {
 		}},
 		"rich entry": {mobile.DefaultKeyboard, app.DefaultKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			return nativeKeyboard(widget.NewRichEntry())
+		}},
+		"calendar, which takes keys but no text (#2121)": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
+			return nativeKeyboard(widget.NewDatePicker(time.Time{}, nil))
 		}},
 		"read-only single-line entry": {mobile.SingleLineKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewEntry()
