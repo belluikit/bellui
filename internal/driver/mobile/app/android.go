@@ -997,6 +997,12 @@ var (
 	_ [keyActionDown - C.AKEY_EVENT_ACTION_DOWN]struct{}         = [0]struct{}{}
 	_ [keyActionUp - C.AKEY_EVENT_ACTION_UP]struct{}             = [0]struct{}{}
 	_ [keyActionMultiple - C.AKEY_EVENT_ACTION_MULTIPLE]struct{} = [0]struct{}{}
+	_ [keycodeDpadUp - C.AKEYCODE_DPAD_UP]struct{}               = [0]struct{}{}
+	_ [keycodeDpadDown - C.AKEYCODE_DPAD_DOWN]struct{}           = [0]struct{}{}
+	_ [keycodeDpadLeft - C.AKEYCODE_DPAD_LEFT]struct{}           = [0]struct{}{}
+	_ [keycodeDpadRight - C.AKEYCODE_DPAD_RIGHT]struct{}         = [0]struct{}{}
+	_ [keycodeMoveHome - C.AKEYCODE_MOVE_HOME]struct{}           = [0]struct{}{}
+	_ [keycodeMoveEnd - C.AKEYCODE_MOVE_END]struct{}             = [0]struct{}{}
 )
 
 func processKey(env *C.JNIEnv, e *C.AInputEvent) {
@@ -1030,27 +1036,18 @@ func processKey(env *C.JNIEnv, e *C.AInputEvent) {
 // (pre-rebrand tracker #1061) never touches it. Lives here (android-tagged) beside convAndroidKeyCode
 // / androidKeyModifiers, unlike the cross-platform keyboard.go up-calls.
 //
-// keyboardArrowKey routes an IME-delivered arrow key (soft editing-panel or a
-// hardware DPAD forwarded through sendKeyEvent) into bellui's key path. An arrow
-// key the keyboard app takes this way does not also come on the native input
-// queue; one it leaves does, and only there (convAndroidKeyCode). It carries
+// keyboardArrowKey routes an IME-delivered arrow, Home or End key (soft
+// editing-panel or a hardware key forwarded through sendKeyEvent) into bellui's
+// key path. A key the keyboard app takes this way does not also come on the
+// native input queue; one it leaves does, and only there (convAndroidKeyCode). It carries
 // the meta-state so an editor extends its selection on Shift+Arrow (pre-rebrand
 // tracker #1083). Android-tagged beside androidKeyModifiers, like
 // keyboardShortcutKey.
 //
 //export keyboardArrowKey
 func keyboardArrowKey(code, metaState C.int) {
-	var kc key.Code
-	switch int(code) {
-	case 19: // AKEYCODE_DPAD_UP
-		kc = key.CodeUpArrow
-	case 20: // AKEYCODE_DPAD_DOWN
-		kc = key.CodeDownArrow
-	case 21: // AKEYCODE_DPAD_LEFT
-		kc = key.CodeLeftArrow
-	case 22: // AKEYCODE_DPAD_RIGHT
-		kc = key.CodeRightArrow
-	default:
+	kc, ok := androidNavigationKeys[int32(code)]
+	if !ok {
 		return
 	}
 	mod := androidKeyModifiers(int32(metaState))
@@ -1227,18 +1224,12 @@ var androidKeycoe = map[int32]key.Code{
 	C.AKEYCODE_NUMPAD_ENTER:    key.CodeKeypadEnter,
 	C.AKEYCODE_NUMPAD_EQUALS:   key.CodeKeypadEqualSign,
 	C.AKEYCODE_VOLUME_MUTE:     key.CodeMute,
-	// An arrow key comes on the raw queue when no keyboard app takes it: with
-	// nothing focused, and in a field whose keyboard app leaves the keys to the
-	// app (Gboard 12.4.05). A keyboard app that does take it, as Gboard 18 does,
-	// sends it through the input connection instead (keyboardArrowKey) and not
-	// here as well, so it is never typed twice (#1935, #1974).
-	C.AKEYCODE_DPAD_UP:    key.CodeUpArrow,
-	C.AKEYCODE_DPAD_DOWN:  key.CodeDownArrow,
-	C.AKEYCODE_DPAD_LEFT:  key.CodeLeftArrow,
-	C.AKEYCODE_DPAD_RIGHT: key.CodeRightArrow,
 }
 
 func convAndroidKeyCode(aKeyCode int32) key.Code {
+	if code, ok := androidNavigationKeys[aKeyCode]; ok {
+		return code
+	}
 	if code, ok := androidKeycoe[aKeyCode]; ok {
 		return code
 	}
@@ -1301,8 +1292,6 @@ func convAndroidKeyCode(aKeyCode int32) key.Code {
 	C.AKEYCODE_FUNCTION
 	C.AKEYCODE_SYSRQ
 	C.AKEYCODE_BREAK
-	C.AKEYCODE_MOVE_HOME
-	C.AKEYCODE_MOVE_END
 	C.AKEYCODE_FORWARD
 	C.AKEYCODE_MEDIA_PLAY
 	C.AKEYCODE_MEDIA_PAUSE
