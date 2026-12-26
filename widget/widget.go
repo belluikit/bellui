@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/internal/dirhook"
 	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/internal/v2mode"
 	internalWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/theme"
 )
@@ -60,6 +61,7 @@ var DebugLayout bool
 
 // BaseWidget provides a helper that handles basic widget behaviours.
 type BaseWidget struct {
+	v2mu   sync.RWMutex
 	noCopy noCopy // so `go vet` can complain if a widget is passed by value (copied)
 
 	size     geo.Size
@@ -132,7 +134,10 @@ func (w *BaseWidget) ExtendBaseWidget(wid core.Widget) {
 
 // Size gets the current size of this widget.
 func (w *BaseWidget) Size() geo.Size {
-	return w.size
+	w.v2r()
+	v := w.size
+	w.v2ru()
+	return v
 }
 
 // Resize sets a new size for a widget.
@@ -142,7 +147,9 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		return
 	}
 
+	w.v2w()
 	w.size = size
+	w.v2wu()
 
 	impl := w.super()
 	if impl == nil {
@@ -166,7 +173,10 @@ func (w *BaseWidget) Resize(size geo.Size) {
 
 // Position gets the current position of this widget, relative to its parent.
 func (w *BaseWidget) Position() geo.Position {
-	return w.position
+	w.v2r()
+	v := w.position
+	w.v2ru()
+	return v
 }
 
 // Move the widget to a new position, relative to its parent.
@@ -176,7 +186,9 @@ func (w *BaseWidget) Move(pos geo.Position) {
 		return
 	}
 
+	w.v2w()
 	w.position = pos
+	w.v2wu()
 	internalWidget.Repaint(w.super())
 }
 
@@ -202,7 +214,10 @@ func (w *BaseWidget) MinSize() geo.Size {
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *BaseWidget) Visible() bool {
-	return !w.Hidden
+	w.v2r()
+	v := !w.Hidden
+	w.v2ru()
+	return v
 }
 
 // Show this widget so it becomes visible
@@ -211,7 +226,9 @@ func (w *BaseWidget) Show() {
 		return
 	}
 
+	w.v2w()
 	w.Hidden = false
+	w.v2wu()
 	// A widget hidden before any walk has no node, so its refresh below marks
 	// nothing: the next min-size pass must walk everything to lay it out, as
 	// for a container or a canvas object shown (#973, player#278).
@@ -249,7 +266,9 @@ func (w *BaseWidget) Hide() {
 		return
 	}
 
+	w.v2w()
 	w.Hidden = true
+	w.v2wu()
 	// The walk drops a hidden widget's node without telling its parent, so
 	// the parent must be laid out again for its other children to take the
 	// space, as for a container or a canvas object hidden (#973, player#278).
@@ -489,4 +508,34 @@ func layoutInDirection(impl core.Widget, r core.WidgetRenderer, size geo.Size) {
 func refreshInDirection(impl core.Widget) {
 	defer dirhook.Exit(dirhook.Enter(impl))
 	refreshWidget(impl)
+}
+
+func (w *BaseWidget) v2r() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.WidgetLocks {
+		w.v2mu.RLock()
+	}
+}
+
+func (w *BaseWidget) v2ru() {
+	if v2mode.WidgetLocks {
+		w.v2mu.RUnlock()
+	}
+}
+
+func (w *BaseWidget) v2w() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.WidgetLocks {
+		w.v2mu.Lock()
+	}
+}
+
+func (w *BaseWidget) v2wu() {
+	if v2mode.WidgetLocks {
+		w.v2mu.Unlock()
+	}
 }

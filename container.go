@@ -1,11 +1,14 @@
 package bellui
 
 import (
+	"sync"
+
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/dirhook"
 	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 // Declare conformity to [core.CanvasObject]
@@ -14,6 +17,7 @@ var _ core.CanvasObject = (*Container)(nil)
 // Container is a [core.CanvasObject] that contains a collection of child objects.
 // The layout of the children is set by the specified Layout.
 type Container struct {
+	v2mu     sync.RWMutex
 	size     geo.Size     // The current size of the Container
 	position geo.Position // The current position of the Container
 	Hidden   bool         // Is this Container hidden
@@ -52,7 +56,9 @@ func (c *Container) Hide() {
 		return
 	}
 
+	c.v2w()
 	c.Hidden = true
+	c.v2wu()
 	layoutgen.Changed()
 	repaint(c)
 }
@@ -77,13 +83,18 @@ func (c *Container) Move(pos geo.Position) {
 	if c.position == pos {
 		return // a relayout moves every child to where it was (#599)
 	}
+	c.v2w()
 	c.position = pos
+	c.v2wu()
 	repaint(c)
 }
 
 // Position gets the current position of c relative to its parent.
 func (c *Container) Position() geo.Position {
-	return c.position
+	c.v2r()
+	v := c.position
+	c.v2ru()
+	return v
 }
 
 // Refresh causes this object to be redrawn in its current state
@@ -155,7 +166,9 @@ func (c *Container) Resize(size geo.Size) {
 		return
 	}
 
+	c.v2w()
 	c.size = size
+	c.v2wu()
 	c.layout()
 	placed(c)
 }
@@ -166,7 +179,9 @@ func (c *Container) Show() {
 		return
 	}
 
+	c.v2w()
 	c.Hidden = false
+	c.v2wu()
 	// A container hidden from the start was never walked, so no canvas knows
 	// it: the next min-size pass must walk everything to lay it out (#487),
 	// and the next partial repaint everything to find where it shows (#599).
@@ -177,12 +192,18 @@ func (c *Container) Show() {
 
 // Size returns the current size c.
 func (c *Container) Size() geo.Size {
-	return c.size
+	c.v2r()
+	v := c.size
+	c.v2ru()
+	return v
 }
 
 // Visible returns true if the container is currently visible, false otherwise.
 func (c *Container) Visible() bool {
-	return !c.Hidden
+	c.v2r()
+	v := !c.Hidden
+	c.v2ru()
+	return v
 }
 
 // layout lays the objects out. Outside a layout walk (Add, Remove, a Resize
@@ -266,5 +287,35 @@ func placed(c *Container) {
 		if m, ok := cv.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(c)
 		}
+	}
+}
+
+func (c *Container) v2r() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.WidgetLocks {
+		c.v2mu.RLock()
+	}
+}
+
+func (c *Container) v2ru() {
+	if v2mode.WidgetLocks {
+		c.v2mu.RUnlock()
+	}
+}
+
+func (c *Container) v2w() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.WidgetLocks {
+		c.v2mu.Lock()
+	}
+}
+
+func (c *Container) v2wu() {
+	if v2mode.WidgetLocks {
+		c.v2mu.Unlock()
 	}
 }

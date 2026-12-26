@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 type baseObject struct {
@@ -27,10 +28,10 @@ type baseObject struct {
 
 // Hide will set this object to not be visible.
 func (o *baseObject) Hide() {
-	o.propMu.Lock()
+	o.lock()
 	changed := !o.Hidden
 	o.Hidden = true
-	o.propMu.Unlock()
+	o.unlock()
 	if changed {
 		layoutgen.Changed()
 	}
@@ -38,9 +39,9 @@ func (o *baseObject) Hide() {
 
 // MinSize returns the specified minimum size, if set, or {1, 1} otherwise.
 func (o *baseObject) MinSize() geo.Size {
-	o.propMu.RLock()
+	o.rlock()
 	min := o.min
-	o.propMu.RUnlock()
+	o.runlock()
 	if min.IsZero() {
 		return geo.Size{Width: 1, Height: 1}
 	}
@@ -49,32 +50,32 @@ func (o *baseObject) MinSize() geo.Size {
 
 // Move the object to a new position, relative to its parent.
 func (o *baseObject) Move(pos geo.Position) {
-	o.propMu.Lock()
+	o.lock()
 	o.position = pos
-	o.propMu.Unlock()
+	o.unlock()
 }
 
 // Position gets the current position of this canvas object, relative to its parent.
 func (o *baseObject) Position() geo.Position {
-	o.propMu.RLock()
+	o.rlock()
 	pos := o.position
-	o.propMu.RUnlock()
+	o.runlock()
 	return pos
 }
 
 // Resize sets a new size for the canvas object.
 func (o *baseObject) Resize(size geo.Size) {
-	o.propMu.Lock()
+	o.lock()
 	o.size = size
-	o.propMu.Unlock()
+	o.unlock()
 }
 
 // SetMinSize specifies the smallest size this object should be.
 func (o *baseObject) SetMinSize(size geo.Size) {
-	o.propMu.Lock()
+	o.lock()
 	changed := o.min != size
 	o.min = size
-	o.propMu.Unlock()
+	o.unlock()
 	if changed {
 		layoutgen.Changed()
 	}
@@ -83,10 +84,10 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 // Show will set this object to be visible.
 func (o *baseObject) Show() {
 	// Renderers call Show on every layout; only a change counts (#487).
-	o.propMu.Lock()
+	o.lock()
 	changed := o.Hidden
 	o.Hidden = false
-	o.propMu.Unlock()
+	o.unlock()
 	if changed {
 		layoutgen.Changed()
 		paintgen.Changed()
@@ -95,17 +96,17 @@ func (o *baseObject) Show() {
 
 // Size returns the current size of this canvas object.
 func (o *baseObject) Size() geo.Size {
-	o.propMu.RLock()
+	o.rlock()
 	s := o.size
-	o.propMu.RUnlock()
+	o.runlock()
 	return s
 }
 
 // Visible returns true if this object is visible, false otherwise.
 func (o *baseObject) Visible() bool {
-	o.propMu.RLock()
+	o.rlock()
 	h := o.Hidden
-	o.propMu.RUnlock()
+	o.runlock()
 	return !h
 }
 
@@ -113,9 +114,9 @@ func (o *baseObject) Visible() bool {
 // If no transform has been set, it returns the identity matrix.
 // Transform is safe for concurrent use.
 func (o *baseObject) Transform() geo.Matrix {
-	o.transformMu.RLock()
+	o.trlock()
 	t := o.transform
-	o.transformMu.RUnlock()
+	o.trunlock()
 	if t == (geo.Matrix{}) {
 		return geo.Identity()
 	}
@@ -126,10 +127,10 @@ func (o *baseObject) Transform() geo.Matrix {
 // Use [geo.Identity] to clear the transform.
 // SetTransform is safe for concurrent use.
 func (o *baseObject) SetTransform(m geo.Matrix) {
-	o.transformMu.Lock()
+	o.tlock()
 	changed := !sameTransform(o.transform, m)
 	o.transform = m
-	o.transformMu.Unlock()
+	o.tunlock()
 	if changed {
 		paintgen.Changed()
 	}
@@ -146,4 +147,64 @@ func sameTransform(a, b geo.Matrix) bool {
 		b = geo.Identity()
 	}
 	return a == b
+}
+
+func (o *baseObject) lock() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.CanvasLocks {
+		o.propMu.Lock()
+	}
+}
+
+func (o *baseObject) unlock() {
+	if v2mode.CanvasLocks {
+		o.propMu.Unlock()
+	}
+}
+
+func (o *baseObject) rlock() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.CanvasLocks {
+		o.propMu.RLock()
+	}
+}
+
+func (o *baseObject) runlock() {
+	if v2mode.CanvasLocks {
+		o.propMu.RUnlock()
+	}
+}
+
+func (o *baseObject) tlock() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.CanvasLocks {
+		o.transformMu.Lock()
+	}
+}
+
+func (o *baseObject) tunlock() {
+	if v2mode.CanvasLocks {
+		o.transformMu.Unlock()
+	}
+}
+
+func (o *baseObject) trlock() {
+	if v2mode.Own {
+		v2mode.Check()
+	}
+	if v2mode.CanvasLocks {
+		o.transformMu.RLock()
+	}
+}
+
+func (o *baseObject) trunlock() {
+	if v2mode.CanvasLocks {
+		o.transformMu.RUnlock()
+	}
 }
