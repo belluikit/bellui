@@ -47,7 +47,17 @@ var (
 	// so a focus change must reach BelluiA11ySetElements even when the element
 	// order is unchanged.
 	iosA11yLastFocusText uintptr
+	// iosA11yLastCursor is the part the focused widget named last frame, such
+	// as a calendar's day. VoiceOver is moved when it changes (#2113).
+	iosA11yLastCursor iosA11yCursor
 )
+
+// iosA11yCursor is an element with the label it had: a calendar keeps its cells
+// when it turns the page, so the same element can be another day.
+type iosA11yCursor struct {
+	handle uintptr
+	label  string
+}
 
 func iosA11yIsTextRole(role int) bool {
 	switch role {
@@ -75,6 +85,7 @@ func (w *window) updateAccessibility() {
 
 	handles := make([]uintptr, 0, len(nodes))
 	var focusText uintptr
+	var cursor iosA11yCursor
 	for i := range nodes {
 		n := &nodes[i]
 		if !mobileA11yNodesEqual(iosA11yLastSent[n.handle], *n) {
@@ -84,11 +95,17 @@ func (w *window) updateAccessibility() {
 		if focusText == 0 && n.flags&mobileA11yFlagFocused != 0 && iosA11yIsTextRole(n.role) {
 			focusText = n.handle
 		}
+		if cursor.handle == 0 && n.flags&mobileA11yFlagCursor != 0 {
+			cursor = iosA11yCursor{handle: n.handle, label: n.label}
+		}
 		handles = append(handles, n.handle)
 	}
 
-	if slices.Equal(handles, iosA11yLastOrder) && focusText == iosA11yLastFocusText {
-		return // same membership, order and editing target: nothing to do
+	cursorMoved := cursor != iosA11yLastCursor && cursor.handle != 0
+	cursorRenamed := cursorMoved && cursor.handle == iosA11yLastCursor.handle
+	iosA11yLastCursor = cursor
+	if !cursorMoved && slices.Equal(handles, iosA11yLastOrder) && focusText == iosA11yLastFocusText {
+		return // same membership, order, editing target and cursor: nothing to do
 	}
 	iosA11yLastOrder = handles
 	iosA11yLastFocusText = focusText
@@ -98,7 +115,15 @@ func (w *window) updateAccessibility() {
 	if len(handles) > 0 {
 		handlePtr = (*C.uintptr_t)(unsafe.Pointer(&handles[0]))
 	}
-	C.BelluiA11ySetElements(handlePtr, C.int(len(handles)))
+	var moveTo uintptr
+	if cursorMoved {
+		moveTo = cursor.handle
+	}
+	var reread C.int
+	if cursorRenamed {
+		reread = 1
+	}
+	C.BelluiA11ySetElements(handlePtr, C.int(len(handles)), C.uintptr_t(moveTo), reread)
 }
 
 func (w *window) applyA11yProps(n *mobileA11yNode) {
@@ -153,6 +178,7 @@ func (w *window) cleanupAccessibilityForWindow() {
 	iosA11yLastSent = map[uintptr]mobileA11yNode{}
 	iosA11yLastOrder = nil
 	iosA11yLastFocusText = 0
+	iosA11yLastCursor = iosA11yCursor{}
 	C.BelluiA11yClearAll()
 }
 

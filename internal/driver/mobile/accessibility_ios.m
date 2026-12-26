@@ -709,7 +709,7 @@ static id belluiA11yControlAt(NSArray *elems, CGPoint point) {
 
 @end
 
-void BelluiA11ySetElements(uintptr_t *handles, int count) {
+void BelluiA11ySetElements(uintptr_t *handles, int count, uintptr_t moveTo, int reread) {
 	// Copy the handle list; the Go slice backing it is reused after return.
 	NSMutableArray<NSNumber *> *keys = [NSMutableArray arrayWithCapacity:(NSUInteger)count];
 	for (int i = 0; i < count; i++) {
@@ -826,7 +826,15 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 			// Kept alive to the end of this block: the assignment below makes the
 			// view drop its list, and the checks after it still read the old one.
 			NSArray *current = [[container.accessibilityElements retain] autorelease];
+			// The part the focused widget moved its cursor to, such as a
+			// calendar's day: VoiceOver follows it (#2113).
+			BelluiA11yElement *cursorElem =
+				moveTo != 0 ? belluiA11yElements[[NSNumber numberWithUnsignedLong:(unsigned long)moveTo]] : nil;
 			if (!gridChanged && current != nil && [current isEqualToArray:elems]) {
+				if (cursorElem != nil && (reread ||
+					UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier) != cursorElem)) {
+					UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, cursorElem);
+				}
 				return; // same membership and order: keep VoiceOver's cursor
 			}
 			container.accessibilityElements = elems;
@@ -917,6 +925,9 @@ void BelluiA11ySetElements(uintptr_t *handles, int count) {
 				id target = nil;
 				if (ours && !inList(voFocus) && (surfaceReplaced || !scrolledOut)) {
 					target = (returnElem != nil && inList(returnElem)) ? returnElem : firstNew;
+				}
+				if (cursorElem != nil && inList(cursorElem) && (reread || voFocus != cursorElem)) {
+					target = cursorElem;
 				}
 				UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, target);
 			}
