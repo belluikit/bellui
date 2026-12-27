@@ -296,10 +296,12 @@ type appTabsRenderer struct {
 	dragSurface *tabDragSurface
 	drag        tabDrag
 
-	// buttons holds the tab buttons shown in the bar. It is kept across
-	// updates, and the bar is refreshed only when barState changes, so a
-	// Layout or Refresh with the same tabs adds nothing to the render tree
-	// (#1059).
+	// buttons lists every tab's button, those in the overflow menu hidden:
+	// they are still in the window, and the object tree has to know (#2154).
+	// The first barState.shown are the ones in the bar. The container is kept
+	// across updates, and the bar is refreshed only when barState or the tabs
+	// change, so a Layout or Refresh with the same tabs adds nothing to the
+	// render tree (#1059).
 	buttons  *bellui.Container
 	barState tabBarState
 	// buttonsChanged records that a button's text, icon or state changed
@@ -403,9 +405,9 @@ func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
 	overflow = &widget.Button{Icon: moreIcon(r.appTabs), Importance: widget.LowImportance, OnTapped: func() {
 		// Show pop up containing all tabs which did not fit in the tab bar
 
-		itemLen, objLen := len(r.appTabs.Items), len(kids.Of(kids.Of(r.bar)[0].(*bellui.Container)))
-		items := make([]*bellui.MenuItem, 0, itemLen-objLen)
-		for i := objLen; i < itemLen; i++ {
+		itemLen, shown := len(r.appTabs.Items), r.barState.shown
+		items := make([]*bellui.MenuItem, 0, itemLen-shown)
+		for i := shown; i < itemLen; i++ {
 			index := i // capture
 			// FIXME MenuItem doesn't support icons (pre-rebrand tracker #1752)
 			// FIXME MenuItem can't show if it is the currently selected tab (pre-rebrand tracker #1753)
@@ -503,14 +505,16 @@ func (r *appTabsRenderer) updateTabButtons(mobile bool) {
 	}
 }
 
-// minSizeStandIn measures as min in a layout. Unlike a rectangle's SetMinSize,
-// setting min does not count as a layout change.
+// minSizeStandIn measures as min in a layout, whether or not the object it
+// stands in for is hidden: a layout skips hidden ones. Unlike a rectangle's
+// SetMinSize, setting min does not count as a layout change.
 type minSizeStandIn struct {
 	core.CanvasObject
 	min geo.Size
 }
 
 func (s *minSizeStandIn) MinSize() geo.Size { return s.min }
+func (s *minSizeStandIn) Visible() bool     { return true }
 
 // fittingTabs returns how many tab buttons fit in the bar at size, the others
 // going to the overflow menu, and at least one when there are tabs. It
@@ -527,7 +531,7 @@ func (r *appTabsRenderer) fittingTabs(size geo.Size) int {
 
 	all := make([]core.CanvasObject, count)
 	for i, item := range r.appTabs.Items {
-		all[i] = item.button
+		all[i] = &minSizeStandIn{CanvasObject: item.button, min: item.button.MinSize()}
 	}
 	tabs := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
 	action := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
@@ -564,7 +568,7 @@ func (r *appTabsRenderer) updateIndicator(animate bool) {
 	// Positions are taken through the bar and the buttons' container: in a
 	// right-to-left layout the overflow button comes before the tab buttons.
 	buttons := kids.Of(r.bar)[0].(*bellui.Container)
-	if r.appTabs.current >= len(kids.Of(buttons)) {
+	if r.appTabs.current >= r.barState.shown {
 		if a := r.action; a != nil {
 			selectedPos = r.bar.Position().Add(a.Position())
 			selectedSize = a.Size()
@@ -603,8 +607,8 @@ func (r *appTabsRenderer) verticalBar() bool {
 	return r.appTabs.location == TabLocationLeading || r.appTabs.location == TabLocationTrailing
 }
 
-// updateTabs shows the first max tab buttons in the bar and the others in the
-// overflow menu. The bar is refreshed only when what it holds changes, and
+// updateTabs shows the first max tab buttons in the bar and hides the others,
+// which are in the overflow menu. The bar is refreshed only when what it holds changes, and
 // otherwise laid out again only when a button changed.
 func (r *appTabsRenderer) updateTabs(max int) {
 	mobile := isMobile(r.tabs)
@@ -624,8 +628,7 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.action.Hide()
 	}
 
-	structural := r.buttons == nil || state != r.barState ||
-		len(kids.Of(r.buttons)) != state.shown
+	structural := r.buttons == nil || state != r.barState
 	if r.buttons == nil {
 		r.buttons = &bellui.Container{}
 		kids.Set(r.bar, []core.CanvasObject{r.buttons})
@@ -633,22 +636,20 @@ func (r *appTabsRenderer) updateTabs(max int) {
 			kids.Set(r.bar, append(kids.Of(r.bar), a))
 		}
 	}
-	if !structural {
-		for i, o := range kids.Of(r.buttons) {
-			if o != r.appTabs.Items[i].button {
-				structural = true
-				break
-			}
-		}
+	if r.listButtons() {
+		structural = true
 	}
 
 	if structural {
 		r.barState = state
 		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
 		r.bar.Layout = r.barLayout(state.overflow, r.action)
-		kids.Set(r.buttons, make([]core.CanvasObject, 0, state.shown))
-		for _, item := range r.appTabs.Items[:state.shown] {
-			kids.Set(r.buttons, append(kids.Of(r.buttons), item.button))
+		for i, item := range r.appTabs.Items {
+			if i < state.shown {
+				item.button.Show()
+			} else {
+				item.button.Hide()
+			}
 		}
 		r.buttonsChanged = false
 		r.bar.Refresh()
@@ -657,4 +658,23 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.bar.Layout.Layout(kids.Of(r.bar), r.bar.Size())
 		r.buttons.Layout.Layout(kids.Of(r.buttons), r.buttons.Size())
 	}
+}
+
+// listButtons makes the bar's list the buttons of the tabs, and reports
+// whether it changed.
+func (r *appTabsRenderer) listButtons() bool {
+	items, listed := r.appTabs.Items, kids.Of(r.buttons)
+	same := len(listed) == len(items)
+	for i := 0; same && i < len(items); i++ {
+		same = listed[i] == items[i].button
+	}
+	if same {
+		return false
+	}
+	buttons := make([]core.CanvasObject, len(items))
+	for i, item := range items {
+		buttons[i] = item.button
+	}
+	kids.Set(r.buttons, buttons)
+	return true
 }

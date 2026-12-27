@@ -32,12 +32,13 @@ func makeTabItems(n int) []*TabItem {
 	return items
 }
 
-// buttonsIn returns the tab buttons laid out in a bar container, with their
-// positions and sizes as the renderer left them.
+// buttonsIn returns the tab buttons shown in a bar container, with their
+// positions and sizes as the renderer left them. AppTabs lists the ones in its
+// overflow menu too, hidden.
 func buttonsIn(group *bellui.Container) []core.CanvasObject {
 	out := make([]core.CanvasObject, 0, len(group.Objects()))
 	for _, o := range group.Objects() {
-		if _, ok := o.(*tabButton); ok {
+		if _, ok := o.(*tabButton); ok && o.Visible() {
 			out = append(out, o)
 		}
 	}
