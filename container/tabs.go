@@ -536,10 +536,21 @@ func setDisabled(b *widget.Button, off bool) {
 
 func (r *baseTabsRenderer) objects(t baseTabs) []core.CanvasObject {
 	objects := []core.CanvasObject{r.bar, r.divider, r.indicator}
-	if i, is := t.selected(), t.items(); i >= 0 && i < len(is) {
-		objects = append(objects, is[i].Content)
+	return append(objects, tabPages(t)...)
+}
+
+// tabPages returns the selected tab's content, and that of the others once it
+// is hidden. They are still in the window, and the object tree has to know:
+// their canvas, theme and direction are those of the tabs (#2154).
+func tabPages(t baseTabs) []core.CanvasObject {
+	selected, items := t.selected(), t.items()
+	pages := make([]core.CanvasObject, 0, len(items))
+	for i, ti := range items {
+		if i == selected || !ti.Content.Visible() {
+			pages = append(pages, ti.Content)
+		}
 	}
-	return objects
+	return pages
 }
 
 func (r *baseTabsRenderer) refresh(t baseTabs) {
