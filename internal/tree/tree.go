@@ -337,3 +337,17 @@ func MadeFor(o, parent core.CanvasObject) {
 		n.link(p, o)
 	}
 }
+
+// Shown is the canvas obj is on, and whether it and all above it are visible.
+func Shown(obj core.CanvasObject) (core.Canvas, bool) {
+	n := ask(obj)
+	if n == nil {
+		return nil, false
+	}
+	for p := n; p != nil; p = p.parent {
+		if !p.obj.Visible() {
+			return n.root.canvas, false
+		}
+	}
+	return n.root.canvas, true
+}

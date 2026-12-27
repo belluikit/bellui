@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver"
 	intTheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/internal/v2mode"
 	intwidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -535,6 +536,9 @@ func setDisabled(b *widget.Button, off bool) {
 
 func (r *baseTabsRenderer) objects(t baseTabs) []core.CanvasObject {
 	objects := []core.CanvasObject{r.bar, r.divider, r.indicator}
+	if v2mode.Tree {
+		return append(objects, tabPages(t)...)
+	}
 	if i, is := t.selected(), t.items(); i >= 0 && i < len(is) {
 		objects = append(objects, is[i].Content)
 	}
@@ -1031,4 +1035,17 @@ func moreIcon(t baseTabs) bellui.Resource {
 		return theme.MoreVerticalIcon()
 	}
 	return theme.MoreHorizontalIcon()
+}
+
+// tabPages are all the tabs' contents: the selected one shown, and the others
+// hidden, though still on the canvas (owner, 2026-12-26).
+func tabPages(t baseTabs) []core.CanvasObject {
+	pages := make([]core.CanvasObject, 0, len(t.items()))
+	for i, ti := range t.items() {
+		if i != t.selected() && ti.Content.Visible() {
+			ti.Content.Hide() // not laid out yet, which would hide it
+		}
+		pages = append(pages, ti.Content)
+	}
+	return pages
 }

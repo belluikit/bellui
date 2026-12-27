@@ -10,6 +10,8 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 // offscreenKeep is how long an object under a hidden object stays recorded
@@ -44,6 +46,9 @@ type offscreenAt struct {
 // widget never rendered is not recorded, and its refreshes still ask for a
 // frame.
 func (c *Canvas) noteOffscreen(top, parent core.CanvasObject) {
+	if v2mode.Tree {
+		return // the tree knows
+	}
 	if gen, ok := c.offscreenTops.Load(top); ok && gen == c.walkGen {
 		return // storing over a key allocates (mapNode)
 	}
@@ -70,6 +75,13 @@ func (c *Canvas) noteOffscreen(top, parent core.CanvasObject) {
 // refresh that shows the object, by Show or by its Hidden field, still draws,
 // as the object is then visible. Safe from any goroutine.
 func (c *Canvas) isOffscreen(obj core.CanvasObject) bool {
+	if v2mode.Tree {
+		if _, placed := c.nodeMap.Load(obj); placed {
+			return false // drawn last frame: hiding it needs one more
+		}
+		on, shown := tree.Shown(obj)
+		return on == c.impl && !shown
+	}
 	at, ok := c.offscreen.Load(obj)
 	if !ok || at.top.Visible() {
 		return false
@@ -91,6 +103,9 @@ func (c *Canvas) isOffscreen(obj core.CanvasObject) bool {
 // before any is dropped, as whether one is in the trees can go through
 // another's entry.
 func (c *Canvas) sweepOffscreen(gen uint64) {
+	if v2mode.Tree {
+		return
+	}
 	c.offscreenTops.Range(func(top core.CanvasObject, at uint64) bool {
 		if at != gen {
 			c.offscreenTops.Delete(top)
@@ -139,6 +154,10 @@ func (c *Canvas) offscreenInTree(at *offscreenAt, gen uint64, depth int) bool {
 // walk that places it (#1069): see shownAgain. Call it on the main goroutine,
 // which walks the trees.
 func (c *Canvas) InSight(obj core.CanvasObject) bool {
+	if v2mode.Tree {
+		on, shown := tree.Shown(obj)
+		return on == c.impl && shown
+	}
 	node, ok := c.nodeMap.Load(obj)
 	if !ok {
 		return c.shownAgain(obj)

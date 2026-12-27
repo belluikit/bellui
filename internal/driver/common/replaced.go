@@ -4,6 +4,8 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 // noteReplaced records that a Set*Tree call is replacing old with a tree
@@ -119,6 +121,9 @@ func (c *Canvas) inTrees(obj core.CanvasObject) bool {
 	}
 	if _, ok := c.hiddenUnder.Load(obj); ok {
 		return true
+	}
+	if v2mode.Tree {
+		return tree.Canvas(obj) == c.impl
 	}
 	_, ok := c.offscreen.Load(obj)
 	return ok
