@@ -47,7 +47,7 @@ func (c *Container) Add(add core.CanvasObject) {
 		}
 		c.Objects = append(c.Objects, add)
 		if v2mode.Tree {
-			tree.Mark(c)
+			tree.Added(c, add)
 		}
 		dirhook.Added(c, add) // add may now be in a direction scope (#749)
 		c.layout()

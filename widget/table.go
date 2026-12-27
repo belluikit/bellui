@@ -1673,6 +1673,12 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 		r.mirror(cells)
 	}
 	r.SetObjects(cells)
+	if v2mode.Tree {
+		tree.Mark(r.cells)
+		for _, h := range []core.CanvasObject{r.cells.t.top.Content, r.cells.t.left.Content, r.cells.t.corner.Content} {
+			tree.Mark(h) // displayRow and displayCol appended to them
+		}
+	}
 
 	r.updateCells(toDraw, r.visible, wasVisible)
 	for id, head := range r.headers {

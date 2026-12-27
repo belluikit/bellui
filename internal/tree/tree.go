@@ -19,6 +19,7 @@ type Node struct {
 	obj    core.CanvasObject
 	parent *Node
 	kids   []core.CanvasObject // the children parent links were last set from
+	seen   uint64              // the sync that last listed it
 	queued bool
 	cut    bool // off its canvas, its children no longer point here
 
@@ -50,6 +51,7 @@ type (
 
 var (
 	epoch   uint64 = 1
+	syncNo  uint64
 	pending []*Node
 	busy    bool
 	moved   []*Node // whose parent or canvas changed since Settle
@@ -127,22 +129,51 @@ func (n *Node) sync() {
 		}
 		return
 	}
+	syncNo++
+	no, same := syncNo, 0
+	for same < len(now) && same < len(n.kids) && now[same] == n.kids[same] {
+		same++
+	}
 	old := n.kids
-	n.kids = slices.Clone(now)
 	for _, o := range now {
-		if c := Of(o); c != nil && (c.parent != n || c.obj != o) {
-			c.link(n, o)
+		if c := Of(o); c != nil {
+			c.seen = no
+			if c.parent != n || c.obj != o {
+				c.link(n, o)
+			}
 		}
 	}
-	for _, o := range old {
-		if c := Of(o); c != nil && c.parent == n && !slices.Contains(now, o) {
+	for _, o := range old[same:] {
+		if c := Of(o); c != nil && c.parent == n && c.seen != no {
 			c.link(nil, o)
 		}
 	}
+	tail := len(old)
+	n.kids = append(old[:same], now[same:]...)
+	if len(n.kids) < tail {
+		clear(n.kids[len(n.kids):tail])
+	}
+}
+
+// Added links obj, just appended to parent's children, at no cost that grows
+// with them.
+func Added(parent, obj core.CanvasObject) {
+	n := Of(parent)
+	if n == nil {
+		return
+	}
+	if n.queued || busy || n.cut {
+		n.mark()
+		return
+	}
+	if c := Of(obj); c != nil {
+		c.link(n, obj)
+	}
+	n.kids = append(n.kids, obj)
 }
 
 func (n *Node) link(p *Node, o core.CanvasObject) {
-	if p != nil && n.parent != nil && n.parent != p && slices.Contains(Children(n.parent.obj), o) {
+	if checkPath != "" && p != nil && n.parent != nil && n.parent != p && slices.Contains(Children(n.parent.obj), o) {
 		Steals++
 	}
 	Links++
