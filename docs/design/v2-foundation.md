@@ -27,7 +27,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | Accessors and the threading protocol are designed together | #2126 |
 | A web app can draw into several `<canvas>` elements; v2 only | #2129 |
 | v2 includes the tree, layout and redraw changes below | #2126 |
-| `AppTabs` lists its unselected pages as hidden children | T1 |
+| `AppTabs` lists its unselected pages, and the tab buttons that don't fit, as hidden children | T1 |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
@@ -114,9 +114,15 @@ Each was fixed where it showed. The fixes are most of the global maps above.
   - **Removing that one record makes the gallery's static frame 20% cheaper**
     than v1's (median of 26 pages), since it also covered hidden parts such as a
     button's shadow.
-  - **Open: the buttons of overflowed tabs.** Today they leave the bar and a
-    menu item stands in for each. Leaning: list them too, hidden, so a resize
-    only shows and hides them. Not built.
+  - **The same holds for the buttons of overflowed tabs** (owner, 2026-12-26):
+    the bar lists every button and hides those behind "…". **Built**, for a
+    horizontal and a vertical bar.
+    - Code that works out what fits, or which tab is under a finger, must not
+      take a listed button for a shown one. Measuring through the bar's layout
+      would count a hidden button as nothing, and a drag to the bar's end picked
+      a hidden tab until the prototype was fixed. Both have a test.
+    - **Measured**, 8 tabs: a resize that leaves the same tabs showing costs
+      6 µs (v1: 8). One that changes how many show costs 168 µs (v1: 105).
 - **What would flip it to C:** T2 costing too much in the prototype, or real
   apps that need the exact tree inside a handler more often than T2 allows.
 
