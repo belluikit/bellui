@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
@@ -425,6 +426,7 @@ func (s *SwipeArea) lower() {
 
 // repaintArea redraws the area once the card has left it or come back.
 func (s *SwipeArea) repaintArea() {
+	tree.Mark(s) // the card is its child only while there is no lift
 	paintgen.Changed()
 	internalWidget.Repaint(s)
 }

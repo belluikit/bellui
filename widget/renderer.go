@@ -3,6 +3,7 @@ package widget
 import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Renderer builds a WidgetRenderer using a fluent API, eliminating the need
@@ -40,6 +41,7 @@ type Renderer struct {
 	minSizeFn func() geo.Size
 	refreshFn func()
 	destroyFn func()
+	owner     core.CanvasObject // the widget it draws, nil until SetOwner
 }
 
 // NewRenderer creates a renderer with the given canvas objects.
@@ -80,6 +82,9 @@ func (r *Renderer) Objects() []core.CanvasObject {
 
 func (r *Renderer) SetObjects(objects []core.CanvasObject) {
 	r.objects = objects
+	if r.owner != nil {
+		tree.Mark(r.owner)
+	}
 }
 
 func (r *Renderer) doLayout(size geo.Size) {
@@ -133,6 +138,9 @@ func (r *Renderer) Build() core.WidgetRenderer {
 }
 
 type rendererAdapter struct{ r *Renderer }
+
+// SetOwner is called by package cache: see internal/widget.BaseRenderer.
+func (a *rendererAdapter) SetOwner(w core.CanvasObject) { a.r.owner = w }
 
 func (a *rendererAdapter) Destroy()                     { a.r.doDestroy() }
 func (a *rendererAdapter) Layout(size geo.Size)         { a.r.doLayout(size) }

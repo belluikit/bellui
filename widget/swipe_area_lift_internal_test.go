@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
@@ -143,4 +144,18 @@ func TestSwipeArea_LandingKeepsWhatOnSwipedOpened(t *testing.T) {
 
 	assert.Equal(t, []core.CanvasObject{opened}, b.win.Canvas().Overlays().List())
 	assert.True(t, b.inArea())
+}
+
+// The card is under the area in the object tree at rest, and under its lift
+// while it is off rest, at once and not a frame later.
+func TestSwipeArea_CardsPlaceInTheTree(t *testing.T) {
+	b := newSwipeLiftBench(t)
+	require.Same(t, b.area, tree.Parent(b.area.card))
+
+	b.area.Dragged(dragBy(0, 60))
+	assert.Same(t, b.area.lift, tree.Parent(b.area.card), "on its lift")
+
+	b.area.DragEnd()
+	require.True(t, b.inArea())
+	assert.Same(t, b.area, tree.Parent(b.area.card), "back")
 }

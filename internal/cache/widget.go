@@ -7,6 +7,7 @@ import (
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 var renderers async.Map[core.Widget, *rendererInfo]
@@ -75,6 +76,7 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 			rinfo = existing
 			renderer = rinfo.renderer
 		}
+		bindRenderer(wid, renderer)
 	}
 
 	return renderer
@@ -121,6 +123,7 @@ func DestroyRenderer(wid core.Widget) {
 	if rinfo != nil {
 		rinfo.renderer.Destroy()
 	}
+	tree.Mark(wid)
 	DeleteOverride(wid)
 }
 

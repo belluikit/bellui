@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/internal/widget"
 )
@@ -35,6 +36,7 @@ func (s *OverlayStack) Add(overlay core.CanvasObject) {
 	s.focusManagers = append(s.focusManagers, app.NewFocusManager(overlay))
 
 	s.mu.Unlock()
+	tree.SetRoot(overlay, s.Canvas)
 	dirhook.Changed() // the direction cache must see the new tree (#749)
 
 	// A menu or completion overlay covers the whole canvas from its top-left,
@@ -137,6 +139,7 @@ func (s *OverlayStack) removed(removed []core.CanvasObject, managers []*app.Focu
 	}
 	// A removed overlay no longer takes its opener's direction (#749).
 	for _, o := range removed {
+		tree.ClearRoot(o, s.Canvas)
 		uidir.ForgetInherited(o)
 		if oc, ok := o.(*widget.OverlayContainer); ok {
 			uidir.ForgetInherited(oc.Content) // a PopUpMenu inherits as the content

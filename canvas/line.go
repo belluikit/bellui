@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Declare conformity with CanvasObject interface
@@ -17,6 +18,7 @@ var _ core.CanvasObject = (*Line)(nil)
 // Lines are special as they can have a negative width or height to indicate
 // an inverse slope (i.e. slope up vs down).
 type Line struct {
+	node      tree.Node
 	Position1 geo.Position // The current top-left position of the Line
 	Position2 geo.Position // The current bottom-right position of the Line
 	Hidden    bool         // Is this Line currently hidden
@@ -167,3 +169,6 @@ func NewLine(color color.Color) *Line {
 		StrokeWidth: 1,
 	}
 }
+
+// TreeNode is the object's place in the object tree, for Bellui's own use.
+func (l *Line) TreeNode() *tree.Node { return &l.node }

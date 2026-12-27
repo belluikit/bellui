@@ -47,7 +47,7 @@ func NewOverlayContainer(c core.CanvasObject, canvas core.Canvas, onDismiss func
 
 // CreateRenderer returns a new renderer for the overlay container.
 func (o *OverlayContainer) CreateRenderer() core.WidgetRenderer {
-	return &overlayRenderer{BaseRenderer{[]core.CanvasObject{o.Content}}, o}
+	return &overlayRenderer{NewBaseRenderer([]core.CanvasObject{o.Content}), o}
 }
 
 // Hide hides the overlay container.

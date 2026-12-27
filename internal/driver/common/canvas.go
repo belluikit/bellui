@@ -25,6 +25,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 )
@@ -232,6 +233,7 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 // This function uses lock.
 func (c *Canvas) EnsureMinSize() bool {
 	if c.impl.Content() == nil {
+		tree.Settle() // let go of the content there was
 		return false
 	}
 	// A frame starts here: the direction cache is rebuilt on its next use,
@@ -323,6 +325,7 @@ func (c *Canvas) EnsureMinSize() bool {
 	uidir.Push(rootDir)
 	c.walkForMinSize(measureAll, setup, ensureMinSize)
 	uidir.Pop(rootDir)
+	tree.Settle()
 
 	shouldResize := !c.FixedSize && windowNeedsMinSizeUpdate && (csize.Width < min.Width || csize.Height < min.Height)
 	if shouldResize {
@@ -985,6 +988,7 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
 	dirhook.Changed() // the content may enter or leave a scope (#749)
 	c.noteReplaced(c.contentTree, content)
+	c.replaceRoot(c.contentTree, content)
 	c.contentTree = &renderCacheTree{root: &RenderCacheNode{obj: content}}
 	c.minSizeFull.Store(true)
 	c.placeAll.Store(true)
@@ -1030,6 +1034,7 @@ func (c *Canvas) IsDirty() bool {
 // This function does not use the canvas lock.
 func (c *Canvas) SetMenuTreeAndFocusMgr(menu core.CanvasObject) {
 	c.noteReplaced(c.menuTree, menu)
+	c.replaceRoot(c.menuTree, menu)
 	c.menuTree = &renderCacheTree{root: &RenderCacheNode{obj: menu}}
 	c.placeAll.Store(true)
 	if menu != nil {
@@ -1044,6 +1049,7 @@ func (c *Canvas) SetMenuTreeAndFocusMgr(menu core.CanvasObject) {
 // This function does not use the canvas lock.
 func (c *Canvas) SetMobileWindowHeadTree(head core.CanvasObject) {
 	c.noteReplaced(c.mWindowHeadTree, head)
+	c.replaceRoot(c.mWindowHeadTree, head)
 	c.mWindowHeadTree = &renderCacheTree{root: &RenderCacheNode{obj: head}}
 	c.placeAll.Store(true)
 }

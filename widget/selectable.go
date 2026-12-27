@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -63,6 +64,11 @@ type selectable struct {
 	// See selectable_handles.go.
 	selHandles                   *entrySelectionHandles
 	touchPointer, touchSelection bool
+
+	// holder is the object whose renderer lists the selection only while there
+	// is one, and nil when it is always listed. Its children change with
+	// selecting, so a refresh here marks it in the object tree.
+	holder core.CanvasObject
 
 	onSelectChanged func(string) // called when selected text changes
 
@@ -774,6 +780,7 @@ func (r *selectableRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *selectableRenderer) Refresh() {
+	tree.Mark(r.sel.holder)
 	r.buildSelection()
 	selections := r.selections
 	v := bellui.CurrentApp().Settings().ThemeVariant()

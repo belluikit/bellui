@@ -807,6 +807,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	e.cursorAnim = newEntryCursorAnimation(cursor)
 	e.content = &entryContent{entry: e}
 	e.content.ExtendBaseWidget(e.content)
+	e.sel.holder = e.content
 	e.scroll = widget.NewScroll(nil)
 	// A single-line text field clips its overflowing text at the edge rather
 	// than fading it; suppress the scroll's edge fade-shadows so they don't dim

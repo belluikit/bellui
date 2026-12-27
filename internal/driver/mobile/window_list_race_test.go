@@ -9,19 +9,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Windows opened and closed on one goroutine while another reads the window
-// list race on nothing: a Refresh on the main goroutine can look up the list
-// (AllWindows) while a window closes elsewhere. Under -race this failed when
-// the list had no lock.
+// Windows opened and closed on the main goroutine while another reads the
+// window list race on nothing. Under -race this failed when the list had no
+// lock. The windows are the main goroutine's to open and close, as every
+// widget is: only the list may be read from elsewhere (#2125).
 func TestDriver_WindowListIsSafeAcrossGoroutines(t *testing.T) {
 	drv := &driver{}
-	keep := drv.CreateWindow("kept").(*window)
+	var keep *window
+	d.DoFromGoroutine(func() { keep = drv.CreateWindow("kept").(*window) }, true)
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		for range 50 {
-			drv.CreateWindow("transient").Close()
+			d.DoFromGoroutine(func() { drv.CreateWindow("transient").Close() }, true)
 		}
 	}()
 	for range 200 {

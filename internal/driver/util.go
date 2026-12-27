@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
@@ -732,7 +733,12 @@ func walkObjectTree(
 	}
 
 	cancelled := false
+	var place *tree.Node
+	if len(children) > 0 {
+		place = tree.Of(obj)
+	}
 	followChild := func(child core.CanvasObject) bool {
+		place.Walked(child)
 		if walkObjectTree(child, reverse, obj, pos, clipPos, clipSize, xf, cull, hidden, beforeChildren, afterChildren, requireVisible) {
 			cancelled = true
 			return true

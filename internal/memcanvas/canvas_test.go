@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -126,4 +127,16 @@ func Test_canvas_ObjectTrees(t *testing.T) {
 	overlay := widget.NewLabel("overlay")
 	c.Overlays().Add(overlay)
 	assert.Equal(t, []core.CanvasObject{content, overlay}, c.ObjectTrees())
+}
+
+// The canvas is the one the object tree names for what is on it, and no longer
+// for what it had.
+func Test_canvas_ContentInTheTree(t *testing.T) {
+	c := memcanvas.New()
+	first, second := widget.NewLabel("first"), widget.NewLabel("second")
+	c.SetContent(first)
+	assert.Equal(t, core.Canvas(c), tree.Canvas(first))
+	c.SetContent(second)
+	assert.Equal(t, core.Canvas(c), tree.Canvas(second))
+	assert.Nil(t, tree.Canvas(first))
 }
