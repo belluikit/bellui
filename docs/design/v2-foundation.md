@@ -31,6 +31,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | On a web page the foreground follows the page, a canvas can hold its own theme, and an unused wheel scrolls the page | W |
 | `Mount(element, widget)` puts a widget in a page and returns a small handle: change the content, set the theme, unmount | W |
 | A mounted widget takes its width from the page and its height from its content, and is transparent by default | W |
+| A mounted widget starts light or dark as the page is (`color-scheme`); `SetTheme` overrides it | W |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
@@ -527,14 +528,27 @@ What it showed besides:
   text colour. The tree now refreshes an object that joins a canvas where the
   theme is another than it was told. That is a rule for all of v2, not only the web.
 - **Transparent means the page's background decides whether text can be read.**
-  The app's dark theme draws pale text, which is close to invisible on a light
-  page (**seen** in the test page).
+  The app's dark theme drew pale text, close to invisible on a light page (**seen**).
+
+**So a mounted widget starts light or dark as the page is: decided** (owner,
+2026-12-26) **and built.** It uses the app's theme, in the variant the browser
+works out for that element, and `SetTheme` overrides it. **Measured**, live, at 1x and 2x:
+
+| The page | The widget |
+|---|---|
+| declares nothing | light, even when the reader's system is dark, as the browser does for the page itself |
+| turns `dark` later | dark |
+| takes both, `light dark` | follows the reader's system |
+| puts a class with `color-scheme: dark` on an element around it | dark, and light again without it |
+
+**Its limit:** a page with a dark background that doesn't declare `color-scheme`
+gets dark text on it. Such a page has to declare it, or the app calls `SetTheme`.
+
+Testing it found a v1 bug, #2149: a web page froze when the system switched
+between light and dark.
 
 **Open:**
 
-- **The default theme of a mounted widget.** *Leaning:* light or dark follows the
-  page's `color-scheme`, and `SetTheme` overrides it. It flips if pages commonly
-  don't declare one that matches their background. **Not tried.**
 - **An element the page removes without unmounting**, as a JavaScript framework
   may: today its canvas and widget stay alive.
 
