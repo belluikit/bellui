@@ -132,15 +132,13 @@ func (d *gLDriver) drawSingleFrame() {
 		// A window waiting to retry a frame that could not begin keeps its
 		// dirty flag until the retry is due.
 		if !w.visible || w.waitingToRetryPaint(now) || !w.canvas.CheckDirtyAndClear() {
-			// Window hidden or not being redrawn, mark canvasForObject
-			// cache alive if it hasn't been done recently
+			// Window hidden or not being redrawn, mark the renderer cache
+			// alive if it hasn't been done recently
 			// n.b. we need to make sure threshold is a bit *after*
 			// time.Now() - CacheDuration()
 			threshold := time.Now().Add(10*time.Second - cache.ValidDuration)
 			if w.lastWalkedTime.Before(threshold) {
 				w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-					// marks canvas for object cache entry alive
-					_ = cache.GetCanvasForObject(node.Obj())
 					// marks renderer cache entry alive
 					if wid, ok := node.Obj().(core.Widget); ok {
 						_, _ = cache.CachedRenderer(wid)

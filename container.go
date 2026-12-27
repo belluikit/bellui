@@ -150,6 +150,7 @@ func (c *Container) Refresh() {
 	// this is basically just canvas.Refresh(c) without the package loop
 	o := CurrentApp().Driver().CanvasForObject(c)
 	if o == nil {
+		tree.Refreshed(c)
 		return
 	}
 	o.Refresh(c)

@@ -179,12 +179,6 @@ type Canvas struct {
 	// to the node it was skipped under, so that showing it by its Hidden
 	// field, which reports nothing, has a node to report from (#619).
 	hiddenUnder async.Map[core.CanvasObject, hiddenAt]
-	// offscreenTops maps each hidden object a walk found out of sight to the
-	// full-walk generation that recorded its subtree, and offscreen maps every
-	// object under one, it included, to it: a refresh of those asks for no
-	// frame (#1061).
-	offscreenTops async.Map[core.CanvasObject, uint64]
-	offscreen     async.Map[core.CanvasObject, *offscreenAt]
 	// replaced says a tree was replaced, or the app dropped content
 	// (ReleaseDropped, #1083), since the last full walk, for it to release
 	// what the replaced one held (releaseReplaced, #1075). Like the trees, it
@@ -264,12 +258,8 @@ func (c *Canvas) EnsureMinSize() bool {
 	}
 	ensureMinSize := func(node *RenderCacheNode, pos geo.Position) {
 		obj := node.obj
-		if !node.canvasReg.Current(c.impl) {
-			node.canvasReg = cache.RegisterCanvasForObject(obj, c.impl, func() {
-				if img, ok := obj.(*canvas.Image); ok {
-					img.Refresh() // this may now have a different texScale
-				}
-			})
+		if img, ok := obj.(*canvas.Image); ok && !tree.Ready(img, c.impl) {
+			img.Refresh() // this may now have a different texScale
 		}
 
 		childChanged := node.minSizeChanged
@@ -1097,7 +1087,6 @@ func (c *Canvas) WalkTrees(
 		}
 		return true
 	})
-	c.sweepOffscreen(gen)
 	c.focusLeft = false
 	c.unfocusLeft() // a full walk placed everything the trees hold (#1089)
 	c.releaseReplaced()
@@ -1422,26 +1411,20 @@ func (c *Canvas) walkTreeFrom(
 }
 
 // walkHidden is what a walk does with a hidden child it skips under *parent,
-// the node it is visiting: it records the child as out of sight (#1061), and
-// where it is for the partial-repaint region.
+// the node it is visiting: it records where the child is for the
+// partial-repaint region.
 func (c *Canvas) walkHidden(region bool, parent **RenderCacheNode) func(obj, _ core.CanvasObject) {
 	switch {
 	case region:
 		// A hidden child that does not report placement would not report
 		// being shown either: its parent is walked every region (#599).
-		return func(obj, parentObj core.CanvasObject) {
-			noteHiddenChild(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
+		return func(obj, _ core.CanvasObject) { noteHiddenChild(*parent, obj) }
 	case build.PartialRepaint:
 		// Nor does one shown by its Hidden field: the other walks, the paint
 		// walk among them, record where it is (#619).
-		return func(obj, parentObj core.CanvasObject) {
-			c.noteHidden(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
+		return func(obj, _ core.CanvasObject) { c.noteHidden(*parent, obj) }
 	}
-	return func(obj, parentObj core.CanvasObject) { c.noteOffscreen(obj, parentObj) }
+	return nil
 }
 
 // addChild adds a node for obj to parent, after prev or first.
@@ -1563,13 +1546,6 @@ func (c *Canvas) forget(n *RenderCacheNode, focused core.CanvasObject) {
 		}
 		if cur, ok := c.nodeMap.Load(n.obj); ok && cur == n {
 			c.nodeMap.Delete(n.obj)
-		}
-		if !n.obj.Visible() {
-			var parent core.CanvasObject
-			if n.parent != nil {
-				parent = n.parent.obj
-			}
-			c.noteOffscreen(n.obj, parent) // as an unselected tab's content leaves
 		}
 		if build.PartialRepaint && n.lastPaintSet {
 			c.leftRegion.Union(padRect(n.lastPaintPos, n.lastPaintSize))

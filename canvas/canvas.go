@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/svg"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 const (
@@ -26,7 +27,9 @@ func Refresh(obj core.CanvasObject) {
 	c := app.Driver().CanvasForObject(obj)
 	if c != nil {
 		c.Refresh(obj)
+		return
 	}
+	tree.Refreshed(obj)
 }
 
 // RecolorSVG takes a []byte containing SVG content, and returns

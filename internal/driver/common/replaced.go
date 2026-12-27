@@ -34,11 +34,9 @@ func (c *Canvas) ReleaseDropped() {
 	c.SetDirty()
 }
 
-// releaseReplaced runs after a full walk, once the offscreen sweep has run.
-// If a tree was replaced since the last full walk, it releases what the caches
-// hold for the objects that walk left out of the trees: their canvas-map
-// entries and renderers, which a Clean drops only after a paint a minute
-// later. An idle app makes no such paint, so a replaced screen stayed, with
+// releaseReplaced runs after a full walk. If a tree was replaced since the last
+// one, it releases the renderers of the widgets that are on no canvas, which a
+// Clean drops only after a paint a minute later. An idle app makes no such paint, so a replaced screen stayed, with
 // everything its handlers close over (#1075).
 //
 // What the trees still hold keeps its renderer: an object the new content took
@@ -50,7 +48,7 @@ func (c *Canvas) releaseReplaced() {
 		return
 	}
 	c.replaced = false
-	gone := cache.ReleaseUnkept(c.impl, c.inTrees)
+	gone := cache.ReleaseUnkept()
 	if c.painter == nil {
 		return
 	}
@@ -120,15 +118,7 @@ func (c *Canvas) freeUnkeptTextures() {
 	c.freeGPU(nil)
 }
 
-// inTrees reports whether the last full walk found obj in the trees: it placed
-// it, or skipped it as hidden, or recorded it under a hidden object.
+// inTrees reports whether obj is in this canvas' trees, hidden or not.
 func (c *Canvas) inTrees(obj core.CanvasObject) bool {
-	if _, ok := c.nodeMap.Load(obj); ok {
-		return true
-	}
-	if _, ok := c.hiddenUnder.Load(obj); ok {
-		return true
-	}
-	_, ok := c.offscreen.Load(obj)
-	return ok
+	return tree.Canvas(obj) == c.impl
 }

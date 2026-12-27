@@ -15,11 +15,11 @@ var renderers async.Map[core.Widget, *rendererInfo]
 // extendedBy are the base widgets' reports of the widget a base widget was
 // extended by: widget.BaseWidget's and internal/widget.Base's, registered by
 // their packages, as package cache cannot name their unexported fields.
-var extendedBy []func(core.Widget) core.Widget
+var extendedBy []func(core.Widget) (core.Widget, bool)
 
 // RegisterExtendedBy adds f, which returns the widget wid's base widget was
-// extended by, or nil when wid has no base widget or it was never extended.
-func RegisterExtendedBy(f func(wid core.Widget) core.Widget) {
+// extended by, nil when it was never extended, and whether wid has that base.
+func RegisterExtendedBy(f func(wid core.Widget) (core.Widget, bool)) {
 	extendedBy = append(extendedBy, f)
 }
 
@@ -33,7 +33,7 @@ var warnedWrappers sync.Map
 // replaced, while the widget is still shown.
 func warnIfWrapper(wid core.Widget) {
 	for _, f := range extendedBy {
-		impl := f(wid)
+		impl, _ := f(wid)
 		if impl == nil {
 			continue
 		}
@@ -67,6 +67,7 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 	renderer, ok := CachedRenderer(wid)
 	if !ok && wid != nil {
 		warnIfWrapper(wid)
+		late := neverExtended(wid)
 		renderer = wid.CreateRenderer()
 		rinfo := &rendererInfo{renderer: renderer}
 		rinfo.setAlive()
@@ -77,9 +78,32 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 			renderer = rinfo.renderer
 		}
 		bindRenderer(wid, renderer)
+		if late && renderer != nil && !neverExtended(wid) {
+			// A literal such as &widget.Button{} sets itself up when it makes
+			// its renderer. If it was resized before that, nothing laid it out,
+			// and a second Resize to the same size does nothing.
+			if size := wid.Size(); !size.IsZero() {
+				renderer.Layout(size)
+				tree.Mark(wid)
+			}
+		}
 	}
 
 	return renderer
+}
+
+// neverExtended reports whether wid has one of Bellui's base widgets that was
+// not set up yet: ExtendBaseWidget was not called.
+func neverExtended(wid core.Widget) bool {
+	known := false
+	for _, f := range extendedBy {
+		impl, ok := f(wid)
+		if impl != nil {
+			return false
+		}
+		known = known || ok
+	}
+	return known
 }
 
 // CachedRenderer looks up the cached render implementation for a widget
@@ -124,7 +148,6 @@ func DestroyRenderer(wid core.Widget) {
 		rinfo.renderer.Destroy()
 	}
 	tree.Mark(wid)
-	DeleteOverride(wid)
 }
 
 // IsRendered returns true of the widget currently has a renderer.

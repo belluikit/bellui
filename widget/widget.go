@@ -6,7 +6,6 @@ import (
 	"log"
 	"runtime"
 	"sync"
-	"sync/atomic"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -70,14 +69,7 @@ type BaseWidget struct {
 	position geo.Position
 	Hidden   bool
 
-	impl core.Widget
-	// themeCache is read on the layout path (Theme → MinSize) while Refresh
-	// clears it, potentially from a different goroutine (multiple engine
-	// instances, or a binding-driven refresh overlapping a layout pass), so it
-	// is accessed atomically to stay data-race-free (pre-rebrand tracker #604). A plain interface
-	// field would tear; atomic.Value can't be used because distinct themes are
-	// distinct concrete types.
-	themeCache atomic.Pointer[bellui.Theme]
+	impl       core.Widget
 	refreshing bool // re-entrance guard
 
 	accessibilityLabel string
@@ -298,7 +290,7 @@ func (w *BaseWidget) Refresh() {
 		log.Printf("[refresh] %T", impl)
 	}
 
-	w.themeCache.Store(nil)
+	tree.Restyled(impl)
 
 	// Outside a layout walk (a timer, an animation, a binding, an event) the
 	// sync and the renderer's re-layout run in the direction the widget sits
@@ -340,26 +332,15 @@ func refreshWidget(impl core.Widget) {
 // TreeNode is the widget's place in the object tree, for Bellui's own use.
 func (w *BaseWidget) TreeNode() *tree.Node { return &w.node }
 
-// Theme returns a cached Theme instance for this widget (or its extending widget).
+// Theme returns the Theme for this widget (or its extending widget) where it is now.
 // This will be the app theme in most cases, or a widget specific theme if it is inside a ThemeOverride container.
 //
 // Since: 1.0
 func (w *BaseWidget) Theme() bellui.Theme {
-	if cached := w.themeCache.Load(); cached != nil {
-		return *cached
+	if th := cache.WidgetTheme(w.super()); th != nil {
+		return th
 	}
-
-	th := cache.WidgetTheme(w.super())
-	// don't cache the default as it may change
-	if th == nil {
-		return theme.Current()
-	}
-
-	// Only this branch takes an address, so only it allocates: storing &th
-	// made th escape on every call, the default theme's included (#492).
-	cached := th
-	w.themeCache.Store(&cached)
-	return cached
+	return theme.Current()
 }
 
 var warnedWidgets sync.Map
@@ -380,11 +361,11 @@ func ResetExtendWarningsForTests(t interface{ Cleanup(func()) }) {
 }
 
 func init() {
-	cache.RegisterExtendedBy(func(wid core.Widget) core.Widget {
+	cache.RegisterExtendedBy(func(wid core.Widget) (core.Widget, bool) {
 		if b, ok := wid.(interface{ extendedBy() core.Widget }); ok {
-			return b.extendedBy()
+			return b.extendedBy(), true
 		}
-		return nil
+		return nil, false
 	})
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
 
 	"github.com/belluikit/bellui/v2/driver/software"
 )
@@ -13,12 +14,16 @@ import (
 type touchCanvas struct {
 	software.WindowlessCanvas
 	common.TouchHandler
+	trees func() []core.CanvasObject
 }
 
+// ObjectTrees returns the content and the overlays.
+func (c *touchCanvas) ObjectTrees() []core.CanvasObject { return c.trees() }
+
 func newTouchCanvas() *touchCanvas {
-	ret := &touchCanvas{
-		WindowlessCanvas: software.NewCanvas(),
-	}
+	inner := software.NewCanvas().(*memcanvas.Canvas)
+	ret := &touchCanvas{WindowlessCanvas: inner, trees: inner.ObjectTrees}
+	inner.WrappedBy(ret)
 	ret.InitTouchHandler(&embeddedFinder{canvas: ret})
 	ret.LongPressCallback = func(wid event.LongPressable, ev *event.PointEvent) {
 		wid.LongPressed(ev)

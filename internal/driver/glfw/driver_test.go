@@ -158,24 +158,21 @@ func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
 	play := widget.NewButton("play", nil)
 	content := container.NewBorder(nil, play, nil, nil, widget.NewLabel("song"))
 	var before, point, back geo.Position
-	var unmapped, backOK bool
+	var known, backOK bool
 	runOnMain(func() {
 		w.window.SetContent(content)
-		unmapped = cache.GetCanvasForObject(play) == nil
+		known = cache.GetCanvasForObject(play) == w.canvas
 		before = d.AbsolutePositionForObject(play)
 		point = d.AbsolutePositionForPoint(play, geo.NewPos(1, 2))
 		back, backOK = d.PositionForAbsolutePoint(play, before.Add(geo.NewPos(3, 4)))
 	})
-	require.True(t, unmapped, "the canvas map knew the button before a frame: this test no longer reaches the case")
+	require.True(t, known, "a button is on its canvas before a frame")
 
 	repaintWindow(w)
 	var after geo.Position
-	var mapped bool
 	runOnMain(func() {
 		after = d.AbsolutePositionForObject(play)
-		mapped = cache.GetCanvasForObject(play) != nil
 	})
-	require.True(t, mapped, "no frame walked the button")
 	assert.Greater(t, after.Y, float32(100), "the button sits at the bottom of a 200-high window")
 	assert.Equal(t, after, before, "position before the first frame")
 	assert.Equal(t, after.Add(geo.NewPos(1, 2)), point, "AbsolutePositionForPoint before the first frame")

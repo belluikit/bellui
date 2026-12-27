@@ -30,21 +30,26 @@ type ThemeOverride struct {
 // Containers will be traversed and all child widgets will reflect the theme in this container.
 // This should be used sparingly to avoid a jarring user experience.
 //
-// If the content `obj` of this theme override is a container and items are later added to the container or any
-// sub-containers ensure that you call `Refresh()` on this `ThemeOverride` to ensure the new items match the theme.
+// Items added to the content later, at any depth, take the theme too.
 //
 // Since: 1.0
 func NewThemeOverride(obj core.CanvasObject, th bellui.Theme) *ThemeOverride {
 	t := &ThemeOverride{Content: obj, Theme: th, holder: NewStack(obj)}
 	t.ExtendBaseWidget(t)
 
-	cache.OverrideThemeFor(obj, addFeatures(th, t), t)
+	t.override()
 	obj.Refresh() // required as the widgets passed in could have been initially rendered with default theme
 	return t
 }
 
+// override gives what the holder holds the theme. It is the holder's and not
+// the content's, so content that is replaced or moved elsewhere leaves it.
+func (t *ThemeOverride) override() {
+	cache.OverrideTheme(t.holder, addFeatures(t.Theme, t))
+}
+
 func (t *ThemeOverride) CreateRenderer() core.WidgetRenderer {
-	cache.OverrideThemeFor(t.Content, addFeatures(t.Theme, t), t)
+	t.override()
 
 	return &overrideRenderer{parent: t, objs: []core.CanvasObject{t.holder}}
 }
@@ -55,7 +60,7 @@ func (t *ThemeOverride) Refresh() {
 		t.holder.Refresh()
 	}
 
-	cache.OverrideThemeFor(t.Content, addFeatures(t.Theme, t), t)
+	t.override()
 	t.Content.Refresh()
 	t.BaseWidget.Refresh()
 }

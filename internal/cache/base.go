@@ -103,9 +103,6 @@ func Clean(canvasRefreshed bool) {
 	if canvasRefreshed {
 		// Destroy renderers on canvas refresh to avoid flickering screen.
 		destroyExpiredRenderers(cutoff)
-		// canvases cache should be invalidated only on canvas refresh, otherwise there wouldn't
-		// be a way to recover them later
-		destroyExpiredCanvases(cutoff)
 	}
 	for _, hook := range CleanHooks {
 		hook()
@@ -113,34 +110,23 @@ func Clean(canvasRefreshed bool) {
 	lastClean.Store(timeNow())
 }
 
-// CleanCanvas performs a complete remove of all the objects that belong to the specified
-// canvas. Usually used to free all objects from a closing window.
-// Also sweeps any expired renderers to avoid GPU resource leaks from widgets whose
-// canvas entries expired before the canvas was closed.
+// CleanCanvas destroys the renderers of the widgets on canvas, whose window
+// closes, and takes canvas out of the object tree. It also destroys the
+// renderers that have expired, or the GPU resources of a widget that left the
+// canvas before it closed would leak.
 func CleanCanvas(canvas core.Canvas) {
-	canvases.Range(func(obj core.CanvasObject, cinfo *canvasInfo) bool {
-		if cinfo.canvas != canvas {
-			return true
+	var on []core.Widget
+	renderers.Range(func(wid core.Widget, _ *rendererInfo) bool {
+		if tree.Canvas(wid) == canvas {
+			on = append(on, wid)
 		}
-
-		canvases.Delete(obj)
-
-		wid, ok := obj.(core.Widget)
-		if !ok {
-			DeleteOverride(obj)
-			return true
-		}
-		rinfo, ok := renderers.LoadAndDelete(wid)
-		if !ok {
-			return true
-		}
-		rinfo.renderer.Destroy()
-		tree.Mark(wid)
-		DeleteOverride(wid)
 		return true
 	})
-
-	// Sweep any expired renderers that lost their canvas association.
+	// Only after the range: a widget is on the canvas through the renderers
+	// above it.
+	for _, wid := range on {
+		DestroyRenderer(wid)
+	}
 	destroyExpiredRenderers(sampledNow())
 
 	tree.DropCanvas(canvas)
@@ -161,29 +147,17 @@ func ThemeCacheGeneration() uint64 {
 	return themeCacheGen.Load()
 }
 
-// destroyExpiredCanvases deletes objects from the canvases cache.
-func destroyExpiredCanvases(now time.Time) {
-	canvases.Range(func(obj core.CanvasObject, cinfo *canvasInfo) bool {
-		if cinfo.isExpired(now) {
-			canvases.Delete(obj)
-		}
-		return true
-	})
-}
-
 // destroyExpiredRenderers deletes the renderer from the cache and calls
 // renderer.Destroy()
 func destroyExpiredRenderers(now time.Time) {
 	renderers.Range(func(wid core.Widget, rinfo *rendererInfo) bool {
 		if rinfo.isExpired(now) {
 			rinfo.renderer.Destroy()
-			DeleteOverride(wid)
 			renderers.Delete(wid)
 			tree.Mark(wid)
 		}
 		return true
 	})
-	destroyExpiredScopes(now)
 }
 
 type expiringCache struct {

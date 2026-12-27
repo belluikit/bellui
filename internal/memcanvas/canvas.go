@@ -92,6 +92,10 @@ func New() *Canvas {
 	return c
 }
 
+// WrappedBy makes outer, which wraps c, the canvas c's objects are on. Call it
+// before c is given any.
+func (c *Canvas) WrappedBy(outer core.Canvas) { c.overlays.Canvas = outer }
+
 // NewWithPainter creates an in-memory canvas with a specific painter.
 // The painter will be used to render in the Capture() call.
 func NewWithPainter(painter Painter) *Canvas {
@@ -364,9 +368,9 @@ func (c *Canvas) SetContent(content core.CanvasObject) {
 	resized := c.resized
 	c.propertyLock.Unlock()
 	if was != content {
-		tree.ClearRoot(was, c)
+		tree.ClearRoot(was, c.overlays.Canvas)
 	}
-	tree.SetRoot(content, c)
+	tree.SetRoot(content, c.overlays.Canvas)
 	internalwidget.HideRevealedIn(focused) // it isn't told that it lost the focus (#1952)
 
 	if content == nil {

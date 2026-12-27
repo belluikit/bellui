@@ -29,6 +29,7 @@ func TestAppTabs_OverrideMobile(t *testing.T) {
 
 	override := container.NewThemeOverride(tabs, test.Theme())
 	override.SetDeviceIsMobile(true)
+	w.SetContent(override)
 	w.Resize(min.AddWidthHeight(-4, -0))
 
 	// Own master: desktop builds simulating a mobile device measure text a

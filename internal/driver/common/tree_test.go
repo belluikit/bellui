@@ -250,7 +250,7 @@ func TestTreeForgetsARenderersChildren(t *testing.T) {
 		},
 		"its canvas closed": func(_ *testing.T, w core.Widget) {
 			c := test.NewCanvas()
-			cache.SetCanvasForObject(w, c, nil)
+			tree.SetRoot(w, c)
 			cache.CleanCanvas(c)
 		},
 	} {

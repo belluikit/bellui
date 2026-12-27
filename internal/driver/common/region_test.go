@@ -20,8 +20,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
@@ -68,12 +66,6 @@ func newTwinCanvases(content core.CanvasObject, size geo.Size) (c, ref *Canvas) 
 		cv.Initialize(impl, func() {})
 		cv.SetContentTreeAndFocusMgr(content)
 	}
-	// What a min-size pass registers, which a widget's refresh looks up
-	// (BaseWidget.Refresh, #619).
-	driver.WalkCompleteObjectTree(content, func(obj core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-		cache.SetCanvasForObject(obj, impl, nil)
-		return false
-	}, nil)
 	a := bellui.CurrentApp()
 	bellui.SetCurrentApp(&regionApp{App: a, d: &regionDriver{Driver: a.Driver(), c: impl}})
 	return c, ref
@@ -464,7 +456,6 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 							flip = &o.Hidden
 						}
 						if flip != nil {
-							cache.SetCanvasForObject(o, c.impl, nil) // as a min-size pass would have
 							*flip = !*flip
 							o.Refresh()
 							did = append(did, fmt.Sprintf("hidden field %v %T", *flip, o))

@@ -12,7 +12,6 @@ import (
 	"github.com/belluikit/bellui/v2"
 	belluicanvas "github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
-	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
@@ -122,7 +121,6 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	}
 	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
 	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
-	require.Nil(t, cache.GetCanvasForObject(later), "precondition: no walk placed the hidden label")
 
 	// a widget kept up to date in no window: its refreshes reach this canvas
 	// as canvas.Refresh does on mobile, through the current window
@@ -140,7 +138,6 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 		c.Refresh(later) // what Show's refresh does here: dropped, as later is unplaced
 	})
 	assert.Equal(t, 1, paintFrames(5), "a widget shown before any walk placed it, one frame")
-	assert.NotNil(t, cache.GetCanvasForObject(later), "that frame's walk placed it")
 	t.Logf("%d frames published", a.frames)
 }
 
