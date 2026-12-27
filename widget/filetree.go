@@ -289,7 +289,7 @@ func (t *FileTree) Disable() {
 			return
 		}
 		t.disabled = true
-		unfocusInside(t.super())
+		unfocusInside(t.super(), t.super())
 		t.Tree.Refresh()
 	})
 }

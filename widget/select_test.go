@@ -196,6 +196,7 @@ func TestSelect_Enable(t *testing.T) {
 	sel := widget.NewSelect([]string{"Hi"}, func(sel string) {
 		selected = sel
 	})
+	test.NewTempWindow(t, sel)
 	sel.Disable()
 	require.True(t, sel.Disabled())
 

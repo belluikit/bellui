@@ -1,12 +1,9 @@
 package container
 
 import (
-	"weak"
-
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/uidir"
@@ -47,9 +44,7 @@ type DirectionScope struct {
 	// [DirectionScope.SetDirection], which does this for you).
 	Direction bellui.Direction
 
-	holder     *bellui.Container
-	registered bool             // with uidir.RegisterScope
-	applied    bellui.Direction // the Direction the direction cache was told of
+	holder *bellui.Container
 }
 
 // NewDirectionScope returns a [DirectionScope] that lays out and paints obj
@@ -59,8 +54,9 @@ type DirectionScope struct {
 //
 // Since: 1.0
 func NewDirectionScope(obj core.CanvasObject, dir bellui.Direction) *DirectionScope {
-	d := &DirectionScope{Content: obj, Direction: dir, holder: NewStack(obj), applied: dir}
+	d := &DirectionScope{Content: obj, Direction: dir, holder: NewStack(obj)}
 	d.ExtendBaseWidget(d)
+	d.apply()
 
 	// obj may have been measured/laid-out under the previous (global) direction
 	// before being wrapped, so recompute it within the new scope.
@@ -75,19 +71,14 @@ func NewDirectionScope(obj core.CanvasObject, dir bellui.Direction) *DirectionSc
 
 // CreateRenderer is an internal method.
 func (d *DirectionScope) CreateRenderer() core.WidgetRenderer {
-	if !d.registered {
-		// The direction cache walks the subtrees of the registered scopes;
-		// a weak reference, so the registry keeps no scope alive (#749).
-		d.registered = true
-		wp := weak.Make(d)
-		uidir.RegisterScope(func() core.CanvasObject {
-			if s := wp.Value(); s != nil {
-				return s
-			}
-			return nil
-		})
-	}
+	d.apply()
 	return &directionScopeRenderer{scope: d, objs: []core.CanvasObject{d.holder}}
+}
+
+// apply gives the object tree the directions of what the scope holds.
+func (d *DirectionScope) apply() {
+	uidir.NoteScope()
+	uidir.SetInherited(d, uidir.ScopeOf(d.Direction))
 }
 
 // ScopedDirection reports the ambient direction this scope applies to its
@@ -125,15 +116,9 @@ func (d *DirectionScope) SetDirection(dir bellui.Direction) {
 func (d *DirectionScope) Refresh() {
 	if kids.Of(d.holder)[0] != d.Content {
 		kids.SetAt(d.holder, 0, d.Content)
-		dirhook.Changed() // the new content enters the scope (#749)
 		d.holder.Refresh()
 	}
-	if d.Direction != d.applied {
-		// Direction was set, by SetDirection or by hand as its doc allows:
-		// the direction cache holds the old one (#749).
-		d.applied = d.Direction
-		dirhook.Changed()
-	}
+	d.apply() // Direction may have been set by hand, as its doc allows
 
 	// Refresh runs outside a layout walk, so push the directions the content
 	// takes here, or its re-layout would read the global ones (#696, #1733).
@@ -162,13 +147,10 @@ func (d *DirectionScope) Refresh() {
 // inside a layout or paint walk, which pushes the scopes it crosses. Widgets
 // call DirectionOf instead from code that runs outside one: an event handler
 // (a swipe, a tap's hit-test, an arrow key), or a Refresh triggered by a timer
-// or a data binding that re-lays-out the widget. Outside a walk it looks obj up
-// in a cache of the objects inside scopes, rebuilt at most once per frame and
-// after a change that can move an object between scopes. A Container's Add and
-// Remove update it in place, and so does a refresh: an object a widget's
-// renderer takes in, or one placed by assigning a Container's Objects, has its
-// scope's direction once its new parent refreshes. An object a renderer drops
-// keeps its old scope's direction until the next frame. BaseWidget.Refresh
+// or a data binding that re-lays-out the widget. The answer is right at once
+// after obj moved: into a container or a widget, out of one, or into another
+// scope. Code that assigns a Container's Objects, or fields a widget's renderer
+// takes its objects from, refreshes it first. BaseWidget.Refresh
 // and Resize and a Container's Refresh and layout already run in the
 // direction the object sits in, so a widget's renderer reads
 // lang.IsRTLDirection as it does in a layout pass.

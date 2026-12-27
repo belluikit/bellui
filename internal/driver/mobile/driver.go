@@ -355,11 +355,7 @@ func (d *driver) RenderedTextSize(text string, textSize float32, style bellui.Te
 }
 
 func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	// TODO figure out how we handle multiple windows...
-	if w := d.currentWindow(); w != nil {
-		return w.Canvas()
-	}
-	return nil
+	return common.CanvasForObject(obj)
 }
 
 func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {
@@ -1062,9 +1058,8 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	// while painting still asks for the frame after.
 	freed := c.FreeDirtyTextures() > 0
 	dirty := c.CheckDirtyAndClear()
-	// An object shown since the last frame gets one, placed or not. A widget
-	// hidden before any walk is in no canvas's registrations, so its refresh
-	// from Show asks for nothing (#1703); Show records itself in paintgen.
+	// An object shown since the last frame gets one. Not every object's Show
+	// asks its canvas for it, but each records itself in paintgen.
 	epoch := paintgen.Epoch()
 	shown := epoch != w.shownEpoch
 	w.shownEpoch = epoch

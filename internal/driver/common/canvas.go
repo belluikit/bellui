@@ -17,7 +17,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/kids"
@@ -179,12 +178,6 @@ type Canvas struct {
 	// to the node it was skipped under, so that showing it by its Hidden
 	// field, which reports nothing, has a node to report from (#619).
 	hiddenUnder async.Map[core.CanvasObject, hiddenAt]
-	// offscreenTops maps each hidden object a walk found out of sight to the
-	// full-walk generation that recorded its subtree, and offscreen maps every
-	// object under one, it included, to it: a refresh of those asks for no
-	// frame (#1061).
-	offscreenTops async.Map[core.CanvasObject, uint64]
-	offscreen     async.Map[core.CanvasObject, *offscreenAt]
 	// replaced says a tree was replaced, or the app dropped content
 	// (ReleaseDropped, #1083), since the last full walk, for it to release
 	// what the replaced one held (releaseReplaced, #1075). Like the trees, it
@@ -234,11 +227,14 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 func (c *Canvas) EnsureMinSize() bool {
 	if c.impl.Content() == nil {
 		tree.Settle() // let go of the content there was
+		if c.minSizeFull.Swap(false) && c.contentTree != nil {
+			c.WalkTrees(func(*RenderCacheNode, geo.Position) {}, func(*RenderCacheNode, geo.Position) {})
+		}
 		return false
 	}
-	// A frame starts here: the direction cache is rebuilt on its next use,
-	// since a renderer may have moved objects between scopes (#749).
-	dirhook.Changed()
+	// What came to this canvas, or to another theme, since the last frame is
+	// refreshed before it is measured.
+	tree.Settle()
 	windowNeedsMinSizeUpdate := false
 	csize := c.impl.Size()
 	min := c.impl.MinSize()
@@ -264,12 +260,8 @@ func (c *Canvas) EnsureMinSize() bool {
 	}
 	ensureMinSize := func(node *RenderCacheNode, pos geo.Position) {
 		obj := node.obj
-		if !node.canvasReg.Current(c.impl) {
-			node.canvasReg = cache.RegisterCanvasForObject(obj, c.impl, func() {
-				if img, ok := obj.(*canvas.Image); ok {
-					img.Refresh() // this may now have a different texScale
-				}
-			})
+		if img, ok := obj.(*canvas.Image); ok && !tree.Ready(img, c.impl) {
+			img.Refresh() // this may now have a different texScale
 		}
 
 		childChanged := node.minSizeChanged
@@ -967,7 +959,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 	if c.impl != nil {
 		if content := c.impl.Content(); content != nil {
 			// The refresh re-lays-out outside the layout walk, so it must
@@ -986,7 +977,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 //
 // This function does not use the canvas lock.
 func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
-	dirhook.Changed() // the content may enter or leave a scope (#749)
 	c.noteReplaced(c.contentTree, content)
 	c.replaceRoot(c.contentTree, content)
 	c.contentTree = &renderCacheTree{root: &RenderCacheNode{obj: content}}
@@ -1097,7 +1087,6 @@ func (c *Canvas) WalkTrees(
 		}
 		return true
 	})
-	c.sweepOffscreen(gen)
 	c.focusLeft = false
 	c.unfocusLeft() // a full walk placed everything the trees hold (#1089)
 	c.releaseReplaced()
@@ -1132,7 +1121,9 @@ func (c *Canvas) walkContentTrees(
 	beforeChildren func(*RenderCacheNode, geo.Position),
 	afterChildren func(*RenderCacheNode, geo.Position),
 ) {
-	c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	if c.contentTree.root.obj != nil {
+		c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	}
 	if c.mWindowHeadTree != nil && c.mWindowHeadTree.root.obj != nil {
 		c.walkTree(c.mWindowHeadTree, cull, nodeCull, beforeChildren, afterChildren)
 	}
@@ -1422,26 +1413,20 @@ func (c *Canvas) walkTreeFrom(
 }
 
 // walkHidden is what a walk does with a hidden child it skips under *parent,
-// the node it is visiting: it records the child as out of sight (#1061), and
-// where it is for the partial-repaint region.
+// the node it is visiting: it records where the child is for the
+// partial-repaint region.
 func (c *Canvas) walkHidden(region bool, parent **RenderCacheNode) func(obj, _ core.CanvasObject) {
 	switch {
 	case region:
 		// A hidden child that does not report placement would not report
 		// being shown either: its parent is walked every region (#599).
-		return func(obj, parentObj core.CanvasObject) {
-			noteHiddenChild(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
+		return func(obj, _ core.CanvasObject) { noteHiddenChild(*parent, obj) }
 	case build.PartialRepaint:
 		// Nor does one shown by its Hidden field: the other walks, the paint
 		// walk among them, record where it is (#619).
-		return func(obj, parentObj core.CanvasObject) {
-			c.noteHidden(*parent, obj)
-			c.noteOffscreen(obj, parentObj)
-		}
+		return func(obj, _ core.CanvasObject) { c.noteHidden(*parent, obj) }
 	}
-	return func(obj, parentObj core.CanvasObject) { c.noteOffscreen(obj, parentObj) }
+	return nil
 }
 
 // addChild adds a node for obj to parent, after prev or first.
@@ -1563,13 +1548,6 @@ func (c *Canvas) forget(n *RenderCacheNode, focused core.CanvasObject) {
 		}
 		if cur, ok := c.nodeMap.Load(n.obj); ok && cur == n {
 			c.nodeMap.Delete(n.obj)
-		}
-		if !n.obj.Visible() {
-			var parent core.CanvasObject
-			if n.parent != nil {
-				parent = n.parent.obj
-			}
-			c.noteOffscreen(n.obj, parent) // as an unselected tab's content leaves
 		}
 		if build.PartialRepaint && n.lastPaintSet {
 			c.leftRegion.Union(padRect(n.lastPaintPos, n.lastPaintSize))

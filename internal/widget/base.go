@@ -131,6 +131,7 @@ func (w *Base) Refresh() {
 		return
 	}
 
+	tree.Restyled(impl)
 	r := cache.Renderer(impl)
 	if dirhook.InUse() {
 		refreshInDirection(impl, r) // in impl's direction (#749)
@@ -144,11 +145,11 @@ func (w *Base) Refresh() {
 func (w *Base) TreeNode() *tree.Node { return &w.node }
 
 func init() {
-	cache.RegisterExtendedBy(func(wid core.Widget) core.Widget {
+	cache.RegisterExtendedBy(func(wid core.Widget) (core.Widget, bool) {
 		if b, ok := wid.(interface{ extendedBy() core.Widget }); ok {
-			return b.extendedBy()
+			return b.extendedBy(), true
 		}
-		return nil
+		return nil, false
 	})
 }
 

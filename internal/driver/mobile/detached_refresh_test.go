@@ -18,12 +18,12 @@ import (
 )
 
 // A refresh of an object no walk has placed asks for no frame on mobile, as
-// on desktop (#1703). Mobile's CanvasForObject returns the current window for
+// on desktop (#1703). Mobile's CanvasForObject returned the current window for
 // any object, so canvas.Refresh reached this canvas for widgets in no window:
 // a player's hidden transport controls, updated 10 times a second while a
 // song played, repainted the window each time (belluikit/player#934). Placed
-// objects still ask for one. A widget shown before any walk placed it gets its
-// frame from paintgen: Test_mobileDriver_ShownWidgetGetsAFrame.
+// objects still ask for one. One shown for the first time
+// gets its frame: Test_mobileDriver_ShownWidgetGetsAFrame.
 func TestRefreshOfAnObjectInNoWindowAsksForNoFrame(t *testing.T) {
 	placed := belluicanvas.NewRectangle(color.Black)
 	content := container.NewVBox(placed)

@@ -15,6 +15,7 @@ import (
 
 func TestSelect_SetOptions(t *testing.T) {
 	sel := NewSelect([]string{"10", "11", "12"}, func(s string) {})
+	test.NewTempWindow(t, sel)
 	test.Tap(sel)
 
 	assert.NotNil(t, sel.popUp)

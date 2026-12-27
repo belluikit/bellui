@@ -815,7 +815,7 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 
 	for _, old := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, old.id); !ok {
-			unfocusInside(old.item)
+			unfocusInside(l.gw.super(), old.item)
 			l.itemPool.Put(old.item)
 		}
 	}

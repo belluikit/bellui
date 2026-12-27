@@ -21,7 +21,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal"
 	intapp "github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -91,6 +90,10 @@ func New() *Canvas {
 	c.overlays.Canvas = c
 	return c
 }
+
+// WrappedBy makes outer, which wraps c, the canvas c's objects are on. Call it
+// before c is given any.
+func (c *Canvas) WrappedBy(outer core.Canvas) { c.overlays.Canvas = outer }
 
 // NewWithPainter creates an in-memory canvas with a specific painter.
 // The painter will be used to render in the Capture() call.
@@ -247,9 +250,6 @@ func (c *Canvas) doResize(size geo.Size) {
 	if content == nil {
 		return
 	}
-	// The test canvas' frame: the direction cache is rebuilt on its next
-	// use, as the real canvas' EnsureMinSize has it (#749).
-	dirhook.Changed()
 
 	// Ensure testcanvas mimics real canvas.Resize behavior.
 	// OverlayStack locks internally; copying it would copy its mutex.
@@ -335,7 +335,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 
 	c.doResize(size)
 	// An unchanged size lays nothing out again, so refresh the content under
@@ -364,9 +363,9 @@ func (c *Canvas) SetContent(content core.CanvasObject) {
 	resized := c.resized
 	c.propertyLock.Unlock()
 	if was != content {
-		tree.ClearRoot(was, c)
+		tree.ClearRoot(was, c.overlays.Canvas)
 	}
-	tree.SetRoot(content, c)
+	tree.SetRoot(content, c.overlays.Canvas)
 	internalwidget.HideRevealedIn(focused) // it isn't told that it lost the focus (#1952)
 
 	if content == nil {

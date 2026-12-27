@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/widget"
 )
 
@@ -94,6 +95,8 @@ func (p *PopUpMenu) Resize(size geo.Size) {
 func (p *PopUpMenu) Show() {
 	p.Menu.alignment = p.alignment
 	p.overlay.Show()
+	// It was sized on no canvas, and has to end inside this one.
+	cache.Renderer(p).Layout(p.Size())
 	// Refreshed once on its canvas, so the items take its direction (#769).
 	p.Menu.Refresh()
 	p.Menu.Show()

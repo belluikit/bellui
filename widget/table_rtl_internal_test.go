@@ -50,6 +50,7 @@ func tableDirections(t *testing.T, f func(t *testing.T, rtl bool, w bellui.Windo
 				w.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 			}
 			w.Resize(geo.NewSize(420, 300))
+			w.Canvas().Capture() // the header and sticky strips get their renderers
 			f(t, c.name != "ltr", w, tb)
 		})
 	}

@@ -250,7 +250,7 @@ func TestTreeForgetsARenderersChildren(t *testing.T) {
 		},
 		"its canvas closed": func(_ *testing.T, w core.Widget) {
 			c := test.NewCanvas()
-			cache.SetCanvasForObject(w, c, nil)
+			tree.SetRoot(w, c)
 			cache.CleanCanvas(c)
 		},
 	} {
@@ -323,9 +323,7 @@ func TestTreeLetsGoOfAReplacedScreen(t *testing.T) {
 			runtime.GC()
 			runtime.GC()
 			assert.Nil(t, tree.Parent(kept), "the kept label holds its old screen")
-			if next != nil { // else no walk drops it from the canvas's own maps
-				assert.Nil(t, gone.Value(), "something holds the old screen")
-			}
+			assert.Nil(t, gone.Value(), "something holds the old screen")
 			runtime.KeepAlive(kept)
 			runtime.KeepAlive(c)
 		})
@@ -427,6 +425,49 @@ func TestTreeWithTwoParentsListing(t *testing.T) {
 	treeFrame(c) // panics under the ci tag if this counts as unannounced
 	assert.Same(t, later, tree.Parent(row))
 	assert.Equal(t, core.Canvas(c.impl), tree.Canvas(row))
+}
+
+// TestTreeGivesBackWhatItLent pins that an object is not lost when a widget is
+// synced in the middle of its refresh, while it still lists what it has already
+// handed to another.
+func TestTreeGivesBackWhatItLent(t *testing.T) {
+	test.NewTempApp(t)
+	row := widget.NewLabel("row")
+	body, side := container.NewVBox(row), container.NewVBox()
+	c := walkedCanvas(container.NewVBox(body, side))
+	require.Same(t, body, tree.Parent(row))
+
+	side.Add(row)
+	require.Same(t, side, tree.Parent(row))
+	tree.Mark(body) // it still lists the row
+	tree.Flush()
+	body.Remove(row)
+	assert.Same(t, side, tree.Parent(row), "the row is lost, and the side box shows it")
+	assert.Equal(t, core.Canvas(c.impl), tree.Canvas(row))
+}
+
+// TestTreeForgetsWhoHadIt pins that an object that moved does not keep the
+// place it came from in memory.
+func TestTreeForgetsWhoHadIt(t *testing.T) {
+	test.NewTempApp(t)
+	row := canvas.NewRectangle(color.Black)
+	old, next := container.NewVBox(row), container.NewVBox()
+	gone := weak.Make(old)
+	screen := container.NewVBox(old, next)
+	c := walkedCanvas(screen)
+
+	next.Add(row)
+	tree.Flush() // both list it
+	old.Remove(row)
+	screen.Remove(old)
+	old = nil
+	treeFrame(c)
+	treeFrame(c)
+	runtime.GC()
+	runtime.GC()
+	assert.Nil(t, gone.Value(), "the row holds the box it left")
+	runtime.KeepAlive(row)
+	runtime.KeepAlive(c)
 }
 
 // TestTreeRoots pins which canvas an object at the top of one is on.

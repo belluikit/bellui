@@ -16,12 +16,11 @@ import (
 )
 
 // A widget put in a window's content is found where it is laid out before a
-// frame has walked it: the canvas map does not know it yet, and the driver
-// looks in the windows' content (#1880).
+// frame has walked it (#1880).
 func TestNoOSDriver_PositionBeforeFirstFrame(t *testing.T) {
 	size := func() geo.Size { return geo.NewSize(300, 200) }
 	d := intNoos.NewNoOSDriver(func(image.Image) {}, func(f func()) { f() }, make(chan embedded.Event), size)
-	// Another window, made first: the driver looks in every window's content.
+	// Another window, made first, which the widget is not in.
 	d.CreateWindow("Other").SetContent(widget.NewLabel("other"))
 	w := d.CreateWindow("Test")
 	w.Resize(size())
@@ -29,7 +28,7 @@ func TestNoOSDriver_PositionBeforeFirstFrame(t *testing.T) {
 	play := widget.NewButton("play", nil)
 	content := container.NewBorder(nil, play, nil, nil, widget.NewLabel("song"))
 	w.SetContent(content)
-	require.Nil(t, cache.GetCanvasForObject(play), "the canvas map knew the button before a frame: this test no longer reaches the case")
+	require.Equal(t, w.Canvas(), cache.GetCanvasForObject(play), "a button is on its canvas before a frame")
 
 	// Where layout put it: the content's place plus the button's own.
 	want := content.Position().Add(play.Position())
@@ -66,7 +65,7 @@ func TestNoOSDriver_PopUpRelativeBeforeFirstFrame(t *testing.T) {
 
 	play := widget.NewButton("play", nil)
 	w.SetContent(container.NewBorder(nil, play, nil, nil, widget.NewLabel("song")))
-	require.Nil(t, cache.GetCanvasForObject(play), "the canvas map knew the button before a frame: this test no longer reaches the case")
+	require.Equal(t, w.Canvas(), cache.GetCanvasForObject(play), "a button is on its canvas before a frame")
 
 	rel := geo.NewPos(0, -40)
 	pop := widget.NewPopUp(widget.NewLabel("menu"), w.Canvas())
@@ -74,8 +73,7 @@ func TestNoOSDriver_PopUpRelativeBeforeFirstFrame(t *testing.T) {
 	before := pop.Content.Position()
 	pop.Hide()
 
-	// As a frame leaves it: the map gives the button its canvas.
-	cache.SetCanvasForObject(play, w.Canvas(), nil)
+	w.Canvas().Capture() // a frame
 	pop.ShowAtRelativePosition(rel, play)
 	after := pop.Content.Position()
 	pop.Hide()

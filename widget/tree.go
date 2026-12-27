@@ -866,13 +866,13 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 	// Release any nodes that haven't been reused
 	for uid, b := range r.branches {
 		if _, ok := branches[uid]; !ok {
-			unfocusInside(b)
+			unfocusInside(r.treeContent.tree.super(), b)
 			r.branchPool.Put(b)
 		}
 	}
 	for uid, l := range r.leaves {
 		if _, ok := leaves[uid]; !ok {
-			unfocusInside(l)
+			unfocusInside(r.treeContent.tree.super(), l)
 			r.leafPool.Put(l)
 		}
 	}

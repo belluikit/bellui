@@ -121,9 +121,13 @@ func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {
 		return geo.NewPos(0, 0)
 	}
 
-	tc := c.(*memcanvas.Canvas)
-	pos := intdriver.AbsolutePositionForObject(co, tc.ObjectTrees())
-	return pos
+	return intdriver.AbsolutePositionForObject(co, objectTrees(c))
+}
+
+// objectTrees returns c's content and overlays. In Bellui's own tests c can be
+// another driver's canvas.
+func objectTrees(c core.Canvas) []core.CanvasObject {
+	return c.(interface{ ObjectTrees() []core.CanvasObject }).ObjectTrees()
 }
 
 // AbsolutePositionForPoint implements bellui.PositionMappingDriver.
@@ -132,7 +136,7 @@ func (d *driver) AbsolutePositionForPoint(co core.CanvasObject, pos geo.Position
 	if c == nil {
 		return pos
 	}
-	return intdriver.AbsolutePositionForPoint(co, pos, c.(*memcanvas.Canvas).ObjectTrees())
+	return intdriver.AbsolutePositionForPoint(co, pos, objectTrees(c))
 }
 
 // PositionForAbsolutePoint implements bellui.PositionMappingDriver.
@@ -141,7 +145,7 @@ func (d *driver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Position
 	if c == nil {
 		return abs, false
 	}
-	return intdriver.PositionForAbsolutePoint(co, abs, c.(*memcanvas.Canvas).ObjectTrees())
+	return intdriver.PositionForAbsolutePoint(co, abs, objectTrees(c))
 }
 
 // AllWindows returns a copy, as the real drivers do: a caller that closes
@@ -153,14 +157,8 @@ func (d *driver) AllWindows() []bellui.Window {
 	return append([]bellui.Window(nil), d.windows...)
 }
 
-func (d *driver) CanvasForObject(core.CanvasObject) core.Canvas {
-	d.windowsMutex.RLock()
-	defer d.windowsMutex.RUnlock()
-	if len(d.windows) == 0 {
-		return nil // no window, so no canvas — as the mobile driver reports
-	}
-	// cheating: probably the last created window is meant
-	return d.windows[len(d.windows)-1].Canvas()
+func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
+	return cache.GetCanvasForObject(obj)
 }
 
 // IsOnScreen implements bellui.OnScreenDriver: obj is reached from a

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -171,33 +170,9 @@ func TestRefreshOfObjectSwappedBackDraws(t *testing.T) {
 	assert.True(t, c.IsDirty(), "the refresh of a, shown again, asked for no frame")
 }
 
-// TestOffscreenLetsGoOfWhatLeftForGood: content that left the tree hidden, as
-// a closed tab's does, is not held once nothing refreshes it.
-func TestOffscreenLetsGoOfWhatLeftForGood(t *testing.T) {
-	test.NewTempApp(t)
-	glow := canvas.NewRectangle(color.White)
-	tabs := container.NewAppTabs(
-		container.NewTabItem("Player", container.NewStack(glow)),
-		container.NewTabItem("Library", widget.NewLabel("songs")),
-	)
-	c := walkedCanvas(tabs)
-	tabs.SelectIndex(1)
-	c.Refresh(tabs)
-	c.EnsureMinSize()
-	_, ok := c.offscreen.Load(glow)
-	require.True(t, ok)
-
-	at, _ := c.offscreen.Load(glow)
-	at.seen.Store(time.Now().Add(-offscreenKeep - time.Second).UnixNano())
-	c.WalkTrees(nil, nil)
-	_, ok = c.offscreen.Load(glow)
-	assert.False(t, ok, "nothing found the glow for offscreenKeep, and it is still held")
-}
-
 // TestInSight is what bellui.IsOnScreen asks the drivers' canvases (#1061):
-// placed by the last walk, and nothing above it hidden since. A tab switch or
-// an ancestor's Hide answers false at once, before the next walk; showing
-// answers true from the walk that places the object again.
+// on the canvas, and nothing above it hidden. A tab switch, and an ancestor's
+// Hide or Show, count at once, before the next walk.
 func TestInSight(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -208,7 +183,7 @@ func TestInSight(t *testing.T) {
 	)
 	c := walkedCanvas(tabs)
 	assert.True(t, c.InSight(glow))
-	assert.False(t, c.InSight(canvas.NewRectangle(color.White)), "an object no walk placed")
+	assert.False(t, c.InSight(canvas.NewRectangle(color.White)), "an object on no canvas")
 
 	tabs.SelectIndex(1)
 	assert.False(t, c.InSight(glow), "out of sight on a tab not selected, before the next walk")
@@ -293,6 +268,7 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 
 	hideTab()
 	tabs.Items[0].Content = widget.NewLabel("other")
+	tabs.Refresh() // as any change to a widget's fields needs
 	content.Show() // shown, but no longer what the tab lists
 	assert.False(t, c.InSight(glow), "shown, but no longer listed by the tabs")
 }
@@ -313,10 +289,9 @@ func TestInSightShownBeforeWalk(t *testing.T) {
 	assert.True(t, c.InSight(glow), "shown, before the walk that places it")
 }
 
-// BenchmarkInSightOnReturn is what #1069 adds to each IsOnScreen question
-// between a tab's selection and the walk that places its content: a walk of
-// the content's subtree, to the object asked about. The object is last, so
-// the walk goes through the whole content.
+// BenchmarkInSightOnReturn is what an IsOnScreen question costs between a
+// tab's selection and the walk that places its content: the way up from the
+// object, however much else the tab holds.
 func BenchmarkInSightOnReturn(b *testing.B) {
 	for _, rows := range []int{10, 100, 1000} {
 		b.Run(fmt.Sprintf("rows=%d", rows), func(b *testing.B) {

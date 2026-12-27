@@ -514,7 +514,7 @@ func TestEntry_FocusWithPopUp(t *testing.T) {
 func TestEntry_HidePopUpOnEntry(t *testing.T) {
 	entry := widget.NewEntry()
 	tapPos := geo.NewPos(1, 1)
-	c := bellui.CurrentApp().Driver().CanvasForObject(entry)
+	c := test.NewTempWindow(t, entry).Canvas()
 
 	assert.Nil(t, c.Overlays().Top())
 

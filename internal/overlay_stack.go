@@ -7,7 +7,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/app"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/internal/widget"
@@ -37,7 +36,6 @@ func (s *OverlayStack) Add(overlay core.CanvasObject) {
 
 	s.mu.Unlock()
 	tree.SetRoot(overlay, s.Canvas)
-	dirhook.Changed() // the direction cache must see the new tree (#749)
 
 	// A menu or completion overlay covers the whole canvas from its top-left,
 	// so what it places counts from there, as events and
@@ -145,7 +143,6 @@ func (s *OverlayStack) removed(removed []core.CanvasObject, managers []*app.Focu
 			uidir.ForgetInherited(oc.Content) // a PopUpMenu inherits as the content
 		}
 	}
-	dirhook.Changed()
 
 	if s.OnChange != nil {
 		s.OnChange()

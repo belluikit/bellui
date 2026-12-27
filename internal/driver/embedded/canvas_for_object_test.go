@@ -26,15 +26,15 @@ func (r *closeRig) tapOn(obj core.CanvasObject) {
 	r.events <- &embedded.TouchUpEvent{Position: at}
 }
 
-// Once a frame has drawn an object, in a window's content or in an overlay,
-// the driver knows its canvas, until its window closes (#2063).
+// The driver knows the canvas of an object in a window's content or in an
+// overlay, until its window closes (#2063).
 func TestNoOSDriver_CanvasForObject(t *testing.T) {
 	r := newCloseRig(t)
 	front := r.wins[2]
 	over := widget.NewLabel("over")
 	r.on(func() {
 		front.Canvas().Overlays().Add(container.NewStack(over))
-		assert.Nil(t, r.CanvasForObject(over), "no frame has drawn it yet")
+		assert.Same(t, front.Canvas(), r.CanvasForObject(over), "before a frame has drawn it")
 		front.Show()
 
 		assert.Same(t, front.Canvas(), r.CanvasForObject(over), "in an overlay")

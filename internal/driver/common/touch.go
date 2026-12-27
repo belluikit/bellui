@@ -155,6 +155,11 @@ type TouchHandler struct {
 	// contacts, pinch and pinchSpent recognise two-finger pinches (pinch.go,
 	// #379): every contact that is down, the pinch in progress, and the
 	// contacts used up by a pinch, whose release must not produce a tap.
+	// focusedAtDown is what had the focus as each contact went down. An entry
+	// takes the focus on the touch down, so its release alone can't tell
+	// whether it had it before.
+	focusedAtDown map[int]event.Focusable
+
 	// caught holds the contacts that went down on moving content and stopped
 	// it (CatchCoast): their release taps nothing (#792).
 	caught map[int]bool
@@ -381,6 +386,12 @@ func (h *TouchHandler) tapDownSingle(pos geo.Position, tapID int) {
 		return false
 	})
 
+	if c := h.Finder.CanvasForTouch(); c != nil {
+		if h.focusedAtDown == nil {
+			h.focusedAtDown = make(map[int]event.Focusable)
+		}
+		h.focusedAtDown[tapID] = c.Focused()
+	}
 	if wid, ok := co.(mobile.Touchable); ok {
 		touchEv := &mobile.TouchEvent{}
 		touchEv.Position = objPos
@@ -848,7 +859,7 @@ func (h *TouchHandler) TapUp(pos geo.Position, tapID int,
 		return // it stopped moving content: no tap (#792)
 	}
 	if f, ok := co.(event.Focusable); ok && h.OnTapFocused != nil {
-		if c := h.Finder.CanvasForTouch(); c != nil && c.Focused() == f {
+		if c := h.Finder.CanvasForTouch(); c != nil && c.Focused() == f && h.focusedAtDown[tapID] == f {
 			h.OnTapFocused(f)
 		}
 	}
@@ -931,6 +942,7 @@ func (h *TouchHandler) TapCancel(pos geo.Position, tapID int) {
 // life of the process.
 func (h *TouchHandler) forgetTouch(tapID int) {
 	delete(h.caught, tapID)
+	delete(h.focusedAtDown, tapID)
 	delete(h.unfocusOnTap, tapID)
 	delete(h.undecided, tapID)
 	delete(h.LastTapDown, tapID)

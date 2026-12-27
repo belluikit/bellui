@@ -36,7 +36,7 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.Equal(t, geo.NewPos(0, 0), c1.Position())
 	assert.Equal(t, size, c1.Size(), "the selected content fills the widget")
 	assert.False(t, c2.Visible())
-	assert.Equal(t, []any{c1}, toAny(r.Objects()), "only the selected content is drawn")
+	assert.Equal(t, []any{c1, c2}, toAny(r.Objects()), "the content and nothing of the bar; c2 is hidden")
 	assert.Equal(t, c1.MinSize().Max(c2.MinSize()), tabs.MinSize())
 	assert.Less(t, tabs.MinSize().Height, withBar.Height)
 
@@ -45,7 +45,7 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.Equal(t, geo.NewPos(0, 0), c2.Position())
 	assert.Equal(t, size, c2.Size())
 	assert.False(t, c1.Visible())
-	assert.Equal(t, []any{c2}, toAny(r.Objects()))
+	assert.Equal(t, []any{c1, c2}, toAny(r.Objects()))
 
 	tabs.HideTabBar = false
 	tabs.Refresh()

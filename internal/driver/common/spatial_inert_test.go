@@ -59,7 +59,7 @@ func TestSpatialIndexReportsInert(t *testing.T) {
 	content.Resize(geo.NewSize(400, 400))
 
 	c := &Canvas{}
-	c.Initialize(&windowSizedCanvas{size: geo.NewSize(400, 400)}, func() {})
+	c.Initialize(&windowSizedCanvas{SizeableCanvas: &sizedCanvas{Canvas: test.NewCanvas()}, size: geo.NewSize(400, 400)}, func() {})
 	c.SetContentTreeAndFocusMgr(content)
 	c.WalkTrees(noWalk, noWalk)
 	c.RebuildSpatialIndex()

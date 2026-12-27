@@ -9,7 +9,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal"
 	"github.com/belluikit/bellui/v2/internal/async"
-	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 type deduplicatedObjectQueue struct {
@@ -98,10 +97,6 @@ type RenderCacheNode struct {
 	boundarySettled bool
 	walkGen         uint64 // Canvas.walkGen of the last full walk that reached this node
 	mappedGen       uint64 // 1 + the Canvas.walkGen in which the node map was last confirmed to hold this node
-
-	// canvasReg is the object's entry in the canvas map, kept so the min-size
-	// walk can skip looking it up while it is current (#487).
-	canvasReg cache.CanvasRegistration
 
 	// cullGen is the theme-cache generation, plus one, that cullClip and
 	// cullReach were measured at: whether the object owns a clip, and how far

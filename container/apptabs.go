@@ -366,12 +366,9 @@ func (r *appTabsRenderer) layoutBarless(size geo.Size) {
 
 func (r *appTabsRenderer) Objects() []core.CanvasObject {
 	if r.appTabs.HideTabBar {
-		// Only the selected content: the bar, divider and indicator are
-		// neither drawn nor tappable.
-		if i, is := r.appTabs.selected(), r.appTabs.Items; i >= 0 && i < len(is) {
-			return []core.CanvasObject{is[i].Content}
-		}
-		return nil
+		// Only the content: the bar, divider and indicator are neither drawn
+		// nor tappable.
+		return tabPages(r.appTabs)
 	}
 	objects := r.objects(r.appTabs)
 	if r.appTabs.DragToSelect {

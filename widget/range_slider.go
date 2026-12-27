@@ -243,7 +243,7 @@ func (s *RangeSlider) Disable() {
 		defer s.Refresh()
 	}
 	s.disabled = true
-	unfocusInside(s.super())
+	unfocusInside(s.super(), s.super())
 }
 
 // Enable reverses [RangeSlider.Disable].

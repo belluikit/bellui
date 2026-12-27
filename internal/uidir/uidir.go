@@ -20,12 +20,12 @@ package uidir
 import (
 	"sync"
 	"sync/atomic"
-	"weak"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // goroutineStacks holds per-goroutine direction stacks. Each goroutine only
@@ -70,196 +70,39 @@ func NoteScope() {
 // make a lookup walk for scopes.
 func NoteDirectedCanvas() { dirhook.Note() }
 
-// scopes holds every direction scope rendered in this process, weakly: each
-// entry returns its scope, or nil once the scope was collected. The direction
-// cache (internal/driver) walks their subtrees rather than every window, so
-// its cost follows what the scopes hold, not the size of the app (#749).
-var (
-	scopesMu sync.Mutex
-	scopes   []func() core.CanvasObject
-)
-
-// RegisterScope records a rendered direction scope; get returns it, or nil
-// once it is gone (a weak reference, so the registry keeps nothing alive).
-func RegisterScope(get func() core.CanvasObject) {
-	scopesMu.Lock()
-	scopes = append(scopes, get)
-	scopesMu.Unlock()
-	NoteScope()
-	dirhook.Changed()
-}
-
-// Scopes returns the registered scopes still alive, and the overlays that
-// inherited a direction, dropping the scopes that are gone.
-func Scopes() []core.CanvasObject {
-	scopesMu.Lock()
-	live := make([]core.CanvasObject, 0, len(scopes))
-	kept := scopes[:0]
-	for _, get := range scopes {
-		if o := get(); o != nil {
-			live = append(live, o)
-			kept = append(kept, get)
-		}
-	}
-	for i := len(kept); i < len(scopes); i++ {
-		scopes[i] = nil
-	}
-	scopes = kept
-	scopesMu.Unlock()
-
-	for _, e := range loadInherited() {
-		if o := e.get(); o != nil {
-			live = append(live, o)
-		}
-	}
-	pruneInherited()
-	return live
-}
-
 // ScopesInUse reports whether any direction scope has been rendered, or an
 // overlay inherited a direction, in this process; see [NoteScope].
 func ScopesInUse() bool { return scopesSeen.Load() }
 
-// inherited holds the directions overlays take from the widget that opened
-// them (a Select's popup menu, a context menu): an overlay sits outside the
-// content tree, so no scope encloses it (#749). Entries are set by
-// [SetInherited] when the overlay is opened and dropped by [ForgetInherited]
-// when it leaves its canvas' overlay stack. An entry holds its overlay weakly,
-// so an overlay that never leaves a stack through Remove (its window closed
-// with the popup open) is not kept alive by it, and its entry is pruned once
-// it is gone.
-//
-// It is a short slice, not a map: few overlays are open at once, and comparing
-// an object against the stored (pointer) overlays cannot panic the way hashing
-// an uncomparable object value as a map key would. It is copied on write and
-// read without a lock, since the walks read it at every node while an
-// overlay has an entry; inheritedMu orders the writers.
-var (
-	inheritedMu   sync.Mutex
-	inheritedList atomic.Pointer[[]inheritedEntry]
-)
-
-type inheritedEntry struct {
-	get   func() core.CanvasObject // the overlay, or nil once it was collected
-	scope Scope
-}
-
-func loadInherited() []inheritedEntry {
-	if l := inheritedList.Load(); l != nil {
-		return *l
-	}
-	return nil
-}
-
-// storeInherited publishes l; callers hold inheritedMu.
-func storeInherited(l []inheritedEntry) {
-	if len(l) == 0 {
-		inheritedList.Store(nil)
-		return
-	}
-	inheritedList.Store(&l)
-}
-
 // SetInherited makes overlay lay out and paint its subtree in d, as a
-// direction scope around it would. A zero d forgets overlay.
-func SetInherited[T any, P interface {
-	*T
-	core.CanvasObject
-}](overlay P, d Scope,
-) {
-	if overlay == nil {
-		return
+// direction scope around it would. A zero d forgets overlay. An overlay sits
+// outside the content tree, so no scope encloses it: it takes the directions
+// of the widget that opens it (a Select's popup menu, a context menu) this way
+// (#749). The object tree holds them, on the overlay.
+func SetInherited(overlay core.CanvasObject, d Scope) {
+	d = d.normal()
+	tree.SetDirections(overlay, tree.Dirs{Layout: int8(d.Dir), Text: int8(d.Text)})
+	if !d.IsZero() {
+		NoteScope()
 	}
-	if d = d.normal(); d.IsZero() {
-		ForgetInherited(overlay)
-		return
-	}
-	inheritedMu.Lock()
-	old := loadInherited()
-	l := make([]inheritedEntry, 0, len(old)+1)
-	found := false
-	for _, e := range old {
-		o := e.get()
-		if o == nil {
-			continue // collected
-		}
-		if o == core.CanvasObject(overlay) {
-			e.scope, found = d, true
-		}
-		l = append(l, e)
-	}
-	if !found {
-		wp := weak.Make((*T)(overlay))
-		l = append(l, inheritedEntry{get: func() core.CanvasObject {
-			if p := wp.Value(); p != nil {
-				return P(p)
-			}
-			return nil
-		}, scope: d})
-	}
-	storeInherited(l)
-	inheritedMu.Unlock()
-	NoteScope()
-	dirhook.Changed()
 }
 
 // ForgetInherited drops overlay's inherited direction, if it has one.
-func ForgetInherited(overlay core.CanvasObject) {
-	if inheritedList.Load() == nil || overlay == nil {
-		return
-	}
-	inheritedMu.Lock()
-	old := loadInherited()
-	l := make([]inheritedEntry, 0, len(old))
-	removed := false
-	for _, e := range old {
-		o := e.get()
-		if o == nil || o == overlay {
-			removed = removed || o != nil
-			continue
-		}
-		l = append(l, e)
-	}
-	storeInherited(l)
-	inheritedMu.Unlock()
-	if removed {
-		dirhook.Changed()
-	}
-}
-
-// pruneInherited drops the entries whose overlay was collected.
-func pruneInherited() {
-	for _, e := range loadInherited() {
-		if e.get() == nil {
-			inheritedMu.Lock()
-			old := loadInherited()
-			l := make([]inheritedEntry, 0, len(old))
-			for _, e := range old {
-				if e.get() != nil {
-					l = append(l, e)
-				}
-			}
-			storeInherited(l)
-			inheritedMu.Unlock()
-			return
-		}
-	}
-}
+func ForgetInherited(overlay core.CanvasObject) { SetInherited(overlay, Scope{}) }
 
 // Inherited returns the directions obj, an overlay, took from its opener; ok
-// is false when it took none. It is a single atomic load while no overlay has
-// one, and takes no lock otherwise.
+// is false when it took none.
 func Inherited(obj core.CanvasObject) (Scope, bool) {
-	l := inheritedList.Load()
-	if l == nil || obj == nil {
-		return Scope{}, false
-	}
-	for _, e := range *l {
-		if o := e.get(); o != nil && o == obj {
-			return e.scope, true
-		}
-	}
-	return Scope{}, false
+	s := fromTree(tree.OwnDirections(obj))
+	return s, !s.IsZero()
+}
+
+// At returns the directions of the scopes around obj, the innermost one's
+// where they differ.
+func At(obj core.CanvasObject) Scope { return fromTree(tree.Directions(obj)) }
+
+func fromTree(d tree.Dirs) Scope {
+	return Scope{Dir: bellui.Direction(d.Layout), Text: bellui.Direction(d.Text)}
 }
 
 // entry is one pushed direction. owner is the walked object that pushed it

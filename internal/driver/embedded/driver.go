@@ -139,47 +139,17 @@ func (n *noosDriver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Posi
 }
 
 // treesFor returns the object trees to find o in: the content and overlays of
-// the canvas the canvas map gives it, or of every window when the map has
-// none. A frame fills the map (mapObjects), so an object put on a canvas since
-// its last frame is found only in the trees, and its position was {0 0} until
-// a frame came (#1880).
+// the canvas it is on.
 func (n *noosDriver) treesFor(o core.CanvasObject) []core.CanvasObject {
 	if c := n.CanvasForObject(o); c != nil {
 		return objectTrees(c)
 	}
-	trees := make([]core.CanvasObject, 0, len(n.wins))
-	for _, w := range n.wins {
-		trees = append(trees, objectTrees(w.Canvas())...)
-	}
-	return trees
+	return nil
 }
 
 // objectTrees returns the content of c followed by its overlays.
 func objectTrees(c core.Canvas) []core.CanvasObject {
 	return append([]core.CanvasObject{c.Content()}, c.Overlays().List()...)
-}
-
-// mapObjects tells the canvas map which canvas the objects just drawn are on,
-// for CanvasForObject (#2063). The map drops what it has not heard of for
-// cache.ValidDuration, so the objects of the other open windows, which this
-// frame did not draw, are kept in it too. A closed window's are not put back.
-func (n *noosDriver) mapObjects(drawn bellui.Window) {
-	for _, win := range n.wins {
-		c := win.Canvas()
-		for _, tree := range objectTrees(c) {
-			if win == drawn {
-				intdriver.WalkVisibleObjectTree(tree, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-					cache.SetCanvasForObject(o, c, nil)
-					return false
-				}, nil)
-			}
-			// Unlike the walk above, this one creates no renderers.
-			intdriver.WalkCompleteObjectTree(tree, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-				_ = cache.GetCanvasForObject(o) // marks the entry alive
-				return false
-			}, nil)
-		}
-	}
 }
 
 func (n *noosDriver) Device() bellui.Device {
@@ -433,10 +403,7 @@ func (n *noosDriver) renderCurrent() {
 
 // TODO add some caching to stop allocating images...
 func (n *noosDriver) renderWindow(w bellui.Window) {
-	img := w.Canvas().Capture()
-	n.mapObjects(w)
-
-	n.render(img)
+	n.render(w.Canvas().Capture())
 }
 
 // NewNoOSDriver returns the embedded driver. The goroutine that calls it is the

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
@@ -47,19 +48,21 @@ func (a *busyApp) Send(e any) {
 // newBusyLoop runs the loop of a driver that is the current app's, with one
 // window filled by a widget that records its presses. on runs a function on
 // that loop and waits for it.
-func newBusyLoop(t *testing.T) (d *driver, w *window, a *busyApp, r *longPressRecorder, on func(func())) {
+func newBusyLoop(t *testing.T, content func(*longPressRecorder) core.CanvasObject) (d *driver, w *window, a *busyApp, r *longPressRecorder, on func(func())) {
 	t.Helper()
 	a = &busyApp{events: async.NewUnboundedChan[any]()}
 	d = &driver{app: a, queuedFuncs: async.NewUnboundedChan[func()](), wake: make(chan struct{}, 1)}
 	d.loopStarted.Store(true)
-	old := bellui.CurrentApp()
-	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
 
+	// Built before d is the app's driver: what the content refreshes as it is
+	// laid out and shown would wait for the loop, which does not run yet.
 	w = d.CreateWindow("busy").(*window)
 	r = newLongPressRecorder()
-	w.SetContent(r)
-	w.Show()
+	w.SetContent(content(r))
 	w.canvas.Resize(geo.NewSize(200, 200))
+	w.Show()
+	old := bellui.CurrentApp()
+	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
 
 	done := make(chan struct{})
 	go func() {
@@ -103,7 +106,7 @@ func Test_driver_BusyAppTap(t *testing.T) {
 		"explore tap": {exploring: true, hold: 50 * time.Millisecond}, // the reader's, not the app's
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, w, a, r, on := newBusyLoop(t)
+			d, w, a, r, on := newBusyLoop(t, func(r *longPressRecorder) core.CanvasObject { return r })
 			m := middle(w)
 			down := time.Now()
 			on(func() {
@@ -125,7 +128,7 @@ func Test_driver_BusyAppTap(t *testing.T) {
 // A finger that stays down long-presses while it is down, and its release
 // then offers the secondary tap, as before #2073.
 func Test_driver_HoldFiresWhileDown(t *testing.T) {
-	_, w, a, r, on := newBusyLoop(t)
+	_, w, a, r, on := newBusyLoop(t, func(r *longPressRecorder) core.CanvasObject { return r })
 	m := middle(w)
 	down := time.Now()
 	a.Send(touch.Event{X: m, Y: m, Type: touch.TypeBegin, Time: down})
@@ -163,12 +166,9 @@ func Test_driver_BusyAppDoubleTap(t *testing.T) {
 		"slow, both waiting":  {firstWaits: true, apart: slow, tapped: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, w, a, plain, on := newBusyLoop(t)
-			r := &doubleTapRecorder{longPressRecorder: plain}
-			on(func() {
-				w.SetContent(r)
-				w.canvas.Resize(geo.NewSize(200, 200))
-			})
+			r := &doubleTapRecorder{longPressRecorder: &longPressRecorder{}}
+			r.ExtendBaseWidget(r)
+			d, w, a, _, on := newBusyLoop(t, func(*longPressRecorder) core.CanvasObject { return r })
 			m := middle(w)
 			start := time.Now()
 			tap := func(send func(touch.Event), at time.Time) {

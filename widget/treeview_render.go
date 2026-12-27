@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/svg"
+	objtree "github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -223,7 +224,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 			// for the same id — the node deleted and re-added, or its row
 			// scrolled back into view — it would reopen the editor unasked.
 			item.renaming = false
-			unfocusInside(item)
+			unfocusInside(r.treeContent.tree.super(), item)
 			r.itemPool.Put(item)
 		}
 	}
@@ -241,6 +242,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 	// does. It keeps waiting across further layouts while the node is still
 	// there, since bringing a row into view can take more than one pass.
 	if uid := tree.takePendingRename(); uid != "" {
+		objtree.Mark(r.treeContent) // the rename looks for the row in the tree now
 		if item, ok := r.items[uid]; ok {
 			item.startRename()
 		} else if _, stillThere := tree.GetNode(uid); stillThere {

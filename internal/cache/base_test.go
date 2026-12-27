@@ -8,6 +8,7 @@ import (
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -29,7 +30,6 @@ func TestCacheClean(t *testing.T) {
 			Renderer(&dummyWidget{onDestroy: func() {
 				destroyedRenderersCnt++
 			}})
-			SetCanvasForObject(&dummyWidget{}, &dummyCanvas{}, nil)
 		}
 	}
 
@@ -38,7 +38,6 @@ func TestCacheClean(t *testing.T) {
 		Clean(false)
 		assert.Equal(t, svgs.Len(), 40)
 		assert.Equal(t, 40, renderers.Len())
-		assert.Equal(t, 40, canvases.Len())
 		assert.Zero(t, destroyedRenderersCnt)
 		assert.Equal(t, tm.now, getLastClean())
 
@@ -46,7 +45,6 @@ func TestCacheClean(t *testing.T) {
 		Clean(true)
 		assert.Equal(t, svgs.Len(), 40)
 		assert.Equal(t, 40, renderers.Len())
-		assert.Equal(t, 40, canvases.Len())
 		assert.Zero(t, destroyedRenderersCnt)
 		assert.Equal(t, tm.now, getLastClean())
 	})
@@ -74,7 +72,6 @@ func TestCacheClean(t *testing.T) {
 
 		assert.Equal(t, svgs.Len(), 40)
 		assert.Equal(t, 40, renderers.Len())
-		assert.Equal(t, 40, canvases.Len())
 		assert.Zero(t, destroyedRenderersCnt)
 	})
 
@@ -84,14 +81,12 @@ func TestCacheClean(t *testing.T) {
 		Clean(false)
 		assert.Equal(t, svgs.Len(), 20)
 		assert.Equal(t, renderers.Len(), 40)
-		assert.Equal(t, canvases.Len(), 40)
 		assert.Zero(t, destroyedRenderersCnt)
 
 		tm.setTime(11, 42)
 		Clean(false)
 		assert.Equal(t, svgs.Len(), 0)
 		assert.Equal(t, renderers.Len(), 40)
-		assert.Equal(t, canvases.Len(), 40)
 		assert.Zero(t, destroyedRenderersCnt)
 	})
 
@@ -101,14 +96,12 @@ func TestCacheClean(t *testing.T) {
 		Clean(true)
 		assert.Equal(t, svgs.Len(), 0)
 		assert.Equal(t, 20, renderers.Len())
-		assert.Equal(t, 20, canvases.Len())
 		assert.Equal(t, 20, destroyedRenderersCnt)
 
 		tm.setTime(11, 22)
 		Clean(true)
 		assert.Equal(t, svgs.Len(), 0)
 		assert.Equal(t, 0, renderers.Len())
-		assert.Equal(t, 0, canvases.Len())
 		assert.Equal(t, 40, destroyedRenderersCnt)
 	})
 
@@ -142,13 +135,18 @@ func TestCleanCanvas(t *testing.T) {
 
 	dcanvas1 := &dummyCanvas{}
 	dcanvas2 := &dummyCanvas{}
+	t.Cleanup(func() {
+		tree.DropCanvas(dcanvas1)
+		tree.DropCanvas(dcanvas2)
+	})
 
 	for i := 0; i < 20; i++ {
 		dwidget := &dummyWidget{onDestroy: func() {
 			destroyedRenderersCnt++
 		}}
 		Renderer(dwidget)
-		SetCanvasForObject(dwidget, dcanvas1, nil)
+		dcanvas1.roots = append(dcanvas1.roots, dwidget)
+		tree.SetRoot(dwidget, dcanvas1)
 	}
 
 	for i := 0; i < 22; i++ {
@@ -156,24 +154,18 @@ func TestCleanCanvas(t *testing.T) {
 			destroyedRenderersCnt++
 		}}
 		Renderer(dwidget)
-		SetCanvasForObject(dwidget, dcanvas2, nil)
+		dcanvas2.roots = append(dcanvas2.roots, dwidget)
+		tree.SetRoot(dwidget, dcanvas2)
 	}
 
 	assert.Equal(t, 42, renderers.Len())
-	assert.Equal(t, 42, canvases.Len())
 
 	CleanCanvas(dcanvas1)
 	assert.Equal(t, 22, renderers.Len())
-	assert.Equal(t, 22, canvases.Len())
 	assert.Equal(t, 20, destroyedRenderersCnt)
-	canvases.Range(func(_ core.CanvasObject, cinfo *canvasInfo) bool {
-		assert.Equal(t, dcanvas2, cinfo.canvas)
-		return true
-	})
 
 	CleanCanvas(dcanvas2)
 	assert.Equal(t, 0, renderers.Len())
-	assert.Equal(t, 0, canvases.Len())
 	assert.Equal(t, 42, destroyedRenderersCnt)
 }
 
@@ -244,7 +236,10 @@ func TestPeekRendererLetsTheRendererExpire(t *testing.T) {
 
 type dummyCanvas struct {
 	core.Canvas
+	roots []core.CanvasObject
 }
+
+func (c *dummyCanvas) ObjectTrees() []core.CanvasObject { return c.roots }
 
 type dummyWidget struct {
 	core.Widget
@@ -301,13 +296,10 @@ func (t *timeMock) setTime(min, sec int) {
 func testClearAll() {
 	skippedCleanWithCanvasRefresh.Store(false)
 	lastClean.Store(time.Time{})
-	canvases.Clear()
 	svgs.Clear()
 	textTextures.Clear()
 	objectTextures.Clear()
 	renderers.Clear()
-	ownedScopes.Clear()
-	overrides.Clear()
 	timeNow = time.Now
 	cachedNow.Store(time.Now().UnixNano())
 }
