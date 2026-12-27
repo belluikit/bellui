@@ -259,7 +259,7 @@ func setup(platform, gallery string, run bool) {
 // repoRoot is the checkout this command runs from: the directory holding the
 // main module's go.mod above the working directory.
 func repoRoot() string {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/belluikit/bellui").Output()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/belluikit/bellui/v2").Output()
 	if err != nil {
 		fatalf("run this from the bellui checkout: %v", err)
 	}

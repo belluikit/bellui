@@ -15,7 +15,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 // Content returns the clipboard content for Android

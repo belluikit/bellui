@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // shownConfirm shows a confirm dialog with two long button labels, the shape

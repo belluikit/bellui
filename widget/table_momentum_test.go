@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // A Table's clip embeds a Scroll, which asks for momentum; its drags resize

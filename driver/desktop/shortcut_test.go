@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 func TestCustomShortcut_Shortcut(t *testing.T) {

@@ -8,10 +8,10 @@ import (
 	"github.com/belluikit/glfw"
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter/webgpu"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter/webgpu"
 )
 
 // WebGPU rendering backend (desktop) — the default. GL falls back behind

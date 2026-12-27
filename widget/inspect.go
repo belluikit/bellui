@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 // InspectLayout returns a human-readable tree showing each object's type, size,

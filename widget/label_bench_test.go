@@ -4,11 +4,11 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // BenchmarkLabelSetText measures re-texting a shown label, the per-label cost

@@ -5,10 +5,10 @@ package mobile
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // spokenCaretMove is what a screen reader should say after a hardware arrow key

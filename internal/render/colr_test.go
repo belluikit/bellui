@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/font"
 )
 

@@ -12,8 +12,8 @@ import (
 	"github.com/yuin/goldmark/renderer"
 	xhtml "golang.org/x/net/html"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // NewRichTextFromMarkdown configures a RichText widget by parsing the provided markdown content.

@@ -3,7 +3,7 @@ package model
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 )
 
 // SelectionMode controls how many items a [SelectionModel] may hold selected.

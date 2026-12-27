@@ -6,7 +6,7 @@
 // orientation of the app's window.
 //
 // See the golang.org/x/mobile/app package for details on the event model.
-package size // import "github.com/belluikit/bellui/internal/driver/mobile/event/size"
+package size // import "github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
 
 import (
 	"image"

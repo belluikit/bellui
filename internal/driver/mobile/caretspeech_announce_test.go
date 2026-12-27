@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Only a move an arrow key made is announced (#1940): VoiceOver speaks its own

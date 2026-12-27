@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var timeNow = time.Now // used in tests

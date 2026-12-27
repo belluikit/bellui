@@ -1,6 +1,6 @@
 package mobile
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // KeyboardType represents a type of virtual keyboard
 type KeyboardType int32

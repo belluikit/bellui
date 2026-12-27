@@ -8,7 +8,7 @@ package oksvg
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/internal/rasterx"
+	"github.com/belluikit/bellui/v2/internal/rasterx"
 )
 
 // PathStyle holds the state of the SVG style.

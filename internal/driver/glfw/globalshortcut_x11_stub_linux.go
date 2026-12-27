@@ -5,7 +5,7 @@ package glfw
 import (
 	"errors"
 
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 // A forced Wayland-only build (-tags wayland) does not link X11, so the XGrabKey

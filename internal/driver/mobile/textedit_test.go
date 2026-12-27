@@ -7,9 +7,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A textedit.Event with Selection set is a pure selection change (pre-rebrand tracker #1030): it

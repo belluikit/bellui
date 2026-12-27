@@ -15,7 +15,7 @@ import "C"
 import (
 	"errors"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // SetLaunchAtLogin registers or unregisters this app as a login item via

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 func TestNewAssetBundle(t *testing.T) {

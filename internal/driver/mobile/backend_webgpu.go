@@ -7,11 +7,11 @@ import (
 
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter/webgpu"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter/webgpu"
 )
 
 // WebGPU rendering backend on mobile — the default. wgpu-native renders via

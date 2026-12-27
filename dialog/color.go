@@ -7,14 +7,14 @@ import (
 	"math/cmplx"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (

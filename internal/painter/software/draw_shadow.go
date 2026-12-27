@@ -7,11 +7,11 @@ import (
 
 	"golang.org/x/image/draw"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // drawBoxShadow draws a canvas.BoxShadow as the GPU painters do: the shadow's

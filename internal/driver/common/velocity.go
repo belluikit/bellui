@@ -3,7 +3,7 @@ package common
 import (
 	"time"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Release velocity (#751). A released touch drag or scroll coasts from the

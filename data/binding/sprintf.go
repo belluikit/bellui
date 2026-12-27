@@ -3,7 +3,7 @@ package binding
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 type sprintfString struct {

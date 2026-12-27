@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func (a *belluiApp) OpenURL(_ *url.URL) error {

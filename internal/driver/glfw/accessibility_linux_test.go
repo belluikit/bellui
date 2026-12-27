@@ -7,8 +7,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 )
 
 func semNode(role core.AccessibleRole, state core.AccessibleState) *accessibility.Node {

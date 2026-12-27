@@ -20,9 +20,9 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 func canListURI(uri bellui.URI) bool {

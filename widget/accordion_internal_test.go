@@ -3,9 +3,9 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )

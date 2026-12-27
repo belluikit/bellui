@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A one-line entry scrolls sideways only: a line taller than the entry, as an

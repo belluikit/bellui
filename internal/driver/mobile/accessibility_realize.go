@@ -5,9 +5,9 @@ package mobile
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // Off-viewport virtualized-cell realize for the mobile screen-reader backends

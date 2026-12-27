@@ -1,6 +1,6 @@
 package canvas
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // BackdropBlur is a canvas object that captures the content behind it,
 // applies a Gaussian blur, and renders the blurred result as a background.

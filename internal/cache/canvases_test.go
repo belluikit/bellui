@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 func TestSetCanvasForObject(t *testing.T) {

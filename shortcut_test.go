@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 func syncMapLen(m *sync.Map) (n int) {

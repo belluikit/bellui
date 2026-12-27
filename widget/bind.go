@@ -3,7 +3,7 @@ package widget
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/flow"
+	"github.com/belluikit/bellui/v2/flow"
 )
 
 // BindEntry creates a bidirectional binding between an Entry and a flow.Value[string].

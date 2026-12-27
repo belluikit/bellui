@@ -5,7 +5,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/canvas"
+import "github.com/belluikit/bellui/v2/canvas"
 
 func textureToGL(t Texture) canvas.GLTexture             { return canvas.GLTexture(t.Value) }
 func glToTexture(g canvas.GLTexture) Texture             { return Texture{Value: uint32(g)} }

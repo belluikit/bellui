@@ -3,11 +3,11 @@ package software_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/internal/ycbcr/ycbcrtest"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/internal/ycbcr/ycbcrtest"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The software painter draws a raster's Y'CbCr colour bars in the right

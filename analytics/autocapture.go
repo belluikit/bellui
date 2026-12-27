@@ -4,11 +4,11 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // activateEvent is the single fixed event name auto-capture emits.

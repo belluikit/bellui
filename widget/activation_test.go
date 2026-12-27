@@ -3,7 +3,7 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -5,7 +5,7 @@ package mobile
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // The mobile driver posts Do to its run loop, so it must not claim to run it

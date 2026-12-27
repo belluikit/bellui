@@ -1,6 +1,6 @@
 package theme
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // MD3 Typography Scale presets. Each bundles the Weight, LineHeightScale, and
 // LetterSpacing for a specific MD3 type token. Use with the corresponding

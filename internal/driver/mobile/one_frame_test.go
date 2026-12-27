@@ -9,15 +9,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // framesApp counts the frames handlePaint publishes.

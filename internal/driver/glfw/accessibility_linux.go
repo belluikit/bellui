@@ -8,11 +8,11 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // This file wires the bellui glfw window lifecycle into the pure-Go AT-SPI2

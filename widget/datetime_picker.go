@@ -3,12 +3,12 @@ package widget
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // DateTimePicker combines DatePicker and TimePicker in a tabbed interface.

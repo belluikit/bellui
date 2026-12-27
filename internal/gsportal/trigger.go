@@ -12,7 +12,7 @@ package gsportal
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // PortalTrigger renders a bellui key + modifiers as an XDG GlobalShortcuts

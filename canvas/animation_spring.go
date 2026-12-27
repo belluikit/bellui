@@ -4,7 +4,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // SpringConfig configures the physics of a spring animation.

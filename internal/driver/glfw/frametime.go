@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/build"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/build"
 )
 
 // frameProfiler accumulates per-frame paint timings so the partialrepaint

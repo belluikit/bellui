@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestEntryTypingDoesNotRetainDocuments pins #508: every keystroke on a large

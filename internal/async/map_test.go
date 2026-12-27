@@ -3,7 +3,7 @@ package async_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/stretchr/testify/assert"
 )
 

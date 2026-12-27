@@ -4,9 +4,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Wire the driver-level tooltip seam (pre-rebrand tracker #800). A driver calls core.NotifyToolTip

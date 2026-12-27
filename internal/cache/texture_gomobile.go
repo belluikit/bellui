@@ -2,7 +2,7 @@
 
 package cache
 
-import "github.com/belluikit/bellui/internal/driver/mobile/gl"
+import "github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 
 // TextureType represents an uploaded GL texture
 type TextureType = gl.Texture

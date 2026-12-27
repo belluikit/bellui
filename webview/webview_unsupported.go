@@ -3,8 +3,8 @@
 package webview
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Supported reports whether this platform has a web engine binding. macOS,

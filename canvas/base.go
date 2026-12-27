@@ -5,14 +5,14 @@
 // non-interactive, by design. If additional functionality is required,
 // it's usually a sign that this type should be used as part of a custom
 // widget.
-package canvas // import "github.com/belluikit/bellui/canvas"
+package canvas // import "github.com/belluikit/bellui/v2/canvas"
 
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
 )
 
 type baseObject struct {

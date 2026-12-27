@@ -6,7 +6,7 @@
 package oksvg
 
 import (
-	"github.com/belluikit/bellui/internal/rasterx"
+	"github.com/belluikit/bellui/v2/internal/rasterx"
 )
 
 // SvgIcon holds data from parsed SVGs.

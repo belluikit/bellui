@@ -3,8 +3,8 @@ package dialog
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestCreateBeforeShowHook_ReleasesMeasuringLabel checks that a text dialog

@@ -1,8 +1,8 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // HandleEscape gives the Escape key its default meaning — close the innermost

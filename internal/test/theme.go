@@ -3,7 +3,7 @@ package test
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func DarkTheme(fallback bellui.Theme) bellui.Theme {

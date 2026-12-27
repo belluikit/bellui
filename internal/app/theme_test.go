@@ -3,8 +3,8 @@ package app_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestApplySettings_BeforeContentSet(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // hidingPainter counts ReleaseWhileHidden calls.

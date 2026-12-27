@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // numberKeys takes keys, is not an editor, and asks for the number keyboard.

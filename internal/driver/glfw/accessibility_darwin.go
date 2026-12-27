@@ -15,10 +15,10 @@ import (
 	"sort"
 	"unsafe"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 )
 
 // a11yElement pairs the native NSAccessibilityElement with the stable handle

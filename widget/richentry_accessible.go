@@ -3,8 +3,8 @@ package widget
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // objectReplacementRune stands in for a non-text atom (e.g. an image) in the

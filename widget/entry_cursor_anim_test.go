@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	col "github.com/belluikit/bellui/internal/color"
-	_ "github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	_ "github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestEntryCursorAnim(t *testing.T) {

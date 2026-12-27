@@ -6,10 +6,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
 )
 
 var (

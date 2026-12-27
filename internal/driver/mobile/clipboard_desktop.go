@@ -2,7 +2,7 @@
 
 package mobile
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // Content returns the clipboard content for mobile simulator runs
 func (c mobileClipboard) Content() string {

@@ -3,8 +3,8 @@ package app
 import (
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 var _ bellui.ObservableLifecycle = (*Lifecycle)(nil)

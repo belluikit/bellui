@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/activity"
 )
 
 func TestLastUserActivity(t *testing.T) {

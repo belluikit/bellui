@@ -9,7 +9,11 @@ reworked package architecture (`geo`/`event`/`core` as the source of truth for
 fundamental types), and WebGPU rendering by default (Metal, Vulkan,
 D3D12, browser WebGPU) with a deprecated OpenGL fallback behind the `gl` build tag. See `docs/notes/`
 (per-area design detail) and `ROADMAP.md` for details.
-Module path: `github.com/belluikit/bellui`
+Module path: `github.com/belluikit/bellui/v2`
+
+> **This is the `v2` branch, in development and not released.** The released
+> toolkit is v1, `github.com/belluikit/bellui`, on the `main` branch. The `bellui` command and
+> the `x/` modules here are still v1's (#2127).
 
 Widgets belong to the main goroutine. From any other goroutine, change or read
 them inside `bellui.Do` or `bellui.DoAndWait`. A few methods hop there by
@@ -43,7 +47,9 @@ If you're not sure if that's all installed or you don't know how then check out 
 
 Using the standard go tools you can install Bellui's core library using:
 
-    go get github.com/belluikit/bellui@latest
+    go get github.com/belluikit/bellui/v2@<commit>
+
+v2 has no release yet, so name a commit of the `v2` branch.
 
 After importing a new module, run the following command before compiling the code for the first time. Avoid running it before writing code that uses the module to prevent accidental removal of dependencies:
 
@@ -81,10 +87,10 @@ Open a new file and you're ready to write your first app!
 package main
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -184,7 +190,7 @@ The above command will create a '.ipa' file that can then be uploaded to the iOS
 
 # Documentation
 
-More documentation is available at the [Bellui website](https://bellui.com/) or on [pkg.go.dev](https://pkg.go.dev/github.com/belluikit/bellui?tab=doc).
+More documentation is available at the [Bellui website](https://bellui.com/) or on [pkg.go.dev](https://pkg.go.dev/github.com/belluikit/bellui/v2?tab=doc).
 
 To make a shipped app smaller, see [docs/binary-size.md](docs/binary-size.md):
 three build tags remove most of the fixed size every app carries.
@@ -206,7 +212,7 @@ It is recommended that you install the following additional apps:
 
 | app           | go install                          | description                                                            |
 | ------------- | ----------------------------------- | ---------------------------------------------------------------------- |
-| bellui_settings | `github.com/belluikit/bellui/cmd/bellui_settings` | A GUI for managing your global Bellui settings like theme and scaling    |
+| bellui_settings | `github.com/belluikit/bellui/v2/cmd/bellui_settings` | A GUI for managing your global Bellui settings like theme and scaling    |
 
 These are optional applications but can help to create a more complete desktop experience.
 

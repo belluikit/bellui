@@ -22,7 +22,10 @@ name: X Submodule Tests
 on:
   push:
     branches: [main]
+  # Not for pull requests into v2: cmd/bellui and the x/ modules stay on v1
+  # there until they are ported (#2127).
   pull_request:
+    branches: [main]
     # A PR that changes only Markdown, changelog fragments or docs/ cannot
     # fail these tests, so it skips them (#1788). Pushes to main stay
     # unfiltered: the release gate needs a run on the tagged commit.

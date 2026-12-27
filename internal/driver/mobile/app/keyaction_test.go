@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // A native key acts on its DOWN and its UP is the release. The two used to

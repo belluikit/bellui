@@ -4,17 +4,17 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/memcanvas"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
 )
 
-// RenderObjectToMarkup renders the given [github.com/belluikit/bellui.CanvasObject] to a markup string.
+// RenderObjectToMarkup renders the given [github.com/belluikit/bellui/v2.CanvasObject] to a markup string.
 //
 // Since: 1.0
 func RenderObjectToMarkup(o core.CanvasObject) string {
@@ -27,7 +27,7 @@ func RenderObjectToMarkup(o core.CanvasObject) string {
 	return snapshot(c)
 }
 
-// RenderToMarkup renders the given [github.com/belluikit/bellui.Canvas] to a markup string.
+// RenderToMarkup renders the given [github.com/belluikit/bellui/v2.Canvas] to a markup string.
 //
 // Since: 1.0
 func RenderToMarkup(c core.Canvas) string {
@@ -37,14 +37,14 @@ func RenderToMarkup(c core.Canvas) string {
 // Drag drags at an absolute position on the canvas.
 // deltaX/Y is the dragging distance: <0 for dragging up/left, >0 for dragging down/right.
 //
-// The dispatched [github.com/belluikit/bellui/event.DragEvent] carries an
+// The dispatched [github.com/belluikit/bellui/v2/event.DragEvent] carries an
 // AbsolutePosition of pos, matching the real driver, so widgets that resolve the
 // cursor via AbsolutePosition − driver.AbsolutePositionForObject can be driven
 // headlessly. Drag sends a single Dragged event followed immediately by DragEnd;
 // use [DragSteps] to observe intermediate drag state.
 //
 // Like every helper here that simulates the user's input, it moves
-// [github.com/belluikit/bellui.LastUserActivity] forward, whether or not
+// [github.com/belluikit/bellui/v2.LastUserActivity] forward, whether or not
 // anything is there to receive it, as the real drivers do.
 func Drag(c core.Canvas, pos geo.Position, deltaX, deltaY float32) {
 	activity.Stamp()

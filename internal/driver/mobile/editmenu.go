@@ -3,11 +3,11 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internaldriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	internaldriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // editMenuPlatform is the platform's own edit menu for text (#2034): iOS's

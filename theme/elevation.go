@@ -3,7 +3,7 @@ package theme
 import (
 	"image/color"
 
-	col "github.com/belluikit/bellui/internal/color"
+	col "github.com/belluikit/bellui/v2/internal/color"
 )
 
 // MD3 elevation tint opacities (dark theme only).

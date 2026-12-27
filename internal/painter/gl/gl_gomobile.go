@@ -17,7 +17,7 @@ package gl
 import (
 	"math"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 )
 
 const (

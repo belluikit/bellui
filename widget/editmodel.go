@@ -1,12 +1,12 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // CellEditor describes how an inline editor exchanges a string with a model item

@@ -6,8 +6,8 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestTransformedRectCoordsAnchored covers pre-rebrand tracker #960 in the GL painter: a textured

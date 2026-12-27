@@ -3,10 +3,10 @@ package cache
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 	"github.com/stretchr/testify/assert"
 )
 

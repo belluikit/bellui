@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // fakeHold is a nativeKeyHold on a clock the test moves, whose timer fires

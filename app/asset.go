@@ -3,8 +3,8 @@ package app
 import (
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 var globalBundle atomic.Pointer[storage.AssetBundle]

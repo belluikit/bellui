@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 )
 
 // clipMulVec4 multiplies a column-major [16]float32 by (x,y,z,1) and returns the

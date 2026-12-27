@@ -1,4 +1,4 @@
-module github.com/belluikit/bellui
+module github.com/belluikit/bellui/v2
 
 go 1.26.2
 

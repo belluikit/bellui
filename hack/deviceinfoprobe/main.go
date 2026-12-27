@@ -43,11 +43,11 @@ import (
 
 	locale "github.com/jeandeaual/go-locale"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {

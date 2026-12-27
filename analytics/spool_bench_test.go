@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // benchQueue is n events shaped like a screen-view track call.

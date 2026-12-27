@@ -6,12 +6,12 @@ import (
 	"sort"
 	"unicode"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // bidiRowPlacement returns where each of a row's objects is drawn, as an x from

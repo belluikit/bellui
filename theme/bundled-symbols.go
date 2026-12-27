@@ -5,7 +5,7 @@ package theme
 import (
 	_ "embed"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Bundled UI-symbol fallback faces (pre-rebrand tracker #686): subsets of Noto Sans Symbols 2 and

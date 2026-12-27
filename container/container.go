@@ -2,8 +2,8 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // New returns a new Container instance holding the specified CanvasObjects which will be laid out according to the specified Layout.

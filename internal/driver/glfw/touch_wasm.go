@@ -5,8 +5,8 @@ package glfw
 import (
 	"syscall/js"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // installTouchInput feeds finger contacts on the canvas into the shared touch

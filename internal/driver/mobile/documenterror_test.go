@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // TestOpenFailureSaysWhy pins #849: an Android document that would not open

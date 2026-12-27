@@ -5,8 +5,8 @@ package glfw
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 	"github.com/stretchr/testify/assert"
 )
 

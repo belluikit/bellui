@@ -1,6 +1,6 @@
 package bellui
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 type systemTrayDriver interface {
 	Driver

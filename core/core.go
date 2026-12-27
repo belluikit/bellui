@@ -8,14 +8,14 @@
 // This package depends only on bellui/geo and bellui/event (both leaf packages),
 // making it safe to import from anywhere in the framework.
 //
-//	import "github.com/belluikit/bellui/core"
+//	import "github.com/belluikit/bellui/v2/core"
 package core
 
 import (
 	"image"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // CanvasObject describes any graphical object that can be added to a canvas.

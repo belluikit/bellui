@@ -3,15 +3,15 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	internalTest "github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2/geo"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestTabButton_Icon_Change(t *testing.T) {

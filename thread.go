@@ -1,6 +1,6 @@
 package bellui
 
-import "github.com/belluikit/bellui/internal/thread"
+import "github.com/belluikit/bellui/v2/internal/thread"
 
 // IsMainGoroutine reports whether the caller is running on the main (GUI) goroutine.
 //

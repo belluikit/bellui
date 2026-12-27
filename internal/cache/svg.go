@@ -4,8 +4,8 @@ import (
 	"image"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 var svgs async.Map[string, *svgInfo]

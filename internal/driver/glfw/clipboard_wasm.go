@@ -5,7 +5,7 @@ package glfw
 import (
 	"syscall/js"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Declare conformity with Clipboard interface

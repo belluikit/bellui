@@ -14,9 +14,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 var _ desktop.GlobalShortcutApp = (*gLDriver)(nil)

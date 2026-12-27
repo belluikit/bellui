@@ -4,11 +4,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )

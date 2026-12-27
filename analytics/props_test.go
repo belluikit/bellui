@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	intapp "github.com/belluikit/bellui/internal/app"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
 )
 
 // TestSetProps_SessionEvents pins #1947: the app's properties are on the

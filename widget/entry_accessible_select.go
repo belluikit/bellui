@@ -1,8 +1,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // Actions that adjust a selection from a screen reader (#592). VoiceOver

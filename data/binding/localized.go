@@ -3,7 +3,7 @@ package binding
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // localizedString is a String binding whose value is the translation of a
@@ -32,7 +32,7 @@ type localizedString struct {
 // key (resolved via [lang.Localize], i.e. the same lookup as lang.L) and which
 // re-derives that translation whenever the active locale changes through
 // [lang.SetLocale]. Bind it to a widget — e.g. with
-// [github.com/belluikit/bellui/widget.NewLabelWithData] — and the widget's
+// [github.com/belluikit/bellui/v2/widget.NewLabelWithData] — and the widget's
 // text follows a live language switch without a manual rebuild.
 //
 // Any template data is forwarded to lang.Localize on every (re-)evaluation, so

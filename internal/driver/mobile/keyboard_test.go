@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	_ "github.com/belluikit/bellui/test"
+	_ "github.com/belluikit/bellui/v2/test"
 )
 
 func TestDevice_HideVirtualKeyboard_BeforeRun(t *testing.T) {

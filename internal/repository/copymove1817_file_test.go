@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // Copy and Move from a file to another scheme write through that scheme's

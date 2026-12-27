@@ -1,12 +1,12 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intTheme "github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intTheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ThemeOverride is a container where the child widgets are themed by the specified theme.

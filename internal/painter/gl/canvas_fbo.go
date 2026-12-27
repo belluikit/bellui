@@ -3,8 +3,8 @@
 package gl
 
 import (
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // canvasFBOState holds the persistent full-canvas framebuffer object.

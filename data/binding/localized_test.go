@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestNewLocalizedString(t *testing.T) {

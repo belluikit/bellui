@@ -3,10 +3,10 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/embedded"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func NewWithID(id string) bellui.App {

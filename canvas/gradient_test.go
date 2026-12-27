@@ -6,9 +6,9 @@ import (
 	"image/draw"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	internalTest "github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )

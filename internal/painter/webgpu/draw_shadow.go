@@ -5,9 +5,9 @@ package webgpu
 import (
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 )
 
 // Box shadows and backdrop blur for WebGPU (pre-rebrand tracker #223), porting the GL painter's

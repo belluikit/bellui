@@ -3,9 +3,9 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter/gl"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter/gl"
 )
 
 // Legacy GL fallback backend: OpenGL/GLES (and the WebGL gl-js path on wasm),

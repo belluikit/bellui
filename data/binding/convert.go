@@ -3,8 +3,8 @@ package binding
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // BoolToString creates a binding that connects a Bool data item to a String.

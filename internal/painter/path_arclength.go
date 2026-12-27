@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // PathSampler provides arc-length parameterized access to a flattened polyline.

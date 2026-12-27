@@ -4,8 +4,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // openPayload is one buffered "open with" event, or a tapped push (see

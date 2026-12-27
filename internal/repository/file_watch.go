@@ -6,8 +6,8 @@ import (
 
 	"github.com/belluikit/fsnotify"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // Declare conformity to the optional watch interface (pre-rebrand tracker #454).

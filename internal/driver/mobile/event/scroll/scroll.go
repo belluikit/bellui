@@ -2,7 +2,7 @@
 // mouse wheel, or a touchpad's two-finger scroll, as Android and iPadOS
 // report them (#1510). A finger dragging the screen is a touch event, not
 // this.
-package scroll // import "github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
+package scroll // import "github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
 
 // Event is one pointer scroll step, or the end of a touchpad gesture.
 type Event struct {

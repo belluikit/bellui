@@ -1,6 +1,6 @@
 package mobile
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // TouchEvent contains data relating to mobile touch events
 type TouchEvent struct {

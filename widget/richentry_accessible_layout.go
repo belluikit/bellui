@@ -1,8 +1,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // RichEntry exposes its visual layout to assistive technologies (pre-rebrand tracker #1116, Phase 1

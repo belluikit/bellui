@@ -1,10 +1,10 @@
 package dialog
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ConfirmDialog is like the standard Dialog but with an additional confirmation button

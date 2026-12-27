@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // labelWrapper stands in the tree for the label it embeds, which was extended

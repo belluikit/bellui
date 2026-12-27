@@ -13,9 +13,9 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	internalclipboard "github.com/belluikit/bellui/internal/clipboard"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	internalclipboard "github.com/belluikit/bellui/v2/internal/clipboard"
 )
 
 // This is the Windows drag-out backend for pre-rebrand tracker #837 (pre-rebrand tracker #515 Part B — see

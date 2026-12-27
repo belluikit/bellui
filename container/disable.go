@@ -1,7 +1,7 @@
 package container
 
 import (
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // The containers here (AppTabs, DocTabs, InnerWindow) disable what they hold

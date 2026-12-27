@@ -3,31 +3,31 @@ package container
 import (
 	"weak"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // DirectionScope is a container that establishes an ambient user-interface
 // direction for its content, overriding the process-wide
-// [github.com/belluikit/bellui.SetLayoutDirection] for everything inside it.
+// [github.com/belluikit/bellui/v2.SetLayoutDirection] for everything inside it.
 // It lets a left-to-right subtree — for example an LTR settings dialog — flow
 // naturally inside an otherwise right-to-left application (and vice versa).
 //
 // The scope governs layout mirroring, leading/trailing alignment, focus order
 // and the base writing direction used while the subtree is measured and laid
 // out. As with the process-global setting, mixed-direction text within a single
-// run is still controlled per run by [github.com/belluikit/bellui.TextStyle.Direction].
+// run is still controlled per run by [github.com/belluikit/bellui/v2.TextStyle.Direction].
 //
-// Passing [github.com/belluikit/bellui.DirectionAuto] makes the scope inherit
+// Passing [github.com/belluikit/bellui/v2.DirectionAuto] makes the scope inherit
 // the enclosing direction, so it is a no-op wrapper; use [DirectionLTR] or
 // [DirectionRTL] to force a direction. Scopes nest, with the innermost winning.
 //
-// Passing [github.com/belluikit/bellui.TextDirectionFirstStrong] leaves layout
+// Passing [github.com/belluikit/bellui/v2.TextDirectionFirstStrong] leaves layout
 // as it is around the scope, and makes the text drawn inside it take its
 // direction from its letters, as a TextStyle with that Direction does: the
 // text of a Button, a Chip, a Card or a tab, which their TextStyle does not
@@ -53,7 +53,7 @@ type DirectionScope struct {
 
 // NewDirectionScope returns a [DirectionScope] that lays out and paints obj
 // under the given direction, regardless of the process-wide setting. Pass
-// [github.com/belluikit/bellui.DirectionLTR] or [DirectionRTL] to force a
+// [github.com/belluikit/bellui/v2.DirectionLTR] or [DirectionRTL] to force a
 // direction; [DirectionAuto] inherits the enclosing direction.
 //
 // Since: 1.0
@@ -100,7 +100,7 @@ func (d *DirectionScope) ScopedDirection() bellui.Direction {
 
 // ScopedTextDirection reports the text direction this scope applies to the
 // text inside whose own direction is automatic:
-// [github.com/belluikit/bellui.TextDirectionFirstStrong] or DirectionAuto.
+// [github.com/belluikit/bellui/v2.TextDirectionFirstStrong] or DirectionAuto.
 // The driver walks read it as they read [DirectionScope.ScopedDirection].
 func (d *DirectionScope) ScopedTextDirection() bellui.Direction {
 	return uidir.ScopeOf(d.Direction).Text
@@ -148,16 +148,16 @@ func (d *DirectionScope) Refresh() {
 }
 
 // DirectionOf returns the layout direction that applies to obj where it sits,
-// always [github.com/belluikit/bellui.DirectionLTR] or
-// [github.com/belluikit/bellui.DirectionRTL]: the
+// always [github.com/belluikit/bellui/v2.DirectionLTR] or
+// [github.com/belluikit/bellui/v2.DirectionRTL]: the
 // innermost [DirectionScope] enclosing obj, else the direction of obj's canvas
 // (an optional SetDirection on the window canvas), else the process-wide
-// direction ([github.com/belluikit/bellui.CurrentLayoutDirection], or the
+// direction ([github.com/belluikit/bellui/v2.CurrentLayoutDirection], or the
 // locale's when that is automatic). An object not on any canvas gets the
 // process-wide direction. A scope's own direction applies to its content, so
 // for a scope this is the direction it sits in.
 //
-// [github.com/belluikit/bellui/lang.IsRTLDirection] gives the same answer only
+// [github.com/belluikit/bellui/v2/lang.IsRTLDirection] gives the same answer only
 // inside a layout or paint walk, which pushes the scopes it crosses. Widgets
 // call DirectionOf instead from code that runs outside one: an event handler
 // (a swipe, a tap's hit-test, an arrow key), or a Refresh triggered by a timer

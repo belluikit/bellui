@@ -20,9 +20,9 @@ import (
 	"path/filepath"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 // mobileClipboard carries raster images on Android via the system

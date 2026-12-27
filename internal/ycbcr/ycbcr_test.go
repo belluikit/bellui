@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/ycbcr"
-	"github.com/belluikit/bellui/internal/ycbcr/ycbcrtest"
+	"github.com/belluikit/bellui/v2/internal/ycbcr"
+	"github.com/belluikit/bellui/v2/internal/ycbcr/ycbcrtest"
 )
 
 func TestToRGBAMatchesTheColourBars(t *testing.T) {

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/oksvg"
-	"github.com/belluikit/bellui/internal/rasterx"
+	"github.com/belluikit/bellui/v2/internal/oksvg"
+	"github.com/belluikit/bellui/v2/internal/rasterx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2/internal/test"
 )
 
 func TestColorize(t *testing.T) {

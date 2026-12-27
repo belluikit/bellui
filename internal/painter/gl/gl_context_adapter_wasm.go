@@ -2,7 +2,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/canvas"
+import "github.com/belluikit/bellui/v2/canvas"
 
 // WebGL object handles are js.Value wrappers and cannot be represented by the
 // integer-based public canvas GL handle types. The public canvas GL API

@@ -8,10 +8,10 @@ import (
 	"image/png"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	internalclipboard "github.com/belluikit/bellui/internal/clipboard"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	internalclipboard "github.com/belluikit/bellui/v2/internal/clipboard"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/storage"
 
 	"github.com/belluikit/glfw"
 )

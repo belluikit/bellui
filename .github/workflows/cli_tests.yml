@@ -11,13 +11,17 @@ name: CLI Tests
 
 on:
   push:
+    branches: [main]
     paths:
       - "cmd/bellui/**"
       - "internal/driver/mobile/app/*.java"
       # cmd/bellui's catalog tests read the bundled translation catalogs.
       - "lang/translations/**"
       - ".github/workflows/cli_tests.yml"
+  # Not for pull requests into v2: cmd/bellui and the x/ modules stay on v1
+  # there until they are ported (#2127).
   pull_request:
+    branches: [main]
     paths:
       - "cmd/bellui/**"
       - "internal/driver/mobile/app/*.java"

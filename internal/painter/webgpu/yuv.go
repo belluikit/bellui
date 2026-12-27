@@ -10,7 +10,7 @@ import (
 
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/internal/ycbcr"
+	"github.com/belluikit/bellui/v2/internal/ycbcr"
 )
 
 // Y'CbCr video frames (#1107). A raster set with SetYCbCr gets a texture like

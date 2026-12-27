@@ -1,7 +1,7 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // ShowCompletion displays an application-driven completion popup anchored at the

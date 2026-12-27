@@ -6,9 +6,9 @@ import (
 	"image"
 	"image/draw"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 // Texture caching, mirroring internal/painter/gl/texture.go. cache.TextureType

@@ -1,8 +1,8 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // combiningAccent is Android's KeyCharacterMap.COMBINING_ACCENT: the top bit of

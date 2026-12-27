@@ -12,7 +12,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // TestSetLocale_ConcurrentLocalize exercises the localizer pointer under

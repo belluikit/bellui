@@ -14,13 +14,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/internal/test"
 )
 
 // resolveMasterFilename, on mobile, prefers a platform-specific master under
@@ -241,7 +241,7 @@ func TempWidgetRenderer(t *testing.T, wid core.Widget) core.WidgetRenderer {
 // a cleanup would hold every tree until the benchmark returned. To release a
 // tree when a test ends, call it from tb.Cleanup yourself.
 //
-// The walk reaches the children of each [github.com/belluikit/bellui.Container]
+// The walk reaches the children of each [github.com/belluikit/bellui/v2.Container]
 // and the objects of each widget's cached renderer, hidden ones included. It
 // never creates a renderer: a widget without one is skipped, and so are
 // objects only that widget's renderer would have held. Popups and overlays

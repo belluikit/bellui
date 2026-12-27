@@ -5,8 +5,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // MaxGradientStops is how many stops the GPU painters' gradient shaders take.

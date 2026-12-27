@@ -5,7 +5,7 @@ package glfw
 import (
 	"github.com/godbus/dbus/v5"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // applyProgressNative drives launcher/taskbar progress on Linux and the BSDs via

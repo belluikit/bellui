@@ -5,10 +5,10 @@ package webgpu
 import (
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 // Scene3D for WebGPU (pre-rebrand tracker #224), porting internal/painter/gl/draw_scene3d.go. The GL

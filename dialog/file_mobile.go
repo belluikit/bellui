@@ -3,9 +3,9 @@
 package dialog
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/driver/mobile"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 func (f *fileDialog) getPlaces() []favoriteItem {

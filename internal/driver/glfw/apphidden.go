@@ -7,7 +7,7 @@ import (
 
 	"github.com/belluikit/glfw"
 
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 var _ desktop.AppVisibilityDriver = (*gLDriver)(nil)

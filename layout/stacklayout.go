@@ -1,9 +1,9 @@
 // Package layout defines the various layouts available to Bellui apps.
-package layout // import "github.com/belluikit/bellui/layout"
+package layout // import "github.com/belluikit/bellui/v2/layout"
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface

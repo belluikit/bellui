@@ -3,7 +3,7 @@ package app
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // A keyboard's Home and End are AKEYCODE_MOVE_HOME and AKEYCODE_MOVE_END. They

@@ -1,9 +1,9 @@
 package theme
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/svg"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // directionalResource wraps a directional icon — a back/forward arrow, a
@@ -22,7 +22,7 @@ import (
 // The direction is resolved lazily inside [directionalResource.Name] and
 // [directionalResource.Content] (via [lang.IsRTLDirection]) rather than captured
 // once, so a runtime direction change (see
-// [github.com/belluikit/bellui.SetLayoutDirection]) is honoured on the next
+// [github.com/belluikit/bellui/v2.SetLayoutDirection]) is honoured on the next
 // render: under RTL the wrapper reports a distinct Name — giving the mirrored
 // artwork its own entry in the SVG raster cache — and returns flipped Content,
 // while the Phase 3 direction-change repaint re-reads both.

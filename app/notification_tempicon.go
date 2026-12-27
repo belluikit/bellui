@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // removeTempIcon deletes a temp icon file written by writeTempNotificationIcon,

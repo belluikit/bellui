@@ -1,9 +1,9 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/software"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/software"
 )
 
 // gLDriver satisfies desktop.DragSource on every platform; startNativeDrag is the

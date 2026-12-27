@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Scripts run from a temp directory whose path has a space and a quote, and

@@ -3,7 +3,7 @@ package common
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestClampRegionToCanvas covers the dirty-region clamp that keeps a partial

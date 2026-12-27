@@ -7,14 +7,14 @@ import (
 	"image/draw"
 	"syscall/js"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	internalclipboard "github.com/belluikit/bellui/internal/clipboard"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	internalclipboard "github.com/belluikit/bellui/v2/internal/clipboard"
+	"github.com/belluikit/bellui/v2/internal/scale"
 )
 
 // Web (wasm/js) drag-out via the browser's HTML5 Drag and Drop API (pre-rebrand tracker #857).

@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Bind must not claim the public callback fields an app owns. Before #49 (and

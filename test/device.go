@@ -3,7 +3,7 @@ package test
 import (
 	"runtime"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 type device struct{}

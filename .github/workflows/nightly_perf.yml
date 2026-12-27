@@ -20,7 +20,10 @@ on:
   workflow_dispatch:
   # Run on the PRs that change this workflow or the scenes, so a change to the
   # job is proven before it lands.
+  # Not for pull requests into v2: cmd/bellui and the x/ modules stay on v1
+  # there until they are ported (#2127).
   pull_request:
+    branches: [main]
     paths:
       - .github/workflows/nightly_perf.yml
       - hack/perfscenes/**

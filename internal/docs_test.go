@@ -3,9 +3,9 @@ package internal
 import (
 	"testing"
 
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 
 	"github.com/stretchr/testify/assert"
 )

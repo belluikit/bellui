@@ -2,7 +2,7 @@
 
 package glfw
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 func setupNativeMenu(_ *window, _ *bellui.MainMenu) {
 	// no-op

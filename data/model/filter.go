@@ -3,7 +3,7 @@ package model
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 )
 
 // FilterProxy wraps a source [Model] and presents only the items that satisfy a

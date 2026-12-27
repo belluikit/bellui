@@ -3,8 +3,8 @@ package widget
 import (
 	"sort"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Entry exposes its visual layout to assistive technologies (pre-rebrand tracker #990): the

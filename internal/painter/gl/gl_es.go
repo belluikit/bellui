@@ -8,7 +8,7 @@ import (
 
 	gl "github.com/go-gl/gl/v3.1/gles2"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 const (

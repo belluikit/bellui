@@ -6,7 +6,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // GradientStop defines a color at a specific position in a multi-stop gradient.

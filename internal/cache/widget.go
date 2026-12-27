@@ -5,8 +5,8 @@ import (
 	"log"
 	"sync"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 var renderers async.Map[core.Widget, *rendererInfo]

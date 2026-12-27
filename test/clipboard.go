@@ -3,7 +3,7 @@ package test
 import (
 	"image"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Declare conformity with the clipboard interfaces

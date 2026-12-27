@@ -5,7 +5,7 @@ package mobile
 import (
 	"time"
 
-	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
 )
 
 // frameTick is how far apart paint ticks are while the current window needs a

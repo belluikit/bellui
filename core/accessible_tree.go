@@ -1,6 +1,6 @@
 package core
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // AccessibleVirtualNode is a semantic node that is not backed by its own
 // CanvasObject: a region inside a widget that renders several logical

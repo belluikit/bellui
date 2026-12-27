@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 func stripFormatPrecision(in string) string {

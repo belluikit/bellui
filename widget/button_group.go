@@ -1,10 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // ButtonGroup is an MD3 connected group of buttons sharing borders.

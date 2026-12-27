@@ -3,8 +3,8 @@ package app
 import (
 	"time"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 // Android motion events that are not fingers on the screen (#1510). They used

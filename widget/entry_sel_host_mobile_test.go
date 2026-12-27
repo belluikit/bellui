@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // A finger landing in an Entry with a selection leaves the selection as it

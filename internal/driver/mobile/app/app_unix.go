@@ -2,7 +2,7 @@
 
 package app
 
-import "github.com/belluikit/bellui/internal/driver/mobile/event/size"
+import "github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
 
 // TODO: do this for all build targets, not just linux (x11 and Android)? If
 // so, should package gl instead of this package call RegisterFilter??

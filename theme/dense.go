@@ -3,8 +3,8 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 )
 
 // denseTheme wraps the enhancedTheme with tighter spacing, smaller text,

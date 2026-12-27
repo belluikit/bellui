@@ -7,10 +7,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // runWindowsCheck drives a same-process verification of the pre-rebrand tracker #498/#682 Windows

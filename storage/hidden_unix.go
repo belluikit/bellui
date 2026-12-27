@@ -5,7 +5,7 @@ package storage
 import (
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func isHidden(file bellui.URI) bool {

@@ -1,6 +1,6 @@
 package desktop
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // Window describes desktop specific window features.
 //

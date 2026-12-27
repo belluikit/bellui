@@ -12,14 +12,14 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/render"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/render"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Batched drawing (#475). Rectangles, rounded rectangles, circles and

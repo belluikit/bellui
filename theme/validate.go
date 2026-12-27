@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // knownColors is the set of all valid color names.
