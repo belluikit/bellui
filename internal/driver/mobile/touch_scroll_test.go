@@ -93,8 +93,11 @@ func Test_canvas_TwoFingerPanScrollsThePage(t *testing.T) {
 	// Releasing the pan is not a tap.
 	tapped := false
 	tap := func(event.Tappable, *event.PointEvent) { tapped = true }
-	c.TapUp(geo.NewPos(30, 35), 0, tap, nil, nil, nil, drag)
-	c.TapUp(geo.NewPos(60, 35), 1, tap, nil, nil, nil, drag)
+	bellui.DoAndWait(func() {
+		c.TapUp(geo.NewPos(30, 35), 0, tap, nil, nil, nil, drag)
+		c.TapUp(geo.NewPos(60, 35), 1, tap, nil, nil, nil, drag)
+		c.touchScrollGen++ // no momentum: it would run on into the next test
+	})
 	assert.False(t, tapped)
 }
 
@@ -117,14 +120,16 @@ func Test_canvas_TwoFingerFlickMomentumStopsOnTouch(t *testing.T) {
 	c, page, _ := panPage(t)
 	drag := func(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }
 
-	c.TapDown(geo.NewPos(30, 90), 0)
-	c.TapDown(geo.NewPos(60, 90), 1)
-	for y := float32(80); y >= 40; y -= 10 { // 10 per frame: a flick
-		c.TapMove(geo.NewPos(30, y), 0, drag)
-		c.TapMove(geo.NewPos(60, y), 1, drag)
-	}
-	c.TapUp(geo.NewPos(30, 40), 0, nil, nil, nil, nil, drag)
-	c.TapUp(geo.NewPos(60, 40), 1, nil, nil, nil, nil, drag)
+	bellui.DoAndWait(func() { // where its momentum will run
+		c.TapDown(geo.NewPos(30, 90), 0)
+		c.TapDown(geo.NewPos(60, 90), 1)
+		for y := float32(80); y >= 40; y -= 10 { // 10 per frame: a flick
+			c.TapMove(geo.NewPos(30, y), 0, drag)
+			c.TapMove(geo.NewPos(60, y), 1, drag)
+		}
+		c.TapUp(geo.NewPos(30, 40), 0, nil, nil, nil, nil, drag)
+		c.TapUp(geo.NewPos(60, 40), 1, nil, nil, nil, nil, drag)
+	})
 	released := offsetOnMain(page)
 
 	time.Sleep(80 * time.Millisecond)
@@ -159,14 +164,16 @@ func Test_canvas_TouchThatStopsPanMomentumDoesNotTap(t *testing.T) {
 	drag := func(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }
 	tap := func(event.Tappable, *event.PointEvent) { taps++ }
 
-	c.TapDown(geo.NewPos(30, 190), 0)
-	c.TapDown(geo.NewPos(60, 190), 1)
-	for y := float32(180); y >= 140; y -= 10 { // 10 per frame: a flick
-		c.TapMove(geo.NewPos(30, y), 0, drag)
-		c.TapMove(geo.NewPos(60, y), 1, drag)
-	}
-	c.TapUp(geo.NewPos(30, 140), 0, tap, nil, nil, nil, drag)
-	c.TapUp(geo.NewPos(60, 140), 1, tap, nil, nil, nil, drag)
+	bellui.DoAndWait(func() { // where its momentum will run
+		c.TapDown(geo.NewPos(30, 190), 0)
+		c.TapDown(geo.NewPos(60, 190), 1)
+		for y := float32(180); y >= 140; y -= 10 { // 10 per frame: a flick
+			c.TapMove(geo.NewPos(30, y), 0, drag)
+			c.TapMove(geo.NewPos(60, y), 1, drag)
+		}
+		c.TapUp(geo.NewPos(30, 140), 0, tap, nil, nil, nil, drag)
+		c.TapUp(geo.NewPos(60, 140), 1, tap, nil, nil, nil, drag)
+	})
 	released := offsetOnMain(page)
 	time.Sleep(80 * time.Millisecond)
 	require.Greater(t, offsetOnMain(page), released, "the flick carries on after the release")
