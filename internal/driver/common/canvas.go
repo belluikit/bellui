@@ -227,6 +227,9 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 func (c *Canvas) EnsureMinSize() bool {
 	if c.impl.Content() == nil {
 		tree.Settle() // let go of the content there was
+		if c.minSizeFull.Swap(false) && c.contentTree != nil {
+			c.WalkTrees(func(*RenderCacheNode, geo.Position) {}, func(*RenderCacheNode, geo.Position) {})
+		}
 		return false
 	}
 	// What came to this canvas, or to another theme, since the last frame is
@@ -1118,7 +1121,9 @@ func (c *Canvas) walkContentTrees(
 	beforeChildren func(*RenderCacheNode, geo.Position),
 	afterChildren func(*RenderCacheNode, geo.Position),
 ) {
-	c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	if c.contentTree.root.obj != nil {
+		c.walkTree(c.contentTree, cull, nodeCull, beforeChildren, afterChildren)
+	}
 	if c.mWindowHeadTree != nil && c.mWindowHeadTree.root.obj != nil {
 		c.walkTree(c.mWindowHeadTree, cull, nodeCull, beforeChildren, afterChildren)
 	}

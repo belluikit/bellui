@@ -63,6 +63,7 @@ func Test_mobileDriver_HiddenAppTicksNoAnimation(t *testing.T) {
 		for range n {
 			// tick, then nothing to draw: no change, and no object shown since
 			// the last frame by an earlier test (#1703)
+			c.FreeDirtyTextures() // what the frame before refreshed, new content above all
 			c.CheckDirtyAndClear()
 			w.shownEpoch = paintgen.Epoch()
 			d.handlePaint(paint.Event{}, w)

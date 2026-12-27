@@ -8,6 +8,9 @@
 // the marked objects up to date, so an answer is right at once after a change,
 // and not only from the next frame on.
 //
+// What a widget holds is known once it has a renderer. Asking makes none, so
+// what is under a widget not laid out or drawn yet has no place until then.
+//
 // Only the goroutine that owns the widgets calls it, so it has no lock.
 package tree
 
@@ -28,6 +31,10 @@ type Node struct {
 	listed uint64              // the sync that last listed it
 	queued bool                // in pending
 	cut    bool                // its children do not point here: see cutLinks
+
+	// rivals are the nodes that listed it too when another took it, until the
+	// next Settle finds that they no longer do.
+	rivals []*Node
 
 	top core.Canvas // the canvas it is a root of, nil for most
 
@@ -109,6 +116,8 @@ var (
 	// or a theme that is not the one they last drew with, or were refreshed
 	// while they were on no canvas to hear of it.
 	refresh []refreshing
+
+	contested []*Node // those with rivals
 
 	// foreign holds the nodes of objects that carry none themselves.
 	foreign = map[core.CanvasObject]*Node{}
@@ -205,6 +214,8 @@ func (n *Node) sync() {
 			}
 			if c.parent == nil || c.parent.canvas() == nil || n.canvas() != nil {
 				c.link(n, o)
+			} else {
+				c.rival(n)
 			}
 		}
 		return
@@ -232,6 +243,17 @@ func (n *Node) sync() {
 
 // link puts n, the node of o, under p, or under nothing.
 func (n *Node) link(p *Node, o core.CanvasObject) {
+	if p == nil {
+		// A widget synced in the middle of its refresh still lists what it has
+		// already given to another, and takes it back until it is done. The
+		// other's own list did not change, so it has to look again.
+		for _, r := range n.rivals {
+			r.mark()
+		}
+		n.rivals = nil
+	} else if n.parent != nil && n.parent != p {
+		n.rival(n.parent)
+	}
 	n.obj, n.parent = o, p
 	if n.cut {
 		n.mark() // its children point at it again
@@ -249,6 +271,31 @@ func (n *Node) link(p *Node, o core.CanvasObject) {
 	if n.settled != there || n.themed != themed || n.foreign {
 		moved = append(moved, n)
 	}
+}
+
+// rival notes that r lists n too, or did until now.
+func (n *Node) rival(r *Node) {
+	if slices.Contains(n.rivals, r) {
+		return
+	}
+	if len(n.rivals) == 0 {
+		contested = append(contested, n)
+	}
+	n.rivals = append(n.rivals, r)
+}
+
+// settleRivals keeps only the rivals that still list what they lost. The rest
+// would be held in memory for nothing.
+func settleRivals() {
+	contested = slices.DeleteFunc(contested, func(n *Node) bool {
+		n.rivals = slices.DeleteFunc(n.rivals, func(r *Node) bool {
+			return r == n.parent || !slices.Contains(r.kids, n.obj)
+		})
+		if len(n.rivals) == 0 {
+			n.rivals = nil
+		}
+		return n.rivals == nil
+	})
 }
 
 // Parent returns the object that holds obj, or nil.
@@ -524,6 +571,7 @@ func settleAll() {
 	}
 	clear(moved)
 	moved = moved[:0]
+	settleRivals()
 }
 
 func (n *Node) settle() {
