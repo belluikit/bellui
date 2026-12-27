@@ -39,6 +39,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
 | **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
 | **Callbacks:** a setter holds the one handler of whoever creates the widget, and a separate method adds listeners. Setting the handler never removes a listener | #2126 |
+| **Construction:** a constructor, then setters. `bellui.With(widget, func)` does both in one expression, for any widget | #2126 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
 ## How Bellui works today
@@ -451,7 +452,29 @@ Proposed with it: the handler runs first, then the listeners in the order they
 were added, and Bellui's own code uses neither (`Bind` keeps its private hook).
 The names are placeholders.
 
-**Still open on #2126:** construction.
+**Construction: decided** (owner, 2026-12-26). A constructor takes what a widget
+can't do without, setters the rest, and one helper keeps it a single expression:
+
+```go
+func With[T core.CanvasObject](o T, set func(T)) T { set(o); return o }
+
+bellui.With(widget.NewButton("Load", load), func(b *widget.Button) {
+	b.SetImportance(widget.HighImportance)
+	b.SetIcon(theme.DownloadIcon())
+})
+```
+
+Not chosen:
+
+- **Setters that return the widget, to chain them.** With a widget that embeds
+  `Button`, `add(b.SetText("Load"))` compiles and adds the inner `Button`, and
+  `b.Hide().SetText("Load")` doesn't compile, since `Hide` is the base type's
+  (**measured**, a toy program). `With` keeps the outer type.
+- **A builder type per widget**, or **options in the constructor**: every setting
+  exists twice.
+
+**What would flip it:** most widgets in gallery, player and daysong setting four
+or more options as they are made. That was not counted.
 
 ## W. Several canvases on one web page (#2129)
 
