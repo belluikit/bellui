@@ -29,6 +29,8 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | v2 includes the tree, layout and redraw changes below | #2126 |
 | `AppTabs` lists its unselected pages, and the tab buttons that don't fit, as hidden children | T1 |
 | On a web page the foreground follows the page, a canvas can hold its own theme, and an unused wheel scrolls the page | W |
+| `Mount(element, widget)` puts a widget in a page and returns a small handle: change the content, set the theme, unmount | W |
+| A mounted widget takes its width from the page and its height from its content, and is transparent by default | W |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
@@ -500,22 +502,44 @@ What it showed besides:
 It needs the browser's `popover`, and a WebGPU device shared by both canvases.
 Under WebGL the painter would need another way (**not tried**).
 
+**`Mount`: decided** (owner, 2026-12-26) **and built.** `Mount(element, widget)`
+returns a handle to change the content, set the theme and unmount. The page sets
+the width, the content the height (L1 answers it), and the page shows behind the
+widget.
+
+**Measured** in headless Chrome at 1x and 2x (`hack/v2web/mount.mjs`, all checks pass):
+
+| Check | Result |
+|---|---|
+| A wrapped paragraph in a 400-pixel element, then a 200-pixel one | takes the height it needs each time; the page below moves |
+| Changing its text | changes the height |
+| The page changing the width on every frame | the button is missing in 0 of 62 frames Chrome showed (58 of 60 when hidden on purpose, as a control) |
+| A button's round corners, and text | the page shows behind them |
+| A `Select` with a light theme beside a dark one | opens a light menu, the other a dark one |
+| An element the page hides at first | sized when it is shown |
+| Mounting later, unmounting all, mounting again, the same widget twice | work; the app goes on with nothing mounted |
+| 30 mounts and unmounts | no canvas left, one GPU device, no wasm memory growth |
+
+What it showed besides:
+
+- **An object can look its theme up before it is placed.** A menu is measured
+  before it is on its canvas, so it kept the app's background under the canvas's
+  text colour. The tree now refreshes an object that joins a canvas where the
+  theme is another than it was told. That is a rule for all of v2, not only the web.
+- **Transparent means the page's background decides whether text can be read.**
+  The app's dark theme draws pale text, which is close to invisible on a light
+  page (**seen** in the test page).
+
 **Open:**
 
-- **The API.** *Leaning:* `Mount(element, widget)`, which returns a small handle
-  to change the content, set the theme and unmount. A `Window` works underneath,
-  as the prototype shows, but its title, menu, icon, full screen, position and
-  "closing the last one quits the app" mean nothing for a widget in a page. It
-  flips if apps turn out to need most of `Window` on a mounted widget.
-- **Size.** Should the page size the element, or the widget? *Leaning:* the page
-  sets the width and the height can follow the content, which L1 answers.
-- **Background.** A canvas is opaque, so a rounded button shows dark corners on
-  the page (**measured**). *Leaning:* mounted widgets are transparent by default.
-- **Elements that come and go**, as in a page built by a JavaScript framework:
-  mounting later, and an app that goes on with nothing mounted.
+- **The default theme of a mounted widget.** *Leaning:* light or dark follows the
+  page's `color-scheme`, and `SetTheme` overrides it. It flips if pages commonly
+  don't declare one that matches their background. **Not tried.**
+- **An element the page removes without unmounting**, as a JavaScript framework
+  may: today its canvas and widget stay alive.
 
 **Not covered:** fingers, Safari, Firefox, a phone, WebGL (`-tags gl`), a lost
-shared GPU device, a page that adds and removes canvases, and screen readers.
+shared GPU device, and screen readers.
 
 ## What v2 leaves alone
 
@@ -541,9 +565,31 @@ aren't redesigned.
 | Each bug in the table above, as a test | any needs a special case |
 | DaySong's real main screen, layout time | more than 5% slower than v1 |
 | A static screen | it allocates per frame, or walks everything |
-| One of player's custom widgets, ported | it is rewritten and not adjusted |
-| Two web canvases (**passes**, pop-ups included; per-canvas theme to be built, W) | focus, pop-ups or theme land on the wrong one |
+| One of player's custom widgets, ported (**passes**, below) | it is rewritten and not adjusted |
+| Two web canvases (**passes**, with pop-ups, `Mount` and a theme per canvas, W) | focus, pop-ups or theme land on the wrong one |
 | A question right after a change (T2, R1) | it costs a full walk |
+
+### A Player widget, ported
+
+The widget was picked for being hard: it wraps text, moves that text between two
+parents, and changed its own state while the tree was being read.
+
+- **It was adjusted, not rewritten** (**measured**): 72 lines out and 49 in, of 395.
+  The drawing, press and accessibility code didn't change. What went were
+  workarounds for a public callback field that could change unseen.
+- **It works both ways.** Its tests, and Player's for it in interpreted and
+  compiled apps, pass with all rules on and with none.
+- **Not ported, it still passes its tests, and is wrong** (**measured** on the real
+  driver): once its children change, it and its text are on no canvas, for good.
+  And it gives one height for every width: 49 at 120 wide, where the text needs 114.
+- **So three rules for widget authors**, and the first should be checked in debug
+  builds, since breaking it is silent:
+  1. A renderer's `Objects()` only reads. Children change in `Refresh`.
+  2. A widget whose height depends on its width answers `HeightForWidth`.
+  3. A callback is set through a method.
+- **A question to `HeightForWidth` has to bring the widget up to date first**, as
+  `MinSize` does. The port did it by hand; `BaseWidget` should.
+- The time for five setters and the update was the same, within noise (33–76 µs).
 
 ## Not measured yet
 
@@ -552,7 +598,7 @@ aren't redesigned.
 - Shown / hidden calls. Attached / detached are built; one test shows a move
   within a canvas calls neither.
 - Cached height answers, which should bring the resize cost down (**inferred**).
-- One of player's custom widgets, ported.
+- More of player's custom widgets: one of about 20 is ported.
 - Two canvases with touch, in Safari or Firefox, or under WebGL (W).
 - The one-parent rule while a live app moves content around.
 - `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
