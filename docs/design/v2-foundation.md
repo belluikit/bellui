@@ -38,6 +38,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | **Layout:** every object and every `Layout` answers its height at a width. Answers are kept, and an object that can't answer drops those above it when its width changes | L1, option C |
 | **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
 | **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
+| **Callbacks:** a setter holds the one handler of whoever creates the widget, and a separate method adds listeners. Setting the handler never removes a listener | #2126 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
 ## How Bellui works today
@@ -439,8 +440,18 @@ The names are placeholders. `canvas` types and `Container` need the same
 treatment: #2126 counts 397 fields in `widget/` and `container/`, and `canvas/`
 exports about 160 more (**measured**, AST count).
 
-**Still open on #2126:** callbacks (a setter, or a subscription that several
-listeners can share) and construction.
+**Callbacks: decided** (owner, 2026-12-26). Both forms, from the first v2:
+
+```go
+save.SetOnTapped(f)               // one handler; another call replaces it
+stop := save.AddTappedListener(g) // any number; stop removes this one
+```
+
+Proposed with it: the handler runs first, then the listeners in the order they
+were added, and Bellui's own code uses neither (`Bind` keeps its private hook).
+The names are placeholders.
+
+**Still open on #2126:** construction.
 
 ## W. Several canvases on one web page (#2129)
 
