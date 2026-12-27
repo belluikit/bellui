@@ -1,8 +1,9 @@
 # Bellui v2 — the foundation: tree, layout, redraw, threading (design record)
 
 Status: **scope and the four shapes decided (owner, 2026-12-26).** They are built
-as a prototype only; v2 itself is not started. What each shape proposes beyond the
-decision (T2, T3, T4, R2) is still a proposal. Tracks #2126, #2127, #2129 and #2118. The threading
+as a prototype; branch `v2` has the module path (#2152) and the first tree step
+(#2153). T2, T4 and most of T3 are decided too. Shown / hidden in T3, and R2, are
+still proposals. Tracks #2126, #2127, #2129 and #2118. The threading
 options are set out in full in the record of #2125; this one places them beside
 the other three, because each limits the others.
 
@@ -35,6 +36,9 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | A mounted widget starts light or dark as the page is (`color-scheme`); `SetTheme` overrides it | W |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | **Tree:** the canvas's node tree is the only record of parents, canvas, theme and visibility. `Container.Objects` can't be written directly | T1, option B |
+| **A question right after a change** gets the up-to-date answer. Only the part that changed is brought up to date | T2 |
+| **Theme and direction** are read through the parents: an override is one value on one node. `ThemeOverride` and `DirectionScope` stay | T4 |
+| **Lifecycle:** an object is told when it joins or leaves a canvas, and keeps its renderer while it is on one. The one-minute expiry goes, once memory without it is measured | T3 |
 | **Layout:** every object and every `Layout` answers its height at a width. Answers are kept, and an object that can't answer drops those above it when its width changes | L1, option C |
 | **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
 | **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
@@ -140,7 +144,7 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 
 ### T2. What happens between a change and the next frame
 
-Proposed rule: **a structural change marks its parent, and a question about the
+**Decided** (owner, 2026-12-26): **a structural change marks its parent, and a question about the
 tree first brings the marked part up to date.** So `AbsolutePosition` or
 `Theme` right after `Add` is correct, and a handler that asks nothing pays
 nothing until the frame.
@@ -164,7 +168,9 @@ lost (#864).
 
 ### T3. Lifecycle
 
-Proposed: two optional interfaces, called on the owner goroutine.
+Attached / detached and the renderer's life are **decided** (owner, 2026-12-26).
+Shown / hidden is still a proposal. Both are optional interfaces, called on the
+owner goroutine.
 
 - **Attached / detached:** the object joined or left a canvas. An object moved
   within one canvas gets neither, so the calls are made at the end of the
@@ -182,7 +188,7 @@ it open).
 
 ### T4. Theme and direction
 
-Read through the parent chain and cached on the node, so an override is one
+**Decided** (owner, 2026-12-26). Read through the parent chain and cached on the node, so an override is one
 value on one node instead of an entry per descendant. **Built and measured** in
 the prototype: a row made for a list takes the list's theme by pointing at it
 until it is placed, which replaces copying the scope onto it. `DirectionScope` and
