@@ -1,6 +1,8 @@
 package cache
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -48,6 +50,10 @@ type overrideScope struct {
 //
 // Since: 1.0
 func OverrideTheme(o core.CanvasObject, th bellui.Theme) {
+	if v2mode.Tree {
+		treeOverride(o, newScope(th), nil)
+		return
+	}
 	overrideTheme(o, newScope(th))
 }
 
@@ -59,6 +65,10 @@ func OverrideTheme(o core.CanvasObject, th bellui.Theme) {
 // container has no renderer whose destruction releases it (#1065).
 func OverrideThemeFor(o core.CanvasObject, th bellui.Theme, owner core.Widget) {
 	s := newScope(th)
+	if v2mode.Tree {
+		treeOverride(o, s, owner)
+		return
+	}
 	s.setAlive()
 	overrideTheme(o, s)
 	if old, ok := ownedScopes.Swap(owner, s); ok && old != s {
@@ -99,6 +109,10 @@ func (s *overrideScope) release() {
 }
 
 func OverrideThemeMatchingScope(o, parent core.CanvasObject) bool {
+	if v2mode.Tree {
+		tree.MadeFor(o, parent)
+		return treeScope(parent) != nil
+	}
 	scope, ok := overrides.Load(parent)
 	if !ok { // not overridden in parent
 		return false
@@ -109,6 +123,12 @@ func OverrideThemeMatchingScope(o, parent core.CanvasObject) bool {
 }
 
 func WidgetScopeID(o core.CanvasObject) string {
+	if v2mode.Tree {
+		if s := treeScope(o); s != nil {
+			return s.cacheID
+		}
+		return ""
+	}
 	scope, ok := overrides.Load(o)
 	if !ok {
 		return ""
@@ -118,6 +138,12 @@ func WidgetScopeID(o core.CanvasObject) string {
 }
 
 func WidgetTheme(o core.CanvasObject) bellui.Theme {
+	if v2mode.Tree {
+		if s := treeScope(o); s != nil {
+			return s.th
+		}
+		return nil
+	}
 	scope, ok := overrides.Load(o)
 	if !ok {
 		return nil

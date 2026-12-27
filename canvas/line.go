@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"image/color"
 	"math"
 	"sync"
@@ -17,6 +18,7 @@ var _ core.CanvasObject = (*Line)(nil)
 // Lines are special as they can have a negative width or height to indicate
 // an inverse slope (i.e. slope up vs down).
 type Line struct {
+	v2node    tree.Node
 	Position1 geo.Position // The current top-left position of the Line
 	Position2 geo.Position // The current bottom-right position of the Line
 	Hidden    bool         // Is this Line currently hidden
@@ -167,3 +169,6 @@ func NewLine(color color.Color) *Line {
 		StrokeWidth: 1,
 	}
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (l *Line) TreeNode() *tree.Node { return &l.v2node }

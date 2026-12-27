@@ -8,6 +8,7 @@
 package canvas // import "github.com/belluikit/bellui/canvas"
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"sync"
 
 	"github.com/belluikit/bellui/geo"
@@ -17,6 +18,7 @@ import (
 )
 
 type baseObject struct {
+	v2node      tree.Node
 	size        geo.Size     // The current size of the canvas object
 	position    geo.Position // The current position of the object
 	Hidden      bool         // Is this object currently hidden
@@ -208,3 +210,6 @@ func (o *baseObject) trunlock() {
 		o.transformMu.RUnlock()
 	}
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (o *baseObject) TreeNode() *tree.Node { return &o.v2node }

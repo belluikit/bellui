@@ -1,6 +1,8 @@
 package container
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"image/color"
 
 	"github.com/belluikit/bellui"
@@ -457,8 +459,14 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 
 	if structural {
 		buttons.Objects = make([]core.CanvasObject, 0, count)
+		if v2mode.Tree {
+			tree.Mark(buttons)
+		}
 		for _, item := range r.docTabs.Items[:count] {
 			buttons.Objects = append(buttons.Objects, item.button)
+			if v2mode.Tree {
+				tree.Mark(buttons)
+			}
 		}
 	}
 	return structural
@@ -619,5 +627,8 @@ func (r *docTabsRenderer) updateTabs() {
 	}
 
 	r.bar.Objects = []core.CanvasObject{r.scroller, r.box}
+	if v2mode.Tree {
+		tree.Mark(r.bar)
+	}
 	r.bar.Refresh()
 }

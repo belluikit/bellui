@@ -1,6 +1,8 @@
 package container
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"image/color"
 	"runtime"
 	"strings"
@@ -189,6 +191,9 @@ func (w *InnerWindow) Content() core.CanvasObject {
 // the old one are released.
 func (w *InnerWindow) SetContent(obj core.CanvasObject) {
 	w.content.Objects[0] = obj
+	if v2mode.Tree {
+		tree.Mark(w.content)
+	}
 
 	w.content.Refresh()
 	w.syncDisabled()
@@ -316,8 +321,14 @@ func (i *innerWindowRenderer) Refresh() {
 
 	if i.win.buttonPosition() == widget.ButtonAlignTrailing {
 		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[1], i.buttons[2], i.buttons[0]}
+		if v2mode.Tree {
+			tree.Mark(i.buttonBox.Objects[0].(*bellui.Container))
+		}
 	} else {
 		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[0], i.buttons[1], i.buttons[2]}
+		if v2mode.Tree {
+			tree.Mark(i.buttonBox.Objects[0].(*bellui.Container))
+		}
 	}
 	for _, b := range i.buttons {
 		b.setTheme(th)

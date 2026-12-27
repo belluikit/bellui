@@ -2,6 +2,8 @@ package widget
 
 import (
 	"cmp"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"slices"
 	"sort"
 	"unicode"
@@ -379,6 +381,9 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 		return cmp.Compare(pa.X, pb.X)
 	})
 	t.bidiOverlay.Objects = pieces
+	if v2mode.Tree {
+		tree.Mark(t.bidiOverlay)
+	}
 	want := len(pieces) > 0
 	if t.scr != nil {
 		cont, ok := t.scr.Content.(*bellui.Container)
@@ -390,6 +395,9 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 			return
 		}
 		box.Objects = withOverlay(box.Objects, t.bidiOverlay, want)
+		if v2mode.Tree {
+			tree.Mark(box)
+		}
 		t.bidiOverlay.Resize(box.Size())
 		return
 	}

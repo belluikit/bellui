@@ -1,6 +1,8 @@
 package cache
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"os"
 	"sync/atomic"
 	"time"
@@ -117,6 +119,9 @@ func Clean(canvasRefreshed bool) {
 // Also sweeps any expired renderers to avoid GPU resource leaks from widgets whose
 // canvas entries expired before the canvas was closed.
 func CleanCanvas(canvas core.Canvas) {
+	if v2mode.Tree {
+		defer tree.DropCanvas(canvas)
+	}
 	canvases.Range(func(obj core.CanvasObject, cinfo *canvasInfo) bool {
 		if cinfo.canvas != canvas {
 			return true

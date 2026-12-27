@@ -2,6 +2,8 @@ package widget
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"math"
 	"sort"
 
@@ -953,8 +955,17 @@ func (l *listLayout) updateList(newOnly bool) {
 	oldObjLen := len(c.Objects)
 	replaced := !objectsAre(c.Objects, l.children, l.separators)
 	c.Objects = c.Objects[:0]
+	if v2mode.Tree {
+		tree.Mark(c)
+	}
 	c.Objects = append(c.Objects, l.children...)
+	if v2mode.Tree {
+		tree.Mark(c)
+	}
 	c.Objects = append(c.Objects, l.separators...)
+	if v2mode.Tree {
+		tree.Mark(c)
+	}
 	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
 	if replaced {
 		childrenReplaced(c)

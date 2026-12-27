@@ -6,6 +6,8 @@ import (
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/cache"
 	intTheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"github.com/belluikit/bellui/widget"
 )
 
@@ -51,6 +53,9 @@ func (t *ThemeOverride) CreateRenderer() core.WidgetRenderer {
 func (t *ThemeOverride) Refresh() {
 	if t.holder.Objects[0] != t.Content {
 		t.holder.Objects[0] = t.Content
+		if v2mode.Tree {
+			tree.Mark(t.holder)
+		}
 		t.holder.Refresh()
 	}
 

@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"math"
 	"strconv"
 
@@ -1761,6 +1763,9 @@ func (r *tableCellsRenderer) moveIndicators() {
 
 		objs := []core.CanvasObject{r.marker, r.hover}
 		r.cells.t.dividerLayer.Content.(*bellui.Container).Objects = append(objs, r.dividers...)
+		if v2mode.Tree {
+			tree.Mark(r.cells.t.dividerLayer.Content.(*bellui.Container))
+		}
 		r.cells.t.dividerLayer.Content.Refresh()
 	} else if needed < len(r.dividers) {
 		// A dropped divider leaves the tree, so its renderer goes with it:
@@ -1771,6 +1776,9 @@ func (r *tableCellsRenderer) moveIndicators() {
 		r.dividers = dropObjects(r.dividers, needed)
 		objs := []core.CanvasObject{r.marker, r.hover}
 		r.cells.t.dividerLayer.Content.(*bellui.Container).Objects = append(objs, r.dividers...)
+		if v2mode.Tree {
+			tree.Mark(r.cells.t.dividerLayer.Content.(*bellui.Container))
+		}
 		r.cells.t.dividerLayer.Content.Refresh()
 	}
 
@@ -1953,6 +1961,9 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 		}
 	}
 	r.cells.t.top.Content.(*bellui.Container).Objects = over
+	if v2mode.Tree {
+		tree.Mark(r.cells.t.top.Content.(*bellui.Container))
+	}
 	r.cells.t.top.Content.Refresh()
 
 	over = []core.CanvasObject{r.headColBG}
@@ -1996,6 +2007,9 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 		}
 	}
 	r.cells.t.left.Content.(*bellui.Container).Objects = over
+	if v2mode.Tree {
+		tree.Mark(r.cells.t.left.Content.(*bellui.Container))
+	}
 	r.cells.t.left.Content.Refresh()
 
 	r.headColBG.Hidden = !r.cells.t.ShowHeaderColumn
@@ -2015,6 +2029,9 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))
 	r.cells.t.corner.Content.(*bellui.Container).Objects = corner
+	if v2mode.Tree {
+		tree.Mark(r.cells.t.corner.Content.(*bellui.Container))
+	}
 	r.cells.t.corner.Content.Refresh()
 
 	for id, old := range wasVisible {

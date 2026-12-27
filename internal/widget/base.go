@@ -8,10 +8,13 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/dirhook"
 	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 // Base provides a helper that handles basic widget behaviours.
 type Base struct {
+	v2node   tree.Node
 	hidden   bool
 	position geo.Position
 	size     geo.Size
@@ -51,6 +54,9 @@ func (w *Base) Resize(size geo.Size) {
 		layoutInDirection(impl, r, size) // in impl's direction (#749)
 	} else {
 		r.Layout(size)
+	}
+	if v2mode.Tree {
+		tree.Mark(impl)
 	}
 	Repaint(impl)
 }
@@ -123,6 +129,9 @@ func (w *Base) Hide() {
 
 // Refresh causes this widget to be redrawn in it's current state
 func (w *Base) Refresh() {
+	if v2mode.Tree {
+		defer tree.Mark(w.super())
+	}
 	impl := w.super()
 	if impl == nil {
 		return
@@ -188,3 +197,6 @@ func refreshInDirection(impl core.Widget, r core.WidgetRenderer) {
 	defer dirhook.Exit(dirhook.Enter(impl))
 	r.Refresh()
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (w *Base) TreeNode() *tree.Node { return &w.v2node }

@@ -2,6 +2,8 @@ package widget
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"image/color"
 	"time"
 
@@ -945,6 +947,9 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 		}
 		r.yearFirst = first
 		r.yearGrid.Objects = objects
+		if v2mode.Tree {
+			tree.Mark(r.yearGrid)
+		}
 	}
 
 	th := r.picker.Theme()

@@ -5,6 +5,8 @@ import (
 	"github.com/belluikit/bellui/canvas"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	intWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
@@ -631,8 +633,14 @@ func (r *appTabsRenderer) updateTabs(max int) {
 	if r.buttons == nil {
 		r.buttons = &bellui.Container{}
 		r.bar.Objects = []core.CanvasObject{r.buttons}
+		if v2mode.Tree {
+			tree.Mark(r.bar)
+		}
 		if a := r.action; a != nil {
 			r.bar.Objects = append(r.bar.Objects, a)
+			if v2mode.Tree {
+				tree.Mark(r.bar)
+			}
 		}
 	}
 	if !structural {
@@ -649,8 +657,14 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
 		r.bar.Layout = r.barLayout(state.overflow, r.action)
 		r.buttons.Objects = make([]core.CanvasObject, 0, state.shown)
+		if v2mode.Tree {
+			tree.Mark(r.buttons)
+		}
 		for _, item := range r.appTabs.Items[:state.shown] {
 			r.buttons.Objects = append(r.buttons.Objects, item.button)
+			if v2mode.Tree {
+				tree.Mark(r.buttons)
+			}
 		}
 		r.buttonsChanged = false
 		r.bar.Refresh()

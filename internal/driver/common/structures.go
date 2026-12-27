@@ -1,6 +1,8 @@
 package common
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -275,6 +277,9 @@ func (o *overlayStack) Remove(overlay core.CanvasObject) {
 	for i := overlayCount; i < len(o.renderCaches); i++ {
 		if o.forget != nil && o.renderCaches[i] != nil {
 			o.forget(o.renderCaches[i].root)
+			if v2mode.Tree {
+				tree.SetRoot(o.renderCaches[i].root.obj, nil)
+			}
 		}
 		if o.removed != nil && o.renderCaches[i] != nil {
 			o.removed(o.renderCaches[i].root.obj)
@@ -295,6 +300,9 @@ func (o *overlayStack) RemoveOnly(overlay core.CanvasObject) {
 	o.OverlayStack.RemoveOnly(overlay)
 	if o.forget != nil && o.renderCaches[i] != nil {
 		o.forget(o.renderCaches[i].root)
+		if v2mode.Tree {
+			tree.SetRoot(o.renderCaches[i].root.obj, nil)
+		}
 	}
 	if o.removed != nil {
 		o.removed(overlay)

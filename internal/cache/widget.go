@@ -2,6 +2,8 @@ package cache
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"log"
 	"sync"
 
@@ -66,6 +68,7 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 	renderer, ok := CachedRenderer(wid)
 	if !ok && wid != nil {
 		warnIfWrapper(wid)
+		late := v2mode.Tree && tree.Of(wid) != nil && neverExtended(wid)
 		renderer = wid.CreateRenderer()
 		rinfo := &rendererInfo{renderer: renderer}
 		rinfo.setAlive()
@@ -74,6 +77,12 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 			renderer.Destroy()
 			rinfo = existing
 			renderer = rinfo.renderer
+		}
+		if v2mode.Tree {
+			tree.Mark(wid)
+			if late && renderer != nil && !wid.Size().IsZero() {
+				renderer.Layout(wid.Size()) // resized before it was set up, so never laid out
+			}
 		}
 	}
 
@@ -148,4 +157,14 @@ func RenderedWidgets() map[core.Widget]struct{} {
 		return true
 	})
 	return ws
+}
+
+// neverExtended reports a widget literal whose base was not set up yet.
+func neverExtended(wid core.Widget) bool {
+	for _, f := range extendedBy {
+		if f(wid) != nil {
+			return false
+		}
+	}
+	return true
 }

@@ -2,6 +2,8 @@ package widget
 
 import (
 	"errors"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"reflect"
 
 	"github.com/belluikit/bellui"
@@ -313,6 +315,9 @@ func (f *Form) ensureRenderItems() {
 	done := len(f.itemGrid.Objects) / 2
 	if done >= len(f.Items) {
 		f.itemGrid.Objects = f.itemGrid.Objects[0 : len(f.Items)*2]
+		if v2mode.Tree {
+			tree.Mark(f.itemGrid)
+		}
 		return
 	}
 
@@ -331,6 +336,9 @@ func (f *Form) ensureRenderItems() {
 		off++
 	}
 	f.itemGrid.Objects = append(f.itemGrid.Objects, objects...)
+	if v2mode.Tree {
+		tree.Mark(f.itemGrid)
+	}
 }
 
 func (f *Form) isVertical() bool {

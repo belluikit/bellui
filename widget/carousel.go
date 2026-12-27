@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"math"
 	"time"
 
@@ -524,6 +526,9 @@ func (r *carouselRenderer) syncItems() {
 		c.CurrentItem = 0
 	}
 	r.track.Objects = c.Items
+	if v2mode.Tree {
+		tree.Mark(r.track)
+	}
 	if len(r.dots) == len(c.Items) {
 		return
 	}

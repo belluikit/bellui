@@ -3,6 +3,7 @@ package widget // import "github.com/belluikit/bellui/widget"
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
 	"log"
 	"runtime"
 	"sync"
@@ -61,6 +62,7 @@ var DebugLayout bool
 
 // BaseWidget provides a helper that handles basic widget behaviours.
 type BaseWidget struct {
+	v2node    tree.Node
 	v2pending bool // Refresh was asked for and not run yet
 	v2mu      sync.RWMutex
 	noCopy    noCopy // so `go vet` can complain if a widget is passed by value (copied)
@@ -168,6 +170,9 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		layoutInDirection(impl, r, size)
 	} else {
 		r.Layout(size)
+	}
+	if v2mode.Tree {
+		tree.Mark(impl)
 	}
 	internalWidget.Repaint(impl)
 }
@@ -381,6 +386,9 @@ func refreshWidget(impl core.Widget) {
 
 	// 3. Renderer refresh.
 	cache.Renderer(impl).Refresh()
+	if v2mode.Tree {
+		tree.Mark(impl)
+	}
 }
 
 // Theme returns a cached Theme instance for this widget (or its extending widget).
@@ -388,6 +396,12 @@ func refreshWidget(impl core.Widget) {
 //
 // Since: 1.0
 func (w *BaseWidget) Theme() bellui.Theme {
+	if v2mode.Tree {
+		if th := cache.WidgetTheme(w.super()); th != nil {
+			return th
+		}
+		return theme.Current()
+	}
 	if cached := w.themeCache.Load(); cached != nil {
 		return *cached
 	}
@@ -572,3 +586,6 @@ func (w *BaseWidget) v2wu() {
 		w.v2mu.Unlock()
 	}
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (w *BaseWidget) TreeNode() *tree.Node { return &w.v2node }

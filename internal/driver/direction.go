@@ -1,6 +1,8 @@
 package driver
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"sync"
 	"sync/atomic"
 
@@ -328,6 +330,13 @@ type dirIndex struct {
 // window.
 func (x *dirIndex) lookup(obj core.CanvasObject) (uidir.Scope, bool) {
 	indexLookups.Add(1)
+	if v2mode.Tree {
+		n := tree.Asked(obj)
+		if n == nil {
+			return uidir.Scope{}, false
+		}
+		return treeDirection(n, tree.Epoch()+dirhook.Epoch()<<32)
+	}
 	if x.walking() {
 		// A renderer asked for a direction while the index was being walked
 		// on this goroutine: the walk does not create renderers, so this is
@@ -356,6 +365,9 @@ func (x *dirIndex) lookup(obj core.CanvasObject) (uidir.Scope, bool) {
 // and a scope check. An index already stale is left for the next lookup to
 // rebuild.
 func (x *dirIndex) refreshed(obj core.CanvasObject) {
+	if v2mode.Tree {
+		return
+	}
 	if obj == nil || x.walking() {
 		return
 	}
@@ -385,6 +397,9 @@ func (x *dirIndex) walking() bool {
 // (added), or out of it after it left parent: dirhook.Added and Removed. An
 // index already stale is left for the next lookup to rebuild.
 func (x *dirIndex) moved(parent, obj core.CanvasObject, added bool) {
+	if v2mode.Tree {
+		return
+	}
 	if obj == nil {
 		return
 	}

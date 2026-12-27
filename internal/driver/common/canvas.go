@@ -1,6 +1,7 @@
 package common
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"image/color"
 	"reflect"
 	"sync/atomic"
@@ -266,6 +267,9 @@ func (c *Canvas) EnsureMinSize() bool {
 	}
 	ensureMinSize := func(node *RenderCacheNode, pos geo.Position) {
 		obj := node.obj
+		if v2mode.Tree && node.parent == nil {
+			tree.SetRoot(obj, c.impl)
+		}
 		if !node.canvasReg.Current(c.impl) {
 			node.canvasReg = cache.RegisterCanvasForObject(obj, c.impl, func() {
 				if img, ok := obj.(*canvas.Image); ok {
@@ -326,6 +330,12 @@ func (c *Canvas) EnsureMinSize() bool {
 	rootDir := driver.RootDirection(c.layoutDir)
 	uidir.Push(rootDir)
 	c.walkForMinSize(measureAll, setup, ensureMinSize)
+	if v2mode.Tree {
+		tree.Settle()
+		for _, r := range c.treeRoots() {
+			tree.Check(r, c.impl)
+		}
+	}
 	uidir.Pop(rootDir)
 
 	shouldResize := !c.FixedSize && windowNeedsMinSizeUpdate && (csize.Width < min.Width || csize.Height < min.Height)
@@ -989,6 +999,14 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
 	dirhook.Changed() // the content may enter or leave a scope (#749)
 	c.noteReplaced(c.contentTree, content)
+	if v2mode.Tree {
+		if c.contentTree != nil && c.contentTree.root.obj != nil && c.contentTree.root.obj != content {
+			tree.SetRoot(c.contentTree.root.obj, nil)
+		}
+		if content != nil {
+			tree.SetRoot(content, c.impl)
+		}
+	}
 	c.contentTree = &renderCacheTree{root: &RenderCacheNode{obj: content}}
 	c.minSizeFull.Store(true)
 	c.placeAll.Store(true)
@@ -1625,4 +1643,21 @@ func (c *Canvas) CullOffClip(obj core.CanvasObject, pos, clipPos geo.Position, c
 		return n.cullOffClip(pos, clipPos, clipSize)
 	}
 	return CullOffClip(obj, pos, clipPos, clipSize)
+}
+
+// treeRoots are the objects at the top of this canvas' trees.
+func (c *Canvas) treeRoots() []core.CanvasObject {
+	var out []core.CanvasObject
+	add := func(t *renderCacheTree) {
+		if t != nil && t.root != nil && t.root.obj != nil {
+			out = append(out, t.root.obj)
+		}
+	}
+	add(c.mWindowHeadTree)
+	add(c.contentTree)
+	add(c.menuTree)
+	for _, t := range c.overlays.renderCaches {
+		add(t)
+	}
+	return out
 }

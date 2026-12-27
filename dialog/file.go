@@ -3,6 +3,8 @@ package dialog
 import (
 	"errors"
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -691,6 +693,9 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	th := bellui.CurrentApp().Settings().Theme()
 	variant := bellui.CurrentApp().Settings().ThemeVariant()
 	f.breadcrumb.Objects = nil
+	if v2mode.Tree {
+		tree.Mark(f.breadcrumb)
+	}
 	for i, c := range crumbs {
 		if i > 0 {
 			sep := canvas.NewText("›", th.Color(theme.ColorNameOnSurfaceVariant, variant))

@@ -2,6 +2,8 @@ package widget
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"math"
 	"sort"
 
@@ -770,6 +772,9 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	before := c.Objects // read before each append overwrites it, for replaced
 	replaced := false
 	c.Objects = c.Objects[:0]
+	if v2mode.Tree {
+		tree.Mark(c)
+	}
 	y := offY
 	curItemID := minItem
 	stride := l.gw.itemMin.Width + padding
@@ -803,6 +808,9 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 				replaced = true
 			}
 			c.Objects = append(c.Objects, item)
+			if v2mode.Tree {
+				tree.Mark(c)
+			}
 			curItemID++
 		}
 		y += l.gw.itemMin.Height + padding

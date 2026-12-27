@@ -1,6 +1,8 @@
 package container
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"weak"
 
 	"github.com/belluikit/bellui"
@@ -124,6 +126,9 @@ func (d *DirectionScope) SetDirection(dir bellui.Direction) {
 func (d *DirectionScope) Refresh() {
 	if d.holder.Objects[0] != d.Content {
 		d.holder.Objects[0] = d.Content
+		if v2mode.Tree {
+			tree.Mark(d.holder)
+		}
 		dirhook.Changed() // the new content enters the scope (#749)
 		d.holder.Refresh()
 	}

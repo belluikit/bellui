@@ -7,6 +7,8 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
 )
@@ -128,6 +130,9 @@ func (ins *Inspector) showDetail(rows []detailRow) {
 		))
 	}
 	ins.detail.Objects = objs
+	if v2mode.Tree {
+		tree.Mark(ins.detail)
+	}
 	ins.detail.Refresh()
 }
 

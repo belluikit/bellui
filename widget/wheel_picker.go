@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"math"
 	"sync"
 	"time"
@@ -476,6 +478,9 @@ func (r *wheelPickerRenderer) syncSlots() {
 		objs[i] = r.slots[i]
 	}
 	r.track.Objects = objs
+	if v2mode.Tree {
+		tree.Mark(r.track)
+	}
 }
 
 // wheelSlot holds one item at an opacity and a scale. It covers the whole

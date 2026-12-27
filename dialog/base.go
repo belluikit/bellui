@@ -2,6 +2,8 @@
 package dialog // import "github.com/belluikit/bellui/dialog"
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"image/color"
 
 	"github.com/belluikit/bellui"
@@ -344,16 +346,25 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 
 func (d *dialog) setButtons(buttons core.CanvasObject) {
 	d.body.Objects[3] = buttons
+	if v2mode.Tree {
+		tree.Mark(d.body)
+	}
 	d.refreshHost()
 }
 
 func (d *dialog) setIcon(icon bellui.Resource) {
 	if icon == nil {
 		d.body.Objects[0] = &layout.Spacer{}
+		if v2mode.Tree {
+			tree.Mark(d.body)
+		}
 		d.refreshHost()
 		return
 	}
 	d.body.Objects[0] = &canvas.Image{Resource: icon}
+	if v2mode.Tree {
+		tree.Mark(d.body)
+	}
 	d.refreshHost()
 }
 

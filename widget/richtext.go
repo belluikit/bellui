@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"image/color"
 	"math"
 	"strconv"
@@ -3285,10 +3287,19 @@ func (r *textRenderer) Refresh() {
 		// window back to row 0.
 		if cont, ok := r.obj.scr.Content.(*bellui.Container); ok && len(cont.Objects) == 2 {
 			cont.Objects[0] = r.obj.prop
+			if v2mode.Tree {
+				tree.Mark(cont)
+			}
 			if box, ok := cont.Objects[1].(*bellui.Container); ok {
 				box.Objects = objs
+				if v2mode.Tree {
+					tree.Mark(box)
+				}
 			} else {
 				cont.Objects[1] = &bellui.Container{Objects: objs}
+				if v2mode.Tree {
+					tree.Mark(cont)
+				}
 			}
 		} else {
 			r.obj.scr.Content = &bellui.Container{Layout: layout.NewStackLayout(), Objects: []core.CanvasObject{

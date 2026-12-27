@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/layoutgen"
+	"github.com/belluikit/bellui/internal/tree"
 )
 
 // SpacerObject is any object that can be used to space out child objects
@@ -15,6 +16,7 @@ type SpacerObject interface {
 // Spacer is any simple object that can be used in a box layout to space
 // out child objects
 type Spacer struct {
+	v2node        tree.Node
 	FixHorizontal bool
 	FixVertical   bool
 
@@ -88,3 +90,6 @@ func (s *Spacer) Hide() {
 // Refresh does nothing for a spacer but is part of the CanvasObject definition
 func (s *Spacer) Refresh() {
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (s *Spacer) TreeNode() *tree.Node { return &s.v2node }

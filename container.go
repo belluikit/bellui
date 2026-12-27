@@ -1,6 +1,7 @@
 package bellui
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"sync"
 
 	"github.com/belluikit/bellui/core"
@@ -17,6 +18,7 @@ var _ core.CanvasObject = (*Container)(nil)
 // Container is a [core.CanvasObject] that contains a collection of child objects.
 // The layout of the children is set by the specified Layout.
 type Container struct {
+	v2node   tree.Node
 	v2mu     sync.RWMutex
 	size     geo.Size     // The current size of the Container
 	position geo.Position // The current position of the Container
@@ -44,6 +46,9 @@ func (c *Container) Add(add core.CanvasObject) {
 			return
 		}
 		c.Objects = append(c.Objects, add)
+		if v2mode.Tree {
+			tree.Mark(c)
+		}
 		dirhook.Added(c, add) // add may now be in a direction scope (#749)
 		c.layout()
 		placed(c)
@@ -99,6 +104,9 @@ func (c *Container) Position() geo.Position {
 
 // Refresh causes this object to be redrawn in its current state
 func (c *Container) Refresh() {
+	if v2mode.Tree {
+		tree.Mark(c)
+	}
 	dirhook.Refreshed(c) // c.Objects may have been assigned (#773)
 	if dirhook.InUse() {
 		// Outside a layout walk the layout and the children's refreshes run
@@ -138,6 +146,9 @@ func (c *Container) Remove(rem core.CanvasObject) {
 		copy(c.Objects[i:], c.Objects[i+1:])
 		c.Objects[len(c.Objects)-1] = nil
 		c.Objects = c.Objects[:len(c.Objects)-1]
+		if v2mode.Tree {
+			tree.Mark(c)
+		}
 		dirhook.Removed(c, rem) // rem may have left a direction scope (#749)
 		c.layout()
 		placed(c)
@@ -149,6 +160,9 @@ func (c *Container) Remove(rem core.CanvasObject) {
 //
 // Since: 1.0
 func (c *Container) RemoveAll() {
+	if v2mode.Tree {
+		defer tree.Mark(c)
+	}
 	removed := c.Objects
 	c.Objects = nil
 	if dirhook.InUse() {
@@ -319,3 +333,6 @@ func (c *Container) v2wu() {
 		c.v2mu.Unlock()
 	}
 }
+
+// TreeNode is the object's place in the v2 prototype's tree.
+func (c *Container) TreeNode() *tree.Node { return &c.v2node }

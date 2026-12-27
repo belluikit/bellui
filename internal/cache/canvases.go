@@ -3,12 +3,17 @@ package cache
 import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 var canvases async.Map[core.CanvasObject, *canvasInfo]
 
 // GetCanvasForObject returns the canvas for the specified object.
 func GetCanvasForObject(obj core.CanvasObject) core.Canvas {
+	if v2mode.Tree {
+		return tree.Canvas(obj)
+	}
 	cinfo, ok := canvases.Load(obj)
 	if cinfo == nil || !ok {
 		return nil
@@ -22,6 +27,11 @@ func GetCanvasForObject(obj core.CanvasObject) core.Canvas {
 // An object registered to another canvas is moved to this one: it is shown here
 // now, so refreshes and focus must reach this canvas (#448).
 func SetCanvasForObject(obj core.CanvasObject, c core.Canvas, setup func()) {
+	if v2mode.Tree {
+		if n := tree.Asked(obj); n != nil && n.Parent() == nil {
+			tree.SetRoot(obj, c)
+		}
+	}
 	setCanvasForObject(obj, c, setup)
 }
 

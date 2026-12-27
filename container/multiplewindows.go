@@ -5,6 +5,8 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/event"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	intWidget "github.com/belluikit/bellui/internal/widget"
 	"github.com/belluikit/bellui/widget"
 )
@@ -78,6 +80,9 @@ func (m *MultipleWindows) refreshChildren() {
 		m.setupChild(w)
 	}
 	m.content.Objects = objs
+	if v2mode.Tree {
+		tree.Mark(m.content)
+	}
 	m.content.Refresh()
 }
 

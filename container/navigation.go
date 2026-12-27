@@ -4,6 +4,8 @@ import (
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"github.com/belluikit/bellui/layout"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -65,6 +67,9 @@ func (nav *Navigation) PushWithTitle(obj core.CanvasObject, s string) {
 		objs[len(objs)-1].Hide()
 	}
 	nav.stack.Objects = append(objs, obj)
+	if v2mode.Tree {
+		tree.Mark(&nav.stack)
+	}
 	nav.titles = append(nav.titles[:nav.level], s)
 	nav.level++
 	nav.Refresh()
@@ -141,6 +146,9 @@ func (nav *Navigation) setup() {
 	nav.level = len(objs)
 	nav.stack.Layout = layout.NewStackLayout()
 	nav.stack.Objects = objs
+	if v2mode.Tree {
+		tree.Mark(&nav.stack)
+	}
 	nav.titles = titles
 	nav.ExtendBaseWidget(nav)
 }
