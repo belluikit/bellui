@@ -55,14 +55,14 @@ func newBusyLoop(t *testing.T, content func(*longPressRecorder) core.CanvasObjec
 	d.loopStarted.Store(true)
 
 	// Built before d is the app's driver: what the content refreshes as it is
-	// laid out would wait for the loop, which does not run yet.
+	// laid out and shown would wait for the loop, which does not run yet.
 	w = d.CreateWindow("busy").(*window)
 	r = newLongPressRecorder()
 	w.SetContent(content(r))
 	w.canvas.Resize(geo.NewSize(200, 200))
+	w.Show()
 	old := bellui.CurrentApp()
 	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
-	w.Show()
 
 	done := make(chan struct{})
 	go func() {
