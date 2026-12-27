@@ -44,9 +44,9 @@ func pickInDatePopUp(t *testing.T, e *DateEntry, sel time.Time) {
 	w := test.NewTempWindow(t, e)
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	objs := e.popUp.Content.(*bellui.Container).Objects
+	objs := e.popUp.Content.(*bellui.Container).Objects()
 	objs[0].(*DatePicker).Selected = sel
-	test.Tap(objs[1].(*bellui.Container).Objects[2].(*Button)) // OK
+	test.Tap(objs[1].(*bellui.Container).Objects()[2].(*Button)) // OK
 }
 
 // pickInDateTimePopUp opens the entry's picker, picks sel and presses OK.
@@ -55,9 +55,9 @@ func pickInDateTimePopUp(t *testing.T, e *DateTimeEntry, sel time.Time) {
 	w := test.NewTempWindow(t, e)
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	objs := e.popUp.Content.(*bellui.Container).Objects
+	objs := e.popUp.Content.(*bellui.Container).Objects()
 	objs[0].(*DateTimePicker).Selected = sel
-	test.Tap(objs[1].(*bellui.Container).Objects[2].(*Button)) // OK
+	test.Tap(objs[1].(*bellui.Container).Objects()[2].(*Button)) // OK
 }
 
 func TestDateEntry_TypedDateIsInTheAppsZone(t *testing.T) {

@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/lang"
@@ -95,10 +94,7 @@ func TestButton_Tapped_Unfocus(t *testing.T) {
 	button := widget.NewButton("Hi", func() {
 	})
 
-	w := test.NewWindow(&bellui.Container{
-		Layout:  layout.NewGridLayoutWithColumns(1),
-		Objects: []core.CanvasObject{e, button},
-	})
+	w := test.NewWindow(bellui.NewContainer(layout.NewGridLayoutWithColumns(1), e, button))
 	c := w.Canvas()
 
 	c.Focus(e)

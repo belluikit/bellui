@@ -132,7 +132,7 @@ func TestDisabledContainer_OwnLooksNotDimmedTwice(t *testing.T) {
 			d.Disable()
 		}
 		if g, ok := o.(*bellui.Container); ok {
-			for _, c := range g.Objects {
+			for _, c := range g.Objects() {
 				if d, ok := c.(core.Disableable); ok {
 					d.Disable()
 				}

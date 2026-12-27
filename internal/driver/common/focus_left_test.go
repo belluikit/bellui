@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
@@ -47,7 +48,7 @@ func TestDroppedFocusedPageLosesFocusOnFullWalk(t *testing.T) {
 	test.NewTempApp(t)
 	c, slot, _ := pagedCanvas(t, &screenState{})
 
-	slot.Objects = []core.CanvasObject{widget.NewLabel("next")} // with no refresh
+	kids.Set(slot, []core.CanvasObject{widget.NewLabel("next")}) // with no refresh
 	c.minSizeFull.Store(true)
 	idleFrame(c)
 
@@ -92,7 +93,7 @@ func TestObjectFocusedBeforeAWalkKeepsFocus(t *testing.T) {
 	idleFrame(c)
 
 	full := c.lastFullMinSize
-	other.Objects = append(other.Objects, field) // not refreshed: no walk visits it yet
+	kids.Set(other, append(other.Objects(), field)) // not refreshed: no walk visits it yet
 	c.Focus(field)
 	box.Remove(gone)
 	c.Refresh(box)

@@ -140,7 +140,7 @@ func tapLinks(t *testing.T, rt *RichText, seg RichTextSegment, offset int) int {
 	switch s := seg.(type) {
 	case *HyperlinkSegment:
 		box := rt.cachedSegmentVisual(s, offset).(*bellui.Container)
-		box.Objects[0].(*Hyperlink).invokeAction()
+		box.Objects()[0].(*Hyperlink).invokeAction()
 		return 1
 	case *ParagraphSegment:
 		n := 0

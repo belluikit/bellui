@@ -66,7 +66,7 @@ func TestFileTree_UpdateNode(t *testing.T) {
 	label := func(id TreeNodeID, branch bool) string {
 		node := tree.CreateNode(branch)
 		tree.UpdateNode(id, branch, node)
-		return node.(*bellui.Container).Objects[1].(*Label).Text
+		return node.(*bellui.Container).Objects()[1].(*Label).Text
 	}
 
 	assert.Equal(t, filepath.Base(root.Path()), label(root.String(), true),

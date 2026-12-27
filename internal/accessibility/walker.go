@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // Node is one element of the semantic tree: the accessibility properties of
@@ -397,10 +398,10 @@ func (f *orderFrame) reorder() {
 			ordered = append(ordered, list[r[0]:r[1]]...)
 		}
 	}
-	for _, o := range f.container.Layout.(ReadingOrderLayout).ReadingOrder(f.container.Objects) {
+	for _, o := range f.container.Layout.(ReadingOrderLayout).ReadingOrder(kids.Of(f.container)) {
 		take(o)
 	}
-	for _, o := range f.container.Objects {
+	for _, o := range kids.Of(f.container) {
 		take(o)
 	}
 	copy(nodes, ordered)

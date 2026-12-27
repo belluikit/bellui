@@ -328,10 +328,7 @@ func TestTree_OverrideTheme(t *testing.T) {
 
 	normal := test.Theme()
 	bg := canvas.NewRectangle(normal.Color(theme.ColorNameBackground, theme.VariantDark))
-	window.SetContent(&bellui.Container{
-		Layout:  layout.NewStackLayout(),
-		Objects: []core.CanvasObject{bg, container.NewThemeOverride(tree, normal)},
-	})
+	window.SetContent(bellui.NewContainer(layout.NewStackLayout(), bg, container.NewThemeOverride(tree, normal)))
 	test.AssertImageMatches(t, "tree/theme_initial.png", window.Canvas().Capture())
 }
 

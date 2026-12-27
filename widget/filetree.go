@@ -14,6 +14,7 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/storage"
@@ -110,10 +111,7 @@ func NewFileTree(root bellui.URI) *FileTree {
 				} else {
 					icon = NewFileIcon(nil)
 				}
-				return &bellui.Container{
-					Layout:  layout.NewBorderLayout(nil, nil, icon, nil),
-					Objects: []core.CanvasObject{icon, NewLabel("Template Object")},
-				}
+				return bellui.NewContainer(layout.NewBorderLayout(nil, nil, icon, nil), icon, NewLabel("Template Object"))
 			},
 		},
 		listCache:     make(map[TreeNodeID][]TreeNodeID),
@@ -134,7 +132,7 @@ func NewFileTree(root bellui.URI) *FileTree {
 	tree.ChildUIDs = tree.childUIDs
 	tree.UpdateNode = func(id TreeNodeID, branch bool, node core.CanvasObject) {
 		c := node.(*bellui.Container)
-		icon, label := c.Objects[0], c.Objects[1].(*Label)
+		icon, label := kids.Of(c)[0], kids.Of(c)[1].(*Label)
 		if isFileTreeLoadingID(id) {
 			if f, ok := icon.(*FileIcon); ok {
 				f.SetURI(nil)

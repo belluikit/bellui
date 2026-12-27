@@ -33,7 +33,7 @@ func TestLabel_FitWidthBesideAButton(t *testing.T) {
 				lbl.Wrapping = bellui.TextWrapWord
 			}
 			btn := widget.NewButtonWithIcon("", theme.ContentCopyIcon(), nil)
-			row := &bellui.Container{Layout: newLayout(), Objects: []core.CanvasObject{lbl, btn}}
+			row := bellui.NewContainer(newLayout(), lbl, btn)
 			w := test.NewTempWindow(t, row)
 			w.SetPadded(false)
 
@@ -90,7 +90,7 @@ func TestLabel_FitWidthInCenterAndColumns(t *testing.T) {
 			} else {
 				lbl.Wrapping = bellui.TextWrapWord
 			}
-			box := &bellui.Container{Layout: newLayout(), Objects: []core.CanvasObject{lbl}}
+			box := bellui.NewContainer(newLayout(), lbl)
 			w := test.NewTempWindow(t, box)
 			w.SetPadded(false)
 
@@ -122,7 +122,7 @@ func TestLabel_FitWidthInRowWrap(t *testing.T) {
 	lbl.Wrapping = bellui.TextWrapWord
 	before := widget.NewButton("Rock", nil)
 	after := widget.NewButton("Jazz", nil)
-	flow := &bellui.Container{Layout: layout.NewRowWrapLayout(), Objects: []core.CanvasObject{before, lbl, after}}
+	flow := bellui.NewContainer(layout.NewRowWrapLayout(), before, lbl, after)
 	w := test.NewTempWindow(t, flow)
 	w.SetPadded(false)
 
@@ -156,7 +156,7 @@ func TestLabel_FitWidthInFormLabelColumn(t *testing.T) {
 			lbl.Wrapping = bellui.TextWrapWord
 		}
 		field := widget.NewEntry()
-		form := &bellui.Container{Layout: layout.NewFormLayout(), Objects: []core.CanvasObject{lbl, field, widget.NewLabel("Name"), widget.NewEntry()}}
+		form := bellui.NewContainer(layout.NewFormLayout(), lbl, field, widget.NewLabel("Name"), widget.NewEntry())
 		w := test.NewTempWindow(t, form)
 		w.SetPadded(false)
 

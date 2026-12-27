@@ -144,10 +144,10 @@ func TestNavigationDrawer_DisableCascadesIntoHeader(t *testing.T) {
 	live := NewButton("Profile", nil)
 	appDisabled := NewButton("Sign out", nil)
 	appDisabled.Disable()
-	d.Header = &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{
-		NewCard("", "", &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{live}}),
+	d.Header = bellui.NewContainer(layout.NewVBoxLayout(),
+		NewCard("", "", bellui.NewContainer(layout.NewVBoxLayout(), live)),
 		appDisabled,
-	}}
+	)
 
 	d.Disable() // before the first Show: Player disables while it builds
 	assert.True(t, live.Disabled(), "a button in the Header (inside a Card) is disabled with the drawer")
@@ -200,7 +200,7 @@ func TestNavigationDrawer_DisabledLook(t *testing.T) {
 	d, c, _ := newDisableDrawer(t)
 	content := newAppContent()
 	button := NewButton("Profile", nil)
-	header := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{content, button}}
+	header := bellui.NewContainer(layout.NewVBoxLayout(), content, button)
 	d.Header = header
 	d.Show(c)
 

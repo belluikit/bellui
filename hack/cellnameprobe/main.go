@@ -63,8 +63,8 @@ func table() core.CanvasObject {
 		},
 		func(id widget.TableCellID, o core.CanvasObject) {
 			stack := o.(*bellui.Container)
-			label := stack.Objects[0].(*widget.Label)
-			controls := stack.Objects[1].(*bellui.Container)
+			label := stack.Objects()[0].(*widget.Label)
+			controls := stack.Objects()[1].(*bellui.Container)
 			if id.Col < 2 {
 				label.SetText(fmt.Sprintf("r%dc%d", id.Row, id.Col))
 				label.Show()
@@ -73,9 +73,9 @@ func table() core.CanvasObject {
 			}
 			label.Hide()
 			controls.Show()
-			open := controls.Objects[0].(*widget.Button)
+			open := controls.Objects()[0].(*widget.Button)
 			open.OnTapped = func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) }
-			done := controls.Objects[1].(*widget.Check)
+			done := controls.Objects()[1].(*widget.Check)
 			done.OnChanged = func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) }
 		})
 	t.SetColumnWidth(0, 90)

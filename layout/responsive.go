@@ -75,7 +75,7 @@ func NewResponsiveLayout(objects ...core.CanvasObject) *bellui.Container {
 		wrapped = append(wrapped, o)
 	}
 
-	return &bellui.Container{Layout: &ResponsiveLayout{}, Objects: wrapped}
+	return bellui.NewContainer(&ResponsiveLayout{}, wrapped...)
 }
 
 // Responsive wraps the given object with a responsive width configuration
@@ -90,10 +90,7 @@ func NewResponsiveLayout(objects ...core.CanvasObject) *bellui.Container {
 //
 // Since: 1.0
 func Responsive(object core.CanvasObject, ratios ...float32) core.CanvasObject {
-	return &bellui.Container{
-		Layout:  &responsiveStack{config: newResponsiveConf(ratios...)},
-		Objects: []core.CanvasObject{object},
-	}
+	return bellui.NewContainer(&responsiveStack{config: newResponsiveConf(ratios...)}, object)
 }
 
 // responsiveStack is the stack layout of a [Responsive] wrapper and carries the

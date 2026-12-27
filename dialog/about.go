@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -130,11 +131,11 @@ func aboutUnderlay(meta bellui.AppMetadata, scroll *container.Scroll) core.Canva
 	img.FillMode = canvas.ImageFillContain
 	img.Translucency = 0.94
 	slide := &parallaxLayout{}
-	layer := &bellui.Container{Layout: slide, Objects: []core.CanvasObject{img}}
+	layer := bellui.NewContainer(slide, img)
 
 	scroll.AddScrollListener(func(offset geo.Position) {
 		slide.offset = -offset.Y / aboutParallaxFactor
-		slide.Layout(layer.Objects, layer.Size())
+		slide.Layout(kids.Of(layer), layer.Size())
 	})
 
 	clip := container.NewScroll(layer)

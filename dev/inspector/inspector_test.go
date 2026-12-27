@@ -58,7 +58,7 @@ func TestSelectNode_HighlightsAndDetails(t *testing.T) {
 	ins.selectNode(n.uid)
 
 	// detail pane populated with the node's properties.
-	assert.NotEmpty(t, ins.detail.Objects)
+	assert.NotEmpty(t, ins.detail.Objects())
 	// highlight now lives on the target and is visible over the leaf, placed at
 	// the node's absolute canvas bounds (which include the window content inset).
 	assert.True(t, ins.highlightLive)

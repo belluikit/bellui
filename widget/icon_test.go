@@ -6,7 +6,6 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
@@ -30,7 +29,7 @@ func TestIcon_Layout(t *testing.T) {
 				Resource: tt.resource,
 			}
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 			window.Resize(icon.MinSize().Max(geo.NewSize(150, 200)))
 
 			test.AssertRendersToMarkup(t, "icon/layout_"+name+".xml", window.Canvas())
@@ -51,7 +50,7 @@ func TestIcon_IconSize(t *testing.T) {
 		t.Fatalf("zero IconSize: MinSize = %v, want the theme's %v", themed, want)
 	}
 
-	box := &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}}
+	box := bellui.NewContainer(layout.NewCenterLayout(), icon)
 	window := test.NewTempWindow(t, box)
 	window.Resize(geo.NewSize(200, 200))
 
@@ -87,7 +86,7 @@ func TestIcon_ColorizedResource(t *testing.T) {
 		test.ApplyTheme(t, th)
 		icon := widget.NewIcon(theme.NewColorizedResource(theme.CancelIcon(), red))
 		icon.IconSize = 48
-		window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
 
 		img := window.Canvas().Capture()
@@ -129,7 +128,7 @@ func TestIcon_Color(t *testing.T) {
 		icon.IconSize = 48
 		icon.Color = red
 		icon.Refresh()
-		window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{icon}})
+		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
 		if reds(window) == 0 {
 			t.Errorf("theme %d: Color red, but no pixel of the icon is red", i)

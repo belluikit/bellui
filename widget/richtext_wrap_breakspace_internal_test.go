@@ -9,7 +9,6 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
@@ -68,7 +67,7 @@ func TestRichText_BreakSpaceAtSegmentEndNotAligned(t *testing.T) {
 		split := NewRichText(&TextSegment{Style: st, Text: first}, &TextSegment{Style: st, Text: second})
 		whole := NewRichText(&TextSegment{Style: st, Text: first + second})
 		split.Wrapping, whole.Wrapping = bellui.TextWrapWord, bellui.TextWrapWord
-		w := test.NewWindow(&bellui.Container{Objects: []core.CanvasObject{split, whole}})
+		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 
 		compared := 0
@@ -103,7 +102,7 @@ func TestRichText_SpaceBeforeHardBreakStaysInRowWidth(t *testing.T) {
 		split := NewRichText(&TextSegment{Style: st, Text: "Trailing text "}, &TextSegment{Style: st, Text: "\nnext line"})
 		whole := NewRichText(&TextSegment{Style: st, Text: "Trailing text \nnext line"})
 		split.Wrapping, whole.Wrapping = wrap, wrap
-		w := test.NewWindow(&bellui.Container{Objects: []core.CanvasObject{split, whole}})
+		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 		split.Resize(geo.NewSize(400, 200))
 		whole.Resize(geo.NewSize(400, 200))

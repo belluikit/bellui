@@ -81,8 +81,8 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 		linkX := func(rt *RichText) (float32, bool) {
 			for _, o := range test.TempWidgetRenderer(t, rt).(*textRenderer).origObjs {
 				// A link is drawn as a container holding its Hyperlink.
-				if c, ok := o.(*bellui.Container); ok && len(c.Objects) == 1 {
-					if _, ok := c.Objects[0].(*Hyperlink); ok {
+				if c, ok := o.(*bellui.Container); ok && len(c.Objects()) == 1 {
+					if _, ok := c.Objects()[0].(*Hyperlink); ok {
 						return c.Position().X, true
 					}
 				}

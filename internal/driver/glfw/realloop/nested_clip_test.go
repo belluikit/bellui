@@ -37,7 +37,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 		{"rounded clip, then a fill", func() core.CanvasObject {
 			blue := canvas.NewRectangle(color.NRGBA{B: 255, A: 255})
 			blue.Resize(geo.NewSize(60, 60))
-			c := &bellui.Container{ClipToBounds: true, ClipCornerRadius: 10, Objects: []core.CanvasObject{blue}}
+			c := bellui.NewContainer(nil, blue)
+			c.ClipToBounds, c.ClipCornerRadius = true, 10
 			c.Move(geo.NewPos(70, 70))
 			c.Resize(geo.NewSize(60, 60))
 			return c
@@ -46,7 +47,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 			// Square, so only the outer clip can round the corner at (2,2).
 			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
 			fill.Resize(geo.NewSize(120, 120))
-			c := &bellui.Container{ClipToBounds: true, ClipCornerRadius: 1, Objects: []core.CanvasObject{fill}}
+			c := bellui.NewContainer(nil, fill)
+			c.ClipToBounds, c.ClipCornerRadius = true, 1
 			c.Move(geo.NewPos(-20, -20))
 			c.Resize(geo.NewSize(120, 120))
 			return c
@@ -64,7 +66,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
 			fill.Move(geo.NewPos(-60, -60))
 			fill.Resize(geo.NewSize(320, 320))
-			outer := &bellui.Container{ClipToBounds: true, ClipCornerRadius: 40, Objects: []core.CanvasObject{tc.inner(), fill}}
+			outer := bellui.NewContainer(nil, tc.inner(), fill)
+			outer.ClipToBounds, outer.ClipCornerRadius = true, 40
 			outer.Move(geo.NewPos(50, 50))
 			outer.Resize(geo.NewSize(200, 200))
 

@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -405,7 +406,7 @@ func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
 	overflow = &widget.Button{Icon: moreIcon(r.appTabs), Importance: widget.LowImportance, OnTapped: func() {
 		// Show pop up containing all tabs which did not fit in the tab bar
 
-		itemLen, objLen := len(r.appTabs.Items), len(r.bar.Objects[0].(*bellui.Container).Objects)
+		itemLen, objLen := len(r.appTabs.Items), len(kids.Of(kids.Of(r.bar)[0].(*bellui.Container)))
 		items := make([]*bellui.MenuItem, 0, itemLen-objLen)
 		for i := objLen; i < itemLen; i++ {
 			index := i // capture
@@ -565,14 +566,14 @@ func (r *appTabsRenderer) updateIndicator(animate bool) {
 
 	// Positions are taken through the bar and the buttons' container: in a
 	// right-to-left layout the overflow button comes before the tab buttons.
-	buttons := r.bar.Objects[0].(*bellui.Container)
-	if r.appTabs.current >= len(buttons.Objects) {
+	buttons := kids.Of(r.bar)[0].(*bellui.Container)
+	if r.appTabs.current >= len(kids.Of(buttons)) {
 		if a := r.action; a != nil {
 			selectedPos = r.bar.Position().Add(a.Position())
 			selectedSize = a.Size()
 		}
 	} else {
-		selected := buttons.Objects[r.appTabs.current]
+		selected := kids.Of(buttons)[r.appTabs.current]
 		selectedPos = r.bar.Position().Add(buttons.Position()).Add(selected.Position())
 		selectedSize = selected.Size()
 	}
@@ -627,16 +628,16 @@ func (r *appTabsRenderer) updateTabs(max int) {
 	}
 
 	structural := r.buttons == nil || state != r.barState ||
-		len(r.buttons.Objects) != state.shown
+		len(kids.Of(r.buttons)) != state.shown
 	if r.buttons == nil {
 		r.buttons = &bellui.Container{}
-		r.bar.Objects = []core.CanvasObject{r.buttons}
+		kids.Set(r.bar, []core.CanvasObject{r.buttons})
 		if a := r.action; a != nil {
-			r.bar.Objects = append(r.bar.Objects, a)
+			kids.Set(r.bar, append(kids.Of(r.bar), a))
 		}
 	}
 	if !structural {
-		for i, o := range r.buttons.Objects {
+		for i, o := range kids.Of(r.buttons) {
 			if o != r.appTabs.Items[i].button {
 				structural = true
 				break
@@ -648,15 +649,15 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.barState = state
 		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
 		r.bar.Layout = r.barLayout(state.overflow, r.action)
-		r.buttons.Objects = make([]core.CanvasObject, 0, state.shown)
+		kids.Set(r.buttons, make([]core.CanvasObject, 0, state.shown))
 		for _, item := range r.appTabs.Items[:state.shown] {
-			r.buttons.Objects = append(r.buttons.Objects, item.button)
+			kids.Set(r.buttons, append(kids.Of(r.buttons), item.button))
 		}
 		r.buttonsChanged = false
 		r.bar.Refresh()
 	} else if r.buttonsChanged {
 		r.buttonsChanged = false
-		r.bar.Layout.Layout(r.bar.Objects, r.bar.Size())
-		r.buttons.Layout.Layout(r.buttons.Objects, r.buttons.Size())
+		r.bar.Layout.Layout(kids.Of(r.bar), r.bar.Size())
+		r.buttons.Layout.Layout(kids.Of(r.buttons), r.buttons.Size())
 	}
 }

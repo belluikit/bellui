@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
@@ -699,7 +700,7 @@ func walkObjectTree(
 	var r core.WidgetRenderer
 	switch co := obj.(type) {
 	case *bellui.Container:
-		children = co.Objects
+		children = kids.Of(co)
 	case core.Widget:
 		r, _ = cache.CachedRenderer(co)
 		if !culled {

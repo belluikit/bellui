@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
@@ -150,7 +151,7 @@ func (s *Settings) loadFromFile(path string) error {
 }
 
 func (s *Settings) refreshPreview() {
-	s.preview.Objects[0].(*canvas.Rectangle).FillColor = s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark)
+	kids.Of(s.preview)[0].(*canvas.Rectangle).FillColor = s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark)
 	s.preview.Refresh()
 }
 

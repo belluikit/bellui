@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -84,7 +85,7 @@ func (p *ColorPickerDialog) Show() {
 
 func (p *ColorPickerDialog) createSimplePickers() (contents []core.CanvasObject) {
 	contents = append(contents, newColorBasicPicker(p.selectColor), newColorGreyscalePicker(p.selectColor))
-	if recent := newColorRecentPicker(p.selectColor); len(recent.(*bellui.Container).Objects) > 0 {
+	if recent := newColorRecentPicker(p.selectColor); len(kids.Of(recent.(*bellui.Container))) > 0 {
 		// Add divider and recents if there are any,
 		contents = append(contents, canvas.NewLine(theme.Color(theme.ColorNameShadow)), recent)
 	}

@@ -368,7 +368,7 @@ func (b *menuBox) CreateRenderer() core.WidgetRenderer {
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerHigh, v))
 	background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	cont := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: b.items}
+	cont := bellui.NewContainer(layout.NewVBoxLayout(), b.items...)
 	return &menuBoxRenderer{
 		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{background, cont}),
 		b:            b,

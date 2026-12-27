@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
@@ -77,7 +76,7 @@ func TestEntry_Loupe_FlipsBelowNearCanvasTop(t *testing.T) {
 func TestEntry_Loupe_PlacedAboveWhenRoomAllows(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	cont := &bellui.Container{Objects: []core.CanvasObject{e}}
+	cont := bellui.NewContainer(nil, e)
 	w := test.NewTempWindow(t, cont)
 	w.Resize(geo.NewSize(220, 320))
 	e.Resize(geo.NewSize(200, 80))

@@ -417,10 +417,7 @@ func (l *Label) showTooltip() {
 	fg.TextStyle = l.TextStyle
 
 	pad := th.Size(theme.SizeNamePadding)
-	content := &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: pad},
-	}
+	content := bellui.NewContainer(&tooltipContentLayout{padding: pad}, bg, fg)
 
 	l.tooltipMu.Lock()
 	l.tooltipPopUp = newPopUpWithBgColor(content, c, th.Color(theme.ColorNameForeground, v))

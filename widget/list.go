@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
@@ -950,12 +951,12 @@ func (l *listLayout) updateList(newOnly bool) {
 	l.updateSeparators()
 
 	c := l.list.scroller.Content.(*bellui.Container)
-	oldObjLen := len(c.Objects)
-	replaced := !objectsAre(c.Objects, l.children, l.separators)
-	c.Objects = c.Objects[:0]
-	c.Objects = append(c.Objects, l.children...)
-	c.Objects = append(c.Objects, l.separators...)
-	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
+	oldObjLen := len(kids.Of(c))
+	replaced := !objectsAre(kids.Of(c), l.children, l.separators)
+	kids.Set(c, kids.Of(c)[:0])
+	kids.Set(c, append(kids.Of(c), l.children...))
+	kids.Set(c, append(kids.Of(c), l.separators...))
+	l.nilOldSliceData(kids.Of(c), len(kids.Of(c)), oldObjLen)
 	if replaced {
 		childrenReplaced(c)
 	}

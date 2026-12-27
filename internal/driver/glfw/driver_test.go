@@ -80,7 +80,7 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 	var m2 core.CanvasObject
 	runOnMain(func() {
 		mbarCont := cache.Renderer(movl.(core.Widget)).Objects()[3].(*bellui.Container)
-		m2 = mbarCont.Objects[1]
+		m2 = mbarCont.Objects()[1]
 	})
 
 	tests := map[string]struct {

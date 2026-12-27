@@ -18,7 +18,7 @@ func TestDialog_MinSize(t *testing.T) {
 	information := d.(*dialog)
 
 	dialogContent := information.win.Content.MinSize()
-	label := information.body.Objects[4].MinSize()
+	label := information.body.Objects()[4].MinSize()
 
 	assert.Less(t, label.Width, dialogContent.Width)
 }

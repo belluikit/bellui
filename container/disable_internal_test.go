@@ -295,7 +295,7 @@ func TestInnerWindow_DisabledRefusesInput(t *testing.T) {
 	w.OnResized = func(*event.DragEvent) { fired["resize"]++ }
 	test.NewTempWindow(t, w).Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(w).(*innerWindowRenderer)
-	title := r.bar.Objects[2].(*bellui.Container).Objects[0].(*draggableLabel)
+	title := r.bar.Objects()[2].(*bellui.Container).Objects()[0].(*draggableLabel)
 	drag := &event.DragEvent{Dragged: geo.Delta{DX: 10, DY: 10}}
 
 	w.Disable()

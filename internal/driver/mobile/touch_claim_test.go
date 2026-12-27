@@ -241,7 +241,7 @@ func entryScroll(t *testing.T, e *widget.Entry) *container.Scroll {
 				walk(child)
 			}
 		} else if box, ok := o.(*bellui.Container); ok {
-			for _, child := range box.Objects {
+			for _, child := range box.Objects() {
 				walk(child)
 			}
 		}

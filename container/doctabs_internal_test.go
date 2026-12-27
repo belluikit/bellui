@@ -15,7 +15,7 @@ func TestDocTabs_tabButtonRenderer_SetText(t *testing.T) {
 	item := &TabItem{Text: "Test", Content: widget.NewLabel("Content")}
 	tabs := NewDocTabs(item)
 	tabRenderer := cache.Renderer(tabs).(*docTabsRenderer)
-	buttons := tabRenderer.bar.Objects[0].(*Scroll).Content.(*bellui.Container).Objects
+	buttons := tabRenderer.bar.Objects()[0].(*Scroll).Content.(*bellui.Container).Objects()
 	button := buttons[0].(*tabButton)
 	renderer := cache.Renderer(button).(*tabButtonRenderer)
 

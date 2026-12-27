@@ -94,7 +94,7 @@ func benchHost(b *testing.B, depth int, view NativeView) (*NativeViewHost, func(
 
 	var content core.CanvasObject = h
 	for i := 0; i < depth; i++ {
-		c := &bellui.Container{Objects: []core.CanvasObject{content}}
+		c := bellui.NewContainer(nil, content)
 		c.Resize(geo.NewSize(200, 200))
 		content = c
 	}

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // An owned scope stays while its owner is rendered, and for ValidDuration
@@ -19,7 +19,7 @@ func TestOwnedScopeLivesWhileItsOwnerIsRendered(t *testing.T) {
 	tm.setTime(10, 0)
 
 	owner := &dummyWidget{}
-	box := &bellui.Container{Objects: []core.CanvasObject{&dummyWidget{}}}
+	box := bellui.NewContainer(nil, &dummyWidget{})
 	OverrideThemeFor(box, nil, owner)
 	scope := WidgetScopeID(box)
 	assert.NotEmpty(t, scope)
@@ -52,11 +52,11 @@ func TestOwnedScopeReplacedReleasesTheOldOne(t *testing.T) {
 
 	owner := &dummyWidget{}
 	gone := &dummyWidget{}
-	box := &bellui.Container{Objects: []core.CanvasObject{gone}}
+	box := bellui.NewContainer(nil, gone)
 	OverrideThemeFor(box, nil, owner)
 	assert.NotEmpty(t, WidgetScopeID(gone))
 
-	box.Objects = nil
+	kids.Set(box, nil)
 	OverrideThemeFor(box, nil, owner)
 	assert.NotEmpty(t, WidgetScopeID(box))
 	assert.Empty(t, WidgetScopeID(gone), "an object that left the content kept the replaced scope")

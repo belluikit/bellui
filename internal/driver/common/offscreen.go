@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // offscreenKeep is how long an object under a hidden object stays recorded
@@ -194,7 +195,7 @@ func (c *Canvas) shownAgain(obj core.CanvasObject) bool {
 func childrenOf(obj core.CanvasObject) []core.CanvasObject {
 	switch o := obj.(type) {
 	case *bellui.Container:
-		return o.Objects
+		return kids.Of(o)
 	case core.Widget:
 		if r, _ := cache.CachedRenderer(o); r != nil {
 			return r.Objects()

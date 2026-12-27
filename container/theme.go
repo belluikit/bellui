@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intTheme "github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -49,8 +50,8 @@ func (t *ThemeOverride) CreateRenderer() core.WidgetRenderer {
 }
 
 func (t *ThemeOverride) Refresh() {
-	if t.holder.Objects[0] != t.Content {
-		t.holder.Objects[0] = t.Content
+	if kids.Of(t.holder)[0] != t.Content {
+		kids.SetAt(t.holder, 0, t.Content)
 		t.holder.Refresh()
 	}
 

@@ -203,8 +203,8 @@ func TestRichText_RTLRowPlacesLinkAtItsBox(t *testing.T) {
 
 			var link core.CanvasObject
 			for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
-				if c, ok := o.(*bellui.Container); ok && len(c.Objects) > 0 {
-					if _, ok := c.Objects[0].(*Hyperlink); ok {
+				if c, ok := o.(*bellui.Container); ok && len(c.Objects()) > 0 {
+					if _, ok := c.Objects()[0].(*Hyperlink); ok {
 						link = o
 					}
 				}
@@ -435,15 +435,15 @@ func TestRichText_InterleavedSegmentsDrawnInScroll(t *testing.T) {
 	defer ww.Close()
 	require.NotEmpty(t, split.bidiFrags)
 	require.NotNil(t, split.scr)
-	box := split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
-	assert.Same(t, split.bidiOverlay, box.Objects[len(box.Objects)-1], "the pieces are drawn in the scroll content")
+	box := split.scr.Content.(*bellui.Container).Objects()[1].(*bellui.Container)
+	assert.Same(t, split.bidiOverlay, box.Objects()[len(box.Objects())-1], "the pieces are drawn in the scroll content")
 	assertInkAlignedWithin(t, inkColumns(ww.Canvas().Capture(), 0, 40), inkColumns(sw.Canvas().Capture(), 0, 40), 2, "scrolling")
 
 	// Once the row no longer interleaves, the overlay goes.
 	split.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "abc def"}}
 	split.Refresh()
-	box = split.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container)
-	assert.NotContains(t, box.Objects, core.CanvasObject(split.bidiOverlay))
+	box = split.scr.Content.(*bellui.Container).Objects()[1].(*bellui.Container)
+	assert.NotContains(t, box.Objects(), core.CanvasObject(split.bidiOverlay))
 	assert.Empty(t, split.bidiFrags)
 }
 

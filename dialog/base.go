@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	col "github.com/belluikit/bellui/v2/internal/color"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -343,17 +344,17 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 }
 
 func (d *dialog) setButtons(buttons core.CanvasObject) {
-	d.body.Objects[3] = buttons
+	kids.SetAt(d.body, 3, buttons)
 	d.refreshHost()
 }
 
 func (d *dialog) setIcon(icon bellui.Resource) {
 	if icon == nil {
-		d.body.Objects[0] = &layout.Spacer{}
+		kids.SetAt(d.body, 0, &layout.Spacer{})
 		d.refreshHost()
 		return
 	}
-	d.body.Objects[0] = &canvas.Image{Resource: icon}
+	kids.SetAt(d.body, 0, &canvas.Image{Resource: icon})
 	d.refreshHost()
 }
 

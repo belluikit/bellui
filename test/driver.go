@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/painter/software"
@@ -193,7 +194,7 @@ func reachesVisible(o, obj core.CanvasObject) bool {
 	var children []core.CanvasObject
 	switch t := o.(type) {
 	case *bellui.Container:
-		children = t.Objects
+		children = kids.Of(t)
 	case core.Widget:
 		if r, _ := cache.CachedRenderer(t); r != nil {
 			children = r.Objects()

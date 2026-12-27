@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 var (
@@ -230,7 +231,7 @@ func (w *overrideWalk) container(c *bellui.Container) {
 	// (OverrideThemeFor, #1065), or else when CleanCanvas runs for the window
 	// it belongs to.
 	w.s.store(c, true)
-	for _, o := range c.Objects {
+	for _, o := range kids.Of(c) {
 		w.object(o)
 	}
 }

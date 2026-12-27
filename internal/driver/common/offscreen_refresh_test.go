@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -158,14 +159,14 @@ func TestRefreshOfObjectSwappedBackDraws(t *testing.T) {
 	c := walkedCanvas(container.NewVBox(box))
 	c.SetPainter(&recordingPainter{})
 
-	box.Objects = []core.CanvasObject{b}
+	kids.Set(box, []core.CanvasObject{b})
 	c.Refresh(box)
 	c.EnsureMinSize()
 	_, ok := c.nodeMap.Load(a)
 	require.False(t, ok, "a left the tree")
 	c.CheckDirtyAndClear()
 
-	box.Objects = []core.CanvasObject{a}
+	kids.Set(box, []core.CanvasObject{a})
 	c.Refresh(a)
 	assert.True(t, c.IsDirty(), "the refresh of a, shown again, asked for no frame")
 }
@@ -283,10 +284,10 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 	c.EnsureMinSize()
 
 	hideTab()
-	inner.Objects = nil // moved away while hidden
+	kids.Set(inner, nil) // moved away while hidden
 	tabs.SelectIndex(0)
 	assert.False(t, c.InSight(glow), "taken out from under the tab while it was hidden")
-	inner.Objects = []core.CanvasObject{glow}
+	kids.Set(inner, []core.CanvasObject{glow})
 	c.Refresh(tabs)
 	c.EnsureMinSize()
 

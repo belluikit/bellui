@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -158,7 +159,7 @@ func (h *HyperlinkSegment) Visual() core.CanvasObject {
 	link.Alignment = h.Alignment
 	link.OnTapped = h.OnTapped
 	h.applyStyle(link)
-	return &bellui.Container{Layout: &unpadTextWidgetLayout{parent: link}, Objects: []core.CanvasObject{link}}
+	return bellui.NewContainer(&unpadTextWidgetLayout{parent: link}, link)
 }
 
 // applyStyle threads the segment's per-segment style onto the backing Hyperlink
@@ -174,10 +175,10 @@ func (h *HyperlinkSegment) applyStyle(link *Hyperlink) {
 // Update applies the current state of this hyperlink segment to an existing visual.
 func (h *HyperlinkSegment) Update(o core.CanvasObject) {
 	c, ok := o.(*bellui.Container)
-	if !ok || len(c.Objects) == 0 {
+	if !ok || len(kids.Of(c)) == 0 {
 		return
 	}
-	link, ok := c.Objects[0].(*Hyperlink)
+	link, ok := kids.Of(c)[0].(*Hyperlink)
 	if !ok {
 		return
 	}
@@ -1146,7 +1147,7 @@ func (r *richImage) loadImage() *canvas.Image {
 }
 
 func (r *richImage) CreateRenderer() core.WidgetRenderer {
-	r.layout = &bellui.Container{Layout: &richImageLayout{r}, Objects: []core.CanvasObject{r.img}}
+	r.layout = bellui.NewContainer(&richImageLayout{r}, r.img)
 	return NewSimpleRenderer(r.layout)
 }
 

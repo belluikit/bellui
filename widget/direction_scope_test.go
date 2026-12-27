@@ -260,8 +260,8 @@ func TestDateEntry_PopUpButtonsMirrorInRTLScope(t *testing.T) {
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the calendar popup is open")
 	content := pop.Content.(*bellui.Container)
-	buttons := content.Objects[1].(*bellui.Container)
-	cancel, okBtn := buttons.Objects[1], buttons.Objects[2]
+	buttons := content.Objects()[1].(*bellui.Container)
+	cancel, okBtn := buttons.Objects()[1], buttons.Objects()[2]
 	assert.Less(t, okBtn.Position().X, cancel.Position().X, "OK leads on the left under RTL")
 }
 
@@ -273,8 +273,8 @@ func searchSelectPopUp(t *testing.T, w bellui.Window, s *widget.SearchSelect) (*
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the search popup is open")
 	content := pop.Content.(*bellui.Container)
-	entry := content.Objects[0].(*widget.Entry)
-	list := content.Objects[1].(*bellui.Container).Objects[0].(*widget.List)
+	entry := content.Objects()[0].(*widget.Entry)
+	list := content.Objects()[1].(*bellui.Container).Objects()[0].(*widget.List)
 	return entry, list
 }
 

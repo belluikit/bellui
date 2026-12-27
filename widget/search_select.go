@@ -363,15 +363,9 @@ func (s *SearchSelect) showPopUp() {
 	if listHeight < 100 {
 		listHeight = 100
 	}
-	listBox := &bellui.Container{
-		Layout:  &fixedSizeLayout{width: popWidth, height: listHeight},
-		Objects: []core.CanvasObject{s.list},
-	}
+	listBox := bellui.NewContainer(&fixedSizeLayout{width: popWidth, height: listHeight}, s.list)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{s.entry, listBox},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), s.entry, listBox)
 
 	th := s.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()

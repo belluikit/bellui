@@ -95,7 +95,7 @@ func TestExcludableCardRefusesTheLastStyle(t *testing.T) {
 	test.NewTempApp(t)
 	card := excludableCard().(*widget.Card)
 	box := card.Content.(*bellui.Container)
-	g := box.Objects[0].(*widget.ChipGroup)
+	g := box.Objects()[0].(*widget.ChipGroup)
 	tapChip := func(opt string) {
 		for _, o := range test.TempWidgetRenderer(t, g).Objects() {
 			if c := o.(*widget.Chip); c.Text == opt {
@@ -118,7 +118,7 @@ func TestExcludableCardRefusesTheLastStyle(t *testing.T) {
 	if !slices.Equal(g.Selected, []string{last}) || slices.Contains(g.Excluded, last) {
 		t.Errorf("the last style was excluded: selected %v, excluded %v", g.Selected, g.Excluded)
 	}
-	status := box.Objects[1].(*widget.Label).Text
+	status := box.Objects()[1].(*widget.Label).Text
 	if !strings.Contains(status, "cannot be excluded") {
 		t.Errorf("status does not say the change was refused: %q", status)
 	}

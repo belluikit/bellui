@@ -22,6 +22,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -264,7 +265,7 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 			inner := container.NewWithoutLayout(rect(0, 0, 10, 10))
 			inner.Resize(geo.NewSize(50, 50))
 			return container.NewWithoutLayout(inner), func() {
-				inner.Objects = []core.CanvasObject{rect(70, 0, 10, 10)}
+				kids.Set(inner, []core.CanvasObject{rect(70, 0, 10, 10)})
 				inner.Refresh()
 			}
 		}, 1},
@@ -504,7 +505,7 @@ func TestPartialDirtyRegion_NodeAddedByAnotherWalk(t *testing.T) {
 	added := canvas.NewRectangle(color.White)
 	added.Move(geo.NewPos(120, 120))
 	added.Resize(geo.NewSize(30, 30))
-	inner.Objects = append(inner.Objects, added) // as a renderer's layout might
+	kids.Set(inner, append(inner.Objects(), added)) // as a renderer's layout might
 	for _, cv := range []*Canvas{c, ref} {
 		cv.WalkTrees(nil, nil) // the min-size pass
 	}
@@ -536,7 +537,7 @@ func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
 	frame(t, c, ref, "refreshed while hidden")
 	assert.Zero(t, c.RegionVisits(), "a refresh of a hidden object visits nothing")
 
-	inner.Objects = inner.Objects[:1] // gone leaves without a report
+	kids.Set(inner, inner.Objects()[:1]) // gone leaves without a report
 	for range 2 {
 		for _, cv := range []*Canvas{c, ref} {
 			cv.WalkTrees(nil, nil) // the min-size pass
@@ -585,7 +586,7 @@ func TestPartialDirtyRegion_WalksOnlyWhatChanged(t *testing.T) {
 	assert.Equal(t, 1, c.RegionVisits(), "a refreshed object is visited alone (of %d)", full)
 
 	grid := scroll.Content.(*bellui.Container)
-	grid.Layout.Layout(grid.Objects, grid.Size()) // as a relayout does: every card moved to where it is
+	grid.Layout.Layout(grid.Objects(), grid.Size()) // as a relayout does: every card moved to where it is
 	_, _, set = c.PartialDirtyRegion()
 	assert.False(t, set)
 	assert.Zero(t, c.RegionVisits(), "a relayout that moves nothing visits nothing (of %d)", full)

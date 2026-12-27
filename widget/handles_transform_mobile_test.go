@@ -23,7 +23,7 @@ func rotatedHandlesEntry(t *testing.T) (*Entry, core.Canvas) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
 	box := newShiftBox(geo.NewRotationAround(math.Pi/2, 100, 50), e)
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{box}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, box))
 	w.Resize(geo.NewSize(400, 400))
 	box.Move(geo.NewPos(100, 150))
 	box.Resize(geo.NewSize(200, 100))
@@ -129,7 +129,7 @@ func TestRichEntry_CaretHandle_FollowsRotation(t *testing.T) {
 		&TextSegment{Style: RichTextStyleInline, Text: "hello world this is a test\nsecond line of text here"},
 	})
 	box := newShiftBox(geo.NewRotationAround(math.Pi/2, 125, 60), e)
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{box}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, box))
 	w.Resize(geo.NewSize(400, 400))
 	box.Move(geo.NewPos(80, 140))
 	box.Resize(geo.NewSize(250, 120))

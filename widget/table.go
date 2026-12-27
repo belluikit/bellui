@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -858,10 +859,10 @@ func (t *Table) towardLastColumn() event.KeyName {
 func (r *tableCellsRenderer) mirror(cells []core.CanvasObject) {
 	t := r.cells.t
 	layout.MirrorChildren(cells, r.cells.Size().Width)
-	layout.MirrorChildren(t.top.Content.(*bellui.Container).Objects, t.content.Size().Width)
+	layout.MirrorChildren(kids.Of(t.top.Content.(*bellui.Container)), t.content.Size().Width)
 	r.headRowBG.Move(geo.Position{})
-	layout.MirrorChildren(t.left.Content.(*bellui.Container).Objects, t.left.Size().Width)
-	layout.MirrorChildren(t.corner.Content.(*bellui.Container).Objects, t.corner.Size().Width)
+	layout.MirrorChildren(kids.Of(t.left.Content.(*bellui.Container)), t.left.Size().Width)
+	layout.MirrorChildren(kids.Of(t.corner.Content.(*bellui.Container)), t.corner.Size().Width)
 }
 
 func (t *Table) hoverAt(pos geo.Position) {
@@ -1636,29 +1637,38 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 
 	offX -= r.cells.t.scrollX()
 	cellYOffset = r.cells.t.stuckYOff
+	top := r.cells.t.top.Content.(*bellui.Container)
+	topCells := kids.Of(top)
 	for row := 0; row < stickRows; row++ {
-		displayRow(row, &r.cells.t.top.Content.(*bellui.Container).Objects)
+		displayRow(row, &topCells)
 	}
+	kids.Set(top, topCells)
 
+	left := r.cells.t.left.Content.(*bellui.Container)
+	leftCells := kids.Of(left)
 	cellYOffset = offY - r.cells.t.content.Offset.Y
 	for row := startRow; row < maxRow; row++ {
 		cellXOffset = r.cells.t.stuckXOff
 		rowHeight := visibleRowHeights[row]
 		for col := 0; col < stickCols; col++ {
-			displayCol(row, col, rowHeight, &r.cells.t.left.Content.(*bellui.Container).Objects)
+			displayCol(row, col, rowHeight, &leftCells)
 		}
 		cellYOffset += rowHeight + separatorThickness
 	}
+	kids.Set(left, leftCells)
 
+	corner := r.cells.t.corner.Content.(*bellui.Container)
+	cornerCells := kids.Of(corner)
 	cellYOffset = r.cells.t.stuckYOff
 	for row := 0; row < stickRows; row++ {
 		cellXOffset = r.cells.t.stuckXOff
 		rowHeight := visibleRowHeights[row]
 		for col := 0; col < stickCols; col++ {
-			displayCol(row, col, rowHeight, &r.cells.t.corner.Content.(*bellui.Container).Objects)
+			displayCol(row, col, rowHeight, &cornerCells)
 		}
 		cellYOffset += rowHeight + separatorThickness
 	}
+	kids.Set(corner, cornerCells)
 
 	for id, old := range wasVisible {
 		if _, ok := r.visible[id]; !ok {
@@ -1760,7 +1770,7 @@ func (r *tableCellsRenderer) moveIndicators() {
 		}
 
 		objs := []core.CanvasObject{r.marker, r.hover}
-		r.cells.t.dividerLayer.Content.(*bellui.Container).Objects = append(objs, r.dividers...)
+		kids.Set(r.cells.t.dividerLayer.Content.(*bellui.Container), append(objs, r.dividers...))
 		r.cells.t.dividerLayer.Content.Refresh()
 	} else if needed < len(r.dividers) {
 		// A dropped divider leaves the tree, so its renderer goes with it:
@@ -1770,7 +1780,7 @@ func (r *tableCellsRenderer) moveIndicators() {
 		}
 		r.dividers = dropObjects(r.dividers, needed)
 		objs := []core.CanvasObject{r.marker, r.hover}
-		r.cells.t.dividerLayer.Content.(*bellui.Container).Objects = append(objs, r.dividers...)
+		kids.Set(r.cells.t.dividerLayer.Content.(*bellui.Container), append(objs, r.dividers...))
 		r.cells.t.dividerLayer.Content.Refresh()
 	}
 
@@ -1952,7 +1962,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			}
 		}
 	}
-	r.cells.t.top.Content.(*bellui.Container).Objects = over
+	kids.Set(r.cells.t.top.Content.(*bellui.Container), over)
 	r.cells.t.top.Content.Refresh()
 
 	over = []core.CanvasObject{r.headColBG}
@@ -1995,7 +2005,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			}
 		}
 	}
-	r.cells.t.left.Content.(*bellui.Container).Objects = over
+	kids.Set(r.cells.t.left.Content.(*bellui.Container), over)
 	r.cells.t.left.Content.Refresh()
 
 	r.headColBG.Hidden = !r.cells.t.ShowHeaderColumn
@@ -2014,7 +2024,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	r.headRowStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))
-	r.cells.t.corner.Content.(*bellui.Container).Objects = corner
+	kids.Set(r.cells.t.corner.Content.(*bellui.Container), corner)
 	r.cells.t.corner.Content.Refresh()
 
 	for id, old := range wasVisible {
@@ -2073,7 +2083,7 @@ func (c *headerClip) LongPressed(e *event.PointEvent) {
 	// from the header cells in it.
 	var cells []core.CanvasObject
 	if box, ok := c.Content.(*bellui.Container); ok {
-		cells = box.Objects
+		cells = kids.Of(box)
 	}
 	co, pos, _ := intdriver.FindObjectAtPositionMatching(e.Position.Subtract(c.Content.Position()), func(o core.CanvasObject) bool {
 		_, ok := o.(event.Tappable)

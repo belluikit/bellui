@@ -28,7 +28,7 @@ func TestEntry_SelectionAdoptsAlignment(t *testing.T) {
 	e := NewEntry()
 	e.Alignment = bellui.TextAlignTrailing
 	e.SetText("hi")
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{e}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, e))
 	w.Resize(geo.NewSize(400, 100))
 	e.Resize(geo.NewSize(300, 40))
 
@@ -73,7 +73,7 @@ func entryDrawing(e *Entry) (texts, highlights []entryMark) {
 		var kids []core.CanvasObject
 		switch v := o.(type) {
 		case *bellui.Container:
-			kids = v.Objects
+			kids = v.Objects()
 		case core.Widget:
 			kids = cache.Renderer(v).Objects()
 		}
@@ -169,7 +169,7 @@ func TestEntry_MultiLineSelectionHighlightRTL(t *testing.T) {
 // inDirection puts e in a window laid out in dir.
 func inDirection(t *testing.T, e *Entry, dir bellui.Direction) bellui.Window {
 	t.Helper()
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{e}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, e))
 	w.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(dir)
 	return w
 }

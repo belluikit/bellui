@@ -24,7 +24,7 @@ import (
 func disableHarness(t *testing.T, bar core.CanvasObject) (c core.Canvas, before, after *Entry) {
 	t.Helper()
 	before, after = NewEntry(), NewEntry()
-	box := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{before, bar, after}}
+	box := bellui.NewContainer(layout.NewVBoxLayout(), before, bar, after)
 	w := test.NewTempWindow(t, box)
 	w.Resize(geo.NewSize(480, 400))
 	return w.Canvas(), before, after

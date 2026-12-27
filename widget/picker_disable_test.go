@@ -41,7 +41,7 @@ func TestDatePicker_Disable(t *testing.T) {
 	dp := NewDatePicker(sel, func(time.Time) { changed++ })
 	dp.Disable() // before the first draw: no window, no renderer
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{dp, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), dp, other))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 
@@ -107,7 +107,7 @@ func TestTimePicker_Disable(t *testing.T) {
 	tp := NewTimePicker(10, 30, false, func(int, int) { changed++ })
 	tp.Disable() // before the first draw
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{tp, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), tp, other))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, tp).(*timePickerRenderer)
 
@@ -184,7 +184,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	dt := NewDateTimePicker(sel, true, func(time.Time) { changed++ })
 	dt.Disable() // before the first draw: the tabs do not exist yet
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{dt, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), dt, other))
 	c := w.Canvas()
 	test.TempWidgetRenderer(t, dt)
 	require.NotNil(t, dt.tabs)

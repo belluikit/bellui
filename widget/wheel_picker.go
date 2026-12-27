@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -475,7 +476,7 @@ func (r *wheelPickerRenderer) syncSlots() {
 		r.slots[i] = newWheelSlot(it)
 		objs[i] = r.slots[i]
 	}
-	r.track.Objects = objs
+	kids.Set(r.track, objs)
 }
 
 // wheelSlot holds one item at an opacity and a scale. It covers the whole

@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/thread"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/lang"
@@ -471,7 +472,7 @@ func (x *dirIndex) forget(o core.CanvasObject) {
 func indexChildren(o core.CanvasObject) []core.CanvasObject {
 	switch co := o.(type) {
 	case *bellui.Container:
-		return co.Objects
+		return kids.Of(co)
 	case core.Widget:
 		if r, ok := cache.PeekRenderer(co); ok {
 			return r.Objects()

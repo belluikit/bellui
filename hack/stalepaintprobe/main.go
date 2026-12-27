@@ -80,7 +80,7 @@ func main() {
 			holder := newHolder(stack)
 			top = holder
 			swap = func() {
-				stack.Objects = []core.CanvasObject{label}
+				stack.SetObjects(label)
 				stack.Refresh()
 				holder.Refresh()
 			}

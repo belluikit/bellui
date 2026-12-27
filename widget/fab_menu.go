@@ -66,7 +66,7 @@ func (f *FABMenu) Show(c core.Canvas, pos geo.Position) {
 	}
 
 	bgColor := th.Color(theme.ColorNameSurface, v)
-	content := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: objects}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), objects...)
 
 	f.popUp = newPopUpWithBgColor(content, c, bgColor)
 

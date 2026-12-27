@@ -34,7 +34,7 @@ func TestDocTabs_Extended_Tapped(t *testing.T) {
 	tabs.Resize(geo.NewSize(150, 150)) // Ensure DocTabs is big enough to show both tab buttons
 	r := test.TempWidgetRenderer(t, tabs).(*docTabsRenderer)
 
-	buttons := r.bar.Objects[0].(*Scroll).Content.(*bellui.Container).Objects
+	buttons := r.bar.Objects()[0].(*Scroll).Content.(*bellui.Container).Objects()
 	tab1 := buttons[0].(*tabButton)
 	tab2 := buttons[1].(*tabButton)
 	require.Equal(t, 0, tabs.SelectedIndex())

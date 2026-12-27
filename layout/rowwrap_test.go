@@ -23,7 +23,7 @@ func TestRowWrapLayout_MinSize(t *testing.T) {
 		layout := layout.NewRowWrapLayout()
 
 		// when/then
-		got := layout.MinSize(container.Objects)
+		got := layout.MinSize(container.Objects())
 
 		// then
 		want := a.MinSize()
@@ -35,7 +35,7 @@ func TestRowWrapLayout_MinSize(t *testing.T) {
 		layout := layout.NewRowWrapLayout()
 
 		// when/then
-		got := layout.MinSize(container.Objects)
+		got := layout.MinSize(container.Objects())
 
 		// then
 		want := geo.NewSize(0, 0)
@@ -49,7 +49,7 @@ func TestRowWrapLayout_MinSize(t *testing.T) {
 		layout := layout.NewRowWrapLayout()
 
 		// when/then
-		got := layout.MinSize(container.Objects)
+		got := layout.MinSize(container.Objects())
 
 		// then
 		want := geo.NewSize(20, 10+p+10)
@@ -63,7 +63,7 @@ func TestRowWrapLayout_MinSize(t *testing.T) {
 		layout := layout.NewRowWrapLayoutWithCustomPadding(5, 7)
 
 		// when/then
-		got := layout.MinSize(container.Objects)
+		got := layout.MinSize(container.Objects())
 
 		// then
 		want := geo.NewSize(20, 10+7+10)
@@ -78,7 +78,7 @@ func TestRowWrapLayout_MinSize(t *testing.T) {
 		layout := layout.NewRowWrapLayout()
 
 		// when/then
-		got := layout.MinSize(container.Objects)
+		got := layout.MinSize(container.Objects())
 
 		// then
 		want := geo.NewSize(10, 10)
@@ -125,13 +125,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		// given
 		a := makeObject(30, 10)
 		containerSize := geo.NewSize(120, 30)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a},
-		}
+		container := bellui.NewContainer(nil, a)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())
@@ -142,13 +140,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		a := makeObject(30, 10)
 		b := makeObject(80, 10)
 		containerSize := geo.NewSize(120, 30)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a, b},
-		}
+		container := bellui.NewContainer(nil, a, b)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())
@@ -160,13 +156,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		b := makeObject(80, 10)
 		c := makeObject(50, 10)
 		containerSize := geo.NewSize(125, 125)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a, b, c},
-		}
+		container := bellui.NewContainer(nil, a, b, c)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())
@@ -178,13 +172,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		a := makeObject(80, 10)
 		b := makeObject(30, 10)
 		containerSize := geo.NewSize(40, 30)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a, b},
-		}
+		container := bellui.NewContainer(nil, a, b)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())
@@ -196,7 +188,7 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 	})
 	t.Run("should ignore hidden objects", func(t *testing.T) {
 		// given
@@ -206,13 +198,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		c := makeObject(50, 10)
 
 		containerSize := geo.NewSize(125, 125)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a, b, c},
-		}
+		container := bellui.NewContainer(nil, a, b, c)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayout().Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayout().Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())
@@ -225,13 +215,11 @@ func TestRowWrapLayout_Layout(t *testing.T) {
 		b := makeObject(80, 10)
 		c := makeObject(50, 10)
 		containerSize := geo.NewSize(125, 125)
-		container := &bellui.Container{
-			Objects: []core.CanvasObject{a, b, c},
-		}
+		container := bellui.NewContainer(nil, a, b, c)
 		container.Resize(containerSize)
 
 		// when
-		layout.NewRowWrapLayoutWithCustomPadding(5, 7).Layout(container.Objects, containerSize)
+		layout.NewRowWrapLayoutWithCustomPadding(5, 7).Layout(container.Objects(), containerSize)
 
 		// then
 		assert.Equal(t, geo.NewPos(0, 0), a.Position())

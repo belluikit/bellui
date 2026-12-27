@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -60,11 +61,11 @@ func (nav *Navigation) Push(obj core.CanvasObject) {
 // Since: 1.0
 func (nav *Navigation) PushWithTitle(obj core.CanvasObject, s string) {
 	obj.Show()
-	objs := nav.stack.Objects[:nav.level]
+	objs := kids.Of(&nav.stack)[:nav.level]
 	if len(objs) > 0 {
 		objs[len(objs)-1].Hide()
 	}
-	nav.stack.Objects = append(objs, obj)
+	kids.Set(&nav.stack, append(objs, obj))
 	nav.titles = append(nav.titles[:nav.level], s)
 	nav.level++
 	nav.Refresh()
@@ -79,7 +80,7 @@ func (nav *Navigation) Back() core.CanvasObject {
 		return nil
 	}
 
-	objs := nav.stack.Objects
+	objs := kids.Of(&nav.stack)
 	objs[nav.level-1].Hide()
 	if nav.level > 1 {
 		objs[nav.level-2].Show()
@@ -96,16 +97,16 @@ func (nav *Navigation) Back() core.CanvasObject {
 //
 // Since: 1.0
 func (nav *Navigation) Forward() core.CanvasObject {
-	if nav.level >= len(nav.stack.Objects) {
+	if nav.level >= len(kids.Of(&nav.stack)) {
 		return nil
 	}
 
-	nav.stack.Objects[nav.level-1].Hide()
-	nav.stack.Objects[nav.level].Show()
+	kids.Of(&nav.stack)[nav.level-1].Hide()
+	kids.Of(&nav.stack)[nav.level].Show()
 	nav.level++
 	nav.Refresh()
 
-	return nav.stack.Objects[nav.level-1]
+	return kids.Of(&nav.stack)[nav.level-1]
 }
 
 // SetTitle changes the root navigation title shown by default.
@@ -140,7 +141,7 @@ func (nav *Navigation) setup() {
 	}
 	nav.level = len(objs)
 	nav.stack.Layout = layout.NewStackLayout()
-	nav.stack.Objects = objs
+	kids.Set(&nav.stack, objs)
 	nav.titles = titles
 	nav.ExtendBaseWidget(nav)
 }
@@ -185,7 +186,7 @@ func (nav *Navigation) CreateRenderer() core.WidgetRenderer {
 	pad := r.back.MinSize().Width
 	r.object = NewBorder(
 		NewStack(NewHBox(&r.back, layout.NewSpacer(), &r.forward),
-			&bellui.Container{Layout: layout.NewCustomPaddedLayout(0, 0, pad, pad), Objects: []core.CanvasObject{&r.title}}),
+			bellui.NewContainer(layout.NewCustomPaddedLayout(0, 0, pad, pad), &r.title)),
 		nil,
 		nil,
 		nil,
@@ -217,7 +218,7 @@ func (r *navigatorRenderer) Refresh() {
 		r.back.Enable()
 	}
 
-	if r.nav.level == len(r.nav.stack.Objects) {
+	if r.nav.level == len(kids.Of(&r.nav.stack)) {
 		r.forward.Disable()
 	} else {
 		r.forward.Enable()

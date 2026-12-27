@@ -31,7 +31,7 @@ func TestBuildTree_BorderReadsInReadingOrder(t *testing.T) {
 
 	flat := accessibility.Flatten(accessibility.BuildTree(b))
 	assert.Equal(t, []string{"Top", "Left", "Centre 1", "Centre 2", "Right", "Bottom"}, labels(flat))
-	require.Equal(t, "Centre 1", b.Objects[0].(*widget.Button).Text, "Objects order (painting order) must not change")
+	require.Equal(t, "Centre 1", b.Objects()[0].(*widget.Button).Text, "Objects order (painting order) must not change")
 }
 
 // Each side keeps all the nodes it holds together, in their own order, and

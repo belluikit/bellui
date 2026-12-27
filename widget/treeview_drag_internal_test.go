@@ -26,7 +26,7 @@ func TestTreeView_DragDropsAtPointerBelowOtherWidget(t *testing.T) {
 		tv.AllowReorder = true
 		// The tree sits 50 below the window's top, under an entry.
 		entry := NewEntry()
-		w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{entry, tv}})
+		w := test.NewTempWindow(t, bellui.NewContainer(nil, entry, tv))
 		w.SetPadded(false)
 		w.Resize(geo.NewSize(300, 300))
 		entry.Resize(geo.NewSize(300, 50))

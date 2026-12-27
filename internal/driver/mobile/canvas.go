@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -342,7 +343,7 @@ func (c *canvas) setPadded(padded bool) {
 	}
 	head := c.windowHead
 	if head != nil && c.padded {
-		head = head.(*bellui.Container).Objects[0] // out of its padded container
+		head = kids.Of(head.(*bellui.Container))[0] // out of its padded container
 	}
 	c.padded = padded
 	if head != nil {
@@ -429,7 +430,7 @@ func (c *canvas) windowHeadIsDisplacing() bool {
 
 	chromeBox := c.windowHead.(*bellui.Container)
 	if c.padded {
-		chromeBox = chromeBox.Objects[0].(*bellui.Container) // the padded container
+		chromeBox = kids.Of(chromeBox)[0].(*bellui.Container) // the padded container
 	}
-	return len(chromeBox.Objects) > 1
+	return len(kids.Of(chromeBox)) > 1
 }

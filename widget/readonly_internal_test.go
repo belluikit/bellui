@@ -217,7 +217,7 @@ func TestReadOnly_EntryInputs(t *testing.T) {
 			lang.SetLocaleForTests(t, "en-US")
 			tc := newCase()
 			e := tc.entry
-			w := test.NewTempWindow(t, &bellui.Container{Layout: &fixedSizeLayout{width: 300, height: 40}, Objects: []core.CanvasObject{tc.in}})
+			w := test.NewTempWindow(t, bellui.NewContainer(&fixedSizeLayout{width: 300, height: 40}, tc.in))
 			w.Resize(geo.NewSize(500, 700))
 			c := w.Canvas()
 
@@ -387,7 +387,7 @@ func TestReadOnly_SearchSelect(t *testing.T) {
 	changes := 0
 	s := NewSearchSelect([]string{"apple", "pear"}, func(string) { changes++ })
 	s.Selected = "apple"
-	w := test.NewTempWindow(t, &bellui.Container{Layout: &fixedSizeLayout{width: 300, height: 40}, Objects: []core.CanvasObject{s}})
+	w := test.NewTempWindow(t, bellui.NewContainer(&fixedSizeLayout{width: 300, height: 40}, s))
 	w.Resize(geo.NewSize(500, 700))
 	c := w.Canvas()
 

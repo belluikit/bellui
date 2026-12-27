@@ -90,10 +90,7 @@ func (t *Toast) Show() {
 	label.Alignment = bellui.TextAlignCenter
 
 	pad := th.Size(theme.SizeNameInnerPadding)
-	content := &bellui.Container{
-		Layout:  &toastContentLayout{padding: pad},
-		Objects: []core.CanvasObject{bgRect, label},
-	}
+	content := bellui.NewContainer(&toastContentLayout{padding: pad}, bgRect, label)
 
 	t.mu.Lock()
 	t.popUp = NewPopUp(content, t.canvas)

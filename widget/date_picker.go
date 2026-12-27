@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -488,15 +489,9 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 		}
 	}}
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	popUp = showPickerPopUp(content, dir, c)
 }
@@ -944,7 +939,7 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 			objects[i] = c
 		}
 		r.yearFirst = first
-		r.yearGrid.Objects = objects
+		kids.Set(r.yearGrid, objects)
 	}
 
 	th := r.picker.Theme()
@@ -961,7 +956,7 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 
 	gridH := r.yearGrid.MinSize().Height
 	r.yearGrid.Resize(geo.NewSize(r.yearScroll.Size().Width, gridH))
-	r.yearGrid.Layout.Layout(r.yearGrid.Objects, r.yearGrid.Size()) // the cells may be new
+	r.yearGrid.Layout.Layout(kids.Of(r.yearGrid), r.yearGrid.Size()) // the cells may be new
 	if r.yearsShown && !rebuilt && r.scrolledTo == r.picker.yearCursor {
 		return
 	}

@@ -58,7 +58,7 @@ func TestChip_Disable(t *testing.T) {
 
 	chip.Disable() // before any window or renderer
 	assert.True(t, chip.Disabled())
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{chip}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), chip))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, chip).(*chipRenderer)
 	th := chip.Theme()
@@ -126,7 +126,7 @@ func TestButtonGroup_Disable(t *testing.T) {
 	assert.True(t, g.Disabled())
 	assert.True(t, a.Disabled() && b.Disabled(), "the group's buttons stayed enabled")
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{g, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), g, other))
 	c := w.Canvas()
 
 	for _, btn := range g.Buttons {
@@ -171,7 +171,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 	sb.Disable() // before any window or renderer
 	assert.True(t, sb.Disabled())
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{sb, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), sb, other))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, sb).(*segButtonRenderer)
 	require.Len(t, r.segments, 3)
@@ -236,7 +236,7 @@ func TestThemeSelector_Disable(t *testing.T) {
 	sel.Disable() // before any window or renderer
 	assert.True(t, sel.Disabled())
 	other := NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{sel, other}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), sel, other))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, sel).(*themeSelectorRenderer)
 	target := r.swatches[len(r.swatches)-1]
@@ -300,7 +300,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	b := NewAuthButton("google", "id", nil)
 	b.Disable() // before any window or renderer
 	assert.True(t, b.Disabled())
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{b}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), b))
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, b).(*authButtonRenderer)
 	th := b.Theme()

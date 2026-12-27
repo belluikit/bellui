@@ -258,9 +258,9 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 
 	atRight := d.opensAtRight(c)
 	d.atRight = atRight
-	content := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: objects}
-	padded := &bellui.Container{Layout: layout.NewPaddedLayout(), Objects: []core.CanvasObject{content}}
-	d.inset = &bellui.Container{Objects: []core.CanvasObject{padded}}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), objects...)
+	padded := bellui.NewContainer(layout.NewPaddedLayout(), content)
+	d.inset = bellui.NewContainer(nil, padded)
 	x, top, size := d.place(c)
 	// Scroll so destination lists taller than the canvas remain reachable.
 	scroll := internalWidget.NewScroll(d.inset)

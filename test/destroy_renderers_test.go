@@ -46,7 +46,7 @@ func renderedUnder(o core.CanvasObject) []core.Widget {
 	walk = func(o core.CanvasObject) {
 		switch t := o.(type) {
 		case *bellui.Container:
-			for _, c := range t.Objects {
+			for _, c := range t.Objects() {
 				walk(c)
 			}
 		case core.Widget:

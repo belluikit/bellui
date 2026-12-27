@@ -426,7 +426,7 @@ func TestCarousel_AppendedItemIsDrawn(t *testing.T) {
 	c.Items = append(c.Items, added)
 	c.Refresh()
 
-	assert.Contains(t, r.track.Objects, core.CanvasObject(added), "the track holds the new item")
+	assert.Contains(t, r.track.Objects(), core.CanvasObject(added), "the track holds the new item")
 	assert.Len(t, r.dots, 4, "one dot per item")
 	for _, dot := range r.dots {
 		assert.Contains(t, r.Objects(), core.CanvasObject(dot), "every dot is drawn")

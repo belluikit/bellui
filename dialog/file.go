@@ -20,6 +20,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/build"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/storage"
 	"github.com/belluikit/bellui/v2/storage/repository"
@@ -317,8 +318,8 @@ func (f *fileDialog) makeUI() *bellui.Container {
 			return container.NewHBox(container.New(&iconPaddingLayout{}, widget.NewIcon(theme.DocumentIcon())), widget.NewLabel("Template Object"))
 		},
 		func(id widget.ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[0].(*bellui.Container).Objects[0].(*widget.Icon).SetResource(f.favorites[id].locIcon)
-			item.(*bellui.Container).Objects[1].(*widget.Label).SetText(f.favorites[id].locName)
+			kids.Of(kids.Of(item.(*bellui.Container))[0].(*bellui.Container))[0].(*widget.Icon).SetResource(f.favorites[id].locIcon)
+			kids.Of(item.(*bellui.Container))[1].(*widget.Label).SetText(f.favorites[id].locName)
 		},
 	)
 	f.favoritesList.OnSelected = func(id widget.ListItemID) {
@@ -690,7 +691,7 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	// Interleave with chevron separators
 	th := bellui.CurrentApp().Settings().Theme()
 	variant := bellui.CurrentApp().Settings().ThemeVariant()
-	f.breadcrumb.Objects = nil
+	kids.Set(f.breadcrumb, nil)
 	for i, c := range crumbs {
 		if i > 0 {
 			sep := canvas.NewText("›", th.Color(theme.ColorNameOnSurfaceVariant, variant))

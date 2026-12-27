@@ -347,35 +347,20 @@ func (fp *FontPicker) setupUI() {
 	}
 
 	// Layout: two rows + fixed-height preview
-	row1 := &bellui.Container{
-		Layout:  layout.NewBorderLayout(nil, nil, nil, fp.sizeSpinBox),
-		Objects: []core.CanvasObject{fp.sizeSpinBox, fp.familySelect},
-	}
+	row1 := bellui.NewContainer(layout.NewBorderLayout(nil, nil, nil, fp.sizeSpinBox), fp.sizeSpinBox, fp.familySelect)
 
 	sep := NewSeparator()
-	row2 := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{fp.weightSelect, sep, fp.boldBtn, fp.italicBtn, fp.underlineBtn},
-	}
+	row2 := bellui.NewContainer(layout.NewHBoxLayout(), fp.weightSelect, sep, fp.boldBtn, fp.italicBtn, fp.underlineBtn)
 
 	// Fixed-height preview area with clipping.
-	previewLines := &bellui.Container{
-		Layout: layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{
-			fp.previewLines[0], fp.previewLines[1], fp.previewLines[2],
-		},
-	}
-	fp.previewBox = &bellui.Container{
-		Layout:       &fixedHeightLayout{height: fp.previewHeight()},
-		Objects:      []core.CanvasObject{previewLines},
-		ClipToBounds: true,
-	}
+	previewLines := bellui.NewContainer(layout.NewVBoxLayout(),
+		fp.previewLines[0], fp.previewLines[1], fp.previewLines[2],
+	)
+	fp.previewBox = bellui.NewContainer(&fixedHeightLayout{height: fp.previewHeight()}, previewLines)
+	fp.previewBox.ClipToBounds = true
 	previewCard := &Card{Content: fp.previewBox, Style: CardStyleOutlined}
 
-	fp.content = &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{row1, row2, previewCard},
-	}
+	fp.content = bellui.NewContainer(layout.NewVBoxLayout(), row1, row2, previewCard)
 
 	// Initial preview render.
 	fp.syncPreview()
@@ -751,15 +736,9 @@ func ShowFontPickerPopupWithDirection(config FontPickerConfig, families []FontFa
 	})
 	cancelBtn.Style = ButtonStyleText
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	popUp = showPickerPopUp(content, dir, c)
 }

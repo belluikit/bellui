@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 )
 
 // InspectLayout returns a human-readable tree showing each object's type, size,
@@ -51,7 +52,7 @@ func inspectObject(b *strings.Builder, obj core.CanvasObject, depth int) {
 	// Descend into children.
 	switch c := obj.(type) {
 	case *bellui.Container:
-		for _, child := range c.Objects {
+		for _, child := range kids.Of(c) {
 			inspectObject(b, child, depth+1)
 		}
 	case core.Widget:

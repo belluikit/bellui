@@ -69,7 +69,7 @@ func TestEnsureMinSizeForgetsRemovedObjects(t *testing.T) {
 	c.Resize(geo.NewSize(400, 400))
 	settle(c)
 
-	row := content.(*bellui.Container).Objects[1].(*bellui.Container)
+	row := content.(*bellui.Container).Objects()[1].(*bellui.Container)
 	gone := cells[1][2]
 	_, ok := c.NodeFor(gone)
 	assert.True(t, ok, "the cell should have a node before it is removed")

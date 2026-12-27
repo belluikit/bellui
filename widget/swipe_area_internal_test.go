@@ -261,7 +261,7 @@ func TestSwipeArea_CardTiltsAboutItsCentre(t *testing.T) {
 	red := color.NRGBA{R: 0xff, A: 0xff}
 	area := NewSwipeArea(canvas.NewRectangle(red), nil)
 	area.Follow = true
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{area}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, area))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(1000, 500)) // room for the tilted corners
 	area.Resize(geo.NewSize(300, 300))

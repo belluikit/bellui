@@ -35,10 +35,7 @@ import (
 func disabledTestWindow(t *testing.T, w core.CanvasObject, size geo.Size) (bellui.Window, *Entry) {
 	t.Helper()
 	other := NewEntry()
-	win := test.NewTempWindow(t, &bellui.Container{
-		Layout:  layout.NewBorderLayout(other, nil, nil, nil),
-		Objects: []core.CanvasObject{other, w},
-	})
+	win := test.NewTempWindow(t, bellui.NewContainer(layout.NewBorderLayout(other, nil, nil, nil), other, w))
 	win.SetPadded(false)
 	win.Resize(size)
 	return win, other
@@ -526,10 +523,10 @@ func TestList_DisabledSwallowsScrolls(t *testing.T) {
 		func(id ListItemID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprint(id)) },
 	)
 	filler := NewLabel("below")
-	page := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{
-		&bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(200, 200)), Objects: []core.CanvasObject{l}},
-		&bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(200, 600)), Objects: []core.CanvasObject{filler}},
-	}}
+	page := bellui.NewContainer(layout.NewVBoxLayout(),
+		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 200)), l),
+		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 600)), filler),
+	)
 	outer := internalWidget.NewVScroll(page)
 	w := test.NewTempWindow(t, outer)
 	w.SetPadded(false)

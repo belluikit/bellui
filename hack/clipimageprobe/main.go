@@ -15,7 +15,6 @@ import (
 	"github.com/belluikit/bellui/v2/app"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -64,7 +63,7 @@ func main() {
 		img, ok := bellui.ClipboardImage()
 		if !ok || img == nil {
 			status.SetText("ClipboardImage: no image (ok=false)")
-			pastedBox.Objects = []core.CanvasObject{pasted}
+			pastedBox.SetObjects(pasted)
 			pastedBox.Refresh()
 			return
 		}
@@ -72,7 +71,7 @@ func main() {
 		ci := canvas.NewImageFromImage(img)
 		ci.FillMode = canvas.ImageFillContain
 		ci.SetMinSize(geo.NewSize(96, 96))
-		pastedBox.Objects = []core.CanvasObject{ci}
+		pastedBox.SetObjects(ci)
 		pastedBox.Refresh()
 		status.SetText(fmt.Sprintf("ClipboardImage OK — %dx%d", b.Dx(), b.Dy()))
 	})

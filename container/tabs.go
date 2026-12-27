@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intTheme "github.com/belluikit/bellui/v2/internal/theme"
 	intwidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -424,14 +425,14 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	pad := th.Size(theme.SizeNamePadding)
 	buttonPad := pad
 	barMin := r.bar.MinSize()
-	tabsMin := r.bar.Objects[0].MinSize()
-	accessory := r.bar.Objects[1]
+	tabsMin := kids.Of(r.bar)[0].MinSize()
+	accessory := kids.Of(r.bar)[1]
 	accessoryMin := accessory.MinSize()
-	if scroll, ok := r.bar.Objects[0].(*Scroll); ok && len(scroll.Content.(*bellui.Container).Objects) == 0 {
+	if scroll, ok := kids.Of(r.bar)[0].(*Scroll); ok && len(kids.Of(scroll.Content.(*bellui.Container))) == 0 {
 		tabsMin = geo.Size{} // scroller forces 32 where we don't need any space
 		buttonPad = 0
-	} else if group, ok := r.bar.Objects[0].(*bellui.Container); ok && len(group.Objects) > 0 {
-		tabsMin = group.Objects[0].MinSize()
+	} else if group, ok := kids.Of(r.bar)[0].(*bellui.Container); ok && len(kids.Of(group)) > 0 {
+		tabsMin = kids.Of(group)[0].MinSize()
 		buttonPad = 0
 	}
 	if !accessory.Visible() || accessoryMin.Width == 0 {

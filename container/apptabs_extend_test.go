@@ -34,8 +34,8 @@ func TestAppTabs_Extended_Tapped(t *testing.T) {
 	tabs.Resize(geo.NewSize(150, 150)) // Ensure AppTabs is big enough to show both tab buttons
 	r := test.TempWidgetRenderer(t, tabs).(*appTabsRenderer)
 
-	tab1 := r.bar.Objects[0].(*bellui.Container).Objects[0].(*tabButton)
-	tab2 := r.bar.Objects[0].(*bellui.Container).Objects[1].(*tabButton)
+	tab1 := r.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
+	tab2 := r.bar.Objects()[0].(*bellui.Container).Objects()[1].(*tabButton)
 	require.Equal(t, 0, tabs.SelectedIndex())
 	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
 

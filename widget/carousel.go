@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
@@ -390,7 +391,8 @@ func (c *Carousel) CreateRenderer() core.WidgetRenderer {
 	c.ExtendBaseWidget(c)
 	// The items sit on a clipped track so a neighbour sliding in during a
 	// drag is cut at the track's edge rather than drawn over the buttons.
-	track := &bellui.Container{Objects: c.Items, ClipToBounds: true}
+	track := bellui.NewContainer(nil, c.Items...)
+	track.ClipToBounds = true
 	objects := []core.CanvasObject{track}
 
 	dots := newCarouselDots(len(c.Items))
@@ -523,7 +525,7 @@ func (r *carouselRenderer) syncItems() {
 	if c.CurrentItem < 0 {
 		c.CurrentItem = 0
 	}
-	r.track.Objects = c.Items
+	kids.Set(r.track, c.Items)
 	if len(r.dots) == len(c.Items) {
 		return
 	}

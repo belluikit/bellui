@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
@@ -454,7 +455,7 @@ func TestDirectionOf_DirectedWindowCacheFollowsAddRemove(t *testing.T) {
 	rtl := test.NewTempWindow(t, rtlBox)
 	rtl.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 	rtl.Resize(geo.NewSize(200, 200))
-	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(rtlBox.Objects[0]), "the lookup builds the cache")
+	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(rtlBox.Objects()[0]), "the lookup builds the cache")
 
 	moved := minRect(10, 10)
 	rtlBox.Add(moved)
@@ -510,7 +511,7 @@ func TestDirectionOf_RefreshTakesInNewChildren(t *testing.T) {
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "a renderer's new child")
 
 	rect := minRect(10, 10)
-	box.Objects = []core.CanvasObject{rect}
+	kids.Set(box, []core.CanvasObject{rect})
 	box.Refresh()
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(rect), "a child placed by assigning Objects")
 

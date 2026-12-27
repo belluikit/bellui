@@ -20,6 +20,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
@@ -1580,7 +1581,7 @@ func (c *Canvas) updateLayout(objToLayout core.CanvasObject) {
 	case *bellui.Container:
 		if cont.Layout != nil {
 			layout := cont.Layout
-			objects := cont.Objects
+			objects := kids.Of(cont)
 			layout.Layout(objects, cont.Size())
 		}
 	case core.Widget:

@@ -50,7 +50,7 @@ func unscopedWidgets(o core.CanvasObject, th bellui.Theme) (missing []string, wi
 				walk(child)
 			}
 		case *bellui.Container:
-			for _, child := range c.Objects {
+			for _, child := range c.Objects() {
 				walk(child)
 			}
 		}
@@ -83,7 +83,7 @@ func wrongColorSeparators(o core.CanvasObject) (wrong, total int) {
 				walk(child)
 			}
 		case *bellui.Container:
-			for _, child := range c.Objects {
+			for _, child := range c.Objects() {
 				walk(child)
 			}
 		}

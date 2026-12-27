@@ -173,10 +173,10 @@ func TestTable_Headers(t *testing.T) {
 	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
 	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[2]).(*Label).Text)
 	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).Text)
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "B"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "2"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "B"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "2"))
 }
 
 func TestTable_JustHeaders(t *testing.T) {
@@ -214,19 +214,19 @@ func TestTable_Sticky(t *testing.T) {
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 0,0"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 1,0"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 2,1"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "B"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "2"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "B"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "2"))
 
 	table.ScrollTo(TableCellID{Row: 7, Col: 2})
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 6,1"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 6,2"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 9,3"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "C"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "D"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "7"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "8"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "C"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "D"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "7"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "8"))
 
 	table.StickyRowCount = 1
 	table.StickyColumnCount = 1
@@ -235,13 +235,13 @@ func TestTable_Sticky(t *testing.T) {
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 7,4"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 9,3"))
 	// stuck cells
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "text 0,3"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "text 7,0"))
-	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects, "C"))
-	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects, "8"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "A"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "1"))
-	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects, "text 0,0"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "text 0,3"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "text 7,0"))
+	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "C"))
+	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "8"))
+	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects(), "A"))
+	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects(), "1"))
+	assert.True(t, areaContainsLabel(table.corner.Content.(*bellui.Container).Objects(), "text 0,0"))
 }
 
 func TestTable_MinSize(t *testing.T) {

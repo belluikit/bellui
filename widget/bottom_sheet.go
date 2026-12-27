@@ -73,10 +73,7 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 	bg.CornerRadius = 28 // MD3: extra-large top corners
 
 	s.layout = &bottomSheetLayout{handle: handle, bg: bg}
-	sheetContent := &bellui.Container{
-		Objects: []core.CanvasObject{bg, handle, s.Content},
-		Layout:  s.layout,
-	}
+	sheetContent := bellui.NewContainer(s.layout, bg, handle, s.Content)
 	s.box = sheetContent
 
 	if s.Modal {

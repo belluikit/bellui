@@ -24,7 +24,7 @@ func TestDialogWithoutTitleHasNoTitleRow(t *testing.T) {
 	untitledMin := body.MinSize()
 	body.Resize(untitledMin)
 	untitledTop := content.Position().Y
-	untitledIcon := body.Objects[0].Size().Height
+	untitledIcon := body.Objects()[0].Size().Height
 	untitled.Hide()
 
 	titledContent := widget.NewLabel("A subscription brings a new song every day.")
@@ -35,7 +35,7 @@ func TestDialogWithoutTitleHasNoTitleRow(t *testing.T) {
 	titledMin := tbody.MinSize()
 	tbody.Resize(titledMin)
 	titledTop := titledContent.Position().Y
-	titleRow := tbody.Objects[4].MinSize().Height
+	titleRow := tbody.Objects()[4].MinSize().Height
 
 	if untitledTop != padHeight {
 		t.Errorf("untitled: content at y %v, want the top padding %v", untitledTop, float32(padHeight))
@@ -46,7 +46,7 @@ func TestDialogWithoutTitleHasNoTitleRow(t *testing.T) {
 	if d := titledMin.Height - untitledMin.Height; d != titleRow {
 		t.Errorf("titled is %v taller than untitled, want the title row's %v", d, titleRow)
 	}
-	if icon := tbody.Objects[0].Size().Height; icon != untitledIcon {
+	if icon := tbody.Objects()[0].Size().Height; icon != untitledIcon {
 		t.Errorf("icon %v tall with a title, %v without: want the same", icon, untitledIcon)
 	}
 	if titleRow <= 0 {
