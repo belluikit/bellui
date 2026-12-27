@@ -298,7 +298,9 @@ func (a *belluiApp) routeServiceWorkerNotify(token uint64, action string) {
 
 var themeChanged = js.FuncOf(func(this js.Value, args []js.Value) any {
 	if len(args) > 0 && args[0].Type() == js.TypeObject {
-		bellui.CurrentApp().Settings().(*settings).setupTheme()
+		// Posted, not run here: the browser waits for this callback, so work
+		// that waits for the main loop inside it stops the app for good.
+		bellui.Do(bellui.CurrentApp().Settings().(*settings).setupTheme)
 	}
 	return nil
 })

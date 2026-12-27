@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"image/color"
 	"math"
 	"syscall/js"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	internaltheme "github.com/belluikit/bellui/internal/theme"
 	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/theme"
 )
 
 // Mounted is a widget shown in an element of the page. The page gives the
@@ -20,6 +22,52 @@ type Mounted struct {
 	w     *window
 	el    js.Value
 	theme bellui.Theme
+	own   bool // SetTheme chose it, not the page
+	drop  func()
+}
+
+// pageTheme is the app's theme in the variant the page shows its widgets in.
+type pageTheme struct{ variant bellui.ThemeVariant }
+
+func (p pageTheme) app() bellui.Theme { return bellui.CurrentApp().Settings().Theme() }
+
+func (p pageTheme) Color(n bellui.ThemeColorName, _ bellui.ThemeVariant) color.Color {
+	return p.app().Color(n, p.variant)
+}
+func (p pageTheme) Font(s bellui.TextStyle) bellui.Resource     { return p.app().Font(s) }
+func (p pageTheme) Icon(n bellui.ThemeIconName) bellui.Resource { return p.app().Icon(n) }
+func (p pageTheme) Size(n bellui.ThemeSizeName) float32         { return p.app().Size(n) }
+
+// followPage tracks color-scheme where the widget is. The browser resolves
+// light-dark() from it, whatever set it: the page, a parent element, a class,
+// or the reader's system. The transition is how it tells of a change.
+func (m *Mounted) followPage() {
+	st := m.el.Get("style")
+	st.Set("caretColor", "light-dark(rgb(1, 1, 1), rgb(2, 2, 2))")
+	st.Set("transition", "caret-color 1ms")
+	m.takePageTheme()
+	changed := js.FuncOf(func(js.Value, []js.Value) any {
+		runOnMainAsync(m.takePageTheme)
+		return nil
+	})
+	m.el.Call("addEventListener", "transitionend", changed)
+	m.drop = func() {
+		m.el.Call("removeEventListener", "transitionend", changed)
+		changed.Release()
+	}
+}
+
+func (m *Mounted) takePageTheme() {
+	if m.w == nil || m.own {
+		return
+	}
+	v := theme.VariantLight
+	if js.Global().Call("getComputedStyle", m.el).Get("caretColor").String() == "rgb(2, 2, 2)" {
+		v = theme.VariantDark
+	}
+	if th := (pageTheme{v}); m.theme != bellui.Theme(th) {
+		m.use(th)
+	}
 }
 
 // Mount shows content in el. Call it on the main goroutine, at any time.
@@ -32,6 +80,7 @@ func (d *gLDriver) Mount(el js.Value, content core.CanvasObject) *Mounted {
 	m := &Mounted{w: w, el: c}
 	w.mount = m
 	w.SetPadded(false)
+	m.followPage()
 	w.SetContent(content)
 	w.Show()
 	return m
@@ -44,11 +93,20 @@ func (m *Mounted) SetContent(o core.CanvasObject) {
 	}
 }
 
-// SetTheme gives the widget and its pop-ups a theme of their own, nil the app's.
+// SetTheme gives the widget and its pop-ups a theme of their own; nil goes back
+// to the app's, light or dark as the page is.
 func (m *Mounted) SetTheme(th bellui.Theme) {
 	if m.w == nil {
 		return
 	}
+	if m.own = th != nil; !m.own {
+		m.takePageTheme()
+		return
+	}
+	m.use(th)
+}
+
+func (m *Mounted) use(th bellui.Theme) {
 	m.theme = th
 	c := m.w.canvas
 	cache.OverrideCanvasTheme(c, th)
@@ -65,6 +123,7 @@ func (m *Mounted) Unmount() {
 	if m.w == nil {
 		return
 	}
+	m.drop()
 	m.w.v2DropPopUp()
 	m.w.Close()
 	tree.DropCanvas(m.w.canvas)

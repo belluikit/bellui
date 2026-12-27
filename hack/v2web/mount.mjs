@@ -46,6 +46,20 @@ try {
   { const [c, m] = await pixel([b.x + 1, b.y + 1], [b.x + 8, b.y + b.ch / 2]); check('the page shows behind a button\'s round corner', apart(c, page) < 3 && apart(m, page) > 20, [c, m]) }
   { const [c] = await pixel([a.x + a.cw - 3, a.y + 2]); check('and behind text', apart(c, page) < 3, c) }
 
+  // Light or dark as the page is: the darkest or palest pixel of the paragraph.
+  const ink = async () => { const w = await W('text'), pts = []; for (let i = 0; i < 160; i++) pts.push([w.x + 10 + i, w.y + 17]); const c = await pixel(...pts); return c.reduce((m, v) => apart(v, page) > apart(m, page) ? v : m, page) }
+  const root = async v => { await js(`document.documentElement.style.colorScheme='${v}'`); await sleep(350); return ink() }
+  const media = async v => { await send('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: v}]}); await sleep(350); return ink() }
+  const L = c => c[0] + c[1] + c[2]
+  const none = await ink(); await media('dark'); const noneDark = await ink(); await media('light')
+  check('a page that declares nothing gets the light theme, readable on it', L(none) < 250, none)
+  check('also when the reader\'s system is dark, as the browser does for the page itself', L(noneDark) < 250, noneDark)
+  const dk = await root('dark'); await shot('scheme-dark.png'); check('a page that turns dark later gets the dark theme', L(dk) > 640, dk)
+  await root('light dark'); const sysD = await media('dark'), sysL = await media('light'); check('a page that takes both follows the reader\'s system, live', L(sysD) > 640 && L(sysL) < 250, [sysD, sysL])
+  await js(`document.getElementById('text').parentNode.style.colorScheme='';document.head.insertAdjacentHTML('beforeend','<style>.night{color-scheme:dark}</style>');document.getElementById('text').classList.add('night')`); await sleep(350); const cls = await ink()
+  await js(`document.getElementById('text').classList.remove('night')`); await sleep(350); check('a class on an element around it is enough', L(cls) > 640 && L(await ink()) < 250, cls)
+  await root('')
+
   const y0 = await under('after-text'); await js(`document.getElementById('text').style.width='200px'`); await sleep(400)
   let n1 = await W('text'), y1 = await under('after-text'); await shot('narrow.png')
   check('a narrower element gets taller and the page moves down', n1.cw === 200 && n1.ch > a.ch * 1.5 && Math.abs((y1 - y0) - (n1.ch - a.ch)) < 1, [n1, y0, y1])
@@ -75,7 +89,7 @@ try {
   const face = async id => { const w = await W(id); return (await pixel([w.x + w.cw / 2, w.y + 6]))[0] }
   const f0 = await face('sel1'); await call(`m.theme('sel1',true)`); const f1 = await face('sel1'), other = await face('sel2')
   check('the theme can change later', Math.min(...f1) > 200 && Math.max(...f0) < 90, [f0, f1, other])
-  await call(`m.theme('sel1',false)`); check('and go back to the app\'s', apart(await face('sel1'), f0) < 3, await face('sel1'))
+  await call(`m.theme('sel1',false)`); check('and go back to the page\'s', apart(await face('sel1'), f0) < 3, await face('sel1'))
 
   await call(`m.content('btn','text')`); check('the content can be replaced', (await W('btn')).ch > b.ch, await W('btn')); await call(`m.content('btn','button')`)
   b = await W('btn'); await click(b.x + b.cw / 2, b.y + b.ch / 2); check('a button works', (await call('m.state()')).taps.btn === 1, await call('m.state()'))
