@@ -49,6 +49,7 @@ func presentWindow(w *window) {
 	if pr, ok := w.canvas.Painter().(interface{ Present() }); ok {
 		pr.Present()
 	}
+	v2Drew(w)
 	w.viewport.SwapBuffers()
 }
 

@@ -47,6 +47,7 @@ func (d *gLDriver) runEventLoop() {
 		case <-eventTick.C:
 			d.pollEvents()
 			d.processEventTick()
+			v2FrameEnd()
 		}
 	}
 }

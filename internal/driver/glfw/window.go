@@ -1447,6 +1447,9 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 			break
 		}
 	}
+	if v2web && curWindow != nil && curWindow.visible {
+		root = curWindow // the canvas the user is in, not the first
+	}
 
 	if !hasVisible {
 		return d.createWindow(title, true)

@@ -115,8 +115,9 @@ func armDragOut(w *window, canvasEl js.Value, args []js.Value) {
 // then scale.ToBelluiCoordinate) so the hit-test agrees with the async mouse path.
 func clientToBellui(w *window, ev js.Value) geo.Position {
 	dpr := js.Global().Get("devicePixelRatio").Float()
-	px := int(ev.Get("clientX").Float() * dpr)
-	py := int(ev.Get("clientY").Float() * dpr)
+	ox, oy := w.v2Origin()
+	px := int((ev.Get("clientX").Float() - ox) * dpr)
+	py := int((ev.Get("clientY").Float() - oy) * dpr)
 	return geo.NewPos(scale.ToBelluiCoordinate(w.canvas, px), scale.ToBelluiCoordinate(w.canvas, py))
 }
 

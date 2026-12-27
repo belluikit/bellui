@@ -258,6 +258,9 @@ func (*glDevice) SystemScaleForWindow(w bellui.Window) float32 {
 }
 
 func (*glDevice) hideVirtualKeyboard() {
+	if v2HideKeyboard() {
+		return
+	}
 	for _, entry := range []js.Value{dummyEntry, spareEntry, passwordEntry} {
 		if entry.Truthy() {
 			entry.Call("blur") // does nothing to the one without the focus
@@ -291,7 +294,7 @@ func (*glDevice) showVirtualKeyboard(readOnly, password bool) {
 			other.Set("tabIndex", -1)
 		}
 	}
-	entry.Set("tabIndex", 0)
+	entry.Set("tabIndex", v2InputTabIndex)
 	// inputMode "none" focuses the input without a soft keyboard, so a
 	// hardware one keeps working on a field the user cannot change (#1922).
 	mode := ""

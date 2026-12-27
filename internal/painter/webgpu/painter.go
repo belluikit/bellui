@@ -253,6 +253,7 @@ func (p *painter) beginFrame() {
 // with the new device draws the whole canvas, as the canvas FBO starts empty.
 func (p *painter) dropLostDevice(err error) {
 	bellui.LogError("webgpu: making a new GPU device", err)
+	p.dev.forgetShared()
 	p.releaseDevice()
 }
 

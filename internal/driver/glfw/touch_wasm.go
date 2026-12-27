@@ -52,8 +52,9 @@ func (w *window) listenForTouches(canvas js.Value) {
 				canvas.Call("setPointerCapture", id)
 			}
 			dpr := js.Global().Get("devicePixelRatio").Float()
-			x := ev.Get("clientX").Float() * dpr // same space as glfw-js's mouse positions
-			y := ev.Get("clientY").Float() * dpr
+			ox, oy := w.v2Origin()
+			x := (ev.Get("clientX").Float() - ox) * dpr // same space as glfw-js's mouse positions
+			y := (ev.Get("clientY").Float() - oy) * dpr
 			at := domEventTime(ev)
 			runOnMainAsync(func() {
 				pos := geo.NewPos(

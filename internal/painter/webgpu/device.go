@@ -136,6 +136,7 @@ func capturePixelsSwapped(format wgpu.TextureFormat) bool {
 // per-frame command encoder + render pass, and surface acquire/present. The
 // draw-op geometry (Paint dispatch) is layered on top in painter.go.
 type Device struct {
+	shared   *gpuShare // v2web
 	instance *wgpu.Instance
 	adapter  *wgpu.Adapter
 	device   *wgpu.Device
@@ -627,23 +628,32 @@ func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (d *Device, err er
 		arenaMaxUni: 256 * uniformBlockStride,
 	}
 
-	d.instance = wgpu.CreateInstance(chooseInstanceBackends())
+	shared := d.takeShared()
+	if !shared {
+		d.instance = wgpu.CreateInstance(chooseInstanceBackends())
+	}
 	d.surface = d.instance.CreateSurface(sd)
 
-	d.adapter, err = d.instance.RequestAdapter(&wgpu.RequestAdapterOptions{CompatibleSurface: d.surface})
-	if err != nil {
-		return d, fmt.Errorf("request adapter: %w", err)
+	if !shared {
+		d.adapter, err = d.instance.RequestAdapter(&wgpu.RequestAdapterOptions{CompatibleSurface: d.surface})
+		if err != nil {
+			return d, fmt.Errorf("request adapter: %w", err)
+		}
 	}
 	if os.Getenv("BELLUI_WEBGPU_DEBUG") != "" {
 		info := d.adapter.GetInfo()
 		bellui.LogError(fmt.Sprintf("webgpu adapter: name=%q backend=%v type=%v", info.Device, info.BackendType, info.AdapterType), nil)
 	}
 
-	d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
-	if err != nil {
-		return d, fmt.Errorf("request device: %w", err)
+	if !shared {
+		d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
+		if err != nil {
+			return d, fmt.Errorf("request device: %w", err)
+		}
+		d.queue = d.device.GetQueue()
+		Devices++
+		d.share()
 	}
-	d.queue = d.device.GetQueue()
 	d.maxSurfaceDim = d.device.GetLimits().MaxTextureDimension2D
 	d.initGPUProfiling() // BELLUI_GPU_PROFILE, pre-rebrand tracker #336
 
@@ -2450,6 +2460,7 @@ func (d *Device) Destroy() {
 		d.captureTex = nil
 	}
 	d.config = nil
+	d.leaveShared()
 	if d.queue != nil {
 		d.queue.Release()
 		d.queue = nil

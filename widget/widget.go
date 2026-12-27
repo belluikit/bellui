@@ -306,9 +306,9 @@ func (w *BaseWidget) Hide() {
 // to ensure state is always synced before rendering.
 func (w *BaseWidget) Refresh() {
 	if v2mode.Redraw && !w.refreshing {
-		impl := w.super()
+		impl := w.impl
 		if impl == nil {
-			return
+			return // not set up yet: nothing is drawn, as in v1
 		}
 		if w.v2pending {
 			return

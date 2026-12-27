@@ -410,6 +410,14 @@ func (c *Canvas) UnfocusedOverlay() event.Focusable {
 	return f
 }
 
+// FocusChain returns what Tab visits on the canvas now, in order.
+func (c *Canvas) FocusChain() []app.FocusEntry {
+	if mgr := c.focusManager(); mgr != nil {
+		return mgr.Chain()
+	}
+	return nil
+}
+
 // FocusGained signals to the manager that its content got focus.
 // Valid only on Desktop.
 func (c *Canvas) FocusGained() {

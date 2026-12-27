@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:20px;font:16px sans-serif;min-height:1600px} canvas{display:block;margin:12px 0}
+#a{width:420px;height:380px} #b{width:340px;height:420px;position:absolute;left:520px;top:90px}</style>
+<p>Text of the page. <input id="before" placeholder="page field"></p>
+<canvas class="bellui" id="a"></canvas>
+<p><input id="between" placeholder="between"></p>
+<canvas class="bellui" id="b"></canvas>
+<p><button id="after">after</button></p>
+<input id="dummyEntry" type="text" tabindex="-1" style="opacity:0;position:fixed;width:1px;height:1px;border:0;left:0;top:0">
+<script src="wasm_exec.js"></script>
+<script>const go=new Go();WebAssembly.instantiateStreaming(fetch("probe.wasm"),go.importObject).then(r=>{window.wasm=r;go.run(r.instance)}).catch(e=>console.error(String(e)))</script>

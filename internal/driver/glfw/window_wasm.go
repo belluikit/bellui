@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"syscall/js"
 	"time"
 
 	_ "image/png" // for the icon
@@ -51,6 +52,8 @@ const (
 var _ bellui.Window = (*window)(nil)
 
 type window struct {
+	host js.Value // v2web: the page's canvas this draws on
+
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
 	// openingSpace keeps a Space out of the field it opened (#1924).
@@ -278,6 +281,9 @@ func belluiToNativeCursor(cursor desktop.Cursor) (*Cursor, bool) {
 }
 
 func (w *window) SetCursor(cursor *Cursor) {
+	if w.v2Cursor(cursor.JSName) {
+		return
+	}
 	setCursor(cursor.JSName)
 }
 
@@ -649,6 +655,7 @@ func (w *window) processTextInput(text string, replace bool) {
 func (w *window) focused(_ *glfw.Window, focused bool) {
 	runOnMainAsync(func() {
 		w.processFocused(focused)
+		w.v2Focused(focused)
 	})
 }
 
@@ -688,6 +695,7 @@ func (w *window) create() {
 		pixHeight = 10
 	}
 
+	w.v2BeforeCreate()
 	win, err := glfw.CreateWindow(pixWidth, pixHeight, w.title, nil, nil)
 	if err != nil {
 		w.driver.initFailed("window creation error", err)
@@ -719,6 +727,7 @@ func (w *window) create() {
 	win.SetKeyCallback(w.keyPressed)
 	win.SetCharCallback(w.charInput)
 	win.SetFocusCallback(w.focused)
+	w.v2Created()
 
 	installNativeDragOut(w) // HTML5 drag-and-drop out of the canvas (pre-rebrand tracker #857/#874)
 	installTouchInput(w)    // finger input via Pointer Events (#378)
