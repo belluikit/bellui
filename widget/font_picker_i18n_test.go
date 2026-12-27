@@ -27,9 +27,9 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 		func(c FontPickerConfig) { received = c }, w.Canvas())
 	pop := w.Canvas().Overlays().Top().(*PopUp)
 	content := pop.Content.(*bellui.Container)
-	fp := content.Objects[0].(*FontPicker)
-	buttons := content.Objects[1].(*bellui.Container)
-	cancel, ok := buttons.Objects[1].(*Button), buttons.Objects[2].(*Button)
+	fp := content.Objects()[0].(*FontPicker)
+	buttons := content.Objects()[1].(*bellui.Container)
+	cancel, ok := buttons.Objects()[1].(*Button), buttons.Objects()[2].(*Button)
 	assert.Equal(t, "Abbrechen", cancel.Text)
 	assert.Equal(t, "OK", ok.Text)
 

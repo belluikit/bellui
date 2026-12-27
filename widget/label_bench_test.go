@@ -21,7 +21,7 @@ func BenchmarkLabelSetText(b *testing.B) {
 		labels[i] = NewLabel("0")
 		objs[i] = labels[i]
 	}
-	box := &bellui.Container{Layout: layout.NewGridWrapLayout(geo.NewSize(48, 20)), Objects: objs}
+	box := bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(48, 20)), objs...)
 	w := test.NewTempWindow(b, box)
 	w.Resize(geo.NewSize(800, 600))
 	texts := make([]string, 1000)

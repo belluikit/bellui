@@ -39,7 +39,7 @@ func litRows(s *SearchSelect) []string {
 
 func openSearchSelect(t *testing.T, s *SearchSelect) core.Canvas {
 	t.Helper()
-	w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{s}})
+	w := test.NewTempWindow(t, bellui.NewContainer(nil, s))
 	w.Resize(geo.NewSize(500, 700))
 	s.Resize(geo.NewSize(300, 40))
 	c := w.Canvas()

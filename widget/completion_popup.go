@@ -689,10 +689,7 @@ func (p *CompletionPopup) showDetail(row int) {
 		ColorName: theme.ColorNameInverseOnSurface,
 		SizeName:  theme.SizeNameCaptionText,
 	}})
-	content := &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)},
-	}
+	content := bellui.NewContainer(&tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)}, bg, fg)
 	pop := newPopUpWithBgColor(content, p.canvas, th.Color(theme.ColorNameInverseSurface, v))
 
 	r := p.infoIconRect(row)

@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
@@ -16,7 +15,7 @@ import (
 func TestRadioGroup_FocusRendering(t *testing.T) {
 	t.Run("gain/lose focus", func(t *testing.T) {
 		radio := widget.NewRadioGroup([]string{"Option A", "Option B", "Option C"}, nil)
-		window := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{radio}})
+		window := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), radio))
 		defer window.Close()
 		window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
 
@@ -41,7 +40,7 @@ func TestRadioGroup_FocusRendering(t *testing.T) {
 
 	t.Run("disable/enable focused", func(t *testing.T) {
 		radio := &widget.RadioGroup{Options: []string{"Option A", "Option B", "Option C"}}
-		window := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{radio}})
+		window := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), radio))
 		defer window.Close()
 		window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
 
@@ -58,7 +57,7 @@ func TestRadioGroup_FocusRendering(t *testing.T) {
 
 	t.Run("append disabled", func(t *testing.T) {
 		radio := &widget.RadioGroup{Options: []string{"Option A", "Option B"}}
-		window := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{radio}})
+		window := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), radio))
 		defer window.Close()
 		window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
 
@@ -160,7 +159,7 @@ func TestRadioGroup_Layout(t *testing.T) {
 				radio.Disable()
 			}
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{radio}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), radio))
 			window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
 
 			test.AssertRendersToMarkup(t, "radio_group/layout_"+name+".xml", window.Canvas())

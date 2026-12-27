@@ -110,8 +110,8 @@ func (s *Snackbar) Show(c core.Canvas) {
 		msg.action = actionBtn
 	}
 
-	content := &bellui.Container{Layout: msg, Objects: objects}
-	padded := &bellui.Container{Layout: layout.NewPaddedLayout(), Objects: []core.CanvasObject{content}}
+	content := bellui.NewContainer(msg, objects...)
+	padded := bellui.NewContainer(layout.NewPaddedLayout(), content)
 
 	// The message keeps to one line while it fits, and otherwise wraps at
 	// the width the canvas leaves inside the snackbar's margins (#1106).

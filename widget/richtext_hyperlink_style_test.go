@@ -29,7 +29,7 @@ func TestHyperlinkSegment_Style_Propagates(t *testing.T) {
 		},
 	}
 
-	link := seg.Visual().(*bellui.Container).Objects[0].(*Hyperlink)
+	link := seg.Visual().(*bellui.Container).Objects()[0].(*Hyperlink)
 	assert.Equal(t, src, link.FontSource)
 	assert.Equal(t, theme.ColorNameError, link.ColorName)
 	assert.Equal(t, theme.SizeNameHeadingText, link.SizeName)
@@ -40,7 +40,7 @@ func TestHyperlinkSegment_Style_Propagates(t *testing.T) {
 	// mutate the segment, then Update the previously-built visual.
 	seg.Style.ColorName = theme.ColorNamePrimary
 	seg.Update(existing)
-	assert.Equal(t, theme.ColorNamePrimary, existing.Objects[0].(*Hyperlink).ColorName)
+	assert.Equal(t, theme.ColorNamePrimary, existing.Objects()[0].(*Hyperlink).ColorName)
 }
 
 // TestHyperlinkSegment_Style_NilIsByteIdentical guards the zero-value contract:

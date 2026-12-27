@@ -251,10 +251,7 @@ func (s *Slider) showValueIndicator() {
 		label.TextSize = th.Size(theme.SizeNameCaptionText)
 		bg := canvas.NewRectangle(fgColor)
 		bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
-		content := &bellui.Container{
-			Objects: []core.CanvasObject{bg, label},
-			Layout:  &tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)},
-		}
+		content := bellui.NewContainer(&tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)}, bg, label)
 		s.valueIndicator = newPopUpWithBgColor(content, c, fgColor)
 		s.valueIndicatorText, s.valueIndicatorContent = label, content
 		created = true

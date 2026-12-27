@@ -60,7 +60,7 @@ func gridFirstItemX(t *testing.T, dir bellui.Direction) float32 {
 	t.Cleanup(window.Close)
 	window.Resize(list.MinSize().Max(geo.NewSize(400, 200)))
 
-	children := list.scroller.Content.(*bellui.Container).Objects
+	children := list.scroller.Content.(*bellui.Container).Objects()
 	assert.NotEmpty(t, children)
 	return children[0].Position().X
 }

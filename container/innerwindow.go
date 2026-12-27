@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/mobile"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -178,17 +179,17 @@ func setFrameButtonAction(b *borderButton, action func(), off bool) {
 
 // Content returns the content of this inner window.
 func (w *InnerWindow) Content() core.CanvasObject {
-	if len(w.content.Objects) == 0 {
+	if len(kids.Of(w.content)) == 0 {
 		return nil
 	}
-	return w.content.Objects[0]
+	return kids.Of(w.content)[0]
 }
 
 // SetContent sets the content of this inner window. While the window is
 // disabled, the widgets inside the new content are disabled and those inside
 // the old one are released.
 func (w *InnerWindow) SetContent(obj core.CanvasObject) {
-	w.content.Objects[0] = obj
+	kids.SetAt(w.content, 0, obj)
 
 	w.content.Refresh()
 	w.syncDisabled()
@@ -315,9 +316,9 @@ func (i *innerWindowRenderer) Refresh() {
 	i.contentBG.Refresh()
 
 	if i.win.buttonPosition() == widget.ButtonAlignTrailing {
-		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[1], i.buttons[2], i.buttons[0]}
+		kids.Set(kids.Of(i.buttonBox)[0].(*bellui.Container), []core.CanvasObject{i.buttons[1], i.buttons[2], i.buttons[0]})
 	} else {
-		i.buttonBox.Objects[0].(*bellui.Container).Objects = []core.CanvasObject{i.buttons[0], i.buttons[1], i.buttons[2]}
+		kids.Set(kids.Of(i.buttonBox)[0].(*bellui.Container), []core.CanvasObject{i.buttons[0], i.buttons[1], i.buttons[2]})
 	}
 	for _, b := range i.buttons {
 		b.setTheme(th)
@@ -332,7 +333,7 @@ func (i *innerWindowRenderer) Refresh() {
 		max.b.SetIcon(theme.WindowMaximizeIcon())
 	}
 
-	title := i.bar.Objects[2].(*bellui.Container).Objects[0].(*draggableLabel)
+	title := kids.Of(kids.Of(i.bar)[2].(*bellui.Container))[0].(*draggableLabel)
 	title.SetText(i.win.title)
 	i.ShadowingRenderer.RefreshShadow()
 	if i.win.Icon != nil {

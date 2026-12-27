@@ -235,15 +235,9 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 		}
 	}}
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	popUp = showPickerPopUp(content, dir, c)
 }

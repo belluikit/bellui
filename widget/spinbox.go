@@ -302,7 +302,7 @@ func (s *SpinBox) setupUI() {
 	}
 	s.showValue()
 
-	s.content = &bellui.Container{Layout: &spinBoxLayout{spin: s}, Objects: []core.CanvasObject{s.decBtn, s.entry, s.incBtn}}
+	s.content = bellui.NewContainer(&spinBoxLayout{spin: s}, s.decBtn, s.entry, s.incBtn)
 	s.updateButtonState()
 }
 

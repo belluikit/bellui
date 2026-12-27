@@ -8,7 +8,6 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
@@ -173,10 +172,7 @@ func TestHyperlink_ThemeOverride(t *testing.T) {
 
 	hyperlink := &Hyperlink{Text: "Test"}
 	bg := canvas.NewRectangle(color.Gray{Y: 0xc0})
-	w := test.NewWindow(&bellui.Container{
-		Layout:  layout.NewStackLayout(),
-		Objects: []core.CanvasObject{bg, hyperlink},
-	})
+	w := test.NewWindow(bellui.NewContainer(layout.NewStackLayout(), bg, hyperlink))
 	defer w.Close()
 	w.SetPadded(false)
 	w.Resize(hyperlink.MinSize())

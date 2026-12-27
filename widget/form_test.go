@@ -26,10 +26,10 @@ func TestFormSize(t *testing.T) {
 func TestForm_CreateRenderer(t *testing.T) {
 	form := &Form{Items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
 	assert.NotNil(t, test.TempWidgetRenderer(t, form))
-	assert.Len(t, form.itemGrid.Objects, 2)
+	assert.Len(t, form.itemGrid.Objects(), 2)
 
 	form.Append("test2", NewEntry())
-	assert.Len(t, form.itemGrid.Objects, 4)
+	assert.Len(t, form.itemGrid.Objects(), 4)
 }
 
 func TestForm_Append(t *testing.T) {
@@ -54,8 +54,8 @@ func TestForm_Append_Items(t *testing.T) {
 	assert.Len(t, form.Items, 2)
 
 	form.Refresh()
-	c := renderer.Objects()[0].(*bellui.Container).Objects[0].(*bellui.Container)
-	assert.Equal(t, "test2", c.Objects[2].(*bellui.Container).Objects[0].(*canvas.Text).Text)
+	c := renderer.Objects()[0].(*bellui.Container).Objects()[0].(*bellui.Container)
+	assert.Equal(t, "test2", c.Objects()[2].(*bellui.Container).Objects()[0].(*canvas.Text).Text)
 }
 
 func TestForm_CustomButtonsText(t *testing.T) {
@@ -119,12 +119,12 @@ func TestForm_ChangeText(t *testing.T) {
 	form := NewForm(item)
 
 	renderer := test.TempWidgetRenderer(t, form)
-	c := renderer.Objects()[0].(*bellui.Container).Objects[0].(*bellui.Container)
-	assert.Equal(t, "Test", c.Objects[0].(*bellui.Container).Objects[0].(*canvas.Text).Text)
+	c := renderer.Objects()[0].(*bellui.Container).Objects()[0].(*bellui.Container)
+	assert.Equal(t, "Test", c.Objects()[0].(*bellui.Container).Objects()[0].(*canvas.Text).Text)
 
 	item.Text = "Changed"
 	form.Refresh()
-	assert.Equal(t, "Changed", c.Objects[0].(*bellui.Container).Objects[0].(*canvas.Text).Text)
+	assert.Equal(t, "Changed", c.Objects()[0].(*bellui.Container).Objects()[0].(*canvas.Text).Text)
 }
 
 func TestForm_ChangeTheme(t *testing.T) {

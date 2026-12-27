@@ -234,14 +234,8 @@ func (e *DateTimeEntry) showPickerPopup(c core.Canvas) {
 		e.popUp = nil
 	}}
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	th := theme.Current()
 	v := bellui.CurrentApp().Settings().ThemeVariant()

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -127,7 +128,7 @@ func (ins *Inspector) showDetail(rows []detailRow) {
 			widget.NewLabel(r.Value),
 		))
 	}
-	ins.detail.Objects = objs
+	kids.Set(ins.detail, objs)
 	ins.detail.Refresh()
 }
 

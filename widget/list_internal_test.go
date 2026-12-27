@@ -22,12 +22,10 @@ import (
 func TestNewList(t *testing.T) {
 	list := createList(1000)
 
-	content := &bellui.Container{
-		Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-			NewIcon(theme.DocumentIcon()),
-			NewLabel("Template Object"),
-		},
-	}
+	content := bellui.NewContainer(layout.NewHBoxLayout(),
+		NewIcon(theme.DocumentIcon()),
+		NewLabel("Template Object"),
+	)
 	template := newListItem(content, nil)
 
 	assert.Equal(t, 1000, list.Length())
@@ -408,11 +406,11 @@ func TestList_DataChange(t *testing.T) {
 	list, w := setupList(t)
 	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 	changeData(list)
 	list.Refresh()
 	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 	test.AssertRendersToMarkup(t, "list/new_data.xml", w.Canvas())
 }
 
@@ -421,11 +419,11 @@ func TestList_ItemDataChange(t *testing.T) {
 
 	list, _ := setupList(t)
 	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 	changeData(list)
 	list.RefreshItem(0)
 	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 }
 
 func TestList_SmallList(t *testing.T) {
@@ -439,15 +437,13 @@ func TestList_SmallList(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return &bellui.Container{
-				Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-					NewIcon(theme.DocumentIcon()),
-					NewLabel("Template Object"),
-				},
-			}
+			return bellui.NewContainer(layout.NewHBoxLayout(),
+				NewIcon(theme.DocumentIcon()),
+				NewLabel("Template Object"),
+			)
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	w := test.NewTempWindow(t, list)
@@ -491,15 +487,13 @@ func TestList_RemoveItem(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return &bellui.Container{
-				Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-					NewIcon(theme.DocumentIcon()),
-					NewLabel("Template Object"),
-				},
-			}
+			return bellui.NewContainer(layout.NewHBoxLayout(),
+				NewIcon(theme.DocumentIcon()),
+				NewLabel("Template Object"),
+			)
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	w := test.NewTempWindow(t, list)
@@ -640,10 +634,10 @@ func createList(items int) *List {
 		},
 		func() core.CanvasObject {
 			icon := NewIcon(theme.DocumentIcon())
-			return &bellui.Container{Layout: layout.NewBorderLayout(nil, nil, icon, nil), Objects: []core.CanvasObject{icon, NewLabel("Template Object")}}
+			return bellui.NewContainer(layout.NewBorderLayout(nil, nil, icon, nil), icon, NewLabel("Template Object"))
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	list.Resize(geo.NewSize(200, 1000))
@@ -656,7 +650,7 @@ func changeData(list *List) {
 		return len(data)
 	}
 	list.UpdateItem = func(id ListItemID, item core.CanvasObject) {
-		item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+		item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 	}
 }
 

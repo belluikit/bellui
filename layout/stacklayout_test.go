@@ -7,7 +7,6 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/layout"
 
@@ -18,12 +17,10 @@ func TestStackLayout(t *testing.T) {
 	size := geo.NewSize(100, 100)
 
 	obj := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj},
-	}
+	container := bellui.NewContainer(nil, obj)
 	container.Resize(size)
 
-	layout.NewStackLayout().Layout(container.Objects, size)
+	layout.NewStackLayout().Layout(container.Objects(), size)
 
 	assert.Equal(t, obj.Size(), size)
 }
@@ -33,7 +30,7 @@ func TestStackLayoutMinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	layoutMin := layout.NewStackLayout().MinSize(container.Objects)
+	layoutMin := layout.NewStackLayout().MinSize(container.Objects())
 
 	assert.Equal(t, minSize, layoutMin)
 }

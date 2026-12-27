@@ -31,14 +31,14 @@ func dragTabs(t *testing.T, location TabLocation) (*AppTabs, *appTabsRenderer, c
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
-	require.Len(t, r.bar.Objects[0].(*bellui.Container).Objects, 3, "every tab fits in the bar")
+	require.Len(t, r.bar.Objects()[0].(*bellui.Container).Objects(), 3, "every tab fits in the bar")
 	return tabs, r, w.Canvas()
 }
 
 // tabPoint returns the canvas point at the centre of tab button i.
 func tabPoint(r *appTabsRenderer, i int) geo.Position {
-	b := r.bar.Objects[0].(*bellui.Container).Objects[i]
-	return r.bar.Position().Add(r.bar.Objects[0].Position()).Add(b.Position()).
+	b := r.bar.Objects()[0].(*bellui.Container).Objects()[i]
+	return r.bar.Position().Add(r.bar.Objects()[0].Position()).Add(b.Position()).
 		AddXY(b.Size().Width/2, b.Size().Height/2)
 }
 
@@ -60,7 +60,7 @@ func along(r *appTabsRenderer, p geo.Position) float32 {
 // assertIndicatorOnTab checks the indicator covers exactly tab button i.
 func assertIndicatorOnTab(t *testing.T, r *appTabsRenderer, i int) {
 	t.Helper()
-	b := r.bar.Objects[0].(*bellui.Container).Objects[i]
+	b := r.bar.Objects()[0].(*bellui.Container).Objects()[i]
 	assert.InDelta(t, along(r, tabPoint(r, i)), indicatorCenter(r), 0.01, "indicator centred on tab %d", i)
 	length := r.indicator.Size().Width
 	want := b.Size().Width
@@ -100,8 +100,8 @@ func TestAppTabs_DragToSelect_IndicatorFollowsAndSnaps(t *testing.T) {
 func TestAppTabs_DragToSelect_LengthBlendsBetweenTabs(t *testing.T) {
 	_, r, c := dragTabs(t, TabLocationTop)
 	a, b := tabPoint(r, 0), tabPoint(r, 1)
-	wa := r.bar.Objects[0].(*bellui.Container).Objects[0].Size().Width
-	wb := r.bar.Objects[0].(*bellui.Container).Objects[1].Size().Width
+	wa := r.bar.Objects()[0].(*bellui.Container).Objects()[0].Size().Width
+	wb := r.bar.Objects()[0].(*bellui.Container).Objects()[1].Size().Width
 	if wa == wb {
 		t.Skip("the tabs are laid out in equal cells (mobile): no lengths to blend")
 	}
@@ -146,7 +146,7 @@ func TestAppTabs_DragToSelect_SkipsDisabledTab(t *testing.T) {
 
 	// Released on the disabled middle tab, near its far edge: the last tab's
 	// centre is nearer than the first's.
-	mid := r.bar.Objects[0].(*bellui.Container).Objects[1]
+	mid := r.bar.Objects()[0].(*bellui.Container).Objects()[1]
 	from := tabPoint(r, 0)
 	to := tabPoint(r, 1).AddXY(mid.Size().Width/2-1, 0)
 	require.Less(t, tabPoint(r, 2).X-to.X, to.X-from.X)
@@ -201,7 +201,7 @@ func TestAppTabs_DragToSelect_SurfaceCoversOnlyTheButtons(t *testing.T) {
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	require.True(t, r.action.Visible(), "tabs overflow")
 
-	buttons := r.bar.Objects[0]
+	buttons := r.bar.Objects()[0]
 	assert.Equal(t, buttons.Size(), r.dragSurface.Size())
 	assert.Equal(t, r.bar.Position().Add(buttons.Position()), r.dragSurface.Position())
 }

@@ -193,7 +193,7 @@ func TestShowFileOpen(t *testing.T) {
 	breadcrumb := fd.breadcrumb
 
 	// Check breadcrumb chips
-	assert.NotEmpty(t, breadcrumb.Objects)
+	assert.NotEmpty(t, breadcrumb.Objects())
 	assert.NoError(t, err)
 	components := strings.Split(testData.Path(), "/")
 	if components[0] == "" {
@@ -201,7 +201,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 	// Extract chip texts (skip chevron separators)
 	var chipTexts []string
-	for _, object := range breadcrumb.Objects {
+	for _, object := range breadcrumb.Objects() {
 		if chip, ok := object.(*widget.Chip); ok {
 			chipTexts = append(chipTexts, chip.Text)
 		}
@@ -213,7 +213,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	fileName := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem).name
@@ -267,7 +267,7 @@ func TestHiddenFiles(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	var target *fileDialogItem
@@ -316,7 +316,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 
 		var target *fileDialogItem
 		for _, icon := range objects {
@@ -340,7 +340,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 
 		// hidden files should not be visible initially
 		var target *fileDialogItem
@@ -387,7 +387,7 @@ func TestShowFileSave(t *testing.T) {
 	save := fd.open
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	item := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem)
@@ -522,7 +522,7 @@ func TestFileSort(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	binPos := -1
@@ -790,7 +790,7 @@ func TestTapParent_GoesUpOne(t *testing.T) {
 	d.Show()
 
 	items := test.WidgetRenderer(d.dialog.files)
-	item := items.Objects()[0].(*intWidget.Scroll).Content.(*bellui.Container).Objects[0]
+	item := items.Objects()[0].(*intWidget.Scroll).Content.(*bellui.Container).Objects()[0]
 	parent := test.TempWidgetRenderer(t, item.(core.Widget)).Objects()[2].(*fileDialogItem)
 	test.Tap(parent)
 
@@ -824,11 +824,11 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	// Top section is VBox(header, breadcrumbBar, search).
 	// Header is headerBarLayout([bg, divider, title, actions]).
 	// Actions is HBox([search, toggle, newFolder, options]).
-	outerBorder := folderDialogUI.Objects[1].(*bellui.Container)
-	topSection := outerBorder.Objects[1].(*bellui.Container) // VBox
-	headerBar := topSection.Objects[0].(*bellui.Container)   // headerBarLayout
-	actionsHBox := headerBar.Objects[3].(*bellui.Container)  // HBox
-	createNewFolderButton := actionsHBox.Objects[2].(*widget.IconButton)
+	outerBorder := folderDialogUI.Objects()[1].(*bellui.Container)
+	topSection := outerBorder.Objects()[1].(*bellui.Container) // VBox
+	headerBar := topSection.Objects()[0].(*bellui.Container)   // headerBarLayout
+	actionsHBox := headerBar.Objects()[3].(*bellui.Container)  // HBox
+	createNewFolderButton := actionsHBox.Objects()[2].(*widget.IconButton)
 	assert.Equal(t, theme.FolderNewIcon().Name(), createNewFolderButton.Icon.Name())
 
 	// open folder name input dialog
@@ -840,20 +840,20 @@ func TestCreateNewFolderInDir(t *testing.T) {
 
 	folderNameInputUI := popUpBody(inputPopup)
 
-	folderNameInputTitle := folderNameInputUI.Objects[4].(*widget.Label)
+	folderNameInputTitle := folderNameInputUI.Objects()[4].(*widget.Label)
 	assert.Equal(t, "New Folder", folderNameInputTitle.Text)
 
-	folderNameInputLabel := folderNameInputUI.Objects[2].(*widget.Form).Items[0].Text
+	folderNameInputLabel := folderNameInputUI.Objects()[2].(*widget.Form).Items[0].Text
 	assert.Equal(t, "Name", folderNameInputLabel)
 
-	folderNameInputEntry := folderNameInputUI.Objects[2].(*widget.Form).Items[0].Widget.(*widget.Entry)
+	folderNameInputEntry := folderNameInputUI.Objects()[2].(*widget.Form).Items[0].Widget.(*widget.Entry)
 	assert.Equal(t, "", folderNameInputEntry.Text)
 
-	folderNameInputCancel := folderNameInputUI.Objects[3].(*bellui.Container).Objects[0].(*widget.Button)
+	folderNameInputCancel := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[0].(*widget.Button)
 	assert.Equal(t, "Cancel", folderNameInputCancel.Text)
 	assert.Equal(t, theme.CancelIcon(), folderNameInputCancel.Icon)
 
-	folderNameInputCreate := folderNameInputUI.Objects[3].(*bellui.Container).Objects[1].(*widget.Button)
+	folderNameInputCreate := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[1].(*widget.Button)
 	assert.Equal(t, theme.ConfirmIcon(), folderNameInputCreate.Icon)
 }
 

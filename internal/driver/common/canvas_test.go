@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -379,22 +380,22 @@ func TestCanvas_OverlayStack(t *testing.T) {
 }
 
 func deleteAt(c *bellui.Container, index int) {
-	if index < len(c.Objects)-1 {
-		c.Objects = append(c.Objects[:index], c.Objects[index+1:]...)
+	if index < len(c.Objects())-1 {
+		kids.Set(c, append(c.Objects()[:index], c.Objects()[index+1:]...))
 	} else {
-		c.Objects = c.Objects[:index]
+		kids.Set(c, c.Objects()[:index])
 	}
 	c.Refresh()
 }
 
 func insert(c *bellui.Container, object core.CanvasObject, index int) {
-	tail := append([]core.CanvasObject{object}, c.Objects[index:]...)
-	c.Objects = append(c.Objects[:index], tail...)
+	tail := append([]core.CanvasObject{object}, c.Objects()[index:]...)
+	kids.Set(c, append(c.Objects()[:index], tail...))
 	c.Refresh()
 }
 
 func Prepend(c *bellui.Container, object core.CanvasObject) {
-	c.Objects = append([]core.CanvasObject{object}, c.Objects...)
+	kids.Set(c, append([]core.CanvasObject{object}, c.Objects()...))
 	c.Refresh()
 }
 

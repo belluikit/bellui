@@ -26,10 +26,10 @@ func TestPositionMapping_MatchesLayoutWithoutTransforms(t *testing.T) {
 	label := widget.NewLabel("text")
 	label.Move(geo.NewPos(7, 9))
 	label.Resize(geo.NewSize(60, 30))
-	inner := &bellui.Container{Objects: []core.CanvasObject{leaf, label}}
+	inner := bellui.NewContainer(nil, leaf, label)
 	inner.Move(geo.NewPos(11, 13))
 	inner.Resize(geo.NewSize(100, 100))
-	root := &bellui.Container{Objects: []core.CanvasObject{inner}}
+	root := bellui.NewContainer(nil, inner)
 	root.Move(geo.NewPos(5, 6))
 	root.Resize(geo.NewSize(200, 200))
 	trees := []core.CanvasObject{root}

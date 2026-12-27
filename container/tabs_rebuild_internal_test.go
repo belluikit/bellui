@@ -28,16 +28,16 @@ func TestAppTabs_SameTabsKeepTabBar(t *testing.T) {
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
-	buttons := r.bar.Objects[0].(*bellui.Container)
-	objects := append([]core.CanvasObject(nil), buttons.Objects...)
+	buttons := r.bar.Objects()[0].(*bellui.Container)
+	objects := append([]core.CanvasObject(nil), buttons.Objects()...)
 	require.Len(t, objects, 3)
 
 	for range 3 {
 		tabs.Refresh()
 		r.Layout(tabs.Size())
 	}
-	assert.Same(t, buttons, r.bar.Objects[0])
-	assert.Equal(t, objects, buttons.Objects)
+	assert.Same(t, buttons, r.bar.Objects()[0])
+	assert.Equal(t, objects, buttons.Objects())
 }
 
 // A Layout with the same tabs refreshes no tab button. The selected tab's
@@ -52,7 +52,7 @@ func TestAppTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
-	button := r.bar.Objects[0].(*bellui.Container).Objects[0].(*tabButton)
+	button := r.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon
 	res := icon.Resource
 
@@ -84,8 +84,8 @@ func TestAppTabs_OverflowLayoutTogglesNothing(t *testing.T) {
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(250, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
-	buttons := r.bar.Objects[0].(*bellui.Container)
-	shown := len(buttons.Objects)
+	buttons := r.bar.Objects()[0].(*bellui.Container)
+	shown := len(buttons.Objects())
 	require.Less(t, shown, len(items), "some tabs overflow")
 	require.Greater(t, shown, 0)
 	require.True(t, r.action.Visible())
@@ -95,8 +95,8 @@ func TestAppTabs_OverflowLayoutTogglesNothing(t *testing.T) {
 		r.Layout(tabs.Size())
 	}
 	assert.Equal(t, epoch, layoutgen.Epoch())
-	assert.Same(t, buttons, r.bar.Objects[0])
-	assert.Len(t, buttons.Objects, shown)
+	assert.Same(t, buttons, r.bar.Objects()[0])
+	assert.Len(t, buttons.Objects(), shown)
 	assert.True(t, r.action.Visible())
 }
 
@@ -113,8 +113,8 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*docTabsRenderer)
 	buttons := r.scroller.Content.(*bellui.Container)
-	objects := append([]core.CanvasObject(nil), buttons.Objects...)
-	button := buttons.Objects[0].(*tabButton)
+	objects := append([]core.CanvasObject(nil), buttons.Objects()...)
+	button := buttons.Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon
 	res := icon.Resource
 	epoch := layoutgen.Epoch()
@@ -123,7 +123,7 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 		r.Layout(tabs.Size())
 	}
 	assert.Same(t, res, icon.Resource)
-	assert.Equal(t, objects, buttons.Objects)
+	assert.Equal(t, objects, buttons.Objects())
 	assert.Equal(t, epoch, layoutgen.Epoch())
 
 	tabs.Items[0].Text = "Uno"

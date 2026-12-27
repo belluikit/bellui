@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
@@ -22,7 +21,7 @@ func shownPassword(t *testing.T) (w bellui.Window, shown, other *Entry) {
 	test.NewTempApp(t)
 	shown, other = NewPasswordEntry(), NewPasswordEntry()
 	shown.SetText("secret")
-	w = test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{shown, other}})
+	w = test.NewTempWindow(t, bellui.NewContainer(nil, shown, other))
 	test.Tap(eye(shown))
 	assert.False(t, shown.Password, "the button shows the password")
 	assert.Equal(t, event.Focusable(shown), w.Canvas().Focused())

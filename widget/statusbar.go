@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -77,10 +78,7 @@ func (s *StatusBarLabel) StatusBarObject() core.CanvasObject {
 		// Border (not HBox) so the label receives the section's remaining
 		// width — a truncating label's MinSize width is ~0, and an HBox
 		// would collapse it regardless of the space the bar allotted.
-		return &bellui.Container{
-			Layout:  layout.NewBorderLayout(nil, nil, s.icon, nil),
-			Objects: []core.CanvasObject{s.icon, s.label},
-		}
+		return bellui.NewContainer(layout.NewBorderLayout(nil, nil, s.icon, nil), s.icon, s.label)
 	}
 	return s.label
 }
@@ -356,7 +354,7 @@ func statusBarSectionWidths(obj core.CanvasObject) (min, natural float32, flexib
 			return min, o.IntrinsicSize().Width, true
 		}
 	case *bellui.Container:
-		for _, child := range o.Objects {
+		for _, child := range kids.Of(o) {
 			if lbl, ok := child.(*Label); ok && lbl.Truncation != bellui.TextTruncateOff {
 				return min, min - lbl.MinSize().Width + lbl.IntrinsicSize().Width, true
 			}

@@ -62,7 +62,7 @@ func TestInnerWindow_CornerTouchTargetMobile(t *testing.T) {
 	rendered := r.corner.(*draggableCorner)
 	assert.Equal(t, float32(8), rendered.Size().Height,
 		"the corner must be capped to the space below the title bar")
-	indicator := test.TempWidgetRenderer(t, rendered).Objects()[0].(*bellui.Container).Objects[0]
+	indicator := test.TempWidgetRenderer(t, rendered).Objects()[0].(*bellui.Container).Objects()[0]
 	assert.LessOrEqual(t, indicator.Size().Height, rendered.Size().Height,
 		"the indicator must shrink to fit a capped corner")
 	assert.GreaterOrEqual(t, indicator.Position().Y, float32(0),

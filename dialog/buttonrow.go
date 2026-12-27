@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -145,7 +146,7 @@ func buttonsSize(buttons core.CanvasObject, avail float32) geo.Size {
 	}
 	if c, ok := buttons.(*bellui.Container); ok {
 		if l, ok := c.Layout.(*buttonRowLayout); ok {
-			return l.sizeFor(c.Objects, geo.Min(min.Width, avail))
+			return l.sizeFor(kids.Of(c), geo.Min(min.Width, avail))
 		}
 	}
 	return min

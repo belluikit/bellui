@@ -125,7 +125,8 @@ func TestCanvas_ClipUnderTransform(t *testing.T) {
 	test.NewTempApp(t)
 	inner := canvas.NewRectangle(color.White)
 	inner.Resize(geo.NewSize(80, 80)) // larger than the clip
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{inner}}
+	clip := bellui.NewContainer(nil, inner)
+	clip.ClipToBounds = true
 	clip.Move(geo.NewPos(10, 10))
 	clip.Resize(geo.NewSize(40, 40))
 	box := newTiltBox(geo.NewTranslation(100, 0), clip)
@@ -173,7 +174,8 @@ func TestCanvas_ClipUnderRotation(t *testing.T) {
 	inner := canvas.NewRectangle(color.White)
 	inner.Move(geo.NewPos(-50, -50))
 	inner.Resize(geo.NewSize(160, 160)) // past the clip on every side
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{inner}}
+	clip := bellui.NewContainer(nil, inner)
+	clip.ClipToBounds = true
 	clip.Move(geo.NewPos(20, 20))
 	clip.Resize(geo.NewSize(60, 60))
 	box := newTiltBox(geo.NewRotationAround(math.Pi/4, 50, 50), clip)
@@ -206,10 +208,12 @@ func TestCanvas_NestedClipsUnderRotation(t *testing.T) {
 	test.NewTempApp(t)
 	leaf := canvas.NewRectangle(color.White)
 	leaf.Resize(geo.NewSize(160, 160))
-	innerClip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{leaf}}
+	innerClip := bellui.NewContainer(nil, leaf)
+	innerClip.ClipToBounds = true
 	innerClip.Move(geo.NewPos(-50, -50))
 	innerClip.Resize(geo.NewSize(160, 160))
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{innerClip}}
+	clip := bellui.NewContainer(nil, innerClip)
+	clip.ClipToBounds = true
 	clip.Move(geo.NewPos(20, 20))
 	clip.Resize(geo.NewSize(60, 60))
 	box := newTiltBox(geo.NewRotationAround(math.Pi/4, 50, 50), clip)

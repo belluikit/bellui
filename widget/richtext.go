@@ -19,6 +19,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/textbuf"
 	"github.com/belluikit/bellui/v2/internal/textdir"
@@ -594,9 +595,9 @@ func (richTextScrollLayout) MinSize(objects []core.CanvasObject) geo.Size {
 func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	t.prop = canvas.NewRectangle(color.Transparent)
 	if t.scr == nil && t.Scroll != widget.ScrollNone {
-		t.scr = widget.NewScroll(&bellui.Container{Layout: richTextScrollLayout{t}, Objects: []core.CanvasObject{
+		t.scr = widget.NewScroll(bellui.NewContainer(richTextScrollLayout{t},
 			t.prop, &bellui.Container{},
-		}})
+		))
 		if t.Virtualize {
 			// Opted in: the scrollable RichText drives its own virtual window from
 			// the scroll offset (pre-rebrand tracker #158); large multi-segment documents then window
@@ -2567,7 +2568,7 @@ func (r *textRenderer) Layout(size geo.Size) {
 	if r.obj.scr != nil {
 		r.obj.scr.Resize(size)
 		if len(r.origObjs) == 0 {
-			objs = r.obj.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container).Objects
+			objs = kids.Of(kids.Of(r.obj.scr.Content.(*bellui.Container))[1].(*bellui.Container))
 		}
 	}
 
@@ -2669,7 +2670,7 @@ func (r *textRenderer) MinSize() geo.Size {
 		objs = r.Objects()
 	}
 	if r.obj.scr != nil {
-		objs = r.obj.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container).Objects
+		objs = kids.Of(kids.Of(r.obj.scr.Content.(*bellui.Container))[1].(*bellui.Container))
 	}
 
 	charMinSize := r.obj.charMinSize(false, bellui.TextStyle{}, textSize)
@@ -3283,17 +3284,17 @@ func (r *textRenderer) Refresh() {
 		// re-renders that drive virtualised scrolling (pre-rebrand tracker #158). Replacing scr.Content
 		// wholesale resets the offset to the top on every scroll, collapsing the
 		// window back to row 0.
-		if cont, ok := r.obj.scr.Content.(*bellui.Container); ok && len(cont.Objects) == 2 {
-			cont.Objects[0] = r.obj.prop
-			if box, ok := cont.Objects[1].(*bellui.Container); ok {
-				box.Objects = objs
+		if cont, ok := r.obj.scr.Content.(*bellui.Container); ok && len(kids.Of(cont)) == 2 {
+			kids.SetAt(cont, 0, r.obj.prop)
+			if box, ok := kids.Of(cont)[1].(*bellui.Container); ok {
+				kids.Set(box, objs)
 			} else {
-				cont.Objects[1] = &bellui.Container{Objects: objs}
+				kids.SetAt(cont, 1, bellui.NewContainer(nil, objs...))
 			}
 		} else {
-			r.obj.scr.Content = &bellui.Container{Layout: layout.NewStackLayout(), Objects: []core.CanvasObject{
-				r.obj.prop, &bellui.Container{Objects: objs},
-			}}
+			r.obj.scr.Content = bellui.NewContainer(layout.NewStackLayout(),
+				r.obj.prop, bellui.NewContainer(nil, objs...),
+			)
 		}
 		r.obj.scr.Direction = scroll
 		r.SetObjects([]core.CanvasObject{r.obj.scr})
@@ -3564,8 +3565,8 @@ func (r *textRenderer) layoutRowTrimmed(texts []core.CanvasObject, align bellui.
 			}
 			size = s
 			baselines[i] = base
-		} else if c, ok := text.(*bellui.Container); ok && len(c.Objects) > 0 {
-			wid := c.Objects[0]
+		} else if c, ok := text.(*bellui.Container); ok && len(kids.Of(c)) > 0 {
+			wid := kids.Of(c)[0]
 			if link, ok := wid.(*Hyperlink); ok {
 				s, base := driver.RenderedTextSize(link.Text, textSize, link.TextStyle, nil)
 				if base > tallestBaseline {
@@ -4167,8 +4168,8 @@ func setAlign(obj core.CanvasObject, align bellui.TextAlign) {
 		text.Alignment = align
 		return
 	}
-	if c, ok := obj.(*bellui.Container); ok && len(c.Objects) > 0 {
-		wid := c.Objects[0]
+	if c, ok := obj.(*bellui.Container); ok && len(kids.Of(c)) > 0 {
+		wid := kids.Of(c)[0]
 		if link, ok := wid.(*Hyperlink); ok {
 			link.Alignment = align
 			link.Refresh()

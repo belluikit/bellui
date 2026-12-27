@@ -26,6 +26,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -148,7 +149,7 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 	// Descend into children.
 	switch c := obj.(type) {
 	case *bellui.Container:
-		for _, child := range c.Objects {
+		for _, child := range kids.Of(c) {
 			li.walkObjects(child, pos, depth+1, out)
 		}
 	case core.Widget:

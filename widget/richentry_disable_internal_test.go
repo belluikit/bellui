@@ -39,7 +39,7 @@ func TestRichEntry_Disable(t *testing.T) {
 	require.True(t, e.Disabled())
 
 	before, after := NewEntry(), NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{before, e, after}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), before, e, after))
 	w.Resize(geo.NewSize(400, 300))
 	c := w.Canvas()
 	r := cache.Renderer(e).(*richEntryRenderer)
@@ -179,7 +179,7 @@ func renderedTexts(o core.CanvasObject) []*canvas.Text {
 				out = append(out, x)
 			}
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:
@@ -271,7 +271,7 @@ func renderedImages(o core.CanvasObject) []*canvas.Image {
 				out = append(out, x)
 			}
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:

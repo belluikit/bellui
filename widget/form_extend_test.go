@@ -17,10 +17,10 @@ func TestForm_Extended_CreateRenderer(t *testing.T) {
 	form.ExtendBaseWidget(form)
 	form.Items = []*FormItem{{Text: "test1", Widget: NewEntry()}}
 	assert.NotNil(t, test.TempWidgetRenderer(t, form))
-	assert.Len(t, form.itemGrid.Objects, 2)
+	assert.Len(t, form.itemGrid.Objects(), 2)
 
 	form.Append("test2", NewEntry())
-	assert.Len(t, form.itemGrid.Objects, 4)
+	assert.Len(t, form.itemGrid.Objects(), 4)
 }
 
 func TestForm_Extended_Append(t *testing.T) {

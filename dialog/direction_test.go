@@ -33,7 +33,7 @@ func shownInformation(t *testing.T, dir bellui.Direction) (*dialog, *widget.Labe
 	dlg.Show()
 
 	d := dlg.(*dialog)
-	title, ok := d.body.Objects[4].(*widget.Label)
+	title, ok := d.body.Objects()[4].(*widget.Label)
 	require.True(t, ok, "the title label")
 	return d, title
 }
@@ -82,7 +82,7 @@ func TestColorPicker_DirectionKeptWhenRebuilt(t *testing.T) {
 	p.Advanced = true
 	p.Refresh()
 	require.NotSame(t, before, p.body, "the body was built again")
-	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(p.body.Objects[4]), "the rebuilt title")
+	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(p.body.Objects()[4]), "the rebuilt title")
 }
 
 // titleText is the text object a title label draws, and its position in the
@@ -111,7 +111,7 @@ func TestDialog_TitleInsideRightToLeft(t *testing.T) {
 			w.Resize(geo.NewSize(600, 400))
 			d := NewInformation("مرحبا", "message", w).(*dialog)
 			d.Show()
-			return d, d.body.Objects[4].(*widget.Label)
+			return d, d.body.Objects()[4].(*widget.Label)
 		},
 		"RTL direction": func(t *testing.T) (*dialog, *widget.Label) {
 			return shownInformation(t, bellui.DirectionRTL)
@@ -126,7 +126,7 @@ func TestDialog_TitleInsideRightToLeft(t *testing.T) {
 			txt, x := titleText(t, title)
 			assert.GreaterOrEqual(t, x, float32(0), "the title starts inside the dialog")
 			assert.InDelta(t, width-theme.InnerPadding(), x+txt.Size().Width, 1, "and ends at its right edge")
-			if icon := d.body.Objects[0]; name != "first-strong Arabic title" {
+			if icon := d.body.Objects()[0]; name != "first-strong Arabic title" {
 				assert.Less(t, icon.Position().X, float32(0), "the icon overhangs the top-left corner")
 			}
 		})
@@ -139,7 +139,7 @@ func TestDialog_TitleLeftToRight(t *testing.T) {
 	d, title := shownInformation(t, bellui.DirectionAuto)
 	_, x := titleText(t, title)
 	assert.InDelta(t, theme.InnerPadding(), x, 1, "the title starts at the left edge")
-	icon := d.body.Objects[0]
+	icon := d.body.Objects()[0]
 	assert.Greater(t, icon.Position().X+icon.Size().Width, d.body.Size().Width, "the icon overhangs the top-right corner")
 }
 

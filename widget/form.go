@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -227,8 +228,8 @@ func (f *Form) createInput(item *FormItem) core.CanvasObject {
 	text.TextSize = th.Size(theme.SizeNameCaptionText)
 	item.helperOutput = text
 	f.updateHelperText(item)
-	textContainer := &bellui.Container{Objects: []core.CanvasObject{text}}
-	return &bellui.Container{Layout: formItemLayout{form: f}, Objects: []core.CanvasObject{item.Widget, textContainer}}
+	textContainer := bellui.NewContainer(nil, text)
+	return bellui.NewContainer(formItemLayout{form: f}, item.Widget, textContainer)
 }
 
 func (f *Form) itemWidgetHasValidator(w core.CanvasObject) bool {
@@ -258,7 +259,7 @@ func (f *Form) createLabel(text string) core.CanvasObject {
 		label.Alignment = bellui.TextAlignLeading
 	}
 
-	return &bellui.Container{Layout: &formLabelLayout{form: f}, Objects: []core.CanvasObject{label}}
+	return bellui.NewContainer(&formLabelLayout{form: f}, label)
 }
 
 func (f *Form) updateButtons() {
@@ -310,9 +311,9 @@ func (f *Form) checkValidation(err error) {
 }
 
 func (f *Form) ensureRenderItems() {
-	done := len(f.itemGrid.Objects) / 2
+	done := len(kids.Of(f.itemGrid)) / 2
 	if done >= len(f.Items) {
-		f.itemGrid.Objects = f.itemGrid.Objects[0 : len(f.Items)*2]
+		kids.Set(f.itemGrid, kids.Of(f.itemGrid)[0:len(f.Items)*2])
 		return
 	}
 
@@ -330,7 +331,7 @@ func (f *Form) ensureRenderItems() {
 		objects[off] = f.createInput(item)
 		off++
 	}
-	f.itemGrid.Objects = append(f.itemGrid.Objects, objects...)
+	kids.Set(f.itemGrid, append(kids.Of(f.itemGrid), objects...))
 }
 
 func (f *Form) isVertical() bool {
@@ -450,14 +451,14 @@ func (f *Form) updateLabels() {
 
 	for i, item := range f.Items {
 		idx := i * 2
-		if idx >= len(f.itemGrid.Objects) {
+		if idx >= len(kids.Of(f.itemGrid)) {
 			break
 		}
-		c, ok := f.itemGrid.Objects[idx].(*bellui.Container)
-		if !ok || len(c.Objects) == 0 {
+		c, ok := kids.Of(f.itemGrid)[idx].(*bellui.Container)
+		if !ok || len(kids.Of(c)) == 0 {
 			continue
 		}
-		l, ok := c.Objects[0].(*canvas.Text)
+		l, ok := kids.Of(c)[0].(*canvas.Text)
 		if !ok {
 			continue
 		}
@@ -490,8 +491,8 @@ func (f *Form) CreateRenderer() core.WidgetRenderer {
 		f.cancelButton.Disable()
 		f.submitButton.Disable()
 	}
-	buttons := &bellui.Container{Layout: layout.NewGridLayoutWithRows(1), Objects: []core.CanvasObject{f.cancelButton, f.submitButton}}
-	f.buttonBox = &bellui.Container{Layout: layout.NewBorderLayout(nil, nil, nil, buttons), Objects: []core.CanvasObject{buttons}}
+	buttons := bellui.NewContainer(layout.NewGridLayoutWithRows(1), f.cancelButton, f.submitButton)
+	f.buttonBox = bellui.NewContainer(layout.NewBorderLayout(nil, nil, nil, buttons), buttons)
 	f.validationError = errFormItemInitialState // set initial state error to guarantee next error (if triggers) is always different
 
 	f.itemGrid = &bellui.Container{Layout: layout.NewFormLayout()}
@@ -500,7 +501,7 @@ func (f *Form) CreateRenderer() core.WidgetRenderer {
 	} else {
 		f.itemGrid.Layout = layout.NewFormLayout()
 	}
-	content := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{f.itemGrid, f.buttonBox}}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), f.itemGrid, f.buttonBox)
 	renderer := NewSimpleRenderer(content)
 	f.ensureRenderItems()
 	f.updateButtons()
@@ -566,7 +567,7 @@ func (f formItemLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	minWidth := geo.Max(min0.Width, min1.Width)
 	height := min0.Height
 
-	items := objs[1].(*bellui.Container).Objects
+	items := kids.Of(objs[1].(*bellui.Container))
 	if len(items) > 0 && items[0].(*canvas.Text).Text != "" {
 		height += min1.Height + innerPad
 	}

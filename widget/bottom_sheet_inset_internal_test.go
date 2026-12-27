@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/layout"
@@ -159,10 +158,7 @@ func TestBottomSheet_SizedForAWrappedLabel(t *testing.T) {
 			why.Wrapping = bellui.TextWrapWord
 			oneLine := why.MinSize().Height
 			last := NewButton("Play it", nil)
-			sheet := NewBottomSheet(&bellui.Container{
-				Layout:  layout.NewVBoxLayout(),
-				Objects: []core.CanvasObject{NewLabel("Listen together?"), why, last},
-			})
+			sheet := NewBottomSheet(bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("Listen together?"), why, last))
 			sheet.Modal = modal
 			sheet.Show(c)
 			defer sheet.Hide()

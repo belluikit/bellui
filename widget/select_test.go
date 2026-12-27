@@ -47,7 +47,7 @@ func TestSelect_Align(t *testing.T) {
 
 	sel := widget.NewSelect([]string{"Hi"}, func(string) {})
 	sel.Alignment = bellui.TextAlignCenter
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 	c := bellui.CurrentApp().Driver().CanvasForObject(sel)
@@ -170,7 +170,7 @@ func TestSelect_Disable(t *testing.T) {
 	test.NewTempApp(t)
 
 	sel := widget.NewSelect([]string{"Hi"}, func(string) {})
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 	c := bellui.CurrentApp().Driver().CanvasForObject(sel)
@@ -214,7 +214,7 @@ func TestSelect_FocusRendering(t *testing.T) {
 
 	t.Run("gain/lose focus", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(200, 150))
 
@@ -235,7 +235,7 @@ func TestSelect_FocusRendering(t *testing.T) {
 	})
 	t.Run("disable/enable focused", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(200, 150))
 
@@ -257,7 +257,7 @@ func TestSelect_KeyboardControl(t *testing.T) {
 
 	t.Run("activate pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -286,7 +286,7 @@ func TestSelect_KeyboardControl(t *testing.T) {
 
 	t.Run("traverse options without pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -322,7 +322,7 @@ func TestSelect_KeyboardControl(t *testing.T) {
 
 	t.Run("trying to traverse empty options without pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -393,7 +393,7 @@ func TestSelect_SetSelected(t *testing.T) {
 		triggered = true
 		triggeredValue = s
 	})
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{combo}})
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), combo))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 
@@ -607,7 +607,7 @@ func TestSelect_Layout(t *testing.T) {
 				Selected:    tt.selected,
 			}
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{combo}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), combo))
 			if tt.expanded {
 				test.Tap(combo)
 			}

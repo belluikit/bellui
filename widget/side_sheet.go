@@ -66,7 +66,7 @@ func (s *SideSheet) show(c core.Canvas, slide bool) {
 	handle.Resize(geo.NewSize(4, 32))
 
 	bgColor := th.Color(theme.ColorNameSurfaceContainerLow, v)
-	padded := &bellui.Container{Layout: layout.NewPaddedLayout(), Objects: []core.CanvasObject{s.Content}}
+	padded := bellui.NewContainer(layout.NewPaddedLayout(), s.Content)
 
 	if s.Modal {
 		s.popUp = NewModalPopUp(padded, c)

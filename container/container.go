@@ -10,12 +10,12 @@ import (
 //
 // Since: 1.0
 func New(layout core.Layout, objects ...core.CanvasObject) *bellui.Container {
-	return &bellui.Container{Layout: layout, Objects: objects}
+	return bellui.NewContainer(layout, objects...)
 }
 
 // NewWithoutLayout returns a new Container instance holding the specified CanvasObjects that are manually arranged.
 //
 // Since: 1.0
 func NewWithoutLayout(objects ...core.CanvasObject) *bellui.Container {
-	return &bellui.Container{Objects: objects}
+	return bellui.NewContainer(nil, objects...)
 }

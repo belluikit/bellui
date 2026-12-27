@@ -26,7 +26,7 @@ func rowTexts(t *testing.T, rt *RichText) []*canvas.Text {
 	r := test.TempWidgetRenderer(t, rt).(*textRenderer)
 	objs := r.origObjs
 	if len(objs) == 0 && rt.scr != nil {
-		objs = rt.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container).Objects
+		objs = rt.scr.Content.(*bellui.Container).Objects()[1].(*bellui.Container).Objects()
 	}
 	if len(objs) == 0 {
 		objs = r.Objects()

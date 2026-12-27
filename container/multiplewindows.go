@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -77,7 +78,7 @@ func (m *MultipleWindows) refreshChildren() {
 
 		m.setupChild(w)
 	}
-	m.content.Objects = objs
+	kids.Set(m.content, objs)
 	m.content.Refresh()
 }
 

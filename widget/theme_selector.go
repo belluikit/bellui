@@ -207,11 +207,8 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 		swatches[i] = s
 		objects[i] = s
 	}
-	row := &bellui.Container{Layout: layout.NewGridLayout(len(objects)), Objects: objects}
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{variants, row},
-	}
+	row := bellui.NewContainer(layout.NewGridLayout(len(objects)), objects...)
+	content := bellui.NewContainer(layout.NewVBoxLayout(), variants, row)
 
 	return &themeSelectorRenderer{selector: t, variants: variants, swatches: swatches, content: content}
 }

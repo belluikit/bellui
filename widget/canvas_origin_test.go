@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/driver"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
@@ -28,7 +27,7 @@ func TestSlider_ValueIndicatorSitsAboveTheThumbOnTheCanvas(t *testing.T) {
 	s := NewSlider(0, 100)
 	s.ShowValueIndicator = true
 	s.SetValue(50)
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{NewLabel("above"), s}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), s))
 	w.Resize(geo.NewSize(300, 200))
 	c := w.Canvas()
 	inset, _ := c.InteractiveArea()
@@ -54,7 +53,7 @@ func TestSelectable_CopyMenuOpensAtThePress(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("press and hold")
 	l.Selectable = true
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{NewLabel("above"), l}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), l))
 	w.Resize(geo.NewSize(300, 200))
 	c := w.Canvas()
 	inset, _ := c.InteractiveArea()

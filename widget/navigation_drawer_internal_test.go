@@ -27,13 +27,13 @@ func drawerRows(t *testing.T, d *NavigationDrawer) []*drawerItemWidget {
 	require.True(t, ok, "drawer popup content should be a scroll")
 	inset, ok := scroll.Content.(*bellui.Container)
 	require.True(t, ok)
-	padded, ok := inset.Objects[0].(*bellui.Container)
+	padded, ok := inset.Objects()[0].(*bellui.Container)
 	require.True(t, ok)
-	content, ok := padded.Objects[0].(*bellui.Container)
+	content, ok := padded.Objects()[0].(*bellui.Container)
 	require.True(t, ok)
 
 	var rows []*drawerItemWidget
-	for _, o := range content.Objects {
+	for _, o := range content.Objects() {
 		if row, ok := o.(*drawerItemWidget); ok {
 			rows = append(rows, row)
 		}
@@ -241,7 +241,7 @@ func TestNavigationDrawer_DefaultsUnchanged(t *testing.T) {
 	test.NewTempApp(t)
 	items := []*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}
 	header := NewButton("header", nil)
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{header}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), header))
 	w.Resize(geo.NewSize(800, 600))
 	c := w.Canvas()
 
@@ -403,7 +403,7 @@ func TestNavigationDrawer_Top(t *testing.T) {
 	items := []*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}
 	tapped := 0
 	header := NewButton("header", func() { tapped++ })
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{header}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), header))
 	w.Resize(geo.NewSize(800, 600))
 	c := w.Canvas()
 	at := bellui.CurrentApp().Driver().AbsolutePositionForObject(header)

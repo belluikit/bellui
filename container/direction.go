@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -122,8 +123,8 @@ func (d *DirectionScope) SetDirection(dir bellui.Direction) {
 // Refreshing anything inside the scope, or adding to a container in it, lays it
 // out in the scope's direction without calling this.
 func (d *DirectionScope) Refresh() {
-	if d.holder.Objects[0] != d.Content {
-		d.holder.Objects[0] = d.Content
+	if kids.Of(d.holder)[0] != d.Content {
+		kids.SetAt(d.holder, 0, d.Content)
 		dirhook.Changed() // the new content enters the scope (#749)
 		d.holder.Refresh()
 	}

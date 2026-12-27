@@ -72,7 +72,7 @@ func TestShowPopUpAtRelativePosition(t *testing.T) {
 	parent1 := NewLabel("Parent1")
 	parent2 := NewLabel("Parent2")
 	w := test.NewTempWindow(
-		t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{parent1, parent2}},
+		t, bellui.NewContainer(layout.NewVBoxLayout(), parent1, parent2),
 	)
 	w.Resize(geo.NewSize(100, 200))
 

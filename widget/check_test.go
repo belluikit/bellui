@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/data/binding"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/layout"
@@ -73,7 +72,7 @@ func TestCheck_Layout(t *testing.T) {
 				check.Disable()
 			}
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{check}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), check))
 			window.Resize(check.MinSize().Max(geo.NewSize(150, 200)))
 
 			test.AssertRendersToMarkup(t, "check/layout_"+name+".xml", window.Canvas())

@@ -35,7 +35,7 @@ func overlayWindow(t *testing.T) core.Canvas {
 func sheetRow() (core.CanvasObject, *Icon, *Label) {
 	icon := NewIcon(theme.HomeIcon())
 	label := NewLabel("الإعدادات")
-	return &bellui.Container{Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{icon, label}}, icon, label
+	return bellui.NewContainer(layout.NewHBoxLayout(), icon, label), icon, label
 }
 
 type sheet interface {
@@ -97,7 +97,7 @@ func toastText(t *testing.T, toast *Toast) *canvas.Text {
 	p := toast.popUp
 	toast.mu.Unlock()
 	require.NotNil(t, p, "the toast is shown")
-	txt, ok := p.Content.(*bellui.Container).Objects[1].(*canvas.Text)
+	txt, ok := p.Content.(*bellui.Container).Objects()[1].(*canvas.Text)
 	require.True(t, ok, "the toast's text")
 	return txt
 }
@@ -136,7 +136,7 @@ func shownPicker(t *testing.T, c core.Canvas) core.CanvasObject {
 	p, ok := c.Overlays().Top().(*PopUp)
 	require.True(t, ok, "a pop-up is shown")
 	t.Cleanup(p.Hide)
-	return p.Content.(*bellui.Container).Objects[0]
+	return p.Content.(*bellui.Container).Objects()[0]
 }
 
 func TestPickers_Direction(t *testing.T) {

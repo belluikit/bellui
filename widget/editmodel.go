@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/data/binding"
 	"github.com/belluikit/bellui/v2/data/model"
 	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/layout"
 )
 
@@ -72,22 +73,19 @@ func newEditTemplate(createDisplay func() core.CanvasObject) *bellui.Container {
 	display := createDisplay()
 	entry := newEditEntry()
 	entry.Hide()
-	return &bellui.Container{
-		Layout:  layout.NewStackLayout(),
-		Objects: []core.CanvasObject{display, entry},
-	}
+	return bellui.NewContainer(layout.NewStackLayout(), display, entry)
 }
 
 func templateParts(o core.CanvasObject) (display core.CanvasObject, entry *editEntry, ok bool) {
 	c, ok := o.(*bellui.Container)
-	if !ok || len(c.Objects) != 2 {
+	if !ok || len(kids.Of(c)) != 2 {
 		return nil, nil, false
 	}
-	entry, ok = c.Objects[1].(*editEntry)
+	entry, ok = kids.Of(c)[1].(*editEntry)
 	if !ok {
 		return nil, nil, false
 	}
-	return c.Objects[0], entry, true
+	return kids.Of(c)[0], entry, true
 }
 
 // focusEditor best-effort moves keyboard focus to the editor once it is on a

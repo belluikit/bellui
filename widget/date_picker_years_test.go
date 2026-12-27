@@ -359,7 +359,7 @@ func TestDateEntry_Limits(t *testing.T) {
 
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	picker := e.popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
 	assert.Equal(t, e.Min, picker.Min)
 	assert.Equal(t, e.Max, picker.Max)
 }
@@ -378,7 +378,7 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	picker := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker)
+	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	assert.Equal(t, e.Min, picker.Min)
 	assert.Equal(t, e.Min, picker.datePicker.Min)
 	assert.Equal(t, e.Max, picker.datePicker.Max)
@@ -405,7 +405,7 @@ func TestShowDatePickerWithLimits(t *testing.T) {
 	ShowDatePickerWithLimits(day(2020, time.June, 1), min, max, nil, w.Canvas())
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok, "no pop-up shown")
-	picker := popUp.Content.(*bellui.Container).Objects[0].(*DatePicker)
+	picker := popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
 	assert.Equal(t, min, picker.Min)
 	assert.Equal(t, max, picker.Max)
 }
@@ -457,11 +457,11 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	// The probe's layout on a 443×986 phone: the entry sits low enough that
 	// its pop-up runs past the bottom of the window.
 	above := NewDatePicker(day(2026, time.June, 15), nil)
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{above, NewDateEntry(), e}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), above, NewDateEntry(), e))
 	w.Resize(geo.NewSize(443, 986))
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker).datePicker
+	dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker).datePicker
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 	dp.showYears()
 	// Scroll to half way through a row, so that the top row is cut off by

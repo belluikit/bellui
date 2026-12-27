@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
@@ -766,10 +767,10 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	l.visible = l.visible[:0]
 
 	c := l.gw.scroller.Content.(*bellui.Container)
-	oldObjLen := len(c.Objects)
-	before := c.Objects // read before each append overwrites it, for replaced
+	oldObjLen := len(kids.Of(c))
+	before := kids.Of(c) // read before each append overwrites it, for replaced
 	replaced := false
-	c.Objects = c.Objects[:0]
+	kids.Set(c, kids.Of(c)[:0])
 	y := offY
 	curItemID := minItem
 	stride := l.gw.itemMin.Width + padding
@@ -799,16 +800,16 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 			item.Resize(l.gw.itemMin)
 
 			l.visible = append(l.visible, gridItemAndID{item: item, id: curItemID})
-			if n := len(c.Objects); n >= oldObjLen || before[n] != item {
+			if n := len(kids.Of(c)); n >= oldObjLen || before[n] != item {
 				replaced = true
 			}
-			c.Objects = append(c.Objects, item)
+			kids.Set(c, append(kids.Of(c), item))
 			curItemID++
 		}
 		y += l.gw.itemMin.Height + padding
 	}
-	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
-	if replaced || len(c.Objects) != oldObjLen {
+	l.nilOldSliceData(kids.Of(c), len(kids.Of(c)), oldObjLen)
+	if replaced || len(kids.Of(c)) != oldObjLen {
 		childrenReplaced(c)
 	}
 

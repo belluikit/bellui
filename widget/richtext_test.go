@@ -1502,7 +1502,7 @@ func TestRichText_ReplacedHyperlinkSegment_DrawsNewLink(t *testing.T) {
 	var drawn []string
 	for _, obj := range cache.Renderer(rt).Objects() {
 		if c, ok := obj.(*bellui.Container); ok {
-			for _, o := range c.Objects {
+			for _, o := range c.Objects() {
 				if link, ok := o.(*Hyperlink); ok {
 					drawn = append(drawn, link.Text)
 				}

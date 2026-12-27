@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -37,7 +38,7 @@ func pagedCanvas(t *testing.T, s *screenState) (*Canvas, *bellui.Container, *wid
 
 // setPage swaps the slot's page as the gallery does.
 func setPage(c *Canvas, slot *bellui.Container, page core.CanvasObject) {
-	slot.Objects = []core.CanvasObject{page}
+	kids.Set(slot, []core.CanvasObject{page})
 	slot.Refresh()
 	c.Refresh(slot)
 }

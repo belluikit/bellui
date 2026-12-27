@@ -7,7 +7,6 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -23,12 +22,10 @@ func TestGridLayout(t *testing.T) {
 	obj2 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 	obj3 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj1, obj2, obj3},
-	}
+	container := bellui.NewContainer(nil, obj1, obj2, obj3)
 	container.Resize(gridSize)
 
-	layout.NewGridLayout(2).Layout(container.Objects, gridSize)
+	layout.NewGridLayout(2).Layout(container.Objects(), gridSize)
 
 	assert.Equal(t, obj1.Size(), cellSize)
 	cell2Pos := geo.NewPos(50+theme.Padding(), 0)
@@ -44,12 +41,10 @@ func TestGridLayoutRounding(t *testing.T) {
 	obj2 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 	obj3 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj1, obj2, obj3},
-	}
+	container := bellui.NewContainer(nil, obj1, obj2, obj3)
 	container.Resize(gridSize)
 
-	layout.NewGridLayout(3).Layout(container.Objects, gridSize)
+	layout.NewGridLayout(3).Layout(container.Objects(), gridSize)
 
 	assert.Equal(t, geo.NewPos(0, 0), obj1.Position())
 	assert.Equal(t, geo.NewSize(33, 50), obj1.Size())
@@ -67,12 +62,10 @@ func TestGridLayout_Vertical(t *testing.T) {
 	obj2 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 	obj3 := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj1, obj2, obj3},
-	}
+	container := bellui.NewContainer(nil, obj1, obj2, obj3)
 	container.Resize(gridSize)
 
-	layout.NewGridLayoutWithRows(2).Layout(container.Objects, gridSize)
+	layout.NewGridLayoutWithRows(2).Layout(container.Objects(), gridSize)
 
 	assert.Equal(t, obj1.Size(), cellSize)
 	cell2Pos := geo.NewPos(0, 50+theme.Padding())
@@ -87,7 +80,7 @@ func TestGridLayout_MinSize(t *testing.T) {
 	minSize := text1.MinSize().Add(geo.NewSize(0, text2.MinSize().Height+theme.Padding()))
 
 	container := container.NewWithoutLayout(text1, text2)
-	layoutMin := layout.NewGridLayout(1).MinSize(container.Objects)
+	layoutMin := layout.NewGridLayout(1).MinSize(container.Objects())
 
 	assert.Equal(t, minSize, layoutMin)
 }
@@ -98,7 +91,7 @@ func TestGridLayout_MinSize_Vertical(t *testing.T) {
 	minSize := text1.MinSize().Add(geo.NewSize(text2.MinSize().Width+theme.Padding(), 0))
 
 	container := container.NewWithoutLayout(text1, text2)
-	layoutMin := layout.NewGridLayoutWithRows(1).MinSize(container.Objects)
+	layoutMin := layout.NewGridLayoutWithRows(1).MinSize(container.Objects())
 
 	assert.Equal(t, minSize, layoutMin)
 }
@@ -111,10 +104,10 @@ func TestGridLayout_MinSize_HiddenItem(t *testing.T) {
 	minSize := text1.MinSize().Add(geo.NewSize(0, text3.MinSize().Height+theme.Padding()))
 
 	container := container.NewWithoutLayout(text1, text2, text3)
-	layoutMin := layout.NewGridLayout(1).MinSize(container.Objects)
+	layoutMin := layout.NewGridLayout(1).MinSize(container.Objects())
 	assert.Equal(t, minSize, layoutMin)
 
 	// someone set to 0 rows/cols
-	layoutMin = layout.NewGridLayout(0).MinSize(container.Objects)
+	layoutMin = layout.NewGridLayout(0).MinSize(container.Objects())
 	assert.Equal(t, minSize, layoutMin)
 }

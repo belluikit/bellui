@@ -7,7 +7,7 @@ import (
 )
 
 // childrenReplaced tells the canvas c is on that a collection widget replaced
-// c's children by assigning c.Objects, with no refresh of c.
+// c's children by storing a new list (kids.Set), with no refresh of c.
 //
 // A canvas's min-size pass between full walks visits only the paths to what
 // was refreshed, resized or shown (#487), and only a visit to c drops the

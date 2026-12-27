@@ -40,7 +40,7 @@ func newSwipeLiftBench(t *testing.T) *swipeLiftBench {
 	below := canvas.NewRectangle(b.blue)
 	button := NewButton("", func() { b.tapped++ })
 	button.Hide() // tappable, drawn by the blue square: shown only for the tap test
-	b.win = test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{b.area, below, button}})
+	b.win = test.NewTempWindow(t, bellui.NewContainer(nil, b.area, below, button))
 	b.win.SetPadded(false)
 	b.win.Resize(geo.NewSize(100, 200))
 	for _, o := range []core.CanvasObject{b.area, below, button} {
@@ -108,7 +108,7 @@ func TestSwipeArea_CardBackAtRestLeavesNoLift(t *testing.T) {
 // it, which is what the window has there.
 func TestSwipeArea_TapsPassUnderALiftedCard(t *testing.T) {
 	b := newSwipeLiftBench(t)
-	objs := b.win.Content().(*bellui.Container).Objects
+	objs := b.win.Content().(*bellui.Container).Objects()
 	objs[2].Show()
 	b.area.Dragged(dragBy(0, 60))
 	require.Len(t, b.win.Canvas().Overlays().List(), 1)

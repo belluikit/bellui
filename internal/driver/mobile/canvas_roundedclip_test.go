@@ -127,14 +127,12 @@ func Test_mobileTreeWalker_RoundedClip(t *testing.T) {
 // A ClipToBounds container with ClipCornerRadius clips its children to rounded
 // corners in the mobile walk, as a widget's RoundedClipCornerRadius does (#992).
 func Test_mobileTreeWalker_ContainerCornerClip(t *testing.T) {
-	cont := &bellui.Container{
-		Objects:      []core.CanvasObject{belluicanvas.NewRectangle(color.Black)},
-		ClipToBounds: true, ClipCornerRadius: 12,
-	}
+	cont := bellui.NewContainer(nil, belluicanvas.NewRectangle(color.Black))
+	cont.ClipToBounds, cont.ClipCornerRadius = true, 12
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(cont)
 	c.Resize(geo.NewSize(100, 100))
-	cont.Objects[0].Resize(geo.NewSize(100, 100))
+	cont.Objects()[0].Resize(geo.NewSize(100, 100))
 
 	painter := &clipRecordingPainter{}
 	c.SetPainter(painter)

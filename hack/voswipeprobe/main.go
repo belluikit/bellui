@@ -113,7 +113,7 @@ func main() {
 	body := container.NewStack()
 	show := func(mode string, c *bellui.Container) {
 		title.SetText("Layout: " + mode)
-		body.Objects = []core.CanvasObject{c}
+		body.SetObjects(c)
 		body.Refresh()
 		log.Printf("voswipe: showing %s", mode)
 	}

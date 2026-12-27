@@ -32,7 +32,7 @@ func newFocusWindow(t *testing.T) (core.Canvas, *Button, *SearchSelect, *Select)
 	s := NewSearchSelect([]string{"apple", "pear"}, nil)
 	ref := NewSelect([]string{"apple", "pear"}, nil)
 	objs := []core.CanvasObject{before, s, ref}
-	box := &bellui.Container{Objects: objs}
+	box := bellui.NewContainer(nil, objs...)
 	w := test.NewTempWindow(t, box)
 	w.Resize(geo.NewSize(500, 700))
 	for i, o := range objs {

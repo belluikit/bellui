@@ -31,10 +31,10 @@ func TestAppTabs_IndicatorRTLWithOverflow(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	require.True(t, r.action.Visible(), "tabs overflow")
-	buttons := r.bar.Objects[0]
+	buttons := r.bar.Objects()[0]
 	require.Greater(t, buttons.Position().X, float32(0), "the overflow button is before the tabs")
 
-	first := buttons.(*bellui.Container).Objects[0]
+	first := buttons.(*bellui.Container).Objects()[0]
 	assert.Equal(t, r.bar.Position().X+buttons.Position().X+first.Position().X, r.indicator.Position().X)
 	assert.Equal(t, first.Size().Width, r.indicator.Size().Width)
 }

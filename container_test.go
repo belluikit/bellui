@@ -9,18 +9,16 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 )
 
-// newContainerWithoutLayout and newContainerWithLayout replicate the removed
-// public bellui.NewContainer* constructors for these package-internal tests (the
-// public API is now container.New / container.NewWithoutLayout, which this
-// package cannot import without a cycle).
+// newContainerWithoutLayout and newContainerWithLayout also size the container
+// to its minimum.
 func newContainerWithoutLayout(objects ...core.CanvasObject) *Container {
-	ret := &Container{Objects: objects}
+	ret := NewContainer(nil, objects...)
 	ret.size = ret.MinSize()
 	return ret
 }
 
 func newContainerWithLayout(layout core.Layout, objects ...core.CanvasObject) *Container {
-	ret := &Container{Objects: objects, Layout: layout}
+	ret := NewContainer(layout, objects...)
 	ret.size = layout.MinSize(objects)
 	ret.layout()
 	return ret
@@ -29,22 +27,22 @@ func newContainerWithLayout(layout core.Layout, objects ...core.CanvasObject) *C
 func TestContainer_Add(t *testing.T) {
 	box := new(dummyObject)
 	container := newContainerWithLayout(new(customLayout))
-	assert.Empty(t, container.Objects)
+	assert.Empty(t, container.objects)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(0), container.MinSize().Height)
 
 	container.Add(box)
-	assert.Len(t, container.Objects, 1)
+	assert.Len(t, container.objects, 1)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(10), container.MinSize().Height)
 
-	oldLength := len(container.Objects)
+	oldLength := len(container.objects)
 	container.Add(nil)
-	assert.Len(t, container.Objects, oldLength)
+	assert.Len(t, container.objects, oldLength)
 
 	box2 := new(dummyObject)
 	container.Add(box2)
-	assert.Len(t, container.Objects, 2)
+	assert.Len(t, container.objects, 2)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(20), container.MinSize().Height)
 	assert.Equal(t, float32(0), box2.Position().X)
@@ -56,7 +54,7 @@ func TestContainer_CustomLayout(t *testing.T) {
 	layout := new(customLayout)
 	container := newContainerWithLayout(layout, box)
 
-	size := layout.MinSize(container.Objects)
+	size := layout.MinSize(container.objects)
 	assert.Equal(t, size, container.MinSize())
 	assert.Equal(t, size, container.Size())
 	assert.Equal(t, size, box.Size())
@@ -114,12 +112,12 @@ func TestContainer_Remove(t *testing.T) {
 	box1 := new(dummyObject)
 	box2 := new(dummyObject)
 	container := newContainerWithLayout(new(customLayout), box1, box2)
-	assert.Len(t, container.Objects, 2)
+	assert.Len(t, container.objects, 2)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(20), container.MinSize().Height)
 
 	container.Remove(box1)
-	assert.Len(t, container.Objects, 1)
+	assert.Len(t, container.objects, 1)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(10), container.MinSize().Height)
 	assert.Equal(t, float32(0), box2.Position().X)
@@ -130,10 +128,10 @@ func TestContainer_RemoveAll(t *testing.T) {
 	box1 := new(dummyObject)
 	box2 := new(dummyObject)
 	container := newContainerWithLayout(new(customLayout), box1, box2)
-	assert.Len(t, container.Objects, 2)
+	assert.Len(t, container.objects, 2)
 
 	container.RemoveAll()
-	assert.Empty(t, container.Objects)
+	assert.Empty(t, container.objects)
 }
 
 func TestContainer_Show(t *testing.T) {
@@ -203,4 +201,33 @@ func (d *dummyObject) Size() geo.Size {
 
 func (d *dummyObject) Visible() bool {
 	return !d.hidden
+}
+
+func TestContainer_ObjectsIsACopy(t *testing.T) {
+	a, b := new(dummyObject), new(dummyObject)
+	given := []core.CanvasObject{a}
+	c := NewContainer(nil, given...)
+	given[0] = b
+	assert.Same(t, a, c.Objects()[0], "the slice given to NewContainer is not kept")
+
+	c.Objects()[0] = b
+	assert.Same(t, a, c.Objects()[0], "changing what Objects returned changes nothing")
+
+	given = []core.CanvasObject{a, b}
+	c.SetObjects(given...)
+	given[1] = a
+	assert.Same(t, b, c.Objects()[1], "the slice given to SetObjects is not kept")
+}
+
+func TestContainer_SetObjects(t *testing.T) {
+	a, b := new(dummyObject), new(dummyObject)
+	c := NewContainer(new(customLayout), a)
+	c.Resize(geo.NewSize(50, 40))
+
+	c.SetObjects(b)
+	assert.Equal(t, []core.CanvasObject{b}, c.Objects())
+	assert.False(t, b.Size().IsZero(), "a new object is laid out at once")
+
+	c.SetObjects()
+	assert.Empty(t, c.Objects())
 }

@@ -1,9 +1,12 @@
 package bellui
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 )
@@ -18,9 +21,10 @@ type Container struct {
 	position geo.Position // The current position of the Container
 	Hidden   bool         // Is this Container hidden
 
-	Layout       core.Layout         // The Layout algorithm for arranging child [core.CanvasObject]s
-	Objects      []core.CanvasObject // The set of [core.CanvasObject]s this container holds
-	ClipToBounds bool                // When true, children are clipped to the container's bounds
+	objects []core.CanvasObject // changed only by setObjects
+
+	Layout       core.Layout // The Layout algorithm for arranging child [core.CanvasObject]s
+	ClipToBounds bool        // When true, children are clipped to the container's bounds
 
 	// ClipCornerRadius rounds the corners of the clip ClipToBounds sets up,
 	// so children are cut to a rounded rectangle, as a Card cuts its content.
@@ -29,6 +33,44 @@ type Container struct {
 	// Since: 1.3
 	ClipCornerRadius float32
 }
+
+func init() {
+	kids.Install(
+		func(c core.CanvasObject) []core.CanvasObject { return c.(*Container).objects },
+		func(c core.CanvasObject, objs []core.CanvasObject) { c.(*Container).setObjects(objs) },
+	)
+}
+
+// NewContainer returns a container holding objects, arranged by layout. With
+// a nil layout they stay where they are put.
+//
+// Since: 2.0
+func NewContainer(layout core.Layout, objects ...core.CanvasObject) *Container {
+	c := &Container{Layout: layout}
+	c.setObjects(slices.Clone(objects))
+	return c
+}
+
+// Objects returns the objects c holds, in drawing order. It is a copy:
+// changing it does not change c. Use [Container.Add], [Container.Remove] or
+// [Container.SetObjects] for that.
+//
+// Since: 2.0
+func (c *Container) Objects() []core.CanvasObject { return slices.Clone(c.objects) }
+
+// SetObjects replaces the objects c holds, lays them out and repaints c.
+//
+// Since: 2.0
+func (c *Container) SetObjects(objects ...core.CanvasObject) {
+	c.setObjects(slices.Clone(objects))
+	dirhook.Refreshed(c) // some may have changed direction scope (#773)
+	c.layout()
+	placed(c)
+	repaint(c)
+}
+
+// setObjects is the one place the list of children changes.
+func (c *Container) setObjects(objs []core.CanvasObject) { c.objects = objs }
 
 // Add appends the specified object to the items this container manages.
 // It is safe to call from any goroutine.
@@ -39,7 +81,7 @@ func (c *Container) Add(add core.CanvasObject) {
 		if add == nil {
 			return
 		}
-		c.Objects = append(c.Objects, add)
+		c.setObjects(append(c.objects, add))
 		dirhook.Added(c, add) // add may now be in a direction scope (#749)
 		c.layout()
 		placed(c)
@@ -61,11 +103,11 @@ func (c *Container) Hide() {
 // This is delegated to the [Container.Layout], if specified, otherwise it will be calculated.
 func (c *Container) MinSize() geo.Size {
 	if c.Layout != nil {
-		return c.Layout.MinSize(c.Objects)
+		return c.Layout.MinSize(c.objects)
 	}
 
 	minSize := geo.NewSize(1, 1)
-	for _, child := range c.Objects {
+	for _, child := range c.objects {
 		minSize = minSize.Max(child.MinSize())
 	}
 
@@ -88,7 +130,7 @@ func (c *Container) Position() geo.Position {
 
 // Refresh causes this object to be redrawn in its current state
 func (c *Container) Refresh() {
-	dirhook.Refreshed(c) // c.Objects may have been assigned (#773)
+	dirhook.Refreshed(c) // a renderer may have been assigned (#773)
 	if dirhook.InUse() {
 		// Outside a layout walk the layout and the children's refreshes run
 		// in the direction c sits in, not the global one (#749).
@@ -107,7 +149,7 @@ func (c *Container) Refresh() {
 
 func (c *Container) refreshTree() {
 	c.doLayout()
-	for _, child := range c.Objects {
+	for _, child := range c.objects {
 		child.Refresh()
 	}
 }
@@ -116,17 +158,17 @@ func (c *Container) refreshTree() {
 // This method is not intended to be used inside a loop, to remove all the elements.
 // It is much more efficient to call [Container.RemoveAll) instead.
 func (c *Container) Remove(rem core.CanvasObject) {
-	if len(c.Objects) == 0 {
+	if len(c.objects) == 0 {
 		return
 	}
 
-	for i, o := range c.Objects {
+	for i, o := range c.objects {
 		if o != rem {
 			continue
 		}
-		copy(c.Objects[i:], c.Objects[i+1:])
-		c.Objects[len(c.Objects)-1] = nil
-		c.Objects = c.Objects[:len(c.Objects)-1]
+		copy(c.objects[i:], c.objects[i+1:])
+		c.objects[len(c.objects)-1] = nil
+		c.setObjects(c.objects[:len(c.objects)-1])
 		dirhook.Removed(c, rem) // rem may have left a direction scope (#749)
 		c.layout()
 		placed(c)
@@ -138,8 +180,8 @@ func (c *Container) Remove(rem core.CanvasObject) {
 //
 // Since: 1.0
 func (c *Container) RemoveAll() {
-	removed := c.Objects
-	c.Objects = nil
+	removed := c.objects
+	c.setObjects(nil)
 	if dirhook.InUse() {
 		for _, o := range removed {
 			dirhook.Removed(c, o) // o may have left a direction scope (#749)
@@ -196,7 +238,7 @@ func (c *Container) layout() {
 		c.layoutInDirection()
 		return
 	}
-	c.Layout.Layout(c.Objects, c.size)
+	c.Layout.Layout(c.objects, c.size)
 }
 
 // refreshTreeInDirection is refreshTree in the direction c sits in. It takes
@@ -217,7 +259,7 @@ func (c *Container) doLayout() {
 	if c.Layout == nil {
 		return
 	}
-	c.Layout.Layout(c.Objects, c.size)
+	c.Layout.Layout(c.objects, c.size)
 }
 
 // repaint instructs the containing canvas to redraw, even if nothing changed.

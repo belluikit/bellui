@@ -52,10 +52,7 @@ func newToolTipBubble(th bellui.Theme, v bellui.ThemeVariant, text string) core.
 	})
 
 	pad := th.Size(theme.SizeNamePadding)
-	return &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: pad},
-	}
+	return bellui.NewContainer(&tooltipContentLayout{padding: pad}, bg, fg)
 }
 
 // Tooltip wraps any CanvasObject and shows hover text after a short delay.

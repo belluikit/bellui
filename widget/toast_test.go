@@ -79,7 +79,7 @@ func TestToast_UsesCanvasText(t *testing.T) {
 		if toast.popUp != nil {
 			found := false
 			content := toast.popUp.Content.(*bellui.Container)
-			for _, obj := range content.Objects {
+			for _, obj := range content.Objects() {
 				if txt, ok := obj.(*canvas.Text); ok {
 					assert.Equal(t, "Test text", txt.Text)
 					assert.NotNil(t, txt.Color, "Text should have a color set")

@@ -35,8 +35,8 @@ func makeTabItems(n int) []*TabItem {
 // buttonsIn returns the tab buttons laid out in a bar container, with their
 // positions and sizes as the renderer left them.
 func buttonsIn(group *bellui.Container) []core.CanvasObject {
-	out := make([]core.CanvasObject, 0, len(group.Objects))
-	for _, o := range group.Objects {
+	out := make([]core.CanvasObject, 0, len(group.Objects()))
+	for _, o := range group.Objects() {
 		if _, ok := o.(*tabButton); ok {
 			out = append(out, o)
 		}
@@ -82,7 +82,7 @@ func TestAppTabs_NarrowBar_EveryTabStaysReachable(t *testing.T) {
 			c.Resize(geo.NewSize(width, 300))
 
 			r := cache.Renderer(tabs).(*appTabsRenderer)
-			group, ok := r.bar.Objects[0].(*bellui.Container)
+			group, ok := r.bar.Objects()[0].(*bellui.Container)
 			require.True(t, ok, "the AppTabs bar holds its buttons in a plain container")
 
 			fitted := buttonsIn(group)

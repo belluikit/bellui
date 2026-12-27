@@ -48,7 +48,7 @@ func TestApplyThemeCalled(t *testing.T) {
 
 func TestApplyThemeCalledChild(t *testing.T) {
 	child := &myWidget{refreshed: make(chan bool, 10)}
-	parent := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{child}}
+	parent := bellui.NewContainer(layout.NewVBoxLayout(), child)
 
 	test.NewTempWindow(t, parent)
 	bellui.CurrentApp().Settings().SetTheme(test.NewTheme())
@@ -109,10 +109,10 @@ func TestBaseWidgetThemeRefreshRace(t *testing.T) {
 func TestSimpleRenderer(t *testing.T) {
 	test.NewTempApp(t)
 
-	c := &bellui.Container{Layout: layout.NewStackLayout(), Objects: []core.CanvasObject{
+	c := bellui.NewContainer(layout.NewStackLayout(),
 		newTestWidget(canvas.NewRectangle(color.Gray{Y: 0x79})),
 		newTestWidget(canvas.NewText("Hi", color.Black)),
-	}}
+	)
 
 	window := test.NewWindow(c)
 	defer window.Close()

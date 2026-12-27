@@ -81,7 +81,7 @@ func TestDateTimeEntry_TapOnTheWeekdayRowKeepsThePopUp(t *testing.T) {
 	w.Resize(geo.NewSize(443, 986))
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	dp := e.popUp.Content.(*bellui.Container).Objects[0].(*DateTimePicker).datePicker
+	dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker).datePicker
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 	h := r.dayHeaders[0]
 	at := bellui.CurrentApp().Driver().AbsolutePositionForObject(h).Add(geo.NewPos(h.Size().Width/2, h.Size().Height/2))

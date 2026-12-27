@@ -15,7 +15,7 @@ func TestAppTabs_tabButtonRenderer_SetText(t *testing.T) {
 	item := &TabItem{Text: "Test", Content: widget.NewLabel("Content")}
 	tabs := NewAppTabs(item)
 	tabRenderer := cache.Renderer(tabs).(*appTabsRenderer)
-	button := tabRenderer.bar.Objects[0].(*bellui.Container).Objects[0].(*tabButton)
+	button := tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	renderer := cache.Renderer(button).(*tabButtonRenderer)
 
 	assert.Equal(t, "Test", renderer.label.Text)
@@ -26,7 +26,7 @@ func TestAppTabs_tabButtonRenderer_SetText(t *testing.T) {
 
 	item.Text = "Replace"
 	tabs.Refresh()
-	button = tabRenderer.bar.Objects[0].(*bellui.Container).Objects[0].(*tabButton)
+	button = tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	renderer = cache.Renderer(button).(*tabButtonRenderer)
 	assert.Equal(t, "Replace", renderer.label.Text)
 }
@@ -57,11 +57,11 @@ func Test_tabButtonRenderer_EmptyDeleteAdd(t *testing.T) {
 	tabs.Resize(geo.NewSize(300, 200))
 
 	tabRenderer := cache.Renderer(tabs).(*appTabsRenderer)
-	assert.Equal(t, 0, len(tabRenderer.bar.Objects[0].(*bellui.Container).Objects))
+	assert.Equal(t, 0, len(tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()))
 
 	tabs.Append(item1)
-	assert.Equal(t, 1, len(tabRenderer.bar.Objects[0].(*bellui.Container).Objects))
+	assert.Equal(t, 1, len(tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()))
 
 	tabs.Remove(item1)
-	assert.Equal(t, 0, len(tabRenderer.bar.Objects[0].(*bellui.Container).Objects))
+	assert.Equal(t, 0, len(tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()))
 }

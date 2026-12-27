@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -315,7 +316,7 @@ func (r *docTabsRenderer) Layout(size geo.Size) {
 
 	// lay out buttons before updating indicator, which is relative to their position
 	buttons := r.scroller.Content.(*bellui.Container)
-	buttons.Layout.Layout(buttons.Objects, buttons.Size())
+	buttons.Layout.Layout(kids.Of(buttons), buttons.Size())
 	r.updateIndicator(r.docTabs.transitioning())
 
 	if r.docTabs.transitioning() {
@@ -417,7 +418,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 		}
 		structural = true
 	}
-	structural = structural || len(buttons.Objects) != count
+	structural = structural || len(kids.Of(buttons)) != count
 
 	for i := 0; i < count; i++ {
 		item := r.docTabs.Items[i]
@@ -452,13 +453,13 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 			button.Refresh()
 			r.buttonsChanged = true
 		}
-		structural = structural || buttons.Objects[i] != button
+		structural = structural || kids.Of(buttons)[i] != button
 	}
 
 	if structural {
-		buttons.Objects = make([]core.CanvasObject, 0, count)
+		kids.Set(buttons, make([]core.CanvasObject, 0, count))
 		for _, item := range r.docTabs.Items[:count] {
-			buttons.Objects = append(buttons.Objects, item.button)
+			kids.Set(buttons, append(kids.Of(buttons), item.button))
 		}
 	}
 	return structural
@@ -469,11 +470,11 @@ func (r *docTabsRenderer) scrollToSelected() {
 
 	// https://github.com/fyne-io/fyne/issues/3909
 	// very dirty temporary fix to this crash!
-	if r.docTabs.current < 0 || r.docTabs.current >= len(buttons.Objects) {
+	if r.docTabs.current < 0 || r.docTabs.current >= len(kids.Of(buttons)) {
 		return
 	}
 
-	button := buttons.Objects[r.docTabs.current]
+	button := kids.Of(buttons)[r.docTabs.current]
 	pos := button.Position()
 	size := button.Size()
 	offset := r.scroller.Offset
@@ -522,7 +523,7 @@ func (r *docTabsRenderer) updateIndicator(animate bool) {
 	// in a right-to-left layout that is after the create and overflow
 	// buttons, which are mirrored to the leading edge (#1078).
 	var start, length float32
-	buttons := r.scroller.Content.(*bellui.Container).Objects
+	buttons := kids.Of(r.scroller.Content.(*bellui.Container))
 	if r.docTabs.current >= len(buttons) {
 		a := r.action
 		if a == nil {
@@ -618,6 +619,6 @@ func (r *docTabsRenderer) updateTabs() {
 		r.scroller.Direction = ScrollHorizontalOnly
 	}
 
-	r.bar.Objects = []core.CanvasObject{r.scroller, r.box}
+	kids.Set(r.bar, []core.CanvasObject{r.scroller, r.box})
 	r.bar.Refresh()
 }

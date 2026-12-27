@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/lang"
 )
@@ -378,18 +379,18 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 		}
 		return cmp.Compare(pa.X, pb.X)
 	})
-	t.bidiOverlay.Objects = pieces
+	kids.Set(t.bidiOverlay, pieces)
 	want := len(pieces) > 0
 	if t.scr != nil {
 		cont, ok := t.scr.Content.(*bellui.Container)
-		if !ok || len(cont.Objects) != 2 {
+		if !ok || len(kids.Of(cont)) != 2 {
 			return
 		}
-		box, ok := cont.Objects[1].(*bellui.Container)
+		box, ok := kids.Of(cont)[1].(*bellui.Container)
 		if !ok {
 			return
 		}
-		box.Objects = withOverlay(box.Objects, t.bidiOverlay, want)
+		kids.Set(box, withOverlay(kids.Of(box), t.bidiOverlay, want))
 		t.bidiOverlay.Resize(box.Size())
 		return
 	}

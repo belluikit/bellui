@@ -26,7 +26,7 @@ func findButtonIn(obj core.CanvasObject) *Button {
 	}
 	switch o := obj.(type) {
 	case *bellui.Container:
-		for _, child := range o.Objects {
+		for _, child := range o.Objects() {
 			if b := findButtonIn(child); b != nil {
 				return b
 			}
@@ -224,7 +224,7 @@ func TestSnackbar_LongMessageWrapsInsideMargins(t *testing.T) {
 		assert.LessOrEqual(t, pos.X+size.Width, c.Size().Width-margin, "action %q: right edge inside the margin", actionText)
 
 		line := bellui.MeasureText("Hg", theme.TextSize(), bellui.TextStyle{}).Height
-		layout := s.popUp.Content.(*bellui.Container).Objects[0].(*bellui.Container).Layout.(*snackbarLayout)
+		layout := s.popUp.Content.(*bellui.Container).Objects()[0].(*bellui.Container).Layout.(*snackbarLayout)
 		lines := layout.textSize().Height / line
 		assert.True(t, lines > 1.5 && lines < 2.5, "action %q: two lines, got %.2f", actionText, lines)
 	}
@@ -243,7 +243,7 @@ func TestSnackbar_RTLPutsActionFirst(t *testing.T) {
 	s.Show(w.Canvas())
 	t.Cleanup(s.Hide)
 
-	content := s.popUp.Content.(*bellui.Container).Objects[0].(*bellui.Container)
+	content := s.popUp.Content.(*bellui.Container).Objects()[0].(*bellui.Container)
 	l := content.Layout.(*snackbarLayout)
 	assert.Less(t, l.action.Position().X, l.text.Position().X, "the action leads")
 	assert.Equal(t, content.Size().Width, l.text.Position().X+l.text.Size().Width-l.outset,
