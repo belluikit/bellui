@@ -28,6 +28,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | A web app can draw into several `<canvas>` elements; v2 only | #2129 |
 | v2 includes the tree, layout and redraw changes below | #2126 |
 | `AppTabs` lists its unselected pages, and the tab buttons that don't fit, as hidden children | T1 |
+| On a web page the foreground follows the page, a canvas can hold its own theme, and an unused wheel scrolls the page | W |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
@@ -441,24 +442,41 @@ What it took, and v2 has to keep:
 - **The hidden text inputs stay shared**, and belong to the canvas that has the
   keyboard.
 
-**Open**, each with a recommendation. None has been tried against an app:
+**The use case** (owner, 2026-12-26): a standard HTML page composed of several
+Bellui wasm widgets. So a canvas often holds one small widget, among the page's
+own text.
 
-- **The API: a window per canvas, or a lighter surface?** The prototype used a
-  window and needed no new type, only a way to make one for an element.
-  *Recommended:* a window. It flips if player needs many small canvases, since a
-  window brings a title, a menu and a close.
-- **Is the app in the foreground while a page field has the focus?** Today it is
-  told that it left, with the page still in view (**measured**).
-  *Recommended:* the foreground follows the page, not the canvas.
-- **A theme for a canvas.** A theme override colours the widgets and leaves the
-  canvas background in the app's theme (**measured**), so a light canvas beside a
-  dark one isn't possible yet. *Recommended:* the canvas is the root of the tree,
-  so let it hold a theme like any other node (T4).
-- **The wheel over a canvas** never scrolls the page, even at the end of a list,
-  so a tall canvas can hold the page still. *Recommended:* pass on what nothing
-  in the canvas uses.
-- **Pop-ups are cut off at the canvas edge.** A small canvas can't show a long
-  menu. *Recommended:* accept it, and say so in the documentation.
+**Decided** (owner, 2026-12-26):
+
+- **The foreground follows the page.** Today the app is told that it left when a
+  page field takes the focus, with the page still in view (**measured**).
+- **A canvas can hold its own theme**, as the root of its tree (T4). Today an
+  override colours the widgets and not the canvas background (**measured**).
+- **The wheel passes to the page** when nothing in the canvas uses it.
+
+**Measured** on a page of 20 one-widget canvases, 220 by 40 pixels: one GPU
+device, five of them animating at 60 frames per second each, the other 15
+painting nothing, 48 MB of wasm memory (39 MB with one). So many canvases are
+affordable. The app is 49 MB, 14 MB gzipped, and one copy serves the page.
+
+**Open:**
+
+- **The API.** *Leaning:* `Mount(element, widget)`, which returns a small handle
+  to change the content, set the theme and unmount. A `Window` works underneath,
+  as the prototype shows, but its title, menu, icon, full screen, position and
+  "closing the last one quits the app" mean nothing for a widget in a page. It
+  flips if apps turn out to need most of `Window` on a mounted widget.
+- **Pop-ups in a small canvas.** Cutting them off at the canvas edge was agreed
+  before this was seen: a `Select` in a 40-pixel canvas opens and shows only its
+  first choice (**measured**), so it can't be used. *Leaning:* draw a pop-up that
+  doesn't fit in a canvas of its own, laid over the page and removed with it.
+  Not built; it needs a pop-up to live on another canvas than its opener.
+- **Size.** Should the page size the element, or the widget? *Leaning:* the page
+  sets the width and the height can follow the content, which L1 answers.
+- **Background.** A canvas is opaque, so a rounded button shows dark corners on
+  the page (**measured**). *Leaning:* mounted widgets are transparent by default.
+- **Elements that come and go**, as in a page built by a JavaScript framework:
+  mounting later, and an app that goes on with nothing mounted.
 
 **Not covered:** fingers, Safari, Firefox, a phone, WebGL (`-tags gl`), a lost
 shared GPU device, a page that adds and removes canvases, and screen readers.
@@ -488,7 +506,7 @@ aren't redesigned.
 | DaySong's real main screen, layout time | more than 5% slower than v1 |
 | A static screen | it allocates per frame, or walks everything |
 | One of player's custom widgets, ported | it is rewritten and not adjusted |
-| Two web canvases (**passes**; per-canvas theme is open, W) | focus, pop-ups or theme land on the wrong one |
+| Two web canvases (**passes**; per-canvas theme to be built, W) | focus, pop-ups or theme land on the wrong one |
 | A question right after a change (T2, R1) | it costs a full walk |
 
 ## Not measured yet
