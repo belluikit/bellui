@@ -65,7 +65,6 @@ func (c *Container) Objects() []core.CanvasObject { return slices.Clone(c.object
 // Since: 2.0
 func (c *Container) SetObjects(objects ...core.CanvasObject) {
 	c.setObjects(slices.Clone(objects))
-	dirhook.Refreshed(c) // some may have changed direction scope (#773)
 	c.layout()
 	placed(c)
 	repaint(c)
@@ -90,7 +89,6 @@ func (c *Container) Add(add core.CanvasObject) {
 			return
 		}
 		c.setObjects(append(c.objects, add))
-		dirhook.Added(c, add) // add may now be in a direction scope (#749)
 		c.layout()
 		placed(c)
 	})
@@ -138,7 +136,6 @@ func (c *Container) Position() geo.Position {
 
 // Refresh causes this object to be redrawn in its current state
 func (c *Container) Refresh() {
-	dirhook.Refreshed(c) // a renderer may have been assigned (#773)
 	if dirhook.InUse() {
 		// Outside a layout walk the layout and the children's refreshes run
 		// in the direction c sits in, not the global one (#749).
@@ -178,7 +175,6 @@ func (c *Container) Remove(rem core.CanvasObject) {
 		copy(c.objects[i:], c.objects[i+1:])
 		c.objects[len(c.objects)-1] = nil
 		c.setObjects(c.objects[:len(c.objects)-1])
-		dirhook.Removed(c, rem) // rem may have left a direction scope (#749)
 		c.layout()
 		placed(c)
 		return
@@ -189,13 +185,7 @@ func (c *Container) Remove(rem core.CanvasObject) {
 //
 // Since: 1.0
 func (c *Container) RemoveAll() {
-	removed := c.objects
 	c.setObjects(nil)
-	if dirhook.InUse() {
-		for _, o := range removed {
-			dirhook.Removed(c, o) // o may have left a direction scope (#749)
-		}
-	}
 	c.layout()
 	placed(c)
 }

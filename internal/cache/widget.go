@@ -123,7 +123,7 @@ func CachedRenderer(wid core.Widget) (core.WidgetRenderer, bool) {
 }
 
 // PeekRenderer is [CachedRenderer] without marking the renderer as in use: a
-// walk that only reads the tree (the direction cache's, #749) must not keep
+// walk that only reads the tree (the object tree's, #749) must not keep
 // the renderers of a subtree that left its window from expiring.
 func PeekRenderer(wid core.Widget) (core.WidgetRenderer, bool) {
 	if wid == nil {

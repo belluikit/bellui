@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 func TestCurrent_Empty(t *testing.T) {
@@ -123,24 +124,24 @@ type overlayObj struct {
 }
 
 // An overlay that never leaves its stack through Remove (its window closed
-// with the popup open) is not kept alive by its inherited direction, and its
-// entry goes once it is collected (#749).
-func TestSetInherited_HoldsTheOverlayWeakly(t *testing.T) {
-	ov := &overlayObj{name: "popup"}
-	SetInherited(ov, ScopeOf(bellui.DirectionRTL))
-	d, ok := Inherited(ov)
-	require.True(t, ok)
-	require.Equal(t, bellui.DirectionRTL, d.Dir)
-	require.Contains(t, Scopes(), core.CanvasObject(ov))
-	wp := weak.Make(ov)
-	ov = nil
-
-	for range 3 {
-		runtime.GC()
+// with the popup open) is not kept alive by its inherited direction (#749),
+// and neither is one whose type carries no place in the object tree.
+func TestSetInherited_DoesNotHoldTheOverlay(t *testing.T) {
+	ov, box := &overlayObj{name: "popup"}, bellui.NewContainer(nil)
+	for _, o := range []core.CanvasObject{ov, box} {
+		SetInherited(o, ScopeOf(bellui.DirectionRTL))
+		d, ok := Inherited(o)
+		require.True(t, ok)
+		require.Equal(t, bellui.DirectionRTL, d.Dir)
 	}
-	assert.Nil(t, wp.Value(), "the entry did not keep the overlay alive")
-	Scopes() // prunes
-	assert.Nil(t, inheritedList.Load(), "the collected overlay's entry is gone")
+	wp, wb := weak.Make(ov), weak.Make(box)
+	ov, box = nil, nil
+
+	tree.Settle() // a frame
+	runtime.GC()
+	runtime.GC()
+	assert.Nil(t, wp.Value(), "the direction kept the overlay alive")
+	assert.Nil(t, wb.Value(), "the direction kept the container alive")
 }
 
 // PopOwned pops what its owner pushed, even when the owner's direction

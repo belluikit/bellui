@@ -1,27 +1,16 @@
 package driver
 
 import (
-	"sync"
-	"sync/atomic"
-
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
-	"github.com/belluikit/bellui/v2/internal/kids"
-	"github.com/belluikit/bellui/v2/internal/thread"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/lang"
 )
 
 func init() {
 	dirhook.SetEnter(EnterDirectionOf, uidir.PopTop)
-	dirhook.SetMoved(func(parent, obj core.CanvasObject, added bool) {
-		index.moved(parent, obj, added)
-		windows.moved(parent, obj, added)
-	})
-	dirhook.SetRefreshed(index.refreshed)
 }
 
 // DirectionOf reports the layout direction that applies to obj where it sits:
@@ -36,9 +25,7 @@ func init() {
 // can differ anywhere it pushes the canvas' resolved direction at its root
 // (see uidir), so inside a walk the ambient direction is returned without a
 // lookup. Elsewhere — an event handler, a Refresh from a timer, an animation
-// or a data binding — the answer comes from a cache of the objects inside
-// scopes on every window, rebuilt at most once per frame and after a change
-// that can move an object between scopes (dirhook.Changed); see dirIndex.
+// or a data binding — the object tree has it.
 func DirectionOf(obj core.CanvasObject) (bellui.Direction, bool) {
 	d, ok, _ := directionsOf(obj)
 	return d, ok
@@ -53,11 +40,11 @@ func directionsOf(obj core.CanvasObject) (d bellui.Direction, ok bool, text bell
 	// Nothing, or only a text direction, is ambient: the rest is looked up.
 	text = ambient.Text
 	if obj != nil && uidir.ScopesInUse() {
-		s, found := index.lookup(obj)
+		s := uidir.At(obj)
 		if !in {
 			text = s.Text
 		}
-		if found && s.Dir != bellui.DirectionAuto {
+		if s.Dir != bellui.DirectionAuto {
 			return s.Dir, true, text
 		}
 	}
@@ -68,35 +55,8 @@ func directionsOf(obj core.CanvasObject) (d bellui.Direction, ok bool, text bell
 // layoutDirectionOf is DirectionOf for an object in no scope with a layout
 // direction: its canvas' own direction, if it has one.
 func layoutDirectionOf(obj core.CanvasObject) (bellui.Direction, bool) {
-	if obj == nil {
-		return bellui.DirectionAuto, false
-	}
 	if c := cache.GetCanvasForObject(obj); c != nil {
-		// The layout walk registered obj on c: it is on that canvas, though
-		// perhaps outside its content and overlays (a window's menu bar).
 		return canvasDirection(c)
-	}
-
-	// Not registered by a driver's layout walk (the test canvas registers
-	// nothing, and an object not yet laid out is on no canvas): look for obj
-	// in each window with a direction of its own, since the driver's
-	// CanvasForObject may only guess. The cache of those windows' objects
-	// answers most lookups (#772); a miss walks the windows themselves.
-	if d, found := windows.lookup(obj); found {
-		return d, true
-	}
-	a := bellui.CurrentApp()
-	if a == nil || a.Driver() == nil {
-		return bellui.DirectionAuto, false
-	}
-	for _, w := range a.Driver().AllWindows() {
-		c := w.Canvas()
-		if c == nil || c.Content() == nil {
-			continue
-		}
-		if d, ok := canvasDirection(c); ok && onCanvas(c, obj) {
-			return d, true
-		}
 	}
 	return bellui.DirectionAuto, false // on no window: the global direction
 }
@@ -193,14 +153,7 @@ func RootDirection(d bellui.Direction) bellui.Direction {
 // out and paints in the scope's direction although overlays are outside the
 // content tree (#749). Nothing is recorded when opener is in the global
 // direction. The overlay stack forgets the overlay when it is removed.
-func InheritDirection[T any, P interface {
-	*T
-	core.CanvasObject
-}](overlay P, opener core.CanvasObject,
-) {
-	if overlay == nil {
-		return
-	}
+func InheritDirection(overlay, opener core.CanvasObject) {
 	if !dirhook.InUse() || opener == nil {
 		uidir.ForgetInherited(overlay)
 		return
@@ -222,14 +175,7 @@ func InheritDirection[T any, P interface {
 // keeps the alignment it resolved until it is refreshed, so a caller that
 // changes the direction of an object already laid out refreshes it, as
 // DirectionScope.Refresh does.
-func ApplyDirection[T any, P interface {
-	*T
-	core.CanvasObject
-}](obj P, dir bellui.Direction,
-) {
-	if obj == nil {
-		return
-	}
+func ApplyDirection(obj core.CanvasObject, dir bellui.Direction) {
 	uidir.SetInherited(obj, uidir.ScopeOf(dir)) // a zero scope forgets obj
 }
 
@@ -242,32 +188,6 @@ func canvasDirection(c core.Canvas) (bellui.Direction, bool) {
 		}
 	}
 	return bellui.DirectionAuto, false
-}
-
-// canvasRoots are the trees of c a direction lookup searches: its overlays,
-// then its content.
-func canvasRoots(c core.Canvas) []core.CanvasObject {
-	var roots []core.CanvasObject
-	if o := c.Overlays(); o != nil {
-		roots = append(roots, o.List()...)
-	}
-	return append(roots, c.Content())
-}
-
-// onCanvas reports whether obj is in c's overlays or content.
-func onCanvas(c core.Canvas, obj core.CanvasObject) bool {
-	for _, root := range canvasRoots(c) {
-		if root == nil {
-			continue
-		}
-		found := WalkCompleteObjectTree(root, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-			return o == obj
-		}, nil)
-		if found {
-			return true
-		}
-	}
-	return false
 }
 
 // ScopeDirection is the direction obj applies to its subtree: a direction
@@ -290,309 +210,6 @@ func scopeOf(obj core.CanvasObject) (uidir.Scope, bool) {
 		return s, !s.IsZero()
 	}
 	return uidir.Inherited(obj)
-}
-
-// index is the process' direction cache; see dirIndex.
-var index dirIndex
-
-// indexBuilds counts index rebuilds and indexLookups the lookups that reached
-// the index, for tests and benchmarks.
-var indexBuilds, indexLookups atomic.Int64
-
-// dirIndex caches, for every object inside a direction scope (or an overlay
-// that inherited a direction), the direction of its innermost scope. A lookup
-// outside a walk is then a map read instead of a walk of the tree (#749).
-//
-// It is rebuilt — a walk of the registered scopes' subtrees, see build — on
-// the first lookup after dirhook.Epoch moved: at each frame
-// (common.Canvas.EnsureMinSize, the test canvas' resize), and when a canvas'
-// content or overlays change, a scope's direction or content changes or an
-// overlay inherits one. An object added to or removed from a Container is
-// taken in or out where it stands instead (moved), so a loop of Adds does not
-// rebuild it each time. A refreshed object inside a scope has its subtree
-// walked again (refreshed), which takes in the children its renderer, or code
-// assigning a Container's Objects, gave it since (#773). An object outside
-// every scope is not in it, so a miss means the canvas' or the global
-// direction. What a refresh does not undo: an object a renderer dropped keeps
-// its old scope's direction until the next frame's rebuild, even if it now
-// sits outside every scope.
-type dirIndex struct {
-	mu      sync.Mutex
-	epoch   uint64
-	valid   bool
-	dirs    map[core.CanvasObject]uidir.Scope
-	builder atomic.Uint64 // goroutine walking for the index, 0 when none
-}
-
-// lookup returns the directions of the scopes enclosing obj, the innermost
-// one's where they differ; found is false when obj is in no scope on any
-// window.
-func (x *dirIndex) lookup(obj core.CanvasObject) (uidir.Scope, bool) {
-	indexLookups.Add(1)
-	if x.walking() {
-		// A renderer asked for a direction while the index was being walked
-		// on this goroutine: the walk does not create renderers, so this is
-		// rare, and the answer falls back rather than deadlock.
-		return uidir.Scope{}, false
-	}
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if e := dirhook.Epoch(); !x.valid || x.epoch != e {
-		x.epoch, x.valid = e, true
-		x.builder.Store(thread.GoroutineID())
-		x.build()
-		x.builder.Store(0)
-	}
-	d, ok := x.dirs[obj]
-	return d, ok
-}
-
-// refreshed walks obj's subtree again after obj refreshed (dirhook.Refreshed),
-// when obj is in a scope or is one: children its renderer took in since the
-// last rebuild get obj's direction. A scope that sits outside every other,
-// or an overlay that inherited a direction, is not itself in the index, so it
-// is walked as build walks it: a popup is refreshed by its Show before it
-// has a renderer, and the lookup that refresh makes builds the index without
-// the popup's content (#1744). A refresh outside every scope costs a map read
-// and a scope check. An index already stale is left for the next lookup to
-// rebuild.
-func (x *dirIndex) refreshed(obj core.CanvasObject) {
-	if obj == nil || x.walking() {
-		return
-	}
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if !x.valid || x.epoch != dirhook.Epoch() {
-		return
-	}
-	d, in := x.dirs[obj]
-	if !in {
-		if _, own := scopeOf(obj); !own {
-			return
-		}
-	}
-	x.builder.Store(thread.GoroutineID())
-	defer x.builder.Store(0)
-	x.walk(obj, d, in)
-}
-
-// walking reports whether the calling goroutine is walking for the index.
-func (x *dirIndex) walking() bool {
-	b := x.builder.Load()
-	return b != 0 && b == thread.GoroutineID()
-}
-
-// moved takes obj's subtree into the index after it was added to parent
-// (added), or out of it after it left parent: dirhook.Added and Removed. An
-// index already stale is left for the next lookup to rebuild.
-func (x *dirIndex) moved(parent, obj core.CanvasObject, added bool) {
-	if obj == nil {
-		return
-	}
-	if x.walking() {
-		dirhook.Changed() // reached from inside our own walk: rebuild instead
-		return
-	}
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if !x.valid || x.epoch != dirhook.Epoch() {
-		return
-	}
-	x.builder.Store(thread.GoroutineID())
-	defer x.builder.Store(0)
-	if !added {
-		x.forget(obj)
-		return
-	}
-	d, ok := x.dirs[parent]
-	if s, own := scopeOf(parent); own {
-		d, ok = s.Within(d), true
-	}
-	if ok {
-		x.walk(obj, d, true)
-	}
-}
-
-// build fills x.dirs from the subtrees of the registered scopes and of the
-// overlays that inherited a direction. An object outside every scope is never
-// in the index, so only those subtrees are walked, whatever the size of the
-// app. A scope's subtree takes its direction wherever the scope sits; a
-// nested scope's subtree is walked again from its own entry, with the same
-// result, and the outer walk records the nested scope itself.
-func (x *dirIndex) build() {
-	indexBuilds.Add(1)
-	if x.dirs == nil {
-		x.dirs = map[core.CanvasObject]uidir.Scope{}
-	} else {
-		clear(x.dirs)
-	}
-	for _, scope := range uidir.Scopes() {
-		x.walk(scope, uidir.Scope{}, false)
-	}
-}
-
-// walk records o, when in a scope (in) whose directions are d, and its
-// subtree. A scope inside sets the directions it does not leave automatic.
-// It reads the tree the renderers already hold and creates none, and it does
-// not mark them as in use (cache.PeekRenderer): a scope that left its window
-// must not stay alive through the renderers its rebuilds touch.
-func (x *dirIndex) walk(o core.CanvasObject, d uidir.Scope, in bool) {
-	if in {
-		x.dirs[o] = d
-	}
-	if sd, ok := scopeOf(o); ok {
-		d, in = sd.Within(d), true
-	}
-	if !in {
-		return // an automatic scope outside every other: nothing to record
-	}
-	for _, c := range indexChildren(o) {
-		if c != nil {
-			x.walk(c, d, true)
-		}
-	}
-}
-
-// forget drops o's subtree from the index, except what a scope inside it
-// encloses: that keeps its scope's direction wherever o goes.
-func (x *dirIndex) forget(o core.CanvasObject) {
-	delete(x.dirs, o)
-	if _, ok := scopeOf(o); ok {
-		return
-	}
-	for _, c := range indexChildren(o) {
-		if c != nil {
-			x.forget(c)
-		}
-	}
-}
-
-// indexChildren are o's children as the layout walk sees them, from the
-// renderer already cached for a widget.
-func indexChildren(o core.CanvasObject) []core.CanvasObject {
-	switch co := o.(type) {
-	case *bellui.Container:
-		return kids.Of(co)
-	case core.Widget:
-		if r, ok := cache.PeekRenderer(co); ok {
-			return r.Objects()
-		}
-	}
-	return nil
-}
-
-// windows is the process' cache of the objects on windows with a direction
-// of their own; see windowIndex.
-var windows windowIndex
-
-// windowIndex caches, for every object in the content or overlays of a
-// window whose canvas has its own direction, that direction. It serves
-// DirectionOf for objects no driver walk registered on a canvas — every
-// object on the test canvas, an object not yet laid out — which otherwise
-// walk every such window per lookup: on the test canvas a Refresh of each of
-// 1000 labels walked the whole window (#772).
-//
-// It is built on the first lookup that reaches it after dirhook.Epoch moved,
-// so a driver whose walk registers its objects never builds it, and kept
-// current through a Container's Add and Remove as dirIndex is. Between
-// rebuilds an object a renderer put on a window on its own is missed, and the
-// caller walks the windows for it; one a renderer dropped keeps its window's
-// direction, which applies to nothing until it is shown again.
-type windowIndex struct {
-	mu    sync.Mutex
-	epoch uint64
-	valid bool
-	dirs  map[core.CanvasObject]bellui.Direction
-}
-
-// lookup returns the direction of the window obj is on; found is false when
-// obj is on no window with a direction of its own, as far as the cache knows.
-func (x *windowIndex) lookup(obj core.CanvasObject) (bellui.Direction, bool) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if e := dirhook.Epoch(); !x.valid || x.epoch != e {
-		x.epoch, x.valid = e, true
-		x.build()
-	}
-	d, ok := x.dirs[obj]
-	return d, ok
-}
-
-// build fills x.dirs from the overlays and content of every window whose
-// canvas has a direction of its own.
-func (x *windowIndex) build() {
-	if x.dirs == nil {
-		x.dirs = map[core.CanvasObject]bellui.Direction{}
-	} else {
-		clear(x.dirs)
-	}
-	a := bellui.CurrentApp()
-	if a == nil || a.Driver() == nil {
-		return
-	}
-	for _, w := range a.Driver().AllWindows() {
-		c := w.Canvas()
-		if c == nil || c.Content() == nil {
-			continue
-		}
-		d, ok := canvasDirection(c)
-		if !ok {
-			continue
-		}
-		for _, root := range canvasRoots(c) {
-			if root != nil {
-				x.walk(root, d)
-			}
-		}
-	}
-}
-
-// walk records o and its subtree as on a window whose direction is d.
-func (x *windowIndex) walk(o core.CanvasObject, d bellui.Direction) {
-	x.dirs[o] = d
-	for _, c := range indexChildren(o) {
-		if c != nil {
-			x.walk(c, d)
-		}
-	}
-}
-
-// forget drops o's subtree from the cache.
-func (x *windowIndex) forget(o core.CanvasObject) {
-	delete(x.dirs, o)
-	for _, c := range indexChildren(o) {
-		if c != nil {
-			x.forget(c)
-		}
-	}
-}
-
-// moved takes obj's subtree in after it was added to parent, when parent is
-// on a directed window, or out after it left parent; see dirIndex.moved. A
-// cache already stale is left for the next lookup to rebuild.
-func (x *windowIndex) moved(parent, obj core.CanvasObject, added bool) {
-	if obj == nil {
-		return
-	}
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if !x.valid || x.epoch != dirhook.Epoch() {
-		return
-	}
-	if !added {
-		x.forget(obj)
-		return
-	}
-	if d, ok := x.dirs[parent]; ok {
-		x.walk(obj, d)
-	}
-}
-
-// DirectionIndexStats reports how many times the direction cache was rebuilt,
-// and how many lookups reached it, in this process; benchmarks and tests read
-// it.
-func DirectionIndexStats() (builds, lookups int64) {
-	return indexBuilds.Load(), indexLookups.Load()
 }
 
 // IsRTLAt reports whether obj sits in a right-to-left layout: [DirectionOf],

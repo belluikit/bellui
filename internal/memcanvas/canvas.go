@@ -21,7 +21,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal"
 	intapp "github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -251,9 +250,6 @@ func (c *Canvas) doResize(size geo.Size) {
 	if content == nil {
 		return
 	}
-	// The test canvas' frame: the direction cache is rebuilt on its next
-	// use, as the real canvas' EnsureMinSize has it (#749).
-	dirhook.Changed()
 
 	// Ensure testcanvas mimics real canvas.Resize behavior.
 	// OverlayStack locks internally; copying it would copy its mutex.
@@ -339,7 +335,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 
 	c.doResize(size)
 	// An unchanged size lays nothing out again, so refresh the content under

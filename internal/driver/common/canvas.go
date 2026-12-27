@@ -17,7 +17,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/kids"
@@ -230,9 +229,9 @@ func (c *Canvas) EnsureMinSize() bool {
 		tree.Settle() // let go of the content there was
 		return false
 	}
-	// A frame starts here: the direction cache is rebuilt on its next use,
-	// since a renderer may have moved objects between scopes (#749).
-	dirhook.Changed()
+	// What came to this canvas, or to another theme, since the last frame is
+	// refreshed before it is measured.
+	tree.Settle()
 	windowNeedsMinSizeUpdate := false
 	csize := c.impl.Size()
 	min := c.impl.MinSize()
@@ -957,7 +956,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 	if c.impl != nil {
 		if content := c.impl.Content(); content != nil {
 			// The refresh re-lays-out outside the layout walk, so it must
@@ -976,7 +974,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 //
 // This function does not use the canvas lock.
 func (c *Canvas) SetContentTreeAndFocusMgr(content core.CanvasObject) {
-	dirhook.Changed() // the content may enter or leave a scope (#749)
 	c.noteReplaced(c.contentTree, content)
 	c.replaceRoot(c.contentTree, content)
 	c.contentTree = &renderCacheTree{root: &RenderCacheNode{obj: content}}

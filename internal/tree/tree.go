@@ -347,7 +347,15 @@ func Directions(obj core.CanvasObject) Dirs {
 
 // SetDirections makes d the directions of what obj holds.
 func SetDirections(obj core.CanvasObject, d Dirs) {
-	if n := Of(obj); n != nil && n.dirs != d {
+	n := Of(obj)
+	if n == nil && d != (Dirs{}) {
+		// An overlay is given its directions before it is shown. One that
+		// carries no node keeps them until the next Settle.
+		if n = take(obj); n != nil {
+			moved = append(moved, n)
+		}
+	}
+	if n != nil && n.dirs != d {
 		n.dirs = d
 		epoch++
 	}
