@@ -142,10 +142,10 @@ func Test_gLDriver_AbsolutePositionForObject(t *testing.T) {
 }
 
 // A widget put in a window's content is found where it is laid out in the
-// same main-goroutine turn, before a frame has walked it, as it is after: the
-// canvas map does not know it yet, and the driver looks in the trees (#1880).
+// same main-goroutine turn, before a frame has walked it, as it is after
+// (#1880).
 func Test_gLDriver_PositionBeforeFirstFrame(t *testing.T) {
-	// Another window, opened first: the driver looks in every window's trees.
+	// Another window, opened first, which the widget is not in.
 	other := createWindow("Other")
 	other.SetContent(widget.NewLabel("other"))
 	w := createWindow("Test")

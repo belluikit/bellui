@@ -95,10 +95,8 @@ func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
 	t.Logf("%d frames published", a.frames)
 }
 
-// A widget shown gets a frame although no walk has placed it, and a widget in
-// no window gets none (#1703). The mobile canvas drops refreshes of objects no
-// walk registered; a widget hidden before any walk is one, so its Show reaches
-// handlePaint through paintgen instead. Player shows widgets so from bindings
+// A widget shown gets a frame although it was hidden at every walk so far, and
+// a widget in no window gets none (#1703). Player shows widgets so from bindings
 // (visible = "${...}") as data arrives, with nothing else refreshing.
 func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	a := &framesApp{}
@@ -123,7 +121,7 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
 
 	// a widget kept up to date in no window: its refreshes reach this canvas
-	// as canvas.Refresh does on mobile, through the current window
+	// as one from an app that has the canvas at hand
 	detached := widget.NewSlider(0, 1)
 	for range 3 {
 		bellui.DoAndWait(func() {
@@ -135,7 +133,7 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 
 	bellui.DoAndWait(func() {
 		later.Show()
-		c.Refresh(later) // what Show's refresh does here: dropped, as later is unplaced
+		c.Refresh(later)
 	})
 	assert.Equal(t, 1, paintFrames(5), "a widget shown before any walk placed it, one frame")
 	t.Logf("%d frames published", a.frames)

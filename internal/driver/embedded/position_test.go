@@ -16,12 +16,11 @@ import (
 )
 
 // A widget put in a window's content is found where it is laid out before a
-// frame has walked it: the canvas map does not know it yet, and the driver
-// looks in the windows' content (#1880).
+// frame has walked it (#1880).
 func TestNoOSDriver_PositionBeforeFirstFrame(t *testing.T) {
 	size := func() geo.Size { return geo.NewSize(300, 200) }
 	d := intNoos.NewNoOSDriver(func(image.Image) {}, func(f func()) { f() }, make(chan embedded.Event), size)
-	// Another window, made first: the driver looks in every window's content.
+	// Another window, made first, which the widget is not in.
 	d.CreateWindow("Other").SetContent(widget.NewLabel("other"))
 	w := d.CreateWindow("Test")
 	w.Resize(size())

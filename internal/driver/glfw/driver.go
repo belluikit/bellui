@@ -174,21 +174,13 @@ func (d *gLDriver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Positi
 	return driver.PositionForAbsolutePoint(co, abs, d.treesFor(co))
 }
 
-// treesFor returns the object trees to find co in: those of the canvas the
-// canvas map gives it, or every window's when the map has none. A frame's walk
-// fills the map, so an object put on a canvas since its last frame is found
-// only in the trees, and its position was {0 0} until a frame came (#1880).
+// treesFor returns the object trees to find co in: those of the canvas it is
+// on.
 func (d *gLDriver) treesFor(co core.CanvasObject) []core.CanvasObject {
-	if c := d.CanvasForObject(co); c != nil {
-		return c.(*glCanvas).ObjectTrees()
+	if c, ok := d.CanvasForObject(co).(*glCanvas); ok {
+		return c.ObjectTrees()
 	}
-	var trees []core.CanvasObject
-	for _, w := range d.windows {
-		if c, ok := w.Canvas().(*glCanvas); ok {
-			trees = append(trees, c.ObjectTrees()...)
-		}
-	}
-	return trees
+	return nil
 }
 
 func (d *gLDriver) Device() bellui.Device {
