@@ -400,6 +400,69 @@ exports about 160 more (**measured**, AST count).
 **Still open on #2126:** callbacks (a setter, or a subscription that several
 listeners can share) and construction.
 
+## W. Several canvases on one web page (#2129)
+
+**It works, with one GPU device and one frame loop.** The prototype gives each
+`<canvas>` of the page a window of its own. A page with two canvases, a text
+field above them and one between them was driven in headless Chrome
+with real mouse, wheel, key and input-method events (`hack/v2web`,
+branch `probe/v2-prototype`).
+
+**Measured**, all rules on:
+
+| Check | Result |
+|---|---|
+| Typing, a password and a composed word | reach the focused canvas only |
+| Clicks, the wheel, pop-ups, a new window | land on the canvas they belong to |
+| Tab and Shift+Tab | page field, first canvas, page field, second canvas, on to the page, and the same way back |
+| A resized element | its canvas follows, the other doesn't |
+| Closing one canvas | the other works on |
+| Asking a widget just added for its canvas | right at once; **v1's rules answer "none"** |
+
+| Two canvases, both animating | Frames per second, each | GPU devices |
+|---|---|---|
+| One shared frame, one shared device | 60 | 1 |
+| One shared frame, a device each | 60 | 2 |
+| v1's pacing, a wait per canvas | **the page freezes** | 1 |
+| v1's pacing with the freeze taken out | 29 | 1 |
+
+With one canvas animating, the other paints nothing.
+
+What it took, and v2 has to keep:
+
+- **One animation frame for all canvases.** v1's frame callback blocks the page's
+  only thread as soon as two frames are asked for and one is used.
+- **Input is listened for on each canvas.** glfw-js listens on the whole document
+  and cancels what it hears, so the page's own fields and scrolling would stop
+  working. It needs this change; the prototype carries a patched copy.
+- **Tab is decided inside the browser's key event**, from the focus order as it is
+  then. If the app is busy, a second quick Tab is judged on the old focus
+  (**inferred**).
+- **The hidden text inputs stay shared**, and belong to the canvas that has the
+  keyboard.
+
+**Open**, each with a recommendation. None has been tried against an app:
+
+- **The API: a window per canvas, or a lighter surface?** The prototype used a
+  window and needed no new type, only a way to make one for an element.
+  *Recommended:* a window. It flips if player needs many small canvases, since a
+  window brings a title, a menu and a close.
+- **Is the app in the foreground while a page field has the focus?** Today it is
+  told that it left, with the page still in view (**measured**).
+  *Recommended:* the foreground follows the page, not the canvas.
+- **A theme for a canvas.** A theme override colours the widgets and leaves the
+  canvas background in the app's theme (**measured**), so a light canvas beside a
+  dark one isn't possible yet. *Recommended:* the canvas is the root of the tree,
+  so let it hold a theme like any other node (T4).
+- **The wheel over a canvas** never scrolls the page, even at the end of a list,
+  so a tall canvas can hold the page still. *Recommended:* pass on what nothing
+  in the canvas uses.
+- **Pop-ups are cut off at the canvas edge.** A small canvas can't show a long
+  menu. *Recommended:* accept it, and say so in the documentation.
+
+**Not covered:** fingers, Safari, Firefox, a phone, WebGL (`-tags gl`), a lost
+shared GPU device, a page that adds and removes canvases, and screen readers.
+
 ## What v2 leaves alone
 
 The painters, the accessibility model, the MD3 widget set and the split between
@@ -425,7 +488,7 @@ aren't redesigned.
 | DaySong's real main screen, layout time | more than 5% slower than v1 |
 | A static screen | it allocates per frame, or walks everything |
 | One of player's custom widgets, ported | it is rewritten and not adjusted |
-| Two web canvases | focus, pop-ups or theme land on the wrong one |
+| Two web canvases (**passes**; per-canvas theme is open, W) | focus, pop-ups or theme land on the wrong one |
 | A question right after a change (T2, R1) | it costs a full walk |
 
 ## Not measured yet
@@ -436,8 +499,8 @@ aren't redesigned.
   within a canvas calls neither.
 - Cached height answers, which should bring the resize cost down (**inferred**).
 - One of player's custom widgets, ported.
-- Two canvases on one web page.
+- Two canvases with touch, in Safari or Firefox, or under WebGL (W).
 - The one-parent rule while a live app moves content around.
 - `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
 - How many of the 225 renderers copy state at creation.
-- Anything here on a phone or in a browser.
+- Anything here on a phone. In a browser, only W: no layout or redraw timings.
