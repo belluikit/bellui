@@ -114,7 +114,7 @@ try {
   if (only !== 'page') {
   const rate = async (q, what) => { try { return await rate1(q, what) } catch (e) { console.log(`RATE ${q} animating ${what}: STUCK, ${String(e).slice(0, 1100)}`); return [0, 0] } }
   const rate1 = async (q, what) => {
-    const p = await open(q); await p.js(`v2animate('${what}')`); await sleep(500)
+    const p = await open(q); await p.js(`v2animate('${[...what].join(' ')}')`); await sleep(500)
     const t0 = await p.js('performance.now()'), a = await p.state()
     await sleep(3000); const t1 = await p.js('performance.now()'), b = await p.state(), dt = (t1 - t0) / 1000
     const r = k => ((b[k].frames - a[k].frames) / dt).toFixed(1)

@@ -77,6 +77,19 @@ func main() {
 		if id == "b" {
 			content = container.NewThemeOverride(content, light{theme.DefaultTheme()})
 		}
+		switch els.Index(i).Get("dataset").Get("widget").String() { // one widget, as a page would place it
+		case "select":
+			content = p.sel
+		case "button":
+			content = p.button
+		case "entry":
+			content = p.entry
+		case "label":
+			content = p.spin
+		}
+		if els.Index(i).Get("dataset").Get("widget").Truthy() {
+			p.win.SetPadded(false)
+		}
 		p.win.SetContent(content)
 		p.win.Show()
 		panes[id] = p
@@ -171,8 +184,8 @@ func main() {
 	moving := ""
 	js.Global().Set("v2animate", js.FuncOf(func(_ js.Value, args []js.Value) any { moving = args[0].String(); return nil }))
 	anim := bellui.NewAnimation(time.Hour, func(float32) {
-		for _, id := range moving {
-			if p := panes[string(id)]; p != nil {
+		for _, id := range strings.Fields(moving) {
+			if p := panes[id]; p != nil {
 				p.beats++
 				p.spin.SetText(fmt.Sprint(p.beats))
 			}

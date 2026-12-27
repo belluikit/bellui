@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:20px;font:16px sans-serif;columns:3;background:#eef6e8}canvas{display:block;width:220px;height:40px}</style><p>Paragraph 0 of the page. <canvas class="bellui" id="w0" data-widget="button"></canvas></p><input id="dummyEntry" type="text" tabindex="-1" style="opacity:0;position:fixed;width:1px;height:1px;border:0;left:0;top:0">
+<script src="wasm_exec.js"></script>
+<script>const go=new Go();WebAssembly.instantiateStreaming(fetch("probe.wasm"),go.importObject).then(r=>{window.wasm=r;go.run(r.instance)}).catch(e=>console.error(String(e)))</script>
