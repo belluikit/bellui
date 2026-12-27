@@ -92,7 +92,8 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 - **Measured with B built** (tag `v2tree`; objects hold their node, and the
   canvas, theme and direction questions read it instead of the maps):
   - **It costs nothing visible.** DaySong: static 0%, refresh −1%, resize −1%
-    (20 samples). Gallery: −7% to 0%. A node is 176 bytes an object. All of v1's own
+    (20 samples). Gallery: −7% to 0%. A node is 176 bytes an object, 240 with the
+    kept heights of L1. All of v1's own
     bookkeeping still ran beside it for these numbers.
   - **It was checked against the real children** on every gallery frame
     (156,000) and on DaySong's main screen, with no mismatch. Getting there took
@@ -215,11 +216,20 @@ themselves, so read anything under 5% as "no difference seen".
 
 - **Redraw once per frame.** Every widget refreshed once: −15% on the gallery,
   −8% on DaySong. Refreshed five times: **−74%** and **−39%**.
-- **All rules together, tree and layout included:** DaySong's resize is **about
-  5% slower** (two long runs: 2.20 to 2.30 ms and 2.21 to 2.33 ms), right at the
-  limit below. Its static frame and refresh are +1% and 0%. The gallery's
-  resize is +2% and its five-fold refresh −77%. The figures that follow are
-  from before the tree and `Card` were added.
+- **All rules together, tree, layout and kept heights included** (last commit of
+  the prototype, two runs of 20 and 16 samples each, alternating):
+
+  | DaySong's resize, against v1 | Run 1 | Run 2 |
+  |---|---|---|
+  | The prototype as it was when this record said "about 5% slower" | — | +13% |
+  | Today, no kept heights | −5% | −7% |
+  | **Today, kept heights** | **−13%** | **−15%** |
+
+  So two things brought it under the 5% limit below: reading what is out of
+  sight from the tree (T1), which alone took it from +13% to −1%, and keeping the
+  heights, another 9%. A third run, on a busy machine, gave −9% and −21%.
+  On the gallery (median page): static −16%, resize −11%, refresh −4%, five-fold
+  refresh −77%. The figures that follow are from before the tree and `Card` were added.
 - **Without them:** static −1% on both, refresh +3% on the gallery and −4%
   on DaySong, resize +1% on the gallery. DaySong's resize read +12% in short runs;
   timed longer (20 samples each, alternating) it is **+2%**: 2.45 ms against
@@ -292,20 +302,41 @@ wrapped labels, so read the ratios and not the times):
   answered, 9 pages were still wrong, and every misplaced object traced to a
   `Card` or an `Accordion`. That is the case against option B, where answering
   is optional.
-- **It costs 3% to 9% on DaySong's resize** (three long runs) and 10% on the
-  median gallery page, alone. The worst page is +45%. Part of that is work v1 leaves for a later
-  refresh. No answer is cached yet.
+- **Without kept answers it costs 3% to 9% on DaySong's resize** (three long
+  runs) and 10% on the median gallery page, alone.
 - DaySong's main screen has no wrong first frame to fix.
 - Player works around this today: its headless render lays the whole tree out
   again, up to three times, until two pictures match (**read**,
   `engine/headless.go`, player #630 and #833).
 
 So C carries two conditions: **text must reuse the wrap it answered with, and
-answers are cached per object** until its content, theme or scale changes. The
-cache belongs on the T1 node, which is why layout depends on the tree.
+answers are kept per object** until its content, theme or scale changes. They
+are kept on the T1 node, which is why layout depends on the tree.
+
+**Kept answers: built and measured** (tag `v2heights`). An object's node keeps
+its last two answers. A change drops those of the object and of all above it.
+
+- **They pay.** DaySong's resize is 9% faster than without them, in both runs.
+  One resize works out 361 heights, against 963 without them. The worst gallery page went from 46% slower than v1 to 7%.
+- **They are right.** With a self-check on, every kept answer was counted again:
+  656,000 on the gallery, 184,000 in the test suites and 16,000 on DaySong, none
+  wrong. All 26 gallery pages keep their right first frame. The suites fail the
+  same tests with and without them.
+- **They need R2's split between paint and layout.** At first a resize dropped
+  answers 1005 times, nearly all for a colour, a scroll bar's shadow or a
+  rectangle's new size, and half the questions found nothing. A repaint now
+  drops nothing, which leaves 244.
+- **A widget that doesn't say its height depends on its width is still a
+  hazard.** `ChipGroup` wraps its chips and doesn't say so. With the contract
+  taken at its word, it, and the cards and containers around it, kept a wrong
+  height (164 where 76 was right). So the rule built is: **when an object that
+  can't answer by width gets another width, the answers above it go.** It is then
+  a frame late, as in v1, and not wrong for good. That costs 60 of the 361.
+- Not converted yet, so they fall under that rule: 11 of Bellui's 16 public
+  layouts, `ChipGroup`, and player's own layouts.
 
 **What would flip it:** more than 5% on a real DaySong or player screen in the
-prototype, or a layout that needs the reverse question (width for a height).
+prototype (**not the case**: 13% to 15% faster, section C), or a layout that needs the reverse question (width for a height).
 The aspect-ratio stack (#993) is the one to try first.
 
 ## R. Redraw
@@ -335,6 +366,8 @@ The aspect-ratio stack (#993) is the one to try first.
   everything at refresh time without a rewrite.
 
 ### R2. What a setter marks
+
+**Measured:** kept heights need this split (L1).
 
 Proposed: **paint** (a colour), **layout** (a text), or **structure** (a
 child), chosen by the setter. A widget that doesn't say gets layout, the safe
@@ -577,7 +610,7 @@ aren't redesigned.
 | Check | Fails if |
 |---|---|
 | Each bug in the table above, as a test | any needs a special case |
-| DaySong's real main screen, layout time | more than 5% slower than v1 |
+| DaySong's real main screen, layout time (**passes**, 13% to 15% faster, C) | more than 5% slower than v1 |
 | A static screen | it allocates per frame, or walks everything |
 | One of player's custom widgets, ported (**passes**, below) | it is rewritten and not adjusted |
 | Two web canvases (**passes**, with pop-ups, `Mount` and a theme per canvas, W) | focus, pop-ups or theme land on the wrong one |
@@ -611,7 +644,8 @@ parents, and changed its own state while the tree was being read.
   expire after a minute.
 - Shown / hidden calls. Attached / detached are built; one test shows a move
   within a canvas calls neither.
-- Cached height answers, which should bring the resize cost down (**inferred**).
+- `MinSize` kept the same way. Containers asking it take 28% of DaySong's resize
+  now (**measured**, profile), so it is the next thing to try there.
 - More of player's custom widgets: one of about 20 is ported.
 - Two canvases with touch, in Safari or Firefox, or under WebGL (W).
 - The one-parent rule while a live app moves content around.
