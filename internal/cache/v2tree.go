@@ -42,3 +42,13 @@ func treeOverride(o core.CanvasObject, s *overrideScope, owner core.CanvasObject
 		on.Themed = n
 	}
 }
+
+// OverrideCanvasTheme gives everything on c its own theme; nil ends that.
+func OverrideCanvasTheme(c core.Canvas, th bellui.Theme) {
+	ResetThemeCaches()
+	if th == nil {
+		tree.SetCanvasTheme(c, nil)
+		return
+	}
+	tree.SetCanvasTheme(c, newScope(th))
+}

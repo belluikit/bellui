@@ -277,7 +277,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	d.windows[len(d.windows)-1] = nil
 	d.windows = d.windows[:len(d.windows)-1]
 
-	if len(d.windows) == 0 {
+	if len(d.windows) == 0 && !v2web { // a page may mount something later
 		d.Quit()
 	}
 }
@@ -289,7 +289,11 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 	if counts {
 		before = counter.FramesBegun()
 	}
+	defer w.v2UseTheme()()
 	freed := prepareFrame(w)
+	if w.v2FitHeight() {
+		freed = prepareFrame(w) || freed
+	}
 
 	updateGLContext(w)
 

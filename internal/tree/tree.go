@@ -37,6 +37,9 @@ type Node struct {
 	DirIn     bool
 
 	last core.Canvas // what Attached was last told
+
+	told    any // the last answer to ThemeOf
+	hasTold bool
 }
 
 // Host is an object that carries a node.
@@ -197,7 +200,7 @@ func (n *Node) resolve() {
 	}
 	n.at = epoch
 	if n.parent == nil {
-		n.root, n.scoped = n, nil
+		n.root, n.scoped = n, canvasThemes[n.canvas]
 	} else {
 		n.parent.resolve()
 		n.root, n.scoped = n.parent.root, n.parent.scoped
@@ -227,7 +230,16 @@ func Canvas(obj core.CanvasObject) core.Canvas {
 
 // ThemeOf is the theme scope obj sits in, nil for none.
 func ThemeOf(obj core.CanvasObject) any {
-	if n := ask(obj); n != nil && n.scoped != nil {
+	n := ask(obj)
+	if n == nil {
+		return nil
+	}
+	n.told, n.hasTold = n.theme(), true
+	return n.told
+}
+
+func (n *Node) theme() any {
+	if n.scoped != nil {
 		return n.scoped.Theme
 	}
 	return nil
@@ -241,6 +253,20 @@ func SetTheme(obj core.CanvasObject, th any) *Node {
 		epoch++
 	}
 	return n
+}
+
+// canvasThemes holds the theme of each canvas that has one of its own: every
+// tree on it, pop-ups included, starts in that scope.
+var canvasThemes = map[core.Canvas]*Node{}
+
+// SetCanvasTheme gives c a theme of its own, or takes it away with nil.
+func SetCanvasTheme(c core.Canvas, th any) {
+	if th == nil {
+		delete(canvasThemes, c)
+	} else {
+		canvasThemes[c] = &Node{Theme: th}
+	}
+	epoch++
 }
 
 // Asked is obj's node, up to date, for a caller that keeps answers on it.
@@ -275,6 +301,7 @@ func SetRoot(obj core.CanvasObject, c core.Canvas) {
 
 // DropCanvas takes every root off c, as its window closes.
 func DropCanvas(c core.Canvas) {
+	delete(canvasThemes, c)
 	for _, n := range slices.Clone(roots) {
 		if n.canvas == c {
 			SetRoot(n.obj, nil)
@@ -292,8 +319,21 @@ func Settle() {
 		for _, n := range m {
 			n.tell()
 		}
+		again := rethemed
+		rethemed = nil
+		for _, o := range again {
+			Rethemes++
+			o.Refresh()
+		}
 	}
 }
+
+// rethemed are the objects that joined a canvas and had looked up their theme
+// before, when the answer was another: a menu measured before it is shown.
+var (
+	rethemed []core.CanvasObject
+	Rethemes int
+)
 
 func (n *Node) tell() {
 	n.resolve()
@@ -308,6 +348,9 @@ func (n *Node) tell() {
 		}
 	} else if a, ok := n.obj.(Attacher); ok {
 		a.Attached(c)
+	}
+	if c != nil && n.hasTold && n.told != n.theme() {
+		rethemed = append(rethemed, n.obj)
 	}
 	kids := n.kids
 	for _, o := range kids {

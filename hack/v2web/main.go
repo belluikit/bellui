@@ -45,6 +45,7 @@ type driver interface {
 	V2Options(oneFrame, oneDevice bool)
 	V2Counts() (int, int)
 	V2DropFrames()
+	Mount(js.Value, core.CanvasObject) *glfw.Mounted
 }
 
 func main() {
@@ -113,6 +114,7 @@ func main() {
 		panes[id] = p
 	}
 
+	exposeMount(a, d)
 	where := func(o core.CanvasObject) string { // the canvas bellui says o is on
 		c := a.Driver().CanvasForObject(o)
 		for id, p := range panes {

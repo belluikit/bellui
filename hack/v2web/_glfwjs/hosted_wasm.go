@@ -309,3 +309,6 @@ func (w *Window) AddExtra(el js.Value) (remove func()) {
 		}
 	}
 }
+
+// Fit takes the element's size now, without waiting for the browser to tell.
+func (w *Window) Fit() bool { return w.fit() }

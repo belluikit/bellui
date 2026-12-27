@@ -108,3 +108,7 @@ func ReleasePopUpPainter(g gpu.Painter) {
 	p.textures = shared // a cached text drawn here is freed through p, later
 	popUpTexID = p.nextTexID
 }
+
+// SeeThrough makes g draw on nothing, so the page shows behind it. Call it
+// before the painter is initialised.
+func SeeThrough(g gpu.Painter) { g.(*painter).clearSurface = true }

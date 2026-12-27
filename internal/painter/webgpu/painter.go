@@ -624,7 +624,7 @@ func (p *painter) targetFrame() geo.Size {
 	if n := len(p.boundaryFrames); n > 0 {
 		return p.boundaryFrames[n-1]
 	}
-	if p.clearSurface {
+	if !p.popUpFrame.IsZero() {
 		return p.popUpFrame
 	}
 	return p.canvas.Size()

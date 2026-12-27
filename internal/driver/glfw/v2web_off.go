@@ -15,3 +15,6 @@ func v2FrameEnd()                             {}
 func v2Drew(*window)                          {}
 func v2OwnsKeyboard(obj event.Focusable) bool { return true }
 func v2HideKeyboard() bool                    { return false }
+func (w *window) v2Mounted() bool             { return false }
+
+type Mounted struct{}

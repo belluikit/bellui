@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:20px;font:16px sans-serif;background:#eef6e8;height:1500px} .m{margin:8px 0}</style>
+<p>The page's own text. Below it, a mounted paragraph:</p>
+<div class="m" id="text" data-mount="text" style="width:400px"></div>
+<p id="after-text">The page goes on after it. <input id="field" placeholder="page field"></p>
+<div class="m" id="btn" data-mount="button" style="width:220px"></div>
+<div class="m" id="sel1" data-mount="select" style="width:220px"></div>
+<div class="m" id="sel2" data-mount="select" data-light="1" style="width:220px"></div>
+<div class="m" id="hid" data-mount="text" style="width:300px;display:none"></div>
+<div class="m" id="late" style="width:200px"></div><div class="m" id="late2" style="width:200px"></div>
+<input id="dummyEntry" type="text" tabindex="-1" style="opacity:0;position:fixed;width:1px;height:1px;border:0;left:0;top:0">
+<script src="wasm_exec.js"></script>
+<script>const go=new Go();WebAssembly.instantiateStreaming(fetch("probe.wasm"),go.importObject).then(r=>{window.wasm=r;go.run(r.instance)}).catch(e=>console.error(String(e)))</script>

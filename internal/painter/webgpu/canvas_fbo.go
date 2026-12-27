@@ -115,6 +115,9 @@ func (p *painter) BindCanvasFBO() {
 // region so the rest of the retained FBO is preserved.
 func (p *painter) clearActiveToBackground() {
 	bg := backgroundColor()
+	if p.clearSurface {
+		bg = [4]float32{}
+	}
 	u := PathUniforms{FillColor: bg}
 	p.recordWithBlend("path", fullScreenPathQuad, 6, uniformBytes(&u), nil, BlendReplace)
 }
