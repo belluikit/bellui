@@ -3308,14 +3308,23 @@ func (r *textRenderer) Refresh() {
 		}
 		r.obj.scr.Direction = scroll
 		r.SetObjects([]core.CanvasObject{r.obj.scr})
+		if v2mode.Tree {
+			tree.Mark(r.obj)
+		}
 		r.obj.scr.Refresh()
 	} else {
 		if r.obj.isSelectable() && r.obj.selection != nil {
 			r.obj.selection.provider = r.obj
 			r.obj.selection.theme = r.obj.Theme()
 			r.SetObjects(append([]core.CanvasObject{r.obj.selection}, objs...))
+			if v2mode.Tree {
+				tree.Mark(r.obj)
+			}
 		} else {
 			r.SetObjects(objs)
+			if v2mode.Tree {
+				tree.Mark(r.obj)
+			}
 		}
 	}
 
@@ -3507,6 +3516,9 @@ func (r *textRenderer) splitIntoFragments() {
 	// fragments provide the visible colored text.
 	if len(fragments) > 0 {
 		r.SetObjects(append(objs, fragments...))
+		if v2mode.Tree {
+			tree.Mark(r.obj)
+		}
 	}
 }
 
