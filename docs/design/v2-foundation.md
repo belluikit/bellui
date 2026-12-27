@@ -453,11 +453,52 @@ own text.
 - **A canvas can hold its own theme**, as the root of its tree (T4). Today an
   override colours the widgets and not the canvas background (**measured**).
 - **The wheel passes to the page** when nothing in the canvas uses it.
+- **A pop-up that doesn't fit its canvas gets a temporary canvas of its own**,
+  as large as the pop-up, over the page and removed when it closes. A dialog
+  gets one as large as the page in view. This replaces "cut off at the canvas
+  edge", agreed before a `Select` in a 40-pixel canvas was seen to show one
+  choice only (**measured**).
 
 **Measured** on a page of 20 one-widget canvases, 220 by 40 pixels: one GPU
 device, five of them animating at 60 frames per second each, the other 15
 painting nothing, 48 MB of wasm memory (39 MB with one). So many canvases are
 affordable. The app is 49 MB, 14 MB gzipped, and one copy serves the page.
+
+**Pop-ups outside their canvas: built and it works.** The pop-up stays in its
+opener's tree, with its focus and keyboard. Only its painting and the pointer go
+through the temporary element, which sits in the browser's top layer. Two rules
+make that enough: a canvas's interactive area is the page in view, in the
+canvas's coordinates, and a dialog centres and dims that area.
+
+**Measured** in headless Chrome with real input, at 1x and 2x (`hack/v2web/pop.mjs`,
+21 checks, all pass, under v1's other rules too):
+
+| Check | Result |
+|---|---|
+| A menu from a 40-pixel canvas in a box that clips, over an element with a high z-index | whole, and on top |
+| Picking by mouse or arrow keys, Escape | work |
+| A click on the page, on a page field or on another canvas; scrolling the page | closes the menu; the click does its own work too |
+| A menu at the bottom of the page | stays in view |
+| A dialog | dims and covers the page, which gets no clicks; its field takes text; it follows a scroll |
+| Opening one | 3 to 8 ms the first time, about 3 ms after |
+| Opening twelve times | no element, GPU device or texture left behind |
+
+What it showed besides:
+
+- **A menu doesn't take its opener's theme**: a light `Select` opens a dark menu.
+  A canvas with its own theme (above) solves that for a mounted widget. For an
+  override inside a canvas, the pop-up would have to know its opener.
+- **A menu moved up to stay in view covers its own field.** Opening above the
+  field instead would be better; v1 does the same in a small window
+  (**inferred** from the code).
+- **Checks of behaviour are not enough here.** A dialog's text field took text
+  while nothing of it was drawn, and every check passed. The clip mask was
+  stamped at the canvas's size and not the pop-up's. The script now reads pixels.
+- Toasts, drawers, sheets and submenus were not tried. They place themselves by
+  the canvas's size, so each has to be looked at.
+
+It needs the browser's `popover`, and a WebGPU device shared by both canvases.
+Under WebGL the painter would need another way (**not tried**).
 
 **Open:**
 
@@ -466,11 +507,6 @@ affordable. The app is 49 MB, 14 MB gzipped, and one copy serves the page.
   as the prototype shows, but its title, menu, icon, full screen, position and
   "closing the last one quits the app" mean nothing for a widget in a page. It
   flips if apps turn out to need most of `Window` on a mounted widget.
-- **Pop-ups in a small canvas.** Cutting them off at the canvas edge was agreed
-  before this was seen: a `Select` in a 40-pixel canvas opens and shows only its
-  first choice (**measured**), so it can't be used. *Leaning:* draw a pop-up that
-  doesn't fit in a canvas of its own, laid over the page and removed with it.
-  Not built; it needs a pop-up to live on another canvas than its opener.
 - **Size.** Should the page size the element, or the widget? *Leaning:* the page
   sets the width and the height can follow the content, which L1 answers.
 - **Background.** A canvas is opaque, so a rounded button shows dark corners on
@@ -506,7 +542,7 @@ aren't redesigned.
 | DaySong's real main screen, layout time | more than 5% slower than v1 |
 | A static screen | it allocates per frame, or walks everything |
 | One of player's custom widgets, ported | it is rewritten and not adjusted |
-| Two web canvases (**passes**; per-canvas theme to be built, W) | focus, pop-ups or theme land on the wrong one |
+| Two web canvases (**passes**, pop-ups included; per-canvas theme to be built, W) | focus, pop-ups or theme land on the wrong one |
 | A question right after a change (T2, R1) | it costs a full walk |
 
 ## Not measured yet
