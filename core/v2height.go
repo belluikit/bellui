@@ -10,10 +10,14 @@ type LayoutWidthAsker interface {
 	HeightForWidth(objs []CanvasObject, w float32) float32
 }
 
+// Asks counts height questions, for the bench.
+var Asks int
+
 // HeightAt is how tall o is at width w: its answer, or its MinSize's height.
 func HeightAt(o CanvasObject, w float32) float32 {
 	if v2mode.Layout {
 		if a, ok := o.(WidthAsker); ok {
+			Asks++
 			return a.HeightForWidth(w)
 		}
 	}

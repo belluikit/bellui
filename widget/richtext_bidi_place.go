@@ -402,6 +402,9 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 		return
 	}
 	r.SetObjects(withOverlay(r.Objects(), t.bidiOverlay, want))
+	if v2mode.Tree {
+		tree.Mark(t)
+	}
 	t.bidiOverlay.Resize(t.Size())
 }
 

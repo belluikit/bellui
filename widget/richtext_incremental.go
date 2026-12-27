@@ -1,6 +1,8 @@
 package widget
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
+	"github.com/belluikit/bellui/internal/v2mode"
 	"strings"
 	"unicode/utf8"
 
@@ -772,6 +774,9 @@ func (r *textRenderer) refreshIncremental() bool {
 		spliced = append(spliced, newObjs...)
 		spliced = append(spliced, objs[prefixObjs+st.dirtyOldObjs:]...)
 		r.SetObjects(spliced)
+		if v2mode.Tree {
+			tree.Mark(r.obj)
+		}
 		orig := make([]core.CanvasObject, len(spliced))
 		copy(orig, spliced)
 		r.origObjs = orig

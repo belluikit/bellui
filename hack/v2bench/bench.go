@@ -4,8 +4,10 @@ package v2bench
 
 import (
 	"fmt"
+	"github.com/belluikit/bellui/internal/cache"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/belluikit/bellui"
@@ -92,6 +94,12 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 	}))
 	content.Resize(hst.size)
 	frame()
+	core.Asks = 0
+	content.Resize(geo.NewSize(w-3, h))
+	frame()
+	fmt.Printf("ASKS\t%s\t%d objects\t%d asks\n", name, n, core.Asks)
+	content.Resize(hst.size)
+	frame()
 	var ws []core.Widget
 	c.WalkTrees(func(n *common.RenderCacheNode, _ geo.Position) {
 		if wd, ok := n.Obj().(core.Widget); ok && len(ws) < 40 {
@@ -137,6 +145,10 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 			}
 			last = now
 		}
+		if os.Getenv("V2WRONG") != "" {
+			c.WalkTrees(nil, nil)
+			explain(name, nw, content, first, last, "", false)
+		}
 		for o, p := range last {
 			if q, ok := first[o]; ok && q != p {
 				wrong++
@@ -146,6 +158,42 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 	out("wrong-first", time.Duration(wrong)*1000)
 	out("late-frames", time.Duration(late)*1000)
 	out("refresh", median(d, func(int) { content.Refresh(); frame() }))
+}
+
+// explain prints the first objects down each branch that ended elsewhere.
+func explain(name string, w float32, o core.CanvasObject, a, b map[core.CanvasObject][4]float32, path string, under bool) {
+	x, ok := a[o]
+	y := b[o]
+	path += fmt.Sprintf(" > %T", o)
+	if box, is := o.(*bellui.Container); is {
+		path += fmt.Sprintf("[%T]", box.Layout)
+	}
+	path += fmt.Sprintf("(%.0fx%.0f)", y[2], y[3])
+	var ch []core.CanvasObject
+	switch v := o.(type) {
+	case *bellui.Container:
+		ch = v.Objects
+	case core.Widget:
+		if r, ok := cache.PeekRenderer(v); ok {
+			ch = r.Objects()
+		}
+	}
+	if ok && (x[2] != y[2] || x[3] != y[3]) {
+		deeper := false
+		for _, k := range ch {
+			p, q := a[k], b[k]
+			deeper = deeper || p[2] != q[2] || p[3] != q[3]
+		}
+		if !deeper {
+			ps := strings.Split(path, " > ")
+			fmt.Printf("WHY\t%s\t%.0f\t%v -> %v\t%s\n", name, w, x, y, strings.Join(ps[max(0, len(ps)-7):], " > "))
+		}
+	}
+	for _, k := range ch {
+		if k != nil && k.Visible() {
+			explain(name, w, k, a, b, path, under)
+		}
+	}
 }
 
 func same(a, b map[core.CanvasObject][4]float32) bool {

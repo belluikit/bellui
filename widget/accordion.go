@@ -161,7 +161,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 		y += min
 
 		if ai.Open {
-			y += pad + ai.Detail.MinSize().Height
+			y += pad + core.HeightAt(ai.Detail, size.Width)
 			hasOpen++
 		}
 		if i < len(r.container.Items)-1 {
@@ -194,7 +194,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 			d := ai.Detail
 			d.Move(geo.NewPos(x, y))
 
-			openSize := ai.Detail.MinSize().Height + extra
+			openSize := core.HeightAt(ai.Detail, size.Width) + extra
 			d.Resize(geo.NewSize(size.Width, openSize))
 			y += openSize
 		}
