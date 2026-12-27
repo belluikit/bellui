@@ -84,6 +84,27 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 - **B's own risk:** the node tree is updated by a walk, so between a change and
   the walk it is behind. #749 and #973 are that gap. B closes it only with rule
   T2.
+- **Measured with B built** (tag `v2tree`; objects hold their node, and the
+  canvas, theme and direction questions read it instead of the maps):
+  - **It costs nothing visible.** DaySong: static 0%, refresh −1%, resize −1%
+    (20 samples). Gallery: −7% to 0%. A node is 176 bytes an object. v1's own
+    bookkeeping still ran beside it, so what removing that saves isn't in these
+    numbers.
+  - **It was checked against the real children** on every gallery frame
+    (156,000) and on DaySong's main screen, with no mismatch. Getting there took
+    announcing every change of children, which is the next point.
+  - **The weak point is writing `Container.Objects` directly.** Nothing tells
+    the tree. This repo does it on about 40 lines outside `container.go`, player
+    on 73, gallery on 4, daysong on none (**measured**, by pattern). `Table` and `RichText` also
+    change children in ways only the self-check found. So in v2 **`Objects`
+    should not be a writable field**, and a renderer's `SetObjects` must know
+    its widget.
+  - **A parent link can hold a whole old screen in memory**, when the app keeps
+    one label from it. The prototype cuts the links under a subtree when it
+    leaves its canvas, and joins them again when it returns.
+  - **Content a widget doesn't list has no canvas**, such as an unselected tab's
+    page. v1 remembers it for a minute. Either `AppTabs` lists its hidden pages,
+    or code must accept "no canvas" there. **Open.**
 - **What would flip it to C:** T2 costing too much in the prototype, or real
   apps that need the exact tree inside a handler more often than T2 allows.
 
@@ -92,7 +113,20 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 Proposed rule: **a structural change marks its parent, and a question about the
 tree first brings the marked part up to date.** So `AbsolutePosition` or
 `Theme` right after `Add` is correct, and a handler that asks nothing pays
-nothing until the frame. Cost **inferred**.
+nothing until the frame.
+
+**Measured**, asking for theme and canvas right after each change, before a
+frame:
+
+| Question | v1 | Tree |
+|---|---|---|
+| Canvas of content set, or a widget added, this turn | none | right |
+| Theme of a widget added under a `ThemeOverride` | the app's, even after a frame | right |
+| Canvas of a widget just removed | still the old one, and after a frame too | none |
+| Asking about each of 2000 rows as `Add` links it | — | 0.14 µs a row, whatever the count |
+| The same when the child list is assigned | — | 6.5 µs a row, growing with the count |
+
+So a question never walks the whole tree. It reads the changed parent's list.
 
 An object no canvas has taken in yet keeps its own "changed" mark. The canvas
 reads it on taking it in, so a change made before the first paint cannot be
@@ -119,7 +153,9 @@ it open).
 ### T4. Theme and direction
 
 Read through the parent chain and cached on the node, so an override is one
-value on one node instead of an entry per descendant. `DirectionScope` and
+value on one node instead of an entry per descendant. **Built and measured** in
+the prototype: a row made for a list takes the list's theme by pointing at it
+until it is placed, which replaces copying the scope onto it. `DirectionScope` and
 `ThemeOverride` stay as API. The process-wide defaults stay as the root's.
 
 ## C. What the rules cost
@@ -157,16 +193,35 @@ themselves, so read anything under 5% as "no difference seen".
 
 - **Redraw once per frame.** Every widget refreshed once: −15% on the gallery,
   −8% on DaySong. Refreshed five times: **−74%** and **−39%**.
-- **All rules together:** static −1% on both, refresh +3% on the gallery and −4%
+- **All rules together, tree and layout included:** DaySong's resize is **about
+  5% slower** (two long runs: 2.20 to 2.30 ms and 2.21 to 2.33 ms), right at the
+  limit below. Its static frame and refresh are +1% and 0%. The gallery's
+  resize is +2% and its five-fold refresh −77%. The figures that follow are
+  from before the tree and `Card` were added.
+- **Without them:** static −1% on both, refresh +3% on the gallery and −4%
   on DaySong, resize +1% on the gallery. DaySong's resize read +12% in short runs;
   timed longer (20 samples each, alternating) it is **+2%**: 2.45 ms against
   2.50. That is inside the 5% limit below, for the layouts converted so far.
 
-What the suites said with a rule on: **layout** broke nothing in `widget`,
-`layout`, `container` and `dialog`. **Redraw** broke two of the mobile driver's
-tests, one counting direction lookups and one reading the dirty region before a
-frame. The `widget` suite barely tests redraw, since its test canvas never
-registers objects.
+**What the suites said.** With every rule off, all pass. With rules on, these
+fail:
+
+- **The tree:** nine tests in `internal/cache` that read the maps it replaces.
+  One test expects v1's outdated direction, one the unselected-tab canvas above,
+  and one counts on memory being freed with no frame run. Four `Table` pictures in markup
+  differ by the size of an invisible container. One test calls a widget from two
+  goroutines at once and was skipped, since the rule forbids it.
+- **Redraw:** two mobile tests, one counting direction lookups and one reading
+  the dirty region before a frame. The second isn't traced further.
+- **Redraw with the tree:** two mobile long-press tests that touch without a
+  frame in between. They pass once a frame runs, so **v2's test helpers must run
+  frames**.
+- **The owner check:** five tests, most of them counting allocations. They call from
+  a goroutine that isn't the owner, and recording a wrong call allocates. A right call
+  doesn't.
+
+The `widget` suite barely tests redraw, since its test canvas never registers
+objects.
 
 Not in these numbers: painting, phones, a browser, the glfw window tests (CI's
 tags leave them out), and setters other than the base types'.
@@ -206,12 +261,16 @@ wrapped labels, so read the ratios and not the times):
 
 - **v1's first frame after a resize is wrong on 10 of 26 gallery pages.** A
   widget in it moves or changes size on the next refresh.
-- With `HeightFor` in text and in only the stack, padded, border, `VBox` and
-  `HBox` layouts, misplaced objects fall by half (1977 to 1007) and one page is
-  fixed. The other 9 still have something wrong. Which layouts are left is not
-  traced, so "one pass settles" is **not shown** for whole screens yet.
-- It cost nothing visible on the gallery (−3%), nor on DaySong's resize
-  (−2%, timed longer).
+- **With `HeightFor` it is right on all 26**, misplaced objects going from 1977
+  to 0. It took text, five layouts (stack, padded, border, `VBox`, `HBox`),
+  `Card` and `Accordion`.
+- **One widget that doesn't answer spoils everything inside it.** Before `Card`
+  answered, 9 pages were still wrong, and every misplaced object traced to a
+  `Card` or an `Accordion`. That is the case against option B, where answering
+  is optional.
+- **It costs 3% to 9% on DaySong's resize** (three long runs) and 10% on the
+  median gallery page, alone. The worst page is +45%. Part of that is work v1 leaves for a later
+  refresh. No answer is cached yet.
 - DaySong's main screen has no wrong first frame to fix.
 - Player works around this today: its headless render lays the whole tree out
   again, up to three times, until two pictures match (**read**,
@@ -351,8 +410,12 @@ aren't redesigned.
 
 ## Not measured yet
 
-- T2's cost, and the whole of option B. The prototype has the redraw, layout and
-  threading rules so far, not the tree.
+- The tree without v1's maps: they still run beside it, and renderers still
+  expire after a minute.
+- Shown / hidden calls. Attached / detached are built; one test shows a move
+  within a canvas calls neither.
+- Cached height answers, which should bring the resize cost down (**inferred**).
+- One of player's custom widgets, ported.
 - Two canvases on one web page.
 - The one-parent rule while a live app moves content around.
 - `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
