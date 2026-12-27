@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // noteReplaced records that a Set*Tree call is replacing old with a tree
@@ -13,6 +14,14 @@ func (c *Canvas) noteReplaced(old *renderCacheTree, next core.CanvasObject) {
 	if old != nil && old.root != nil && old.root.obj != nil && old.root.obj != next {
 		c.replaced = true
 	}
+}
+
+// replaceRoot tells the object tree that next takes the place of old's root.
+func (c *Canvas) replaceRoot(old *renderCacheTree, next core.CanvasObject) {
+	if old != nil && old.root != nil && old.root.obj != next {
+		tree.ClearRoot(old.root.obj, c.impl)
+	}
+	tree.SetRoot(next, c.impl)
 }
 
 // ReleaseDropped asks the next frame's walk to release what the caches and

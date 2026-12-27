@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Declare conformity with CanvasObject interface
@@ -15,6 +16,7 @@ var _ core.CanvasObject = (*Circle)(nil)
 
 // Circle describes a colored circle primitive in a Bellui canvas
 type Circle struct {
+	node      tree.Node
 	Position1 geo.Position // The current top-left position of the Circle
 	Position2 geo.Position // The current bottomright position of the Circle
 	Hidden    bool         // Is this circle currently hidden
@@ -150,3 +152,6 @@ func (c *Circle) Visible() bool {
 	c.propMu.RUnlock()
 	return !h
 }
+
+// TreeNode is the object's place in the object tree, for Bellui's own use.
+func (c *Circle) TreeNode() *tree.Node { return &c.node }

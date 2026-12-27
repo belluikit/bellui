@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -63,6 +64,7 @@ var DebugLayout bool
 // BaseWidget provides a helper that handles basic widget behaviours.
 type BaseWidget struct {
 	noCopy noCopy // so `go vet` can complain if a widget is passed by value (copied)
+	node   tree.Node
 
 	size     geo.Size
 	position geo.Position
@@ -163,6 +165,7 @@ func (w *BaseWidget) Resize(size geo.Size) {
 	} else {
 		r.Layout(size)
 	}
+	tree.Mark(impl) // the layout may have changed its children
 	internalWidget.Repaint(impl)
 }
 
@@ -331,7 +334,11 @@ func refreshWidget(impl core.Widget) {
 
 	// 3. Renderer refresh.
 	cache.Renderer(impl).Refresh()
+	tree.Mark(impl)
 }
+
+// TreeNode is the widget's place in the object tree, for Bellui's own use.
+func (w *BaseWidget) TreeNode() *tree.Node { return &w.node }
 
 // Theme returns a cached Theme instance for this widget (or its extending widget).
 // This will be the app theme in most cases, or a widget specific theme if it is inside a ThemeOverride container.

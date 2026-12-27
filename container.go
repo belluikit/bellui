@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Declare conformity to [core.CanvasObject]
@@ -17,6 +18,7 @@ var _ core.CanvasObject = (*Container)(nil)
 // Container is a [core.CanvasObject] that contains a collection of child objects.
 // The layout of the children is set by the specified Layout.
 type Container struct {
+	node     tree.Node
 	size     geo.Size     // The current size of the Container
 	position geo.Position // The current position of the Container
 	Hidden   bool         // Is this Container hidden
@@ -70,7 +72,13 @@ func (c *Container) SetObjects(objects ...core.CanvasObject) {
 }
 
 // setObjects is the one place the list of children changes.
-func (c *Container) setObjects(objs []core.CanvasObject) { c.objects = objs }
+func (c *Container) setObjects(objs []core.CanvasObject) {
+	c.objects = objs
+	tree.Mark(c)
+}
+
+// TreeNode is c's place in the object tree, for Bellui's own use.
+func (c *Container) TreeNode() *tree.Node { return &c.node }
 
 // Add appends the specified object to the items this container manages.
 // It is safe to call from any goroutine.

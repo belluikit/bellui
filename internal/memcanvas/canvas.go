@@ -24,6 +24,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -153,6 +154,7 @@ func (c *Canvas) Capture() image.Image {
 	if painter != nil {
 		draw.Draw(img, bounds, painter.Paint(c), image.Point{}, draw.Over)
 	}
+	tree.Settle()
 
 	return img
 }
@@ -353,12 +355,18 @@ func (c *Canvas) Scale() float32 {
 }
 
 func (c *Canvas) SetContent(content core.CanvasObject) {
+	defer tree.Settle() // this canvas has no frame that would
 	c.propertyLock.Lock()
+	was := c.content
 	c.content = content
 	focused := c.focusMgr.Focused()
 	c.focusMgr = intapp.NewFocusManager(c.content)
 	resized := c.resized
 	c.propertyLock.Unlock()
+	if was != content {
+		tree.ClearRoot(was, c)
+	}
+	tree.SetRoot(content, c)
 	internalwidget.HideRevealedIn(focused) // it isn't told that it lost the focus (#1952)
 
 	if content == nil {

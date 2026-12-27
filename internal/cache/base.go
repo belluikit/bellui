@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 var (
@@ -134,12 +135,15 @@ func CleanCanvas(canvas core.Canvas) {
 			return true
 		}
 		rinfo.renderer.Destroy()
+		tree.Mark(wid)
 		DeleteOverride(wid)
 		return true
 	})
 
 	// Sweep any expired renderers that lost their canvas association.
 	destroyExpiredRenderers(sampledNow())
+
+	tree.DropCanvas(canvas)
 }
 
 // ResetThemeCaches clears all the svg and text size cache maps
@@ -175,6 +179,7 @@ func destroyExpiredRenderers(now time.Time) {
 			rinfo.renderer.Destroy()
 			DeleteOverride(wid)
 			renderers.Delete(wid)
+			tree.Mark(wid)
 		}
 		return true
 	})

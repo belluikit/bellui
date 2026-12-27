@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 )
 
@@ -45,6 +46,7 @@ func TestCanvas_nodeMapForgetsRemovedContent(t *testing.T) {
 
 	w := weak.Make(old)
 	old = nil
+	tree.Settle() // as the frame's layout pass does
 	runtime.GC()
 	runtime.GC()
 	assert.Nil(t, w.Value(), "removed object is still reachable after GC")

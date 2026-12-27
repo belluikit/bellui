@@ -8,10 +8,12 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Base provides a helper that handles basic widget behaviours.
 type Base struct {
+	node     tree.Node
 	hidden   bool
 	position geo.Position
 	size     geo.Size
@@ -52,6 +54,7 @@ func (w *Base) Resize(size geo.Size) {
 	} else {
 		r.Layout(size)
 	}
+	tree.Mark(impl) // the layout may have changed its children
 	Repaint(impl)
 }
 
@@ -131,10 +134,14 @@ func (w *Base) Refresh() {
 	r := cache.Renderer(impl)
 	if dirhook.InUse() {
 		refreshInDirection(impl, r) // in impl's direction (#749)
-		return
+	} else {
+		r.Refresh()
 	}
-	r.Refresh()
+	tree.Mark(impl)
 }
+
+// TreeNode is the widget's place in the object tree, for Bellui's own use.
+func (w *Base) TreeNode() *tree.Node { return &w.node }
 
 func init() {
 	cache.RegisterExtendedBy(func(wid core.Widget) core.Widget {

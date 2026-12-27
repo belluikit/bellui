@@ -13,9 +13,11 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 type baseObject struct {
+	node        tree.Node
 	size        geo.Size     // The current size of the canvas object
 	position    geo.Position // The current position of the object
 	Hidden      bool         // Is this object currently hidden
@@ -147,3 +149,6 @@ func sameTransform(a, b geo.Matrix) bool {
 	}
 	return a == b
 }
+
+// TreeNode is the object's place in the object tree, for Bellui's own use.
+func (o *baseObject) TreeNode() *tree.Node { return &o.node }
