@@ -134,6 +134,7 @@ func Test_canvas_Focusable(t *testing.T) {
 		c.TapDown(geo.NewPos(10, 10), 2)
 		assert.Equal(t, 1, content.focusedTimes)
 		assert.Equal(t, 1, content.unfocusedTimes)
+		c.TapCancel(pos, 2) // or its long press runs in the next test
 	}, true)
 }
 
@@ -387,6 +388,7 @@ func Test_canvas_TappedMulti(t *testing.T) {
 	})
 
 	assert.False(t, buttonTap, "button should not be tapped")
+	d.DoFromGoroutine(func() { c.TapCancel(tapPos, 0) }, true) // or its long press runs in the next test
 }
 
 func Test_canvas_TappedSecondary(t *testing.T) {

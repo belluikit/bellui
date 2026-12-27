@@ -166,6 +166,8 @@ func TestNoOSWindow_Close(t *testing.T) {
 						assert.Empty(t, p.log)
 					}
 				}
+				// Or the tap's timer runs in the next test.
+				r.wins[tt.next].Canvas().(interface{ CancelPendingTap() }).CancelPendingTap()
 			})
 		})
 	}

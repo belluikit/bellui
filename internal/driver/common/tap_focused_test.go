@@ -29,6 +29,7 @@ func TestTouchHandler_TapOnTheFocusedWidget(t *testing.T) {
 	var calls []event.Focusable
 	h := &common.TouchHandler{}
 	h.InitTouchHandler(&lifetimeFinder{canvas: c})
+	t.Cleanup(h.CancelPendingTap) // its timer would run in the next test
 	h.OnTapFocused = func(f event.Focusable) { calls = append(calls, f) }
 	// Every driver scrolls by touch. An entry leaves a plain drag to scrolling
 	// (#801), so without this the drag would latch nothing and its release

@@ -28,12 +28,14 @@ func TestNoOSDriver_InputStampsUserActivity(t *testing.T) {
 			queue := make(chan embedded.Event, 1)
 			size := func() geo.Size { return geo.NewSquareSize(100) }
 			d := intNoos.NewNoOSDriver(func(image.Image) {}, func(f func()) { f() }, queue, size)
-			_ = d.CreateWindow("Test")
+			w := d.CreateWindow("Test")
 			activity.Reset()
 
 			queue <- ev
 			close(queue)
 			d.Run()
+			// Or the touch down's long press runs in the next test.
+			w.Canvas().(interface{ TapCancel(geo.Position, int) }).TapCancel(geo.Position{}, 1)
 
 			assert.False(t, activity.Last().IsZero(), "%s counts as user activity", name)
 		})
