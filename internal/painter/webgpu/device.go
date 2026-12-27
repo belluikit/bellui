@@ -103,7 +103,7 @@ func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint
 		Width:       uint32(width),
 		Height:      uint32(height),
 		PresentMode: choosePresentMode(caps.PresentModes),
-		AlphaMode:   caps.AlphaModes[0],
+		AlphaMode:   alphaMode(caps.AlphaModes),
 	}, nil
 }
 

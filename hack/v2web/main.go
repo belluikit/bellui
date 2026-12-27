@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/app"
 	"github.com/belluikit/bellui/container"
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/dialog"
 	"github.com/belluikit/bellui/internal/driver/glfw"
 	"github.com/belluikit/bellui/theme"
 	"github.com/belluikit/bellui/widget"
@@ -86,9 +87,26 @@ func main() {
 			content = p.entry
 		case "label":
 			content = p.spin
+		case "form":
+			p.button.OnTapped = func() {
+				dialog.ShowForm("Rename", "Save", "Cancel", []*widget.FormItem{widget.NewFormItem("Name", p.entry)}, func(bool) {}, p.win)
+			}
+			content = p.button
+		case "dialog":
+			p.button.OnTapped = func() {
+				dialog.ShowConfirm("Delete it?", "This dialog is wider than its button.", func(yes bool) {
+					if yes {
+						p.taps++
+					}
+				}, p.win)
+			}
+			content = p.button
 		}
 		if els.Index(i).Get("dataset").Get("widget").Truthy() {
 			p.win.SetPadded(false)
+			if els.Index(i).Get("dataset").Get("theme").String() == "light" {
+				content = container.NewThemeOverride(content, light{theme.DefaultTheme()})
+			}
 		}
 		p.win.SetContent(content)
 		p.win.Show()
@@ -148,10 +166,11 @@ func main() {
 				out[id] = map[string]any{
 					"focus": f, "text": p.entry.Text, "pass": p.pass.Text, "taps": p.taps, "selected": p.sel.Selected,
 					"popups": len(p.win.Canvas().Overlays().List()), "scroll": p.list.Offset.Y,
-					"size": [2]float32{s.Width, s.Height}, "scale": p.win.Canvas().Scale(), "frames": glfw.V2Frames[id], "beats": p.beats, "at": pos,
+					"size": [2]float32{s.Width, s.Height}, "scale": p.win.Canvas().Scale(), "frames": glfw.V2Frames[id], "beats": p.beats, "at": pos, "textures": glfw.V2Textures(p.win),
 				}
 			}
 			dev, waits := d.V2Counts()
+			out["openMS"] = glfw.V2PopUpOpenMS
 			out["devices"], out["waits"], out["fg"], out["bg"] = dev, waits, fg, bg
 			return out
 		})

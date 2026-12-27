@@ -52,7 +52,8 @@ const (
 var _ bellui.Window = (*window)(nil)
 
 type window struct {
-	host js.Value // v2web: the page's canvas this draws on
+	host  js.Value // v2web: the page's canvas this draws on
+	v2pop *popSurface
 
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape

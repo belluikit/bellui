@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8">
+<style>body{margin:20px;font:16px sans-serif;background:#eef6e8;height:1800px} canvas.bellui{display:block;width:240px;height:40px}
+.box{overflow:hidden;width:260px;border:1px solid #999;padding:8px;margin:10px 0} .over{position:relative;z-index:99999;background:#fc6;padding:10px;width:240px}</style>
+<p>A page composed of small widgets. <input id="field" placeholder="page field"></p>
+<div class="box">In a box that clips: <canvas class="bellui" id="sel" data-widget="select"></canvas></div>
+<div class="over">A page element with a high z-index <button id="pagebtn" onclick="window.hits=(window.hits||0)+1">page button</button></div>
+<p>Light: <canvas class="bellui" id="lit" data-widget="select" data-theme="light"></canvas></p>
+<p>A dialog: <canvas class="bellui" id="dlg" data-widget="dialog"></canvas></p>
+<p>A form: <canvas class="bellui" id="frm" data-widget="form"></canvas></p>
+<div style="position:absolute;left:720px;top:780px"><canvas class="bellui" id="low" data-widget="select"></canvas></div>
+<input id="dummyEntry" type="text" tabindex="-1" style="opacity:0;position:fixed;width:1px;height:1px;border:0;left:0;top:0">
+<script src="wasm_exec.js"></script>
+<script>const go=new Go();WebAssembly.instantiateStreaming(fetch("probe.wasm"),go.importObject).then(r=>{window.wasm=r;go.run(r.instance)}).catch(e=>console.error(String(e)))</script>

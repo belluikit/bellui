@@ -42,6 +42,9 @@ var (
 // painter's role: it holds per-canvas paint state (scale, group opacity, world
 // transform) and delegates GPU work to a shared Device.
 type painter struct {
+	clearSurface bool     // v2web: nothing behind what is drawn, for a pop-up over a page
+	popUpFrame   geo.Size // and that surface's size, which is not the canvas's
+
 	canvas          core.Canvas
 	contextProvider driver.WithContext
 
@@ -167,7 +170,9 @@ func (p *painter) Init() {
 	if p.dev != nil || p.sd == nil || p.outW == 0 || p.outH == 0 {
 		return
 	}
+	seeThrough = p.clearSurface
 	dev, err := NewDevice(p.sd, p.outW, p.outH)
+	seeThrough = false
 	if err != nil {
 		// Surfacing this to the driver's backend-select is a wiring follow-up;
 		// for now a failed Init leaves dev nil and paint calls are skipped — but
@@ -230,6 +235,9 @@ func (p *painter) Clear() {
 func (p *painter) beginFrame() {
 	bg := backgroundColor()
 	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
+	if p.clearSurface {
+		clear = wgpu.Color{}
+	}
 	if err := p.dev.BeginFrame(clear); err != nil {
 		if errors.Is(err, ErrDeviceLost) {
 			p.dropLostDevice(err)
@@ -615,6 +623,9 @@ func (p *painter) clipRef(incrDecr bool) (uint32, StencilMode) {
 func (p *painter) targetFrame() geo.Size {
 	if n := len(p.boundaryFrames); n > 0 {
 		return p.boundaryFrames[n-1]
+	}
+	if p.clearSurface {
+		return p.popUpFrame
 	}
 	return p.canvas.Size()
 }

@@ -671,10 +671,14 @@ type modalPopUpRenderer struct {
 // opened, and shrinks to fit there (#654). Content placed with Move, such as
 // a navigation drawer that covers the whole edge, keeps its position.
 func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
+	var origin geo.Position
+	if c, ok := r.popUp.Canvas.(interface{ PopUpsCoverPage() bool }); ok && c.PopUpsCoverPage() {
+		origin, canvasSize = r.popUp.Canvas.InteractiveArea()
+	}
 	// The scrim covers the canvas from the pop-up's cover top down: all of
 	// it, unless a drawer leaves a header above uncovered (#1171).
 	coverTop := min(r.popUp.coverTop, canvasSize.Height)
-	r.underlay.Move(geo.NewPos(0, coverTop))
+	r.underlay.Move(origin.AddXY(0, coverTop))
 	r.underlay.Resize(canvasSize.SubtractWidthHeight(0, coverTop))
 	r.areaPos, r.areaSize = r.popUp.Canvas.InteractiveArea()
 
@@ -691,7 +695,7 @@ func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
 		pos = r.popUp.innerPos.Add(r.offset())
 	} else {
 		size = size.Min(r.areaSize.Subtract(padding))
-		pos = geo.NewPos((canvasSize.Width-size.Width)/2, (canvasSize.Height-size.Height)/2)
+		pos = origin.AddXY((canvasSize.Width-size.Width)/2, (canvasSize.Height-size.Height)/2)
 		pos = keepInside(pos, size, r.areaPos.Add(r.offset()), r.areaSize.Subtract(padding))
 	}
 	r.popUp.Content.Move(pos)

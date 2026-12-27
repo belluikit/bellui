@@ -134,6 +134,11 @@ func (c *glCanvas) DismissMenu() bool {
 }
 
 func (c *glCanvas) InteractiveArea() (geo.Position, geo.Size) {
+	if v2web {
+		if pos, size, ok := c.v2PageArea(); ok {
+			return pos, size // pop-ups may use the page around the canvas
+		}
+	}
 	return geo.Position{}, c.Size()
 }
 
@@ -524,7 +529,9 @@ func (c *glCanvas) paint(size geo.Size) {
 	// The surface keeps nothing from the last frame, so overlays are drawn
 	// whole every frame, whatever the dirty region.
 	walk.partialRepaint = false
-	c.WalkOverlayTrees(walk.draw, walk.afterDraw)
+	if !v2web || !c.v2PaintPopUps(walk) {
+		c.WalkOverlayTrees(walk.draw, walk.afterDraw)
+	}
 
 	c.RebuildSpatialIndex()
 }

@@ -58,6 +58,7 @@ func (w *window) v2Created() {
 	if !w.host.Truthy() {
 		return
 	}
+	w.viewport.Outside = func() { runOnMainAsync(w.v2PressedOutside) }
 	// Runs inside the browser's key event: leaving can't be decided later.
 	w.viewport.TabLeaves = func(back bool) bool {
 		f := w.canvas.Focused()

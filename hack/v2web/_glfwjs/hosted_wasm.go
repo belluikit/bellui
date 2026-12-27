@@ -188,14 +188,27 @@ func createHosted(canvas js.Value) (*Window, error) {
 		}
 		me.Call("preventDefault")
 	}
-	w.listen(canvas, "mousedown", func(me js.Value) {
+	press := func(me js.Value) {
 		LastTab = 0
 		w.pressed = true
 		if Active != w {
 			canvas.Call("focus", map[string]any{"preventScroll": true})
 		}
 		button(me, Press)
-	})
+	}
+	w.listen(canvas, "mousedown", press)
+	outside := func() {
+		if len(w.Extras) > 0 && w.Outside != nil {
+			w.Outside()
+		}
+	}
+	w.listen(document, "mousedown", func(me js.Value) {
+		if t := me.Get("target"); !t.Equal(canvas) && !w.isExtra(t) {
+			outside()
+		}
+	}, true)
+	w.listen(js.Global(), "scroll", func(js.Value) { outside() }, true)
+	w.listen(js.Global(), "resize", func(js.Value) { outside() })
 	// A drag goes on outside the canvas it began on; nothing else of the
 	// page's reaches it.
 	w.listen(document, "mouseup", func(me js.Value) {
@@ -205,7 +218,7 @@ func createHosted(canvas js.Value) (*Window, error) {
 		}
 	})
 	w.listen(document, "mousemove", func(me js.Value) {
-		in := me.Get("target").Equal(canvas)
+		in := me.Get("target").Equal(canvas) || w.isExtra(me.Get("target"))
 		if in || w.pressed {
 			move(me, false)
 		} else if w.inside {
@@ -214,7 +227,7 @@ func createHosted(canvas js.Value) (*Window, error) {
 		w.inside = in
 	})
 	w.listen(canvas, "contextmenu", func(me js.Value) { me.Call("preventDefault") })
-	w.listen(canvas, "wheel", func(we js.Value) {
+	wheel := func(we js.Value) {
 		w.currentMods = toModifierKey(we)
 		if w.scrollCallback != nil {
 			x, y := where(we) // the page may have moved under a still pointer
@@ -226,7 +239,13 @@ func createHosted(canvas js.Value) (*Window, error) {
 			}()
 		}
 		we.Call("preventDefault")
-	}, map[string]any{"passive": false})
+	}
+	w.listen(canvas, "wheel", wheel, map[string]any{"passive": false})
+	w.onExtra = func(el js.Value) {
+		w.listen(el, "mousedown", press)
+		w.listen(el, "wheel", wheel, map[string]any{"passive": false})
+		w.listen(el, "contextmenu", func(me js.Value) { me.Call("preventDefault") })
+	}
 
 	resized := js.FuncOf(func(js.Value, []js.Value) any {
 		if w.fit() && w.sizeCallback != nil {
@@ -258,5 +277,35 @@ func (w *Window) destroyHosted() {
 	}
 	for _, f := range w.removers {
 		f()
+	}
+}
+
+func (w *Window) isExtra(el js.Value) bool {
+	for _, x := range w.Extras {
+		if x.Equal(el) {
+			return true
+		}
+	}
+	return false
+}
+
+// AddExtra makes el show part of the window: input on it is the window's, in
+// the canvas's own coordinates.
+func (w *Window) AddExtra(el js.Value) (remove func()) {
+	w.Extras = append(w.Extras, el)
+	n := len(w.removers)
+	w.onExtra(el)
+	mine := append([]func(){}, w.removers[n:]...)
+	w.removers = w.removers[:n]
+	return func() {
+		for _, f := range mine {
+			f()
+		}
+		for i, x := range w.Extras {
+			if x.Equal(el) {
+				w.Extras = append(w.Extras[:i:i], w.Extras[i+1:]...)
+				break
+			}
+		}
 	}
 }

@@ -383,8 +383,14 @@ func SwapInterval(interval int) error {
 type Window struct {
 	hosted, inside, pressed bool
 	removers                []func()
+	onExtra                 func(js.Value)
 	// TabLeaves reports whether Tab goes on to the page from here.
 	TabLeaves func(back bool) bool
+	// Extras are more elements showing this window: its pop-ups.
+	Extras []js.Value
+	// Outside is told of a press on the page, outside everything the window
+	// shows, or of the page moving under it, while it has Extras.
+	Outside func()
 
 	canvas            js.Value
 	context           js.Value
