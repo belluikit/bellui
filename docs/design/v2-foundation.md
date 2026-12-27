@@ -27,6 +27,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | Accessors and the threading protocol are designed together | #2126 |
 | A web app can draw into several `<canvas>` elements; v2 only | #2129 |
 | v2 includes the tree, layout and redraw changes below | #2126 |
+| `AppTabs` lists its unselected pages as hidden children | T1 |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
@@ -87,9 +88,8 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 - **Measured with B built** (tag `v2tree`; objects hold their node, and the
   canvas, theme and direction questions read it instead of the maps):
   - **It costs nothing visible.** DaySong: static 0%, refresh −1%, resize −1%
-    (20 samples). Gallery: −7% to 0%. A node is 176 bytes an object. v1's own
-    bookkeeping still ran beside it, so what removing that saves isn't in these
-    numbers.
+    (20 samples). Gallery: −7% to 0%. A node is 176 bytes an object. All of v1's own
+    bookkeeping still ran beside it for these numbers.
   - **It was checked against the real children** on every gallery frame
     (156,000) and on DaySong's main screen, with no mismatch. Getting there took
     announcing every change of children, which is the next point.
@@ -102,9 +102,21 @@ Each was fixed where it showed. The fixes are most of the global maps above.
   - **A parent link can hold a whole old screen in memory**, when the app keeps
     one label from it. The prototype cuts the links under a subtree when it
     leaves its canvas, and joins them again when it returns.
-  - **Content a widget doesn't list has no canvas**, such as an unselected tab's
-    page. v1 remembers it for a minute. Either `AppTabs` lists its hidden pages,
-    or code must accept "no canvas" there. **Open.**
+  - **A widget lists the content it hides.** `AppTabs` lists its unselected
+    pages, hidden (owner, 2026-12-26), as `Accordion` already does with closed
+    details. They keep their canvas, theme and direction. Whether a tab's button
+    is in the bar or behind "…" makes no difference to its page. `DocTabs`
+    shares the code and does the same in the prototype.
+    **Measured:** a static frame costs the same with 1, 5 or 20 pages of 100
+    buttons (88, 73 and 73 µs; v1: 145, 122 and 126). At first it grew to
+    1.5 ms at 20 pages, because v1's record of what is out of sight walks every
+    hidden page on every frame. Reading that from the parents removes the walk.
+  - **Removing that one record makes the gallery's static frame 20% cheaper**
+    than v1's (median of 26 pages), since it also covered hidden parts such as a
+    button's shadow.
+  - **Open: the buttons of overflowed tabs.** Today they leave the bar and a
+    menu item stands in for each. Leaning: list them too, hidden, so a resize
+    only shows and hides them. Not built.
 - **What would flip it to C:** T2 costing too much in the prototype, or real
   apps that need the exact tree inside a handler more often than T2 allows.
 
@@ -207,8 +219,10 @@ themselves, so read anything under 5% as "no difference seen".
 fail:
 
 - **The tree:** nine tests in `internal/cache` that read the maps it replaces.
-  One test expects v1's outdated direction, one the unselected-tab canvas above,
-  and one counts on memory being freed with no frame run. Four `Table` pictures in markup
+  One test expects v1's outdated direction, one that only the selected tab's page
+  is listed, and one counts on memory being freed with no frame run. Three read
+  v1's out-of-sight record, and two write a child or a tab's content
+  directly with no refresh. Four `Table` pictures in markup
   differ by the size of an invisible container. One test calls a widget from two
   goroutines at once and was skipped, since the rule forbids it.
 - **Redraw:** two mobile tests, one counting direction lookups and one reading
@@ -410,7 +424,7 @@ aren't redesigned.
 
 ## Not measured yet
 
-- The tree without v1's maps: they still run beside it, and renderers still
+- The tree without v1's other maps: they still run beside it, and renderers still
   expire after a minute.
 - Shown / hidden calls. Attached / detached are built; one test shows a move
   within a canvas calls neither.
