@@ -1,7 +1,7 @@
 name: Web Tests
 on:
   push:
-    branches: [main]
+    branches: [main, v2]
   pull_request:
     # A PR that changes only Markdown, changelog fragments or docs/ cannot
     # fail these tests, so it skips them (#1788). Pushes to main stay
@@ -15,7 +15,7 @@ on:
 concurrency:
   # cancel superseded runs on PR/feature branches, but never on main
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v2' }}
 
 permissions:
   contents: read
@@ -65,11 +65,11 @@ jobs:
             go list -deps -tags "$tags" . > deps.txt
             # Positive marker: an empty or partial listing must fail loudly
             # rather than read as "no test packages found".
-            grep -qx 'github.com/belluikit/bellui/driver/software' deps.txt || {
+            grep -qx 'github.com/belluikit/bellui/v2/driver/software' deps.txt || {
               echo "::error::-tags $tags: driver/software is not in the dependency listing — the check did not measure what it claims"
               exit 1
             }
-            found=$(grep -E '^(testing|github.com/stretchr/testify|gopkg.in/yaml.v3|github.com/belluikit/bellui/(internal/)?test)($|/)' deps.txt || true)
+            found=$(grep -E '^(testing|github.com/stretchr/testify|gopkg.in/yaml.v3|github.com/belluikit/bellui/v2/(internal/)?test)($|/)' deps.txt || true)
             if [ -n "$found" ]; then
               echo "::error::-tags $tags: test-only packages linked into the web binary:"
               echo "$found"
