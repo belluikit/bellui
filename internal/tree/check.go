@@ -20,6 +20,9 @@ func checkOut(s string) {
 	}
 }
 
+// Checking says whether Check does anything.
+func Checking() bool { return checkPath != "" }
+
 // Check compares the tree under root with what the objects list, and writes
 // each kind of wrong link once to the file V2CHECK names.
 func Check(root core.CanvasObject, c core.Canvas) {

@@ -332,8 +332,10 @@ func (c *Canvas) EnsureMinSize() bool {
 	c.walkForMinSize(measureAll, setup, ensureMinSize)
 	if v2mode.Tree {
 		tree.Settle()
-		for _, r := range c.treeRoots() {
-			tree.Check(r, c.impl)
+		if tree.Checking() {
+			for _, r := range c.treeRoots() {
+				tree.Check(r, c.impl)
+			}
 		}
 	}
 	uidir.Pop(rootDir)
