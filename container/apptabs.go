@@ -410,7 +410,7 @@ func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
 	overflow = &widget.Button{Icon: moreIcon(r.appTabs), Importance: widget.LowImportance, OnTapped: func() {
 		// Show pop up containing all tabs which did not fit in the tab bar
 
-		itemLen, objLen := len(r.appTabs.Items), len(r.bar.Objects[0].(*bellui.Container).Objects)
+		itemLen, objLen := len(r.appTabs.Items), r.barState.shown
 		items := make([]*bellui.MenuItem, 0, itemLen-objLen)
 		for i := objLen; i < itemLen; i++ {
 			index := i // capture
@@ -535,6 +535,10 @@ func (r *appTabsRenderer) fittingTabs(size geo.Size) int {
 	all := make([]core.CanvasObject, count)
 	for i, item := range r.appTabs.Items {
 		all[i] = item.button
+		if v2mode.Tree {
+			// Measured whether it is hidden or not: a layout skips hidden ones.
+			all[i] = &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil), min: item.button.MinSize()}
+		}
 	}
 	tabs := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
 	action := &minSizeStandIn{CanvasObject: canvas.NewRectangle(nil)}
@@ -571,7 +575,7 @@ func (r *appTabsRenderer) updateIndicator(animate bool) {
 	// Positions are taken through the bar and the buttons' container: in a
 	// right-to-left layout the overflow button comes before the tab buttons.
 	buttons := r.bar.Objects[0].(*bellui.Container)
-	if r.appTabs.current >= len(buttons.Objects) {
+	if r.appTabs.current >= r.barState.shown {
 		if a := r.action; a != nil {
 			selectedPos = r.bar.Position().Add(a.Position())
 			selectedSize = a.Size()
@@ -632,7 +636,7 @@ func (r *appTabsRenderer) updateTabs(max int) {
 	}
 
 	structural := r.buttons == nil || state != r.barState ||
-		len(r.buttons.Objects) != state.shown
+		len(r.buttons.Objects) != r.listed(state.shown)
 	if r.buttons == nil {
 		r.buttons = &bellui.Container{}
 		r.bar.Objects = []core.CanvasObject{r.buttons}
@@ -659,11 +663,18 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.barState = state
 		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
 		r.bar.Layout = r.barLayout(state.overflow, r.action)
-		r.buttons.Objects = make([]core.CanvasObject, 0, state.shown)
+		r.buttons.Objects = make([]core.CanvasObject, 0, r.listed(state.shown))
 		if v2mode.Tree {
 			tree.Mark(r.buttons)
 		}
-		for _, item := range r.appTabs.Items[:state.shown] {
+		for i, item := range r.appTabs.Items[:r.listed(state.shown)] {
+			if v2mode.Tree && item.button.Visible() != (i < state.shown) {
+				if i < state.shown {
+					item.button.Show()
+				} else {
+					item.button.Hide()
+				}
+			}
 			r.buttons.Objects = append(r.buttons.Objects, item.button)
 			if v2mode.Tree {
 				tree.Mark(r.buttons)
@@ -676,4 +687,13 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.bar.Layout.Layout(r.bar.Objects, r.bar.Size())
 		r.buttons.Layout.Layout(r.buttons.Objects, r.buttons.Size())
 	}
+}
+
+// listed is how many tab buttons the bar lists when shown of them fit: all,
+// the ones behind the overflow button hidden (owner, 2026-12-26).
+func (r *appTabsRenderer) listed(shown int) int {
+	if v2mode.Tree {
+		return len(r.appTabs.Items)
+	}
+	return shown
 }

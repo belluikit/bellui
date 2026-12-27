@@ -110,7 +110,7 @@ func (r *appTabsRenderer) buttonsOffset() float32 {
 // the first and last tab buttons, or -1 when there are no buttons. The
 // indicator is centred on it.
 func (r *appTabsRenderer) dragCenter() float32 {
-	n := len(r.bar.Objects[0].(*bellui.Container).Objects)
+	n := r.barState.shown
 	if n == 0 {
 		return -1
 	}
@@ -134,7 +134,7 @@ func (r *appTabsRenderer) placeDragIndicator() {
 	if center < 0 {
 		return
 	}
-	n := len(r.bar.Objects[0].(*bellui.Container).Objects)
+	n := r.barState.shown
 	length := r.tabLengthAt(center, n)
 	pos, size := r.indicatorRect(r.buttonsOffset()+center-length/2, length)
 	r.indicator.Show()
@@ -162,7 +162,7 @@ func (r *appTabsRenderer) tabLengthAt(center float32, n int) float32 {
 // center, or -1 when none is enabled.
 func (r *appTabsRenderer) nearestEnabledTab(center float32) int {
 	best, bestDist := -1, float32(0)
-	for i := range r.bar.Objects[0].(*bellui.Container).Objects {
+	for i := range r.barState.shown {
 		if r.appTabs.Items[i].Disabled() {
 			continue
 		}

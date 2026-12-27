@@ -85,7 +85,15 @@ func TestAppTabs_OverflowLayoutTogglesNothing(t *testing.T) {
 	w.Resize(geo.NewSize(250, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	buttons := r.bar.Objects[0].(*bellui.Container)
-	shown := len(buttons.Objects)
+	visible := func() (n int) {
+		for _, o := range buttons.Objects {
+			if o.Visible() {
+				n++
+			}
+		}
+		return n
+	}
+	shown := visible()
 	require.Less(t, shown, len(items), "some tabs overflow")
 	require.Greater(t, shown, 0)
 	require.True(t, r.action.Visible())
@@ -96,7 +104,7 @@ func TestAppTabs_OverflowLayoutTogglesNothing(t *testing.T) {
 	}
 	assert.Equal(t, epoch, layoutgen.Epoch())
 	assert.Same(t, buttons, r.bar.Objects[0])
-	assert.Len(t, buttons.Objects, shown)
+	assert.Equal(t, shown, visible())
 	assert.True(t, r.action.Visible())
 }
 

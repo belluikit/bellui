@@ -37,7 +37,7 @@ func makeTabItems(n int) []*TabItem {
 func buttonsIn(group *bellui.Container) []core.CanvasObject {
 	out := make([]core.CanvasObject, 0, len(group.Objects))
 	for _, o := range group.Objects {
-		if _, ok := o.(*tabButton); ok {
+		if _, ok := o.(*tabButton); ok && o.Visible() {
 			out = append(out, o)
 		}
 	}
