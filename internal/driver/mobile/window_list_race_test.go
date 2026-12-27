@@ -13,6 +13,8 @@ import (
 // window list race on nothing. Under -race this failed when the list had no
 // lock. The windows are the main goroutine's to open and close, as every
 // widget is: only the list may be read from elsewhere (#2125).
+// CanvasForObject is not such a read: it asks the object tree, which is the main
+// goroutine's too (#2154).
 func TestDriver_WindowListIsSafeAcrossGoroutines(t *testing.T) {
 	drv := &driver{}
 	var keep *window
@@ -29,7 +31,6 @@ func TestDriver_WindowListIsSafeAcrossGoroutines(t *testing.T) {
 		for _, w := range drv.AllWindows() {
 			assert.NotNil(t, w)
 		}
-		_ = drv.CanvasForObject(nil)
 		_ = drv.currentWindow()
 	}
 	wg.Wait()

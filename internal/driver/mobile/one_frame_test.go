@@ -15,6 +15,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -109,6 +110,7 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	c := w.canvas
 	c.SetPainter(&clipRecordingPainter{})
 	c.initialized = true
+	d.currentSize = size.Event{WidthPx: 400, HeightPx: 400, PixelsPerPt: 1}
 	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
 	paintFrames := func(n int) int {
 		before := a.frames
@@ -135,7 +137,13 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 		later.Show()
 		c.Refresh(later)
 	})
-	assert.Equal(t, 1, paintFrames(5), "a widget shown before any walk placed it, one frame")
+	// The frame that shows it lays it out for the first time, which refreshes
+	// it: its text may want another height at that width. One more measures it.
+	assert.Equal(t, 2, paintFrames(5), "a widget shown for the first time: its frame, and one to measure it at its size")
+	bellui.DoAndWait(later.Hide)
+	require.Positive(t, paintFrames(5))
+	bellui.DoAndWait(later.Show)
+	assert.Equal(t, 1, paintFrames(5), "shown again at the size it has, one frame")
 	t.Logf("%d frames published", a.frames)
 }
 
