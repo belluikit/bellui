@@ -1,10 +1,10 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // selectionHandleHost is the seam between a text widget and the mobile

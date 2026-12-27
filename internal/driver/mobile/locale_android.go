@@ -2,7 +2,7 @@
 
 package mobile
 
-import "github.com/belluikit/bellui/lang"
+import "github.com/belluikit/bellui/v2/lang"
 
 // resolveSystemLocale picks up a system locale change from the driver's two
 // pickup points: the StageFocused foregrounding crossing (a system language

@@ -4,10 +4,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func createInformationDialog(title, message string, icon bellui.Resource, parent bellui.Window) Dialog {

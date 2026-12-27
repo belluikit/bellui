@@ -12,10 +12,10 @@ package main
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // scale factor used for every transformed object in the scene.

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	paint "github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/webgpu/wgpu"
 )
 

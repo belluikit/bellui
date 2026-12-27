@@ -2,7 +2,7 @@
 
 package app
 
-import "github.com/belluikit/bellui/lang"
+import "github.com/belluikit/bellui/v2/lang"
 
 // resolveStartupLocale re-runs the system locale lookup at app creation.
 // On Android the lang package's own init resolves the locale during the

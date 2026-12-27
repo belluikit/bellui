@@ -4,11 +4,11 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )

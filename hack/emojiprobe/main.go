@@ -27,9 +27,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func main() {

@@ -7,15 +7,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // While an Entry has a selection, its selectable is one of the content's

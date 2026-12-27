@@ -3,7 +3,7 @@ package canvas
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Ripple is a canvas object that renders a radial ripple effect from a center

@@ -7,9 +7,9 @@ import (
 	"image"
 	"image/png"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/internal/build"
-	internalclipboard "github.com/belluikit/bellui/internal/clipboard"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/internal/build"
+	internalclipboard "github.com/belluikit/bellui/v2/internal/clipboard"
 )
 
 // startNativeDrag begins a native drag-and-drop out of the app on Linux and the

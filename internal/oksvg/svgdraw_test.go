@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	. "github.com/belluikit/bellui/internal/oksvg"
-	. "github.com/belluikit/bellui/internal/rasterx"
+	. "github.com/belluikit/bellui/v2/internal/oksvg"
+	. "github.com/belluikit/bellui/v2/internal/rasterx"
 	//"github.com/srwiley/go/scanFT"
 )
 

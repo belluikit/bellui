@@ -8,8 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // deleteRecorder counts texture deletes. Every other context method comes

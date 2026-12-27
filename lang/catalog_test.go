@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func readCatalog(t *testing.T, src string) (map[string]any, error) {

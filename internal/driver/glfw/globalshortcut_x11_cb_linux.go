@@ -9,7 +9,7 @@ package glfw
 
 import "C"
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 //export belluiX11HotkeyFired
 func belluiX11HotkeyFired(keycode, state C.uint) {

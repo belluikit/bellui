@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // The hold-until-handler rule for a tapped push (#1517), through the real

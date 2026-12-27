@@ -2,7 +2,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/canvas"
+import "github.com/belluikit/bellui/v2/canvas"
 
 func textureToGL(t Texture) canvas.GLTexture             { return canvas.GLTexture(t) }
 func glToTexture(g canvas.GLTexture) Texture             { return Texture(g) }

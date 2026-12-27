@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // taskbarDebug, when the BELLUI_TASKBAR_DEBUG env var is set, logs every COM

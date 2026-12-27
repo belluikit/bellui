@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal"
 )
 
 // TestPreferencesPXF_RoundTrip checks every supported preference type survives a

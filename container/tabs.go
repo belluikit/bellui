@@ -1,19 +1,19 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	intTheme "github.com/belluikit/bellui/internal/theme"
-	intwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	intTheme "github.com/belluikit/bellui/v2/internal/theme"
+	intwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TabItem represents a single view in a tab view.

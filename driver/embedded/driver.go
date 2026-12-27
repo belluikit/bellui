@@ -3,7 +3,7 @@ package embedded
 import (
 	"image"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Driver is an embedded driver designed for handling custom hardware.

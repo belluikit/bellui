@@ -1,6 +1,6 @@
 // Package memcanvas holds the in-memory, windowless canvas that both the
-// software driver ([github.com/belluikit/bellui/driver/software]) and the test
-// harness ([github.com/belluikit/bellui/test]) hand out.
+// software driver ([github.com/belluikit/bellui/v2/driver/software]) and the test
+// harness ([github.com/belluikit/bellui/v2/test]) hand out.
 //
 // It lives here so neither has to import the other. driver/software is linked
 // into every desktop and web binary, and bellui/test pulls in testify and
@@ -14,19 +14,19 @@ import (
 	"image/draw"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/uidir"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Painter describes a simple type that can render canvases.

@@ -3,7 +3,7 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/lookcheck"
+	"github.com/belluikit/bellui/v2/internal/lookcheck"
 )
 
 // fallbackDimmed are the disableable widgets that draw no disabled look of

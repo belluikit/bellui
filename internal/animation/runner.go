@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Runner is the main driver for animations package

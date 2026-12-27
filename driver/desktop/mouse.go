@@ -1,6 +1,6 @@
 package desktop
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // MouseButton represents a single button in a desktop MouseEvent
 type MouseButton int

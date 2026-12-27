@@ -3,7 +3,7 @@ package canvas
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // BoxShadow is a canvas object that renders a blurred shadow behind a widget:

@@ -35,14 +35,14 @@ import (
 	// Bundle the CJK fallback font so the IME live-verify (pre-rebrand tracker #674) shows real
 	// glyphs on every target — wasm has no system fonts to scan, so composed
 	// CJK commits render as tofu without it.
-	_ "github.com/belluikit/bellui/theme/cjk"
+	_ "github.com/belluikit/bellui/v2/theme/cjk"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {

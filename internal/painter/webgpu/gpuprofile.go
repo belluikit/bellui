@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // GPU-time profiling (pre-rebrand issue #336). When BELLUI_GPU_PROFILE is set, EndFrame forces

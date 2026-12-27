@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	intdriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // A min-size pass over 1000 rows, with a DirectionScope rendered elsewhere in

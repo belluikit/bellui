@@ -5,7 +5,7 @@ package app
 import (
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // CurrentVariant contains the system’s theme variant.

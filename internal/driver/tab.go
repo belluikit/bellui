@@ -1,8 +1,8 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // TabDirection reports how a Tab key press moves window focus: 1 to the next

@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	intTest "github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	intTest "github.com/belluikit/bellui/v2/internal/test"
 )
 
 // noFontRune is unassigned in Unicode, so no font on any build draws it: the

@@ -3,9 +3,9 @@ package painter_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter"
 )
 
 func TestPaint_GetCornerRadius(t *testing.T) {

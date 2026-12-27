@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Multi-segment String() memoization (pre-rebrand tracker #560): the returned object keeps its

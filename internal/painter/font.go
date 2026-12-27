@@ -17,7 +17,7 @@ import (
 	"unicode"
 	"weak"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/bidi"
 	"github.com/belluikit/typesetting/di"
 	"github.com/belluikit/typesetting/font"
@@ -28,15 +28,15 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/textdir"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func init() {

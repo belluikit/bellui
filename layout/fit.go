@@ -1,6 +1,6 @@
 package layout
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // fitGive is how much wider than base a box would like to make o, a child it
 // does not stretch: what its FitWidth asks beyond base, capped at maxW when

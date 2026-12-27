@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.theme.v1;
 
-option go_package = "github.com/belluikit/bellui/internal/theme/themepb;themepb";
+option go_package = "github.com/belluikit/bellui/v2/internal/theme/themepb;themepb";
 
 // Theme is the wire schema for a theme file in the textual PXF format: the
 // user-wide theme.pxf (replacing the legacy theme.json) and the data the public

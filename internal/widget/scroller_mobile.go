@@ -5,8 +5,8 @@ package widget
 import (
 	"math"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // DragEnd will stop scrolling on mobile has stopped

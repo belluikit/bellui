@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui/hack/releasecheck/settle"
+	"github.com/belluikit/bellui/v2/hack/releasecheck/settle"
 )
 
 // galleryWalker is built into a copy of the gallery; see the file's comment.
@@ -205,7 +205,7 @@ func pinClock(path string) error {
 
 // replaces are the go mod edit flags that point a module at a bellui checkout.
 func replaces(toolkit string) []string {
-	out := []string{"-replace=github.com/belluikit/bellui=" + toolkit}
+	out := []string{"-replace=github.com/belluikit/bellui/v2=" + toolkit}
 	for _, m := range []string{"charts", "dag", "editor", "mmedia", "tables"} {
 		out = append(out, fmt.Sprintf("-replace=github.com/belluikit/bellui/x/%s=%s", m, filepath.Join(toolkit, "x", m)))
 	}

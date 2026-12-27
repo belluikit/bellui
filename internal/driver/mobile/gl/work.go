@@ -45,7 +45,7 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 const workbufLen = 3

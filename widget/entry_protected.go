@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // clampCaretFromOpaqueForKey biases the caret-opaque clamp to a navigation key's
 // direction: backward keys (left/up/home/page-up) push toward a span's Start,

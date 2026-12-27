@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 // id delivers an event on the touch ptr and returns the id it went out under,

@@ -13,11 +13,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui/internal/oksvg"
-	"github.com/belluikit/bellui/internal/rasterx"
+	"github.com/belluikit/bellui/v2/internal/oksvg"
+	"github.com/belluikit/bellui/v2/internal/rasterx"
 
-	"github.com/belluikit/bellui"
-	col "github.com/belluikit/bellui/internal/color"
+	"github.com/belluikit/bellui/v2"
+	col "github.com/belluikit/bellui/v2/internal/color"
 )
 
 // Colorize creates a new SVG from a given one by replacing all fill colors by the given color.

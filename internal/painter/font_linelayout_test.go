@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // layoutFor builds a LineVisualLayout for s under the current locale/style.

@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
 )
 
 // Every embedded event stamps the time of the last user activity, a finger

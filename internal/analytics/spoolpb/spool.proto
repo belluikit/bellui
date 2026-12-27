@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.analytics.v1;
 
-option go_package = "github.com/belluikit/bellui/internal/analytics/spoolpb;spoolpb";
+option go_package = "github.com/belluikit/bellui/v2/internal/analytics/spoolpb;spoolpb";
 
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";

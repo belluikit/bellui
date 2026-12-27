@@ -3,8 +3,8 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/driver/glfw"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/driver/glfw"
 )
 
 // NewWithID returns a new app instance using the appropriate runtime driver.

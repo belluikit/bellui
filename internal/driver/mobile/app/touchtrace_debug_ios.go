@@ -5,7 +5,7 @@ package app
 import (
 	"log"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 // A device check for the touch-id table (#426), built only with -tags

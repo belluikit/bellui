@@ -10,7 +10,7 @@ package posthog
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/analytics"
+	"github.com/belluikit/bellui/v2/analytics"
 )
 
 // DefaultHost is PostHog's US cloud host. Pass a different host to [New] for EU

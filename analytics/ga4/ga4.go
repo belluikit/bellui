@@ -11,7 +11,7 @@ package ga4
 import (
 	"net/url"
 
-	"github.com/belluikit/bellui/analytics"
+	"github.com/belluikit/bellui/v2/analytics"
 )
 
 // endpoint is the GA4 Measurement Protocol collection URL.

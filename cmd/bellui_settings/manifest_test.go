@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/metadata"
+	"github.com/belluikit/bellui/v2/internal/metadata"
 )
 
 // TestManifestIcon pins the settings app's icon to a file next to the

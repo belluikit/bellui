@@ -1,8 +1,8 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // disabledOpacity is the MD3 opacity of a disabled widget's subtree.

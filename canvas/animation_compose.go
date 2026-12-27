@@ -3,7 +3,7 @@ package canvas
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewParallelAnimation creates an animation that runs all children simultaneously.

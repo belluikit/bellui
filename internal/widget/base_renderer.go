@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // BaseRenderer is a renderer base that provides part of the widget.Renderer interface.
 type BaseRenderer struct {

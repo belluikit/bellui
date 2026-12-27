@@ -44,7 +44,7 @@ import "C"
 import (
 	"errors"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/mobileinit"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/mobileinit"
 )
 
 // ForcesRTL reports whether the device's "Force RTL layout direction"

@@ -3,10 +3,10 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/size"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 type device struct {

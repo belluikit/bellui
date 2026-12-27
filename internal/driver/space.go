@@ -3,7 +3,7 @@ package driver
 import (
 	"unicode"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // OpeningSpace keeps a Space out of the widget it gave the focus to (#1924).

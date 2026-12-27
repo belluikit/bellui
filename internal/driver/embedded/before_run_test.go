@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/geo"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/geo"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func squareSize() geo.Size { return geo.NewSquareSize(100) }

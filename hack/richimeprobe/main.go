@@ -14,17 +14,17 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
 	// Register a bundled CJK font so committed Chinese/Japanese/Korean text
 	// renders as real glyphs instead of tofu boxes (the bundled default fonts
 	// are Latin-only; iOS system-font scan is unreliable). This isolates IME
 	// correctness from font coverage when verifying pre-rebrand tracker #771/#773.
-	_ "github.com/belluikit/bellui/theme/cjk"
+	_ "github.com/belluikit/bellui/v2/theme/cjk"
 )
 
 func main() {

@@ -6,10 +6,10 @@ import (
 	"image"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/ycbcr/ycbcrtest"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/ycbcr/ycbcrtest"
 )
 
 // The GL painter draws a raster's Y'CbCr colour bars in the right colours,

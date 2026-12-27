@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // #1814: Close with values still waiting for a reader leaves them for one,

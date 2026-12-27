@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/oksvg"
+	"github.com/belluikit/bellui/v2/internal/oksvg"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -18,7 +18,7 @@ import (
 	"net/url"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 var _ bellui.SharerApp = (*belluiApp)(nil)

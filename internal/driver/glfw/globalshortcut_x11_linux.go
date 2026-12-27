@@ -97,8 +97,8 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // errGlobalShortcutConflict reports that the key combination is already grabbed

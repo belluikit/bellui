@@ -3,8 +3,8 @@ package binding
 import (
 	"bytes"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // Item supports binding any type T generically.

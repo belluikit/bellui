@@ -25,8 +25,8 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 // AppKit restores a minimized window that is ordered front.

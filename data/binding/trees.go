@@ -3,8 +3,8 @@ package binding
 import (
 	"bytes"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // DataTreeRootID const is the value used as ID for the root of any tree binding.

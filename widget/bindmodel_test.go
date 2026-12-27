@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )

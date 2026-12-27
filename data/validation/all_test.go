@@ -3,7 +3,7 @@ package validation_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/data/validation"
+	"github.com/belluikit/bellui/v2/data/validation"
 
 	"github.com/stretchr/testify/assert"
 )

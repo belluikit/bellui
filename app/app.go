@@ -1,7 +1,7 @@
 // Package app provides app implementations for working with Bellui graphical interfaces.
 // The fastest way to get started is to call app.New() which will normally load a new desktop application.
 // If the "ci" tag is passed to go (go run -tags ci myapp.go) it will run an in-memory application.
-package app // import "github.com/belluikit/bellui/app"
+package app // import "github.com/belluikit/bellui/v2/app"
 
 import (
 	"net/url"
@@ -9,13 +9,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/app"
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/app"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // Declare conformity with App interface

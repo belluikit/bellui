@@ -10,10 +10,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Every kind of deliberate input stamps the time of the last user activity

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	. "github.com/belluikit/bellui/internal/oksvg"
-	. "github.com/belluikit/bellui/internal/rasterx"
+	. "github.com/belluikit/bellui/v2/internal/oksvg"
+	. "github.com/belluikit/bellui/v2/internal/rasterx"
 )
 
 // drawStroked draws src at 100×100 and returns the image.

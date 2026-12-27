@@ -3,8 +3,8 @@ package canvas
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Keyframe defines a value at a specific point in an animation's progress.

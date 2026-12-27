@@ -3,10 +3,10 @@
 package gl
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 )
 
 // gpuGradients selects the gradient shader; tests turn it off to draw the

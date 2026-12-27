@@ -3,9 +3,9 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/apphook"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/apphook"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 )
 
 // enhancedTheme wraps the builtinTheme with MD3-compliant colors generated

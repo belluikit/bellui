@@ -2,7 +2,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/canvas"
+import "github.com/belluikit/bellui/v2/canvas"
 
 // glContextAdapter wraps the internal context interface to implement
 // the public canvas.GLContext interface.

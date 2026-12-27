@@ -4,11 +4,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/layoutgen"
 )
 
 // NativeViewHost embeds an OS-owned view — a web view, a native video surface,

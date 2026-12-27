@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/auth"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/auth"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 

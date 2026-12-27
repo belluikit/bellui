@@ -2,7 +2,7 @@
 
 package mobile
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 func (d *driver) StartAnimation(a *bellui.Animation) {
 	d.animation.Start(a)

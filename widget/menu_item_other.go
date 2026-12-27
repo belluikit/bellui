@@ -3,8 +3,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 const (

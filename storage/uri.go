@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // EqualURI returns true if the two URIs are equal.

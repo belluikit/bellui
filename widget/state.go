@@ -1,6 +1,6 @@
 package widget
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // State is a reactive value holder that automatically refreshes a widget
 // when the value changes. It eliminates the need for manual Refresh() calls

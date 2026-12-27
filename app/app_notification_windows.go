@@ -20,7 +20,7 @@ import (
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // This is the Windows rich-notification backend for pre-rebrand tracker #516 Phase 2 (pre-rebrand tracker #722). It

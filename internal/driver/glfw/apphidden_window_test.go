@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/build"
+	"github.com/belluikit/bellui/v2/internal/build"
 )
 
 // TestAppHidden_RealWindow minimizes and restores a real window and waits for

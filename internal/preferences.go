@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // InMemoryPreferences provides an implementation of the bellui.Preferences API that is stored in memory.

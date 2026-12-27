@@ -5,7 +5,7 @@ package glfw
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
 )
 
 func TestTextRuneDiff(t *testing.T) {

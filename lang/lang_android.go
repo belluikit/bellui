@@ -1,9 +1,9 @@
 package lang
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/mobileinit"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/mobileinit"
 
 	"github.com/jeandeaual/go-locale"
 )

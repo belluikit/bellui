@@ -1,6 +1,6 @@
 package desktop
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // Canvas defines the desktop specific extensions to a core.Canvas.
 type Canvas interface {

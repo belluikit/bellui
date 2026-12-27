@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // TestGLDriver_KeyModifierListeners pins the pre-rebrand tracker #460 notification contract:

@@ -11,22 +11,22 @@
 //		w := test.NewWindow(tree)
 //		w.Resize(geo.NewSize(400, 300))
 //	})
-package test // import "github.com/belluikit/bellui/test"
+package test // import "github.com/belluikit/bellui/v2/test"
 
 import (
 	"net/url"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/activity"
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // ensure we have a dummy app loaded and ready to test
@@ -184,7 +184,7 @@ func (a *app) transitionCloud(p bellui.CloudProvider) {
 
 // NewApp returns a new dummy app used for testing.
 // It loads a test driver which creates a virtual window in memory for testing.
-// It sets [github.com/belluikit/bellui.LastUserActivity] back to the zero time,
+// It sets [github.com/belluikit/bellui/v2.LastUserActivity] back to the zero time,
 // so one test's input does not show in the next.
 func NewApp() bellui.App {
 	activity.Reset()

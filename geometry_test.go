@@ -3,7 +3,7 @@ package bellui_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 	"github.com/stretchr/testify/assert"
 )
 

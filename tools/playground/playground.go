@@ -8,11 +8,11 @@ import (
 	"image"
 	"image/png"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/internal/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func encodeImage(img image.Image) (string, error) {

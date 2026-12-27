@@ -8,8 +8,8 @@ import (
 	"image/png"
 	"syscall/js"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/colorprofile"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
 )
 
 // Declare conformity with the optional clipboard flavor interfaces (pre-rebrand tracker #513).

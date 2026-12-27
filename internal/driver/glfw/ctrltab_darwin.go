@@ -16,8 +16,8 @@ import "C"
 import (
 	"unsafe"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // watchCtrlTab gets Ctrl+Tab and Ctrl+Shift+Tab to the window. AppKit keeps

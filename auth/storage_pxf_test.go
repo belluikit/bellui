@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 
-	"github.com/belluikit/bellui/internal/authstore/tokenpb"
+	"github.com/belluikit/bellui/v2/internal/authstore/tokenpb"
 )
 
 // readPlaintext decrypts the stored record for provider's own token.

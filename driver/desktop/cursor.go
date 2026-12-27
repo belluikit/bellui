@@ -50,7 +50,7 @@ const (
 	GrabbingCursor
 	// NWSEResizeCursor is the cursor often used to indicate diagonal resize
 	// from the top-left or bottom-right corner (northwest–southeast), such as
-	// the bottom-right resize corner of an [github.com/belluikit/bellui/container.InnerWindow].
+	// the bottom-right resize corner of an [github.com/belluikit/bellui/v2/container.InnerWindow].
 	//
 	// Since: 1.0
 	NWSEResizeCursor

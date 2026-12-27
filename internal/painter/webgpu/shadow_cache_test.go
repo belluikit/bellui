@@ -9,8 +9,8 @@ import (
 	"github.com/belluikit/webgpu/wgpu"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestShadowKeyIgnoresPlacement pins what the #434 shadow cache shares: shadows

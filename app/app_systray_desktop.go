@@ -3,8 +3,8 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 // The app value is what applications type-assert to desktop.App, so it must

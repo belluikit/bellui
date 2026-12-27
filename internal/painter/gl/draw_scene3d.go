@@ -5,9 +5,9 @@ package gl
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func (p *painter) drawScene3D(scene *canvas.Scene3D, pos geo.Position, frame geo.Size) {

@@ -5,7 +5,7 @@ package app
 import (
 	"path/filepath"
 
-	"github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/v2/internal/app"
 )
 import "C"
 

@@ -6,26 +6,26 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/paintgen"
-	"github.com/belluikit/bellui/internal/theme"
-	"github.com/belluikit/bellui/internal/uidir"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
 // SizeableCanvas defines a canvas with size related functions.
@@ -943,8 +943,8 @@ func (c *Canvas) RemoveShortcut(shortcut core.Shortcut) {
 }
 
 // Direction returns the per-canvas user-interface direction set by
-// [Canvas.SetDirection]. The default [github.com/belluikit/bellui.DirectionAuto]
-// defers to the process-global [github.com/belluikit/bellui.SetLayoutDirection].
+// [Canvas.SetDirection]. The default [github.com/belluikit/bellui/v2.DirectionAuto]
+// defers to the process-global [github.com/belluikit/bellui/v2.SetLayoutDirection].
 func (c *Canvas) Direction() bellui.Direction {
 	return c.layoutDir
 }
@@ -952,7 +952,7 @@ func (c *Canvas) Direction() bellui.Direction {
 // SetDirection overrides the user-interface direction for this canvas' whole
 // content, regardless of the process-global setting, so one window can flow
 // left-to-right inside a right-to-left application (or vice versa). Passing
-// [github.com/belluikit/bellui.DirectionAuto] restores the global setting.
+// [github.com/belluikit/bellui/v2.DirectionAuto] restores the global setting.
 // The content is re-laid-out and repainted to apply the change.
 func (c *Canvas) SetDirection(d bellui.Direction) {
 	d = uidir.Layout(d)

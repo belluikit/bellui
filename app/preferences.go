@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal"
 )
 
 type preferences struct {

@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // GenericParent can be used as a common-case implementation of

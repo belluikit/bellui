@@ -3,8 +3,8 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 func canListURI(bellui.URI) bool {

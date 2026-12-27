@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/stretchr/testify/assert"
 )
 

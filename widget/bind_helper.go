@@ -4,7 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 )
 
 // basicBinder stores a DataItem and a function to be called when it changes.

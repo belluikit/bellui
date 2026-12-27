@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/analytics"
+	"github.com/belluikit/bellui/v2/analytics"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

@@ -13,8 +13,8 @@ bool isDarkMode();
 import "C"
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/theme"
 )
 
 // DefaultVariant returns the systems default bellui.ThemeVariant.

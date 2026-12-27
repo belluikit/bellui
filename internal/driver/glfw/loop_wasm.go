@@ -6,7 +6,7 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
 	"github.com/belluikit/gl-js"
 	"github.com/belluikit/glfw-js"

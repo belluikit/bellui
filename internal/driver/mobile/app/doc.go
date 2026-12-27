@@ -85,4 +85,4 @@ response to lifecycle events. Such packages should call:
 
 in an init function inside that package.
 */
-package app // import "github.com/belluikit/bellui/internal/driver/mobile/app"
+package app // import "github.com/belluikit/bellui/v2/internal/driver/mobile/app"

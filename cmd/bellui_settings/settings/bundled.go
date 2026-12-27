@@ -3,7 +3,7 @@
 
 package settings
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 var resourceAppearanceSvg = &bellui.StaticResource{
 	StaticName: "appearance.svg",

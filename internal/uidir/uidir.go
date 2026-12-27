@@ -1,6 +1,6 @@
 // Package uidir holds an ambient, per-goroutine user-interface direction
 // override. It is the layout-direction analogue of the per-goroutine theme
-// stack in internal/theme: a [github.com/belluikit/bellui/container.DirectionScope]
+// stack in internal/theme: a [github.com/belluikit/bellui/v2/container.DirectionScope]
 // (or a direction-scoped window canvas) pushes its direction while it lays out
 // and paints its subtree, so the canvas-free layout, measurement and shaping
 // code that resolves direction through lang.IsRTLDirection picks up the scoped
@@ -22,10 +22,10 @@ import (
 	"sync/atomic"
 	"weak"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/thread"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 // goroutineStacks holds per-goroutine direction stacks. Each goroutine only

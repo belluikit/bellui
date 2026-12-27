@@ -3,7 +3,7 @@ package bellui
 import (
 	"time"
 
-	"github.com/belluikit/bellui/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/activity"
 )
 
 // LastUserActivity returns when the user last gave the app input, in any of

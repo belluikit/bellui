@@ -3,9 +3,9 @@
 package gl
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 )
 
 // shadowKey is everything that decides a blurred shadow texture's pixels. Where

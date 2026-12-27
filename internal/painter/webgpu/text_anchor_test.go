@@ -6,10 +6,10 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // TestAlignedTextPos_AnchorsOnBoxOrigin covers pre-rebrand tracker #1086 (follow-up to pre-rebrand tracker #960) in the

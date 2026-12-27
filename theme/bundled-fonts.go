@@ -3,7 +3,7 @@ package theme
 import (
 	_ "embed"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 //go:embed font/Roboto-Regular.ttf

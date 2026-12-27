@@ -2,7 +2,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // pushRenderTarget binds an FBO as the current render target and records it
 // on the target stack so temporary offscreen work can restore it.

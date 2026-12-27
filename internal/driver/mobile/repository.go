@@ -3,9 +3,9 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // declare conformance with repository types

@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
-	internalApp "github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/v2"
+	internalApp "github.com/belluikit/bellui/v2/internal/app"
 )
 
 // setupSystemTheme reads the user-wide theme file from Bellui's config folder:

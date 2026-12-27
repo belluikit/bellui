@@ -5,7 +5,7 @@ package glfw
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 const webDefaultDoubleTapDelay = 300 * time.Millisecond

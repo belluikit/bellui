@@ -16,10 +16,10 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // panelKind records which native panel was shown so the response handler can

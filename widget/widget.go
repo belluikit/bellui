@@ -1,5 +1,5 @@
 // Package widget defines the UI widgets within the Bellui toolkit.
-package widget // import "github.com/belluikit/bellui/widget"
+package widget // import "github.com/belluikit/bellui/v2/widget"
 
 import (
 	"fmt"
@@ -8,16 +8,16 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/internal/paintgen"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // onMain runs fn on the main goroutine. If already on main, it runs directly.

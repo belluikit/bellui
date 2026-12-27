@@ -6,8 +6,8 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	mobileapp "github.com/belluikit/bellui/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2"
+	mobileapp "github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 )
 
 var _ bellui.PushApp = (*belluiApp)(nil)

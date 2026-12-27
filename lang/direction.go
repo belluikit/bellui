@@ -3,8 +3,8 @@ package lang
 import (
 	"golang.org/x/text/language"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
 // rtlScripts is the set of writing-system scripts (ISO 15924 codes) that are
@@ -28,7 +28,7 @@ var rtlScripts = map[string]struct{}{
 // example Arabic or Hebrew). It follows the same current-locale source as the
 // other lang formatting helpers, so it honours [SetLocaleForTests] and any
 // app-level locale override. It is the locale source used for
-// [github.com/belluikit/bellui.TextDirectionAuto].
+// [github.com/belluikit/bellui/v2.TextDirectionAuto].
 //
 // Since: 1.0
 func IsRTL() bool {
@@ -63,8 +63,8 @@ func IsRTLLocale(l bellui.Locale) bool {
 
 // IsRTLDirection reports whether the ambient user-interface direction is
 // right-to-left. It resolves the process-wide direction setting
-// ([github.com/belluikit/bellui.CurrentLayoutDirection]): an explicit
-// LTR/RTL override wins, while the default [github.com/belluikit/bellui.DirectionAuto]
+// ([github.com/belluikit/bellui/v2.CurrentLayoutDirection]): an explicit
+// LTR/RTL override wins, while the default [github.com/belluikit/bellui/v2.DirectionAuto]
 // defers to the active locale via [IsRTL]. On an Android device whose "Force RTL
 // layout direction" developer option is on, Auto is right-to-left for every
 // locale, as it is for native apps. Layout mirroring, direction-aware
@@ -94,10 +94,10 @@ func IsRTLDirection() bool {
 
 // ResolveAlign maps a logical text alignment to the concrete alignment for the
 // active layout direction. Under a right-to-left layout (see [IsRTLDirection])
-// [github.com/belluikit/bellui.TextAlignLeading] and
-// [github.com/belluikit/bellui.TextAlignTrailing] are swapped so that leading
+// [github.com/belluikit/bellui/v2.TextAlignLeading] and
+// [github.com/belluikit/bellui/v2.TextAlignTrailing] are swapped so that leading
 // resolves to the right edge and trailing to the left;
-// [github.com/belluikit/bellui.TextAlignCenter] is unaffected. Under the
+// [github.com/belluikit/bellui/v2.TextAlignCenter] is unaffected. Under the
 // default left-to-right layout the alignment is returned unchanged.
 //
 // Since: 1.0

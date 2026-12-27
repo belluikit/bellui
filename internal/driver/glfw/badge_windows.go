@@ -12,10 +12,10 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // Windows taskbar badge backend for bellui.BadgeApp (pre-rebrand tracker #706/#517). App.SetBadge on

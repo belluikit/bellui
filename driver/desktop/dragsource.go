@@ -3,8 +3,8 @@ package desktop
 import (
 	"image"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // DragData is the payload carried out of the application during a drag-out to

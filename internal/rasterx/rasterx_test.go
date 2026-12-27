@@ -11,7 +11,7 @@ import (
 	"os"
 	"testing"
 
-	. "github.com/belluikit/bellui/internal/rasterx"
+	. "github.com/belluikit/bellui/v2/internal/rasterx"
 	"golang.org/x/image/colornames"
 	"golang.org/x/image/math/fixed"
 )

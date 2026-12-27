@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	intapp "github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/v2"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
 )
 
 // fakeLifecycle is a minimal bellui.Lifecycle that captures the hooks so a test

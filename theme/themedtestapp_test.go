@@ -1,8 +1,8 @@
 package theme_test
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 type themedApp struct {

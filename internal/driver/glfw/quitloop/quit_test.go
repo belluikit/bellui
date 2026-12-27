@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
 )
 
 // childEnv marks the process as a child that runs one app and quits it: "1"

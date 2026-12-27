@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/stretchr/testify/assert"
 )
 

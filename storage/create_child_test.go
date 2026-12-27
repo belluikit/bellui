@@ -3,12 +3,12 @@ package storage_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 
-	_ "github.com/belluikit/bellui/test"
+	_ "github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

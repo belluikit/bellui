@@ -2,7 +2,7 @@
 
 package accessibility
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // ActiveDescendant returns the identity of the part that a focusable container
 // says the focus is on, or nil when it names none: the focus is then on obj

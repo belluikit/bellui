@@ -2,7 +2,7 @@
 
 package gl
 
-import "github.com/belluikit/bellui/canvas"
+import "github.com/belluikit/bellui/v2/canvas"
 
 // GLES handle types are integers, same shape as the core profile.
 

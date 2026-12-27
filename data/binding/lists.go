@@ -3,8 +3,8 @@ package binding
 import (
 	"bytes"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // List supports binding a list of values with type T.

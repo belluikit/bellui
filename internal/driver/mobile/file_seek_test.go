@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // TestPickedFileSeeksWhenItsReaderCan pins #848: a picked document read

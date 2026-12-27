@@ -4,10 +4,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // SettingsSchema is used for loading and storing global settings

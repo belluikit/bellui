@@ -3,7 +3,7 @@ package glfw
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // The desktop driver posts Do to its main loop, so it must not claim to run it

@@ -20,9 +20,9 @@ import (
 
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/authstore/tokenpb"
-	"github.com/belluikit/bellui/internal/pxfmigrate"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/authstore/tokenpb"
+	"github.com/belluikit/bellui/v2/internal/pxfmigrate"
 )
 
 // ErrNoAppID is returned by SaveToken, LoadToken and ClearToken, and by

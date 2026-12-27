@@ -25,13 +25,13 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	intbuild "github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	intbuild "github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/belluikit/webgpu/wgpu"
 )
 

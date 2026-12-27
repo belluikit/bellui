@@ -3,8 +3,8 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/internal/build"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/internal/build"
 
 	"github.com/belluikit/glfw"
 )

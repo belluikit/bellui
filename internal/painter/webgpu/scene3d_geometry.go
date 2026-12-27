@@ -14,7 +14,7 @@ package webgpu
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 )
 
 // buildScene3DVerts expands all scene meshes into a flat interleaved vertex

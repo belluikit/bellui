@@ -1,8 +1,8 @@
 package software
 
 import (
-	"github.com/belluikit/bellui/internal/memcanvas"
-	"github.com/belluikit/bellui/internal/painter/software"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
 )
 
 // WindowlessCanvas is a canvas that renders without a window.

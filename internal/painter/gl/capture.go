@@ -6,8 +6,8 @@ import (
 	"image"
 	"image/color"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 type captureImage struct {

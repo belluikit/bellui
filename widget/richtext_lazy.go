@@ -5,12 +5,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/internal/textdir"
+	"github.com/belluikit/bellui/v2/internal/textdir"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/textbuf"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/textbuf"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // lazyMeasureAllMaxLines is the logical-line count below which a wrapped document

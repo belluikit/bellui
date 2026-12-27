@@ -4,14 +4,14 @@ import (
 	"image"
 	"math"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // DrawTextOnPath renders text along a path into an NRGBA image.

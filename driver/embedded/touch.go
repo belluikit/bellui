@@ -1,6 +1,6 @@
 package embedded
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // TouchDownEvent is for indicating that an embedded device touch screen or pointing device was pressed.
 //

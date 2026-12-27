@@ -30,7 +30,7 @@ var (
 // and direction). It is called automatically by the app package; applications do
 // not need to call it.
 //
-// This mirrors [github.com/belluikit/bellui.RegisterLayoutDirectionRefresh],
+// This mirrors [github.com/belluikit/bellui/v2.RegisterLayoutDirectionRefresh],
 // which wires the analogous refresh for an explicit layout-direction change.
 func RegisterLocaleChangeRefresh(fn func()) {
 	localeChangeRefresh.Store(&fn)
@@ -45,7 +45,7 @@ func RegisterLocaleChangeRefresh(fn func()) {
 // This is the per-subscriber companion to the app-level
 // [RegisterLocaleChangeRefresh]: it lets an individual value re-derive its
 // locale-dependent content on a change, rather than relaying out every window.
-// The canonical user is [github.com/belluikit/bellui/data/binding.NewLocalizedString].
+// The canonical user is [github.com/belluikit/bellui/v2/data/binding.NewLocalizedString].
 // fn runs on whichever goroutine calls SetLocale (documented to be the main one).
 //
 // Since: 1.0

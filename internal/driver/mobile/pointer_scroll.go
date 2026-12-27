@@ -3,10 +3,10 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
 )
 
 // Pointer scrolling on a touch device (#1510): a mouse wheel, or a touchpad's

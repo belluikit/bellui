@@ -2,10 +2,10 @@ package app
 
 import "C"
 import (
-	"github.com/belluikit/bellui/internal/driver/mobile/event/composition"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/undoredo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/composition"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/undoredo"
 )
 
 //export keyboardTyped

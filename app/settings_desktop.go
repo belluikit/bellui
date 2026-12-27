@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/fsnotify"
 )
 
