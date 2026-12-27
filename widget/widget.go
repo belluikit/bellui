@@ -22,7 +22,9 @@ import (
 
 // onMain runs fn on the main goroutine. If already on main, it runs directly.
 // Otherwise it dispatches via bellui.DoAndWait to ensure the function completes
-// before returning. This makes widget mutating methods safe to call from any goroutine.
+// before returning, so a method that wraps its body in it is safe to call from
+// any goroutine. Most widget methods do not: from another goroutine they belong
+// inside bellui.Do or bellui.DoAndWait (#2118).
 func onMain(fn func()) {
 	bellui.RunOnMain(fn)
 }
