@@ -1672,7 +1672,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 
 	for id, old := range wasVisible {
 		if _, ok := r.visible[id]; !ok {
-			unfocusInside(old)
+			unfocusInside(r.cells.t.super(), old)
 			r.pool.Put(old)
 		}
 	}
@@ -2029,7 +2029,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 
 	for id, old := range wasVisible {
 		if _, ok := r.headers[id]; !ok {
-			unfocusInside(old)
+			unfocusInside(r.cells.t.super(), old)
 			r.headerPool.Put(old)
 		}
 	}

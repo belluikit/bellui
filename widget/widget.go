@@ -220,24 +220,6 @@ func (w *BaseWidget) Show() {
 		return
 	}
 	impl.Refresh()
-	frameEverywhereIfUnplaced(impl)
-}
-
-// frameEverywhereIfUnplaced asks every window for a frame when no canvas knows
-// obj, just shown. One hidden since before its window's first frame was never
-// placed, so its refresh reached no window, and without a frame the min-size
-// pass that lays it out never ran (#973, player#278). Showing is rare enough that a
-// frame of every window costs nothing that matters.
-func frameEverywhereIfUnplaced(obj core.CanvasObject) {
-	app := bellui.CurrentApp()
-	if app == nil || app.Driver() == nil || app.Driver().CanvasForObject(obj) != nil {
-		return
-	}
-	for _, win := range app.Driver().AllWindows() {
-		if c, ok := win.Canvas().(interface{ SetDirty() }); ok {
-			c.SetDirty()
-		}
-	}
 }
 
 // Hide this widget so it is no longer visible
@@ -426,7 +408,7 @@ func (w *DisableableWidget) Disable() {
 		}
 		w.disabled = true
 		if impl := w.super(); impl != nil {
-			unfocusInside(impl)
+			unfocusInside(impl, impl)
 			impl.Refresh()
 		}
 	})

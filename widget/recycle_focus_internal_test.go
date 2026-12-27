@@ -19,5 +19,5 @@ func TestUnfocusInside_BeforeApp(t *testing.T) {
 		t.Cleanup(func() { bellui.SetCurrentApp(prev) })
 	}
 	bellui.SetCurrentApp(nil)
-	assert.NotPanics(t, func() { unfocusInside(canvas.NewRectangle(nil)) })
+	assert.NotPanics(t, func() { unfocusInside(canvas.NewRectangle(nil), canvas.NewRectangle(nil)) })
 }

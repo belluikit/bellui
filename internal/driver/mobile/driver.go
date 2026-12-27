@@ -355,11 +355,7 @@ func (d *driver) RenderedTextSize(text string, textSize float32, style bellui.Te
 }
 
 func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	// TODO figure out how we handle multiple windows...
-	if w := d.currentWindow(); w != nil {
-		return w.Canvas()
-	}
-	return nil
+	return common.CanvasForObject(obj)
 }
 
 func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {

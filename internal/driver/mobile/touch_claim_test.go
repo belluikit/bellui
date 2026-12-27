@@ -29,6 +29,15 @@ import (
 // (event.DragClaimer, #662): a widget that only moves one way, or a scroll
 // that cannot move that way, leaves the drag to the scroll around it.
 
+// leaveText takes the focus off c, and with it the caret or selection handles
+// the last touch left over the text: a swipe that starts on one moves it.
+func leaveText(c *canvas) {
+	c.Unfocus()
+	for _, o := range c.Overlays().List() {
+		c.Overlays().Remove(o)
+	}
+}
+
 func claimDrag(wid event.Draggable, ev *event.DragEvent) { wid.Dragged(ev) }
 
 // swipe drags contact id from one point to another in ten steps and lifts it
@@ -165,6 +174,7 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 	swipe(c, 3, on.AddXY(0, 30), on)
 	textScroll.ScrollToBottom()
 	bottom := textScroll.Offset.Y
+	leaveText(c)
 	swipe(c, 4, on, on.SubtractXY(0, 30))
 	assert.Equal(t, bottom, textScroll.Offset.Y)
 	assert.Equal(t, float32(30), page.Offset.Y, "the page took the drag the text could not follow")
@@ -173,6 +183,7 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 	// it extends the selection instead of scrolling.
 	page.ScrollToTop()
 	textScroll.ScrollToTop()
+	leaveText(c)
 	press := geo.NewPos(20, 20)
 	c.TapDown(press, 5)
 	waitAndCheck(400, func() {
@@ -223,6 +234,7 @@ func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 		assert.Greater(t, len(tc.selected()), len("word"), "%s: the drag extended the selection", tc.name)
 		assert.Zero(t, page.Offset.Y, tc.name)
 		lprTapUp(c, on.AddXY(60, 0))
+		leaveText(c)
 	}
 }
 

@@ -87,6 +87,10 @@ func TestPaintImage_SVG(t *testing.T) {
 
 func TestPaintImage_Direct(t *testing.T) {
 	img := canvas.NewImageFromFile("testdata/stroke.svg")
+	// On no canvas it would be drawn for a HiDPI one.
+	w := test.NewTempWindow(t, img)
+	w.SetPadded(false)
+	w.Resize(geo.NewSize(480, 240))
 	pix := painter.PaintImage(img, nil, 480, 240)
 
 	test.AssertImageMatches(t, "svg-stroke-direct.png", pix)
