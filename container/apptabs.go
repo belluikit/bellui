@@ -473,7 +473,7 @@ func (r *appTabsRenderer) updateTabButtons(mobile bool) {
 
 	for i, item := range r.appTabs.Items {
 		changed := false
-		if item.button == nil {
+		if !item.button.belongsTo(r.tabs) {
 			item.button = &tabButton{
 				onTapped: func() { r.appTabs.Select(item) },
 				tabs:     r.tabs,
