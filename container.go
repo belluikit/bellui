@@ -104,6 +104,7 @@ func (c *Container) Position() geo.Position {
 
 // Refresh causes this object to be redrawn in its current state
 func (c *Container) Refresh() {
+	c.v2node.Refreshed()
 	if v2mode.Tree {
 		tree.Mark(c)
 	}
@@ -180,10 +181,16 @@ func (c *Container) Resize(size geo.Size) {
 		return
 	}
 
+	wider := c.size.Width != size.Width
 	c.v2w()
 	c.size = size
 	c.v2wu()
 	c.layout()
+	if v2mode.Heights && wider && c.Layout != nil {
+		if _, ok := c.Layout.(core.LayoutWidthAsker); !ok {
+			c.v2node.NewWidth()
+		}
+	}
 	placed(c)
 }
 

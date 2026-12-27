@@ -1,12 +1,14 @@
 package canvas
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"image/color"
 	"math"
 
 	"github.com/belluikit/bellui"
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/internal/svg"
+	"github.com/belluikit/bellui/internal/v2mode"
 )
 
 const (
@@ -18,6 +20,15 @@ const (
 
 // Refresh instructs the containing canvas to refresh the specified obj.
 func Refresh(obj core.CanvasObject) {
+	if v2mode.Heights {
+		switch o := obj.(type) {
+		case *Image: // its MinSize may decode
+			o.v2node.Refreshed()
+		case core.Widget, *bellui.Container: // their own Refresh says it
+		default:
+			tree.Repainted(obj)
+		}
+	}
 	app := bellui.CurrentApp()
 	if app == nil || app.Driver() == nil {
 		return

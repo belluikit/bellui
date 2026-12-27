@@ -152,6 +152,7 @@ func ResetThemeCaches() {
 	svgs.Clear()
 	fontSizeCache.Clear()
 	themeCacheGen.Add(1)
+	tree.ResetHeights()
 }
 
 // ThemeCacheGeneration returns a counter bumped each time the theme/font caches

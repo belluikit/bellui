@@ -782,6 +782,10 @@ func (t *RichText) Resize(size geo.Size) {
 		t.updateRowBounds()
 		return
 	}
+	if v2mode.Heights {
+		tree.Quietly(t.Refresh)
+		return
+	}
 	t.Refresh()
 }
 

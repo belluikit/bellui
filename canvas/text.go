@@ -1,6 +1,7 @@
 package canvas
 
 import (
+	"github.com/belluikit/bellui/internal/tree"
 	"image/color"
 	"math"
 	"sync"
@@ -135,7 +136,7 @@ func (t *Text) Resize(s geo.Size) {
 	}
 
 	t.baseObject.Resize(s)
-	Refresh(t)
+	tree.Quietly(func() { Refresh(t) })
 }
 
 // SetMinSize has no effect as the smallest size this canvas object can be is based on its font size and content.

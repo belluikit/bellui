@@ -43,6 +43,7 @@ func (w *Base) Resize(size geo.Size) {
 		return
 	}
 
+	wider := w.size.Width != size.Width
 	w.size = size
 
 	impl := w.super()
@@ -57,6 +58,11 @@ func (w *Base) Resize(size geo.Size) {
 	}
 	if v2mode.Tree {
 		tree.Mark(impl)
+	}
+	if v2mode.Heights && wider {
+		if _, ok := impl.(core.WidthAsker); !ok {
+			w.v2node.NewWidth()
+		}
 	}
 	Repaint(impl)
 }
@@ -129,6 +135,12 @@ func (w *Base) Hide() {
 
 // Refresh causes this widget to be redrawn in it's current state
 func (w *Base) Refresh() {
+	w.v2node.Refreshed()
+	w.repaint()
+}
+
+// repaint is a refresh that can't change a height.
+func (w *Base) repaint() {
 	if v2mode.Tree {
 		defer tree.Mark(w.super())
 	}

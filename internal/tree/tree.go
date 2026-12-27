@@ -12,6 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/geo"
 )
 
 // Node is an object's place in the tree. The base types hold one by value.
@@ -37,6 +38,9 @@ type Node struct {
 	DirIn     bool
 
 	last core.Canvas // what Attached was last told
+
+	ans [2]answer // to HeightForWidth, the latest first
+	min geo.Size  // a primitive's, when it last asked to be painted
 
 	told    any // the last answer to ThemeOf
 	hasTold bool
@@ -132,6 +136,7 @@ func (n *Node) sync() {
 		}
 		return
 	}
+	n.Touch()
 	syncNo++
 	no, same := syncNo, 0
 	for same < len(now) && same < len(n.kids) && now[same] == n.kids[same] {
@@ -173,6 +178,7 @@ func Added(parent, obj core.CanvasObject) {
 		c.link(n, obj)
 	}
 	n.kids = append(n.kids, obj)
+	n.Touch()
 }
 
 func (n *Node) link(p *Node, o core.CanvasObject) {
@@ -251,6 +257,7 @@ func SetTheme(obj core.CanvasObject, th any) *Node {
 	if n != nil && n.Theme != th {
 		n.Theme = th
 		epoch++
+		ResetHeights()
 	}
 	return n
 }
@@ -267,6 +274,7 @@ func SetCanvasTheme(c core.Canvas, th any) {
 		canvasThemes[c] = &Node{Theme: th}
 	}
 	epoch++
+	ResetHeights()
 }
 
 // Asked is obj's node, up to date, for a caller that keeps answers on it.

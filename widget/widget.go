@@ -150,6 +150,7 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		return
 	}
 
+	wider := w.size.Width != size.Width
 	w.v2w()
 	w.size = size
 	w.v2wu()
@@ -173,6 +174,11 @@ func (w *BaseWidget) Resize(size geo.Size) {
 	}
 	if v2mode.Tree {
 		tree.Mark(impl)
+	}
+	if v2mode.Heights && wider {
+		if _, ok := impl.(core.WidthAsker); !ok {
+			w.v2node.NewWidth()
+		}
 	}
 	internalWidget.Repaint(impl)
 }
@@ -305,6 +311,7 @@ func (w *BaseWidget) Hide() {
 // Widgets should implement [StateSyncer] instead of overriding Refresh()
 // to ensure state is always synced before rendering.
 func (w *BaseWidget) Refresh() {
+	w.v2node.Refreshed()
 	if v2mode.Redraw && !w.refreshing {
 		impl := w.impl
 		if impl == nil {

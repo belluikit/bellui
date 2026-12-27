@@ -3,6 +3,7 @@ package canvas
 import (
 	"bytes"
 	"errors"
+	"github.com/belluikit/bellui/internal/tree"
 	"image"
 	_ "image/jpeg" // avoid users having to import when using image widget
 	_ "image/png"  // avoid the same for PNG images
@@ -267,6 +268,8 @@ func (i *Image) Resize(s geo.Size) {
 		return
 	}
 	i.baseObject.Resize(s)
+	tree.Hush()
+	defer tree.Unhush()
 	// Refresh can return without telling the canvas, when there is nothing to
 	// draw or it fails to: tell it here, as Move and Hide do (#599).
 	defer repaint(i)

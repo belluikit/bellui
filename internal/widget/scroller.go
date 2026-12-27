@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/internal/cache"
 	"github.com/belluikit/bellui/internal/driver"
 	"github.com/belluikit/bellui/internal/layoutgen"
+	"github.com/belluikit/bellui/internal/tree"
 	"github.com/belluikit/bellui/lang"
 	"github.com/belluikit/bellui/theme"
 )
@@ -492,12 +493,14 @@ func (r *scrollContainerRenderer) MinSize() geo.Size {
 }
 
 func (r *scrollContainerRenderer) Refresh() {
+	tree.Hush() // the bars and shadows take no space
 	r.horizArea.Refresh()
 	r.vertArea.Refresh()
 	r.leftShadow.Refresh()
 	r.topShadow.Refresh()
 	r.rightShadow.Refresh()
 	r.bottomShadow.Refresh()
+	tree.Unhush()
 
 	if len(r.BaseRenderer.Objects()) == 0 || r.BaseRenderer.Objects()[0] != r.scroll.Content {
 		// push updated content object to baseRenderer
@@ -749,6 +752,7 @@ func (s *Scroll) SetMinSize(size geo.Size) {
 
 // Refresh causes this widget to be redrawn in it's current state
 func (s *Scroll) Refresh() {
+	s.v2node.Refreshed()
 	s.refreshBars()
 
 	if s.Content != nil {
@@ -795,7 +799,7 @@ func (s *Scroll) moveTo(p geo.Position) bool {
 }
 
 func (s *Scroll) refreshWithoutOffsetUpdate() {
-	s.Base.Refresh()
+	s.Base.repaint()
 }
 
 // inert reports whether the scroll refuses user input now (see Inert).

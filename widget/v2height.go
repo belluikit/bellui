@@ -55,3 +55,6 @@ func (a *Accordion) HeightForWidth(w float32) float32 {
 	}
 	return h
 }
+
+// HeightForWidth is nothing: a selection takes no space.
+func (s *focusSelectable) HeightForWidth(float32) float32 { return 0 }

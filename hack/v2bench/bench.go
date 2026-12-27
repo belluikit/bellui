@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/belluikit/bellui/internal/cache"
 	"os"
+	"runtime/pprof"
 	"slices"
 	"strings"
 	"time"
@@ -14,7 +15,9 @@ import (
 	"github.com/belluikit/bellui/core"
 	"github.com/belluikit/bellui/geo"
 	"github.com/belluikit/bellui/internal/driver/common"
+	"github.com/belluikit/bellui/internal/layoutgen"
 	"github.com/belluikit/bellui/internal/thread"
+	"github.com/belluikit/bellui/internal/tree"
 	"github.com/belluikit/bellui/internal/v2mode"
 )
 
@@ -69,6 +72,11 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 		frame()
 	}
 	if os.Getenv("V2RESIZE") != "" { // one figure, long enough to compare
+		if p := os.Getenv("V2PROF"); p != "" {
+			f, _ := os.Create(p)
+			_ = pprof.StartCPUProfile(f)
+			defer func() { pprof.StopCPUProfile(); _ = f.Close() }()
+		}
 		for i := 0; i < 4; i++ {
 			t := median(700*time.Millisecond, func(i int) {
 				content.Resize(geo.NewSize(w-float32(i%40), h))
@@ -94,10 +102,16 @@ func Screen(name string, content core.CanvasObject, w, h float32) {
 	}))
 	content.Resize(hst.size)
 	frame()
-	core.Asks = 0
+	core.Asks, core.Worked, tree.Touches = 0, 0, 0
+	clear(tree.TouchLog)
+	epoch := layoutgen.Epoch()
 	content.Resize(geo.NewSize(w-3, h))
 	frame()
-	fmt.Printf("ASKS\t%s\t%d objects\t%d asks\n", name, n, core.Asks)
+	fmt.Printf("ASKS\t%s\t%d objects\t%d asks\t%d worked\t%d touches\n", name, n, core.Asks, core.Worked, tree.Touches)
+	fmt.Printf("DROPALL\t%d\n", layoutgen.Epoch()-epoch)
+	for k, v := range tree.TouchLog {
+		fmt.Printf("TOUCH\t%d\t%s\n", v, k)
+	}
 	content.Resize(hst.size)
 	frame()
 	var ws []core.Widget

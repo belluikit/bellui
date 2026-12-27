@@ -10,16 +10,37 @@ type LayoutWidthAsker interface {
 	HeightForWidth(objs []CanvasObject, w float32) float32
 }
 
-// Asks counts height questions, for the bench.
-var Asks int
+// Asks counts height questions, and Worked those no kept answer was there
+// for, for the bench.
+var Asks, Worked int
+
+// Heights keeps answers. Package tree sets it.
+var Heights interface {
+	Look(o CanvasObject, w float32) (float32, bool)
+	Keep(o CanvasObject, w, h float32)
+}
 
 // HeightAt is how tall o is at width w: its answer, or its MinSize's height.
 func HeightAt(o CanvasObject, w float32) float32 {
-	if v2mode.Layout {
-		if a, ok := o.(WidthAsker); ok {
-			Asks++
-			return a.HeightForWidth(w)
-		}
+	if !v2mode.Layout {
+		return o.MinSize().Height
+	}
+	Asks++
+	if !v2mode.Heights {
+		return heightAt(o, w)
+	}
+	if h, ok := Heights.Look(o, w); ok {
+		return h
+	}
+	h := heightAt(o, w)
+	Heights.Keep(o, w, h)
+	return h
+}
+
+func heightAt(o CanvasObject, w float32) float32 {
+	Worked++
+	if a, ok := o.(WidthAsker); ok {
+		return a.HeightForWidth(w)
 	}
 	return o.MinSize().Height
 }
