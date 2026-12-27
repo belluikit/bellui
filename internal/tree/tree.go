@@ -29,35 +29,31 @@ type Node struct {
 	parent *Node
 	kids   []core.CanvasObject // the children as last seen, in this node's own storage
 	listed uint64              // the sync that last listed it
-	queued bool                // in pending
-	cut    bool                // its children do not point here: see cutLinks
 
-	// rivals are the nodes that listed it too when another took it, until the
-	// next Settle finds that they no longer do.
-	rivals []*Node
+	top   core.Canvas // the canvas it is a root of, nil for most
+	theme *Theme      // applies to it and what it holds, nil for most
+	lent  *Node       // whose theme it has while it has no parent: see MadeFor
 
-	top core.Canvas // the canvas it is a root of, nil for most
-
-	theme *Theme // applies to it and what it holds, nil for most
-	dirs  Dirs   // applies to what it holds, zero for most
-	lent  *Node  // whose theme it has while it has no parent: see MadeFor
-
-	// The answers, right while at == epoch.
+	// The answers, right while at == epoch, with sd.
 	at uint64
 	on core.Canvas
 	in *Theme
-	sd Dirs
 
 	settled core.Canvas // the canvas it was on at the last Settle
 	themed  uint64      // the theme it was in then, 0 off a canvas
-
 	told    uint64      // the theme it was last told it is in
-	asked   bool        // it has asked for one
-	restyle bool        // told another since it was last refreshed
-	left    bool        // it has been on a canvas, and left it
-	stale   bool        // refreshed since it left
-	foreign bool        // kept in foreign
 	ready   core.Canvas // the canvas it was made ready for: see Ready
+
+	// Small ones together: every object on a screen has a node.
+	dirs    Dirs // applies to what it holds, zero for most
+	sd      Dirs // the answer for it: see at
+	queued  bool // in pending
+	cut     bool // its children do not point here: see cutLinks
+	asked   bool // it has asked for a theme
+	restyle bool // told another since it was last refreshed
+	left    bool // it has been on a canvas, and left it
+	stale   bool // refreshed since it left
+	foreign bool // kept in foreign
 }
 
 type refreshing struct {
@@ -83,7 +79,7 @@ type Theme struct {
 // Dirs are the layout and text directions for part of a screen, as the
 // numbers of bellui.Direction, which this package cannot name. 0 is the one
 // around it.
-type Dirs struct{ Layout, Text int }
+type Dirs struct{ Layout, Text int8 }
 
 // within is d inside out: what d leaves automatic is out's.
 func (d Dirs) within(out Dirs) Dirs {
@@ -117,7 +113,9 @@ var (
 	// while they were on no canvas to hear of it.
 	refresh []refreshing
 
-	contested []*Node // those with rivals
+	// rivals are the nodes that listed a node too when another took it, until
+	// the next Settle finds that they no longer do.
+	rivals = map[*Node][]*Node{}
 
 	// foreign holds the nodes of objects that carry none themselves.
 	foreign = map[core.CanvasObject]*Node{}
@@ -247,10 +245,12 @@ func (n *Node) link(p *Node, o core.CanvasObject) {
 		// A widget synced in the middle of its refresh still lists what it has
 		// already given to another, and takes it back until it is done. The
 		// other's own list did not change, so it has to look again.
-		for _, r := range n.rivals {
-			r.mark()
+		if len(rivals) > 0 {
+			for _, r := range rivals[n] {
+				r.mark()
+			}
+			delete(rivals, n)
 		}
-		n.rivals = nil
 	} else if n.parent != nil && n.parent != p {
 		n.rival(n.parent)
 	}
@@ -275,27 +275,24 @@ func (n *Node) link(p *Node, o core.CanvasObject) {
 
 // rival notes that r lists n too, or did until now.
 func (n *Node) rival(r *Node) {
-	if slices.Contains(n.rivals, r) {
-		return
+	if !slices.Contains(rivals[n], r) {
+		rivals[n] = append(rivals[n], r)
 	}
-	if len(n.rivals) == 0 {
-		contested = append(contested, n)
-	}
-	n.rivals = append(n.rivals, r)
 }
 
 // settleRivals keeps only the rivals that still list what they lost. The rest
 // would be held in memory for nothing.
 func settleRivals() {
-	contested = slices.DeleteFunc(contested, func(n *Node) bool {
-		n.rivals = slices.DeleteFunc(n.rivals, func(r *Node) bool {
+	for n, all := range rivals {
+		all = slices.DeleteFunc(all, func(r *Node) bool {
 			return r == n.parent || !slices.Contains(r.kids, n.obj)
 		})
-		if len(n.rivals) == 0 {
-			n.rivals = nil
+		if len(all) == 0 {
+			delete(rivals, n)
+		} else {
+			rivals[n] = all
 		}
-		return n.rivals == nil
-	})
+	}
 }
 
 // Parent returns the object that holds obj, or nil.

@@ -81,7 +81,7 @@ func ScopesInUse() bool { return scopesSeen.Load() }
 // (#749). The object tree holds them, on the overlay.
 func SetInherited(overlay core.CanvasObject, d Scope) {
 	d = d.normal()
-	tree.SetDirections(overlay, tree.Dirs{Layout: int(d.Dir), Text: int(d.Text)})
+	tree.SetDirections(overlay, tree.Dirs{Layout: int8(d.Dir), Text: int8(d.Text)})
 	if !d.IsZero() {
 		NoteScope()
 	}
