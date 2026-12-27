@@ -1,7 +1,8 @@
-# Bellui v2 — the foundation: tree, layout, redraw, threading (design proposal)
+# Bellui v2 — the foundation: tree, layout, redraw, threading (design record)
 
-Status: **scope decided (owner, 2026-12-26); the shapes below are open, owner to
-decide.** Nothing is built. Tracks #2126, #2127, #2129 and #2118. The threading
+Status: **scope and the four shapes decided (owner, 2026-12-26).** They are built
+as a prototype only; v2 itself is not started. What each shape proposes beyond the
+decision (T2, T3, T4, R2) is still a proposal. Tracks #2126, #2127, #2129 and #2118. The threading
 options are set out in full in the record of #2125; this one places them beside
 the other three, because each limits the others.
 
@@ -33,6 +34,10 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | A mounted widget takes its width from the page and its height from its content, and is transparent by default | W |
 | A mounted widget starts light or dark as the page is (`color-scheme`); `SetTheme` overrides it | W |
 | `canvas.GLView` is removed; the GL painter stays | #2145, #1625 |
+| **Tree:** the canvas's node tree is the only record of parents, canvas, theme and visibility. `Container.Objects` can't be written directly | T1, option B |
+| **Layout:** every object and every `Layout` answers its height at a width. Answers are kept, and an object that can't answer drops those above it when its width changes | L1, option C |
+| **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
+| **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
 
 ## How Bellui works today
@@ -75,7 +80,7 @@ Each was fixed where it showed. The fixes are most of the global maps above.
 | **B** | **The canvas's node tree becomes the only record.** Objects are bound to their node when the canvas takes them in, and unbound when they leave. Parent, canvas, theme, direction and visibility are read from the node | nothing required; `Objects()` stays | the tree already exists. The maps go |
 | C | **Each object owns its children** through `AddChild` / `RemoveChild`, and `Objects()` goes | every renderer is rewritten to declare its children | always exact, never behind. this repo has 225 `CreateRenderer` methods, player 25 (**measured**, count) |
 
-**Leaning: B.**
+**Decided: B** (owner, 2026-12-26).
 
 - **What B needs to be true:** an object sits under one parent at a time.
   **Measured:** a probe on every visible walk looked for an object under two
@@ -271,7 +276,7 @@ tags leave them out), and setters other than the base types'.
 | **C** | **`HeightFor(width)` in the core contract**, for objects and for `Layout`, beside `MinSize()` and `FitWidth()`. The base types answer it, so a widget whose height doesn't depend on its width writes nothing | custom `Layout`s must answer it: 7 in player, 1 in gallery (**measured**, count) |
 | D | **One call with constraints**, as Flutter has: `Layout(min, max) Size` | replaces `MinSize` everywhere, about 107 calls in player alone (**measured**, by method name). Can't say what an object *would like*, which is what #1195 needed |
 
-**Leaning: C.**
+**Decided: C** (owner, 2026-12-26).
 
 **Why reopen #1196.** It kept two passes because live windows didn't show the
 wrong height, and named what would flip that: "a live window that shows a wrong
@@ -349,7 +354,7 @@ The aspect-ratio stack (#993) is the one to try first.
 | **B** | **Setters mark the widget; the renderer reads its state once, before the next frame** | `Refresh()` stays for custom widgets, meaning "my state changed" |
 | C | **Observable state**: a renderer subscribes to what it reads | precise, but a second programming model beside `data/binding` |
 
-**Leaning: B.**
+**Decided: B** (owner, 2026-12-26).
 
 - **The reason is correctness, not speed.** **Measured** on single widgets: `Label.SetText` and
   `Button.SetText` cost 1–2 µs each, in a run of 100, with today's immediate
@@ -393,7 +398,7 @@ refreshes saw one value updated and not the other**. The gap was chosen to show
 this; the rate means nothing, that it happens does. A lock per widget protects
 a value, not a change made of several.
 
-**Leaning: #2125's P1, with renderers pulling state.**
+**Decided: #2125's P1, with renderers pulling state** (owner, 2026-12-26).
 
 - One owner, the event loop. Not a window and not a canvas (#2129).
 - Other goroutines use `bellui.Do`, which also makes several changes appear
@@ -414,7 +419,7 @@ gives that, at 2.5–6 ms per call on macOS 27 (section C).
 
 ## What an accessor looks like
 
-If the leanings hold, every setter has one shape, which is why these are decided
+Every setter has one shape, which is why these were decided
 before any field is converted:
 
 ```go
@@ -599,7 +604,7 @@ aren't redesigned.
 1. **Prototype**, on a branch that is thrown away: `Label`, `Button`, `Entry`,
    `VBox`, `HBox`, a sheet, `List`, and one `x/charts` chart. On the desktop,
    and in one web page with two canvases.
-2. **Decide** T1, L1, R1 and D from what it shows.
+2. **Decide** T1, L1, R1 and D from what it shows (**done**, 2026-12-26).
 3. **Move the module** (#2127), then the core contracts, then widgets by group.
 4. **Port the `x/` modules player needs, then gallery, then player and daysong.**
    A v1 widget can't go in a v2 window (**measured** with a toy module, #2127),
