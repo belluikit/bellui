@@ -89,6 +89,28 @@ func TestScroll_TryScrolled_AtBoundary(t *testing.T) {
 	assert.True(t, scroll.TryScrolled(ev), "should consume scroll up when at bottom")
 }
 
+// WouldScroll answers as TryScrolled does, and leaves the content where it is.
+func TestScroll_WouldScroll(t *testing.T) {
+	rect := canvas.NewRectangle(color.Transparent)
+	rect.SetMinSize(geo.NewSize(100, 300))
+	scroll := widget.NewScroll(rect)
+	scroll.Resize(geo.NewSize(100, 100))
+	up := &event.ScrollEvent{Scrolled: geo.NewDelta(0, 10)}
+	down := &event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)}
+
+	assert.False(t, scroll.WouldScroll(up), "at the top")
+	assert.True(t, scroll.WouldScroll(down))
+	assert.Zero(t, scroll.Offset.Y, "asking scrolled it")
+
+	scroll.ScrollToBottom()
+	assert.False(t, scroll.WouldScroll(down), "at the bottom")
+	assert.True(t, scroll.WouldScroll(up))
+	assert.Equal(t, float32(200), scroll.Offset.Y, "asking scrolled it")
+
+	scroll.Direction = widget.ScrollNone
+	assert.False(t, scroll.WouldScroll(up))
+}
+
 func TestScroll_TryScrolled_DirectionNone(t *testing.T) {
 	rect := canvas.NewRectangle(color.Transparent)
 	rect.SetMinSize(geo.NewSize(100, 300))

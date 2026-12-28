@@ -714,6 +714,14 @@ func (h *TouchHandler) tapMove(pos geo.Position, tapID int,
 	dragCallback(h.Dragging, ev)
 }
 
+// DragUsed reports whether a drag by delta that contact tapID began at origin
+// would drag something there, and changes nothing. A web page asks it before
+// the browser scrolls the page with the finger (#2129).
+func (h *TouchHandler) DragUsed(origin geo.Position, delta geo.Delta, tapID int) bool {
+	co, _ := h.findDraggable(origin, h.dragClaims(tapID, delta))
+	return co != nil
+}
+
 // dragClaims returns the hit test that picks the drag target for contact
 // tapID, whose first move past the slop is delta: a Draggable that is not an
 // event.DragClaimer, or one that claims delta. A drag after a hold-fired

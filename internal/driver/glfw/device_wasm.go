@@ -67,6 +67,11 @@ func init() {
 	if entry.IsNull() {
 		return
 	}
+	useTextInput(entry)
+}
+
+// useTextInput makes entry the hidden input that text is typed through.
+func useTextInput(entry js.Value) {
 	dummyEntry = entry
 	connectComposition(dummyEntry)
 	connectInput(dummyEntry)
@@ -258,6 +263,9 @@ func (*glDevice) SystemScaleForWindow(w bellui.Window) float32 {
 }
 
 func (*glDevice) hideVirtualKeyboard() {
+	if keyboardToCanvas() {
+		return
+	}
 	for _, entry := range []js.Value{dummyEntry, spareEntry, passwordEntry} {
 		if entry.Truthy() {
 			entry.Call("blur") // does nothing to the one without the focus
@@ -291,7 +299,9 @@ func (*glDevice) showVirtualKeyboard(readOnly, password bool) {
 			other.Set("tabIndex", -1)
 		}
 	}
-	entry.Set("tabIndex", 0)
+	if !page.inUse { // there the canvas is the page's Tab stop, not this
+		entry.Set("tabIndex", 0)
+	}
 	// inputMode "none" focuses the input without a soft keyboard, so a
 	// hardware one keeps working on a field the user cannot change (#1922).
 	mode := ""
@@ -299,7 +309,8 @@ func (*glDevice) showVirtualKeyboard(readOnly, password bool) {
 		mode = "none"
 	}
 	entry.Set("inputMode", mode)
-	entry.Call("focus")
+	placeTextInput(entry)
+	focusElement(entry)
 }
 
 func connectKeyboard(c *glCanvas) {

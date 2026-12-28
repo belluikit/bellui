@@ -95,6 +95,8 @@ type painter struct {
 	lineBuf, rectBuf, vecBuf, aabbBuf []float32
 	// stencilRect is the rectangle drawStencilRect draws a clip with.
 	stencilRect *canvas.Rectangle
+
+	seeThrough bool // see SeeThrough
 }
 
 // renderTarget is one entry of the painter's render-target stack.
@@ -222,11 +224,19 @@ func (p *painter) Clear() {
 		p.drawInitFailure()
 		return
 	}
-	r, g, b, a := theme.Color(theme.ColorNameBackground).RGBA()
-	p.ctx.ClearColor(float32(r)/max16bit, float32(g)/max16bit, float32(b)/max16bit, float32(a)/max16bit)
+	if p.seeThrough {
+		p.ctx.ClearColor(0, 0, 0, 0)
+	} else {
+		r, g, b, a := theme.Color(theme.ColorNameBackground).RGBA()
+		p.ctx.ClearColor(float32(r)/max16bit, float32(g)/max16bit, float32(b)/max16bit, float32(a)/max16bit)
+	}
 	p.ctx.Clear(bitColorBuffer | bitDepthBuffer)
 	p.logError()
 }
+
+// SeeThrough makes the painter draw on nothing instead of the theme's
+// background, so that what is behind the window shows.
+func (p *painter) SeeThrough() { p.seeThrough = true }
 
 // drawInitFailure renders a clear, intentional diagnostic instead of the blank
 // or garbled output that program-0 draws produce when shader programs fail to

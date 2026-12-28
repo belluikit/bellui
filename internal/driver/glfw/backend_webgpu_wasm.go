@@ -33,6 +33,14 @@ func applyBackendWindowHints() {
 // surface descriptor before Init brings the (browser) device up.
 func newCanvasPainter(c core.Canvas, w *window) gpu.Painter {
 	p := webgpu.NewPainter(c, w)
+	if w.inPage() {
+		on := p.(interface {
+			ShareGPU()
+			SeeThrough()
+		})
+		on.ShareGPU()
+		on.SeeThrough()
+	}
 	if setter, ok := p.(interface {
 		SetSurfaceDescriptor(*wgpu.SurfaceDescriptor)
 	}); ok {

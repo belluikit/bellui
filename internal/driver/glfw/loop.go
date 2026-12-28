@@ -249,6 +249,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	releaseCanvasPainter(w) // before the native window its surface presents to (#1621)
 	w.viewport.Destroy()
 	w.destroy(d)
+	inPage := w.inPage()
 
 	if index < len(d.windows)-1 {
 		copy(d.windows[index:], d.windows[index+1:])
@@ -256,7 +257,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	d.windows[len(d.windows)-1] = nil
 	d.windows = d.windows[:len(d.windows)-1]
 
-	if len(d.windows) == 0 {
+	if len(d.windows) == 0 && !inPage { // a page may mount another widget later
 		d.Quit()
 	}
 }
@@ -267,6 +268,14 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 	var before uint64
 	if counts {
 		before = counter.FramesBegun()
+	}
+	defer w.useOwnTheme()()
+	if w.inPage() {
+		if !w.shownByPage() {
+			return false // painted once the page shows it (pageChanged)
+		}
+		prepareFrame(w) // its height is asked of content that is up to date
+		w.fitPage()
 	}
 	freed := prepareFrame(w)
 
@@ -286,6 +295,7 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 
 	if view != nil && visible {
 		presentWindow(w) // GL SwapBuffers, or WebGPU surface present
+		w.presented()
 	}
 	if profiler.enabled {
 		now := time.Now()

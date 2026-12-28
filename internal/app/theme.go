@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
@@ -23,6 +24,10 @@ func ApplyThemeTo(content core.CanvasObject, canv core.Canvas) {
 		defer uidir.Restore(uidir.Mark())
 		uidir.Push(d)
 		defer uidir.Pop(d)
+	}
+	if th := cache.CanvasTheme(canv); th != nil {
+		theme.PushRenderingTheme(th)
+		defer theme.PopRenderingTheme()
 	}
 	applyThemeTo(content, canv)
 }

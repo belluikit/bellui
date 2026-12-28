@@ -868,6 +868,17 @@ func (s *Scroll) eventScrollDelta(ev *event.ScrollEvent) (float32, float32) {
 // is at its boundary in the scroll direction or if the content fits entirely,
 // allowing the event to propagate to a parent scrollable.
 func (s *Scroll) TryScrolled(ev *event.ScrollEvent) bool {
+	if !s.WouldScroll(ev) {
+		return false
+	}
+	if !s.inert() {
+		s.applyScroll(s.eventScrollDelta(ev))
+	}
+	return true
+}
+
+// WouldScroll reports what TryScrolled would, and scrolls nothing.
+func (s *Scroll) WouldScroll(ev *event.ScrollEvent) bool {
 	if s.inert() {
 		return true // swallowed: nothing scrolls over a disabled collection (#1251)
 	}
@@ -890,12 +901,7 @@ func (s *Scroll) TryScrolled(ev *event.ScrollEvent) bool {
 	newX := computeOffset(s.Offset.X, -dx, size.Width, min.Width)
 	newY := computeOffset(s.Offset.Y, -dy, size.Height, min.Height)
 
-	if newX == s.Offset.X && newY == s.Offset.Y {
-		return false // at boundary, allow propagation
-	}
-
-	s.applyScroll(dx, dy)
-	return true
+	return newX != s.Offset.X || newY != s.Offset.Y // else at boundary, allow propagation
 }
 
 func (s *Scroll) refreshBars() {

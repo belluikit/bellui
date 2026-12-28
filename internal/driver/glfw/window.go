@@ -245,6 +245,7 @@ func (w *window) Close() {
 		// widgets this close is about to tear down (#310).
 		w.cancelPendingTap()
 		w.viewport.SetShouldClose(true)
+		w.leavePage()
 
 		w.releaseGPUResources()
 		cache.CleanCanvas(w.canvas)
@@ -1031,15 +1032,18 @@ func (w *window) endClickWait(click *waitingClick) {
 
 func (w *window) processMouseScrolled(xoff float64, yoff float64) {
 	activity.Stamp()
+	w.dispatchScroll(w.mousePos, wheelDelta(xoff, yoff), event.ScrollSourceMouseWheel)
+}
+
+// wheelDelta is how far a turn of the wheel scrolls.
+func wheelDelta(xoff, yoff float64) geo.Delta {
 	if math.Abs(xoff) >= scrollAccelerateCutoff {
 		xoff *= scrollAccelerateRate
 	}
 	if math.Abs(yoff) >= scrollAccelerateCutoff {
 		yoff *= scrollAccelerateRate
 	}
-
-	delta := geo.NewDelta(float32(xoff)*scrollSpeed, float32(yoff)*scrollSpeed)
-	w.dispatchScroll(w.mousePos, delta, event.ScrollSourceMouseWheel)
+	return geo.NewDelta(float32(xoff)*scrollSpeed, float32(yoff)*scrollSpeed)
 }
 
 // dispatchScroll delivers a scroll of delta to the scrollables under pos,
@@ -1271,7 +1275,7 @@ func (w *window) processFocused(focus bool) {
 	defer w.updateAccessibility()
 
 	if focus {
-		if curWindow == nil {
+		if curWindow == nil && !w.inPage() { // there the foreground is the page's
 			if f := bellui.CurrentApp().Lifecycle().(*app.Lifecycle).OnEnteredForeground(); f != nil {
 				f()
 			}
@@ -1296,6 +1300,9 @@ func (w *window) processFocused(focus bool) {
 		}
 
 		curWindow = nil
+		if w.inPage() {
+			return
+		}
 		if f := bellui.CurrentApp().Lifecycle().(*app.Lifecycle).OnExitedForeground(); f != nil {
 			f()
 		}
@@ -1433,7 +1440,8 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 		return win
 	}
 
-	// handling multiple windows by overlaying on the root for web
+	// handling multiple windows by overlaying on the root for web: the window
+	// in use, where a page has several
 	var root bellui.Window
 	hasVisible := false
 	for _, w := range d.windows {
@@ -1446,6 +1454,9 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 
 	if !hasVisible {
 		return d.createWindow(title, true)
+	}
+	if curWindow != nil && curWindow.visible {
+		root = curWindow
 	}
 
 	c := root.Canvas().(*glCanvas)
