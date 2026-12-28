@@ -31,8 +31,8 @@ var warnedWrappers sync.Map
 // extended by another object (#1146). Such a widget is a wrapper standing in
 // the tree for the widget it embeds: the walk looks its renderer up under the
 // wrapper, and the widget's own methods under the widget, so each gets a
-// renderer. The one the walk does not visit is released with the next frame,
-// while the widget is still shown.
+// renderer. The two share the widget's node, so both renderers last while it is
+// shown, but the widget refreshes the one that is not drawn.
 func warnIfWrapper(wid core.Widget) {
 	for _, f := range extendedBy {
 		impl, _ := f(wid)
@@ -45,8 +45,8 @@ func warnIfWrapper(wid core.Widget) {
 		key := fmt.Sprintf("%T in place of %T", wid, impl)
 		if _, warned := warnedWrappers.LoadOrStore(key, true); !warned {
 			log.Printf("bellui: a %T is in the tree in place of the %T it embeds, whose ExtendBaseWidget was "+
-				"called with the %[2]T. The two get separate renderers, and the one the tree does not hold "+
-				"is destroyed while it is still shown. Put the %[2]T itself in the tree, or build it without "+
+				"called with the %[2]T. The two get separate renderers, and a refresh of the %[2]T reaches "+
+				"the one that is not drawn. Put the %[2]T itself in the tree, or build it without "+
 				"its constructor and call ExtendBaseWidget with the %[1]T: ExtendBaseWidget keeps the first "+
 				"widget it is given.", wid, impl)
 		}

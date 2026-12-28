@@ -365,6 +365,31 @@ func TestNoRendererIsMadeTwice(t *testing.T) {
 	}
 }
 
+// wrapped stands in the tree for the widget it embeds, which was extended by the
+// widget itself: the shape of #1146.
+type wrapped struct{ *hearer }
+
+// A wrapper and its widget each have a renderer, and keep it while shown. In v1
+// the widget's own went after a minute, with a video's playback (#1146).
+func TestWrappedWidgetKeepsItsRenderer(t *testing.T) {
+	test.NewTempApp(t)
+	var log []string
+	w := wrapped{newHearer(&log)}
+	c := walkedCanvas(container.NewStack(w))
+	w.hearer.Refresh() // makes the widget's own
+	treeFrame(c)
+	drawn, own := cache.Renderer(w), cache.Renderer(w.hearer)
+	require.NotSame(t, drawn, own, "precondition: two renderers")
+	take(&log)
+	for range 3 {
+		w.hearer.Refresh()
+		treeFrame(c)
+	}
+	assert.Empty(t, take(&log))
+	assert.Same(t, drawn, cache.Renderer(w))
+	assert.Same(t, own, cache.Renderer(w.hearer))
+}
+
 // A widget put back goes on as the app left it, though its first renderer
 // stopped its animation.
 func TestAnimationGoesOnWhenPutBack(t *testing.T) {
