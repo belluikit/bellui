@@ -20,7 +20,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/kids"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/theme"
@@ -134,12 +133,10 @@ type Canvas struct {
 	// direction stack around this canvas' layout and paint.
 	layoutDir bellui.Direction
 
-	// measuredGen, measuredScale and measuredEpoch are the theme cache
-	// generation, scale and cache.MinSizeEpoch EnsureMinSize last measured
-	// under; a change re-measures everything.
+	// measuredGen and measuredScale are the theme cache generation and the
+	// scale EnsureMinSize last measured under; a change re-measures everything.
 	measuredGen   uint64
 	measuredScale float32
-	measuredEpoch uint64
 
 	// dirtyNodes are the nodes refreshed since the last min-size pass, queued
 	// from any goroutine (MarkMinSizeDirty); the pass marks them and their
@@ -174,10 +171,6 @@ type Canvas struct {
 	// region walks everything.
 	foreignParents map[*RenderCacheNode]struct{}
 	foreignRoot    bool
-	// hiddenUnder maps each hidden object a walk skipped under a visible one
-	// to the node it was skipped under, so that showing it by its Hidden
-	// field, which reports nothing, has a node to report from (#619).
-	hiddenUnder async.Map[core.CanvasObject, hiddenAt]
 	// replaced says a tree was replaced, or the app dropped content
 	// (ReleaseDropped, #1083), since the last full walk, for it to release
 	// what the replaced one held (releaseReplaced, #1075). Like the trees, it
@@ -242,12 +235,12 @@ func (c *Canvas) EnsureMinSize() bool {
 	// A theme or scale change can change any min size: ask every object.
 	// Otherwise only objects that were refreshed, resized, or whose children's
 	// min sizes changed are asked again; the rest report what they did (#464).
-	gen, scale, epoch := cache.ThemeCacheGeneration(), c.impl.Scale(), layoutgen.Epoch()
-	measureAll := gen != c.measuredGen || scale != c.measuredScale || epoch != c.measuredEpoch
+	gen, scale := cache.ThemeCacheGeneration(), c.impl.Scale()
+	measureAll := gen != c.measuredGen || scale != c.measuredScale
 	if scale != c.measuredScale {
 		tree.ResetHeights()
 	}
-	c.measuredGen, c.measuredScale, c.measuredEpoch = gen, scale, epoch
+	c.measuredGen, c.measuredScale = gen, scale
 
 	c.minSizeVisits = 0
 	setup := func(node *RenderCacheNode, pos geo.Position) {
@@ -866,8 +859,8 @@ func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
 		c.noteShown(obj)
 		// An object no walk has placed in the tree takes no part in layout
 		// yet. It joins the tree through a container or widget that was
-		// refreshed (marking that path), resized, or shown (counted by
-		// layoutgen), or with new content or overlays, which walk everything;
+		// refreshed (marking that path), resized, or shown (which marks what
+		// holds it, Remeasure), or with new content or overlays, which walk everything;
 		// so its own refresh needs no walk. A List or GridWrap that assigns
 		// its container's children marks the container (childrenReplaced in
 		// package widget, #1175). A tiles screen refreshes ~200
@@ -875,9 +868,37 @@ func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
 		// a full walk.
 		return
 	}
+	c.measureAgain(node)
+}
+
+func (c *Canvas) measureAgain(node *RenderCacheNode) {
 	node.minSizeDirty.Store(true)
 	node.cullGen.Store(0)
 	c.dirtyNodes.add(node, &node.queued)
+}
+
+// Remeasure makes the next min-size pass measure obj and what holds it. Its
+// smallest size changed, or it was shown or hidden, and no refresh says so. A
+// hidden object has no node, or loses it in that pass without its parent being
+// told, so the nearest one above is asked too, and lays out what it holds.
+func (c *Canvas) Remeasure(obj core.CanvasObject) {
+	if node, ok := c.nodeMap.Load(obj); ok {
+		c.measureAgain(node)
+	}
+	if above := c.nodeAbove(obj); above != nil {
+		above.minSizeChanged = true
+		c.measureAgain(above)
+	}
+}
+
+// nodeAbove returns the node of the nearest object above obj that has one.
+func (c *Canvas) nodeAbove(obj core.CanvasObject) *RenderCacheNode {
+	for p := tree.Parent(obj); p != nil; p = tree.Parent(p) {
+		if node, ok := c.nodeMap.Load(p); ok {
+			return node
+		}
+	}
+	return nil
 }
 
 // MinSizeVisits reports how many nodes the last EnsureMinSize visited.
@@ -1103,12 +1124,6 @@ func (c *Canvas) WalkTrees(
 	c.nodeMap.Range(func(obj core.CanvasObject, node *RenderCacheNode) bool {
 		if node.walkGen != gen {
 			c.nodeMap.Delete(obj)
-		}
-		return true
-	})
-	c.hiddenUnder.Range(func(obj core.CanvasObject, at hiddenAt) bool {
-		if at.walkGen != gen {
-			c.hiddenUnder.Delete(obj) // shown, or no longer in the tree
 		}
 		return true
 	})
@@ -1437,21 +1452,14 @@ func (c *Canvas) walkTreeFrom(
 	driver.WalkVisibleSubtreeCulled(start.obj, parentObj, offset, clipPos, clipSize, start.walkXf(), cull, hidden, bc, ac)
 }
 
-// walkHidden is what a walk does with a hidden child it skips under *parent,
-// the node it is visiting: it records where the child is for the
-// partial-repaint region.
+// walkHidden is what a region walk does with a hidden child it skips under
+// *parent, the node it is visiting. One that does not report placement would
+// not report being shown either: its parent is walked every region (#599).
 func (c *Canvas) walkHidden(region bool, parent **RenderCacheNode) func(obj, _ core.CanvasObject) {
-	switch {
-	case region:
-		// A hidden child that does not report placement would not report
-		// being shown either: its parent is walked every region (#599).
-		return func(obj, _ core.CanvasObject) { noteHiddenChild(*parent, obj) }
-	case build.PartialRepaint:
-		// Nor does one shown by its Hidden field: the other walks, the paint
-		// walk among them, record where it is (#619).
-		return func(obj, _ core.CanvasObject) { c.noteHidden(*parent, obj) }
+	if !region {
+		return nil
 	}
-	return nil
+	return func(obj, _ core.CanvasObject) { noteHiddenChild(*parent, obj) }
 }
 
 // addChild adds a node for obj to parent, after prev or first.

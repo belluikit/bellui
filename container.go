@@ -7,7 +7,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/kids"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -127,8 +126,7 @@ func (c *Container) Hide() {
 	}
 
 	c.Hidden = true
-	layoutgen.Changed()
-	c.node.Changed()
+	c.node.Remeasure()
 	repaint(c)
 }
 
@@ -276,8 +274,7 @@ func (c *Container) Show() {
 	// A container hidden from the start was never walked, so no canvas knows
 	// it: the next min-size pass must walk everything to lay it out (#487),
 	// and the next partial repaint everything to find where it shows (#599).
-	layoutgen.Changed()
-	c.node.Changed()
+	c.node.Remeasure()
 	paintgen.Changed()
 	repaint(c)
 }

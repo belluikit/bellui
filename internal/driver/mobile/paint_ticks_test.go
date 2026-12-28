@@ -14,11 +14,13 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // loopApp is the platform app as runLoop needs it: an event channel that the
@@ -142,10 +144,13 @@ func Test_mobileDriver_StillScreenIdles(t *testing.T) {
 	assert.True(t, waitFor(idleTick/4, func() bool { return a.shown.Load() > frames }),
 		"a dirty canvas waited for the idle tick")
 
-	// So is an object shown, which marks no canvas dirty (#1703).
+	// So is an object shown (#1703).
+	rect := w.canvas.Content()
+	on(rect.Hide)
+	time.Sleep(50 * time.Millisecond) // it is painted away
 	afterIdleTick(t, a)
 	frames = a.shown.Load()
-	on(paintgen.Changed)
+	on(rect.Show)
 	assert.True(t, waitFor(idleTick/4, func() bool { return a.shown.Load() > frames }),
 		"a shown object waited for the idle tick")
 
@@ -185,15 +190,16 @@ func Test_mobileDriver_StillScreenIdles(t *testing.T) {
 func Test_mobileDriver_NeedsFrame(t *testing.T) {
 	d := &driver{app: quietApp{}}
 	w := d.CreateWindow("main").(*window)
-	w.SetContent(belluicanvas.NewRectangle(color.Black))
+	rect := belluicanvas.NewRectangle(color.Black)
+	w.SetContent(container.NewStack(rect))
 	w.Show()
 	c := w.canvas
 	c.initialized = true
 	d.glctx = currentGL{}
+	tree.Settle()
 
 	quiet := func() {
 		c.CheckDirtyAndClear()
-		w.shownEpoch = paintgen.Epoch()
 	}
 	quiet()
 	assert.False(t, d.needsFrame(w), "a painted, unchanged window")
@@ -206,8 +212,13 @@ func Test_mobileDriver_NeedsFrame(t *testing.T) {
 	d.glctx = currentGL{}
 	quiet()
 
-	paintgen.Changed()
+	rect.Hide()
+	quiet()
+	rect.Show()
 	assert.True(t, d.needsFrame(w), "an object shown since the last frame (#1703)")
+	quiet()
+	rect.SetTransform(geo.NewRotation(1))
+	assert.True(t, d.needsFrame(w), "an object given a transform")
 	quiet()
 
 	w.surfaceStale = true

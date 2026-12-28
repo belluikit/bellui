@@ -18,7 +18,6 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/storage"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -144,8 +143,7 @@ func (g *AnimatedGif) HeightForWidth(width float32) float32 {
 // Be careful not to set this based on pixel sizes as that will vary based on output device.
 func (g *AnimatedGif) SetMinSize(min geo.Size) {
 	if g.min != min {
-		layoutgen.Changed()
-		g.node.Changed()
+		g.node.Remeasure()
 	}
 	g.min = min
 }

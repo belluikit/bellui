@@ -36,6 +36,7 @@ func (f *fakeSizeable) Size() geo.Size { return f.size }
 func (f *fakeSizeable) MarkPlacementDirty(o core.CanvasObject) { f.c.MarkPlacementDirty(o) }
 
 func (f *fakeSizeable) MarkMinSizeDirty(o core.CanvasObject) { f.c.MarkMinSizeDirty(o) }
+func (f *fakeSizeable) Remeasure(o core.CanvasObject)        { f.c.Remeasure(o) }
 
 func (f *fakeSizeable) SetDirty() {}
 

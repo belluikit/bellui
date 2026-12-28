@@ -13,7 +13,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
@@ -284,8 +283,7 @@ func (w *BaseWidget) Show() {
 	// A widget hidden before any walk has no node, so its refresh below marks
 	// nothing: the next min-size pass must walk everything to lay it out, as
 	// for a container or a canvas object shown (#973, player#278).
-	layoutgen.Changed()
-	w.node.Changed()
+	w.node.Remeasure()
 	paintgen.Changed() // a hidden widget has no node to refresh (#599)
 
 	impl := w.super()
@@ -305,8 +303,7 @@ func (w *BaseWidget) Hide() {
 	// The walk drops a hidden widget's node without telling its parent, so
 	// the parent must be laid out again for its other children to take the
 	// space, as for a container or a canvas object hidden (#973, player#278).
-	layoutgen.Changed()
-	w.node.Changed()
+	w.node.Remeasure()
 
 	impl := w.super()
 	if impl == nil {

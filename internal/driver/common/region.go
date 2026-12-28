@@ -5,6 +5,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/layout"
 )
 
@@ -24,8 +25,8 @@ import (
 //
 // Setting an object's Hidden field reports nothing either, only the refresh
 // that follows it (#619). Shown that way, a hidden object has no node to
-// refresh, so the walks record the node each hidden object was skipped under
-// (hiddenUnder) and its refresh walks that one. Hidden that way, the refresh
+// refresh, so its refresh walks the nearest one above it in the object tree
+// (noteShown). Hidden that way, the refresh
 // may reach only objects below it, so a region walks from above the highest
 // hidden ancestor of what it walks from.
 
@@ -211,42 +212,18 @@ func (c *Canvas) noteRefreshed(obj core.CanvasObject) (*RenderCacheNode, bool) {
 	return node, ok
 }
 
-// hiddenAt is where a walk last skipped a hidden object: under parent, in the
-// full walk numbered walkGen.
-type hiddenAt struct {
-	parent  *RenderCacheNode
-	walkGen uint64
-}
-
-// noteHidden records that a walk skipped obj, hidden, under parent. A hidden
-// object has no node, so when it is shown by setting its Hidden field and
-// refreshed, rather than by Show (counted by paintgen), only this says where
-// (noteShown). Only the top of a hidden subtree is recorded: a walk skips
-// what is below it. The full walk keeps the entries it records again and
-// drops the rest (WalkTrees).
-func (c *Canvas) noteHidden(parent *RenderCacheNode, obj core.CanvasObject) {
-	if parent == nil {
-		return
-	}
-	if at, ok := c.hiddenUnder.Load(obj); ok && at.parent == parent && at.walkGen == c.walkGen {
-		return // storing over a key allocates (mapNode)
-	}
-	c.hiddenUnder.Store(obj, hiddenAt{parent, c.walkGen})
-}
-
-// noteShown queues for the next region walk the node a hidden object was
-// skipped under, if obj is one and is now visible: it was shown by its Hidden
-// field, and refreshed. Safe from any goroutine.
+// noteShown queues for the next region walk the node nearest above obj, if obj
+// has none and is in sight: it was shown by its Hidden field, and refreshed.
 func (c *Canvas) noteShown(obj core.CanvasObject) {
-	if !build.PartialRepaint {
+	if !build.PartialRepaint || !obj.Visible() {
 		return
 	}
-	at, ok := c.hiddenUnder.Load(obj)
-	if !ok || !obj.Visible() {
-		return
+	for p := tree.Parent(obj); p != nil && p.Visible(); p = tree.Parent(p) {
+		if node, ok := c.nodeMap.Load(p); ok {
+			c.queuePlaced(node) // regionRootsFor drops it if it left the tree
+			return
+		}
 	}
-	c.hiddenUnder.Delete(obj)
-	c.queuePlaced(at.parent) // regionRootsFor drops it if it left the tree
 }
 
 // notePlacement records for a region walk what node's object reports, and

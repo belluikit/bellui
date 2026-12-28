@@ -22,6 +22,7 @@ type markingCanvas struct {
 }
 
 func (m *markingCanvas) MarkMinSizeDirty(obj core.CanvasObject) { m.c.MarkMinSizeDirty(obj) }
+func (m *markingCanvas) Remeasure(obj core.CanvasObject)        { m.c.Remeasure(obj) }
 
 // TestShownObjectJoinsTreeThroughRefreshedWidget pins the assumption behind
 // MarkMinSizeDirty's early return (#487, #490): an object refreshed while no

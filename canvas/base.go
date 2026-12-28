@@ -12,7 +12,6 @@ import (
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -35,8 +34,7 @@ func (o *baseObject) Hide() {
 	o.Hidden = true
 	o.propMu.Unlock()
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 	}
 }
 
@@ -88,8 +86,7 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 	o.min = size
 	o.propMu.Unlock()
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 	}
 }
 
@@ -101,8 +98,7 @@ func (o *baseObject) Show() {
 	o.Hidden = false
 	o.propMu.Unlock()
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 		paintgen.Changed()
 	}
 }
@@ -140,7 +136,7 @@ func (o *baseObject) Transform() geo.Matrix {
 
 // SetTransform sets the local affine transform for this object.
 // Use [geo.Identity] to clear the transform.
-// SetTransform is safe for concurrent use.
+// Call it on the main goroutine, or through [bellui.Do]: it asks for a frame.
 func (o *baseObject) SetTransform(m geo.Matrix) {
 	o.transformMu.Lock()
 	changed := !sameTransform(o.transform, m)
@@ -148,6 +144,7 @@ func (o *baseObject) SetTransform(m geo.Matrix) {
 	o.transformMu.Unlock()
 	if changed {
 		paintgen.Changed()
+		o.node.WantFrame()
 	}
 }
 

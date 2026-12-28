@@ -38,6 +38,8 @@ var (
 	updating int          // how many updates run, one inside the other
 	painting int          // and how many of them only paint
 
+	remeasured uint64 // see Remeasures
+
 	// Drawable reports whether obj can be brought up to date without making a
 	// renderer. Package cache sets it, as it holds the renderers.
 	Drawable = func(core.CanvasObject) bool { return true }
@@ -264,3 +266,41 @@ func (n *Node) Measured() { n.measured = true }
 // StillMeasured reports whether nothing was told since [Node.Measured] that n's
 // object, or what it holds, may have another size.
 func (n *Node) StillMeasured() bool { return n.measured }
+
+// Remeasure is told that n's object has another smallest size, or was shown or
+// hidden, and that no refresh will say so. Its canvas measures it, and what
+// holds it, in the next frame, which it asks for.
+func (n *Node) Remeasure() {
+	n.Changed()
+	remeasured++
+	Flush()
+	if c, ok := n.canvas().(interface{ Remeasure(core.CanvasObject) }); ok {
+		c.Remeasure(n.obj)
+	}
+	h := n.above() // n itself may be hidden now
+	if h == nil {
+		h = n
+	}
+	h.WantFrame()
+}
+
+// Remeasure is [Node.Remeasure] for obj.
+func Remeasure(obj core.CanvasObject) {
+	if n := Of(obj); n != nil {
+		n.Remeasure()
+	}
+}
+
+// Remeasures counts the calls of [Node.Remeasure], for a test of a layout that
+// must change nothing.
+func Remeasures() uint64 { return remeasured }
+
+// WantFrame asks for a frame, if n's object is in sight on a canvas: it looks
+// different now, and no refresh will say so. An update has its frame already.
+func (n *Node) WantFrame() {
+	if updating > 0 {
+		return
+	}
+	Flush()
+	n.wantFrame()
+}

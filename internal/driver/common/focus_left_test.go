@@ -17,7 +17,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -226,9 +225,7 @@ func scrollFrame(t *testing.T, c *Canvas, partial bool) {
 	t.Helper()
 	uitree.CatchUpAll()
 	full := c.lastFullMinSize
-	if partial {
-		c.measuredEpoch = layoutgen.Epoch() // as if the rows shown came from the pool
-	} else {
+	if !partial {
 		c.minSizeFull.Store(true)
 	}
 	idleFrame(c)

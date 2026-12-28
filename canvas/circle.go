@@ -152,6 +152,7 @@ func (c *Circle) SetTransform(m geo.Matrix) {
 	c.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
+		c.node.WantFrame()
 	}
 }
 

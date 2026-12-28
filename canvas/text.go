@@ -211,6 +211,7 @@ func (t *Text) SetTransform(m geo.Matrix) {
 	if rotated {
 		// The matrix kept may be the same, but the text drew rotated.
 		paintgen.Changed()
+		t.node.WantFrame()
 	}
 }
 
