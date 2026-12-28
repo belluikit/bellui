@@ -411,6 +411,7 @@ func BenchmarkTextGrid_Refresh(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		grid.Refresh()
 	}
+	b.StopTimer() // before the grid is let go of
 }
 
 func assertGridContent(t *testing.T, g *TextGrid, expected string) {

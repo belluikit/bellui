@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 )
 
@@ -54,7 +55,8 @@ func newBenchEntry(b *testing.B, lines int) (*Entry, bellui.Window) {
 // their renderers, and whatever they hold, for its minute after a test window
 // closes, and a benchmark that builds a large widget on every run (a 30 MB
 // document, a million-cell grid) piled them up: over a package run that held
-// gigabytes, more than a CI runner has (#508).
+// gigabytes, more than a CI runner has (#508). The object tree holds what is on
+// no canvas too, until a frame settles it, and a benchmark may draw none.
 func releaseNewRenderers() func() {
 	before := cache.RenderedWidgets()
 	return func() {
@@ -63,6 +65,7 @@ func releaseNewRenderers() func() {
 				cache.DestroyRenderer(wid)
 			}
 		}
+		tree.Settle()
 	}
 }
 
