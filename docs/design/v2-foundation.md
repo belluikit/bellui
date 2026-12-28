@@ -420,6 +420,31 @@ and report a difference.
 **What would flip it:** a widget whose children change in a way the tree
 misses.
 
+### R3. As built (#2162, PR #2192)
+
+- **The tree sees children change with either mark** (**measured**, a test that
+  swaps a widget's children with each one). So the third mark is not needed.
+- **Five changes redraw a widget once, and 100 `Add` calls lay a box out once**
+  (**measured**; 100 times before).
+- **A question costs the update it needs and no walk.** `Size`, `Position` and
+  `Visible` also bring up to date what holds the object, because that decides them.
+- **Nothing waits inside an update.** A renderer reads what it refreshed right
+  after. A widget on no canvas is refreshed at once, as no frame would do it.
+- **The drivers settle the tree before they look at the dirty flag.** Later, each
+  change draws two frames (**measured** on the real glfw driver, and in the mobile
+  driver's test).
+- **What the change can break: code that counted on one refresh for each call.**
+  Three places in Bellui did. In an app it would be a flag set around `Refresh()`,
+  or a public field read right after it that the refresh corrects. How much of
+  that Player and DaySong have was **not measured**.
+- **The debug check measures again only if the size was asked for since the last
+  layout mark**, under the same theme, direction and size. A `Repaint` outside
+  that is not checked.
+- **Five of Bellui's widgets copy state when their renderer is made**
+  (**measured**: a scan of 151 `CreateRenderer` methods for candidates, then each
+  exported field tried or read): `AuthButton`, `Interactive`, `Slider`, `RichText`
+  and `Label`, seven fields. None needs a rewrite, so R1's flip condition is not met.
+
 ## D. Threading
 
 #2125 lists the options. Three things have changed since it was written.
@@ -726,5 +751,6 @@ parents, and changed its own state while the tree was being read.
 - Two canvases with touch, in Safari or Firefox, or under WebGL (W).
 - The one-parent rule while a live app moves content around.
 - `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
-- How many of the 225 renderers copy state at creation.
+- How many renderers in `x/` copy state at creation. In the main module five
+  widgets do (R3).
 - Anything here on a phone. In a browser, only W: no layout or redraw timings.
