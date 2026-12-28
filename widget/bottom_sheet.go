@@ -33,7 +33,7 @@ type BottomSheet struct {
 	box    *bellui.Container // the surface: background, handle and content
 	slide  *bellui.Animation // the slide in, until it ends or is stopped
 	// placedFor is the canvas geometry the open sheet was placed for (#2016).
-	placedFor drawerPlacement
+	placedFor placement
 }
 
 // NewBottomSheet creates a bottom sheet with the given content.
@@ -60,7 +60,7 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 	s.canvas = c
 	s.Hide()
 
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	// Drag handle.
@@ -90,7 +90,7 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 
 	// Animate slide up from bottom.
 	if slide {
-		startY := c.Size().Height // off-screen bottom
+		startY := s.placedFor.room.Pos.Y + s.placedFor.room.Size.Height // off-screen bottom
 		p.ShowAtPosition(geo.NewPos(pos.X, startY))
 		s.slide = bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
 			p.Move(geo.NewPos(pos.X, startY+(pos.Y-startY)*done))
@@ -112,19 +112,20 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 // worked out from.
 func (s *BottomSheet) place() (geo.Position, geo.Size) {
 	s.placedFor = placementOf(s.popUp.Canvas)
-	canvasSize, areaPos, areaSize := s.placedFor.size, s.placedFor.areaPos, s.placedFor.areaSize
+	room, areaPos, areaSize := s.placedFor.room, s.placedFor.areaPos, s.placedFor.areaSize
+	bottom := room.Pos.Y + room.Size.Height
 
-	width := min(canvasSize.Width, 640) // max width per MD3
-	x := (canvasSize.Width - width) / 2
-	s.layout.insetBottom = max(canvasSize.Height-areaPos.Y-areaSize.Height, 0)
+	width := min(room.Size.Width, 640) // max width per MD3
+	x := room.Pos.X + (room.Size.Width-width)/2
+	s.layout.insetBottom = max(bottom-areaPos.Y-areaSize.Height, 0)
 	s.layout.insetLeft = max(areaPos.X-x, 0)
 	s.layout.insetRight = max(x+width-areaPos.X-areaSize.Width, 0)
 
 	// The height at the width it gets, which includes the pop-up's padding: one
 	// taken from MinSize left a sheet with a wrapped text too low, and the rows
 	// below the text under the gesture bar (#2055).
-	height := min(s.popUp.HeightForWidth(width), canvasSize.Height)
-	return geo.NewPos(x, canvasSize.Height-height), geo.NewSize(width, height)
+	height := min(s.popUp.HeightForWidth(width), room.Size.Height)
+	return geo.NewPos(x, bottom-height), geo.NewSize(width, height)
 }
 
 // canvasChanged places the open sheet again when its canvas changed size or

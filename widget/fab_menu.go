@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -47,7 +48,7 @@ func (f *FABMenu) Show(c core.Canvas, pos geo.Position) {
 	f.canvas = c
 	f.Hide()
 
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	var objects []core.CanvasObject
@@ -76,18 +77,10 @@ func (f *FABMenu) Show(c core.Canvas, pos geo.Position) {
 	if root := c.Content(); root != nil && isRTLAt(root) {
 		x = pos.X
 	}
-	showPos := clampToCanvas(geo.NewPos(x, pos.Y-contentSize.Height-8), contentSize, c.Size())
+	room := driver.PopUpRoom(c)
+	showPos := keepInside(geo.NewPos(x, pos.Y-contentSize.Height-8), contentSize, room.Pos, room.Size)
 	f.popUp.ShowAtPosition(showPos)
 	f.open = true
-}
-
-// clampToCanvas moves a box of the given size at pos so that it lies inside
-// a canvas of size canvas. A box larger than the canvas is pinned to its
-// top-left corner.
-func clampToCanvas(pos geo.Position, size, canvas geo.Size) geo.Position {
-	pos.X = max(0, min(pos.X, canvas.Width-size.Width))
-	pos.Y = max(0, min(pos.Y, canvas.Height-size.Height))
-	return pos
 }
 
 // Hide dismisses the FAB menu.

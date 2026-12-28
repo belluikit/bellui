@@ -508,7 +508,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 // dir: shown on a canvas, a picker has no opener a direction scope could
 // reach it through (#1746). DirectionAuto leaves it in the canvas' direction.
 func showPickerPopUp(content core.CanvasObject, dir bellui.Direction, c core.Canvas) *PopUp {
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	popUp := NewModalPopUp(content, c)

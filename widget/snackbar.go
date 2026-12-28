@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -69,7 +70,7 @@ func (s *Snackbar) Show(c core.Canvas) {
 	s.canvas = c
 	s.mu.Unlock()
 
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bgColor := th.Color(theme.ColorNameInverseSurface, v)
@@ -116,7 +117,7 @@ func (s *Snackbar) Show(c core.Canvas) {
 	// The message keeps to one line while it fits, and otherwise wraps at
 	// the width the canvas leaves inside the snackbar's margins (#1106).
 	margin := th.Size(theme.SizeNamePadding) * 2
-	room := c.Size().Width - 2*margin - 2*msg.pad // the padded layout's insets
+	room := driver.PopUpRoom(c).Size.Width - 2*margin - 2*msg.pad // the padded layout's insets
 	if msg.action != nil {
 		room -= msg.pad + msg.action.MinSize().Width
 	}
@@ -132,27 +133,24 @@ func (s *Snackbar) Show(c core.Canvas) {
 	s.mu.Unlock()
 
 	// Position at bottom center.
-	canvasSize := c.Size()
-	popSize := padded.MinSize()
-	x := (canvasSize.Width - popSize.Width) / 2
-	y := canvasSize.Height - popSize.Height - margin
-	if s.BottomInset > 0 {
-		y -= s.BottomInset
+	var placedFor placement
+	place := func() (rest geo.Position, bottom float32) {
+		placedFor = placementOf(c)
+		room, popSize := placedFor.room, padded.MinSize()
+		bottom = room.Pos.Y + room.Size.Height
+		x := room.Pos.X + max((room.Size.Width-popSize.Width)/2, margin)
+		return geo.NewPos(x, bottom-popSize.Height-margin-max(s.BottomInset, 0)), bottom
 	}
-	if x < margin {
-		x = margin
-	}
+	rest, bottom := place()
+	p := s.popUp
 	// Slide up from bottom.
 	if bellui.CurrentApp().Settings().ShowAnimations() {
-		startY := canvasSize.Height
-		s.popUp.ShowAtPosition(geo.NewPos(x, startY))
+		p.ShowAtPosition(geo.NewPos(rest.X, bottom))
 		// The tick moves this popup, not s.popUp: Hide drops s.popUp, and a
 		// tick that lands after it moved a nil popup and crashed the app
 		// (belluikit/player#342). Hide also stops the slide.
-		p := s.popUp
 		anim := bellui.NewAnimation(canvas.DurationShort4, func(done float32) {
-			cy := startY + (y-startY)*done
-			p.Move(geo.NewPos(x, cy))
+			p.Move(geo.NewPos(rest.X, bottom+(rest.Y-bottom)*done))
 		})
 		anim.Curve = bellui.AnimationEaseStandardDecelerate
 		s.mu.Lock()
@@ -160,7 +158,16 @@ func (s *Snackbar) Show(c core.Canvas) {
 		s.mu.Unlock()
 		anim.Start()
 	} else {
-		s.popUp.ShowAtPosition(geo.NewPos(x, y))
+		p.ShowAtPosition(rest)
+	}
+	// It stays at the bottom when the canvas changes. Set last, as the calls
+	// above refresh the pop-up.
+	p.onRefresh = func() {
+		if placementOf(c) == placedFor {
+			return
+		}
+		s.stopSlide()
+		p.innerPos, _ = place()
 	}
 
 	// A snackbar auto-dismisses before a screen-reader user would discover it
@@ -182,6 +189,17 @@ func (s *Snackbar) Show(c core.Canvas) {
 	s.mu.Lock()
 	s.timer = t
 	s.mu.Unlock()
+}
+
+// stopSlide ends the slide in where it is.
+func (s *Snackbar) stopSlide() {
+	s.mu.Lock()
+	slide := s.slide
+	s.slide = nil
+	s.mu.Unlock()
+	if slide != nil {
+		slide.Stop()
+	}
 }
 
 // removeNow hides the snackbar and takes its popup off the canvas at once
