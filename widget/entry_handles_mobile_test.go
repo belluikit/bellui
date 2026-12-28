@@ -5,6 +5,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -52,6 +54,7 @@ func TestEntry_SelectionHandles_ShowHide(t *testing.T) {
 		"start handle sits under the selection start, end handle under its end")
 
 	e.Unselect()
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), e.selHandles, "handles hidden when the selection clears")
 
 	touchSelect(e, 0, 0, 0, 5)

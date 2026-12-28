@@ -5,6 +5,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -76,12 +78,14 @@ func TestSelectableLabel_SelectionHandles_HideOnClearAndUnfocus(t *testing.T) {
 
 	// A plain mobile tap clears the selection, which hides the handles.
 	sel.Tapped(&event.PointEvent{Position: geo.NewPos(5, 5)})
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), sel.selHandles, "handles hidden when the selection clears")
 	assert.False(t, sel.touchSelection, "the touch-initiated flag resets with the selection")
 
 	l.selection.LongPressed(&event.PointEvent{Position: sel.selectionHandleCaretRect(0, 2).Pos})
 	require.Contains(t, c.Overlays().List(), sel.selHandles)
 	c.Unfocus()
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), sel.selHandles, "handles hidden on focus loss")
 }
 

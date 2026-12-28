@@ -19,6 +19,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textbuf"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
@@ -1176,6 +1177,16 @@ func (e *Entry) ExtendBaseWidget(wid core.Widget) {
 	e.registerShortcut()
 }
 
+// refreshInPlace redraws e and leaves its scroll where it is, though the cursor
+// may be out of sight. It does not wait for the frame: another refresh that
+// comes before it does scroll to the cursor.
+func (e *Entry) refreshInPlace() {
+	e.skipScrollOnRefresh = true
+	e.Refresh()
+	tree.CatchUp(e.super())
+	e.skipScrollOnRefresh = false
+}
+
 // FocusGained is called when the Entry has been given focus.
 func (e *Entry) FocusGained() {
 	if e.MultiLine {
@@ -1186,9 +1197,7 @@ func (e *Entry) FocusGained() {
 		if e.onFocusChanged != nil {
 			e.onFocusChanged(true)
 		}
-		e.skipScrollOnRefresh = true
-		e.Refresh()
-		e.skipScrollOnRefresh = false
+		e.refreshInPlace()
 		return
 	}
 	e.setFieldsAndRefresh(func() {
@@ -1232,9 +1241,7 @@ func (e *Entry) FocusLost() {
 	if e.onFocusChanged != nil {
 		e.onFocusChanged(false)
 	}
-	e.skipScrollOnRefresh = true
-	e.Refresh()
-	e.skipScrollOnRefresh = false
+	e.refreshInPlace()
 }
 
 // Hide hides the entry.

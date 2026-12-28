@@ -176,3 +176,14 @@ func (e *Entry) dragSelectionHandle(isStart bool, content geo.Position) {
 		e.Refresh() // repaints the highlight, auto-scrolls, re-syncs the handles
 	}
 }
+
+// removeOverlayOnly takes o off c, and leaves what is above it. The caret's
+// handle is below the selection's, and goes in the refresh that shows those. A
+// stack without RemoveOnly drops what is above it too.
+func removeOverlayOnly(c core.Canvas, o core.CanvasObject) {
+	if s, ok := c.Overlays().(interface{ RemoveOnly(core.CanvasObject) }); ok {
+		s.RemoveOnly(o)
+		return
+	}
+	c.Overlays().Remove(o)
+}

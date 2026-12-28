@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 type funcData struct {
@@ -116,6 +117,10 @@ func nextFrameAfter(due, now time.Time, frame time.Duration) time.Time {
 
 func (d *gLDriver) drawSingleFrame() {
 	now := time.Now()
+	// What changed since the last frame is brought up to date first: it marks
+	// its canvas dirty as it refreshes. Later, that would ask for a second
+	// frame (#1699).
+	tree.Settle()
 	for _, win := range d.windowList() {
 		w := win.(*window)
 		if w.closing {

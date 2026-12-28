@@ -175,7 +175,7 @@ func (h *entryCaretHandle) hide() {
 	h.dragging = false
 	h.loupe.dismiss()
 	if h.cnv != nil {
-		h.cnv.Overlays().Remove(h)
+		removeOverlayOnly(h.cnv, h)
 		h.cnv = nil
 	}
 }

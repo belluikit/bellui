@@ -416,11 +416,7 @@ func (s *SwipeArea) lower() {
 	}
 	lift, on := s.lift, s.liftOn
 	s.lift, s.liftOn = nil, nil
-	if o, ok := on.Overlays().(interface{ RemoveOnly(core.CanvasObject) }); ok {
-		o.RemoveOnly(lift)
-	} else {
-		on.Overlays().Remove(lift)
-	}
+	removeOverlayOnly(on, lift)
 	s.repaintArea()
 }
 

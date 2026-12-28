@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/belluikit/bellui/v2/core"
@@ -27,4 +28,24 @@ func TestRichText_HeadingsAfterAChange(t *testing.T) {
 	assert.Equal(t, "Two", nodes[1].Label)
 	assert.Equal(t, core.RoleHeading, nodes[1].Role)
 	assert.Greater(t, nodes[1].Pos.Y, nodes[0].Pos.Y)
+}
+
+// TestEntry_FocusLeavesTheScroll pins that an entry that gets or loses the focus
+// stays scrolled where the user put it, though its cursor is out of sight.
+func TestEntry_FocusLeavesTheScroll(t *testing.T) {
+	test.NewTempApp(t)
+	e := NewMultiLineEntry()
+	e.SetText(strings.Repeat("line\n", 60))
+	w := test.NewTempWindow(t, e)
+	w.Resize(geo.NewSize(200, 120))
+	test.Frame(w.Canvas())
+
+	for _, step := range []func(){func() { w.Canvas().Focus(e) }, w.Canvas().Unfocus} {
+		e.scroll.ScrollToBottom()
+		at := e.scroll.Offset
+		require.NotZero(t, at.Y)
+		step()
+		test.Frame(w.Canvas())
+		assert.Equal(t, at, e.scroll.Offset)
+	}
 }

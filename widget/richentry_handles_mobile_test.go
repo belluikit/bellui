@@ -5,6 +5,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -80,12 +82,14 @@ func TestRichEntry_SelectionHandles_HideOnClearAndUnfocus(t *testing.T) {
 
 	// A plain tap collapses the selection, which hides the handles.
 	e.Tapped(&event.PointEvent{Position: e.selectionHandleCaretRect(1, 2).Pos})
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), e.selHandles, "handles hidden when the selection clears")
 	assert.False(t, e.touchSelection, "the touch-initiated flag resets with the selection")
 
 	longPressRichEntry(e, 0, 2)
 	require.Contains(t, c.Overlays().List(), e.selHandles)
 	c.Unfocus()
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), e.selHandles, "handles hidden on focus loss")
 }
 

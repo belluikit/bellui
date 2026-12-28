@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -106,6 +108,7 @@ func TestRichEntry_CaretHandle_HidesOnFocusLoss(t *testing.T) {
 	require.True(t, richCaretHandleShown(e, c))
 
 	c.Unfocus()
+	tree.CatchUpAll()
 	assert.False(t, richCaretHandleShown(e, c), "focus loss dismisses the caret handle")
 
 	// Re-focusing without a touch must not resurrect it.
