@@ -252,7 +252,7 @@ func (w *overrideWalk) object(o core.CanvasObject) {
 
 func (w *overrideWalk) widget(wid core.Widget) {
 	if !w.reset {
-		ResetThemeCaches()
+		dropMeasured()
 		w.reset = true
 	}
 	w.s.store(wid, true)

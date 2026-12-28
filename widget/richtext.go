@@ -229,6 +229,7 @@ type RichText struct {
 	rowBoundsTruncation bellui.TextTruncation // truncation when rowBounds was last computed
 	rowBoundsWrapping   bellui.TextWrap       // wrapping when rowBounds was last computed
 	rowBoundsTextDir    bellui.Direction      // text direction in effect then: rows resolve first-strong paragraphs against it (#1744)
+	rowBoundsMeasure    rowMeasure            // what the rows were last measured with
 	lastContentFP       uint64                // content fingerprint at last SyncState — detects external changes
 	lastSegments        []RichTextSegment     // segments at last SyncState — detects replaced segments (#1302)
 
@@ -2352,6 +2353,8 @@ func (t *RichText) updateRowBounds() {
 // updateRowBoundsInner (re)builds the active row model when the cache is stale and
 // reports whether a rebuild happened (false on a cache-valid early return).
 func (t *RichText) updateRowBoundsInner() bool {
+	t.checkRowMeasure()
+
 	// Skip if content, width, truncation, and wrapping haven't changed since last computation.
 	width := t.Size().Width
 	// Only single-segment content takes the lazy (uniform-stride) build; multi-

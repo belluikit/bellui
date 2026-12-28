@@ -25,6 +25,7 @@ var (
 	// it in lock-step, so a theme swap or a late RegisterFontFallback (which pairs
 	// ClearFontCache with ResetThemeCaches) never serves stale sizes (pre-rebrand tracker #896).
 	themeCacheGen atomic.Uint64
+	appThemeGen   atomic.Uint64 // see AppThemeGeneration
 
 	// cachedNow is the clock sample, in Unix nanoseconds, that setAlive stamps
 	// entries with. What keeps a renderer alive is the paint walk looking it up
@@ -144,10 +145,21 @@ func CleanCanvas(canvas core.Canvas) {
 
 // ResetThemeCaches clears all the svg and text size cache maps
 func ResetThemeCaches() {
+	dropMeasured()
+	appThemeGen.Add(1)
+}
+
+// dropMeasured drops what was drawn or measured, whatever the theme.
+func dropMeasured() {
 	svgs.Clear()
 	fontSizeCache.Clear()
 	themeCacheGen.Add(1)
 }
+
+// AppThemeGeneration is ThemeCacheGeneration without the overrides of a part's
+// theme. What compares the sizes of the theme it is in as well needs no more, and
+// is not touched by an override elsewhere.
+func AppThemeGeneration() uint64 { return appThemeGen.Load() }
 
 // ThemeCacheGeneration returns a counter bumped each time the theme/font caches
 // are reset (ResetThemeCaches). A widget-level measurement memo compares this
