@@ -136,18 +136,19 @@ func (p *infProgressRenderer) Destroy() {
 type ProgressBarInfinite struct {
 	BaseWidget
 	running bool
+	stopped bool // by Stop or Hide, for the next renderer
 }
 
 // Show this widget, if it was previously hidden
 func (p *ProgressBarInfinite) Show() {
-	p.running = true
+	p.running, p.stopped = true, false
 
 	p.BaseWidget.Show()
 }
 
 // Hide this widget, if it was previously visible
 func (p *ProgressBarInfinite) Hide() {
-	p.running = false
+	p.running, p.stopped = false, true
 
 	p.BaseWidget.Hide()
 	// BaseWidget.Hide refreshes only the canvas; the renderer must hear of it
@@ -159,6 +160,7 @@ func (p *ProgressBarInfinite) Hide() {
 
 // Start the infinite progress bar animation
 func (p *ProgressBarInfinite) Start() {
+	p.stopped = false
 	if p.running {
 		return
 	}
@@ -169,6 +171,7 @@ func (p *ProgressBarInfinite) Start() {
 
 // Stop the infinite progress bar animation
 func (p *ProgressBarInfinite) Stop() {
+	p.stopped = true
 	if !p.running {
 		return
 	}
@@ -211,8 +214,10 @@ func (p *ProgressBarInfinite) CreateRenderer() core.WidgetRenderer {
 
 	render.SetObjects([]core.CanvasObject{&render.background, &render.bar})
 
-	p.running = true
-	render.start() // nothing else refreshes a new renderer to start it (#497)
+	if !p.stopped {
+		p.running = true
+		render.start() // nothing else refreshes a new renderer to start it (#497)
+	}
 	return render
 }
 
