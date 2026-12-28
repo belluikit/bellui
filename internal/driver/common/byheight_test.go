@@ -70,6 +70,10 @@ func TestAnotherWidthForTheHeightIsLaidOut(t *testing.T) {
 	was = inner.n + outer.n
 	c.EnsureMinSize()
 	assert.Equal(t, was, inner.n+outer.n, "it is settled in one frame")
+	img.Refresh()
+	c.MarkMinSizeDirty(img)
+	c.EnsureMinSize()
+	assert.Equal(t, was, inner.n+outer.n, "the same picture, drawn again")
 
 	// Replaced in the frame in which the row gets another height too, after the
 	// row was laid out at it.
