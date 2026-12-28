@@ -3,14 +3,13 @@
 package mobile
 
 import (
-	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/v2/internal/thread"
-
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/thread"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
