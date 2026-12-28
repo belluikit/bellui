@@ -168,13 +168,15 @@ jobs:
       # Widgets mounted in elements of an ordinary page (#2129), used through
       # the browser's own input events. The page counts paints and GPU devices.
       # The last line is the positive marker: a part that did not run fails it.
-      - name: Widgets in a web page (headless Chromium)
+      # Chromium has a window, on Xvfb: without one its screenshots leave out
+      # what WebGPU drew on Linux.
+      - name: Widgets in a web page (Chromium)
         env:
           CGO_ENABLED: "0"
         run: |
           set -euo pipefail
           GOOS=js GOARCH=wasm go build -o "$RUNNER_TEMP/webmount.wasm" ./hack/webmountprobe
-          node --experimental-websocket hack/webmountprobe/drive.mjs "$RUNNER_TEMP/webmount.wasm" -software | tee webmount.log
+          xvfb-run -a -s "-screen 0 1400x1200x24" node --experimental-websocket hack/webmountprobe/drive.mjs "$RUNNER_TEMP/webmount.wasm" -software | tee webmount.log
           grep -E '^DONE all [0-9]{2,} passed$' webmount.log
           test "$(grep -c '^---- ' webmount.log)" = 3
           rm -f webmount.log

@@ -1,4 +1,4 @@
-// A page in a headless Chrome, used through the DevTools protocol: the input
+// A page in a Chrome of its own, used through the DevTools protocol: the input
 // events are the browser's own, not made by a script on the page.
 import http from 'node:http'
 import fs from 'node:fs'
@@ -34,9 +34,13 @@ export async function open(wasm, use, {software = false, ratio = 1} = {}) {
   })
   await new Promise(ok => server.listen(0, '127.0.0.1', ok))
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'webmount-'))
-  const args = ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1000,900',
+  const args = ['--remote-debugging-port=0', '--user-data-dir=' + profile, '--window-size=1000,900',
     '--no-first-run', '--no-default-browser-check', '--force-device-scale-factor=' + ratio, '--enable-unsafe-webgpu']
-  if (software) args.push('--no-sandbox', '--enable-features=Vulkan', '--use-angle=swiftshader', '--use-webgpu-adapter=swiftshader')
+  if (software) args.push('--no-sandbox', '--enable-features=Vulkan', '--use-webgpu-adapter=swiftshader')
+  // On Linux a screenshot leaves out what WebGPU drew, except from a window
+  // that Vulkan composites. So there it needs a display, such as Xvfb.
+  if (software && process.platform === 'linux') args.push('--use-vulkan=swiftshader')
+  else args.push('--headless=new', ...software ? ['--use-angle=swiftshader'] : [])
   const chrome = spawn(findChrome(), [...args, 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe']})
   const gone = new Promise(r => chrome.on('exit', r))
   try {
@@ -63,7 +67,13 @@ export async function open(wasm, use, {software = false, ratio = 1} = {}) {
     chrome.kill()
     server.close()
     await gone
-    fs.rmSync(profile, {recursive: true, force: true, maxRetries: 5, retryDelay: 200})
+    // Chrome's helpers write to the profile for a moment after it exits.
+    for (let i = 0; fs.existsSync(profile); i++) {
+      try { fs.rmSync(profile, {recursive: true, force: true}) } catch (e) {
+        if (i === 20) { console.log('INFO  the browser profile stays: ' + e); break }
+        await sleep(250)
+      }
+    }
   }
 }
 
