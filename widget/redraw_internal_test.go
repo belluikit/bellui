@@ -1,0 +1,30 @@
+package widget
+
+import (
+	"testing"
+
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestRichText_HeadingsAfterAChange pins that a screen reader that asks for the
+// headings right after a change gets the new ones: the question brings the text
+// up to date, and does not wait for itself.
+func TestRichText_HeadingsAfterAChange(t *testing.T) {
+	test.NewTempApp(t)
+	rt := NewRichText(&TextSegment{Text: "One", Style: RichTextStyleHeading})
+	w := test.NewTempWindow(t, rt)
+	w.Resize(geo.NewSize(300, 300))
+	require.Len(t, rt.AccessibleVirtualNodes(), 1)
+
+	rt.Segments = append(rt.Segments, &TextSegment{Text: "Two", Style: RichTextStyleHeading})
+	rt.Refresh()
+	nodes := rt.AccessibleVirtualNodes()
+	require.Len(t, nodes, 2)
+	assert.Equal(t, "Two", nodes[1].Label)
+	assert.Equal(t, core.RoleHeading, nodes[1].Role)
+	assert.Greater(t, nodes[1].Pos.Y, nodes[0].Pos.Y)
+}

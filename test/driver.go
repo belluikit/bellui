@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/painter/software"
 	intRepo "github.com/belluikit/bellui/v2/internal/repository"
 	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
@@ -158,7 +159,7 @@ func (d *driver) AllWindows() []bellui.Window {
 }
 
 func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	return cache.GetCanvasForObject(obj)
+	return tree.CanvasNow(obj)
 }
 
 // IsOnScreen implements bellui.OnScreenDriver: obj is reached from a

@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
@@ -36,7 +38,9 @@ func TestFAB_DisabledLook(t *testing.T) {
 	fab.HoverOut()
 
 	fab.Enable()
+	tree.CatchUpAll()
 	look(theme.ColorNamePrimaryContainer, theme.ColorNameOnPrimaryContainer)
 	fab.Disable()
+	tree.CatchUpAll()
 	look(theme.ColorNameDisabledButton, theme.ColorNameDisabled)
 }

@@ -133,6 +133,7 @@ func (w *BaseWidget) ExtendBaseWidget(wid core.Widget) {
 
 // Size gets the current size of this widget.
 func (w *BaseWidget) Size() geo.Size {
+	w.node.Place()
 	return w.size
 }
 
@@ -155,6 +156,8 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		log.Printf("[layout] Resize %T → %v (min %v)", impl, size, w.MinSize())
 	}
 
+	tree.Begin()
+	defer tree.End()
 	r := cache.Renderer(impl)
 	if widened {
 		w.node.Widening()
@@ -175,6 +178,7 @@ func (w *BaseWidget) Resize(size geo.Size) {
 
 // Position gets the current position of this widget, relative to its parent.
 func (w *BaseWidget) Position() geo.Position {
+	w.node.Place()
 	return w.position
 }
 
@@ -219,6 +223,7 @@ func (w *BaseWidget) HeightForWidth(width float32) float32 {
 	if impl == nil {
 		return 0
 	}
+	tree.CatchUp(impl)
 	q, height, kept := tree.Ask(impl, width)
 	if kept {
 		return height
@@ -261,12 +266,13 @@ func (w *BaseWidget) answersByRenderer(impl core.Widget) bool {
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *BaseWidget) Visible() bool {
+	w.node.Place()
 	return !w.Hidden
 }
 
 // Show this widget so it becomes visible
 func (w *BaseWidget) Show() {
-	if w.Visible() {
+	if !w.Hidden {
 		return
 	}
 
@@ -287,7 +293,7 @@ func (w *BaseWidget) Show() {
 
 // Hide this widget so it is no longer visible
 func (w *BaseWidget) Hide() {
-	if !w.Visible() {
+	if w.Hidden {
 		return
 	}
 
@@ -319,7 +325,29 @@ func (w *BaseWidget) Hide() {
 //
 // Widgets should implement [StateSyncer] instead of overriding Refresh()
 // to ensure state is always synced before rendering.
-func (w *BaseWidget) Refresh() {
+func (w *BaseWidget) Refresh() { w.changed(tree.Layout) }
+
+// Repaint is [BaseWidget.Refresh] for a change that leaves the widget's size
+// alone, such as another colour. Nothing around the widget is measured for it.
+// If its smallest size, or its height at a width, may have changed, call
+// Refresh.
+//
+// Since: 2.0
+func (w *BaseWidget) Repaint() { w.changed(tree.Paint) }
+
+// changed marks the widget to be brought up to date before the next frame, or
+// does it now, in an update.
+func (w *BaseWidget) changed(c tree.Change) {
+	if w.refreshing {
+		return
+	}
+	if impl := w.super(); impl != nil && !tree.Later(impl, c) {
+		w.redrawNow(c)
+	}
+}
+
+// redrawNow brings the widget up to date.
+func (w *BaseWidget) redrawNow(c tree.Change) {
 	// 1. Re-entrance guard.
 	if w.refreshing {
 		return
@@ -330,6 +358,12 @@ func (w *BaseWidget) Refresh() {
 	impl := w.super()
 	if impl == nil {
 		return
+	}
+	w.node.Current()
+	tree.Begin()
+	defer tree.End()
+	if c == tree.Paint {
+		defer w.node.EndPaint(w.node.BeginPaint())
 	}
 
 	if DebugRefresh {
@@ -410,6 +444,13 @@ func ResetExtendWarningsForTests(t interface{ Cleanup(func()) }) {
 }
 
 func init() {
+	tree.RegisterRedraw(func(o core.CanvasObject, c tree.Change) bool {
+		w, ok := o.(interface{ redrawNow(tree.Change) })
+		if ok {
+			w.redrawNow(c)
+		}
+		return ok
+	})
 	cache.RegisterExtendedBy(func(wid core.Widget) (core.Widget, bool) {
 		if b, ok := wid.(interface{ extendedBy() core.Widget }); ok {
 			return b.extendedBy(), true

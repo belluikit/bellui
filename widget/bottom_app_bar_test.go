@@ -3,6 +3,8 @@ package widget_test
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
@@ -66,6 +68,7 @@ func TestBottomAppBar_RefreshResyncsActionsAndFAB(t *testing.T) {
 		Icon: theme.MoreVerticalIcon(), OnTapped: func() { tapped = "more" },
 	})
 	bar.Refresh()
+	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 2)
 	test.Tap(taps[1])
@@ -75,15 +78,18 @@ func TestBottomAppBar_RefreshResyncsActionsAndFAB(t *testing.T) {
 	fab := widget.NewFAB(theme.ContentAddIcon(), nil)
 	bar.FAB = fab
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.Contains(t, r.Objects(), core.CanvasObject(fab))
 
 	// ...and clearing it must remove it.
 	bar.FAB = nil
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.NotContains(t, r.Objects(), core.CanvasObject(fab))
 
 	// Truncate — a removed action must not linger in the object list.
 	bar.Actions = bar.Actions[:1]
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 2)
 }

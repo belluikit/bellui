@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
@@ -101,6 +103,7 @@ func TestTextGrid_RowStyleEndsAtGridEdge(t *testing.T) {
 							assert.True(t, strings.HasPrefix(rowText(t, g, 1), strings.Repeat(" ", tc.digits-1)+"2|"),
 								"row 1 starts with its line number: %q", rowText(t, g, 1))
 						}
+						tree.CatchUpAll()
 						cell := g.content.cellSize.Width
 						left, right := filledCells(t, g, 1)
 						assert.Equal(t, float32(0), left, "the background starts at the grid's left edge")

@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -121,6 +123,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 			show(edited)
 			before := drawnRows(tc.rich(edited))
 			tc.set(edited, inplaceWide)
+			tree.CatchUpAll()
 
 			// A stale layout keeps the old row lengths, so they must differ or a
 			// stale and a fresh layout would look the same.
@@ -153,6 +156,7 @@ func TestEntry_PlaceHolderRestyle_Relayouts(t *testing.T) {
 	before := drawnRows(edited.placeholderProvider())
 	edited.TextStyle = bold
 	edited.Refresh()
+	tree.CatchUpAll()
 
 	assert.NotEqual(t, rowLens(want), rowLens(before), "regular and bold text break alike; this proves nothing")
 	assert.Equal(t, want, drawnRows(edited.placeholderProvider()))

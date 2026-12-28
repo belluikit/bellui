@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -315,6 +317,7 @@ func TestPartialDirtyRegion_LeftTree(t *testing.T) {
 			c.PartialDirtyRegion()
 
 			leave(content, label)
+			tree.Settle()
 			pos, sz, set := c.PartialDirtyRegion()
 			require.True(t, set, "the object's pixels must be cleared")
 			assert.LessOrEqual(t, pos.X, float32(200))

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	uitree "github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
@@ -906,6 +908,7 @@ func TestTree_RefreshItem(t *testing.T) {
 
 	value = "Replaced"
 	tree.RefreshItem("foobar1")
+	uitree.CatchUpAll()
 	assert.Equal(t, "Replaced", r.leaves["foobar1"].content.(*Label).Text)
 	assert.Equal(t, "Leaf", r.leaves["foobar2"].content.(*Label).Text)
 }

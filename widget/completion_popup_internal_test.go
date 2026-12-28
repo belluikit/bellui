@@ -417,7 +417,7 @@ func TestCompletionPopup_DocPanelWidensPopup(t *testing.T) {
 }
 
 func TestCompletionPopup_DocPanelFollowsSelection(t *testing.T) {
-	_, p := newTestCompletionPopup(t, docItems())
+	w, p := newTestCompletionPopup(t, docItems())
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Refresh()
@@ -426,10 +426,12 @@ func TestCompletionPopup_DocPanelFollowsSelection(t *testing.T) {
 	assert.Contains(t, p.docRich.String(), "verbatim help text")
 
 	p.moveSelection(1) // markdown item
+	test.Frame(w.Canvas())
 	assert.Contains(t, p.docRich.String(), "bold")
 	assert.Greater(t, len(p.docRich.Segments), 1, "markdown parsed into rich segments")
 
 	p.moveSelection(1) // item without documentation: panel goes empty
+	test.Frame(w.Canvas())
 	assert.Empty(t, p.docRich.String())
 }
 

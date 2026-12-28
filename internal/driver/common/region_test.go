@@ -11,6 +11,8 @@ import (
 	"math/rand"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -77,6 +79,7 @@ func newTwinCanvases(content core.CanvasObject, size geo.Size) (c, ref *Canvas) 
 // reaching outside c's. It reports whether c walked less than ref.
 func frame(t *testing.T, c, ref *Canvas, step string) (fewer bool) {
 	t.Helper()
+	tree.Settle() // as the driver does before it paints
 	ref.placeAll.Store(true)
 	rPos, rSize, rSet := ref.PartialDirtyRegion()
 	cPos, cSize, cSet := c.PartialDirtyRegion()

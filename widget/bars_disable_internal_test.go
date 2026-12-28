@@ -102,6 +102,7 @@ func TestNavigationBar_Disable(t *testing.T) {
 	require.Len(t, items, 2)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for i, item := range items {
 			r := cache.Renderer(item).(*navBarItemRenderer)
 			navItemLook(t, r.indicator, r.icon, r.label, i == bar.Selected, disabled)
@@ -153,6 +154,7 @@ func TestNavigationRail_Disable(t *testing.T) {
 	require.Len(t, items, 2)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for i, item := range items {
 			r := cache.Renderer(item).(*navRailItemRenderer)
 			navItemLook(t, r.indicator, r.icon, r.label, i == rail.Selected, disabled)
@@ -222,6 +224,7 @@ func TestTopAppBar_Disable(t *testing.T) {
 	require.Len(t, buttons(), 3)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		// The title takes no input and keeps its colour while the bar is
 		// disabled; only the controls look disabled (#1251).
 		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color,
@@ -258,6 +261,7 @@ func TestTopAppBar_Disable(t *testing.T) {
 	// Buttons the bar builds while disabled are disabled from the start.
 	bar.Actions = append(bar.Actions, TopAppBarAction{Icon: theme.DeleteIcon(), OnTapped: tap})
 	bar.Refresh()
+	test.Frame(c)
 	require.Len(t, buttons(), 4)
 	refused()
 
@@ -295,6 +299,7 @@ func TestBottomAppBar_Disable(t *testing.T) {
 	}
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for _, btn := range r.actionBtns {
 			iconButtonLook(t, btn, disabled)
 		}
@@ -343,7 +348,7 @@ func TestBottomAppBar_DisableKeepsAppFABState(t *testing.T) {
 	test.NewTempApp(t)
 	fab := NewFAB(theme.ContentAddIcon(), func() {})
 	bar := NewBottomAppBar(nil, fab)
-	test.NewTempWindow(t, bar)
+	c := test.NewTempWindow(t, bar).Canvas()
 
 	fab.Disable()
 	bar.Disable()
@@ -355,8 +360,10 @@ func TestBottomAppBar_DisableKeepsAppFABState(t *testing.T) {
 	other := NewFAB(theme.ContentAddIcon(), func() {})
 	bar.FAB = other
 	bar.Refresh()
+	test.Frame(c)
 	assert.False(t, fab.Disabled(), "a FAB replaced in a disabled bar stays disabled")
 	assert.True(t, other.Disabled(), "a FAB added to a disabled bar is enabled")
 	bar.Enable()
+	test.Frame(c)
 	assert.False(t, other.Disabled())
 }

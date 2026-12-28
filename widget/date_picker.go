@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -327,6 +328,7 @@ func (d *DatePicker) AccessibleActiveDescendant() any {
 	if d.cursorCell == nil {
 		return nil
 	}
+	tree.CatchUp(d.super()) // a key may have moved the cursor just now
 	if cell := d.cursorCell(); cell != nil {
 		return cell
 	}

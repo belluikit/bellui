@@ -605,6 +605,7 @@ func ReverseWalkVisibleObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, true, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, true)
 }
@@ -623,6 +624,7 @@ func WalkCompleteObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, false, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, false)
 }
@@ -641,6 +643,7 @@ func WalkVisibleObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, false, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, true)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -152,14 +153,17 @@ func openAll(o core.CanvasObject, size geo.Size) {
 	switch o := o.(type) {
 	case *container.AppTabs:
 		o.SelectIndex(1)
+		tree.CatchUpAll()
 		o.SelectIndex(0)
 	case *container.DocTabs:
 		o.SelectIndex(1)
+		tree.CatchUpAll()
 		o.SelectIndex(0)
 	case *widget.Carousel:
 		for _, i := range []int{1, 0} {
 			o.CurrentItem = i
 			o.Refresh()
+			tree.CatchUpAll()
 		}
 	}
 }

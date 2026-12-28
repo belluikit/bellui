@@ -31,7 +31,7 @@ func redraw(obj core.CanvasObject) {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		c.Refresh(obj)
 		return
@@ -71,7 +71,7 @@ func repaint(obj core.CanvasObject) {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		if m, ok := c.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(obj)

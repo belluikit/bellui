@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -84,6 +86,7 @@ func TestCollectionsUnfocusRecycledRow(t *testing.T) {
 			require.Equal(t, event.Focusable(entry), w.Canvas().Focused())
 
 			b.scroll()
+			tree.CatchUpAll()
 			assert.Nil(t, w.Canvas().Focused(), "the recycled row kept the focus")
 		})
 	}
@@ -106,5 +109,6 @@ func TestTreeViewUnfocusRecycledRenamingRow(t *testing.T) {
 	require.True(t, editing, "precondition: the rename editor has the focus")
 
 	tv.ScrollToBottom()
+	tree.CatchUpAll()
 	assert.Nil(t, w.Canvas().Focused(), "the recycled row's editor kept the focus")
 }

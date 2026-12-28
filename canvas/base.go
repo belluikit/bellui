@@ -58,6 +58,7 @@ func (o *baseObject) HeightForWidth(float32) float32 { return o.MinSize().Height
 
 // Move the object to a new position, relative to its parent.
 func (o *baseObject) Move(pos geo.Position) {
+	o.node.Place()
 	o.propMu.Lock()
 	o.position = pos
 	o.propMu.Unlock()
@@ -65,6 +66,7 @@ func (o *baseObject) Move(pos geo.Position) {
 
 // Position gets the current position of this canvas object, relative to its parent.
 func (o *baseObject) Position() geo.Position {
+	o.node.Place()
 	o.propMu.RLock()
 	pos := o.position
 	o.propMu.RUnlock()
@@ -73,6 +75,7 @@ func (o *baseObject) Position() geo.Position {
 
 // Resize sets a new size for the canvas object.
 func (o *baseObject) Resize(size geo.Size) {
+	o.node.Place()
 	o.propMu.Lock()
 	o.size = size
 	o.propMu.Unlock()
@@ -106,6 +109,7 @@ func (o *baseObject) Show() {
 
 // Size returns the current size of this canvas object.
 func (o *baseObject) Size() geo.Size {
+	o.node.Place()
 	o.propMu.RLock()
 	s := o.size
 	o.propMu.RUnlock()
@@ -114,6 +118,7 @@ func (o *baseObject) Size() geo.Size {
 
 // Visible returns true if this object is visible, false otherwise.
 func (o *baseObject) Visible() bool {
+	o.node.Place()
 	o.propMu.RLock()
 	h := o.Hidden
 	o.propMu.RUnlock()

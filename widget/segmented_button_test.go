@@ -3,6 +3,8 @@ package widget_test
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/lang"
@@ -82,6 +84,7 @@ func TestSegmentedButton_RefreshResyncsItems(t *testing.T) {
 	// by keyboard and tap alike.
 	sb.Items = append(sb.Items, "C")
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 3)
 
 	sb.Selected = 1
@@ -95,6 +98,7 @@ func TestSegmentedButton_RefreshResyncsItems(t *testing.T) {
 	sb.Items = []string{"X", "Y"}
 	sb.Selected = 0
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 2)
 	assert.Equal(t, "X", r.Objects()[0].(core.Accessible).AccessibleLabel())
 	assert.Equal(t, "Y", r.Objects()[1].(core.Accessible).AccessibleLabel())
@@ -103,9 +107,11 @@ func TestSegmentedButton_RefreshResyncsItems(t *testing.T) {
 	// break layout.
 	sb.Items = sb.Items[:1]
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 1)
 
 	sb.Items = nil
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Empty(t, r.Objects())
 }

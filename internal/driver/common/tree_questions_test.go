@@ -116,6 +116,7 @@ func TestARefreshedOverrideIsNotRefreshedAgain(t *testing.T) {
 	w.refreshes = 0
 	over.Theme = test.NewTheme()
 	over.Refresh()
+	tree.CatchUpAll()
 	require.Equal(t, 1, w.refreshes, "the override refreshes what it holds")
 	require.Equal(t, w.Theme(), w.last)
 	treeFrame(c)

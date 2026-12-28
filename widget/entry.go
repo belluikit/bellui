@@ -1579,6 +1579,7 @@ func (e *Entry) SetMinRowsVisible(count int) {
 //
 // Since: 1.0
 func (e *Entry) RowMetrics() (topOffset, stride float32) {
+	e.text.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): uniform stride, analytic Y — serve from RowGeometry of the
 	// first visible row instead of the (absent) dense rowYPos array.
 	if e.text.lazy {
@@ -1623,6 +1624,7 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 //
 // Since: 1.0
 func (e *Entry) RowPositions() (yPositions []float32, heights []float32) {
+	e.text.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): no dense geometry array — synthesise positions analytically
 	// (uniform stride, fold-aware). O(rows); external gutters on very large documents
 	// should prefer the O(1) RowMetrics. Matches the dense rowYPos/rowHeight values.
@@ -4275,8 +4277,8 @@ func (r *entryRenderer) Layout(size geo.Size) {
 		r.icon.Move(geo.NewPos(innerPad, innerPad))
 	}
 
-	r.entry.textProvider().inset = geo.NewSize(0, inputBorder)
-	r.entry.placeholderProvider().inset = geo.NewSize(0, inputBorder)
+	r.entry.textProvider().setInset(geo.NewSize(0, inputBorder))
+	r.entry.placeholderProvider().setInset(geo.NewSize(0, inputBorder))
 	// The viewport sits inside the background box on all four sides: it was
 	// always inset vertically, but horizontally it used to span the full
 	// widget, leaving the scroll bar riding over the border stroke and

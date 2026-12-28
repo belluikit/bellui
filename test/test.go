@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // RenderObjectToMarkup renders the given [github.com/belluikit/bellui/v2.CanvasObject] to a markup string.
@@ -378,4 +379,18 @@ func writeMarkup(path string, markup string) error {
 		return err
 	}
 	return os.WriteFile(path, []byte(markup), 0o644)
+}
+
+// Frame does what a window does before it paints a frame: it brings every
+// widget and container that changed up to date. The helpers of this package do
+// it where they need to. Call it before looking inside a renderer that a test
+// already holds, as a change shows there from the next frame on.
+//
+// Since: 2.0
+func Frame(c core.Canvas) {
+	if m, ok := c.(interface{ EnsureMinSize() bool }); ok {
+		m.EnsureMinSize()
+		return
+	}
+	tree.Settle()
 }

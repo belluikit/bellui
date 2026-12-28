@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -46,6 +48,7 @@ func TestEntryDeferTextSync_TypingDefersAndSyncs(t *testing.T) {
 	// validation (ensureValidationSetup); flush it so the assertions below
 	// measure per-edit behavior only.
 	e.Refresh()
+	tree.CatchUpAll()
 	validated = 0
 
 	p := e.textProvider()

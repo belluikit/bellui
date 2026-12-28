@@ -3,6 +3,8 @@ package widget_test
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/test"
@@ -126,6 +128,7 @@ func TestNavigationBar_RefreshResyncsItems(t *testing.T) {
 	// Append: the new destination must draw and select on tap.
 	nav.Items = append(nav.Items, &widget.NavigationBarItem{Label: "C", Icon: theme.AccountIcon()})
 	nav.Refresh()
+	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 3)
 	test.Tap(taps[2])
@@ -139,6 +142,7 @@ func TestNavigationBar_RefreshResyncsItems(t *testing.T) {
 	}
 	nav.Selected = 0
 	nav.Refresh()
+	tree.CatchUpAll()
 	taps = tappableChildren(r.Objects())
 	assert.Len(t, taps, 2)
 	assert.Equal(t, "X", taps[0].(core.Accessible).AccessibleLabel())
@@ -147,5 +151,6 @@ func TestNavigationBar_RefreshResyncsItems(t *testing.T) {
 	// Emptying is legal too — layout must cope with zero destinations.
 	nav.Items = nil
 	nav.Refresh()
+	tree.CatchUpAll()
 	assert.Empty(t, tappableChildren(r.Objects()))
 }

@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2/geo"
@@ -34,6 +36,7 @@ func TestEntry_FilledIndicator(t *testing.T) {
 
 	e.Style = EntryStyleOutlined
 	e.Refresh()
+	tree.CatchUpAll()
 	assert.Equal(t, border, r.border.StrokeWidth*0.5, "focused outline")
 	assert.Equal(t, geo.NewSize(200-border-.5, 40-border-.5), r.border.Size())
 	assert.Positive(t, r.box.CornerRadius)

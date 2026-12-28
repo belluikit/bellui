@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -120,6 +122,7 @@ func TestProgressBarInfinite_Animates(t *testing.T) {
 	assert.False(t, r.wasRunning, "a hidden bar stops")
 
 	bar.Show()
+	tree.CatchUpAll()
 	assert.True(t, r.wasRunning, "a re-shown bar animates again")
 }
 

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -301,10 +303,12 @@ func TestWheelPicker_Fades(t *testing.T) {
 
 	wp.FadeTo = 1
 	wp.Refresh()
+	tree.CatchUpAll()
 	assert.InDelta(t, 1, op(0), 1e-6, "FadeTo 1: no fade")
 
 	wp.FadeTo = 0
 	wp.Refresh()
+	tree.CatchUpAll()
 	assert.InDelta(t, 1-(1-0.3)*0.8, op(0), 1e-6, "zero means the default, 0.3")
 }
 
@@ -349,6 +353,7 @@ func TestWheelPicker_SelectionBeforeItemsSurvivesARefresh(t *testing.T) {
 
 	wp.Items = wp.Items[:2]
 	wp.Refresh()
+	tree.CatchUpAll()
 	assert.Equal(t, 1, wp.Selected, "clamped to the items it has")
 }
 

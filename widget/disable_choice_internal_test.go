@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -88,6 +90,7 @@ func TestChip_Disable(t *testing.T) {
 	// The chip takes no focus or key, so Tab and typing have nothing to skip.
 
 	chip.Enable()
+	tree.CatchUpAll()
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOnSurface), r.label.Color)
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOutline), r.bg.StrokeColor)
 	assert.IsType(t, &theme.ThemedResource{}, r.icon.Resource)
@@ -98,6 +101,7 @@ func TestChip_Disable(t *testing.T) {
 
 	chip.HoverIn(&event.HoverEvent{})
 	chip.Disable() // after the first draw, while hovered
+	tree.CatchUpAll()
 	assert.False(t, chip.hovered)
 	assertDisabledLook()
 	test.TapCanvas(c, disableTestCentre(chip))
@@ -145,9 +149,11 @@ func TestButtonGroup_Disable(t *testing.T) {
 	late := NewButton("Late", func() { taps++ })
 	g.Buttons = append(g.Buttons, late)
 	g.Refresh()
+	tree.CatchUpAll()
 	assert.True(t, late.Disabled(), "a button added to a disabled group stayed enabled")
 
 	g.Enable()
+	tree.CatchUpAll()
 	assert.False(t, a.Disabled() || b.Disabled() || late.Disabled(), "Enable left a group button disabled")
 	assert.True(t, own.Disabled(), "Enable re-enabled a button the app had disabled")
 	assert.NotEqual(t, disableTestColor(a.Theme(), theme.ColorNameDisabledButton), ar.background.FillColor)
@@ -207,6 +213,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped on a disabled SegmentedButton")
 
 	sb.Enable()
+	tree.CatchUpAll()
 	for i, seg := range r.segments {
 		sr := test.TempWidgetRenderer(t, seg).(*segmentRenderer)
 		assert.NotEqual(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color, "segment %d label", i)
@@ -223,6 +230,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 	c.Focus(sb)
 	require.Equal(t, sb, c.Focused())
 	sb.Disable()
+	tree.CatchUpAll()
 	assert.Nil(t, c.Focused(), "the disabled SegmentedButton kept the focus")
 	assertDisabledLook()
 	refuse()
@@ -272,6 +280,7 @@ func TestThemeSelector_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped in a disabled ThemeSelector")
 
 	sel.Enable()
+	tree.CatchUpAll()
 	assertDisabledLook(false)
 	test.TapCanvas(c, disableTestCentre(target))
 	assert.Equal(t, 1, fired, "an enabled swatch did not take the tap")
@@ -282,6 +291,7 @@ func TestThemeSelector_Disable(t *testing.T) {
 	c.Focus(r.variants)
 	require.Equal(t, r.variants, c.Focused())
 	sel.Disable()
+	tree.CatchUpAll()
 	assert.Nil(t, c.Focused(), "the disabled ThemeSelector kept the focus")
 	assertDisabledLook(true)
 	refuse()
@@ -330,6 +340,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	// The button takes no focus or key, so Tab and typing have nothing to skip.
 
 	b.Enable()
+	tree.CatchUpAll()
 	preset := b.preset()
 	assert.Equal(t, preset.BgColor, r.bg.FillColor)
 	assert.Equal(t, preset.TextColor, r.label.Color)
@@ -344,6 +355,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	started.Store(0)
 
 	b.Disable() // after the first draw
+	tree.CatchUpAll()
 	assertDisabledLook()
 	refuse()
 }

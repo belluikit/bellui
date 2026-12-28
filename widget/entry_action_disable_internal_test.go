@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -25,11 +27,13 @@ func TestEntry_DisableDisablesActionItem(t *testing.T) {
 	require.True(t, sf.clearBtn.Visible())
 
 	sf.Disable()
+	tree.CatchUpAll()
 	assert.True(t, sf.clearBtn.Disabled(), "the clear button is disabled with the field")
 	test.Tap(sf.clearBtn)
 	assert.Equal(t, "query", sf.Text, "and takes no tap")
 
 	sf.Enable()
+	tree.CatchUpAll()
 	assert.False(t, sf.clearBtn.Disabled())
 	test.Tap(sf.clearBtn)
 	assert.Empty(t, sf.Text, "enabled again, it clears")
@@ -65,13 +69,16 @@ func TestEntry_ActionItemKeepsTheAppsState(t *testing.T) {
 	e.ActionItem = first
 	e.Refresh()
 	e.Disable()
+	tree.CatchUpAll()
 	require.True(t, first.Disabled())
 	second := NewButtonWithIcon("", theme.SearchIcon(), nil)
 	e.ActionItem = second
 	e.Refresh()
+	tree.CatchUpAll()
 	assert.False(t, first.Disabled(), "the replaced item is released")
 	assert.True(t, second.Disabled(), "the new item is disabled with the entry")
 	e.Enable()
+	tree.CatchUpAll()
 	assert.False(t, second.Disabled())
 }
 
