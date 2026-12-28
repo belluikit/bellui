@@ -35,6 +35,7 @@ func (o *baseObject) Hide() {
 	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
+		o.node.Changed()
 	}
 }
 
@@ -84,6 +85,7 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
+		o.node.Changed()
 	}
 }
 
@@ -96,6 +98,7 @@ func (o *baseObject) Show() {
 	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
+		o.node.Changed()
 		paintgen.Changed()
 	}
 }
@@ -157,3 +160,5 @@ func sameTransform(a, b geo.Matrix) bool {
 
 // TreeNode is the object's place in the object tree, for Bellui's own use.
 func (o *baseObject) TreeNode() *tree.Node { return &o.node }
+
+func (o *baseObject) noteDrawn() { o.node.Drawn(o.MinSize()) }

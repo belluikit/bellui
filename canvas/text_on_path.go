@@ -144,7 +144,7 @@ func (t *TextOnPath) Resize(s geo.Size) {
 		return
 	}
 	t.baseObject.Resize(s)
-	Refresh(t)
+	redraw(t)
 }
 
 // SetMinSize has no effect as the smallest size is based on the path and text content.
@@ -187,3 +187,6 @@ func NewTextOnPath(text string, color color.Color, buildPath func(*TextOnPath)) 
 	}
 	return t
 }
+
+// noteDrawn does not measure, as that costs more than what it may save.
+func (t *TextOnPath) noteDrawn() { t.node.Changed() }

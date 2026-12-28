@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Node is an object's place in the tree. The base types hold one by value.
@@ -46,20 +47,27 @@ type Node struct {
 	told    uint64      // the theme it was last told it is in
 	ready   core.Canvas // the canvas it was made ready for: see Ready
 
+	kept *heights // the answers to how tall it is, nil until one is kept
+	min  geo.Size // a primitive's, when it last asked to be painted: see Drawn
+
 	// Small ones together: every object on a screen has a node.
-	dirs    Dirs // applies to what it holds, zero for most
-	sd      Dirs // the answer for it: see at
-	queued  bool // in pending
-	cut     bool // its children do not point here: see cutLinks
-	asked   bool // it has asked for a theme
-	restyle bool // told another since it was last refreshed
-	left    bool // it has been on a canvas, and left it
-	stale   bool // refreshed since it left
-	foreign bool // kept in foreign
-	held    bool // the answer: it is attached, see at
-	looked  bool // in fresh or waiting
-	pinned  bool // attached wherever it is: see Pin
-	bare    bool // it lost its renderer: see Bare
+	dirs     Dirs // applies to what it holds, zero for most
+	sd       Dirs // the answer for it: see at
+	queued   bool // in pending
+	cut      bool // its children do not point here: see cutLinks
+	asked    bool // it has asked for a theme
+	restyle  bool // told another since it was last refreshed
+	left     bool // it has been on a canvas, and left it
+	stale    bool // refreshed since it left
+	foreign  bool // kept in foreign
+	held     bool // the answer: it is attached, see at
+	looked   bool // in fresh or waiting
+	pinned   bool // attached wherever it is: see Pin
+	bare     bool // it lost its renderer: see Bare
+	plain    bool // it gave its MinSize as its height at a width: see Widened
+	maker    bool // see MakesItsOwn
+	quiet    bool // see Quiet
+	widening bool // see Widening
 }
 
 type refreshing struct {
@@ -218,11 +226,15 @@ func (n *Node) sync() {
 			}
 			if c.parent == nil || c.parent.canvas() == nil || n.canvas() != nil {
 				c.link(n, o)
+				n.Changed() // it did not hear of c's changes until now
 			} else {
 				c.rival(n)
 			}
 		}
 		return
+	}
+	if !n.maker {
+		n.Changed()
 	}
 	syncs++
 	for _, o := range now {
@@ -370,6 +382,7 @@ func SetTheme(obj core.CanvasObject, t *Theme) {
 		return
 	}
 	n.theme = t
+	n.Changed()
 	epoch++
 	moved = append(moved, n)
 }
@@ -409,6 +422,7 @@ func SetDirections(obj core.CanvasObject, d Dirs) {
 	}
 	if n != nil && n.dirs != d {
 		n.dirs = d
+		n.Changed()
 		epoch++
 	}
 }
@@ -667,6 +681,7 @@ func (n *Node) Walked(child core.CanvasObject) {
 	}
 	if slices.Contains(n.kids, child) {
 		c.link(n, child)
+		n.Changed() // it did not hear of c's changes until now
 		return
 	}
 	if strict {

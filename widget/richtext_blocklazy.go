@@ -374,6 +374,7 @@ func (t *RichText) updateRowBoundsBlockLazy(width float32) {
 
 	t.rowBoundsComputed = t.rowBoundsVersion
 	t.rowBoundsWidth = t.Size().Width
+	t.rowBoundsMeasure = rowMeasureOf(t.Theme())
 	t.rowBoundsTruncation = t.Truncation
 	t.rowBoundsWrapping = t.Wrapping
 	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)

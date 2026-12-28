@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	intTheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -72,6 +73,7 @@ func (t *ThemeOverride) Refresh() {
 // Since: 1.0
 func (t *ThemeOverride) SetDeviceIsMobile(on bool) {
 	t.mobile = on
+	tree.ResetHeights() // tabs inside ask for it
 	t.BaseWidget.Refresh()
 }
 

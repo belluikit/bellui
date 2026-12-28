@@ -57,7 +57,7 @@ func (r *Polygon) Resize(s geo.Size) {
 
 	r.baseObject.Resize(s)
 
-	Refresh(r)
+	redraw(r)
 }
 
 // NewPolygon returns a new Polygon instance

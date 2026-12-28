@@ -783,12 +783,14 @@ func (s *Scroll) HeightForWidth(width float32) float32 {
 func (s *Scroll) SetMinSize(size geo.Size) {
 	if s.minSize != size {
 		layoutgen.Changed()
+		s.node.Changed()
 	}
 	s.minSize = size
 }
 
 // Refresh causes this widget to be redrawn in it's current state
 func (s *Scroll) Refresh() {
+	defer s.node.DoneRefreshing(s.node.Refreshing()) // the refreshes below may be quiet
 	s.refreshBars()
 
 	if s.Content != nil {
@@ -802,6 +804,7 @@ func (s *Scroll) Resize(sz geo.Size) {
 		return
 	}
 
+	defer s.node.Quiet(s.node.Quiet(s.scrollsVertically()))
 	s.Base.Resize(sz)
 	s.refreshBars()
 }
@@ -834,7 +837,14 @@ func (s *Scroll) moveTo(p geo.Position) bool {
 	return true
 }
 
+// scrollsVertically reports whether the scroller's height is its own: neither
+// its bars nor how tall its content is laid out changes it.
+func (s *Scroll) scrollsVertically() bool {
+	return s.Direction == ScrollBoth || s.Direction == ScrollVerticalOnly
+}
+
 func (s *Scroll) refreshWithoutOffsetUpdate() {
+	defer s.node.Quiet(s.node.Quiet(s.scrollsVertically()))
 	s.Base.Refresh()
 }
 

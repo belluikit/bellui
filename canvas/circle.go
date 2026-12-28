@@ -37,8 +37,12 @@ func NewCircle(color color.Color) *Circle {
 // Hide will set this circle to not be visible
 func (c *Circle) Hide() {
 	c.propMu.Lock()
+	changed := !c.Hidden
 	c.Hidden = true
 	c.propMu.Unlock()
+	if changed {
+		c.node.Changed()
+	}
 
 	repaint(c)
 }
@@ -95,7 +99,7 @@ func (c *Circle) Resize(size geo.Size) {
 	c.Position2 = c.Position1.Add(size)
 	c.propMu.Unlock()
 
-	Refresh(c)
+	redraw(c)
 }
 
 // Show will set this circle to be visible
@@ -106,6 +110,7 @@ func (c *Circle) Show() {
 	c.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
+		c.node.Changed()
 	}
 
 	c.Refresh()
@@ -160,3 +165,5 @@ func (c *Circle) Visible() bool {
 
 // TreeNode is the object's place in the object tree, for Bellui's own use.
 func (c *Circle) TreeNode() *tree.Node { return &c.node }
+
+func (c *Circle) noteDrawn() { c.node.Drawn(c.MinSize()) }

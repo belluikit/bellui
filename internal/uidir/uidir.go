@@ -57,6 +57,13 @@ var activeScopes atomic.Int64
 // (internal/driver.DirectionOf) can skip its scope cache — the common case.
 var scopesSeen atomic.Bool
 
+func init() {
+	tree.AmbientDirs = func() tree.Dirs {
+		s, _ := Ambient()
+		return tree.Dirs{Layout: int8(s.Dir), Text: int8(s.Text)}
+	}
+}
+
 // NoteScope records that a direction scope exists. A scope calls it when its
 // renderer is created, which precedes it having any laid-out content.
 func NoteScope() {

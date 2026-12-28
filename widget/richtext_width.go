@@ -29,15 +29,29 @@ type askedWrap struct {
 
 // askedWrapKey is what a wrap depends on beside the content.
 type askedWrapKey struct {
-	width      float32
-	version    int
-	wrapping   bellui.TextWrap
-	textDir    bellui.TextDirection
-	inset      geo.Size
+	width    float32
+	version  int
+	wrapping bellui.TextWrap
+	textDir  bellui.TextDirection
+	inset    geo.Size
+	measure  rowMeasure
+}
+
+// rowMeasure is what the measures of rows depend on beside the text.
+type rowMeasure struct {
 	generation uint64 // of the fonts and the theme
 	// The sizes too: a theme scope around the text can change them with no
 	// change of the app's theme.
 	innerPad, lineSpacing, textSize float32
+}
+
+func rowMeasureOf(th bellui.Theme) rowMeasure {
+	return rowMeasure{
+		generation:  cache.ThemeCacheGeneration(),
+		innerPad:    th.Size(theme.SizeNameInnerPadding),
+		lineSpacing: th.Size(theme.SizeNameLineSpacing),
+		textSize:    th.Size(theme.SizeNameText),
+	}
 }
 
 // wrapLeaf is one segment as a wrap saw it. The row model is told of a change by
@@ -85,10 +99,7 @@ func (t *RichText) askedKey(width float32, th bellui.Theme) askedWrapKey {
 	return askedWrapKey{
 		width: width, version: t.rowBoundsVersion, wrapping: t.Wrapping,
 		textDir: textdir.Effective(bellui.TextDirectionAuto), inset: t.inset,
-		generation:  cache.ThemeCacheGeneration(),
-		innerPad:    th.Size(theme.SizeNameInnerPadding),
-		lineSpacing: th.Size(theme.SizeNameLineSpacing),
-		textSize:    th.Size(theme.SizeNameText),
+		measure: rowMeasureOf(th),
 	}
 }
 
@@ -134,14 +145,22 @@ func (t *RichText) takeAskedWrap(width float32) bool {
 	return true
 }
 
-// heightVariesWithWidth reports whether the text can have another height at
-// another width.
-func (t *RichText) heightVariesWithWidth() bool {
+// measuredByRows reports whether the text is as tall as its rows, all of them.
+func (t *RichText) measuredByRows() bool {
 	switch {
 	case t.Truncation != bellui.TextTruncateOff, // one line, or as many as it is given
 		t.Scroll == widget.ScrollBoth, t.Scroll == widget.ScrollVerticalOnly, // a fixed height
 		t.virtualize || t.canVirtualize(),                   // scrolls, inside itself or in its Entry
 		len(t.hiddenRanges) > 0 || len(t.hiddenLogical) > 0: // folds, which only an Entry has
+		return false
+	}
+	return true
+}
+
+// heightVariesWithWidth reports whether the text can have another height at
+// another width.
+func (t *RichText) heightVariesWithWidth() bool {
+	if !t.measuredByRows() {
 		return false
 	}
 	if t.Wrapping == bellui.TextWrapOff {
@@ -155,7 +174,7 @@ func (t *RichText) heightVariesWithWidth() bool {
 // ones it shows.
 func (r *textRenderer) HeightForWidth(width float32) float32 {
 	t := r.obj
-	if width == t.Size().Width || !t.heightVariesWithWidth() {
+	if !t.measuredByRows() || r.shown == rowMeasureOf(t.Theme()) && (width == t.Size().Width || !t.heightVariesWithWidth()) {
 		return r.MinSize().Height
 	}
 	if a := t.askedWrapFor(width); a != nil {

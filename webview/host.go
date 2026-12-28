@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -85,6 +86,7 @@ func (h *Host) WebView() *WebView {
 func (h *Host) SetMinSize(min geo.Size) {
 	h.impl.setMinSize(min)
 	layoutgen.Changed()
+	tree.Changed(h.impl.object())
 }
 
 // FocusNativeView hands the keyboard to the web content — the OS focus on a

@@ -102,6 +102,7 @@ func (c *Container) Hide() {
 
 	c.Hidden = true
 	layoutgen.Changed()
+	c.node.Changed()
 	repaint(c)
 }
 
@@ -127,10 +128,16 @@ func (c *Container) MinSize() geo.Size {
 //
 // Since: 2.0
 func (c *Container) HeightForWidth(width float32) float32 {
-	if c.Layout != nil {
-		return c.Layout.HeightForWidth(c.objects, width)
+	q, height, kept := tree.Ask(c, width)
+	switch {
+	case kept:
+		return height
+	case c.Layout != nil:
+		height = c.Layout.HeightForWidth(c.objects, width)
+	default:
+		height = c.MinSize().Height
 	}
-	return c.MinSize().Height
+	return q.Answer(height, true)
 }
 
 // Move the container (and all its children) to a new position, relative to its parent.
@@ -149,6 +156,7 @@ func (c *Container) Position() geo.Position {
 
 // Refresh causes this object to be redrawn in its current state
 func (c *Container) Refresh() {
+	defer c.node.DoneRefreshing(c.node.Refreshing())
 	if dirhook.InUse() {
 		// Outside a layout walk the layout and the children's refreshes run
 		// in the direction c sits in, not the global one (#749).
@@ -209,8 +217,15 @@ func (c *Container) Resize(size geo.Size) {
 		return
 	}
 
+	widened := c.size.Width != size.Width
 	c.size = size
+	if widened {
+		c.node.Widening()
+	}
 	c.layout()
+	if widened {
+		c.node.WidenedLayout(c.Layout, c.objects)
+	}
 	placed(c)
 }
 
@@ -225,6 +240,7 @@ func (c *Container) Show() {
 	// it: the next min-size pass must walk everything to lay it out (#487),
 	// and the next partial repaint everything to find where it shows (#599).
 	layoutgen.Changed()
+	c.node.Changed()
 	paintgen.Changed()
 	repaint(c)
 }

@@ -19,6 +19,13 @@ const (
 
 // Refresh instructs the containing canvas to refresh the specified obj.
 func Refresh(obj core.CanvasObject) {
+	noteDrawn(obj)
+	redraw(obj)
+}
+
+// redraw is Refresh for a change that can't change obj's smallest size, such as
+// a new size.
+func redraw(obj core.CanvasObject) {
 	app := bellui.CurrentApp()
 	if app == nil || app.Driver() == nil {
 		return
@@ -30,6 +37,17 @@ func Refresh(obj core.CanvasObject) {
 		return
 	}
 	tree.Refreshed(obj)
+}
+
+// noteDrawn tells the object tree that obj asks to be drawn again, for the
+// heights kept there. What a primitive measures says whether that follows a
+// change of its size.
+func noteDrawn(obj core.CanvasObject) {
+	if o, ok := obj.(interface{ noteDrawn() }); ok {
+		o.noteDrawn()
+		return
+	}
+	tree.Repainted(obj)
 }
 
 // RecolorSVG takes a []byte containing SVG content, and returns

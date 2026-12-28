@@ -212,6 +212,7 @@ func (h *NativeViewHost) HeightForWidth(width float32) float32 {
 func (h *NativeViewHost) SetMinSize(min geo.Size) {
 	if h.min != min {
 		layoutgen.Changed()
+		h.node.Changed()
 	}
 	h.min = min
 }

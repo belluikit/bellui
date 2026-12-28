@@ -64,7 +64,7 @@ func (l *Line) Resize(size geo.Size) {
 		l.Position1.Y = l.Position2.Y + size.Height
 	}
 	l.propMu.Unlock()
-	Refresh(l)
+	redraw(l)
 }
 
 // Position gets the current top-left position of this line object, relative to its parent / canvas
@@ -148,6 +148,7 @@ func (l *Line) Show() {
 	l.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
+		l.node.Changed()
 	}
 
 	l.Refresh()
@@ -156,8 +157,12 @@ func (l *Line) Show() {
 // Hide will set this line to not be visible
 func (l *Line) Hide() {
 	l.propMu.Lock()
+	changed := !l.Hidden
 	l.Hidden = true
 	l.propMu.Unlock()
+	if changed {
+		l.node.Changed()
+	}
 
 	repaint(l)
 }
@@ -177,3 +182,5 @@ func NewLine(color color.Color) *Line {
 
 // TreeNode is the object's place in the object tree, for Bellui's own use.
 func (l *Line) TreeNode() *tree.Node { return &l.node }
+
+func (l *Line) noteDrawn() { l.node.Drawn(l.MinSize()) }

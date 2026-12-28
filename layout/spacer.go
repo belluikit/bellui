@@ -81,6 +81,7 @@ func (s *Spacer) Visible() bool {
 func (s *Spacer) Show() {
 	if s.hidden {
 		layoutgen.Changed() // a spacer refreshes nothing (#487)
+		s.node.Changed()
 	}
 	s.hidden = false
 }
@@ -89,6 +90,7 @@ func (s *Spacer) Show() {
 func (s *Spacer) Hide() {
 	if !s.hidden {
 		layoutgen.Changed()
+		s.node.Changed()
 	}
 	s.hidden = true
 }

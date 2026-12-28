@@ -143,6 +143,7 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		return
 	}
 
+	widened := w.size.Width != size.Width
 	w.size = size
 
 	impl := w.super()
@@ -155,6 +156,9 @@ func (w *BaseWidget) Resize(size geo.Size) {
 	}
 
 	r := cache.Renderer(impl)
+	if widened {
+		w.node.Widening()
+	}
 	if dirhook.InUse() {
 		// Resized outside a layout walk (by hand, or by a parent's Refresh),
 		// the layout runs in the direction the widget sits in (#749).
@@ -163,6 +167,9 @@ func (w *BaseWidget) Resize(size geo.Size) {
 		r.Layout(size)
 	}
 	tree.Mark(impl) // the layout may have changed its children
+	if widened {
+		w.node.Widened()
+	}
 	internalWidget.Repaint(impl)
 }
 
@@ -212,10 +219,14 @@ func (w *BaseWidget) HeightForWidth(width float32) float32 {
 	if impl == nil {
 		return 0
 	}
-	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok && w.answersByRenderer(impl) {
-		return r.HeightForWidth(width)
+	q, height, kept := tree.Ask(impl, width)
+	if kept {
+		return height
 	}
-	return impl.MinSize().Height
+	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok && w.answersByRenderer(impl) {
+		return q.Answer(r.HeightForWidth(width), true)
+	}
+	return q.Answer(impl.MinSize().Height, false)
 }
 
 // minSource is where a widget's MinSize comes from.
@@ -264,6 +275,7 @@ func (w *BaseWidget) Show() {
 	// nothing: the next min-size pass must walk everything to lay it out, as
 	// for a container or a canvas object shown (#973, player#278).
 	layoutgen.Changed()
+	w.node.Changed()
 	paintgen.Changed() // a hidden widget has no node to refresh (#599)
 
 	impl := w.super()
@@ -284,6 +296,7 @@ func (w *BaseWidget) Hide() {
 	// the parent must be laid out again for its other children to take the
 	// space, as for a container or a canvas object hidden (#973, player#278).
 	layoutgen.Changed()
+	w.node.Changed()
 
 	impl := w.super()
 	if impl == nil {
@@ -323,6 +336,7 @@ func (w *BaseWidget) Refresh() {
 		log.Printf("[refresh] %T", impl)
 	}
 
+	defer w.node.DoneRefreshing(w.node.Refreshing())
 	tree.Restyled(impl)
 	if w.minSource == minRenderer {
 		w.minSource = minUnknown
