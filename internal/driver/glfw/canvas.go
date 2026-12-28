@@ -319,7 +319,7 @@ func (c *glCanvas) reloadScale() {
 		bp.InvalidateAllBoundaries()
 	}
 
-	c.context.RescaleContext()
+	w.RunWithContext(w.RescaleContext) // it frees textures
 }
 
 func (c *glCanvas) Size() geo.Size {
