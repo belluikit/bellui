@@ -13,6 +13,8 @@
 # the test is renamed, the suite steps no longer skip it, and it fails there.
 name: Local GLFW Suite
 
+# GitHub runs a schedule on the default branch only, so v2 has no nightly run.
+# For it: gh workflow run local_glfw_suite.yml --ref v2
 on:
   schedule:
     - cron: "17 3 * * *" # nightly, off-hours UTC

@@ -12,6 +12,7 @@ import (
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 )
 
 // bellui init writes a main.go that builds: ShowAndRun is a function in the
@@ -22,7 +23,7 @@ func TestHelloWorldTemplateUsesShowAndRunFunction(t *testing.T) {
 	data.Details.Name = "Hello"
 
 	var buf bytes.Buffer
-	require.NoError(t, templates.HelloWorld.Execute(&buf, &data))
+	require.NoError(t, templates.HelloWorld.Execute(&buf, templates.HelloWorldData{BelluiApp: data, Toolkit: toolkit.Default}))
 
 	_, err := format.Source(buf.Bytes())
 	require.NoError(t, err, "the generated main.go must be valid Go:\n%s", buf.String())
@@ -39,7 +40,7 @@ func TestHelloWorldTemplateUsesShowAndRunFunction(t *testing.T) {
 func TestHelloWorldTemplateEmbedsInitCatalog(t *testing.T) {
 	data := &metadata.BelluiApp{}
 	var buf bytes.Buffer
-	require.NoError(t, templates.HelloWorld.Execute(&buf, &data))
+	require.NoError(t, templates.HelloWorld.Execute(&buf, templates.HelloWorldData{BelluiApp: data, Toolkit: toolkit.Default}))
 
 	m := regexp.MustCompile(`(?m)^//go:embed (\S+)\r?$`).FindStringSubmatch(buf.String())
 	require.NotNil(t, m, "main.go embeds the translations:\n%s", buf.String())

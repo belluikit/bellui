@@ -14,16 +14,16 @@ name: Nightly Performance
 # comparable on the same hardware, and macOS runners have Metal, so the
 # default WebGPU painter and the windowed scenes run for real.
 
+# GitHub runs a schedule on the default branch only, so v2 has no nightly run.
+# For it: gh workflow run nightly_perf.yml --ref v2
 on:
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
   # Run on the PRs that change this workflow or the scenes, so a change to the
   # job is proven before it lands.
-  # Not for pull requests into v2: cmd/bellui and the x/ modules stay on v1
-  # there until they are ported (#2127).
   pull_request:
-    branches: [main]
+    branches: [main, v2]
     paths:
       - .github/workflows/nightly_perf.yml
       - hack/perfscenes/**
@@ -56,13 +56,13 @@ jobs:
           go-version: stable
 
       # Same as x_tests.yml: grade the x/ modules against this checkout, not
-      # the toolkit release they pin. Never committed.
+      # the toolkit release they pin. Never committed. One still on another
+      # major version is left out.
       - name: Resolve the toolkit from this checkout
         run: |
-          set -e
-          for m in $X_MODULES; do
-            (cd "x/$m" && go mod edit -replace github.com/belluikit/bellui=../..)
-          done
+          set -eo pipefail
+          on=$(.github/scripts/on-toolkit --replace $(printf 'x/%s ' $X_MODULES) | sed 's#^x/##' | xargs)
+          echo "X_MODULES=$on" >> "$GITHUB_ENV"
 
       - name: Install benchstat
         run: go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261009192801-be2c69fb417e

@@ -660,7 +660,7 @@ func buildAPK(out io.Writer, nmpkgs map[string]map[string]bool, libFiles []strin
 
 	for _, arch := range androidArchs {
 		toolchain := ndk.Toolchain(arch)
-		if nmpkgs[arch]["github.com/belluikit/bellui/internal/driver/mobile/exp/audio/al"] {
+		if nmpkgs[arch][openALPkg] {
 			dst := "lib/" + toolchain.abi + "/libopenal.so"
 			if slices.Contains(libFiles, dst) {
 				// An AAR in android/libs ships its own libopenal.so; a zip with
@@ -669,7 +669,7 @@ func buildAPK(out io.Writer, nmpkgs map[string]map[string]bool, libFiles []strin
 			}
 			src := filepath.Join(gomobilepath, dst)
 			if _, err := os.Stat(src); err != nil {
-				return nil, errors.New("the Android requires the github.com/belluikit/bellui/internal/driver/mobile/exp/audio/al, but the OpenAL libraries was not found. Please run gomobile init with the -openal Flag pointing to an OpenAL source directory")
+				return nil, errors.New("the Android requires bellui's " + openALPkg + ", but the OpenAL libraries was not found. Please run gomobile init with the -openal Flag pointing to an OpenAL source directory")
 			}
 			if err := apkwWriteFile(dst, src, apkw); err != nil {
 				return nil, err

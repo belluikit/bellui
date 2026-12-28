@@ -55,7 +55,15 @@ func compare(o compareOptions) int {
 		fatalf("the companion app's probe runs on macOS only; use -app gallery here")
 	}
 	if o.since == "" {
-		o.since = output(repo, "git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
+		path, err := modulePath(repo)
+		if err != nil {
+			fatalf("find the last release: %v", err)
+		}
+		tags := releaseTags(path)
+		if output(repo, "git", "tag", "--list", tags) == "" {
+			fatalf("there is no %s release to compare with yet", tags)
+		}
+		o.since = output(repo, "git", "describe", "--tags", "--abbrev=0", "--match", tags)
 	}
 	if o.gallery == "" {
 		o.gallery = filepath.Join(filepath.Dir(mainCheckout(repo)), "gallery")
@@ -186,7 +194,11 @@ func copyGallery(gallery, ref, toolkit, dir string) {
 		ref = "origin/main"
 	}
 	extract(gallery, ref, dir)
-	command(dir, "go", append([]string{"mod", "edit"}, replaces(toolkit)...)...)
+	flags, err := replaces(toolkit)
+	if err != nil {
+		fatalf("point the gallery at %s: %v", toolkit, err)
+	}
+	command(dir, "go", append([]string{"mod", "edit"}, flags...)...)
 }
 
 // pinClock gives one page of the gallery's copy a fixed time to start from.
@@ -203,13 +215,25 @@ func pinClock(path string) error {
 	return os.WriteFile(path, []byte(pinned), 0o644)
 }
 
-// replaces are the go mod edit flags that point a module at a bellui checkout.
-func replaces(toolkit string) []string {
-	out := []string{"-replace=github.com/belluikit/bellui/v2=" + toolkit}
-	for _, m := range []string{"charts", "dag", "editor", "mmedia", "tables"} {
-		out = append(out, fmt.Sprintf("-replace=github.com/belluikit/bellui/x/%s=%s", m, filepath.Join(toolkit, "x", m)))
+// replaces are the go mod edit flags that point a module at a bellui checkout
+// and at the x/ modules in it that are written against it.
+func replaces(toolkit string) ([]string, error) {
+	root, err := modulePath(toolkit)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	out := []string{"-replace=" + root + "=" + toolkit}
+	for _, m := range xModules {
+		dir := filepath.Join(toolkit, "x", m)
+		path, require, err := readGoMod(dir)
+		if err != nil {
+			return nil, err
+		}
+		if slices.Contains(require, root) {
+			out = append(out, "-replace="+path+"="+dir)
+		}
+	}
+	return out, nil
 }
 
 // walk runs one build's scripted walk, which writes its captures and a

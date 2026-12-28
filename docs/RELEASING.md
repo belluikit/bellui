@@ -18,16 +18,38 @@ The repository is one main module plus **five** nested `x/*` modules
 which is its own module too. The `x/*` modules and `cmd/bellui` pin the
 toolkit by version and carry the same version as the toolkit, even when their
 own code is unchanged. So `go install
-github.com/belluikit/bellui/cmd/bellui@<version>` works for every release, and
+github.com/belluikit/bellui/cmd/bellui@<version>` works for every v1 release, and
 the install lines in the docs can name the toolkit's version
 ([#1464](https://github.com/belluikit/bellui/issues/1464)). Until v1.5.0 the
 command was tagged only when it changed, and v1.4.0 has no `cmd/bellui` tag.
 
-Version line: `v1.0.0-rc.N` while the rebrand soaks, then `v1.0.0`.
+## The module path carries the major version
+
+From v2 on, a module's path ends in its major version, and Go refuses a tag
+whose major does not match. So the commands below read the path instead of
+spelling it. Set these first, from the repository root:
+
+```sh
+V=v2.0.0-rc.1                                                    # the release
+TOOLKIT=$(awk '$1 == "module" {print $2; exit}' go.mod)          # github.com/belluikit/bellui/v2
+CLI=$(awk '$1 == "module" {print $2; exit}' cmd/bellui/go.mod)
+BRANCH=v2                                                        # main for a v1 release
+```
+
+The `Makefile` does the same. Its release targets refuse a `VERSION` of another
+major, and `make release-modules` names each `x/*` module and `cmd/bellui` that
+is not on the toolkit's major version yet. Such a module can be neither pinned
+to the release nor tagged with it, so this has to pass before step 3. How
+`cmd/bellui` follows to v2 is open in
+[#2127](https://github.com/belluikit/bellui/issues/2127).
+
+A tag is named after the module's directory, without the major version from its
+path: `x/charts/v2.0.0` is the tag of `github.com/belluikit/bellui/x/charts/v2`.
 
 Each step below gives the commands; the root `Makefile` has a target for most
 of them, noted under the step. `make release-status` lists what is still open
-in the release's milestone, the open pull requests and main's latest CI runs.
+in the release's milestone, the open pull requests into the release branch and
+its latest CI runs.
 
 ## Before the steps: validate by hand
 
@@ -44,7 +66,8 @@ make release-list               # the whole checklist as release-validation-<ver
 
 On a Mac, `make release-compare` first shows what changed on screen: it builds
 the companion app and the gallery against the last release and this checkout,
-captures both, and lists the captures that differ. It also runs the checks a
+captures both, and lists the captures that differ. The last release is the last
+one of this major version, so a major version's first has none. It also runs the checks a
 script can do on the desktop and lists the ones left to a person. Look at each
 change and decide whether it is meant.
 
@@ -65,7 +88,9 @@ Tag only on reports with no failure; file each failure first.
 
 The `API Compatibility` workflow (`.github/workflows/api_compat.yml`) compares
 the exported API of the main module and each `x/*` module with its last stable
-tag, on every pull request and on main. An incompatible change fails it. Before
+tag of the same major version, on every pull request and on main and v2. An
+incompatible change fails it. Until a major version has its first stable tag
+there is nothing to compare with, and the check says so. Before
 tagging, check that it is green on the commit, and read
 `.github/api-compat-allow.txt`: it lists the incompatible changes that were let
 through on purpose, and each belongs in the changelog. Lines for a version
@@ -82,7 +107,7 @@ go install golang.org/x/exp/cmd/apidiff@latest
 ## The one trap: ordering is forced
 
 **The main-module tag must exist and be fetchable before the `x/*` pins move.**
-`go get github.com/belluikit/bellui@<version>` in an `x/` module resolves the
+`go get $TOOLKIT@$V` in an `x/` module resolves the
 tag (from GitHub directly on a machine whose `GOPRIVATE` covers belluikit,
 from the proxy elsewhere) — bumping the pins first simply fails. That is why the
 `x/*` tags of past releases sit on a commit *after* the main tag rather than on
@@ -96,27 +121,27 @@ Entries for the release are files in `changelog.d/` (#511). Fold them into
 `CHANGELOG.md`, which also deletes them:
 
 ```sh
-go run ./hack/changelog release v1.0.0-rc.7
+go run ./hack/changelog release v2.0.0-rc.1
 ```
 
-With make: `make release-changelog VERSION=v1.0.0-rc.7`.
+With make: `make release-changelog VERSION=v2.0.0-rc.1`.
 
 Then write the section's opening summary under its heading, as earlier
 releases have one. Do the same for the `bellui` command's changelog, with the
 same version:
 
 ```sh
-go run ./hack/changelog release -C cmd/bellui v1.0.0-rc.7
+go run ./hack/changelog release -C cmd/bellui v2.0.0-rc.1
 ```
 
 When the command has no fragments, the tool refuses to write an empty section.
 Add it by hand below the Unreleased section of `cmd/bellui/CHANGELOG.md`:
 
 ```markdown
-## v1.0.0-rc.7 — 2026-11-25
+## v2.0.0-rc.1 — 2026-11-25
 
-Cut with toolkit v1.0.0-rc.7. No changes of its own. Built against bellui
-v1.0.0-rc.7.
+Cut with toolkit v2.0.0-rc.1. No changes of its own. Built against bellui
+v2.0.0-rc.1.
 ```
 
 Commit both as `docs: changelog for <version>`.
@@ -126,32 +151,32 @@ with or after the first toolkit release that reads them, never before:
 `bellui init` resolves the newest toolkit, and v1.2.0 fails on a PXF catalog
 with `no unmarshaler registered for pxf`.
 
-### 2. Green CI on main
+### 2. Green CI on the release branch
 
-The tag should name a verified commit. Wait for main's checks on the commit
+The tag should name a verified commit. Wait for the branch's checks on the commit
 you are about to tag — a tag is cheap to cut and awkward to move
-(`gh run list --branch main --commit <sha>`). `make ci REF=main` starts them
+(`gh run list --branch $BRANCH --commit <sha>`). `make ci REF=$BRANCH` starts them
 again by hand, for instance after a flaky run.
 
 ### 3. Tag the main module
 
-`make release-tag-commands VERSION=v1.0.0-rc.7` prints this step's and step
+`make release-tag-commands VERSION=v2.0.0-rc.1` prints this step's and step
 5's commands; it does not run them.
 
 ```sh
-git tag -a v1.0.0-rc.7 -m "v1.0.0-rc.7"
-git push origin v1.0.0-rc.7
+git tag -a v2.0.0-rc.1 -m "v2.0.0-rc.1"
+git push origin v2.0.0-rc.1
 ```
 
 The changelog entry was dated when it was written in step 1. If that is not
 the date you are tagging on, correct it in a commit first and wait for its
 checks — the entry, the tag and the GitHub Release should name the same day.
 
-Then ask the public Go proxy for it. `make release-proxy VERSION=v1.0.0-rc.7`
+Then ask the public Go proxy for it. `make release-proxy VERSION=v2.0.0-rc.1`
 does this:
 
 ```sh
-curl -fsS https://proxy.golang.org/github.com/belluikit/bellui/@v/v1.0.0-rc.7.info
+curl -fsS "https://proxy.golang.org/$TOOLKIT/@v/$V.info"
 ```
 
 A consumer gets the module from proxy.golang.org, so that is the check that
@@ -160,7 +185,7 @@ and add the version to index.golang.org, the index pkg.go.dev reads. Until
 something asks, pkg.go.dev does not list the release. If the request fails
 right after the push, wait a few minutes and run it again.
 
-Do not use `go list -m github.com/belluikit/bellui@<version>` for this. On a
+Do not use `go list -m $TOOLKIT@$V` for this. On a
 machine whose `GOPRIVATE` covers `github.com/belluikit/*` (the maintainer's
 does), `go` fetches straight from GitHub and never asks the proxy, even with
 a fresh `GOMODCACHE`. Clearing the setting with `GOPRIVATE=` does not help:
@@ -171,7 +196,7 @@ it about 90 minutes later, and pkg.go.dev listed it only then
 
 ### 4. Bump the `x/*` and `cmd/bellui` pins, and verify each by hand
 
-`make release-pins VERSION=v1.0.0-rc.7` runs both loops below and the wasm
+`make release-pins VERSION=v2.0.0-rc.1` runs both loops below and the wasm
 build (`X="charts tables"` narrows the `x/*` modules; `cmd/bellui` is always
 included). Afterwards `git status` lists only `go.mod` and `go.sum` files.
 
@@ -184,7 +209,7 @@ For each of `x/charts x/dag x/editor x/mmedia x/tables cmd/bellui`:
 
 ```sh
 cd $m
-go get github.com/belluikit/bellui@v1.0.0-rc.7
+go get "$TOOLKIT@$V"
 go mod tidy          # see below — not optional
 go build -o /dev/null ./... && go vet ./... && go test ./...
 cd ../..
@@ -241,8 +266,8 @@ served can never be moved:
 
 ```sh
 git fetch origin --tags
-for m in charts dag editor mmedia tables; do git tag -l "x/$m/v1.0.0-rc.7"; done
-git tag -l "cmd/bellui/v1.0.0-rc.7"
+for m in charts dag editor mmedia tables; do git tag -l "x/$m/v2.0.0-rc.1"; done
+git tag -l "cmd/bellui/v2.0.0-rc.1"
 ```
 
 Any output names a version that is taken. Give that module the next free
@@ -254,7 +279,7 @@ Then, on the commit from step 4:
 
 ```sh
 for m in x/charts x/dag x/editor x/mmedia x/tables cmd/bellui; do
-  git tag -a "$m/v1.0.0-rc.7" -m "$m v1.0.0-rc.7"
+  git tag -a "$m/v2.0.0-rc.1" -m "$m v2.0.0-rc.1"
 done
 git push origin --tags
 ```
@@ -262,7 +287,7 @@ git push origin --tags
 Then ask the public proxy for each of them, as in step 3:
 
 ```sh
-make release-proxy-modules VERSION=v1.0.0-rc.7
+make release-proxy-modules VERSION=v2.0.0-rc.1
 ```
 
 It prints `served:` and the proxy's answer for each module, or `NOT SERVED:`
@@ -277,7 +302,7 @@ toolkit is at rc.6.
 
 ### 6. Fresh-consumer smoke check
 
-`make release-smoke VERSION=v1.0.0-rc.7` runs this recipe in a fresh
+`make release-smoke VERSION=v2.0.0-rc.1` runs this recipe in a fresh
 temporary directory.
 
 Cheap, and it catches a release that only works from inside this checkout.
@@ -292,7 +317,7 @@ empty: with the go env file in use, an empty value falls back to the stored
 one (step 3). A pattern that matches nothing is not the same as empty. Any
 non-empty `GONOPROXY`, set directly or through `GOPRIVATE`, makes the go
 command look in the module cache before the proxy. Once bellui is cached at a
-version, `go install github.com/belluikit/bellui/cmd/bellui@<that version>`
+version, `go install github.com/belluikit/bellui/cmd/bellui@<that version>` (seen on v1)
 then fails with `module github.com/belluikit/bellui@<version> found, but does
 not contain package github.com/belluikit/bellui/cmd/bellui`. That is a go
 command bug ([golang/go#58116](https://github.com/golang/go/issues/58116)),
@@ -309,13 +334,13 @@ d="$(mktemp -d)" && mkdir "$d/smoke" && cd "$d/smoke"
 export GOENV=off GOCACHE GOPRIVATE= GONOPROXY= GONOSUMDB= \
   GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOMODCACHE="$d/modcache"
 go mod init smoke
-cat > main.go <<'EOF'
+cat > main.go <<EOF
 package main
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/widget"
+	"$TOOLKIT"
+	"$TOOLKIT/app"
+	"$TOOLKIT/widget"
 )
 
 func main() {
@@ -325,10 +350,10 @@ func main() {
 	bellui.ShowAndRun(w) // a free function, NOT a Window method
 }
 EOF
-go mod edit -require=github.com/belluikit/bellui@v1.0.0-rc.7
+go mod edit "-require=$TOOLKIT@$V"
 go mod tidy   # resolves the imports AND writes the transitive go.sum entries
 go build .
-GOBIN="$d/bin" go install github.com/belluikit/bellui/cmd/bellui@v1.0.0-rc.7
+GOBIN="$d/bin" go install "$CLI@$V"
 "$d/bin/bellui" version
 ```
 
@@ -336,7 +361,7 @@ Two things this recipe gets right on purpose, both verified against rc.6 while
 writing this:
 
 - **Write the program before resolving the module.** Running
-  `go get github.com/belluikit/bellui@<version>` in an empty module adds the
+  `go get $TOOLKIT@$V` in an empty module adds the
   module but not the sums for the packages you then import, so the build fails
   with `missing go.sum entry for module providing package …/go-locale`. Letting
   `go mod tidy` resolve real imports is what produces a complete `go.sum` — the
@@ -346,7 +371,7 @@ writing this:
   `w.ShowAndRun()`, and the program therefore imports the root package. Getting
   that wrong is the usual way this smoke test "fails" for the wrong reason.
 
-Repeat with one `x/` module (`go get github.com/belluikit/bellui/x/charts@…`),
+Repeat with one `x/` module (`go get` the path in `x/charts/go.mod` at `$V`),
 in the same environment, to prove a consumer can build against step 5's tags.
 Then remove the cache. Its files are read-only, so `rm -r` cannot remove it:
 
@@ -361,9 +386,9 @@ pins, tags and smoke check have proven the version actually resolves for a
 consumer. For an rc:
 
 ```sh
-gh release create v1.0.0-rc.7 --verify-tag --prerelease \
-  --title "v1.0.0-rc.7" \
-  --notes "Release candidate — see the v1.0.0-rc.7 section of CHANGELOG.md."
+gh release create v2.0.0-rc.1 --verify-tag --prerelease \
+  --title "v2.0.0-rc.1" \
+  --notes "Release candidate — see the v2.0.0-rc.1 section of CHANGELOG.md."
 ```
 
 For a stable, mark it **latest** and carry the changelog entry as the notes

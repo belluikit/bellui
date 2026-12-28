@@ -6,14 +6,17 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/urfave/cli/v2"
 	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 )
 
 // requireAndroidNDKEnv, set to 1 where CI promises an Android SDK and NDK,
@@ -67,6 +70,18 @@ const ownAndroidManifest = `<?xml version="1.0" encoding="utf-8"?>
 </manifest>
 `
 
+// anyVersion is a version a go.mod may require the module path at, for a
+// requirement that a replace answers: its major must match the path's.
+func anyVersion(t *testing.T, path string) string {
+	t.Helper()
+	_, major, ok := module.SplitPathVersion(path)
+	require.True(t, ok, path)
+	if major == "" {
+		return "v0.0.0"
+	}
+	return strings.TrimPrefix(major, "/") + ".0.0"
+}
+
 // ownManifestApp writes an app with its own AndroidManifest.xml (manifest;
 // none when it is "") that builds against the toolkit in this checkout, and
 // makes it the working directory with the environment an Android build needs.
@@ -74,12 +89,13 @@ const ownAndroidManifest = `<?xml version="1.0" encoding="utf-8"?>
 func ownManifestApp(t *testing.T, manifest string) string {
 	t.Helper()
 	// The app builds against the toolkit in this checkout, as the CLI does.
-	toolkit, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
+	root, err := filepath.Abs(filepath.Join("..", "..", "..", ".."))
 	require.NoError(t, err)
-	goMod, err := os.ReadFile(filepath.Join(toolkit, "go.mod"))
+	goMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	require.NoError(t, err)
-	require.Equal(t, "github.com/belluikit/bellui", modfile.ModulePath(goMod))
-	goSum, err := os.ReadFile(filepath.Join(toolkit, "go.sum"))
+	path := modfile.ModulePath(goMod)
+	require.True(t, toolkit.Is(path), "%s is not the toolkit checkout", path)
+	goSum, err := os.ReadFile(filepath.Join(root, "go.sum"))
 	require.NoError(t, err)
 
 	dir := t.TempDir()
@@ -89,8 +105,8 @@ func ownManifestApp(t *testing.T, manifest string) string {
 	write("main.go", `package main
 
 import (
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/widget"
+	"`+path+`/app"
+	"`+path+`/widget"
 )
 
 func main() {
@@ -101,8 +117,8 @@ func main() {
 	a.Run()
 }
 `)
-	write("go.mod", "module example.com/credit\n\ngo 1.25.0\n\nrequire github.com/belluikit/bellui v0.0.0\n\n"+
-		"replace github.com/belluikit/bellui => \""+filepath.ToSlash(toolkit)+"\"\n")
+	write("go.mod", "module example.com/credit\n\ngo 1.25.0\n\nrequire "+path+" "+anyVersion(t, path)+"\n\n"+
+		"replace "+path+" => \""+filepath.ToSlash(root)+"\"\n")
 	write("go.sum", string(goSum))
 	if manifest != "" {
 		write("AndroidManifest.xml", manifest)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
 	"github.com/belluikit/bellui/cmd/bellui/internal/templates"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
 )
 
 // Partly based on https://gitlab.com/freedesktop-sdk/freedesktop-sdk/-/blob/master/include/flags.yml?ref_type=heads.
@@ -130,38 +131,29 @@ type goModEdit struct {
 	Module struct {
 		Path string
 	}
-	Require []struct {
-		Path    string
-		Version string
-	}
+	Require []toolkit.Module
 }
 
-// requireBellui reports an error unless the module the runner's directory
-// belongs to is bellui itself or requires it: the metadata init file imports
-// bellui, so it can only be written into an app that builds against it.
-func requireBellui(runner runner) error {
+// requireBellui returns the module path of the bellui that the module the
+// runner's directory belongs to builds against, and an error when it is not
+// bellui itself and requires none: the metadata init file imports bellui, so
+// it can only be written into an app that builds against it.
+func requireBellui(runner runner) (string, error) {
 	dependenciesOutput, err := runner.runOutput("mod", "edit", "-json")
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	var parsed goModEdit
 	err = json.Unmarshal(dependenciesOutput, &parsed)
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	if parsed.Module.Path == "github.com/belluikit/bellui" {
-		return nil
+	if path := toolkit.Used(parsed.Module.Path, parsed.Require); path != "" {
+		return path, nil
 	}
-
-	for _, dep := range parsed.Require {
-		if dep.Path == "github.com/belluikit/bellui" {
-			return nil
-		}
-	}
-
-	return fmt.Errorf("the module does not require github.com/belluikit/bellui")
+	return "", fmt.Errorf("the module requires none of %s", strings.Join(toolkit.Paths, ", "))
 }
 
 func (b *Builder) build() error {
@@ -392,6 +384,10 @@ func createMetadataInitFile(srcdir string, app *appData) (func(), error) {
 		app.AppBuild = defaultAppBuild
 	}
 
+	if app.Toolkit == "" {
+		app.Toolkit = toolkit.Default
+	}
+
 	app.ResGoString = "nil"
 	if app.icon != "" {
 		res, err := bellui.LoadResourceFromPath(app.icon)
@@ -436,9 +432,11 @@ func createMetadataInitFile(srcdir string, app *appData) (func(), error) {
 func injectMetadataIfPossible(runner runner, srcdir string, app *appData,
 	createMetadataInitFile func(srcdir string, app *appData) (func(), error),
 ) (func(), error) {
-	if err := requireBellui(runner); err != nil {
+	path, err := requireBellui(runner)
+	if err != nil {
 		return nil, err
 	}
+	app.Toolkit = path
 
 	return createMetadataInitFile(srcdir, app)
 }

@@ -3,10 +3,10 @@ package main
 import (
 	"embed"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/widget"
+	"{{.Toolkit}}"
+	"{{.Toolkit}}/app"
+	"{{.Toolkit}}/lang"
+	"{{.Toolkit}}/widget"
 )
 
 //go:embed translations/*.pxf

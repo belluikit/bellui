@@ -178,6 +178,10 @@ func setup(platform, gallery string, run bool) {
 		gallery = filepath.Join(filepath.Dir(repo), "gallery")
 	}
 	app := filepath.Join(repo, "hack", "releasecheck", "app")
+	flags, err := replaces(repo)
+	if err != nil {
+		fatalf("read this checkout's modules: %v", err)
+	}
 
 	type step struct {
 		what, dir, cmd string
@@ -189,7 +193,7 @@ func setup(platform, gallery string, run bool) {
 		// setup builds whatever the gallery checkout holds, so a stale one tests
 		// an old gallery without saying so.
 		{"Check the gallery is current: setup builds what is checked out, so pull first if this says \"behind\"", gallery, "git fetch -q origin && git status -sb | head -1", true},
-		{"Point the gallery at this checkout instead of a published release", gallery, "go mod edit " + strings.Join(replaces(repo), " ") + " && go mod tidy", true},
+		{"Point the gallery at this checkout instead of a published release", gallery, "go mod edit " + strings.Join(flags, " ") + " && go mod tidy", true},
 	}
 	switch platform {
 	case "desktop":
