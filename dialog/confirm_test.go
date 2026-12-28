@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
@@ -26,7 +27,7 @@ func TestDialog_ConfirmDoubleCallback(t *testing.T) {
 	cnf.Show()
 
 	assert.False(t, cnf.win.Hidden)
-	go cnf.Dismiss()
+	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 42, <-ch)
 	assert.EqualValues(t, 43, <-ch)
 	assert.True(t, cnf.win.Hidden)
@@ -43,7 +44,7 @@ func TestDialog_ConfirmCallbackOnlyOnClosed(t *testing.T) {
 	cnf.Show()
 
 	assert.False(t, cnf.win.Hidden)
-	go cnf.Dismiss()
+	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 43, <-ch)
 	assert.True(t, cnf.win.Hidden)
 }
@@ -62,13 +63,13 @@ func TestDialog_ConfirmCallbackOnlyOnConfirm(t *testing.T) {
 	cnf.Show()
 
 	assert.False(t, cnf.win.Hidden)
-	go cnf.Dismiss()
+	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 0, <-ch)
 	assert.True(t, cnf.win.Hidden)
 
 	cnf.Show()
 	assert.False(t, cnf.win.Hidden)
-	go cnf.Confirm()
+	go bellui.DoAndWait(cnf.Confirm)
 	assert.EqualValues(t, 42, <-ch)
 	assert.True(t, cnf.win.Hidden)
 }

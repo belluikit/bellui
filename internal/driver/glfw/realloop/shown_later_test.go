@@ -54,10 +54,12 @@ func TestShownLaterIsLaidOut(t *testing.T) {
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			newer := widget.NewButton("Newer", nil)
-			older, sized := c.make()
+			var older core.CanvasObject
+			var sized *widget.Button
 			var w bellui.Window
 			bellui.DoAndWait(func() {
+				newer := widget.NewButton("Newer", nil)
+				older, sized = c.make()
 				newer.Hide()
 				older.Hide()
 				w = testApp.NewWindow("shown later")

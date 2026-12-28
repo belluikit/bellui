@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
@@ -282,8 +283,8 @@ func (r *quietRenderer) Objects() []core.CanvasObject { return []core.CanvasObje
 func (r *quietRenderer) Refresh()                     {}
 
 // TestWalkFindsAnUnannouncedChange pins what a walk does about a change of
-// children that nothing announced: under the ci tag it panics, which is how
-// Bellui's suites find one, and otherwise it puts the tree right.
+// children that nothing announced: with the race detector, or the debug or ci
+// tag, it panics, and otherwise it puts the tree right.
 func TestWalkFindsAnUnannouncedChange(t *testing.T) {
 	test.NewTempApp(t)
 	w := &quietWidget{child: canvas.NewRectangle(color.Black)}
@@ -294,13 +295,75 @@ func TestWalkFindsAnUnannouncedChange(t *testing.T) {
 	w.child = next // and no Refresh
 	defer func() {
 		if r := recover(); r != nil {
-			assert.Contains(t, fmt.Sprint(r), "tree.Mark was not called")
+			assert.Contains(t, fmt.Sprint(r), "its children changed and nothing said so")
 			w.Refresh() // announce it, for the tests after this one
 			return
 		}
 		assert.Equal(t, core.Canvas(c.impl), tree.Canvas(next))
 	}()
 	treeFrame(c)
+}
+
+// greedyWidget's renderer moves a child out of another container, or
+// puts one in, when it is asked what it holds.
+type greedyWidget struct {
+	widget.BaseWidget
+	objects func() []core.CanvasObject
+}
+
+func (w *greedyWidget) CreateRenderer() core.WidgetRenderer { return &greedyRenderer{w: w} }
+
+type greedyRenderer struct {
+	quietRenderer
+	w *greedyWidget
+}
+
+func (r *greedyRenderer) Objects() []core.CanvasObject { return r.w.objects() }
+
+// TestObjectsThatWritesIsReported pins the rule for a renderer's Objects: it
+// only reads (#2163).
+func TestObjectsThatWritesIsReported(t *testing.T) {
+	if !own.Enabled {
+		t.Skip("this build does not check")
+	}
+	test.NewTempApp(t)
+	text := canvas.NewText("moves", color.Black)
+	from := bellui.NewContainer(nil, text)
+	to := bellui.NewContainer(nil)
+	for name, tc := range map[string]struct {
+		objects func() []core.CanvasObject
+		wrong   bool
+	}{
+		"moves a child": {func() []core.CanvasObject {
+			from.RemoveAll()
+			return []core.CanvasObject{from, to}
+		}, true},
+		"sets the children of another": {func() []core.CanvasObject {
+			from.SetObjects(text)
+			return []core.CanvasObject{from, to}
+		}, true},
+		"makes one": {func() []core.CanvasObject {
+			c := bellui.NewContainer(nil)
+			c.Add(canvas.NewRectangle(color.Black))
+			return []core.CanvasObject{c}
+		}, false},
+		"reads": {func() []core.CanvasObject { return []core.CanvasObject{from, to} }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			placed := bellui.NewContainer(nil, from, to)
+			require.Same(t, placed, tree.Parent(from))
+			w := &greedyWidget{objects: tc.objects}
+			w.ExtendBaseWidget(w)
+			r := &greedyRenderer{w: w}
+			if !tc.wrong {
+				assert.NotPanics(t, func() { tree.Objects(w, r) })
+				return
+			}
+			assert.PanicsWithValue(t, "bellui: the renderer of a *common.greedyWidget changes or refreshes a "+
+				"*bellui.Container in Objects, which may only read: do it in Refresh or Layout",
+				func() { tree.Objects(w, r) })
+		})
+	}
 }
 
 // TestTreeLetsGoOfAReplacedScreen pins that an object the app keeps from a
