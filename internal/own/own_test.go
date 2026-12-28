@@ -45,7 +45,7 @@ func TestCheck_NamesTheCall(t *testing.T) {
 	text := canvas.NewText("t", color.Black)
 	line, circle := canvas.NewLine(color.Black), canvas.NewCircle(color.Black)
 	raster, img := canvas.NewRaster(nil), canvas.NewImageFromImage(nil)
-	box := container.NewVBox(rect)
+	box := bellui.NewContainer(nil) // with no layout, which would ask rect too
 	label := widget.NewLabel("l")
 	mine := &custom{}
 	mine.ExtendBaseWidget(mine)
@@ -92,7 +92,7 @@ func TestCheck_AMethodStartedAsAGoroutine(t *testing.T) {
 	}
 	done := make(chan any)
 	was := own.SetRule(func() bool { return false })
-	defer own.SetRule(was)
+	defer func() { own.SetRule(was) }()
 	go func() {
 		defer func() { done <- recover() }()
 		own.Check()

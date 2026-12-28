@@ -18,7 +18,7 @@ func TestDriver_ReportsTheWrongGoroutine(t *testing.T) {
 		t.Skip("this build does not check")
 	}
 	was := own.SetRule(nil) // as with a real app, whatever a test app set before
-	defer own.SetRule(was)
+	defer func() { own.SetRule(was) }()
 	var label *widget.Label
 	d.DoFromGoroutine(func() { label = widget.NewLabel("text") }, true)
 
