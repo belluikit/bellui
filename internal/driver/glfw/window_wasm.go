@@ -85,6 +85,7 @@ type window struct {
 	fullScreenSecondary bool
 	centered            bool
 	visible             bool
+	wasOnScreen         bool // what checkSight last saw
 
 	mousePos             geo.Position
 	mouseDragged         event.Draggable

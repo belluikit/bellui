@@ -63,6 +63,7 @@ func (w *window) FullScreen() bool {
 
 func (w *window) Hide() {
 	w.focused = false
+	w.canvas.SetOffScreen(true)
 }
 
 func (w *window) Icon() bellui.Resource {
@@ -141,6 +142,7 @@ func (w *window) SetTitle(title string) {
 }
 
 func (w *window) Show() {
+	w.canvas.SetOffScreen(false)
 	w.RequestFocus()
 }
 

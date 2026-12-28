@@ -35,6 +35,7 @@ type canvas struct {
 	scale          float32
 	size           geo.Size
 	windowHead     core.CanvasObject
+	shown          func() bool // whether its window can be seen, nil without one
 
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
@@ -59,6 +60,9 @@ type canvas struct {
 	onTypedKey  func(ev *event.KeyEvent)
 	onTypedRune func(rune)
 }
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *canvas) OnScreen() bool { return c.shown == nil || c.shown() }
 
 func newCanvas(dev bellui.Device) core.Canvas {
 	d, _ := dev.(*device)
