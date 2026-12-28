@@ -675,13 +675,11 @@ func TestReportsPlacement_ListedTypesReport(t *testing.T) {
 	test.NewTempApp(t)
 
 	examples := map[string]core.CanvasObject{
-		"bellui.Container":    container.NewWithoutLayout(),
-		"canvas.Arc":          &canvas.Arc{},
-		"canvas.BackdropBlur": &canvas.BackdropBlur{},
-		"canvas.BoxShadow":    &canvas.BoxShadow{},
-		"canvas.Circle":       &canvas.Circle{},
-		//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-		"canvas.GLView":         &canvas.GLView{},
+		"bellui.Container":      container.NewWithoutLayout(),
+		"canvas.Arc":            &canvas.Arc{},
+		"canvas.BackdropBlur":   &canvas.BackdropBlur{},
+		"canvas.BoxShadow":      &canvas.BoxShadow{},
+		"canvas.Circle":         &canvas.Circle{},
 		"canvas.Image":          &canvas.Image{},
 		"canvas.Line":           &canvas.Line{},
 		"canvas.LinearGradient": &canvas.LinearGradient{},

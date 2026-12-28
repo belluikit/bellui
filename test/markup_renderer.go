@@ -367,9 +367,6 @@ func (r *markupRenderer) writeCanvasObject(obj core.CanvasObject, _, _ geo.Posit
 		r.writeRipple(o, attrs)
 	case *belluicanvas.Scene3D:
 		r.writeScene3D(o, attrs)
-	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-	case *belluicanvas.GLView:
-		r.writeGLView(o, attrs)
 	default:
 		panic(fmt.Sprint("please add support for ", reflect.TypeOf(o)))
 	}
@@ -576,16 +573,6 @@ func (r *markupRenderer) writeScene3D(s *belluicanvas.Scene3D, attrs map[string]
 	r.setVec3Attr(attrs, "cameraTarget", s.Camera.Target)
 	r.setFloatAttr(attrs, "fov", float64(s.Camera.FOV))
 	r.writeTag("scene3D", true, attrs)
-}
-
-// writeGLView records only that a GLView is present. Its content is drawn by
-// an application callback into a live GL context, which the software painter
-// behind these tests does not have — there is nothing else to serialise.
-//
-//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-func (r *markupRenderer) writeGLView(v *belluicanvas.GLView, attrs map[string]*string) {
-	r.setBoolAttr(attrs, "render", v.Render != nil)
-	r.writeTag("glView", true, attrs)
 }
 
 func (r *markupRenderer) writeSpacer(_ *layout.Spacer, attrs map[string]*string) {

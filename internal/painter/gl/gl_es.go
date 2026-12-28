@@ -297,14 +297,6 @@ func (c *esContext) BindTexture(target uint32, texture Texture) {
 	gl.BindTexture(target, uint32(texture))
 }
 
-func (c *esContext) BlendColor(r, g, b, a float32) {
-	gl.BlendColor(r, g, b, a)
-}
-
-func (c *esContext) BlendFunc(srcFactor, destFactor uint32) {
-	gl.BlendFunc(srcFactor, destFactor)
-}
-
 func (c *esContext) BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha uint32) {
 	gl.BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha)
 }
@@ -347,10 +339,6 @@ func (c *esContext) CreateTexture() (texture Texture) {
 	var tex uint32
 	gl.GenTextures(1, &tex)
 	return Texture(tex)
-}
-
-func (c *esContext) DeleteBuffer(buffer Buffer) {
-	gl.DeleteBuffers(1, (*uint32)(&buffer))
 }
 
 func (c *esContext) DeleteTexture(texture Texture) {

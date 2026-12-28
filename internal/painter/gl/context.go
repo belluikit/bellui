@@ -12,8 +12,6 @@ type context interface {
 	AttachShader(program Program, shader Shader)
 	BindBuffer(target uint32, buf Buffer)
 	BindTexture(target uint32, texture Texture)
-	BlendColor(r, g, b, a float32)
-	BlendFunc(srcFactor, destFactor uint32)
 	BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha uint32)
 	BufferData(target uint32, points []float32, usage uint32)
 	BufferSubData(target uint32, points []float32)
@@ -24,7 +22,6 @@ type context interface {
 	CreateProgram() Program
 	CreateShader(typ uint32) Shader
 	CreateTexture() Texture
-	DeleteBuffer(buffer Buffer)
 	DeleteTexture(texture Texture)
 	Disable(capability uint32)
 	DrawArrays(mode uint32, first, count int)
