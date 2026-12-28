@@ -217,8 +217,12 @@ func Test_mobileDriver_NeedsFrame(t *testing.T) {
 	rect.Show()
 	assert.True(t, d.needsFrame(w), "an object shown since the last frame (#1703)")
 	quiet()
-	rect.SetTransform(geo.NewRotation(1))
+	onMain(func() { rect.SetTransform(geo.NewRotation(1)) })
 	assert.True(t, d.needsFrame(w), "an object given a transform")
+	quiet()
+	rect.SetTransform(geo.NewRotation(2)) // not on the main goroutine
+	onMain(func() {})                     // which has asked for the frame now
+	assert.True(t, d.needsFrame(w), "an object given a transform on another goroutine")
 	quiet()
 
 	w.surfaceStale = true

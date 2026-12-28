@@ -129,7 +129,7 @@ func (l *Line) SetTransform(m geo.Matrix) {
 	l.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
-		l.node.WantFrame()
+		wantFrame(&l.node)
 	}
 }
 

@@ -10,9 +10,11 @@ package canvas // import "github.com/belluikit/bellui/v2/canvas"
 import (
 	"sync"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/thread"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -136,7 +138,7 @@ func (o *baseObject) Transform() geo.Matrix {
 
 // SetTransform sets the local affine transform for this object.
 // Use [geo.Identity] to clear the transform.
-// Call it on the main goroutine, or through [bellui.Do]: it asks for a frame.
+// SetTransform is safe for concurrent use. It asks for a frame.
 func (o *baseObject) SetTransform(m geo.Matrix) {
 	o.transformMu.Lock()
 	changed := !sameTransform(o.transform, m)
@@ -144,8 +146,22 @@ func (o *baseObject) SetTransform(m geo.Matrix) {
 	o.transformMu.Unlock()
 	if changed {
 		paintgen.Changed()
-		o.node.WantFrame()
+		wantFrame(&o.node)
 	}
+}
+
+// wantFrame asks for a frame, as n's object has another transform. That may be
+// set on any goroutine, and only the main one can ask the tree. It doesn't wait
+// for it: the caller may hold a lock the main one is after.
+func wantFrame(n *tree.Node) {
+	if app := bellui.CurrentApp(); app == nil || app.Driver() == nil {
+		return // nothing draws
+	}
+	if thread.MainGoroutineRegistered() && thread.IsMainGoroutine() {
+		n.WantFrame()
+		return
+	}
+	bellui.Do(n.WantFrame)
 }
 
 // sameTransform reports whether a and b transform alike: the zero Matrix is
