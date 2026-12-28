@@ -442,6 +442,14 @@ func (w *WheelPicker) MinSize() geo.Size {
 	return w.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (w *WheelPicker) HeightForWidth(width float32) float32 {
+	w.ExtendBaseWidget(w)
+	return w.BaseWidget.HeightForWidth(width)
+}
+
 func (w *WheelPicker) CreateRenderer() core.WidgetRenderer {
 	w.ExtendBaseWidget(w)
 	w.Selected = w.normalise(w.Selected)

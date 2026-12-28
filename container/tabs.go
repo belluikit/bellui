@@ -637,6 +637,11 @@ func (b *tabButton) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
 }
 
+func (b *tabButton) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
+}
+
 // inert reports whether the tab takes no input: it is disabled, or the tabs
 // are.
 func (b *tabButton) inert() bool {
@@ -944,6 +949,11 @@ func (b *tabCloseButton) pressShape() (intwidget.PressShape, bool) {
 func (b *tabCloseButton) MinSize() geo.Size {
 	b.ExtendBaseWidget(b)
 	return b.BaseWidget.MinSize()
+}
+
+func (b *tabCloseButton) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
 }
 
 func (b *tabCloseButton) HoverIn(*event.HoverEvent) {

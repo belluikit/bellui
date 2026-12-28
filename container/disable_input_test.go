@@ -110,10 +110,11 @@ type hoverCounter struct {
 func (h *hoverCounter) CreateRenderer() core.WidgetRenderer {
 	return widget.NewSimpleRenderer(canvas.NewRectangle(color.Transparent))
 }
-func (h *hoverCounter) MinSize() geo.Size            { return geo.NewSize(50, 50) }
-func (h *hoverCounter) HoverIn(*event.HoverEvent)    { h.in++ }
-func (h *hoverCounter) HoverMoved(*event.HoverEvent) {}
-func (h *hoverCounter) HoverOut()                    {}
+func (h *hoverCounter) MinSize() geo.Size              { return geo.NewSize(50, 50) }
+func (h *hoverCounter) HeightForWidth(float32) float32 { return h.MinSize().Height }
+func (h *hoverCounter) HoverIn(*event.HoverEvent)      { h.in++ }
+func (h *hoverCounter) HoverMoved(*event.HoverEvent)   {}
+func (h *hoverCounter) HoverOut()                      {}
 
 // A disabled Entry keeps its text selectable (#1251), inside a disabled
 // container too: the drag that selects reaches it.

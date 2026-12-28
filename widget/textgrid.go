@@ -188,6 +188,14 @@ func (t *TextGrid) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *TextGrid) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // Resize is called when this widget changes size. We should make sure that we refresh cells.
 func (t *TextGrid) Resize(size geo.Size) {
 	t.BaseWidget.Resize(size)

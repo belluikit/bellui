@@ -187,6 +187,14 @@ func (sb *StatusBar) MinSize() geo.Size {
 	return sb.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (sb *StatusBar) HeightForWidth(width float32) float32 {
+	sb.ExtendBaseWidget(sb)
+	return sb.BaseWidget.HeightForWidth(width)
+}
+
 type statusBarRenderer struct {
 	widget.BaseRenderer
 	hLayout   core.Layout
@@ -234,6 +242,10 @@ func (l *statusBarItemsLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	// A truncating label already reports a near-zero minimum width, so the
 	// plain HBox minimum is exactly the fixed-strip contract we want.
 	return l.hbox.MinSize(objects)
+}
+
+func (l *statusBarItemsLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height // a strip of a fixed height
 }
 
 func (l *statusBarItemsLayout) Layout(objects []core.CanvasObject, size geo.Size) {

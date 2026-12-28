@@ -161,7 +161,9 @@ type bareBox struct {
 	child  core.CanvasObject
 }
 
-func (b *bareBox) MinSize() geo.Size                   { return geo.NewSize(10, 10) }
+func (b *bareBox) MinSize() geo.Size { return geo.NewSize(10, 10) }
+
+func (b *bareBox) HeightForWidth(float32) float32      { return b.MinSize().Height }
 func (b *bareBox) Move(p geo.Position)                 { b.pos = p }
 func (b *bareBox) Position() geo.Position              { return b.pos }
 func (b *bareBox) Resize(s geo.Size)                   { b.size = s; b.child.Resize(s) }

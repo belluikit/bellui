@@ -79,6 +79,14 @@ func (r *RadioGroup) MinSize() geo.Size {
 	return r.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (r *RadioGroup) HeightForWidth(width float32) float32 {
+	r.ExtendBaseWidget(r)
+	return r.BaseWidget.HeightForWidth(width)
+}
+
 // SetSelected sets the radio option, it can be used to set a default option.
 // It is safe to call from any goroutine.
 func (r *RadioGroup) SetSelected(option string) {

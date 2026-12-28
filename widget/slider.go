@@ -600,6 +600,14 @@ func (s *Slider) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *Slider) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 // Disable disables the slider
 //
 // Since: 1.0

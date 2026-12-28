@@ -166,6 +166,14 @@ func (m *Menu) MinSize() geo.Size {
 	return m.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (m *Menu) HeightForWidth(width float32) float32 {
+	m.ExtendBaseWidget(m)
+	return m.BaseWidget.HeightForWidth(width)
+}
+
 // Refresh updates the menu to reflect changes in the data.
 func (m *Menu) Refresh() {
 	for _, item := range m.Items {

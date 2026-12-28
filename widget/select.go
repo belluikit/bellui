@@ -176,6 +176,14 @@ func (s *Select) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *Select) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 // HoverIn is called when a desktop pointer enters the widget
 func (s *Select) HoverIn(*event.HoverEvent) {
 	s.hovered = true

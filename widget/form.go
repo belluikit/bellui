@@ -111,6 +111,14 @@ func (f *Form) MinSize() geo.Size {
 	return f.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (f *Form) HeightForWidth(width float32) float32 {
+	f.ExtendBaseWidget(f)
+	return f.BaseWidget.HeightForWidth(width)
+}
+
 // Refresh updates the widget state when requested.
 func (f *Form) Refresh() {
 	f.ExtendBaseWidget(f)
@@ -525,14 +533,13 @@ type formLabelLayout struct {
 
 func (f formLabelLayout) Layout(objs []core.CanvasObject, size geo.Size) {
 	innerPad := f.form.Theme().Size(theme.SizeNameInnerPadding)
-	xPad := innerPad
 	yPos := float32(0)
 	if !f.form.isVertical() {
-		xPad += innerPad
 		yPos = innerPad
 	}
+	width := size.Width - f.sidePadding()
 	objs[0].Move(geo.NewPos(innerPad, yPos))
-	objs[0].Resize(geo.NewSize(size.Width-xPad, objs[0].MinSize().Height))
+	objs[0].Resize(geo.NewSize(width, objs[0].HeightForWidth(width)))
 }
 
 func (f formLabelLayout) MinSize(objs []core.CanvasObject) geo.Size {
@@ -546,13 +553,26 @@ func (f formLabelLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return min0.AddWidthHeight(innerPad, 0)
 }
 
+func (f formLabelLayout) HeightForWidth(objs []core.CanvasObject, width float32) float32 {
+	return objs[0].HeightForWidth(width - f.sidePadding())
+}
+
+// sidePadding is the space beside the label.
+func (f formLabelLayout) sidePadding() float32 {
+	innerPad := f.form.Theme().Size(theme.SizeNameInnerPadding)
+	if !f.form.isVertical() {
+		return innerPad + innerPad
+	}
+	return innerPad
+}
+
 type formItemLayout struct {
 	form *Form
 }
 
 func (f formItemLayout) Layout(objs []core.CanvasObject, size geo.Size) {
 	innerPad := f.form.Theme().Size(theme.SizeNameInnerPadding)
-	itemHeight := objs[0].MinSize().Height
+	itemHeight := objs[0].HeightForWidth(size.Width)
 	objs[0].Resize(geo.NewSize(size.Width, itemHeight))
 
 	objs[1].Move(geo.NewPos(innerPad, itemHeight+innerPad/2))
@@ -560,16 +580,19 @@ func (f formItemLayout) Layout(objs []core.CanvasObject, size geo.Size) {
 }
 
 func (f formItemLayout) MinSize(objs []core.CanvasObject) geo.Size {
-	innerPad := f.form.Theme().Size(theme.SizeNameInnerPadding)
 	min0 := objs[0].MinSize()
-	min1 := objs[1].MinSize()
+	return geo.NewSize(geo.Max(min0.Width, objs[1].MinSize().Width), min0.Height+f.hintHeight(objs))
+}
 
-	minWidth := geo.Max(min0.Width, min1.Width)
-	height := min0.Height
+func (f formItemLayout) HeightForWidth(objs []core.CanvasObject, width float32) float32 {
+	return objs[0].HeightForWidth(width) + f.hintHeight(objs)
+}
 
+// hintHeight is the height of the hint under an item, 0 when it has none.
+func (f formItemLayout) hintHeight(objs []core.CanvasObject) float32 {
 	items := kids.Of(objs[1].(*bellui.Container))
-	if len(items) > 0 && items[0].(*canvas.Text).Text != "" {
-		height += min1.Height + innerPad
+	if len(items) == 0 || items[0].(*canvas.Text).Text == "" {
+		return 0
 	}
-	return geo.NewSize(minWidth, height)
+	return objs[1].MinSize().Height + f.form.Theme().Size(theme.SizeNameInnerPadding)
 }

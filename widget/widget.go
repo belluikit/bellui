@@ -72,6 +72,11 @@ type BaseWidget struct {
 	impl       core.Widget
 	refreshing bool // re-entrance guard
 
+	// What HeightForWidth goes by: see answersByRenderer.
+	baseMin   geo.Size // the last answer of BaseWidget.MinSize
+	baseAsked bool     // it was asked since answersByRenderer cleared this
+	minSource minSource
+
 	accessibilityLabel string
 	toolTipText        string
 }
@@ -188,12 +193,58 @@ func (w *BaseWidget) MinSize() geo.Size {
 	}
 
 	min := r.MinSize()
+	w.baseMin, w.baseAsked = min, true
 
 	if DebugLayout {
 		log.Printf("[layout] MinSize %T = %v", impl, min)
 	}
 
 	return min
+}
+
+// HeightForWidth is the height the widget needs at width. A widget whose
+// height depends on its width answers it in its renderer: see
+// [core.WidthRenderer]. For any other it is the height of its MinSize.
+//
+// Since: 2.0
+func (w *BaseWidget) HeightForWidth(width float32) float32 {
+	impl := w.super()
+	if impl == nil {
+		return 0
+	}
+	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok && w.answersByRenderer(impl) {
+		return r.HeightForWidth(width)
+	}
+	return impl.MinSize().Height
+}
+
+// minSource is where a widget's MinSize comes from.
+type minSource uint8
+
+const (
+	minUnknown  minSource = iota
+	minRenderer           // BaseWidget.MinSize, so its renderer
+	minOwn                // a method of the widget's own
+)
+
+// answersByRenderer reports whether the widget's MinSize is its renderer's.
+//
+// A widget that has a MinSize of its own, often a fixed size, and says nothing
+// about widths has to get that height at every width. Its renderer does not know
+// of the method, and would answer with the height of what it draws. Go does not
+// tell a method from an embedded one, so ask, and see whether BaseWidget was
+// reached and its answer used. That takes a MinSize, so the result is kept until
+// the next Refresh. A MinSize of the widget's own is kept for good.
+func (w *BaseWidget) answersByRenderer(impl core.Widget) bool {
+	if w.minSource == minUnknown {
+		w.baseAsked = false
+		if min := impl.MinSize(); w.baseAsked && min == w.baseMin {
+			w.minSource = minRenderer
+		} else {
+			w.minSource = minOwn
+		}
+	}
+	return w.minSource == minRenderer
 }
 
 // Visible returns whether or not this widget should be visible.
@@ -273,6 +324,9 @@ func (w *BaseWidget) Refresh() {
 	}
 
 	tree.Restyled(impl)
+	if w.minSource == minRenderer {
+		w.minSource = minUnknown
+	}
 
 	// Outside a layout walk (a timer, an animation, a binding, an event) the
 	// sync and the renderer's re-layout run in the direction the widget sits

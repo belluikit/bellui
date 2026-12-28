@@ -140,6 +140,14 @@ func (l *GridWrap) MinSize() geo.Size {
 	return l.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *GridWrap) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 func (l *GridWrap) scrollTo(id GridWrapItemID) {
 	if l.scroller == nil {
 		return
@@ -417,16 +425,29 @@ func (l *GridWrap) contentMinSize() geo.Size {
 		return l.minSizeCache
 	}
 
-	padding := l.Theme().Size(theme.SizeNamePadding)
 	if l.Length == nil {
 		return geo.NewSize(0, 0)
 	}
 
-	cols := l.ColumnCount()
-	rows := float32(math.Ceil(float64(l.Length()) / float64(cols)))
-	size := geo.NewSize(l.itemMin.Width, (l.itemMin.Height+padding)*rows-padding)
+	size := geo.NewSize(l.itemMin.Width, l.rowsHeight(l.ColumnCount()))
 	l.minSizeCache = size
 	return size
+}
+
+// rowsHeight is the height of all rows when they have cols columns.
+func (l *GridWrap) rowsHeight(cols int) float32 {
+	padding := l.Theme().Size(theme.SizeNamePadding)
+	rows := float32(math.Ceil(float64(l.Length()) / float64(cols)))
+	return (l.itemMin.Height+padding)*rows - padding
+}
+
+// columnsIn is how many columns fit in width, at least one.
+func (l *GridWrap) columnsIn(width float32) int {
+	if width <= l.itemMin.Width {
+		return 1
+	}
+	padding := l.Theme().Size(theme.SizeNamePadding)
+	return int(math.Floor(float64(width+padding) / float64(l.itemMin.Width+padding)))
 }
 
 // Declare conformity with WidgetRenderer interface.
@@ -522,6 +543,11 @@ func (gw *gridWrapItem) CreateRenderer() core.WidgetRenderer {
 func (gw *gridWrapItem) MinSize() geo.Size {
 	gw.ExtendBaseWidget(gw)
 	return gw.BaseWidget.MinSize()
+}
+
+func (gw *gridWrapItem) HeightForWidth(width float32) float32 {
+	gw.ExtendBaseWidget(gw)
+	return gw.BaseWidget.HeightForWidth(width)
 }
 
 // HoverIn is called when a desktop pointer enters the widget.
@@ -660,6 +686,13 @@ func (l *gridWrapLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return l.gw.contentMinSize()
 }
 
+func (l *gridWrapLayout) HeightForWidth(_ []core.CanvasObject, width float32) float32 {
+	if l.gw.Length == nil {
+		return 0
+	}
+	return l.gw.rowsHeight(l.gw.columnsIn(width))
+}
+
 func (l *gridWrapLayout) getItem() *gridWrapItem {
 	item, ok := l.itemPool.get()
 	if !ok {
@@ -728,12 +761,7 @@ func (l *gridWrapLayout) setupGridItem(li *gridWrapItem, id GridWrapItemID, focu
 // Since: 1.0
 func (l *GridWrap) ColumnCount() int {
 	if l.colCountCache < 1 {
-		padding := l.Theme().Size(theme.SizeNamePadding)
-		l.colCountCache = 1
-		width := l.Size().Width
-		if width > l.itemMin.Width {
-			l.colCountCache = int(math.Floor(float64(width+padding) / float64(l.itemMin.Width+padding)))
-		}
+		l.colCountCache = l.columnsIn(l.Size().Width)
 	}
 	return l.colCountCache
 }

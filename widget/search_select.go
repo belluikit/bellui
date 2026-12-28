@@ -217,6 +217,14 @@ func (s *SearchSelect) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *SearchSelect) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 func (s *SearchSelect) updateSelected(text string) {
 	s.Selected = text
 	if s.OnChanged != nil {
@@ -533,5 +541,7 @@ func (l *fixedSizeLayout) Layout(objects []core.CanvasObject, _ geo.Size) {
 func (l *fixedSizeLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.NewSize(l.width, l.height)
 }
+
+func (l *fixedSizeLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return l.height }
 
 var _ core.Layout = (*fixedSizeLayout)(nil)

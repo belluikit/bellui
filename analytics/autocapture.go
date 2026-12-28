@@ -202,6 +202,14 @@ func (noCaptureLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return m
 }
 
+func (noCaptureLayout) HeightForWidth(objs []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objs {
+		h = max(h, o.HeightForWidth(width))
+	}
+	return h
+}
+
 // NoCapture wraps content in a layout-transparent container that marks its whole
 // subtree opt-out: [EnableAutoCapture] skips any activation that occurs within
 // it. It does not change hit-testing, focus or appearance — only the capture

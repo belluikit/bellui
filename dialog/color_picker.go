@@ -122,6 +122,11 @@ func (p *colorAdvancedPicker) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+func (p *colorAdvancedPicker) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (p *colorAdvancedPicker) CreateRenderer() core.WidgetRenderer {
 	p.ExtendBaseWidget(p)

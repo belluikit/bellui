@@ -132,6 +132,14 @@ func (g *AnimatedGif) MinSize() geo.Size {
 	return g.min
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (g *AnimatedGif) HeightForWidth(width float32) float32 {
+	g.ExtendBaseWidget(g)
+	return g.BaseWidget.HeightForWidth(width)
+}
+
 // SetMinSize sets the smallest possible size that this AnimatedGif should be drawn at.
 // Be careful not to set this based on pixel sizes as that will vary based on output device.
 func (g *AnimatedGif) SetMinSize(min geo.Size) {

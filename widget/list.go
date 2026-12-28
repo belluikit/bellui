@@ -157,6 +157,14 @@ func (l *List) MinSize() geo.Size {
 	return l.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *List) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 // RefreshItem refreshes a single item, specified by the item ID passed in.
 //
 // Since: 1.0
@@ -646,6 +654,11 @@ func (li *listItem) MinSize() geo.Size {
 	return li.BaseWidget.MinSize()
 }
 
+func (li *listItem) HeightForWidth(width float32) float32 {
+	li.ExtendBaseWidget(li)
+	return li.BaseWidget.HeightForWidth(width)
+}
+
 // HoverIn is called when a desktop pointer enters the widget.
 func (li *listItem) HoverIn(*event.HoverEvent) {
 	if li.disabled() {
@@ -833,6 +846,10 @@ func (l *listLayout) mirrorRow(o core.CanvasObject) {
 
 func (l *listLayout) MinSize([]core.CanvasObject) geo.Size {
 	return l.list.contentMinSize()
+}
+
+func (l *listLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
 }
 
 func (l *listLayout) getItem() *listItem {

@@ -49,6 +49,11 @@ func (o *baseObject) MinSize() geo.Size {
 	return min
 }
 
+// HeightForWidth is the height of the minimum size, at every width.
+//
+// Since: 2.0
+func (o *baseObject) HeightForWidth(float32) float32 { return o.MinSize().Height }
+
 // Move the object to a new position, relative to its parent.
 func (o *baseObject) Move(pos geo.Position) {
 	o.propMu.Lock()

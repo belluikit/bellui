@@ -22,6 +22,21 @@ import (
 // Objects have a size and position that can be controlled through this API.
 type CanvasObject interface {
 	MinSize() geo.Size
+	// HeightForWidth is the height the object needs when it is given width.
+	// Text that wraps needs more height the narrower it is, and so does what
+	// holds it. For most objects the width makes no difference, and it is the
+	// height of MinSize. The base types answer that.
+	//
+	// Asking changes nothing about the object: it keeps its size, and what it
+	// shows. A layout asks before it gives an object its width, so that the
+	// height is right the first time. MinSize cannot answer that, as it is
+	// not told the width.
+	//
+	// A type that embeds an object and has a MinSize of its own needs a
+	// HeightForWidth of its own too: the embedded one does not know of it.
+	//
+	// Since: 2.0
+	HeightForWidth(width float32) float32
 	Move(geo.Position)
 	Position() geo.Position
 	Resize(geo.Size)
@@ -53,10 +68,29 @@ type WidgetRenderer interface {
 	Refresh()
 }
 
+// WidthRenderer is a WidgetRenderer whose height depends on its width, as it
+// wraps text or holds an object that may. HeightForWidth answers for the
+// widget: see [CanvasObject]. A renderer without it answers with the height of
+// its MinSize at every width.
+//
+// A renderer that lays out others has to have it, even when it wraps nothing
+// itself, or what it holds is given the wrong height.
+//
+// Since: 2.0
+type WidthRenderer interface {
+	HeightForWidth(width float32) float32
+}
+
 // Layout defines how CanvasObjects may be laid out in a specified Size.
 type Layout interface {
 	Layout([]CanvasObject, geo.Size)
 	MinSize(objects []CanvasObject) geo.Size
+	// HeightForWidth is the height the layout needs for objects at width: the
+	// one at which Layout gives each object at least the HeightForWidth of the
+	// width it gives it. It changes nothing about the objects.
+	//
+	// Since: 2.0
+	HeightForWidth(objects []CanvasObject, width float32) float32
 }
 
 // OverlayStack is a stack of CanvasObjects used as overlays of a Canvas.

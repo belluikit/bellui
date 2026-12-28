@@ -45,6 +45,14 @@ func (sizeLog) MinSize(objects []core.CanvasObject) geo.Size {
 	return min
 }
 
+func (sizeLog) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objects {
+		h = max(h, o.HeightForWidth(width))
+	}
+	return h
+}
+
 func main() {
 	a := app.NewWithID("io.bellui.insetsprobe")
 	w := a.NewWindow("insetsprobe")

@@ -119,6 +119,10 @@ func (h *offscreenHost) MinSize() geo.Size {
 	return h.min
 }
 
+func (h *offscreenHost) HeightForWidth(float32) float32 {
+	return h.MinSize().Height
+}
+
 // Hide stops CEF compositing along with the widget.
 func (h *offscreenHost) Hide() {
 	h.BaseWidget.Hide()

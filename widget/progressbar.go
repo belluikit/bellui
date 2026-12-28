@@ -171,6 +171,14 @@ func (p *ProgressBar) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (p *ProgressBar) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (p *ProgressBar) CreateRenderer() core.WidgetRenderer {
 	p.ExtendBaseWidget(p)

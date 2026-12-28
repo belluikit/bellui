@@ -416,6 +416,8 @@ type RichText struct {
 	blockInnerPad       float32         // innerPadding the block model was built for
 	blockEstCharsPerRow float32         // estimate denominator (avg chars per wrapped row)
 
+	asked *askedWrap // the wrap HeightForWidth last answered with, until it is used
+
 	// namedFonts is the per-RichText allowlist of custom fonts that parsed
 	// HTML/Markdown may request by family name (pre-rebrand tracker #496). Keys are normalised
 	// (trimmed, lowercased) so matching is case- and whitespace-insensitive.
@@ -591,6 +593,10 @@ func (richTextScrollLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return layout.NewStackLayout().MinSize(objects)
 }
 
+func (richTextScrollLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return layout.NewStackLayout().HeightForWidth(objects, width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	t.prop = canvas.NewRectangle(color.Transparent)
@@ -629,6 +635,14 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 func (t *RichText) MinSize() geo.Size {
 	t.ExtendBaseWidget(t)
 	return t.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *RichText) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
 }
 
 // IntrinsicSize reports the size the text wants when given unlimited width: its
@@ -775,6 +789,9 @@ func (t *RichText) Resize(size geo.Size) {
 		}
 	}
 
+	if t.asked != nil && t.asked.key.version == t.rowBoundsVersion {
+		t.asked.key.version++ // the content is the same: keep the wrap for this width
+	}
 	t.rowBoundsVersion++ // width changed — invalidate cache
 	if t.refreshing {
 		// Being resized as part of a Refresh — just recompute row bounds
@@ -2400,6 +2417,10 @@ func (t *RichText) updateRowBoundsInner() bool {
 		t.rowBoundsCacheStamp(width)
 		return true
 	}
+	// The wrap HeightForWidth answered with, when it was asked for this width.
+	if t.takeAskedWrap(width) {
+		return true
+	}
 	// Edit-incremental dense rebuild (pre-rebrand tracker #921): when only a contiguous segment
 	// range changed since the last dense build, re-shape just that range and
 	// splice, leaving the untouched rows (and their caches) in place.
@@ -2413,24 +2434,10 @@ func (t *RichText) updateRowBoundsInner() bool {
 	t.lineRowCount = nil
 	t.updateRowBoundsBlockLazyReset()
 
-	th := t.Theme()
-	innerPadding := th.Size(theme.SizeNameInnerPadding)
-	fitSize := t.Size()
-	if t.scr != nil {
-		fitSize = t.scr.Content.MinSize()
-	}
-	fitSize.Height -= (innerPadding + t.inset.Height) * 2
-
 	// The dense iterate lives in denseBuildCtx.iterate (richtext_incremental.go)
 	// so the edit-incremental rebuild (pre-rebrand tracker #921) can run the identical logic over a
 	// segment subrange; checkpoints are recorded when the document qualifies.
-	ctx := &denseBuildCtx{
-		t: t, th: th, innerPadding: innerPadding,
-		maxWidth: t.Size().Width - 2*innerPadding + 2*t.inset.Width,
-		fitSize:  fitSize,
-		flat:     true,
-	}
-	ctx.wrapWidth = ctx.maxWidth
+	ctx := t.newDenseBuild(t.Theme(), width)
 	record := t.denseIncrEligible()
 	var cps []denseCheckpoint
 	if record {
@@ -2507,10 +2514,7 @@ func (r *textRenderer) layoutOneRow(bound rowBoundary, objs []core.CanvasObject,
 				left += width
 				rowItems = nil
 			}
-			h := obj.MinSize().Height
-			if hfw, ok := obj.(interface{ HeightForWidth(float32) float32 }); ok {
-				h = hfw.HeightForWidth(lineWidth)
-			}
+			h := obj.HeightForWidth(lineWidth)
 
 			obj.Move(geo.NewPos(left, yPos))
 			obj.Resize(geo.NewSize(lineWidth, h))
@@ -2713,16 +2717,15 @@ var rowHeightUnmeasured = float32(math.NaN())
 
 // segmentsVolatile reports whether any object backing a row's segments has a
 // size that can change after first measurement — inline/block images (whose
-// MinSize firms up only once the canvas exists) and HeightForWidth widgets
-// (tables, code blocks). Such rows are never height-cached so a late resize is
+// MinSize firms up only once the canvas exists) and widgets (tables, whose height
+// is an estimate until they are laid out, and an app's own). Such rows are never height-cached so a late resize is
 // never served stale; they are measured fresh on every pass (pre-rebrand tracker #158 Step 1).
 func segmentsVolatile(objs []core.CanvasObject, start, count int) bool {
 	for k := start; k < start+count && k < len(objs); k++ {
 		switch objs[k].(type) {
-		case *richImage:
-			return true
-		}
-		if _, ok := objs[k].(interface{ HeightForWidth(float32) float32 }); ok {
+		case *Separator, *richCodeBlock:
+			// a height of their own, which only new content changes
+		case core.Widget:
 			return true
 		}
 	}
@@ -2796,12 +2799,7 @@ func (r *textRenderer) measuredRowHeight(row int, bound rowBoundary, objs []core
 			h = geo.Max(h, min.Height)
 			continue
 		}
-		min := obj.MinSize()
-		if hfw, ok := obj.(interface{ HeightForWidth(float32) float32 }); ok && width > 0 {
-			h = geo.Max(h, hfw.HeightForWidth(width))
-		} else {
-			h = geo.Max(h, min.Height)
-		}
+		h = geo.Max(h, rowObjectHeight(obj, k == objStart+len(bound.segments)-1, width))
 	}
 	if !volatile && row >= 0 && row < len(r.obj.rowHeightCache) {
 		r.obj.rowHeightCache[row] = h
@@ -2838,7 +2836,7 @@ func (r *textRenderer) calculateMin(bounds []rowBoundary, wrap bellui.TextWrap, 
 		// are always measured fresh inside the helper.
 		hfwWidth := float32(0)
 		if w := r.obj.Size().Width; w > 0 {
-			hfwWidth = w - innerPad*2
+			hfwWidth = r.obj.contentWidth(w, th)
 		}
 		rowHeight, consumed := r.measuredRowHeight(row, bound, objs, i, hfwWidth, th)
 
@@ -3252,29 +3250,7 @@ func (r *textRenderer) Refresh() {
 				lastSeg, lastRunes = textSeg, runes
 			}
 
-			// Clamp stale layout bounds to the current text length to avoid
-			// panics when text changed between Layout and Refresh.
-			runeLen := len(runes)
-			begin := min(bound.begin, runeLen)
-			end := min(bound.end, runeLen)
-
-			if i == 0 {
-				if len(bound.segments) == 1 {
-					txt.Text = string(runes[begin:end])
-				} else {
-					txt.Text = string(runes[begin:])
-				}
-			} else if i == len(bound.segments)-1 && len(bound.segments) > 1 {
-				txt.Text = string(runes[:end])
-			}
-			if concealed(seg) {
-				// One dot per character of this row's part only (#1950).
-				txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
-			}
-			if bound.ellipsis && i == len(bound.segments)-1 {
-				txt.Text = txt.Text + "…"
-			}
-
+			txt.Text = bound.text(i, textSeg, runes)
 			objs = append(objs, txt)
 		}
 	}

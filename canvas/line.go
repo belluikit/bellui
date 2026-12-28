@@ -103,6 +103,11 @@ func (l *Line) MinSize() geo.Size {
 	return geo.NewSize(1, 1)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (l *Line) HeightForWidth(float32) float32 { return l.MinSize().Height }
+
 // Transform returns the local affine transform of this line.
 // If no transform has been set, it returns the identity matrix.
 func (l *Line) Transform() geo.Matrix {

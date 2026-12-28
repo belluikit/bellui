@@ -521,6 +521,8 @@ func (o *objectTree) MinSize() geo.Size {
 	return o.size
 }
 
+func (o *objectTree) HeightForWidth(float32) float32 { return o.MinSize().Height }
+
 func (o objectTree) Visible() bool {
 	return !o.hidden
 }
@@ -575,6 +577,8 @@ func (s *scrollable) Hide() {
 func (s *scrollable) MinSize() geo.Size {
 	return geo.NewSize(1, 1)
 }
+
+func (s *scrollable) HeightForWidth(float32) float32 { return s.MinSize().Height }
 
 func (s *scrollable) Move(position geo.Position) {
 	s.pos = position

@@ -74,6 +74,14 @@ func (t *TopAppBar) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *TopAppBar) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 	t.ExtendBaseWidget(t)
 	th := t.Theme()

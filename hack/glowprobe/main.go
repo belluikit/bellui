@@ -61,6 +61,8 @@ func (c *centred) Layout(objs []core.CanvasObject, size geo.Size) {
 
 func (c *centred) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(300, 300) }
 
+func (c *centred) HeightForWidth([]core.CanvasObject, float32) float32 { return 300 }
+
 func main() {
 	a := app.New()
 	w := a.NewWindow("glowprobe")

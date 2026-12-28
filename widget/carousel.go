@@ -382,6 +382,14 @@ func (c *Carousel) MinSize() geo.Size {
 	return c.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Carousel) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 // carouselControlsWidth is the horizontal space the navigation buttons take,
 // split evenly between the two sides of the item track.
 const carouselControlsWidth = 80

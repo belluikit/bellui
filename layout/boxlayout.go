@@ -8,8 +8,8 @@ import (
 
 // NewVBoxLayout returns a vertical box layout for stacking a number of child
 // canvas objects or widgets top to bottom. The objects are always displayed
-// at their vertical MinSize. Use a different layout if the objects are intended
-// to be larger than their vertical MinSize.
+// at the height they need at the width of the box. Use a different layout if
+// the objects are intended to be taller than that.
 func NewVBoxLayout() core.Layout {
 	return vBoxLayout{
 		paddingFunc: theme.Padding,
@@ -61,8 +61,6 @@ type vBoxLayout struct {
 func (v vBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	spacers := 0
 	visibleObjects := 0
-	// Size taken up by visible objects
-	total := float32(0)
 
 	for _, child := range objects {
 		if !child.Visible() {
@@ -75,18 +73,21 @@ func (v vBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		}
 
 		visibleObjects++
-		total += child.MinSize().Height
 	}
 
 	padding := v.paddingFunc()
 
-	// Amount of space not taken up by visible objects and inter-object padding
-	extra := size.Height - total - (padding * float32(visibleObjects-1))
-
-	// Spacers split extra space equally
+	// Spacers split equally the space not taken up by visible objects and the
+	// padding between them.
 	spacerSize := float32(0)
 	if spacers > 0 {
-		spacerSize = extra / float32(spacers)
+		total := padding * float32(visibleObjects-1)
+		for _, child := range objects {
+			if child.Visible() && !isVerticalSpacer(child) {
+				total += child.HeightForWidth(size.Width)
+			}
+		}
+		spacerSize = (size.Height - total) / float32(spacers)
 	}
 
 	x, y := float32(0), float32(0)
@@ -103,7 +104,7 @@ func (v vBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		}
 		child.Move(geo.NewPos(x, y))
 
-		height := child.MinSize().Height
+		height := child.HeightForWidth(size.Width)
 		y += padding + height
 		child.Resize(geo.NewSize(size.Width, height))
 	}
@@ -132,6 +133,21 @@ func (v vBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return minSize
 }
 
+// HeightForWidth returns the sum of the heights the children need at width, with
+// padding between each.
+//
+// Since: 2.0
+func (v vBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	height, count := float32(0), 0
+	for _, child := range objects {
+		if child.Visible() && !isVerticalSpacer(child) {
+			height += child.HeightForWidth(width)
+			count++
+		}
+	}
+	return height + v.paddingFunc()*float32(max(count-1, 0))
+}
+
 // Declare conformity with Layout interface
 var _ core.Layout = (*hBoxLayout)(nil)
 
@@ -144,44 +160,8 @@ type hBoxLayout struct {
 // is full width but the height is the minimum required.
 // Any spacers added will pad the view, sharing the space if there are two or more.
 func (g hBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
-	spacers := 0
-	visibleObjects := 0
-	// Size taken up by visible objects
-	total := float32(0)
-	// Width the children's FitWidths ask beyond their MinSizes (#1195)
-	give := make([]float32, len(objects))
-	totalGive := float32(0)
-
-	for i, child := range objects {
-		if !child.Visible() {
-			continue
-		}
-
-		if isHorizontalSpacer(child) {
-			spacers++
-			continue
-		}
-
-		visibleObjects++
-		w := child.MinSize().Width
-		total += w
-		give[i] = fitGive(child, w, 0)
-		totalGive += give[i]
-	}
-
 	padding := g.paddingFunc()
-	spacing := padding * float32(visibleObjects-1)
-	keep := fitKeep(total+totalGive+spacing-size.Width, totalGive)
-	total += totalGive * keep
-
-	// Amount of space not taken up by visible objects and inter-object padding
-	extra := size.Width - total - spacing
-
-	// Spacers split extra space equally
-	spacerSize := float32(0)
-	if spacers > 0 {
-		spacerSize = extra / float32(spacers)
-	}
+	widths, spacerSize := g.widths(objects, size.Width)
 
 	x, y := float32(0), float32(0)
 	for i, child := range objects {
@@ -198,7 +178,7 @@ func (g hBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		}
 		child.Move(geo.NewPos(x, y))
 
-		width := child.MinSize().Width + give[i]*keep
+		width := widths[i]
 		x += padding + width
 		child.Resize(geo.NewSize(width, size.Height))
 	}
@@ -229,6 +209,64 @@ func (g hBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 		addPadding = true
 	}
 	return minSize
+}
+
+// widths returns the width each child gets in a row of width, 0 for one that
+// is hidden or a spacer, and the width of a spacer.
+func (g hBoxLayout) widths(objects []core.CanvasObject, width float32) (widths []float32, spacer float32) {
+	spacers := 0
+	visibleObjects := 0
+	// Size taken up by visible objects
+	total := float32(0)
+	// Width the children's FitWidths ask beyond their MinSizes (#1195)
+	give := make([]float32, len(objects))
+	totalGive := float32(0)
+
+	widths = make([]float32, len(objects))
+	for i, child := range objects {
+		if !child.Visible() {
+			continue
+		}
+
+		if isHorizontalSpacer(child) {
+			spacers++
+			continue
+		}
+
+		visibleObjects++
+		w := child.MinSize().Width
+		widths[i] = w
+		total += w
+		give[i] = fitGive(child, w, 0)
+		totalGive += give[i]
+	}
+
+	spacing := g.paddingFunc() * float32(visibleObjects-1)
+	keep := fitKeep(total+totalGive+spacing-width, totalGive)
+	for i := range widths {
+		widths[i] += give[i] * keep
+	}
+
+	// Spacers share the space not taken by visible objects and the padding
+	if spacers > 0 {
+		spacer = (width - total - totalGive*keep - spacing) / float32(spacers)
+	}
+	return widths, spacer
+}
+
+// HeightForWidth returns the height of the tallest child, each at the width it
+// gets in a row of width.
+//
+// Since: 2.0
+func (g hBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	widths, _ := g.widths(objects, width)
+	height := float32(0)
+	for i, child := range objects {
+		if child.Visible() && !isHorizontalSpacer(child) {
+			height = geo.Max(height, child.HeightForWidth(widths[i]))
+		}
+	}
+	return height
 }
 
 func isVerticalSpacer(obj core.CanvasObject) bool {

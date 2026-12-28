@@ -37,6 +37,7 @@ func (r *scrollRecorder) CreateRenderer() core.WidgetRenderer {
 }
 
 func (r *scrollRecorder) MinSize() geo.Size              { return geo.NewSize(100, 100) }
+func (r *scrollRecorder) HeightForWidth(float32) float32 { return r.MinSize().Height }
 func (r *scrollRecorder) Scrolled(ev *event.ScrollEvent) { r.scrolls = append(r.scrolls, *ev) }
 func (r *scrollRecorder) ScrollEnded()                   { r.ended++ }
 

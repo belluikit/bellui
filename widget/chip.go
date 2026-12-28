@@ -256,6 +256,14 @@ func (c *Chip) MinSize() geo.Size {
 	return c.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Chip) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 func (c *Chip) CreateRenderer() core.WidgetRenderer {
 	c.ExtendBaseWidget(c)
 	th := c.Theme()

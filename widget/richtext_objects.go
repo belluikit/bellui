@@ -1166,6 +1166,10 @@ func (r *richImage) MinSize() geo.Size {
 	return r.min
 }
 
+func (r *richImage) HeightForWidth(float32) float32 {
+	return r.MinSize().Height
+}
+
 func (r *richImage) setAlign(a bellui.TextAlign) {
 	if r.layout != nil {
 		r.layout.Refresh()
@@ -1195,6 +1199,8 @@ func (r *richImageLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return r.r.min
 }
 
+func (r *richImageLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return r.r.min.Height }
+
 type unpadTextWidgetLayout struct {
 	parent core.Widget
 }
@@ -1212,4 +1218,9 @@ func (u *unpadTextWidgetLayout) MinSize(o []core.CanvasObject) geo.Size {
 	innerPad := theme.SizeForWidget(theme.SizeNameInnerPadding, u.parent)
 	pad := innerPad * 2
 	return o[0].MinSize().Subtract(geo.NewSize(pad, pad))
+}
+
+func (u *unpadTextWidgetLayout) HeightForWidth(o []core.CanvasObject, width float32) float32 {
+	pad2 := theme.SizeForWidget(theme.SizeNameInnerPadding, u.parent) * 2
+	return o[0].HeightForWidth(width+pad2) - pad2
 }

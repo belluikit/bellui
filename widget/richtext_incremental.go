@@ -130,6 +130,24 @@ type denseBuildCtx struct {
 	flat      bool // no RichTextBlock encountered (checkpoint eligibility)
 }
 
+// newDenseBuild starts a build of t's rows at width.
+func (t *RichText) newDenseBuild(th bellui.Theme, width float32) *denseBuildCtx {
+	innerPadding := th.Size(theme.SizeNameInnerPadding)
+	fitSize := t.Size()
+	if t.scr != nil {
+		fitSize = t.scr.Content.MinSize()
+	}
+	fitSize.Height -= (innerPadding + t.inset.Height) * 2
+
+	maxWidth := width - 2*innerPadding + 2*t.inset.Width
+	return &denseBuildCtx{
+		t: t, th: th, innerPadding: innerPadding,
+		maxWidth: maxWidth, wrapWidth: maxWidth,
+		fitSize: fitSize,
+		flat:    true,
+	}
+}
+
 // iterate processes segList[from:to] exactly as the dense build always has,
 // appending rows to c.bounds. The segments after to are read, never laid out:
 // a segment's last row depends on the word the next one continues (#1536).

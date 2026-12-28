@@ -65,6 +65,14 @@ func (r *CheckGroup) MinSize() geo.Size {
 	return r.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (r *CheckGroup) HeightForWidth(width float32) float32 {
+	r.ExtendBaseWidget(r)
+	return r.BaseWidget.HeightForWidth(width)
+}
+
 // Refresh causes this widget to be redrawn in it's current state.
 func (r *CheckGroup) Refresh() {
 	r.update()

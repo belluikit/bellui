@@ -101,6 +101,14 @@ func (c *Card) MinSize() geo.Size {
 	return c.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Card) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 // SetContent changes the body of this card to have the specified content.
 func (c *Card) SetContent(obj core.CanvasObject) {
 	c.Content = obj

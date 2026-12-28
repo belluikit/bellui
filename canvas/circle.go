@@ -49,6 +49,11 @@ func (c *Circle) MinSize() geo.Size {
 	return geo.NewSize(1, 1)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (c *Circle) HeightForWidth(float32) float32 { return c.MinSize().Height }
+
 // Move the circle object to a new position, relative to its parent / canvas
 func (c *Circle) Move(pos geo.Position) {
 	c.propMu.Lock()

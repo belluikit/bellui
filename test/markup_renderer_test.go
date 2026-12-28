@@ -758,6 +758,8 @@ func (w *markupRendererTestWidget) MinSize() geo.Size {
 	return geo.Size{}
 }
 
+func (w *markupRendererTestWidget) HeightForWidth(float32) float32 { return w.MinSize().Height }
+
 func (w *markupRendererTestWidget) Move(position geo.Position) {
 	w.pos = position
 }

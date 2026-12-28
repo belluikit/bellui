@@ -42,6 +42,7 @@ func (c *chartLike) CreateRenderer() core.WidgetRenderer {
 }
 
 func (c *chartLike) MinSize() geo.Size              { return geo.NewSize(100, 100) }
+func (c *chartLike) HeightForWidth(float32) float32 { return c.MinSize().Height }
 func (c *chartLike) Dragged(*event.DragEvent)       { c.dragged++ }
 func (c *chartLike) DragEnd()                       {}
 func (c *chartLike) Scrolled(ev *event.ScrollEvent) { c.TryScrolled(ev) }

@@ -130,6 +130,37 @@ func (g *gridLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	}
 }
 
+// HeightForWidth returns the height of the rows, each as tall as the tallest
+// child needs in the width of its column, with padding between them.
+//
+// Since: 2.0
+func (g *gridLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	rows := g.countRows(objects)
+	cols := g.Cols
+	if !g.horizontal() {
+		rows, cols = cols, rows
+	}
+	padding := theme.Padding()
+	cellWidth := float64(width-float32(cols-1)*padding) / float64(cols)
+
+	height := float32(0)
+	i := 0
+	for _, child := range objects {
+		if !child.Visible() {
+			continue
+		}
+		col := i % g.Cols
+		if !g.horizontal() {
+			col = i / g.Cols
+		}
+		i++
+		// The width as Layout works it out, to the last bit: text keeps the
+		// wrap it answered with for a resize to the same width.
+		height = geo.Max(height, child.HeightForWidth(getTrailing(cellWidth, col)-getLeading(cellWidth, col)))
+	}
+	return height*float32(rows) + padding*float32(max(rows-1, 0))
+}
+
 // MinSize finds the smallest size that satisfies all the child objects.
 // For a GridLayout this is the size of the largest child object multiplied by
 // the required number of columns and rows, with appropriate padding between

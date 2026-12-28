@@ -61,3 +61,8 @@ func (b *BackdropBlur) Resize(s geo.Size) {
 func (b *BackdropBlur) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
+
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (b *BackdropBlur) HeightForWidth(float32) float32 { return b.MinSize().Height }

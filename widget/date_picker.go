@@ -342,6 +342,14 @@ func (d *DatePicker) MinSize() geo.Size {
 	return d.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (d *DatePicker) HeightForWidth(width float32) float32 {
+	d.ExtendBaseWidget(d)
+	return d.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer returns a new renderer for the date picker.
 func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	d.ExtendBaseWidget(d)

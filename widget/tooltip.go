@@ -121,6 +121,14 @@ func (t *Tooltip) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *Tooltip) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 func (t *Tooltip) handleHoverIn(e *event.HoverEvent) {
 	t.startTimer()
 }
@@ -356,4 +364,11 @@ func (l *tooltipContentLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	// The last object is always the text.
 	textMin := objects[len(objects)-1].MinSize()
 	return geo.NewSize(textMin.Width+l.padding*2, textMin.Height+l.padding*2)
+}
+
+func (l *tooltipContentLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	if len(objects) == 0 {
+		return 0
+	}
+	return objects[len(objects)-1].HeightForWidth(width-l.padding*2) + l.padding*2
 }

@@ -90,6 +90,14 @@ func (sf *SearchField) MinSize() geo.Size {
 	return sf.Entry.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (sf *SearchField) HeightForWidth(width float32) float32 {
+	sf.ExtendBaseWidget(sf)
+	return sf.Entry.HeightForWidth(width)
+}
+
 func (sf *SearchField) setupClearButton() *entryActionButton {
 	return newEntryActionButton(sf.Theme().Icon(theme.IconNameCancel), lang.L("Clear search"), func() {
 		if sf.isReadOnly() {

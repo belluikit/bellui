@@ -265,6 +265,14 @@ func (s *SpinBox) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *SpinBox) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 func (s *SpinBox) setupUI() {
 	s.decBtn = NewButton("", s.decrement)
 	s.decBtn.SetIcon(theme.NewThemedResource(theme.ContentRemoveIcon()))
@@ -438,6 +446,10 @@ func (l *spinBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	}
 	w := btnMin.Height*2 + entryW // square buttons + entry
 	return geo.NewSize(w, h)
+}
+
+func (l *spinBoxLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height
 }
 
 var _ core.Layout = (*spinBoxLayout)(nil)

@@ -73,6 +73,11 @@ func (c *colorChannel) MinSize() geo.Size {
 	return c.BaseWidget.MinSize()
 }
 
+func (c *colorChannel) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 // SetValue updates the value in this color widget
 func (c *colorChannel) SetValue(value int) {
 	value = clamp(value, c.min, c.max)
@@ -151,6 +156,10 @@ func (e *colorChannelEntry) MinSize() geo.Size {
 	min := bellui.MeasureText("000", theme.TextSize(), bellui.TextStyle{})
 	min = min.Add(geo.NewSize(theme.Padding()*6, theme.Padding()*4))
 	return min.Max(e.Entry.MinSize())
+}
+
+func (e *colorChannelEntry) HeightForWidth(float32) float32 {
+	return e.MinSize().Height
 }
 
 type userChangeEntry struct {

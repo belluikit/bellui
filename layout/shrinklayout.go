@@ -27,6 +27,11 @@ func (s *shrinkLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+// HeightForWidth returns 0: like MinSize, it asks for no space.
+//
+// Since: 2.0
+func (s *shrinkLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }
+
 func (s *shrinkLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	for _, o := range objects {
 		o.Move(geo.NewPos(0, 0))

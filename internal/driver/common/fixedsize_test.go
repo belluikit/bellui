@@ -19,9 +19,10 @@ type resizeRecorder struct {
 	resized []geo.Size
 }
 
-func (r *resizeRecorder) Resize(s geo.Size) { r.resized = append(r.resized, s) }
-func (*resizeRecorder) MinSize() geo.Size   { return geo.NewSize(500, 40) }
-func (*resizeRecorder) Size() geo.Size      { return geo.NewSize(100, 100) }
+func (r *resizeRecorder) Resize(s geo.Size)              { r.resized = append(r.resized, s) }
+func (*resizeRecorder) MinSize() geo.Size                { return geo.NewSize(500, 40) }
+func (r *resizeRecorder) HeightForWidth(float32) float32 { return r.MinSize().Height }
+func (*resizeRecorder) Size() geo.Size                   { return geo.NewSize(100, 100) }
 
 func ensureMinSizeResizes(t *testing.T, fixed bool) []geo.Size {
 	t.Helper()
