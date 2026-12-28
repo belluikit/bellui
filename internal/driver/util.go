@@ -560,6 +560,14 @@ type ScrollConsumer interface {
 	TryScrolled(ev *event.ScrollEvent) bool
 }
 
+// ScrollAsker is an optional interface for a ScrollConsumer that can say what
+// TryScrolled would report, without scrolling. A web page asks it whether a
+// turn of the wheel is the page's (#2129). A Scrollable without it is taken to
+// use every turn.
+type ScrollAsker interface {
+	WouldScroll(ev *event.ScrollEvent) bool
+}
+
 // ReverseWalkVisibleObjectTree will walk an object tree in reverse order for all visible objects
 // executing the passed functions following the following rules:
 // - beforeChildren is called for the start obj before traversing its children

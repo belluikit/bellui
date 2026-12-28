@@ -171,3 +171,20 @@ func TestTabEscape(t *testing.T) {
 		assert.Equal(t, 1, c.next)
 	})
 }
+
+// TabMoves says what MoveTabFocus would do, and leaves the way out as it was.
+func TestTabEscape_TabMoves(t *testing.T) {
+	c := &fakeFocuser{focused: keepsTab{keep: true}}
+	var e TabEscape
+	assert.False(t, e.TabMoves(c, 0), "the field keeps Tab")
+
+	e.EscapeNotConsumed(c.focused)
+	for range 2 {
+		assert.True(t, e.TabMoves(c, 0), "after an Escape it doesn't")
+		assert.True(t, e.TabMoves(c, event.KeyModifierShift))
+	}
+	assert.Zero(t, c.next+c.prev, "asking moved the focus")
+	assert.True(t, e.MoveTabFocus(c, event.KeyTab, 0), "asking used up the way out")
+
+	assert.True(t, e.TabMoves(&fakeFocuser{}, 0), "nothing keeps it")
+}

@@ -94,6 +94,17 @@ func (e *TabEscape) MoveTabFocus(c TabFocuser, key event.KeyName, mods event.Key
 	return MoveTabFocus(c, mods)
 }
 
+// TabMoves reports whether MoveTabFocus would move c's focus for a Tab press
+// with mods, and changes nothing. A web page asks it before the browser moves
+// the focus itself (#2129).
+func (e *TabEscape) TabMoves(c TabFocuser, mods event.KeyModifier) bool {
+	focused := c.Focused()
+	if e.armed != nil && e.armed == focused && mods&^event.KeyModifierShift == 0 {
+		mods |= event.KeyModifierControl
+	}
+	return TabDirection(focused, mods) != 0
+}
+
 // EscapeNotConsumed arms the way out after an Escape that HandleEscape did not
 // consume, when the focused widget keeps Tab and is not using Escape itself.
 func (e *TabEscape) EscapeNotConsumed(focused event.Focusable) {

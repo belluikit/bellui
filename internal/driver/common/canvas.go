@@ -409,6 +409,20 @@ func (c *Canvas) FocusLost() {
 	mgr.FocusLost()
 }
 
+// FocusChain returns what Tab visits on the canvas now, in order.
+func (c *Canvas) FocusChain() []event.Focusable {
+	mgr := c.focusManager()
+	if mgr == nil {
+		return nil
+	}
+	entries := mgr.Chain()
+	chain := make([]event.Focusable, len(entries))
+	for i, e := range entries {
+		chain[i] = e.Focusable
+	}
+	return chain
+}
+
 // FocusNext focuses the next focusable item.
 func (c *Canvas) FocusNext() {
 	if c.stepBand(1) {

@@ -330,3 +330,16 @@ func TestTreeNodeScrolledAwayLosesFocus(t *testing.T) {
 		})
 	}
 }
+
+// FocusChain is what Tab visits: with a pop-up open, that is the pop-up's.
+func TestFocusChain(t *testing.T) {
+	test.NewTempApp(t)
+	first, second, popped := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
+	off := widget.NewEntry()
+	off.Disable()
+	c := walkedCanvas(container.NewVBox(first, off, second))
+	assert.Equal(t, []event.Focusable{first, second}, c.FocusChain())
+
+	c.Overlays().Add(popped)
+	assert.Equal(t, []event.Focusable{popped}, c.FocusChain())
+}
