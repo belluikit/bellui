@@ -50,6 +50,18 @@ func (c pageCanvas) onPage(t *testing.T) (pos geo.Position, size geo.Size) {
 	return p.drawnPos.Subtract(c.room.Pos), p.drawnSize
 }
 
+// showSnackbar and showToast put away what they show when the test ends: its
+// timer would close it in the middle of a later test.
+func showSnackbar(t *testing.T, c core.Canvas) {
+	s := NewSnackbar("Deleted", "", nil)
+	s.Show(c)
+	t.Cleanup(s.Hide)
+}
+
+func showToast(t *testing.T, c core.Canvas) {
+	t.Cleanup(ShowToast("Saved", c).Dismiss)
+}
+
 func TestPopUps_UseThePageAroundTheirCanvas(t *testing.T) {
 	bottom := func(t *testing.T, pos geo.Position, size geo.Size) {
 		assert.Equal(t, float32(800), pos.Y+size.Height, "against the bottom edge")
@@ -62,20 +74,20 @@ func TestPopUps_UseThePageAroundTheirCanvas(t *testing.T) {
 	}
 	label := func() core.CanvasObject { return NewLabel("inside") }
 	for name, tt := range map[string]struct {
-		open func(c pageCanvas)
+		open func(t *testing.T, c pageCanvas)
 		is   func(t *testing.T, pos geo.Position, size geo.Size)
 	}{
-		"dialog": {func(c pageCanvas) { ShowModalPopUp(label(), c) }, func(t *testing.T, pos geo.Position, size geo.Size) {
+		"dialog": {func(_ *testing.T, c pageCanvas) { ShowModalPopUp(label(), c) }, func(t *testing.T, pos geo.Position, size geo.Size) {
 			assert.InDelta(t, 500, pos.X+size.Width/2, 8)
 			assert.InDelta(t, 400, pos.Y+size.Height/2, 8)
 		}},
-		"bottom sheet":       {func(c pageCanvas) { NewBottomSheet(label()).ShowInPlace(c) }, bottom},
-		"modal bottom sheet": {func(c pageCanvas) { s := NewBottomSheet(label()); s.Modal = true; s.ShowInPlace(c) }, bottom},
-		"side sheet": {func(c pageCanvas) { NewSideSheet(label()).ShowInPlace(c) }, func(t *testing.T, pos geo.Position, size geo.Size) {
+		"bottom sheet":       {func(_ *testing.T, c pageCanvas) { NewBottomSheet(label()).ShowInPlace(c) }, bottom},
+		"modal bottom sheet": {func(_ *testing.T, c pageCanvas) { s := NewBottomSheet(label()); s.Modal = true; s.ShowInPlace(c) }, bottom},
+		"side sheet": {func(_ *testing.T, c pageCanvas) { NewSideSheet(label()).ShowInPlace(c) }, func(t *testing.T, pos geo.Position, size geo.Size) {
 			assert.Equal(t, geo.NewPos(600, 0), pos)
 			assert.Equal(t, geo.NewSize(400, 800), size)
 		}},
-		"drawer": {func(c pageCanvas) {
+		"drawer": {func(_ *testing.T, c pageCanvas) {
 			d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "First"}}, nil)
 			d.Modal = true
 			d.ShowInPlace(c)
@@ -83,12 +95,12 @@ func TestPopUps_UseThePageAroundTheirCanvas(t *testing.T) {
 			assert.Equal(t, geo.Position{}, pos)
 			assert.Equal(t, geo.NewSize(360, 800), size)
 		}},
-		"toast":    {func(c pageCanvas) { ShowToast("Saved", c) }, nearBottom},
-		"snackbar": {func(c pageCanvas) { NewSnackbar("Deleted", "", nil).Show(c) }, nearBottom},
+		"toast":    {func(t *testing.T, c pageCanvas) { showToast(t, c) }, nearBottom},
+		"snackbar": {func(t *testing.T, c pageCanvas) { showSnackbar(t, c) }, nearBottom},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newPageCanvas(t)
-			tt.open(c)
+			tt.open(t, c)
 			pos, size := c.onPage(t)
 			tt.is(t, pos, size)
 
@@ -133,20 +145,20 @@ func (o oneColorTheme) Color(bellui.ThemeColorName, bellui.ThemeVariant) color.C
 // own, and what opens on it takes that one.
 func TestPopUps_TakeTheThemeOfTheirCanvas(t *testing.T) {
 	red := color.NRGBA{R: 200, A: 255}
-	for name, open := range map[string]func(c core.Canvas){
-		"bottom sheet": func(c core.Canvas) { NewBottomSheet(NewLabel("inside")).ShowInPlace(c) },
-		"side sheet":   func(c core.Canvas) { NewSideSheet(NewLabel("inside")).ShowInPlace(c) },
-		"drawer": func(c core.Canvas) {
+	for name, open := range map[string]func(t *testing.T, c core.Canvas){
+		"bottom sheet": func(_ *testing.T, c core.Canvas) { NewBottomSheet(NewLabel("inside")).ShowInPlace(c) },
+		"side sheet":   func(_ *testing.T, c core.Canvas) { NewSideSheet(NewLabel("inside")).ShowInPlace(c) },
+		"drawer": func(_ *testing.T, c core.Canvas) {
 			NewNavigationDrawer([]*NavigationDrawerItem{{Label: "First"}}, nil).ShowInPlace(c)
 		},
-		"snackbar":    func(c core.Canvas) { NewSnackbar("Deleted", "", nil).Show(c) },
-		"date picker": func(c core.Canvas) { showPickerPopUp(NewLabel("inside"), bellui.DirectionAuto, c) },
+		"snackbar":    showSnackbar,
+		"date picker": func(_ *testing.T, c core.Canvas) { showPickerPopUp(NewLabel("inside"), bellui.DirectionAuto, c) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newPageCanvas(t).Canvas
 			cache.OverrideCanvasTheme(c, oneColorTheme{test.Theme(), red})
 			t.Cleanup(func() { cache.OverrideCanvasTheme(c, nil) })
-			open(c)
+			open(t, c)
 			found := 0
 			for _, o := range test.LaidOutObjects(c.Overlays().Top()) {
 				if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.FillColor != nil && r.FillColor != color.Transparent {
