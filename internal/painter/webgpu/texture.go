@@ -73,38 +73,28 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	}
 
 	// A Y'CbCr frame supplied by SetYCbCr: upload its planes and convert them
-	// on the GPU, under StreamMu for the same reason as below.
-	obj.StreamMu.Lock()
+	// on the GPU.
 	if yuv := obj.StreamYCbCr; yuv != nil {
 		if tex.FitsYCbCr(yuv) && p.dev.WriteYCbCr(tex, yuv, int(obj.StreamMatrix), obj.StreamFullRange) == nil {
-			obj.StreamMu.Unlock()
 			return
 		}
-		obj.StreamMu.Unlock()
 		p.dropTexture(obj, id, tex)
 		return
 	}
-	obj.StreamMu.Unlock()
 
-	// Pixels supplied by SetPixels: upload straight from the caller's buffer,
-	// under StreamMu so SetPixels cannot swap it out mid-write. This is the
-	// per-frame video path, so it must not copy.
-	obj.StreamMu.Lock()
+	// Pixels supplied by SetPixels: upload straight from the caller's buffer.
+	// This is the per-frame video path, so it must not copy.
 	pixW, pixH := obj.StreamPixW, obj.StreamPixH
 	if pixW > 0 && pixH > 0 && len(obj.StreamPix) >= pixW*pixH*4 {
 		if texW, texH := tex.Size(); texW == pixW && texH == pixH {
 			_ = p.dev.WriteTexturePixels(tex, obj.StreamPix, pixW, pixH)
-			obj.StreamMu.Unlock()
 			return
 		}
-		obj.StreamMu.Unlock()
 		p.dropTexture(obj, id, tex)
 		return
 	}
-	obj.StreamMu.Unlock()
 
-	// Generator path: rasterize outside the lock — it produces a fresh image,
-	// so there is no race with SetPixels.
+	// Generator path: it produces a fresh image.
 	rgba := p.streamingGeneratorPixels(obj)
 	if rgba == nil {
 		return
@@ -125,8 +115,6 @@ func (p *painter) createYCbCrTexture(rast *canvas.Raster) *Texture {
 	if p.dev == nil {
 		return nil
 	}
-	rast.StreamMu.Lock()
-	defer rast.StreamMu.Unlock()
 	yuv := rast.StreamYCbCr
 	if yuv == nil || yuv.Rect.Empty() {
 		return nil

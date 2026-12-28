@@ -8,32 +8,28 @@
 package canvas // import "github.com/belluikit/bellui/v2/canvas"
 
 import (
-	"sync"
-
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 type baseObject struct {
-	node        tree.Node
-	size        geo.Size     // The current size of the canvas object
-	position    geo.Position // The current position of the object
-	Hidden      bool         // Is this object currently hidden
-	min         geo.Size     // The minimum size this object can be
-	propMu      sync.RWMutex // protects size, position, Hidden, min
-	transform   geo.Matrix   // Local affine transform (zero value = identity)
-	transformMu sync.RWMutex
+	node      tree.Node
+	size      geo.Size     // The current size of the canvas object
+	position  geo.Position // The current position of the object
+	Hidden    bool         // Is this object currently hidden
+	min       geo.Size     // The minimum size this object can be
+	transform geo.Matrix   // Local affine transform (zero value = identity)
 }
 
 // Hide will set this object to not be visible.
 func (o *baseObject) Hide() {
-	o.propMu.Lock()
+	own.Check()
 	changed := !o.Hidden
 	o.Hidden = true
-	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
 		o.node.Changed()
@@ -42,13 +38,11 @@ func (o *baseObject) Hide() {
 
 // MinSize returns the specified minimum size, if set, or {1, 1} otherwise.
 func (o *baseObject) MinSize() geo.Size {
-	o.propMu.RLock()
-	min := o.min
-	o.propMu.RUnlock()
-	if min.IsZero() {
+	own.Check()
+	if o.min.IsZero() {
 		return geo.Size{Width: 1, Height: 1}
 	}
-	return min
+	return o.min
 }
 
 // HeightForWidth is the height of the minimum size, at every width.
@@ -58,32 +52,27 @@ func (o *baseObject) HeightForWidth(float32) float32 { return o.MinSize().Height
 
 // Move the object to a new position, relative to its parent.
 func (o *baseObject) Move(pos geo.Position) {
-	o.propMu.Lock()
+	own.Check()
 	o.position = pos
-	o.propMu.Unlock()
 }
 
 // Position gets the current position of this canvas object, relative to its parent.
 func (o *baseObject) Position() geo.Position {
-	o.propMu.RLock()
-	pos := o.position
-	o.propMu.RUnlock()
-	return pos
+	own.Check()
+	return o.position
 }
 
 // Resize sets a new size for the canvas object.
 func (o *baseObject) Resize(size geo.Size) {
-	o.propMu.Lock()
+	own.Check()
 	o.size = size
-	o.propMu.Unlock()
 }
 
 // SetMinSize specifies the smallest size this object should be.
 func (o *baseObject) SetMinSize(size geo.Size) {
-	o.propMu.Lock()
+	own.Check()
 	changed := o.min != size
 	o.min = size
-	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
 		o.node.Changed()
@@ -92,11 +81,10 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 
 // Show will set this object to be visible.
 func (o *baseObject) Show() {
+	own.Check()
 	// Renderers call Show on every layout; only a change counts (#487).
-	o.propMu.Lock()
 	changed := o.Hidden
 	o.Hidden = false
-	o.propMu.Unlock()
 	if changed {
 		layoutgen.Changed()
 		o.node.Changed()
@@ -106,41 +94,32 @@ func (o *baseObject) Show() {
 
 // Size returns the current size of this canvas object.
 func (o *baseObject) Size() geo.Size {
-	o.propMu.RLock()
-	s := o.size
-	o.propMu.RUnlock()
-	return s
+	own.Check()
+	return o.size
 }
 
 // Visible returns true if this object is visible, false otherwise.
 func (o *baseObject) Visible() bool {
-	o.propMu.RLock()
-	h := o.Hidden
-	o.propMu.RUnlock()
-	return !h
+	own.Check()
+	return !o.Hidden
 }
 
 // Transform returns the local affine transform of this object.
 // If no transform has been set, it returns the identity matrix.
-// Transform is safe for concurrent use.
 func (o *baseObject) Transform() geo.Matrix {
-	o.transformMu.RLock()
-	t := o.transform
-	o.transformMu.RUnlock()
-	if t == (geo.Matrix{}) {
+	own.Check()
+	if o.transform == (geo.Matrix{}) {
 		return geo.Identity()
 	}
-	return t
+	return o.transform
 }
 
 // SetTransform sets the local affine transform for this object.
 // Use [geo.Identity] to clear the transform.
-// SetTransform is safe for concurrent use.
 func (o *baseObject) SetTransform(m geo.Matrix) {
-	o.transformMu.Lock()
+	own.Check()
 	changed := !sameTransform(o.transform, m)
 	o.transform = m
-	o.transformMu.Unlock()
 	if changed {
 		paintgen.Changed()
 	}

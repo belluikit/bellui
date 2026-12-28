@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -22,6 +23,7 @@ type Base struct {
 
 // ExtendBaseWidget is used by an extending widget to make use of BaseWidget functionality.
 func (w *Base) ExtendBaseWidget(wid core.Widget) {
+	own.Check()
 	impl := w.super()
 	if impl != nil {
 		return
@@ -32,12 +34,14 @@ func (w *Base) ExtendBaseWidget(wid core.Widget) {
 
 // Size gets the current size of this widget.
 func (w *Base) Size() geo.Size {
+	own.Check()
 	return w.size
 }
 
 // Resize sets a new size for a widget.
 // Note this should not be used if the widget is being managed by a Layout within a Container.
 func (w *Base) Resize(size geo.Size) {
+	own.Check()
 	if size == w.Size() {
 		return
 	}
@@ -67,12 +71,14 @@ func (w *Base) Resize(size geo.Size) {
 
 // Position gets the current position of this widget, relative to its parent.
 func (w *Base) Position() geo.Position {
+	own.Check()
 	return w.position
 }
 
 // Move the widget to a new position, relative to its parent.
 // Note this should not be used if the widget is being managed by a Layout within a Container.
 func (w *Base) Move(pos geo.Position) {
+	own.Check()
 	if w.Position() == pos {
 		return
 	}
@@ -84,6 +90,7 @@ func (w *Base) Move(pos geo.Position) {
 
 // MinSize for the widget - it should never be resized below this value.
 func (w *Base) MinSize() geo.Size {
+	own.Check()
 	impl := w.super()
 
 	r := cache.Renderer(impl)
@@ -97,6 +104,7 @@ func (w *Base) MinSize() geo.Size {
 // HeightForWidth is the height the widget needs at width, as its renderer
 // answers it, or that of its MinSize when the renderer has no answer.
 func (w *Base) HeightForWidth(width float32) float32 {
+	own.Check()
 	impl := w.super()
 	if impl == nil {
 		return 0
@@ -114,11 +122,13 @@ func (w *Base) HeightForWidth(width float32) float32 {
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *Base) Visible() bool {
+	own.Check()
 	return !w.hidden
 }
 
 // Show this widget so it becomes visible
 func (w *Base) Show() {
+	own.Check()
 	if !w.hidden {
 		return // Visible already
 	}
@@ -136,6 +146,7 @@ func (w *Base) Show() {
 
 // Hide this widget so it is no longer visible
 func (w *Base) Hide() {
+	own.Check()
 	if w.hidden {
 		return // Hidden already
 	}
@@ -152,6 +163,7 @@ func (w *Base) Hide() {
 
 // Refresh causes this widget to be redrawn in it's current state
 func (w *Base) Refresh() {
+	own.Check()
 	impl := w.super()
 	if impl == nil {
 		return

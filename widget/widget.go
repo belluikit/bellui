@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
@@ -90,12 +91,14 @@ type BaseWidget struct {
 //
 // It only affects widgets that implement [core.Accessible].
 func (w *BaseWidget) SetAccessibilityLabel(label string) {
+	own.Check()
 	w.accessibilityLabel = label
 }
 
 // AccessibilityLabel returns the label set via [BaseWidget.SetAccessibilityLabel],
 // or an empty string when none is set. It implements [core.AccessibleLabelOverrider].
 func (w *BaseWidget) AccessibilityLabel() string {
+	own.Check()
 	return w.accessibilityLabel
 }
 
@@ -110,6 +113,7 @@ func (w *BaseWidget) AccessibilityLabel() string {
 //
 // Since: 1.0
 func (w *BaseWidget) SetToolTipText(text string) {
+	own.Check()
 	w.toolTipText = text
 }
 
@@ -119,11 +123,13 @@ func (w *BaseWidget) SetToolTipText(text string) {
 //
 // Since: 1.0
 func (w *BaseWidget) ToolTip() string {
+	own.Check()
 	return w.toolTipText
 }
 
 // ExtendBaseWidget is used by an extending widget to make use of BaseWidget functionality.
 func (w *BaseWidget) ExtendBaseWidget(wid core.Widget) {
+	own.Check()
 	if w.impl != nil {
 		return
 	}
@@ -133,12 +139,14 @@ func (w *BaseWidget) ExtendBaseWidget(wid core.Widget) {
 
 // Size gets the current size of this widget.
 func (w *BaseWidget) Size() geo.Size {
+	own.Check()
 	return w.size
 }
 
 // Resize sets a new size for a widget.
 // Note this should not be used if the widget is being managed by a Layout within a Container.
 func (w *BaseWidget) Resize(size geo.Size) {
+	own.Check()
 	if size == w.Size() {
 		return
 	}
@@ -175,12 +183,14 @@ func (w *BaseWidget) Resize(size geo.Size) {
 
 // Position gets the current position of this widget, relative to its parent.
 func (w *BaseWidget) Position() geo.Position {
+	own.Check()
 	return w.position
 }
 
 // Move the widget to a new position, relative to its parent.
 // Note this should not be used if the widget is being managed by a Layout within a Container.
 func (w *BaseWidget) Move(pos geo.Position) {
+	own.Check()
 	if w.Position() == pos {
 		return
 	}
@@ -192,6 +202,7 @@ func (w *BaseWidget) Move(pos geo.Position) {
 // MinSize for the widget - it should never be resized below this value.
 // Enable widget.DebugLayout to trace MinSize calculations.
 func (w *BaseWidget) MinSize() geo.Size {
+	own.Check()
 	impl := w.super()
 
 	r := cache.Renderer(impl)
@@ -215,6 +226,7 @@ func (w *BaseWidget) MinSize() geo.Size {
 //
 // Since: 2.0
 func (w *BaseWidget) HeightForWidth(width float32) float32 {
+	own.Check()
 	impl := w.super()
 	if impl == nil {
 		return 0
@@ -261,11 +273,13 @@ func (w *BaseWidget) answersByRenderer(impl core.Widget) bool {
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *BaseWidget) Visible() bool {
+	own.Check()
 	return !w.Hidden
 }
 
 // Show this widget so it becomes visible
 func (w *BaseWidget) Show() {
+	own.Check()
 	if w.Visible() {
 		return
 	}
@@ -287,6 +301,7 @@ func (w *BaseWidget) Show() {
 
 // Hide this widget so it is no longer visible
 func (w *BaseWidget) Hide() {
+	own.Check()
 	if !w.Visible() {
 		return
 	}
@@ -320,6 +335,7 @@ func (w *BaseWidget) Hide() {
 // Widgets should implement [StateSyncer] instead of overriding Refresh()
 // to ensure state is always synced before rendering.
 func (w *BaseWidget) Refresh() {
+	own.Check()
 	// 1. Re-entrance guard.
 	if w.refreshing {
 		return
@@ -386,6 +402,7 @@ func (w *BaseWidget) TreeNode() *tree.Node { return &w.node }
 //
 // Since: 1.0
 func (w *BaseWidget) Theme() bellui.Theme {
+	own.Check()
 	if th := cache.WidgetTheme(w.super()); th != nil {
 		return th
 	}
@@ -456,34 +473,33 @@ type DisableableWidget struct {
 
 // Enable this widget, updating any style or features appropriately.
 func (w *DisableableWidget) Enable() {
-	onMain(func() {
-		if !w.Disabled() {
-			return
-		}
-		w.disabled = false
-		if impl := w.super(); impl != nil {
-			impl.Refresh()
-		}
-	})
+	own.Check()
+	if !w.Disabled() {
+		return
+	}
+	w.disabled = false
+	if impl := w.super(); impl != nil {
+		impl.Refresh()
+	}
 }
 
 // Disable this widget so that it cannot be interacted with, updating any style appropriately.
 // A focus on the widget, or on an object inside it, is dropped.
 func (w *DisableableWidget) Disable() {
-	onMain(func() {
-		if w.Disabled() {
-			return
-		}
-		w.disabled = true
-		if impl := w.super(); impl != nil {
-			unfocusInside(impl, impl)
-			impl.Refresh()
-		}
-	})
+	own.Check()
+	if w.Disabled() {
+		return
+	}
+	w.disabled = true
+	if impl := w.super(); impl != nil {
+		unfocusInside(impl, impl)
+		impl.Refresh()
+	}
 }
 
 // Disabled returns true if this widget is currently disabled or false if it can currently be interacted with.
 func (w *DisableableWidget) Disabled() bool {
+	own.Check()
 	return w.disabled
 }
 

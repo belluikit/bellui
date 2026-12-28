@@ -169,10 +169,8 @@ func (p *painter) newGlRasterTexture(obj core.CanvasObject) Texture {
 		// updateStreamingTexture compares against these to decide whether an
 		// in-place upload is still valid.
 		bounds := img.Bounds()
-		rast.StreamMu.Lock()
 		rast.StreamTexW = bounds.Dx()
 		rast.StreamTexH = bounds.Dy()
-		rast.StreamMu.Unlock()
 	}
 	return tex
 }
@@ -186,7 +184,6 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	width := int(p.textureScale(obj.Size().Width))
 	height := int(p.textureScale(obj.Size().Height))
 
-	obj.StreamMu.Lock()
 	var pix []uint8
 	if obj.StreamPix != nil {
 		pix = obj.StreamPix
@@ -195,20 +192,14 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	}
 	if obj.StreamYCbCr != nil {
 		// A Y'CbCr frame (#1107) is converted on the processor here: the GL
-		// painter is being removed, so it gets no shader for it. PixelImage
-		// takes the lock itself and converts into a fresh image, so there is
-		// no race with SetYCbCr.
-		obj.StreamMu.Unlock()
+		// painter is being removed, so it gets no shader for it.
 		if img, ok := obj.PixelImage(width, height).(*image.RGBA); ok {
 			pix = img.Pix
 			width, height = img.Rect.Dx(), img.Rect.Dy()
 		}
-		obj.StreamMu.Lock()
 	}
 
 	if pix == nil {
-		obj.StreamMu.Unlock()
-		// Generator path: produces a fresh image, no race with SetPixels.
 		if obj.Generator == nil {
 			return
 		}
@@ -224,10 +215,7 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 		if len(pix) == 0 {
 			return
 		}
-		// Re-lock for size check and texture upload.
-		obj.StreamMu.Lock()
 	}
-	defer obj.StreamMu.Unlock()
 
 	if len(pix) == 0 {
 		return

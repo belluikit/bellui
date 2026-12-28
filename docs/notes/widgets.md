@@ -267,3 +267,12 @@ Wrapped text is as tall as its lines at the width it has, and `MinSize` is not t
 - **A new width drops nothing, with one exception**: an object or a layout that answers with the height of its `MinSize`, which may follow the width. `Widened` compares after the layout. If the height moved, what is above asks again in the next frame.
 - **A setter that changes a height without a refresh has to call `node.Changed`.** Under the `ci` tag every kept answer is worked out again when it is asked for, and a wrong one panics with the object's type. A test that times or counts kept answers turns that off with `tree.CheckHeights(false)`.
 - **Rows are measured for a theme.** `rowMeasure` holds what their size depends on, and a text whose rows were made for another theme wraps again. The key is `AppThemeGeneration` and the theme's sizes, not `ThemeCacheGeneration`: any `ThemeOverride` refresh moves that one, and all text wrapped again (3x slower on the gallery's Theme page).
+
+## One Goroutine Owns the Widgets (#2163)
+
+The event loop's goroutine owns every widget. `own.Check()` (`internal/own`) is the first line of each exported method of `BaseWidget`, `DisableableWidget`, the internal `Base`, `Container` and the canvas objects, and a new accessor calls it too (#2126). In builds with `-race`, `-tags debug` or `-tags ci` it panics off that goroutine and names the outermost Bellui function and the line that called it. Elsewhere `own.Enabled` is a constant false and the check compiles away, which matters in WebAssembly.
+
+- **Who the owner is:** the goroutine the driver registered (`thread.SetMainGoroutine`). The test driver has no loop, so `test.NewApp` sets a rule (`own.SetRule`): the goroutine of a test, subtest or benchmark, found by what started it, or whoever is inside `Do`. `app.New` takes the rule away again. With neither a driver nor a rule, nothing is checked.
+- **In a test,** a goroutine that touches a widget wraps it: `go bellui.DoAndWait(func() { test.Tap(b) })`.
+- **Canvas objects have no locks.** Anything that reads one, painters included, runs on the owner.
+- **A renderer's `Objects()` only reads.** The tree and the walks ask through `tree.Objects`, which panics in the same builds when the call changes or refreshes something. A walk that finds a child nobody announced panics there too (`Node.Walked`).

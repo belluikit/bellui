@@ -23,6 +23,7 @@ import (
 	intapp "github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/test"
 	"github.com/belluikit/bellui/v2/lang"
@@ -198,6 +199,7 @@ func NewApp() bellui.App {
 	painter.ClearFontCache()
 	cache.ResetThemeCaches()
 	bellui.SetCurrentApp(test)
+	own.SetRule(ownsWidgets)
 
 	// Re-apply settings on a runtime layout-direction or locale change, mirroring
 	// the real app so the refresh paths are exercised in tests.
