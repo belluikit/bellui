@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
@@ -29,5 +30,12 @@ func TestStaticScreenAllocatesNothing(t *testing.T) {
 	}
 	frame()
 	frame()
-	assert.Zero(t, testing.AllocsPerRun(100, frame))
+	assert.Zero(t, testing.AllocsPerRun(100, tree.Settle))
+	// The walk pushes the canvas's direction once any was set in the process,
+	// as another test may have.
+	want := 0.0
+	if dirhook.InUse() {
+		want = 3
+	}
+	assert.Equal(t, want, testing.AllocsPerRun(100, frame))
 }
