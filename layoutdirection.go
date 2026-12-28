@@ -1,6 +1,10 @@
 package bellui
 
-import "sync/atomic"
+import (
+	"sync/atomic"
+
+	"github.com/belluikit/bellui/v2/internal/tree"
+)
 
 // layoutDirection holds the process-wide layout direction setting. The zero
 // value is DirectionAuto, so by default the direction follows the locale.
@@ -33,6 +37,7 @@ func SetLayoutDirection(d Direction) {
 	if Direction(layoutDirection.Swap(int32(d))) == d {
 		return // unchanged: nothing to refresh
 	}
+	tree.ResetHeights()
 
 	if refresh := layoutDirectionRefresh.Load(); refresh != nil && *refresh != nil {
 		(*refresh)()

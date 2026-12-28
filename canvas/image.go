@@ -278,7 +278,7 @@ func (i *Image) Resize(s geo.Size) {
 	// An undecoded image falls through to decode at its new size: MinSize
 	// no longer refreshes one once its aspect is known (#1062).
 	if i.FillMode == ImageFillOriginal && i.Size().Height > 2 && i.Image != nil { // we can just ask for a GPU redraw to align
-		Refresh(i)
+		redraw(i)
 		return
 	}
 
@@ -292,7 +292,7 @@ func (i *Image) Resize(s geo.Size) {
 	} else {
 		// The decoded pixels stay, but this frees the texture: the painter
 		// builds a new one at the new size, scaling the pixels on the CPU.
-		Refresh(i)
+		redraw(i)
 	}
 }
 

@@ -52,6 +52,7 @@ func NewSimpleWidget(objects func() []core.CanvasObject, layout func(geo.Size)) 
 // SetMinSizeFunc sets a custom minimum size calculator.
 func (w *SimpleWidget) SetMinSizeFunc(fn func() geo.Size) *SimpleWidget {
 	w.minSize = fn
+	w.node.Changed()
 	return w
 }
 
@@ -63,6 +64,7 @@ func (w *SimpleWidget) SetMinSizeFunc(fn func() geo.Size) *SimpleWidget {
 // Since: 2.0
 func (w *SimpleWidget) SetHeightForWidthFunc(fn func(width float32) float32) *SimpleWidget {
 	w.height = fn
+	w.node.Changed()
 	return w
 }
 

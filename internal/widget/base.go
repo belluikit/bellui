@@ -42,6 +42,7 @@ func (w *Base) Resize(size geo.Size) {
 		return
 	}
 
+	widened := w.size.Width != size.Width
 	w.size = size
 
 	impl := w.super()
@@ -49,12 +50,18 @@ func (w *Base) Resize(size geo.Size) {
 		return
 	}
 	r := cache.Renderer(impl)
+	if widened {
+		w.node.Widening()
+	}
 	if dirhook.InUse() {
 		layoutInDirection(impl, r, size) // in impl's direction (#749)
 	} else {
 		r.Layout(size)
 	}
 	tree.Mark(impl) // the layout may have changed its children
+	if widened {
+		w.node.Widened()
+	}
 	Repaint(impl)
 }
 
@@ -91,13 +98,17 @@ func (w *Base) MinSize() geo.Size {
 // answers it, or that of its MinSize when the renderer has no answer.
 func (w *Base) HeightForWidth(width float32) float32 {
 	impl := w.super()
-	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok {
-		return r.HeightForWidth(width)
-	}
 	if impl == nil {
 		return 0
 	}
-	return impl.MinSize().Height
+	q, height, kept := tree.Ask(impl, width)
+	if kept {
+		return height
+	}
+	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok {
+		return q.Answer(r.HeightForWidth(width), true)
+	}
+	return q.Answer(impl.MinSize().Height, false)
 }
 
 // Visible returns whether or not this widget should be visible.
@@ -113,6 +124,7 @@ func (w *Base) Show() {
 	}
 
 	w.hidden = false
+	w.node.Changed()
 	paintgen.Changed() // a hidden widget has no node to refresh (#599)
 
 	impl := w.super()
@@ -129,6 +141,7 @@ func (w *Base) Hide() {
 	}
 
 	w.hidden = true
+	w.node.Changed()
 
 	impl := w.super()
 	if impl == nil {
@@ -144,6 +157,7 @@ func (w *Base) Refresh() {
 		return
 	}
 
+	defer w.node.DoneRefreshing(w.node.Refreshing())
 	tree.Restyled(impl)
 	r := cache.Renderer(impl)
 	if dirhook.InUse() {

@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
@@ -159,6 +160,7 @@ func TestRichText_HeightForWidth_WrapIsNotStale(t *testing.T) {
 			asked, not := build(), build()
 			asked.HeightForWidth(180)
 			change(asked)
+			tree.ResetHeights() // nothing announced the change, and this is about the wrap
 			change(not)
 			assert.Equal(t, func() float32 { not.Resize(geo.NewSize(180, 400)); return not.MinSize().Height }(), asked.HeightForWidth(180), "asked again")
 			asked = build()
@@ -206,7 +208,6 @@ func TestBaseWidget_HeightForWidth(t *testing.T) {
 	own.ExtendBaseWidget(own)
 	assert.Equal(t, float32(40), own.HeightForWidth(500))
 	own.min = geo.NewSize(40, 60)
-	assert.Equal(t, float32(60), own.HeightForWidth(500))
 	own.Refresh()
 	assert.Equal(t, float32(60), own.HeightForWidth(500))
 
@@ -335,4 +336,25 @@ func TestSimpleWidget_HeightForWidth(t *testing.T) {
 	w.SetHeightForWidthFunc(func(width float32) float32 { return text.HeightForWidth(width - 10) })
 	assert.Equal(t, text.HeightForWidth(90), w.HeightForWidth(100))
 	assert.Equal(t, float32(7), NewSimpleWidget(objects, nil).SetMinSizeFunc(func() geo.Size { return geo.NewSize(5, 7) }).HeightForWidth(100))
+}
+
+// A text keeps the rows it shows until it is refreshed, so after a change of
+// theme they are no answer, not even for the width it has.
+func TestRichText_HeightForWidth_InAnotherTheme(t *testing.T) {
+	for name, wrap := range map[string]bellui.TextWrap{"wrapped": bellui.TextWrapWord, "one line": bellui.TextWrapOff} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			test.ApplyTheme(t, test.Theme())
+			text := NewRichTextWithText(strings.Repeat("some words that wrap ", 8))
+			text.Wrapping = wrap
+			text.Resize(geo.NewSize(120, 300))
+			before := text.HeightForWidth(120)
+
+			test.ApplyTheme(t, test.NewTheme())
+			now := text.HeightForWidth(120)
+			text.Refresh()
+			assert.Equal(t, text.HeightForWidth(120), now)
+			assert.NotEqual(t, before, now, "the themes measure the same, so this tests nothing")
+		})
+	}
 }

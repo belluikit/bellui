@@ -145,6 +145,7 @@ func (g *AnimatedGif) HeightForWidth(width float32) float32 {
 func (g *AnimatedGif) SetMinSize(min geo.Size) {
 	if g.min != min {
 		layoutgen.Changed()
+		g.node.Changed()
 	}
 	g.min = min
 }

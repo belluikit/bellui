@@ -90,7 +90,7 @@ func (st *StyledText) Resize(s geo.Size) {
 		return
 	}
 	st.baseObject.Resize(s)
-	Refresh(st)
+	redraw(st)
 }
 
 // SetMinSize has no effect as the smallest size is based on font sizes and content.
@@ -113,3 +113,6 @@ func NewStyledText(runs []TextRun, defaultColor color.Color) *StyledText {
 		Runs:     runs,
 	}
 }
+
+// noteDrawn does not measure, as that costs more than what it may save.
+func (st *StyledText) noteDrawn(core.CanvasObject) { st.node.Changed() }

@@ -225,6 +225,7 @@ type RichText struct {
 	// Performance caches to avoid redundant work on Refresh.
 	markdownCache       string                // last markdown string passed to ParseMarkdown
 	rowBoundsWidth      float32               // width when rowBounds was last computed
+	rowBoundsMeasure    rowMeasure            // what the rows were last measured with
 	rowBoundsVersion    int                   // bumped when segments change
 	rowBoundsComputed   int                   // version when rowBounds was last computed
 	rowBoundsTruncation bellui.TextTruncation // truncation when rowBounds was last computed
@@ -775,6 +776,10 @@ func (t *RichText) Resize(size geo.Size) {
 		return
 	}
 
+	if size.Width != t.size.Width {
+		t.node.Widening()
+		defer t.node.Widened()
+	}
 	t.size = size
 	// Not BaseWidget.Resize, which would tell the canvas: tell it here (#599).
 	defer widget.Repaint(t)
@@ -798,6 +803,10 @@ func (t *RichText) Resize(size geo.Size) {
 		// for the new width; the ongoing Refresh will handle rendering.
 		t.updateRowBounds()
 		return
+	}
+	// It needs what it said it would, unless that was for the theme before.
+	if r, ok := cache.Renderer(t).(*textRenderer); !ok || r.shown == rowMeasureOf(t.Theme()) {
+		defer t.node.Quiet(t.node.Quiet(true))
 	}
 	t.Refresh()
 }
@@ -2371,6 +2380,8 @@ func (t *RichText) updateRowBounds() {
 // updateRowBoundsInner (re)builds the active row model when the cache is stale and
 // reports whether a rebuild happened (false on a cache-valid early return).
 func (t *RichText) updateRowBoundsInner() bool {
+	t.checkRowMeasure()
+
 	// Skip if content, width, truncation, and wrapping haven't changed since last computation.
 	width := t.Size().Width
 	// Only single-segment content takes the lazy (uniform-stride) build; multi-
@@ -2478,6 +2489,10 @@ type textRenderer struct {
 	widget.BaseRenderer
 	obj      *RichText
 	origObjs []core.CanvasObject // original 1-per-row objects (for Layout)
+
+	// shown is what the rows on screen were measured with. A text that is hidden, or
+	// not refreshed yet, keeps the rows of the theme before.
+	shown rowMeasure
 }
 
 // layoutOneRow positions the objects of a single row (bound) starting at object
@@ -3159,6 +3174,7 @@ func (r *textRenderer) lazyWindowRowText(txt *canvas.Text, bound rowBoundary, se
 }
 
 func (r *textRenderer) Refresh() {
+	r.shown = rowMeasureOf(r.obj.Theme())
 	// Edit-incremental render (pre-rebrand tracker #921): when the last row-bounds rebuild spliced
 	// a known dirty row range, regenerate objects + layout for those rows only.
 	if r.refreshIncremental() {

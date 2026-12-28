@@ -186,7 +186,7 @@ func (p *Path) Resize(s geo.Size) {
 		return
 	}
 	p.baseObject.Resize(s)
-	Refresh(p)
+	redraw(p)
 }
 
 func (p *Path) updateBoundsForPoint(x, y float32) {

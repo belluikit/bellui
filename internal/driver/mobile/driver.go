@@ -45,6 +45,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -519,7 +520,10 @@ func (d *driver) runLoop(a app.App) {
 					continue
 				}
 				d.currentSize = e
-				currentOrientation = e.Orientation
+				if currentOrientation != e.Orientation {
+					currentOrientation = e.Orientation
+					tree.ResetHeights() // an adaptive layout follows it
+				}
 				currentDPI = e.PixelsPerPt * 72
 				d.setTheme(e.DarkMode)
 

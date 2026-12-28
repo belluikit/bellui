@@ -244,6 +244,9 @@ func (c *Canvas) EnsureMinSize() bool {
 	// min sizes changed are asked again; the rest report what they did (#464).
 	gen, scale, epoch := cache.ThemeCacheGeneration(), c.impl.Scale(), layoutgen.Epoch()
 	measureAll := gen != c.measuredGen || scale != c.measuredScale || epoch != c.measuredEpoch
+	if scale != c.measuredScale {
+		tree.ResetHeights()
+	}
 	c.measuredGen, c.measuredScale, c.measuredEpoch = gen, scale, epoch
 
 	c.minSizeVisits = 0
@@ -283,6 +286,7 @@ func (c *Canvas) EnsureMinSize() bool {
 		minSizeChanged := node.minSize != minSize
 		if minSizeChanged {
 			node.minSize = minSize
+			tree.Remeasured(obj)
 			if node.parent != nil {
 				// Flag the parent for re-layout when the post-order walk
 				// reaches it. Per-node, so changes reported from several

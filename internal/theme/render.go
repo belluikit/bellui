@@ -3,9 +3,11 @@ package theme
 import (
 	"sync"
 	"sync/atomic"
+	"unsafe"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // goroutineStacks holds per-goroutine theme stacks.
@@ -20,6 +22,13 @@ var goroutineStacks sync.Map // map[uint64][]bellui.Theme
 // runs once per theme lookup, i.e. once per text measurement, so it dominates
 // large layouts: SetText of a 10k-line Entry made ~10k runtime.Stack calls (pre-rebrand tracker #138).
 var activeOverrides atomic.Int64
+
+func init() {
+	tree.AmbientTheme = func() tree.ThemeWords {
+		th := CurrentlyRenderingWithFallback(nil)
+		return *(*tree.ThemeWords)(unsafe.Pointer(&th))
+	}
+}
 
 // CurrentlyRenderingWithFallback returns the theme that is currently being used during rendering or layout
 // calculations. If there is no override in effect then the fallback is returned.

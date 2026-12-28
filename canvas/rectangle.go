@@ -82,7 +82,7 @@ func (r *Rectangle) Resize(s geo.Size) {
 
 	r.baseObject.Resize(s)
 
-	Refresh(r)
+	redraw(r)
 }
 
 // NewRectangle returns a new Rectangle instance

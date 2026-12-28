@@ -31,7 +31,7 @@ func scopeOf(o core.CanvasObject) *themeScope {
 //
 // Since: 1.0
 func OverrideTheme(o core.CanvasObject, th bellui.Theme) {
-	ResetThemeCaches()
+	dropMeasured() // and no kept heights: SetTheme sees to those it touches
 	id := overrideCount.Add(1)
 	tree.SetTheme(o, &tree.Theme{ID: id, Value: &themeScope{th: th, cacheID: strconv.FormatUint(id, 10)}})
 }

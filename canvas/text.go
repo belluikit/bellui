@@ -49,6 +49,7 @@ type Text struct {
 	// memo per measurement was a quarter of a labels frame's garbage (#492).
 	measureMu   sync.Mutex
 	measured    bool
+	drawnSeq    uint64 // measureMemo.seq at the last Refresh: see noteDrawn
 	measureMemo textMeasureMemo
 }
 
@@ -62,7 +63,7 @@ type textMeasureMemo struct {
 	gen      uint64
 	size     geo.Size
 	baseline float32
-	seq      uint64 // counts the measurements taken, for tests
+	seq      uint64 // counts the measurements taken
 }
 
 // Hide will set this text to not be visible
@@ -122,6 +123,25 @@ func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
 	return size, base
 }
 
+// noteDrawn drops the heights that counted on t's size if t was measured since it
+// was last drawn, or would now measure as another text. It measures nothing.
+func (t *Text) noteDrawn(core.CanvasObject) {
+	t.measureMu.Lock()
+	m := &t.measureMemo
+	same := !t.measured || m.text == t.Text && m.textSize == t.TextSize && m.style == t.TextStyle && m.source == t.FontSource
+	changed := !same || m.seq != t.drawnSeq
+	t.drawnSeq = m.seq
+	if !same {
+		t.drawnSeq++ // as it will be once measured
+	}
+	t.measureMu.Unlock()
+	if changed {
+		t.node.Changed()
+		return
+	}
+	t.node.Drawn(t)
+}
+
 // Move the text to a new position, relative to its parent / canvas
 func (t *Text) Move(pos geo.Position) {
 	if t.Position() == pos {
@@ -140,7 +160,7 @@ func (t *Text) Resize(s geo.Size) {
 	}
 
 	t.baseObject.Resize(s)
-	Refresh(t)
+	redraw(t)
 }
 
 // SetMinSize has no effect as the smallest size this canvas object can be is based on its font size and content.

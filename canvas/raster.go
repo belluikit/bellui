@@ -110,7 +110,7 @@ func (r *Raster) Resize(s geo.Size) {
 	}
 
 	r.baseObject.Resize(s)
-	Refresh(r)
+	redraw(r)
 }
 
 // Refresh causes this raster to be redrawn with its configured state.
