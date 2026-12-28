@@ -228,10 +228,10 @@ func CatchUpAll() {
 		slices.SortStableFunc(now, func(a, b *Node) int { return a.depth() - b.depth() })
 		for _, n := range now {
 			n.marked = false
-			// A widget with no renderer needs none made for this: it was not
-			// drawn yet, or its window closed. It keeps its change for whoever
-			// asks for one.
-			if !Drawable(n.obj) {
+			// One that left its canvas, or whose window closed, has no renderer,
+			// and needs none made for this. It keeps its change for a question,
+			// or for its return.
+			if n.canvas() == nil && !Drawable(n.obj) {
 				continue
 			}
 			n.catchUp()
