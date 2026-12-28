@@ -54,12 +54,13 @@ func TestPathInsideRoundedClipDraws(t *testing.T) {
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			clip := bellui.NewContainer(nil, tc.content())
-			clip.ClipToBounds, clip.ClipCornerRadius = true, 40
-			clip.Move(geo.NewPos(50, 50))
-			clip.Resize(geo.NewSize(200, 200))
-
-			img, scale, origin := shootClip(t, clip)
+			img, scale, origin := shootClip(t, func() core.CanvasObject {
+				clip := bellui.NewContainer(nil, tc.content())
+				clip.ClipToBounds, clip.ClipCornerRadius = true, 40
+				clip.Move(geo.NewPos(50, 50))
+				clip.Resize(geo.NewSize(200, 200))
+				return clip
+			})
 			at := func(x, y float32) color.Color {
 				b := img.Bounds()
 				return img.At(b.Min.X+int((origin.X+x)*scale), b.Min.Y+int((origin.Y+y)*scale))
@@ -88,24 +89,25 @@ func TestRoundedClipInsidePathClipDraws(t *testing.T) {
 		r, g, b, _ := c.RGBA()
 		return r>>8 > 200 && g>>8 < 60 && b>>8 < 60
 	}
-	fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
-	fill.Move(geo.NewPos(-60, -60))
-	fill.Resize(geo.NewSize(320, 320))
-	rounded := bellui.NewContainer(nil, fill)
-	rounded.ClipToBounds, rounded.ClipCornerRadius = true, 10
-	rounded.Resize(geo.NewSize(200, 200))
-	w := newPathClipWidget(rounded)
-	w.path = canvas.NewPath(func(p *canvas.Path) {
-		p.MoveTo(0, 0)
-		p.LineTo(100, 0)
-		p.LineTo(100, 200)
-		p.LineTo(0, 200)
-		p.Close()
+	img, scale, origin := shootClip(t, func() core.CanvasObject {
+		fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
+		fill.Move(geo.NewPos(-60, -60))
+		fill.Resize(geo.NewSize(320, 320))
+		rounded := bellui.NewContainer(nil, fill)
+		rounded.ClipToBounds, rounded.ClipCornerRadius = true, 10
+		rounded.Resize(geo.NewSize(200, 200))
+		w := newPathClipWidget(rounded)
+		w.path = canvas.NewPath(func(p *canvas.Path) {
+			p.MoveTo(0, 0)
+			p.LineTo(100, 0)
+			p.LineTo(100, 200)
+			p.LineTo(0, 200)
+			p.Close()
+		})
+		w.Move(geo.NewPos(50, 50))
+		w.Resize(geo.NewSize(200, 200))
+		return w
 	})
-	w.Move(geo.NewPos(50, 50))
-	w.Resize(geo.NewSize(200, 200))
-
-	img, scale, origin := shootClip(t, w)
 	at := func(x, y float32) color.Color {
 		b := img.Bounds()
 		return img.At(b.Min.X+int((origin.X+x)*scale), b.Min.Y+int((origin.Y+y)*scale))

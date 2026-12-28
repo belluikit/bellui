@@ -156,9 +156,10 @@ func TestWorldTransformDraws(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			root := container.NewWithoutLayout(tc.scene())
+			var root core.CanvasObject
 			var w bellui.Window
 			bellui.DoAndWait(func() {
+				root = container.NewWithoutLayout(tc.scene())
 				w = testApp.NewWindow("world transform")
 				w.SetPadded(false)
 				w.SetContent(root)
