@@ -183,4 +183,4 @@ func NewLine(color color.Color) *Line {
 // TreeNode is the object's place in the object tree, for Bellui's own use.
 func (l *Line) TreeNode() *tree.Node { return &l.node }
 
-func (l *Line) noteDrawn() { l.node.Drawn(l.MinSize()) }
+func (l *Line) noteDrawn(core.CanvasObject) { l.node.Drawn(l) }

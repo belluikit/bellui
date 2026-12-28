@@ -40,11 +40,10 @@ func redraw(obj core.CanvasObject) {
 }
 
 // noteDrawn tells the object tree that obj asks to be drawn again, for the
-// heights kept there. What a primitive measures says whether that follows a
-// change of its size.
+// heights kept there. A primitive knows whether that can change its height.
 func noteDrawn(obj core.CanvasObject) {
-	if o, ok := obj.(interface{ noteDrawn() }); ok {
-		o.noteDrawn()
+	if o, ok := obj.(interface{ noteDrawn(core.CanvasObject) }); ok {
+		o.noteDrawn(obj)
 		return
 	}
 	tree.Repainted(obj)

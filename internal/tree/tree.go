@@ -20,7 +20,6 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Node is an object's place in the tree. The base types hold one by value.
@@ -48,7 +47,6 @@ type Node struct {
 	ready   core.Canvas // the canvas it was made ready for: see Ready
 
 	kept *heights // the answers to how tall it is, nil until one is kept
-	min  geo.Size // a primitive's, when it last asked to be painted: see Drawn
 
 	// Small ones together: every object on a screen has a node.
 	dirs     Dirs // applies to what it holds, zero for most
@@ -65,7 +63,6 @@ type Node struct {
 	pinned   bool // attached wherever it is: see Pin
 	bare     bool // it lost its renderer: see Bare
 	plain    bool // it gave its MinSize as its height at a width: see Widened
-	maker    bool // see MakesItsOwn
 	quiet    bool // see Quiet
 	widening bool // see Widening
 }
@@ -233,9 +230,7 @@ func (n *Node) sync() {
 		}
 		return
 	}
-	if !n.maker {
-		n.Changed()
-	}
+	n.Changed()
 	syncs++
 	for _, o := range now {
 		if c := take(o); c != nil {

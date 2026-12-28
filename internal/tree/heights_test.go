@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
@@ -176,22 +177,25 @@ func TestHeights_ARepaintKeepsThem(t *testing.T) {
 	img.Refresh()
 	outer.HeightForWidth(120)
 
-	for name, change := range map[string]func(){
-		"colour":             func() { txt.Color = color.White; txt.Refresh(); rect.FillColor = color.White; rect.Refresh() },
-		"size":               func() { txt.Resize(geo.NewSize(77, 20)); rect.Resize(geo.NewSize(77, 20)) },
-		"size of an image":   func() { img.Resize(geo.NewSize(33, 33)) },
-		"width of a text":    func() { text.Resize(geo.NewSize(90, 400)) },
-		"width of a label":   func() { label.Resize(geo.NewSize(90, 400)) },
-		"repaint of a label": func() { canvas.Refresh(label); canvas.Refresh(inner) },
-		"width of selected":  func() { selected.Resize(geo.NewSize(90, 400)) },
-		"width of a scroll":  func() { scroll.Resize(geo.NewSize(90, 40)) },
-		"scrolling":          func() { scroll.ScrollToBottom() },
-		"width of all":       func() { outer.Resize(geo.NewSize(250, 600)) },
+	for _, s := range []struct {
+		name   string
+		change func()
+	}{
+		{"scrolling", func() { scroll.ScrollToBottom() }},
+		{"width of a scroll", func() { scroll.Resize(geo.NewSize(90, 40)) }}, // scrolled, it moves its content too
+		{"colour", func() { txt.Color = color.White; txt.Refresh(); rect.FillColor = color.White; rect.Refresh() }},
+		{"size", func() { txt.Resize(geo.NewSize(77, 20)); rect.Resize(geo.NewSize(77, 20)) }},
+		{"size of an image", func() { img.Resize(geo.NewSize(33, 33)) }},
+		{"width of a text", func() { text.Resize(geo.NewSize(90, 400)) }},
+		{"width of a label", func() { label.Resize(geo.NewSize(90, 400)) }},
+		{"repaint of a label", func() { canvas.Refresh(label); canvas.Refresh(inner) }},
+		{"width of selected", func() { selected.Resize(geo.NewSize(90, 400)) }},
+		{"width of all", func() { outer.Resize(geo.NewSize(250, 600)) }},
 	} {
-		change()
+		s.change()
 		asked := seen.asked // after it: laying out asks too
 		outer.HeightForWidth(120)
-		assert.Equal(t, asked, seen.asked, name)
+		assert.Equal(t, asked, seen.asked, s.name)
 	}
 }
 
@@ -414,4 +418,123 @@ func TestHeights_OfAListFollowItsItems(t *testing.T) {
 	list.Refresh()
 	list.ScrollToBottom()
 	assert.Greater(t, list.GetScrollOffset(), float32(500))
+}
+
+// tall embeds a primitive and has a height of its own.
+type tall struct {
+	canvas.Rectangle
+	h float32
+}
+
+func (o *tall) MinSize() geo.Size              { return geo.NewSize(10, o.h) }
+func (o *tall) HeightForWidth(float32) float32 { return o.h }
+
+func TestHeights_OfWhatEmbedsAPrimitive(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	o := &tall{h: 20}
+	outer := container.NewStack(container.NewVBox(o))
+	require.Equal(t, float32(20), outer.HeightForWidth(100))
+	o.h = 70
+	o.Refresh()
+	assert.Equal(t, float32(70), outer.HeightForWidth(100))
+}
+
+// What is moved into another theme takes what it holds along, with no word to it.
+func TestHeights_MovedToAnotherTheme(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	small, large := container.NewStack(), container.NewStack()
+	cache.OverrideTheme(small, test.Theme())
+	cache.OverrideTheme(large, test.NewTheme())
+	inner := container.NewVBox(wrapped(longText))
+	moved := container.NewStack(inner)
+	small.Add(moved)
+	was := inner.HeightForWidth(100)
+	small.Remove(moved)
+	large.Add(moved)
+	now := inner.HeightForWidth(100)
+	tree.ResetHeights()
+	assert.Equal(t, inner.HeightForWidth(100), now)
+	assert.NotEqual(t, was, now)
+}
+
+func TestHeights_AskedOffTheWindowThenShownAgain(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	label := wrapped("short")
+	inner := container.NewStack(label)
+	old := container.NewStack(inner)
+	w := test.NewTempWindow(t, old)
+	w.SetContent(widget.NewLabel("other"))
+	w.Canvas().Capture()
+	was := old.HeightForWidth(100)
+	label.SetText(longText)
+	w.SetContent(old)
+	w.Canvas().Capture()
+	assert.Greater(t, old.HeightForWidth(100), was)
+	assert.Greater(t, inner.HeightForWidth(100), was)
+}
+
+// early asks for the height of what holds it before its refresh has changed it.
+type early struct {
+	widget.BaseWidget
+	next, h float32
+	in      core.CanvasObject
+}
+
+func (e *early) CreateRenderer() core.WidgetRenderer { return &earlyRenderer{e: e} }
+
+type earlyRenderer struct{ e *early }
+
+func (r *earlyRenderer) Destroy()                     {}
+func (r *earlyRenderer) Layout(geo.Size)              {}
+func (r *earlyRenderer) MinSize() geo.Size            { return geo.NewSize(1, r.e.h) }
+func (r *earlyRenderer) Objects() []core.CanvasObject { return nil }
+func (r *earlyRenderer) Refresh() {
+	r.e.in.HeightForWidth(100)
+	r.e.h = r.e.next
+}
+
+func TestHeights_AskedInTheMiddleOfARefresh(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	e := &early{h: 20, next: 70}
+	e.ExtendBaseWidget(e)
+	outer := container.NewStack(container.NewVBox(e))
+	e.in = outer
+	require.Equal(t, float32(20), outer.HeightForWidth(100))
+	e.Refresh()
+	assert.Equal(t, float32(70), outer.HeightForWidth(100))
+}
+
+// Text cut short has the height of the theme it was last refreshed in, until a
+// new size or a refresh.
+func TestHeights_OfTextCutShortInAnotherTheme(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	test.ApplyTheme(t, test.Theme())
+	text := widget.NewRichTextWithText(longText)
+	text.Truncation = bellui.TextTruncateEllipsis
+	text.Resize(geo.NewSize(200, 40))
+	outer := container.NewStack(container.NewVBox(text))
+	test.ApplyTheme(t, test.NewTheme())
+	was := outer.HeightForWidth(100)
+	text.Resize(geo.NewSize(100, 40))
+	now := outer.HeightForWidth(100)
+	tree.ResetHeights()
+	assert.Equal(t, outer.HeightForWidth(100), now)
+	assert.NotEqual(t, was, now, "nothing was stale, so this tests nothing")
+}
+
+// A canvas finds what changed its smallest size without a word.
+func TestHeights_RemeasuredByACanvas(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	b := &bare{height: 20}
+	outer := container.NewStack(container.NewVBox(b))
+	require.Equal(t, float32(20), outer.HeightForWidth(100))
+	b.height = 70
+	tree.Remeasured(b)
+	assert.Equal(t, float32(70), outer.HeightForWidth(100))
 }

@@ -716,7 +716,6 @@ func (t *RichText) rowBoundsCacheStamp(width float32) {
 	t.prefixHeightDirty = true
 	t.rowBoundsComputed = t.rowBoundsVersion
 	t.rowBoundsWidth = width
-	t.rowBoundsMeasure = rowMeasureOf(t.Theme())
 	t.rowBoundsTruncation = t.Truncation
 	t.rowBoundsWrapping = t.Wrapping
 	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)

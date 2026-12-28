@@ -32,6 +32,10 @@ type CanvasObject interface {
 	// height is right the first time. MinSize cannot answer that, as it is
 	// not told the width.
 	//
+	// The answer is kept until the object, or something in it, is refreshed,
+	// shown, hidden or given other children. A field set without a Refresh
+	// does not change it.
+	//
 	// A type that embeds an object and has a MinSize of its own needs a
 	// HeightForWidth of its own too: the embedded one does not know of it.
 	//
@@ -88,6 +92,10 @@ type Layout interface {
 	// HeightForWidth is the height the layout needs for objects at width: the
 	// one at which Layout gives each object at least the HeightForWidth of the
 	// width it gives it. It changes nothing about the objects.
+	//
+	// It is not asked again while nothing changed, so it can't depend on the
+	// size of the last Layout. A layout that has other settings needs its
+	// container refreshed after a change of one.
 	//
 	// Since: 2.0
 	HeightForWidth(objects []CanvasObject, width float32) float32

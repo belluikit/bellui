@@ -225,7 +225,7 @@ type RichText struct {
 	// Performance caches to avoid redundant work on Refresh.
 	markdownCache       string                // last markdown string passed to ParseMarkdown
 	rowBoundsWidth      float32               // width when rowBounds was last computed
-	rowBoundsMeasure    rowMeasure            // what else the rows were measured with
+	rowBoundsMeasure    rowMeasure            // what the rows were last measured with
 	rowBoundsVersion    int                   // bumped when segments change
 	rowBoundsComputed   int                   // version when rowBounds was last computed
 	rowBoundsTruncation bellui.TextTruncation // truncation when rowBounds was last computed
@@ -624,7 +624,6 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 
 	t.ExtendBaseWidget(t)
 	keptBy(t.selection, t.super())
-	t.node.MakesItsOwn()
 	r := &textRenderer{obj: t}
 
 	t.updateRowBounds() // set up the initial text layout etc
@@ -2350,11 +2349,6 @@ func (t *RichText) rowBoundsCacheValid(width float32, lazy bool) bool {
 	if t.rowBoundsWidth != width && !(lazy && t.Wrapping == bellui.TextWrapOff) {
 		return false
 	}
-	// Rows broken for one text size are wrong for another. Lines that do not
-	// wrap are the same at any.
-	if !(lazy && t.Wrapping == bellui.TextWrapOff) && t.rowBoundsMeasure != rowMeasureOf(t.Theme()) {
-		return false
-	}
 	switch {
 	case lazy:
 		return len(t.lineRowCount) > 0
@@ -2386,6 +2380,8 @@ func (t *RichText) updateRowBounds() {
 // updateRowBoundsInner (re)builds the active row model when the cache is stale and
 // reports whether a rebuild happened (false on a cache-valid early return).
 func (t *RichText) updateRowBoundsInner() bool {
+	t.checkRowMeasure()
+
 	// Skip if content, width, truncation, and wrapping haven't changed since last computation.
 	width := t.Size().Width
 	// Only single-segment content takes the lazy (uniform-stride) build; multi-

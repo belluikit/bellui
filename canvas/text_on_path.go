@@ -189,4 +189,4 @@ func NewTextOnPath(text string, color color.Color, buildPath func(*TextOnPath)) 
 }
 
 // noteDrawn does not measure, as that costs more than what it may save.
-func (t *TextOnPath) noteDrawn() { t.node.Changed() }
+func (t *TextOnPath) noteDrawn(core.CanvasObject) { t.node.Changed() }

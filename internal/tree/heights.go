@@ -6,7 +6,6 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/v2/geo"
 )
 
 // A node keeps its object's last two answers to "how tall are you at this
@@ -123,7 +122,7 @@ func (q *Question) Answer(height float32, byWidth bool) float32 {
 			"it changed, and neither it nor what it holds was refreshed", n.obj, q.width, q.kept, height))
 	}
 	Flush() // working it out can make renderers, which bring children
-	if n.cut || q.unheard != unheard {
+	if q.unheard != unheard {
 		return height // a change would not be heard of here
 	}
 	h := n.kept
@@ -229,11 +228,12 @@ func (n *Node) Quiet(on bool) (was bool) {
 	return was
 }
 
-// Drawn is told that a canvas primitive, whose smallest size is min now, asks to
-// be painted again. Only another size drops answers.
-func (n *Node) Drawn(min geo.Size) {
-	if n.min != min {
-		n.min = min
+// Drawn is told that a canvas primitive asks to be drawn again. That changes no
+// height, as a new min size is announced when it is set. But a type that embeds
+// the primitive may have a MinSize of its own, and this is all there is to hear
+// of a change in it.
+func (n *Node) Drawn(primitive core.CanvasObject) {
+	if n.obj != nil && n.obj != primitive {
 		n.Changed()
 	}
 }
@@ -284,11 +284,6 @@ func (n *Node) stillRight(height float32) bool {
 }
 
 func differ(a, b float32) bool { return a-b > 0.01 || b-a > 0.01 }
-
-// MakesItsOwn says that n's object makes what it holds from its content, as text
-// makes its rows. Other rows then say nothing about its height: a change of the
-// content is announced by a refresh.
-func (n *Node) MakesItsOwn() { n.maker = true }
 
 // Remeasured is told that a canvas found obj to have another MinSize. Nothing
 // else tells of a change in an object with none of Bellui's bases.

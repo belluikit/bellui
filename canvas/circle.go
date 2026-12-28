@@ -166,4 +166,4 @@ func (c *Circle) Visible() bool {
 // TreeNode is the object's place in the object tree, for Bellui's own use.
 func (c *Circle) TreeNode() *tree.Node { return &c.node }
 
-func (c *Circle) noteDrawn() { c.node.Drawn(c.MinSize()) }
+func (c *Circle) noteDrawn(core.CanvasObject) { c.node.Drawn(c) }

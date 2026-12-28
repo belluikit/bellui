@@ -125,7 +125,7 @@ func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
 
 // noteDrawn drops the heights that counted on t's size if t was measured since it
 // was last drawn, or would now measure as another text. It measures nothing.
-func (t *Text) noteDrawn() {
+func (t *Text) noteDrawn(core.CanvasObject) {
 	t.measureMu.Lock()
 	m := &t.measureMemo
 	same := !t.measured || m.text == t.Text && m.textSize == t.TextSize && m.style == t.TextStyle && m.source == t.FontSource
@@ -137,7 +137,9 @@ func (t *Text) noteDrawn() {
 	t.measureMu.Unlock()
 	if changed {
 		t.node.Changed()
+		return
 	}
+	t.node.Drawn(t)
 }
 
 // Move the text to a new position, relative to its parent / canvas

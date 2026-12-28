@@ -115,4 +115,4 @@ func NewStyledText(runs []TextRun, defaultColor color.Color) *StyledText {
 }
 
 // noteDrawn does not measure, as that costs more than what it may save.
-func (st *StyledText) noteDrawn() { st.node.Changed() }
+func (st *StyledText) noteDrawn(core.CanvasObject) { st.node.Changed() }

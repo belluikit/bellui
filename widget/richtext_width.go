@@ -8,7 +8,6 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/textdir"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -35,23 +34,6 @@ type askedWrapKey struct {
 	textDir  bellui.TextDirection
 	inset    geo.Size
 	measure  rowMeasure
-}
-
-// rowMeasure is what the measures of rows depend on beside the text.
-type rowMeasure struct {
-	generation uint64 // of the fonts and the theme
-	// The sizes too: a theme scope around the text can change them with no
-	// change of the app's theme.
-	innerPad, lineSpacing, textSize float32
-}
-
-func rowMeasureOf(th bellui.Theme) rowMeasure {
-	return rowMeasure{
-		generation:  cache.ThemeCacheGeneration(),
-		innerPad:    th.Size(theme.SizeNameInnerPadding),
-		lineSpacing: th.Size(theme.SizeNameLineSpacing),
-		textSize:    th.Size(theme.SizeNameText),
-	}
 }
 
 // wrapLeaf is one segment as a wrap saw it. The row model is told of a change by

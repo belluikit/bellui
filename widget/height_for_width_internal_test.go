@@ -358,32 +358,3 @@ func TestRichText_HeightForWidth_InAnotherTheme(t *testing.T) {
 		})
 	}
 }
-
-// Text that keeps its width was not wrapped again for another text size.
-func TestRichText_WrapsAgainInAnotherTheme(t *testing.T) {
-	words := strings.Repeat("some words that wrap ", 8)
-	for name, content := range map[string]string{"short": words, "long": strings.Repeat(words+"\n", 300)} {
-		t.Run(name, func(t *testing.T) {
-			test.NewTempApp(t)
-			test.ApplyTheme(t, test.Theme())
-			made := func() *RichText {
-				text := NewRichTextWithText(content)
-				text.Wrapping = bellui.TextWrapWord
-				text.Resize(geo.NewSize(120, 300))
-				return text
-			}
-			text := made()
-			before := len(text.rowBounds)
-			test.ApplyTheme(t, test.NewTheme())
-			text.Refresh()
-			assert.Equal(t, len(made().rowBounds), len(text.rowBounds))
-			assert.NotEqual(t, before, len(text.rowBounds), "the themes wrap the same, so this tests nothing")
-
-			built := text.rowBoundsVersion
-			at := &text.rowBounds[0]
-			text.Refresh()
-			assert.Equal(t, built, text.rowBoundsVersion)
-			assert.Same(t, at, &text.rowBounds[0], "wrapped again for nothing")
-		})
-	}
-}
