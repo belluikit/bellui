@@ -281,22 +281,8 @@ func (c *Canvas) EnsureMinSize() bool {
 		refreshed := childChanged || node.minSizeDirty.Load()
 		if needsMeasure(node, obj, size, measureAll, childChanged) {
 			minSize = obj.MinSize()
-			// The width an object would like at its height is no part of its
-			// MinSize, so a change of it is looked for here. A row that gave
-			// it that width has to be laid out again (#2161). At another height
-			// it was asked anew, but maybe before it changed.
-			wish := float32(0)
-			if f, ok := obj.(core.WidthForHeighter); ok {
-				wish = f.WidthForHeight(size.Height)
-			}
-			changed := wish != node.wish && size.Height == node.measuredSize.Height
-			if size.Height != node.measuredSize.Height {
-				changed = refreshed && (wish > 0 || node.wish > 0)
-			}
-			if node.measured && changed && node.parent != nil {
-				node.parent.minSizeChanged = true
-			}
-			node.measured, node.measuredSize, node.wish = true, size, wish
+			noteWish(node, size, refreshed)
+			node.measured, node.measuredSize = true, size
 		}
 
 		minSizeChanged := node.minSize != minSize
@@ -907,6 +893,26 @@ func (c *Canvas) markDirtyPaths() {
 			p.descDirty = true
 		}
 		taken[i] = nil
+	}
+}
+
+// noteWish has the layout around node run again when its object, now of size,
+// would like another width than that layout knew of (#2161). The width is no part
+// of the object's MinSize, so nothing else tells. refreshed says that the object,
+// or something in it, changed since node was measured last.
+func noteWish(node *RenderCacheNode, size geo.Size, refreshed bool) {
+	wish := float32(0)
+	if f, ok := node.obj.(core.WidthForHeighter); ok {
+		wish = f.WidthForHeight(size.Height)
+	}
+	changed := wish != node.wish
+	if size.Height != node.measuredSize.Height {
+		// It was asked anew for this height, but maybe before it changed.
+		changed = refreshed && (wish > 0 || node.wish > 0)
+	}
+	node.wish = wish
+	if node.measured && changed && node.parent != nil {
+		node.parent.minSizeChanged = true
 	}
 }
 
