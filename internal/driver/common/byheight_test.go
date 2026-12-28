@@ -70,4 +70,14 @@ func TestAnotherWidthForTheHeightIsLaidOut(t *testing.T) {
 	was = inner.n + outer.n
 	c.EnsureMinSize()
 	assert.Equal(t, was, inner.n+outer.n, "it is settled in one frame")
+
+	// Replaced in the frame in which the row gets another height too, after the
+	// row was laid out at it.
+	row.Resize(geo.NewSize(600, 150))
+	require.Equal(t, geo.NewSize(150, 150), img.Size())
+	img.Image = image.NewRGBA(image.Rect(0, 0, 80, 40))
+	img.Refresh()
+	c.MarkMinSizeDirty(img)
+	c.EnsureMinSize()
+	assert.Equal(t, geo.NewSize(300, 150), img.Size())
 }

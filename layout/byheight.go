@@ -134,22 +134,30 @@ func allRight(objects []core.CanvasObject, height float32, had, got []float32) b
 // rowWidthAt is the width of a row in which every child gets the width it would
 // like, or 0 when none asks for one. least is the least a child gets.
 func rowWidthAt(objects []core.CanvasObject, padding float32, least func(i int) float32, ask asked) float32 {
-	width, any, n := float32(0), false, 0
+	var wants []float32 // most rows have none, and end here
+	for i, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		if want := ask.width(o, i); want > 0 {
+			if wants == nil {
+				wants = make([]float32, len(objects))
+			}
+			wants[i] = want
+		}
+	}
+	if wants == nil {
+		return 0
+	}
+	width, n := float32(0), 0
 	for i, o := range objects {
 		if !o.Visible() || isHorizontalSpacer(o) {
 			continue
 		}
 		w := geo.Max(o.MinSize().Width, least(i))
 		_, most := ask(i)
-		w += fitGive(o, w, most)
-		if want := ask.width(o, i); want > w {
-			w, any = want, true
-		}
-		width += w
+		width += geo.Max(w+fitGive(o, w, most), wants[i])
 		n++
-	}
-	if !any {
-		return 0
 	}
 	return width + padding*float32(n-1)
 }

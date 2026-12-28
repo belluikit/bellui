@@ -278,16 +278,22 @@ func (c *Canvas) EnsureMinSize() bool {
 		}
 		minSize := node.minSize
 		size := obj.Size()
+		refreshed := childChanged || node.minSizeDirty.Load()
 		if needsMeasure(node, obj, size, measureAll, childChanged) {
 			minSize = obj.MinSize()
 			// The width an object would like at its height is no part of its
 			// MinSize, so a change of it is looked for here. A row that gave
-			// it that width has to be laid out again (#2161).
+			// it that width has to be laid out again (#2161). At another height
+			// it was asked anew, but maybe before it changed.
 			wish := float32(0)
 			if f, ok := obj.(core.WidthForHeighter); ok {
 				wish = f.WidthForHeight(size.Height)
 			}
-			if node.measured && wish != node.wish && size.Height == node.measuredSize.Height && node.parent != nil {
+			changed := wish != node.wish && size.Height == node.measuredSize.Height
+			if size.Height != node.measuredSize.Height {
+				changed = refreshed && (wish > 0 || node.wish > 0)
+			}
+			if node.measured && changed && node.parent != nil {
 				node.parent.minSizeChanged = true
 			}
 			node.measured, node.measuredSize, node.wish = true, size, wish

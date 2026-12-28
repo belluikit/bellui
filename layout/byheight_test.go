@@ -194,6 +194,23 @@ func TestByHeight_FlexLimits(t *testing.T) {
 	assert.Equal(t, float32(70), size(func(l *layout.FlexHBoxLayout) { l.MaxWidth = []float32{70} }))
 	assert.Equal(t, float32(60), size(func(l *layout.FlexHBoxLayout) { l.MaxHeight = []float32{60} }), "as wide as it is high")
 	assert.Equal(t, float32(20), size(func(l *layout.FlexHBoxLayout) { l.CrossAlign = layout.CrossCenter }), "not stretched")
+	assert.Equal(t, float32(50), size(func(l *layout.FlexHBoxLayout) {
+		l.CrossAlign, l.MinHeight = layout.CrossCenter, []float32{50}
+	}), "not stretched, and 50 high")
+
+	l := flexRow(0, 0)
+	l.MaxWidth = []float32{70}
+	assert.Equal(t, float32(70+10+100), l.WidthForHeight([]core.CanvasObject{square(), square()}, 100))
+}
+
+// A shelf of covers is as wide as they like to be, and scrolls.
+func TestByHeight_ScrolledShelf(t *testing.T) {
+	test.NewTempApp(t)
+	a, b, c := square(), picture(), square()
+	shelf := bellui.NewContainer(layout.NewCustomPaddedHBoxLayout(10), a, b, c)
+	inSize(container.NewHScroll(shelf), 150, 100)
+	assert.Equal(t, geo.NewSize(100+10+200+10+100, 100), shelf.Size())
+	assert.Equal(t, float32(200), b.Size().Width)
 }
 
 func TestByHeight_SpacersGetTheRest(t *testing.T) {

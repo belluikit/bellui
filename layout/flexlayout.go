@@ -186,10 +186,11 @@ func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32, more
 }
 
 // ask is who is asked for a width in a row that is height high. A child with
-// flex has a width already, and one that is not stretched is as tall as it needs.
+// flex has a width already. One that is not stretched is as tall as it needs, so
+// it is asked at its MinHeight, if it has one.
 func (l *FlexHBoxLayout) ask(height float32) asked {
 	return func(i int) (float32, float32) {
-		if l.CrossAlign != CrossStretch || entry(l.Flex, i) > 0 {
+		if entry(l.Flex, i) > 0 {
 			return 0, 0
 		}
 		_, h := l.CrossAlign.place(height, 0, entry(l.MinHeight, i), entry(l.MaxHeight, i))

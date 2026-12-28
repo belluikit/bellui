@@ -25,7 +25,7 @@ type FitWidther interface {
 // answer at or below the width of the MinSize asks for nothing.
 //
 // It is a wish, unlike [CanvasObject].HeightForWidth, which is a need. A
-// horizontal box, a FlexHBoxLayout that stretches its children, the left and the
+// horizontal box, a FlexHBoxLayout for a child without flex that it stretches, the left and the
 // right of a border layout, and what scrolls horizontally grant it as far as
 // they have room, and as far as nothing beside it then needs more height than
 // there is, gets less than its MinSize, or has its text cut. The MinSize and the
