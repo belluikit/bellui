@@ -68,6 +68,7 @@ type Node struct {
 	plain    bool   // it gave its MinSize as its height at a width: see Widened
 	quiet    bool   // see Quiet
 	widening bool   // see Widening
+	measured bool   // see Measured
 }
 
 type refreshing struct {

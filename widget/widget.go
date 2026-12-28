@@ -76,6 +76,7 @@ type BaseWidget struct {
 	baseMin   geo.Size // the last answer of BaseWidget.MinSize
 	baseAsked bool     // it was asked since answersByRenderer cleared this
 	minSource minSource
+	lastMin   *lastMin // for checkPaint, else nil
 
 	accessibilityLabel string
 	toolTipText        string
@@ -205,6 +206,9 @@ func (w *BaseWidget) MinSize() geo.Size {
 
 	min := r.MinSize()
 	w.baseMin, w.baseAsked = min, true
+	if checkPaint {
+		w.noteMin(min)
+	}
 
 	if DebugLayout {
 		log.Printf("[layout] MinSize %T = %v", impl, min)
@@ -383,6 +387,9 @@ func (w *BaseWidget) redrawNow(c tree.Change) {
 		refreshInDirection(impl)
 	} else {
 		refreshWidget(impl)
+	}
+	if c == tree.Paint && checkPaint {
+		w.checkPainted(impl)
 	}
 
 	// 4. The renderer may refresh only its parts, so tell the canvas that the

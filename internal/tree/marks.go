@@ -245,3 +245,22 @@ func (n *Node) depth() (d int) {
 	}
 	return d
 }
+
+// Conditions are what a size depends on beside the object: the theme and the
+// directions.
+type Conditions struct {
+	gen, theme uint64
+	around
+}
+
+// Conditions returns those n's object is under now.
+func (n *Node) Conditions() Conditions {
+	return Conditions{heightGen.Load(), n.themeID(), ambient()}
+}
+
+// Measured is told that n's object said what its smallest size is.
+func (n *Node) Measured() { n.measured = true }
+
+// StillMeasured reports whether nothing was told since [Node.Measured] that n's
+// object, or what it holds, may have another size.
+func (n *Node) StillMeasured() bool { return n.measured }

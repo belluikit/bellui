@@ -163,3 +163,35 @@ func (g *clearingGL) Clear(gl.Enum) {
 		f()
 	}
 }
+
+// A widget's setter waits for the frame, and is drawn in that one: what brings
+// it up to date marks the canvas dirty, and must not ask for a second (#2162).
+func Test_mobileDriver_OneSetterPaintsOneFrame(t *testing.T) {
+	a := &framesApp{}
+	d := &driver{app: a}
+	w := d.CreateWindow("main").(*window)
+	label := widget.NewLabel("a")
+	w.SetContent(container.NewVBox(label))
+	w.Show()
+	c := w.canvas
+	c.SetPainter(&clipRecordingPainter{})
+	c.initialized = true
+	d.currentSize = size.Event{WidthPx: 400, HeightPx: 400, PixelsPerPt: 1}
+	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
+	paintFrames := func(n int) int {
+		before := a.frames
+		for range n {
+			d.handlePaint(paint.Event{}, w)
+		}
+		return a.frames - before
+	}
+	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
+	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
+
+	bellui.DoAndWait(func() {
+		for _, text := range []string{"b", "c", "d"} {
+			label.SetText(text)
+		}
+	})
+	assert.Equal(t, 1, paintFrames(5), "three setters, one frame")
+}

@@ -162,6 +162,7 @@ func (n *Node) under(p *Node) bool {
 // answers it is part of.
 func (n *Node) Changed() {
 	for ; n != nil && !n.quiet; n = n.parent {
+		n.measured = false
 		if n.kept != nil {
 			n.kept.gen = 0
 		}

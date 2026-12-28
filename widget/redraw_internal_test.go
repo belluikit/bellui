@@ -1,9 +1,11 @@
 package widget
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
@@ -48,4 +50,48 @@ func TestEntry_FocusLeavesTheScroll(t *testing.T) {
 		test.Frame(w.Canvas())
 		assert.Equal(t, at, e.scroll.Offset)
 	}
+}
+
+// asWide is a widget as wide as it is told to be.
+type asWide struct {
+	BaseWidget
+	width float32
+}
+
+func (w *asWide) CreateRenderer() core.WidgetRenderer {
+	return asWideRenderer{NewSimpleRenderer(canvas.NewRectangle(color.Black)), w}
+}
+
+type asWideRenderer struct {
+	core.WidgetRenderer
+	w *asWide
+}
+
+func (r asWideRenderer) MinSize() geo.Size { return geo.NewSize(r.w.width, 10) }
+
+// TestRepaint_ReportsAChangedSize pins that a Repaint which changes a size is
+// reported, as the widget would keep its old one, and that a Refresh is not.
+func TestRepaint_ReportsAChangedSize(t *testing.T) {
+	if !paintPanics {
+		t.Skip("reported by a panic under the ci tag only")
+	}
+	test.NewTempApp(t)
+	w := &asWide{width: 10}
+	w.ExtendBaseWidget(w)
+	c := test.NewTempWindow(t, w).Canvas()
+	test.Frame(c)
+	w.MinSize()
+
+	w.Repaint()
+	assert.NotPanics(t, func() { test.Frame(c) }, "the same size")
+
+	w.width = 30
+	w.Refresh()
+	assert.NotPanics(t, func() { test.Frame(c) }, "a Refresh may change it")
+
+	w.MinSize()
+	w.width = 50
+	w.Repaint()
+	assert.PanicsWithValue(t, "bellui: Repaint of a *widget.asWide changed its smallest size from {30 10} to {50 10}: call Refresh for such a change",
+		func() { test.Frame(c) })
 }
