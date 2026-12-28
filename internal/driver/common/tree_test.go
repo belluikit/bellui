@@ -6,7 +6,6 @@ import (
 	"math/rand"
 	"runtime"
 	"testing"
-	"time"
 	"weak"
 
 	"github.com/belluikit/bellui/v2"
@@ -240,17 +239,16 @@ func TestTreeSeesTheInternalBaseRenderersChange(t *testing.T) {
 func TestTreeForgetsARenderersChildren(t *testing.T) {
 	for name, drop := range map[string]func(*testing.T, core.Widget){
 		"destroyed": func(_ *testing.T, w core.Widget) { cache.DestroyRenderer(w) },
-		"expired": func(t *testing.T, w core.Widget) {
-			now := time.Now()
-			cache.SetClockForTests(t, func() time.Time { return now })
-			for range 2 { // the first takes the time the second goes by
-				now = now.Add(time.Hour)
-				cache.Clean(true)
-			}
+		"left its canvas": func(_ *testing.T, w core.Widget) {
+			c := test.NewCanvas()
+			tree.SetRoot(w, c)
+			tree.Settle()
+			tree.ClearRoot(w, c)
+			tree.Settle()
 		},
 		"its canvas closed": func(_ *testing.T, w core.Widget) {
 			c := test.NewCanvas()
-			tree.SetRoot(w, c)
+			c.SetContent(w)
 			cache.CleanCanvas(c)
 		},
 	} {
@@ -260,7 +258,7 @@ func TestTreeForgetsARenderersChildren(t *testing.T) {
 			w := newBaseWidget(child)
 			require.Same(t, w, tree.Parent(child))
 			drop(t, w)
-			_, has := cache.PeekRenderer(w)
+			_, has := cache.CachedRenderer(w)
 			require.False(t, has, "its renderer is gone")
 			assert.Nil(t, tree.Parent(child))
 		})

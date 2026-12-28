@@ -616,6 +616,7 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	t.selection.provider = t
 
 	t.ExtendBaseWidget(t)
+	keptBy(t.selection, t.super())
 	r := &textRenderer{obj: t}
 
 	t.updateRowBounds() // set up the initial text layout etc
@@ -1131,7 +1132,7 @@ func (t *RichText) takeVisualCache() []core.CanvasObject {
 }
 
 // releaseVisuals destroys the renderers of segment visuals that have left the
-// tree: nothing else releases them before the cache expiry (#722).
+// tree, without waiting for the next frame (#722).
 func releaseVisuals(dropped []core.CanvasObject) {
 	for _, vis := range dropped {
 		intdriver.DestroyRenderers(vis)

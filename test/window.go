@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
 )
 
@@ -45,6 +46,7 @@ func (w *window) Close() {
 	}
 	w.focused = false
 	w.driver.removeWindow(w)
+	cache.CleanCanvas(w.Canvas())
 }
 
 func (w *window) Content() core.CanvasObject {

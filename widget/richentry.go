@@ -1074,6 +1074,7 @@ func (e *RichEntry) syncSel() {
 		// hit-testing and highlight follow it, as the caret does (caretRectAt).
 		e.sel = &selectable{theme: e.Theme(), provider: &e.provider, focus: e, host: e, alignByRow: true}
 		e.sel.ExtendBaseWidget(e.sel)
+		keptBy(e.sel, e.super())
 	}
 	e.sel.theme = e.Theme()
 	e.sel.focussed = e.focused

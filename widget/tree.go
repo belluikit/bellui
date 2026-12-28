@@ -10,7 +10,6 @@ import (
 	"github.com/belluikit/bellui/v2/driver/desktop"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -738,8 +737,8 @@ type treeContentRenderer struct {
 	objects     []core.CanvasObject
 	branches    map[string]*branch
 	leaves      map[string]*leaf
-	branchPool  async.Pool[core.CanvasObject]
-	leafPool    async.Pool[core.CanvasObject]
+	branchPool  rowPool[*branch]
+	leafPool    rowPool[*leaf]
 
 	wasVisible   []TreeNodeID
 	visible      []TreeNodeID
@@ -804,7 +803,7 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 					separator = matchThemeScope(r.separators[separatorCount], r.treeContent.tree)
 					separator.Show() // it may previously have been hidden
 				} else {
-					separator = matchThemeScope(NewSeparator(), r.treeContent.tree)
+					separator = keptBy(matchThemeScope(NewSeparator(), r.treeContent.tree), r.treeContent)
 					r.separators = append(r.separators, separator)
 				}
 				separator.Move(geo.NewPos(0, y-separatorOff))
@@ -867,13 +866,13 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 	for uid, b := range r.branches {
 		if _, ok := branches[uid]; !ok {
 			unfocusInside(r.treeContent.tree.super(), b)
-			r.branchPool.Put(b)
+			r.branchPool.put(b, r.treeContent)
 		}
 	}
 	for uid, l := range r.leaves {
 		if _, ok := leaves[uid]; !ok {
 			unfocusInside(r.treeContent.tree.super(), l)
-			r.leafPool.Put(l)
+			r.leafPool.put(l, r.treeContent)
 		}
 	}
 
@@ -972,11 +971,9 @@ func (r *treeContentRenderer) refreshForID(toDraw TreeNodeID) {
 	canvas.Refresh(r.treeContent.super())
 }
 
-func (r *treeContentRenderer) getBranch() (b *branch) {
-	o := r.branchPool.Get()
-	if o != nil {
-		b = o.(*branch)
-	} else {
+func (r *treeContentRenderer) getBranch() *branch {
+	b, ok := r.branchPool.get()
+	if !ok {
 		var content core.CanvasObject
 		if f := r.treeContent.tree.CreateNode; f != nil {
 			content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.treeContent.tree)
@@ -986,11 +983,9 @@ func (r *treeContentRenderer) getBranch() (b *branch) {
 	return matchThemeScope(b, r.treeContent.tree)
 }
 
-func (r *treeContentRenderer) getLeaf() (l *leaf) {
-	o := r.leafPool.Get()
-	if o != nil {
-		l = o.(*leaf)
-	} else {
+func (r *treeContentRenderer) getLeaf() *leaf {
+	l, ok := r.leafPool.get()
+	if !ok {
 		var content core.CanvasObject
 		if f := r.treeContent.tree.CreateNode; f != nil {
 			content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(false) }, r.treeContent.tree)

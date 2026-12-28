@@ -6,7 +6,9 @@ import (
 	"sync"
 
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -29,8 +31,8 @@ var warnedWrappers sync.Map
 // extended by another object (#1146). Such a widget is a wrapper standing in
 // the tree for the widget it embeds: the walk looks its renderer up under the
 // wrapper, and the widget's own methods under the widget, so each gets a
-// renderer. The one the walk does not visit expires, and is released as
-// replaced, while the widget is still shown.
+// renderer. The one the walk does not visit is released with the next frame,
+// while the widget is still shown.
 func warnIfWrapper(wid core.Widget) {
 	for _, f := range extendedBy {
 		impl, _ := f(wid)
@@ -70,7 +72,6 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 		late := neverExtended(wid)
 		renderer = wid.CreateRenderer()
 		rinfo := &rendererInfo{renderer: renderer}
-		rinfo.setAlive()
 		if existing, loaded := renderers.LoadOrStore(wid, rinfo); loaded {
 			// Another goroutine created a renderer first — destroy ours.
 			renderer.Destroy()
@@ -78,12 +79,14 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 			renderer = rinfo.renderer
 		}
 		bindRenderer(wid, renderer)
-		if late && renderer != nil && !neverExtended(wid) {
+		tree.Rendered(wid)
+		if again := tree.Bare(wid); renderer != nil && (again || late && !neverExtended(wid)) {
 			// A literal such as &widget.Button{} sets itself up when it makes
 			// its renderer. If it was resized before that, nothing laid it out,
-			// and a second Resize to the same size does nothing.
+			// and a second Resize to the same size does nothing. The same goes
+			// for a widget back on a canvas, whose renderer went when it left.
 			if size := wid.Size(); !size.IsZero() {
-				renderer.Layout(size)
+				layoutInDirection(wid, renderer, size)
 				tree.Mark(wid)
 			}
 		}
@@ -118,23 +121,15 @@ func CachedRenderer(wid core.Widget) (core.WidgetRenderer, bool) {
 		return nil, false
 	}
 
-	rinfo.setAlive()
 	return rinfo.renderer, true
 }
 
-// PeekRenderer is [CachedRenderer] without marking the renderer as in use: a
-// walk that only reads the tree (the object tree's, #749) must not keep
-// the renderers of a subtree that left its window from expiring.
-func PeekRenderer(wid core.Widget) (core.WidgetRenderer, bool) {
-	if wid == nil {
-		return nil, false
+// layoutInDirection lays r out in the direction wid sits in (#749).
+func layoutInDirection(wid core.Widget, r core.WidgetRenderer, size geo.Size) {
+	if dirhook.InUse() {
+		defer dirhook.Exit(dirhook.Enter(wid))
 	}
-
-	rinfo, ok := renderers.Load(wid)
-	if !ok {
-		return nil, false
-	}
-	return rinfo.renderer, true
+	r.Layout(size)
 }
 
 // DestroyRenderer frees a render implementation for a widget.
@@ -147,25 +142,24 @@ func DestroyRenderer(wid core.Widget) {
 	if rinfo != nil {
 		rinfo.renderer.Destroy()
 	}
+	tree.Released(wid)
 	tree.Mark(wid)
 }
 
 // IsRendered returns true of the widget currently has a renderer.
-// One will be created the first time a widget is shown but may be removed after it is hidden.
+// One is created the first time a widget is measured or shown, and is destroyed when it leaves its window.
 func IsRendered(wid core.Widget) bool {
 	_, found := renderers.Load(wid)
 	return found
 }
 
 type rendererInfo struct {
-	expiringCache
 	renderer core.WidgetRenderer
 }
 
 // RenderedWidgets returns the widgets that currently have a cached renderer.
 // Tests and benchmarks use it to release, at the end, the renderers they
-// created: a test canvas never registers its objects, so closing a test window
-// leaves them cached for ValidDuration, and a benchmark that builds a large
+// created: with no frame to let go of them, a benchmark that builds a large
 // widget per run piled them up by the gigabyte (#508).
 func RenderedWidgets() map[core.Widget]struct{} {
 	ws := make(map[core.Widget]struct{})

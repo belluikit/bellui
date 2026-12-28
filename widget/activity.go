@@ -94,8 +94,7 @@ type activityRenderer struct {
 }
 
 func (a *activityRenderer) Destroy() {
-	a.parent.started = false
-	a.stop()
+	a.stop() // but not the widget: its next renderer goes on
 }
 
 func (a *activityRenderer) Layout(size geo.Size) {

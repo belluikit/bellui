@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -97,6 +98,8 @@ func (t *AppTabs) CreateRenderer() core.WidgetRenderer {
 	}
 	r.action = r.buildOverflowTabsButton()
 	r.dragSurface = newTabDragSurface(r)
+	tree.Keep(r.action, t) // neither is always listed
+	tree.Keep(r.dragSurface, t)
 	r.tabs = t
 
 	// Initially setup the tab bar to only show one tab, all others will be in overflow.

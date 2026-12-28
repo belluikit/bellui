@@ -1081,7 +1081,7 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 		// nothing changed, and it is skipped during composition.
 		d.syncKeyboardState()
 	}
-	cache.Clean(canvasNeedRefresh)
+	cache.Clean()
 }
 
 // prepareFrame sizes the window's content to the screen before a paint, and

@@ -70,6 +70,7 @@ func (*recordingPainter) BindBoundaryFBO(gpu.BoundaryFBO)                       
 func (*recordingPainter) UnbindBoundaryFBO(int, int)                                  {}
 func (*recordingPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {}
 func (*recordingPainter) FreeBoundaryFBO(core.CanvasObject)                           {}
+func (*recordingPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool)               {}
 func (*recordingPainter) IsBoundaryClean(core.CanvasObject) bool                      { return false }
 func (*recordingPainter) InvalidateAllBoundaries()                                    {}
 

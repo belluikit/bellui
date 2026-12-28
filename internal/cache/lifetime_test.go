@@ -5,13 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
-// TestReleaseUnkept is #1075: the renderer of a widget on no canvas is
-// destroyed.
-func TestReleaseUnkept(t *testing.T) {
+// The renderer of a widget on no canvas is destroyed at the end of the update
+// it was made in, and one on a canvas is kept (#2154).
+func TestUnplacedWidgetsAreReleased(t *testing.T) {
 	testClearAll()
 	t.Cleanup(testClearAll)
 	c := &dummyCanvas{}
@@ -26,10 +25,9 @@ func TestReleaseUnkept(t *testing.T) {
 	tree.SetRoot(shown, c)
 	t.Cleanup(func() { tree.ClearRoot(shown, c); tree.Settle() })
 
-	released := ReleaseUnkept()
+	tree.Settle()
 
 	assert.Equal(t, map[string]bool{"gone": true}, destroyed)
-	assert.Equal(t, []core.CanvasObject{gone}, released)
 	assert.True(t, IsRendered(shown))
 	assert.False(t, IsRendered(gone))
 }

@@ -50,8 +50,8 @@ func (r *statefulRenderer) Refresh()                     {}
 
 // TestPaintedWidgetKeepsItsRendererPastValidDuration is #1146's first
 // done-when on mobile: a widget the paint walk reaches every frame keeps its
-// renderer however long it is painted, although each Clean destroys what was
-// last looked up more than ValidDuration before.
+// renderer however long it is painted, and however long it is not. It goes when
+// the widget leaves the window.
 func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	now := time.Date(2026, time.November, 11, 0, 0, 0, 0, time.UTC)
 	cache.SetClockForTests(t, func() time.Time { return now })
@@ -66,15 +66,14 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	// clean the caches with the canvas refreshed.
 	frame := func() {
 		c.WalkTrees(walk.draw, walk.afterDraw)
-		cache.Clean(true)
+		cache.Clean()
 	}
 	frame()
 	first, ok := cache.CachedRenderer(w)
 	require.True(t, ok, "precondition: the walk made the widget's renderer")
 
 	// Clean runs at most every 10 s; step further than that and than
-	// ValidDuration, so that every frame's Clean expires what the last frame's
-	// walk did not reach.
+	// ValidDuration, so that every frame's Clean drops all that has an expiry.
 	for i := 0; i < 5; i++ {
 		now = now.Add(cache.ValidDuration + 11*time.Second)
 		frame()
@@ -85,10 +84,13 @@ func TestPaintedWidgetKeepsItsRendererPastValidDuration(t *testing.T) {
 	assert.Same(t, first, r, "the painted widget got a new renderer")
 	assert.Zero(t, w.destroyed, "the painted widget's renderer was destroyed")
 
-	// The control: without the walk, the next Clean destroys it.
-	now = now.Add(cache.ValidDuration + 11*time.Second)
-	cache.Clean(true)
-	now = now.Add(cache.ValidDuration + 11*time.Second)
-	cache.Clean(true)
-	assert.Equal(t, 1, w.destroyed, "a renderer no walk reached outlived ValidDuration")
+	for range 3 { // no walk reaches it
+		now = now.Add(cache.ValidDuration + 11*time.Second)
+		cache.Clean()
+	}
+	assert.Zero(t, w.destroyed, "a widget on the canvas lost its renderer for not being drawn")
+
+	c.SetContent(widget.NewLabel("next"))
+	c.EnsureMinSize()
+	assert.Equal(t, 1, w.destroyed, "a widget that left kept its renderer")
 }

@@ -68,9 +68,10 @@ func TestReleaseDroppedPage(t *testing.T) {
 	runtime.KeepAlive(c)
 }
 
-// TestDroppedPageWithoutRelease pins the owner's call on #1083: there is no
-// automatic trigger, so a page swapped out of a container without a release
-// keeps its renderers until the caches expire them.
+// TestDroppedPageWithoutRelease: a page swapped out of a container lets go of
+// its renderers with the next frame, without a release. In v1 they stayed
+// until they expired (#1083), and a renderer now lives as long as its widget
+// is on a canvas (#2154).
 func TestDroppedPageWithoutRelease(t *testing.T) {
 	test.NewTempApp(t)
 	c, slot, entry := pagedCanvas(t, &screenState{})
@@ -79,7 +80,7 @@ func TestDroppedPageWithoutRelease(t *testing.T) {
 	idleFrame(c)
 
 	_, rendered := cache.CachedRenderer(entry)
-	assert.True(t, rendered, "a container change released its old child")
+	assert.False(t, rendered, "the page left the canvas and kept its renderer")
 }
 
 // TestReleasedPageShownAgain: a page released and put back gets new

@@ -14,7 +14,7 @@ const frameTick = time.Second / 60
 
 // idleTick is how far apart paint ticks are while it needs none (#1713). Such
 // a tick paints nothing: it keeps the housekeeping in handlePaint running
-// (cache.Clean expires renderers and textures tens of seconds out), and it
+// (caches expire what they hold tens of seconds out), and it
 // bounds how late a change the loop did not see gets its frame, one made off
 // the main goroutine against the rules. The desktop loop ticks this far apart
 // when idle too (#473).

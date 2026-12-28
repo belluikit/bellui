@@ -8,7 +8,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/driver/common"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -204,11 +203,6 @@ func (w *window) Close() {
 		r.ReleaseCaches()
 	}
 
-	w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-		if wid, ok := node.Obj().(core.Widget); ok {
-			cache.DestroyRenderer(wid)
-		}
-	})
 	cache.CleanCanvas(w.canvas)
 
 	if w.onClosed != nil {

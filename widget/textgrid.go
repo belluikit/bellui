@@ -10,7 +10,6 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -593,7 +592,7 @@ func (t *textGridContent) refreshCell(row, col int) {
 
 type textGridContentRenderer struct {
 	text     *textGridContent
-	itemPool async.Pool[*textGridRow]
+	itemPool rowPool[*textGridRow]
 }
 
 func (t *textGridContentRenderer) updateGridSize(size geo.Size) {
@@ -654,7 +653,7 @@ func (t *textGridContentRenderer) addRowsIfRequired() {
 	remain := t.text.visible[:0]
 	for _, row := range t.text.visible {
 		if row.(*textGridRow).row < start || row.(*textGridRow).row > end {
-			t.itemPool.Put(row.(*textGridRow))
+			t.itemPool.put(row.(*textGridRow), t.text)
 			continue
 		}
 
@@ -676,8 +675,8 @@ func (t *textGridContentRenderer) addRowsIfRequired() {
 			continue
 		}
 
-		newRow := t.itemPool.Get()
-		if newRow == nil {
+		newRow, ok := t.itemPool.get()
+		if !ok {
 			newRow = newTextGridRow(t.text, i)
 		} else {
 			newRow.setRow(i)

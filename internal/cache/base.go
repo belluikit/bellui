@@ -10,11 +10,9 @@ import (
 )
 
 var (
-	ValidDuration     = 1 * time.Minute
-	cleanTaskInterval = ValidDuration / 2
+	ValidDuration = 1 * time.Minute
 
-	lastClean                     atomic.Value // stores time.Time
-	skippedCleanWithCanvasRefresh atomic.Bool
+	lastClean atomic.Value // stores time.Time
 
 	// CleanHooks are additional cleanup functions called during each Clean() cycle.
 	// Used to allow packages like painter to register cache sweeps without circular imports.
@@ -28,11 +26,8 @@ var (
 	themeCacheGen atomic.Uint64
 
 	// cachedNow is the clock sample, in Unix nanoseconds, that setAlive stamps
-	// entries with. What keeps a renderer alive is the paint walk looking it up
-	// (CachedRenderer) for every widget it visits, every frame, under the
-	// object in the tree: a renderer kept under any other key is not (#1146).
-	// Reading the clock there cost about 15% of a frame's CPU (#458). Clean
-	// takes a new sample, once per frame on desktop and the web.
+	// entries with, as reading the clock for every object of a frame costs
+	// (#458). Clean takes a new sample, once per frame on desktop and the web.
 	cachedNow atomic.Int64
 
 	// testing purpose only
@@ -44,7 +39,6 @@ func init() {
 	cachedNow.Store(time.Now().UnixNano())
 	if t, err := time.ParseDuration(os.Getenv("BELLUI_CACHE")); err == nil {
 		ValidDuration = t
-		cleanTaskInterval = ValidDuration / 2
 	}
 }
 
@@ -75,60 +69,31 @@ func sampledNow() time.Time {
 	return time.Unix(0, cachedNow.Load())
 }
 
-// Clean run cache clean task, it should be called on paint events.
-func Clean(canvasRefreshed bool) {
+// Clean drops the images and text sizes not used for ValidDuration. It is
+// called with every frame. Renderers are not among them: a widget has its own
+// for as long as it is attached (package tree).
+func Clean() {
 	// Expire against the sample entries were stamped with, not the clock. The
 	// mobile driver cleans only after a paint: after a long idle, that paint
-	// stamps the widgets on screen with the old sample, and a cutoff taken
-	// from the clock would destroy their renderers while they are shown.
+	// stamps what is on screen with the old sample, and a cutoff taken from the
+	// clock would drop it while it is shown.
 	cutoff := sampledNow()
 	now := timeNow()
 	cachedNow.Store(now.UnixNano())
-	last := getLastClean()
-	// do not run clean task too fast
-	if now.Sub(last) < 10*time.Second {
-		if canvasRefreshed {
-			skippedCleanWithCanvasRefresh.Store(true)
-		}
-		return
-	}
-	if skippedCleanWithCanvasRefresh.CompareAndSwap(true, false) {
-		canvasRefreshed = true
-	}
-	if !canvasRefreshed && now.Sub(last) < cleanTaskInterval {
+	if now.Sub(getLastClean()) < 10*time.Second {
 		return
 	}
 	destroyExpiredSvgs(cutoff)
 	destroyExpiredFontMetrics(cutoff)
-	if canvasRefreshed {
-		// Destroy renderers on canvas refresh to avoid flickering screen.
-		destroyExpiredRenderers(cutoff)
-	}
 	for _, hook := range CleanHooks {
 		hook()
 	}
 	lastClean.Store(timeNow())
 }
 
-// CleanCanvas destroys the renderers of the widgets on canvas, whose window
-// closes, and takes canvas out of the object tree. It also destroys the
-// renderers that have expired, or the GPU resources of a widget that left the
-// canvas before it closed would leak.
+// CleanCanvas takes canvas, whose window closes, out of the object tree. The
+// renderers of its widgets go with it.
 func CleanCanvas(canvas core.Canvas) {
-	var on []core.Widget
-	renderers.Range(func(wid core.Widget, _ *rendererInfo) bool {
-		if tree.Canvas(wid) == canvas {
-			on = append(on, wid)
-		}
-		return true
-	})
-	// Only after the range: a widget is on the canvas through the renderers
-	// above it.
-	for _, wid := range on {
-		DestroyRenderer(wid)
-	}
-	destroyExpiredRenderers(sampledNow())
-
 	tree.DropCanvas(canvas)
 }
 
@@ -145,19 +110,6 @@ func ResetThemeCaches() {
 // it stays consistent with the authoritative global metrics cache (pre-rebrand tracker #896).
 func ThemeCacheGeneration() uint64 {
 	return themeCacheGen.Load()
-}
-
-// destroyExpiredRenderers deletes the renderer from the cache and calls
-// renderer.Destroy()
-func destroyExpiredRenderers(now time.Time) {
-	renderers.Range(func(wid core.Widget, rinfo *rendererInfo) bool {
-		if rinfo.isExpired(now) {
-			rinfo.renderer.Destroy()
-			renderers.Delete(wid)
-			tree.Mark(wid)
-		}
-		return true
-	})
 }
 
 type expiringCache struct {

@@ -247,11 +247,7 @@ func (w *window) Close() {
 		w.viewport.SetShouldClose(true)
 
 		w.releaseGPUResources()
-		w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-			if wid, ok := node.Obj().(core.Widget); ok {
-				cache.DestroyRenderer(wid)
-			}
-		})
+		cache.CleanCanvas(w.canvas)
 	})
 }
 

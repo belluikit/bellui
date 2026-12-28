@@ -540,7 +540,7 @@ func TestDirectionOf_InheritedOverlayRefreshTakesInContent(t *testing.T) {
 	w.Canvas().Overlays().Add(sw)
 	defer w.Canvas().Overlays().Remove(sw)
 	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(opener))
-	_, made := cache.PeekRenderer(sw)
+	_, made := cache.CachedRenderer(sw)
 	require.False(t, made, "the overlay has no renderer yet")
 
 	label := widget.NewLabel("the overlay's content")

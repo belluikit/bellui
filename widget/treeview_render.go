@@ -8,7 +8,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/svg"
@@ -125,7 +124,7 @@ type treeViewContentRenderer struct {
 	guideLines  []core.CanvasObject
 	objects     []core.CanvasObject
 	items       map[TreeViewNodeID]*treeViewItem
-	itemPool    async.Pool[core.CanvasObject]
+	itemPool    rowPool[*treeViewItem]
 
 	wasVisible         []TreeViewNodeID
 	visible            []TreeViewNodeID
@@ -225,7 +224,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 			// scrolled back into view — it would reopen the editor unasked.
 			item.renaming = false
 			unfocusInside(r.treeContent.tree.super(), item)
-			r.itemPool.Put(item)
+			r.itemPool.put(item, r.treeContent)
 		}
 	}
 	r.items = st.newItems
@@ -333,7 +332,7 @@ func (r *treeViewContentRenderer) layoutSeparator(st *treeViewLayoutState, addSe
 		separator = matchThemeScope(r.separators[st.separatorCount], r.treeContent.tree)
 		separator.Show()
 	} else {
-		separator = matchThemeScope(NewSeparator(), r.treeContent.tree)
+		separator = keptBy(matchThemeScope(NewSeparator(), r.treeContent.tree), r.treeContent)
 		r.separators = append(r.separators, separator)
 	}
 	separator.Move(geo.NewPos(0, st.y-st.separatorOff))
@@ -609,8 +608,8 @@ func (r *treeViewContentRenderer) getLoadMoreIndicator(parentID TreeViewNodeID) 
 }
 
 func (r *treeViewContentRenderer) getItem(isBranch bool) *treeViewItem {
-	if obj := r.itemPool.Get(); obj != nil {
-		return matchThemeScope(obj.(*treeViewItem), r.treeContent.tree)
+	if item, ok := r.itemPool.get(); ok {
+		return matchThemeScope(item, r.treeContent.tree)
 	}
 
 	tree := r.treeContent.tree

@@ -3805,6 +3805,7 @@ func (e *Entry) syncSelectable() {
 		e.sel = &selectable{theme: e.Theme(), provider: e.textProvider(), focus: e, password: e.Password, style: e.TextStyle}
 		e.sel.host = entrySelectionHost{e: e} // pointer input over the text is the Entry's (#1564)
 		e.sel.ExtendBaseWidget(e.sel)
+		keptBy(e.sel, e.super())
 	}
 
 	e.sel.cursorRow, e.sel.cursorColumn = e.CursorRow, e.CursorColumn

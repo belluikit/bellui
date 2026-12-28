@@ -45,10 +45,11 @@ func (p *boundaryClipPainter) UnbindBoundaryFBO(int, int)      { p.calls = appen
 func (p *boundaryClipPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {
 	p.calls = append(p.calls, "blit")
 }
-func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)      {}
-func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)    {}
-func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool { return false }
-func (p *boundaryClipPainter) InvalidateAllBoundaries()               {}
+func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)             {}
+func (p *boundaryClipPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool) {}
+func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)           {}
+func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool        { return false }
+func (p *boundaryClipPainter) InvalidateAllBoundaries()                      {}
 
 // The mobile walk's half of the glfw TestPaint_BoundaryGetsItsOwnClips: a
 // dirty RepaintBoundary renders with a clip stack of its own, the scissor
