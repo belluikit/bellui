@@ -181,6 +181,7 @@ func (t *RichText) makeBlock(segs []RichTextSegment) richBlock {
 	b := richBlock{segs: append([]RichTextSegment(nil), segs...)}
 	for _, seg := range segs {
 		if text, ok := seg.(*TextSegment); ok {
+			text.parent = t
 			for _, r := range text.Text {
 				b.runeLen++
 				if r == '\n' {
