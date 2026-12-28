@@ -136,8 +136,8 @@ func (l *FlexHBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 }
 
 // widths returns the width each child gets in a row of width, 0 for one that
-// is hidden.
-func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32) []float32 {
+// is hidden. more, if any, is added to the least a child without flex gets.
+func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32, more []float32) []float32 {
 	// Pass 1: compute fixed widths and total flex. A child with no flex gets
 	// its MinSize width plus what its FitWidth asks beyond that, given back as
 	// the row runs out of room (#1195).
@@ -152,7 +152,7 @@ func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32) []fl
 		if entry(l.Flex, i) > 0 {
 			totalFlex += l.Flex[i]
 		} else {
-			w := max(o.MinSize().Width, entry(l.MinWidth, i))
+			w := max(o.MinSize().Width, entry(l.MinWidth, i)) + entry(more, i)
 			widths[i] = w
 			give[i] = fitGive(o, w, entry(l.MaxWidth, i))
 			totalFixed += w
@@ -185,12 +185,52 @@ func (l *FlexHBoxLayout) widths(objects []core.CanvasObject, width float32) []fl
 	return widths
 }
 
+// ask is who is asked for a width in a row that is height high. A child with
+// flex has a width already, and one that is not stretched is as tall as it needs.
+func (l *FlexHBoxLayout) ask(height float32) asked {
+	return func(i int) (float32, float32) {
+		if l.CrossAlign != CrossStretch || entry(l.Flex, i) > 0 {
+			return 0, 0
+		}
+		_, h := l.CrossAlign.place(height, 0, entry(l.MinHeight, i), entry(l.MaxHeight, i))
+		return h, entry(l.MaxWidth, i)
+	}
+}
+
+// widthsIn returns the width each child gets in a row of size: widths, and what
+// a child asks for because of its height as far as the row has room.
+func (l *FlexHBoxLayout) widthsIn(objects []core.CanvasObject, size geo.Size) []float32 {
+	widths := l.widths(objects, size.Width, nil)
+	return grant(objects, size.Height, widths, wishes(objects, widths, l.ask(size.Height)), func(more []float32) []float32 {
+		got := l.widths(objects, size.Width, more)
+		used, n := float32(0), 0
+		for i, o := range objects {
+			if o.Visible() {
+				used += got[i]
+				n++
+			}
+		}
+		if used+l.padding()*float32(max(n-1, 0)) > size.Width+0.01 {
+			return nil
+		}
+		return got
+	})
+}
+
+// WidthForHeight is the width of the row when each child gets the width it would
+// like at height: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (l *FlexHBoxLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	return rowWidthAt(objects, l.padding(), func(i int) float32 { return entry(l.MinWidth, i) }, l.ask(height))
+}
+
 // HeightForWidth returns the height of the tallest child, each at the width it
 // gets in a row of width and no less than its MinHeight.
 //
 // Since: 2.0
 func (l *FlexHBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
-	widths := l.widths(objects, width)
+	widths := l.widths(objects, width, nil)
 	height := float32(0)
 	for i, o := range objects {
 		if o.Visible() {
@@ -202,7 +242,7 @@ func (l *FlexHBoxLayout) HeightForWidth(objects []core.CanvasObject, width float
 
 func (l *FlexHBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := l.padding()
-	widths := l.widths(objects, size.Width)
+	widths := l.widthsIn(objects, size)
 
 	x := float32(0)
 	first := true

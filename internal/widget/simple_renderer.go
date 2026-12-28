@@ -50,6 +50,16 @@ func (r *SimpleRenderer) HeightForWidth(width float32) float32 {
 	return r.objects[0].HeightForWidth(width)
 }
 
+// WidthForHeight returns the width the underlying object would like at height.
+//
+// Since: 2.0
+func (r *SimpleRenderer) WidthForHeight(height float32) float32 {
+	if f, ok := r.objects[0].(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 // Objects returns the objects that should be rendered.
 //
 // Since: 1.0

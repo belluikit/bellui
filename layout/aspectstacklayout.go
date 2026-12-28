@@ -83,6 +83,14 @@ func (a aspectStackLayout) HeightForWidth(objects []core.CanvasObject, width flo
 	return fits / a.ratio
 }
 
+// WidthForHeight is the width of a box of the ratio that is height high: see
+// [core.WidthForHeighter].
+//
+// Since: 2.0
+func (a aspectStackLayout) WidthForHeight(_ []core.CanvasObject, height float32) float32 {
+	return height * a.ratio
+}
+
 // MinSize is the largest visible child's MinSize, grown on one side to the
 // layout's ratio.
 func (a aspectStackLayout) MinSize(objects []core.CanvasObject) geo.Size {

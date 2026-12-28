@@ -202,6 +202,17 @@ func (r *directionScopeRenderer) HeightForWidth(width float32) float32 {
 	return r.scope.Content.HeightForWidth(width)
 }
 
+func (r *directionScopeRenderer) WidthForHeight(height float32) float32 {
+	sc := uidir.ScopeOf(r.scope.Direction)
+	uidir.PushScope(sc)
+	defer uidir.PopScope(sc)
+
+	if f, ok := r.scope.Content.(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 func (r *directionScopeRenderer) Objects() []core.CanvasObject {
 	return r.objs
 }

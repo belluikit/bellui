@@ -71,6 +71,13 @@ func (r *pathClipRenderer) MinSize() geo.Size {
 	return r.pc.Content.MinSize()
 }
 
+func (r *pathClipRenderer) WidthForHeight(height float32) float32 {
+	if f, ok := r.pc.Content.(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 func (r *pathClipRenderer) Objects() []core.CanvasObject {
 	return r.objects
 }

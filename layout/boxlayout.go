@@ -161,7 +161,19 @@ type hBoxLayout struct {
 // Any spacers added will pad the view, sharing the space if there are two or more.
 func (g hBoxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	padding := g.paddingFunc()
-	widths, spacerSize := g.widths(objects, size.Width)
+	widths, spacerSize := g.widths(objects, size.Width, nil)
+	if more := wishes(objects, widths, all(size.Height)); more != nil {
+		widths = grant(objects, size.Height, widths, more, func(more []float32) []float32 {
+			got, _ := g.widths(objects, size.Width, more)
+			if g.used(objects, got) > size.Width+0.01 {
+				return nil
+			}
+			return got
+		})
+		if n := spacers(objects); n > 0 {
+			spacerSize = (size.Width - g.used(objects, widths)) / float32(n)
+		}
+	}
 
 	x, y := float32(0), float32(0)
 	for i, child := range objects {
@@ -212,8 +224,9 @@ func (g hBoxLayout) MinSize(objects []core.CanvasObject) geo.Size {
 }
 
 // widths returns the width each child gets in a row of width, 0 for one that
-// is hidden or a spacer, and the width of a spacer.
-func (g hBoxLayout) widths(objects []core.CanvasObject, width float32) (widths []float32, spacer float32) {
+// is hidden or a spacer, and the width of a spacer. more, if any, is added to
+// the least a child gets.
+func (g hBoxLayout) widths(objects []core.CanvasObject, width float32, more []float32) (widths []float32, spacer float32) {
 	spacers := 0
 	visibleObjects := 0
 	// Size taken up by visible objects
@@ -234,7 +247,7 @@ func (g hBoxLayout) widths(objects []core.CanvasObject, width float32) (widths [
 		}
 
 		visibleObjects++
-		w := child.MinSize().Width
+		w := child.MinSize().Width + entry(more, i)
 		widths[i] = w
 		total += w
 		give[i] = fitGive(child, w, 0)
@@ -259,7 +272,7 @@ func (g hBoxLayout) widths(objects []core.CanvasObject, width float32) (widths [
 //
 // Since: 2.0
 func (g hBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
-	widths, _ := g.widths(objects, width)
+	widths, _ := g.widths(objects, width, nil)
 	height := float32(0)
 	for i, child := range objects {
 		if child.Visible() && !isHorizontalSpacer(child) {
@@ -267,6 +280,36 @@ func (g hBoxLayout) HeightForWidth(objects []core.CanvasObject, width float32) f
 		}
 	}
 	return height
+}
+
+// WidthForHeight is the width of the row when each child gets the width it would
+// like at height: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (g hBoxLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	return rowWidthAt(objects, g.paddingFunc(), func(int) float32 { return 0 }, all(height))
+}
+
+// used is the width the children take at widths, with the padding between them
+// and without the spacers.
+func (g hBoxLayout) used(objects []core.CanvasObject, widths []float32) float32 {
+	used, n := float32(0), 0
+	for i, o := range objects {
+		if o.Visible() && !isHorizontalSpacer(o) {
+			used += widths[i]
+			n++
+		}
+	}
+	return used + g.paddingFunc()*float32(max(n-1, 0))
+}
+
+func spacers(objects []core.CanvasObject) (n int) {
+	for _, o := range objects {
+		if o.Visible() && isHorizontalSpacer(o) {
+			n++
+		}
+	}
+	return n
 }
 
 func isVerticalSpacer(obj core.CanvasObject) bool {

@@ -38,6 +38,14 @@ func (m stackLayout) HeightForWidth(objects []core.CanvasObject, width float32) 
 	return tallest(objects, width)
 }
 
+// WidthForHeight is the most width any child would like at height: see
+// [core.WidthForHeighter].
+//
+// Since: 2.0
+func (m stackLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	return widestAt(objects, height)
+}
+
 // tallest is the most height any visible object needs at width.
 func tallest(objects []core.CanvasObject, width float32) float32 {
 	height := float32(0)

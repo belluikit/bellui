@@ -7,6 +7,7 @@ import (
 	_ "image/jpeg" // avoid users having to import when using image widget
 	_ "image/png"  // avoid the same for PNG images
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -154,6 +155,34 @@ func (i *Image) MinSize() geo.Size {
 //
 // Since: 2.0
 func (i *Image) HeightForWidth(float32) float32 { return i.MinSize().Height }
+
+// WidthForHeight is the width at which the image fills height in its own shape,
+// for one that keeps the shape ([ImageFillContain]) and was given no size with
+// SetMinSize: see [core.WidthForHeighter]. Any other image asks for no width.
+//
+// Since: 2.0
+func (i *Image) WidthForHeight(height float32) float32 {
+	i.baseObject.propMu.RLock()
+	sized := !i.min.IsZero()
+	i.baseObject.propMu.RUnlock()
+	if sized || i.FillMode != ImageFillContain {
+		return 0
+	}
+	if img := i.Image; img != nil && i.File == "" && i.Resource == nil {
+		if s := img.Bounds().Size(); s.Y > 0 {
+			return height * float32(s.X) / float32(s.Y)
+		}
+		return 0
+	}
+	i.MinSize() // reads the source, if that was not done yet
+	i.propMu.RLock()
+	a := i.aspect
+	i.propMu.RUnlock()
+	if !(a > 0) || math.IsInf(float64(a), 0) {
+		return 0
+	}
+	return height * a
+}
 
 // Move the image object to a new position, relative to its parent top, left corner.
 func (i *Image) Move(pos geo.Position) {

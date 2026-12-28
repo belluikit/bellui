@@ -128,6 +128,16 @@ func (r *overrideRenderer) HeightForWidth(width float32) float32 {
 	return r.parent.Content.HeightForWidth(width)
 }
 
+func (r *overrideRenderer) WidthForHeight(height float32) float32 {
+	intTheme.PushRenderingTheme(r.parent.Theme)
+	defer intTheme.PopRenderingTheme()
+
+	if f, ok := r.parent.Content.(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 func (r *overrideRenderer) Objects() []core.CanvasObject {
 	return r.objs
 }
