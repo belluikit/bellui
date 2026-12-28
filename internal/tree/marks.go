@@ -71,16 +71,13 @@ func Later(obj core.CanvasObject, c Change) bool {
 	if c != Arrange && n.canvas() == nil {
 		return false
 	}
-	had := n.change
-	n.change = max(had, c)
+	n.change = max(n.change, c)
 	if c > Paint && !n.quiet {
 		n.loud = true
 		n.Changed() // no kept height of it, or of what holds it, is right now
 	}
 	if !n.marked {
 		n.wait()
-	}
-	if had == 0 {
 		n.wantFrame()
 	}
 	// As for Mark: without a frame the queue would hold all the app makes.
@@ -231,9 +228,10 @@ func CatchUpAll() {
 		slices.SortStableFunc(now, func(a, b *Node) int { return a.depth() - b.depth() })
 		for _, n := range now {
 			n.marked = false
-			// One that left its canvas, and its renderer, needs none made for
-			// this. It keeps its change for a question, or for its return.
-			if n.canvas() == nil && !Drawable(n.obj) {
+			// A widget with no renderer needs none made for this: it was not
+			// drawn yet, or its window closed. It keeps its change for whoever
+			// asks for one.
+			if !Drawable(n.obj) {
 				continue
 			}
 			n.catchUp()

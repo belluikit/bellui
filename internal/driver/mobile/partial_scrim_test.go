@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -53,6 +54,7 @@ func TestPartialDirtyRegion_ModalScrimRefresh(t *testing.T) {
 	}
 
 	pop.Refresh() // an animation step
+	tree.Settle()
 	c.FreeDirtyTextures()
 	pos, sz, set := c.PartialDirtyRegion()
 	require.True(t, set)
