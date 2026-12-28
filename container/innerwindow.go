@@ -547,6 +547,7 @@ func newBorderButton(icon bellui.Resource, mode titleBarButtonMode, th bellui.Th
 		buttonImportance = widget.LowImportance
 	}
 	b := &widget.Button{Icon: icon, Importance: buttonImportance, OnTapped: fn}
+	b.ExtendBaseWidget(b) // NewThemeOverride refreshes it
 	c := NewThemeOverride(b, &buttonTheme{Theme: th, mode: mode})
 
 	ret := &borderButton{b: b, c: c, mode: mode}

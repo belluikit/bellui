@@ -28,7 +28,8 @@ func installTouchInput(w *window) {
 	w.listenForTouches(w.viewport.GetCanvas())
 }
 
-func (w *window) listenForTouches(canvas js.Value) {
+// listenForTouches returns what cancels the contacts on canvas, for when it goes.
+func (w *window) listenForTouches(canvas js.Value) (cancel func()) {
 	style := canvas.Get("style")
 	if w.inPage() {
 		style.Call("setProperty", "touch-action", "pan-x pan-y")
@@ -42,6 +43,7 @@ func (w *window) listenForTouches(canvas js.Value) {
 
 	w.cancelFingerMouseEvents(canvas)
 
+	down := map[int]bool{}
 	listen := func(name string, phase touchPhase) {
 		w.listen(canvas, name, func(ev js.Value) {
 			if ev.Get("pointerType").String() != "touch" {
@@ -51,10 +53,14 @@ func (w *window) listenForTouches(canvas js.Value) {
 				ev.Call("preventDefault")
 			}
 			id := ev.Get("pointerId").Int()
-			if phase == touchBegin {
+			switch phase {
+			case touchBegin:
+				down[id] = true
 				// Keep receiving this contact's moves and its end even when the
 				// finger leaves the canvas.
 				canvas.Call("setPointerCapture", id)
+			case touchEnd, touchCancel:
+				delete(down, id)
 			}
 			dpr := js.Global().Get("devicePixelRatio").Float()
 			left, top := w.pageOrigin()
@@ -75,6 +81,11 @@ func (w *window) listenForTouches(canvas js.Value) {
 	listen("pointermove", touchMove)
 	listen("pointerup", touchEnd)
 	listen("pointercancel", touchCancel)
+	return func() {
+		for id := range down {
+			w.handleTouch(id, touchCancel, geo.Position{})
+		}
+	}
 }
 
 // cancelFingerMouseEvents cancels a finger's touchend. Safari on iOS sends the

@@ -400,6 +400,29 @@ type InputPassThrough interface {
 	PassesInputThrough() bool
 }
 
+// PlacedOnCanvas is implemented by overlay roots that may keep their place on
+// the canvas, as a dialog or a sheet does, rather than at something in the
+// content, as a menu does. A menu closes when its canvas moves on the page
+// around it (#2129); one that reports true is refreshed, to take its place
+// again.
+type PlacedOnCanvas interface {
+	PlacedOnCanvas() bool
+}
+
+// PopUpRoom is where pop-ups on c may show, in c's coordinates: the canvas,
+// except on a web page, where a pop-up of a mounted widget may use all of the
+// page in view (#2129). A sheet or a drawer opens at its edges. As with the
+// canvas, InteractiveArea is the part of it nothing covers.
+func PopUpRoom(c core.Canvas) geo.Rectangle {
+	if r, ok := c.(interface{ PopUpRoom() geo.Rectangle }); ok {
+		return r.PopUpRoom()
+	}
+	return geo.Rectangle{Size: c.Size()}
+}
+
+// OverlayPassesInput reports whether an overlay root is an InputPassThrough one.
+func OverlayPassesInput(overlay core.CanvasObject) bool { return overlayPassesInput(overlay) }
+
 func overlayPassesInput(overlay core.CanvasObject) bool {
 	pt, ok := overlay.(InputPassThrough)
 	return ok && pt.PassesInputThrough()

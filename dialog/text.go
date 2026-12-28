@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -42,7 +43,7 @@ func createBeforeShowHook(d *dialog, message string) func() {
 	return func() {
 		if d.desiredSize.IsZero() {
 			noWrapWidth := bodyWidth + d.frameWidth()
-			maxWinWitth := d.parent.Canvas().Size().Width * maxTextDialogWinPcntWidth
+			maxWinWitth := driver.PopUpRoom(d.parent.Canvas()).Size.Width * maxTextDialogWinPcntWidth
 			w := geo.Min(geo.Min(noWrapWidth, maxTextDialogAbsoluteWidth), maxWinWitth)
 			// No height: the surface takes the one its content needs at the
 			// width it gets, which can be more than w (#2161).

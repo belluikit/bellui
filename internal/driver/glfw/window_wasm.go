@@ -862,6 +862,7 @@ func (w *wrapInner) Show() {
 	w.inner.Show()
 
 	c.Overlays().Add(multi)
+	c.placeExtraWindows()
 
 	if w.centered {
 		w.doCenter()

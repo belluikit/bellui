@@ -288,7 +288,7 @@ func (s *entrySelectionHandle) desiredSize() geo.Size {
 }
 
 func (s *entrySelectionHandle) CreateRenderer() core.WidgetRenderer {
-	dot := canvas.NewCircle(theme.Color(theme.ColorNamePrimary))
+	dot := canvas.NewCircle(s.owner.host.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	return &entrySelectionHandleRenderer{handle: s, dot: dot}
 }
 
@@ -394,6 +394,6 @@ func (r *entrySelectionHandleRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *entrySelectionHandleRenderer) Refresh() {
-	r.dot.FillColor = theme.Color(theme.ColorNamePrimary)
+	r.dot.FillColor = r.handle.owner.host.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
 	r.dot.Refresh()
 }

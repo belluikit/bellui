@@ -382,11 +382,16 @@ func newThemedBackground() *themedBackground {
 
 func (t *themedBackground) CreateRenderer() core.WidgetRenderer {
 	t.ExtendBaseWidget(t)
-	rect := canvas.NewRectangle(theme.Color(theme.ColorNameOverlayBackground))
-	return &themedBackgroundRenderer{rect, []core.CanvasObject{rect}}
+	rect := canvas.NewRectangle(t.color())
+	return &themedBackgroundRenderer{t, rect, []core.CanvasObject{rect}}
+}
+
+func (t *themedBackground) color() color.Color {
+	return t.Theme().Color(theme.ColorNameOverlayBackground, bellui.CurrentApp().Settings().ThemeVariant())
 }
 
 type themedBackgroundRenderer struct {
+	of      *themedBackground
 	rect    *canvas.Rectangle
 	objects []core.CanvasObject
 }
@@ -407,7 +412,7 @@ func (renderer *themedBackgroundRenderer) Objects() []core.CanvasObject {
 }
 
 func (renderer *themedBackgroundRenderer) Refresh() {
-	r, g, b, _ := col.ToNRGBA(theme.Color(theme.ColorNameOverlayBackground))
+	r, g, b, _ := col.ToNRGBA(renderer.of.color())
 	bg := &color.NRGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 230}
 	renderer.rect.FillColor = bg
 }

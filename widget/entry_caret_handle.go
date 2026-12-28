@@ -303,7 +303,7 @@ func (g *entryCaretGrab) desiredSize() geo.Size {
 }
 
 func (g *entryCaretGrab) CreateRenderer() core.WidgetRenderer {
-	dot := canvas.NewCircle(theme.Color(theme.ColorNamePrimary))
+	dot := canvas.NewCircle(g.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	return &entryCaretGrabRenderer{grab: g, dot: dot}
 }
 
@@ -404,6 +404,6 @@ func (r *entryCaretGrabRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *entryCaretGrabRenderer) Refresh() {
-	r.dot.FillColor = theme.Color(theme.ColorNamePrimary)
+	r.dot.FillColor = r.grab.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
 	r.dot.Refresh()
 }

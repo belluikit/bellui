@@ -31,6 +31,8 @@ type SideSheet struct {
 	canvas core.Canvas
 	popUp  *PopUp
 	slide  *bellui.Animation // the slide in, until the sheet is hidden
+
+	placedFor placement // what the open sheet's geometry was worked out from
 }
 
 // NewSideSheet creates a side sheet with the given content.
@@ -57,7 +59,7 @@ func (s *SideSheet) show(c core.Canvas, slide bool) {
 	s.canvas = c
 	s.Hide()
 
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	// Handle with title area.
@@ -75,27 +77,46 @@ func (s *SideSheet) show(c core.Canvas, slide bool) {
 	}
 	driver.ApplyDirection(s.popUp, s.Direction) // the canvas forgets it when the sheet closes (#1746)
 
-	canvasSize := c.Size()
-	sheetWidth := float32(400)
-	if sheetWidth > canvasSize.Width*0.8 {
-		sheetWidth = canvasSize.Width * 0.8
-	}
-
-	endX := canvasSize.Width - sheetWidth
-	s.popUp.Resize(geo.NewSize(sheetWidth, canvasSize.Height))
+	p := s.popUp // the slide moves this one, whatever the sheet shows next (#2088)
+	end, size := s.place()
+	p.Resize(size)
 
 	if slide {
-		startX := canvasSize.Width // off-screen right
-		p := s.popUp               // the slide moves this one, whatever the sheet shows next (#2088)
-		p.ShowAtPosition(geo.NewPos(startX, 0))
+		startX := end.X + size.Width // off-screen right
+		p.ShowAtPosition(geo.NewPos(startX, end.Y))
 		s.slide = bellui.NewAnimation(canvas.DurationMedium2, func(done float32) {
-			p.Move(geo.NewPos(startX+(endX-startX)*done, 0))
+			p.Move(geo.NewPos(startX+(end.X-startX)*done, end.Y))
 		})
 		s.slide.Curve = bellui.AnimationEaseStandardDecelerate
 		s.slide.Start()
 	} else {
-		s.popUp.showInPlace(geo.NewPos(endX, 0))
+		p.showInPlace(end)
 	}
+	// Set last: the calls above refresh the pop-up, and the sheet is already
+	// placed for this canvas.
+	p.onRefresh = func() { s.canvasChanged(p) }
+}
+
+// place works out where the sheet rests, against the right edge, and its size.
+func (s *SideSheet) place() (geo.Position, geo.Size) {
+	s.placedFor = placementOf(s.canvas)
+	room := s.placedFor.room
+	width := min(400, room.Size.Width*0.8)
+	return room.Pos.AddXY(room.Size.Width-width, 0), geo.NewSize(width, room.Size.Height)
+}
+
+// canvasChanged places the open sheet again when its canvas changed size, as
+// BottomSheet.canvasChanged does.
+func (s *SideSheet) canvasChanged(p *PopUp) {
+	if p != s.popUp || placementOf(p.Canvas) == s.placedFor {
+		return
+	}
+	if s.slide != nil {
+		s.slide.Stop()
+		s.slide = nil
+	}
+	p.innerPos, p.innerSize = s.place()
+	p.innerPosMoved = true
 }
 
 // Hide dismisses the side sheet.

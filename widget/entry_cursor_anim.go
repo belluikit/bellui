@@ -30,7 +30,7 @@ func newEntryCursorAnimation(cursor *canvas.Rectangle) *entryCursorAnimation {
 
 // creates bellui animation
 func (a *entryCursorAnimation) createAnim(inverted bool) *bellui.Animation {
-	cursorOpaque := theme.Color(theme.ColorNamePrimary)
+	cursorOpaque := theme.CurrentForWidget(a.cursor).Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
 	ri, gi, bi, ai := col.ToNRGBA(cursorOpaque)
 	r := uint8(ri >> 8)
 	g := uint8(gi >> 8)

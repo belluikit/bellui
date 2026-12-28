@@ -1,4 +1,4 @@
-// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|frames ...]
+// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|frames|popups ...]
 //
 // Uses the page as a reader would and checks what the widgets and the page do.
 // Each part has a browser of its own. -software is for a machine with no
@@ -198,9 +198,132 @@ const suites = {
     const s = (await p.state()).panes; check('each shows its own count', s.a.beats > 0 && s.b.beats > s.a.beats, [s.a.beats, s.b.beats])
     check('with one GPU device', await p.js('seen.devices') === 1, await p.js('seen'))
   },
-}
 
-for (const name of parts.length ? parts : Object.keys(suites)) {
+  // Pop-ups that don't fit in their canvas. A WebGL build cuts them off there.
+  async popups(p) {
+    const [W, H] = await p.js('[document.documentElement.clientWidth, innerHeight]'), ratio = options.ratio ?? 1
+    const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
+    // The canvases pop-ups are on.
+    const pops = () => p.js(`[...document.querySelectorAll('[data-bellui=popup]')].map(e=>{const r=e.getBoundingClientRect();return {in:e.parentNode.id,x:r.left,y:r.top,w:r.width,h:r.height,pw:e.width,ph:e.height}})`)
+    const of = async id => (await p.state()).openers[id], none = async id => (await of(id)).popups === 0 && (await pops()).length === 0
+    const middle = async css => p.js(`(r=>[r.left+r.width/2,r.top+r.height/2])(document.querySelector('${css}').getBoundingClientRect())`)
+    // on is where the page shows a part of what an opener opened.
+    const on = async (id, part) => { const b = await p.box(id), r = (await of(id))[part]; return {x: b.x + r[0], y: b.y + r[1], w: r[2], h: r[3]} }
+    const show = async (id, what) => { await p.call('show', id, what); await sleep(500) }
+    const scroll = async y => { await p.js(`scrollTo(0,${y})`); await sleep(500) }
+    const covers = b => b && Math.abs(b.x) < 1 && Math.abs(b.y) < 1 && Math.abs(b.w - W) < 1.1 && Math.abs(b.h - H) < 1.1
+    const inView = b => b && b.x >= -.5 && b.y >= -.5 && b.x + b.w <= W + .5 && b.y + b.h <= H + .5
+
+    // A menu.
+    await p.clickMiddle('sel'); let [m] = await pops(), b = await p.box('sel'); await shot(p, 'menu')
+    check('a menu is shown whole, past its canvas and the box that clips it', m?.h > 120 && m.pw === Math.round(m.w * ratio), m)
+    const under = await p.js(`document.elementFromPoint(${b.x + 100},${b.y + b.h + 60}).dataset.bellui`)
+    check('above an element with a high z-index', under === 'popup', under)
+    const row = await p.pixels([...Array(60)].map((_, i) => [b.x + 10 + i, b.y + b.h + 17 + 42]))
+    check('its choices are drawn there', row.some(c => apart(c, row[0]) > 60), row.slice(0, 20))
+    await p.clickAt(b.x + 60, b.y + b.h + 17 + 42 * 2); let s = await of('sel')
+    check('a click on a choice outside the canvas picks it', s.picked === 'three', s)
+    check('the menu and its canvas go, and the page got no click', await none('sel') && !(await p.js('window.hits')), [s, await pops(), await p.js('window.hits')])
+    await p.clickMiddle('sel'); await p.key('ArrowDown', 40); await p.key('Enter', 13); s = await of('sel')
+    check('the arrow keys and Enter choose', s.picked !== 'three' && await none('sel'), s)
+    await p.clickMiddle('sel'); await p.key('Escape', 27); check('Escape closes it', await none('sel'), await pops())
+    await p.clickMiddle('sel'); await p.clickAt(600, 500); check('so does a click on the page', await none('sel'), await pops())
+    await p.clickMiddle('sel'); await p.clickAt(...await middle('#field'))
+    check('and one in a page field, which gets the keyboard', await none('sel') && await p.js('document.activeElement.id') === 'field', await p.js('document.activeElement.id'))
+    await p.clickMiddle('sel'); await p.clickMiddle('right'); check('and one on another widget, which gets it too', await none('sel') && (await of('right')).taps === 1, await p.state())
+    await p.clickMiddle('sel'); await p.wheel(600, 500, 100); check('scrolling the page closes it', await none('sel') && await p.js('scrollY') > 0, [await pops(), await p.js('scrollY')]); await scroll(0)
+    await p.clickMiddle('low'); [m] = await pops(); check('at the bottom of the page it stays in view', inView(m) && m.h > 120, m); await p.key('Escape', 27)
+    await p.clickMiddle('any'); await p.clickMiddle('any'); check('a widget goes on working after others opened menus', (await of('any')).taps === 2, await of('any'))
+
+    // Its theme.
+    await p.clickMiddle('drk'); b = await p.box('drk'); const face = (await p.pixels([[b.x + 190, b.y + b.h + 60]]))[0]; await shot(p, 'dark')
+    check('a dark widget opens a dark menu', face[0] + face[1] + face[2] < 240, face); await p.key('Escape', 27)
+
+    // A submenu, beside a widget at the right edge.
+    await p.clickMiddle('right'); await show('right', 'menu'); await p.key('ArrowDown', 40); await p.key('ArrowDown', 40); await p.key('ArrowRight', 39); [m] = await pops(); await shot(p, 'submenu')
+    check('a submenu stays in view', inView(m) && m.w > 100, m); await p.key('Enter', 13); check('and works', (await of('right')).picked === 'deep' && await none('right'), await of('right'))
+
+    // Dialogs.
+    const spot = [600, 720], bright = (await p.pixels([spot]))[0]
+    await p.clickMiddle('dlg'); [m] = await pops(); await shot(p, 'dialog')
+    const [dim, dim2] = await p.pixels([spot, [W - 20, 60]])
+    check('a dialog covers the page in view', (await pops()).length === 1 && covers(m), [m, W, H])
+    check('the page shows through, dimmed', apart(dim, bright) > 40 && apart(dim, dim2) < 4, [bright, dim, dim2])
+    const [body] = await p.pixels([[W / 2 - 100, H / 2 + 60]]); check('a light widget opens a light dialog', body[0] > 200, body)
+    await p.clickAt(...await middle('#pagebtn')); check('the page under it gets no clicks', !(await p.js('window.hits')) && (await of('dlg')).popups === 1, [await p.js('window.hits'), await of('dlg')])
+    await p.key('Escape', 27); check('Escape closes it', await none('dlg') && (await of('dlg')).answered === 'no', await of('dlg'))
+    await p.clickMiddle('frm'); let f = await on('frm', 'name')
+    check('a form is in the middle of the page', Math.abs(f.y - H / 2) < 120 && f.w > 60, f)
+    const [box, line, ground] = await p.pixels([[f.x + f.w / 2, f.y + 8], [f.x + f.w / 2, f.y + f.h - 1.5], [f.x + f.w / 2, f.y - 8]])
+    check('its field is drawn', apart(box, ground) > 4 && apart(line, ground) > 40, [box, line, ground])
+    await p.type('ab'); if (!(await of('frm')).text) { await p.clickAt(f.x + f.w / 2, f.y + f.h / 2); await p.type('ab') }
+    await shot(p, 'form'); check('and takes text', (await of('frm')).text === 'ab', await of('frm'))
+    await p.key('Tab', 9); check('Tab stays in the dialog', await p.js(`!['field','pagebtn'].includes(document.activeElement.id)`) && (await of('frm')).popups > 0, await p.js('document.activeElement.outerHTML'))
+    await scroll(60); [m] = await pops(); f = await on('frm', 'name')
+    check('it stays over the page when that scrolls', covers(m) && Math.abs(f.y - H / 2) < 120, [m, f])
+    await p.js(`document.getElementById('push').style.height='0';document.body.style.paddingTop='70px'`); await sleep(500); f = await on('frm', 'name')
+    await p.clickAt(f.x + f.w / 2, f.y + f.h / 2); await p.type('c')
+    check('and when the page moves the widget with no scroll', covers((await pops())[0]) && Math.abs(f.y - H / 2) < 120 && (await of('frm')).text.includes('c'), [await pops(), f, await of('frm')])
+    await p.key('Escape', 27); await p.js(`document.body.style.paddingTop=''`); await scroll(0)
+
+    // What opens at an edge.
+    const at = async what => { await show('any', what); await shot(p, what); return on('any', 'inside') }
+    let i = await at('bottom'); check('a bottom sheet is at the bottom of the page', H - i.y < 200 && H - i.y > 0, i)
+    await scroll(50); i = await on('any', 'inside'); check('and stays there when the page scrolls', H - i.y < 200 && H - i.y > 0 && (await of('any')).popups === 1, i); await scroll(0)
+    await p.clickAt(i.x + 20, i.y + i.h + 20); check('its button works', (await of('any')).picked === 'inside', await of('any'))
+    await p.clickAt(600, 300); check('a click on the page closes it', await none('any'), await pops())
+    await p.clickMiddle('any'); await at('bottom-modal'); check('a modal one dims the page', covers((await pops())[0]), await pops())
+    await p.key('Escape', 27); check('and closes', await none('any'), await pops())
+    i = await at('side'); check('a side sheet is at the right edge, from the top', W - i.x < 420 && W - i.x > 0 && i.y < 60, i); await p.key('Escape', 27)
+    await show('any', 'drawer'); await shot(p, 'drawer'); const [shut, far] = await p.pixels([[340, H - 60], [700, H - 60]])
+    check('a drawer is at the left edge, over a dimmed page', covers((await pops())[0]) && apart(shut, far) > 20, [shut, far])
+    await p.clickAt(600, 700); await sleep(400); check('a click beside it closes it', await none('any'), await pops())
+
+    // What closes by itself.
+    await show('any', 'toast'); [m] = await pops(); await shot(p, 'toast')
+    check('a toast is at the bottom of the page', inView(m) && H - m.y - m.h < 40 && Math.abs(m.x + m.w / 2 - W / 2) < 8, m)
+    const taps = (await of('any')).taps; await p.clickMiddle('any'); check('the widget works meanwhile', (await of('any')).taps === taps + 1, await of('any'))
+    await p.wheel(...await (async () => { const b = await p.box('any'); return [b.x + 100, b.y + 10] })(), 60)
+    ;[m] = await pops(); check('and the page scrolls, with the toast where it was', await p.js('scrollY') > 0 && m && H - m.y - m.h < 40, [await p.js('scrollY'), m]); await scroll(0)
+    for (let n = 0; n < 60 && !(await none('any')); n++) await sleep(100)
+    check('then it goes', await none('any'), await pops())
+    await show('any', 'snackbar'); [m] = await pops(); await shot(p, 'snackbar'); await p.clickAt(m.x + m.w - 45, m.y + m.h / 2)
+    check("a snackbar's button works", (await of('any')).picked === 'undo', [m, await of('any')])
+    for (let n = 0; n < 20 && !(await none('any')); n++) await sleep(100)
+
+    await p.call('forget', 'any'); i = await at('window'); check('one more window of the app opens over the page', inView(i) && Math.abs(i.y - H / 2) < 150, i)
+    await p.clickAt(i.x + 20, i.y + i.h + 20); check('and works', (await of('any')).picked === 'inside', await of('any'))
+    await p.call('unmount', 'any'); check('unmounting a widget takes its pop-ups along', (await pops()).length === 0, await pops())
+
+    // A finger.
+    const touch = (type, x, y) => p.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
+    const tap = async (x, y) => { await touch('touchStart', x, y); await touch('touchEnd'); await sleep(600) }
+    b = await p.box('sel'); await tap(b.x + 60, b.y + b.h / 2); check('a finger opens a menu', (await pops()).length === 1, await pops())
+    await tap(b.x + 60, b.y + b.h + 17 + 42); check('and picks from it', (await of('sel')).picked === 'two' && await none('sel'), await of('sel'))
+    await tap(b.x + 60, b.y + b.h / 2); const r = await p.box('right'), had = (await of('right')).taps
+    await tap(r.x + 100, r.y + r.h / 2); check('a tap on another widget closes it', await none('sel') && (await of('right')).taps === had + 1, await p.state())
+
+    await p.call('mount', 'any', 'any'); await p.call('show', 'any', 'list'); await sleep(400)
+    await touch('touchStart', W / 2, H / 2 + 60)
+    for (let n = 1; n <= 10; n++) { await touch('touchMove', W / 2, H / 2 + 60 - 12 * n); await sleep(16) }
+    await touch('touchEnd'); await sleep(700)
+    check('a finger scrolls a list in a dialog, not the page', (await of('any')).scroll > 60 && await p.js('scrollY') === 0, [(await of('any')).scroll, await p.js('scrollY')])
+    await p.call('unmount', 'any')
+
+    // A page's own modal dialog.
+    await p.js(`document.getElementById('modal').showModal()`); await sleep(500); await p.clickMiddle('own'); b = await p.box('own'); await shot(p, 'modal')
+    await p.clickAt(b.x + 60, b.y + b.h + 17 + 42 * 2); check("a menu works in a page's modal dialog", (await of('own')).picked === 'three', await of('own'))
+    await p.clickMiddle('own'); await p.js(`document.getElementById('modal').close()`); await sleep(500)
+    check('hiding a widget hides its menu', (await pops()).every(e => e.w === 0) || (await pops()).length === 0, await pops())
+
+    await p.clickMiddle('sel'); await p.key('Escape', 27)
+    for (let n = 0; n < 12; n++) { await p.clickMiddle('sel'); await p.key('Escape', 27) }
+    check('opening a menu many times leaves nothing, and one GPU device', await none('sel') && await p.js('seen.devices') === 1, [await pops(), await p.js('seen')])
+  },
+}
+const pages = {popups: 'popups.html'}
+
+for (const name of parts.length ? parts : Object.keys(suites).filter(x => !options.gl || !['popups', 'frames'].includes(x))) {
   console.log('---- ' + name)
   try {
     await open(wasm, async p => {
@@ -209,7 +332,7 @@ for (const name of parts.length ? parts : Object.keys(suites)) {
         check('the app logged no crash', bad.length === 0, bad)
         if (p.logs.length) console.log('INFO  the page logged:\n      ' + p.logs.slice(0, 8).map(l => l.slice(0, 400)).join('\n      '))
       }
-    }, options)
+    }, {page: pages[name], ...options})
   } catch (e) { failed++; console.log('ERROR ' + String(e).slice(0, 1500)) }
 }
 console.log(failed ? `DONE ${failed} failed, ${passed} passed` : `DONE all ${passed} passed`)

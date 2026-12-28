@@ -302,7 +302,7 @@ func (fp *FontPicker) setupUI() {
 	fp.underlineBtn.SetAccessibilityLabel(lang.X("font_picker.style.underline", "Underline"))
 
 	// Preview: 3 canvas.Text lines.
-	fg := theme.Color(theme.ColorNameForeground)
+	fg := fp.Theme().Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())
 	for i := range fp.previewLines {
 		fp.previewLines[i] = canvas.NewText("", fg)
 	}
@@ -471,7 +471,7 @@ func (fp *FontPicker) syncPreview() {
 
 	textSize := float32(fp.Config.Size)
 	style := fp.Config.TextStyle()
-	fg := theme.Color(theme.ColorNameForeground)
+	fg := fp.Theme().Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())
 
 	// Word-wrap the preview text into up to 3 lines.
 	availWidth := fp.availablePreviewWidth()

@@ -1,7 +1,7 @@
 //go:build wasm
 
 // Command webmountprobe mounts widgets in elements of an ordinary page (#2129).
-// drive.mjs builds it, opens page.html in a headless Chrome and uses it with
+// drive.mjs opens page.html and popups.html with it in a headless Chrome and uses it with
 // real input. CI runs that.
 package main
 
@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
-	"runtime"
 	"syscall/js"
 	"time"
 
@@ -64,6 +63,7 @@ func main() {
 	doc := js.Global().Get("document")
 	mounted := map[string]*web.Mounted{}
 	panes := map[string]*pane{}
+	openers := map[string]*opener{}
 	texts := map[string]*widget.Label{}
 	taps := map[string]int{}
 	entered, exited := 0, 0
@@ -83,6 +83,10 @@ func main() {
 			return texts[id]
 		case "kept":
 			return kept
+		case "select", "confirm", "form", "any":
+			o, w := newOpener(kind, func() bellui.Window { return mounted[id].Window() })
+			openers[id] = o
+			return w
 		}
 		return widget.NewButton("A mounted button", func() { taps[id]++ })
 	}
@@ -117,9 +121,13 @@ func main() {
 				"popups": len(c.Overlays().List()), "scroll": p.list.Offset.Y, "width": c.Size().Width, "height": c.Size().Height,
 			}
 		}
-		var m runtime.MemStats
-		runtime.ReadMemStats(&m)
-		return map[string]any{"panes": ps, "taps": taps, "entered": entered, "exited": exited, "windows": len(a.Driver().AllWindows())}
+		os := map[string]any{}
+		for id, o := range openers {
+			if mounted[id].Window() != nil {
+				os[id] = o.state()
+			}
+		}
+		return map[string]any{"panes": ps, "openers": os, "taps": taps, "entered": entered, "exited": exited, "windows": len(a.Driver().AllWindows())}
 	}
 	expose := func(name string, f func(args []js.Value)) {
 		probe.Set(name, js.FuncOf(func(_ js.Value, args []js.Value) any {
@@ -153,6 +161,8 @@ func main() {
 			mounted[id(args)].SetTheme(nil)
 		}
 	})
+	expose("show", func(args []js.Value) { openers[id(args)].show(args[1].String()) })
+	expose("forget", func(args []js.Value) { openers[id(args)].picked = "" })
 	expose("missing", func([]js.Value) {
 		m := web.Mount(js.Null(), widget.NewLabel("nowhere"))
 		m.SetContent(widget.NewLabel("still nowhere"))

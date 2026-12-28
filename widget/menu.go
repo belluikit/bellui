@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -335,20 +336,22 @@ func (r *menuRenderer) layoutActiveChild() {
 	c := d.CanvasForObject(item)
 	if c != nil {
 		absPos := d.AbsolutePositionForObject(item)
-		fitsRight := absPos.X+itemSize.Width+childSize.Width <= c.Size().Width
-		fitsLeft := absPos.X-childSize.Width >= 0
+		room := intdriver.PopUpRoom(c)
+		left, right := room.Pos.X, room.Pos.X+room.Size.Width
+		fitsRight := absPos.X+itemSize.Width+childSize.Width <= right
+		fitsLeft := absPos.X-childSize.Width >= left
 		switch {
 		case rtl && !fitsLeft && fitsRight:
 			cp.X = itemSize.Width
 		case rtl && !fitsLeft:
-			cp.X = -absPos.X
+			cp.X = left - absPos.X
 		case !rtl && !fitsRight && fitsLeft:
 			cp.X = -childSize.Width
 		case !rtl && !fitsRight:
-			cp.X = c.Size().Width - absPos.X - childSize.Width
+			cp.X = right - absPos.X - childSize.Width
 		}
 		requiredHeight := childSize.Height - r.m.Theme().Size(theme.SizeNamePadding)
-		availableHeight := c.Size().Height - absPos.Y
+		availableHeight := room.Pos.Y + room.Size.Height - absPos.Y
 		missingHeight := requiredHeight - availableHeight
 		if missingHeight > 0 {
 			cp.Y -= missingHeight

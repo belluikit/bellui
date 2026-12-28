@@ -1194,7 +1194,7 @@ func (e *RichEntry) CreateRenderer() core.WidgetRenderer {
 	border.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
 	border.CornerRadius = th.Size(theme.SizeNameInputRadius)
 
-	cursor := canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
+	cursor := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
 	cursor.Hide()
 	e.cursorAnim = newEntryCursorAnimation(cursor)
 

@@ -1448,8 +1448,8 @@ func (c *tableCells) CreateRenderer() core.WidgetRenderer {
 	r := &tableCellsRenderer{
 		cells:   c,
 		visible: make(map[TableCellID]core.CanvasObject), headers: make(map[TableCellID]core.CanvasObject),
-		headRowBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)), headColBG: canvas.NewRectangle(theme.Color(theme.ColorNameSurfaceContainerLow)),
-		headRowStickyBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)), headColStickyBG: canvas.NewRectangle(theme.Color(theme.ColorNameSurfaceContainerLow)),
+		headRowBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)), headColBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)),
+		headRowStickyBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)), headColStickyBG: canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v)),
 		marker: marker, hover: hover,
 	}
 

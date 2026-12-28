@@ -100,8 +100,17 @@ func (t *Toast) Show() {
 	driver.ApplyDirection(t.popUp, t.direction) // the canvas forgets it when the toast closes (#1746)
 	t.mu.Unlock()
 
-	pos := t.toastPos(content.MinSize())
-	t.popUp.ShowAtPosition(pos)
+	placedFor := placementOf(t.canvas)
+	p := t.popUp
+	p.ShowAtPosition(t.toastPos(content.MinSize()))
+	// It stays at the bottom when the canvas changes. Set last, as the call
+	// above refreshes the pop-up.
+	p.onRefresh = func() {
+		if now := placementOf(t.canvas); now != placedFor {
+			placedFor = now
+			p.innerPos = t.toastPos(content.MinSize())
+		}
+	}
 
 	// A toast auto-dismisses before a screen-reader user would discover it in
 	// the tree, so push the text as a live-region announcement (pre-rebrand tracker #525). Danger
@@ -197,17 +206,11 @@ func (t *Toast) colors() (bellui.ThemeColorName, bellui.ThemeColorName) {
 }
 
 func (t *Toast) toastPos(contentSize geo.Size) geo.Position {
-	canvasSize := t.canvas.Size()
-	padding := theme.Padding() * 4
-	x := (canvasSize.Width - contentSize.Width) / 2
-	y := canvasSize.Height - contentSize.Height - padding
-	if x < 0 {
-		x = 0
-	}
-	if y < 0 {
-		y = 0
-	}
-	return geo.NewPos(x, y)
+	room := driver.PopUpRoom(t.canvas)
+	return room.Pos.AddXY(
+		max((room.Size.Width-contentSize.Width)/2, 0),
+		max(room.Size.Height-contentSize.Height-theme.Padding()*4, 0),
+	)
 }
 
 // --- toastContentLayout: background fills area, text is padded ---

@@ -105,7 +105,7 @@ type NavigationDrawer struct {
 	closing *PopUp            // the pop-up sliding out, until it is gone
 
 	inset     *bellui.Container // keeps the destinations clear of the system insets
-	placedFor drawerPlacement   // what the shown drawer's geometry was worked out from
+	placedFor placement         // what the shown drawer's geometry was worked out from
 
 	disabled bool
 	rows     []*drawerItemWidget // the shown drawer's destinations
@@ -184,7 +184,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.canvas = c
 	d.hideNow()
 
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	var objects []core.CanvasObject
@@ -273,7 +273,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 		d.popUp = NewPopUp(scroll, c)
 		d.popUp.edgeToEdge = true // it keeps its destinations clear of the bars itself
 	}
-	d.popUp.coverTop = top
+	d.popUp.coverTop = top - d.placedFor.room.Pos.Y
 	driver.ApplyDirection(d.popUp, d.Direction) // the canvas forgets it when the drawer closes (#1744)
 	// The scrim, Escape and the accessibility dismiss close the drawer as
 	// Hide does, so they slide it out too (#1186).
@@ -282,7 +282,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.popUp.Resize(size)
 	if slide {
 		d.popUp.Show()
-		d.slideIn(x, top, size.Width, c.Size().Width, atRight)
+		d.slideIn(x, top, size.Width, atRight)
 	} else {
 		d.popUp.showInPlace(geo.NewPos(x, top))
 	}
@@ -293,17 +293,18 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.setOpen(true)
 }
 
-// drawerPlacement is what a drawer's geometry was worked out from: the
-// canvas size and its interactive area, which a rotation changes (#1467).
-type drawerPlacement struct {
-	size     geo.Size
+// placement is what a drawer's geometry was worked out from: the
+// room for pop-ups on its canvas, and the interactive area, which a rotation
+// changes (#1467).
+type placement struct {
+	room     geo.Rectangle
 	areaPos  geo.Position
 	areaSize geo.Size
 }
 
-func placementOf(c core.Canvas) drawerPlacement {
+func placementOf(c core.Canvas) placement {
 	areaPos, areaSize := c.InteractiveArea()
-	return drawerPlacement{size: c.Size(), areaPos: areaPos, areaSize: areaSize}
+	return placement{room: driver.PopUpRoom(c), areaPos: areaPos, areaSize: areaSize}
 }
 
 // place works out the drawer's geometry on c: the x it rests at against its
@@ -315,12 +316,13 @@ func (d *NavigationDrawer) place(c core.Canvas) (x, top float32, size geo.Size) 
 	// the system insets (status bar, home indicator, a landscape notch).
 	d.placedFor = placementOf(c)
 	insetPos, insetSize := d.placedFor.areaPos, d.placedFor.areaSize
-	canvasSize := d.placedFor.size
-	top = min(max(d.Top, 0), canvasSize.Height)
+	room := d.placedFor.room
+	right, bottom := room.Pos.X+room.Size.Width, room.Pos.Y+room.Size.Height
+	top = room.Pos.Y + min(max(d.Top, 0), room.Size.Height)
 	insetTop := max(insetPos.Y-top, 0)
-	insetBottom := max(canvasSize.Height-insetPos.Y-insetSize.Height, 0)
-	insetLeft := insetPos.X
-	insetRight := max(canvasSize.Width-insetPos.X-insetSize.Width, 0)
+	insetBottom := max(bottom-insetPos.Y-insetSize.Height, 0)
+	insetLeft := insetPos.X - room.Pos.X
+	insetRight := max(right-insetPos.X-insetSize.Width, 0)
 	if d.atRight {
 		insetLeft = 0
 	} else {
@@ -329,12 +331,13 @@ func (d *NavigationDrawer) place(c core.Canvas) (x, top float32, size geo.Size) 
 	// No wider than the canvas less a strip of scrim: the pop-up would cut a
 	// wider drawer to the canvas but keep its x, so an end drawer stopped
 	// short of its edge (#1238).
-	width := min(float32(360)+insetLeft+insetRight, max(canvasSize.Width-drawerScrimStrip, 0))
+	width := min(float32(360)+insetLeft+insetRight, max(room.Size.Width-drawerScrimStrip, 0))
 	d.inset.Layout = layout.NewCustomPaddedLayout(insetTop, insetBottom, insetLeft, insetRight)
+	x = room.Pos.X
 	if d.atRight {
-		x = canvasSize.Width - width
+		x = right - width
 	}
-	return x, top, geo.NewSize(width, canvasSize.Height-top)
+	return x, top, geo.NewSize(width, bottom-top)
 }
 
 // canvasChanged places the open drawer again when its canvas changed size or
@@ -350,7 +353,7 @@ func (d *NavigationDrawer) canvasChanged(p *PopUp) {
 	}
 	d.stopSlide()
 	x, top, size := d.place(p.Canvas)
-	p.coverTop = top
+	p.coverTop = top - d.placedFor.room.Pos.Y
 	p.innerSize = size
 	p.innerPos = geo.NewPos(x, top)
 	p.innerPosMoved = true
@@ -370,10 +373,11 @@ func (d *NavigationDrawer) setOpen(open bool) {
 
 // slideIn moves the drawer in from beyond its edge to x, as SideSheet does
 // (#1171).
-func (d *NavigationDrawer) slideIn(x, top, width, canvasWidth float32, atRight bool) {
-	from := -width
+func (d *NavigationDrawer) slideIn(x, top, width float32, atRight bool) {
+	room := d.placedFor.room
+	from := room.Pos.X - width
 	if atRight {
-		from = canvasWidth
+		from = room.Pos.X + room.Size.Width
 	}
 	p := d.popUp
 	p.Move(geo.NewPos(from, top))
@@ -394,10 +398,11 @@ func (d *NavigationDrawer) slideOut(p *PopUp) {
 	// right edge, and a target fixed at the start would leave the drawer on
 	// screen when it hides (#1467).
 	to := func() float32 {
+		room := p.room()
 		if d.atRight {
-			return p.Canvas.Size().Width
+			return room.Pos.X + room.Size.Width
 		}
-		return -p.innerSize.Width
+		return room.Pos.X - p.innerSize.Width
 	}
 	p.isHiding = true
 	d.closing = p

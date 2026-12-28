@@ -208,9 +208,10 @@ func (r *colorWheelRenderer) Refresh() {
 	} else {
 		r.Layout(s)
 	}
-	r.x.StrokeColor = theme.Color(theme.ColorNameForeground)
+	line := r.area.Theme().Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())
+	r.x.StrokeColor = line
 	r.x.Refresh()
-	r.y.StrokeColor = theme.Color(theme.ColorNameForeground)
+	r.y.StrokeColor = line
 	r.y.Refresh()
 	r.raster.Refresh()
 	r.background.Refresh()

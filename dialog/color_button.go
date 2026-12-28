@@ -128,7 +128,7 @@ func (r *colorButtonRenderer) MinSize() geo.Size {
 
 func (r *colorButtonRenderer) Refresh() {
 	if r.button.hovered {
-		r.rectangle.StrokeColor = theme.Color(theme.ColorNameHover)
+		r.rectangle.StrokeColor = r.button.Theme().Color(theme.ColorNameHover, bellui.CurrentApp().Settings().ThemeVariant())
 		r.rectangle.StrokeWidth = theme.Padding()
 	} else {
 		r.rectangle.StrokeWidth = 0

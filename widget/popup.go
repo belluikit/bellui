@@ -8,7 +8,9 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -45,7 +47,7 @@ type PopUp struct {
 	modal             bool
 	modalDismissOnTap bool    // when true, modal popups dismiss on outside tap (for drawers)
 	passThrough       bool    // when true, input outside the content passes to the UI beneath (pre-rebrand tracker #569)
-	coverTop          float32 // canvas y where the scrim and input barrier begin; above it the UI beneath gets input (a drawer below a header, #1171)
+	coverTop          float32 // how far below the top of its room the scrim and input barrier begin; above it the UI beneath gets input (a drawer below a header, #1171)
 	overlayShown      bool
 	bgColor           color.Color // custom background color; nil = use overlay background
 	noPadding         bool        // when true, skip inner padding (used for tooltips)
@@ -109,8 +111,16 @@ func (p *PopUp) PassesInputThrough() bool {
 // that opens below a header (#1171). There the driver hit tests skip the
 // pop-up entirely, so a tap reaches the header and does not dismiss it.
 func (p *PopUp) PassesInputThroughAt(pos geo.Position) bool {
-	return pos.Y < p.coverTop
+	return p.coverTop > 0 && pos.Y < p.room().Pos.Y+p.coverTop
 }
+
+// room is where the pop-up may show: its canvas, or the page around that.
+func (p *PopUp) room() geo.Rectangle { return driver.PopUpRoom(p.Canvas) }
+
+// PlacedOnCanvas reports whether the pop-up keeps its place on the canvas: a
+// dialog, or what a host places again when the canvas changes (onRefresh). Any
+// other was shown at something in the content.
+func (p *PopUp) PlacedOnCanvas() bool { return p.modal || p.onRefresh != nil }
 
 // removeNow takes the pop-up off its canvas at once, ending any show or hide
 // animation in progress, so it cannot later remove overlays added above it.
@@ -254,8 +264,9 @@ func (p *PopUp) refitKeepingTop() {
 		return
 	}
 	top := p.drawnPos
-	if h, ch := p.MinSize().Height, p.Canvas.Size().Height; top.Y+h > ch {
-		top.Y = max(0, ch-h)
+	room := p.room()
+	if h, bottom := p.MinSize().Height, room.Pos.Y+room.Size.Height; top.Y+h > bottom {
+		top.Y = max(room.Pos.Y, bottom-h)
 	}
 	p.Move(top)
 }
@@ -611,7 +622,7 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 	var innerSize geo.Size
 	innerPos := r.popUp.innerPos
 	if r.popUp.edgeToEdge {
-		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(r.popUp.Canvas.Size())
+		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(r.popUp.room().Size)
 	} else {
 		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(area)
 		innerPos = keepInside(innerPos, innerSize, areaPos, area)
@@ -628,7 +639,7 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 // widest is the width Layout holds the pop-up to.
 func (r *popUpRenderer) widest(area geo.Size) float32 {
 	if r.popUp.edgeToEdge {
-		return r.popUp.Canvas.Size().Width
+		return r.popUp.room().Size.Width
 	}
 	return area.Width
 }
@@ -694,11 +705,15 @@ type modalPopUpRenderer struct {
 // on-screen keyboard: a dialog moves up above the keyboard its own field
 // opened, and shrinks to fit there (#654). Content placed with Move, such as
 // a navigation drawer that covers the whole edge, keeps its position.
-func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
+//
+// On a web page all of that is the page in view, not the canvas (#2129).
+func (r *modalPopUpRenderer) Layout(geo.Size) {
+	room := r.popUp.room()
+	canvasSize := room.Size
 	// The scrim covers the canvas from the pop-up's cover top down: all of
 	// it, unless a drawer leaves a header above uncovered (#1171).
 	coverTop := min(r.popUp.coverTop, canvasSize.Height)
-	r.underlay.Move(geo.NewPos(0, coverTop))
+	r.underlay.Move(room.Pos.AddXY(0, coverTop))
 	r.underlay.Resize(canvasSize.SubtractWidthHeight(0, coverTop))
 	r.areaPos, r.areaSize = r.popUp.Canvas.InteractiveArea()
 
@@ -715,7 +730,7 @@ func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
 		pos = r.popUp.innerPos.Add(r.offset())
 	} else {
 		size = size.Min(r.areaSize.Subtract(padding))
-		pos = geo.NewPos((canvasSize.Width-size.Width)/2, (canvasSize.Height-size.Height)/2)
+		pos = room.Pos.AddXY((canvasSize.Width-size.Width)/2, (canvasSize.Height-size.Height)/2)
 		pos = keepInside(pos, size, r.areaPos.Add(r.offset()), r.areaSize.Subtract(padding))
 	}
 	r.popUp.Content.Move(pos)
@@ -743,7 +758,7 @@ func keepInside(pos geo.Position, size geo.Size, areaPos geo.Position, areaSize 
 // widest is the width Layout holds the pop-up to.
 func (r *modalPopUpRenderer) widest(area geo.Size) float32 {
 	if r.popUp.innerPosMoved {
-		return r.popUp.Canvas.Size().Width
+		return r.popUp.room().Size.Width
 	}
 	return area.Width
 }
@@ -791,6 +806,15 @@ func (r *modalPopUpRenderer) Refresh() {
 	// covers the canvas, far past the content: unrefreshed, partial repaint
 	// redrew it only where the content changed (#605).
 	r.underlay.Refresh()
+}
+
+// themeOn is the theme of what is shown on c without a widget to ask: the
+// canvas's own, on a web page, or the app's (#2129).
+func themeOn(c core.Canvas) bellui.Theme {
+	if th := cache.CanvasTheme(c); th != nil {
+		return th
+	}
+	return theme.Current()
 }
 
 func withRelativePosition(rel geo.Position, to core.CanvasObject, f func(position geo.Position)) {
