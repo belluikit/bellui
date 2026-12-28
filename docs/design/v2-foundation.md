@@ -1,9 +1,9 @@
 # Bellui v2 — the foundation: tree, layout, redraw, threading (design record)
 
 Status: **scope and the four shapes decided (owner, 2026-12-26).** They are built
-as a prototype; branch `v2` has the module path (#2152) and the first tree step
-(#2153). T2, T4 and most of T3 are decided too. Shown / hidden in T3, and R2, are
-still proposals. Tracks #2126, #2127, #2129 and #2118. The threading
+as a prototype; branch `v2` has the module path (#2152) and the tree (#2154,
+finished). Layout is #2161, redraw #2162, threading #2163. Shown / hidden in T3,
+and R2, were decided on 2026-12-27. Tracks #2126, #2127, #2129 and #2118. The threading
 options are set out in full in the record of #2125; this one places them beside
 the other three, because each limits the others.
 
@@ -41,6 +41,8 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | **Lifecycle:** an object is told when it joins or leaves a canvas, and keeps its renderer while it is on one. The one-minute expiry goes, once memory without it is measured | T3 |
 | **Layout:** every object and every `Layout` answers its height at a width. Answers are kept, and an object that can't answer drops those above it when its width changes | L1, option C |
 | **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
+| **What a setter marks:** paint or layout, and layout when a widget doesn't say (2026-12-27) | R2 |
+| **Shown / hidden calls**, and an object scrolled out of view is not hidden (2026-12-27) | T3 |
 | **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
 | **Callbacks:** a setter holds the one handler of whoever creates the widget, and a separate method adds listeners. Setting the handler never removes a listener | #2126 |
 | **Construction:** a constructor, then setters. `bellui.With(widget, func)` does both in one expression, for any widget | #2126 |
@@ -169,7 +171,7 @@ lost (#864).
 ### T3. Lifecycle
 
 Attached / detached and the renderer's life are **decided** (owner, 2026-12-26).
-Shown / hidden is still a proposal. Both are optional interfaces, called on the
+Shown / hidden is decided too (owner, 2026-12-27). Both are optional interfaces, called on the
 owner goroutine.
 
 - **Attached / detached:** the object joined or left a canvas. An object moved
@@ -183,8 +185,10 @@ A renderer lives as long as its object is attached. The one-minute expiry goes.
 List rows kept for reuse stay attached to their list, which releases them
 (#740).
 
-**Open:** whether an object scrolled out of view counts as hidden (#1061 left
-it open).
+**An object scrolled out of view is not hidden** (owner, 2026-12-27), as
+`IsOnScreen` already has it. Counting it would call often during a scroll, and
+could stop a video's sound when the user only scrolled past it. An "in view"
+question of its own can come later if an app needs one.
 
 ### T4. Theme and direction
 
@@ -382,9 +386,20 @@ The aspect-ratio stack (#993) is the one to try first.
 
 **Measured:** kept heights need this split (L1).
 
-Proposed: **paint** (a colour), **layout** (a text), or **structure** (a
-child), chosen by the setter. A widget that doesn't say gets layout, the safe
-one.
+**Decided: two marks** (owner, 2026-12-27). **Paint** (a colour) or **layout** (a
+text), chosen by the setter. A widget that doesn't say gets layout, the safe
+one: it is slower and never wrong.
+
+A third mark, **structure** (a child), was proposed before the tree existed and
+is not taken: the tree sees a widget's children change by itself (#2155). That it
+makes the mark unnecessary is **inferred**.
+
+**The risk** is a setter marked paint that does change a size, which leaves the
+widget at its old one. So debug builds should measure again after a paint mark
+and report a difference.
+
+**What would flip it:** a widget whose children change in a way the tree
+misses.
 
 ## D. Threading
 
@@ -685,10 +700,7 @@ parents, and changed its own state while the tree was being read.
 
 ## Not measured yet
 
-- The tree without v1's other maps: they still run beside it, and renderers still
-  expire after a minute.
-- Shown / hidden calls. Attached / detached are built; one test shows a move
-  within a canvas calls neither.
+- Shown / hidden calls. Attached / detached are built (#2159).
 - `MinSize` kept the same way. Containers asking it take 28% of DaySong's resize
   now (**measured**, profile), so it is the next thing to try there.
 - More of player's custom widgets: one of about 20 is ported.
