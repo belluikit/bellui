@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image/color"
+	"runtime"
 	"syscall/js"
 	"time"
 
@@ -91,7 +92,14 @@ func main() {
 		return widget.NewButton("A mounted button", func() { taps[id]++ })
 	}
 	mount := func(id, kind string) {
-		mounted[id] = web.Mount(doc.Call("getElementById", id), content(id, kind))
+		// Go frees two small values that share a block only together, and a
+		// js.Value holds its element until it is freed. These two, used for
+		// nothing, keep the element's from sharing with one that stays.
+		o := content(id, kind)
+		js.ValueOf("before")
+		el := doc.Call("getElementById", id)
+		js.ValueOf("after")
+		mounted[id] = web.Mount(el, o)
 	}
 	els := doc.Call("querySelectorAll", "[data-mount]")
 	for i := range els.Length() {
@@ -149,6 +157,7 @@ func main() {
 	expose("state", func([]js.Value) {})
 	expose("mount", func(args []js.Value) { mount(id(args), args[1].String()) })
 	expose("unmount", func(args []js.Value) { mounted[id(args)].Unmount() })
+	expose("gc", func([]js.Value) { runtime.GC() })
 	expose("close", func(args []js.Value) { mounted[id(args)].Window().Close() })
 	expose("content", func(args []js.Value) { mounted[id(args)].SetContent(content(id(args), args[1].String())) })
 	expose("text", func(args []js.Value) { texts[id(args)].SetText(args[1].String()) })

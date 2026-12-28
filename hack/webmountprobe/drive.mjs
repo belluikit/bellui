@@ -189,9 +189,9 @@ const suites = {
     await p.js(`el('a').style.position = 'absolute'; el('a').style.top = '90px'; el('a').style.left = '20px'`); await sleep(400)
     await p.click('a', 'entry'); await p.type('abc'); await p.click('b', 'entry'); await sleep(400)
     const before = await picture('a'), all = await held()
-    await p.js(`out('a')`); const without = await held()
+    await p.js(`window.shown = el('a').querySelector('canvas'); out('a')`); const without = await held()
     check('an element taken out gives back what it drew with', without.bytes < all.bytes && without.textures < all.textures, [all, without])
-    const pixels = await p.js(`el('a').querySelector('canvas').width`); check('and its canvas has no pixels left', pixels === 0, pixels)
+    const pixels = await p.js('shown.width'); check('and its canvas has no pixels left', pixels === 0, pixels)
     console.log(`INFO  textures: ${all.textures} of ${(all.bytes / 1e6).toFixed(1)} MB, without one of the forms ${without.textures} of ${(without.bytes / 1e6).toFixed(1)} MB`)
     await p.type('xy'); check('the other form works on', (await p.state()).panes.b.text === 'xy', (await p.state()).panes.b)
     await p.js(`back('a')`); await sleep(500); const after = await picture('a'); await shot(p, 'removed')
@@ -219,6 +219,15 @@ const suites = {
     await p.js(`document.body.append('nothing is mounted now')`); await sleep(300)
     await p.call('mount', 'late', 'pane'); const late = await held(); await p.js(`out('late')`); const over = await held()
     check('one mounted after all were unmounted is freed too', late.bytes > 0 && over.bytes === 0, [late, over])
+
+    // The browser collects an element that nothing holds, and Go what it no longer uses.
+    const collect = async () => { for (let i = 0; i < 4; i++) { await p.call('gc'); await p.send('HeapProfiler.collectGarbage'); await sleep(100) } return !!(await p.state()).panes.late }
+    check('an element that the page still holds keeps its widget', await collect())
+    await p.js(`back('late')`); await sleep(500)
+    check('which is back in it', await p.js(`el('late').childElementCount === 1 && !!el('late').querySelector('canvas')`) && (await held()).bytes > 0, await held())
+    check('and stays, with the stand-in collected', await collect())
+    await p.js(`out('late'); window.el_late = null`); await sleep(300)
+    check('one that the page has let go of is unmounted', !await collect(), await p.state())
   },
 
   // Two canvases that change every frame, or one of them.

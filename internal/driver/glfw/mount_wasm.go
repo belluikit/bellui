@@ -46,6 +46,9 @@ type mounted struct {
 	removed  bool     // the page took the canvas out: see pageHolds
 	root     js.Value // the document or shadow root watched for that
 
+	standIn   *standIn // in the canvas's place while the page has it out
+	standInID int
+
 	pop *popUp // what shows its pop-ups while they don't fit in the canvas
 }
 
@@ -125,6 +128,7 @@ func (w *window) leavePage() {
 		stop()
 	}
 	m.unlisten = nil
+	m.takeBack()
 	m.canvas.Call("remove")
 }
 

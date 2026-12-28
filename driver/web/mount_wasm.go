@@ -41,8 +41,10 @@ type Mounted struct {
 //
 // A page may take the element out and put it back. While it is out, the content
 // keeps its state, and the memory it is drawn with is freed. Call Unmount if the
-// element won't come back, which frees the rest. Closing the last mounted widget
-// doesn't quit the app.
+// element won't come back, which frees the rest. If neither the page nor the app
+// holds the element any more, the browser usually finds out in time, and the
+// content is unmounted then. Closing the last mounted widget doesn't quit the
+// app.
 //
 // With no such element, Mount logs an error, and the result does nothing.
 //
