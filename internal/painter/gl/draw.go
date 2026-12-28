@@ -151,9 +151,6 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 		p.drawBackdropBlur(obj, pos, frame)
 	case *canvas.Scene3D:
 		p.drawScene3D(obj, pos, frame)
-	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-	case *canvas.GLView:
-		p.drawGLView(obj, pos, frame)
 	case *canvas.Path:
 		p.drawPath(obj, pos, frame)
 	case *canvas.StyledText:
@@ -161,37 +158,6 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 	case *canvas.TextOnPath:
 		p.drawTextOnPath(obj, pos, frame)
 	}
-}
-
-//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-func (p *painter) drawGLView(view *canvas.GLView, pos geo.Position, frame geo.Size) {
-	if view.Render == nil {
-		return
-	}
-	size := view.Size()
-	if size.Width <= 0 || size.Height <= 0 {
-		return
-	}
-
-	// Calculate pixel coordinates with Y-flip (OpenGL origin is bottom-left).
-	pixX := int(p.textureScale(pos.X))
-	pixY := int(p.textureScale(frame.Height - pos.Y - size.Height))
-	pixW := int(p.textureScale(size.Width))
-	pixH := int(p.textureScale(size.Height))
-
-	// Set viewport to the view's screen area.
-	p.ctx.Viewport(pixX, pixY, pixW, pixH)
-
-	adapter := &glContextAdapter{ctx: p.ctx}
-	view.Render(adapter, pixW, pixH, p.pixScale)
-
-	// Restore painter state.
-	fullW := int(p.textureScale(frame.Width))
-	fullH := int(p.textureScale(frame.Height))
-	p.ctx.Viewport(0, 0, fullW, fullH)
-	p.ctx.UseProgram(p.program.ref)
-	p.blendFunc(one, oneMinusSrcAlpha)
-	p.logError()
 }
 
 func (p *painter) drawRaster(img *canvas.Raster, pos geo.Position, frame geo.Size) {
