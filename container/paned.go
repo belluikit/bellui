@@ -163,7 +163,7 @@ func (r *panedRenderer) Layout(size geo.Size) {
 	}
 
 	// Compute sizes for each panel, respecting min sizes
-	panelLengths := r.computePanelLengths(available)
+	panelLengths := r.computePanelLengths(available, size.Width)
 	totalWeight := p.totalWeight()
 
 	offset := float32(0)
@@ -209,7 +209,7 @@ func (r *panedRenderer) Layout(size geo.Size) {
 	}
 }
 
-func (r *panedRenderer) computePanelLengths(available float32) []float32 {
+func (r *panedRenderer) computePanelLengths(available, width float32) []float32 {
 	p := r.paned
 	n := len(p.Panels)
 	lengths := make([]float32, n)
@@ -226,7 +226,7 @@ func (r *panedRenderer) computePanelLengths(available float32) []float32 {
 		if p.Horizontal {
 			minLen = panel.MinSize().Width
 		} else {
-			minLen = panel.MinSize().Height
+			minLen = panel.HeightForWidth(width)
 		}
 		if lengths[i] < minLen {
 			lengths[i] = minLen
@@ -234,6 +234,25 @@ func (r *panedRenderer) computePanelLengths(available float32) []float32 {
 	}
 
 	return lengths
+}
+
+func (r *panedRenderer) HeightForWidth(width float32) float32 {
+	p := r.paned
+	if len(p.Panels) == 0 {
+		return 0
+	}
+	dividers := paneDividerThickness(p) * float32(len(p.Panels)-1)
+	height := float32(0)
+	if !p.Horizontal {
+		for _, panel := range p.Panels {
+			height += panel.HeightForWidth(width)
+		}
+		return height + dividers
+	}
+	for i, length := range r.computePanelLengths(geo.Max(width-dividers, 0), width) {
+		height = geo.Max(height, p.Panels[i].HeightForWidth(length))
+	}
+	return height
 }
 
 func (r *panedRenderer) MinSize() geo.Size {

@@ -456,6 +456,29 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	}
 }
 
+// heightForWidth is the height the tabs need at width, with a bar of at least
+// the size barMin there. It counts the pages that are not selected, as minSize
+// does, so that selecting one does not need another height.
+func (r *baseTabsRenderer) heightForWidth(t baseTabs, width float32, barMin geo.Size) float32 {
+	th := theme.CurrentForWidget(t)
+	gap := th.Size(theme.SizeNamePadding) + th.Size(theme.SizeNameTabContentMargin)
+	switch t.tabLocation() {
+	case TabLocationLeading, TabLocationTrailing:
+		return geo.Max(barMin.Height, pagesHeight(t, width-barMin.Width-gap))
+	default:
+		return barMin.Height + gap + pagesHeight(t, width)
+	}
+}
+
+// pagesHeight is the height the tallest of the pages needs at width.
+func pagesHeight(t baseTabs, width float32) float32 {
+	height := float32(0)
+	for _, ti := range t.items() {
+		height = geo.Max(height, ti.Content.HeightForWidth(width))
+	}
+	return height
+}
+
 func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bellui.Theme, animate bool) {
 	isSameState := r.lastIndicatorPos == pos && r.lastIndicatorSize == siz &&
 		r.lastIndicatorHidden == r.indicator.Hidden

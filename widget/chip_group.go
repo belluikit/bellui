@@ -334,6 +334,10 @@ func (r *chipGroupRenderer) MinSize() geo.Size {
 	return r.layout.MinSize(r.Objects())
 }
 
+func (r *chipGroupRenderer) HeightForWidth(width float32) float32 {
+	return r.layout.HeightForWidth(r.Objects(), width)
+}
+
 func (r *chipGroupRenderer) Refresh() {
 	r.sync()
 	if size := r.group.Size(); !size.IsZero() {

@@ -359,8 +359,27 @@ func (r *appTabsRenderer) MinSize() geo.Size {
 	return r.minSize(r.appTabs)
 }
 
-// layoutBarless lays out the tabs while HideTabBar is set: the selected
-// content fills the widget and the others are hidden, as in layout.
+func (r *appTabsRenderer) HeightForWidth(width float32) float32 {
+	if r.appTabs.HideTabBar {
+		return pagesHeight(r.appTabs, width)
+	}
+	count := len(r.appTabs.Items)
+	if count == 0 {
+		return r.MinSize().Height
+	}
+	// Not the bar as it is: the overflow button, which it has until the first
+	// layout and whenever a tab does not fit, makes it taller.
+	barMin := r.barMinSizes()
+	bar := barMin(count)
+	if r.verticalBar() {
+		// The pages decide the height, and tabs beyond it overflow.
+		bar.Height = geo.Min(bar.Height, barMin(1).Height)
+	} else {
+		bar = barMin(r.fittingTabs(geo.NewSize(width, 0)))
+	}
+	return r.heightForWidth(r.appTabs, width, bar)
+}
+
 func (r *appTabsRenderer) layoutBarless(size geo.Size) {
 	selected := r.appTabs.selected()
 	for i, ti := range r.appTabs.Items {
@@ -541,9 +560,26 @@ func (r *appTabsRenderer) fittingTabs(size geo.Size) int {
 	if count == 0 {
 		return 0
 	}
+	barMin := r.barMinSizes()
+	for i := count; i > 1; i-- {
+		if r.verticalBar() {
+			if barMin(i).Height <= size.Height {
+				return i // Tab bar is short enough to fit
+			}
+		} else if barMin(i).Width <= size.Width {
+			return i // Tab bar is thin enough to fit
+		}
+	}
+	return 1
+}
+
+// barMinSizes returns a function that answers the smallest size of the bar when
+// it shows its first shown tabs, with the overflow button unless that is all.
+func (r *appTabsRenderer) barMinSizes() func(shown int) geo.Size {
 	mobile := isMobile(r.tabs)
 	r.updateTabButtons(mobile)
 
+	count := len(r.appTabs.Items)
 	all := make([]core.CanvasObject, count)
 	for i, item := range r.appTabs.Items {
 		all[i] = &minSizeStandIn{CanvasObject: item.button, min: item.button.MinSize()}
@@ -553,21 +589,13 @@ func (r *appTabsRenderer) fittingTabs(size geo.Size) int {
 	if r.action != nil {
 		action.min = r.action.MinSize()
 	}
-	for i := count; i > 1; i-- {
-		tabs.min = r.buttonsLayout(i, mobile).MinSize(all[:i])
-		barMin := tabs.min
-		if i < count {
-			barMin = r.barLayout(true, action).MinSize([]core.CanvasObject{tabs, action})
+	return func(shown int) geo.Size {
+		tabs.min = r.buttonsLayout(shown, mobile).MinSize(all[:shown])
+		if shown == count {
+			return tabs.min
 		}
-		if r.verticalBar() {
-			if barMin.Height <= size.Height {
-				return i // Tab bar is short enough to fit
-			}
-		} else if barMin.Width <= size.Width {
-			return i // Tab bar is thin enough to fit
-		}
+		return r.barLayout(true, action).MinSize([]core.CanvasObject{tabs, action})
 	}
-	return 1
 }
 
 func (r *appTabsRenderer) updateIndicator(animate bool) {

@@ -151,6 +151,7 @@ type accordionRenderer struct {
 	headers      []*Button
 	dividers     []core.CanvasObject
 	minSizeCache geo.Size
+	laidOutWidth float32
 }
 
 func (r *accordionRenderer) Layout(size geo.Size) {
@@ -162,14 +163,21 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 	x := float32(0)
 	y := float32(0)
 	hasOpen := 0
+	if size.Width != r.laidOutWidth {
+		r.laidOutWidth = size.Width
+		r.minSizeCache = geo.Size{} // a wrapped detail has another height now
+	}
 
+	// The height each open detail needs at the width it gets.
+	heights := make([]float32, len(r.container.Items))
 	for i, ai := range r.container.Items {
 		h := r.headers[i]
 		min := h.MinSize().Height
 		y += min
 
 		if ai.Open {
-			y += pad + ai.Detail.MinSize().Height
+			heights[i] = ai.Detail.HeightForWidth(size.Width)
+			y += pad + heights[i]
 			hasOpen++
 		}
 		if i < len(r.container.Items)-1 {
@@ -202,7 +210,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 			d := ai.Detail
 			d.Move(geo.NewPos(x, y))
 
-			openSize := ai.Detail.MinSize().Height + extra
+			openSize := heights[i] + extra
 			d.Resize(geo.NewSize(size.Width, openSize))
 			y += openSize
 		}
@@ -239,6 +247,22 @@ func (r *accordionRenderer) MinSize() geo.Size {
 
 	r.minSizeCache = size
 	return size
+}
+
+func (r *accordionRenderer) HeightForWidth(width float32) float32 {
+	r.MinSize() // makes the headers match the items, when they may not
+	pad := r.container.Theme().Size(theme.SizeNamePadding)
+	height := float32(0)
+	for i, ai := range r.container.Items {
+		if i != 0 {
+			height += pad
+		}
+		height += r.headers[i].MinSize().Height
+		if ai.Open {
+			height += pad + ai.Detail.HeightForWidth(width)
+		}
+	}
+	return height
 }
 
 func (r *accordionRenderer) Refresh() {

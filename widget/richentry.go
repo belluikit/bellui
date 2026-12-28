@@ -1241,6 +1241,11 @@ func (r *richEntryRenderer) Layout(size geo.Size) {
 	r.entry.rebuildWrapRows()
 }
 
+func (r *richEntryRenderer) HeightForWidth(width float32) float32 {
+	borderSize := r.entry.Theme().Size(theme.SizeNameInputBorder)
+	return r.entry.provider.HeightForWidth(width) + borderSize*2
+}
+
 func (r *richEntryRenderer) MinSize() geo.Size {
 	borderSize := r.entry.Theme().Size(theme.SizeNameInputBorder)
 	return r.entry.provider.MinSize().AddWidthHeight(borderSize*2, borderSize*2)

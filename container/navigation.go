@@ -207,6 +207,10 @@ func (r *navigatorRenderer) MinSize() geo.Size {
 	return r.object.MinSize()
 }
 
+func (r *navigatorRenderer) HeightForWidth(width float32) float32 {
+	return r.object.HeightForWidth(width)
+}
+
 func (r *navigatorRenderer) Objects() []core.CanvasObject {
 	return []core.CanvasObject{r.object}
 }

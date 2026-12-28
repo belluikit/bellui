@@ -13,6 +13,8 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -241,4 +243,96 @@ func TestRenderer_HeightForWidth(t *testing.T) {
 	assert.Equal(t, text.HeightForWidth(100), answer(NewRenderer(text, canvas.NewRectangle(color.Black))))
 	assert.Equal(t, float32(7), answer(NewRenderer(text).MinSizeFunc(func() geo.Size { return geo.NewSize(5, 7) })))
 	assert.Equal(t, float32(50), answer(NewRenderer(text).HeightForWidthFunc(func(w float32) float32 { return w / 2 })))
+}
+
+// A pop-up is as tall as its content needs at the width it gets, from its first
+// layout on, whether that width was asked for or is what the canvas has.
+func TestPopUp_HeightForWidth(t *testing.T) {
+	test.NewTempApp(t)
+	text := strings.Repeat("some words ", 60)
+	for name, tc := range map[string]struct {
+		size  float32
+		setUp func(*PopUp)
+		width func(area float32) float32 // of the surface
+	}{
+		"sized":            {size: 300, width: func(float32) float32 { return 300 }},
+		"share":            {setUp: func(p *PopUp) { p.SetSizeShare(geo.NewSize(0.5, 0)) }, width: func(area float32) float32 { return area / 2 }},
+		"cap":              {size: 390, setUp: func(p *PopUp) { p.SetMaxSize(geo.NewSize(250, 0)) }, width: func(float32) float32 { return 250 }},
+		"wider than there": {size: 900, width: func(area float32) float32 { return area }},
+	} {
+		for kind, build := range map[string]func(core.CanvasObject, core.Canvas) *PopUp{"modal": NewModalPopUp, "plain": NewPopUp} {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				w := test.NewTempWindow(t, canvas.NewRectangle(color.Black))
+				w.SetPadded(false)
+				w.Resize(geo.NewSize(400, 800))
+				label := NewLabel(text)
+				label.Wrapping = bellui.TextWrapWord
+				p := build(label, w.Canvas())
+				if tc.setUp != nil {
+					tc.setUp(p)
+				}
+				p.Resize(geo.NewSize(tc.size, 10))
+				p.Show()
+
+				_, area := w.Canvas().InteractiveArea()
+				width, pad := tc.width(area.Width), theme.InnerPadding()
+				assert.Equal(t, width, p.drawnSize.Width)
+				assert.Equal(t, width-pad, label.Size().Width)
+				assert.Equal(t, label.MinSize().Height, label.Size().Height)
+				assert.Equal(t, label.Size().Height+pad, p.HeightForWidth(width))
+				size := label.Size()
+				p.Refresh()
+				assert.Equal(t, size, label.Size(), "a second layout")
+
+				p.innerSize, p.sizeShare = geo.NewSize(150, 10), geo.Size{}
+				cache.Renderer(p).Layout(p.Size()) // once
+				assert.Equal(t, 150-pad, label.Size().Width)
+				assert.Equal(t, label.MinSize().Height, label.Size().Height, "after one layout")
+			})
+		}
+	}
+}
+
+// Given another width, an accordion has another least height at once.
+func TestAccordion_MinSizeAfterResize(t *testing.T) {
+	test.NewTempApp(t)
+	label := NewLabel(strings.Repeat("some words ", 60))
+	label.Wrapping = bellui.TextWrapWord
+	a := NewAccordion(NewAccordionItem("One", label))
+	a.Open(0)
+	for _, width := range []float32{500, 200, 350} {
+		height := a.HeightForWidth(width)
+		a.Resize(geo.NewSize(width, height))
+		assert.Equal(t, height, a.MinSize().Height)
+	}
+}
+
+// An Entry scrolls the text it wraps, so it has one height.
+func TestEntry_HeightForWidth(t *testing.T) {
+	test.NewTempApp(t)
+	for _, scroll := range []widget.ScrollDirection{widget.ScrollBoth, widget.ScrollNone} {
+		for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
+			e := NewMultiLineEntry()
+			e.Wrapping, e.Scroll = wrap, scroll
+			e.SetText(strings.Repeat("some words ", 60))
+			for _, width := range []float32{400, 90} {
+				height := e.HeightForWidth(width)
+				e.Resize(geo.NewSize(width, height))
+				e.Refresh()
+				assert.Equal(t, e.MinSize().Height, height)
+			}
+		}
+	}
+}
+
+func TestSimpleWidget_HeightForWidth(t *testing.T) {
+	test.NewTempApp(t)
+	text := NewLabel(strings.Repeat("some words ", 20))
+	text.Wrapping = bellui.TextWrapWord
+	objects := func() []core.CanvasObject { return []core.CanvasObject{text} }
+	w := NewSimpleWidget(objects, func(geo.Size) {})
+	assert.Equal(t, text.MinSize().Height, w.HeightForWidth(100), "it can't tell what the layout does")
+	w.SetHeightForWidthFunc(func(width float32) float32 { return text.HeightForWidth(width - 10) })
+	assert.Equal(t, text.HeightForWidth(90), w.HeightForWidth(100))
+	assert.Equal(t, float32(7), NewSimpleWidget(objects, nil).SetMinSizeFunc(func() geo.Size { return geo.NewSize(5, 7) }).HeightForWidth(100))
 }

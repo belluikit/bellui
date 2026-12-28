@@ -60,7 +60,7 @@ func (r *pathClipRenderer) Destroy() {}
 
 func (r *pathClipRenderer) Layout(s geo.Size) {
 	if r.pc.Content != nil {
-		r.pc.Content.Resize(s.Max(r.pc.Content.MinSize()))
+		r.pc.Content.Resize(grownToContent(r.pc.Content, s))
 	}
 }
 

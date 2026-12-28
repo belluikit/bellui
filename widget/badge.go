@@ -98,6 +98,13 @@ func (r *badgeRenderer) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+func (r *badgeRenderer) HeightForWidth(width float32) float32 {
+	if r.badge.Content != nil {
+		return r.badge.Content.HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *badgeRenderer) Layout(size geo.Size) {
 	if r.badge.Content != nil {
 		r.badge.Content.Resize(size)

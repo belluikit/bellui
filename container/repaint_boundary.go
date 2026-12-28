@@ -62,6 +62,13 @@ func (r *repaintBoundaryRenderer) MinSize() geo.Size {
 	return geo.Size{}
 }
 
+func (r *repaintBoundaryRenderer) HeightForWidth(width float32) float32 {
+	if r.objects[0] != nil {
+		return r.objects[0].HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *repaintBoundaryRenderer) Objects() []core.CanvasObject {
 	return r.objects
 }

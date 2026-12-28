@@ -33,15 +33,16 @@ func TestDialog_WindowedDragAndResize(t *testing.T) {
 
 	// Dragging the corner grows the dialog, clamped to its minimum size.
 	sizeBefore := win.Size()
-	win.OnResized(&event.DragEvent{Dragged: geo.Delta{DX: 40, DY: 30}})
+	win.OnResized(&event.DragEvent{Dragged: geo.Delta{DX: 40, DY: 60}})
 	sizeAfter := win.Size()
-	assert.Equal(t, sizeBefore.Add(geo.NewSize(40, 30)), sizeAfter)
+	assert.Equal(t, sizeBefore.Add(geo.NewSize(40, 60)), sizeAfter)
 
 	// A huge shrink clamps to the window minimum (the exact value depends
 	// on label wrapping, so just verify it shrank and stayed usable).
 	win.OnResized(&event.DragEvent{Dragged: geo.Delta{DX: -1000, DY: -1000}})
 	assert.Less(t, win.Size().Width, sizeAfter.Width)
 	assert.Less(t, win.Size().Height, sizeAfter.Height)
+	assert.Equal(t, win.MinSize(), win.Size(), "as tall as the narrow message needs")
 	assert.Greater(t, win.Size().Width, float32(50))
 	assert.Greater(t, win.Size().Height, float32(50))
 }

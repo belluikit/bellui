@@ -81,6 +81,10 @@ func (r *opacityRenderer) Layout(s geo.Size) {
 
 func (r *opacityRenderer) MinSize() geo.Size { return r.objects[0].MinSize() }
 
+func (r *opacityRenderer) HeightForWidth(width float32) float32 {
+	return r.objects[0].HeightForWidth(width)
+}
+
 func (r *opacityRenderer) Objects() []core.CanvasObject { return r.objects }
 
 func (r *opacityRenderer) Refresh() {

@@ -194,6 +194,14 @@ func (r *directionScopeRenderer) MinSize() geo.Size {
 	return r.scope.Content.MinSize()
 }
 
+func (r *directionScopeRenderer) HeightForWidth(width float32) float32 {
+	sc := uidir.ScopeOf(r.scope.Direction)
+	uidir.PushScope(sc)
+	defer uidir.PopScope(sc)
+
+	return r.scope.Content.HeightForWidth(width)
+}
+
 func (r *directionScopeRenderer) Objects() []core.CanvasObject {
 	return r.objs
 }

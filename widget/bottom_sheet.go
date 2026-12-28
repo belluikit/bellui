@@ -120,15 +120,10 @@ func (s *BottomSheet) place() (geo.Position, geo.Size) {
 	s.layout.insetLeft = max(areaPos.X-x, 0)
 	s.layout.insetRight = max(x+width-areaPos.X-areaSize.Width, 0)
 
-	// Lay the content out at the width it gets before taking its height: a
-	// word-wrapped label reports one line until it has a width, and a sheet
-	// sized for one line pushes the rows below it under the gesture bar
-	// (#2055).
-	pad := s.popUp.MinSize().Subtract(s.box.MinSize())
-	s.box.Resize(geo.NewSize(width-pad.Width, s.box.MinSize().Height))
-
-	// The pop-up's height includes its padding.
-	height := min(s.popUp.MinSize().Height, canvasSize.Height)
+	// The height at the width it gets, which includes the pop-up's padding: one
+	// taken from MinSize left a sheet with a wrapped text too low, and the rows
+	// below the text under the gesture bar (#2055).
+	height := min(s.popUp.HeightForWidth(width), canvasSize.Height)
 	return geo.NewPos(x, canvasSize.Height-height), geo.NewSize(width, height)
 }
 
