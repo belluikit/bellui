@@ -113,8 +113,11 @@ func TestPendingTap_NotDispatchedAfterTargetLeavesTheTree(t *testing.T) {
 
 	tapOnce(h, geo.NewPos(50, 50))
 
-	// The widget is dismissed while the tap is still pending.
-	finder.canvas.(interface{ SetContent(core.CanvasObject) }).SetContent(canvas.NewRectangle(nil))
+	// The widget is dismissed while the tap is still pending. The tap's timer
+	// runs its check through Do, so this has to as well.
+	bellui.DoAndWait(func() {
+		finder.canvas.(interface{ SetContent(core.CanvasObject) }).SetContent(canvas.NewRectangle(nil))
+	})
 
 	time.Sleep(common.TapDoubleDelay + 250*time.Millisecond)
 	bellui.DoAndWait(func() {})

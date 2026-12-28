@@ -136,17 +136,30 @@ func TestAttachedToAnotherCanvas(t *testing.T) {
 // told it left, does not hold up a frame.
 type restless struct {
 	hearer
-	box *bellui.Container
+	box  *bellui.Container
+	rest bool // it does no more, or each later test would settle it again
 }
 
-func (r *restless) Attached(core.Canvas) { r.say("attached"); r.box.Remove(r) }
-func (r *restless) Detached()            { r.say("detached"); r.box.Add(r) }
+func (r *restless) Attached(core.Canvas) {
+	if !r.rest {
+		r.say("attached")
+		r.box.Remove(r)
+	}
+}
+
+func (r *restless) Detached() {
+	if !r.rest {
+		r.say("detached")
+		r.box.Add(r)
+	}
+}
 
 func TestAttachedChangesTheTree(t *testing.T) {
 	test.NewTempApp(t)
 	var log []string
 	box := container.NewVBox()
 	r := &restless{box: box}
+	defer func() { r.rest = true }()
 	r.log = &log
 	r.ExtendBaseWidget(r)
 	c := walkedCanvas(box)
