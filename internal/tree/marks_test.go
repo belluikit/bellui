@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
@@ -20,7 +22,9 @@ import (
 type swaps struct {
 	widget.BaseWidget
 	next  []core.CanvasObject
+	grow  geo.Size // it gives itself this size as it refreshes, if set
 	drawn int
+	made  int // how many renderers it was given
 }
 
 func newSwaps(objs ...core.CanvasObject) *swaps {
@@ -29,7 +33,10 @@ func newSwaps(objs ...core.CanvasObject) *swaps {
 	return s
 }
 
-func (s *swaps) CreateRenderer() core.WidgetRenderer { return &swapsRenderer{s: s, objs: s.next} }
+func (s *swaps) CreateRenderer() core.WidgetRenderer {
+	s.made++
+	return &swapsRenderer{s: s, objs: s.next}
+}
 
 type swapsRenderer struct {
 	s    *swaps
@@ -39,6 +46,9 @@ type swapsRenderer struct {
 func (r *swapsRenderer) Refresh() {
 	r.s.drawn++
 	r.objs = r.s.next
+	if !r.s.grow.IsZero() {
+		r.s.Resize(r.s.grow)
+	}
 	r.Layout(r.s.Size())
 }
 
@@ -203,4 +213,78 @@ func TestMarks_LeavingACanvasKeepsTheChange(t *testing.T) {
 	box.Add(s)
 	c.Capture() // draws it, and so makes the renderer it lost
 	assert.Equal(t, c, tree.CanvasNow(next))
+}
+
+func TestMarks_ManyChangesOfOneAreOne(t *testing.T) {
+	s := newSwaps(canvas.NewRectangle(color.Black))
+	c := shown(t, s)
+	s.drawn = 0
+	for range 5000 { // more than the queue holds
+		s.Refresh()
+	}
+	assert.Zero(t, s.drawn)
+	test.Frame(c)
+	assert.Equal(t, 1, s.drawn)
+}
+
+// TestMarks_NothingWaitsInAnUpdate pins that a refresh made by another one runs
+// at once: a renderer reads the result right after.
+func TestMarks_NothingWaitsInAnUpdate(t *testing.T) {
+	s := newSwaps(canvas.NewRectangle(color.Black))
+	c := shown(t, s)
+	s.drawn = 0
+	tree.Begin()
+	s.Refresh()
+	tree.End()
+	assert.Equal(t, 1, s.drawn)
+	test.Frame(c)
+	assert.Equal(t, 1, s.drawn)
+}
+
+// TestMarks_NoRendererForAClosedWindow pins that what was marked as its window
+// closed gets no other renderer for that.
+func TestMarks_NoRendererForAClosedWindow(t *testing.T) {
+	test.NewTempApp(t)
+	s := newSwaps(canvas.NewRectangle(color.Black))
+	w := test.NewWindow(s)
+	test.Frame(w.Canvas())
+	require.Equal(t, 1, s.made)
+	s.Refresh()
+	w.Close()
+	tree.Settle()
+	assert.False(t, cache.IsRendered(s))
+	assert.Equal(t, 1, s.made)
+}
+
+// TestMarks_WhereANewChildIs pins that a question about an object its widget has
+// not listed yet brings that widget up to date first.
+func TestMarks_WhereANewChildIs(t *testing.T) {
+	s := newSwaps(canvas.NewRectangle(color.Black))
+	c := shown(t, s)
+	next := canvas.NewRectangle(color.White)
+	s.next = []core.CanvasObject{next}
+	s.Refresh()
+	assert.Equal(t, c, tree.CanvasNow(next))
+}
+
+// TestMarks_AWidgetThatSizesItself pins that its size is right after a change:
+// a pop-up gives itself one as it refreshes.
+func TestMarks_AWidgetThatSizesItself(t *testing.T) {
+	s := newSwaps(canvas.NewRectangle(color.Black))
+	shown(t, container.NewWithoutLayout(s))
+	s.grow = geo.NewSize(70, 80)
+	s.Refresh()
+	assert.Equal(t, s.grow, s.Size())
+}
+
+// TestMarks_TheQueueIsBounded pins that containers an app fills with no window
+// open do not pile up in the queue, as no frame comes to empty it.
+func TestMarks_TheQueueIsBounded(t *testing.T) {
+	test.NewTempApp(t)
+	tree.CatchUpAll()
+	l := &counts{under: layout.NewVBoxLayout()}
+	for range 3000 {
+		container.New(l).Add(canvas.NewRectangle(color.Black))
+	}
+	assert.Greater(t, l.n, 1000)
 }
