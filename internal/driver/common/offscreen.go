@@ -17,9 +17,9 @@ func (c *Canvas) isOffscreen(obj core.CanvasObject) bool {
 }
 
 // InSight reports whether obj is on this canvas, and it and every object above
-// it are visible (bellui.IsOnScreen). It is right at once after a change,
-// without waiting for the next walk (#1069). An object scrolled out of view is
-// in sight.
+// it are visible. tree.InSight, which answers bellui.IsOnScreen, asks about the
+// window too. It is right at once after a change, without waiting for the next
+// walk (#1069). An object scrolled out of view is in sight.
 func (c *Canvas) InSight(obj core.CanvasObject) bool {
 	on, shown := tree.Shown(obj)
 	return on == c.impl && shown

@@ -3,12 +3,12 @@ package canvas
 import (
 	"image/color"
 	"math"
-	"sync"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -43,11 +43,8 @@ type Text struct {
 	rotation float32 // rotation in degrees, applied around text center
 
 	// measureMemo holds the last driver measurement (see MinSizeWithBaseline),
-	// valid once measured is set. Guarded by measureMu so concurrent MinSize
-	// reads stay race-free (MinSize was a pure read before the memo and callers
-	// may treat it as one). Held inline rather than behind a pointer: a fresh
+	// valid once measured is set. Held inline rather than behind a pointer: a fresh
 	// memo per measurement was a quarter of a labels frame's garbage (#492).
-	measureMu   sync.Mutex
 	measured    bool
 	drawnSeq    uint64 // measureMemo.seq at the last Refresh: see noteDrawn
 	measureMemo textMeasureMemo
@@ -101,32 +98,26 @@ func (t *Text) HeightForWidth(float32) float32 { return t.MinSize().Height }
 //
 // Since: 1.0
 func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
+	own.Check()
 	gen := cache.ThemeCacheGeneration()
-	t.measureMu.Lock()
 	if m := &t.measureMemo; t.measured && m.gen == gen &&
 		m.text == t.Text && m.textSize == t.TextSize &&
 		m.style == t.TextStyle && m.source == t.FontSource {
-		size, base := m.size, m.baseline
-		t.measureMu.Unlock()
-		return size, base
+		return m.size, m.baseline
 	}
-	t.measureMu.Unlock()
 
 	size, base := bellui.MeasureTextFull(t.Text, t.TextSize, t.TextStyle, t.FontSource)
-	t.measureMu.Lock()
 	t.measureMemo = textMeasureMemo{
 		text: t.Text, textSize: t.TextSize, style: t.TextStyle, source: t.FontSource,
 		gen: gen, size: size, baseline: base, seq: t.measureMemo.seq + 1,
 	}
 	t.measured = true
-	t.measureMu.Unlock()
 	return size, base
 }
 
 // noteDrawn drops the heights that counted on t's size if t was measured since it
 // was last drawn, or would now measure as another text. It measures nothing.
 func (t *Text) noteDrawn(core.CanvasObject) {
-	t.measureMu.Lock()
 	m := &t.measureMemo
 	same := !t.measured || m.text == t.Text && m.textSize == t.TextSize && m.style == t.TextStyle && m.source == t.FontSource
 	changed := !same || m.seq != t.drawnSeq
@@ -134,7 +125,6 @@ func (t *Text) noteDrawn(core.CanvasObject) {
 	if !same {
 		t.drawnSeq++ // as it will be once measured
 	}
-	t.measureMu.Unlock()
 	if changed {
 		t.node.Changed()
 		return
@@ -180,6 +170,7 @@ func (t *Text) Refresh() {
 // SetRotation and [SetTransform] are mutually exclusive — calling one clears
 // the effect of the other.
 func (t *Text) SetRotation(degrees float32) {
+	own.Check()
 	t.rotation = degrees
 	Refresh(t)
 }
@@ -187,6 +178,7 @@ func (t *Text) SetRotation(degrees float32) {
 // Rotation returns the rotation angle in degrees set by [SetRotation].
 // If the transform was set directly via [SetTransform], this returns 0.
 func (t *Text) Rotation() float32 {
+	own.Check()
 	return t.rotation
 }
 
@@ -194,6 +186,7 @@ func (t *Text) Rotation() float32 {
 // via [SetRotation], the transform is computed lazily from the current text
 // size so the rotation center stays correct as text content changes.
 func (t *Text) Transform() geo.Matrix {
+	own.Check()
 	if t.rotation == 0 {
 		return t.baseObject.Transform()
 	}
@@ -205,13 +198,14 @@ func (t *Text) Transform() geo.Matrix {
 // SetTransform sets an arbitrary affine transform and clears any rotation
 // previously set via [SetRotation].
 func (t *Text) SetTransform(m geo.Matrix) {
+	own.Check()
 	rotated := t.rotation != 0
 	t.rotation = 0
 	t.baseObject.SetTransform(m)
 	if rotated {
 		// The matrix kept may be the same, but the text drew rotated.
 		paintgen.Changed()
-		wantFrame(&t.node)
+		t.node.WantFrame()
 	}
 }
 

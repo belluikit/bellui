@@ -69,6 +69,9 @@ func Later(obj core.CanvasObject, c Change) bool {
 	if n == nil {
 		return false
 	}
+	if reading != nil {
+		n.onlyReads()
+	}
 	Flush()
 	if c != Arrange && n.canvas() == nil {
 		return false
@@ -177,7 +180,7 @@ func (n *Node) catchUp() {
 // and whether it shows. A question about one of these calls it first. A widget
 // itself is brought up to date too: a pop-up sizes itself.
 func (n *Node) Place() {
-	if waiters.Load() == 0 || updating > 0 {
+	if waiters.Load() == 0 || updating > 0 || listing > 0 {
 		return
 	}
 	Flush()

@@ -3,10 +3,10 @@ package canvas
 import (
 	"image/color"
 	"math"
-	"sync"
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -25,7 +25,6 @@ type Circle struct {
 	StrokeColor color.Color // The circle stroke color
 	StrokeWidth float32     // The stroke width of the circle
 
-	propMu    sync.RWMutex
 	transform geo.Matrix
 }
 
@@ -36,10 +35,9 @@ func NewCircle(color color.Color) *Circle {
 
 // Hide will set this circle to not be visible
 func (c *Circle) Hide() {
-	c.propMu.Lock()
+	own.Check()
 	changed := !c.Hidden
 	c.Hidden = true
-	c.propMu.Unlock()
 	if changed {
 		c.node.Changed()
 	}
@@ -60,26 +58,22 @@ func (c *Circle) HeightForWidth(float32) float32 { return c.MinSize().Height }
 
 // Move the circle object to a new position, relative to its parent / canvas
 func (c *Circle) Move(pos geo.Position) {
-	c.propMu.Lock()
+	own.Check()
 	if c.Position1 == pos {
-		c.propMu.Unlock()
 		return
 	}
 
-	size := c.sizeLocked()
+	size := c.size()
 	c.Position1 = pos
 	c.Position2 = c.Position1.Add(size)
-	c.propMu.Unlock()
 
 	repaint(c)
 }
 
 // Position gets the current top-left position of this circle object, relative to its parent / canvas
 func (c *Circle) Position() geo.Position {
-	c.propMu.RLock()
-	pos := c.Position1
-	c.propMu.RUnlock()
-	return pos
+	own.Check()
+	return c.Position1
 }
 
 // Refresh causes this object to be redrawn with its configured state.
@@ -90,24 +84,21 @@ func (c *Circle) Refresh() {
 // Resize sets a new bottom-right position for the circle object
 // A change of size also refreshes it, so a caller need not call Refresh after it.
 func (c *Circle) Resize(size geo.Size) {
-	c.propMu.Lock()
-	if size == c.sizeLocked() {
-		c.propMu.Unlock()
+	own.Check()
+	if size == c.size() {
 		return
 	}
 
 	c.Position2 = c.Position1.Add(size)
-	c.propMu.Unlock()
 
 	redraw(c)
 }
 
 // Show will set this circle to be visible
 func (c *Circle) Show() {
-	c.propMu.Lock()
+	own.Check()
 	changed := c.Hidden
 	c.Hidden = false
-	c.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
 		c.node.Changed()
@@ -118,13 +109,11 @@ func (c *Circle) Show() {
 
 // Size returns the current size of bounding box for this circle object
 func (c *Circle) Size() geo.Size {
-	c.propMu.RLock()
-	s := c.sizeLocked()
-	c.propMu.RUnlock()
-	return s
+	own.Check()
+	return c.size()
 }
 
-func (c *Circle) sizeLocked() geo.Size {
+func (c *Circle) size() geo.Size {
 	return geo.NewSize(
 		float32(math.Abs(float64(c.Position2.X)-float64(c.Position1.X))),
 		float32(math.Abs(float64(c.Position2.Y)-float64(c.Position1.Y))),
@@ -134,34 +123,29 @@ func (c *Circle) sizeLocked() geo.Size {
 // Transform returns the local affine transform of this circle.
 // If no transform has been set, it returns the identity matrix.
 func (c *Circle) Transform() geo.Matrix {
-	c.propMu.RLock()
-	t := c.transform
-	c.propMu.RUnlock()
-	if t == (geo.Matrix{}) {
+	own.Check()
+	if c.transform == (geo.Matrix{}) {
 		return geo.Identity()
 	}
-	return t
+	return c.transform
 }
 
 // SetTransform sets the local affine transform for this circle.
 // Use [geo.Identity] to clear the transform.
 func (c *Circle) SetTransform(m geo.Matrix) {
-	c.propMu.Lock()
+	own.Check()
 	changed := !sameTransform(c.transform, m)
 	c.transform = m
-	c.propMu.Unlock()
 	if changed {
 		paintgen.Changed()
-		wantFrame(&c.node)
+		c.node.WantFrame()
 	}
 }
 
 // Visible returns true if this circle is visible, false otherwise
 func (c *Circle) Visible() bool {
-	c.propMu.RLock()
-	h := c.Hidden
-	c.propMu.RUnlock()
-	return !h
+	own.Check()
+	return !c.Hidden
 }
 
 // TreeNode is the object's place in the object tree, for Bellui's own use.

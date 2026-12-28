@@ -23,7 +23,7 @@ func init() {
 			return kids.Of(o)
 		case core.Widget:
 			if r, ok := CachedRenderer(o); ok && r != nil {
-				return r.Objects()
+				return tree.Objects(o, r)
 			}
 		}
 		return nil

@@ -7,6 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
@@ -54,6 +55,7 @@ func init() {
 //
 // Since: 2.0
 func NewContainer(layout core.Layout, objects ...core.CanvasObject) *Container {
+	own.Check()
 	c := &Container{Layout: layout}
 	c.setObjects(slices.Clone(objects))
 	return c
@@ -64,12 +66,16 @@ func NewContainer(layout core.Layout, objects ...core.CanvasObject) *Container {
 // [Container.SetObjects] for that.
 //
 // Since: 2.0
-func (c *Container) Objects() []core.CanvasObject { return slices.Clone(c.objects) }
+func (c *Container) Objects() []core.CanvasObject {
+	own.Check()
+	return slices.Clone(c.objects)
+}
 
 // SetObjects replaces the objects c holds, lays them out and repaints c.
 //
 // Since: 2.0
 func (c *Container) SetObjects(objects ...core.CanvasObject) {
+	own.Check()
 	c.setObjects(slices.Clone(objects))
 	c.arrange()
 	repaint(c)
@@ -106,21 +112,20 @@ func (c *Container) setObjects(objs []core.CanvasObject) {
 func (c *Container) TreeNode() *tree.Node { return &c.node }
 
 // Add appends the specified object to the items this container manages.
-// It is safe to call from any goroutine.
 //
 // Since: 1.0
 func (c *Container) Add(add core.CanvasObject) {
-	RunOnMain(func() {
-		if add == nil {
-			return
-		}
-		c.setObjects(append(c.objects, add))
-		c.arrange()
-	})
+	own.Check()
+	if add == nil {
+		return
+	}
+	c.setObjects(append(c.objects, add))
+	c.arrange()
 }
 
 // Hide sets this container, and all its children, to be not visible.
 func (c *Container) Hide() {
+	own.Check()
 	if c.Hidden {
 		return
 	}
@@ -133,6 +138,7 @@ func (c *Container) Hide() {
 // MinSize calculates the minimum size of c.
 // This is delegated to the [Container.Layout], if specified, otherwise it will be calculated.
 func (c *Container) MinSize() geo.Size {
+	own.Check()
 	if c.Layout != nil {
 		return c.Layout.MinSize(c.objects)
 	}
@@ -152,6 +158,7 @@ func (c *Container) MinSize() geo.Size {
 //
 // Since: 2.0
 func (c *Container) HeightForWidth(width float32) float32 {
+	own.Check()
 	q, height, kept := tree.Ask(c, width)
 	switch {
 	case kept:
@@ -166,6 +173,7 @@ func (c *Container) HeightForWidth(width float32) float32 {
 
 // Move the container (and all its children) to a new position, relative to its parent.
 func (c *Container) Move(pos geo.Position) {
+	own.Check()
 	c.node.Place()
 	if c.position == pos {
 		return // a relayout moves every child to where it was (#599)
@@ -176,6 +184,7 @@ func (c *Container) Move(pos geo.Position) {
 
 // Position gets the current position of c relative to its parent.
 func (c *Container) Position() geo.Position {
+	own.Check()
 	c.node.Place()
 	return c.position
 }
@@ -183,6 +192,7 @@ func (c *Container) Position() geo.Position {
 // Refresh lays c out and redraws all it holds in its current state, before the
 // next frame.
 func (c *Container) Refresh() {
+	own.Check()
 	if !tree.Later(c, tree.Layout) {
 		c.redrawNow(tree.Layout)
 	}
@@ -218,6 +228,7 @@ func (c *Container) refreshTree() {
 // This method is not intended to be used inside a loop, to remove all the elements.
 // It is much more efficient to call [Container.RemoveAll) instead.
 func (c *Container) Remove(rem core.CanvasObject) {
+	own.Check()
 	if len(c.objects) == 0 {
 		return
 	}
@@ -238,12 +249,14 @@ func (c *Container) Remove(rem core.CanvasObject) {
 //
 // Since: 1.0
 func (c *Container) RemoveAll() {
+	own.Check()
 	c.setObjects(nil)
 	c.arrange()
 }
 
 // Resize sets a new size for c.
 func (c *Container) Resize(size geo.Size) {
+	own.Check()
 	c.node.Place()
 	if c.size == size {
 		return
@@ -266,6 +279,7 @@ func (c *Container) Resize(size geo.Size) {
 
 // Show sets this container, and all its children, to be visible.
 func (c *Container) Show() {
+	own.Check()
 	if !c.Hidden {
 		return
 	}
@@ -281,12 +295,14 @@ func (c *Container) Show() {
 
 // Size returns the current size c.
 func (c *Container) Size() geo.Size {
+	own.Check()
 	c.node.Place()
 	return c.size
 }
 
 // Visible returns true if the container is currently visible, false otherwise.
 func (c *Container) Visible() bool {
+	own.Check()
 	c.node.Place()
 	return !c.Hidden
 }

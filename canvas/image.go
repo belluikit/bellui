@@ -10,13 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sync"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/svg"
 	"github.com/belluikit/bellui/v2/storage"
@@ -69,7 +69,6 @@ var _ core.CanvasObject = (*Image)(nil)
 type Image struct {
 	baseObject
 
-	propMu sync.RWMutex // protects aspect, icon, isSVG, previousRender, and snapshots of File/Resource/Image
 	aspect float32
 	icon   *svg.Decoder
 	// iconFile and iconRes are the source icon was parsed from: while File
@@ -113,20 +112,14 @@ func (i *Image) Alpha() float64 {
 }
 
 // Aspect will return the original content aspect after it was last refreshed.
-// Aspect is safe for concurrent use.
 //
 // Since: 1.0
 func (i *Image) Aspect() float32 {
-	i.propMu.RLock()
-	a := i.aspect
-	i.propMu.RUnlock()
-	if a == 0 {
+	own.Check()
+	if i.aspect == 0 {
 		i.Refresh()
-		i.propMu.RLock()
-		a = i.aspect
-		i.propMu.RUnlock()
 	}
-	return a
+	return i.aspect
 }
 
 // Hide will set this image to not be visible
@@ -138,13 +131,11 @@ func (i *Image) Hide() {
 
 // MinSize returns the specified minimum size, if set, or {1, 1} otherwise.
 func (i *Image) MinSize() geo.Size {
-	i.propMu.RLock()
-	a := i.aspect
-	i.propMu.RUnlock()
+	own.Check()
 	// Only while the aspect is unknown: a file or resource image is decoded
 	// only once it has a size, so a hidden one keeps a nil Image, and
 	// refreshing it here would reopen its file on every call (#1062).
-	if a == 0 && (i.File != "" || i.Resource != nil) {
+	if i.aspect == 0 && (i.File != "" || i.Resource != nil) {
 		i.Refresh()
 	}
 	return i.baseObject.MinSize()
@@ -168,6 +159,7 @@ func (i *Image) Move(pos geo.Position) {
 
 // Refresh causes this image to be redrawn with its configured state.
 func (i *Image) Refresh() {
+	own.Check()
 	if i.load() {
 		Refresh(i)
 	}
@@ -176,15 +168,12 @@ func (i *Image) Refresh() {
 // load reads the image's source into Image at its current size, and reports
 // whether the canvas should be told to draw it again.
 func (i *Image) load() bool {
-	// Snapshot source fields to avoid TOCTOU races with concurrent writers.
-	i.propMu.Lock()
 	file := i.File
 	res := i.Resource
 	img := i.Image
 	if file != "" || res != nil {
 		i.sawSource = true
 	}
-	i.propMu.Unlock()
 
 	rc, err := i.updateReader(file, res)
 	if err != nil {
@@ -209,21 +198,14 @@ func (i *Image) load() bool {
 		if r != nil {
 			rc = io.NopCloser(r)
 		}
-		i.propMu.Lock()
 		if i.isSVG {
 			i.iconFile, i.iconRes = file, res
 		} else {
 			i.icon, i.iconFile, i.iconRes = nil, "", nil
 		}
-		i.propMu.Unlock()
 	} else {
-		i.propMu.RLock()
-		prev := i.previousRender
-		i.propMu.RUnlock()
-		if prev {
-			i.propMu.Lock()
+		if i.previousRender {
 			i.previousRender = false
-			i.propMu.Unlock()
 			return true
 		}
 		return false
@@ -238,10 +220,7 @@ func (i *Image) load() bool {
 			return false
 		}
 
-		i.propMu.RLock()
-		isSVG := i.isSVG
-		i.propMu.RUnlock()
-		if isSVG {
+		if i.isSVG {
 			if !i.drawSVG(width, height) {
 				return false
 			}
@@ -259,9 +238,7 @@ func (i *Image) load() bool {
 		}
 	}
 
-	i.propMu.Lock()
 	i.previousRender = true
-	i.propMu.Unlock()
 	return true
 }
 
@@ -282,12 +259,9 @@ func (i *Image) Resize(s geo.Size) {
 		return
 	}
 
-	i.propMu.RLock()
-	isSVG := i.isSVG
-	i.propMu.RUnlock()
-	if isSVG && i.parsedSVGCurrent() {
+	if i.isSVG && i.parsedSVGCurrent() {
 		i.redrawSVG() // rasterise the parsed SVG at the new size (#1183)
-	} else if isSVG || i.Image == nil {
+	} else if i.isSVG || i.Image == nil {
 		i.Refresh() // we need to rasterise at the new size
 	} else {
 		// The decoded pixels stay, but this frees the texture: the painter
@@ -374,14 +348,10 @@ func (i *Image) name() string {
 }
 
 func (i *Image) updateReader(file string, res bellui.Resource) (io.ReadCloser, error) {
-	i.propMu.Lock()
 	i.isSVG = false
-	i.propMu.Unlock()
 	if res != nil {
 		resSVG := svg.IsResourceSVG(res)
-		i.propMu.Lock()
 		i.isSVG = resSVG
-		i.propMu.Unlock()
 
 		// For non-SVG streaming resources, use Open() to avoid loading
 		// all bytes into memory. SVGs need Content() for colorization.
@@ -407,9 +377,7 @@ func (i *Image) updateReader(file string, res bellui.Resource) (io.ReadCloser, e
 		if err != nil {
 			return nil, err
 		}
-		i.propMu.Lock()
 		i.isSVG = svg.IsFileSVG(file)
-		i.propMu.Unlock()
 		return fd, nil
 	}
 	return nil, nil
@@ -424,15 +392,11 @@ func (i *Image) updateAspectAndMinSize(reader io.Reader) (io.Reader, error) {
 			return nil, err
 		}
 		reader = r
-		i.propMu.Lock()
 		i.aspect = aspect
-		i.propMu.Unlock()
 		pixWidth, pixHeight = width, height
 	} else if i.Image != nil {
 		original := i.Image.Bounds().Size()
-		i.propMu.Lock()
 		i.aspect = float32(original.X) / float32(original.Y)
-		i.propMu.Unlock()
 		pixWidth, pixHeight = original.X, original.Y
 	} else {
 		return nil, errors.New("no matching image source")
@@ -449,19 +413,12 @@ func (i *Image) imageDetailsFromReader(source io.Reader) (reader io.Reader, widt
 		return nil, 0, 0, 0, errors.New("no matching reading reader")
 	}
 
-	i.propMu.RLock()
-	isSVG := i.isSVG
-	i.propMu.RUnlock()
-	if isSVG {
-		var err error
-
+	if i.isSVG {
 		icon, err := svg.NewDecoder(source)
 		if err != nil {
 			return nil, 0, 0, 0, err
 		}
-		i.propMu.Lock()
 		i.icon = icon
-		i.propMu.Unlock()
 		config := icon.Config()
 		width, height = config.Width, config.Height
 		aspect = config.Aspect
@@ -487,15 +444,11 @@ func (i *Image) imageDetailsFromReader(source io.Reader) (reader io.Reader, widt
 // every size it is laid out at (#1137).
 func (i *Image) drawSVG(width, height float32) bool {
 	if !bellui.IsOnScreen(i) {
-		i.propMu.Lock()
 		i.svgDeferred = true
-		i.propMu.Unlock()
 		Refresh(i)
 		return false
 	}
-	i.propMu.Lock()
 	i.svgDeferred = false
-	i.propMu.Unlock()
 	tex, err := i.renderSVG(width, height)
 	if err != nil {
 		bellui.LogError("Failed to render SVG", err)
@@ -509,8 +462,6 @@ func (i *Image) drawSVG(width, height float32) bool {
 // File and Resource still name. Only a Resource of a comparable type can be
 // matched; any other is read again.
 func (i *Image) parsedSVGCurrent() bool {
-	i.propMu.RLock()
-	defer i.propMu.RUnlock()
 	if i.icon == nil || i.File != i.iconFile {
 		return false
 	}
@@ -534,9 +485,7 @@ func (i *Image) redrawSVG() {
 	if !i.drawSVG(size.Width, size.Height) {
 		return
 	}
-	i.propMu.Lock()
 	i.previousRender = true
-	i.propMu.Unlock()
 	Refresh(i)
 }
 
@@ -556,11 +505,7 @@ func (i *Image) renderSVG(width, height float32) (image.Image, error) {
 		return tex, nil
 	}
 
-	i.propMu.RLock()
-	icon := i.icon
-	i.propMu.RUnlock()
-	var err error
-	tex, err = icon.Draw(screenWidth, screenHeight)
+	tex, err := i.icon.Draw(screenWidth, screenHeight)
 	if err != nil {
 		return nil, err
 	}
@@ -583,19 +528,15 @@ func renderDeferredImage(o core.CanvasObject) {
 	if !ok {
 		return
 	}
-	i.propMu.RLock()
 	unseen := !i.sawSource && (i.File != "" || i.Resource != nil)
-	i.propMu.RUnlock()
 	if unseen {
 		// An SVG the painter is asked to draw while bellui reckons it out of
 		// sight, as a capture of an object off any canvas, is deferred by
 		// load and rasterized just below.
 		i.load()
 	}
-	i.propMu.Lock()
 	deferred := i.svgDeferred
 	i.svgDeferred = false
-	i.propMu.Unlock()
 	size := i.Size()
 	if !deferred || size.Width == 0 || size.Height == 0 {
 		return
@@ -606,9 +547,7 @@ func renderDeferredImage(o core.CanvasObject) {
 		return
 	}
 	i.Image = tex
-	i.propMu.Lock()
 	i.previousRender = true
-	i.propMu.Unlock()
 }
 
 // decodeImage decodes an encoded image and converts it to sRGB from the colour

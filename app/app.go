@@ -12,6 +12,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/internal"
 	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/own"
 	intRepo "github.com/belluikit/bellui/v2/internal/repository"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/storage"
@@ -228,6 +229,7 @@ func newAppWithDriver(d bellui.Driver, clipboard bellui.Clipboard, id string) be
 
 	newApp := &belluiApp{uniqueID: id, clipboard: clipboard, driver: d}
 	bellui.SetCurrentApp(newApp)
+	own.SetRule(nil) // the driver's goroutine alone, whatever a test app set before
 
 	newApp.prefs = newApp.newDefaultPreferences()
 	newApp.lifecycle.InitEventQueue()

@@ -20,6 +20,7 @@ import (
 	"unsafe"
 
 	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/own"
 )
 
 // Node is an object's place in the tree. The base types hold one by value.
@@ -186,6 +187,9 @@ func Mark(obj core.CanvasObject) {
 	n := Of(obj)
 	if n == nil {
 		return
+	}
+	if reading != nil {
+		n.onlyReads()
 	}
 	n.mark()
 	// A frame empties both queues. Without one, as while a phone app is in the
@@ -738,7 +742,7 @@ func (n *Node) cutAbove() {
 // object listed child since: the walk is what is on screen, so it decides. Or
 // n's children changed and nothing announced it, as when a renderer changes
 // them outside its Layout and Refresh: the tree takes that in here, a frame
-// late, and Bellui's own tests fail on it.
+// late, and builds that check panic on it.
 func (n *Node) Walked(child core.CanvasObject) {
 	if n == nil || n.cut {
 		return // n is not on a canvas: it is drawn or searched by itself
@@ -756,13 +760,14 @@ func (n *Node) Walked(child core.CanvasObject) {
 		n.Changed() // it did not hear of c's changes until now
 		return
 	}
-	if strict {
+	if own.Enabled {
 		in := "nothing"
 		if c.parent != nil {
 			in = fmt.Sprintf("%T", c.parent.obj)
 		}
 		panic(fmt.Sprintf("bellui: a %T is in a %T, and the object tree has it in %s: "+
-			"its children changed and tree.Mark was not called", child, n.obj, in))
+			"its children changed and nothing said so. Change them in the renderer's Refresh or Layout, "+
+			"never in Objects, or call Refresh after it (in Bellui's own code, tree.Mark)", child, n.obj, in))
 	}
 	n.mark()
 }

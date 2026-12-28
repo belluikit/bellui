@@ -77,14 +77,10 @@ func newLoopDriver(t *testing.T) (d *driver, w *window, a *loopApp, on func(func
 	w.canvas.initialized = true
 	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
 
-	done := make(chan struct{})
-	go func() {
-		d.runLoop(a)
-		close(done)
-	}()
+	ended := runTestLoop(d, a)
 	t.Cleanup(func() {
 		a.stop()
-		<-done
+		ended()
 	})
 	on = func(f func()) {
 		ran := make(chan struct{})
@@ -219,10 +215,6 @@ func Test_mobileDriver_NeedsFrame(t *testing.T) {
 	quiet()
 	onMain(func() { rect.SetTransform(geo.NewRotation(1)) })
 	assert.True(t, d.needsFrame(w), "an object given a transform")
-	quiet()
-	rect.SetTransform(geo.NewRotation(2)) // not on the main goroutine
-	onMain(func() {})                     // which has asked for the frame now
-	assert.True(t, d.needsFrame(w), "an object given a transform on another goroutine")
 	quiet()
 
 	w.surfaceStale = true

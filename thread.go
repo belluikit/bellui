@@ -54,6 +54,13 @@ func RunOnMain(fn func()) {
 // This is required when a background process wishes to adjust graphical elements of a running app.
 // Developers should use this only from within goroutines they have created.
 //
+// One goroutine, the event loop, owns every widget and canvas object. Any other
+// has to make its calls inside fn, getters and constructors included, and what
+// one fn does is drawn together. Before [App.Run] the goroutine that builds the
+// UI is the owner. A call from another goroutine can corrupt the UI, so an app
+// built with the race detector or with the debug tag panics on it, and the
+// message names the method and the line that called it. Other builds don't check.
+//
 // On macOS 26 and later each call can wait several milliseconds for the main
 // loop to wake: AppKit delivers a wake posted from another thread late, on a
 // grid of about 7 ms (macOS 15 wakes in under half a millisecond). Back-to-back
@@ -70,8 +77,8 @@ func DoAndWait(fn func()) {
 // Developers should use this only from within goroutines they have created and when the result does not have to
 // be waited for.
 //
-// On macOS 26 and later the function can run several milliseconds after the
-// call; see [DoAndWait].
+// See [DoAndWait] for which calls need it and how a missing one is reported. On
+// macOS 26 and later the function can run several milliseconds after the call.
 //
 // Since: 1.0
 func Do(fn func()) {
