@@ -2,7 +2,10 @@
 window.seen = {devices: 0, textures: 0, bytes: 0, waits: 0, paints: {}}
 {
   const wrap = (o, name, before) => { const f = o[name]; o[name] = function (...args) { before.call(this); return f.apply(this, args) } }
-  if (window.GPUAdapter) wrap(GPUAdapter.prototype, 'requestDevice', () => seen.devices++)
+  if (window.GPUAdapter) {
+    const f = GPUAdapter.prototype.requestDevice
+    GPUAdapter.prototype.requestDevice = async function (...args) { seen.devices++; return window.gpuDevice = await f.apply(this, args) }
+  }
   // The textures the app has not let go of, and what they take.
   if (window.GPUDevice) {
     const make = GPUDevice.prototype.createTexture

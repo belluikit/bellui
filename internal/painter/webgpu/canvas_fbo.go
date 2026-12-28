@@ -102,7 +102,9 @@ func (p *painter) BindCanvasFBO() {
 		// Nothing this frame reaches the FBO, but the driver's partial-repaint
 		// bookkeeping moves on as if it had: the next frame must clear and
 		// redraw it all, or what this one missed stays missing (#595).
-		p.canvasFBO.initialClear = false
+		if p.canvasFBO != nil { // a lost device took it along
+			p.canvasFBO.initialClear = false
+		}
 		return
 	}
 	p.dev.PushTargetLoad(p.canvasFBO.tex, p.canvasFBO.width, p.canvasFBO.height)

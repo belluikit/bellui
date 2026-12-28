@@ -1,4 +1,4 @@
-// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|removed|frames|popups ...]
+// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|removed|lost|frames|popups ...]
 //
 // Uses the page as a reader would and checks what the widgets and the page do.
 // Each part has a browser of its own. -software is for a machine with no
@@ -230,6 +230,23 @@ const suites = {
     check('one that the page has let go of is unmounted', !await collect(), await p.state())
   },
 
+  // The browser takes the GPU device away, as it does after a driver reset.
+  async lost(p) {
+    const boxes = [await p.box('a'), await p.box('b')]
+    // How many colours a row of points across each form has: 1 when it is blank.
+    const seenIn = async () => Promise.all(boxes.map(async b => new Set((await p.pixels(Array.from({length: 60}, (_, i) => [b.x + b.w * (i + .5) / 60, b.y + b.h * (i + .5) / 60]))).map(String)).size))
+    const start = await seenIn(); check('two forms are shown', Math.min(...start) > 2, start)
+    await p.click('a', 'entry'); await p.type('abc')
+    const before = await seenIn()
+    await p.js('gpuDevice.destroy()'); await sleep(1500)
+    const idle = await seenIn(); await shot(p, 'lost'); check('both are shown again, with nothing done on the page', same(idle, before), [before, idle])
+    check('with one new GPU device', await p.js('seen.devices') === 2, await p.js('seen.devices'))
+    await p.type('d'); const typed = await seenIn()
+    check('and work as before', (await p.state()).panes.a.text === 'abcd' && Math.min(...typed) > 2, [(await p.state()).panes.a, typed])
+    await p.call('animate', 'a', 'b'); await sleep(300); await p.js('gpuDevice.destroy()'); await sleep(1000); await p.call('animate')
+    const moving = await seenIn(); check('so do two that were changing', Math.min(...moving) > 2 && await p.js('seen.devices') === 3, [moving, await p.js('seen.devices')])
+  },
+
   // Two canvases that change every frame, or one of them.
   async frames(p) {
     const rate = async ids => {
@@ -372,7 +389,7 @@ const suites = {
 }
 const pages = {popups: 'popups.html'}
 
-for (const name of parts.length ? parts : Object.keys(suites).filter(x => !options.gl || !['popups', 'removed', 'frames'].includes(x))) {
+for (const name of parts.length ? parts : Object.keys(suites).filter(x => !options.gl || !['popups', 'removed', 'lost', 'frames'].includes(x))) {
   console.log('---- ' + name)
   try {
     await open(wasm, async p => {
