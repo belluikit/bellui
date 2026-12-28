@@ -356,6 +356,25 @@ its last two answers. A change drops those of the object and of all above it.
 prototype (**not the case**: 13% to 15% faster, section C), or a layout that needs the reverse question (width for a height).
 The aspect-ratio stack (#993) is the one to try first.
 
+**The reverse question, tried** (2026-12-28, `layout/reverse_probe_test.go` on
+`probe/v2-reverse-question`; a row that asks a child how wide it would like to be
+at the row's height). Whether to build it is the owner's, and still open.
+
+- **One real screen needs it** (**read**). DaySong's cover row on a short screen
+  gives its square cover 206 by hand, worked out from the row's lowest height. In
+  a rebuilt row, 780 wide, the cover stays 160 at every height, where 180 to 260
+  would fit in rows 220 to 300 high. The gallery has no such row, and Player has
+  its own ratio box.
+- **Taking the width first breaks the answers** (**measured**). Beside a wrapped
+  text, 338 of 540 rows then gave the text less height than it needs, though the
+  row had the height `HeightForWidth` said.
+- **Taking it only while every other child still fits the height breaks none**
+  (**measured**, 0 of 540), and gives DaySong's row its 180 to 260.
+- So it can be added beside `HeightForWidth`, which doesn't change: an optional
+  interface that rows ask and containers pass on. One that doesn't pass it on
+  leaves the object at its smallest width, as today, and no height is wrong.
+- **Not tried:** a horizontal scroller, the cost, and the other row layouts.
+
 ## R. Redraw
 
 ### R1. Who asks for it
