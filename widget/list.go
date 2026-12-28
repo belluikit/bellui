@@ -1031,9 +1031,9 @@ func (l *listLayout) nilOldSliceData(objs []core.CanvasObject, len, oldLen int) 
 }
 
 // measureTemplate measures an item template that is never shown, then
-// destroys the renderers measuring it cached, for the whole tree under it. No
-// window holds the template, so nothing else releases them before the cache
-// expiry, and without a driver nothing ever does (#722).
+// destroys the renderers measuring it cached, for the whole tree under it.
+// They would otherwise wait for the next frame, and without a driver there is
+// none (#722).
 func measureTemplate(template core.CanvasObject) geo.Size {
 	size := template.MinSize()
 	intdriver.DestroyRenderers(template)
@@ -1041,8 +1041,8 @@ func measureTemplate(template core.CanvasObject) geo.Size {
 }
 
 // releaseRenderer destroys the cached renderer of an object a widget stops
-// holding, such as a separator it no longer needs: once the object is out of
-// the tree, nothing else releases it before the cache expiry (#722).
+// holding, such as a separator it no longer needs, without waiting for the
+// next frame (#722).
 func releaseRenderer(o core.CanvasObject) {
 	if w, ok := o.(core.Widget); ok {
 		cache.DestroyRenderer(w)

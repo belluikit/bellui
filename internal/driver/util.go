@@ -921,8 +921,8 @@ func IsPathClip(o core.CanvasObject) (any, bool) {
 // everything only its renderer would have held.
 //
 // A widget calls it on objects it built and drops without showing, such as an
-// item template it only measures: no window holds them, so nothing else would
-// release their renderers before the cache expiry (#722).
+// item template it only measures. Their renderers would otherwise wait for the
+// next frame, and without a driver there is none (#722).
 func DestroyRenderers(o core.CanvasObject) {
 	if o == nil {
 		return

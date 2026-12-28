@@ -31,8 +31,8 @@ var warnedWrappers sync.Map
 // extended by another object (#1146). Such a widget is a wrapper standing in
 // the tree for the widget it embeds: the walk looks its renderer up under the
 // wrapper, and the widget's own methods under the widget, so each gets a
-// renderer. The one the walk does not visit expires, and is released as
-// replaced, while the widget is still shown.
+// renderer. The one the walk does not visit is released with the next frame,
+// while the widget is still shown.
 func warnIfWrapper(wid core.Widget) {
 	for _, f := range extendedBy {
 		impl, _ := f(wid)

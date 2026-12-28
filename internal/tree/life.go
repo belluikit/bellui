@@ -156,17 +156,11 @@ func finish() {
 		doomed = nil
 		for _, n := range gone {
 			n.resolve()
-			if n.on != nil {
-				continue // back already
-			}
-			if n.held {
+			if n.held { // back already, or kept now
 				n.look()
 				continue
 			}
 			Release(n.obj)
-			if n.foreign && foreign[n.obj] == n {
-				delete(foreign, n.obj)
-			}
 		}
 		settleAll()
 		if len(fresh) == 0 && len(doomed) == 0 && !someone {

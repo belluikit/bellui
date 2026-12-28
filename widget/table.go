@@ -1772,8 +1772,7 @@ func (r *tableCellsRenderer) moveIndicators() {
 		kids.Set(r.cells.t.dividerLayer.Content.(*bellui.Container), append(objs, r.dividers...))
 		r.cells.t.dividerLayer.Content.Refresh()
 	} else if needed < len(r.dividers) {
-		// A dropped divider leaves the tree, so its renderer goes with it:
-		// nothing else would release it before the cache expiry (#722).
+		// A dropped divider leaves the tree, so its renderer goes with it (#722).
 		for _, d := range r.dividers[needed:] {
 			d.Hide()
 		}

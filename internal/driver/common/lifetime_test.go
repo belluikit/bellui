@@ -17,6 +17,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
 	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
@@ -177,24 +178,40 @@ func TestMeasuredWidgetIsReleased(t *testing.T) {
 }
 
 // A widget back on a canvas at the size it had is laid out again: its new
-// renderer knows no size, and a Resize to the same one does nothing.
+// renderer knows no size, and a Resize to the same one does nothing. A window's
+// frame lays out what is new to it, but a test canvas has no such frame.
 func TestWidgetBackIsLaidOut(t *testing.T) {
 	test.NewTempApp(t)
-	var log []string
-	h := newHearer(&log)
-	box := container.NewStack(h)
-	c := walkedCanvas(box)
-	box.Resize(geo.NewSize(120, 80))
-	treeFrame(c)
-	require.Equal(t, geo.NewSize(120, 80), h.rect.Size())
-	was := h.rect
+	for name, frame := range map[string]func(core.CanvasObject) func(){
+		"window": func(box core.CanvasObject) func() {
+			c := walkedCanvas(box)
+			return func() { treeFrame(c) }
+		},
+		"test canvas": func(box core.CanvasObject) func() {
+			c := test.NewCanvasWithPainter(software.NewPainter())
+			c.SetContent(box)
+			return func() { c.Capture() }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var log []string
+			h := newHearer(&log)
+			h.Resize(geo.NewSize(120, 80))
+			inner := container.NewWithoutLayout(h)
+			box := container.NewStack(inner)
+			show := frame(box)
+			show()
+			require.Equal(t, geo.NewSize(120, 80), h.rect.Size())
+			was := h.rect
 
-	box.Remove(h)
-	treeFrame(c)
-	box.Add(h)
-	treeFrame(c)
-	require.NotSame(t, was, h.rect, "precondition: a new renderer")
-	assert.Equal(t, geo.NewSize(120, 80), h.rect.Size())
+			box.Remove(inner)
+			show()
+			box.Add(inner)
+			show()
+			require.NotSame(t, was, h.rect, "precondition: a new renderer")
+			assert.Equal(t, geo.NewSize(120, 80), h.rect.Size())
+		})
+	}
 }
 
 // Rows a collection keeps to use again stay attached to it: scrolling makes
@@ -291,21 +308,24 @@ func TestPooledRowsStayAttached(t *testing.T) {
 // a canvas, and leave none behind.
 func TestNoRendererIsMadeTwice(t *testing.T) {
 	test.NewTempApp(t)
+	selectable := widget.NewLabel("text to select")
+	selectable.Selectable = true
 	for name, o := range map[string]core.CanvasObject{
-		"Label":     widget.NewLabel("a label"),
-		"Entry":     widget.NewEntry(),
-		"MultiLine": widget.NewMultiLineEntry(),
-		"RichEntry": widget.NewRichEntry(),
-		"RichText":  widget.NewRichTextFromMarkdown("# One\n\n* two\n* three\n\n|a|b|\n|-|-|\n|c|d|"),
-		"TextGrid":  widget.NewTextGridFromString("one\ntwo\nthree"),
-		"AppTabs":   container.NewAppTabs(container.NewTabItem("One", widget.NewLabel("1")), container.NewTabItem("Two", widget.NewLabel("2"))),
-		"DocTabs":   container.NewDocTabs(container.NewTabItem("One", widget.NewLabel("1")), container.NewTabItem("Two", widget.NewLabel("2"))),
-		"Select":    widget.NewSelect([]string{"a", "b"}, nil),
-		"Slider":    widget.NewSlider(0, 1),
-		"Accordion": widget.NewAccordion(widget.NewAccordionItem("a", widget.NewLabel("b"))),
-		"Form":      widget.NewForm(widget.NewFormItem("a", widget.NewEntry())),
-		"Card":      widget.NewCard("a", "b", widget.NewLabel("c")),
-		"Calendar":  widget.NewDatePicker(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), func(time.Time) {}),
+		"Label":           widget.NewLabel("a label"),
+		"SelectableLabel": selectable,
+		"Entry":           widget.NewEntry(),
+		"MultiLine":       widget.NewMultiLineEntry(),
+		"RichEntry":       widget.NewRichEntry(),
+		"RichText":        widget.NewRichTextFromMarkdown("# One\n\n* two\n* three\n\n|a|b|\n|-|-|\n|c|d|"),
+		"TextGrid":        widget.NewTextGridFromString("one\ntwo\nthree"),
+		"AppTabs":         container.NewAppTabs(container.NewTabItem("One", widget.NewLabel("1")), container.NewTabItem("Two", widget.NewLabel("2"))),
+		"DocTabs":         container.NewDocTabs(container.NewTabItem("One", widget.NewLabel("1")), container.NewTabItem("Two", widget.NewLabel("2"))),
+		"Select":          widget.NewSelect([]string{"a", "b"}, nil),
+		"Slider":          widget.NewSlider(0, 1),
+		"Accordion":       widget.NewAccordion(widget.NewAccordionItem("a", widget.NewLabel("b"))),
+		"Form":            widget.NewForm(widget.NewFormItem("a", widget.NewEntry())),
+		"Card":            widget.NewCard("a", "b", widget.NewLabel("c")),
+		"Calendar":        widget.NewDatePicker(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), func(time.Time) {}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			before := cache.RenderedWidgets()
@@ -322,16 +342,17 @@ func TestNoRendererIsMadeTwice(t *testing.T) {
 			}
 			for i := range 4 {
 				o.Refresh()
-				treeFrame(c)
 				box.Resize(geo.NewSize(300-float32(i%2)*60, 300))
+				for w := range cache.RenderedWidgets() { // what the frame lets go of counts too
+					if _, was := before[w]; !was && first[w] == nil {
+						first[w], _ = cache.CachedRenderer(w)
+					}
+				}
 				treeFrame(c)
 			}
 			for w, r := range first {
-				if now, ok := cache.CachedRenderer(w); ok {
-					assert.Same(t, r, now, "%T got a second renderer", w)
-				} else if tree.Canvas(w) != nil {
-					t.Errorf("%T is on the canvas with no renderer", w)
-				}
+				now, _ := cache.CachedRenderer(w)
+				assert.Same(t, r, now, "%T lost its renderer", w)
 			}
 			box.RemoveAll()
 			treeFrame(c)
@@ -340,6 +361,105 @@ func TestNoRendererIsMadeTwice(t *testing.T) {
 					t.Errorf("%T kept its renderer after the page left", w)
 				}
 			}
+		})
+	}
+}
+
+// A widget put back goes on as the app left it, though its first renderer
+// stopped its animation.
+func TestAnimationGoesOnWhenPutBack(t *testing.T) {
+	test.NewTempApp(t)
+	box := container.NewVBox()
+	c := walkedCanvas(box)
+	swap := func(o core.CanvasObject) {
+		box.Remove(o)
+		treeFrame(c)
+		box.Add(o)
+		treeFrame(c)
+	}
+
+	bar := widget.NewProgressBarInfinite()
+	swap(bar)
+	assert.True(t, bar.Running())
+	swap(bar)
+	assert.True(t, bar.Running(), "running before")
+	bar.Stop()
+	swap(bar)
+	assert.False(t, bar.Running(), "stopped before")
+	bar.Start()
+	swap(bar)
+	assert.True(t, bar.Running(), "started again")
+}
+
+// told calls does when it is told it left.
+type told struct {
+	hearer
+	does func()
+}
+
+func (o *told) Detached() { o.does(); o.say("detached") }
+
+// What a widget does when it is told it left counts for its renderer, which
+// goes after the call.
+func TestDetachedDecidesForTheRenderer(t *testing.T) {
+	for name, tt := range map[string]struct {
+		does func(o *told, box *bellui.Container)
+		want []string
+	}{
+		"nothing":        {func(*told, *bellui.Container) {}, []string{"detached", "destroyed"}},
+		"starts a frame": {func(*told, *bellui.Container) { tree.Settle() }, []string{"detached", "destroyed"}},
+		"goes back":      {func(o *told, box *bellui.Container) { box.Add(o) }, []string{"detached", "attached"}},
+		"is kept":        {func(o *told, box *bellui.Container) { tree.Keep(o, box) }, []string{"detached"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			var log []string
+			box := container.NewVBox()
+			o := &told{}
+			o.log, o.does = &log, func() { tt.does(o, box) }
+			o.ExtendBaseWidget(o)
+			c := walkedCanvas(box)
+			box.Add(o)
+			treeFrame(c)
+			take(&log)
+			box.Remove(o)
+			treeFrame(c)
+			assert.Equal(t, tt.want, take(&log))
+		})
+	}
+}
+
+// bareWidget is a widget with no BaseWidget, so the tree has no place in it for
+// a node and keeps one in a map.
+type bareWidget struct{ canvas.Rectangle }
+
+func (b *bareWidget) CreateRenderer() core.WidgetRenderer {
+	return widget.NewSimpleRenderer(canvas.NewRectangle(color.Black))
+}
+
+func TestForeignWidgetIsForgotten(t *testing.T) {
+	test.NewTempApp(t)
+	for name, use := range map[string]func(*bellui.Container, *bareWidget){
+		"shown":    func(box *bellui.Container, b *bareWidget) { box.Add(b); cache.Renderer(b) },
+		"measured": func(_ *bellui.Container, b *bareWidget) { cache.Renderer(b).MinSize() },
+	} {
+		t.Run(name, func(t *testing.T) {
+			box := container.NewVBox()
+			c := walkedCanvas(box)
+			gone := func() weak.Pointer[bareWidget] {
+				b := &bareWidget{}
+				use(box, b)
+				require.True(t, cache.IsRendered(b))
+				treeFrame(c)
+				box.RemoveAll()
+				treeFrame(c)
+				treeFrame(c)
+				return weak.Make(b)
+			}()
+			runtime.GC()
+			runtime.GC()
+			assert.Nil(t, gone.Value())
+			runtime.KeepAlive(c)
 		})
 	}
 }

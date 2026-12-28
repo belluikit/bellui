@@ -362,8 +362,7 @@ func (c *Carousel) stopSettle() {
 // relayoutTrack repositions the items for the current offset without
 // refreshing the controls.
 func (c *Carousel) relayoutTrack() {
-	// A settle can outlive the renderer (the carousel removed or its renderer
-	// expired); do not build one for it.
+	// A settle can outlive the renderer (the carousel removed); do not build one for it.
 	cr, ok := cache.CachedRenderer(c.super())
 	if !ok {
 		return

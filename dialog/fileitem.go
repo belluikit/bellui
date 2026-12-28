@@ -46,8 +46,8 @@ type fileDialogItem struct {
 }
 
 // measureLabel measures a label that is never shown, then destroys the
-// renderers measuring it cached: no window holds the label, so nothing else
-// releases them before the cache expiry (#722).
+// renderers measuring it cached, which would otherwise wait for the next frame
+// (#722).
 func measureLabel(text string) geo.Size {
 	l := widget.NewLabel(text)
 	size := l.MinSize()
