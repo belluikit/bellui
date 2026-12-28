@@ -4,6 +4,8 @@ import (
 	"encoding/xml"
 	"strings"
 	"text/template"
+
+	"github.com/belluikit/bellui/cmd/bellui/internal/metadata"
 )
 
 // XMLFuncs gives the XML templates an escape for user text: names, usage
@@ -25,6 +27,12 @@ func XMLEscape(s string) string {
 // The templates insert it unescaped into XML, so it must hold no character
 // that needs escaping there; TestGopherCreditNeedsNoEscaping checks that.
 const GopherCredit = "Gopher artwork based on the Go gopher, designed by Renée French and licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)."
+
+// HelloWorldData is what HelloWorld is executed with.
+type HelloWorldData struct {
+	*metadata.BelluiApp
+	Toolkit string // the module path of the bellui to import
+}
 
 var (
 	// MakefileUNIX is the template for the makefile on UNIX systems like Linux and BSD

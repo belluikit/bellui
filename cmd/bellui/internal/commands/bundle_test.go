@@ -40,7 +40,7 @@ func TestWriteResource(t *testing.T) {
 		os.Remove(f.Name())
 	}()
 
-	writeHeader("test", f)
+	writeHeader("test", "github.com/belluikit/bellui", f)
 	writeResource("testdata/bundle/content.txt", "contentTxt", f)
 
 	const header = fileHeader + "\n\npackage test\n\nimport (\n\t_ \"embed\"\n\n\t\"github.com/belluikit/bellui\"\n)\n\n"
@@ -78,7 +78,7 @@ func BenchmarkWriteResource(b *testing.B) {
 		f, _ := os.CreateTemp("", "*.go")
 		b.StartTimer()
 
-		writeHeader("test", f)
+		writeHeader("test", "github.com/belluikit/bellui", f)
 		writeResource("testdata/bundle/content.txt", "contentTxt", f)
 
 		b.StopTimer()
