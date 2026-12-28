@@ -19,10 +19,12 @@ function findChrome() {
 }
 
 // open serves page.html with the app in wasm, opens it, and calls use(page).
-export async function open(wasm, use, {software = false, ratio = 1} = {}) {
+export async function open(wasm, use, {page = 'page.html', software = false, ratio = 1} = {}) {
   const goroot = execSync('go env GOROOT').toString().trim()
   const files = {
-    '/': [path.join(import.meta.dirname, 'page.html'), 'text/html'],
+    '/': [path.join(import.meta.dirname, page), 'text/html'],
+    '/count.js': [path.join(import.meta.dirname, 'count.js'), 'text/javascript'],
+    '/start.js': [path.join(import.meta.dirname, 'start.js'), 'text/javascript'],
     '/probe.wasm': [wasm, 'application/wasm'],
     '/wasm_exec.js': [path.join(goroot, 'lib/wasm/wasm_exec.js'), 'text/javascript'],
   }

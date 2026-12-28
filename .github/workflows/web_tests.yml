@@ -178,7 +178,7 @@ jobs:
           GOOS=js GOARCH=wasm go build -o "$RUNNER_TEMP/webmount.wasm" ./hack/webmountprobe
           xvfb-run -a -s "-screen 0 1400x1200x24" node --experimental-websocket hack/webmountprobe/drive.mjs "$RUNNER_TEMP/webmount.wasm" -software | tee webmount.log
           grep -E '^DONE all [0-9]{2,} passed$' webmount.log
-          test "$(grep -c '^---- ' webmount.log)" = 3
+          test "$(grep -c '^---- ' webmount.log)" = 4
           rm -f webmount.log
 
       # Real-DOM execution leg (#73). wasmbrowsertest runs the test binary in

@@ -272,6 +272,7 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 	defer w.useOwnTheme()()
 	if w.inPage() {
 		if !w.shownByPage() {
+			w.dropPopUpCanvas()
 			return false // painted once the page shows it (pageChanged)
 		}
 		prepareFrame(w) // its height is asked of content that is up to date
@@ -295,6 +296,7 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 
 	if view != nil && visible {
 		presentWindow(w) // GL SwapBuffers, or WebGPU surface present
+		w.paintPopUps()
 		w.presented()
 	}
 	if profiler.enabled {

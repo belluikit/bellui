@@ -216,10 +216,16 @@ No behavior was degenerate (no panic/blank), so pre-rebrand tracker #499 was ver
 - **The page's input stays the page's.** A canvas hears keys only with the browser's focus, and Tab at either end of its focus chain goes on to the page. A turn of the wheel, or a swipe, that nothing under it uses scrolls the page. The browser wants those answers inside its event, so `tabLeaves`, `usesWheel` and `usesSwipe` only ask (`TabEscape.TabMoves`, `Scroll.WouldScroll`, `TouchHandler.DragUsed`); the event itself is still handled on the main goroutine (#113). A scrolling widget without `WouldScroll` is taken to use every turn.
 - **Code can't take the keyboard.** `Canvas.Focus` on a canvas without the browser's focus only notes the widget. `Window.RequestFocus` takes it.
 - **Foreground** is the page's, not one canvas's.
+- **A pop-up that doesn't fit its canvas gets a canvas of its own** over the page, as large as the pop-up, or as the page in view when it dims the rest (`popup_wasm.go`). It is a `popover` element right after the widget's canvas, removed when the pop-up closes. The pop-up stays in its opener's tree and coordinates, with its focus and keyboard: only the painting (`painter.DrawOn`, which shares the frame's textures) and the pointer go through the second canvas.
+    - **Pop-ups are placed in `driver.PopUpRoom(c)`**, not `c.Size()`: the page in view here, the canvas everywhere else. A new kind of pop-up has to ask it, and to answer `PlacedOnCanvas` when it should be placed again as the page moves.
+    - **The page moving closes a menu** and places the rest again. A press on the page outside the widget closes a menu too, and still does its own work. `watchPage` looks once a frame, only while a pop-up is open.
+    - `NewWindow` on such a page floats in the same room.
+    - With `-tags gl` there is no second canvas, as a WebGL context draws on one canvas only: pop-ups are cut off at the widget's edge.
+    - `Canvas.Capture` has the widget's canvas only, without a pop-up outside it.
 - **Limits.** While a canvas has the keyboard it takes every key except a leaving Tab, so the page's shortcuts and Page Down don't work there, as in a full-page app. A pinch on a widget doesn't zoom the page. The browser binding doesn't report a lost GPU device, which leaves the canvases blank, as it does a full-page app's.
 - The page has to set `window.wasm` to the instantiated module before it runs it, which the WebGPU binding reads. The hidden text input is added when the page has none.
 
-Test: `hack/webmountprobe`, which CI runs (`web_tests.yml`). It uses a page in headless Chrome through the browser's own input events. By hand:
+Test: `hack/webmountprobe`, which CI runs (`web_tests.yml`). It uses a page in Chrome through the browser's own input events. On Linux it needs a display (Xvfb in CI), as a headless Chrome's screenshots leave out what WebGPU drew there. By hand:
 
     CGO_ENABLED=0 GOOS=js GOARCH=wasm go build -o /tmp/probe.wasm ./hack/webmountprobe
     node hack/webmountprobe/drive.mjs /tmp/probe.wasm

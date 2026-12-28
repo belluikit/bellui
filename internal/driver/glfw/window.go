@@ -1463,8 +1463,8 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 	multi := c.webExtraWindows
 	if multi == nil {
 		multi = container.NewMultipleWindows()
-		multi.Resize(c.Size())
 		c.webExtraWindows = multi
+		c.placeExtraWindows()
 	}
 	inner := container.NewInnerWindow(title, canvas.NewRectangle(color.Transparent))
 	multi.Add(inner)

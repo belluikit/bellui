@@ -43,6 +43,8 @@ type mounted struct {
 	ownTheme bool     // SetTheme chose the theme, not the page
 	unlisten []func() // take the listeners off the page
 	drew     bool     // since the last frame ended
+
+	pop *popUp // what shows its pop-ups while they don't fit in the canvas
 }
 
 // Mount shows content at the end of element.
@@ -114,6 +116,7 @@ func (w *window) leavePage() {
 	if curWindow == w {
 		curWindow = nil
 	}
+	w.dropPopUp()
 	m.w = nil
 	for _, stop := range m.unlisten {
 		stop()
@@ -303,6 +306,7 @@ func (w *window) createViewport(width, height int) (*glfw.Window, error) {
 	}
 	v.SetTabCallback(w.tabLeaves)
 	v.SetWheelCallback(w.usesWheel)
+	v.SetOutsideCallback(func() { runOnMainAsync(w.pressedOutside) })
 	return v, nil
 }
 
@@ -323,7 +327,7 @@ func (w *window) pageChanged() {
 // something meanwhile, so what is read here is not in the middle of a change.
 func (w *window) tabLeaves(back bool) bool {
 	c := w.canvas
-	if c.Overlays().Top() != nil {
+	if c.blockingOverlay() != nil {
 		return false // the focus stays in a pop-up
 	}
 	var mods event.KeyModifier
@@ -402,7 +406,7 @@ func (w *window) usesWheel(x, y, xoff, yoff float64) bool {
 // scrollsAt reports whether something at pos scrolls by delta, or a pop-up is
 // open, over which the page keeps still. It scrolls nothing.
 func (w *window) scrollsAt(pos geo.Position, delta geo.Delta, source event.ScrollSource) bool {
-	if w.canvas.Overlays().Top() != nil {
+	if w.canvas.blockingOverlay() != nil {
 		return true
 	}
 	under := w.scrollablesAt(pos)
@@ -415,6 +419,23 @@ func (w *window) scrollsAt(pos geo.Position, delta geo.Delta, source event.Scrol
 		}
 	}
 	return false
+}
+
+// pressedOutside is told of a press on the page outside the widget and its
+// pop-ups. It does to an open one what a press beside it on the canvas does: a
+// menu closes, a dialog stays.
+func (w *window) pressedOutside() {
+	if w.mount.w != nil {
+		tapBeside(w.canvas.blockingOverlay())
+	}
+}
+
+// tapBeside taps the overlay far from what it shows.
+func tapBeside(overlay core.CanvasObject) {
+	if t, ok := overlay.(event.Tappable); ok {
+		far := geo.NewPos(-1e6, -1e6)
+		t.Tapped(&event.PointEvent{Position: far, AbsolutePosition: far})
+	}
 }
 
 // pageFocused is the keyboard coming to a mounted widget, or going. from is

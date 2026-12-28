@@ -134,7 +134,18 @@ func (c *glCanvas) DismissMenu() bool {
 }
 
 func (c *glCanvas) InteractiveArea() (geo.Position, geo.Size) {
+	if area, ok := c.pageArea(); ok {
+		return area.Pos, area.Size
+	}
 	return geo.Position{}, c.Size()
+}
+
+// PopUpRoom implements driver.PopUpRoom.
+func (c *glCanvas) PopUpRoom() geo.Rectangle {
+	if room, ok := c.pageRoom(); ok {
+		return room
+	}
+	return geo.Rectangle{Size: c.Size()}
 }
 
 // FindObjectAtPositionMatching is the dispatch hit-walk: overlays, then the
@@ -163,7 +174,27 @@ func (c *glCanvas) FindEnabledObjectAtPositionMatching(mouse geo.Position, match
 			return nil, geo.Position{}, 0, false
 		}
 	}
-	return driver.FindEnabledObjectAtPositionMatching(mouse, matches, c.Overlays().List(), c.menu, c.Content())
+	found, pos, layer, inert := driver.FindEnabledObjectAtPositionMatching(mouse, matches, c.Overlays().List(), c.menu, c.Content())
+	if found == nil && c.popUpShownAt(mouse) {
+		// An overlay is as large as the canvas, and this is a pop-up's shadow or
+		// a scrim, shown outside of it.
+		if o := c.blockingOverlay(); o != nil && matches(o) {
+			return o, mouse, 0, false
+		}
+	}
+	return found, pos, layer, inert
+}
+
+// blockingOverlay is the topmost overlay that keeps input from what is under
+// it, as a menu or a dialog does and a toast doesn't.
+func (c *glCanvas) blockingOverlay() core.CanvasObject {
+	list := c.Overlays().List()
+	for i := len(list) - 1; i >= 0; i-- {
+		if !driver.OverlayPassesInput(list[i]) {
+			return list[i]
+		}
+	}
+	return nil
 }
 
 func (c *glCanvas) MinSize() geo.Size {
@@ -216,9 +247,6 @@ func (c *glCanvas) Resize(size geo.Size) {
 
 	c.size = nearestSize
 
-	if c.webExtraWindows != nil {
-		c.webExtraWindows.Resize(size)
-	}
 	for _, overlay := range c.Overlays().List() {
 		if p, ok := overlay.(*widget.PopUp); ok {
 			// TODO: remove this when pre-rebrand tracker #707 is being addressed.
@@ -228,6 +256,7 @@ func (c *glCanvas) Resize(size geo.Size) {
 			overlay.Resize(nearestSize)
 		}
 	}
+	c.placeExtraWindows()
 
 	content := c.content
 	contentSize := c.contentSize(nearestSize)
@@ -241,6 +270,16 @@ func (c *glCanvas) Resize(size geo.Size) {
 	if menu != nil {
 		menu.Refresh()
 		menu.Resize(geo.NewSize(nearestSize.Width, menuHeight))
+	}
+}
+
+// placeExtraWindows spreads the app's further windows, on a web page, over all
+// the room there is for them.
+func (c *glCanvas) placeExtraWindows() {
+	if c.webExtraWindows != nil {
+		room := c.PopUpRoom()
+		c.webExtraWindows.Move(room.Pos)
+		c.webExtraWindows.Resize(room.Size)
 	}
 }
 
@@ -524,7 +563,9 @@ func (c *glCanvas) paint(size geo.Size) {
 	// The surface keeps nothing from the last frame, so overlays are drawn
 	// whole every frame, whatever the dirty region.
 	walk.partialRepaint = false
-	c.WalkOverlayTrees(walk.draw, walk.afterDraw)
+	if !c.popUpsApart() { // else they are painted after this frame (paintPopUps)
+		c.WalkOverlayTrees(walk.draw, walk.afterDraw)
+	}
 
 	c.RebuildSpatialIndex()
 }
@@ -544,6 +585,10 @@ type glPaintWalk struct {
 	drSize         geo.Size
 
 	canvasPixW, canvasPixH int
+
+	// origin is the canvas position the painter's surface begins at, zero
+	// except for a pop-up on a surface of its own.
+	origin geo.Position
 
 	// bStack is the boundary stack for RepaintBoundary FBO management.
 	bStack []boundaryEntry
@@ -692,9 +737,11 @@ func (w *glPaintWalk) draw(node *common.RenderCacheNode, _ geo.Position) {
 	}
 
 	// Determine effective pos, frame, and transform for rendering.
-	paintPos := pos
+	paintPos := pos.Subtract(w.origin)
 	paintFrame := w.size
 	paintTransform := node.WorldTransform()
+	paintTransform.TX -= w.origin.X
+	paintTransform.TY -= w.origin.Y
 	if ab := w.activeBoundary(); ab != nil && ab.wasDirty {
 		// Inside a dirty boundary: adjust coordinates to FBO space, where the
 		// object's origin is where the boundary-relative transform puts it.
@@ -768,7 +815,7 @@ func (w *glPaintWalk) exitBoundary(node *common.RenderCacheNode, pos geo.Positio
 	// lands pixel for pixel, unless doing partial repaint and the boundary is
 	// outside the dirty region, or the ancestors' opacity hides it.
 	if !w.shouldSkipForDirtyRegion(entry.origin, entry.size) && !w.opacity.Transparent() {
-		w.bp.BlitBoundaryTexture(entry.state, entry.origin, w.size)
+		w.bp.BlitBoundaryTexture(entry.state, entry.origin.Subtract(w.origin), w.size)
 	}
 	return true
 }
@@ -821,7 +868,7 @@ func (w *glPaintWalk) afterDraw(node *common.RenderCacheNode, _ geo.Position) {
 	}
 
 	if !culled && build.Mode == bellui.BuildDebug {
-		w.c.DrawDebugOverlay(obj, pos, w.size)
+		w.c.DrawDebugOverlay(obj, pos.Subtract(w.origin), w.size)
 	}
 }
 

@@ -230,22 +230,30 @@ func (p *painter) Clear() {
 // beginFrame opens the frame's root render pass on the surface, clearing it to
 // the theme background, or to nothing (SeeThrough).
 func (p *painter) beginFrame() {
-	bg := p.clearColor()
-	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
-	if err := p.dev.BeginFrame(clear); err != nil {
+	if err := p.openFrame(); err != nil {
 		if errors.Is(err, ErrDeviceLost) {
 			p.dropLostDevice(err)
 		}
 		return
 	}
-	p.framing = true
 	p.frame++
-	p.roundClips = p.roundClips[:0] // a frame never inherits an unpaired clip
-	p.clipBases = p.clipBases[:0]
 	p.evictShadows()
 	p.evictLayouts()
 	p.evictBoundaries()
 	p.resetFullAtlas()
+}
+
+// openFrame is beginFrame without what is done once for each frame.
+func (p *painter) openFrame() error {
+	bg := p.clearColor()
+	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
+	if err := p.dev.BeginFrame(clear); err != nil {
+		return err
+	}
+	p.framing = true
+	p.roundClips = p.roundClips[:0] // a frame never inherits an unpaired clip
+	p.clipBases = p.clipBases[:0]
+	return nil
 }
 
 // dropLostDevice lets go of a lost device and of everything made with it, so
