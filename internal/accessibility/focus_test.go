@@ -15,15 +15,16 @@ import (
 // a11yBaseObject is a no-op CanvasObject the focus test stubs embed.
 type a11yBaseObject struct{}
 
-func (o *a11yBaseObject) MinSize() geo.Size      { return geo.Size{} }
-func (o *a11yBaseObject) Move(geo.Position)      {}
-func (o *a11yBaseObject) Position() geo.Position { return geo.Position{} }
-func (o *a11yBaseObject) Resize(geo.Size)        {}
-func (o *a11yBaseObject) Size() geo.Size         { return geo.Size{} }
-func (o *a11yBaseObject) Hide()                  {}
-func (o *a11yBaseObject) Visible() bool          { return true }
-func (o *a11yBaseObject) Show()                  {}
-func (o *a11yBaseObject) Refresh()               {}
+func (o *a11yBaseObject) MinSize() geo.Size              { return geo.Size{} }
+func (o *a11yBaseObject) HeightForWidth(float32) float32 { return o.MinSize().Height }
+func (o *a11yBaseObject) Move(geo.Position)              {}
+func (o *a11yBaseObject) Position() geo.Position         { return geo.Position{} }
+func (o *a11yBaseObject) Resize(geo.Size)                {}
+func (o *a11yBaseObject) Size() geo.Size                 { return geo.Size{} }
+func (o *a11yBaseObject) Hide()                          {}
+func (o *a11yBaseObject) Visible() bool                  { return true }
+func (o *a11yBaseObject) Show()                          {}
+func (o *a11yBaseObject) Refresh()                       {}
 
 // a11yPlainObject is a CanvasObject that does not implement
 // AccessibleActiveDescendant.

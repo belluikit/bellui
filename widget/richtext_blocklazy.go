@@ -518,7 +518,7 @@ func (t *RichText) ensureBlockMeasured(b int) {
 func (t *RichText) measureBlockRow(bound rowBoundary) float32 {
 	width := t.virtualContentWidth()
 	var h float32
-	for _, seg := range bound.segments {
+	for i, seg := range bound.segments {
 		if text, ok := seg.(*TextSegment); ok {
 			if m := t.textSegmentHeight(text); m > h {
 				h = m
@@ -527,12 +527,7 @@ func (t *RichText) measureBlockRow(bound rowBoundary) float32 {
 		}
 		obj := t.cachedSegmentVisual(seg, 0)
 		seg.Update(obj)
-		var m float32
-		if hfw, ok := obj.(interface{ HeightForWidth(float32) float32 }); ok && width > 0 {
-			m = hfw.HeightForWidth(width)
-		} else {
-			m = obj.MinSize().Height
-		}
+		m := rowObjectHeight(obj, i == len(bound.segments)-1, width)
 		if m > h {
 			h = m
 		}

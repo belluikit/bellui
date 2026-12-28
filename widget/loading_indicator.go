@@ -46,6 +46,14 @@ func (l *LoadingIndicator) MinSize() geo.Size {
 	}
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (l *LoadingIndicator) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 func (l *LoadingIndicator) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 

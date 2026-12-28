@@ -150,6 +150,11 @@ func (i *Image) MinSize() geo.Size {
 	return i.baseObject.MinSize()
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (i *Image) HeightForWidth(float32) float32 { return i.MinSize().Height }
+
 // Move the image object to a new position, relative to its parent top, left corner.
 func (i *Image) Move(pos geo.Position) {
 	if i.Position() == pos {

@@ -199,6 +199,14 @@ func (h *NativeViewHost) MinSize() geo.Size {
 	return h.min
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (h *NativeViewHost) HeightForWidth(width float32) float32 {
+	h.ExtendBaseWidget(h)
+	return h.BaseWidget.HeightForWidth(width)
+}
+
 // SetMinSize sets the smallest size this host should be laid out at. Use
 // device-independent points, not pixels, as with any other widget size.
 func (h *NativeViewHost) SetMinSize(min geo.Size) {

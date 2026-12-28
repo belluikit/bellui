@@ -737,6 +737,16 @@ func (s *Scroll) MinSize() geo.Size {
 	return min
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (s *Scroll) HeightForWidth(float32) float32 {
+	if impl := s.super(); impl != nil {
+		return impl.MinSize().Height // of the widget that embeds the Scroll, if one does
+	}
+	return s.MinSize().Height
+}
+
 // SetMinSize specifies a minimum size for this scroll container.
 // If the specified size is larger than the content size then scrolling will not be enabled
 // This can be helpful to appear larger than default if the layout is collapsing this widget.

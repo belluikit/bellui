@@ -51,6 +51,14 @@ func (n *NavigationRail) MinSize() geo.Size {
 	return n.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (n *NavigationRail) HeightForWidth(width float32) float32 {
+	n.ExtendBaseWidget(n)
+	return n.BaseWidget.HeightForWidth(width)
+}
+
 func (n *NavigationRail) CreateRenderer() core.WidgetRenderer {
 	n.ExtendBaseWidget(n)
 	bg := canvas.NewRectangle(color.Transparent)

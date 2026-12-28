@@ -67,6 +67,11 @@ func (s *Spacer) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+// HeightForWidth returns 0, as MinSize does.
+//
+// Since: 2.0
+func (s *Spacer) HeightForWidth(float32) float32 { return 0 }
+
 // Visible returns true if this spacer should affect the layout
 func (s *Spacer) Visible() bool {
 	return !s.hidden

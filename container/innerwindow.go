@@ -392,6 +392,10 @@ func (d *draggableLabel) MinSize() geo.Size {
 	return geo.NewSize(width, height)
 }
 
+func (d *draggableLabel) HeightForWidth(float32) float32 {
+	return d.MinSize().Height
+}
+
 func (d *draggableLabel) Tapped(_ *event.PointEvent) {
 	if d.win.Disabled() {
 		return
@@ -482,6 +486,10 @@ func (cornerIndicatorLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return min
 }
 
+func (l cornerIndicatorLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
+}
+
 // MinSize spans the platform drag target: the indicator size on desktop,
 // raised to the frame-button touch target on mobile (#263) — the same 48dp
 // floor and tapYOffset reasoning as the frame buttons (#254). The renderer's
@@ -495,6 +503,10 @@ func (c *draggableCorner) MinSize() geo.Size {
 		return geo.NewSquareSize(frameButtonTouchTarget(c.win.Theme()))
 	}
 	return geo.NewSquareSize(dragCornerIndicatorSize)
+}
+
+func (c *draggableCorner) HeightForWidth(float32) float32 {
+	return c.MinSize().Height
 }
 
 // Cursor gives the corner a diagonal-resize pointer affordance on desktop
@@ -643,6 +655,10 @@ func (b *borderButton) MinSize() geo.Size {
 	return geo.NewSquareSize(height)
 }
 
+func (b *borderButton) HeightForWidth(float32) float32 {
+	return b.MinSize().Height
+}
+
 func (b *borderButton) setTheme(th bellui.Theme) {
 	b.c.Theme = &buttonTheme{Theme: th, mode: b.mode}
 }
@@ -719,4 +735,8 @@ func (t *titleBarLayout) MinSize(_ []core.CanvasObject) geo.Size {
 
 	return geo.NewSize(buttonMin.Width+iconMin.Width+titleMin.Width,
 		geo.Max(geo.Max(buttonMin.Height, iconMin.Height), titleMin.Height))
+}
+
+func (t *titleBarLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return t.MinSize(objs).Height // its title does not wrap
 }

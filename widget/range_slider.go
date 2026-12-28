@@ -589,6 +589,14 @@ func (s *RangeSlider) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *RangeSlider) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 func (s *RangeSlider) CreateRenderer() core.WidgetRenderer {
 	s.ExtendBaseWidget(s)
 	th := s.Theme()

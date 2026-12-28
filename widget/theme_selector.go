@@ -185,6 +185,14 @@ func (t *ThemeSelector) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *ThemeSelector) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer returns a new renderer for the theme selector.
 func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 	t.ExtendBaseWidget(t)

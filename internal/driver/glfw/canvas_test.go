@@ -627,6 +627,10 @@ func (l *recordingLayout) MinSize([]core.CanvasObject) geo.Size {
 	return geo.NewSize(6, 9)
 }
 
+func (l *recordingLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height
+}
+
 func (l *recordingLayout) popLayoutEvent() (e any) {
 	e, l.layoutEvents = pop(l.layoutEvents)
 	return e

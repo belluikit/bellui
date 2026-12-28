@@ -191,6 +191,14 @@ func (l *Label) MinSize() geo.Size {
 	return l.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *Label) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 // IntrinsicSize reports the size the label wants at unlimited width: its natural
 // extent measured as if Wrapping and Truncation were off, plus padding. It
 // mirrors [RichText.IntrinsicSize] (the label wraps a RichText) for content
@@ -504,6 +512,10 @@ func (r *labelRenderer) MinSize() geo.Size {
 // Objects returns the slice it returned last time while the objects are the
 // same, so the tree walks that call it every frame do not allocate (#554). A
 // change builds a new slice: a caller holding the old one never sees it change.
+func (r *labelRenderer) HeightForWidth(width float32) float32 {
+	return r.l.provider.HeightForWidth(width)
+}
+
 func (r *labelRenderer) Objects() []core.CanvasObject {
 	var want [3]core.CanvasObject
 	n := 0

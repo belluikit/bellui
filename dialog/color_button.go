@@ -74,6 +74,10 @@ func (b *colorButton) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
 }
 
+func (b *colorButton) HeightForWidth(float32) float32 {
+	return b.MinSize().Height
+}
+
 // SetColor updates the color selected in this color widget
 func (b *colorButton) SetColor(color color.Color) {
 	if b.color == color {

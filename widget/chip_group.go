@@ -211,6 +211,14 @@ func (g *ChipGroup) MinSize() geo.Size {
 	return g.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (g *ChipGroup) HeightForWidth(width float32) float32 {
+	g.ExtendBaseWidget(g)
+	return g.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer links the group to its renderer.
 func (g *ChipGroup) CreateRenderer() core.WidgetRenderer {
 	g.ExtendBaseWidget(g)

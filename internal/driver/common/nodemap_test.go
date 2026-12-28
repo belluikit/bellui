@@ -56,6 +56,7 @@ func TestCanvas_nodeMapForgetsRemovedContent(t *testing.T) {
 // sizedCanvas gives Canvas the SizeableCanvas it needs for the spatial index.
 type sizedCanvas struct{ core.Canvas }
 
-func (sizedCanvas) Resize(geo.Size)   {}
-func (sizedCanvas) MinSize() geo.Size { return geo.NewSize(0, 0) }
-func (sizedCanvas) Size() geo.Size    { return geo.NewSize(100, 100) }
+func (sizedCanvas) Resize(geo.Size)                  {}
+func (sizedCanvas) MinSize() geo.Size                { return geo.NewSize(0, 0) }
+func (c sizedCanvas) HeightForWidth(float32) float32 { return c.MinSize().Height }
+func (sizedCanvas) Size() geo.Size                   { return geo.NewSize(100, 100) }

@@ -182,6 +182,13 @@ func (l *bottomSheetLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(contentMin.Width+32+l.insetLeft+l.insetRight, contentMin.Height+28+l.insetBottom)
 }
 
+func (l *bottomSheetLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	if len(objects) < 3 {
+		return 0
+	}
+	return objects[2].HeightForWidth(width-(32+l.insetLeft+l.insetRight)) + 28 + l.insetBottom
+}
+
 func (l *bottomSheetLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	l.bg.Resize(size)
 	l.bg.Move(geo.NewPos(0, 0))

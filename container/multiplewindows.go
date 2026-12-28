@@ -106,3 +106,5 @@ func (m *multiWinLayout) Layout(objects []core.CanvasObject, _ geo.Size) {
 func (m *multiWinLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.Size{}
 }
+
+func (m *multiWinLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }

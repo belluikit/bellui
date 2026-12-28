@@ -38,6 +38,14 @@ func (c *Clip) MinSize() geo.Size {
 	return geo.NewSize(1, 1)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (c *Clip) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 type clipRenderer struct {
 	c       *Clip
 	objects []core.CanvasObject

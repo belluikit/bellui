@@ -170,6 +170,14 @@ func (t *DocTabs) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *DocTabs) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // Remove tab by value.
 // Removing the selected tab selects the tab after it, or the one before when
 // it was last, and reports both through OnUnselected and OnSelected.

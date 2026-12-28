@@ -685,6 +685,14 @@ func (tv *TreeView) MinSize() geo.Size {
 	return tv.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (tv *TreeView) HeightForWidth(width float32) float32 {
+	tv.ExtendBaseWidget(tv)
+	return tv.BaseWidget.HeightForWidth(width)
+}
+
 // Resize handles size changes.
 func (tv *TreeView) Resize(size geo.Size) {
 	tv.BaseWidget.Resize(size)

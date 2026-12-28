@@ -19,15 +19,16 @@ type mockAccessible struct {
 func (m *mockAccessible) AccessibleRole() AccessibleRole { return m.role }
 func (m *mockAccessible) AccessibleLabel() string        { return m.label }
 
-func (m *mockAccessible) MinSize() geo.Size      { return geo.Size{} }
-func (m *mockAccessible) Move(geo.Position)      {}
-func (m *mockAccessible) Position() geo.Position { return geo.Position{} }
-func (m *mockAccessible) Resize(geo.Size)        {}
-func (m *mockAccessible) Size() geo.Size         { return geo.Size{} }
-func (m *mockAccessible) Hide()                  { m.visible = false }
-func (m *mockAccessible) Visible() bool          { return m.visible }
-func (m *mockAccessible) Show()                  { m.visible = true }
-func (m *mockAccessible) Refresh()               {}
+func (m *mockAccessible) MinSize() geo.Size              { return geo.Size{} }
+func (m *mockAccessible) HeightForWidth(float32) float32 { return 0 }
+func (m *mockAccessible) Move(geo.Position)              {}
+func (m *mockAccessible) Position() geo.Position         { return geo.Position{} }
+func (m *mockAccessible) Resize(geo.Size)                {}
+func (m *mockAccessible) Size() geo.Size                 { return geo.Size{} }
+func (m *mockAccessible) Hide()                          { m.visible = false }
+func (m *mockAccessible) Visible() bool                  { return m.visible }
+func (m *mockAccessible) Show()                          { m.visible = true }
+func (m *mockAccessible) Refresh()                       {}
 
 func mockChildren(obj CanvasObject) []CanvasObject {
 	if m, ok := obj.(*mockAccessible); ok {
@@ -121,15 +122,16 @@ type mockNonAccessible struct {
 	children []CanvasObject
 }
 
-func (m *mockNonAccessible) MinSize() geo.Size      { return geo.Size{} }
-func (m *mockNonAccessible) Move(geo.Position)      {}
-func (m *mockNonAccessible) Position() geo.Position { return geo.Position{} }
-func (m *mockNonAccessible) Resize(geo.Size)        {}
-func (m *mockNonAccessible) Size() geo.Size         { return geo.Size{} }
-func (m *mockNonAccessible) Hide()                  { m.visible = false }
-func (m *mockNonAccessible) Visible() bool          { return m.visible }
-func (m *mockNonAccessible) Show()                  { m.visible = true }
-func (m *mockNonAccessible) Refresh()               {}
+func (m *mockNonAccessible) MinSize() geo.Size              { return geo.Size{} }
+func (m *mockNonAccessible) HeightForWidth(float32) float32 { return 0 }
+func (m *mockNonAccessible) Move(geo.Position)              {}
+func (m *mockNonAccessible) Position() geo.Position         { return geo.Position{} }
+func (m *mockNonAccessible) Resize(geo.Size)                {}
+func (m *mockNonAccessible) Size() geo.Size                 { return geo.Size{} }
+func (m *mockNonAccessible) Hide()                          { m.visible = false }
+func (m *mockNonAccessible) Visible() bool                  { return m.visible }
+func (m *mockNonAccessible) Show()                          { m.visible = true }
+func (m *mockNonAccessible) Refresh()                       {}
 
 func mockChildrenExt(obj CanvasObject) []CanvasObject {
 	switch m := obj.(type) {

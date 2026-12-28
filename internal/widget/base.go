@@ -87,6 +87,19 @@ func (w *Base) MinSize() geo.Size {
 	return r.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width, as its renderer
+// answers it, or that of its MinSize when the renderer has no answer.
+func (w *Base) HeightForWidth(width float32) float32 {
+	impl := w.super()
+	if r, ok := cache.Renderer(impl).(core.WidthRenderer); ok {
+		return r.HeightForWidth(width)
+	}
+	if impl == nil {
+		return 0
+	}
+	return impl.MinSize().Height
+}
+
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *Base) Visible() bool {

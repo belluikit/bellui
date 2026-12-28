@@ -132,6 +132,10 @@ func (l *buttonRowLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return row
 }
 
+func (l *buttonRowLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return l.sizeFor(objects, width).Height
+}
+
 // buttonsSize is the size the dialog gives its button container when avail
 // is the width inside its padding: a button row gets the row's width or, when
 // that is wider, avail, and the height for that width. Anything else gets its

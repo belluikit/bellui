@@ -251,6 +251,14 @@ func (c *Check) MinSize() geo.Size {
 	return c.minSize
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Check) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (c *Check) CreateRenderer() core.WidgetRenderer {
 	th := c.Theme()

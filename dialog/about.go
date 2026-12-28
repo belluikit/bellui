@@ -162,3 +162,5 @@ func (p *parallaxLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 func (p *parallaxLayout) MinSize([]core.CanvasObject) geo.Size {
 	return geo.Size{}
 }
+
+func (p *parallaxLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }

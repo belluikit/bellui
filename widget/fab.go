@@ -132,6 +132,14 @@ func (f *FAB) MinSize() geo.Size {
 	return f.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (f *FAB) HeightForWidth(width float32) float32 {
+	f.ExtendBaseWidget(f)
+	return f.BaseWidget.HeightForWidth(width)
+}
+
 func (f *FAB) CreateRenderer() core.WidgetRenderer {
 	f.ExtendBaseWidget(f)
 	bg := canvas.NewRectangle(color.Transparent)

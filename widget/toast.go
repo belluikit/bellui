@@ -233,3 +233,10 @@ func (l *toastContentLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	textMin := objects[1].MinSize()
 	return geo.NewSize(textMin.Width+l.padding*2, textMin.Height+l.padding*2)
 }
+
+func (l *toastContentLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	if len(objects) < 2 {
+		return 0
+	}
+	return objects[1].HeightForWidth(width-l.padding*2) + l.padding*2
+}

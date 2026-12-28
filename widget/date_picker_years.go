@@ -256,3 +256,7 @@ func (l *yearGridLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	rows := (len(objects) + yearCols - 1) / yearCols
 	return geo.NewSize(0, float32(rows)*l.cellHeight())
 }
+
+func (l *yearGridLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height
+}

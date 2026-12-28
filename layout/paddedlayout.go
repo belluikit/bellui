@@ -23,6 +23,15 @@ func (l paddedLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	}
 }
 
+// HeightForWidth returns the height the tallest child needs in width less the
+// padding, plus the padding.
+//
+// Since: 2.0
+func (l paddedLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	padding := theme.Padding()
+	return tallest(objects, width-2*padding) + 2*padding
+}
+
 // MinSize finds the smallest size that satisfies all the child objects.
 // For PaddedLayout this is determined simply as the MinSize of the largest child plus padding all around.
 func (l paddedLayout) MinSize(objects []core.CanvasObject) (min geo.Size) {

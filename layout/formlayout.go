@@ -100,23 +100,15 @@ func (f *formLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 			continue
 		}
 
-		labelMin := labelCell.MinSize()
-		contentMin := contentCell.MinSize()
-		labelHeight := labelMin.Height
-		contentHeight := contentMin.Height
-		if _, ok := labelCell.(*canvas.Text); ok {
-			labelHeight += innerPadding * 2
-		}
-		if _, ok := contentCell.(*canvas.Text); ok {
-			contentHeight += innerPadding * 2
-		}
-		rowHeight := geo.Max(labelHeight, contentHeight)
+		labelHeight := labelCell.HeightForWidth(labelWidth)
+		contentHeight := contentCell.HeightForWidth(contentWidth)
+		rowHeight := formRowHeight(labelCell, contentCell, labelHeight, contentHeight, innerPadding)
 
-		pos, size := objectLayout(labelCell, 0, labelWidth, rowHeight, labelMin.Height)
+		pos, size := objectLayout(labelCell, 0, labelWidth, rowHeight, labelHeight)
 		labelCell.Move(pos)
 		labelCell.Resize(size)
 
-		pos, size = objectLayout(contentCell, labelWidth+padding, contentWidth, rowHeight, contentMin.Height)
+		pos, size = objectLayout(contentCell, labelWidth+padding, contentWidth, rowHeight, contentHeight)
 		contentCell.Move(pos)
 		contentCell.Resize(size)
 
@@ -133,6 +125,39 @@ func (f *formLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	if layoutRTL() {
 		MirrorChildren(objects, size.Width)
 	}
+}
+
+// formRowHeight is the height of a row whose cells need label and content. A
+// canvas.Text is given padding around it, as it has none itself.
+func formRowHeight(labelCell, contentCell core.CanvasObject, label, content, innerPadding float32) float32 {
+	if _, ok := labelCell.(*canvas.Text); ok {
+		label += innerPadding * 2
+	}
+	if _, ok := contentCell.(*canvas.Text); ok {
+		content += innerPadding * 2
+	}
+	return geo.Max(label, content)
+}
+
+// HeightForWidth returns the sum of the heights of the rows, each as tall as
+// the taller of its two cells at the width of its column, with padding between
+// each.
+//
+// Since: 2.0
+func (f *formLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	labelWidth, contentWidth, _ := f.calculateTableSizes(objects, width)
+	innerPadding := theme.InnerPadding()
+	height, rows := float32(0), 0
+	for i := 0; i+1 < len(objects); i += formLayoutCols {
+		labelCell, contentCell := objects[i], objects[i+1]
+		if !labelCell.Visible() && !contentCell.Visible() {
+			continue
+		}
+		height += formRowHeight(labelCell, contentCell,
+			labelCell.HeightForWidth(labelWidth), contentCell.HeightForWidth(contentWidth), innerPadding)
+		rows++
+	}
+	return height + theme.Padding()*float32(max(rows-1, 0))
 }
 
 // MinSize finds the smallest size that satisfies all the child objects.

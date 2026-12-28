@@ -91,7 +91,8 @@ func (t *RichText) measureVolatileRow(row int) bool {
 	}
 	width := t.virtualContentWidth()
 	var h float32
-	for _, seg := range t.rowBounds[row].segments {
+	segs := t.rowBounds[row].segments
+	for i, seg := range segs {
 		if text, ok := seg.(*TextSegment); ok {
 			ms, _ := bellui.MeasureTextFull(text.Text, text.size(), text.Style.TextStyle, text.Style.FontSource)
 			if ms.Height > h {
@@ -101,12 +102,7 @@ func (t *RichText) measureVolatileRow(row int) bool {
 		}
 		obj := t.cachedSegmentVisual(seg, 0)
 		seg.Update(obj)
-		var m float32
-		if hfw, ok := obj.(interface{ HeightForWidth(float32) float32 }); ok && width > 0 {
-			m = hfw.HeightForWidth(width)
-		} else {
-			m = obj.MinSize().Height
-		}
+		m := rowObjectHeight(obj, i == len(segs)-1, width)
 		if m > h {
 			h = m
 		}

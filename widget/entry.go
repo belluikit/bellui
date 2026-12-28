@@ -1303,6 +1303,14 @@ func (e *Entry) MinSize() geo.Size {
 	return e.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (e *Entry) HeightForWidth(width float32) float32 {
+	e.ExtendBaseWidget(e)
+	return e.BaseWidget.HeightForWidth(width)
+}
+
 // IntrinsicSize reports the natural extent of the entry's text measured as if
 // Wrapping and Truncation were off, plus padding — mirroring
 // [RichText.IntrinsicSize] (an Entry embeds a RichText) for content autosizing.

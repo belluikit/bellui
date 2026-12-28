@@ -48,6 +48,11 @@ func (p *colorPreview) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+func (p *colorPreview) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 type colorPreviewRenderer struct {
 	internalwidget.BaseRenderer
 	preview    *colorPreview

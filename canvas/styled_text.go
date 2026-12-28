@@ -70,6 +70,11 @@ func (st *StyledText) MinSize() geo.Size {
 	return geo.NewSize(totalWidth, maxHeight)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (st *StyledText) HeightForWidth(float32) float32 { return st.MinSize().Height }
+
 // Move the styled text to a new position, relative to its parent / canvas.
 func (st *StyledText) Move(pos geo.Position) {
 	if st.Position() == pos {

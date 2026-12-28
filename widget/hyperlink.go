@@ -221,6 +221,14 @@ func (hl *Hyperlink) MinSize() geo.Size {
 	return hl.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (hl *Hyperlink) HeightForWidth(width float32) float32 {
+	hl.ExtendBaseWidget(hl)
+	return hl.BaseWidget.HeightForWidth(width)
+}
+
 // Resize sets a new size for the hyperlink.
 // Note this should not be used if the widget is being managed by a Layout within a Container.
 func (hl *Hyperlink) Resize(size geo.Size) {
@@ -419,6 +427,10 @@ func (r *hyperlinkRenderer) Layout(s geo.Size) {
 
 func (r *hyperlinkRenderer) MinSize() geo.Size {
 	return r.hl.provider.MinSize()
+}
+
+func (r *hyperlinkRenderer) HeightForWidth(width float32) float32 {
+	return r.hl.provider.HeightForWidth(width)
 }
 
 func (r *hyperlinkRenderer) Objects() []core.CanvasObject {

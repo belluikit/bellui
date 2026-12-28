@@ -86,6 +86,14 @@ func (si *ScrollIndicator) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (si *ScrollIndicator) HeightForWidth(width float32) float32 {
+	si.ExtendBaseWidget(si)
+	return si.BaseWidget.HeightForWidth(width)
+}
+
 // Refresh updates the indicator to reflect the current scroll state.
 func (si *ScrollIndicator) Refresh() {
 	si.updateState()

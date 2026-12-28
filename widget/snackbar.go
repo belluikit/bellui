@@ -258,6 +258,10 @@ func (l *snackbarLayout) MinSize([]core.CanvasObject) geo.Size {
 	return size
 }
 
+func (l *snackbarLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objs).Height // the text has a width of its own
+}
+
 func (l *snackbarLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	text := l.textSize()
 	l.text.Move(geo.NewPos(-l.outset, (size.Height-text.Height)/2-l.outset))

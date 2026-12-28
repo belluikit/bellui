@@ -162,6 +162,10 @@ func (c *customLayout) MinSize(objs []core.CanvasObject) geo.Size {
 	return geo.NewSize(10, float32(10*len(objs)))
 }
 
+func (c *customLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32 {
+	return c.MinSize(objs).Height
+}
+
 type dummyObject struct {
 	size   geo.Size
 	pos    geo.Position
@@ -175,6 +179,8 @@ func (d *dummyObject) Hide() {
 func (d *dummyObject) MinSize() geo.Size {
 	return geo.NewSize(5, 5)
 }
+
+func (d *dummyObject) HeightForWidth(float32) float32 { return d.MinSize().Height }
 
 func (d *dummyObject) Move(pos geo.Position) {
 	d.pos = pos

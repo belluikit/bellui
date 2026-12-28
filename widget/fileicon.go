@@ -66,6 +66,14 @@ func (i *FileIcon) MinSize() geo.Size {
 	return i.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (i *FileIcon) HeightForWidth(width float32) float32 {
+	i.ExtendBaseWidget(i)
+	return i.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (i *FileIcon) CreateRenderer() core.WidgetRenderer {
 	th := i.Theme()

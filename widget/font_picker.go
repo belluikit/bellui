@@ -240,6 +240,14 @@ func (fp *FontPicker) MinSize() geo.Size {
 	return fp.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (fp *FontPicker) HeightForWidth(width float32) float32 {
+	fp.ExtendBaseWidget(fp)
+	return fp.BaseWidget.HeightForWidth(width)
+}
+
 // Enable enables the font picker and all sub-widgets.
 func (fp *FontPicker) Enable() {
 	fp.DisableableWidget.Enable()
@@ -770,5 +778,7 @@ func (l *fixedHeightLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 func (l *fixedHeightLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.NewSize(0, l.height)
 }
+
+func (l *fixedHeightLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return l.height }
 
 var _ core.Layout = (*fixedHeightLayout)(nil)

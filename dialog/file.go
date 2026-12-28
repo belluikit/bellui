@@ -1470,6 +1470,10 @@ func (i *iconPaddingLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return objects[0].MinSize().AddWidthHeight(theme.Padding()*2, 0)
 }
 
+func (i *iconPaddingLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return objects[0].HeightForWidth(width - theme.Padding()*2)
+}
+
 // === Search filtering ===
 
 func (f *fileDialog) toggleSearch() {
@@ -1527,6 +1531,10 @@ func (l *headerBarLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(200, th.Size(theme.SizeNameTopBarHeight))
 }
 
+func (l *headerBarLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height
+}
+
 func (l *headerBarLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := theme.Padding() * 3
 	// bg
@@ -1553,6 +1561,11 @@ func (l *footerBarLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(contentMin.Width+pad*2, contentMin.Height+pad*2)
 }
 
+func (l *footerBarLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	pad := theme.Padding() * 3
+	return objects[2].HeightForWidth(width-pad*2) + pad*2
+}
+
 func (l *footerBarLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := theme.Padding() * 3
 	// bg
@@ -1577,6 +1590,16 @@ func (l *fixedWidthLayout) MinSize(objects []core.CanvasObject) geo.Size {
 		}
 	}
 	return geo.NewSize(l.width, h)
+}
+
+func (l *fixedWidthLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objects {
+		if o.Visible() {
+			h = geo.Max(h, o.HeightForWidth(width))
+		}
+	}
+	return h
 }
 
 func (l *fixedWidthLayout) Layout(objects []core.CanvasObject, size geo.Size) {

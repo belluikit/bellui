@@ -40,6 +40,17 @@ func (pc *PathClip) MinSize() geo.Size {
 	return pc.Content.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (pc *PathClip) HeightForWidth(width float32) float32 {
+	pc.ExtendBaseWidget(pc)
+	if pc.Content == nil {
+		return 1
+	}
+	return pc.Content.HeightForWidth(width)
+}
+
 type pathClipRenderer struct {
 	pc      *PathClip
 	objects []core.CanvasObject

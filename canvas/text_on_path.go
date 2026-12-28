@@ -124,6 +124,11 @@ func (t *TextOnPath) MinSize() geo.Size {
 	return geo.NewSize(w, h)
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (t *TextOnPath) HeightForWidth(float32) float32 { return t.MinSize().Height }
+
 // Move the text on path to a new position, relative to its parent / canvas.
 func (t *TextOnPath) Move(pos geo.Position) {
 	if t.Position() == pos {

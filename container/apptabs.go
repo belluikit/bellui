@@ -183,6 +183,14 @@ func (t *AppTabs) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *AppTabs) HeightForWidth(width float32) float32 {
+	t.BaseWidget.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // Remove tab by value.
 // Removing the selected tab selects the tab after it, or the one before when
 // it was last, and reports both through OnUnselected and OnSelected.
@@ -517,7 +525,11 @@ type minSizeStandIn struct {
 }
 
 func (s *minSizeStandIn) MinSize() geo.Size { return s.min }
-func (s *minSizeStandIn) Visible() bool     { return true }
+
+func (s *minSizeStandIn) HeightForWidth(float32) float32 {
+	return s.MinSize().Height
+}
+func (s *minSizeStandIn) Visible() bool { return true }
 
 // fittingTabs returns how many tab buttons fit in the bar at size, the others
 // going to the overflow menu, and at least one when there are tabs. It

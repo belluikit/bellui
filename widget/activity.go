@@ -37,6 +37,14 @@ func (a *Activity) MinSize() geo.Size {
 	return a.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (a *Activity) HeightForWidth(width float32) float32 {
+	a.ExtendBaseWidget(a)
+	return a.BaseWidget.HeightForWidth(width)
+}
+
 // Start the activity indicator animation
 func (a *Activity) Start() {
 	if a.started {

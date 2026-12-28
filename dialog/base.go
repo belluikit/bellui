@@ -479,6 +479,11 @@ func (l *dialogLayout) MinSize(obj []core.CanvasObject) geo.Size {
 	return geo.NewSize(width, height)
 }
 
+func (l *dialogLayout) HeightForWidth(obj []core.CanvasObject, width float32) float32 {
+	return obj[2].HeightForWidth(width-padWidth) + buttonsSize(obj[3], width-padWidth).Height +
+		l.titleMin(obj[4]).Height + theme.Padding() + padHeight*2
+}
+
 // popUpBody returns the dialog layout container hosted in pop, unwrapping
 // the window frame when the dialog is windowed.
 func popUpBody(pop *widget.PopUp) *bellui.Container {

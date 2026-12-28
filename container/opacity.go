@@ -59,6 +59,14 @@ func (o *Opacity) MinSize() geo.Size {
 	return o.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (o *Opacity) HeightForWidth(width float32) float32 {
+	o.ExtendBaseWidget(o)
+	return o.BaseWidget.HeightForWidth(width)
+}
+
 type opacityRenderer struct {
 	o       *Opacity
 	objects []core.CanvasObject

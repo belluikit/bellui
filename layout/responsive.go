@@ -173,23 +173,24 @@ func ratioFor(o core.CanvasObject, class int) float32 {
 	return 1
 }
 
-// Layout is called to pack all child objects into a specified size.
-//
-// Implements: core.Layout
-func (r *ResponsiveLayout) Layout(objects []core.CanvasObject, containerSize geo.Size) {
+// rows breaks the visible objects into rows of width, and calls each with the
+// objects of a row, the width each gets, and the height the row needs. The two
+// slices are used again for the next row.
+func (r *ResponsiveLayout) rows(objects []core.CanvasObject, width float32,
+	each func(row []core.CanvasObject, widths []float32, height float32),
+) {
 	pad := theme.Padding()
-	class := r.sizeClass(containerSize.Width)
+	class := r.sizeClass(width)
 
 	// A row breaks when adding the next ratio would exceed the full width;
 	// the epsilon absorbs float error from thirds and the like.
 	const epsilon = 0.0001
 
-	maxMinWidth := float32(0)
-	y := float32(0)
 	row := make([]core.CanvasObject, 0, len(objects))
+	widths := make([]float32, 0, len(objects))
 	i := 0
 	for i < len(objects) {
-		row = row[:0]
+		row, widths = row[:0], widths[:0]
 		sum := float32(0)
 		for ; i < len(objects); i++ {
 			o := objects[i]
@@ -209,23 +210,34 @@ func (r *ResponsiveLayout) Layout(objects []core.CanvasObject, containerSize geo
 
 		// Distribute the width left of the inter-object padding by ratio,
 		// so ratios summing to 1 fill the row exactly.
-		content := containerSize.Width - pad*float32(len(row)-1)
-		rowHeight := float32(0)
-		for _, o := range row {
-			m := o.MinSize()
-			rowHeight = max(rowHeight, m.Height)
-			maxMinWidth = max(maxMinWidth, m.Width)
-		}
-
-		x := float32(0)
+		content := width - pad*float32(len(row)-1)
+		height := float32(0)
 		for _, o := range row {
 			w := ratioFor(o, class) * content
-			o.Resize(geo.NewSize(w, rowHeight))
-			o.Move(geo.NewPos(x, y))
-			x += w + pad
+			widths = append(widths, w)
+			height = max(height, o.HeightForWidth(w))
 		}
-		y += rowHeight + pad
+		each(row, widths, height)
 	}
+}
+
+// Layout is called to pack all child objects into a specified size.
+//
+// Implements: core.Layout
+func (r *ResponsiveLayout) Layout(objects []core.CanvasObject, containerSize geo.Size) {
+	pad := theme.Padding()
+	maxMinWidth := float32(0)
+	y := float32(0)
+	r.rows(objects, containerSize.Width, func(row []core.CanvasObject, widths []float32, height float32) {
+		x := float32(0)
+		for i, o := range row {
+			maxMinWidth = max(maxMinWidth, o.MinSize().Width)
+			o.Resize(geo.NewSize(widths[i], height))
+			o.Move(geo.NewPos(x, y))
+			x += widths[i] + pad
+		}
+		y += height + pad
+	})
 	if y > 0 {
 		y -= pad // no padding below the last row
 	}
@@ -234,6 +246,21 @@ func (r *ResponsiveLayout) Layout(objects []core.CanvasObject, containerSize geo
 	if layoutRTL() {
 		MirrorChildren(objects, containerSize.Width)
 	}
+}
+
+// HeightForWidth returns the height of the rows the objects take in the size
+// class of width, with padding between them.
+//
+// Implements: core.Layout
+//
+// Since: 2.0
+func (r *ResponsiveLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	total, count := float32(0), 0
+	r.rows(objects, width, func(_ []core.CanvasObject, _ []float32, height float32) {
+		total += height
+		count++
+	})
+	return total + theme.Padding()*float32(max(count-1, 0))
 }
 
 // MinSize returns the smallest size this layout needs: the widest child's

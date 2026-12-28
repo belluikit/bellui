@@ -56,6 +56,14 @@ func (s *Separator) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *Separator) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 var _ core.WidgetRenderer = (*separatorRenderer)(nil)
 
 type separatorRenderer struct {

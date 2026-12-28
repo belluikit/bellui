@@ -84,6 +84,11 @@ func (t *Text) MinSize() geo.Size {
 	return s
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (t *Text) HeightForWidth(float32) float32 { return t.MinSize().Height }
+
 // MinSizeWithBaseline returns [Text.MinSize] together with the distance from
 // the top of the text to its baseline, both served from the same per-object
 // measurement memo.

@@ -69,6 +69,14 @@ func (e *SelectEntry) MinSize() geo.Size {
 	return e.Entry.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (e *SelectEntry) HeightForWidth(width float32) float32 {
+	e.ExtendBaseWidget(e)
+	return e.Entry.HeightForWidth(width)
+}
+
 // Move changes the relative position of the select entry.
 func (e *SelectEntry) Move(pos geo.Position) {
 	e.Entry.Move(pos)

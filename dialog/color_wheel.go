@@ -86,6 +86,11 @@ func (a *colorWheel) MinSize() geo.Size {
 	return a.BaseWidget.MinSize()
 }
 
+func (a *colorWheel) HeightForWidth(width float32) float32 {
+	a.ExtendBaseWidget(a)
+	return a.BaseWidget.HeightForWidth(width)
+}
+
 // SetHSLA updates the selected color in the wheel.
 func (a *colorWheel) SetHSLA(hue, saturation, lightness, alpha int) {
 	if a.Hue == hue && a.Saturation == saturation && a.Lightness == lightness && a.Alpha == alpha {

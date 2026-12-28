@@ -69,6 +69,14 @@ func (g *ButtonGroup) MinSize() geo.Size {
 	return g.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (g *ButtonGroup) HeightForWidth(width float32) float32 {
+	g.ExtendBaseWidget(g)
+	return g.BaseWidget.HeightForWidth(width)
+}
+
 func (g *ButtonGroup) CreateRenderer() core.WidgetRenderer {
 	g.ExtendBaseWidget(g)
 	r := &buttonGroupRenderer{

@@ -128,6 +128,14 @@ func (e *DateEntry) MinSize() geo.Size {
 	return e.Entry.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (e *DateEntry) HeightForWidth(width float32) float32 {
+	e.ExtendBaseWidget(e)
+	return e.Entry.HeightForWidth(width)
+}
+
 // TypedRune filters characters that cannot appear in a date string.
 func (e *DateEntry) TypedRune(r rune) {
 	if unicode.IsDigit(r) || isDateSeparator(r) {

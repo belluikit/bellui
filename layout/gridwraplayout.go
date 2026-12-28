@@ -28,12 +28,8 @@ func NewGridWrapLayout(size geo.Size) core.Layout {
 // Under a right-to-left layout the rows fill from the right edge (#1372).
 func (g *gridWrapLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	padding := theme.Padding()
-	g.colCount = 1
+	g.colCount = g.columns(size.Width)
 	g.rowCount = 0
-
-	if size.Width > g.CellSize.Width {
-		g.colCount = int(math.Floor(float64(size.Width+padding) / float64(g.CellSize.Width+padding)))
-	}
 
 	i, x, y := 0, float32(0), float32(0)
 	for _, child := range objects {
@@ -61,15 +57,40 @@ func (g *gridWrapLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	}
 }
 
+// columns is how many cells fit side by side in width, at least one.
+func (g *gridWrapLayout) columns(width float32) int {
+	if width <= g.CellSize.Width {
+		return 1
+	}
+	padding := theme.Padding()
+	return int(math.Floor(float64(width+padding) / float64(g.CellSize.Width+padding)))
+}
+
+// HeightForWidth returns the height of the rows it takes to show every cell in
+// width.
+//
+// Since: 2.0
+func (g *gridWrapLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	count := 0
+	for _, child := range objects {
+		if child.Visible() {
+			count++
+		}
+	}
+	cols := g.columns(width)
+	return g.height((count + cols - 1) / cols)
+}
+
+// height is the height of rows, at least one.
+func (g *gridWrapLayout) height(rows int) float32 {
+	rows = max(rows, 1)
+	return g.CellSize.Height*float32(rows) + float32(rows-1)*theme.Padding()
+}
+
 // MinSize finds the smallest size that satisfies all the child objects.
 // For a GridWrapLayout this is simply the specified cellsize as a single column
 // layout has no padding. The returned size does not take into account the number
 // of columns as this layout re-flows dynamically.
 func (g *gridWrapLayout) MinSize(objects []core.CanvasObject) geo.Size {
-	rows := g.rowCount
-	if rows < 1 {
-		rows = 1
-	}
-	return geo.NewSize(g.CellSize.Width,
-		(g.CellSize.Height*float32(rows))+(float32(rows-1)*theme.Padding()))
+	return geo.NewSize(g.CellSize.Width, g.height(g.rowCount))
 }

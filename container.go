@@ -120,6 +120,19 @@ func (c *Container) MinSize() geo.Size {
 	return minSize
 }
 
+// HeightForWidth is the height c needs at width, as its [Container.Layout]
+// answers it, or the tallest of its children when it has none. Children
+// without a layout keep the size they were given, so width does not matter to
+// them.
+//
+// Since: 2.0
+func (c *Container) HeightForWidth(width float32) float32 {
+	if c.Layout != nil {
+		return c.Layout.HeightForWidth(c.objects, width)
+	}
+	return c.MinSize().Height
+}
+
 // Move the container (and all its children) to a new position, relative to its parent.
 func (c *Container) Move(pos geo.Position) {
 	if c.position == pos {

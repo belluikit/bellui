@@ -29,13 +29,13 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	padding := theme.Padding()
 	var topSize, bottomSize, leftSize, rightSize geo.Size
 	if b.top != nil && b.top.Visible() {
-		topHeight := b.top.MinSize().Height
+		topHeight := b.top.HeightForWidth(size.Width)
 		b.top.Resize(geo.NewSize(size.Width, topHeight))
 		b.top.Move(geo.NewPos(0, 0))
 		topSize = geo.NewSize(size.Width, topHeight+padding)
 	}
 	if b.bottom != nil && b.bottom.Visible() {
-		bottomHeight := b.bottom.MinSize().Height
+		bottomHeight := b.bottom.HeightForWidth(size.Width)
 		b.bottom.Resize(geo.NewSize(size.Width, bottomHeight))
 		b.bottom.Move(geo.NewPos(0, size.Height-bottomHeight))
 		bottomSize = geo.NewSize(size.Width, bottomHeight+padding)
@@ -53,7 +53,7 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		rightSize = geo.NewSize(rightWidth+padding, size.Height-topSize.Height-bottomSize.Height)
 	}
 
-	middleSize := geo.NewSize(size.Width-leftSize.Width-rightSize.Width, size.Height-topSize.Height-bottomSize.Height)
+	middleSize := geo.NewSize(size.Width-(leftSize.Width+rightSize.Width), size.Height-topSize.Height-bottomSize.Height)
 	middlePos := geo.NewPos(leftSize.Width, topSize.Height)
 	for _, child := range objects {
 		if !child.Visible() {
@@ -112,6 +112,34 @@ func (b *borderLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	}
 
 	return minSize
+}
+
+// HeightForWidth returns the height of the top and the bottom at width, plus the
+// most that what is between them needs: the left and the right at their minimum
+// widths, and the middle in the width they leave.
+//
+// Since: 2.0
+func (b *borderLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	padding := theme.Padding()
+	var ends, sides, between float32
+	for _, o := range []core.CanvasObject{b.top, b.bottom} {
+		if o != nil && o.Visible() {
+			ends += o.HeightForWidth(width) + padding
+		}
+	}
+	for _, o := range []core.CanvasObject{b.left, b.right} {
+		if o != nil && o.Visible() {
+			w := o.MinSize().Width
+			between = geo.Max(between, o.HeightForWidth(w))
+			sides += w + padding
+		}
+	}
+	for _, child := range objects {
+		if child.Visible() && child != b.top && child != b.bottom && child != b.left && child != b.right {
+			between = geo.Max(between, child.HeightForWidth(width-sides))
+		}
+	}
+	return ends + between
 }
 
 // ReadingOrder returns objects in the order a screen reader reads a border

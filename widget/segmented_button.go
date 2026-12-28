@@ -107,6 +107,14 @@ func (s *SegmentedButton) MinSize() geo.Size {
 	return s.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (s *SegmentedButton) HeightForWidth(width float32) float32 {
+	s.ExtendBaseWidget(s)
+	return s.BaseWidget.HeightForWidth(width)
+}
+
 func (s *SegmentedButton) CreateRenderer() core.WidgetRenderer {
 	s.ExtendBaseWidget(s)
 

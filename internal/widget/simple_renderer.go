@@ -43,6 +43,13 @@ func (r *SimpleRenderer) MinSize() geo.Size {
 	return r.objects[0].MinSize()
 }
 
+// HeightForWidth returns the height the underlying object needs at width.
+//
+// Since: 2.0
+func (r *SimpleRenderer) HeightForWidth(width float32) float32 {
+	return r.objects[0].HeightForWidth(width)
+}
+
 // Objects returns the objects that should be rendered.
 //
 // Since: 1.0
