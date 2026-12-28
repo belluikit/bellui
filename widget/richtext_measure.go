@@ -1,0 +1,38 @@
+package widget
+
+import (
+	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/theme"
+)
+
+// rowMeasure is what the size of a text's rows depends on beside the text and
+// its width.
+type rowMeasure struct {
+	generation uint64 // of the fonts and the app's theme
+	// The sizes too: an override around the text can change them with no change
+	// of the app's theme. Its fonts are not measured (#2174).
+	innerPad, lineSpacing, textSize float32
+}
+
+func rowMeasureOf(th bellui.Theme) rowMeasure {
+	return rowMeasure{
+		generation:  cache.AppThemeGeneration(),
+		innerPad:    th.Size(theme.SizeNameInnerPadding),
+		lineSpacing: th.Size(theme.SizeNameLineSpacing),
+		textSize:    th.Size(theme.SizeNameText),
+	}
+}
+
+// checkRowMeasure drops the rows, and all that was worked out from them, if they
+// were measured for another theme (#2173). The content is the same then, so the
+// incremental rebuild would find nothing to do and is told to forget too.
+func (t *RichText) checkRowMeasure() {
+	now := rowMeasureOf(t.Theme())
+	if t.rowBoundsMeasure == now {
+		return
+	}
+	t.rowBoundsMeasure = now
+	t.rowBoundsVersion++
+	t.denseIncr = nil
+}
