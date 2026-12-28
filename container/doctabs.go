@@ -423,7 +423,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 	for i := 0; i < count; i++ {
 		item := r.docTabs.Items[i]
 		changed := false
-		if item.button == nil {
+		if !item.button.belongsTo(r.tabs) {
 			item.button = &tabButton{
 				onTapped: func() { r.docTabs.Select(item) },
 				onClosed: func() { r.docTabs.close(item) },

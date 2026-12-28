@@ -108,10 +108,10 @@ func (r *appTabsRenderer) buttonsOffset() float32 {
 }
 
 // dragCenter returns the pointer along the bar, held between the centres of
-// the first and last tab buttons, or -1 when there are no buttons. The
+// the first and last tab buttons shown, or -1 when there are no buttons. The
 // indicator is centred on it.
 func (r *appTabsRenderer) dragCenter() float32 {
-	n := len(kids.Of(kids.Of(r.bar)[0].(*bellui.Container)))
+	n := r.barState.shown
 	if n == 0 {
 		return -1
 	}
@@ -135,7 +135,7 @@ func (r *appTabsRenderer) placeDragIndicator() {
 	if center < 0 {
 		return
 	}
-	n := len(kids.Of(kids.Of(r.bar)[0].(*bellui.Container)))
+	n := r.barState.shown
 	length := r.tabLengthAt(center, n)
 	pos, size := r.indicatorRect(r.buttonsOffset()+center-length/2, length)
 	r.indicator.Show()
@@ -159,11 +159,11 @@ func (r *appTabsRenderer) tabLengthAt(center float32, n int) float32 {
 	return length
 }
 
-// nearestEnabledTab returns the enabled tab button whose centre is closest to
+// nearestEnabledTab returns the enabled tab button in the bar whose centre is closest to
 // center, or -1 when none is enabled.
 func (r *appTabsRenderer) nearestEnabledTab(center float32) int {
 	best, bestDist := -1, float32(0)
-	for i := range kids.Of(kids.Of(r.bar)[0].(*bellui.Container)) {
+	for i := range r.barState.shown {
 		if r.appTabs.Items[i].Disabled() {
 			continue
 		}

@@ -589,6 +589,10 @@ type tabButton struct {
 	tabs baseTabs
 }
 
+// belongsTo reports whether b was made for t. A tab moved here from other tabs
+// brings their button, which selects there and may be hidden in their overflow.
+func (b *tabButton) belongsTo(t baseTabs) bool { return b != nil && b.tabs == t }
+
 func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	th := b.Theme()
