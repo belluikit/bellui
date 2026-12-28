@@ -119,6 +119,7 @@ func typesOf(ws map[core.Widget]struct{}) []string {
 // started.
 func TestDestroyRenderers_LoopStaysFlat(t *testing.T) {
 	test.NewTempApp(t)
+	test.NewCanvas().Capture() // lets go of what other tests left
 	start := len(cache.RenderedWidgets())
 	for range 20 {
 		tree, _ := renderTree(5)

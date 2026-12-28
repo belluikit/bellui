@@ -7,8 +7,6 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui/v2"
-	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/app"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
@@ -117,7 +115,6 @@ func nextFrameAfter(due, now time.Time, frame time.Duration) time.Time {
 }
 
 func (d *gLDriver) drawSingleFrame() {
-	refreshed := false
 	now := time.Now()
 	for _, win := range d.windowList() {
 		w := win.(*window)
@@ -132,31 +129,15 @@ func (d *gLDriver) drawSingleFrame() {
 		// A window waiting to retry a frame that could not begin keeps its
 		// dirty flag until the retry is due.
 		if !w.visible || w.waitingToRetryPaint(now) || !w.canvas.CheckDirtyAndClear() {
-			// Window hidden or not being redrawn, mark the renderer cache
-			// alive if it hasn't been done recently
-			// n.b. we need to make sure threshold is a bit *after*
-			// time.Now() - CacheDuration()
-			threshold := time.Now().Add(10*time.Second - cache.ValidDuration)
-			if w.lastWalkedTime.Before(threshold) {
-				w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-					// marks renderer cache entry alive
-					if wid, ok := node.Obj().(core.Widget); ok {
-						_, _ = cache.CachedRenderer(wid)
-					}
-				})
-				w.lastWalkedTime = time.Now()
-			}
-			continue
+			continue // hidden, or nothing new to draw
 		}
 
 		w.RunWithContext(func() {
-			if w.driver.repaintWindow(w) {
-				refreshed = true
-			}
+			w.driver.repaintWindow(w)
 		})
 		w.updateAccessibility()
 	}
-	cache.Clean(refreshed)
+	cache.Clean()
 }
 
 func (d *gLDriver) runGL() {
@@ -317,10 +298,7 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 		profiler.record(paintEnd.Sub(frameStart), now.Sub(frameStart), gpu)
 	}
 
-	// mark that we have walked the window and don't
-	// need to walk it again to mark caches alive
-	w.lastWalkedTime = time.Now()
-	w.noteFrameBegan(!counts || counter.FramesBegun() != before, w.lastWalkedTime)
+	w.noteFrameBegan(!counts || counter.FramesBegun() != before, time.Now())
 	verifier.afterFrame(w)
 	return freed
 }

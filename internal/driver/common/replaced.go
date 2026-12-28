@@ -8,7 +8,8 @@ import (
 )
 
 // noteReplaced records that a Set*Tree call is replacing old with a tree
-// rooted at next, for the next full walk to release what old held (#1075).
+// rooted at next, for the next full walk to free the GPU memory of what old
+// held (#1075).
 // ReleaseDropped records the same for content the app dropped (#1083).
 func (c *Canvas) noteReplaced(old *renderCacheTree, next core.CanvasObject) {
 	if old != nil && old.root != nil && old.root.obj != nil && old.root.obj != next {
@@ -24,10 +25,9 @@ func (c *Canvas) replaceRoot(old *renderCacheTree, next core.CanvasObject) {
 	tree.SetRoot(next, c.impl)
 }
 
-// ReleaseDropped asks the next frame's walk to release what the caches and
-// the painter hold for content the app took out of the canvas, as it does for
-// replaced content (bellui.Release, #1083). It marks the canvas dirty so that
-// frame comes. Call it on the main goroutine.
+// ReleaseDropped asks the next frame's walk to free the GPU memory of content
+// the app took out of the canvas, as it does for replaced content
+// (bellui.Release, #1083). It marks the canvas dirty so that frame comes. Call it on the main goroutine.
 func (c *Canvas) ReleaseDropped() {
 	c.replaced = true
 	c.minSizeFull.Store(true)
@@ -35,20 +35,14 @@ func (c *Canvas) ReleaseDropped() {
 }
 
 // releaseReplaced runs after a full walk. If a tree was replaced since the last
-// one, it releases the renderers of the widgets that are on no canvas, which a
-// Clean drops only after a paint a minute later. An idle app makes no such paint, so a replaced screen stayed, with
-// everything its handlers close over (#1075).
-//
-// What the trees still hold keeps its renderer: an object the new content took
-// over from the old, a hidden one, and one under a hidden object or an
-// unselected tab. Content the app puts back later gets new renderers, as it
-// does today once it has been away for cache.ValidDuration.
+// one, it frees the GPU memory of what is no longer in the trees. The textures
+// are otherwise freed by a paint a minute later, and an idle app makes no such
+// paint (#1075). The renderers went when their widgets left the canvas.
 func (c *Canvas) releaseReplaced() {
 	if !c.replaced {
 		return
 	}
 	c.replaced = false
-	gone := cache.ReleaseUnkept()
 	if c.painter == nil {
 		return
 	}
@@ -56,7 +50,7 @@ func (c *Canvas) releaseReplaced() {
 		c.freeUnkept = true
 		return
 	}
-	c.freeGPU(gone)
+	c.freeGPU()
 }
 
 // unfocusLeft unfocuses the content's focused object if the walk left it out
@@ -80,31 +74,23 @@ func (c *Canvas) unfocusLeft() {
 	}
 }
 
-// freeGPU frees the textures and RepaintBoundary targets of the objects that
-// left the canvas: gone, which the caches just let go of, and every object
-// with a texture the last full walk left out of the trees, which is the leaf
-// it draws, such as an image. The texture cache otherwise frees a texture at
-// the first frame a minute after it was last drawn, and keeps the object, an
+// freeGPU frees the textures and RepaintBoundary targets of every object that
+// is no longer in the trees. The texture cache otherwise frees a texture at the
+// first frame a minute after it was last drawn, and keeps the object, an
 // image's decoded pixels with it, until then; an idle app draws no such frame
 // (#1082).
 //
 // A painter that can free outside a frame, as WebGPU can, is asked in the
 // walk. Otherwise the next FreeDirtyTextures, at the start of a frame, where
-// GL has its context, frees the textures, which hold their objects until
-// then anyway. The canvas keeps no list of them for it, as that list would
-// hold the widgets the caches just let go of.
-func (c *Canvas) freeGPU(gone []core.CanvasObject) {
+// GL has its context, frees them.
+func (c *Canvas) freeGPU() {
 	cache.RangeTexturesFor(c.impl, func(obj core.CanvasObject) {
 		if !c.inTrees(obj) {
 			c.painter.Free(obj)
 		}
 	})
-	bp, ok := c.painter.(gpu.BoundaryPainter)
-	if !ok {
-		return
-	}
-	for _, obj := range gone {
-		bp.FreeBoundaryFBO(obj)
+	if bp, ok := c.painter.(gpu.BoundaryPainter); ok {
+		bp.KeepBoundaryFBOs(c.inTrees)
 	}
 }
 
@@ -115,7 +101,7 @@ func (c *Canvas) freeUnkeptTextures() {
 		return
 	}
 	c.freeUnkept = false
-	c.freeGPU(nil)
+	c.freeGPU()
 }
 
 // inTrees reports whether obj is in this canvas' trees, hidden or not.

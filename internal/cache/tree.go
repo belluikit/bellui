@@ -8,12 +8,17 @@ import (
 )
 
 func init() {
+	tree.Release = func(o core.CanvasObject) {
+		if w, ok := o.(core.Widget); ok {
+			DestroyRenderer(w)
+		}
+	}
 	tree.Children = func(o core.CanvasObject) []core.CanvasObject {
 		switch o := o.(type) {
 		case *bellui.Container:
 			return kids.Of(o)
 		case core.Widget:
-			if r, ok := PeekRenderer(o); ok && r != nil {
+			if r, ok := CachedRenderer(o); ok && r != nil {
 				return r.Objects()
 			}
 		}

@@ -155,7 +155,8 @@ type gpuPainter struct {
 	stubPainter
 	canFree    bool
 	freed      []core.CanvasObject
-	boundaries []core.CanvasObject
+	held       []core.CanvasObject // the boundaries it has a target for
+	boundaries []core.CanvasObject // those it freed
 }
 
 func (p *gpuPainter) Free(obj core.CanvasObject) {
@@ -177,10 +178,15 @@ func (*gpuPainter) MarkBoundaryDirty(core.CanvasObject)                         
 func (*gpuPainter) IsBoundaryClean(core.CanvasObject) bool                      { return false }
 func (*gpuPainter) InvalidateAllBoundaries()                                    {}
 
-func (p *gpuPainter) FreeBoundaryFBO(obj core.CanvasObject) {
-	if _, ok := obj.(*container.RepaintBoundary); ok {
-		p.boundaries = append(p.boundaries, obj)
+func (*gpuPainter) FreeBoundaryFBO(core.CanvasObject) {}
+
+func (p *gpuPainter) KeepBoundaryFBOs(keep func(core.CanvasObject) bool) {
+	for _, obj := range p.held {
+		if !keep(obj) {
+			p.boundaries = append(p.boundaries, obj)
+		}
 	}
+	p.held = nil
 }
 
 var (
@@ -237,6 +243,7 @@ func TestReplacedContentFreesTextures(t *testing.T) {
 	c.SetPainter(p)
 	kept := canvas.NewImageFromImage(image.NewNRGBA(image.Rect(0, 0, 8, 8)))
 	img, b := texturedScreen(c, kept)
+	p.held = []core.CanvasObject{b}
 
 	next := container.NewVBox(kept)
 	c.impl.(*markingCanvas).SetContent(next)

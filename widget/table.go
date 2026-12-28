@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/v2/driver/mobile"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
@@ -1486,7 +1485,7 @@ type tableCellsRenderer struct {
 	widget.BaseRenderer
 
 	cells            *tableCells
-	pool, headerPool async.Pool[core.CanvasObject]
+	pool, headerPool rowPool[core.CanvasObject]
 	visible, headers map[TableCellID]core.CanvasObject
 	hover, marker    *canvas.Rectangle
 	dividers         []core.CanvasObject
@@ -1591,7 +1590,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 		colWidth := visibleColWidths[col]
 		c, ok := wasVisible[id]
 		if !ok {
-			c = r.pool.Get()
+			c, _ = r.pool.get()
 			if f := r.cells.t.CreateCell; f != nil && c == nil {
 				c = newTableCellHost(r.cells.t, createItemAndApplyThemeScope(f, r.cells.t))
 			}
@@ -1673,7 +1672,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 	for id, old := range wasVisible {
 		if _, ok := r.visible[id]; !ok {
 			unfocusInside(r.cells.t.super(), old)
-			r.pool.Put(old)
+			r.pool.put(old, r.cells)
 		}
 	}
 
@@ -1930,7 +1929,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			colWidth := visibleColWidths[col]
 			c, ok := wasVisible[id]
 			if !ok {
-				c = r.headerPool.Get()
+				c, _ = r.headerPool.get()
 				if c == nil {
 					c = r.cells.t.createHeader()
 				}
@@ -1973,7 +1972,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			rowHeight := visibleRowHeights[row]
 			c, ok := wasVisible[id]
 			if !ok {
-				c = r.headerPool.Get()
+				c, _ = r.headerPool.get()
 				if c == nil {
 					c = r.cells.t.createHeader()
 				}
@@ -2030,7 +2029,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	for id, old := range wasVisible {
 		if _, ok := r.headers[id]; !ok {
 			unfocusInside(r.cells.t.super(), old)
-			r.headerPool.Put(old)
+			r.headerPool.put(old, r.cells)
 		}
 	}
 	return cells

@@ -616,6 +616,7 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	t.selection.provider = t
 
 	t.ExtendBaseWidget(t)
+	keptBy(t.selection, t.super())
 	r := &textRenderer{obj: t}
 
 	t.updateRowBounds() // set up the initial text layout etc

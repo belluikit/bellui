@@ -47,10 +47,11 @@ func (p *boundaryClipPainter) UnbindBoundaryFBO(int, int) { p.calls = append(p.c
 func (p *boundaryClipPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {
 	p.calls = append(p.calls, "blit")
 }
-func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)      {}
-func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)    {}
-func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool { return false }
-func (p *boundaryClipPainter) InvalidateAllBoundaries()               {}
+func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)             {}
+func (p *boundaryClipPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool) {}
+func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)           {}
+func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool        { return false }
+func (p *boundaryClipPainter) InvalidateAllBoundaries()                      {}
 
 // A dirty RepaintBoundary renders its subtree in boundary-local space, so the
 // clips outside it must not reach that render: the scissor stops before the

@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/v2/data/binding"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
@@ -800,7 +799,7 @@ type listLayout struct {
 	separators []core.CanvasObject
 	children   []core.CanvasObject
 
-	itemPool          async.Pool[core.CanvasObject]
+	itemPool          rowPool[*listItem]
 	visible           []listItemAndID
 	wasVisible        []listItemAndID
 	visibleRowHeights []float32
@@ -837,15 +836,12 @@ func (l *listLayout) MinSize([]core.CanvasObject) geo.Size {
 }
 
 func (l *listLayout) getItem() *listItem {
-	item := l.itemPool.Get()
-	if item == nil {
+	li, ok := l.itemPool.get()
+	if !ok {
 		if f := l.list.CreateItem; f != nil {
-			item2 := createItemAndApplyThemeScope(f, l.list)
-
-			item = newListItem(item2, nil)
+			li = newListItem(createItemAndApplyThemeScope(f, l.list), nil)
 		}
 	}
-	li := item.(*listItem)
 	li.list = l.list
 	return matchThemeScope(li, l.list)
 }
@@ -944,7 +940,7 @@ func (l *listLayout) updateList(newOnly bool) {
 	for _, wasVis := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, wasVis.id); !ok {
 			unfocusInside(l.list.super(), wasVis.item)
-			l.itemPool.Put(wasVis.item)
+			l.itemPool.put(wasVis.item, l.list.super())
 		}
 	}
 
@@ -973,10 +969,7 @@ func (l *listLayout) updateList(newOnly bool) {
 		}
 
 		// a full refresh may change theme, we should drain the pool of unused items instead of refreshing them.
-		// A drained item is dropped, so its renderers go with it (#722).
-		for item := l.itemPool.Get(); item != nil; item = l.itemPool.Get() {
-			intdriver.DestroyRenderers(item)
-		}
+		l.itemPool.drain()
 	}
 
 	// we don't need wasVisible now until next call to update

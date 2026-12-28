@@ -21,6 +21,7 @@ import (
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/painter/software"
 	"github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // resolveMasterFilename, on mobile, prefers a platform-specific master under
@@ -218,11 +219,15 @@ func ApplyTheme(t *testing.T, theme bellui.Theme) {
 
 // TempWidgetRenderer allows test scripts to gain access to the current renderer for a widget.
 // This can be used for verifying correctness of rendered components for a widget in unit tests.
-// The widget renderer is automatically destroyed when the test ends.
+// The widget keeps the renderer, in a window or not, until the test ends, when it is destroyed.
 //
 // Since: 1.0
 func TempWidgetRenderer(t *testing.T, wid core.Widget) core.WidgetRenderer {
-	t.Cleanup(func() { cache.DestroyRenderer(wid) })
+	tree.Pin(wid, true)
+	t.Cleanup(func() {
+		tree.Pin(wid, false)
+		cache.DestroyRenderer(wid)
+	})
 	return cache.Renderer(wid)
 }
 
@@ -246,7 +251,8 @@ func TempWidgetRenderer(t *testing.T, wid core.Widget) core.WidgetRenderer {
 // never creates a renderer: a widget without one is skipped, and so are
 // objects only that widget's renderer would have held. Popups and overlays
 // are not under o and are not released, and neither are the items a
-// collection widget keeps in its pool of unused items (#740). A widget used
+// collection widget keeps in its pool of unused items: those go with the next
+// frame of a window, or a Capture, once the collection is in none. A widget used
 // again afterwards gets a new renderer, as it would after its window closed.
 //
 // Since: 1.3

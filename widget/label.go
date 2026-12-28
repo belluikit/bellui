@@ -170,6 +170,7 @@ func (l *Label) CreateRenderer() core.WidgetRenderer {
 
 	l.selection = &focusSelectable{}
 	l.selection.ExtendBaseWidget(l.selection)
+	keptBy(l.selection, l.super())
 	l.selection.focus = l.selection
 	l.selection.style = l.TextStyle
 	l.selection.sizeName = l.SizeName

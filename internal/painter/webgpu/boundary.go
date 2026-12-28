@@ -163,6 +163,15 @@ func (p *painter) releaseBoundary(s *boundaryState) {
 	}
 }
 
+// KeepBoundaryFBOs frees the targets of the objects keep turns down.
+func (p *painter) KeepBoundaryFBOs(keep func(core.CanvasObject) bool) {
+	for obj := range p.boundaries {
+		if !keep(obj) {
+			p.FreeBoundaryFBO(obj)
+		}
+	}
+}
+
 // evictBoundaries frees the targets of the boundaries no paint walk has
 // reached for cache.ValidDuration and boundaryKeepFrames frames, at the start
 // of a frame. Nothing else frees a boundary that left the window:

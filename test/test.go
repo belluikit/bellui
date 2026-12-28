@@ -312,6 +312,8 @@ func ComposeCancel(c core.Canvas) {
 
 // WidgetRenderer allows test scripts to gain access to the current renderer for a widget.
 // This can be used for verifying correctness of rendered components for a widget in unit tests.
+// A widget in no window loses its renderer with the next frame, or the next content, of any window.
+// [TempWidgetRenderer] keeps it.
 func WidgetRenderer(wid core.Widget) core.WidgetRenderer {
 	return cache.Renderer(wid)
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/belluikit/bellui/v2/data/binding"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/uidir"
@@ -637,7 +636,7 @@ type gridItemAndID struct {
 type gridWrapLayout struct {
 	gw *GridWrap
 
-	itemPool   async.Pool[core.CanvasObject]
+	itemPool   rowPool[*gridWrapItem]
 	visible    []gridItemAndID
 	wasVisible []gridItemAndID
 
@@ -662,15 +661,15 @@ func (l *gridWrapLayout) MinSize(_ []core.CanvasObject) geo.Size {
 }
 
 func (l *gridWrapLayout) getItem() *gridWrapItem {
-	item := l.itemPool.Get()
-	if item == nil {
+	item, ok := l.itemPool.get()
+	if !ok {
 		if f := l.gw.CreateItem; f != nil {
 			child := createItemAndApplyThemeScope(f, l.gw)
 
 			item = newGridWrapItem(child, nil)
 		}
 	}
-	return matchThemeScope(item.(*gridWrapItem), l.gw)
+	return matchThemeScope(item, l.gw)
 }
 
 func (l *gridWrapLayout) offsetUpdated(pos geo.Position) {
@@ -816,7 +815,7 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	for _, old := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, old.id); !ok {
 			unfocusInside(l.gw.super(), old.item)
-			l.itemPool.Put(old.item)
+			l.itemPool.put(old.item, l.gw.super())
 		}
 	}
 

@@ -47,10 +47,11 @@ func (p *opacityPainter) UnbindBoundaryFBO(int, int)      { p.calls = append(p.c
 func (p *opacityPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {
 	p.calls = append(p.calls, fmt.Sprintf("blit@%g", p.opacity))
 }
-func (p *opacityPainter) FreeBoundaryFBO(core.CanvasObject)      {}
-func (p *opacityPainter) MarkBoundaryDirty(core.CanvasObject)    {}
-func (p *opacityPainter) IsBoundaryClean(core.CanvasObject) bool { return false }
-func (p *opacityPainter) InvalidateAllBoundaries()               {}
+func (p *opacityPainter) FreeBoundaryFBO(core.CanvasObject)             {}
+func (p *opacityPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool) {}
+func (p *opacityPainter) MarkBoundaryDirty(core.CanvasObject)           {}
+func (p *opacityPainter) IsBoundaryClean(core.CanvasObject) bool        { return false }
+func (p *opacityPainter) InvalidateAllBoundaries()                      {}
 
 func walkOpacity(t *testing.T, content core.CanvasObject, names map[core.CanvasObject]string) []string {
 	t.Helper()

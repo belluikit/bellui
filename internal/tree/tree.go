@@ -34,6 +34,8 @@ type Node struct {
 	theme *Theme      // applies to it and what it holds, nil for most
 	lent  *Node       // whose theme it has while it has no parent: see MadeFor
 
+	keeper *Node // whose part it is while it has no parent: see Keep
+
 	// The answers, right while at == epoch, with sd.
 	at uint64
 	on core.Canvas
@@ -54,6 +56,10 @@ type Node struct {
 	left    bool // it has been on a canvas, and left it
 	stale   bool // refreshed since it left
 	foreign bool // kept in foreign
+	held    bool // the answer: it is attached, see at
+	looked  bool // in fresh or waiting
+	pinned  bool // attached wherever it is: see Pin
+	bare    bool // it lost its renderer: see Bare
 }
 
 type refreshing struct {
@@ -270,6 +276,8 @@ func (n *Node) link(p *Node, o core.CanvasObject) {
 	// Else what is above has its own entry.
 	if n.settled != there || n.themed != themed || n.foreign {
 		moved = append(moved, n)
+	} else if p == nil && n.left {
+		n.look() // it may have been in something kept
 	}
 }
 
@@ -464,13 +472,19 @@ func (n *Node) resolve() {
 		return
 	}
 	n.at = epoch
-	n.on, n.in, n.sd = n.top, nil, Dirs{}
+	n.on, n.in, n.sd, n.held = n.top, nil, Dirs{}, n.top != nil || n.pinned
 	if p := n.above(); p != nil {
 		p.resolve()
-		n.on, n.in, n.sd = p.on, p.in, p.dirs.within(p.sd)
-	} else if n.top == nil && n.lent != nil {
-		n.lent.resolve()
-		n.in = n.lent.in
+		n.on, n.in, n.sd, n.held = p.on, p.in, p.dirs.within(p.sd), p.held || n.pinned
+	} else if n.top == nil {
+		if n.lent != nil {
+			n.lent.resolve()
+			n.in = n.lent.in
+		}
+		if n.keeper != nil {
+			n.keeper.resolve()
+			n.held = n.held || n.keeper.held
+		}
 	}
 	if n.theme != nil {
 		n.in = n.theme
@@ -506,6 +520,7 @@ func DropCanvas(c core.Canvas) {
 		}
 	}
 	settleAll()
+	finish()
 }
 
 func (n *Node) setTop(c core.Canvas) {
@@ -521,8 +536,9 @@ func (n *Node) setTop(c core.Canvas) {
 }
 
 // Settle takes the links out of what left its canvas since the last Settle,
-// and refreshes what came to a canvas or a theme it did not last draw for. A
-// canvas calls it once a frame.
+// refreshes what came to a canvas or a theme it did not last draw for, tells
+// the objects that joined or left a canvas, and releases the renderers of what
+// is on none. A canvas calls it in every frame.
 func Settle() {
 	settleAll()
 	for len(refresh) > 0 {
@@ -537,9 +553,11 @@ func Settle() {
 		}
 		settleAll()
 	}
+	finish()
 }
 
-// settleAll is Settle without the refreshes, which wait for the next one.
+// settleAll is Settle without the refreshes and what finish does, which wait
+// for the next one.
 func settleAll() {
 	Flush()
 	for i := 0; i < len(moved); i++ {
@@ -552,15 +570,8 @@ func settleAll() {
 		if n.foreign && n.settled == nil && foreign[n.obj] == n {
 			delete(foreign, n.obj)
 		}
-		if had && n.settled == nil {
-			// The app may have moved n under something no canvas has taken.
-			// That must let go too, or taking it in later would not reach n's
-			// children.
-			for p := n.parent; p != nil && !p.cut; {
-				up := p.parent
-				p.cutLinks()
-				p = up
-			}
+		if had && n.settled == nil && !n.held {
+			n.cutAbove()
 		}
 		if i == len(moved)-1 {
 			Flush() // an object that carries no node was taken in: it has children
@@ -584,9 +595,11 @@ func (n *Node) settle() {
 	n.settled, n.themed = c, themed
 	if came {
 		n.ready = nil
+		n.hear()
 	}
 	if c == nil {
 		n.left = true
+		n.parted()
 	} else if n.outdated() {
 		refresh = append(refresh, refreshing{n: n})
 	}
@@ -605,7 +618,7 @@ func (n *Node) settle() {
 			}
 		}
 	}
-	if c == nil {
+	if c == nil && !n.held {
 		n.cutLinks()
 	}
 }
@@ -621,6 +634,17 @@ func (n *Node) cutLinks() {
 	}
 	n.kids, n.cut, n.on, n.in, n.at = nil, true, nil, nil, 0
 	epoch++
+}
+
+// cutAbove cuts what the app moved n under, once n is cut: something no canvas
+// has taken. That must let go too, or taking it in later would not reach n's
+// children.
+func (n *Node) cutAbove() {
+	for p := n.parent; p != nil && !p.cut; {
+		up := p.parent
+		p.cutLinks()
+		p = up
+	}
 }
 
 // Walked is told by a walk of the objects that it found child under the object

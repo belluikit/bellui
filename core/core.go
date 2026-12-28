@@ -98,6 +98,31 @@ type Transformable interface {
 	SetTransform(geo.Matrix)
 }
 
+// Attacher is an object that is told when it joins a canvas.
+//
+// Attached is called on the main goroutine once the change that brought the
+// object in is complete, before the object is drawn there. One that moves
+// within its canvas hears nothing, and one that moves to another canvas gets
+// Detached and then Attached. Being hidden, or in a tab that is not selected,
+// is still being on the canvas.
+//
+// A widget has a renderer for as long as it is attached. Work that runs for
+// that time, such as a timer or a subscription, starts here and ends in
+// Detached.
+type Attacher interface {
+	Attached(Canvas)
+}
+
+// Detacher is an object that is told when it leaves its canvas: taken out of
+// it, replaced with the rest of a screen, or left when the window closes. An
+// app that quits with its windows open makes no such call. See [Attacher].
+//
+// A row a list keeps to use again is still attached. It is detached when the
+// list is.
+type Detacher interface {
+	Detached()
+}
+
 // Shortcut describes a keyboard shortcut (e.g. Ctrl+C).
 type Shortcut interface {
 	ShortcutName() string

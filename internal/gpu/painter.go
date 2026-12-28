@@ -68,6 +68,8 @@ type BoundaryPainter interface {
 	UnbindBoundaryFBO(canvasPixW, canvasPixH int)
 	BlitBoundaryTexture(state BoundaryFBO, pos geo.Position, frame geo.Size)
 	FreeBoundaryFBO(obj core.CanvasObject)
+	// KeepBoundaryFBOs frees the targets of the objects keep turns down.
+	KeepBoundaryFBOs(keep func(core.CanvasObject) bool)
 	MarkBoundaryDirty(obj core.CanvasObject)
 	IsBoundaryClean(obj core.CanvasObject) bool
 	InvalidateAllBoundaries()
