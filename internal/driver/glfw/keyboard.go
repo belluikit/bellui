@@ -18,6 +18,9 @@ func hideVirtualKeyboard() {
 }
 
 func handleKeyboard(obj event.Focusable) {
+	if !hasKeyboard(obj) {
+		return // it gets it with the canvas it is on
+	}
 	if d, ok := bellui.CurrentDevice().(*glDevice); ok {
 		d.handleKeyboard(obj)
 	}

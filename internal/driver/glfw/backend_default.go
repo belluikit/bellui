@@ -23,7 +23,11 @@ func applyBackendWindowHints() {}
 
 // newCanvasPainter creates the GL painter for a window's canvas.
 func newCanvasPainter(c core.Canvas, w *window) gpu.Painter {
-	return gl.NewPainter(c, w)
+	p := gl.NewPainter(c, w)
+	if w.inPage() {
+		p.(interface{ SeeThrough() }).SeeThrough()
+	}
+	return p
 }
 
 // tagSRGBSurface declares the window's pixels sRGB where the platform would

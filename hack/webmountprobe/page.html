@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>A page with Bellui widgets</title>
+<style>
+body { margin: 20px; font: 16px sans-serif; background: #eef6e8; height: 1900px }
+.m { margin: 8px 0 }
+#b { position: absolute; left: 520px; top: 90px }
+</style>
+<p>The page's own text. <input id="before" placeholder="page field"></p>
+<div class="m" id="a" data-mount="pane" style="width:420px"></div>
+<p><input id="between" placeholder="between"></p>
+<div class="m" id="b" data-mount="pane" style="width:340px"></div>
+<p><button id="after">after</button></p>
+<div class="m" id="text" data-mount="text" style="width:400px"></div>
+<p id="after-text">The page goes on after it.</p>
+<div class="m" id="btn" data-mount="button" style="width:220px"></div>
+<div class="m" id="hidden" data-mount="text" style="width:300px;display:none"></div>
+<div class="m" id="late" style="width:200px"></div>
+<script>
+// Count what the app asks the browser for.
+window.seen = {devices: 0, waits: 0, paints: {}}
+{
+  const wrap = (o, name, before) => { const f = o[name]; o[name] = function (...args) { before.call(this); return f.apply(this, args) } }
+  if (window.GPUAdapter) wrap(GPUAdapter.prototype, 'requestDevice', () => seen.devices++)
+  const paint = canvas => { const id = canvas.parentNode?.id ?? '?'; seen.paints[id] = (seen.paints[id] || 0) + 1 }
+  if (window.GPUCanvasContext) wrap(GPUCanvasContext.prototype, 'getCurrentTexture', function () { paint(this.canvas) })
+  wrap(window, 'requestAnimationFrame', () => seen.waits++)
+}
+</script>
+<script src="wasm_exec.js"></script>
+<script>
+const go = new Go()
+WebAssembly.instantiateStreaming(fetch('probe.wasm'), go.importObject).then(r => { window.wasm = r; go.run(r.instance) }).catch(e => console.error(String(e)))
+</script>

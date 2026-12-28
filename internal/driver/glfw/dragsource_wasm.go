@@ -46,9 +46,7 @@ var dragOut struct {
 }
 
 // installNativeDragOut wires the HTML5 drag-and-drop listeners onto the window's
-// canvas element. It is called once from window.create(). The js.Func callbacks
-// live for the app lifetime (one window), so they are never released — matching
-// connectComposition.
+// canvas element. It is called once from window.create().
 func installNativeDragOut(w *window) {
 	canvasEl := w.viewport.GetCanvas()
 	if !canvasEl.Truthy() {
@@ -59,23 +57,9 @@ func installNativeDragOut(w *window) {
 	// decides whether the following mousemove starts a native drag — so it is the
 	// only place we can arm draggable in time. glfw-js delivers its own mouse
 	// events asynchronously (runOnMainAsync), which is too late.
-	mousedown := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		armDragOut(w, canvasEl, args)
-		return nil
-	})
-	canvasEl.Call("addEventListener", "mousedown", mousedown)
-
-	dragstart := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		onDragStart(canvasEl, args)
-		return nil
-	})
-	canvasEl.Call("addEventListener", "dragstart", dragstart)
-
-	dragend := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		onDragEnd(canvasEl, args)
-		return nil
-	})
-	canvasEl.Call("addEventListener", "dragend", dragend)
+	w.listen(canvasEl, "mousedown", func(ev js.Value) { armDragOut(w, canvasEl, []js.Value{ev}) })
+	w.listen(canvasEl, "dragstart", func(ev js.Value) { onDragStart(canvasEl, []js.Value{ev}) })
+	w.listen(canvasEl, "dragend", func(ev js.Value) { onDragEnd(canvasEl, []js.Value{ev}) })
 }
 
 // armDragOut hit-tests the bellui tree at the pointer and arms a native drag when
@@ -115,8 +99,9 @@ func armDragOut(w *window, canvasEl js.Value, args []js.Value) {
 // then scale.ToBelluiCoordinate) so the hit-test agrees with the async mouse path.
 func clientToBellui(w *window, ev js.Value) geo.Position {
 	dpr := js.Global().Get("devicePixelRatio").Float()
-	px := int(ev.Get("clientX").Float() * dpr)
-	py := int(ev.Get("clientY").Float() * dpr)
+	left, top := w.pageOrigin()
+	px := int((ev.Get("clientX").Float() - left) * dpr)
+	py := int((ev.Get("clientY").Float() - top) * dpr)
 	return geo.NewPos(scale.ToBelluiCoordinate(w.canvas, px), scale.ToBelluiCoordinate(w.canvas, py))
 }
 

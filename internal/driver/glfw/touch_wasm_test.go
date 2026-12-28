@@ -17,7 +17,7 @@ func TestCancelFingerMouseEvents(t *testing.T) {
 	canvas := doc.Call("createElement", "canvas")
 	doc.Get("body").Call("append", canvas)
 	defer canvas.Call("remove")
-	cancelFingerMouseEvents(canvas)
+	(&window{}).cancelFingerMouseEvents(canvas)
 
 	cancelled := func(pointer string, cancelable bool) bool {
 		canvas.Call("dispatchEvent", js.Global().Get("PointerEvent").New("pointerdown", map[string]any{"pointerType": pointer}))
