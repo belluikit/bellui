@@ -8,9 +8,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // mixedBlockSegments builds a multi-segment document mixing wrapping paragraphs,
@@ -205,4 +208,26 @@ func TestRichText_BlockLazy_GeometryMonotonic(t *testing.T) {
 		prevY = y
 		assert.Equal(t, row, rich.rowAtY(y+h/2), "rowAtY inverts row %d", row)
 	}
+}
+
+// The rows of a windowed document are measured at the text size of the theme
+// override around it, inside a paragraph too.
+func TestBlockLazy_SizeInAThemeOverride(t *testing.T) {
+	test.NewTempApp(t)
+	texts := make([]RichTextSegment, varHeightMinRows+50)
+	for i := range texts {
+		texts[i] = &TextSegment{Text: "some words", Style: RichTextStyleParagraph}
+	}
+	rt := NewRichText(&ParagraphSegment{Texts: texts}, &TextSegment{Text: "the end"})
+	rt.Virtualize, rt.Scroll = true, widget.ScrollVerticalOnly
+	scope := bellui.NewContainer(nil, rt)
+	cache.OverrideTheme(scope, test.NewTheme())
+	test.NewTempWindow(t, scope)
+	rt.Resize(geo.NewSize(300, 300))
+	require.True(t, rt.blockLazy)
+
+	want := test.NewTheme().Size(theme.SizeNameText)
+	shown := rt.blocks[0].segs[0].(*TextSegment)
+	assert.Equal(t, want, rt.cachedSegmentVisual(shown, 0).(*canvas.Text).TextSize)
+	assert.Equal(t, want, rt.blocks[len(rt.blocks)-2].segs[0].(*TextSegment).size(), "one not scrolled to yet")
 }

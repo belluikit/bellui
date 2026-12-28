@@ -198,6 +198,7 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 			continue
 		}
 		textSeg := seg.(*TextSegment)
+		textSeg.parent = t // one inside a block: adoptSegments does the others
 		textStyle := textSeg.Style.TextStyle
 		textSize := textSeg.size()
 		textSource := textSeg.Style.FontSource

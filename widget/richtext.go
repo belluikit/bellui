@@ -626,6 +626,7 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	keptBy(t.selection, t.super())
 	r := &textRenderer{obj: t}
 
+	t.adoptSegments()
 	t.updateRowBounds() // set up the initial text layout etc
 	r.Refresh()
 	return r
@@ -750,6 +751,16 @@ func (t *RichText) intrinsicSizeViaRefresh() geo.Size {
 	return size
 }
 
+// adoptSegments tells the text segments whose they are. They look up their text
+// size in its theme, so it comes before measuring them.
+func (t *RichText) adoptSegments() {
+	for _, s := range t.Segments {
+		if txt, ok := s.(*TextSegment); ok {
+			txt.parent = t
+		}
+	}
+}
+
 // SyncState syncs RichText's segments to internal rendering state.
 // Called automatically by BaseWidget.Refresh() before the renderer refreshes.
 func (t *RichText) SyncState() {
@@ -760,13 +771,8 @@ func (t *RichText) SyncState() {
 		t.rowBoundsVersion++
 		t.stampContent()
 	}
+	t.adoptSegments()
 	t.updateRowBounds()
-
-	for _, s := range t.Segments {
-		if txt, ok := s.(*TextSegment); ok {
-			txt.parent = t
-		}
-	}
 }
 
 // Resize sets a new size for the rich text.
