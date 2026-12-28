@@ -36,6 +36,26 @@ func OverrideTheme(o core.CanvasObject, th bellui.Theme) {
 	tree.SetTheme(o, &tree.Theme{ID: id, Value: &themeScope{th: th, cacheID: strconv.FormatUint(id, 10)}})
 }
 
+// OverrideCanvasTheme makes everything on c use th and not the app's theme,
+// pop-ups included, or with nil the app's again.
+func OverrideCanvasTheme(c core.Canvas, th bellui.Theme) {
+	ResetThemeCaches()
+	if th == nil {
+		tree.SetCanvasTheme(c, nil)
+		return
+	}
+	id := overrideCount.Add(1)
+	tree.SetCanvasTheme(c, &tree.Theme{ID: id, Value: &themeScope{th: th, cacheID: strconv.FormatUint(id, 10)}})
+}
+
+// CanvasTheme is the theme OverrideCanvasTheme gave c, or nil.
+func CanvasTheme(c core.Canvas) bellui.Theme {
+	if t := tree.ThemeOfCanvas(c); t != nil {
+		return t.Value.(*themeScope).th
+	}
+	return nil
+}
+
 // OverrideThemeMatchingScope gives o, made for parent and not placed yet, the
 // theme override parent is in, and reports whether it is in one. Placing o
 // settles which it is in from then on.

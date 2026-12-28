@@ -15,6 +15,8 @@ import (
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // A container has no renderer, so its part of a ThemeOverride's scope was
@@ -105,5 +107,36 @@ func TestAnOverrideAppliesToWhatItHoldsNow(t *testing.T) {
 	box.Add(label)
 	if got := cache.WidgetScopeID(label); got != scope {
 		t.Errorf("the label came back to the box and is in scope %q, want %q", got, scope)
+	}
+}
+
+// A canvas can have a theme of its own, for all that is on it now or later,
+// pop-ups included. An override inside it wins, and nil takes it back (#2129).
+func TestOverrideCanvasTheme(t *testing.T) {
+	test.NewTempApp(t)
+	app := bellui.CurrentApp().Settings().Theme()
+	own, inner := test.NewTheme(), theme.DefaultTheme()
+	label, in := widget.NewLabel("on it"), widget.NewLabel("in an override")
+	w := test.NewTempWindow(t, container.NewVBox(label, container.NewThemeOverride(in, inner)))
+	elsewhere := widget.NewLabel("on another")
+	test.NewTempWindow(t, elsewhere)
+
+	cache.OverrideCanvasTheme(w.Canvas(), own)
+	assert.Equal(t, own, cache.CanvasTheme(w.Canvas()))
+	assert.Equal(t, own, cache.WidgetTheme(label))
+	assert.NotEqual(t, own, cache.WidgetTheme(in), "an override inside lost to the canvas's")
+	assert.NotEqual(t, own, cache.WidgetTheme(elsewhere), "it reached another canvas")
+
+	popped := widget.NewLabel("popped up")
+	widget.NewPopUp(popped, w.Canvas()).Show()
+	assert.Equal(t, own, cache.WidgetTheme(popped), "a pop-up has the app's")
+	later := widget.NewLabel("later")
+	w.SetContent(later)
+	assert.Equal(t, own, cache.WidgetTheme(later), "new content has the app's")
+
+	cache.OverrideCanvasTheme(w.Canvas(), nil)
+	assert.Nil(t, cache.CanvasTheme(w.Canvas()))
+	if th := cache.WidgetTheme(later); th != nil {
+		assert.Equal(t, app, th)
 	}
 }

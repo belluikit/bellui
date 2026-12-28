@@ -374,6 +374,43 @@ func SetTheme(obj core.CanvasObject, t *Theme) {
 	moved = append(moved, n)
 }
 
+// canvasThemes holds the theme of each canvas that has one of its own.
+var canvasThemes = map[core.Canvas]*Theme{}
+
+// SetCanvasTheme makes t the theme of all there is and will be on c, its
+// pop-ups included, or with nil the app's again. An object's own (SetTheme)
+// wins for what it holds. What c shows is refreshed at its next frame.
+// DropCanvas forgets it.
+func SetCanvasTheme(c core.Canvas, t *Theme) {
+	if canvasThemes[c] == t {
+		return
+	}
+	if t == nil {
+		delete(canvasThemes, c)
+	} else {
+		canvasThemes[c] = t
+	}
+	epoch++
+	for _, o := range rootsOf(c) {
+		if n := Of(o); n != nil && n.top == c {
+			moved = append(moved, n)
+		}
+	}
+}
+
+// ThemeOfCanvas returns the theme SetCanvasTheme gave c, or nil.
+func ThemeOfCanvas(c core.Canvas) *Theme {
+	return canvasThemes[c]
+}
+
+// rootsOf returns the top objects of c's trees.
+func rootsOf(c core.Canvas) []core.CanvasObject {
+	if t, ok := c.(interface{ ObjectTrees() []core.CanvasObject }); ok {
+		return t.ObjectTrees()
+	}
+	return nil
+}
+
 // MadeFor gives obj, which is not placed yet, the theme parent is in until it
 // is. A collection makes and measures a row before it lists it.
 func MadeFor(obj, parent core.CanvasObject) {
@@ -473,6 +510,9 @@ func (n *Node) resolve() {
 	}
 	n.at = epoch
 	n.on, n.in, n.sd, n.held = n.top, nil, Dirs{}, n.top != nil || n.pinned
+	if n.top != nil {
+		n.in = canvasThemes[n.top]
+	}
 	if p := n.above(); p != nil {
 		p.resolve()
 		n.on, n.in, n.sd, n.held = p.on, p.in, p.dirs.within(p.sd), p.held || n.pinned
@@ -514,11 +554,10 @@ func ClearRoot(obj core.CanvasObject, c core.Canvas) {
 // DropCanvas takes its roots off c, as its window closes. No frame of c
 // follows, so it settles too.
 func DropCanvas(c core.Canvas) {
-	if t, ok := c.(interface{ ObjectTrees() []core.CanvasObject }); ok {
-		for _, o := range t.ObjectTrees() {
-			ClearRoot(o, c)
-		}
+	for _, o := range rootsOf(c) {
+		ClearRoot(o, c)
 	}
+	delete(canvasThemes, c)
 	settleAll()
 	finish()
 }
