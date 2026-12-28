@@ -189,6 +189,7 @@ func (d *gLDriver) runEventLoop() {
 		}
 	drained:
 		d.checkAppHidden()
+		d.checkSight()
 
 		now := time.Now()
 		frame := d.frameInterval(now)

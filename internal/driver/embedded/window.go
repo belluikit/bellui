@@ -162,5 +162,7 @@ func (w *noosWindow) Clipboard() bellui.Clipboard {
 func newWindow(d *noosDriver) bellui.Window {
 	c := newTouchCanvas()
 	c.Busy = func() time.Duration { return d.busy }
-	return &noosWindow{c: c, d: d}
+	w := &noosWindow{c: c, d: d}
+	c.current = func() bool { return d.current < len(d.wins) && d.wins[d.current] == w }
+	return w
 }

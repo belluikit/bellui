@@ -68,6 +68,7 @@ type Canvas struct {
 	padded         bool
 	selectableMode bellui.SelectableMode
 	transparent    bool
+	offScreen      bool
 	layoutDir      bellui.Direction
 
 	onTypedRune func(rune)
@@ -161,6 +162,15 @@ func (c *Canvas) Capture() image.Image {
 
 	return img
 }
+
+// SetOffScreen says whether the canvas's window is hidden: see tree.InSight.
+func (c *Canvas) SetOffScreen(off bool) {
+	c.offScreen = off
+	tree.TellSight()
+}
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *Canvas) OnScreen() bool { return !c.offScreen }
 
 func (c *Canvas) Content() core.CanvasObject {
 	c.propertyLock.RLock()
