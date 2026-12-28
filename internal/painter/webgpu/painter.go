@@ -48,6 +48,8 @@ type painter struct {
 	dev *Device
 	sd  *wgpu.SurfaceDescriptor // provided by the driver before Init
 
+	options deviceOptions // see ShareGPU and SeeThrough
+
 	texScale     float32
 	pixScale     float32
 	groupOpacity float32
@@ -167,7 +169,7 @@ func (p *painter) Init() {
 	if p.dev != nil || p.sd == nil || p.outW == 0 || p.outH == 0 {
 		return
 	}
-	dev, err := NewDevice(p.sd, p.outW, p.outH)
+	dev, err := newDevice(p.sd, p.outW, p.outH, p.options)
 	if err != nil {
 		// Surfacing this to the driver's backend-select is a wiring follow-up;
 		// for now a failed Init leaves dev nil and paint calls are skipped — but
@@ -226,9 +228,9 @@ func (p *painter) Clear() {
 }
 
 // beginFrame opens the frame's root render pass on the surface, clearing it to
-// the theme background.
+// the theme background, or to nothing (SeeThrough).
 func (p *painter) beginFrame() {
-	bg := backgroundColor()
+	bg := p.clearColor()
 	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
 	if err := p.dev.BeginFrame(clear); err != nil {
 		if errors.Is(err, ErrDeviceLost) {
@@ -253,6 +255,7 @@ func (p *painter) beginFrame() {
 // with the new device draws the whole canvas, as the canvas FBO starts empty.
 func (p *painter) dropLostDevice(err error) {
 	bellui.LogError("webgpu: making a new GPU device", err)
+	p.dev.abandonShare()
 	p.releaseDevice()
 }
 

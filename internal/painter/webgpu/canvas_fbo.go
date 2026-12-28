@@ -109,12 +109,13 @@ func (p *painter) BindCanvasFBO() {
 	p.canvasFBO.active = true
 }
 
-// clearActiveToBackground clears the active canvas FBO to the theme background.
+// clearActiveToBackground clears the active canvas FBO to the theme background,
+// or to nothing (SeeThrough).
 // Drawn as a full-screen background quad with Replace blend (an opaque overwrite,
 // mirroring glClear); the current scissor, if any, restricts it to the dirty
 // region so the rest of the retained FBO is preserved.
 func (p *painter) clearActiveToBackground() {
-	bg := backgroundColor()
+	bg := p.clearColor()
 	u := PathUniforms{FillColor: bg}
 	p.recordWithBlend("path", fullScreenPathQuad, 6, uniformBytes(&u), nil, BlendReplace)
 }

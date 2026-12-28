@@ -89,7 +89,7 @@ func logSurfaceFormats(where string, formats []wgpu.TextureFormat, chosen wgpu.T
 //
 // The size is capped at maxDim (the adapter's maxTextureDimension2D; 0 means no
 // cap) in each dimension: see capSurfaceSize.
-func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint32, where string) (*wgpu.SurfaceConfiguration, error) {
+func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint32, seeThrough bool, where string) (*wgpu.SurfaceConfiguration, error) {
 	if len(caps.Formats) == 0 || len(caps.AlphaModes) == 0 {
 		return nil, fmt.Errorf("%s: surface advertises no usable capabilities (formats=%d alpha modes=%d) — "+
 			"it cannot present on this adapter", where, len(caps.Formats), len(caps.AlphaModes))
@@ -103,7 +103,7 @@ func surfaceConfig(caps wgpu.SurfaceCapabilities, width, height int, maxDim uint
 		Width:       uint32(width),
 		Height:      uint32(height),
 		PresentMode: choosePresentMode(caps.PresentModes),
-		AlphaMode:   caps.AlphaModes[0],
+		AlphaMode:   chooseAlphaMode(caps.AlphaModes, seeThrough),
 	}, nil
 }
 
@@ -136,6 +136,9 @@ func capturePixelsSwapped(format wgpu.TextureFormat) bool {
 // per-frame command encoder + render pass, and surface acquire/present. The
 // draw-op geometry (Paint dispatch) is layered on top in painter.go.
 type Device struct {
+	// share is set when instance, adapter, device and queue are used by other
+	// Devices too.
+	share    *gpuShare
 	instance *wgpu.Instance
 	adapter  *wgpu.Adapter
 	device   *wgpu.Device
@@ -610,7 +613,11 @@ func deviceDescriptor(goos string) *wgpu.DeviceDescriptor {
 
 // NewDevice brings up WebGPU against the given surface (created from a native
 // window handle by the platform surface bridge) at the initial pixel size.
-func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (d *Device, err error) {
+func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (*Device, error) {
+	return newDevice(sd, width, height, deviceOptions{})
+}
+
+func newDevice(sd *wgpu.SurfaceDescriptor, width, height int, options deviceOptions) (d *Device, err error) {
 	defer func() {
 		if err != nil && d != nil {
 			d.Destroy()
@@ -627,28 +634,22 @@ func NewDevice(sd *wgpu.SurfaceDescriptor, width, height int) (d *Device, err er
 		arenaMaxUni: 256 * uniformBlockStride,
 	}
 
-	d.instance = wgpu.CreateInstance(chooseInstanceBackends())
-	d.surface = d.instance.CreateSurface(sd)
-
-	d.adapter, err = d.instance.RequestAdapter(&wgpu.RequestAdapterOptions{CompatibleSurface: d.surface})
-	if err != nil {
-		return d, fmt.Errorf("request adapter: %w", err)
+	if options.shared && sharedGPU != nil {
+		sharedGPU.join(d)
+		d.surface = d.instance.CreateSurface(sd)
+	} else {
+		if err = d.openGPU(sd); err != nil {
+			return d, err
+		}
+		if options.shared {
+			d.offerShare()
+		}
 	}
-	if os.Getenv("BELLUI_WEBGPU_DEBUG") != "" {
-		info := d.adapter.GetInfo()
-		bellui.LogError(fmt.Sprintf("webgpu adapter: name=%q backend=%v type=%v", info.Device, info.BackendType, info.AdapterType), nil)
-	}
-
-	d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
-	if err != nil {
-		return d, fmt.Errorf("request device: %w", err)
-	}
-	d.queue = d.device.GetQueue()
 	d.maxSurfaceDim = d.device.GetLimits().MaxTextureDimension2D
 	d.initGPUProfiling() // BELLUI_GPU_PROFILE, pre-rebrand tracker #336
 
 	caps := d.surface.GetCapabilities(d.adapter)
-	d.config, err = surfaceConfig(caps, width, height, d.maxSurfaceDim, "surface configure")
+	d.config, err = surfaceConfig(caps, width, height, d.maxSurfaceDim, options.seeThrough, "surface configure")
 	if err != nil {
 		return d, err
 	}
@@ -782,7 +783,7 @@ func (d *Device) RecreateSurface(sd *wgpu.SurfaceDescriptor) {
 	// Re-derive format/alpha from the new surface's caps (same adapter, so
 	// normally identical to before) and reconfigure at the current size.
 	caps := d.surface.GetCapabilities(d.adapter)
-	cfg, err := surfaceConfig(caps, int(d.config.Width), int(d.config.Height), d.maxSurfaceDim, "surface recreate")
+	cfg, err := surfaceConfig(caps, int(d.config.Width), int(d.config.Height), d.maxSurfaceDim, d.config.AlphaMode == wgpu.CompositeAlphaModePremultiplied, "surface recreate")
 	if err != nil {
 		// The new native window cannot present on this adapter. Leave the surface
 		// unconfigured rather than configuring one wgpu has declared unusable —
@@ -2393,6 +2394,28 @@ func (d *Device) captureTextureToImage(srcTex *wgpu.Texture, w, h int) *image.RG
 	return img
 }
 
+// openGPU makes the surface for sd and a GPU device that can draw on it.
+func (d *Device) openGPU(sd *wgpu.SurfaceDescriptor) (err error) {
+	d.instance = wgpu.CreateInstance(chooseInstanceBackends())
+	d.surface = d.instance.CreateSurface(sd)
+
+	d.adapter, err = d.instance.RequestAdapter(&wgpu.RequestAdapterOptions{CompatibleSurface: d.surface})
+	if err != nil {
+		return fmt.Errorf("request adapter: %w", err)
+	}
+	if os.Getenv("BELLUI_WEBGPU_DEBUG") != "" {
+		info := d.adapter.GetInfo()
+		bellui.LogError(fmt.Sprintf("webgpu adapter: name=%q backend=%v type=%v", info.Device, info.BackendType, info.AdapterType), nil)
+	}
+
+	d.device, err = d.adapter.RequestDevice(deviceDescriptor(runtime.GOOS))
+	if err != nil {
+		return fmt.Errorf("request device: %w", err)
+	}
+	d.queue = d.device.GetQueue()
+	return nil
+}
+
 // Destroy releases every GPU resource. Safe to call on a partially-built Device.
 // An open frame is discarded first: a surface released while a texture
 // acquired from it is still held makes wgpu-native panic in a function that
@@ -2450,6 +2473,7 @@ func (d *Device) Destroy() {
 		d.captureTex = nil
 	}
 	d.config = nil
+	d.leaveShare() // what others still draw with is not d's to release
 	if d.queue != nil {
 		d.queue.Release()
 		d.queue = nil

@@ -113,7 +113,9 @@ func (p *painter) UnbindAndBlitCanvasFBO(pixW, pixH int) {
 	// would let that stale frame bleed through wherever the FBO's alpha fell
 	// below 1, which it did along anti-aliased edges until alpha blended as
 	// coverage (#580): bright dashes on borders while scrolling.
-	p.blendFunc(one, 0)
+	// Its alpha too: a see-through window painted twice before the browser shows
+	// it would keep the first frame's (#2129).
+	p.ctx.BlendFuncSeparate(one, 0, one, 0)
 	p.ctx.DrawArrays(triangleStrip, 0, 4)
 	p.blendFunc(srcAlpha, oneMinusSrcAlpha)
 	p.logError()
