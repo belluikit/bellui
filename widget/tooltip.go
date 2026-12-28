@@ -318,6 +318,13 @@ func (r *tooltipRenderer) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+func (r *tooltipRenderer) HeightForWidth(width float32) float32 {
+	if r.tooltip.Content != nil {
+		return r.tooltip.Content.HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *tooltipRenderer) Objects() []core.CanvasObject {
 	var objs []core.CanvasObject
 	if r.tooltip.Content != nil {

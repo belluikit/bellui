@@ -88,7 +88,8 @@ func (m *MultipleWindows) setupChild(w *InnerWindow) {
 	}
 	w.OnResized = func(ev *event.DragEvent) {
 		size := w.Size().Add(ev.Dragged)
-		w.Resize(size.Max(w.MinSize()))
+		width := geo.Max(size.Width, w.MinSize().Width)
+		w.Resize(geo.NewSize(width, geo.Max(size.Height, w.HeightForWidth(width))))
 	}
 	w.OnTappedBar = func() {
 		m.raise(w)

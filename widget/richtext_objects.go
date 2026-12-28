@@ -3,7 +3,6 @@ package widget
 import (
 	"image"
 	"image/color"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
@@ -532,22 +531,17 @@ type richTable struct {
 
 	// Measurements populated by renderer during buildObjects
 	naturalColWidths []float32
-	cellNatWidths    []float32
 	headerWidths     []float32 // per-column header text width (headers don't wrap)
 	refLineHeight    float32
-
-	// Cached actual height from last Layout (more accurate than formula)
-	lastLayoutWidth  float32
-	lastLayoutHeight float32
 	minColWidth      float32
 	sepHeight        float32
 }
 
-// computeLayout computes column widths and row heights for a given available width.
-func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32, rowHeights []float32, totalHeight float32) {
+// columnWidths computes the column widths for a given available width.
+func (rt *richTable) columnWidths(availableWidth float32) []float32 {
 	numCols := len(rt.header)
 	if numCols == 0 || len(rt.naturalColWidths) == 0 {
-		return
+		return nil
 	}
 
 	totalNatural := float32(0)
@@ -555,7 +549,7 @@ func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32,
 		totalNatural += w
 	}
 
-	colWidths = make([]float32, numCols)
+	colWidths := make([]float32, numCols)
 	if totalNatural > 0 {
 		for i := range colWidths {
 			colWidths[i] = availableWidth * (rt.naturalColWidths[i] / totalNatural)
@@ -587,44 +581,7 @@ func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32,
 		}
 	}
 
-	// Estimate row heights (used by HeightForWidth; Layout uses actual Label heights)
-	numRows := 1 + len(rt.rows)
-	rowHeights = make([]float32, numRows)
-	for row := 0; row < numRows; row++ {
-		rowHeights[row] = rt.refLineHeight
-		for col := 0; col < numCols; col++ {
-			idx := row*numCols + col
-			if idx < len(rt.cellNatWidths) {
-				cellW := rt.cellNatWidths[idx]
-				h := rt.refLineHeight
-				if colWidths[col] > 0 && cellW > colWidths[col] {
-					lines := float32(math.Ceil(float64(cellW / colWidths[col])))
-					h = rt.refLineHeight * lines
-				}
-				if h > rowHeights[row] {
-					rowHeights[row] = h
-				}
-			}
-		}
-	}
-
-	for _, h := range rowHeights {
-		totalHeight += h
-	}
-	totalHeight += rt.sepHeight
-
-	return
-}
-
-// HeightForWidth returns the table height when laid out at the given width.
-// Uses the actual measured height from the last Layout when available (more
-// accurate than the formula estimate, which doesn't account for word wrapping).
-func (rt *richTable) HeightForWidth(width float32) float32 {
-	if rt.lastLayoutHeight > 0 && rt.lastLayoutWidth == width {
-		return rt.lastLayoutHeight
-	}
-	_, _, h := rt.computeLayout(width)
-	return h
+	return colWidths
 }
 
 func newRichTable(seg *TableSegment) *richTable {
@@ -718,7 +675,6 @@ func (r *richTableRenderer) buildObjects() {
 
 	// Measure natural widths using Label MinSize for accuracy.
 	r.table.naturalColWidths = make([]float32, numCols)
-	r.table.cellNatWidths = make([]float32, 0, total)
 
 	r.table.headerWidths = make([]float32, numCols)
 	// Use Label MinSize for accurate measurement — this includes internal
@@ -727,7 +683,6 @@ func (r *richTableRenderer) buildObjects() {
 		ref := NewLabel(h)
 		ref.TextStyle.Bold = true
 		w := measureTemplate(ref).Width
-		r.table.cellNatWidths = append(r.table.cellNatWidths, w)
 		r.table.headerWidths[i] = w
 		if w > r.table.naturalColWidths[i] {
 			r.table.naturalColWidths[i] = w
@@ -740,7 +695,6 @@ func (r *richTableRenderer) buildObjects() {
 				text = row[i]
 			}
 			w := measureTemplate(NewLabel(text)).Width
-			r.table.cellNatWidths = append(r.table.cellNatWidths, w)
 			if w > r.table.naturalColWidths[i] {
 				r.table.naturalColWidths[i] = w
 			}
@@ -779,42 +733,18 @@ func (r *richTableRenderer) Layout(size geo.Size) {
 		return
 	}
 
-	var cells []core.CanvasObject
-	var sep *Separator
-	for _, obj := range r.objects {
-		if s, ok := obj.(*Separator); ok {
-			sep = s
-		} else {
-			cells = append(cells, obj)
-		}
-	}
-
+	cells, sep := r.cells()
 	if len(cells) == 0 || len(cells)%numCols != 0 {
 		return
 	}
 
-	colWidths, _, _ := r.table.computeLayout(size.Width)
+	colWidths := r.table.columnWidths(size.Width)
 	if len(colWidths) == 0 {
 		return
 	}
 
-	// Compute actual row heights by resizing each cell to its column width
-	// and measuring the Label's MinSize height. This is more accurate than
-	// the formula-based estimation in computeLayout because it accounts for
-	// word-boundary wrapping and font metrics.
 	numRows := len(cells) / numCols
-	rowHeights := make([]float32, numRows)
-	for row := 0; row < numRows; row++ {
-		rowHeights[row] = r.table.refLineHeight
-		for col := 0; col < numCols; col++ {
-			cell := cells[row*numCols+col]
-			cell.Resize(geo.NewSize(colWidths[col], cell.MinSize().Height))
-			h := cell.MinSize().Height
-			if h > rowHeights[row] {
-				rowHeights[row] = h
-			}
-		}
-	}
+	rowHeights := r.rowHeights(cells, colWidths)
 
 	y := float32(0)
 	for row := 0; row < numRows; row++ {
@@ -834,10 +764,49 @@ func (r *richTableRenderer) Layout(size geo.Size) {
 		}
 		y += rh
 	}
+}
 
-	// Cache actual height so HeightForWidth returns accurate values.
-	r.table.lastLayoutWidth = size.Width
-	r.table.lastLayoutHeight = y
+// rowHeights is the height of each row with columns of the given widths: that
+// of its tallest cell, wrapped to its column.
+func (r *richTableRenderer) rowHeights(cells []core.CanvasObject, colWidths []float32) []float32 {
+	heights := make([]float32, len(cells)/len(colWidths))
+	for row := range heights {
+		heights[row] = r.table.refLineHeight
+		for col, width := range colWidths {
+			heights[row] = geo.Max(heights[row], cells[row*len(colWidths)+col].HeightForWidth(width))
+		}
+	}
+	return heights
+}
+
+// HeightForWidth is the height of the rows at width, and of the separator.
+func (r *richTableRenderer) HeightForWidth(width float32) float32 {
+	cells, _ := r.cells()
+	colWidths := r.table.columnWidths(width)
+	if len(colWidths) == 0 || len(cells)%len(colWidths) != 0 {
+		return 0
+	}
+	rows := r.rowHeights(cells, colWidths)
+	height := float32(0)
+	for _, h := range rows {
+		height += h
+	}
+	if len(rows) > 1 {
+		height += r.table.sepHeight // between the header and the first row
+	}
+	return height
+}
+
+// cells returns the labels of the table, row by row, and the separator.
+func (r *richTableRenderer) cells() (cells []core.CanvasObject, sep *Separator) {
+	for _, obj := range r.Objects() {
+		if s, ok := obj.(*Separator); ok {
+			sep = s
+		} else {
+			cells = append(cells, obj)
+		}
+	}
+	return cells, sep
 }
 
 func (r *richTableRenderer) MinSize() geo.Size {
@@ -856,7 +825,7 @@ func (r *richTableRenderer) MinSize() geo.Size {
 	if w <= 0 {
 		w = totalWidth
 	}
-	totalHeight := r.table.HeightForWidth(w)
+	totalHeight := r.HeightForWidth(w)
 
 	return geo.NewSize(totalWidth, totalHeight)
 }

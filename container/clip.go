@@ -59,8 +59,14 @@ func (r *clipRenderer) Destroy() {
 }
 
 func (r *clipRenderer) Layout(s geo.Size) {
-	o := r.objects[0]
-	o.Resize(s.Max(o.MinSize()))
+	r.objects[0].Resize(grownToContent(r.objects[0], s))
+}
+
+// grownToContent is the size o gets in a clip of size s: that size, or what o
+// needs where that is more. Its height is the one it needs at the width it gets.
+func grownToContent(o core.CanvasObject, s geo.Size) geo.Size {
+	width := geo.Max(s.Width, o.MinSize().Width)
+	return geo.NewSize(width, geo.Max(s.Height, o.HeightForWidth(width)))
 }
 
 func (r *clipRenderer) MinSize() geo.Size {

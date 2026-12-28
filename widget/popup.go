@@ -245,11 +245,6 @@ func (p *PopUp) SetMaxSize(max geo.Size) {
 	p.Refresh()
 }
 
-// wantedSize is the size the pop-up asks for in a usable area of the given
-// size: the size from Resize, with the axes SetSizeShare names replaced by
-// their share of the area, then grown to the content's minimum size and held
-// to the cap from SetMaxSize. With neither set it is the size from Resize,
-// grown to the minimum, as it always was.
 // refitKeepingTop lays the pop-up out again after its content changed size.
 // Its top edge stays where it was drawn while the pop-up fits below it, and
 // otherwise moves up just enough, so what the user just tapped near the top
@@ -265,7 +260,12 @@ func (p *PopUp) refitKeepingTop() {
 	p.Move(top)
 }
 
-func (p *PopUp) wantedSize(area geo.Size) geo.Size {
+// wantedSize is the size the pop-up asks for in a usable area of the given
+// size: the size from Resize, with the axes SetSizeShare names replaced by
+// their share of the area, then grown to what the content needs and held to the
+// cap from SetMaxSize. The height the content needs is the one at the width it
+// gets, which is widest at most.
+func (p *PopUp) wantedSize(area geo.Size, widest float32) geo.Size {
 	size := p.innerSize
 	if p.sizeShare.Width > 0 {
 		size.Width = p.sizeShare.Width * area.Width
@@ -273,10 +273,11 @@ func (p *PopUp) wantedSize(area geo.Size) geo.Size {
 	if p.sizeShare.Height > 0 {
 		size.Height = p.sizeShare.Height * area.Height
 	}
-	size = size.Max(p.MinSize())
+	size.Width = max(size.Width, p.MinSize().Width)
 	if p.maxSize.Width > 0 {
 		size.Width = min(size.Width, p.maxSize.Width)
 	}
+	size.Height = max(size.Height, p.HeightForWidth(min(size.Width, widest)))
 	if p.maxSize.Height > 0 {
 		size.Height = min(size.Height, p.maxSize.Height)
 	}
@@ -571,6 +572,13 @@ func (r *popUpBaseRenderer) padding() geo.Size {
 	return geo.NewSquareSize(th.Size(theme.SizeNameInnerPadding))
 }
 
+// HeightForWidth is the height of the surface that holds the content, as
+// MinSize is its size, though the pop-up itself covers the canvas.
+func (r *popUpBaseRenderer) HeightForWidth(width float32) float32 {
+	pad := r.padding()
+	return r.popUp.Content.HeightForWidth(width-pad.Width) + pad.Height
+}
+
 func (r *popUpBaseRenderer) offset() geo.Position {
 	if r.popUp.noPadding {
 		return geo.NewPos(0, 0)
@@ -603,9 +611,9 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 	var innerSize geo.Size
 	innerPos := r.popUp.innerPos
 	if r.popUp.edgeToEdge {
-		innerSize = r.popUp.wantedSize(area).Min(r.popUp.Canvas.Size())
+		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(r.popUp.Canvas.Size())
 	} else {
-		innerSize = r.popUp.wantedSize(area).Min(area)
+		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(area)
 		innerPos = keepInside(innerPos, innerSize, areaPos, area)
 	}
 	r.popUp.Content.Resize(innerSize.Subtract(pad))
@@ -615,6 +623,14 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 	r.background.Move(innerPos)
 	r.popUp.drawnPos, r.popUp.drawnSize = innerPos, innerSize
 	r.LayoutShadow(innerSize, innerPos)
+}
+
+// widest is the width Layout holds the pop-up to.
+func (r *popUpRenderer) widest(area geo.Size) float32 {
+	if r.popUp.edgeToEdge {
+		return r.popUp.Canvas.Size().Width
+	}
+	return area.Width
 }
 
 func (r *popUpRenderer) MinSize() geo.Size {
@@ -642,7 +658,7 @@ func (r *popUpRenderer) Refresh() {
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
 	areaPos, area := r.popUp.Canvas.InteractiveArea()
-	wanted := r.popUp.wantedSize(area)
+	wanted := r.popUp.wantedSize(area, r.widest(area))
 	expectedContentSize := wanted.Subtract(r.padding())
 	shouldRelayout := r.popUp.Content.Size() != expectedContentSize
 	if areaPos != r.areaPos || area != r.areaSize {
@@ -689,7 +705,7 @@ func (r *modalPopUpRenderer) Layout(canvasSize geo.Size) {
 	padding := r.padding()
 	// The content's minimum size, the share and the cap are all in
 	// wantedSize; the cap wins over the minimum, as the area does below.
-	innerSize := r.popUp.wantedSize(r.areaSize)
+	innerSize := r.popUp.wantedSize(r.areaSize, r.widest(r.areaSize))
 	size := innerSize.Subtract(padding)
 
 	var pos geo.Position
@@ -724,6 +740,14 @@ func keepInside(pos geo.Position, size geo.Size, areaPos geo.Position, areaSize 
 	)
 }
 
+// widest is the width Layout holds the pop-up to.
+func (r *modalPopUpRenderer) widest(area geo.Size) float32 {
+	if r.popUp.innerPosMoved {
+		return r.popUp.Canvas.Size().Width
+	}
+	return area.Width
+}
+
 func (r *modalPopUpRenderer) MinSize() geo.Size {
 	return r.popUp.Content.MinSize().Add(r.padding())
 }
@@ -748,7 +772,7 @@ func (r *modalPopUpRenderer) Refresh() {
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
 	areaPos, areaSize := r.popUp.Canvas.InteractiveArea()
-	wanted := r.popUp.wantedSize(areaSize)
+	wanted := r.popUp.wantedSize(areaSize, r.widest(areaSize))
 	expectedContentSize := wanted.Subtract(r.padding())
 	shouldLayout := r.popUp.Content.Size() != expectedContentSize
 	if areaPos != r.areaPos || areaSize != r.areaSize {

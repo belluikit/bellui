@@ -44,7 +44,9 @@ func createBeforeShowHook(d *dialog, message string) func() {
 			noWrapWidth := bodyWidth + d.frameWidth()
 			maxWinWitth := d.parent.Canvas().Size().Width * maxTextDialogWinPcntWidth
 			w := geo.Min(geo.Min(noWrapWidth, maxTextDialogAbsoluteWidth), maxWinWitth)
-			d.desiredSize = geo.NewSize(w, d.MinSize().Height)
+			// No height: the surface takes the one its content needs at the
+			// width it gets, which can be more than w (#2161).
+			d.desiredSize = geo.NewSize(w, 0)
 		}
 	}
 }

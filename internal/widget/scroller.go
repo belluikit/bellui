@@ -459,31 +459,49 @@ func (r *scrollContainerRenderer) layoutBars(size geo.Size) {
 
 func (r *scrollContainerRenderer) Layout(size geo.Size) {
 	c := r.scroll.Content
-	contentMin := c.MinSize()
-	contentSize := contentMin.Max(size)
-	r.barStrip = 0
+	minWidth := c.MinSize().Width
+	// The size of the content at a width: as tall as it needs to be there.
+	at := func(width float32) geo.Size { return geo.NewSize(width, c.HeightForWidth(width)) }
 
 	// On touch devices the scrollbar overlays the content's edge (drawn
 	// on top) instead of reserving layout space, so content keeps its full
 	// width and text does not reflow narrower just because the bar is wide
 	// enough to grab. On desktop the bar reserves space so it never overlaps
 	// content.
-	if r.scroll.ReserveBarSpace && !bellui.CurrentDevice().IsMobile() {
+	dir := r.scroll.Direction
+	var content geo.Size
+	if r.scroll.ReserveBarSpace && !bellui.CurrentDevice().IsMobile() &&
+		(dir == ScrollVerticalOnly || dir == ScrollBoth) && minWidth <= size.Width {
 		// Reserve space for the vertical scrollbar when content overflows
 		// vertically but adapts to available width (e.g., wrapped text).
 		// Without this, the scrollbar renders on top of content, clipping
 		// its edge and causing text to wrap too late. Under right-to-left
 		// the strip is on the left, and updatePosition places the content
 		// after it (#1496).
-		dir := r.scroll.Direction
-		if (dir == ScrollVerticalOnly || dir == ScrollBoth) &&
-			contentMin.Height > size.Height && contentMin.Width <= size.Width {
-			contentSize.Width = geo.Max(contentMin.Width, size.Width-r.vertArea.MinSize().Width)
-			r.barStrip = size.Width - contentSize.Width
+		//
+		// Text is wrapped anew for each width asked about, and once more if it
+		// is not laid out at the last of them. So ask about the full width and
+		// then, if the content does not fit there, about the narrower one.
+		// Content that was much taller than the scroller is asked about the
+		// narrower one alone: if it is still more than twice as tall there, it
+		// does not fit at the full width either (#2161).
+		narrow := geo.Max(minWidth, size.Width-r.vertArea.MinSize().Width)
+		if c.Size().Height > size.Height*2 {
+			content = at(narrow)
 		}
+		if content.Height <= size.Height*2 {
+			content = at(size.Width)
+			if content.Height > size.Height {
+				content = at(narrow)
+			}
+		}
+		r.barStrip = size.Width - content.Width
+	} else {
+		content = at(geo.Max(minWidth, size.Width))
+		r.barStrip = 0
 	}
 
-	c.Resize(contentSize)
+	c.Resize(geo.NewSize(content.Width, geo.Max(content.Height, size.Height)))
 	r.layoutBars(size)
 }
 
@@ -737,14 +755,26 @@ func (s *Scroll) MinSize() geo.Size {
 	return min
 }
 
-// HeightForWidth is the height of MinSize, at every width.
+// HeightForWidth is the height of MinSize, or in a direction that does not
+// scroll vertically, the height the content needs at width.
 //
 // Since: 2.0
-func (s *Scroll) HeightForWidth(float32) float32 {
+func (s *Scroll) HeightForWidth(width float32) float32 {
+	min := s.MinSize()
 	if impl := s.super(); impl != nil {
-		return impl.MinSize().Height // of the widget that embeds the Scroll, if one does
+		if own := impl.MinSize(); own != min {
+			return own.Height // of the widget that embeds the Scroll, if one does
+		}
 	}
-	return s.MinSize().Height
+	switch s.Direction {
+	case ScrollNone:
+		return s.Content.HeightForWidth(width)
+	case ScrollHorizontalOnly:
+		// The content is at least as wide as it needs, as in Layout.
+		height := s.Content.HeightForWidth(geo.Max(width, s.Content.MinSize().Width))
+		return geo.Max(geo.Max(scrollContainerMinSize, s.minSize.Height), height)
+	}
+	return min.Height
 }
 
 // SetMinSize specifies a minimum size for this scroll container.

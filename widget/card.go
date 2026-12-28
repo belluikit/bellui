@@ -220,6 +220,18 @@ func (c *cardRenderer) Layout(size geo.Size) {
 // MinSize calculates the minimum size of a card.
 // This is based on the contained text, image and content.
 func (c *cardRenderer) MinSize() geo.Size {
+	return c.sizeFor(core.CanvasObject.MinSize)
+}
+
+func (c *cardRenderer) HeightForWidth(width float32) float32 {
+	inner := width - c.card.Theme().Size(theme.SizeNamePadding)*5 // as Layout gives the content
+	return c.sizeFor(func(content core.CanvasObject) geo.Size {
+		return geo.NewSize(0, content.HeightForWidth(inner))
+	}).Height
+}
+
+// sizeFor is the smallest size for a content of the size that content answers.
+func (c *cardRenderer) sizeFor(content func(core.CanvasObject) geo.Size) geo.Size {
 	hasHeader := c.card.Title != ""
 	hasSubHeader := c.card.Subtitle != ""
 	hasImage := c.card.Image != nil
@@ -257,7 +269,7 @@ func (c *cardRenderer) MinSize() geo.Size {
 	}
 
 	if hasContent {
-		contentMin := c.card.Content.MinSize()
+		contentMin := content(c.card.Content)
 		min = geo.NewSize(geo.Max(min.Width, contentMin.Width+padding*5),
 			min.Height+contentMin.Height+padding*2)
 	}

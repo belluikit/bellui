@@ -108,8 +108,8 @@ func (d *dialog) refreshHost() {
 // it over the parent before it is shown.
 func (d *dialog) hostSize() geo.Size {
 	size := d.desiredSize
+	pad := theme.Padding() * 2
 	if size.IsZero() {
-		pad := theme.Padding() * 2
 		size = d.body.MinSize().Add(geo.NewSize(pad, pad))
 	}
 	// A share is of the parent window's usable area, worked out once (#1697).
@@ -124,6 +124,11 @@ func (d *dialog) hostSize() geo.Size {
 	}
 	if d.maxSize.Width > 0 {
 		size.Width = min(size.Width, d.maxSize.Width)
+	}
+	if d.desiredSize.Height <= 0 && d.sizeShare.Height <= 0 {
+		// At the width it ends up with: a window is no narrower than its content.
+		width := max(size.Width-pad, d.body.MinSize().Width)
+		size.Height = d.body.HeightForWidth(width) + pad
 	}
 	if d.maxSize.Height > 0 {
 		size.Height = min(size.Height, d.maxSize.Height)

@@ -565,6 +565,10 @@ func (r *swipeAreaRenderer) MinSize() geo.Size {
 	return r.area.card.MinSize()
 }
 
+func (r *swipeAreaRenderer) HeightForWidth(width float32) float32 {
+	return r.area.card.HeightForWidth(width)
+}
+
 // Objects is the card, unless it is on its lift (#1705).
 func (r *swipeAreaRenderer) Objects() []core.CanvasObject {
 	if r.area.lift != nil {
@@ -643,6 +647,10 @@ func (r *swipeCardRenderer) Layout(size geo.Size) {
 
 func (r *swipeCardRenderer) MinSize() geo.Size {
 	return r.objects[0].MinSize()
+}
+
+func (r *swipeCardRenderer) HeightForWidth(width float32) float32 {
+	return r.objects[0].HeightForWidth(width)
 }
 
 func (r *swipeCardRenderer) Objects() []core.CanvasObject {

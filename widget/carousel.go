@@ -454,6 +454,17 @@ func (r *carouselRenderer) MinSize() geo.Size {
 	return geo.NewSize(max.Width+carouselControlsWidth, max.Height+32) // nav buttons + dots
 }
 
+func (r *carouselRenderer) HeightForWidth(width float32) float32 {
+	if len(r.carousel.Items) == 0 {
+		return r.MinSize().Height
+	}
+	height := float32(0)
+	for _, item := range r.carousel.Items {
+		height = geo.Max(height, item.HeightForWidth(geo.Max(0, width-carouselControlsWidth)))
+	}
+	return height + 32 // dots
+}
+
 func (r *carouselRenderer) Layout(size geo.Size) {
 	// Layout runs in the carousel's direction (a layout walk, or Refresh's
 	// inDirectionOf), so the ambient direction is the right one to cache.

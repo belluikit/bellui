@@ -149,6 +149,13 @@ func (r *contextMenuRenderer) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
 }
 
+func (r *contextMenuRenderer) HeightForWidth(width float32) float32 {
+	if r.cm.Content != nil {
+		return r.cm.Content.HeightForWidth(width)
+	}
+	return 0
+}
+
 func (r *contextMenuRenderer) Objects() []core.CanvasObject {
 	if r.cm.Content != nil {
 		return []core.CanvasObject{r.cm.Content}

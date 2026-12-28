@@ -119,6 +119,13 @@ func (r *overrideRenderer) MinSize() geo.Size {
 	return r.parent.Content.MinSize()
 }
 
+func (r *overrideRenderer) HeightForWidth(width float32) float32 {
+	intTheme.PushRenderingTheme(r.parent.Theme)
+	defer intTheme.PopRenderingTheme()
+
+	return r.parent.Content.HeightForWidth(width)
+}
+
 func (r *overrideRenderer) Objects() []core.CanvasObject {
 	return r.objs
 }

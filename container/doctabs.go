@@ -336,6 +336,13 @@ func (r *docTabsRenderer) MinSize() geo.Size {
 	return r.minSize(r.docTabs)
 }
 
+func (r *docTabsRenderer) HeightForWidth(width float32) float32 {
+	if len(r.docTabs.Items) == 0 {
+		return r.MinSize().Height
+	}
+	return r.heightForWidth(r.docTabs, width, r.bar.MinSize())
+}
+
 func (r *docTabsRenderer) Objects() []core.CanvasObject {
 	return r.objects(r.docTabs)
 }

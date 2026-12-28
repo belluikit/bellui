@@ -305,6 +305,11 @@ func (i *innerWindowRenderer) MinSize() geo.Size {
 	return geo.NewSize(innerWidth+pad*2, contentMin.Height+pad+barHeight)
 }
 
+func (i *innerWindowRenderer) HeightForWidth(width float32) float32 {
+	pad := i.win.Theme().Size(theme.SizeNamePadding)
+	return i.win.content.HeightForWidth(width-pad*2) + pad + i.win.barHeight()
+}
+
 func (i *innerWindowRenderer) Refresh() {
 	th := i.win.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()

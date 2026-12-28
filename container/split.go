@@ -119,7 +119,7 @@ func (r *splitContainerRenderer) Layout(size geo.Size) {
 			trailingSize.Width = tw
 			trailingSize.Height = size.Height
 		} else {
-			lh, th := r.computeSplitLengths(size.Height, r.minLeadingHeight(), r.minTrailingHeight())
+			lh, th := r.computeSplitLengths(size.Height, r.heightOf(r.split.Leading, size.Width), r.heightOf(r.split.Trailing, size.Width))
 			leadingPos.Y = 0
 			leadingSize.Width = size.Width
 			leadingSize.Height = lh
@@ -145,6 +145,19 @@ func (r *splitContainerRenderer) Layout(size geo.Size) {
 		layout.MirrorChildren([]core.CanvasObject{r.divider, r.split.Leading, r.split.Trailing}, size.Width)
 	}
 	canvas.Refresh(r.divider)
+}
+
+func (r *splitContainerRenderer) HeightForWidth(width float32) float32 {
+	leading, trailing := r.split.Leading, r.split.Trailing
+	switch {
+	case !leading.Visible() || !trailing.Visible():
+		return r.heightOf(leading, width) + r.heightOf(trailing, width)
+	case r.split.Horizontal:
+		lw, tw := r.computeSplitLengths(width, r.minLeadingWidth(), r.minTrailingWidth())
+		return geo.Max(r.divider.MinSize().Height, geo.Max(leading.HeightForWidth(lw), trailing.HeightForWidth(tw)))
+	default:
+		return leading.HeightForWidth(width) + r.divider.MinSize().Height + trailing.HeightForWidth(width)
+	}
 }
 
 func (r *splitContainerRenderer) MinSize() geo.Size {
@@ -222,13 +235,6 @@ func (r *splitContainerRenderer) minLeadingWidth() float32 {
 	return 0
 }
 
-func (r *splitContainerRenderer) minLeadingHeight() float32 {
-	if r.split.Leading.Visible() {
-		return r.split.Leading.MinSize().Height
-	}
-	return 0
-}
-
 func (r *splitContainerRenderer) minTrailingWidth() float32 {
 	if r.split.Trailing.Visible() {
 		return r.split.Trailing.MinSize().Width
@@ -236,9 +242,10 @@ func (r *splitContainerRenderer) minTrailingWidth() float32 {
 	return 0
 }
 
-func (r *splitContainerRenderer) minTrailingHeight() float32 {
-	if r.split.Trailing.Visible() {
-		return r.split.Trailing.MinSize().Height
+// heightOf is the height a side needs at width, 0 when it is hidden.
+func (r *splitContainerRenderer) heightOf(side core.CanvasObject, width float32) float32 {
+	if side.Visible() {
+		return side.HeightForWidth(width)
 	}
 	return 0
 }
