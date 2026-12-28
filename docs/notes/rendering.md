@@ -56,7 +56,7 @@ A setter or a `Refresh` marks its object in the tree (`internal/tree/marks.go`).
 - **Ask before you take a lock.** The answer can run a refresh, which may want the same lock.
 - **Nothing waits inside an update.** Between `tree.Begin` and `tree.End` (a refresh, a `Resize`, the frame's layout) a refresh runs at once, because a renderer reads the result right after. So does a refresh on no canvas: no frame would run it. A container's layout waits there too.
 - **Several changes now arrive in one refresh.** Code that relied on one refresh for each breaks. Hiding the caret's handle took the selection's handles with it, once both happened together (`removeOverlayOnly`). A flag set around a `Refresh` call no longer covers the refresh: call `tree.CatchUp` before it is cleared (`Entry.refreshInPlace`).
-- **A change of size draws two frames on the desktop.** The layout inside the first marks the canvas dirty again. v1 did the same.
+- **A change of size draws two frames on the desktop.** The layout inside the first marks the canvas dirty again, as it did before this change (#2188).
 
 ### Out of Sight (#1061)
 Something hidden can keep running on its own clock: an animation, a video, a live chart on a tab that is not selected. Two things keep that from costing frames.

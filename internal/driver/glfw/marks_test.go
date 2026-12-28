@@ -41,7 +41,7 @@ func TestSettersDrawOneFrame(t *testing.T) {
 	}
 
 	// The digits are of one width: a text of another size is laid out inside the
-	// frame, which has always asked for one more.
+	// frame, which asks for one more (#2188).
 	for i, last := range []string{"d0", "d1", "d2"} {
 		runOnMain(func() {
 			for _, s := range []string{"b", "c", last} {
