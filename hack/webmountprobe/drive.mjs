@@ -1,4 +1,4 @@
-// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|frames|popups ...]
+// drive.mjs <probe.wasm> [-software] [-gl] [-ratio n] [-shots dir] [input|page|removed|frames|popups ...]
 //
 // Uses the page as a reader would and checks what the widgets and the page do.
 // Each part has a browser of its own. -software is for a machine with no
@@ -181,6 +181,46 @@ const suites = {
     check('and mounts again', (await p.state()).taps.btn === 2, await p.state())
   },
 
+  // The page takes elements out without unmounting, and puts them back.
+  async removed(p) {
+    await p.js(`window.el = id => window['el_' + id] ??= document.getElementById(id); window.out = id => el(id).remove(); window.back = id => document.body.append(el(id))`)
+    const held = async () => { await sleep(500); return p.js('({textures: seen.textures, bytes: seen.bytes})') }
+    const picture = async id => { const b = await p.box(id); return p.pixels(Array.from({length: 80}, (_, i) => [b.x + b.w * (i + .5) / 80, b.y + b.h * (i * 7 % 80 + .5) / 80])) }
+    await p.js(`el('a').style.position = 'absolute'; el('a').style.top = '90px'; el('a').style.left = '20px'`); await sleep(400)
+    await p.click('a', 'entry'); await p.type('abc'); await p.click('b', 'entry'); await sleep(400)
+    const before = await picture('a'), all = await held()
+    await p.js(`out('a')`); const without = await held()
+    check('an element taken out gives back what it drew with', without.bytes < all.bytes && without.textures < all.textures, [all, without])
+    const pixels = await p.js(`el('a').querySelector('canvas').width`); check('and its canvas has no pixels left', pixels === 0, pixels)
+    console.log(`INFO  textures: ${all.textures} of ${(all.bytes / 1e6).toFixed(1)} MB, without one of the forms ${without.textures} of ${(without.bytes / 1e6).toFixed(1)} MB`)
+    await p.type('xy'); check('the other form works on', (await p.state()).panes.b.text === 'xy', (await p.state()).panes.b)
+    await p.js(`back('a')`); await sleep(500); const after = await picture('a'); await shot(p, 'removed')
+    check('put back, it looks the same', same(after, before), [before.slice(0, 9), after.slice(0, 9)])
+    await p.click('a', 'entry'); await p.type('d'); check('with its text, and works', (await p.state()).panes.a.text.length === 4, (await p.state()).panes.a)
+    await p.click('b', 'entry'); await sleep(400); const typed = await picture('a')
+
+    await p.js(`window.lost = 0; { const f = GPUCanvasContext.prototype.unconfigure; GPUCanvasContext.prototype.unconfigure = function () { lost++; return f.call(this) } }`)
+    await p.js(`out('a'); back('a')`); await sleep(400); check('moving an element frees nothing', await p.js('lost') === 0, await p.js('lost'))
+    await p.js(`new Promise(ok => { out('a'); setTimeout(() => { back('a'); ok() }, 0) })`); await sleep(500)
+    const quick = await picture('a'); check('put back at once by another task, it is drawn', same(quick, typed), [await p.js('lost'), typed.slice(0, 9), quick.slice(0, 9)])
+
+    await p.js(`el('a').style.display = 'none'`); const hidden = await held()
+    await p.js(`out('a')`); const gone = await held(); check('so does one that was hidden first', gone.bytes < hidden.bytes, [hidden, gone])
+    await p.js(`back('a'); el('a').style.display = ''`); await sleep(500); const shown = await picture('a'); check('and is drawn when it is back and shown', same(shown, typed), [typed.slice(0, 9), shown.slice(0, 9)])
+
+    await p.js(`{ const host = document.createElement('div'), inside = host.attachShadow({mode: 'open'}); host.id = 'host'; document.body.append(host); inside.append(el('a')) }`); const shadow = await held()
+    await p.js(`el('a').remove()`); const left = await held(); check('and one in a shadow root', left.bytes < shadow.bytes, [shadow, left])
+
+    await p.js(`for (const id of ['b', 'text', 'btn', 'hidden']) out(id)`); const none = await held(); check('with all taken out nothing is held', none.bytes === 0, none)
+    await p.js(`for (const id of ['a', 'b', 'text', 'btn']) back(id)`); await sleep(600)
+    const again = await picture('b'); check('and they come back', new Set(again.map(String)).size > 2 && (await p.state()).panes.b.text === 'xy', [await held(), again.slice(0, 9)])
+    await p.js(`out('b')`); await sleep(300); await p.call('unmount', 'b'); check('one that is out can be unmounted', await p.js(`el('b').childElementCount`) === 0 && !(await p.state()).panes.b?.text, await p.state())
+    for (const id of ['a', 'text', 'btn', 'hidden']) await p.call('unmount', id)
+    await p.js(`document.body.append('nothing is mounted now')`); await sleep(300)
+    await p.call('mount', 'late', 'pane'); const late = await held(); await p.js(`out('late')`); const over = await held()
+    check('one mounted after all were unmounted is freed too', late.bytes > 0 && over.bytes === 0, [late, over])
+  },
+
   // Two canvases that change every frame, or one of them.
   async frames(p) {
     const rate = async ids => {
@@ -323,7 +363,7 @@ const suites = {
 }
 const pages = {popups: 'popups.html'}
 
-for (const name of parts.length ? parts : Object.keys(suites).filter(x => !options.gl || !['popups', 'frames'].includes(x))) {
+for (const name of parts.length ? parts : Object.keys(suites).filter(x => !options.gl || !['popups', 'removed', 'frames'].includes(x))) {
   console.log('---- ' + name)
   try {
     await open(wasm, async p => {

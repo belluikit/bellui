@@ -43,6 +43,8 @@ type mounted struct {
 	ownTheme bool     // SetTheme chose the theme, not the page
 	unlisten []func() // take the listeners off the page
 	drew     bool     // since the last frame ended
+	removed  bool     // the page took the canvas out: see pageHolds
+	root     js.Value // the document or shadow root watched for that
 
 	pop *popUp // what shows its pop-ups while they don't fit in the canvas
 }
@@ -67,6 +69,7 @@ func (d *gLDriver) Mount(element js.Value, content core.CanvasObject) driver.Mou
 		m.followPageTheme()
 		m.w.SetContent(content)
 		m.w.Show()
+		d.watchRemoval(m)
 	})
 	return m
 }

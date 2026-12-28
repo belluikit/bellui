@@ -283,6 +283,14 @@ func (p *painter) Release() {
 	p.releaseDevice()
 }
 
+// Suspend frees what Release does, for a canvas that nobody sees now and may
+// see again (#2129). The next frame makes all of it anew.
+func (p *painter) Suspend() {
+	if p.dev != nil {
+		p.releaseDevice()
+	}
+}
+
 // releaseDevice releases the device and every texture made with it, and
 // leaves the painter without one. Device.Destroy discards an open frame.
 func (p *painter) releaseDevice() {

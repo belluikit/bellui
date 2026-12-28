@@ -39,8 +39,10 @@ type Mounted struct {
 // the content scrolls with scrolls the page. The content gets the keyboard when
 // the user clicks it or tabs to it, or from RequestFocus on its Window.
 //
-// Call Unmount before the page removes the element. Closing the last mounted
-// widget doesn't quit the app.
+// A page may take the element out and put it back. While it is out, the content
+// keeps its state, and the memory it is drawn with is freed. Call Unmount if the
+// element won't come back, which frees the rest. Closing the last mounted widget
+// doesn't quit the app.
 //
 // With no such element, Mount logs an error, and the result does nothing.
 //

@@ -222,6 +222,7 @@ No behavior was degenerate (no panic/blank), so pre-rebrand tracker #499 was ver
     - `NewWindow` on such a page floats in the same room.
     - With `-tags gl` there is no second canvas, as a WebGL context draws on one canvas only: pop-ups are cut off at the widget's edge.
     - `Canvas.Capture` has the widget's canvas only, without a pop-up outside it.
+- **An element the page takes out without `Unmount`** keeps its widget, as the page may put it back: moving an element is taking it out and putting it in. What the widget is drawn with is freed meanwhile (`removed_wasm.go`, `painter.Suspend`), and the first frame after it is back makes it anew. A `MutationObserver` tells, as an element hears nothing of its own removal. It reports after the page's script has run, so a move within one script frees nothing. The widget itself stays in memory until `Unmount`. With `-tags gl` nothing is freed, as a canvas can't get another WebGL context.
 - **Limits.** While a canvas has the keyboard it takes every key except a leaving Tab, so the page's shortcuts and Page Down don't work there, as in a full-page app. A pinch on a widget doesn't zoom the page. The browser binding doesn't report a lost GPU device, which leaves the canvases blank, as it does a full-page app's.
 - The page has to set `window.wasm` to the instantiated module before it runs it, which the WebGPU binding reads. The hidden text input is added when the page has none.
 
