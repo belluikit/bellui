@@ -356,9 +356,10 @@ its last two answers. A change drops those of the object and of all above it.
 prototype (**not the case**: 13% to 15% faster, section C), or a layout that needs the reverse question (width for a height).
 The aspect-ratio stack (#993) is the one to try first.
 
-**The reverse question, tried** (2026-12-28, `layout/reverse_probe_test.go` on
+**The reverse question, tried and adopted** (2026-12-28, `layout/reverse_probe_test.go` on
 `probe/v2-reverse-question`; a row that asks a child how wide it would like to be
-at the row's height). Whether to build it is the owner's, and still open.
+at the row's height). **Decided** (owner, 2026-12-28): build it in v2, as images
+sized by their height are expected in v2 apps. `HeightForWidth` stays as it is.
 
 - **One real screen needs it** (**read**). DaySong's cover row on a short screen
   gives its square cover 206 by hand, worked out from the row's lowest height. In
@@ -373,7 +374,12 @@ at the row's height). Whether to build it is the owner's, and still open.
 - So it can be added beside `HeightForWidth`, which doesn't change: an optional
   interface that rows ask and containers pass on. One that doesn't pass it on
   leaves the object at its smallest width, as today, and no height is wrong.
-- **Not tried:** a horizontal scroller, the cost, and the other row layouts.
+- **Building it showed two things the probe missed** (**measured**). The height
+  alone lets a square squeeze a shortened title to "…", as cut text is no taller
+  when narrower; the row now protects the text's one line, and each `MinSize`.
+  And a picture that is replaced changes no `MinSize`, so the frame's pass has to
+  compare the width it would like too.
+- **Not built:** grids, `RowWrapLayout` and vertical boxes don't ask.
 
 ## R. Redraw
 
