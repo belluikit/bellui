@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# on-toolkit [--replace] MODULE_DIR...
+#
+# Prints the nested modules (x/charts, cmd/bellui, ...) that are written
+# against the bellui in this checkout: those whose go.mod requires the module
+# path of the go.mod at the root. One still on another major version is left
+# out and named on stderr. A replace can't point it at this checkout, whose
+# go.mod declares a different path, so testing it here would only test it
+# against the release it pins (#2151).
+#
+# --replace also points each printed module at this checkout. That edits its
+# go.mod, which must not be committed.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+replace=
+if [ "${1:-}" = --replace ]; then replace=1; shift; fi
+[ $# -gt 0 ] || { echo "usage: $0 [--replace] MODULE_DIR..." >&2; exit 2; }
+
+root=$(awk '$1 == "module" {print $2; exit}' go.mod)
+[ -n "$root" ] || { echo "::error::no module path in go.mod" >&2; exit 1; }
+
+for m in "$@"; do
+	[ -f "$m/go.mod" ] || { echo "::error::$m is not a module" >&2; exit 1; }
+	if awk -v p="$root" '$1 == p || ($1 == "require" && $2 == p) {f = 1} END {exit !f}' "$m/go.mod"; then
+		[ -z "$replace" ] || (cd "$m" && go mod edit -replace "$root=$OLDPWD")
+		echo "$m"
+	else
+		echo "$m does not use $root: left out" >&2
+	fi
+done

@@ -10,6 +10,7 @@
 #   COUNT=50                    repetitions for stress and bench
 #   X="charts tables"           x/ modules for test-x and release-pins
 #   GALLERY=../gallery          gallery checkout for the release check
+#   BRANCH=main                 release branch (default: main, or v2 for module path .../v2)
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -22,6 +23,17 @@ COUNT   ?= 50
 X       ?= charts dag editor mmedia tables
 GALLERY ?= $(abspath ../gallery)
 GOBIN   := $(shell go env GOPATH)/bin
+
+# The module path, whose last element is the major version from v2 on, and the
+# branch that major version is released from.
+TOOLKIT := $(shell awk '$$1 == "module" {print $$2; exit}' go.mod)
+MAJOR   := $(or $(filter v%,$(notdir $(TOOLKIT))),v1)
+BRANCH  ?= $(if $(filter v1,$(MAJOR)),main,$(MAJOR))
+
+# The modules released with the toolkit, by directory: their tags are named
+# after these. module_path is the shell command for one's path.
+NESTED = $(addprefix x/,$(X)) cmd/bellui
+module_path = awk '$$1 == "module" {print $$2; exit}' $(1)/go.mod
 
 # GLFW tests need a display. On Linux without one, run them under the
 # repository's race-free Xvfb wrapper, as CI does.
@@ -77,11 +89,11 @@ test-wasm: ## Packages under GOOS=js in Node: make test-wasm PKG=./internal/uidi
 
 .PHONY: test-x
 test-x: ## x/ modules against this checkout, as CI does: make test-x X=charts
-	@set -e; for m in $(X); do \
-		echo "== x/$$m"; \
-		( cd x/$$m && cp go.mod go.mod.makebak && cp go.sum go.sum.makebak && \
+	@set -e; for m in $$(.github/scripts/on-toolkit $(addprefix x/,$(X))); do \
+		echo "== $$m"; \
+		( cd $$m && cp go.mod go.mod.makebak && cp go.sum go.sum.makebak && \
 		  trap 'mv go.mod.makebak go.mod; mv go.sum.makebak go.sum' EXIT && \
-		  go mod edit -replace github.com/belluikit/bellui=../.. && \
+		  go mod edit -replace $(TOOLKIT)=../.. && \
 		  $(if $(XVFB),../../$(XVFB) ,)go test -race -tags gl,ci ./... ); \
 	done
 
@@ -203,28 +215,47 @@ gallery-web: cli ## Serve the gallery built from this checkout at http://localho
 
 ##@ Release (docs/RELEASING.md)
 
+# A version's major must be the module path's, or go refuses the tag. The
+# default VERSION is the changelog's newest section, which on a new major
+# version's branch is still a release of the one before.
+.PHONY: release-version
+release-version:
+	@case "$(VERSION)" in $(MAJOR).*) ;; *) \
+		echo "$(VERSION) can't be a version of $(TOOLKIT): name a $(MAJOR) one with VERSION="; exit 1;; esac
+
+# The same holds for each nested module, which has its own path. One not yet
+# moved to this major version can be neither pinned nor tagged (#2151).
+.PHONY: release-modules
+release-modules: ## Check that each x/ module and cmd/bellui is on this major version
+	@on=" $$(.github/scripts/on-toolkit $(NESTED) 2>/dev/null | xargs) "; fail=0; for m in $(NESTED); do \
+		p=$$($(call module_path,$$m)); \
+		case "$$on" in *" $$m "*) ;; *) echo "NOT READY: $$m does not require $(TOOLKIT)"; fail=1;; esac; \
+		major=$$(echo "$$p" | sed -nE 's#.*/(v[0-9]+)$$#\1#p'); \
+		[ "$${major:-v1}" = $(MAJOR) ] || { echo "NOT READY: $$m is $$p, which can't have a $(MAJOR) tag"; fail=1; }; \
+	done; exit $$fail
+
 .PHONY: release-status
-release-status: ## Open milestone items, open PRs and main's CI
+release-status: ## Open milestone items, open PRs and the release branch's CI
 	gh issue list --milestone $(VERSION) --state open
-	gh pr list --state open
-	gh run list --branch main --limit 8
+	gh pr list --state open --base $(BRANCH)
+	gh run list --branch $(BRANCH) --limit 8
 
 .PHONY: release-changelog
-release-changelog: ## Step 1: fold changelog.d into CHANGELOG.md (deletes the fragments); needs VERSION=
+release-changelog: release-version ## Step 1: fold changelog.d into CHANGELOG.md (deletes the fragments); needs VERSION=
 	@# The default is the newest section there is, so it would be added twice.
 	@case "$(origin VERSION)" in "command line"|environment*) ;; *) \
-		echo "name the new release: make release-changelog VERSION=v1.20.0"; exit 1;; esac
+		echo "name the new release: make release-changelog VERSION=$(MAJOR).x.y"; exit 1;; esac
 	go run ./hack/changelog release $(VERSION)
 	@go run ./hack/changelog release -C cmd/bellui $(VERSION) || \
 		echo "# cmd/bellui: write its $(VERSION) section by hand (docs/RELEASING.md, step 1)"
 
 .PHONY: release-tag-commands
-release-tag-commands: ## Steps 3 and 5: print the tag commands (does not run them)
-	@echo "# 3. main module, once main's CI is green on the commit:"
+release-tag-commands: release-version release-modules ## Steps 3 and 5: print the tag commands (does not run them)
+	@echo "# 3. main module, once $(BRANCH)'s CI is green on the commit:"
 	@echo "git tag -a $(VERSION) -m \"$(VERSION)\" && git push origin $(VERSION)"
 	@echo "# 5. x/ modules and cmd/bellui, after release-pins is committed and pushed:"
-	@for m in $(addprefix x/,$(X)) cmd/bellui; do echo "git tag -a \"$$m/$(VERSION)\" -m \"$$m $(VERSION)\" && git push origin \"$$m/$(VERSION)\""; done
-	@git fetch -q origin --tags; for t in $(addprefix x/,$(addsuffix /$(VERSION),$(X))) cmd/bellui/$(VERSION); do \
+	@for m in $(NESTED); do echo "git tag -a \"$$m/$(VERSION)\" -m \"$$m $(VERSION)\" && git push origin \"$$m/$(VERSION)\""; done
+	@git fetch -q origin --tags; for t in $(addsuffix /$(VERSION),$(NESTED)); do \
 		if git rev-parse -q --verify "refs/tags/$$t" >/dev/null; then echo "# WARNING: $$t already exists; give that module the next free version"; fi; \
 	done
 
@@ -234,10 +265,9 @@ release-tag-commands: ## Steps 3 and 5: print the tag commands (does not run the
 # them (#1463). These targets ask the public proxy directly. Asking it for a
 # version is also what makes it fetch that version and add it to the index
 # pkg.go.dev reads.
-PROXY_MODS_X := $(addprefix x/,$(X)) cmd/bellui
 define proxy_check
 	@fail=0; for m in $(1); do \
-		p=github.com/belluikit/bellui; [ "$$m" = . ] || p=$$p/$$m; \
+		p=$$($(call module_path,$$m)); \
 		if out=$$(curl -fsS "https://proxy.golang.org/$$p/@v/$(VERSION).info" 2>&1); then \
 			echo "served: $$p@$(VERSION) $$out"; \
 		else echo "NOT SERVED: $$p@$(VERSION): $$out"; fail=1; fi; \
@@ -245,22 +275,22 @@ define proxy_check
 endef
 
 .PHONY: release-proxy
-release-proxy: ## Step 3: check proxy.golang.org serves the main module's $(VERSION)
+release-proxy: release-version ## Step 3: check proxy.golang.org serves the main module's $(VERSION)
 	$(call proxy_check,.)
 
 .PHONY: release-proxy-modules
-release-proxy-modules: ## Step 5: check proxy.golang.org serves $(VERSION) of each x/ module and cmd/bellui
-	$(call proxy_check,$(PROXY_MODS_X))
+release-proxy-modules: release-version release-modules ## Step 5: check proxy.golang.org serves $(VERSION) of each x/ module and cmd/bellui
+	$(call proxy_check,$(NESTED))
 
 # In a module with a single main package, a plain `go build ./...` writes the
 # program next to its source, and `git add -A` then commits it (#2096). Hence
 # -o /dev/null, which still compiles and links everything. The second loop is
 # the modules nested in the x/ ones: probes and examples.
 .PHONY: release-pins
-release-pins: ## Step 4: move the x/ and cmd/bellui pins to the tagged $(VERSION) and verify each
-	@set -e; for m in $(addprefix x/,$(X)) cmd/bellui; do \
+release-pins: release-version release-modules ## Step 4: move the x/ and cmd/bellui pins to the tagged $(VERSION) and verify each
+	@set -e; for m in $(NESTED); do \
 		echo "== $$m"; \
-		( cd $$m && go get github.com/belluikit/bellui@$(VERSION) && go mod tidy && \
+		( cd $$m && go get $(TOOLKIT)@$(VERSION) && go mod tidy && \
 		  go build -o /dev/null ./... && go vet ./... && go test ./... ); \
 	done
 	@set -e; for d in $$(find $(addprefix x/,$(X)) -mindepth 2 -name go.mod -exec dirname {} \; | sort); do \
@@ -289,13 +319,13 @@ SMOKE_ENV = GOENV=off GOCACHE=$(shell go env GOCACHE) GOPRIVATE= GONOPROXY= GONO
 	GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
 
 .PHONY: release-smoke
-release-smoke: ## Step 6: build a fresh consumer of $(VERSION), resolved through proxy.golang.org
-	@d=$$(mktemp -d); echo "in $$d/smoke"; mkdir $$d/smoke && cd $$d/smoke && \
+release-smoke: release-version ## Step 6: build a fresh consumer of $(VERSION), resolved through proxy.golang.org
+	@cli=$$($(call module_path,cmd/bellui)); d=$$(mktemp -d); echo "in $$d/smoke"; mkdir $$d/smoke && cd $$d/smoke && \
 	export $(SMOKE_ENV) GOMODCACHE=$$d/modcache && trap 'go clean -modcache' EXIT && \
 	go mod init smoke >/dev/null 2>&1 && \
-	printf '%s\n' 'package main' 'import (' '	"github.com/belluikit/bellui"' '	"github.com/belluikit/bellui/app"' \
-		'	"github.com/belluikit/bellui/widget"' ')' 'func main() {' '	a := app.New()' '	w := a.NewWindow("smoke")' \
+	printf '%s\n' 'package main' 'import (' '	"$(TOOLKIT)"' '	"$(TOOLKIT)/app"' \
+		'	"$(TOOLKIT)/widget"' ')' 'func main() {' '	a := app.New()' '	w := a.NewWindow("smoke")' \
 		'	w.SetContent(widget.NewLabel("hello"))' '	bellui.ShowAndRun(w)' '}' > main.go && \
-	go mod edit -require=github.com/belluikit/bellui@$(VERSION) && go mod tidy && go build . && echo "smoke build ok" && \
-	GOBIN=$$d/bin go install github.com/belluikit/bellui/cmd/bellui@$(VERSION) && "$$d/bin/bellui" version && \
-	echo "cmd/bellui@$(VERSION) installs"
+	go mod edit -require=$(TOOLKIT)@$(VERSION) && go mod tidy && go build . && echo "smoke build ok" && \
+	GOBIN=$$d/bin go install $$cli@$(VERSION) && "$$d/bin/bellui" version && \
+	echo "$$cli@$(VERSION) installs"

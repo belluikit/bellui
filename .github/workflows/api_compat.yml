@@ -1,17 +1,15 @@
 name: API Compatibility
 
 # Compares the exported API of every published library module with its last
-# release and fails on an incompatible change (#1602). Two of them, in x/tables
-# and x/mmedia, passed review and every test and sat on main until a manual run
-# before v1.7.0. A change that is meant goes in .github/api-compat-allow.txt.
+# release of the same major version and fails on an incompatible change
+# (#1602). Two of them, in x/tables and x/mmedia, passed review and every test
+# and sat on main until a manual run before v1.7.0. A change that is meant goes in .github/api-compat-allow.txt.
 
 on:
   push:
-    branches: [main]
-  # Not for pull requests into v2: cmd/bellui and the x/ modules stay on v1
-  # there until they are ported (#2127).
+    branches: [main, v2]
   pull_request:
-    branches: [main]
+    branches: [main, v2]
     # As in x_tests.yml: these cannot change an API (#1788).
     paths-ignore:
       - "**/*.md"
