@@ -55,7 +55,7 @@ func TestHeightForWidth_DeclaredWithMinSize(t *testing.T) {
 			if !ok || strings.HasSuffix(name.Name, "Renderer") {
 				continue
 			}
-			k := key{filepath.Dir(path), name.Name}
+			k := key{filepath.ToSlash(filepath.Dir(path)), name.Name}
 			switch {
 			case fn.Name.Name == "MinSize" && fn.Type.Results.NumFields() == 1:
 				minSize[k] = fset.Position(fn.Pos()).String()
