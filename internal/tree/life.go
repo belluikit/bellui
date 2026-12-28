@@ -83,7 +83,7 @@ func (n *Node) look() {
 
 func (n *Node) hear() {
 	switch n.obj.(type) {
-	case core.Attacher, core.Detacher:
+	case core.Attacher, core.Detacher, core.Appearer, core.Disappearer:
 		hearing = append(hearing, n.obj)
 	}
 }
@@ -139,8 +139,8 @@ func (n *Node) doom() {
 	n.cutLinks()
 }
 
-// finish ends an update: it tells the objects that joined or left a canvas,
-// and releases the renderers of what is not attached.
+// finish ends an update: it tells the objects that joined or left a canvas, or
+// came into or went out of sight, and releases the renderers of what is not attached.
 func finish() {
 	if finishing {
 		return // called by one of those told
@@ -163,6 +163,9 @@ func finish() {
 			Release(n.obj)
 		}
 		settleAll()
+		if TellSight() {
+			settleAll()
+		}
 		if len(fresh) == 0 && len(doomed) == 0 && !someone {
 			return
 		}
@@ -187,6 +190,7 @@ func tell() {
 			continue
 		}
 		if was != nil {
+			unwatch(o)
 			delete(attached, o)
 			if d, ok := o.(core.Detacher); ok {
 				d.Detached()
@@ -197,6 +201,7 @@ func tell() {
 			if a, ok := o.(core.Attacher); ok {
 				a.Attached(now)
 			}
+			watch(o)
 		}
 	}
 }

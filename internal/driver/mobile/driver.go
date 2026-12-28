@@ -185,6 +185,11 @@ type driver struct {
 	// other signal for it gate painting on it (iOS WebGPU, #673): iOS may
 	// kill an app that submits GPU work while backgrounded.
 	surfaceVisible bool
+
+	// background is whether the app went off screen, until it is back. Unlike
+	// surfaceVisible it is false before the platform first shows the app.
+	background bool
+	wasShown   *canvas // what checkSight last saw
 }
 
 // Declare conformity with Driver
@@ -267,6 +272,7 @@ func (d *driver) closeQueue() {
 
 func (d *driver) CreateWindow(title string) bellui.Window {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas) // silence lint
+	c.shown = func() bool { return d.shownCanvas() == c }
 	ret := &window{title: title, driver: d, canvas: c, isChild: len(d.AllWindows()) > 0}
 	// Set up before it is listed, and without the lock: setting content may
 	// refresh, and a Refresh can look up the window list (AllWindows).
@@ -299,15 +305,30 @@ func (d *driver) removeWindow(w *window) {
 	}
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is in sight on the canvas
-// of the window shown, the only one a phone shows.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *driver) IsOnScreen(obj core.CanvasObject) bool {
+	return tree.InSight(obj)
+}
+
+// shownCanvas is the canvas that can be seen, the only one a phone shows, or
+// nil: no window is shown, or the app is in the background.
+func (d *driver) shownCanvas() *canvas {
 	w := d.currentWindow()
-	if w == nil {
-		return false
+	if w == nil || !w.visible || d.background {
+		return nil
 	}
-	c, ok := w.Canvas().(*canvas)
-	return ok && c.InSight(obj)
+	return w.canvas
+}
+
+// checkSight has the objects told whose window was hidden, covered or shown
+// since the last check, or that went to the background with the app or came
+// back. No frame may follow that, and the frame's tree.Settle would tell them
+// otherwise.
+func (d *driver) checkSight() {
+	if now := d.shownCanvas(); now != d.wasShown {
+		d.wasShown = now
+		tree.TellSight()
+	}
 }
 
 // Release implements bellui.ReleasingDriver: the next frame of the canvas obj
@@ -475,6 +496,7 @@ func (d *driver) runLoop(a app.App) {
 	ticks := newPaintTicker(time.Now())
 	defer ticks.stop()
 	for {
+		d.checkSight()
 		ticks.arm(d.needsFrame(d.currentWindow()))
 		select {
 		case <-ticks.c():
@@ -959,7 +981,7 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 	switch e.Crosses(lifecycle.StageVisible) {
 	case lifecycle.CrossOn:
 		d.glctx, _ = e.DrawContext.(gl.Context)
-		d.surfaceVisible = true
+		d.surfaceVisible, d.background = true, false
 		d.surfaceShown(c)
 		// this is a fix for some android phone to prevent the app from being drawn as a blank screen after being pushed in the background
 		c.Content().Refresh()
@@ -967,7 +989,7 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 		d.sendPaintEvent()
 	case lifecycle.CrossOff:
 		d.glctx = nil
-		d.surfaceVisible = false
+		d.surfaceVisible, d.background = false, true
 		d.surfaceWasHidden = true
 		d.releaseWhileHidden()
 	}

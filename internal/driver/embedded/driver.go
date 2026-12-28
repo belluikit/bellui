@@ -18,6 +18,7 @@ import (
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
 	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 var _ bellui.PositionMappingDriver = (*noosDriver)(nil)
@@ -122,6 +123,11 @@ func (n *noosDriver) RenderedTextSize(text string, fontSize float32, style bellu
 
 func (n *noosDriver) CanvasForObject(obj core.CanvasObject) core.Canvas {
 	return common.CanvasForObject(obj)
+}
+
+// IsOnScreen implements bellui.OnScreenDriver.
+func (n *noosDriver) IsOnScreen(obj core.CanvasObject) bool {
+	return tree.InSight(obj)
 }
 
 func (n *noosDriver) AbsolutePositionForObject(o core.CanvasObject) geo.Position {

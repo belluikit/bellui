@@ -9,9 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
-	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
-	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
 	"github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/painter/software"
@@ -162,49 +160,9 @@ func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
 	return tree.CanvasNow(obj)
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is reached from a
-// window's content or overlays through visible objects and the renderers that
-// exist. The test canvas keeps no render tree to answer from, as the real
-// drivers do, so it walks. It builds no renderer: one that starts an animation
-// would ask again from inside the walk.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *driver) IsOnScreen(obj core.CanvasObject) bool {
-	d.windowsMutex.RLock()
-	windows := append([]bellui.Window(nil), d.windows...)
-	d.windowsMutex.RUnlock()
-	for _, w := range windows {
-		c := w.Canvas()
-		for _, root := range append([]core.CanvasObject{c.Content()}, c.Overlays().List()...) {
-			if reachesVisible(root, obj) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// reachesVisible reports whether obj is o, or under it through visible objects.
-func reachesVisible(o, obj core.CanvasObject) bool {
-	if o == nil || !o.Visible() {
-		return false
-	}
-	if o == obj {
-		return true
-	}
-	var children []core.CanvasObject
-	switch t := o.(type) {
-	case *bellui.Container:
-		children = kids.Of(t)
-	case core.Widget:
-		if r, _ := cache.CachedRenderer(t); r != nil {
-			children = r.Objects()
-		}
-	}
-	for _, child := range children {
-		if reachesVisible(child, obj) {
-			return true
-		}
-	}
-	return false
+	return tree.InSight(obj)
 }
 
 func (d *driver) CreateWindow(title string) bellui.Window {

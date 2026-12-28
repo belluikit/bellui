@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
 	"github.com/belluikit/bellui/v2/internal/ico"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/internal/accessibility"
@@ -246,19 +247,32 @@ func (d *gLDriver) windowList() []bellui.Window {
 	return d.windows
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is in sight on the canvas
-// of a window that is shown.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *gLDriver) IsOnScreen(obj core.CanvasObject) bool {
-	c, ok := d.CanvasForObject(obj).(*glCanvas)
-	if !ok {
-		return false
-	}
-	for _, win := range d.windowList() {
-		if w := win.(*window); w.canvas == c {
-			return w.visible && c.InSight(obj)
+	return tree.InSight(obj)
+}
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *glCanvas) OnScreen() bool {
+	w, ok := c.context.(*window)
+	return ok && w.onScreen()
+}
+
+// checkSight has the objects told whose window was hidden, minimized or shown
+// since the last check. No frame is drawn for a window that went, and the
+// frame's tree.Settle would tell them otherwise.
+func (d *gLDriver) checkSight() {
+	changed := false
+	for _, win := range d.windows {
+		if w, ok := win.(*window); ok {
+			now := w.onScreen()
+			changed = changed || now != w.wasOnScreen
+			w.wasOnScreen = now
 		}
 	}
-	return false
+	if changed {
+		tree.TellSight()
+	}
 }
 
 // Release implements bellui.ReleasingDriver: the next frame of the canvas obj

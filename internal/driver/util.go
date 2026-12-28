@@ -743,7 +743,7 @@ func walkObjectTree(
 				r = cache.Renderer(co)
 			}
 			if r != nil {
-				children = r.Objects()
+				children = tree.Objects(co, r)
 			}
 		}
 	}

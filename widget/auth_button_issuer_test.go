@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/auth"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
@@ -28,7 +29,7 @@ func TestAuthButton_TapDrawnButtonReturns(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		test.Tap(b)
+		bellui.DoAndWait(func() { test.Tap(b) })
 		close(done)
 	}()
 	select {

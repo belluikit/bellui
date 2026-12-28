@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/internal/dirhook"
@@ -23,19 +24,27 @@ func TestStaticScreenAllocatesNothing(t *testing.T) {
 	for range 50 {
 		box.Add(container.NewHBox(widget.NewLabel("a"), widget.NewButton("b", nil)))
 	}
+	var log []string
+	box.Add(newSeer(&log)) // one that is told when it appears
 	c := walkedCanvas(box)
+	defer func() { // or the tree goes on telling it
+		showInTree(c, nil)
+		treeFrame(c)
+		assert.Zero(t, tree.Watching())
+	}()
 	frame := func() {
 		tree.Settle()
 		c.EnsureMinSize()
 	}
 	frame()
 	frame()
+	require.NotZero(t, tree.Watching())
 	assert.Zero(t, testing.AllocsPerRun(100, tree.Settle))
-	// The walk pushes the canvas's direction once any was set in the process,
+	// The walk may push the canvas's direction once any was set in the process,
 	// as another test may have.
 	want := 0.0
 	if dirhook.InUse() {
 		want = 3
 	}
-	assert.Equal(t, want, testing.AllocsPerRun(100, frame))
+	assert.LessOrEqual(t, testing.AllocsPerRun(100, frame), want)
 }

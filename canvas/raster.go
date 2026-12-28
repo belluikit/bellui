@@ -4,10 +4,10 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	"sync"
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/ycbcr"
 )
 
@@ -34,12 +34,6 @@ type Raster struct {
 	// painter re-draws the current pixels each paint, so Streaming is a no-op
 	// there rather than a behaviour change.
 	Streaming bool
-
-	// StreamMu protects the streaming pixel fields (StreamPix, StreamPixW,
-	// StreamPixH, StreamTexW, StreamTexH, and the StreamYCbCr fields) from
-	// concurrent access between SetPixels or SetYCbCr (user goroutine) and the
-	// painter thread.
-	StreamMu sync.Mutex
 
 	// StreamPix holds raw premultiplied-RGBA pixel data set via SetPixels.
 	// Read by the painter; do not set directly — use SetPixels.
@@ -128,12 +122,11 @@ func (r *Raster) Refresh() {
 // the supplied pixels in preference to it. Until the first SetPixels call such
 // a raster simply has no content and draws nothing.
 func (r *Raster) SetPixels(pix []byte, width, height int) {
-	r.StreamMu.Lock()
+	own.Check()
 	r.StreamPix = pix
 	r.StreamPixW = width
 	r.StreamPixH = height
 	r.StreamYCbCr = nil
-	r.StreamMu.Unlock()
 	Refresh(r)
 }
 
@@ -154,13 +147,12 @@ func (r *Raster) SetPixels(pix []byte, width, height int) {
 // follows what that needs; a dedicated video-frame type may replace it. The
 // stable alternative is SetPixels with RGBA converted on the processor.
 func (r *Raster) SetYCbCr(img *image.YCbCr, matrix YCbCrMatrix, fullRange bool) {
-	r.StreamMu.Lock()
+	own.Check()
 	r.StreamYCbCr = img
 	r.StreamMatrix = matrix
 	r.StreamFullRange = fullRange
 	r.StreamPix = nil
 	r.StreamPixW, r.StreamPixH = 0, 0
-	r.StreamMu.Unlock()
 	Refresh(r)
 }
 
@@ -172,24 +164,21 @@ func (r *Raster) SetYCbCr(img *image.YCbCr, matrix YCbCrMatrix, fullRange bool) 
 //
 // The pixel data is copied, so the caller may keep the result after the next
 // SetPixels call. Painters with an in-place upload path should read StreamPix
-// under StreamMu directly rather than pay for that copy every frame.
+// directly rather than pay for that copy every frame.
 //
 // Since: 1.0
 func (r *Raster) PixelImage(w, h int) image.Image {
-	r.StreamMu.Lock()
+	own.Check()
 	pix, pixW, pixH := r.StreamPix, r.StreamPixW, r.StreamPixH
 	if pixW > 0 && pixH > 0 && len(pix) >= pixW*pixH*4 {
 		img := image.NewRGBA(image.Rect(0, 0, pixW, pixH))
 		copy(img.Pix, pix)
-		r.StreamMu.Unlock()
 		return img
 	}
 	if yuv := r.StreamYCbCr; yuv != nil && !yuv.Rect.Empty() {
 		img := ycbcr.ToRGBA(yuv, int(r.StreamMatrix), r.StreamFullRange)
-		r.StreamMu.Unlock()
 		return img
 	}
-	r.StreamMu.Unlock()
 
 	if r.Generator == nil {
 		return nil

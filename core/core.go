@@ -165,6 +165,35 @@ type Detacher interface {
 	Detached()
 }
 
+// Appearer is an object that is told when it comes on screen, as
+// bellui.IsOnScreen has it: it is on a canvas, it and everything above it are
+// visible, and its window can be seen. So it is told when it is first shown,
+// when its tab is selected, when what holds it is shown again, and when its
+// window is restored or its app comes back from the background.
+//
+// Appeared is called on the main goroutine once the change is complete, and
+// after Attached. One that moves within its canvas and stays on screen hears
+// nothing, and one that moves to another canvas gets Disappeared, Detached,
+// Attached and Appeared.
+//
+// An object scrolled out of view is still on screen. On Wayland the system
+// does not tell a window that it was minimized, so its objects are not told
+// either.
+type Appearer interface {
+	Appeared()
+}
+
+// Disappearer is an object that is told when it goes off screen, for any of
+// the reasons that [Appearer] has, or because it leaves its canvas. It is
+// called before Detached then. An app that quits with its windows open makes no
+// such call.
+//
+// It says what happened, not what to do about it: a video may keep its sound
+// and decode no frames, a page may ask its server less often.
+type Disappearer interface {
+	Disappeared()
+}
+
 // Shortcut describes a keyboard shortcut (e.g. Ctrl+C).
 type Shortcut interface {
 	ShortcutName() string

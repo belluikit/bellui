@@ -79,7 +79,7 @@ func TestButton_Tapped(t *testing.T) {
 		tapped <- true
 	})
 
-	go test.Tap(button)
+	go bellui.DoAndWait(func() { test.Tap(button) })
 	func() {
 		select {
 		case <-tapped:

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
@@ -45,7 +46,7 @@ func TestSnackbar_WithAction(t *testing.T) {
 
 // TestSnackbar_ConcurrentHide exercises the mutex that guards the internal
 // timer/popUp fields: with the auto-dismiss timer hopping onto the UI goroutine
-// via bellui.Do, several Hide calls must not race or double-dismiss (run -race).
+// via bellui.Do, several Hide calls that hop too must not race or double-dismiss (run -race).
 func TestSnackbar_ConcurrentHide(t *testing.T) {
 	app := test.NewTempApp(t)
 	w := app.NewWindow("Test")
@@ -61,7 +62,7 @@ func TestSnackbar_ConcurrentHide(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			assert.NotPanics(t, func() { s.Hide() })
+			assert.NotPanics(t, func() { bellui.DoAndWait(s.Hide) })
 		}()
 	}
 	wg.Wait()

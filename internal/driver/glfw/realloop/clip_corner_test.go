@@ -64,14 +64,16 @@ func testClipCornerRadiusDraws(t *testing.T, build func(float32, core.CanvasObje
 	// shoot returns the window's capture, its pixel scale, and where the clip
 	// sits in the canvas (the window insets its content).
 	shoot := func(radius float32) (image.Image, float32, geo.Position) {
-		fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
-		fill.Move(geo.NewPos(-60, -60))
-		fill.Resize(geo.NewSize(320, 320))
-		clip, content := build(radius, fill)
-		content.Move(geo.NewPos(50, 50))
-		content.Resize(geo.NewSize(200, 200))
+		var clip core.CanvasObject
 		var w bellui.Window
 		bellui.DoAndWait(func() {
+			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
+			fill.Move(geo.NewPos(-60, -60))
+			fill.Resize(geo.NewSize(320, 320))
+			var content core.CanvasObject
+			clip, content = build(radius, fill)
+			content.Move(geo.NewPos(50, 50))
+			content.Resize(geo.NewSize(200, 200))
 			w = testApp.NewWindow("clip corners")
 			w.SetContent(container.NewWithoutLayout(content))
 			w.Resize(geo.NewSize(300, 300))
