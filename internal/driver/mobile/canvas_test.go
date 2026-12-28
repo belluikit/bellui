@@ -402,22 +402,25 @@ func Test_canvas_TappedSecondary(t *testing.T) {
 	obj.Move(geo.NewPos(3, 3))
 
 	tapPos := geo.NewPos(6, 6)
-	c.TapDown(tapPos, 0)
+	// The long-press timer goes off on the driver's loop, so the touches do too.
+	d.DoFromGoroutine(func() { c.TapDown(tapPos, 0) }, true)
 	time.Sleep(310 * time.Millisecond)
-	c.TapUp(tapPos, 0, func(wid event.Tappable, ev *event.PointEvent) {
-		obj.tap = true
-		wid.Tapped(ev)
-	}, func(wid event.SecondaryTappable, ev *event.PointEvent) {
-		obj.altTap = true
-		altTappedObj = wid
-		pointEvent = ev
-		wid.TappedSecondary(ev)
-	}, func(wid event.LongPressable, ev *event.PointEvent) {
-		wid.LongPressed(ev)
-	}, func(wid event.DoubleTappable, ev *event.PointEvent) {
-		wid.DoubleTapped(ev)
-	}, func(wid event.Draggable, ev *event.DragEvent) {
-	})
+	d.DoFromGoroutine(func() {
+		c.TapUp(tapPos, 0, func(wid event.Tappable, ev *event.PointEvent) {
+			obj.tap = true
+			wid.Tapped(ev)
+		}, func(wid event.SecondaryTappable, ev *event.PointEvent) {
+			obj.altTap = true
+			altTappedObj = wid
+			pointEvent = ev
+			wid.TappedSecondary(ev)
+		}, func(wid event.LongPressable, ev *event.PointEvent) {
+			wid.LongPressed(ev)
+		}, func(wid event.DoubleTappable, ev *event.PointEvent) {
+			wid.DoubleTapped(ev)
+		}, func(wid event.Draggable, ev *event.DragEvent) {
+		})
+	}, true)
 
 	assert.False(t, obj.tap, "don't tap primary")
 	assert.True(t, obj.altTap, "tap secondary")

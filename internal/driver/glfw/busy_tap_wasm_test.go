@@ -15,6 +15,8 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/thread"
 
 	"github.com/belluikit/glfw-js"
 )
@@ -23,8 +25,12 @@ import (
 // test ends.
 func runQueue(t *testing.T) {
 	stop, stopped := make(chan struct{}), make(chan struct{})
+	var was func() bool
 	go func() {
 		defer close(stopped)
+		// This goroutine owns the widgets as the loop does, beside the test's.
+		id := thread.GoroutineID()
+		was = own.SetRule(func() bool { return thread.GoroutineID() == id || was != nil && was() })
 		for {
 			select {
 			case <-stop:
@@ -41,6 +47,7 @@ func runQueue(t *testing.T) {
 	t.Cleanup(func() {
 		close(stop)
 		<-stopped
+		own.SetRule(was)
 	})
 }
 

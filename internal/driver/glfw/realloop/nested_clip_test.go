@@ -63,15 +63,16 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 		}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
-			fill.Move(geo.NewPos(-60, -60))
-			fill.Resize(geo.NewSize(320, 320))
-			outer := bellui.NewContainer(nil, tc.inner(), fill)
-			outer.ClipToBounds, outer.ClipCornerRadius = true, 40
-			outer.Move(geo.NewPos(50, 50))
-			outer.Resize(geo.NewSize(200, 200))
-
-			img, scale, origin := shootClip(t, outer)
+			img, scale, origin := shootClip(t, func() core.CanvasObject {
+				fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
+				fill.Move(geo.NewPos(-60, -60))
+				fill.Resize(geo.NewSize(320, 320))
+				outer := bellui.NewContainer(nil, tc.inner(), fill)
+				outer.ClipToBounds, outer.ClipCornerRadius = true, 40
+				outer.Move(geo.NewPos(50, 50))
+				outer.Resize(geo.NewSize(200, 200))
+				return outer
+			})
 			at := func(x, y float32) color.Color {
 				b := img.Bounds()
 				return img.At(b.Min.X+int((origin.X+x)*scale), b.Min.Y+int((origin.Y+y)*scale))
@@ -93,12 +94,14 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 	}
 }
 
-// shootClip shows content in a 300x300 window and returns its capture, the
-// pixel scale, and where content sits in the canvas.
-func shootClip(t *testing.T, content core.CanvasObject) (image.Image, float32, geo.Position) {
+// shootClip shows what build returns in a 300x300 window and returns its
+// capture, the pixel scale, and where that object sits in the canvas.
+func shootClip(t *testing.T, build func() core.CanvasObject) (image.Image, float32, geo.Position) {
 	t.Helper()
 	var w bellui.Window
+	var content core.CanvasObject
 	bellui.DoAndWait(func() {
+		content = build()
 		w = testApp.NewWindow("nested clips")
 		w.SetContent(container.NewWithoutLayout(content))
 		w.Resize(geo.NewSize(300, 300))

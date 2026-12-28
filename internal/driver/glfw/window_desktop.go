@@ -134,6 +134,7 @@ type window struct {
 	fullScreenSecondary bool
 	centered            bool
 	visible             bool
+	wasOnScreen         bool // what checkSight last saw
 	iconified           bool // minimized, as last told by GLFW; Wayland never tells
 	onTop               bool
 	wantAttention       bool

@@ -2,5 +2,5 @@
 
 package tree
 
-// strict makes a walk that finds a change nobody announced panic.
+// strict works every kept height out again, and panics when one is wrong.
 const strict = true

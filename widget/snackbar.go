@@ -215,7 +215,7 @@ func (s *Snackbar) removeNow() {
 	}
 }
 
-// Hide dismisses the snackbar. It is safe to call from any goroutine.
+// Hide dismisses the snackbar.
 func (s *Snackbar) Hide() {
 	s.mu.Lock()
 	if s.canvas != nil {

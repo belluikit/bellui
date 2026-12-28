@@ -75,14 +75,10 @@ func newLoopDriver(t *testing.T) (d *driver, w *window, a *loopApp, on func(func
 	w.canvas.initialized = true
 	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
 
-	done := make(chan struct{})
-	go func() {
-		d.runLoop(a)
-		close(done)
-	}()
+	ended := runTestLoop(d, a)
 	t.Cleanup(func() {
 		a.stop()
-		<-done
+		ended()
 	})
 	on = func(f func()) {
 		ran := make(chan struct{})

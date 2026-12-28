@@ -139,14 +139,12 @@ func streamHashes(c *glCanvas, buf []uint64) []uint64 {
 		driver.WalkVisibleObjectTree(tree, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
 			if r, ok := o.(*canvas.Raster); ok && r.Streaming {
 				h.Reset()
-				r.StreamMu.Lock()
 				h.Write(r.StreamPix)
 				if yuv := r.StreamYCbCr; yuv != nil {
 					h.Write(yuv.Y)
 					h.Write(yuv.Cb)
 					h.Write(yuv.Cr)
 				}
-				r.StreamMu.Unlock()
 				buf = append(buf, h.Sum64())
 			}
 			return false

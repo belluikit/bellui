@@ -202,10 +202,12 @@ func DoRunsInline() bool {
 	return false
 }
 
-// IsOnScreen reports whether obj is drawn: the last frame of a window that is
-// shown placed it, and it and everything above it are still visible. So it is
-// false on a tab that is not selected, under a hidden container, in a window
-// that is not shown, and before the first frame that draws it; and it turns
+// IsOnScreen reports whether obj is on screen: it is in a window that can be
+// seen, and it and everything above it are visible. So it is false on a tab
+// that is not selected, under a hidden container, and in a window that is
+// closed, hidden or minimized. It is false while the app is in the background
+// on a phone, hidden on macOS, or in a browser tab that is not shown. Wayland
+// does not tell a window that it was minimized. It turns
 // false as soon as an ancestor is hidden, without waiting for the next frame.
 // It turns true as soon as that ancestor is shown or that tab selected again,
 // before the frame that draws obj, so work done on a tick in between is in
@@ -214,7 +216,8 @@ func DoRunsInline() bool {
 //
 // It reports visibility, not what to do about it: an animation can skip its
 // values, a video keep its sound but decode no frames, a chart keep its data
-// but not redraw. Code that runs on its own clock asks once per tick. Call it
+// but not redraw. Code that runs on its own clock asks once per tick, and an
+// object that implements [core.Appearer] or [core.Disappearer] is told. Call it
 // on the main goroutine. A refresh of an object out of sight already draws no
 // frame; this is for the work done before refreshing (#1061).
 //

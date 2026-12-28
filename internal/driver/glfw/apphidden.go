@@ -80,6 +80,11 @@ func (w *window) minimized() bool {
 	return false
 }
 
+// onScreen reports whether the window can be seen, though others may cover it.
+func (w *window) onScreen() bool {
+	return w.visible && !w.minimized() && !platformAppHidden()
+}
+
 // iconifyChanged is GLFW's callback for a window minimized or restored.
 func (w *window) iconifyChanged(_ *glfw.Window, iconified bool) {
 	w.iconified = iconified

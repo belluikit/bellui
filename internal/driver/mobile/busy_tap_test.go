@@ -64,14 +64,10 @@ func newBusyLoop(t *testing.T, content func(*longPressRecorder) core.CanvasObjec
 	old := bellui.CurrentApp()
 	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
 
-	done := make(chan struct{})
-	go func() {
-		d.runLoop(a)
-		close(done)
-	}()
+	ended := runTestLoop(d, a)
 	t.Cleanup(func() {
 		a.events.Close()
-		<-done
+		ended()
 		w.Close()
 		bellui.SetCurrentApp(old)
 	})

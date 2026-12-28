@@ -14,8 +14,12 @@ import (
 type touchCanvas struct {
 	software.WindowlessCanvas
 	common.TouchHandler
-	trees func() []core.CanvasObject
+	trees   func() []core.CanvasObject
+	current func() bool // whether its window is the one shown
 }
+
+// OnScreen reports whether the canvas is the one shown: see tree.InSight.
+func (c *touchCanvas) OnScreen() bool { return c.current == nil || c.current() }
 
 // ObjectTrees returns the content and the overlays.
 func (c *touchCanvas) ObjectTrees() []core.CanvasObject { return c.trees() }

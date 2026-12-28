@@ -67,7 +67,7 @@ func TestFileDialog_ShowDoesNotOpenEverySubfolder(t *testing.T) {
 
 	shown := make(chan struct{})
 	go func() {
-		d.Show()
+		bellui.DoAndWait(d.Show)
 		close(shown)
 	}()
 	select {
