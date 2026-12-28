@@ -3,6 +3,9 @@
 package mobile
 
 import (
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/thread"
+
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,4 +30,21 @@ func TestDriver_ReportsTheWrongGoroutine(t *testing.T) {
 		label.Hide()
 	}()
 	d.DoFromGoroutine(func() { assert.NotPanics(t, label.Hide) }, true)
+}
+
+// runTestLoop runs d's loop on a goroutine that owns the widgets, beside the
+// one of TestMain's loop. ended waits for it, once a closed its events.
+func runTestLoop(d *driver, a app.App) (ended func()) {
+	done := make(chan struct{})
+	var was func() bool
+	go func() {
+		defer close(done)
+		loop := thread.GoroutineID()
+		was = own.SetRule(func() bool { return thread.GoroutineID() == loop || was != nil && was() })
+		d.runLoop(a)
+	}()
+	return func() {
+		<-done
+		own.SetRule(was)
+	}
 }

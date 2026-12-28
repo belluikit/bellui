@@ -18,8 +18,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
-	"github.com/belluikit/bellui/v2/internal/own"
-	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 // busyApp is the platform app as runLoop needs it. While held, the loop is
@@ -66,19 +64,10 @@ func newBusyLoop(t *testing.T, content func(*longPressRecorder) core.CanvasObjec
 	old := bellui.CurrentApp()
 	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
 
-	done := make(chan struct{})
-	var loop atomic.Uint64 // the goroutine that owns w, beside the one of TestMain's loop
-	var was func() bool
-	was = own.SetRule(func() bool { return thread.GoroutineID() == loop.Load() || was != nil && was() })
-	go func() {
-		loop.Store(thread.GoroutineID())
-		d.runLoop(a)
-		close(done)
-	}()
+	ended := runTestLoop(d, a)
 	t.Cleanup(func() {
 		a.events.Close()
-		<-done
-		own.SetRule(was)
+		ended()
 		w.Close()
 		bellui.SetCurrentApp(old)
 	})
