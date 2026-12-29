@@ -66,7 +66,7 @@ func TestRichText_BreakSpaceAtSegmentEndNotAligned(t *testing.T) {
 		st.Alignment = align
 		split := NewRichText(&TextSegment{Style: st, Text: first}, &TextSegment{Style: st, Text: second})
 		whole := NewRichText(&TextSegment{Style: st, Text: first + second})
-		split.Wrapping, whole.Wrapping = bellui.TextWrapWord, bellui.TextWrapWord
+		split.wrapping, whole.wrapping = bellui.TextWrapWord, bellui.TextWrapWord
 		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 
@@ -101,7 +101,7 @@ func TestRichText_SpaceBeforeHardBreakStaysInRowWidth(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
 		split := NewRichText(&TextSegment{Style: st, Text: "Trailing text "}, &TextSegment{Style: st, Text: "\nnext line"})
 		whole := NewRichText(&TextSegment{Style: st, Text: "Trailing text \nnext line"})
-		split.Wrapping, whole.Wrapping = wrap, wrap
+		split.wrapping, whole.wrapping = wrap, wrap
 		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 		split.Resize(geo.NewSize(400, 200))
@@ -120,7 +120,7 @@ func TestRichEntry_BreakSpaceAtSegmentEndKeepsOffsets(t *testing.T) {
 	test.NewTempApp(t)
 	const first = "Select a word and make it bold, italic "
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	italic := RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Italic: true}}
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: normalStyle(), Text: first},
@@ -128,7 +128,7 @@ func TestRichEntry_BreakSpaceAtSegmentEndKeepsOffsets(t *testing.T) {
 	})
 	w := test.NewWindow(e)
 	defer w.Close()
-	require.Len(t, e.provider.Segments, 2)
+	require.Len(t, e.provider.segments, 2)
 
 	n := len([]rune(first))
 	found := false

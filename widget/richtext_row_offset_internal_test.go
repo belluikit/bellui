@@ -64,9 +64,9 @@ func TestRichText_CaretsFollowRowAlignmentAndIndent(t *testing.T) {
 		for _, st := range styles {
 			where := fmt.Sprintf("%s, lazy path %v", st.name, virt)
 			rt := NewRichText(&TextSegment{Style: st.style, Text: "Hello"})
-			rt.Selectable = true
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.selectable = true
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(300, 120))
 			require.Equal(t, virt, rt.lazy, where)
@@ -130,9 +130,9 @@ func TestRichText_LazyBlockquoteWrapsAndDrawsAtItsIndent(t *testing.T) {
 		app.Settings().SetTheme(th)
 		mk := func(virt bool) (*RichText, bellui.Window) {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: text})
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			return rt, test.NewWindow(rt)
 		}
 		lazy, lw := mk(true)
@@ -189,17 +189,17 @@ func TestRichText_BlockquoteMinWidthCountsItsIndent(t *testing.T) {
 		}, func(rt *RichText) bool { return !rt.lazy && !rt.blockLazy && !rt.varHeight }},
 		{"lazy", func() *RichText {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: quote})
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.lazy }},
 		{"windowed blocks", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 		{"folded (variable height)", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			rt.Resize(geo.NewSize(400, 600))
 			rt.CreateRenderer()
 			rt.updateRowBounds()
@@ -245,7 +245,7 @@ func TestRichText_BlockquoteScrolledInWidensByItsIndent(t *testing.T) {
 		segs = append(segs, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 	}
 	rt := NewRichText(segs...)
-	rt.virtualize = true
+	rt.windowed = true
 	rt.Resize(geo.NewSize(400, 600))
 	rt.CreateRenderer()
 	rt.updateRowBounds()

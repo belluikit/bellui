@@ -192,7 +192,7 @@ func TestDestroyRenderers_RichTextTable(t *testing.T) {
 	rt.ParseMarkdown("| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n")
 	c := renderCollection(rt)
 	// A changed row count rebuilds the cells of the same table.
-	for _, seg := range rt.Segments {
+	for _, seg := range rt.Segments() {
 		if table, ok := seg.(*widget.TableSegment); ok {
 			table.Rows = append(table.Rows, []string{"7", "8", "9"})
 		}

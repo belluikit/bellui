@@ -29,7 +29,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 	t.Run("Hyperlink in AppTabs", func(t *testing.T) {
 		taps := 0
 		link := widget.NewHyperlink("link", nil)
-		link.OnTapped = func() { taps++ }
+		link.SetOnTapped(func() { taps++ })
 		tabs := container.NewAppTabs(container.NewTabItem("a", container.NewVBox(link)))
 		w := test.NewTempWindow(t, tabs)
 		w.Resize(geo.NewSize(300, 200))
@@ -48,7 +48,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 	t.Run("Hyperlink in InnerWindow", func(t *testing.T) {
 		taps := 0
 		link := widget.NewHyperlink("link", nil)
-		link.OnTapped = func() { taps++ }
+		link.SetOnTapped(func() { taps++ })
 		win := container.NewInnerWindow("w", container.NewVBox(link))
 		w := test.NewTempWindow(t, container.NewMultipleWindows(win))
 		w.Resize(geo.NewSize(400, 300))

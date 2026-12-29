@@ -14,7 +14,7 @@ import (
 // RichText, or nil when there is none.
 func firstFontSource(t *testing.T, r *RichText) bellui.Resource {
 	t.Helper()
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && text.Text != "" {
 			return text.Style.FontSource
 		}
@@ -126,7 +126,7 @@ func TestRichText_NamedFont_Markdown(t *testing.T) {
 // wrapped word is its own segment.
 func mdFontOfText(t *testing.T, r *RichText, want string) bellui.Resource {
 	t.Helper()
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && strings.Contains(text.Text, want) {
 			return text.Style.FontSource
 		}
@@ -168,7 +168,7 @@ func TestRichText_NamedFont_MarkdownInlineSpanComposesBold(t *testing.T) {
 	r.RegisterNamedFont("MyFont", src)
 	r.ParseMarkdown(`a <span style="font-family: MyFont">**bolded**</span> b`)
 
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && strings.Contains(text.Text, "bolded") {
 			assert.Equal(t, src, text.Style.FontSource, "font applies through emphasis")
 			assert.True(t, text.Style.TextStyle.Bold, "bold still composes")
@@ -187,7 +187,7 @@ func TestRichText_NamedFont_MarkdownInlineSpanLink(t *testing.T) {
 	r.ParseMarkdown(`see <span style="font-family: MyFont">[docs](https://example.com)</span> now`)
 
 	var found bellui.Resource
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if link, ok := seg.(*HyperlinkSegment); ok {
 			found = link.Style.FontSource
 		}
@@ -258,7 +258,7 @@ func TestRichText_NamedFont_MarkdownHeadingInlineSpan(t *testing.T) {
 	r.ParseMarkdown(`# Title <span style="font-family: MyFont">styled</span>`)
 
 	var found *TextSegment
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if ts, ok := seg.(*TextSegment); ok && strings.Contains(ts.Text, "styled") {
 			found = ts
 		}
@@ -278,7 +278,7 @@ func TestRichText_NamedFont_MarkdownHeadingPlainTextUnstyled(t *testing.T) {
 	r.RegisterNamedFont("MyFont", src)
 	r.ParseMarkdown(`## Plain <span style="font-family: MyFont">fancy</span> tail`)
 
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		ts, ok := seg.(*TextSegment)
 		if !ok {
 			continue

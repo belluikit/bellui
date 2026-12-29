@@ -62,6 +62,7 @@ func main() {
 		ctors    = flag.String("ctors", "", "constructors for struct literals: 'Slider=NewSlider(Min,Max);...'")
 		literals = flag.Bool("literals", false, "rewrite only struct literals, which needs a run of its own before the others")
 		write    = flag.Bool("write", false, "write the files, not only report")
+		only     = flag.String("only", "", "semicolon-separated configurations to load, such as 'tags=ci;tags=mobile,ci'; empty loads all of them")
 		jobs     = flag.Int("j", max(1, runtime.NumCPU()/3), "configurations to load at the same time")
 	)
 	flag.Parse()
@@ -74,10 +75,18 @@ func main() {
 		fatal(err)
 	}
 
+	chosen := configs
+	if *only != "" {
+		chosen = matching(*only)
+		if len(chosen) == 0 {
+			fatal(fmt.Errorf("no configuration matches %q", *only))
+		}
+	}
+
 	res := newResult(o)
 	slots := make(chan struct{}, *jobs)
 	var wg sync.WaitGroup
-	for _, c := range configs {
+	for _, c := range chosen {
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
@@ -107,6 +116,22 @@ func main() {
 		}
 		os.Exit(1)
 	}
+}
+
+// matching returns the configurations named in names, as the output names them:
+// "tags=ci", or "GOOS=js GOARCH=wasm CGO_ENABLED=0 tags=ci".
+func matching(names string) [][2]string {
+	var out [][2]string
+	for _, c := range configs {
+		name := strings.TrimSpace(c[0] + " tags=" + c[1])
+		for _, n := range strings.Split(names, ";") {
+			if strings.TrimSpace(n) == name {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
 }
 
 func fatal(err error) {

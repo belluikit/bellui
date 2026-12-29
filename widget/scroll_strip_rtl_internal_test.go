@@ -88,8 +88,8 @@ func TestScrollingWidgets_RTLMirrorAcrossBarStrip(t *testing.T) {
 		}},
 		{"RichText", func() core.CanvasObject {
 			rt := NewRichTextWithText(long)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = iwidget.ScrollVerticalOnly
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = iwidget.ScrollVerticalOnly
 			return rt
 		}},
 	}

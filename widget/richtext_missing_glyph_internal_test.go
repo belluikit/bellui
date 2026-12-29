@@ -28,7 +28,7 @@ func TestRichText_MissingGlyphsDrawBetweenTheirCarets(t *testing.T) {
 	st := RichTextStyleInline
 	st.SizeName = theme.SizeNameHeadingText
 	rt := NewRichText(&TextSegment{Style: st, Text: text})
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 80))

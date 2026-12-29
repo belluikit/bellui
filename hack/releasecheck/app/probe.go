@@ -572,7 +572,7 @@ func (p *probe) tabWalk(n int) []string {
 			case *widget.Button:
 				d = "Button:" + o.Text()
 			case *widget.Hyperlink:
-				d = "Hyperlink:" + o.Text
+				d = "Hyperlink:" + o.Text()
 			default:
 				d = fmt.Sprintf("%T", o)
 			}

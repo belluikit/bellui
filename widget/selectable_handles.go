@@ -151,7 +151,7 @@ func (s *selectable) selectionHandleCaretRect(row, col int) geo.Rectangle {
 	if ix, ok := prov.inlineColumnX(row, col, textSize, innerPad); ok {
 		x = ix
 	}
-	x += s.alignOffsetX(row) + prov.GutterWidth
+	x += s.alignOffsetX(row) + prov.gutterWidth
 
 	y, rh := prov.RowGeometry(row)
 	if rh <= 0 {

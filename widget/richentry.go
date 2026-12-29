@@ -3,6 +3,7 @@ package widget
 import (
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 
 	"github.com/belluikit/bellui/v2"
@@ -12,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/mobile"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
@@ -28,60 +30,22 @@ import (
 // deletion, caret navigation, selection), per-run styling via
 // [RichEntry.ApplyStyle], undo/redo, IME composition, flavor-aware clipboard, and
 // both block and inline images ([RichEntry.InsertImage] / [RichEntry.InsertInlineImage],
-// pre-rebrand tracker #665). Word/character wrapping is opt-in via [RichEntry.Wrapping] (pre-rebrand tracker #653; the
+// pre-rebrand tracker #665). Word/character wrapping is opt-in via [RichEntry.SetWrapping] (pre-rebrand tracker #653; the
 // default is off, one rendered row per '\n'-separated line).
 //
 // Since: 1.0
 type RichEntry struct {
 	DisableableWidget
 
-	// OnChanged is called, on the main goroutine, after any edit that changes the
-	// content.
-	//
-	// Since: 1.0
-	OnChanged func()
+	onChanged               func()
+	changedListeners        listen.List[func()]
+	onContentChanged        func([]RichTextSegment)
+	contentChangedListeners listen.List[func([]RichTextSegment)]
 
-	// OnContentChanged is called, on the main goroutine, after any edit that
-	// changes the content, with the current document segments. The slice is the
-	// live backing store — treat it as read-only (the same contract as
-	// [RichEntry.Segments]). Use this instead of OnChanged + Segments() when a
-	// host wants the rich content on every change without a separate read.
-	//
-	// Since: 1.0
-	OnContentChanged func([]RichTextSegment)
-
-	// Wrapping selects how logical lines that exceed the width are laid out. The
-	// default [bellui.TextWrapOff] keeps each '\n'-separated line on one rendered row
-	// (horizontal scrolling is the caller's concern); [bellui.TextWrapWord] and
-	// [bellui.TextWrapBreak] soft-wrap a long line onto multiple visual rows, with
-	// the caret and selection mapping following the wrap (pre-rebrand tracker #653).
-	//
-	// Since: 1.0
-	Wrapping bellui.TextWrap
-
-	// Style selects the MD3 visual chrome, matching [Entry.Style]: [EntryStyleFilled]
-	// (the default) draws a filled rounded-rect background; [EntryStyleOutlined] is
-	// transparent with an always-visible outline. In both styles the border adopts
-	// the primary color while focused.
-	//
-	// Since: 1.0
-	Style EntryStyle
-
-	// TypingStyle is the style applied to newly typed text. Its zero value means
-	// "inherit the style at the caret" (typing inside a bold run stays bold); set
-	// it to type in a specific style regardless of the surrounding runs.
-	//
-	// Since: 1.0
-	TypingStyle RichTextStyle
-
-	// ReadOnly prevents editing while keeping the normal look (no dimming) and
-	// allowing focus, selection, copy and navigation, as [Entry.ReadOnly] does.
-	// It refuses every undoable edit, so [RichEntry.ApplyStyle] on a selection,
-	// the InsertImage methods, [RichEntry.Undo] and [RichEntry.Redo] do nothing
-	// while it is set; [RichEntry.SetSegments] still replaces the content.
-	//
-	// Since: 1.17
-	ReadOnly bool
+	wrapping    bellui.TextWrap
+	style       EntryStyle
+	typingStyle RichTextStyle // of text typed next; zero for the style at the caret
+	readOnly    bool
 
 	doc      *richEntryDoc
 	provider RichText
@@ -162,12 +126,12 @@ func (e *RichEntry) SetSegments(segs []RichTextSegment) {
 	e.Refresh()
 }
 
-// Segments returns the current document segments. The slice is the live backing
-// store — treat it as read-only and use the editing methods to mutate content.
+// Segments returns the content. The list is a copy, and the segments in it are the
+// editor's own: don't change them, use the editing methods.
 //
 // Since: 1.0
 func (e *RichEntry) Segments() []RichTextSegment {
-	return e.doc.segments()
+	return slices.Clone(e.doc.segments())
 }
 
 // String returns the plain-text content of the editor.
@@ -194,7 +158,7 @@ func (e *RichEntry) SelectedText() string {
 }
 
 // ApplyStyle applies a style to the current selection, splitting runs at the
-// selection boundaries. With no selection it sets [RichEntry.TypingStyle] so the
+// selection boundaries. With no selection it sets the style of [RichEntry.SetTypingStyle], so the
 // next typed text uses the style.
 //
 // Since: 1.0
@@ -203,7 +167,7 @@ func (e *RichEntry) ApplyStyle(style RichTextStyle) {
 		e.mutate(from, to, func() { e.doc.applyStyle(from, to, style) })
 		return
 	}
-	e.TypingStyle = style
+	e.typingStyle = style
 }
 
 // InsertImage inserts an in-memory image at the caret as one undo step. The image
@@ -259,7 +223,7 @@ func (e *RichEntry) insertAtom(seg RichTextSegment) {
 //
 // Since: 1.0
 func (e *RichEntry) Undo() {
-	if e.ReadOnly {
+	if e.readOnly {
 		return
 	}
 	if ed := e.undo.undo(); ed != nil {
@@ -274,7 +238,7 @@ func (e *RichEntry) Undo() {
 //
 // Since: 1.0
 func (e *RichEntry) Redo() {
-	if e.ReadOnly {
+	if e.readOnly {
 		return
 	}
 	if ed := e.undo.redo(); ed != nil {
@@ -287,8 +251,8 @@ func (e *RichEntry) Redo() {
 // --- editing primitives ---
 
 func (e *RichEntry) effectiveStyle() RichTextStyle {
-	if !richStyleEqual(e.TypingStyle, RichTextStyle{}) {
-		return e.TypingStyle
+	if !richStyleEqual(e.typingStyle, RichTextStyle{}) {
+		return e.typingStyle
 	}
 	return e.doc.styleAt(e.caret)
 }
@@ -315,7 +279,7 @@ func (e *RichEntry) selection() (from, to int, ok bool) {
 // Every edit but undo and redo comes through here, so this is where a read-only
 // editor refuses them (#1274).
 func (e *RichEntry) mutate(from, to int, do func()) {
-	if e.ReadOnly {
+	if e.readOnly {
 		return
 	}
 	caretBefore := e.caret
@@ -374,7 +338,7 @@ func (e *RichEntry) insertRunes(runes []rune) {
 	})
 }
 
-// afterEditNotify refreshes the provider, repaints and fires OnChanged after a
+// afterEditNotify refreshes the provider, repaints and calls the handlers after a
 // content change (interactive edit, undo or redo).
 func (e *RichEntry) afterEditNotify() {
 	e.axTextValid = false // committed content changed; drop the AccessibleText memo (pre-rebrand tracker #783/#794)
@@ -384,12 +348,7 @@ func (e *RichEntry) afterEditNotify() {
 	// would rebuild + re-lay-out the whole provider a second time per keystroke —
 	// O(document) wasted work on a large doc (pre-rebrand tracker #896).
 	e.Refresh()
-	if e.OnChanged != nil {
-		e.OnChanged()
-	}
-	if e.OnContentChanged != nil {
-		e.OnContentChanged(e.doc.segments())
-	}
+	e.fireChanged()
 }
 
 // interruptCursor keeps the caret solid while the user is actively typing or
@@ -780,7 +739,7 @@ func (e *RichEntry) pasteFromClipboard(clipboard bellui.Clipboard) {
 	}
 	if hc, has := clipboard.(bellui.HTMLClipboard); has {
 		if h, ok := hc.HTML(); ok && h != "" {
-			if segs := flattenHTMLToInline(NewRichTextFromHTML(h).Segments); len(segs) > 0 {
+			if segs := flattenHTMLToInline(NewRichTextFromHTML(h).segments); len(segs) > 0 {
 				e.insertSegments(segs)
 				return
 			}
@@ -849,7 +808,7 @@ func (e *RichEntry) Disable() {
 // Compose sets or replaces the inline preedit text shown at the caret. It does
 // not change the document, undo history or change callbacks.
 func (e *RichEntry) Compose(ev *event.PreeditEvent) {
-	if e.Disabled() || e.ReadOnly {
+	if e.Disabled() || e.readOnly {
 		return
 	}
 	if !e.composing {
@@ -872,7 +831,7 @@ func (e *RichEntry) ComposeCommit(text string) {
 	if e.Disabled() {
 		return
 	}
-	if e.ReadOnly {
+	if e.readOnly {
 		text = "" // it became read-only while composing: drop the composition
 	}
 	e.clearPreedit()
@@ -971,8 +930,8 @@ func (e *RichEntry) caretDoc() (*richEntryDoc, int) {
 		// (provider.Segments, set by syncProvider to displaySegments), not a fresh
 		// displaySegments() call — buildWrapRows keys rows to segments by identity,
 		// so a fresh preedit-spliced slice would not match the provider's rowBounds.
-		disp := &richEntryDoc{segs: e.provider.Segments}
-		if e.Wrapping != bellui.TextWrapOff {
+		disp := &richEntryDoc{segs: e.provider.segments}
+		if e.wrapping != bellui.TextWrapOff {
 			// Follow the wrap of the composed display so the candidate window is
 			// positioned on the correct visual row of a wrapped document (pre-rebrand tracker #891).
 			disp.setWrapRows(disp.buildWrapRows(&e.provider))
@@ -985,7 +944,7 @@ func (e *RichEntry) caretDoc() (*richEntryDoc, int) {
 func (e *RichEntry) syncProvider() {
 	e.provider.ExtendBaseWidget(&e.provider)
 	e.provider.drawnDisabled = true // the rich entry recolours it (#1393)
-	e.provider.Scroll = widget.ScrollNone
+	e.provider.scroll = widget.ScrollNone
 	segs := e.displaySegments()
 	swapped := false // the provider is handed other segments of the same length
 	if e.Disabled() {
@@ -1000,11 +959,11 @@ func (e *RichEntry) syncProvider() {
 		// after Enable.
 		e.provider.rowBoundsVersion++
 	}
-	e.provider.Segments = segs
+	e.provider.segments = segs
 	// Images are drawn translucent rather than copied: an image keeps its
 	// identity, so its rows and its cached visual stay valid across the swap.
 	e.provider.dimImages = e.Disabled()
-	e.provider.Wrapping = e.Wrapping
+	e.provider.wrapping = e.wrapping
 	e.provider.Refresh()
 	e.rebuildWrapRows()
 }
@@ -1016,7 +975,7 @@ func (e *RichEntry) syncProvider() {
 // spliced in) is not d.segs — the caret then rides the composition temp doc
 // (caretDoc), which is wrap-off; live wrapping resumes on commit.
 func (e *RichEntry) rebuildWrapRows() {
-	if e.Wrapping == bellui.TextWrapOff || e.composing {
+	if e.wrapping == bellui.TextWrapOff || e.composing {
 		e.doc.setWrapRows(nil)
 		return
 	}
@@ -1024,7 +983,7 @@ func (e *RichEntry) rebuildWrapRows() {
 		// The provider lays out dimmed copies of the segments (disabledSegments),
 		// and buildWrapRows keys rows to segments by identity. The copies hold the
 		// same positions, so a document over them yields the same rows.
-		e.doc.setWrapRows((&richEntryDoc{segs: e.provider.Segments}).buildWrapRows(&e.provider))
+		e.doc.setWrapRows((&richEntryDoc{segs: e.provider.segments}).buildWrapRows(&e.provider))
 		return
 	}
 	e.doc.setWrapRows(e.doc.buildWrapRows(&e.provider))
@@ -1112,7 +1071,7 @@ func (e *RichEntry) rowHasInlineAtom(row int) bool {
 func (e *RichEntry) caretXInlineWalk(row, col int, textSize, leadingX float32) float32 {
 	innerPad := e.Theme().Size(theme.SizeNameInnerPadding)
 	if x, ok := e.provider.inlineColumnX(row, col, textSize, innerPad); ok {
-		return x + e.provider.GutterWidth
+		return x + e.provider.gutterWidth
 	}
 	return leadingX
 }
@@ -1136,7 +1095,7 @@ func (e *RichEntry) caretRectAt(row, col int, imageRow bool) (pos geo.Position, 
 	textSize := th.Size(theme.SizeNameText)
 
 	y, h := e.provider.RowGeometry(row)
-	leadingX := innerPad - e.provider.inset.Width + e.provider.GutterWidth
+	leadingX := innerPad - e.provider.inset.Width + e.provider.gutterWidth
 	var x float32
 	switch {
 	case e.rowHasInlineAtom(row):
@@ -1144,7 +1103,7 @@ func (e *RichEntry) caretRectAt(row, col int, imageRow bool) (pos geo.Position, 
 		// text-only column space ignores. Under bidi the visual layout resolves
 		// the position (pre-rebrand tracker #913); otherwise walk the row's segments LTR (pre-rebrand tracker #665).
 		if bx, ok := e.provider.bidiInlineColumnX(row, col, innerPad, true); ok {
-			x = bx + e.provider.GutterWidth
+			x = bx + e.provider.gutterWidth
 		} else {
 			x = e.caretXInlineWalk(row, col, textSize, leadingX)
 		}
@@ -1161,7 +1120,7 @@ func (e *RichEntry) caretRectAt(row, col int, imageRow bool) (pos geo.Position, 
 		x = leadingX
 	default:
 		before := e.provider.lineSizeToColumn(col, row, textSize, innerPad, true)
-		x = before.Width + e.provider.GutterWidth
+		x = before.Width + e.provider.gutterWidth
 		if h <= 0 {
 			h = before.Height
 		}
@@ -1199,7 +1158,7 @@ func (e *RichEntry) CreateRenderer() core.WidgetRenderer {
 	e.cursorAnim = newEntryCursorAnimation(cursor)
 
 	r := &richEntryRenderer{entry: e, box: box, border: border, cursor: cursor}
-	r.indicator = shapeEntryChrome(box, border, e.Style != EntryStyleOutlined, false,
+	r.indicator = shapeEntryChrome(box, border, e.style != EntryStyleOutlined, false,
 		th.Size(theme.SizeNameInputRadius), th.Size(theme.SizeNameInputBorder))
 	// box behind the content; border stroked last so it always composites crisply
 	// on top of the text/selection at the rounded edges (mirrors Entry).
@@ -1263,7 +1222,7 @@ func (r *richEntryRenderer) refreshChrome() {
 	th := e.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	style := internaltheme.RenderStyleForWidget(e)
-	isOutlined := e.Style == EntryStyleOutlined
+	isOutlined := e.style == EntryStyleOutlined
 	borderSize := th.Size(theme.SizeNameInputBorder)
 
 	if isOutlined {

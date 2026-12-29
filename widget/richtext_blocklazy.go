@@ -93,10 +93,10 @@ func (t *RichText) shapeBlock(segs []RichTextSegment, maxWidth, innerPadding flo
 			rowSize.Width -= leftPad
 		}
 		var carry float32
-		if t.Wrapping == bellui.TextWrapWord {
+		if t.wrapping == bellui.TextWrapWord {
 			carry = wordCarry(segs, i) // as the dense build does (#1536)
 		}
-		retBounds, _ := lineBoundsCarry(textSeg, t.Wrapping, bellui.TextTruncateOff, wrapWidth-leftPad, rowSize, func(text []rune) geo.Size {
+		retBounds, _ := lineBoundsCarry(textSeg, t.wrapping, bellui.TextTruncateOff, wrapWidth-leftPad, rowSize, func(text []rune) geo.Size {
 			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
 			return m
 		}, currentBound != nil, carry)
@@ -170,7 +170,7 @@ func (t *RichText) buildBlocks() []richBlock {
 			}
 		}
 	}
-	walk(t.Segments)
+	walk(t.segments)
 	flush()
 	return blocks
 }
@@ -200,10 +200,10 @@ func (t *RichText) makeBlock(segs []RichTextSegment) richBlock {
 // more than one segment, no active folds (those keep the dense varHeight path), and
 // a structural row estimate large enough that windowing pays off.
 func (t *RichText) blockLazyEligible(width float32) bool {
-	if !t.virtualize || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.truncation != bellui.TextTruncateOff {
 		return false
 	}
-	switch t.Wrapping {
+	switch t.wrapping {
 	case bellui.TextWrapOff, bellui.TextWrapWord, bellui.TextWrapBreak:
 	default:
 		return false
@@ -214,7 +214,7 @@ func (t *RichText) blockLazyEligible(width float32) bool {
 	if len(t.hiddenLogical) > 0 {
 		return false
 	}
-	if len(t.Segments) == 0 {
+	if len(t.segments) == 0 {
 		return false
 	}
 	return t.estimateTotalRows(width) > varHeightMinRows
@@ -241,7 +241,7 @@ func (t *RichText) estimateTotalRows(width float32) int {
 // the base text size from one sample measurement, reused as the wrap estimate
 // denominator. Mirrors the single-segment computeEstCharsPerRow.
 func (t *RichText) computeBlockEstCharsPerRow(maxWidth float32) float32 {
-	if maxWidth <= 0 || t.Wrapping == bellui.TextWrapOff {
+	if maxWidth <= 0 || t.wrapping == bellui.TextWrapOff {
 		return 1
 	}
 	// Sample text from the first text-bearing block.
@@ -287,7 +287,7 @@ func (t *RichText) computeBlockEstCharsPerRow(maxWidth float32) float32 {
 func (t *RichText) estimateBlockRows(i int) int {
 	blk := &t.blocks[i]
 	lines := blk.newlines + 1
-	if t.Wrapping == bellui.TextWrapOff {
+	if t.wrapping == bellui.TextWrapOff {
 		if blk.volatile && blk.runeLen == 0 {
 			return 1
 		}
@@ -375,8 +375,8 @@ func (t *RichText) updateRowBoundsBlockLazy(width float32) {
 
 	t.rowBoundsComputed = t.rowBoundsVersion
 	t.rowBoundsWidth = t.Size().Width
-	t.rowBoundsTruncation = t.Truncation
-	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTruncation = t.truncation
+	t.rowBoundsWrapping = t.wrapping
 	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 }
 
@@ -703,7 +703,7 @@ func (t *RichText) computeWindowRowsBlockLazy() []int {
 // first line, plus the materialised window, growing monotonically as wide rows
 // scroll in (mirrors varHeightVirtualWidth + widenVirtualWidthForWindow).
 func (t *RichText) blockLazyVirtualWidth() float32 {
-	if t.Wrapping != bellui.TextWrapOff {
+	if t.wrapping != bellui.TextWrapOff {
 		return 0
 	}
 	n := len(t.blocks)
@@ -754,7 +754,7 @@ func (r *textRenderer) layoutVirtualBlockLazy(size geo.Size) {
 	th := t.Theme()
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 	lineSpacing := th.Size(theme.SizeNameLineSpacing)
-	t.GutterWidth = 0 // line numbers are a single-segment/Entry feature
+	t.gutterWidth = 0 // line numbers are a single-segment/Entry feature
 	xInset := innerPadding - t.inset.Width
 	lineWidth := size.Width - xInset*2
 

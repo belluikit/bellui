@@ -83,8 +83,8 @@ func TestRichText_BreakSpaceAlignedInEitherDirection(t *testing.T) {
 						segs = append(segs, &TextSegment{Style: st, Text: p})
 					}
 					rt := NewRichText(segs...)
-					rt.Wrapping = bellui.TextWrapWord
-					rt.Selectable = true
+					rt.wrapping = bellui.TextWrapWord
+					rt.selectable = true
 					return rt, test.NewWindow(rt)
 				}
 				split, sw := mk(tx.parts...)

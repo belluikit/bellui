@@ -65,7 +65,7 @@ func TestRichText_HeightForWidth(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%v", name, wrap), func(t *testing.T) {
 				for _, width := range []float32{500, 221.5, 90, 20} {
 					rt := build()
-					rt.Wrapping = wrap
+					rt.wrapping = wrap
 					rt.Resize(geo.NewSize(333, 400))
 					rows, min := len(rt.rowBounds), rt.MinSize()
 
@@ -78,7 +78,7 @@ func TestRichText_HeightForWidth(t *testing.T) {
 					require.InDelta(t, rt.MinSize().Height, height, 0.01, "at %v, once resized", width)
 
 					fresh := build()
-					fresh.Wrapping = wrap
+					fresh.wrapping = wrap
 					fresh.Resize(geo.NewSize(width, 400))
 					fresh.Refresh()
 					require.Equal(t, fresh.MinSize().Height, rt.MinSize().Height, "at %v, never asked", width)
@@ -99,10 +99,10 @@ func TestRichText_HeightForWidth_WrapIsReused(t *testing.T) {
 	for name, build := range widthTexts() {
 		t.Run(name, func(t *testing.T) {
 			rt := build()
-			if len(rt.Segments) == 0 {
+			if len(rt.segments) == 0 {
 				t.Skip("no rows")
 			}
-			rt.Wrapping = bellui.TextWrapWord
+			rt.wrapping = bellui.TextWrapWord
 			rt.Resize(geo.NewSize(333, 400))
 			height := rt.HeightForWidth(200)
 			require.NotNil(t, rt.asked)
@@ -129,16 +129,16 @@ func TestRichText_HeightForWidth_WrapIsNotStale(t *testing.T) {
 	long := strings.Repeat("iiii ", 40)
 	wide := strings.Repeat("WWWW ", 40) // as many letters
 	for name, change := range map[string]func(*RichText){
-		"new text":         func(rt *RichText) { rt.Segments[0].(*TextSegment).Text = long + long },
-		"same length":      func(rt *RichText) { rt.Segments[0].(*TextSegment).Text = wide },
-		"style":            func(rt *RichText) { rt.Segments[0].(*TextSegment).Style.TextStyle.Bold = true },
-		"size":             func(rt *RichText) { rt.Segments[0].(*TextSegment).Style.SizeName = theme.SizeNameHeadingText },
-		"another segment":  func(rt *RichText) { rt.Segments = append(rt.Segments, &TextSegment{Text: wide}) },
-		"replaced segment": func(rt *RichText) { rt.Segments = []RichTextSegment{&TextSegment{Text: wide}} },
+		"new text":         func(rt *RichText) { rt.segments[0].(*TextSegment).Text = long + long },
+		"same length":      func(rt *RichText) { rt.segments[0].(*TextSegment).Text = wide },
+		"style":            func(rt *RichText) { rt.segments[0].(*TextSegment).Style.TextStyle.Bold = true },
+		"size":             func(rt *RichText) { rt.segments[0].(*TextSegment).Style.SizeName = theme.SizeNameHeadingText },
+		"another segment":  func(rt *RichText) { rt.segments = append(rt.segments, &TextSegment{Text: wide}) },
+		"replaced segment": func(rt *RichText) { rt.segments = []RichTextSegment{&TextSegment{Text: wide}} },
 		"inside a list": func(rt *RichText) {
-			rt.Segments[1].(*ListSegment).Items[0].(*TextSegment).Text = wide
+			rt.segments[1].(*ListSegment).Items[0].(*TextSegment).Text = wide
 		},
-		"wrapping": func(rt *RichText) { rt.Wrapping = bellui.TextWrapBreak },
+		"wrapping": func(rt *RichText) { rt.wrapping = bellui.TextWrapBreak },
 		"font of the theme": func(*RichText) {
 			bellui.CurrentApp().Settings().SetTheme(&monoTheme{Theme: bellui.CurrentApp().Settings().Theme()})
 		},
@@ -153,7 +153,7 @@ func TestRichText_HeightForWidth_WrapIsNotStale(t *testing.T) {
 					&TextSegment{Text: long, Style: RichTextStyleParagraph},
 					&ListSegment{Items: []RichTextSegment{&TextSegment{Text: long}}},
 				)
-				rt.Wrapping = bellui.TextWrapWord
+				rt.wrapping = bellui.TextWrapWord
 				rt.Resize(geo.NewSize(333, 400))
 				return rt
 			}
@@ -346,7 +346,7 @@ func TestRichText_HeightForWidth_InAnotherTheme(t *testing.T) {
 			test.NewTempApp(t)
 			test.ApplyTheme(t, test.Theme())
 			text := NewRichTextWithText(strings.Repeat("some words that wrap ", 8))
-			text.Wrapping = wrap
+			text.wrapping = wrap
 			text.Resize(geo.NewSize(120, 300))
 			before := text.HeightForWidth(120)
 

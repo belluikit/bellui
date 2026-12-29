@@ -30,17 +30,17 @@ func TestHyperlinkSegment_Style_Propagates(t *testing.T) {
 	}
 
 	link := seg.Visual().(*bellui.Container).Objects()[0].(*Hyperlink)
-	assert.Equal(t, src, link.FontSource)
-	assert.Equal(t, theme.ColorNameError, link.ColorName)
-	assert.Equal(t, theme.SizeNameHeadingText, link.SizeName)
-	assert.True(t, link.TextStyle.Bold)
+	assert.Equal(t, src, link.fontSource)
+	assert.Equal(t, theme.ColorNameError, link.colorName)
+	assert.Equal(t, theme.SizeNameHeadingText, link.sizeName)
+	assert.True(t, link.textStyle.Bold)
 
 	// Update (the reuse path) must apply the same style to an existing visual.
 	existing := seg.Visual().(*bellui.Container)
 	// mutate the segment, then Update the previously-built visual.
 	seg.Style.ColorName = theme.ColorNamePrimary
 	seg.Update(existing)
-	assert.Equal(t, theme.ColorNamePrimary, existing.Objects()[0].(*Hyperlink).ColorName)
+	assert.Equal(t, theme.ColorNamePrimary, existing.Objects()[0].(*Hyperlink).colorName)
 }
 
 // TestHyperlinkSegment_Style_NilIsByteIdentical guards the zero-value contract:
@@ -95,7 +95,7 @@ func TestHyperlink_ColorName_Override(t *testing.T) {
 	got := richTextRenderTexts(&link.provider)[0].Color
 	assert.Equal(t, th.Color(theme.ColorNamePrimary, v), got, "default link uses primary")
 
-	link.ColorName = theme.ColorNameError
+	link.colorName = theme.ColorNameError
 	link.Refresh()
 	got = richTextRenderTexts(&link.provider)[0].Color
 	assert.Equal(t, th.Color(theme.ColorNameError, v), got, "override recolors the link text")
@@ -111,7 +111,7 @@ func TestHyperlink_FontSource_Propagates(t *testing.T) {
 	link.CreateRenderer()
 	plainWidth := link.MinSize().Width
 
-	link.FontSource = src
+	link.fontSource = src
 	link.Refresh()
 	assert.Equal(t, src, richTextRenderTexts(&link.provider)[0].FontSource)
 	assert.NotEqual(t, plainWidth, link.MinSize().Width, "custom font changes the link's min width")

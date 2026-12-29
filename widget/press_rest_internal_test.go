@@ -121,7 +121,7 @@ func TestHyperlink_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	u, _ := url.Parse("https://example.com")
 	hl := NewHyperlink("link", u)
-	hl.OnTapped = func() {}
+	hl.onTapped = func() {}
 	hl.Resize(geo.NewSize(200, hl.MinSize().Height))
 	focus := cache.Renderer(hl).(*hyperlinkRenderer).focus
 	on := focus.Position().Add(geo.NewPos(3, 3))

@@ -19,7 +19,7 @@ func TestRichTextHTML_Image(t *testing.T) {
 	r := NewRichTextFromHTML(`<img src="../../theme/testdata/bellui.png" alt="icon">`)
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if img, ok := seg.(*ImageSegment); ok {
 			assert.Nil(t, img.Source)
 			assert.Equal(t, "icon", img.Title)
@@ -32,7 +32,7 @@ func TestRichTextHTML_Image(t *testing.T) {
 	// An explicit file:// URI is still honoured.
 	r = NewRichTextFromHTML(`<img src="file:///tmp/bellui.png" alt="icon">`)
 	found = false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if img, ok := seg.(*ImageSegment); ok {
 			assert.Equal(t, storage.NewFileURI("/tmp/bellui.png"), img.Source)
 			found = true

@@ -23,7 +23,7 @@ func TestRichText_HeadingsAfterAChange(t *testing.T) {
 	w.Resize(geo.NewSize(300, 300))
 	require.Len(t, rt.AccessibleVirtualNodes(), 1)
 
-	rt.Segments = append(rt.Segments, &TextSegment{Text: "Two", Style: RichTextStyleHeading})
+	rt.segments = append(rt.segments, &TextSegment{Text: "Two", Style: RichTextStyleHeading})
 	rt.Refresh()
 	nodes := rt.AccessibleVirtualNodes()
 	require.Len(t, nodes, 2)

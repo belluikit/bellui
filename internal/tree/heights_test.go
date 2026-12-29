@@ -162,7 +162,7 @@ func TestHeights_ARepaintKeepsThem(t *testing.T) {
 	txt, rect := canvas.NewText("x", color.Black), canvas.NewRectangle(color.Black)
 	img := canvas.NewImageFromResource(theme.CancelIcon())
 	text := widget.NewRichTextWithText(longText)
-	text.Wrapping = bellui.TextWrapWord
+	text.SetWrapping(bellui.TextWrapWord)
 	label, seen := wrapped(longText), newProbe()
 	selected := wrapped(longText)
 	selected.SetSelectable(true)
@@ -515,7 +515,7 @@ func TestHeights_OfTextCutShortInAnotherTheme(t *testing.T) {
 	takeKept(t)
 	test.ApplyTheme(t, test.Theme())
 	text := widget.NewRichTextWithText(longText)
-	text.Truncation = bellui.TextTruncateEllipsis
+	text.SetTruncation(bellui.TextTruncateEllipsis)
 	text.Resize(geo.NewSize(200, 40))
 	outer := container.NewStack(container.NewVBox(text))
 	test.ApplyTheme(t, test.NewTheme())

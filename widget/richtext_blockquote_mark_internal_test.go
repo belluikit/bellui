@@ -57,9 +57,9 @@ var quoteSources = []struct {
 
 func parseQuote(html bool, src string) []RichTextSegment {
 	if html {
-		return NewRichTextFromHTML(src).Segments
+		return NewRichTextFromHTML(src).segments
 	}
-	return NewRichTextFromMarkdown(src).Segments
+	return NewRichTextFromMarkdown(src).segments
 }
 
 // A quote that starts with a link is drawn, wrapped and given its carets at
@@ -91,13 +91,13 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 		}
 		mk := func(src string) (*RichText, bellui.Window) {
 			rt := NewRichText(parseQuote(tc.html, src)...)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			return rt, test.NewWindow(rt)
 		}
 		quote, qw := mk(tc.quote)
 		plain, pw := mk(tc.plain)
-		_, isLink := quote.Segments[0].(*HyperlinkSegment)
+		_, isLink := quote.segments[0].(*HyperlinkSegment)
 		require.True(t, isLink, "%s: the quote starts with a link", tc.name)
 		pad := quote.Theme().Size(theme.SizeNameInnerPadding)
 		size := quote.Theme().Size(theme.SizeNameText)
@@ -167,15 +167,15 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndent(t *testing.T) {
 				all = append(all, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 			}
 			rt := NewRichText(all...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 	}
 	for _, q := range quoteSources {
 		for _, p := range paths {
 			rt := p.build(parseQuote(q.html, q.src))
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			w := test.NewWindow(rt)
 			pad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			size := rt.Theme().Size(theme.SizeNameText)
@@ -213,14 +213,14 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndentOnTheLazyPath(t *testing.T) {
 		"> *a quote written in italics from its first word to its last, long enough to wrap over several rows*",
 		"> **a quote written in bold from its first word to its last, long enough to wrap over several rows**",
 	} {
-		segs := NewRichTextFromMarkdown(src).Segments
+		segs := NewRichTextFromMarkdown(src).segments
 		require.Len(t, segs, 1, src)
 		mk := func(virt bool) (*RichText, bellui.Window) {
 			rt := NewRichText(&TextSegment{Style: segs[0].(*TextSegment).Style, Text: segs[0].(*TextSegment).Text})
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Selectable = true
-			rt.Virtualize = virt
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.selectable = true
+			rt.virtualize = virt
 			return rt, test.NewWindow(rt)
 		}
 		lazy, lw := mk(true)
@@ -258,7 +258,7 @@ func TestRichText_QuoteRunsAreMarkedAndFlow(t *testing.T) {
 	test.NewTempApp(t)
 	rows := func(segs []RichTextSegment) []string {
 		rt := NewRichText(segs...)
-		rt.Wrapping = bellui.TextWrapWord
+		rt.wrapping = bellui.TextWrapWord
 		w := test.NewWindow(rt)
 		defer w.Close()
 		w.Resize(geo.NewSize(800, 400))
@@ -315,8 +315,8 @@ func TestRichText_QuoteRunsAreMarkedAndFlow(t *testing.T) {
 	r := NewRichText()
 	r.RegisterNamedFont("MyFont", src)
 	r.ParseHTML(`<blockquote>start <span style="font-family: MyFont">styled</span> end</blockquote>`)
-	require.Len(t, r.Segments, 3)
-	styled := r.Segments[1].(*TextSegment)
+	require.Len(t, r.segments, 3)
+	styled := r.segments[1].(*TextSegment)
 	assert.Equal(t, src, styled.Style.FontSource, "a named font in a quote is kept")
 	assert.True(t, styled.Style.isBlockquote(), "and the run is still a quote run")
 }
@@ -359,9 +359,9 @@ func TestRichText_AlignedBlockquoteCaretsSitOnItsText(t *testing.T) {
 			st.Alignment = align
 			require.True(t, st.isBlockquote(), where)
 			rt := NewRichText(&TextSegment{Style: st, Text: "Hello"})
-			rt.Selectable = true
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.selectable = true
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(300, 120))
 			require.Equal(t, virt, rt.lazy, where)

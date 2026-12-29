@@ -158,8 +158,8 @@ func TestSelect_ClipValue(t *testing.T) {
 
 	r := cache.Renderer(combo)
 	text := r.Objects()[2].(*widget.RichText)
-	assert.Len(t, text.Segments, 1)
-	assert.Equal(t, "some text", text.Segments[0].(*widget.TextSegment).Text)
+	assert.Len(t, text.Segments(), 1)
+	assert.Equal(t, "some text", text.Segments()[0].(*widget.TextSegment).Text)
 
 	r2 := cache.Renderer(text)
 	assert.Len(t, r2.Objects(), 1)

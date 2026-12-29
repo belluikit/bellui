@@ -124,7 +124,7 @@ func holders() map[string]func() core.CanvasObject {
 		},
 		"rich entry": func() core.CanvasObject {
 			e := widget.NewRichEntry()
-			e.Wrapping = bellui.TextWrapWord
+			e.SetWrapping(bellui.TextWrapWord)
 			e.SetSegments([]widget.RichTextSegment{&widget.TextSegment{Text: strings.Repeat("several words that wrap ", 8)}})
 			return e
 		},
@@ -136,7 +136,7 @@ func holders() map[string]func() core.CanvasObject {
 					{"Two, wrapping too", strings.Repeat("unevenly_long words ", 5)},
 				},
 			}, &widget.TextSegment{Text: strings.Repeat("after it ", 20)})
-			r.Wrapping = bellui.TextWrapWord
+			r.SetWrapping(bellui.TextWrapWord)
 			return r
 		},
 		"nested": func() core.CanvasObject {

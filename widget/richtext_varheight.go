@@ -226,7 +226,7 @@ func (t *RichText) varHeightVirtualWidth() float32 {
 // computed the baseline for the current version (then minVirtual reads the grown
 // cache directly without re-sampling).
 func (t *RichText) widenVirtualWidthForWindow() {
-	if (!t.varHeight && !t.blockLazy) || t.Wrapping != bellui.TextWrapOff {
+	if (!t.varHeight && !t.blockLazy) || t.wrapping != bellui.TextWrapOff {
 		return
 	}
 	if !t.virtWidthOK || t.virtWidthVer != t.rowBoundsVersion {
@@ -325,7 +325,7 @@ func (r *textRenderer) layoutVirtualVar(size geo.Size) {
 	th := t.Theme()
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 	lineSpacing := th.Size(theme.SizeNameLineSpacing)
-	t.GutterWidth = 0 // line numbers are a single-segment/Entry feature
+	t.gutterWidth = 0 // line numbers are a single-segment/Entry feature
 	xInset := innerPadding - t.inset.Width
 	lineWidth := size.Width - xInset*2
 

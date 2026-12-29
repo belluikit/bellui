@@ -340,7 +340,7 @@ func (s *SearchSelect) CreateRenderer() core.WidgetRenderer {
 
 	label := NewRichTextWithText("")
 	label.inset = geo.NewSquareSize(0)
-	label.Truncation = bellui.TextTruncateEllipsis
+	label.truncation = bellui.TextTruncateEllipsis
 	icon := NewIcon(s.Theme().Icon(theme.IconNameArrowDropDown))
 	bg := newSelectBackground(s)
 
@@ -629,7 +629,7 @@ func (r *searchSelectRenderer) Refresh() {
 }
 
 func (r *searchSelectRenderer) updateLabel() {
-	seg := r.label.Segments[0].(*TextSegment)
+	seg := r.label.segments[0].(*TextSegment)
 	oldText, oldStyle := seg.Text, seg.Style
 	if r.combo.Disabled() {
 		seg.Style.ColorName = theme.ColorNameDisabled

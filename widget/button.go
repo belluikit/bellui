@@ -509,7 +509,7 @@ func (r *buttonRenderer) Layout(size geo.Size) {
 	th := r.button.Theme()
 	padding := r.padding(th)
 	hasIcon := r.icon != nil
-	hasLabel := r.label.Segments[0].(*TextSegment).Text != ""
+	hasLabel := r.label.segments[0].(*TextSegment).Text != ""
 	if !hasIcon && !hasLabel {
 		// Nothing to layout
 		return
@@ -551,7 +551,7 @@ func (r *buttonRenderer) Layout(size geo.Size) {
 func (r *buttonRenderer) MinSize() (size geo.Size) {
 	th := r.button.Theme()
 	hasIcon := r.icon != nil
-	hasLabel := r.label.Segments[0].(*TextSegment).Text != ""
+	hasLabel := r.label.segments[0].(*TextSegment).Text != ""
 	iconSize := geo.NewSquareSize(th.Size(theme.SizeNameInlineIcon))
 	labelSize := r.label.MinSize()
 	if hasLabel {
@@ -577,7 +577,7 @@ func (r *buttonRenderer) Refresh() {
 	th := r.button.Theme()
 	r.label.inset = geo.NewSquareSize(th.Size(theme.SizeNameInnerPadding))
 
-	r.label.Segments[0].(*TextSegment).Text = r.button.text
+	r.label.segments[0].(*TextSegment).Text = r.button.text
 	r.updateIconAndText()
 	r.applyTheme()
 
@@ -645,7 +645,7 @@ func (r *buttonRenderer) applyTheme() {
 		r.gradientBG.Hide()
 	}
 
-	r.label.Segments[0].(*TextSegment).Style.ColorName = fgColorName
+	r.label.segments[0].(*TextSegment).Style.ColorName = fgColorName
 	r.label.Refresh()
 	if r.icon != nil && r.icon.Resource != nil {
 		icon := r.icon.Resource

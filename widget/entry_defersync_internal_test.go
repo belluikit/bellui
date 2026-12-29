@@ -77,7 +77,7 @@ func TestEntryDeferTextSync_TypingDefersAndSyncs(t *testing.T) {
 	assert.False(t, p.deferredDirty)
 
 	// The identity chain is re-anchored: more typing stays on the fast path.
-	seg := p.Segments[0].(*TextSegment)
+	seg := p.segments[0].(*TextSegment)
 	assert.Equal(t, e.Text, seg.Text)
 	assert.True(t, p.lazyCanEdit())
 	e.TypedRune('x')

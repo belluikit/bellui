@@ -48,7 +48,7 @@ func TestRichText_ShapeBlockBlockquoteFirstRowNeverEmpty(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapWord, bellui.TextWrapBreak} {
 		for _, text := range []string{"Supercalifragilisticexpialidocious is a word", "W"} {
 			rt := NewRichText()
-			rt.Wrapping = wrap
+			rt.wrapping = wrap
 			segs := []RichTextSegment{&TextSegment{Style: RichTextStyleBlockquote, Text: text}}
 			innerPad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			for width := float32(2); width <= 400; width++ {
@@ -68,7 +68,7 @@ func TestRichText_BlockquoteFirstRowNeverEmpty(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapWord, bellui.TextWrapBreak} {
 		for _, text := range []string{"Supercalifragilisticexpialidocious is a word", "W"} {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: text})
-			rt.Wrapping = wrap
+			rt.wrapping = wrap
 			w := test.NewWindow(rt)
 			for width := float32(10); width <= 400; width++ {
 				w.Resize(geo.NewSize(width+40, 400))

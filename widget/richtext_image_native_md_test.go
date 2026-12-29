@@ -17,8 +17,8 @@ func TestRichTextMarkdown_Image(t *testing.T) {
 	// file:// URI — that fallback let untrusted markup read local files (#285).
 	r := NewRichTextFromMarkdown("![title](../../theme/testdata/bellui.png)")
 
-	assert.Len(t, r.Segments, 2)
-	if img, ok := r.Segments[0].(*ImageSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if img, ok := r.segments[0].(*ImageSegment); ok {
 		assert.Nil(t, img.Source)
 	} else {
 		t.Error("Segment should be a Image")
@@ -27,8 +27,8 @@ func TestRichTextMarkdown_Image(t *testing.T) {
 	// An explicit file:// URI is still honoured.
 	r = NewRichTextFromMarkdown("![](file:///tmp/bellui.png)")
 
-	assert.Len(t, r.Segments, 2)
-	if img, ok := r.Segments[0].(*ImageSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if img, ok := r.segments[0].(*ImageSegment); ok {
 		assert.Equal(t, storage.NewFileURI("/tmp/bellui.png"), img.Source)
 	} else {
 		t.Error("Segment should be a Image")
@@ -38,8 +38,8 @@ func TestRichTextMarkdown_Image(t *testing.T) {
 	// RichText.AllowRemoteContent).
 	r = NewRichTextFromMarkdown("![](https://example.com/bellui.png)")
 
-	assert.Len(t, r.Segments, 2)
-	if img, ok := r.Segments[0].(*ImageSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if img, ok := r.segments[0].(*ImageSegment); ok {
 		assert.Equal(t, "https", img.Source.Scheme())
 	} else {
 		t.Error("Segment should be a Image")

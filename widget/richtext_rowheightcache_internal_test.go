@@ -98,7 +98,7 @@ func rowHeightCacheFixture(t *testing.T) (rich *RichText, r *textRenderer, nonVo
 	// Word-wrap mirrors real mixed content (markdown/HTML). In this mode the
 	// width branch of calculateMin is skipped, so the per-row height cache is the
 	// only per-row measurement — exactly what Step 1 targets.
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()
 	test.TempWidgetRenderer(t, rich) // force a layout pass so rowBounds + objects exist

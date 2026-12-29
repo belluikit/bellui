@@ -310,5 +310,8 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **Bellui's own listeners of an event** (`List.boundSelected`, `Tree.branchOpenedHook`) run before the handler, and the app can't replace them.
 - **A widget made of others** (`DateTimePicker`) hands each value on in its setter, with the silent setter of the part, so that the change is reported once.
 - **Work on another goroutine** that a setter makes out of date is thrown away when it lands: `FileTree.listing` counts the changes, and a listing from before the last one is not kept.
+- **What only a refresh used to follow** can change on its own since setters came: `RichText.SetScroll` after the first drawing, or a highlighted row before a resize. So a renderer's parts are made or dropped where they are used (`RichText.syncScroll`), and what is drawn from the size is redone when only the size changes (`highlightFollowsWidth`).
+- **Inside a widget, its renderer is that of the widget in the tree** (`RichText.drawn`), not `cache.Renderer(t)`: for a widget that extends it, that makes a second renderer nothing draws (#2207).
+- **`RichEntry.SetSegments`** is an action and not a setter: it resets the caret and the undo history, so it does that for the same content too.
 - **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

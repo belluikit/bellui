@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -265,7 +266,15 @@ func fieldNamed(st *types.Struct, name string) *types.Var {
 	return nil
 }
 
-func unexported(name string) string { return strings.ToLower(name[:1]) + name[1:] }
+// unexported is name with its first word in lower case: "text" for "Text", "url" for
+// "URL" and "urlPath" for "URLPath".
+func unexported(name string) string {
+	n := 1
+	for n < len(name) && unicode.IsUpper(rune(name[n])) && (n+1 == len(name) || unicode.IsUpper(rune(name[n+1]))) {
+		n++
+	}
+	return strings.ToLower(name[:n]) + name[n:]
+}
 
 // declaration unexports the fields where the type is declared.
 func (v *visitor) declaration(t *ast.TypeSpec) {

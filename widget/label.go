@@ -467,9 +467,9 @@ func (l *Label) syncSegments() {
 	if sizeName == "" {
 		sizeName = theme.SizeNameText
 	}
-	l.provider.Wrapping = l.wrapping
-	l.provider.Truncation = l.truncation
-	seg := l.provider.Segments[0].(*TextSegment)
+	l.provider.wrapping = l.wrapping
+	l.provider.truncation = l.truncation
+	seg := l.provider.segments[0].(*TextSegment)
 	newStyle := RichTextStyle{
 		Alignment: l.alignment,
 		ColorName: color,

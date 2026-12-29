@@ -68,6 +68,10 @@ var converted = []any{
 	widget.SpinBox{},
 	widget.Switch{},
 	widget.WheelPicker{},
+	widget.Hyperlink{},
+	widget.RichEntry{},
+	widget.RichText{},
+	widget.TextGrid{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {

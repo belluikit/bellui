@@ -33,7 +33,7 @@ func TestRichText_ShapeBlockBlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 		app := test.NewTempApp(t)
 		app.Settings().SetTheme(th)
 		rt := NewRichText()
-		rt.Wrapping = bellui.TextWrapWord
+		rt.wrapping = bellui.TextWrapWord
 		seg := &TextSegment{Style: RichTextStyleBlockquote, Text: text}
 		indent := blockquoteIndent(rt.Theme())
 		innerPad := rt.Theme().Size(theme.SizeNameInnerPadding)
@@ -61,7 +61,7 @@ func TestRichText_BlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 		app.Settings().SetTheme(th)
 		for _, style := range []RichTextStyle{RichTextStyleBlockquote, RichTextStyleParagraph} {
 			rt := NewRichText(&TextSegment{Style: style, Text: text})
-			rt.Wrapping = bellui.TextWrapWord
+			rt.wrapping = bellui.TextWrapWord
 			w := test.NewWindow(rt)
 			pad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			for width := float32(120); width <= 500; width++ {

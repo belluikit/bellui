@@ -36,9 +36,9 @@ func TestRichText_VarHeight_MixedMarkdownWindows(t *testing.T) {
 		fmt.Fprintf(&b, "- item %d-a\n- item %d-b\n\n", i, i)
 	}
 	rich := NewRichTextFromMarkdown(b.String())
-	rich.Wrapping = bellui.TextWrapWord
-	rich.Scroll = bellui.ScrollVerticalOnly
-	rich.Virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.scroll = bellui.ScrollVerticalOnly
+	rich.virtualize = true
 	rich.Resize(geo.NewSize(700, 800))
 
 	r := cache.Renderer(rich).(*textRenderer)
@@ -47,7 +47,7 @@ func TestRichText_VarHeight_MixedMarkdownWindows(t *testing.T) {
 	r.Refresh()
 	r.Layout(geo.NewSize(700, 800))
 
-	require.True(t, rich.virtualize, "scrollable RichText opted into virtualisation")
+	require.True(t, rich.windowed, "scrollable RichText opted into virtualisation")
 	require.True(t, rich.blockLazy, "mixed multi-segment content uses the windowed block build (#317)")
 	totalRows := rich.rows()
 	require.Greater(t, totalRows, 2000, "want a large mixed document")

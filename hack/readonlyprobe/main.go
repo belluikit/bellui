@@ -58,9 +58,9 @@ func main() {
 	multi := widget.NewMultiLineEntry()
 	multi.SetPlaceHolder("Multi-line")
 	setReadOnly := func(on bool) {
-		entry.ReadOnly, rich.ReadOnly = on, on
+		entry.ReadOnly = on
+		rich.SetReadOnly(on)
 		entry.Refresh()
-		rich.Refresh()
 	}
 	setReadOnly(true)
 	editable := widget.NewButton("Editable", func() { setReadOnly(false) })

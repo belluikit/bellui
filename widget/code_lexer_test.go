@@ -279,8 +279,8 @@ func TestCodeLexerForLanguage(t *testing.T) {
 func TestCodeSegment_Markdown(t *testing.T) {
 	r := NewRichTextFromMarkdown("```go\nfunc main() {}\n```")
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}
@@ -291,8 +291,8 @@ func TestCodeSegment_Markdown(t *testing.T) {
 func TestCodeSegment_MarkdownJSON(t *testing.T) {
 	r := NewRichTextFromMarkdown("```json\n{\"key\": \"value\"}\n```")
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}
@@ -302,8 +302,8 @@ func TestCodeSegment_MarkdownJSON(t *testing.T) {
 func TestCodeSegment_MarkdownProto(t *testing.T) {
 	r := NewRichTextFromMarkdown("```proto\nmessage Foo {}\n```")
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}
@@ -313,16 +313,16 @@ func TestCodeSegment_MarkdownProto(t *testing.T) {
 func TestCodeSegment_UnrecognizedLanguage(t *testing.T) {
 	r := NewRichTextFromMarkdown("```python\nprint('hello')\n```")
 
-	assert.Len(t, r.Segments, 1)
-	_, ok := r.Segments[0].(*TextSegment)
+	assert.Len(t, r.segments, 1)
+	_, ok := r.segments[0].(*TextSegment)
 	assert.True(t, ok, "Unrecognized language should fall back to TextSegment")
 }
 
 func TestCodeSegment_HTMLWithLanguageClass(t *testing.T) {
 	r := NewRichTextFromHTML(`<pre><code class="language-go">func main() {}</code></pre>`)
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}
@@ -434,7 +434,7 @@ func TestCodeSegment_EmptyCodeBlock(t *testing.T) {
 	r := NewRichTextFromMarkdown("```go\n```")
 
 	// Empty fenced code block produces no segment
-	assert.Empty(t, r.Segments)
+	assert.Empty(t, r.segments)
 }
 
 // --- Starlark while keyword ---
@@ -593,8 +593,8 @@ func TestProtoLexer_BlockComment(t *testing.T) {
 func TestCodeSegment_HTMLWithLangPrefix(t *testing.T) {
 	r := NewRichTextFromHTML(`<pre><code class="lang-json">{"key": 1}</code></pre>`)
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}
@@ -604,8 +604,8 @@ func TestCodeSegment_HTMLWithLangPrefix(t *testing.T) {
 func TestCodeSegment_HTMLDataLanguage(t *testing.T) {
 	r := NewRichTextFromHTML(`<pre data-language="yaml">key: val</pre>`)
 
-	assert.Len(t, r.Segments, 1)
-	code, ok := r.Segments[0].(*CodeSegment)
+	assert.Len(t, r.segments, 1)
+	code, ok := r.segments[0].(*CodeSegment)
 	if !ok {
 		t.Fatal("Segment should be CodeSegment")
 	}

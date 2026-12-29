@@ -203,7 +203,7 @@ func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 	label := widget.NewLabel("word word word word")
 	label.SetSelectable(true)
 	rich := widget.NewRichTextWithText("word word word word")
-	rich.Selectable = true
+	rich.SetSelectable(true)
 	page := container.NewVScroll(container.NewVBox(label, rich, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(200, 300))
 

@@ -12,14 +12,14 @@ import (
 func TestRichTextHTML_Paragraph(t *testing.T) {
 	r := NewRichTextFromHTML("<p>hello world</p>")
 
-	assert.Len(t, r.Segments, 2)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "hello world", text.Text)
 		assert.True(t, text.Inline())
 	} else {
 		t.Error("Segment should be Text")
 	}
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "", text.Text)
 		assert.Equal(t, RichTextStyleParagraph, text.Style)
 	} else {
@@ -30,20 +30,20 @@ func TestRichTextHTML_Paragraph(t *testing.T) {
 func TestRichTextHTML_Heading(t *testing.T) {
 	r := NewRichTextFromHTML("<h1>Head1</h1><h2>Head2</h2><h3>Head3</h3>")
 
-	assert.Len(t, r.Segments, 3)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 3)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "Head1", text.Text)
 		assert.Equal(t, RichTextStyleHeading, text.Style)
 	} else {
 		t.Error("Segment should be Heading")
 	}
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "Head2", text.Text)
 		assert.Equal(t, RichTextStyleSubHeading, text.Style)
 	} else {
 		t.Error("Segment should be SubHeading")
 	}
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, "Head3", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 	} else {
@@ -54,8 +54,8 @@ func TestRichTextHTML_Heading(t *testing.T) {
 func TestRichTextHTML_Bold(t *testing.T) {
 	r := NewRichTextFromHTML("<p><b>bold</b></p>")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.GreaterOrEqual(t, len(r.segments), 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "bold", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 	} else {
@@ -63,7 +63,7 @@ func TestRichTextHTML_Bold(t *testing.T) {
 	}
 
 	r.ParseHTML("<p><strong>strong</strong></p>")
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "strong", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 	} else {
@@ -74,8 +74,8 @@ func TestRichTextHTML_Bold(t *testing.T) {
 func TestRichTextHTML_Italic(t *testing.T) {
 	r := NewRichTextFromHTML("<p><i>italic</i></p>")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.GreaterOrEqual(t, len(r.segments), 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Italic)
 	} else {
@@ -83,7 +83,7 @@ func TestRichTextHTML_Italic(t *testing.T) {
 	}
 
 	r.ParseHTML("<p><em>emphasis</em></p>")
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "emphasis", text.Text)
 		assert.True(t, text.Style.TextStyle.Italic)
 	} else {
@@ -94,8 +94,8 @@ func TestRichTextHTML_Italic(t *testing.T) {
 func TestRichTextHTML_Strikethrough(t *testing.T) {
 	for _, tag := range []string{"s", "del", "strike"} {
 		r := NewRichTextFromHTML("<p><" + tag + ">gone</" + tag + "></p>")
-		assert.GreaterOrEqual(t, len(r.Segments), 1)
-		if text, ok := r.Segments[0].(*TextSegment); ok {
+		assert.GreaterOrEqual(t, len(r.segments), 1)
+		if text, ok := r.segments[0].(*TextSegment); ok {
 			assert.Equal(t, "gone", text.Text)
 			assert.True(t, text.Style.TextStyle.Strikethrough, "<%s> should be struck through", tag)
 		} else {
@@ -107,8 +107,8 @@ func TestRichTextHTML_Strikethrough(t *testing.T) {
 func TestRichTextHTML_Underline(t *testing.T) {
 	for _, tag := range []string{"u", "ins"} {
 		r := NewRichTextFromHTML("<p><" + tag + ">here</" + tag + "></p>")
-		assert.GreaterOrEqual(t, len(r.Segments), 1)
-		if text, ok := r.Segments[0].(*TextSegment); ok {
+		assert.GreaterOrEqual(t, len(r.segments), 1)
+		if text, ok := r.segments[0].(*TextSegment); ok {
 			assert.Equal(t, "here", text.Text)
 			assert.True(t, text.Style.TextStyle.Underline, "<%s> should be underlined", tag)
 		} else {
@@ -120,8 +120,8 @@ func TestRichTextHTML_Underline(t *testing.T) {
 func TestRichTextHTML_NestedInline(t *testing.T) {
 	r := NewRichTextFromHTML("<p><b><i>bold italic</i></b></p>")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.GreaterOrEqual(t, len(r.segments), 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "bold italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 		assert.True(t, text.Style.TextStyle.Italic)
@@ -134,11 +134,11 @@ func TestRichTextHTML_MixedInline(t *testing.T) {
 	r := NewRichTextFromHTML("<p><b>bold <i>bold-italic</i> bold</b></p>")
 
 	// Should produce 3 text segments + paragraph break
-	assert.GreaterOrEqual(t, len(r.Segments), 3)
+	assert.GreaterOrEqual(t, len(r.segments), 3)
 
 	// The single spaces around the nested <i> sit at inline run boundaries and
 	// must survive parsing (pre-rebrand tracker #668) — otherwise the line renders "boldbold-italicbold".
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "bold ", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 		assert.False(t, text.Style.TextStyle.Italic)
@@ -146,7 +146,7 @@ func TestRichTextHTML_MixedInline(t *testing.T) {
 		t.Error("First segment should be bold text")
 	}
 
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "bold-italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 		assert.True(t, text.Style.TextStyle.Italic)
@@ -154,7 +154,7 @@ func TestRichTextHTML_MixedInline(t *testing.T) {
 		t.Error("Second segment should be bold+italic text")
 	}
 
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, " bold", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 		assert.False(t, text.Style.TextStyle.Italic)
@@ -167,7 +167,7 @@ func TestRichTextHTML_Code(t *testing.T) {
 	r := NewRichTextFromHTML("<p>a <code>code</code> inline</p>")
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && text.Text == "code" {
 			assert.Equal(t, RichTextStyleCodeInline, text.Style)
 			found = true
@@ -180,8 +180,8 @@ func TestRichTextHTML_Code(t *testing.T) {
 func TestRichTextHTML_CodeBlock(t *testing.T) {
 	r := NewRichTextFromHTML("<pre><code>line1\nline2</code></pre>")
 
-	assert.Len(t, r.Segments, 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "line1\nline2", text.Text)
 		assert.Equal(t, RichTextStyleCodeBlock, text.Style)
 	} else {
@@ -208,7 +208,7 @@ func TestRichTextHTML_LinkSchemeAllowlist(t *testing.T) {
 	for markup, wantURL := range allowed {
 		r := NewRichTextFromHTML(markup)
 		var link *HyperlinkSegment
-		for _, seg := range r.Segments {
+		for _, seg := range r.segments {
 			if l, ok := seg.(*HyperlinkSegment); ok {
 				link = l
 				break
@@ -228,7 +228,7 @@ func TestRichTextHTML_Link(t *testing.T) {
 	r := NewRichTextFromHTML(`<p><a href="https://bellui.io/">title</a></p>`)
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if link, ok := seg.(*HyperlinkSegment); ok {
 			assert.Equal(t, "title", link.Text)
 			assert.Equal(t, "bellui.io", link.URL.Host)
@@ -242,8 +242,8 @@ func TestRichTextHTML_Link(t *testing.T) {
 func TestRichTextHTML_List_Unordered(t *testing.T) {
 	r := NewRichTextFromHTML("<ul><li>item1</li><li>item2</li></ul>")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.False(t, list.Ordered)
 		assert.Len(t, list.Items, 2)
 		assert.Equal(t, "item1", list.Items[0].(*ParagraphSegment).Texts[0].(*TextSegment).Text)
@@ -256,8 +256,8 @@ func TestRichTextHTML_List_Unordered(t *testing.T) {
 func TestRichTextHTML_List_Ordered(t *testing.T) {
 	r := NewRichTextFromHTML("<ol><li>first</li><li>second</li></ol>")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.True(t, list.Ordered)
 		assert.Len(t, list.Items, 2)
 		assert.Equal(t, 1, list.StartNumber())
@@ -269,8 +269,8 @@ func TestRichTextHTML_List_Ordered(t *testing.T) {
 func TestRichTextHTML_List_OrderedStart(t *testing.T) {
 	r := NewRichTextFromHTML(`<ol start="5"><li>five</li><li>six</li></ol>`)
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.True(t, list.Ordered)
 		assert.Equal(t, 5, list.StartNumber())
 	} else {
@@ -281,8 +281,8 @@ func TestRichTextHTML_List_OrderedStart(t *testing.T) {
 func TestRichTextHTML_NestedList(t *testing.T) {
 	r := NewRichTextFromHTML("<ul><li>item 1<ul><li>item 1.1</li></ul></li><li>item 2</li></ul>")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.Len(t, list.Items, 3) // item1 paragraph, sublist, item2 paragraph
 		assert.Equal(t, "item 1", list.Items[0].(*ParagraphSegment).Texts[0].(*TextSegment).Text)
 		if sublist, ok := list.Items[1].(*ListSegment); ok {
@@ -300,7 +300,7 @@ func TestRichTextHTML_Blockquote(t *testing.T) {
 	r := NewRichTextFromHTML("<blockquote><p>quoted text</p></blockquote>")
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && text.Text == "quoted text" {
 			assert.Equal(t, RichTextStyleBlockquote, text.Style)
 			found = true
@@ -314,7 +314,7 @@ func TestRichTextHTML_Separator(t *testing.T) {
 	r := NewRichTextFromHTML("<hr>")
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if _, ok := seg.(*SeparatorSegment); ok {
 			found = true
 			break
@@ -329,8 +329,8 @@ func TestRichTextHTML_Table(t *testing.T) {
 		<tbody><tr><td>Alice</td><td>30</td></tr><tr><td>Bob</td><td>25</td></tr></tbody>
 	</table>`)
 
-	assert.Len(t, r.Segments, 1)
-	tbl, ok := r.Segments[0].(*TableSegment)
+	assert.Len(t, r.segments, 1)
+	tbl, ok := r.segments[0].(*TableSegment)
 	if !ok {
 		t.Fatal("Segment should be a TableSegment")
 	}
@@ -346,8 +346,8 @@ func TestRichTextHTML_TableNoThead(t *testing.T) {
 		<tr><td>Alice</td><td>30</td></tr>
 	</table>`)
 
-	assert.Len(t, r.Segments, 1)
-	tbl, ok := r.Segments[0].(*TableSegment)
+	assert.Len(t, r.segments, 1)
+	tbl, ok := r.segments[0].(*TableSegment)
 	if !ok {
 		t.Fatal("Segment should be a TableSegment")
 	}
@@ -362,7 +362,7 @@ func TestRichTextHTML_TableAlignment(t *testing.T) {
 		<tbody><tr><td>a</td><td>b</td><td>c</td></tr></tbody>
 	</table>`)
 
-	tbl, ok := r.Segments[0].(*TableSegment)
+	tbl, ok := r.segments[0].(*TableSegment)
 	if !ok {
 		t.Fatal("Segment should be a TableSegment")
 	}
@@ -375,8 +375,8 @@ func TestRichTextHTML_Br(t *testing.T) {
 	r := NewRichTextFromHTML("<p>line1<br>line2</p>")
 
 	// Should have: "line1", paragraph break (from br), "line2", paragraph break (from p)
-	assert.GreaterOrEqual(t, len(r.Segments), 3)
-	assert.Equal(t, "line1", r.Segments[0].(*TextSegment).Text)
+	assert.GreaterOrEqual(t, len(r.segments), 3)
+	assert.Equal(t, "line1", r.segments[0].(*TextSegment).Text)
 }
 
 func TestRichTextHTML_UnsupportedTag(t *testing.T) {
@@ -384,7 +384,7 @@ func TestRichTextHTML_UnsupportedTag(t *testing.T) {
 
 	// The marquee tag is stripped but the text should remain
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok && text.Text == "scrolling text" {
 			found = true
 			break
@@ -396,7 +396,7 @@ func TestRichTextHTML_UnsupportedTag(t *testing.T) {
 func TestRichTextHTML_WhitespaceCollapse(t *testing.T) {
 	r := NewRichTextFromHTML("<p>  hello   world  </p>")
 
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "hello world", text.Text)
 	} else {
 		t.Error("Segment should be Text")
@@ -406,7 +406,7 @@ func TestRichTextHTML_WhitespaceCollapse(t *testing.T) {
 func TestRichTextHTML_PreWhitespace(t *testing.T) {
 	r := NewRichTextFromHTML("<pre>  hello   world\n  indented</pre>")
 
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "  hello   world\n  indented", text.Text)
 		assert.Equal(t, RichTextStyleCodeBlock, text.Style)
 	} else {
@@ -426,9 +426,9 @@ func TestRichTextHTML_Entities(t *testing.T) {
 
 func TestRichTextHTML_AppendHTML(t *testing.T) {
 	r := NewRichTextFromHTML("<p>first</p>")
-	count := len(r.Segments)
+	count := len(r.segments)
 	r.AppendHTML("<p>second</p>")
-	assert.Greater(t, len(r.Segments), count)
+	assert.Greater(t, len(r.segments), count)
 }
 
 func TestRichTextHTML_ParseHTML(t *testing.T) {
@@ -442,7 +442,7 @@ func TestRichTextHTML_ParseHTML(t *testing.T) {
 
 func TestRichTextHTML_EmptyInput(t *testing.T) {
 	r := NewRichTextFromHTML("")
-	assert.Empty(t, r.Segments)
+	assert.Empty(t, r.segments)
 }
 
 func TestRichTextHTML_ScriptStripped(t *testing.T) {
@@ -473,7 +473,7 @@ It stretches over two lines and contains some <code>inline code</code>.</p></blo
 // segment kinds — a helper for asserting inline whitespace handling (pre-rebrand tracker #668).
 func segTextsOf(r *RichText) []string {
 	var out []string
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if text, ok := seg.(*TextSegment); ok {
 			out = append(out, text.Text)
 		}
@@ -569,7 +569,7 @@ func TestRichTextHTML_OrdinarySpaceStillCollapses(t *testing.T) {
 func TestRichTextHTML_TableCellNbspNotTrimmed(t *testing.T) {
 	r := NewRichTextFromHTML("<table><tr><td>&nbsp;lead</td><td>a&nbsp;b</td></tr></table>")
 	var tbl *TableSegment
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if ts, ok := seg.(*TableSegment); ok {
 			tbl = ts
 		}
@@ -586,7 +586,7 @@ func TestRichTextHTML_TableCellNbspNotTrimmed(t *testing.T) {
 func TestRichTextHTML_TableCellOrdinaryWhitespaceTrimmed(t *testing.T) {
 	r := NewRichTextFromHTML("<table><tr><td>  x  </td></tr></table>")
 	var tbl *TableSegment
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if ts, ok := seg.(*TableSegment); ok {
 			tbl = ts
 		}

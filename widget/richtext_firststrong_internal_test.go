@@ -58,8 +58,8 @@ func TestRichText_FirstStrongParagraphTakesItsLettersDirection(t *testing.T) {
 					segs = append(segs, &TextSegment{Style: st, Text: p})
 				}
 				rt := NewRichText(segs...)
-				rt.Wrapping = bellui.TextWrapWord
-				rt.Selectable = true
+				rt.wrapping = bellui.TextWrapWord
+				rt.selectable = true
 				w := test.NewWindow(rt)
 				w.Resize(geo.NewSize(c.width, 100))
 				return rt, w
@@ -168,8 +168,8 @@ func TestHyperlink_FirstStrongFocusBoxFollowsTheText(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	mk := func(dir bellui.TextDirection, align bellui.TextAlign) (*Hyperlink, bellui.Window) {
 		hl := NewHyperlink("هذا رابط", nil)
-		hl.TextStyle.Direction = dir
-		hl.Alignment = align
+		hl.textStyle.Direction = dir
+		hl.alignment = align
 		hl.Refresh()
 		w := test.NewWindow(hl)
 		w.Resize(geo.NewSize(300, 60))

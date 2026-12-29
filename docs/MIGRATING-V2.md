@@ -42,6 +42,9 @@ And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
 `DateTimePicker`, `FontPicker` and `ThemeSelector`. See
 [Lists, tables and trees](#lists-tables-and-trees) and [Pickers](#pickers).
 
+Also done, rich text: `RichText`, `RichEntry`, `Hyperlink` and `TextGrid`. See "Rich
+text, links and text grids" below.
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -81,6 +84,32 @@ And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
   `SetSelectedSilently("")` selects none. For any text, use `SearchSelect`.
 - **`SetOnTapped` on a filter chip** no longer stops it from being selected.
   Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
+
+## Rich text, links and text grids
+
+| v1 | v2 |
+|---|---|
+| `text.Segments = append(text.Segments, seg)` then `text.Refresh()` | `text.SetSegments(append(text.Segments(), seg))` |
+| `text.Wrapping = bellui.TextWrapWord` | `text.SetWrapping(bellui.TextWrapWord)` |
+| `text.AllowRemoteContent = true` | `text.SetAllowRemoteContent(true)` |
+| `entry.OnContentChanged = save` | `entry.SetOnContentChanged(save)` |
+| `link.URL = u` | `link.SetURL(u)` |
+| `grid.Rows[2]` | `grid.Row(2)` |
+| `len(grid.Rows)` | `grid.RowCount()` |
+| `grid.Rows[2].Cells[5].Rune = 'x'` then `grid.Refresh()` | `grid.SetRune(2, 5, 'x')` |
+
+- **A list is copied**, both ways, as are the cells of a grid's rows. The segments in
+  a `RichText`'s list are its own, not copies. A new segment in place of the old one is
+  drawn by `SetSegments`; after changing a field of one, call `Refresh`.
+- **`RichText.SetScroll` and `SetVirtualize` work at any time.** The fields were read
+  only when the text was first drawn.
+- **`RichEntry.SetSegments` is as it was**: it replaces the document, moves the caret to
+  the start and clears the undo history, also for the content it has already.
+- **`Hyperlink.SetOnTapped` takes the place of opening the URL**, as the field did. To
+  only hear of a tap, use `AddTappedListener`.
+- **`RichEntry.SetReadOnly(true)` drops the text an input method was composing.**
+- **`TextGrid.SetTabWidth` moves the tabs** in the content to the new stops. A write to
+  the field left the padding of the old ones.
 
 ## Making a widget
 

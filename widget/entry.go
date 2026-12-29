@@ -930,7 +930,7 @@ func (e *Entry) caretRect(row, col int, downstream bool) geo.Rectangle {
 	textSize := th.Size(theme.SizeNameText)
 
 	size := provider.lineSizeToColumn(col, row, textSize, innerPad, downstream)
-	xPos := size.Width + provider.GutterWidth
+	xPos := size.Width + provider.gutterWidth
 
 	// Row top: prefer the cached per-row Y from the last layout, which already
 	// accounts for folded rows collapsing to zero height (pre-rebrand tracker #141). Fall back to the
@@ -987,7 +987,7 @@ func (e *Entry) CursorTextOffset() (pos int) {
 // Cursor returns the cursor type of this widget.
 // Returns the default pointer over the gutter, I-beam over text.
 func (e *Entry) Cursor() desktop.Cursor {
-	if e.text.GutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.text.GutterWidth {
+	if e.text.gutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.text.gutterWidth {
 		return desktop.DefaultCursor
 	}
 	return desktop.TextCursor
@@ -1339,12 +1339,12 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 	e.pressedWord.clear()
 
 	// Detect clicks in the gutter area BEFORE focus/selection to avoid side effects.
-	if e.OnGutterTap != nil && e.text.GutterWidth > 0 {
+	if e.OnGutterTap != nil && e.text.gutterWidth > 0 {
 		clickX := m.Position.X
 		if e.scroll != nil {
 			clickX += e.scroll.Offset.X
 		}
-		if clickX < e.text.GutterWidth {
+		if clickX < e.text.gutterWidth {
 			clickY := m.Position.Y
 			if e.scroll != nil {
 				clickY += e.scroll.Offset.Y
@@ -1435,7 +1435,7 @@ func (e *Entry) applyUndoAction(action entryUndoAction, redo bool) {
 // SyncState syncs Entry's public fields to internal rendering state.
 // Called automatically by BaseWidget.Refresh() before the renderer refreshes.
 func (e *Entry) SyncState() {
-	if len(e.text.Segments) > 0 {
+	if len(e.text.segments) > 0 {
 		e.syncSegments()
 		e.text.Refresh()
 		e.textSynced = true
@@ -1684,7 +1684,7 @@ func (e *Entry) SetPlaceHolder(text string) {
 	onMain(func() {
 		e.Theme() // setup theme cache before locking
 		e.PlaceHolder = text
-		seg := e.placeholderProvider().Segments[0].(*TextSegment)
+		seg := e.placeholderProvider().segments[0].(*TextSegment)
 		oldText := seg.Text
 		seg.Text = text
 		e.placeholder.segmentEdited(seg, oldText, seg.Style)
@@ -3080,18 +3080,18 @@ func (e *Entry) pasteFromClipboard(clipboard bellui.Clipboard) {
 func (e *Entry) placeholderProvider() *RichText {
 	e.placeholder.ExtendBaseWidget(&e.placeholder)
 	e.placeholder.drawnDisabled = true // the entry colours it (#1393)
-	if len(e.placeholder.Segments) > 0 {
+	if len(e.placeholder.segments) > 0 {
 		return &e.placeholder
 	}
 
-	e.placeholder.Scroll = widget.ScrollNone
+	e.placeholder.scroll = widget.ScrollNone
 	e.placeholder.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
 
 	style := RichTextStyleInline
 	style.ColorName = theme.ColorNamePlaceHolder
 	style.TextStyle = e.TextStyle
 
-	e.placeholder.Segments = []RichTextSegment{
+	e.placeholder.segments = []RichTextSegment{
 		&TextSegment{
 			Style: style,
 			Text:  e.PlaceHolder,
@@ -3745,7 +3745,7 @@ func (e *Entry) syncSegments() {
 	}
 
 	text := e.textProvider()
-	text.Wrapping = wrap
+	text.wrapping = wrap
 
 	// Enable row virtualisation (pre-rebrand tracker #119, pre-rebrand tracker #139) for multi-line content that lives
 	// inside the scroll container — the single-segment, uniform-height case where
@@ -3754,9 +3754,9 @@ func (e *Entry) syncSegments() {
 	// stride, so only the visible window is materialised while rowBounds still
 	// holds every wrapped fragment for caret/selection geometry.
 	scrollActive := e.Wrapping != bellui.TextWrapOff || e.Scroll != widget.ScrollNone
-	text.virtualize = e.MultiLine && scrollActive
+	text.windowed = e.MultiLine && scrollActive
 
-	// Deferred text sync (pre-rebrand tracker #410): pushed to the provider like virtualize, so the
+	// Deferred text sync (pre-rebrand tracker #410): pushed to the provider like windowed, so the
 	// lazy splice path knows whether to skip the per-edit materialization.
 	text.deferText = e.DeferTextSync
 
@@ -3774,11 +3774,11 @@ func (e *Entry) syncSegments() {
 	// OnChanged and bindings are unaffected by composition.
 	display := e.composedDisplay()
 
-	if len(text.Segments) != 1 {
-		text.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: display}}
+	if len(text.segments) != 1 {
+		text.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: display}}
 		text.rowBoundsVersion++ // new segment list — invalidate row bounds
 	}
-	textSegment := text.Segments[0].(*TextSegment)
+	textSegment := text.segments[0].(*TextSegment)
 	if textSegment.Text != display || textSegment.Style.ColorName != colName ||
 		textSegment.Style.concealed != e.Password || textSegment.Style.TextStyle != e.TextStyle ||
 		textSegment.Style.Alignment != e.Alignment {
@@ -3796,10 +3796,10 @@ func (e *Entry) syncSegments() {
 	}
 
 	placeholder := e.placeholderProvider()
-	placeholder.Wrapping = wrap
+	placeholder.wrapping = wrap
 
-	if len(placeholder.Segments) > 0 {
-		textSegment := placeholder.Segments[0].(*TextSegment)
+	if len(placeholder.segments) > 0 {
+		textSegment := placeholder.segments[0].(*TextSegment)
 		oldText, oldStyle := textSegment.Text, textSegment.Style
 		textSegment.Style.ColorName = colName
 		textSegment.Style.TextStyle = e.TextStyle
@@ -3842,21 +3842,21 @@ func (e *Entry) textProvider() *RichText {
 	e.text.drawnDisabled = true // the entry colours it (#1393)
 	// Always keep RowHighlighter and ShowLineNumbers in sync.
 	if e.LineHighlighter != nil {
-		e.text.RowHighlighter = e.styleRunsForRow
-		e.text.ShowLineNumbers = !e.SuppressGutter
+		e.text.rowHighlighter = e.styleRunsForRow
+		e.text.showLineNumbers = !e.SuppressGutter
 		if e.text.onLazyLinesEdited == nil {
 			e.text.onLazyLinesEdited = e.noteLazyLinesEdited
 		}
 	}
 	// Sync debugger fields to the underlying RichText (suppressed with gutter).
 	if e.SuppressGutter {
-		e.text.BreakpointLines = nil
-		e.text.HighlightedRow = 0
+		e.text.breakpointLines = nil
+		e.text.highlightedRow = 0
 	} else {
-		e.text.BreakpointLines = e.BreakpointLines
-		e.text.HighlightedRow = e.HighlightedRow
+		e.text.breakpointLines = e.BreakpointLines
+		e.text.highlightedRow = e.HighlightedRow
 	}
-	if len(e.text.Segments) > 0 {
+	if len(e.text.segments) > 0 {
 		return &e.text
 	}
 
@@ -3864,11 +3864,11 @@ func (e *Entry) textProvider() *RichText {
 		e.dirty = true
 	}
 
-	e.text.Scroll = widget.ScrollNone
+	e.text.scroll = widget.ScrollNone
 	e.text.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
-	e.text.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
+	e.text.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
 	// Wire the highlight cache (and preedit underline) to the RichText renderer.
-	e.text.RowHighlighter = e.styleRunsForRow
+	e.text.rowHighlighter = e.styleRunsForRow
 	return &e.text
 }
 

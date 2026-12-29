@@ -67,14 +67,14 @@ func TestAboutContent(t *testing.T) {
 		case *widget.Hyperlink:
 			linkCount++
 		case *widget.RichText:
-			if len(v.Segments) > 1 || rich == nil {
+			if len(v.Segments()) > 1 || rich == nil {
 				rich = v
 			}
 		}
 	}
 	assert.Equal(t, 2, linkCount)
 	require.NotNil(t, rich, "markdown content is rendered as RichText")
-	assert.False(t, rich.AllowRemoteContent, "remote content stays disabled for app-supplied markdown")
+	assert.False(t, rich.AllowRemoteContent(), "remote content stays disabled for app-supplied markdown")
 }
 
 func TestAboutContent_EmptyMetadata(t *testing.T) {

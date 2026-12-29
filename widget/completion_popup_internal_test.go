@@ -428,7 +428,7 @@ func TestCompletionPopup_DocPanelFollowsSelection(t *testing.T) {
 	p.moveSelection(1) // markdown item
 	test.Frame(w.Canvas())
 	assert.Contains(t, p.docRich.String(), "bold")
-	assert.Greater(t, len(p.docRich.Segments), 1, "markdown parsed into rich segments")
+	assert.Greater(t, len(p.docRich.segments), 1, "markdown parsed into rich segments")
 
 	p.moveSelection(1) // item without documentation: panel goes empty
 	test.Frame(w.Canvas())

@@ -91,7 +91,7 @@ func aboutContent(content string, links []*widget.Hyperlink, meta bellui.AppMeta
 	}
 
 	rich := widget.NewRichTextFromMarkdown(content)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.SetWrapping(bellui.TextWrapWord)
 	scroll := container.NewScroll(rich)
 
 	var footer core.CanvasObject

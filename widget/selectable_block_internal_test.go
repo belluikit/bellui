@@ -62,8 +62,8 @@ func newBlockRichText(t *testing.T, before, after string) (*RichText, *blockSegm
 		blk,
 		&TextSegment{Text: after, Style: RichTextStyleParagraph},
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 200))
 	require.Equal(t, 3, rt.rows())
@@ -116,8 +116,8 @@ func TestSelectable_BlockSegment_SelectAllTrailing(t *testing.T) {
 		&TextSegment{Text: "before", Style: RichTextStyleParagraph},
 		blk,
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 200))
 	require.Equal(t, 2, rt.rows())
@@ -175,8 +175,8 @@ func TestSelectable_BlockSegment_SelectAllOnlyRow(t *testing.T) {
 
 	blk := &blockSegment{text: "IMG", width: 40, height: 30}
 	rt := NewRichText(blk)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 200))
 	require.Equal(t, 1, rt.rows())
