@@ -481,7 +481,7 @@ func (s *Slider) presentValueIndicator() {
 	th := s.Theme()
 	text := s.AccessibleValue()
 	created := false
-	if s.valueIndicator == nil || s.valueIndicator.Canvas != c {
+	if s.valueIndicator == nil || s.valueIndicator.canvas != c {
 		s.hideValueIndicator()
 		v := bellui.CurrentApp().Settings().ThemeVariant()
 		fgColor := th.Color(theme.ColorNameForeground, v)

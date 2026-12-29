@@ -19,16 +19,16 @@ func TestSelect_SetOptions(t *testing.T) {
 	test.Tap(sel)
 
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 3)
-	assert.Equal(t, "10", sel.popUp.Items[0].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 3)
+	assert.Equal(t, "10", sel.popUp.items[0].(*menuItem).Item.Label)
 
 	sel.popUp.Hide()
 	sel.SetOptions([]string{"15", "16", "17"})
 
 	test.Tap(sel)
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 3)
-	assert.Equal(t, "16", sel.popUp.Items[1].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 3)
+	assert.Equal(t, "16", sel.popUp.items[1].(*menuItem).Item.Label)
 
 	sel.popUp.Hide()
 	sel.options = []string{"20", "21"}
@@ -36,8 +36,8 @@ func TestSelect_SetOptions(t *testing.T) {
 
 	test.Tap(sel)
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 2)
-	assert.Equal(t, "20", sel.popUp.Items[0].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 2)
+	assert.Equal(t, "20", sel.popUp.items[0].(*menuItem).Item.Label)
 }
 
 // TestSelect_PressFeedback is #1091: a select shows its pressed state from the

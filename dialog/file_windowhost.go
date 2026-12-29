@@ -133,7 +133,7 @@ func (f *fileDialog) canvas() core.Canvas {
 	if f.hostWin != nil {
 		return f.hostWin.Canvas()
 	}
-	return f.win.Canvas
+	return f.win.Canvas()
 }
 
 // dialogParent is the window that nested dialogs (New Folder form, Overwrite

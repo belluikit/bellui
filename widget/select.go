@@ -483,7 +483,7 @@ func (s *Select) showPopUp() {
 	InheritDirection(pop, s.super()) // a scope around the Select applies to its menu (#749)
 	pop.ShowAtPosition(s.popUpPos())
 	pop.Resize(geo.NewSize(s.Size().Width, pop.MinSize().Height))
-	pop.OnDismiss = func() {
+	pop.dismissHook = func() {
 		pop.Hide()
 		if s.popUp == pop {
 			s.popUp = nil

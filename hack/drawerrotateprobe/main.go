@@ -104,8 +104,8 @@ func measure(c core.Canvas, side widget.DrawerSide) (string, bool) {
 	// A pop-up covers the whole canvas from its origin, so its content's
 	// position is in canvas coordinates. AbsolutePositionForObject is not:
 	// on mobile it measures from the safe area.
-	pos := p.Content.Position()
-	size := p.Content.Size()
+	pos := p.Content().Position()
+	size := p.Content().Size()
 	// The content sits inside the drawer's surface by half the inner padding.
 	off := theme.Size(theme.SizeNameInnerPadding) / 2
 	surface := geo.NewPos(pos.X-off, pos.Y-off)

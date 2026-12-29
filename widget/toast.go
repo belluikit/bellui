@@ -1,8 +1,12 @@
 package widget
 
 import (
+	"image/color"
 	"sync"
 	"time"
+
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -41,7 +45,7 @@ var _ core.Accessible = (*Toast)(nil)
 func (t *Toast) AccessibleRole() core.AccessibleRole { return core.RoleStatus }
 
 // AccessibleLabel returns the toast text.
-func (t *Toast) AccessibleLabel() string { return t.Text }
+func (t *Toast) AccessibleLabel() string { return t.text }
 
 // Toast is a transient notification that appears briefly and auto-dismisses.
 //
@@ -49,12 +53,13 @@ func (t *Toast) AccessibleLabel() string { return t.Text }
 type Toast struct {
 	BaseWidget
 
-	Text       string
-	Importance Importance
-	Duration   time.Duration
+	text       string
+	importance Importance
+	duration   time.Duration
 
 	canvas     core.Canvas
 	popUp      *PopUp
+	shownAt    time.Time
 	timer      *time.Timer
 	mu         sync.Mutex
 	dismissing bool
@@ -63,72 +68,180 @@ type Toast struct {
 
 func newToast(text string, importance Importance, c core.Canvas) *Toast {
 	t := &Toast{
-		Text:       text,
-		Importance: importance,
-		Duration:   defaultToastDuration,
+		text:       text,
+		importance: importance,
+		duration:   defaultToastDuration,
 		canvas:     c,
 	}
 	t.ExtendBaseWidget(t)
 	return t
 }
 
-// Show displays the toast on the canvas and starts the auto-dismiss timer.
+// Text is the message.
+//
+// Since: 2.0
+func (t *Toast) Text() string {
+	own.Check()
+	return t.text
+}
+
+// SetText sets the message. A toast that is showing changes with it, and a screen
+// reader reads the new one out.
+//
+// Since: 2.0
+func (t *Toast) SetText(text string) {
+	own.Check()
+	if t.text == text {
+		return
+	}
+	t.text = text
+	if p := t.showing(); p != nil {
+		p.stateChanged(tree.Layout)
+		t.announce()
+	}
+}
+
+// Importance is what the message is about, which its colors show.
+//
+// Since: 2.0
+func (t *Toast) Importance() Importance {
+	own.Check()
+	return t.importance
+}
+
+// SetImportance sets what the message is about, which its colors show.
+//
+// Since: 2.0
+func (t *Toast) SetImportance(importance Importance) {
+	own.Check()
+	if t.importance == importance {
+		return
+	}
+	t.importance = importance
+	if p := t.showing(); p != nil {
+		p.stateChanged(tree.Paint)
+	}
+}
+
+// Duration is how long the toast stays after it was shown.
+//
+// Since: 2.0
+func (t *Toast) Duration() time.Duration {
+	own.Check()
+	return t.duration
+}
+
+// SetDuration sets how long the toast stays after it was shown: 3 seconds unless
+// set, or when it is 0. A toast that is showing goes when it has been there for
+// that long, which is at once when it has been already.
+//
+// Since: 2.0
+func (t *Toast) SetDuration(duration time.Duration) {
+	own.Check()
+	if t.duration == duration {
+		return
+	}
+	t.duration = duration
+	if p := t.showing(); p != nil {
+		t.startTimer(p)
+	}
+}
+
+// showing is the pop-up of a toast that is on its canvas, or nil.
+func (t *Toast) showing() *PopUp {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.popUp
+}
+
+// Show displays the toast on the canvas and starts the auto-dismiss timer. One
+// that is showing already starts again.
 func (t *Toast) Show() {
 	if t.canvas == nil {
 		return
 	}
 
-	th := t.Theme()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	fgName, bgName := t.colors()
-
-	bgRect := canvas.NewRectangle(th.Color(bgName, v))
-	bgRect.CornerRadius = th.Size(theme.SizeNameInputRadius)
-
-	label := canvas.NewText(t.Text, th.Color(fgName, v))
-	label.TextSize = th.Size(theme.SizeNameText)
+	bg := canvas.NewRectangle(color.Transparent)
+	label := canvas.NewText("", color.Transparent)
 	label.Alignment = bellui.TextAlignCenter
+	pad := &toastContentLayout{}
+	content := bellui.NewContainer(pad, bg, label)
+	look := func() {
+		th := t.Theme()
+		v := bellui.CurrentApp().Settings().ThemeVariant()
+		fgName, bgName := t.colors()
+		bg.FillColor = th.Color(bgName, v)
+		bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
+		label.Text = t.text
+		label.Color = th.Color(fgName, v)
+		label.TextSize = th.Size(theme.SizeNameText)
+		pad.padding = th.Size(theme.SizeNameInnerPadding)
+	}
+	look()
 
-	pad := th.Size(theme.SizeNameInnerPadding)
-	content := bellui.NewContainer(&toastContentLayout{padding: pad}, bgRect, label)
-
-	t.mu.Lock()
-	t.popUp = NewPopUp(content, t.canvas)
+	p := NewPopUp(content, t.canvas)
 	// A toast is a transient notification, not a dialog: it must not block
 	// taps, scrolling or typing aimed at the UI beneath it (pre-rebrand tracker #569).
-	t.popUp.passThrough = true
-	driver.ApplyDirection(t.popUp, t.direction) // the canvas forgets it when the toast closes (#1746)
-	t.mu.Unlock()
+	p.passThrough = true
 
-	placedFor := placementOf(t.canvas)
-	p := t.popUp
-	p.ShowAtPosition(t.toastPos(content.MinSize()))
-	// It stays at the bottom when the canvas changes. Set last, as the call
-	// above refreshes the pop-up.
-	p.onRefresh = func() {
-		if now := placementOf(t.canvas); now != placedFor {
-			placedFor = now
-			p.innerPos = t.toastPos(content.MinSize())
-		}
+	t.mu.Lock()
+	before := t.popUp
+	t.popUp = p
+	t.dismissing = false
+	t.shownAt = time.Now()
+	driver.ApplyDirection(p, t.direction) // the canvas forgets it when the toast closes (#1746)
+	t.mu.Unlock()
+	if before != nil {
+		before.removeNow()
 	}
 
-	// A toast auto-dismisses before a screen-reader user would discover it in
-	// the tree, so push the text as a live-region announcement (pre-rebrand tracker #525). Danger
-	// and warning toasts interrupt current speech; the rest queue politely.
-	assertive := t.Importance == DangerImportance || t.Importance == WarningImportance
-	accessibility.Announce(t.Text, assertive)
+	p.ShowAtPosition(t.toastPos(content.MinSize()))
+	// It stays at the bottom when the canvas or the text changes. Set last, as
+	// the call above refreshes the pop-up.
+	p.onRefresh = func() {
+		look()
+		p.innerPos = t.toastPos(content.MinSize())
+	}
 
-	dur := t.Duration
+	t.announce()
+	t.startTimer(p)
+}
+
+// announce reads the toast out. It auto-dismisses before a screen-reader user
+// would discover it in the tree, so the text is pushed as a live-region
+// announcement (pre-rebrand tracker #525). Danger and warning toasts interrupt
+// current speech; the rest queue politely.
+func (t *Toast) announce() {
+	assertive := t.importance == DangerImportance || t.importance == WarningImportance
+	accessibility.Announce(t.text, assertive)
+}
+
+// startTimer dismisses the toast shown as p when its time is over.
+func (t *Toast) startTimer(p *PopUp) {
+	dur := t.duration
 	if dur == 0 {
 		dur = defaultToastDuration
 	}
 	t.mu.Lock()
-	t.timer = time.AfterFunc(dur, func() {
+	defer t.mu.Unlock()
+	if t.timer != nil {
+		t.timer.Stop()
+	}
+	t.timer = time.AfterFunc(dur-time.Since(t.shownAt), func() {
 		bellui.Do(func() {
-			t.Dismiss()
+			if t.showing() == p {
+				t.Dismiss()
+			}
 		})
 	})
-	t.mu.Unlock()
+}
+
+// Direction is the direction [Toast.SetDirection] set.
+//
+// Since: 2.0
+func (t *Toast) Direction() bellui.Direction {
+	own.Check()
+	return t.direction
 }
 
 // SetDirection sets the direction the toast's text takes, as a
@@ -193,7 +306,7 @@ func (r *toastRenderer) SetObjects(_ []core.CanvasObject) {}
 func (r *toastRenderer) Refresh()                         {}
 
 func (t *Toast) colors() (bellui.ThemeColorName, bellui.ThemeColorName) {
-	switch t.Importance {
+	switch t.importance {
 	case DangerImportance:
 		return theme.ColorNameForegroundOnError, theme.ColorNameError
 	case SuccessImportance:

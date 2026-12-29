@@ -48,7 +48,7 @@ func assertInsideBody(t *testing.T, d *dialog, w bellui.Window, buttons ...core.
 		assert.GreaterOrEqual(t, pos.Y, float32(0))
 		assert.LessOrEqual(t, pos.Y+size.Height, body.Height, "%q ends above the dialog's bottom", b.(*widget.Button).Text())
 	}
-	frame := d.win.Content
+	frame := d.win.Content()
 	assert.GreaterOrEqual(t, frame.Position().X, float32(0), "the dialog starts inside the window")
 	assert.LessOrEqual(t, frame.Position().X+frame.Size().Width, w.Canvas().Size().Width, "the dialog ends inside the window")
 }

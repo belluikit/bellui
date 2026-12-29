@@ -111,7 +111,7 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 // (#2016). It sets the layout's insets, and records what the geometry was
 // worked out from.
 func (s *BottomSheet) place() (geo.Position, geo.Size) {
-	s.placedFor = placementOf(s.popUp.Canvas)
+	s.placedFor = placementOf(s.popUp.canvas)
 	room, areaPos, areaSize := s.placedFor.room, s.placedFor.areaPos, s.placedFor.areaSize
 	bottom := room.Pos.Y + room.Size.Height
 
@@ -134,7 +134,7 @@ func (s *BottomSheet) place() (geo.Position, geo.Size) {
 // Refresh, so it sets the geometry without refreshing the pop-up again, as
 // NavigationDrawer.canvasChanged does.
 func (s *BottomSheet) canvasChanged(p *PopUp) {
-	if p != s.popUp || placementOf(p.Canvas) == s.placedFor {
+	if p != s.popUp || placementOf(p.canvas) == s.placedFor {
 		return // a sheet that is closing, or nothing changed
 	}
 	if s.slide != nil {

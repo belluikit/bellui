@@ -16,8 +16,8 @@ func TestNewContextMenu(t *testing.T) {
 	cm := NewContextMenu(label, item)
 
 	assert.NotNil(t, cm)
-	assert.Equal(t, label, cm.Content)
-	assert.Len(t, cm.Items, 1)
+	assert.Equal(t, label, cm.content)
+	assert.Len(t, cm.items, 1)
 }
 
 func TestContextMenu_Render(t *testing.T) {
@@ -62,7 +62,7 @@ func TestContextMenu_WithMenu(t *testing.T) {
 	menu := bellui.NewMenu("Test", bellui.NewMenuItem("A", func() {}), bellui.NewMenuItem("B", func() {}))
 	cm := NewContextMenuWithMenu(label, menu)
 
-	assert.NotNil(t, cm.Menu)
+	assert.NotNil(t, cm.menu)
 	assert.Equal(t, menu, cm.buildMenu())
 }
 

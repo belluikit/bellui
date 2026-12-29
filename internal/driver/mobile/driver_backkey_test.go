@@ -26,10 +26,10 @@ func Test_driver_BackDismissesInnermostOverlay(t *testing.T) {
 
 	dismissed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("dialog"), c)
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		dismissed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	d.typeDownCanvas(c, 0, key.CodeBackButton, 0)

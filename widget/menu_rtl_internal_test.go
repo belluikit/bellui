@@ -37,7 +37,7 @@ func rtlTestItem() *bellui.MenuItem {
 func laidOutItem(t *testing.T, item *bellui.MenuItem) *menuItemRenderer {
 	t.Helper()
 	m := NewMenu(bellui.NewMenu("", item))
-	mi := m.Items[0].(*menuItem)
+	mi := m.items[0].(*menuItem)
 	r := test.TempWidgetRenderer(t, mi).(*menuItemRenderer)
 	size := geo.NewSize(r.MinSize().Width+100, r.MinSize().Height)
 	mi.Resize(size)
@@ -116,7 +116,7 @@ func rtlSubmenuTest(t *testing.T, x float32) (*PopUpMenu, *menuItem) {
 	m := NewPopUpMenu(bellui.NewMenu("", parent, bellui.NewMenuItem("Other", nil)), w.Canvas())
 	m.ShowAtPosition(geo.NewPos(x, 10))
 	m.TypedKey(&event.KeyEvent{Name: event.KeyDown})
-	return m, m.Items[0].(*menuItem)
+	return m, m.items[0].(*menuItem)
 }
 
 // Under RTL a submenu opens to the left of its item (#769).
@@ -175,7 +175,7 @@ func TestPopUpMenu_ItemsMirrorOnRTLCanvas(t *testing.T) {
 	m := NewPopUpMenu(bellui.NewMenu("", rtlTestItem(), bellui.NewMenuItem("Other", nil)), w.Canvas())
 	m.ShowAtPosition(geo.NewPos(250, 10))
 
-	item := m.Items[0].(*menuItem)
+	item := m.items[0].(*menuItem)
 	r := test.TempWidgetRenderer(t, item).(*menuItemRenderer)
 	width := item.Size().Width
 	assert.Equal(t, width-theme.InnerPadding()-theme.IconInlineSize(), r.checkIcon.Position().X, "the check is at the right")

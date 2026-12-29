@@ -14,8 +14,8 @@ func TestTooltip_Creation(t *testing.T) {
 	btn := NewButton("Click", nil)
 	tt := NewTooltip(btn, "Tooltip text")
 	assert.NotNil(t, tt)
-	assert.Equal(t, "Tooltip text", tt.Text)
-	assert.Equal(t, btn, tt.Content)
+	assert.Equal(t, "Tooltip text", tt.text)
+	assert.Equal(t, btn, tt.content)
 	assert.NotNil(t, tt.overlay)
 }
 

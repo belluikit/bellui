@@ -48,7 +48,7 @@ func TestShowCustom_Resize(t *testing.T) {
 	size := geo.NewSize(200, 200)
 	d.Resize(size)
 	d.Show()
-	assert.Equal(t, size, d.dialog.win.Content.Size().Add(geo.NewSize(theme.Padding()*2, theme.Padding()*2)))
+	assert.Equal(t, size, d.dialog.win.Content().Size().Add(geo.NewSize(theme.Padding()*2, theme.Padding()*2)))
 }
 
 func TestCustom_ApplyThemeOnShow(t *testing.T) {

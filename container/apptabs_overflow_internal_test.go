@@ -48,7 +48,7 @@ func TestAppTabs_OverflowButtonsAreListedHidden(t *testing.T) {
 
 				tabs.SelectIndex(7)
 				test.Tap(r.action)
-				require.Len(t, tabs.popUpMenu.Items, 8-shown)
+				require.Len(t, tabs.popUpMenu.Items(), 8-shown)
 				tabs.popUpMenu.Hide()
 				start := r.bar.Position().Add(r.action.Position())
 				if r.verticalBar() {

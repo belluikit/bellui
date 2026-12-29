@@ -44,7 +44,7 @@ func pickInDatePopUp(t *testing.T, e *DateEntry, sel time.Time) {
 	w := test.NewTempWindow(t, e)
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	objs := e.popUp.Content.(*bellui.Container).Objects()
+	objs := e.popUp.content.(*bellui.Container).Objects()
 	objs[0].(*DatePicker).selected = sel
 	test.Tap(objs[1].(*bellui.Container).Objects()[2].(*Button)) // OK
 }
@@ -55,7 +55,7 @@ func pickInDateTimePopUp(t *testing.T, e *DateTimeEntry, sel time.Time) {
 	w := test.NewTempWindow(t, e)
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	objs := e.popUp.Content.(*bellui.Container).Objects()
+	objs := e.popUp.content.(*bellui.Container).Objects()
 	objs[0].(*DateTimePicker).selected = sel
 	test.Tap(objs[1].(*bellui.Container).Objects()[2].(*Button)) // OK
 }

@@ -628,7 +628,7 @@ func TestEntry_SelectAllReShowsContextMenu(t *testing.T) {
 		if entry.popUp == nil {
 			return nil
 		}
-		for _, o := range entry.popUp.Items {
+		for _, o := range entry.popUp.items {
 			if mi, ok := o.(*menuItem); ok && mi.Item.Label == lang.L("Select all") {
 				return mi.Item
 			}

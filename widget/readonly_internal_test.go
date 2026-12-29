@@ -204,7 +204,7 @@ func readOnlyInputCases() map[string]func() inputCase {
 			e.OnOptionSelected = func(string) { n++ }
 			return inputCase{
 				in: e, entry: &e.Entry, typed: '1', pasted: "2", changes: &n, viaPopup: true,
-				finish: func(*testing.T, core.Canvas) { e.popUp.Items[1].(*menuItem).Tapped(nil) },
+				finish: func(*testing.T, core.Canvas) { e.popUp.items[1].(*menuItem).Tapped(nil) },
 			}
 		},
 	}

@@ -1,10 +1,15 @@
 package widget
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 var (
@@ -23,9 +28,9 @@ var (
 type ContextMenu struct {
 	BaseWidget
 
-	Content core.CanvasObject  // The wrapped widget
-	Menu    *bellui.Menu       // Menu shown on right-click
-	Items   []*bellui.MenuItem // Alternative: menu items (used if Menu is nil)
+	content core.CanvasObject
+	menu    *bellui.Menu
+	items   []*bellui.MenuItem // shown when menu is nil
 
 	popUp *PopUpMenu
 }
@@ -36,8 +41,8 @@ type ContextMenu struct {
 // Since: 1.0
 func NewContextMenu(content core.CanvasObject, items ...*bellui.MenuItem) *ContextMenu {
 	cm := &ContextMenu{
-		Content: content,
-		Items:   items,
+		content: content,
+		items:   slices.Clone(items),
 	}
 	cm.ExtendBaseWidget(cm)
 	return cm
@@ -48,11 +53,68 @@ func NewContextMenu(content core.CanvasObject, items ...*bellui.MenuItem) *Conte
 // Since: 1.0
 func NewContextMenuWithMenu(content core.CanvasObject, menu *bellui.Menu) *ContextMenu {
 	cm := &ContextMenu{
-		Content: content,
-		Menu:    menu,
+		content: content,
+		menu:    menu,
 	}
 	cm.ExtendBaseWidget(cm)
 	return cm
+}
+
+// Content is the wrapped object.
+//
+// Since: 2.0
+func (cm *ContextMenu) Content() core.CanvasObject {
+	own.Check()
+	return cm.content
+}
+
+// SetContent sets the wrapped object.
+//
+// Since: 2.0
+func (cm *ContextMenu) SetContent(content core.CanvasObject) {
+	own.Check()
+	if sameObject(cm.content, content) {
+		return
+	}
+	cm.content = content
+	cm.stateChanged(tree.Layout)
+}
+
+// Menu is the menu [ContextMenu.SetMenu] or [NewContextMenuWithMenu] set, or nil
+// when the items are shown.
+//
+// Since: 2.0
+func (cm *ContextMenu) Menu() *bellui.Menu {
+	own.Check()
+	return cm.menu
+}
+
+// SetMenu sets the menu to show on a right-click, in place of the items. Nil shows
+// the items again. One that is open stays as it is: the change shows the next time.
+//
+// Since: 2.0
+func (cm *ContextMenu) SetMenu(menu *bellui.Menu) {
+	own.Check()
+	cm.menu = menu
+}
+
+// Items are the menu items to show on a right-click when there is no
+// [ContextMenu.Menu]. The list is a copy.
+//
+// Since: 2.0
+func (cm *ContextMenu) Items() []*bellui.MenuItem {
+	own.Check()
+	return slices.Clone(cm.items)
+}
+
+// SetItems sets the menu items to show on a right-click when there is no
+// [ContextMenu.Menu]. A menu that is open stays as it is: the change shows the next
+// time.
+//
+// Since: 2.0
+func (cm *ContextMenu) SetItems(items []*bellui.MenuItem) {
+	own.Check()
+	cm.items = slices.Clone(items)
 }
 
 // CreateRenderer returns the renderer for the context menu.
@@ -63,7 +125,7 @@ func (cm *ContextMenu) CreateRenderer() core.WidgetRenderer {
 
 // Tapped delegates the tap to the wrapped content.
 func (cm *ContextMenu) Tapped(e *event.PointEvent) {
-	if tappable, ok := cm.Content.(event.Tappable); ok {
+	if tappable, ok := cm.content.(event.Tappable); ok {
 		tappable.Tapped(e)
 	}
 }
@@ -75,34 +137,34 @@ func (cm *ContextMenu) TappedSecondary(pe *event.PointEvent) {
 		return
 	}
 
-	c := bellui.CurrentApp().Driver().CanvasForObject(cm)
+	c := bellui.CurrentApp().Driver().CanvasForObject(cm.super())
 	if c == nil {
 		return
 	}
 
-	popUpPos := bellui.AbsolutePositionForPoint(cm, pe.Position)
+	popUpPos := bellui.AbsolutePositionForPoint(cm.super(), pe.Position)
 	cm.popUp = NewPopUpMenu(menu, c)
-	InheritDirection(cm.popUp, cm) // #749
+	InheritDirection(cm.popUp, cm.super()) // #749
 	cm.popUp.ShowAtPosition(popUpPos)
 }
 
 // HoverIn delegates hover to the wrapped content.
 func (cm *ContextMenu) HoverIn(e *event.HoverEvent) {
-	if h, ok := cm.Content.(event.Hoverable); ok {
+	if h, ok := cm.content.(event.Hoverable); ok {
 		h.HoverIn(e)
 	}
 }
 
 // HoverMoved delegates hover to the wrapped content.
 func (cm *ContextMenu) HoverMoved(e *event.HoverEvent) {
-	if h, ok := cm.Content.(event.Hoverable); ok {
+	if h, ok := cm.content.(event.Hoverable); ok {
 		h.HoverMoved(e)
 	}
 }
 
 // HoverOut delegates hover to the wrapped content.
 func (cm *ContextMenu) HoverOut() {
-	if h, ok := cm.Content.(event.Hoverable); ok {
+	if h, ok := cm.content.(event.Hoverable); ok {
 		h.HoverOut()
 	}
 }
@@ -116,13 +178,13 @@ func (cm *ContextMenu) Hide() {
 }
 
 func (cm *ContextMenu) buildMenu() *bellui.Menu {
-	if cm.Menu != nil {
-		return cm.Menu
+	if cm.menu != nil {
+		return cm.menu
 	}
-	if len(cm.Items) == 0 {
+	if len(cm.items) == 0 {
 		return nil
 	}
-	return bellui.NewMenu("", cm.Items...)
+	return bellui.NewMenu("", cm.items...)
 }
 
 // --- contextMenuRenderer ---
@@ -136,29 +198,29 @@ type contextMenuRenderer struct {
 func (r *contextMenuRenderer) Destroy() {}
 
 func (r *contextMenuRenderer) Layout(size geo.Size) {
-	if r.cm.Content != nil {
-		r.cm.Content.Resize(size)
-		r.cm.Content.Move(geo.NewPos(0, 0))
+	if r.cm.content != nil {
+		r.cm.content.Resize(size)
+		r.cm.content.Move(geo.NewPos(0, 0))
 	}
 }
 
 func (r *contextMenuRenderer) MinSize() geo.Size {
-	if r.cm.Content != nil {
-		return r.cm.Content.MinSize()
+	if r.cm.content != nil {
+		return r.cm.content.MinSize()
 	}
 	return geo.NewSize(0, 0)
 }
 
 func (r *contextMenuRenderer) HeightForWidth(width float32) float32 {
-	if r.cm.Content != nil {
-		return r.cm.Content.HeightForWidth(width)
+	if r.cm.content != nil {
+		return r.cm.content.HeightForWidth(width)
 	}
 	return 0
 }
 
 func (r *contextMenuRenderer) Objects() []core.CanvasObject {
-	if r.cm.Content != nil {
-		return []core.CanvasObject{r.cm.Content}
+	if r.cm.content != nil {
+		return []core.CanvasObject{r.cm.content}
 	}
 	return nil
 }
@@ -166,7 +228,9 @@ func (r *contextMenuRenderer) Objects() []core.CanvasObject {
 func (r *contextMenuRenderer) SetObjects(_ []core.CanvasObject) {}
 
 func (r *contextMenuRenderer) Refresh() {
-	if r.cm.Content != nil {
-		r.cm.Content.Refresh()
+	r.Layout(r.cm.Size()) // another content has no place yet
+	if r.cm.content != nil {
+		r.cm.content.Refresh()
 	}
+	canvas.Refresh(r.cm.super())
 }

@@ -27,7 +27,7 @@ func popupMenuLabels(t *testing.T, c core.Canvas) []string {
 	pm, ok := oc.Content.(*PopUpMenu)
 	require.True(t, ok)
 	var labels []string
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok {
 			labels = append(labels, mi.Item.Label)
 		}
@@ -76,7 +76,7 @@ func TestRichEntry_MenuSelectAll_DrivesEditorModel(t *testing.T) {
 	oc, ok := c.Overlays().Top().(*internalwidget.OverlayContainer)
 	require.True(t, ok)
 	pm := oc.Content.(*PopUpMenu)
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok && mi.Item.Label == "Select all" {
 			mi.Item.Action()
 		}
@@ -107,7 +107,7 @@ func TestRichEntry_MenuSelectAll_ReShowsOnTouch(t *testing.T) {
 	require.True(t, ok)
 	pm := oc.Content.(*PopUpMenu)
 	c.Overlays().Remove(c.Overlays().Top()) // the menu dismisses on item tap
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok && mi.Item.Label == "Select all" {
 			mi.Item.Action()
 		}

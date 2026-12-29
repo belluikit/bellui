@@ -32,7 +32,7 @@ func (i *menuBarItem) Child() *publicWidget.Menu {
 	if i.child == nil {
 		child := publicWidget.NewMenu(i.Menu)
 		child.Hide()
-		child.OnDismiss = i.Parent.deactivate
+		child.SetOnDismiss(i.Parent.deactivate)
 		i.child = child
 	}
 	return i.child

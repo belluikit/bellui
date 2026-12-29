@@ -1,12 +1,18 @@
 package widget
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -28,11 +34,17 @@ func (m *Menu) AccessibleLabel() string { return "" }
 type Menu struct {
 	BaseWidget
 	alignment     bellui.TextAlign
-	Items         []core.CanvasObject
-	OnDismiss     func() `json:"-"`
+	items         []core.CanvasObject
 	activeItem    *menuItem
 	customSized   bool
 	containsCheck bool
+
+	onDismiss        func()
+	dismissListeners listen.List[func()]
+	// dismissHook is what Bellui does when the menu is dismissed, before the
+	// app's handler: a pop-up menu hides, a submenu dismisses its parent.
+	dismissHook func()
+	dismissing  bool
 	// keyed is set while the active item was reached with a key. A touch
 	// device draws the active item only then: a tap shows its own feedback,
 	// but a hardware keyboard's arrows would move an unseen selection (#1935).
@@ -45,6 +57,61 @@ func NewMenu(menu *bellui.Menu) *Menu {
 	m.ExtendBaseWidget(m)
 	m.setMenu(menu)
 	return m
+}
+
+// Items are the objects the menu shows, one for each item and separator of its
+// [bellui.Menu]. The list is a copy.
+//
+// Since: 2.0
+func (m *Menu) Items() []core.CanvasObject {
+	own.Check()
+	return slices.Clone(m.items)
+}
+
+// SetItems sets the objects the menu shows. The active item is deactivated when
+// it isn't one of them.
+//
+// Since: 2.0
+func (m *Menu) SetItems(items []core.CanvasObject) {
+	own.Check()
+	if slices.EqualFunc(m.items, items, sameObject) {
+		return
+	}
+	m.items = slices.Clone(items)
+	m.containsCheck = m.getContainsCheck()
+	if a := m.activeItem; a != nil && !slices.ContainsFunc(items, func(o core.CanvasObject) bool { return sameObject(o, a) }) {
+		m.DeactivateChild()
+	}
+	m.stateChanged(tree.Layout)
+}
+
+// OnDismiss is the handler [Menu.SetOnDismiss] set, or nil.
+//
+// Since: 2.0
+func (m *Menu) OnDismiss() func() {
+	own.Check()
+	return m.onDismiss
+}
+
+// SetOnDismiss sets the one function to call when the menu is dismissed: an item
+// was chosen, or the user backed out of it, in place of the one it had. It
+// belongs to whoever makes the widget; other code uses [Menu.AddDismissListener].
+// A [PopUpMenu] has hidden itself by then.
+//
+// Since: 2.0
+func (m *Menu) SetOnDismiss(dismiss func()) {
+	own.Check()
+	m.onDismiss = dismiss
+}
+
+// AddDismissListener adds a function to call when the menu is dismissed: an item
+// was chosen, or the user backed out of it, after the handler and the listeners
+// added before. The function it returns removes it.
+//
+// Since: 2.0
+func (m *Menu) AddDismissListener(dismiss func()) (remove func()) {
+	own.Check()
+	return m.dismissListeners.Add(dismiss)
 }
 
 // ActivateLastSubmenu finds the last active menu item traversing through the open submenus
@@ -73,7 +140,7 @@ func (m *Menu) ActivateNext() {
 	}
 
 	found := m.activeItem == nil
-	for _, item := range m.Items {
+	for _, item := range m.items {
 		if mItem, ok := item.(*menuItem); ok {
 			if found {
 				m.keyed = true
@@ -98,8 +165,8 @@ func (m *Menu) ActivatePrevious() {
 	}
 
 	found := m.activeItem == nil
-	for i := len(m.Items) - 1; i >= 0; i-- {
-		item := m.Items[i]
+	for i := len(m.items) - 1; i >= 0; i-- {
+		item := m.items[i]
 		if mItem, ok := item.(*menuItem); ok {
 			if found {
 				m.keyed = true
@@ -116,27 +183,21 @@ func (m *Menu) ActivatePrevious() {
 // CreateRenderer returns a new renderer for the menu.
 func (m *Menu) CreateRenderer() core.WidgetRenderer {
 	m.ExtendBaseWidget(m)
-	box := newMenuBox(m.Items)
+	box := newMenuBox()
 	// Scroll in both directions so a menu larger than the canvas (too tall or
 	// too wide) stays reachable instead of being clipped (pre-rebrand tracker #293). Bars overlay
 	// rather than reserve space, so a tall menu doesn't gain a spurious
 	// horizontal bar from the vertical bar shrinking the content width.
 	scroll := widget.NewScroll(box)
 	scroll.ReserveBarSpace = false
-	scroll.SetMinSize(box.MinSize())
-	objects := []core.CanvasObject{scroll}
-	for _, i := range m.Items {
-		if item, ok := i.(*menuItem); ok && item.Child() != nil {
-			objects = append(objects, item.Child())
-		}
+	r := &menuRenderer{
+		ShadowingRenderer: widget.NewShadowingRenderer(nil, widget.MenuLevel),
+		box:               box,
+		m:                 m,
+		scroll:            scroll,
 	}
-
-	return &menuRenderer{
-		widget.NewShadowingRenderer(objects, widget.MenuLevel),
-		box,
-		m,
-		scroll,
-	}
+	r.syncItems()
+	return r
 }
 
 // DeactivateChild deactivates the active menu item and hides its submenu if any.
@@ -177,14 +238,14 @@ func (m *Menu) HeightForWidth(width float32) float32 {
 
 // Refresh updates the menu to reflect changes in the data.
 func (m *Menu) Refresh() {
-	for _, item := range m.Items {
+	for _, item := range m.items {
 		item.Refresh()
 	}
 	m.BaseWidget.Refresh()
 }
 
 func (m *Menu) getContainsCheck() bool {
-	for _, item := range m.Items {
+	for _, item := range m.items {
 		if mi, ok := item.(*menuItem); ok && mi.Item.Checked {
 			return true
 		}
@@ -206,17 +267,28 @@ func (m *Menu) TriggerLast() {
 	m.activeItem.triggerLast()
 }
 
-// Dismiss dismisses the menu by dismissing and hiding the active child and performing OnDismiss.
+// Dismiss dismisses the menu: it deactivates the active item, dismisses its
+// submenu, and calls what [Menu.SetOnDismiss] and [Menu.AddDismissListener] set.
 func (m *Menu) Dismiss() {
+	if m.dismissing {
+		return // a submenu being dismissed with this menu, which it dismisses too
+	}
+	m.dismissing = true
+	defer func() { m.dismissing = false }()
+
 	if m.activeItem != nil {
 		if m.activeItem.Child() != nil {
 			defer m.activeItem.Child().Dismiss()
 		}
 		m.DeactivateChild()
 	}
-	if m.OnDismiss != nil {
-		m.OnDismiss()
+	if m.dismissHook != nil {
+		m.dismissHook()
 	}
+	if m.onDismiss != nil {
+		m.onDismiss()
+	}
+	m.dismissListeners.Each(func(dismiss func()) { dismiss() })
 }
 
 func (m *Menu) activateItem(item *menuItem) {
@@ -236,12 +308,12 @@ func (m *Menu) activateItem(item *menuItem) {
 }
 
 func (m *Menu) setMenu(menu *bellui.Menu) {
-	m.Items = make([]core.CanvasObject, len(menu.Items))
+	m.items = make([]core.CanvasObject, len(menu.Items))
 	for i, item := range menu.Items {
 		if item.IsSeparator {
-			m.Items[i] = NewSeparator()
+			m.items[i] = NewSeparator()
 		} else {
-			m.Items[i] = newMenuItem(item, m)
+			m.items[i] = newMenuItem(item, m)
 		}
 	}
 	m.containsCheck = m.getContainsCheck()
@@ -252,6 +324,26 @@ type menuRenderer struct {
 	box    *menuBox
 	m      *Menu
 	scroll *widget.Scroll
+	shown  []core.CanvasObject // the menu's items when they were last taken over
+}
+
+// syncItems takes the menu's items over, with their submenus, and reports whether
+// they are others.
+func (r *menuRenderer) syncItems() bool {
+	if r.shown != nil && slices.EqualFunc(r.shown, r.m.items, sameObject) {
+		return false
+	}
+	r.shown = append([]core.CanvasObject{}, r.m.items...)
+	r.box.setItems(r.shown)
+	r.scroll.SetMinSize(r.box.MinSize())
+	objects := []core.CanvasObject{r.scroll}
+	for _, i := range r.shown {
+		if item, ok := i.(*menuItem); ok && item.Child() != nil {
+			objects = append(objects, item.Child())
+		}
+	}
+	r.SetObjects(objects)
+	return true
 }
 
 func (r *menuRenderer) Layout(s geo.Size) {
@@ -299,17 +391,24 @@ func (r *menuRenderer) MinSize() geo.Size {
 }
 
 func (r *menuRenderer) Refresh() {
+	if r.syncItems() {
+		w := r.m.super()
+		if size := r.MinSize(); r.m.customSized {
+			w.Resize(geo.NewSize(max(r.m.Size().Width, size.Width), size.Height))
+		}
+		r.Layout(r.m.Size()) // the new items have no place yet
+	}
 	r.layoutActiveChild()
 	r.ShadowingRenderer.RefreshShadow()
 
-	for _, i := range r.m.Items {
+	for _, i := range r.m.items {
 		if txt, ok := i.(*menuItem); ok {
 			txt.alignment = r.m.alignment
 			txt.Refresh()
 		}
 	}
 
-	canvas.Refresh(r.m)
+	canvas.Refresh(r.m.super())
 }
 
 func (r *menuRenderer) layoutActiveChild() {
@@ -362,15 +461,20 @@ func (r *menuRenderer) layoutActiveChild() {
 
 type menuBox struct {
 	BaseWidget
-	items []core.CanvasObject
+	cont *bellui.Container
 }
 
 var _ core.Widget = (*menuBox)(nil)
 
-func newMenuBox(items []core.CanvasObject) *menuBox {
-	b := &menuBox{items: items}
+func newMenuBox() *menuBox {
+	b := &menuBox{cont: bellui.NewContainer(layout.NewVBoxLayout())}
 	b.ExtendBaseWidget(b)
 	return b
+}
+
+func (b *menuBox) setItems(items []core.CanvasObject) {
+	kids.Set(b.cont, items)
+	b.stateChanged(tree.Layout)
 }
 
 func (b *menuBox) CreateRenderer() core.WidgetRenderer {
@@ -379,12 +483,11 @@ func (b *menuBox) CreateRenderer() core.WidgetRenderer {
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerHigh, v))
 	background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	cont := bellui.NewContainer(layout.NewVBoxLayout(), b.items...)
 	return &menuBoxRenderer{
-		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{background, cont}),
+		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{background, b.cont}),
 		b:            b,
 		background:   background,
-		cont:         cont,
+		cont:         b.cont,
 	}
 }
 

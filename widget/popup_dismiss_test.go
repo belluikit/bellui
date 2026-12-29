@@ -29,7 +29,7 @@ func TestPopUp_OnDismissed_RunsOnEveryUserDismissal(t *testing.T) {
 			pop := NewPopUp(NewLabel("Hi"), test.Canvas())
 			defer test.Canvas().Overlays().Remove(pop)
 			calls := 0
-			pop.OnDismissed = func() { calls++ }
+			pop.onDismissed = func() { calls++ }
 			pop.Show()
 
 			path.dismiss(pop)
@@ -52,7 +52,7 @@ func TestPopUp_OnDismissed_ModalDismissOnTap(t *testing.T) {
 			pop.modalDismissOnTap = true
 			defer test.Canvas().Overlays().Remove(pop)
 			calls := 0
-			pop.OnDismissed = func() { calls++ }
+			pop.onDismissed = func() { calls++ }
 			pop.Show()
 
 			path.dismiss(pop)
@@ -83,7 +83,7 @@ func TestPopUp_OnDismissed_NotRunByHide(t *testing.T) {
 	test.NewTempApp(t)
 	pop := NewPopUp(NewLabel("Hi"), test.Canvas())
 	defer test.Canvas().Overlays().Remove(pop)
-	pop.OnDismissed = func() { t.Error("Hide from code must not run OnDismissed") }
+	pop.onDismissed = func() { t.Error("Hide from code must not run OnDismissed") }
 	pop.Show()
 
 	pop.Hide()
@@ -100,7 +100,7 @@ func TestPopUp_OnDismissed_ModalIgnoresTapAndAccessibleDismiss(t *testing.T) {
 		t.Run(path.name, func(t *testing.T) {
 			pop := NewModalPopUp(NewLabel("Hi"), test.Canvas())
 			defer test.Canvas().Overlays().Remove(pop)
-			pop.OnDismissed = func() { t.Errorf("%s must not dismiss a modal pop-up", path.name) }
+			pop.onDismissed = func() { t.Errorf("%s must not dismiss a modal pop-up", path.name) }
 			pop.Show()
 
 			path.dismiss(pop)

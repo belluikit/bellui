@@ -22,7 +22,7 @@ func TestDialog_WindowedDragAndResize(t *testing.T) {
 	defer d.Hide()
 
 	dlg := d.(*dialog)
-	win, ok := dlg.win.Content.(*container.InnerWindow)
+	win, ok := dlg.win.Content().(*container.InnerWindow)
 	assert.True(t, ok, "windowed dialogs host their body in an InnerWindow")
 
 	// Dragging the title bar moves the dialog.
@@ -58,9 +58,9 @@ func TestDialog_SetWindowedFalse(t *testing.T) {
 	defer d.Hide()
 
 	dlg := d.(*dialog)
-	_, windowed := dlg.win.Content.(*container.InnerWindow)
+	_, windowed := dlg.win.Content().(*container.InnerWindow)
 	assert.False(t, windowed, "SetWindowed(false) hosts the bare dialog body")
-	assert.Equal(t, dlg.body, dlg.win.Content)
+	assert.Equal(t, dlg.body, dlg.win.Content())
 }
 
 func TestFolderOpen_Windowed(t *testing.T) {

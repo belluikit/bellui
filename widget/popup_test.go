@@ -62,7 +62,7 @@ func TestShowPopUpAtPosition(t *testing.T) {
 	if assert.NotNil(t, pop) {
 		assert.True(t, pop.Visible())
 		assert.Len(t, c.Overlays().List(), 1)
-		assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.(*PopUp).Content.Position())
+		assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.(*PopUp).content.Position())
 	}
 }
 
@@ -83,7 +83,7 @@ func TestShowPopUpAtRelativePosition(t *testing.T) {
 		assert.Len(t, w.Canvas().Overlays().List(), 1)
 		// Counted from the canvas's top-left, as the parent's position is
 		// (#1555): the test canvas's (2,3) inset no longer comes off.
-		assert.Equal(t, pos.Add(parent2.Position()).Add(geo.NewPos(theme.Padding()*2, theme.Padding()*2)), pop.(*PopUp).Content.Position())
+		assert.Equal(t, pos.Add(parent2.Position()).Add(geo.NewPos(theme.Padding()*2, theme.Padding()*2)), pop.(*PopUp).content.Position())
 	}
 }
 
@@ -119,7 +119,7 @@ func TestPopUp_Show(t *testing.T) {
 	assert.Equal(t, pop, c.Overlays().Top())
 	assert.Len(t, c.Overlays().List(), 1)
 	assert.Equal(t, cSize, pop.Size())
-	assert.Equal(t, label.MinSize(), pop.Content.Size())
+	assert.Equal(t, label.MinSize(), pop.content.Size())
 }
 
 func TestPopUp_ShowAtPosition(t *testing.T) {
@@ -135,8 +135,8 @@ func TestPopUp_ShowAtPosition(t *testing.T) {
 	assert.Equal(t, pop, c.Overlays().Top())
 	assert.Len(t, c.Overlays().List(), 1)
 	assert.Equal(t, cSize, pop.Size())
-	assert.Equal(t, label.MinSize(), pop.Content.Size())
-	assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.Content.Position())
+	assert.Equal(t, label.MinSize(), pop.content.Size())
+	assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.content.Position())
 }
 
 func TestPopUp_Hide(t *testing.T) {
@@ -154,7 +154,7 @@ func TestPopUp_MinSize(t *testing.T) {
 	label := NewLabel("Hi")
 	pop := NewPopUp(label, test.Canvas())
 
-	inner := pop.Content.MinSize()
+	inner := pop.content.MinSize()
 	assert.Equal(t, label.MinSize().Width, inner.Width)
 	assert.Equal(t, label.MinSize().Height, inner.Height)
 
@@ -175,7 +175,7 @@ func TestPopUp_Move(t *testing.T) {
 	pos := geo.NewPos(10, 10)
 	pop.Move(pos)
 
-	assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.Content.Position())
+	assert.Equal(t, pos.Add(geo.NewPos(theme.Padding(), theme.Padding())), pop.content.Position())
 
 	popPos := pop.Position()
 	assert.Equal(t, float32(0), popPos.X) // these are 0 as the popUp must fill our overlay
@@ -197,14 +197,14 @@ func TestPopUp_Move_Constrained(t *testing.T) {
 	// The test canvas reports an interactive area inset from its edges, as a
 	// phone's is by its system bars; the pop-up keeps inside it (#2003).
 	areaPos, area := win.Canvas().InteractiveArea()
-	innerPos := pop.Content.Position()
+	innerPos := pop.content.Position()
 	assert.Less(t, innerPos.X-theme.Padding(), pos.X,
 		"content X position is adjusted to keep the content inside the interactive area")
 	assert.Less(t, innerPos.Y-theme.Padding(), pos.Y,
 		"content Y position is adjusted to keep the content inside the interactive area")
-	assert.Equal(t, areaPos.X+area.Width-pop.Content.Size().Width-theme.Padding(), innerPos.X,
+	assert.Equal(t, areaPos.X+area.Width-pop.content.Size().Width-theme.Padding(), innerPos.X,
 		"content X position is adjusted to keep the content inside the interactive area")
-	assert.Equal(t, areaPos.Y+area.Height-pop.Content.Size().Height-theme.Padding(), innerPos.Y,
+	assert.Equal(t, areaPos.Y+area.Height-pop.content.Size().Height-theme.Padding(), innerPos.Y,
 		"content Y position is adjusted to keep the content inside the interactive area")
 }
 
@@ -221,7 +221,7 @@ func TestPopUp_Move_ConstrainedWindowToSmall(t *testing.T) {
 	pop.Move(pos)
 
 	areaPos, _ := win.Canvas().InteractiveArea()
-	innerPos := pop.Content.Position()
+	innerPos := pop.content.Position()
 	assert.Equal(t, areaPos.X+theme.Padding(), innerPos.X, "content X position is adjusted but the window is too small")
 	assert.Equal(t, areaPos.Y+theme.Padding(), innerPos.Y, "content Y position is adjusted but the window is too small")
 }
@@ -238,7 +238,7 @@ func TestPopUp_Resize(t *testing.T) {
 
 	size := geo.NewSize(60, 50)
 	pop.Resize(size)
-	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.Content.Size())
+	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.content.Size())
 
 	popSize := pop.Size()
 	assert.Equal(t, float32(80), popSize.Width) // these are 80 as the popUp must fill our overlay
@@ -396,9 +396,9 @@ func TestPopUp_ResizeBeforeShow_CanvasSizeZero(t *testing.T) {
 	w.Resize(winSize)
 
 	// get content padding dynamically
-	popContentPadding := pop.MinSize().Subtract(pop.Content.MinSize())
+	popContentPadding := pop.MinSize().Subtract(pop.content.MinSize())
 
-	assert.Equal(t, popBgSize.Subtract(popContentPadding), pop.Content.Size())
+	assert.Equal(t, popBgSize.Subtract(popContentPadding), pop.content.Size())
 	assert.Equal(t, winSize, pop.Size())
 }
 
@@ -440,7 +440,7 @@ func TestModalPopUp_Resize(t *testing.T) {
 
 	size := geo.NewSize(50, 48)
 	pop.Resize(size)
-	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.Content.Size())
+	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.content.Size())
 
 	popSize := pop.Size()
 	assert.Equal(t, float32(80), popSize.Width) // these are 80 as the popUp must fill our overlay
@@ -460,7 +460,7 @@ func TestModalPopUp_TappedInside(t *testing.T) {
 	size := geo.NewSize(50, 48)
 	pop.Resize(size)
 	pop.Move(geo.NewPos(10, 10))
-	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.Content.Size())
+	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.content.Size())
 
 	pop.Tapped(&event.PointEvent{Position: geo.NewPos(30, 30)})
 	assert.True(t, pop.Visible())
@@ -478,8 +478,8 @@ func TestModalPopUp_Resize_Constrained(t *testing.T) {
 	// The content stays inside the canvas's interactive area, which the test
 	// canvas reports a few pixels smaller than the canvas (#654).
 	_, area := win.Canvas().InteractiveArea()
-	assert.Equal(t, area.Width-theme.InnerPadding(), pop.Content.Size().Width)
-	assert.Equal(t, area.Height-theme.InnerPadding(), pop.Content.Size().Height)
+	assert.Equal(t, area.Width-theme.InnerPadding(), pop.content.Size().Width)
+	assert.Equal(t, area.Height-theme.InnerPadding(), pop.content.Size().Height)
 	assert.Equal(t, float32(80), pop.Size().Width)
 	assert.Equal(t, float32(80), pop.Size().Height)
 }
@@ -546,8 +546,8 @@ func TestModelPopUp_ResizeBeforeShow_CanvasSizeZero(t *testing.T) {
 	w.Resize(winSize)
 
 	// get content padding dynamically
-	popContentPadding := pop.MinSize().Subtract(pop.Content.MinSize())
+	popContentPadding := pop.MinSize().Subtract(pop.content.MinSize())
 
-	assert.Equal(t, popBgSize.Subtract(popContentPadding), pop.Content.Size())
+	assert.Equal(t, popBgSize.Subtract(popContentPadding), pop.content.Size())
 	assert.Equal(t, winSize, pop.Size())
 }

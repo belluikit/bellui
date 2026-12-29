@@ -88,7 +88,7 @@ func TestModalPopUp_MaxSizeCaps(t *testing.T) {
 	assert.Equal(t, geo.NewSize(200, 100), modalBox(t, pop), "the cap did not hold against Resize")
 
 	wide := NewLabel("a label far wider than the cap it is held to")
-	pop.Content = wide
+	pop.content = wide
 	pop.Refresh()
 	assert.Greater(t, wide.MinSize().Width, float32(200), "the test's content must be wider than the cap")
 	assert.Equal(t, float32(200), modalBox(t, pop).Width, "the cap did not hold against the content's minimum size")

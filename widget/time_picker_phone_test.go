@@ -41,7 +41,7 @@ func TestTimePicker_FitsAPhone(t *testing.T) {
 			c := w.Canvas()
 			tc.show(c)
 			top := c.Overlays().Top().(*PopUp)
-			content := top.Content
+			content := top.content
 			assert.GreaterOrEqual(t, content.Size().Width, content.MinSize().Width, "the dialog squeezes its picker")
 			assert.GreaterOrEqual(t, content.Position().X, float32(0))
 			assert.LessOrEqual(t, content.Position().X+content.Size().Width, c.Size().Width)

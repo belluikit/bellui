@@ -68,10 +68,10 @@ func TestMobileA11yEscape_ClosesADialog(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		closed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	nodes, _ := w.mobileA11yGather()
@@ -89,7 +89,7 @@ func TestMobileA11yEscape_MenuOverDialogClosesTheMenu(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
-	pop.OnDismissed = func() { closed++ }
+	pop.SetOnDismissed(func() { closed++ })
 	pop.Show()
 	menu := widget.NewPopUpMenu(bellui.NewMenu("", bellui.NewMenuItem("Copy", func() {})), w.Canvas())
 	menu.ShowAtPosition(geo.NewPos(10, 10))

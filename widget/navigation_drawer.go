@@ -278,7 +278,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	driver.ApplyDirection(d.popUp, d.Direction) // the canvas forgets it when the drawer closes (#1744)
 	// The scrim, Escape and the accessibility dismiss close the drawer as
 	// Hide does, so they slide it out too (#1186).
-	d.popUp.OnDismissed = d.Hide
+	d.popUp.onDismissed = d.Hide
 
 	d.popUp.Resize(size)
 	if slide {
@@ -349,11 +349,11 @@ func (d *NavigationDrawer) place(c core.Canvas) (x, top float32, size geo.Size) 
 // pop-up its canvas was resized, so it sets the geometry without refreshing
 // the pop-up again.
 func (d *NavigationDrawer) canvasChanged(p *PopUp) {
-	if p != d.popUp || placementOf(p.Canvas) == d.placedFor {
+	if p != d.popUp || placementOf(p.canvas) == d.placedFor {
 		return // a drawer sliding out, or nothing changed
 	}
 	d.stopSlide()
-	x, top, size := d.place(p.Canvas)
+	x, top, size := d.place(p.canvas)
 	p.coverTop = top - d.placedFor.room.Pos.Y
 	p.innerSize = size
 	p.innerPos = geo.NewPos(x, top)

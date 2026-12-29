@@ -96,10 +96,10 @@ func TestHandleEscape_MenuOverDialogClosesTheMenu(t *testing.T) {
 
 	dialogClosed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("form"), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		dialogClosed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	menu := widget.NewPopUpMenu(bellui.NewMenu("", bellui.NewMenuItem("A", func() {})), w.Canvas())
@@ -160,10 +160,10 @@ func TestHandleEscape_PopUpRunsItsHostCloseHook(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("body"), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		closed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	require.True(t, driver.HandleEscape(w.Canvas()))
