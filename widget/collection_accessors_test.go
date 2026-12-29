@@ -221,6 +221,7 @@ func TestTreeView_Setters(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(test.NewTheme()) // it draws the lines between rows
 	type W = *drawnTreeView
 	checkSettersIn(t, collectionSize, filling[W], []setterCase[W]{
+		{"HiddenRoot", func(tv W) { tv.SetRoot("top") }, func(tv W) any { return tv.Root() }, "top"},
 		{"AllowReorder", func(tv W) { tv.SetAllowReorder(true) }, func(tv W) any { return tv.AllowReorder() }, true},
 		{"AllowReparent", func(tv W) { tv.SetAllowReparent(true) }, func(tv W) any { return tv.AllowReparent() }, true},
 		{"AllowRename", func(tv W) { tv.SetAllowRename(true) }, func(tv W) any { return tv.AllowRename() }, true},

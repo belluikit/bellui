@@ -163,6 +163,8 @@ var unseen = map[string]bool{
 	"ShowValueIndicator": true,
 	// what the user can do, or a menu shows
 	"AllowReorder": true, "AllowReparent": true, "ContextActions": true,
+	// no row is drawn for it
+	"HiddenRoot": true,
 	// the row under the mouse shows them
 	"AllowRename": true, "AllowDelete": true,
 }

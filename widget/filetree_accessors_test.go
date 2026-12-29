@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/storage"
 	"github.com/belluikit/bellui/v2/test"
@@ -22,6 +23,10 @@ func shownFileTree(t *testing.T) (*FileTree, bellui.URI, func() []string) {
 	test.Frame(w.Canvas())
 	return tree, root, func() []string {
 		test.Frame(w.Canvas())
+		drawn := w.Canvas().Capture()
+		tree.Refresh()
+		test.Frame(w.Canvas())
+		assert.Equal(t, drawn, w.Canvas().Capture(), "the setter did not draw the change")
 		var names []string
 		tree.walkAll(func(id, _ string, _ bool, _ int) {
 			if u, err := tree.toURI(id); err == nil && id != root.String() {
@@ -85,6 +90,12 @@ func TestFileTree_SetShowRootPath(t *testing.T) {
 	assert.True(t, tree.ShowRootPath())
 	test.Frame(w.Canvas())
 	assert.NotEqual(t, before, w.Canvas().Capture())
+	updates := 0
+	update := tree.updateNode
+	tree.updateNode = func(id TreeNodeID, branch bool, o core.CanvasObject) { updates++; update(id, branch, o) }
+	tree.SetShowRootPath(true)
+	test.Frame(w.Canvas())
+	assert.Zero(t, updates, "the same value again draws")
 	assert.Equal(t, root.String(), tree.Root())
 }
 

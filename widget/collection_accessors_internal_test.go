@@ -12,7 +12,9 @@ import (
 	"github.com/belluikit/bellui/v2/data/model"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func entryRow() core.CanvasObject { return NewEntry() }
@@ -116,6 +118,7 @@ func TestTree_KeysFollowNewData(t *testing.T) {
 	w.Canvas().Focus(tree)
 	down := &event.KeyEvent{Name: event.KeyDown}
 	tree.TypedKey(down)
+	tree.TypedKey(down) // the end: it knows the nodes there are now
 	require.Equal(t, "b", tree.currentFocus)
 
 	nodes = []string{"a", "b", "c"}
@@ -123,6 +126,7 @@ func TestTree_KeysFollowNewData(t *testing.T) {
 	test.Frame(w.Canvas())
 	tree.TypedKey(down)
 	assert.Equal(t, "c", tree.currentFocus, "the keys walk the nodes there were")
+	tree.TypedKey(down)
 	tree.SetChildUIDs(func(id string) []string {
 		if id == "" {
 			return []string{"c", "d"}
@@ -255,6 +259,15 @@ func TestTimePicker_SettersEndAHalfTypedNumber(t *testing.T) {
 	p.TypedRune('2')
 	assert.Equal(t, 2, p.Hour()%12, "the 1 typed before belonged to another time")
 
+	p = NewTimePicker(9, 30, false, nil)
+	test.Frame(test.NewTempWindow(t, p).Canvas())
+	p.FocusGained()
+	p.TypedRune('1')
+	p.SetUse24Hour(true)
+	p.TypedRune('3')
+	assert.Equal(t, 3, p.Hour(), "the 1 was kept")
+	p.SetUse24Hour(false)
+
 	p.focusField = tpFieldMinute + 1 // AM or PM
 	p.SetUse24Hour(true)
 	assert.Equal(t, tpFieldMinute, p.focusField)
@@ -329,4 +342,98 @@ func TestTreeView_BranchesAndLeavesKeepTheirOwnObjects(t *testing.T) {
 	frame()
 	tv.RemoveNode("b1")
 	frame()
+}
+
+// A sorter set on a table that shows headers already replaces them.
+func TestBindTableSort_ReplacesTheHeadersShown(t *testing.T) {
+	test.NewTempApp(t)
+	proxy := model.NewSortProxy[string](model.NewSliceModel("a", "b"))
+	table := NewTableWithHeaders(func() (int, int) { return 2, 1 }, labelRow, func(TableCellID, core.CanvasObject) {})
+	w := test.NewTempWindow(t, table)
+	w.Resize(geo.NewSize(300, 300))
+	test.Frame(w.Canvas())
+	sortHeader := func() bool {
+		return findObject(w.Canvas().Content(), func(o core.CanvasObject) bool { _, is := o.(*tableSortHeader); return is }) != nil
+	}
+	require.False(t, sortHeader())
+	sorter := BindTableSort(table, proxy, []SortableColumn[string]{{Title: "Name"}})
+	test.Frame(w.Canvas())
+	assert.True(t, sortHeader())
+	sorter.Unbind()
+	test.Frame(w.Canvas())
+	assert.False(t, sortHeader())
+}
+
+func TestFontPicker_SetFamiliesEnablesTheStyles(t *testing.T) {
+	test.NewTempApp(t)
+	fp := newSystemFontPicker(t, FontPickerConfig{Family: "Plain", Size: 14}, nil)
+	loadFakeSystemFamilies(fp)
+	require.True(t, fp.boldBtn.Disabled())
+	fp.SetFamilies([]FontFamily{{Name: "Plain"}})
+	assert.False(t, fp.boldBtn.Disabled(), "it still asks the system's files")
+}
+
+// How many columns there are must follow the items without a new size.
+func TestGridWrap_SetCreateItemCountsTheColumnsAgain(t *testing.T) {
+	test.NewTempApp(t)
+	grid := NewGridWrap(func() int { return 30 }, func() core.CanvasObject { return NewLabel("a wide item") }, func(int, core.CanvasObject) {})
+	w := test.NewTempWindow(t, grid)
+	w.Resize(geo.NewSize(300, 300))
+	test.Frame(w.Canvas())
+	columns, height := grid.ColumnCount(), grid.contentMinSize().Height
+	grid.SetCreateItem(func() core.CanvasObject { return NewIcon(nil) })
+	test.Frame(w.Canvas())
+	assert.Greater(t, grid.ColumnCount(), columns)
+	assert.Less(t, grid.contentMinSize().Height, height)
+}
+
+// A TreeView has the icon of a node only while it fills in the rows itself.
+func TestTreeView_SetUpdateNodeTakesTheIconsAway(t *testing.T) {
+	test.NewTempApp(t)
+	tv := NewTreeView()
+	require.NoError(t, tv.AddNode("", TreeViewNode{ID: "a", Text: "a", Icon: theme.HomeIcon()}))
+	w := test.NewTempWindow(t, tv)
+	test.Frame(w.Canvas())
+	require.NotNil(t, tv.items()["a"].nodeIcon)
+	tv.SetUpdateNode(func(string, bool, core.CanvasObject) {})
+	test.Frame(w.Canvas())
+	assert.Nil(t, tv.items()["a"].nodeIcon)
+}
+
+// A branch opened while nobody listens asks once somebody does.
+func TestTreeView_OpenedBeforeAnybodyLoadsMore(t *testing.T) {
+	test.NewTempApp(t)
+	tv := NewTreeView()
+	require.NoError(t, tv.AddNode("", TreeViewNode{ID: "a"}))
+	tv.SetHasMore("a", true)
+	w := test.NewTempWindow(t, tv)
+	w.Resize(geo.NewSize(300, 300))
+	test.Frame(w.Canvas())
+	tv.OpenBranch("a")
+	test.Frame(w.Canvas())
+	assert.Empty(t, tv.loadingInProgress, "it waits for an answer nobody gives")
+	var asked []string
+	tv.SetOnLoadMore(func(id string) { asked = append(asked, id) })
+	test.Frame(w.Canvas())
+	assert.Equal(t, []string{"a"}, asked)
+}
+
+// A node that moved to another level is indented for that one.
+func TestTree_ANodeThatMovedIsIndentedAnew(t *testing.T) {
+	test.NewTempApp(t)
+	nodes := map[string][]string{"": {"a"}, "a": {"leaf", "branch"}, "branch": {"x"}}
+	tree := NewTree(func(id string) []string { return nodes[id] }, func(id string) bool { return id != "leaf" && id != "x" },
+		func(bool) core.CanvasObject { return NewLabel("") }, func(string, bool, core.CanvasObject) {})
+	tree.OpenBranch("a")
+	w := test.NewTempWindow(t, tree)
+	w.Resize(geo.NewSize(300, 300))
+	test.Frame(w.Canvas())
+	cached, _ := cache.CachedRenderer(tree.scroller.Content.(*treeContent))
+	r := cached.(*treeContentRenderer)
+	require.Equal(t, []int{1, 1}, []int{r.leaves["leaf"].depth, r.branches["branch"].depth})
+	tree.SetChildUIDs(func(id string) []string {
+		return map[string][]string{"": {"a", "leaf", "branch"}, "a": {}, "branch": {"x"}}[id]
+	})
+	test.Frame(w.Canvas())
+	assert.Equal(t, []int{0, 0}, []int{r.leaves["leaf"].depth, r.branches["branch"].depth})
 }
