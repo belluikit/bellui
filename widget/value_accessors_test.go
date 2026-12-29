@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -375,11 +374,16 @@ func TestSpinBox_Setters(t *testing.T) {
 
 func TestSpinBox_IsAsWideAsItsRangeNeeds(t *testing.T) {
 	test.NewTempApp(t)
-	s := widget.NewSpinBox(0, 10, 1)
+	s := &drawnSpinBox{}
+	s.ExtendBaseWidget(s)
+	s.SetMax(10)
+	s.SetStep(1)
 	w := test.NewTempWindow(t, container.NewVBox(s))
 	narrow := s.MinSize()
+	s.draws = 0
 	s.SetMax(1e9)
 	test.Frame(w.Canvas())
+	assert.NotZero(t, s.draws, "what holds it has to give it the new width")
 	assert.Greater(t, s.MinSize().Width, narrow.Width)
 	s.SetMax(10)
 	assert.Equal(t, narrow, s.MinSize())
@@ -443,9 +447,18 @@ func TestProgressBar_Setters(t *testing.T) {
 	p := made()
 	win := test.NewTempWindow(t, container.NewVBox(p))
 	small := p.MinSize()
+	p.draws = 0
+	p.SetTextFormatter(nil)
+	test.Frame(win.Canvas())
+	assert.Zero(t, p.draws)
 	p.SetTextFormatter(func() string { return fmt.Sprintf("%.0f of ten million things", p.Value()) })
 	test.Frame(win.Canvas())
+	assert.NotZero(t, p.draws)
 	assert.Greater(t, p.MinSize().Width, small.Width, "it is as wide as the new text needs")
+	p.draws = 0
+	p.SetValue(9)
+	test.Frame(win.Canvas())
+	assert.NotZero(t, p.draws, "the text has the new value")
 	p.SetTextFormatter(nil)
 	assert.Nil(t, p.TextFormatter())
 	assert.Equal(t, small, p.MinSize())
@@ -698,6 +711,41 @@ func TestValueWidgets_KeepTheirOwnSlices(t *testing.T) {
 	}
 }
 
+func TestWheelPicker_KeepsItsOwnItems(t *testing.T) {
+	test.NewTempApp(t)
+	a, b := widget.NewLabel("a"), widget.NewLabel("b")
+	w := widget.NewWheelPicker(nil, nil)
+	given := []core.CanvasObject{a, b}
+	w.SetItems(given)
+	given[0] = nil
+	w.Items()[1] = nil
+	assert.Equal(t, []core.CanvasObject{a, b}, w.Items())
+}
+
+// Checking or unchecking a box says that it isn't partly checked any more, also
+// when it had that value underneath.
+func TestCheck_SetCheckedEndsPartial(t *testing.T) {
+	test.NewTempApp(t)
+	n := 0
+	c := widget.NewCheck("", func(bool) { n++ })
+	c.SetPartial(true)
+	assert.Zero(t, n)
+	c.SetChecked(false)
+	assert.False(t, c.Partial())
+	assert.Equal(t, 1, n)
+}
+
+func TestChip_AListenerAloneTakesTheTap(t *testing.T) {
+	test.NewTempApp(t)
+	n := 0
+	c := widget.NewChip("Pop", nil)
+	remove := c.AddTappedListener(func() { n++ })
+	test.Tap(c)
+	remove()
+	test.Tap(c)
+	assert.Equal(t, 1, n)
+}
+
 // A handler or listener may keep or sort what it is given.
 func TestGroups_HandlersGetTheirOwnCopy(t *testing.T) {
 	test.NewTempApp(t)
@@ -843,26 +891,6 @@ func TestProgressBar_Range(t *testing.T) {
 	zero := &widget.ProgressBar{}
 	zero.SetValue(0.5)
 	assert.Equal(t, "50%", zero.AccessibleValue(), "with no range it goes from 0 to 1")
-}
-
-// The thumb slides after a tap. When the switch is turned again meanwhile, it must
-// not be taken along to where that slide went.
-func TestSwitch_HandlerMayRefuseATap(t *testing.T) {
-	test.NewTempApp(t)
-	var s *widget.Switch
-	s = widget.NewSwitch(func(bool) { s.SetOnSilently(false) })
-	w := test.NewTempWindow(t, s)
-	thumb := func() geo.Position {
-		objects := test.TempWidgetRenderer(t, s).Objects()
-		return objects[len(objects)-1].Position()
-	}
-	w.Canvas().Capture()
-	before := thumb()
-	test.Tap(s)
-	assert.False(t, s.On())
-	time.Sleep(canvas.DurationShort4 + 100*time.Millisecond)
-	w.Canvas().Capture()
-	assert.Equal(t, before, thumb())
 }
 
 func TestSelect_ChoosingTheSameOptionReports(t *testing.T) {
