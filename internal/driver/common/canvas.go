@@ -250,7 +250,7 @@ func (c *Canvas) EnsureMinSize() bool {
 			return
 		}
 		if th, ok := node.Obj().(*container.ThemeOverride); ok {
-			theme.PushRenderingTheme(th.Theme)
+			theme.PushRenderingTheme(th.ContentTheme())
 		}
 		driver.PushDirectionScope(node.Obj()) // a scope, or an overlay that inherited one (#749)
 	}

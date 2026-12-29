@@ -28,6 +28,19 @@ var converted = []any{
 	widget.DisableableWidget{},
 	widget.Button{},
 	widget.Label{},
+	container.AppTabs{},
+	container.Clip{},
+	container.DirectionScope{},
+	container.DocTabs{},
+	container.InnerWindow{},
+	container.MultipleWindows{},
+	container.Navigation{},
+	container.Opacity{},
+	container.Paned{},
+	container.PathClip{},
+	container.RepaintBoundary{},
+	container.Split{},
+	container.ThemeOverride{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {

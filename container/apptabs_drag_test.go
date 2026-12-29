@@ -24,7 +24,7 @@ func dragTabs(t *testing.T, location TabLocation) (*AppTabs, *appTabsRenderer, c
 		NewTabItem("Longer tab", widget.NewLabel("2")),
 		NewTabItem("Mid tab", widget.NewLabel("3")),
 	)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	tabs.SetTabLocation(location)
 	w := test.NewWindow(tabs)
 	t.Cleanup(w.Close)
@@ -78,7 +78,7 @@ func TestAppTabs_DragToSelect_IndicatorFollowsAndSnaps(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tabs, r, c := dragTabs(t, loc)
 			var selected []string
-			tabs.OnSelected = func(ti *TabItem) { selected = append(selected, ti.Text) }
+			tabs.onSelected = func(ti *TabItem) { selected = append(selected, ti.Text) }
 
 			from, to := tabPoint(r, 0), tabPoint(r, 2)
 			delta := to.Subtract(from)
@@ -116,7 +116,7 @@ func TestAppTabs_DragToSelect_ReleaseNearSelectedReturns(t *testing.T) {
 	tabs, r, c := dragTabs(t, TabLocationTop)
 	tabs.SelectIndex(1)
 	called := false
-	tabs.OnSelected = func(*TabItem) { called = true }
+	tabs.onSelected = func(*TabItem) { called = true }
 
 	p := tabPoint(r, 1)
 	test.DragSteps(c, p, 6, 0, 2, nil)
@@ -165,15 +165,14 @@ func TestAppTabs_DragToSelect_TapStillSelects(t *testing.T) {
 
 func TestAppTabs_DragToSelect_OffByDefault(t *testing.T) {
 	tabs, r, c := dragTabs(t, TabLocationTop)
-	tabs.DragToSelect = false
-	tabs.Refresh()
+	tabs.SetDragToSelect(false)
 
 	assert.NotContains(t, r.Objects(), r.dragSurface)
 	from, to := tabPoint(r, 0), tabPoint(r, 2)
 	test.DragSteps(c, from, to.X-from.X, 0, 2, nil)
 	assert.Equal(t, 0, tabs.SelectedIndex(), "a drag does nothing")
 
-	assert.False(t, NewAppTabs().DragToSelect)
+	assert.False(t, NewAppTabs().dragToSelect)
 }
 
 func TestAppTabs_DragToSelect_ClaimsDragAlongTheBar(t *testing.T) {
@@ -193,7 +192,7 @@ func TestAppTabs_DragToSelect_SurfaceCoversOnlyTheButtons(t *testing.T) {
 		items[i] = NewTabItem("Tab with a long title", widget.NewLabel("x"))
 	}
 	tabs := NewAppTabs(items...)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	w := test.NewWindow(tabs)
 	defer w.Close()
 	w.SetPadded(false)

@@ -29,8 +29,7 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.Contains(t, r.Objects(), r.bar)
 
 	assert.Equal(t, core.RoleTabList, tabs.AccessibleRole())
-	tabs.HideTabBar = true
-	tabs.Refresh()
+	tabs.SetHideTabBar(true)
 	assert.Equal(t, core.RoleNone, tabs.AccessibleRole(), "no tabs are shown, so no tab list")
 
 	assert.Equal(t, geo.NewPos(0, 0), c1.Position())
@@ -47,8 +46,7 @@ func TestAppTabs_HideTabBar(t *testing.T) {
 	assert.False(t, c1.Visible())
 	assert.Equal(t, []any{c1, c2}, toAny(r.Objects()))
 
-	tabs.HideTabBar = false
-	tabs.Refresh()
+	tabs.SetHideTabBar(false)
 	assert.Greater(t, c2.Position().Y, float32(0), "the bar is back above the content")
 	assert.Contains(t, r.Objects(), r.bar)
 	assert.Equal(t, withBar, tabs.MinSize())

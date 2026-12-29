@@ -499,6 +499,9 @@ func ResetExtendWarningsForTests(t interface{ Cleanup(func()) }) {
 }
 
 func init() {
+	internalWidget.RegisterStateChanged(func(w core.Widget, c tree.Change) {
+		w.(interface{ stateChanged(tree.Change) }).stateChanged(c)
+	})
 	tree.RegisterRedraw(func(o core.CanvasObject, c tree.Change) bool {
 		w, ok := o.(interface{ redrawNow(tree.Change) })
 		if ok {

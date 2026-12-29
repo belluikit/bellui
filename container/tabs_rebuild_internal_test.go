@@ -68,7 +68,7 @@ func TestAppTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	assert.NotSame(t, res, icon.Resource)
 
 	// A change still reaches the button, without an explicit Refresh.
-	tabs.Items[0].Text = "Uno"
+	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
 	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
 }
@@ -109,7 +109,7 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 		NewTabItemWithIcon("One", theme.HomeIcon(), widget.NewLabel("1")),
 		NewTabItem("Two", widget.NewLabel("2")),
 	)
-	tabs.CreateTab = func() *TabItem { return NewTabItem("New", widget.NewLabel("new")) }
+	tabs.createTab = func() *TabItem { return NewTabItem("New", widget.NewLabel("new")) }
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*docTabsRenderer)
@@ -127,7 +127,7 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	assert.Equal(t, objects, buttons.Objects())
 	assert.Equal(t, epoch, tree.Remeasures())
 
-	tabs.Items[0].Text = "Uno"
+	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
 	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
 }

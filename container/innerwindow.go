@@ -13,6 +13,10 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -43,16 +47,20 @@ var _ core.Widget = (*InnerWindow)(nil)
 type InnerWindow struct {
 	widget.DisableableWidget
 
-	CloseIntercept                                      func()                 `json:"-"`
-	OnDragged, OnResized                                func(*event.DragEvent) `json:"-"`
-	OnMinimized, OnMaximized, OnTappedBar, OnTappedIcon func()                 `json:"-"`
-	Icon                                                bellui.Resource
+	closeIntercept func()
 
-	// Alignment allows an inner window to specify if the buttons should be on the left
-	// (`ButtonAlignLeading`) or right of the window border.
-	//
-	// Since: 1.0
-	Alignment widget.ButtonAlign
+	onDragged, onResized                                func(*event.DragEvent)
+	onMinimized, onMaximized, onTappedBar, onTappedIcon func()
+
+	draggedListeners, resizedListeners                                              listen.List[func(*event.DragEvent)]
+	minimizedListeners, maximizedListeners, tappedBarListeners, tappedIconListeners listen.List[func()]
+
+	icon      bellui.Resource
+	alignment widget.ButtonAlign // see SetAlignment
+
+	// manager moves, resizes and raises the window, when it is in a
+	// MultipleWindows. It hooks in here and leaves the handlers to the app.
+	manager *MultipleWindows
 
 	title     string
 	content   *bellui.Container
@@ -68,6 +76,293 @@ func NewInnerWindow(title string, content core.CanvasObject) *InnerWindow {
 	w := &InnerWindow{title: title, content: NewPadded(content)}
 	w.ExtendBaseWidget(w)
 	return w
+}
+
+// CloseIntercept returns the function [InnerWindow.SetCloseIntercept] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) CloseIntercept() func() {
+	own.Check()
+	return w.closeIntercept
+}
+
+// SetCloseIntercept sets what the close button does instead of closing the
+// window. With nil the button closes it.
+//
+// Since: 2.0
+func (w *InnerWindow) SetCloseIntercept(f func()) {
+	own.Check()
+	w.closeIntercept = f
+}
+
+// Icon returns the icon in the title bar, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) Icon() bellui.Resource {
+	own.Check()
+	return w.icon
+}
+
+// SetIcon changes the icon in the title bar. With nil there is none.
+//
+// Since: 2.0
+func (w *InnerWindow) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if same.Value(w.icon, icon) {
+		return
+	}
+	w.icon = icon
+	intWidget.StateChanged(w, tree.Layout)
+}
+
+// Alignment returns the side of the title bar [InnerWindow.SetAlignment] put the
+// buttons on.
+//
+// Since: 2.0
+func (w *InnerWindow) Alignment() widget.ButtonAlign {
+	own.Check()
+	return w.alignment
+}
+
+// SetAlignment puts the buttons on the leading ([widget.ButtonAlignLeading]) or
+// trailing ([widget.ButtonAlignTrailing]) side of the title bar. The default,
+// [widget.ButtonAlignCenter], is the side the platform's own windows have them.
+//
+// Since: 2.0
+func (w *InnerWindow) SetAlignment(alignment widget.ButtonAlign) {
+	own.Check()
+	if w.alignment == alignment {
+		return
+	}
+	w.alignment = alignment
+	intWidget.StateChanged(w, tree.Layout)
+}
+
+// OnDragged returns the handler [InnerWindow.SetOnDragged] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnDragged() func(*event.DragEvent) {
+	own.Check()
+	return w.onDragged
+}
+
+// SetOnDragged sets the handler of a drag of the title bar. A window in a
+// [MultipleWindows] has moved by then.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnDragged(f func(*event.DragEvent)) {
+	own.Check()
+	w.onDragged = f
+}
+
+// AddDraggedListener adds a listener for a drag of the title bar. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddDraggedListener(f func(*event.DragEvent)) (remove func()) {
+	own.Check()
+	return w.draggedListeners.Add(f)
+}
+
+// OnResized returns the handler [InnerWindow.SetOnResized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnResized() func(*event.DragEvent) {
+	own.Check()
+	return w.onResized
+}
+
+// SetOnResized sets the handler of a drag of the resize corner. A window in a
+// [MultipleWindows] has its new size by then.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnResized(f func(*event.DragEvent)) {
+	own.Check()
+	w.onResized = f
+}
+
+// AddResizedListener adds a listener for a drag of the resize corner. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddResizedListener(f func(*event.DragEvent)) (remove func()) {
+	own.Check()
+	return w.resizedListeners.Add(f)
+}
+
+// OnMinimized returns the handler [InnerWindow.SetOnMinimized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnMinimized() func() {
+	own.Check()
+	return w.onMinimized
+}
+
+// SetOnMinimized sets what the minimise button does. Without it the button is disabled, and
+// hidden on a phone or tablet.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnMinimized(f func()) {
+	own.Check()
+	had := w.onMinimized != nil
+	w.onMinimized = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddMinimizedListener adds a listener for a tap of the minimise button. It does not enable
+// the button, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddMinimizedListener(f func()) (remove func()) {
+	own.Check()
+	return w.minimizedListeners.Add(f)
+}
+
+// OnMaximized returns the handler [InnerWindow.SetOnMaximized] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnMaximized() func() {
+	own.Check()
+	return w.onMaximized
+}
+
+// SetOnMaximized sets what the maximise button does. Without it the button is disabled, and
+// hidden on a phone or tablet.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnMaximized(f func()) {
+	own.Check()
+	had := w.onMaximized != nil
+	w.onMaximized = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddMaximizedListener adds a listener for a tap of the maximise button. It does not enable
+// the button, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddMaximizedListener(f func()) (remove func()) {
+	own.Check()
+	return w.maximizedListeners.Add(f)
+}
+
+// OnTappedBar returns the handler [InnerWindow.SetOnTappedBar] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnTappedBar() func() {
+	own.Check()
+	return w.onTappedBar
+}
+
+// SetOnTappedBar sets the handler of a tap on the title bar.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnTappedBar(f func()) {
+	own.Check()
+	w.onTappedBar = f
+}
+
+// AddTappedBarListener adds a listener for a tap on the title bar. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddTappedBarListener(f func()) (remove func()) {
+	own.Check()
+	return w.tappedBarListeners.Add(f)
+}
+
+// OnTappedIcon returns the handler [InnerWindow.SetOnTappedIcon] set, or nil.
+//
+// Since: 2.0
+func (w *InnerWindow) OnTappedIcon() func() {
+	own.Check()
+	return w.onTappedIcon
+}
+
+// SetOnTappedIcon sets the handler of a tap on the icon. Without it the icon takes no
+// tap.
+//
+// Since: 2.0
+func (w *InnerWindow) SetOnTappedIcon(f func()) {
+	own.Check()
+	had := w.onTappedIcon != nil
+	w.onTappedIcon = f
+	if had != (f != nil) {
+		intWidget.StateChanged(w, tree.Layout) // the button comes or goes, or is disabled
+	}
+}
+
+// AddTappedIconListener adds a listener for a tap on the icon. It does not make the
+// icon take taps, as a handler does. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (w *InnerWindow) AddTappedIconListener(f func()) (remove func()) {
+	own.Check()
+	return w.tappedIconListeners.Add(f)
+}
+
+// fireDragged tells the handler and then the listeners of a drag of the title bar.
+func (w *InnerWindow) fireDragged(ev *event.DragEvent) {
+	if w.manager != nil {
+		w.manager.dragged(w, ev)
+	}
+	if f := w.onDragged; f != nil {
+		f(ev)
+	}
+	w.draggedListeners.Each(func(f func(*event.DragEvent)) { f(ev) })
+}
+
+// fireResized tells the handler and then the listeners of a drag of the resize corner.
+func (w *InnerWindow) fireResized(ev *event.DragEvent) {
+	if w.manager != nil {
+		w.manager.resized(w, ev)
+	}
+	if f := w.onResized; f != nil {
+		f(ev)
+	}
+	w.resizedListeners.Each(func(f func(*event.DragEvent)) { f(ev) })
+}
+
+// fireMinimized tells the handler and then the listeners that the minimise button was tapped.
+func (w *InnerWindow) fireMinimized() {
+	if f := w.onMinimized; f != nil {
+		f()
+	}
+	w.minimizedListeners.Each(func(f func()) { f() })
+}
+
+// fireMaximized tells the handler and then the listeners that the maximise button was tapped.
+func (w *InnerWindow) fireMaximized() {
+	if f := w.onMaximized; f != nil {
+		f()
+	}
+	w.maximizedListeners.Each(func(f func()) { f() })
+}
+
+// fireTappedBar tells the handler and then the listeners of a tap on the title bar.
+func (w *InnerWindow) fireTappedBar() {
+	if w.manager != nil {
+		w.manager.raise(w)
+	}
+	if f := w.onTappedBar; f != nil {
+		f()
+	}
+	w.tappedBarListeners.Each(func(f func()) { f() })
+}
+
+// fireTappedIcon tells the handler and then the listeners of a tap on the icon.
+func (w *InnerWindow) fireTappedIcon() {
+	if f := w.onTappedIcon; f != nil {
+		f()
+	}
+	w.tappedIconListeners.Each(func(f func()) { f() })
 }
 
 func (w *InnerWindow) Close() {
@@ -104,11 +399,11 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	th := w.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	min := newBorderButton(theme.WindowMinimizeIcon(), modeMinimize, th, w.OnMinimized)
-	max := newBorderButton(theme.WindowMaximizeIcon(), modeMaximize, th, w.OnMaximized)
+	min := newBorderButton(theme.WindowMinimizeIcon(), modeMinimize, th, w.fireMinimized)
+	max := newBorderButton(theme.WindowMaximizeIcon(), modeMaximize, th, w.fireMaximized)
 
 	close := newBorderButton(theme.WindowCloseIcon(), modeClose, th, func() {
-		if f := w.CloseIntercept; f != nil {
+		if f := w.closeIntercept; f != nil {
 			f()
 		} else {
 			w.Close()
@@ -116,12 +411,8 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	})
 	buttons := NewCenter(NewHBox(close, min, max))
 
-	borderIcon := newBorderButton(w.Icon, modeIcon, th, func() {
-		if f := w.OnTappedIcon; f != nil {
-			f()
-		}
-	})
-	if w.Icon == nil {
+	borderIcon := newBorderButton(w.icon, modeIcon, th, w.fireTappedIcon)
+	if w.icon == nil {
 		borderIcon.Hide()
 	}
 	title := newDraggableLabel(w.title, w)
@@ -157,14 +448,13 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	return r
 }
 
-// setFrameButtonAction gives a minimise or maximise button its action. One
-// without an action is disabled on desktop, and hidden on a phone or tablet,
+// setFrameButtonAction shows whether a minimise or maximise button has an
+// action, which is the window's handler. One without is disabled on desktop, and hidden on a phone or tablet,
 // where there is nothing to minimise to and an inner window already fills
 // most of the screen: a dialog there shows only its close button (#654). One
 // with an action is disabled while the window is (off).
-func setFrameButtonAction(b *borderButton, action func(), off bool) {
-	if action != nil {
-		b.SetOnTapped(action)
+func setFrameButtonAction(b *borderButton, action, off bool) {
+	if action {
 		b.setDisabled(off)
 		b.Show()
 		return
@@ -199,8 +489,12 @@ func (w *InnerWindow) SetContent(obj core.CanvasObject) {
 //
 // Since: 1.0
 func (w *InnerWindow) SetMaximized(max bool) {
+	own.Check()
+	if w.maximized == max {
+		return
+	}
 	w.maximized = max
-	w.Refresh()
+	intWidget.StateChanged(w, tree.Layout)
 }
 
 func (w *InnerWindow) SetPadded(pad bool) {
@@ -213,8 +507,12 @@ func (w *InnerWindow) SetPadded(pad bool) {
 }
 
 func (w *InnerWindow) SetTitle(title string) {
+	own.Check()
+	if w.title == title {
+		return
+	}
 	w.title = title
-	w.Refresh()
+	intWidget.StateChanged(w, tree.Layout)
 }
 
 // barHeight returns the title-bar height: the theme's desktop metric, raised
@@ -242,8 +540,8 @@ func frameButtonTouchTarget(th bellui.Theme) float32 {
 }
 
 func (w *InnerWindow) buttonPosition() widget.ButtonAlign {
-	if w.Alignment != widget.ButtonAlignCenter {
-		return w.Alignment
+	if w.alignment != widget.ButtonAlignCenter {
+		return w.alignment
 	}
 
 	if runtime.GOOS == "windows" || runtime.GOOS == "linux" || strings.Contains(runtime.GOOS, "bsd") {
@@ -341,8 +639,8 @@ func (i *innerWindowRenderer) Refresh() {
 	title := kids.Of(kids.Of(i.bar)[2].(*bellui.Container))[0].(*draggableLabel)
 	title.SetText(i.win.title)
 	i.ShadowingRenderer.RefreshShadow()
-	if i.win.Icon != nil {
-		i.icon.b.SetIcon(i.win.Icon)
+	if i.win.icon != nil {
+		i.icon.b.SetIcon(i.win.icon)
 		i.icon.Show()
 	} else {
 		i.icon.Hide()
@@ -362,9 +660,9 @@ func (i *innerWindowRenderer) Refresh() {
 func (i *innerWindowRenderer) syncChrome() {
 	off := i.win.Disabled()
 	i.buttons[0].setDisabled(off)
-	setFrameButtonAction(i.buttons[1], i.win.OnMinimized, off)
-	setFrameButtonAction(i.buttons[2], i.win.OnMaximized, off)
-	i.icon.setDisabled(off || i.win.OnTappedIcon == nil)
+	setFrameButtonAction(i.buttons[1], i.win.onMinimized != nil, off)
+	setFrameButtonAction(i.buttons[2], i.win.onMaximized != nil, off)
+	i.icon.setDisabled(off || i.win.onTappedIcon == nil)
 }
 
 type draggableLabel struct {
@@ -383,9 +681,7 @@ func (d *draggableLabel) Dragged(ev *event.DragEvent) {
 	if d.win.Disabled() {
 		return
 	}
-	if f := d.win.OnDragged; f != nil {
-		f(ev)
-	}
+	d.win.fireDragged(ev)
 }
 
 func (d *draggableLabel) DragEnd() {
@@ -405,9 +701,7 @@ func (d *draggableLabel) Tapped(_ *event.PointEvent) {
 	if d.win.Disabled() {
 		return
 	}
-	if f := d.win.OnTappedBar; f != nil {
-		f()
-	}
+	d.win.fireTappedBar()
 }
 
 func (d *draggableLabel) labelMinSize() geo.Size {
@@ -525,9 +819,7 @@ func (c *draggableCorner) Dragged(ev *event.DragEvent) {
 	if c.win.Disabled() {
 		return
 	}
-	if f := c.win.OnResized; f != nil {
-		c.win.OnResized(ev)
-	}
+	c.win.fireResized(ev)
 }
 
 func (c *draggableCorner) DragEnd() {
@@ -646,10 +938,6 @@ func (b *borderButton) setDisabled(off bool) {
 	}
 }
 
-func (b *borderButton) SetOnTapped(fn func()) {
-	b.b.SetOnTapped(fn)
-}
-
 func (b *borderButton) MinSize() geo.Size {
 	th := b.Theme()
 	height := th.Size(theme.SizeNameWindowButtonHeight)
@@ -667,7 +955,7 @@ func (b *borderButton) HeightForWidth(float32) float32 {
 }
 
 func (b *borderButton) setTheme(th bellui.Theme) {
-	b.c.Theme = &buttonTheme{Theme: th, mode: b.mode}
+	b.c.contentTheme = &buttonTheme{Theme: th, mode: b.mode}
 }
 
 type buttonTheme struct {

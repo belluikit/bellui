@@ -40,7 +40,7 @@ var (
 
 // tabsContent returns every tab's content, the selected one and the others.
 func tabsContent(t baseTabs) []core.CanvasObject {
-	items := t.items()
+	items := t.tabItems()
 	content := make([]core.CanvasObject, 0, len(items))
 	for _, item := range items {
 		if item != nil && item.Content != nil {

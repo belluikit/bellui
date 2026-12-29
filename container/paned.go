@@ -1,6 +1,8 @@
 package container
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -8,6 +10,9 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -27,9 +32,9 @@ var _ core.CanvasObject = (*Paned)(nil)
 // Since: 1.0
 type Paned struct {
 	widget.BaseWidget
-	Horizontal bool
-	Panels     []core.CanvasObject
-	Weights    []float64 // proportional weights for each panel (auto-normalized)
+	horizontal bool
+	panels     []core.CanvasObject
+	weights    []float64 // one per panel, relative to each other
 }
 
 // NewHPaned creates a horizontally arranged paned container.
@@ -39,8 +44,8 @@ type Paned struct {
 // Since: 1.0
 func NewHPaned(panels ...core.CanvasObject) *Paned {
 	p := &Paned{
-		Horizontal: true,
-		Panels:     panels,
+		horizontal: true,
+		panels:     slices.Clone(panels),
 	}
 	p.initWeights()
 	p.BaseWidget.ExtendBaseWidget(p)
@@ -53,41 +58,123 @@ func NewHPaned(panels ...core.CanvasObject) *Paned {
 // Since: 1.0
 func NewVPaned(panels ...core.CanvasObject) *Paned {
 	p := &Paned{
-		Horizontal: false,
-		Panels:     panels,
+		horizontal: false,
+		panels:     slices.Clone(panels),
 	}
 	p.initWeights()
 	p.BaseWidget.ExtendBaseWidget(p)
 	return p
 }
 
+// Horizontal reports whether the panels are side by side, and not one above the
+// other.
+//
+// Since: 2.0
+func (p *Paned) Horizontal() bool {
+	own.Check()
+	return p.horizontal
+}
+
+// SetHorizontal puts the panels side by side, or one above the other.
+//
+// Since: 2.0
+func (p *Paned) SetHorizontal(horizontal bool) {
+	own.Check()
+	if p.horizontal == horizontal {
+		return
+	}
+	p.horizontal = horizontal
+	intWidget.StateChanged(p, tree.Layout)
+}
+
+// Panels returns the panels, in order. It is a copy: changing it does not
+// change p.
+//
+// Since: 2.0
+func (p *Paned) Panels() []core.CanvasObject {
+	own.Check()
+	return slices.Clone(p.panels)
+}
+
+// SetPanels replaces the panels. One that p has already keeps its weight, and a
+// new one gets weight 1.0, as from [Paned.AddPanel].
+//
+// Since: 2.0
+func (p *Paned) SetPanels(panels ...core.CanvasObject) {
+	own.Check()
+	if slices.Equal(p.panels, panels) {
+		return
+	}
+	weights := make([]float64, len(panels))
+	for i, panel := range panels {
+		weights[i] = 1.0
+		if at := slices.Index(p.panels, panel); at >= 0 {
+			weights[i] = p.weights[at]
+		}
+	}
+	p.panels, p.weights = slices.Clone(panels), weights
+	intWidget.StateChanged(p, tree.Layout)
+}
+
+// Weights returns the weight of each panel. It is a copy: changing it does not
+// change p. A drag of a divider changes them.
+//
+// Since: 2.0
+func (p *Paned) Weights() []float64 {
+	own.Check()
+	return slices.Clone(p.weights)
+}
+
+// SetWeights sets the weight of each panel, in order. A panel without one keeps
+// the weight it has, one too many is ignored, and a negative one counts as 0.
+//
+// Since: 2.0
+func (p *Paned) SetWeights(weights ...float64) {
+	own.Check()
+	changed := false
+	for i, weight := range weights[:min(len(weights), len(p.weights))] {
+		weight = max(weight, 0)
+		changed = changed || p.weights[i] != weight
+		p.weights[i] = weight
+	}
+	if changed {
+		intWidget.StateChanged(p, tree.Layout)
+	}
+}
+
 // SetWeight sets the weight for the panel at the given index.
 func (p *Paned) SetWeight(index int, weight float64) {
-	if index < 0 || index >= len(p.Weights) {
+	own.Check()
+	if index < 0 || index >= len(p.weights) {
 		return
 	}
 	if weight < 0 {
 		weight = 0
 	}
-	p.Weights[index] = weight
-	p.Refresh()
+	if p.weights[index] == weight {
+		return
+	}
+	p.weights[index] = weight
+	intWidget.StateChanged(p, tree.Layout)
 }
 
 // AddPanel appends a new panel with default weight 1.0.
 func (p *Paned) AddPanel(panel core.CanvasObject) {
-	p.Panels = append(p.Panels, panel)
-	p.Weights = append(p.Weights, 1.0)
-	p.Refresh()
+	own.Check()
+	p.panels = append(p.panels, panel)
+	p.weights = append(p.weights, 1.0)
+	intWidget.StateChanged(p, tree.Layout)
 }
 
 // RemovePanel removes the panel at the given index.
 func (p *Paned) RemovePanel(index int) {
-	if index < 0 || index >= len(p.Panels) {
+	own.Check()
+	if index < 0 || index >= len(p.panels) {
 		return
 	}
-	p.Panels = append(p.Panels[:index], p.Panels[index+1:]...)
-	p.Weights = append(p.Weights[:index], p.Weights[index+1:]...)
-	p.Refresh()
+	p.panels = append(p.panels[:index], p.panels[index+1:]...)
+	p.weights = append(p.weights[:index], p.weights[index+1:]...)
+	intWidget.StateChanged(p, tree.Layout)
 }
 
 // CreateRenderer creates the renderer for the paned container.
@@ -95,8 +182,8 @@ func (p *Paned) CreateRenderer() core.WidgetRenderer {
 	p.BaseWidget.ExtendBaseWidget(p)
 	p.initWeights()
 
-	dividers := make([]*paneDivider, 0, len(p.Panels)-1)
-	for i := 0; i < len(p.Panels)-1; i++ {
+	dividers := make([]*paneDivider, 0, len(p.panels)-1)
+	for i := 0; i < len(p.panels)-1; i++ {
 		dividers = append(dividers, newPaneDivider(p, i))
 	}
 
@@ -107,18 +194,37 @@ func (p *Paned) CreateRenderer() core.WidgetRenderer {
 }
 
 func (p *Paned) initWeights() {
-	if len(p.Weights) >= len(p.Panels) {
+	if len(p.weights) >= len(p.panels) {
 		return
 	}
-	p.Weights = make([]float64, len(p.Panels))
-	for i := range p.Weights {
-		p.Weights[i] = 1.0
+	p.weights = make([]float64, len(p.panels))
+	for i := range p.weights {
+		p.weights[i] = 1.0
+	}
+}
+
+// weighAsShown gives each panel the weight of the room it has, which is more than
+// its own when that is less than the panel needs. A drag starts from there.
+func (p *Paned) weighAsShown() {
+	total, lengths, sum := p.totalWeight(), make([]float64, len(p.panels)), 0.0
+	for i, panel := range p.panels {
+		lengths[i] = float64(panel.Size().Height)
+		if p.horizontal {
+			lengths[i] = float64(panel.Size().Width)
+		}
+		sum += lengths[i]
+	}
+	if sum <= 0 {
+		return // not laid out yet
+	}
+	for i, length := range lengths {
+		p.weights[i] = length / sum * total
 	}
 }
 
 func (p *Paned) totalWeight() float64 {
 	total := 0.0
-	for _, w := range p.Weights {
+	for _, w := range p.weights {
 		total += w
 	}
 	if total <= 0 {
@@ -141,7 +247,7 @@ func (r *panedRenderer) Destroy() {}
 
 func (r *panedRenderer) Layout(size geo.Size) {
 	p := r.paned
-	n := len(p.Panels)
+	n := len(p.panels)
 	if n == 0 {
 		return
 	}
@@ -153,7 +259,7 @@ func (r *panedRenderer) Layout(size geo.Size) {
 	totalDivider := divThick * float32(divCount)
 
 	var available float32
-	if p.Horizontal {
+	if p.horizontal {
 		available = size.Width - totalDivider
 	} else {
 		available = size.Height - totalDivider
@@ -164,12 +270,11 @@ func (r *panedRenderer) Layout(size geo.Size) {
 
 	// Compute sizes for each panel, respecting min sizes
 	panelLengths := r.computePanelLengths(available, size.Width)
-	totalWeight := p.totalWeight()
 
 	offset := float32(0)
-	for i, panel := range p.Panels {
+	for i, panel := range p.panels {
 		length := panelLengths[i]
-		if p.Horizontal {
+		if p.horizontal {
 			panel.Move(geo.NewPos(offset, 0))
 			panel.Resize(geo.NewSize(length, size.Height))
 		} else {
@@ -180,7 +285,7 @@ func (r *panedRenderer) Layout(size geo.Size) {
 
 		if i < divCount {
 			div := r.dividers[i]
-			if p.Horizontal {
+			if p.horizontal {
 				div.Move(geo.NewPos(offset, 0))
 				div.Resize(geo.NewSize(divThick, size.Height))
 			} else {
@@ -192,65 +297,67 @@ func (r *panedRenderer) Layout(size geo.Size) {
 	}
 
 	// Right-to-left, horizontal panels run from the right (#779).
-	if p.Horizontal && lang.IsRTLDirection() {
+	if p.horizontal && lang.IsRTLDirection() {
 		objs := make([]core.CanvasObject, 0, n+divCount)
-		objs = append(objs, p.Panels...)
+		objs = append(objs, p.panels...)
 		for _, d := range r.dividers {
 			objs = append(objs, d)
 		}
 		layout.MirrorChildren(objs, size.Width)
 	}
-
-	// Update weights from actual lengths (so dragging is persistent)
-	if available > 0 {
-		for i, length := range panelLengths {
-			p.Weights[i] = float64(length / available * float32(totalWeight))
-		}
-	}
 }
 
+// computePanelLengths shares available among the panels by weight. A panel that
+// needs more than its share gets what it needs, and the others share the rest.
 func (r *panedRenderer) computePanelLengths(available, width float32) []float32 {
 	p := r.paned
-	n := len(p.Panels)
-	lengths := make([]float32, n)
-	totalWeight := p.totalWeight()
-
-	// First pass: allocate by weight
-	for i := range lengths {
-		lengths[i] = float32(p.Weights[i]/totalWeight) * available
-	}
-
-	// Second pass: enforce min sizes
-	for i, panel := range p.Panels {
-		var minLen float32
-		if p.Horizontal {
-			minLen = panel.MinSize().Width
+	lengths, needs := make([]float32, len(p.panels)), make([]float32, len(p.panels))
+	for i, panel := range p.panels {
+		if p.horizontal {
+			needs[i] = panel.MinSize().Width
 		} else {
-			minLen = panel.HeightForWidth(width)
-		}
-		if lengths[i] < minLen {
-			lengths[i] = minLen
+			needs[i] = panel.HeightForWidth(width)
 		}
 	}
 
+	rest, weight := available, p.totalWeight()
+	fixed := make([]bool, len(p.panels))
+	for again := true; again; {
+		again = false
+		share, shared := rest, weight
+		for i, need := range needs {
+			if fixed[i] {
+				continue
+			}
+			lengths[i] = 0
+			if shared > 0 {
+				lengths[i] = float32(p.weights[i]/shared) * share
+			}
+			if lengths[i] < need {
+				lengths[i], fixed[i], again = need, true, true
+				rest = geo.Max(rest-need, 0)
+				weight -= p.weights[i]
+			}
+		}
+	}
 	return lengths
 }
 
 func (r *panedRenderer) HeightForWidth(width float32) float32 {
 	p := r.paned
-	if len(p.Panels) == 0 {
+	if len(p.panels) == 0 {
 		return 0
 	}
-	dividers := paneDividerThickness(p) * float32(len(p.Panels)-1)
+	dividers := paneDividerThickness(p) * float32(len(p.panels)-1)
 	height := float32(0)
-	if !p.Horizontal {
-		for _, panel := range p.Panels {
+	if !p.horizontal {
+		for _, panel := range p.panels {
 			height += panel.HeightForWidth(width)
 		}
 		return height + dividers
 	}
 	for i, length := range r.computePanelLengths(geo.Max(width-dividers, 0), width) {
-		height = geo.Max(height, p.Panels[i].HeightForWidth(length))
+		height = geo.Max(height, p.panels[i].HeightForWidth(length))
 	}
 	return height
 }
@@ -260,17 +367,17 @@ func (r *panedRenderer) MinSize() geo.Size {
 	s := geo.NewSize(0, 0)
 	divThick := paneDividerThickness(p)
 
-	for i, panel := range p.Panels {
+	for i, panel := range p.panels {
 		min := panel.MinSize()
-		if p.Horizontal {
+		if p.horizontal {
 			s.Width += min.Width
 			s.Height = geo.Max(s.Height, min.Height)
 		} else {
 			s.Width = geo.Max(s.Width, min.Width)
 			s.Height += min.Height
 		}
-		if i < len(p.Panels)-1 {
-			if p.Horizontal {
+		if i < len(p.panels)-1 {
+			if p.horizontal {
 				s.Width += divThick
 			} else {
 				s.Height += divThick
@@ -281,8 +388,8 @@ func (r *panedRenderer) MinSize() geo.Size {
 }
 
 func (r *panedRenderer) Objects() []core.CanvasObject {
-	objects := make([]core.CanvasObject, 0, len(r.paned.Panels)+len(r.dividers))
-	for i, panel := range r.paned.Panels {
+	objects := make([]core.CanvasObject, 0, len(r.paned.panels)+len(r.dividers))
+	for i, panel := range r.paned.panels {
 		objects = append(objects, panel)
 		if i < len(r.dividers) {
 			objects = append(objects, r.dividers[i])
@@ -294,7 +401,7 @@ func (r *panedRenderer) Objects() []core.CanvasObject {
 func (r *panedRenderer) Refresh() {
 	r.syncDividers()
 	r.Layout(r.paned.Size())
-	for _, panel := range r.paned.Panels {
+	for _, panel := range r.paned.panels {
 		panel.Refresh()
 	}
 	for _, d := range r.dividers {
@@ -303,7 +410,7 @@ func (r *panedRenderer) Refresh() {
 }
 
 func (r *panedRenderer) syncDividers() {
-	needed := len(r.paned.Panels) - 1
+	needed := len(r.paned.panels) - 1
 	if needed < 0 {
 		needed = 0
 	}
@@ -361,7 +468,7 @@ func (d *paneDivider) CreateRenderer() core.WidgetRenderer {
 }
 
 func (d *paneDivider) Cursor() desktop.Cursor {
-	if d.paned.Horizontal {
+	if d.paned.horizontal {
 		return desktop.HResizeCursor
 	}
 	return desktop.VResizeCursor
@@ -372,6 +479,7 @@ func (d *paneDivider) Dragged(e *event.DragEvent) {
 		d.currentDragPos = d.Position().Add(e.Position)
 		start := e.Position.Subtract(e.Dragged)
 		d.startDragOff = &start
+		d.paned.weighAsShown()
 	} else {
 		d.currentDragPos = d.currentDragPos.Add(e.Dragged)
 	}
@@ -379,10 +487,10 @@ func (d *paneDivider) Dragged(e *event.DragEvent) {
 	p := d.paned
 	totalWeight := p.totalWeight()
 	divThick := paneDividerThickness(p)
-	totalDivider := divThick * float32(len(p.Panels)-1)
+	totalDivider := divThick * float32(len(p.panels)-1)
 
 	var totalLen, drag float32
-	if p.Horizontal {
+	if p.horizontal {
 		totalLen = p.Size().Width - totalDivider
 		drag = e.Dragged.DX
 		if driver.IsRTLAt(p) {
@@ -403,37 +511,37 @@ func (d *paneDivider) Dragged(e *event.DragEvent) {
 
 	left := d.index
 	right := d.index + 1
-	if right >= len(p.Weights) {
+	if right >= len(p.weights) {
 		return
 	}
 
 	// Apply delta, clamping by min sizes
-	newLeft := p.Weights[left] + weightDelta
-	newRight := p.Weights[right] - weightDelta
+	newLeft := p.weights[left] + weightDelta
+	newRight := p.weights[right] - weightDelta
 
 	// Enforce minimum weight based on min sizes
 	var minLeftLen, minRightLen float32
-	if p.Horizontal {
-		minLeftLen = p.Panels[left].MinSize().Width
-		minRightLen = p.Panels[right].MinSize().Width
+	if p.horizontal {
+		minLeftLen = p.panels[left].MinSize().Width
+		minRightLen = p.panels[right].MinSize().Width
 	} else {
-		minLeftLen = p.Panels[left].MinSize().Height
-		minRightLen = p.Panels[right].MinSize().Height
+		minLeftLen = p.panels[left].MinSize().Height
+		minRightLen = p.panels[right].MinSize().Height
 	}
 	minLeftWeight := float64(minLeftLen/totalLen) * totalWeight
 	minRightWeight := float64(minRightLen/totalLen) * totalWeight
 
 	if newLeft < minLeftWeight {
 		newLeft = minLeftWeight
-		newRight = p.Weights[left] + p.Weights[right] - newLeft
+		newRight = p.weights[left] + p.weights[right] - newLeft
 	}
 	if newRight < minRightWeight {
 		newRight = minRightWeight
-		newLeft = p.Weights[left] + p.Weights[right] - newRight
+		newLeft = p.weights[left] + p.weights[right] - newRight
 	}
 
-	p.Weights[left] = newLeft
-	p.Weights[right] = newRight
+	p.weights[left] = newLeft
+	p.weights[right] = newRight
 	p.Refresh()
 }
 
@@ -472,7 +580,7 @@ func (r *paneDividerRenderer) Layout(size geo.Size) {
 	length := paneDividerHandleLength(r.divider.paned)
 
 	var x, y, w, h float32
-	if r.divider.paned.Horizontal {
+	if r.divider.paned.horizontal {
 		x = (size.Width - thick) / 2
 		y = (size.Height - length) / 2
 		w = thick
@@ -490,7 +598,7 @@ func (r *paneDividerRenderer) Layout(size geo.Size) {
 func (r *paneDividerRenderer) MinSize() geo.Size {
 	thick := paneDividerThickness(r.divider.paned)
 	length := paneDividerLength(r.divider.paned)
-	if r.divider.paned.Horizontal {
+	if r.divider.paned.horizontal {
 		return geo.NewSize(thick, length)
 	}
 	return geo.NewSize(length, thick)

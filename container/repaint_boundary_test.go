@@ -41,7 +41,7 @@ func TestRepaintBoundary_Refresh(t *testing.T) {
 
 	// Changing content and refreshing should not panic.
 	newRect := canvas.NewRectangle(nil)
-	rb.Content = newRect
+	rb.SetContent(newRect)
 	rb.Refresh()
 
 	r := cache.Renderer(rb)

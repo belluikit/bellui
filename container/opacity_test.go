@@ -31,7 +31,7 @@ func TestOpacity(t *testing.T) {
 	assert.Equal(t, float32(0), o.GroupOpacity(), "clamped to 0")
 
 	r2 := canvas.NewRectangle(color.Black)
-	o.Content = r2
+	o.content = r2
 	o.Refresh()
 	assert.Equal(t, geo.NewSize(50, 40), r2.Size(), "a replaced content is laid out")
 }

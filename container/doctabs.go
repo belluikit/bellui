@@ -2,12 +2,16 @@ package container
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -40,13 +44,13 @@ func (t *DocTabs) AccessibleLabel() string { return "" }
 type DocTabs struct {
 	widget.DisableableWidget
 
-	Items []*TabItem
+	items []*TabItem
 
-	CreateTab      func() *TabItem `json:"-"`
-	CloseIntercept func(*TabItem)  `json:"-"`
-	OnClosed       func(*TabItem)  `json:"-"`
-	OnSelected     func(*TabItem)  `json:"-"`
-	OnUnselected   func(*TabItem)  `json:"-"`
+	createTab      func() *TabItem
+	closeIntercept func(*TabItem)
+
+	onClosed, onSelected, onUnselected                      func(*TabItem)
+	closedListeners, selectedListeners, unselectedListeners listen.List[func(*TabItem)]
 
 	current         int
 	location        TabLocation
@@ -60,14 +64,139 @@ type DocTabs struct {
 //
 // Since: 1.0
 func NewDocTabs(items ...*TabItem) *DocTabs {
-	tabs := &DocTabs{Items: items}
+	tabs := &DocTabs{items: slices.Clone(items)}
 	tabs.ExtendBaseWidget(tabs)
 	return tabs
 }
 
 // Append adds a new TabItem to the end of the tab bar.
 func (t *DocTabs) Append(item *TabItem) {
-	t.SetItems(append(t.Items, item))
+	t.SetItems(append(t.Items(), item))
+}
+
+// Items returns the tabs, in order. The list is a copy, the items are not: after
+// a change of one's Text, Icon or Content call Refresh.
+//
+// Since: 2.0
+func (t *DocTabs) Items() []*TabItem {
+	own.Check()
+	return slices.Clone(t.items)
+}
+
+// OnSelected returns the handler [DocTabs.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (t *DocTabs) OnSelected() func(*TabItem) {
+	own.Check()
+	return t.onSelected
+}
+
+// SetOnSelected sets the handler of a tab being selected.
+//
+// Since: 2.0
+func (t *DocTabs) SetOnSelected(f func(*TabItem)) {
+	own.Check()
+	t.onSelected = f
+}
+
+// AddSelectedListener adds a listener for a tab being selected. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (t *DocTabs) AddSelectedListener(f func(*TabItem)) (remove func()) {
+	own.Check()
+	return t.selectedListeners.Add(f)
+}
+
+// OnUnselected returns the handler [DocTabs.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (t *DocTabs) OnUnselected() func(*TabItem) {
+	own.Check()
+	return t.onUnselected
+}
+
+// SetOnUnselected sets the handler of the selected tab being left. It runs
+// before the one [DocTabs.SetOnSelected] sets.
+//
+// Since: 2.0
+func (t *DocTabs) SetOnUnselected(f func(*TabItem)) {
+	own.Check()
+	t.onUnselected = f
+}
+
+// AddUnselectedListener adds a listener for the selected tab being left. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (t *DocTabs) AddUnselectedListener(f func(*TabItem)) (remove func()) {
+	own.Check()
+	return t.unselectedListeners.Add(f)
+}
+
+// OnClosed returns the handler [DocTabs.SetOnClosed] set, or nil.
+//
+// Since: 2.0
+func (t *DocTabs) OnClosed() func(*TabItem) {
+	own.Check()
+	return t.onClosed
+}
+
+// SetOnClosed sets the handler of a tab the user closed. It is not called for a
+// tab that the function from [DocTabs.SetCloseIntercept] took over.
+//
+// Since: 2.0
+func (t *DocTabs) SetOnClosed(f func(*TabItem)) {
+	own.Check()
+	t.onClosed = f
+}
+
+// AddClosedListener adds a listener for a tab the user closed. It
+// runs after the handler. remove takes it away again.
+//
+// Since: 2.0
+func (t *DocTabs) AddClosedListener(f func(*TabItem)) (remove func()) {
+	own.Check()
+	return t.closedListeners.Add(f)
+}
+
+// CreateTab returns the function [DocTabs.SetCreateTab] set, or nil.
+//
+// Since: 2.0
+func (t *DocTabs) CreateTab() func() *TabItem {
+	own.Check()
+	return t.createTab
+}
+
+// SetCreateTab sets what makes a tab when the user asks for a new one. It can
+// return nil for none. The button for it shows only while there is such a
+// function.
+//
+// Since: 2.0
+func (t *DocTabs) SetCreateTab(f func() *TabItem) {
+	own.Check()
+	had := t.createTab != nil
+	t.createTab = f
+	if had != (f != nil) {
+		intWidget.StateChanged(t, tree.Layout)
+	}
+}
+
+// CloseIntercept returns the function [DocTabs.SetCloseIntercept] set, or nil.
+//
+// Since: 2.0
+func (t *DocTabs) CloseIntercept() func(*TabItem) {
+	own.Check()
+	return t.closeIntercept
+}
+
+// SetCloseIntercept sets what happens when the user closes a tab, instead of
+// removing it. With nil the tab is removed.
+//
+// Since: 2.0
+func (t *DocTabs) SetCloseIntercept(f func(*TabItem)) {
+	own.Check()
+	t.closeIntercept = f
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -217,17 +346,26 @@ func (t *DocTabs) SelectedIndex() int {
 	return t.selected()
 }
 
-// SetItems sets the containers items and refreshes.
+// SetItems replaces the tabs. The list the tabs have already does nothing.
 func (t *DocTabs) SetItems(items []*TabItem) {
-	setItems(t, items)
-	t.Refresh()
+	own.Check()
+	if slices.Equal(t.items, items) {
+		return
+	}
+	setItems(t, slices.Clone(items))
+	intWidget.StateChanged(t, tree.Layout)
 	t.syncDisabled()
 }
 
 // SetTabLocation sets the location of the tab bar
 func (t *DocTabs) SetTabLocation(l TabLocation) {
-	t.location = tabsAdjustedLocation(l, t)
-	t.Refresh()
+	own.Check()
+	l = tabsAdjustedLocation(l, t)
+	if t.location == l {
+		return
+	}
+	t.location = l
+	intWidget.StateChanged(t, tree.Layout)
 }
 
 // Show this widget, if it was previously hidden
@@ -240,13 +378,11 @@ func (t *DocTabs) close(item *TabItem) {
 	if t.Disabled() {
 		return
 	}
-	if f := t.CloseIntercept; f != nil {
+	if f := t.closeIntercept; f != nil {
 		f(item)
 	} else {
 		t.Remove(item)
-		if f := t.OnClosed; f != nil {
-			f(item)
-		}
+		t.fireClosed(item)
 	}
 }
 
@@ -256,27 +392,43 @@ func (t *DocTabs) syncDisabled() {
 	t.cascade.Sync(t.Disabled(), tabsContent(t)...)
 }
 
-func (t *DocTabs) onUnselected() func(*TabItem) {
-	return t.OnUnselected
+// fireClosed tells the handler and then the listeners that the user closed item.
+func (t *DocTabs) fireClosed(item *TabItem) {
+	if f := t.onClosed; f != nil {
+		f(item)
+	}
+	t.closedListeners.Each(func(f func(*TabItem)) { f(item) })
 }
 
-func (t *DocTabs) onSelected() func(*TabItem) {
-	return t.OnSelected
+// fireSelected tells the handler and then the listeners that item was selected.
+func (t *DocTabs) fireSelected(item *TabItem) {
+	if f := t.onSelected; f != nil {
+		f(item)
+	}
+	t.selectedListeners.Each(func(f func(*TabItem)) { f(item) })
 }
 
-func (t *DocTabs) items() []*TabItem {
-	return t.Items
+// fireUnselected tells the handler and then the listeners that item is not selected any more.
+func (t *DocTabs) fireUnselected(item *TabItem) {
+	if f := t.onUnselected; f != nil {
+		f(item)
+	}
+	t.unselectedListeners.Each(func(f func(*TabItem)) { f(item) })
+}
+
+func (t *DocTabs) tabItems() []*TabItem {
+	return t.items
 }
 
 func (t *DocTabs) selected() int {
-	if len(t.Items) == 0 {
+	if len(t.items) == 0 {
 		return -1
 	}
 	return t.current
 }
 
 func (t *DocTabs) setItems(items []*TabItem) {
-	t.Items = items
+	t.items = items
 }
 
 func (t *DocTabs) setSelected(selected int) {
@@ -337,7 +489,7 @@ func (r *docTabsRenderer) MinSize() geo.Size {
 }
 
 func (r *docTabsRenderer) HeightForWidth(width float32) float32 {
-	if len(r.docTabs.Items) == 0 {
+	if len(r.docTabs.items) == 0 {
 		return r.MinSize().Height
 	}
 	return r.heightForWidth(r.docTabs, width, r.bar.MinSize())
@@ -352,7 +504,7 @@ func (r *docTabsRenderer) Refresh() {
 	r.Layout(r.docTabs.Size())
 
 	if c := r.docTabs.current; c != r.lastSelected {
-		if c >= 0 && c < len(r.docTabs.Items) {
+		if c >= 0 && c < len(r.docTabs.items) {
 			r.scrollToSelected()
 		}
 		r.lastSelected = c
@@ -376,11 +528,11 @@ func (r *docTabsRenderer) buildAllTabsButton() (all *widget.Button) {
 	all = bellui.With(widget.NewButton("", func() {
 		// Show pop up containing all tabs
 
-		items := make([]*bellui.MenuItem, len(r.docTabs.Items))
-		for i := 0; i < len(r.docTabs.Items); i++ {
+		items := make([]*bellui.MenuItem, len(r.docTabs.items))
+		for i := 0; i < len(r.docTabs.items); i++ {
 			index := i // capture
 			// FIXME MenuItem doesn't support icons (pre-rebrand tracker #1752)
-			items[i] = bellui.NewMenuItem(r.docTabs.Items[i].Text, func() {
+			items[i] = bellui.NewMenuItem(r.docTabs.items[i].Text, func() {
 				r.docTabs.SelectIndex(index)
 				if r.docTabs.popUpMenu != nil {
 					r.docTabs.popUpMenu.Hide()
@@ -406,10 +558,10 @@ func (r *docTabsRenderer) buildCreateTabsButton() *widget.Button {
 		if r.docTabs.Disabled() {
 			return
 		}
-		if f := r.docTabs.CreateTab; f != nil {
+		if f := r.docTabs.createTab; f != nil {
 			if tab := f(); tab != nil {
 				r.docTabs.Append(tab)
-				r.docTabs.SelectIndex(len(r.docTabs.Items) - 1)
+				r.docTabs.SelectIndex(len(r.docTabs.items) - 1)
 			}
 		}
 	})
@@ -437,7 +589,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 	structural = structural || len(kids.Of(buttons)) != count
 
 	for i := 0; i < count; i++ {
-		item := r.docTabs.Items[i]
+		item := r.docTabs.items[i]
 		changed := false
 		if !item.button.belongsTo(r.tabs) {
 			item.button = &tabButton{
@@ -474,7 +626,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 
 	if structural {
 		kids.Set(buttons, make([]core.CanvasObject, 0, count))
-		for _, item := range r.docTabs.Items[:count] {
+		for _, item := range r.docTabs.items[:count] {
 			kids.Set(buttons, append(kids.Of(buttons), item.button))
 		}
 	}
@@ -592,7 +744,7 @@ func (r *docTabsRenderer) updateIndicator(animate bool) {
 }
 
 func (r *docTabsRenderer) updateAllTabs() {
-	if len(r.docTabs.Items) > 0 {
+	if len(r.docTabs.items) > 0 {
 		r.action.Show()
 	} else {
 		r.action.Hide()
@@ -600,7 +752,7 @@ func (r *docTabsRenderer) updateAllTabs() {
 }
 
 func (r *docTabsRenderer) updateCreateTab() {
-	if r.docTabs.CreateTab != nil {
+	if r.docTabs.createTab != nil {
 		if icon := theme.ContentAddIcon(); r.create.Icon() != icon {
 			r.create.SetIcon(icon) // SetIcon refreshes even when the icon is the same
 		}
@@ -611,7 +763,7 @@ func (r *docTabsRenderer) updateCreateTab() {
 }
 
 func (r *docTabsRenderer) updateTabs() {
-	tabCount := len(r.docTabs.Items)
+	tabCount := len(r.docTabs.items)
 	structural := r.buildTabButtons(tabCount, r.scroller.Content.(*bellui.Container))
 	if !structural {
 		if r.buttonsChanged {

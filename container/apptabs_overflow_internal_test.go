@@ -35,7 +35,7 @@ func TestAppTabs_OverflowButtonsAreListedHidden(t *testing.T) {
 				require.Len(t, kids.Of(box), 8)
 				shown := len(buttonsIn(box))
 				counts[shown] = true
-				for i, item := range tabs.Items {
+				for i, item := range tabs.items {
 					assert.Same(t, item.button, kids.Of(box)[i])
 					assert.Equal(t, i < shown, item.button.Visible(), "button %d of %d shown, size %v", i, shown, size)
 					assert.Equal(t, w.Canvas(), bellui.CurrentApp().Driver().CanvasForObject(item.button), "button %d", i)
@@ -69,7 +69,7 @@ func TestAppTabs_OverflowButtonsKeepThemeAndDirection(t *testing.T) {
 	tabs := NewAppTabs(makeTabItems(8)...)
 	w := test.NewTempWindow(t, NewThemeOverride(NewDirectionScope(tabs, bellui.DirectionRTL), theme.DenseTheme()))
 	w.Resize(geo.NewSize(250, 200))
-	last := tabs.Items[7].button
+	last := tabs.items[7].button
 	require.False(t, last.Visible())
 	pad := theme.SizeNameInnerPadding
 	require.NotEqual(t, theme.Current().Size(pad), theme.DenseTheme().Size(pad))
@@ -82,7 +82,7 @@ func TestAppTabs_OverflowButtonsKeepThemeAndDirection(t *testing.T) {
 func TestAppTabs_DragSkipsOverflowButtons(t *testing.T) {
 	test.NewTempApp(t)
 	tabs := NewAppTabs(makeTabItems(8)...)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(900, 200)) // every button is in the bar, and placed
 	w.Resize(geo.NewSize(300, 200))

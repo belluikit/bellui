@@ -139,7 +139,7 @@ func TestAppTabs_DisableCascade(t *testing.T) {
 	tabs.RemoveIndex(1)
 	assert.False(t, hidden.Disabled(), "a tab removed while disabled kept its widget disabled")
 	replaced := widget.NewButton("replaced", func() {})
-	tabs.SetItems(append(tabs.Items, NewTabItem("E", replaced)))
+	tabs.SetItems(append(tabs.items, NewTabItem("E", replaced)))
 	assert.True(t, replaced.Disabled(), "items set while disabled")
 
 	tabs.Enable()
@@ -165,7 +165,7 @@ func TestDocTabs_DisableCascade(t *testing.T) {
 	assert.True(t, gone.Disabled())
 
 	added := widget.NewButton("added", func() {})
-	tabs.SetItems([]*TabItem{tabs.Items[0], NewTabItem("C", added)})
+	tabs.SetItems([]*TabItem{tabs.items[0], NewTabItem("C", added)})
 	assert.True(t, added.Disabled(), "items set while disabled")
 	assert.False(t, gone.Disabled(), "a tab removed while disabled kept its widget disabled")
 
@@ -207,9 +207,9 @@ func TestAppTabs_DisabledRefusesInput(t *testing.T) {
 	a := NewTabItem("A", widget.NewLabel("a"))
 	b := NewTabItem("B", widget.NewLabel("b"))
 	tabs := NewAppTabs(a, b)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	var selected []string
-	tabs.OnSelected = func(i *TabItem) { selected = append(selected, i.Text) }
+	tabs.onSelected = func(i *TabItem) { selected = append(selected, i.Text) }
 	win := test.NewTempWindow(t, tabs)
 	win.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
@@ -248,9 +248,9 @@ func TestDocTabs_DisabledRefusesInput(t *testing.T) {
 	}
 	tabs := NewDocTabs(items...)
 	var closed, created, selected int
-	tabs.OnClosed = func(*TabItem) { closed++ }
-	tabs.OnSelected = func(*TabItem) { selected++ }
-	tabs.CreateTab = func() *TabItem {
+	tabs.onClosed = func(*TabItem) { closed++ }
+	tabs.onSelected = func(*TabItem) { selected++ }
+	tabs.createTab = func() *TabItem {
 		created++
 		return NewTabItem("new", widget.NewLabel("new"))
 	}
@@ -266,7 +266,7 @@ func TestDocTabs_DisabledRefusesInput(t *testing.T) {
 	offset := r.scroller.Offset
 	r.scroller.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DX: -100}})
 
-	assert.Len(t, tabs.Items, 12, "a tab was closed")
+	assert.Len(t, tabs.items, 12, "a tab was closed")
 	assert.Equal(t, items[0], tabs.Selected())
 	assert.Zero(t, closed, "OnClosed")
 	assert.Zero(t, created, "CreateTab")
@@ -284,16 +284,16 @@ func TestDocTabs_DisabledRefusesInput(t *testing.T) {
 func TestInnerWindow_DisabledRefusesInput(t *testing.T) {
 	test.NewTempApp(t)
 	w := NewInnerWindow("Title", widget.NewLabel("content"))
-	w.Icon = theme.HomeIcon()
+	w.icon = theme.HomeIcon()
 	fired := map[string]int{}
 	count := func(name string) func() { return func() { fired[name]++ } }
-	w.CloseIntercept = count("close")
-	w.OnMinimized = count("minimise")
-	w.OnMaximized = count("maximise")
-	w.OnTappedBar = count("bar")
-	w.OnTappedIcon = count("icon")
-	w.OnDragged = func(*event.DragEvent) { fired["drag"]++ }
-	w.OnResized = func(*event.DragEvent) { fired["resize"]++ }
+	w.closeIntercept = count("close")
+	w.onMinimized = count("minimise")
+	w.onMaximized = count("maximise")
+	w.onTappedBar = count("bar")
+	w.onTappedIcon = count("icon")
+	w.onDragged = func(*event.DragEvent) { fired["drag"]++ }
+	w.onResized = func(*event.DragEvent) { fired["resize"]++ }
 	test.NewTempWindow(t, w).Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(w).(*innerWindowRenderer)
 	title := r.bar.Objects()[2].(*bellui.Container).Objects()[0].(*draggableLabel)
@@ -358,7 +358,7 @@ func TestDisableContainers_Look(t *testing.T) {
 	})
 	t.Run("InnerWindow", func(t *testing.T) {
 		w := NewInnerWindow("Title", widget.NewLabel("content"))
-		w.OnMaximized = func() {}
+		w.onMaximized = func() {}
 		win := test.NewTempWindow(t, w)
 		win.Resize(geo.NewSize(400, 300))
 		r := cache.Renderer(w).(*innerWindowRenderer)

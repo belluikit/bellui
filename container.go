@@ -1,7 +1,6 @@
 package bellui
 
 import (
-	"reflect"
 	"slices"
 
 	"github.com/belluikit/bellui/v2/core"
@@ -10,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -106,11 +106,7 @@ func (c *Container) SetLayout(layout core.Layout) {
 // sameLayout reports whether a and b are the same layout. Two of a type that
 // can't be compared never are.
 func sameLayout(a, b core.Layout) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return reflect.TypeOf(a) == reflect.TypeOf(b) && reflect.ValueOf(a).Comparable() &&
-		reflect.ValueOf(b).Comparable() && a == b
+	return same.Value(a, b)
 }
 
 // ClipToBounds reports whether what c holds is cut off at its edges.

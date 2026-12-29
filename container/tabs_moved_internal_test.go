@@ -22,7 +22,7 @@ func TestTabs_MovedItemGetsItsOwnButton(t *testing.T) {
 			test.NewTempApp(t)
 			from := NewAppTabs(makeTabItems(8)...)
 			test.NewTempWindow(t, from).Resize(geo.NewSize(200, 200))
-			moved := from.Items[7]
+			moved := from.items[7]
 			moved.disable()
 			require.False(t, moved.button.Visible())
 			from.Remove(moved)

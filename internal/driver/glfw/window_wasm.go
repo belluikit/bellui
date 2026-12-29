@@ -3,6 +3,7 @@
 package glfw
 
 import (
+	"slices"
 	"time"
 
 	_ "image/png" // for the icon
@@ -799,7 +800,7 @@ type wrapInner struct {
 func wrapInnerWindow(w *container.InnerWindow, root bellui.Window, d *gLDriver) bellui.Window {
 	wrapped := &wrapInner{inner: w, d: d}
 	wrapped.Window = root
-	w.CloseIntercept = wrapped.doClose
+	w.SetCloseIntercept(wrapped.doClose)
 	return wrapped
 }
 
@@ -887,19 +888,9 @@ func (w *wrapInner) doClose() {
 	c := w.Window.Canvas().(*glCanvas)
 	multi := c.webExtraWindows
 
-	pos := -1
-	for i, child := range multi.Windows {
-		if child == w.inner {
-			pos = i
-			w.inner.Hide()
-			break
-		}
-	}
-	if pos != -1 {
-		count := len(multi.Windows)
-		copy(multi.Windows[pos:], multi.Windows[pos+1:])
-		multi.Windows[count-1] = nil
-		multi.Windows = multi.Windows[:count-1]
+	if wins := multi.Windows(); slices.Contains(wins, w.inner) {
+		w.inner.Hide()
+		multi.SetWindows(slices.DeleteFunc(wins, func(o *container.InnerWindow) bool { return o == w.inner })...)
 	}
 
 	if w.onClosed != nil {
@@ -913,7 +904,7 @@ func (w *wrapInner) updateVisibility() {
 	multi := c.webExtraWindows
 
 	visible := 0
-	for _, win := range multi.Windows {
+	for _, win := range multi.Windows() {
 		if win.Visible() {
 			visible++
 		}

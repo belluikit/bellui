@@ -393,7 +393,7 @@ func TestDirectionScope_DirectionFieldThenRefresh(t *testing.T) {
 	w.Resize(geo.NewSize(200, 200))
 	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(inner))
 
-	scope.Direction = bellui.DirectionLTR
+	scope.SetDirection(bellui.DirectionLTR)
 	scope.Refresh()
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(inner))
 }

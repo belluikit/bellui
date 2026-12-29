@@ -24,7 +24,8 @@ A field is read with a method of its name, and changed with `Set` before it.
 | `label.Hidden = true` | `label.Hide()` |
 | `label.TextStyle.Bold = true` | `label.SetTextStyle(bellui.TextStyle{Bold: true})` |
 
-Done so far: `Button`, `Label`, `Container`, and `Hidden` on every widget and
+Done so far: `Button`, `Label`, `Container`, the containers listed under
+[Tabs, splits and the other containers](#tabs-splits-and-the-other-containers), and `Hidden` on every widget and
 canvas shape. In a renderer, `r.mark.Hidden = !on` becomes `r.mark.Show()` or
 `r.mark.Hide()`, which do nothing when nothing changes. A widget's constructor
 can call `Hide()` before `ExtendBaseWidget`.
@@ -98,3 +99,43 @@ replaces the struct literal.
 
 After a change inside a layout, such as a field of `*myLayout`, call
 `box.Refresh()`. Setting the same layout again does nothing.
+
+## Tabs, splits and the other containers
+
+The fields of `AppTabs`, `DocTabs`, `Split`, `Paned`, `InnerWindow`,
+`MultipleWindows`, `Navigation`, `Clip`, `PathClip`, `DirectionScope`,
+`Opacity`, `RepaintBoundary` and `ThemeOverride` are methods too. `TabItem` stays
+a struct.
+
+| v1 | v2 |
+|---|---|
+| `tabs.Items` | `tabs.Items()` |
+| `tabs.OnSelected = f` | `tabs.SetOnSelected(f)` |
+| `tabs.HideTabBar = true` then `tabs.Refresh()` | `tabs.SetHideTabBar(true)` |
+| `split.Leading = o` then `split.Refresh()` | `split.SetLeading(o)` |
+| `split.Offset` | `split.Offset()` |
+| `paned.Panels = panels` | `paned.SetPanels(panels...)` |
+| `paned.Weights = weights` | `paned.SetWeights(weights...)` |
+| `win.OnMinimized = f` | `win.SetOnMinimized(f)` |
+| `windows.Windows = wins` | `windows.SetWindows(wins...)` |
+| `nav.OnBack = f` | `nav.SetOnBack(f)` |
+| `clip.Content = o` | `clip.SetContent(o)`, on all that have a content |
+| `override.Theme` | **`override.ContentTheme()`** |
+| `override.Theme = th` | `override.SetContentTheme(th)` |
+
+- **`ThemeOverride.Theme` is the one that adding `()` gets wrong.**
+  `override.Theme()` compiles, and returns the theme *around* the override, as
+  `Theme()` does on every widget. The theme given to the content is
+  `override.ContentTheme()`.
+- **`Items()`, `Panels()`, `Weights()` and `Windows()` return copies.** The tab
+  items in the list are the tabs' own: after `tabs.Items()[0].Text = "New"` call
+  `tabs.Refresh()`. `SetItems` with the list the tabs have already does nothing.
+- **`MultipleWindows` no longer takes `OnDragged`, `OnResized` and
+  `OnTappedBar`** of its windows. It used to replace what the app had set there.
+  Now it moves, resizes and raises a window by itself, and the app's handler runs
+  after that. A handler that moves the window too would move it twice.
+- **The listeners of `OnMinimized`, `OnMaximized` and `OnTappedIcon` don't enable
+  the button.** Only a handler does.
+- **`Paned` keeps the weights it is given.** Before, laying it out changed them.
+- **`Navigation` keeps its pages** when it leaves the window and comes back, and
+  those pushed before it was first drawn. Code that pushed them again has to stop.

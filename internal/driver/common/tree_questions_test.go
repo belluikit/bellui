@@ -114,7 +114,7 @@ func TestARefreshedOverrideIsNotRefreshedAgain(t *testing.T) {
 	treeFrame(c)
 
 	w.refreshes = 0
-	over.Theme = test.NewTheme()
+	over.SetContentTheme(test.NewTheme())
 	over.Refresh()
 	tree.CatchUpAll()
 	require.Equal(t, 1, w.refreshes, "the override refreshes what it holds")
@@ -123,7 +123,7 @@ func TestARefreshedOverrideIsNotRefreshedAgain(t *testing.T) {
 	assert.Equal(t, 1, w.refreshes, "and the next frame did it again")
 
 	// The same when it was measured in its new place before that.
-	over.Content.(*bellui.Container).Remove(w)
+	over.Content().(*bellui.Container).Remove(w)
 	plain.Add(w)
 	require.NotEqual(t, w.last, w.Theme())
 	w.refreshes = 0

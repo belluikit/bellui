@@ -230,7 +230,7 @@ func (p *probe) shot(name, note string) {
 
 func (p *probe) selectTab(name string) {
 	bellui.DoAndWait(func() {
-		for i, it := range p.tabs.Items {
+		for i, it := range p.tabs.Items() {
 			if it.Text == name {
 				p.tabs.SelectIndex(i)
 			}

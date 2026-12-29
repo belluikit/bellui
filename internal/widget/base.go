@@ -279,3 +279,13 @@ func ShowIf(o core.CanvasObject, show bool) {
 		o.Hide()
 	}
 }
+
+var stateChanged func(w core.Widget, c tree.Change)
+
+// RegisterStateChanged is called by package widget, which this one cannot import.
+func RegisterStateChanged(f func(w core.Widget, c tree.Change)) { stateChanged = f }
+
+// StateChanged is what the setter of a widget outside package widget calls after
+// it stored a value: Paint when no size can change by it, else Layout. w is built
+// on a BaseWidget, whose stateChanged has the rules.
+func StateChanged(w core.Widget, c tree.Change) { stateChanged(w, c) }

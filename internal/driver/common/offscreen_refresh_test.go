@@ -313,7 +313,7 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 	c.EnsureMinSize()
 
 	hideTab()
-	tabs.Items[0].Content = widget.NewLabel("other")
+	tabs.Items()[0].Content = widget.NewLabel("other")
 	tabs.Refresh() // as any change to a widget's fields needs
 	content.Show() // shown, but no longer what the tab lists
 	assert.False(t, c.InSight(glow), "shown, but no longer listed by the tabs")

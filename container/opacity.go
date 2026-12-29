@@ -4,6 +4,9 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -21,17 +24,44 @@ var (
 // software painter behind test images all honour.
 type Opacity struct {
 	widget.BaseWidget
-	Content core.CanvasObject
-	// Opacity is the content's opacity. Change it with SetOpacity, or set it
-	// and Refresh, which also refreshes the content.
-	Opacity float32
+	content core.CanvasObject
+	opacity float32
 }
 
 // NewOpacity wraps content to draw it at the given opacity.
 func NewOpacity(content core.CanvasObject, opacity float32) *Opacity {
-	o := &Opacity{Content: content, Opacity: opacity}
+	o := &Opacity{content: content, opacity: opacity}
 	o.ExtendBaseWidget(o)
 	return o
+}
+
+// Content returns what is drawn translucent.
+//
+// Since: 2.0
+func (o *Opacity) Content() core.CanvasObject {
+	own.Check()
+	return o.content
+}
+
+// SetContent changes what is drawn translucent. Setting the content it has already does nothing.
+//
+// Since: 2.0
+func (o *Opacity) SetContent(content core.CanvasObject) {
+	own.Check()
+	if o.content == content {
+		return
+	}
+	o.content = content
+	intWidget.StateChanged(o, tree.Layout)
+}
+
+// Opacity returns the opacity [Opacity.SetOpacity] set, which can lie outside
+// 0 to 1. [Opacity.GroupOpacity] is what is drawn.
+//
+// Since: 2.0
+func (o *Opacity) Opacity() float32 {
+	own.Check()
+	return o.opacity
 }
 
 // SetOpacity changes the content's opacity and redraws it. The content is not
@@ -39,18 +69,22 @@ func NewOpacity(content core.CanvasObject, opacity float32) *Opacity {
 // and an animated opacity would otherwise refresh every object under it on
 // every frame, an image re-reading its file each time (#1138).
 func (o *Opacity) SetOpacity(opacity float32) {
-	o.Opacity = opacity
+	own.Check()
+	if o.opacity == opacity {
+		return
+	}
+	o.opacity = opacity
 	canvas.Refresh(o)
 }
 
 // GroupOpacity returns the Opacity clamped to [0, 1].
 func (o *Opacity) GroupOpacity() float32 {
-	return max(0, min(1, o.Opacity))
+	return max(0, min(1, o.opacity))
 }
 
 func (o *Opacity) CreateRenderer() core.WidgetRenderer {
 	o.ExtendBaseWidget(o)
-	return &opacityRenderer{o: o, objects: []core.CanvasObject{o.Content}}
+	return &opacityRenderer{o: o, objects: []core.CanvasObject{o.content}}
 }
 
 // MinSize is the content's.
@@ -95,7 +129,7 @@ func (r *opacityRenderer) WidthForHeight(height float32) float32 {
 func (r *opacityRenderer) Objects() []core.CanvasObject { return r.objects }
 
 func (r *opacityRenderer) Refresh() {
-	r.objects[0] = r.o.Content
+	r.objects[0] = r.o.content
 	r.Layout(r.o.Size())
 	r.objects[0].Refresh()
 }
