@@ -626,9 +626,16 @@ func (i *innerWindowRenderer) Refresh() {
 	for _, b := range i.buttons {
 		b.setTheme(th)
 	}
+	// The bar gives room to what shows in it, so that comes first.
+	i.syncChrome()
+	if i.win.icon != nil {
+		i.icon.b.SetIcon(i.win.icon)
+		i.icon.Show()
+	} else {
+		i.icon.Hide()
+	}
 	i.bar.Refresh()
 
-	i.syncChrome()
 	max := i.buttons[2]
 	if i.win.maximized {
 		max.b.SetIcon(theme.ViewRestoreIcon())
@@ -639,12 +646,6 @@ func (i *innerWindowRenderer) Refresh() {
 	title := kids.Of(kids.Of(i.bar)[2].(*bellui.Container))[0].(*draggableLabel)
 	title.SetText(i.win.title)
 	i.ShadowingRenderer.RefreshShadow()
-	if i.win.icon != nil {
-		i.icon.b.SetIcon(i.win.icon)
-		i.icon.Show()
-	} else {
-		i.icon.Hide()
-	}
 
 	// Cascade to the hosted content, mirroring bellui.Container semantics —
 	// otherwise theme changes applied while the window is hidden never

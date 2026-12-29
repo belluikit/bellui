@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -94,7 +95,8 @@ var (
 				[]float64{0.7, 1.1, 2.3})
 		},
 		"InnerWindow.SetIcon": func() containerSetter {
-			return setterCase(someInnerWindow(), (*container.InnerWindow).SetIcon, (*container.InnerWindow).Icon, theme.HomeIcon())
+			w := container.NewInnerWindow("A title that takes all the room of the bar and more", colourBlock(red, 90, 20))
+			return setterCase(w, (*container.InnerWindow).SetIcon, (*container.InnerWindow).Icon, theme.HomeIcon())
 		},
 		"InnerWindow.SetAlignment leading": func() containerSetter {
 			// The platform decides which side they start on.
@@ -108,6 +110,7 @@ var (
 		},
 		"InnerWindow.SetMaximized": func() containerSetter {
 			w := someInnerWindow()
+			w.SetOnMaximized(func() {}) // a phone hides the button without
 			return containerSetter{obj: w, set: func() { w.SetMaximized(true) }}
 		},
 		"InnerWindow.SetOnMinimized": func() containerSetter {
@@ -296,7 +299,9 @@ func TestContainerSetters_DrawOnce(t *testing.T) {
 			s.set()
 			asked, draws = frame()
 			assert.True(t, asked, "the change asks for no frame")
-			assert.True(t, draws, "the change draws nothing")
+			if build.PartialRepaint { // others don't ask for a region
+				assert.True(t, draws, "the change draws nothing")
+			}
 
 			s.set()
 			asked, draws = frame()
