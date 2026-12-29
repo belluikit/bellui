@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -227,6 +229,7 @@ func TestTopAppBar_Overflow_DisabledBar(t *testing.T) {
 	taps := make([]int, 5)
 	bar, r := overflowBar(t, bellui.DirectionLTR, 360, labelled(5, taps)...)
 	bar.Disable()
+	tree.CatchUpAll()
 
 	assert.False(t, r.overflowBtn.Disabled(), "the overflow button stays pressable")
 	assert.True(t, r.actionBtns[0].Disabled(), "the other buttons are disabled (#1251)")

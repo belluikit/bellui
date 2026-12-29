@@ -122,7 +122,7 @@ func (n *noosDriver) RenderedTextSize(text string, fontSize float32, style bellu
 }
 
 func (n *noosDriver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	return cache.GetCanvasForObject(obj)
+	return common.CanvasForObject(obj)
 }
 
 // IsOnScreen implements bellui.OnScreenDriver.

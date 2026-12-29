@@ -50,22 +50,26 @@ type Node struct {
 	kept *heights // the answers to how tall it is, nil until one is kept
 
 	// Small ones together: every object on a screen has a node.
-	dirs     Dirs // applies to what it holds, zero for most
-	sd       Dirs // the answer for it: see at
-	queued   bool // in pending
-	cut      bool // its children do not point here: see cutLinks
-	asked    bool // it has asked for a theme
-	restyle  bool // told another since it was last refreshed
-	left     bool // it has been on a canvas, and left it
-	stale    bool // refreshed since it left
-	foreign  bool // kept in foreign
-	held     bool // the answer: it is attached, see at
-	looked   bool // in fresh or waiting
-	pinned   bool // attached wherever it is: see Pin
-	bare     bool // it lost its renderer: see Bare
-	plain    bool // it gave its MinSize as its height at a width: see Widened
-	quiet    bool // see Quiet
-	widening bool // see Widening
+	dirs     Dirs   // applies to what it holds, zero for most
+	sd       Dirs   // the answer for it: see at
+	queued   bool   // in pending
+	marked   bool   // in marked
+	change   Change // since it was last up to date, 0 for none: see Later
+	loud     bool   // that change may have changed its size
+	cut      bool   // its children do not point here: see cutLinks
+	asked    bool   // it has asked for a theme
+	restyle  bool   // told another since it was last refreshed
+	left     bool   // it has been on a canvas, and left it
+	stale    bool   // refreshed since it left
+	foreign  bool   // kept in foreign
+	held     bool   // the answer: it is attached, see at
+	looked   bool   // in fresh or waiting
+	pinned   bool   // attached wherever it is: see Pin
+	bare     bool   // it lost its renderer: see Bare
+	plain    bool   // it gave its MinSize as its height at a width: see Widened
+	quiet    bool   // see Quiet
+	widening bool   // see Widening
+	measured bool   // see Measured
 }
 
 type refreshing struct {
@@ -316,6 +320,7 @@ func settleRivals() {
 
 // Parent returns the object that holds obj, or nil.
 func Parent(obj core.CanvasObject) core.CanvasObject {
+	CatchUpAll()
 	n := Of(obj)
 	Flush()
 	if n == nil || n.parent == nil {
@@ -331,6 +336,19 @@ func Canvas(obj core.CanvasObject) core.Canvas {
 	if n == nil {
 		return nil
 	}
+	return n.canvas()
+}
+
+// CanvasNow is [Canvas] for an app that asks: what is marked may hold obj once
+// it is up to date. A change that looks for the canvas to report to uses Canvas,
+// or each would bring everything up to date.
+func CanvasNow(obj core.CanvasObject) core.Canvas {
+	n := Of(obj)
+	if n == nil {
+		return nil
+	}
+	Flush()
+	n.find()
 	return n.canvas()
 }
 
@@ -358,6 +376,7 @@ func ThemeOf(obj core.CanvasObject) *Theme {
 	if n == nil {
 		return nil
 	}
+	n.find()
 	n.resolve()
 	// Being told is not being refreshed: measuring asks too, and leaves what
 	// was drawn before as it is.
@@ -437,6 +456,7 @@ func MadeFor(obj, parent core.CanvasObject) {
 // Directions returns the directions that apply to obj where it sits. Those
 // SetDirections gave obj itself apply to what it holds.
 func Directions(obj core.CanvasObject) Dirs {
+	CatchUpAll()
 	n := Of(obj)
 	Flush()
 	if n == nil {
@@ -591,21 +611,36 @@ func (n *Node) setTop(c core.Canvas) {
 // refreshes what came to a canvas or a theme it did not last draw for, tells
 // the objects that joined or left a canvas, and releases the renderers of what
 // is on none. A canvas calls it in every frame.
+//
+// Before that it brings every marked object up to date. Those told, or a
+// renderer destroyed, can mark more, which belong to this frame as well.
 func Settle() {
-	settleAll()
-	for len(refresh) > 0 {
-		now := refresh
-		refresh = nil
-		for _, r := range now {
-			if r.n.outdated() || r.top && r.n.canvas() != nil {
-				r.n.stale, r.n.restyle, r.n.told = false, false, r.n.in.id()
-				r.n.obj.Refresh()
-				Flush()
-			}
-		}
+	for range 8 {
+		CatchUpAll()
 		settleAll()
+		for len(refresh) > 0 {
+			refreshAll()
+			settleAll()
+		}
+		finish()
+		if len(marked) == 0 || updating > 0 {
+			return
+		}
 	}
-	finish()
+}
+
+func refreshAll() {
+	Begin()
+	defer End()
+	now := refresh
+	refresh = nil
+	for _, r := range now {
+		if r.n.outdated() || r.top && r.n.canvas() != nil {
+			r.n.stale, r.n.restyle, r.n.told = false, false, r.n.in.id()
+			r.n.obj.Refresh()
+			Flush()
+		}
+	}
 }
 
 // settleAll is Settle without the refreshes and what finish does, which wait
@@ -648,6 +683,9 @@ func (n *Node) settle() {
 	if came {
 		n.ready = nil
 		n.hear()
+		if c != nil && n.change != 0 && !n.marked {
+			n.wait() // changed while it was away
+		}
 	}
 	if c == nil {
 		n.left = true

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -119,11 +121,13 @@ func TestList_Disable(t *testing.T) {
 
 	// The look: a row selected from code shows in the disabled colours.
 	l.Select(1)
+	tree.CatchUpAll()
 	selected = 0
 	row = listRow(t, l, 1)
 	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), row.background.FillColor)
 
 	l.Enable()
+	tree.CatchUpAll()
 	assert.False(t, l.Disabled())
 	assert.Equal(t, themeColor(l, theme.ColorNameSelection), listRow(t, l, 1).background.FillColor)
 
@@ -209,11 +213,13 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	// The look: the expand icon and a row selected from code.
 	assert.IsType(t, &theme.DisabledResource{}, icon.Resource)
 	tr.Select(b)
+	tree.CatchUpAll()
 	selected = 0
 	bg := cache.Renderer(leaves[b]).(*treeNodeRenderer).background
 	assert.Equal(t, themeColor(tr, theme.ColorNameDisabledButton), bg.FillColor)
 
 	d.Enable()
+	tree.CatchUpAll()
 	assert.False(t, d.Disabled())
 	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.Resource))
 	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor)
@@ -346,10 +352,12 @@ func TestTreeView_Disable(t *testing.T) {
 	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource)
 	assert.Equal(t, LowImportance, ra.content.(*Label).Importance)
 	tv.Select("a")
+	tree.CatchUpAll()
 	selected = 0
 	assert.Equal(t, themeColor(tv, theme.ColorNameDisabledButton), ra.bg.FillColor)
 
 	tv.Enable()
+	tree.CatchUpAll()
 	assert.False(t, tv.Disabled())
 	_, ra = treeViewRow(t, tv, "a")
 	assert.False(t, ra.chevron.Disabled())
@@ -415,6 +423,7 @@ func TestCarousel_Disable(t *testing.T) {
 	assert.Equal(t, themeColor(car, theme.ColorNameDisabledButton), r.dots[0].FillColor)
 
 	car.Enable()
+	tree.CatchUpAll()
 	assert.False(t, car.Disabled())
 	assert.False(t, r.prevBtn.Disabled() || r.nextBtn.Disabled())
 	assert.Equal(t, themeColor(car, theme.ColorNamePrimary), r.dots[1].FillColor)

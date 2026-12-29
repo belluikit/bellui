@@ -13,6 +13,10 @@ func init() {
 			DestroyRenderer(w)
 		}
 	}
+	tree.Drawable = func(o core.CanvasObject) bool {
+		w, ok := o.(core.Widget)
+		return !ok || IsRendered(w)
+	}
 	tree.Children = func(o core.CanvasObject) []core.CanvasObject {
 		switch o := o.(type) {
 		case *bellui.Container:

@@ -319,7 +319,11 @@ func (c *Canvas) EnsureMinSize() bool {
 	defer uidir.Restore(uidir.Mark())
 	rootDir := driver.RootDirection(c.layoutDir)
 	uidir.Push(rootDir)
-	c.walkForMinSize(measureAll, setup, ensureMinSize)
+	func() {
+		tree.Begin()
+		defer tree.End()
+		c.walkForMinSize(measureAll, setup, ensureMinSize)
+	}()
 	uidir.Pop(rootDir)
 	tree.Settle()
 
@@ -852,6 +856,9 @@ func (c *Canvas) Refresh(obj core.CanvasObject) {
 // calls it for the widget itself, whose renderer may refresh only its parts.
 // Safe from any goroutine.
 func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
+	if tree.Painting() {
+		return // no size changes with it
+	}
 	node, ok := c.nodeMap.Load(obj)
 	if !ok {
 		// A widget refresh asks this of the widget itself, which may have

@@ -32,16 +32,23 @@ func TestDriver_ReportsTheWrongGoroutine(t *testing.T) {
 }
 
 // runTestLoop runs d's loop on a goroutine that owns the widgets, beside the
-// one of TestMain's loop. ended waits for it, once a closed its events.
-func runTestLoop(d *driver, a app.App) (ended func()) {
-	done := make(chan struct{})
-	var was func() bool
+// one of TestMain's loop. before runs there first. ended waits for the loop, once
+// a closed its events.
+func runTestLoop(d *driver, a app.App, before ...func()) (ended func()) {
+	done, loop, owns := make(chan struct{}), make(chan uint64), make(chan struct{})
 	go func() {
 		defer close(done)
-		loop := thread.GoroutineID()
-		was = own.SetRule(func() bool { return thread.GoroutineID() == loop || was != nil && was() })
+		for _, f := range before {
+			f()
+		}
+		loop <- thread.GoroutineID()
+		<-owns // before it handles anything
 		d.runLoop(a)
 	}()
+	id := <-loop
+	was := own.SetRule(nil) // known before the new rule, which asks it, is in use
+	own.SetRule(func() bool { return thread.GoroutineID() == id || was != nil && was() })
+	close(owns)
 	return func() {
 		<-done
 		own.SetRule(was)

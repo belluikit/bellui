@@ -11,10 +11,16 @@ import (
 // the time and in builds that don't check.
 var reading core.CanvasObject
 
+// listing counts the renderers being asked for their children. What they ask an
+// object's size, place or sight for then is answered as it is: see [Node.Place].
+var listing int
+
 // Objects returns the children r, the renderer of obj, lists. A renderer's
 // Objects only reads: the tree asks it at any time, and changing something there
 // can leave an object on no canvas for good. Builds that check panic on it.
 func Objects(obj core.CanvasObject, r core.WidgetRenderer) []core.CanvasObject {
+	listing++
+	defer func() { listing-- }()
 	if !own.Enabled {
 		return r.Objects()
 	}

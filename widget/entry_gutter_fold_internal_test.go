@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -39,6 +41,7 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	// Fold the 2nd logical row (index 1, "bbb").
 	entry.HiddenRanges = []LineRange{{Start: 1, End: 2}}
 	entry.Refresh()
+	tree.CatchUpAll()
 
 	require.False(t, entry.text.canVirtualize(), "scroll-none entry must use the non-virtual path")
 

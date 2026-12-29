@@ -35,6 +35,7 @@ func (w *Base) ExtendBaseWidget(wid core.Widget) {
 // Size gets the current size of this widget.
 func (w *Base) Size() geo.Size {
 	own.Check()
+	w.node.Place()
 	return w.size
 }
 
@@ -53,6 +54,8 @@ func (w *Base) Resize(size geo.Size) {
 	if impl == nil {
 		return
 	}
+	tree.Begin()
+	defer tree.End()
 	r := cache.Renderer(impl)
 	if widened {
 		w.node.Widening()
@@ -72,6 +75,7 @@ func (w *Base) Resize(size geo.Size) {
 // Position gets the current position of this widget, relative to its parent.
 func (w *Base) Position() geo.Position {
 	own.Check()
+	w.node.Place()
 	return w.position
 }
 
@@ -109,6 +113,7 @@ func (w *Base) HeightForWidth(width float32) float32 {
 	if impl == nil {
 		return 0
 	}
+	tree.CatchUp(impl)
 	q, height, kept := tree.Ask(impl, width)
 	if kept {
 		return height
@@ -123,6 +128,7 @@ func (w *Base) HeightForWidth(width float32) float32 {
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *Base) Visible() bool {
 	own.Check()
+	w.node.Place()
 	return !w.hidden
 }
 
@@ -164,11 +170,21 @@ func (w *Base) Hide() {
 // Refresh causes this widget to be redrawn in it's current state
 func (w *Base) Refresh() {
 	own.Check()
+	if impl := w.super(); impl != nil && !tree.Later(impl, tree.Layout) {
+		w.redrawNow(tree.Layout)
+	}
+}
+
+// redrawNow brings the widget up to date.
+func (w *Base) redrawNow(tree.Change) {
 	impl := w.super()
 	if impl == nil {
 		return
 	}
 
+	w.node.Current()
+	tree.Begin()
+	defer tree.End()
 	defer w.node.DoneRefreshing(w.node.Refreshing())
 	tree.Restyled(impl)
 	r := cache.Renderer(impl)
@@ -184,6 +200,13 @@ func (w *Base) Refresh() {
 func (w *Base) TreeNode() *tree.Node { return &w.node }
 
 func init() {
+	tree.RegisterRedraw(func(o core.CanvasObject, c tree.Change) bool {
+		w, ok := o.(interface{ redrawNow(tree.Change) })
+		if ok {
+			w.redrawNow(c)
+		}
+		return ok
+	})
 	cache.RegisterExtendedBy(func(wid core.Widget) (core.Widget, bool) {
 		if b, ok := wid.(interface{ extendedBy() core.Widget }); ok {
 			return b.extendedBy(), true
@@ -211,7 +234,7 @@ func Repaint(obj core.CanvasObject) {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		if m, ok := c.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(obj)

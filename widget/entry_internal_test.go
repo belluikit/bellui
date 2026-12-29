@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
@@ -43,14 +45,17 @@ func TestEntry_PageScrollsViewport(t *testing.T) {
 	assert.Zero(t, e.scroll.Offset.Y, "starts scrolled to the top")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
+	tree.CatchUpAll()
 	afterOne := e.scroll.Offset.Y
 	assert.Greater(t, afterOne, float32(0), "PageDown scrolls the viewport down")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
+	tree.CatchUpAll()
 	afterTwo := e.scroll.Offset.Y
 	assert.Greater(t, afterTwo, afterOne, "a second PageDown scrolls further")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
+	tree.CatchUpAll()
 	assert.Less(t, e.scroll.Offset.Y, afterTwo, "PageUp scrolls the viewport back up")
 }
 

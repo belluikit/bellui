@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -152,6 +154,7 @@ func TestRichEntry_Disable(t *testing.T) {
 
 	t.Run("enable", func(t *testing.T) {
 		e.Enable()
+		tree.CatchUpAll()
 		assertLook(false)
 
 		c.Focus(e)

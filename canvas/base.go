@@ -53,18 +53,21 @@ func (o *baseObject) HeightForWidth(float32) float32 { return o.MinSize().Height
 // Move the object to a new position, relative to its parent.
 func (o *baseObject) Move(pos geo.Position) {
 	own.Check()
+	o.node.Place()
 	o.position = pos
 }
 
 // Position gets the current position of this canvas object, relative to its parent.
 func (o *baseObject) Position() geo.Position {
 	own.Check()
+	o.node.Place()
 	return o.position
 }
 
 // Resize sets a new size for the canvas object.
 func (o *baseObject) Resize(size geo.Size) {
 	own.Check()
+	o.node.Place()
 	o.size = size
 }
 
@@ -95,12 +98,14 @@ func (o *baseObject) Show() {
 // Size returns the current size of this canvas object.
 func (o *baseObject) Size() geo.Size {
 	own.Check()
+	o.node.Place()
 	return o.size
 }
 
 // Visible returns true if this object is visible, false otherwise.
 func (o *baseObject) Visible() bool {
 	own.Check()
+	o.node.Place()
 	return !o.Hidden
 }
 

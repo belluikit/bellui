@@ -47,7 +47,8 @@ func (c pageCanvas) onPage(t *testing.T) (pos geo.Position, size geo.Size) {
 	t.Helper()
 	p, ok := c.Overlays().Top().(*PopUp)
 	require.True(t, ok)
-	return p.drawnPos.Subtract(c.room.Pos), p.drawnSize
+	at := popUpDrawn(p)
+	return at.Pos.Subtract(c.room.Pos), at.Size
 }
 
 // showSnackbar and showToast put away what they show when the test ends: its

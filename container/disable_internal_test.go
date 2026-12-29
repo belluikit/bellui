@@ -128,6 +128,7 @@ func TestAppTabs_DisableCascade(t *testing.T) {
 	// refresh disables it again.
 	inCard.Enable()
 	tabs.Refresh()
+	test.Frame(win.Canvas())
 	assert.True(t, inCard.Disabled(), "a child the app enabled stayed enabled in disabled tabs")
 
 	// Content arriving while disabled is disabled; content leaving is
@@ -331,12 +332,14 @@ func TestDisableContainers_Look(t *testing.T) {
 		a := NewTabItemWithIcon("A", theme.HomeIcon(), widget.NewLabel("a"))
 		b := NewTabItemWithIcon("B", theme.HomeIcon(), widget.NewLabel("b"))
 		tabs := NewAppTabs(a, b)
-		test.NewTempWindow(t, tabs).Resize(geo.NewSize(400, 300))
+		win := test.NewTempWindow(t, tabs)
+		win.Resize(geo.NewSize(400, 300))
 		r := cache.Renderer(tabs).(*appTabsRenderer)
 		ra := cache.Renderer(a.button).(*tabButtonRenderer)
 		rb := cache.Renderer(b.button).(*tabButtonRenderer)
 
 		tabs.Disable()
+		test.Frame(win.Canvas())
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), ra.label.Color, "selected tab's label")
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), rb.label.Color, "other tab's label")
 		assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource, "selected tab's icon")
@@ -345,6 +348,7 @@ func TestDisableContainers_Look(t *testing.T) {
 		assert.True(t, r.action.Disabled(), "overflow button")
 
 		tabs.Enable()
+		test.Frame(win.Canvas())
 		assert.Equal(t, th.Color(theme.ColorNamePrimary, v), ra.label.Color)
 		assert.Equal(t, th.Color(theme.ColorNameForeground, v), rb.label.Color)
 		assert.IsType(t, &theme.PrimaryThemedResource{}, ra.icon.Resource)
@@ -355,17 +359,20 @@ func TestDisableContainers_Look(t *testing.T) {
 	t.Run("InnerWindow", func(t *testing.T) {
 		w := NewInnerWindow("Title", widget.NewLabel("content"))
 		w.OnMaximized = func() {}
-		test.NewTempWindow(t, w).Resize(geo.NewSize(400, 300))
+		win := test.NewTempWindow(t, w)
+		win.Resize(geo.NewSize(400, 300))
 		r := cache.Renderer(w).(*innerWindowRenderer)
 		corner := r.corner.(*draggableCorner)
 
 		w.Disable()
+		test.Frame(win.Canvas())
 		for i, b := range r.buttons {
 			assert.True(t, b.b.Disabled(), "frame button %d", i)
 		}
 		assert.IsType(t, &theme.DisabledResource{}, corner.prop.Resource, "resize corner")
 
 		w.Enable()
+		test.Frame(win.Canvas())
 		assert.False(t, r.buttons[0].b.Disabled(), "close")
 		assert.True(t, r.buttons[1].b.Disabled(), "minimise has no action, so stays disabled")
 		assert.False(t, r.buttons[2].b.Disabled(), "maximise")

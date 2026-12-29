@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
@@ -32,6 +35,7 @@ func yearPicker(t *testing.T, sel time.Time) (*DatePicker, *datePickerRenderer, 
 
 func yearCellFor(t *testing.T, r *datePickerRenderer, year int) *dateYearCell {
 	t.Helper()
+	cache.Renderer(r.picker) // which brings it up to date
 	for _, c := range r.yearCells {
 		if c.year == year {
 			return c
@@ -159,8 +163,9 @@ func TestDatePicker_YearListMirrors(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	positions := func(dir bellui.Direction) []geo.Position {
 		bellui.SetLayoutDirection(dir)
-		dp, r, _ := yearPicker(t, day(2026, time.June, 15))
+		dp, r, w := yearPicker(t, day(2026, time.June, 15))
 		dp.showYears()
+		test.Frame(w.Canvas())
 		var ps []geo.Position
 		for _, c := range r.yearCells[:3] {
 			ps = append(ps, c.Position())
@@ -199,6 +204,7 @@ func TestDatePicker_YearPickDisabled(t *testing.T) {
 	dp.showYears()
 	require.True(t, dp.years)
 	dp.Disable()
+	tree.CatchUpAll()
 	assert.False(t, dp.years, "disabling the picker left the year list open")
 
 	assert.True(t, r.monthBtn.Disabled())
@@ -206,6 +212,7 @@ func TestDatePicker_YearPickDisabled(t *testing.T) {
 	r.monthBtn.TypedKey(&event.KeyEvent{Name: event.KeySpace})
 	r.monthBtn.PerformAccessibleAction(core.ActionPress)
 	dp.showYears()
+	tree.CatchUpAll()
 	assert.False(t, dp.years, "a disabled picker opened the year list")
 
 	dp.pickYear(1986)
@@ -310,6 +317,7 @@ func TestDatePicker_Limits(t *testing.T) {
 
 	// The year list offers only the years between them.
 	dp.showYears()
+	tree.CatchUpAll()
 	require.Len(t, r.yearCells, 2)
 	assert.Equal(t, []int{2020, 2021}, []int{r.yearCells[0].year, r.yearCells[1].year})
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
@@ -330,6 +338,7 @@ func TestDatePicker_LimitsDefault(t *testing.T) {
 	assert.True(t, r.prevBtn.Disabled(), "the calendar goes before 1900")
 	dp.viewing = day(2100, time.December, 1)
 	dp.Refresh()
+	tree.CatchUpAll()
 	assert.True(t, r.nextBtn.Disabled(), "the calendar goes past 2100")
 	assert.False(t, dayCellFor(t, dp, 31).outside)
 }
@@ -377,6 +386,7 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 	assert.NoError(t, e.Validate(), "the time of day on the latest date counted")
 
 	e.showPickerPopup(w.Canvas())
+	tree.CatchUpAll()
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	assert.Equal(t, e.Min, picker.Min)
@@ -394,6 +404,7 @@ func TestDateTimePicker_Limits(t *testing.T) {
 
 	dt.Max = day(2022, time.December, 31)
 	dt.Refresh()
+	tree.CatchUpAll()
 	assert.Equal(t, dt.Max, dt.datePicker.Max, "Refresh did not pass a changed Max on")
 }
 
@@ -422,6 +433,7 @@ func TestDatePicker_LimitsFocusInFirstMonth(t *testing.T) {
 func TestDatePicker_YearListKeepsTheUsersScroll(t *testing.T) {
 	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
 	dp.showYears()
+	tree.CatchUpAll()
 	opened := r.yearScroll.Offset
 	require.Greater(t, opened.Y, float32(0), "the list did not open at the year shown")
 

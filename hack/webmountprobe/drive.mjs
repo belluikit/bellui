@@ -271,7 +271,19 @@ const suites = {
     const apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])))
     // The canvases pop-ups are on.
     const pops = () => p.js(`[...document.querySelectorAll('[data-bellui=popup]')].map(e=>{const r=e.getBoundingClientRect();return {in:e.parentNode.id,x:r.left,y:r.top,w:r.width,h:r.height,pw:e.width,ph:e.height}})`)
-    const of = async id => (await p.state()).openers[id], none = async id => (await of(id)).popups === 0 && (await pops()).length === 0
+    const of = async id => (await p.state()).openers[id]
+    // none waits for what id opened to be off the page. That takes a fade and a
+    // frame, 0.1 s on an idle machine and over 0.25 s on a busy one.
+    const none = async id => {
+      for (const from = Date.now(); ; await sleep(20)) {
+        const waited = Date.now() - from
+        if ((await of(id)).popups === 0 && (await pops()).length === 0) {
+          if (waited > 20) console.log(`INFO  ${id} was closed ${waited} ms after the usual wait`)
+          return true
+        }
+        if (waited > 2000) return false
+      }
+    }
     const middle = async css => p.js(`(r=>[r.left+r.width/2,r.top+r.height/2])(document.querySelector('${css}').getBoundingClientRect())`)
     // on is where the page shows a part of what an opener opened.
     const on = async (id, part) => { const b = await p.box(id), r = (await of(id))[part]; return {x: b.x + r[0], y: b.y + r[1], w: r[2], h: r[3]} }

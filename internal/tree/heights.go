@@ -51,6 +51,7 @@ var (
 	refreshed *Node  // the outermost object in a refresh now
 	unheard   uint64 // counts the questions to objects that would not tell the asker of a change
 	keeps     uint64 // counts the answers kept
+	dropped   uint64 // keeps as refreshed's refresh began
 
 	checking = strict // work every kept answer out again
 )
@@ -161,6 +162,7 @@ func (n *Node) under(p *Node) bool {
 // answers it is part of.
 func (n *Node) Changed() {
 	for ; n != nil && !n.quiet; n = n.parent {
+		n.measured = false
 		if n.kept != nil {
 			n.kept.gen = 0
 		}
@@ -182,12 +184,17 @@ func Changed(obj core.CanvasObject) {
 // what it holds too: a refresh often lays them out, and so asks them, before it
 // refreshes them. Give what it returns to [Node.DoneRefreshing].
 func (n *Node) Refreshing() (r Refresh) {
-	r.within = refreshed
+	r.within, r.dropped = refreshed, dropped
 	if !n.quiet {
 		n.Changed()
-		// What is under an object that is being refreshed was dropped with it.
+		// What is under an object that is being refreshed was dropped with it,
+		// unless it was asked again since: a container lays its children out
+		// before it refreshes them. A container tells of each child as it
+		// refreshes it; a widget may change what it holds and not tell.
 		if refreshed == nil || !n.under(refreshed) {
-			refreshed = n
+			refreshed, dropped = n, keeps
+			n.dropUnder()
+		} else if _, widget := n.obj.(core.Widget); widget && keeps != dropped {
 			n.dropUnder()
 		}
 	}
@@ -197,13 +204,14 @@ func (n *Node) Refreshing() (r Refresh) {
 
 // Refresh is a refresh that has begun: see [Node.Refreshing].
 type Refresh struct {
-	within *Node
-	keeps  uint64
+	within  *Node
+	dropped uint64
+	keeps   uint64
 }
 
 // DoneRefreshing ends r. Answers asked for in the middle of it go as well.
 func (n *Node) DoneRefreshing(r Refresh) {
-	refreshed = r.within
+	refreshed, dropped = r.within, r.dropped
 	if keeps != r.keeps {
 		n.Changed()
 	}

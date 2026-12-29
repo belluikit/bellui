@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -80,6 +82,7 @@ func TestDatePicker_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped on the disabled picker or a part of it")
 
 	dp.Enable()
+	tree.CatchUpAll()
 	assert.False(t, r.nextBtn.Disabled(), "Enable left the next-month button disabled")
 	assert.False(t, r.monthBtn.Disabled(), "Enable left the month and year button disabled")
 	assert.Equal(t, pickerColor(theme.ColorNamePrimary), dayCellFor(t, dp, 15).bg.FillColor, "Enable left the selection disabled")
@@ -152,6 +155,7 @@ func TestTimePicker_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped on the disabled picker")
 
 	tp.Enable()
+	tree.CatchUpAll()
 	assert.Equal(t, pickerColor(theme.ColorNameOnPrimaryContainer), r.hourBtn.label.Color, "Enable left the hour disabled")
 	assert.Equal(t, pickerColor(theme.ColorNamePrimary), r.selectedBg.FillColor, "Enable left the dial selection disabled")
 	test.TapAt(tp, dial3)
@@ -224,6 +228,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped on the disabled picker or a part of it")
 
 	dt.Enable()
+	tree.CatchUpAll()
 	assert.False(t, dt.tabs.Disabled() || dt.datePicker.Disabled() || dt.timePicker.Disabled(), "Enable left a part disabled")
 	assert.Equal(t, pickerColor(theme.ColorNameOnSurface), segLabel(1), "Enable left a tab disabled")
 	test.Tap(dayCellFor(t, dt.datePicker, 20))

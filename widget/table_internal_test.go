@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -52,6 +54,7 @@ func TestTable_Cache(t *testing.T) {
 	objRef := cellLabel(0)
 
 	test.Scroll(c, geo.NewPos(10, 10), -150, -150)
+	tree.CatchUpAll()
 	assert.Equal(t, float32(0), table.content.Offset.Y) // we didn't scroll as data shorter
 	assert.Equal(t, float32(150), table.content.Offset.X)
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)

@@ -342,6 +342,10 @@ func TestObjectsThatWritesIsReported(t *testing.T) {
 			from.SetObjects(text)
 			return []core.CanvasObject{from, to}
 		}, true},
+		"refreshes one": {func() []core.CanvasObject {
+			from.Refresh()
+			return []core.CanvasObject{from, to}
+		}, true},
 		"makes one": {func() []core.CanvasObject {
 			c := bellui.NewContainer(nil)
 			c.Add(canvas.NewRectangle(color.Black))
@@ -363,6 +367,34 @@ func TestObjectsThatWritesIsReported(t *testing.T) {
 				"*bellui.Container in Objects, which may only read: do it in Refresh or Layout",
 				func() { tree.Objects(w, r) })
 		})
+	}
+}
+
+// TestObjectsMayAskWhileAChangeWaits pins that a renderer whose Objects leaves
+// out what is hidden, or asks another size or place, is no writer, though what
+// holds the widget waits to be brought up to date (#2162).
+func TestObjectsMayAskWhileAChangeWaits(t *testing.T) {
+	test.NewTempApp(t)
+	child := widget.NewLabel("child")
+	w := &greedyWidget{objects: func() []core.CanvasObject {
+		_, _ = child.Size(), child.Position()
+		if !child.Visible() {
+			return nil
+		}
+		return []core.CanvasObject{child}
+	}}
+	w.ExtendBaseWidget(w)
+	box := container.NewVBox(w)
+	c := walkedCanvas(container.NewVBox(box))
+	treeFrame(c)
+	for name, ask := range map[string]func(){
+		"a size":  func() { w.Size() },
+		"a frame": func() { treeFrame(c) },
+		"another": func() { box.Add(widget.NewLabel("more")); child.Visible() },
+	} {
+		box.Refresh()
+		tree.Mark(w)
+		assert.NotPanics(t, ask, name)
 	}
 }
 

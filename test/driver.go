@@ -9,7 +9,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/async"
-	"github.com/belluikit/bellui/v2/internal/cache"
 	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/memcanvas"
 	"github.com/belluikit/bellui/v2/internal/painter"
@@ -158,7 +157,7 @@ func (d *driver) AllWindows() []bellui.Window {
 }
 
 func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	return cache.GetCanvasForObject(obj)
+	return tree.CanvasNow(obj)
 }
 
 // IsOnScreen implements bellui.OnScreenDriver.

@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -409,6 +411,7 @@ func TestList_DataChange(t *testing.T) {
 	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 	changeData(list)
 	list.Refresh()
+	tree.CatchUpAll()
 	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
 	test.AssertRendersToMarkup(t, "list/new_data.xml", w.Canvas())
@@ -454,6 +457,7 @@ func TestList_SmallList(t *testing.T) {
 
 	data = append(data, "Test Item 1")
 	list.Refresh()
+	tree.CatchUpAll()
 
 	visibleCount = len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
 	assert.Equal(t, 2, visibleCount)
@@ -470,6 +474,7 @@ func TestList_ClearList(t *testing.T) {
 		return 0
 	}
 	list.Refresh()
+	tree.CatchUpAll()
 
 	visibleCount := len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
 
@@ -504,6 +509,7 @@ func TestList_RemoveItem(t *testing.T) {
 
 	data = data[:len(data)-1]
 	list.Refresh()
+	tree.CatchUpAll()
 
 	visibleCount = len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
 	assert.Equal(t, 2, visibleCount)
@@ -541,7 +547,8 @@ func TestList_ScrollThenShrink(t *testing.T) {
 	assert.Equal(t, "Data 19", visibles[len(visibles)-1].(*listItem).child.(*Label).Text)
 
 	data = data[:1]
-	assert.NotPanics(t, func() { list.Refresh() })
+	list.Refresh()
+	assert.NotPanics(t, tree.CatchUpAll)
 
 	visibles = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 	visibleCount = len(visibles)
@@ -709,6 +716,7 @@ func TestList_RefreshUpdatesAllItems(t *testing.T) {
 	assert.Equal(t, "0.", printOut)
 
 	list.Refresh()
+	tree.CatchUpAll()
 	assert.Equal(t, "0.0.", printOut)
 }
 

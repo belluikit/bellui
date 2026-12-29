@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -153,6 +155,7 @@ func TestEntry_Virtual_CursorScrollRewindows(t *testing.T) {
 	// window must be re-derived from that path, not OnScrolled.
 	e.CursorRow = e.text.rows() - 1
 	e.Refresh()
+	tree.CatchUpAll()
 
 	assert.Greater(t, e.text.winStart, 0, "window should follow a cursor-driven scroll")
 	r := textRendererOf(e)

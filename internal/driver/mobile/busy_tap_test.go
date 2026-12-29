@@ -45,6 +45,16 @@ func (a *busyApp) Send(e any) {
 	}
 }
 
+// mainIsTestLoop makes the loop that TestMain started the main goroutine again.
+func mainIsTestLoop() {
+	done := make(chan struct{})
+	d.queuedFuncs.In() <- func() {
+		async.SetMainGoroutine()
+		close(done)
+	}
+	<-done
+}
+
 // newBusyLoop runs the loop of a driver that is the current app's, with one
 // window filled by a widget that records its presses. on runs a function on
 // that loop and waits for it.
@@ -64,12 +74,13 @@ func newBusyLoop(t *testing.T, content func(*longPressRecorder) core.CanvasObjec
 	old := bellui.CurrentApp()
 	bellui.SetCurrentApp(&mobileApp{App: old, driver: d})
 
-	ended := runTestLoop(d, a)
+	ended := runTestLoop(d, a, async.SetMainGoroutine) // or what a frame refreshes would wait for this loop
 	t.Cleanup(func() {
 		a.events.Close()
 		ended()
 		w.Close()
 		bellui.SetCurrentApp(old)
+		mainIsTestLoop()
 	})
 	on = func(f func()) {
 		ran := make(chan struct{})

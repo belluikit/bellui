@@ -131,25 +131,26 @@ func TestCheck_Focused(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor }
 
 	assert.False(t, check.focused)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	check.SetChecked(true)
 	assert.False(t, check.focused)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	test.Tap(check)
 	if bellui.CurrentDevice().IsMobile() {
 		assert.False(t, check.focused)
 	} else {
 		assert.True(t, check.focused)
-		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), render.focusIndicator.FillColor)
+		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), indicator())
 	}
 
 	check.Disable()
 	assert.True(t, check.Disabled())
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	// A disabled widget gives up its focus, so enabling it does not bring the
 	// focus back (#1221).
@@ -168,35 +169,36 @@ func TestCheck_Hovered(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor }
 
 	check.SetChecked(true)
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	check.HoverIn(&event.HoverEvent{})
 	assert.True(t, check.hovered)
-	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render.focusIndicator.FillColor)
+	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), indicator())
 
 	test.Tap(check)
 	assert.True(t, check.hovered)
 	if !bellui.CurrentDevice().IsMobile() {
-		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), render.focusIndicator.FillColor)
+		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), indicator())
 	}
 
 	check.Disable()
 	assert.True(t, check.Disabled())
 	assert.True(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	// Disabling dropped the focus (#1221), so enabled again it shows only the
 	// hover.
 	check.Enable()
 	assert.True(t, check.hovered)
-	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render.focusIndicator.FillColor)
+	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), indicator())
 
 	check.HoverOut()
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 }
 
 func TestCheck_HoveredOutsideActiveArea(t *testing.T) {

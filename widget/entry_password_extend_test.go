@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -31,6 +33,7 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	w.SetContent(entry)
 
 	test.Type(entry, "Pass")
+	tree.CatchUpAll()
 	texts := test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
 	assert.Equal(t, passwordChar+passwordChar+passwordChar+passwordChar, texts[0].(*canvas.Text).Text)
 	assert.NotNil(t, entry.ActionItem)

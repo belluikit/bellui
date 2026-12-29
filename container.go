@@ -38,6 +38,13 @@ type Container struct {
 }
 
 func init() {
+	tree.RegisterRedraw(func(o core.CanvasObject, what tree.Change) bool {
+		c, ok := o.(*Container)
+		if ok {
+			c.redrawNow(what)
+		}
+		return ok
+	})
 	kids.Install(
 		func(c core.CanvasObject) []core.CanvasObject { return c.(*Container).objects },
 		func(c core.CanvasObject, objs []core.CanvasObject) { c.(*Container).setObjects(objs) },
@@ -71,9 +78,29 @@ func (c *Container) Objects() []core.CanvasObject {
 func (c *Container) SetObjects(objects ...core.CanvasObject) {
 	own.Check()
 	c.setObjects(slices.Clone(objects))
+	c.arrange()
+	repaint(c)
+}
+
+// arrange lays c out before the next frame, however often its objects change
+// until then, or now in an update.
+func (c *Container) arrange() {
+	if !tree.Later(c, tree.Arrange) {
+		c.redrawNow(tree.Arrange)
+	}
+}
+
+// redrawNow brings c up to date.
+func (c *Container) redrawNow(what tree.Change) {
+	c.node.Current()
+	tree.Begin()
+	defer tree.End()
+	if what == tree.Layout {
+		c.refreshNow()
+		return
+	}
 	c.layout()
 	placed(c)
-	repaint(c)
 }
 
 // setObjects is the one place the list of children changes.
@@ -94,8 +121,7 @@ func (c *Container) Add(add core.CanvasObject) {
 		return
 	}
 	c.setObjects(append(c.objects, add))
-	c.layout()
-	placed(c)
+	c.arrange()
 }
 
 // Hide sets this container, and all its children, to be not visible.
@@ -150,6 +176,7 @@ func (c *Container) HeightForWidth(width float32) float32 {
 // Move the container (and all its children) to a new position, relative to its parent.
 func (c *Container) Move(pos geo.Position) {
 	own.Check()
+	c.node.Place()
 	if c.position == pos {
 		return // a relayout moves every child to where it was (#599)
 	}
@@ -160,12 +187,20 @@ func (c *Container) Move(pos geo.Position) {
 // Position gets the current position of c relative to its parent.
 func (c *Container) Position() geo.Position {
 	own.Check()
+	c.node.Place()
 	return c.position
 }
 
-// Refresh causes this object to be redrawn in its current state
+// Refresh lays c out and redraws all it holds in its current state, before the
+// next frame.
 func (c *Container) Refresh() {
 	own.Check()
+	if !tree.Later(c, tree.Layout) {
+		c.redrawNow(tree.Layout)
+	}
+}
+
+func (c *Container) refreshNow() {
 	defer c.node.DoneRefreshing(c.node.Refreshing())
 	if dirhook.InUse() {
 		// Outside a layout walk the layout and the children's refreshes run
@@ -176,7 +211,7 @@ func (c *Container) Refresh() {
 	}
 
 	// this is basically just canvas.Refresh(c) without the package loop
-	o := CurrentApp().Driver().CanvasForObject(c)
+	o := tree.Canvas(c)
 	if o == nil {
 		tree.Refreshed(c)
 		return
@@ -207,8 +242,7 @@ func (c *Container) Remove(rem core.CanvasObject) {
 		copy(c.objects[i:], c.objects[i+1:])
 		c.objects[len(c.objects)-1] = nil
 		c.setObjects(c.objects[:len(c.objects)-1])
-		c.layout()
-		placed(c)
+		c.arrange()
 		return
 	}
 }
@@ -219,19 +253,22 @@ func (c *Container) Remove(rem core.CanvasObject) {
 func (c *Container) RemoveAll() {
 	own.Check()
 	c.setObjects(nil)
-	c.layout()
-	placed(c)
+	c.arrange()
 }
 
 // Resize sets a new size for c.
 func (c *Container) Resize(size geo.Size) {
 	own.Check()
+	c.node.Place()
 	if c.size == size {
 		return
 	}
 
 	widened := c.size.Width != size.Width
 	c.size = size
+	tree.Begin()
+	defer tree.End()
+	c.node.Arranged()
 	if widened {
 		c.node.Widening()
 	}
@@ -262,12 +299,14 @@ func (c *Container) Show() {
 // Size returns the current size c.
 func (c *Container) Size() geo.Size {
 	own.Check()
+	c.node.Place()
 	return c.size
 }
 
 // Visible returns true if the container is currently visible, false otherwise.
 func (c *Container) Visible() bool {
 	own.Check()
+	c.node.Place()
 	return !c.Hidden
 }
 
@@ -314,7 +353,7 @@ func repaint(obj *Container) {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		// Showing or hiding changes the layout around obj: let the min-size
 		// pass know, as a refresh would (#487).
@@ -337,7 +376,7 @@ func placed(c *Container) {
 	if app == nil || app.Driver() == nil {
 		return
 	}
-	if cv := app.Driver().CanvasForObject(c); cv != nil {
+	if cv := tree.Canvas(c); cv != nil {
 		if m, ok := cv.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(c)
 		}

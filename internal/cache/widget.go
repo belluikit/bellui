@@ -65,12 +65,16 @@ func ResetWrapperWarningsForTests(t interface{ Cleanup(func()) }) {
 // If one does not exist, it creates and caches a renderer for the widget.
 // If two goroutines race to create the renderer, the loser's renderer
 // is destroyed to prevent leaks.
+//
+// A widget that changed is brought up to date first, so its renderer is never
+// seen behind it.
 func Renderer(wid core.Widget) core.WidgetRenderer {
+	tree.CatchUp(wid)
 	renderer, ok := CachedRenderer(wid)
 	if !ok && wid != nil {
 		warnIfWrapper(wid)
 		late := neverExtended(wid)
-		renderer = wid.CreateRenderer()
+		renderer = create(wid)
 		rinfo := &rendererInfo{renderer: renderer}
 		if existing, loaded := renderers.LoadOrStore(wid, rinfo); loaded {
 			// Another goroutine created a renderer first — destroy ours.
@@ -93,6 +97,13 @@ func Renderer(wid core.Widget) core.WidgetRenderer {
 	}
 
 	return renderer
+}
+
+// create makes wid's renderer. What it refreshes for that does not wait.
+func create(wid core.Widget) core.WidgetRenderer {
+	tree.Begin()
+	defer tree.End()
+	return wid.CreateRenderer()
 }
 
 // neverExtended reports whether wid has one of Bellui's base widgets that was
@@ -129,6 +140,8 @@ func layoutInDirection(wid core.Widget, r core.WidgetRenderer, size geo.Size) {
 	if dirhook.InUse() {
 		defer dirhook.Exit(dirhook.Enter(wid))
 	}
+	tree.Begin()
+	defer tree.End()
 	r.Layout(size)
 }
 

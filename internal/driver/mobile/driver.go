@@ -1077,6 +1077,9 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	}
 
 	d.animation.TickAnimations()
+	// What changed since the last frame, for an animation too, is brought up to
+	// date before the canvas is asked whether it is dirty: that marks it so.
+	tree.Settle()
 	// Both run every frame. With FreeDirtyTextures first in an ||, a refresh
 	// (which queues its object and marks the canvas dirty) skipped the clear,
 	// and the next tick painted the same picture again: every change cost two

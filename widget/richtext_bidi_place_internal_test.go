@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -442,6 +444,7 @@ func TestRichText_InterleavedSegmentsDrawnInScroll(t *testing.T) {
 	// Once the row no longer interleaves, the overlay goes.
 	split.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "abc def"}}
 	split.Refresh()
+	tree.CatchUpAll()
 	box = split.scr.Content.(*bellui.Container).Objects()[1].(*bellui.Container)
 	assert.NotContains(t, box.Objects(), core.CanvasObject(split.bidiOverlay))
 	assert.Empty(t, split.bidiFrags)

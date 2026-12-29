@@ -3,6 +3,8 @@ package bellui
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2/core"
@@ -45,6 +47,7 @@ func TestContainer_Add(t *testing.T) {
 	assert.Len(t, container.objects, 2)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(20), container.MinSize().Height)
+	tree.CatchUpAll() // a dummyObject answers with what it was told last
 	assert.Equal(t, float32(0), box2.Position().X)
 	assert.Equal(t, float32(10), box2.Position().Y)
 }
@@ -120,6 +123,7 @@ func TestContainer_Remove(t *testing.T) {
 	assert.Len(t, container.objects, 1)
 	assert.Equal(t, float32(10), container.MinSize().Width)
 	assert.Equal(t, float32(10), container.MinSize().Height)
+	tree.CatchUpAll()
 	assert.Equal(t, float32(0), box2.Position().X)
 	assert.Equal(t, float32(0), box2.Position().Y)
 }
@@ -232,7 +236,8 @@ func TestContainer_SetObjects(t *testing.T) {
 
 	c.SetObjects(b)
 	assert.Equal(t, []core.CanvasObject{b}, c.Objects())
-	assert.False(t, b.Size().IsZero(), "a new object is laid out at once")
+	tree.CatchUpAll()
+	assert.False(t, b.Size().IsZero(), "a new object is laid out before the next frame")
 
 	c.SetObjects()
 	assert.Empty(t, c.Objects())

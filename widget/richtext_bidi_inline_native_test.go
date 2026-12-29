@@ -8,6 +8,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/lang"
@@ -106,6 +108,7 @@ func TestRichEntry_BidiInlineImageSelection(t *testing.T) {
 	e.moveCaret(4, false)
 	e.moveCaret(5, true)
 	e.Refresh()
+	tree.CatchUpAll()
 	r, isSel := cache.Renderer(e.sel).(*selectableRenderer)
 	require.True(t, isSel)
 	require.NotEmpty(t, r.selections)

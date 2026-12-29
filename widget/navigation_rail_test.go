@@ -3,6 +3,8 @@ package widget_test
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
@@ -87,6 +89,7 @@ func TestNavigationRail_RefreshResyncsItems(t *testing.T) {
 	// on tap.
 	rail.Items = append(rail.Items, &widget.NavigationRailItem{Label: "B", Icon: theme.SearchIcon()})
 	rail.Refresh()
+	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 2)
 	assert.Greater(t, r.MinSize().Height, minBefore.Height)
@@ -98,6 +101,7 @@ func TestNavigationRail_RefreshResyncsItems(t *testing.T) {
 	rail.Items = []*widget.NavigationRailItem{{Label: "C", Icon: theme.AccountIcon()}}
 	rail.Selected = 0
 	rail.Refresh()
+	tree.CatchUpAll()
 	taps = tappableChildren(r.Objects())
 	assert.Len(t, taps, 1)
 	assert.Equal(t, "C", taps[0].(core.Accessible).AccessibleLabel())

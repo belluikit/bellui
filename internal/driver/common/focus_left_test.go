@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"testing"
 
+	uitree "github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -222,6 +224,7 @@ func walkName(partial bool) string {
 // depends on the pool.
 func scrollFrame(t *testing.T, c *Canvas, partial bool) {
 	t.Helper()
+	uitree.CatchUpAll()
 	full := c.lastFullMinSize
 	if partial {
 		c.measuredEpoch = layoutgen.Epoch() // as if the rows shown came from the pool

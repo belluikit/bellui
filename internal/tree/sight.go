@@ -74,15 +74,19 @@ func TellSight() (told bool) {
 	}
 	telling = true
 	defer func() { telling = false }()
-	all := watching
+	all, left := watching, false
 	for _, s := range all {
 		if s.gone {
+			left = true
 			continue
 		}
 		if seen := InSight(s.obj); seen != s.seen {
 			told = true
 			s.tell(seen)
 		}
+	}
+	if !told && !left {
+		return false // nothing was called, so none came or went: no garbage for it
 	}
 	// What a call attached was added behind all, and stays.
 	kept := make([]*sighted, 0, len(watching))

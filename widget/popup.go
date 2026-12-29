@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	col "github.com/belluikit/bellui/v2/internal/color"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -260,6 +261,7 @@ func (p *PopUp) SetMaxSize(max geo.Size) {
 // otherwise moves up just enough, so what the user just tapped near the top
 // doesn't jump (#2008). A pop-up that is not shown is left alone.
 func (p *PopUp) refitKeepingTop() {
+	tree.CatchUp(p) // so that it is drawn where it was moved to last
 	if !p.overlayShown || p.drawnSize.IsZero() {
 		return
 	}
@@ -502,6 +504,7 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 // centres a modal one that was never moved (#1996). Before the first layout
 // the requested rectangle is all there is.
 func (p *PopUp) isInsideContent(pos geo.Position) bool {
+	tree.CatchUp(p)
 	at, size := p.drawnPos, p.drawnSize
 	if size.IsZero() {
 		at, size = p.innerPos, p.innerSize
@@ -668,6 +671,8 @@ func (r *popUpRenderer) Refresh() {
 	}
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	// Before it is measured: another theme or text shows in its size only then.
+	r.popUp.Content.Refresh()
 	areaPos, area := r.popUp.Canvas.InteractiveArea()
 	wanted := r.popUp.wantedSize(area, r.widest(area))
 	expectedContentSize := wanted.Subtract(r.padding())
@@ -682,7 +687,6 @@ func (r *popUpRenderer) Refresh() {
 	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
 		r.popUp.BaseWidget.Resize(r.popUp.Canvas.Size())
 	}
-	r.popUp.Content.Refresh()
 	r.background.Refresh()
 	r.ShadowingRenderer.RefreshShadow()
 }
@@ -786,6 +790,8 @@ func (r *modalPopUpRenderer) Refresh() {
 	r.underlay.FillColor = scrimColor
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	// Before it is measured: another theme or text shows in its size only then.
+	r.popUp.Content.Refresh()
 	areaPos, areaSize := r.popUp.Canvas.InteractiveArea()
 	wanted := r.popUp.wantedSize(areaSize, r.widest(areaSize))
 	expectedContentSize := wanted.Subtract(r.padding())
@@ -800,7 +806,6 @@ func (r *modalPopUpRenderer) Refresh() {
 	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
 		r.popUp.BaseWidget.Resize(r.popUp.Canvas.Size())
 	}
-	r.popUp.Content.Refresh()
 	r.background.Refresh()
 	// The scrim's colour fades with the entrance and exit animations, and it
 	// covers the canvas, far past the content: unrefreshed, partial repaint

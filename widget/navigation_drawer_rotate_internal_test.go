@@ -3,6 +3,8 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -143,6 +145,7 @@ func TestNavigationDrawer_RotatesWhileSlidingIn(t *testing.T) {
 	slide.Tick(0.5)
 
 	rotate(w, c, portrait, portraitIns)
+	tree.CatchUpAll()
 	assert.Contains(t, drv.stopped, slide, "the slide in stops")
 	assert.Nil(t, d.slide)
 	assertRests(t, d, c, true)

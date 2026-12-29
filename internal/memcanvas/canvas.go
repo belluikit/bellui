@@ -143,6 +143,7 @@ func (c *Canvas) SetHovered(h event.Hoverable) {
 
 func (c *Canvas) Capture() image.Image {
 	cache.Clean()
+	tree.CatchUpAll()
 	size := c.Size()
 	bounds := image.Rect(0, 0, scale.ToScreenCoordinate(c, size.Width), scale.ToScreenCoordinate(c, size.Height))
 	img := image.NewNRGBA(bounds)
@@ -295,8 +296,9 @@ func (c *Canvas) doResize(size geo.Size) {
 		content.Move(geo.NewPos(0, 0))
 	}
 
+	placedSize, placedPos := content.Size(), content.Position()
 	c.propertyLock.Lock()
-	c.placedSize, c.placedPos = content.Size(), content.Position()
+	c.placedSize, c.placedPos = placedSize, placedPos
 	c.propertyLock.Unlock()
 }
 
@@ -306,11 +308,11 @@ func (c *Canvas) doResize(size geo.Size) {
 // test put it.
 func (c *Canvas) RefitContent() {
 	c.propertyLock.RLock()
-	content, size := c.content, c.size
-	placed := content != nil && content.Size() == c.placedSize && content.Position() == c.placedPos
+	content, size, placedSize, placedPos := c.content, c.size, c.placedSize, c.placedPos
 	c.propertyLock.RUnlock()
 
-	if placed {
+	// Not under the lock: asking can refresh the content, which asks the canvas.
+	if content != nil && content.Size() == placedSize && content.Position() == placedPos {
 		c.doResize(size)
 	}
 }

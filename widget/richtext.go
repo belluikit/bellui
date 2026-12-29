@@ -23,6 +23,7 @@ import (
 	paint "github.com/belluikit/bellui/v2/internal/painter"
 	"github.com/belluikit/bellui/v2/internal/textbuf"
 	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -92,6 +93,10 @@ func (t *RichText) ReplaceAccessibleSelection(string) {}
 // no node.
 func (t *RichText) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 	var nodes []core.AccessibleVirtualNode
+
+	// Brings t up to date. Asking a row for its place would do it too, but
+	// under the lock, which a refresh takes.
+	t.Size()
 
 	t.visualMu.Lock()
 	defer t.visualMu.Unlock()
@@ -751,6 +756,15 @@ func (t *RichText) intrinsicSizeViaRefresh() geo.Size {
 	return size
 }
 
+// setInset sets how much of the padding around the text is left out. Its height
+// follows, and no refresh says so.
+func (t *RichText) setInset(inset geo.Size) {
+	if t.inset != inset {
+		t.inset = inset
+		t.node.Changed()
+	}
+}
+
 // adoptSegments tells the text segments whose they are. They look up their text
 // size in its theme, so it comes before measuring them.
 func (t *RichText) adoptSegments() {
@@ -787,6 +801,9 @@ func (t *RichText) Resize(size geo.Size) {
 		defer t.node.Widened()
 	}
 	t.size = size
+	// Nothing waits: whoever asks next wants the rows at this size.
+	tree.Begin()
+	defer tree.End()
 	// Not BaseWidget.Resize, which would tell the canvas: tell it here (#599).
 	defer widget.Repaint(t)
 
@@ -2258,6 +2275,7 @@ func (t *RichText) rowAtY(y float32) int {
 // RowBoundary returns the boundary of the row specified.
 // The row parameter should be between 0 and t.Rows()-1.
 func (t *RichText) rowBoundary(row int) *rowBoundary {
+	t.node.Place()
 	// Build the row model first: t.rows() below would otherwise run updateRowBounds
 	// mid-call and flip lazy/dense after the branch was chosen.
 	if t.rowBounds == nil && t.lineRowCount == nil && t.blocks == nil {
@@ -2284,6 +2302,7 @@ func (t *RichText) rowLength(row int) int {
 // rows returns the number of text rows in this text entry.
 // The entry may be longer than required to show this amount of content.
 func (t *RichText) rows() int {
+	t.node.Place()                                                      // a change not drawn yet may move the rows (#2162)
 	if t.rowBounds == nil && t.lineRowCount == nil && t.blocks == nil { // if the widget API is used before it is shown
 		t.updateRowBounds()
 	}

@@ -136,6 +136,7 @@ func TestBottomSheet_InsetChangesWhileSlidingIn(t *testing.T) {
 	slide.Tick(0.5)
 	c.bottom = 348
 	sheet.popUp.Refresh()
+	test.Frame(w.Canvas())
 	assert.Contains(t, drv.stopped, slide, "the slide in stops")
 	_, bottom, _ := popUpBox(t, sheet.popUp)
 	assert.Equal(t, float32(800), bottom)

@@ -64,6 +64,7 @@ func TestAppTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	// An explicit Refresh still restyles every button: ThemeOverride relies
 	// on it to apply a new theme to the subtree.
 	tabs.Refresh()
+	test.Frame(w.Canvas())
 	assert.NotSame(t, res, icon.Resource)
 
 	// A change still reaches the button, without an explicit Refresh.

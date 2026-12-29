@@ -69,5 +69,6 @@ func TestOpacity_SetOpacityReadsNoImage(t *testing.T) {
 	assert.Equal(t, float32(0.95), o.GroupOpacity())
 
 	o.Refresh()
+	test.Frame(w.Canvas())
 	assert.Greater(t, res.reads, reads, "Refresh still refreshes the content")
 }

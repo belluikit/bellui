@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -122,6 +124,7 @@ func TestRichText_FirstStrongParagraphsResolveApart(t *testing.T) {
 	// Text left at Auto keeps the UI's direction.
 	l.TextStyle.Direction = bellui.TextDirectionAuto
 	l.Refresh()
+	tree.CatchUpAll()
 	for r := range rt.rowBounds {
 		assert.Equal(t, bellui.TextDirectionAuto, rt.rowBounds[r].dir, "row %d", r)
 		assert.Equal(t, bellui.TextAlignLeading, rt.rowResolveAlign(r, bellui.TextAlignLeading), "row %d", r)

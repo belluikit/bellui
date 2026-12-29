@@ -538,3 +538,70 @@ func TestHeights_RemeasuredByACanvas(t *testing.T) {
 	tree.Remeasured(b)
 	assert.Equal(t, float32(70), outer.HeightForWidth(100))
 }
+
+// TestHeights_AskedBeforeAWidgetRefreshed pins that a height asked for while a
+// container lays its children out, before it refreshes them, does not outlive a
+// widget's own refresh, which may change what the widget holds and not tell.
+func TestHeights_AskedBeforeAWidgetRefreshed(t *testing.T) {
+	test.NewTempApp(t)
+	takeKept(t)
+	h := &holdsOne{height: 10}
+	h.held = container.New(tallAs{&h.shown}, canvas.NewRectangle(color.Black))
+	h.ExtendBaseWidget(h)
+	outer := container.New(asksFirst{layout.NewStackLayout(), func() { h.held.HeightForWidth(150) }}, h)
+	w := test.NewTempWindow(t, outer)
+	w.Resize(geo.NewSize(200, 100))
+	outer.Refresh()
+	test.Frame(w.Canvas())
+	require.Equal(t, float32(10), h.held.HeightForWidth(150))
+
+	h.height = 40
+	outer.Refresh()
+	test.Frame(w.Canvas())
+	assert.Equal(t, float32(40), h.held.HeightForWidth(150))
+}
+
+// asksFirst is a layout that asks something before it lays out.
+type asksFirst struct {
+	under core.Layout
+	ask   func()
+}
+
+func (a asksFirst) MinSize(objs []core.CanvasObject) geo.Size { return a.under.MinSize(objs) }
+
+func (a asksFirst) HeightForWidth(objs []core.CanvasObject, width float32) float32 {
+	return a.under.HeightForWidth(objs, width)
+}
+
+func (a asksFirst) Layout(objs []core.CanvasObject, size geo.Size) {
+	a.ask()
+	a.under.Layout(objs, size)
+}
+
+// holdsOne is a widget whose content is as tall as it was told to be when it
+// refreshed last.
+type holdsOne struct {
+	widget.BaseWidget
+	held          *bellui.Container
+	height, shown float32
+}
+
+func (h *holdsOne) SyncState() { h.shown = h.height }
+
+func (h *holdsOne) CreateRenderer() core.WidgetRenderer {
+	return quietRenderer{widget.NewSimpleRenderer(h.held)}
+}
+
+// quietRenderer does not refresh what it holds.
+type quietRenderer struct{ core.WidgetRenderer }
+
+func (quietRenderer) Refresh() {}
+
+// tallAs is a layout as tall as h says.
+type tallAs struct{ h *float32 }
+
+func (l tallAs) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(10, *l.h) }
+
+func (l tallAs) HeightForWidth([]core.CanvasObject, float32) float32 { return *l.h }
+
+func (l tallAs) Layout([]core.CanvasObject, geo.Size) {}
