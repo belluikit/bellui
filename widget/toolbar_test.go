@@ -13,10 +13,10 @@ import (
 
 func TestToolbarSize(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer(), NewToolbarAction(theme.HomeIcon(), func() {}))
-	assert.Len(t, toolbar.Items, 2)
+	assert.Len(t, toolbar.items, 2)
 	size := toolbar.MinSize()
 
-	toolbar.Items = append(toolbar.Items, &toolbarLabel{NewLabel("Hi")})
+	toolbar.items = append(toolbar.items, &toolbarLabel{NewLabel("Hi")})
 	toolbar.Refresh()
 	assert.Equal(t, size.Height, toolbar.MinSize().Height)
 	assert.Greater(t, toolbar.MinSize().Width, size.Width)
@@ -24,39 +24,39 @@ func TestToolbarSize(t *testing.T) {
 
 func TestToolbar_Apppend(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer())
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 
 	added := NewToolbarAction(theme.ContentCutIcon(), func() {})
 	toolbar.Append(added)
-	assert.Len(t, toolbar.Items, 2)
-	assert.Equal(t, added, toolbar.Items[1])
+	assert.Len(t, toolbar.items, 2)
+	assert.Equal(t, added, toolbar.items[1])
 }
 
 func TestToolbar_Prepend(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer())
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 
 	prepend := NewToolbarAction(theme.ContentCutIcon(), func() {})
 	toolbar.Prepend(prepend)
-	assert.Len(t, toolbar.Items, 2)
-	assert.Equal(t, prepend, toolbar.Items[0])
+	assert.Len(t, toolbar.items, 2)
+	assert.Equal(t, prepend, toolbar.items[0])
 }
 
 func TestToolbar_Replace(t *testing.T) {
 	icon := theme.ContentCutIcon()
 	toolbar := NewToolbar(NewToolbarAction(icon, func() {}))
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 	render := test.TempWidgetRenderer(t, toolbar)
 	assert.Equal(t, icon.Name(), render.Objects()[0].(*Button).icon.Name())
 
-	toolbar.Items[0] = NewToolbarAction(theme.HelpIcon(), func() {})
+	toolbar.items[0] = NewToolbarAction(theme.HelpIcon(), func() {})
 	toolbar.Refresh()
 	assert.NotEqual(t, icon, render.Objects()[0].(*Button).icon)
 }
 
 func TestToolbar_ItemPositioning(t *testing.T) {
 	toolbar := &Toolbar{
-		Items: []ToolbarItem{
+		items: []ToolbarItem{
 			NewToolbarAction(theme.ContentCopyIcon(), func() {}),
 			NewToolbarAction(theme.ContentPasteIcon(), func() {}),
 		},

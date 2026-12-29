@@ -211,7 +211,7 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	assertTabSkips(t, c, other)
 
 	// The look: the expand icon and a row selected from code.
-	assert.IsType(t, &theme.DisabledResource{}, icon.Resource)
+	assert.IsType(t, &theme.DisabledResource{}, icon.resource)
 	tr.Select(b)
 	tree.CatchUpAll()
 	selected = 0
@@ -221,7 +221,7 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	d.Enable()
 	tree.CatchUpAll()
 	assert.False(t, d.Disabled())
-	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.Resource))
+	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.resource))
 	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor)
 
 	// Enabled, the same input works.
@@ -393,8 +393,8 @@ func TestCarousel_Disable(t *testing.T) {
 	test.NewTempApp(t)
 	changed := 0
 	car := NewCarousel(NewLabel("1"), NewLabel("2"), NewLabel("3"))
-	car.OnChanged = func(int) { changed++ }
-	car.CurrentItem = 1 // both buttons shown
+	car.onChanged = func(int) { changed++ }
+	car.currentItem = 1 // both buttons shown
 
 	car.Disable() // before the first draw
 	assert.True(t, car.Disabled())
@@ -413,7 +413,7 @@ func TestCarousel_Disable(t *testing.T) {
 	// assertTabSkips below still checks.
 
 	assert.Zero(t, changed, "OnChanged fired")
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Zero(t, car.offset, "the content moved")
 	assertTabSkips(t, c, other)
 
@@ -430,9 +430,9 @@ func TestCarousel_Disable(t *testing.T) {
 
 	// Enabled, the same input works.
 	test.Drag(c, mid, -150, 0)
-	assert.Equal(t, 2, car.CurrentItem, "an enabled carousel did not page on a swipe")
+	assert.Equal(t, 2, car.currentItem, "an enabled carousel did not page on a swipe")
 	test.Tap(r.prevBtn)
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Equal(t, 2, changed)
 
 	// Disabled after the first draw, mid-swipe: the swipe ends on the
@@ -442,7 +442,7 @@ func TestCarousel_Disable(t *testing.T) {
 	car.Disable()
 	car.DragEnd()
 	assert.Zero(t, car.offset, "the swipe did not settle back") // animations are off in the test app
-	assert.Equal(t, 1, car.CurrentItem)
+	assert.Equal(t, 1, car.currentItem)
 	assert.Equal(t, 2, changed)
 	assertTabSkips(t, c, other)
 }
@@ -454,8 +454,8 @@ func TestSwipeArea_Disable(t *testing.T) {
 			swiped, progress, taps := 0, 0, 0
 			content := NewButton("x", func() { taps++ })
 			area := NewSwipeArea(content, func(SwipeDirection) { swiped++ })
-			area.Follow = follow
-			area.OnSwipeProgress = func(SwipeDirection, float32) { progress++ }
+			area.follow = follow
+			area.onSwipeProgress = func(SwipeDirection, float32) { progress++ }
 
 			area.Disable() // before the first draw
 			assert.True(t, area.Disabled())

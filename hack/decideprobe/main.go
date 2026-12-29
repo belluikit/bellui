@@ -94,7 +94,7 @@ func main() {
 		page("two", color.NRGBA{R: 0x1e, G: 0x6b, B: 0xb3, A: 0xff}),
 		page("three", color.NRGBA{R: 0x2e, G: 0x7d, B: 0x32, A: 0xff}),
 	)
-	car.OnChanged = func(i int) { logf("decideprobe carousel changed cur=%d t=%d\n", i, ms()) }
+	car.SetOnChanged(func(i int) { logf("decideprobe carousel changed cur=%d t=%d\n", i, ms()) })
 
 	slider := widget.NewSlider(0, 100)
 	slider.SetOnChanged(func(v float64) { logf("decideprobe slider v=%.1f t=%d\n", v, ms()) })
@@ -133,15 +133,15 @@ func main() {
 		defer tick.Stop()
 		for range tick.C {
 			bellui.Do(func() {
-				xs := make([]string, len(car.Items))
-				for i, it := range car.Items {
+				xs := make([]string, len(car.Items()))
+				for i, it := range car.Items() {
 					if it.Visible() {
 						xs[i] = fmt.Sprintf("%.0f", it.Position().X)
 					} else {
 						xs[i] = "off"
 					}
 				}
-				line := fmt.Sprintf("cur=%d x=[%s]", car.CurrentItem, strings.Join(xs, " "))
+				line := fmt.Sprintf("cur=%d x=[%s]", car.CurrentItem(), strings.Join(xs, " "))
 				if line != last {
 					last = line
 					logf("decideprobe carousel pos t=%d %s\n", ms(), line)

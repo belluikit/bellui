@@ -15,14 +15,14 @@ func TestFAB_New(t *testing.T) {
 	test.NewTempApp(t)
 	fab := widget.NewFAB(theme.HomeIcon(), nil)
 	assert.NotNil(t, fab)
-	assert.Empty(t, fab.Text)
+	assert.Empty(t, fab.Text())
 }
 
 func TestExtendedFAB_New(t *testing.T) {
 	test.NewTempApp(t)
 	fab := widget.NewExtendedFAB("Create", theme.ContentAddIcon(), nil)
 	assert.NotNil(t, fab)
-	assert.Equal(t, "Create", fab.Text)
+	assert.Equal(t, "Create", fab.Text())
 }
 
 func TestFAB_MinSize(t *testing.T) {

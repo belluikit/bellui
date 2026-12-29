@@ -5,6 +5,8 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -21,7 +23,7 @@ const (
 // LoadingIndicator is an MD3 skeleton/shimmer placeholder shown while content loads.
 type LoadingIndicator struct {
 	BaseWidget
-	Shape LoadingShape
+	shape LoadingShape
 
 	anim    *bellui.Animation
 	opacity float32
@@ -29,14 +31,34 @@ type LoadingIndicator struct {
 
 // NewLoadingIndicator creates a loading indicator with the given shape.
 func NewLoadingIndicator(shape LoadingShape) *LoadingIndicator {
-	l := &LoadingIndicator{Shape: shape, opacity: 0.3}
+	l := &LoadingIndicator{shape: shape, opacity: 0.3}
 	l.ExtendBaseWidget(l)
 	return l
 }
 
+// Shape is the shape of the placeholder.
+//
+// Since: 2.0
+func (l *LoadingIndicator) Shape() LoadingShape {
+	own.Check()
+	return l.shape
+}
+
+// SetShape sets the shape of the placeholder.
+//
+// Since: 2.0
+func (l *LoadingIndicator) SetShape(shape LoadingShape) {
+	own.Check()
+	if l.shape == shape {
+		return
+	}
+	l.shape = shape
+	l.stateChanged(tree.Layout)
+}
+
 func (l *LoadingIndicator) MinSize() geo.Size {
 	l.ExtendBaseWidget(l)
-	switch l.Shape {
+	switch l.shape {
 	case LoadingShapeCircle:
 		return geo.NewSize(40, 40)
 	case LoadingShapeText:
@@ -57,26 +79,7 @@ func (l *LoadingIndicator) HeightForWidth(width float32) float32 {
 func (l *LoadingIndicator) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 
-	var shape core.CanvasObject
-	switch l.Shape {
-	case LoadingShapeCircle:
-		c := &canvas.Circle{}
-		shape = c
-	case LoadingShapeText:
-		r := canvas.NewRectangle(nil)
-		r.CornerRadius = 4
-		shape = r
-	default:
-		r := canvas.NewRectangle(nil)
-		r.CornerRadius = 8
-		shape = r
-	}
-
-	r := &loadingRenderer{
-		BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{shape}),
-		shape:        shape,
-		indicator:    l,
-	}
+	r := &loadingRenderer{indicator: l}
 	r.Refresh()
 
 	// Start pulse animation.
@@ -109,7 +112,28 @@ func (r *loadingRenderer) Layout(size geo.Size) {
 	r.shape.Resize(size)
 }
 
+// syncShape draws a circle, or a rectangle with the corners of the shape.
+func (r *loadingRenderer) syncShape() {
+	if r.indicator.shape == LoadingShapeCircle {
+		if _, ok := r.shape.(*canvas.Circle); !ok {
+			r.shape = &canvas.Circle{}
+		}
+	} else {
+		rect, ok := r.shape.(*canvas.Rectangle)
+		if !ok {
+			rect = canvas.NewRectangle(nil)
+			r.shape = rect
+		}
+		rect.CornerRadius = 8
+		if r.indicator.shape == LoadingShapeText {
+			rect.CornerRadius = 4
+		}
+	}
+	r.SetObjects([]core.CanvasObject{r.shape})
+}
+
 func (r *loadingRenderer) Refresh() {
+	r.syncShape()
 	r.updateOpacity()
 	r.Layout(r.indicator.Size())
 	canvas.Refresh(r.indicator.super())

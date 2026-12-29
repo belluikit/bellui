@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -9,6 +10,9 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -33,16 +37,114 @@ func (n *NavigationBar) AccessibleLabel() string { return "" }
 // colours, and refuses every tap and press on its destinations.
 type NavigationBar struct {
 	DisableableWidget
-	Items     []*NavigationBarItem
-	Selected  int       // index of the selected destination; out of range selects nothing
-	OnChanged func(int) `json:"-"`
+	items    []*NavigationBarItem
+	selected int
+
+	onChanged        func(int)
+	changedListeners listen.List[func(int)]
 }
 
 // NewNavigationBar creates a bottom navigation bar.
 func NewNavigationBar(items []*NavigationBarItem, changed func(int)) *NavigationBar {
-	n := &NavigationBar{Items: items, OnChanged: changed}
+	n := &NavigationBar{items: slices.Clone(items), onChanged: changed}
 	n.ExtendBaseWidget(n)
 	return n
+}
+
+// Items is the list of the destinations. It is a copy.
+//
+// Since: 2.0
+func (n *NavigationBar) Items() []*NavigationBarItem {
+	own.Check()
+	return slices.Clone(n.items)
+}
+
+// SetItems replaces the destinations. The index of the selected one stays. The
+// items stay the app's own: after changing one in place, call Refresh.
+//
+// Since: 2.0
+func (n *NavigationBar) SetItems(items []*NavigationBarItem) {
+	own.Check()
+	if slices.Equal(n.items, items) {
+		return
+	}
+	n.items = slices.Clone(items)
+	n.stateChanged(tree.Layout)
+}
+
+// Selected is the index of the selected destination. One out of range selects
+// nothing.
+//
+// Since: 2.0
+func (n *NavigationBar) Selected() int {
+	own.Check()
+	return n.selected
+}
+
+// SetSelected selects the destination at index, or none when it is out of range.
+// It reports the change as the user's own does. [NavigationBar.SetSelectedSilently]
+// doesn't.
+//
+// Since: 2.0
+func (n *NavigationBar) SetSelected(index int) {
+	if n.setSelected(index) {
+		n.fireChanged()
+	}
+}
+
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called.
+//
+// Since: 2.0
+func (n *NavigationBar) SetSelectedSilently(index int) {
+	n.setSelected(index)
+}
+
+func (n *NavigationBar) setSelected(index int) (changed bool) {
+	own.Check()
+	if n.selected == index {
+		return false
+	}
+	n.selected = index
+	n.stateChanged(tree.Paint)
+	return true
+}
+
+// OnChanged is the handler [NavigationBar.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (n *NavigationBar) OnChanged() func(int) {
+	own.Check()
+	return n.onChanged
+}
+
+// SetOnChanged sets the one function to call with the index of the destination
+// the user picked, also when it was selected already, in place of the one it had.
+// It belongs to whoever makes the widget; other code uses
+// [NavigationBar.AddChangedListener].
+//
+// Since: 2.0
+func (n *NavigationBar) SetOnChanged(changed func(int)) {
+	own.Check()
+	n.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the index of the destination
+// the user picked, also when it was selected already, after the handler and the
+// listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (n *NavigationBar) AddChangedListener(changed func(int)) (remove func()) {
+	own.Check()
+	return n.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (n *NavigationBar) fireChanged() {
+	if f := n.onChanged; f != nil {
+		f(n.selected)
+	}
+	n.changedListeners.Each(func(changed func(int)) { changed(n.selected) })
 }
 
 func (n *NavigationBar) MinSize() geo.Size {
@@ -204,14 +306,15 @@ func (r *navBarItemRenderer) Refresh() {
 	// navBarRenderer.updateItems, so the label text re-syncs like the icon.
 	r.label.Text = r.item.item.Label
 
+	var iconColor bellui.ThemeColorName
 	if r.item.selected {
 		r.indicator.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
-		r.icon.Resource = theme.NewColoredResource(r.item.item.Icon, theme.ColorNameOnSecondaryContainer)
+		iconColor = theme.ColorNameOnSecondaryContainer
 		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
 		r.label.TextStyle.Bold = true
 	} else {
 		r.indicator.FillColor = color.Transparent
-		r.icon.Resource = theme.NewColoredResource(r.item.item.Icon, theme.ColorNameOnSurfaceVariant)
+		iconColor = theme.ColorNameOnSurfaceVariant
 		r.label.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
 		r.label.TextStyle.Bold = false
 	}
@@ -221,12 +324,12 @@ func (r *navBarItemRenderer) Refresh() {
 		if r.item.selected {
 			r.indicator.FillColor = th.Color(theme.ColorNameDisabledButton, v)
 		}
-		r.icon.Resource = theme.NewColoredResource(r.item.item.Icon, theme.ColorNameDisabled)
+		iconColor = theme.ColorNameDisabled
 		r.label.Color = th.Color(theme.ColorNameDisabled, v)
 	}
 
 	r.indicator.Refresh()
-	r.icon.Refresh()
+	setColoredIcon(r.icon, r.item.item.Icon, iconColor)
 	r.label.Refresh()
 	r.Layout(r.item.Size())
 	canvas.Refresh(r.item.super())
@@ -275,7 +378,7 @@ func (r *navBarRenderer) Refresh() {
 	r.bg.Refresh()
 
 	for i, item := range r.items {
-		item.selected = i == r.bar.Selected
+		item.selected = i == r.bar.selected
 		// The items are the bar's own parts: they are disabled with it, so a
 		// tap, a press and the accessible select action are refused (#1214).
 		item.disabled = r.bar.Disabled()
@@ -285,27 +388,23 @@ func (r *navBarRenderer) Refresh() {
 	canvas.Refresh(r.bar.super())
 }
 
-// updateItems re-syncs the drawn item widgets with the bar's current Items,
-// the radioGroupRenderer.updateItems pattern (#203, #234): Items is a public
-// slice, so it can be appended to, replaced or truncated at any time.
-// Surviving widgets are re-pointed at the live item; the tap closures capture
+// updateItems re-syncs the drawn item widgets with the bar's current items (#203,
+// #234). Surviving widgets are re-pointed at the live item; the tap closures capture
 // their index, so a widget never has to move within the row.
 func (r *navBarRenderer) updateItems() {
-	if len(r.items) > len(r.bar.Items) {
-		clear(r.items[len(r.bar.Items):]) // drop the tail's references too
-		r.items = r.items[:len(r.bar.Items)]
+	if len(r.items) > len(r.bar.items) {
+		clear(r.items[len(r.bar.items):]) // drop the tail's references too
+		r.items = r.items[:len(r.bar.items)]
 	}
-	for i, item := range r.bar.Items {
+	for i, item := range r.bar.items {
 		if i == len(r.items) {
 			bar, idx := r.bar, i
-			w := newNavBarItem(item, idx == bar.Selected, func() {
+			w := newNavBarItem(item, idx == bar.selected, func() {
 				if bar.Disabled() {
 					return
 				}
-				bar.Selected = idx
-				if bar.OnChanged != nil {
-					bar.OnChanged(idx)
-				}
+				bar.selected = idx
+				bar.fireChanged()
 				bar.Refresh()
 			})
 			r.items = append(r.items, w)

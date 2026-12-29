@@ -297,8 +297,8 @@ func createPreviewWidget() core.CanvasObject {
 	password := widget.NewPasswordEntry()
 	form := widget.NewForm(widget.NewFormItem("Username", username),
 		widget.NewFormItem("Password", password))
-	form.OnCancel = func() {}
-	form.OnSubmit = func() {}
+	form.SetOnCancel(func() {})
+	form.SetOnSubmit(func() {})
 	content := container.NewVBox(
 		widget.NewLabelWithStyle("Theme Preview", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}), form,
 	)

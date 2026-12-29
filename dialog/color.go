@@ -116,7 +116,7 @@ func (p *ColorPickerDialog) updateUI() {
 
 		advancedItem := widget.NewAccordionItem(lang.L("Advanced"), p.picker)
 		if p.advanced != nil {
-			advancedItem.Open = p.advanced.Items[0].Open
+			advancedItem.Open = p.advanced.Items()[0].Open
 		}
 		p.advanced = widget.NewAccordion(advancedItem)
 

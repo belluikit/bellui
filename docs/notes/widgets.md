@@ -313,5 +313,9 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **What only a refresh used to follow** can change on its own since setters came: `RichText.SetScroll` after the first drawing, or a highlighted row before a resize. So a renderer's parts are made or dropped where they are used (`RichText.syncScroll`), and what is drawn from the size is redone when only the size changes (`highlightFollowsWidth`).
 - **Inside a widget, its renderer is that of the widget in the tree** (`RichText.drawn`), not `cache.Renderer(t)`: for a widget that extends it, that makes a second renderer nothing draws (#2207).
 - **`RichEntry.SetSegments`** is an action and not a setter: it resets the caret and the undo history, so it does that for the same content too.
+- **A widget that leaves a disabled `ButtonGroup`, `Form` or `BottomAppBar`** (#2205) is enabled again by the setter that took it out, but only when it was disabled by its holder.
+- **A button that shows only while it does something** (`Form`) goes by the handler. A listener doesn't show it, as somebody who only watches must not change what the user sees.
+- **What a goroutine needs** is read in the tap that starts it (`AuthButton.config`), because the setters are free to change it meanwhile.
+- **A renderer hands `canvas.Refresh` the widget's `super()`**, not the embedded type: the canvas knows only the outer one.
 - **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

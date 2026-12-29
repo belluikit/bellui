@@ -84,18 +84,18 @@ func TestCarousel_DragTracksFinger(t *testing.T) {
 
 	test.DragSteps(w.Canvas(), carouselMid, -60, 0, 3, func(step int) {
 		off := float32(-20 * step)
-		assert.Equal(t, off, c.Items[1].Position().X, "current follows the finger")
-		assert.True(t, c.Items[2].Visible(), "next peeks in")
-		assert.Equal(t, pitch+off, c.Items[2].Position().X)
-		assert.False(t, c.Items[0].Visible(), "previous is off the track")
+		assert.Equal(t, off, c.items[1].Position().X, "current follows the finger")
+		assert.True(t, c.items[2].Visible(), "next peeks in")
+		assert.Equal(t, pitch+off, c.items[2].Position().X)
+		assert.False(t, c.items[0].Visible(), "previous is off the track")
 	})
 
 	// Dragging the other way reveals the previous item on the left.
 	test.DragSteps(w.Canvas(), carouselMid, 30, 0, 1, func(int) {
-		assert.Equal(t, float32(30), c.Items[1].Position().X)
-		assert.True(t, c.Items[0].Visible())
-		assert.Equal(t, 30-pitch, c.Items[0].Position().X)
-		assert.False(t, c.Items[2].Visible())
+		assert.Equal(t, float32(30), c.items[1].Position().X)
+		assert.True(t, c.items[0].Visible())
+		assert.Equal(t, 30-pitch, c.items[0].Position().X)
+		assert.False(t, c.items[2].Visible())
 	})
 }
 
@@ -107,21 +107,21 @@ func TestCarousel_DragTracksFingerRTL(t *testing.T) {
 	pitch := c.pitch()
 
 	test.DragSteps(w.Canvas(), carouselMid, 40, 0, 1, func(int) {
-		assert.Equal(t, float32(40), c.Items[0].Position().X)
-		assert.True(t, c.Items[1].Visible())
-		assert.Equal(t, 40-pitch, c.Items[1].Position().X, "next is on the left under RTL")
+		assert.Equal(t, float32(40), c.items[0].Position().X)
+		assert.True(t, c.items[1].Visible())
+		assert.Equal(t, 40-pitch, c.items[1].Position().X, "next is on the left under RTL")
 	})
-	assert.Equal(t, 0, c.CurrentItem, "40pt, slow: snaps back")
+	assert.Equal(t, 0, c.currentItem, "40pt, slow: snaps back")
 }
 
 // A drag at either end has nothing to reveal: it meets resistance and snaps back.
 func TestCarousel_DragResistsPastEnd(t *testing.T) {
 	c, w, _, _ := newCarouselBench(t, true)
 	test.DragSteps(w.Canvas(), carouselMid, 150, 0, 1, func(int) {
-		assert.Equal(t, float32(50), c.Items[0].Position().X)
+		assert.Equal(t, float32(50), c.items[0].Position().X)
 	})
-	assert.Equal(t, 0, c.CurrentItem)
-	assert.Equal(t, float32(0), c.Items[0].Position().X)
+	assert.Equal(t, 0, c.currentItem)
+	assert.Equal(t, float32(0), c.items[0].Position().X)
 }
 
 // On release the content animates to the snapped item: CurrentItem changes at
@@ -132,7 +132,7 @@ func TestCarousel_ReleaseAnimatesToSnappedItem(t *testing.T) {
 	pitch := c.pitch()
 
 	test.Drag(w.Canvas(), carouselMid, -100, 0)
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.currentItem)
 	require.Len(t, drv.started, 1)
 	a := drv.started[0]
 	assert.Equal(t, 300*time.Millisecond, a.Duration)
@@ -141,14 +141,14 @@ func TestCarousel_ReleaseAnimatesToSnappedItem(t *testing.T) {
 
 	// The new current item starts where the finger left it: one pitch right of
 	// the old item, which was at -100.
-	assert.Equal(t, pitch-100, c.Items[1].Position().X)
-	assert.True(t, c.Items[0].Visible(), "the old item is still sliding out")
+	assert.Equal(t, pitch-100, c.items[1].Position().X)
+	assert.True(t, c.items[0].Visible(), "the old item is still sliding out")
 
 	a.Tick(0.5)
-	assert.InDelta(t, (pitch-100)/2, c.Items[1].Position().X, 0.01)
+	assert.InDelta(t, (pitch-100)/2, c.items[1].Position().X, 0.01)
 	a.Tick(1)
-	assert.Equal(t, float32(0), c.Items[1].Position().X)
-	assert.False(t, c.Items[0].Visible())
+	assert.Equal(t, float32(0), c.items[1].Position().X)
+	assert.False(t, c.items[0].Visible())
 	assert.Nil(t, c.settling)
 }
 
@@ -156,26 +156,26 @@ func TestCarousel_ReleaseAnimatesToSnappedItem(t *testing.T) {
 func TestCarousel_ReleaseAnimatesBack(t *testing.T) {
 	c, w, drv, _ := newCarouselBench(t, false)
 	test.Drag(w.Canvas(), carouselMid, -30, 0)
-	assert.Equal(t, 0, c.CurrentItem)
+	assert.Equal(t, 0, c.currentItem)
 	require.Len(t, drv.started, 1)
-	assert.Equal(t, float32(-30), c.Items[0].Position().X)
+	assert.Equal(t, float32(-30), c.items[0].Position().X)
 	drv.started[0].Tick(1)
-	assert.Equal(t, float32(0), c.Items[0].Position().X)
+	assert.Equal(t, float32(0), c.items[0].Position().X)
 }
 
 // With animations off the release snaps instantly and starts no animation.
 func TestCarousel_ReleaseSnapsWithoutAnimations(t *testing.T) {
 	c, w, drv, _ := newCarouselBench(t, true)
 	test.Drag(w.Canvas(), carouselMid, -100, 0)
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.currentItem)
 	assert.Empty(t, drv.started)
-	assert.Equal(t, float32(0), c.Items[1].Position().X)
-	assert.False(t, c.Items[0].Visible())
+	assert.Equal(t, float32(0), c.items[1].Position().X)
+	assert.False(t, c.items[0].Visible())
 
 	test.Drag(w.Canvas(), carouselMid, -30, 0) // snap back, also instant
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.currentItem)
 	assert.Empty(t, drv.started)
-	assert.Equal(t, float32(0), c.Items[1].Position().X)
+	assert.Equal(t, float32(0), c.items[1].Position().X)
 }
 
 // A fast flick pages even when it is shorter than a fifth of the width; a slow
@@ -187,11 +187,11 @@ func TestCarousel_FlickPages(t *testing.T) {
 
 	// 30pt in three 10ms steps: 1000pt/s.
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 3, func(int) { *clock += 10 * time.Millisecond })
-	assert.Equal(t, 1, c.CurrentItem, "fast flick pages")
+	assert.Equal(t, 1, c.currentItem, "fast flick pages")
 
 	// 30pt in ten 30ms steps: 100pt/s.
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 10, func(int) { *clock += 30 * time.Millisecond })
-	assert.Equal(t, 1, c.CurrentItem, "slow short drag snaps back")
+	assert.Equal(t, 1, c.currentItem, "slow short drag snaps back")
 
 	// Fast, then held still for 50ms before release.
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 3, func(step int) {
@@ -200,15 +200,15 @@ func TestCarousel_FlickPages(t *testing.T) {
 			*clock += 50 * time.Millisecond
 		}
 	})
-	assert.Equal(t, 1, c.CurrentItem, "a flick that stopped before release snaps back")
+	assert.Equal(t, 1, c.currentItem, "a flick that stopped before release snaps back")
 
 	// A flick shorter than minSwipe does not page however fast.
 	test.DragSteps(w.Canvas(), carouselMid, -15, 0, 3, func(int) { *clock += 5 * time.Millisecond })
-	assert.Equal(t, 1, c.CurrentItem, "under minSwipe")
+	assert.Equal(t, 1, c.currentItem, "under minSwipe")
 
 	// Flicking back the other way pages back.
 	test.DragSteps(w.Canvas(), carouselMid, 30, 0, 3, func(int) { *clock += 10 * time.Millisecond })
-	assert.Equal(t, 0, c.CurrentItem)
+	assert.Equal(t, 0, c.currentItem)
 }
 
 // A flick still pages when the app's main loop stalls in the middle of it
@@ -237,7 +237,7 @@ func TestCarousel_FlickPagesThroughAStall(t *testing.T) {
 				c.Dragged(e)
 			}
 			c.DragEnd()
-			assert.Equal(t, tc.want, c.CurrentItem)
+			assert.Equal(t, tc.want, c.currentItem)
 		})
 	}
 
@@ -250,7 +250,7 @@ func TestCarousel_FlickPagesThroughAStall(t *testing.T) {
 	}
 	*clock += 50 * time.Millisecond
 	c.DragEnd()
-	assert.Equal(t, 0, c.CurrentItem, "a flick that stopped before release snaps back")
+	assert.Equal(t, 0, c.currentItem, "a flick that stopped before release snaps back")
 }
 
 // The flick threshold sits at carouselFlickVelocity: just under it snaps back,
@@ -262,9 +262,9 @@ func TestCarousel_FlickThreshold(t *testing.T) {
 	step := func(v float64) time.Duration { return time.Duration(float64(time.Second) * 10 / v) }
 
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 3, func(int) { *clock += step(carouselFlickVelocity * 0.9) })
-	assert.Equal(t, 0, c.CurrentItem, "below the threshold")
+	assert.Equal(t, 0, c.currentItem, "below the threshold")
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 3, func(int) { *clock += step(carouselFlickVelocity * 1.01) })
-	assert.Equal(t, 1, c.CurrentItem, "at the threshold")
+	assert.Equal(t, 1, c.currentItem, "at the threshold")
 }
 
 // Tapping a navigation button while the release is still settling retargets
@@ -277,21 +277,21 @@ func TestCarousel_ButtonRetargetsSettle(t *testing.T) {
 	require.Len(t, drv.started, 1)
 	first := drv.started[0]
 	first.Tick(0.5)
-	at := c.Items[1].Position().X
+	at := c.items[1].Position().X
 
 	c.Next() // tapped mid-flight
-	assert.Equal(t, 2, c.CurrentItem)
-	assert.Equal(t, at, c.Items[1].Position().X, "no jump: item 1 is where it was")
-	assert.False(t, c.Items[2].Visible(), "item 2 is still a pitch to the right, off the track")
+	assert.Equal(t, 2, c.currentItem)
+	assert.Equal(t, at, c.items[1].Position().X, "no jump: item 1 is where it was")
+	assert.False(t, c.items[2].Visible(), "item 2 is still a pitch to the right, off the track")
 	require.Len(t, drv.started, 2)
 	assert.Contains(t, drv.stopped, first)
 
 	first.Tick(0.9) // a stale tick of the superseded animation is ignored
-	assert.Equal(t, at, c.Items[1].Position().X)
+	assert.Equal(t, at, c.items[1].Position().X)
 	drv.started[1].Tick(0.5)
-	assert.InDelta(t, (at+pitch)/2, c.Items[2].Position().X, 0.01, "slides in from where it was")
+	assert.InDelta(t, (at+pitch)/2, c.items[2].Position().X, 0.01, "slides in from where it was")
 	drv.started[1].Tick(1)
-	assert.Equal(t, float32(0), c.Items[2].Position().X)
+	assert.Equal(t, float32(0), c.items[2].Position().X)
 }
 
 // A new drag catches content that is still settling, from where it is.
@@ -302,7 +302,7 @@ func TestCarousel_DragCatchesSettle(t *testing.T) {
 	drv.started[0].Tick(0.5) // now at -15
 
 	test.DragSteps(w.Canvas(), carouselMid, -10, 0, 1, func(int) {
-		assert.Equal(t, float32(-25), c.Items[0].Position().X)
+		assert.Equal(t, float32(-25), c.items[0].Position().X)
 	})
 	assert.Contains(t, drv.stopped, drv.started[0])
 }
@@ -311,9 +311,9 @@ func TestCarousel_DragCatchesSettle(t *testing.T) {
 func TestCarousel_VerticalDragIgnored(t *testing.T) {
 	c, w, drv, _ := newCarouselBench(t, false)
 	test.DragSteps(w.Canvas(), carouselMid, -5, -100, 4, func(int) {
-		assert.Equal(t, float32(0), c.Items[0].Position().X)
+		assert.Equal(t, float32(0), c.items[0].Position().X)
 	})
-	assert.Equal(t, 0, c.CurrentItem)
+	assert.Equal(t, 0, c.currentItem)
 	assert.Empty(t, drv.started)
 }
 
@@ -333,13 +333,13 @@ func NewCarouselBenchForTest(t *testing.T, noAnim bool) (c *Carousel, w bellui.W
 func TestCarousel_FlickAgainstCaughtSettle(t *testing.T) {
 	c, w, drv, clock := newCarouselBench(t, false)
 	test.Drag(w.Canvas(), carouselMid, -100, 0) // pages to 1, settling from pitch-100
-	require.Equal(t, 1, c.CurrentItem)
+	require.Equal(t, 1, c.currentItem)
 	require.Len(t, drv.started, 1)
 	drv.started[0].Tick(0.2)
 	require.Greater(t, c.offset-30, c.Size().Width/5, "the release below sits past the distance threshold")
 
 	test.DragSteps(w.Canvas(), carouselMid, -30, 0, 3, func(int) { *clock += 10 * time.Millisecond })
-	assert.Equal(t, 1, c.CurrentItem, "a forward flick does not page back")
+	assert.Equal(t, 1, c.currentItem, "a forward flick does not page back")
 }
 
 // A Next or Previous while a finger drags sideways does nothing (#762): the
@@ -359,21 +359,21 @@ func TestCarousel_ButtonDuringHorizontalDragDoesNothing(t *testing.T) {
 			c, _, _, _ := newCarouselBench(t, true)
 			c.Next() // item 1, with neighbours on both sides
 			var changed []int
-			c.OnChanged = func(i int) { changed = append(changed, i) }
+			c.onChanged = func(i int) { changed = append(changed, i) }
 			drag := func(dx float32) {
 				c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: carouselMid}, Dragged: geo.NewDelta(dx, 0)})
 			}
 			drag(25)
 			drag(25)
-			require.Equal(t, float32(50), c.Items[1].Position().X)
+			require.Equal(t, float32(50), c.items[1].Position().X)
 
 			tc.tap(c)
-			assert.Equal(t, 1, c.CurrentItem)
-			assert.Equal(t, float32(50), c.Items[1].Position().X)
+			assert.Equal(t, 1, c.currentItem)
+			assert.Equal(t, float32(50), c.items[1].Position().X)
 			drag(1)
-			assert.Equal(t, float32(51), c.Items[1].Position().X, "the held item follows the finger, no jump")
+			assert.Equal(t, float32(51), c.items[1].Position().X, "the held item follows the finger, no jump")
 			c.DragEnd()
-			assert.Equal(t, 1, c.CurrentItem)
+			assert.Equal(t, 1, c.currentItem)
 			assert.Empty(t, changed)
 		})
 	}
@@ -386,9 +386,9 @@ func TestCarousel_ButtonDuringVerticalDrag(t *testing.T) {
 	c.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: geo.NewPos(150, 60)}, Dragged: geo.NewDelta(0, -20)})
 	c.Next()
 	c.DragEnd()
-	assert.Equal(t, 1, c.CurrentItem)
-	assert.True(t, c.Items[1].Visible())
-	assert.Equal(t, float32(0), c.Items[1].Position().X)
+	assert.Equal(t, 1, c.currentItem)
+	assert.True(t, c.items[1].Visible())
+	assert.Equal(t, float32(0), c.items[1].Position().X)
 	assert.Equal(t, float32(0), c.offset)
 }
 
@@ -400,10 +400,10 @@ func TestCarousel_DragCatchesEdgeSnapBack(t *testing.T) {
 	test.Drag(w.Canvas(), carouselMid, 150, 0) // resisted to 50, snapping back
 	require.Len(t, drv.started, 1)
 	drv.started[0].Tick(0.5)
-	require.Equal(t, float32(25), c.Items[0].Position().X)
+	require.Equal(t, float32(25), c.items[0].Position().X)
 
 	test.DragSteps(w.Canvas(), carouselMid, 6, 0, 1, func(int) {
-		assert.InDelta(t, 27, c.Items[0].Position().X, 0.001, "25 plus a third of 6")
+		assert.InDelta(t, 27, c.items[0].Position().X, 0.001, "25 plus a third of 6")
 	})
 }
 
@@ -423,7 +423,7 @@ func TestCarousel_AppendedItemIsDrawn(t *testing.T) {
 	c, w, _, _ := newCarouselBench(t, true)
 	r := test.TempWidgetRenderer(t, c).(*carouselRenderer)
 	added := NewLabel("4")
-	c.Items = append(c.Items, added)
+	c.items = append(c.items, added)
 	c.Refresh()
 	test.Frame(w.Canvas())
 
@@ -435,7 +435,7 @@ func TestCarousel_AppendedItemIsDrawn(t *testing.T) {
 	c.Next()
 	c.Next()
 	c.Next()
-	assert.Equal(t, 3, c.CurrentItem)
+	assert.Equal(t, 3, c.currentItem)
 	assert.True(t, added.Visible())
 	assert.Equal(t, float32(0), added.Position().X)
 }
@@ -447,18 +447,16 @@ func TestCarousel_TruncatedItemsClampCurrent(t *testing.T) {
 	r := test.TempWidgetRenderer(t, c).(*carouselRenderer)
 	c.Next()
 	c.Next()
-	require.Equal(t, 2, c.CurrentItem)
+	require.Equal(t, 2, c.currentItem)
 
-	c.Items = c.Items[:1]
-	c.Refresh()
+	c.SetItems(c.items[:1])
 	assert.NotPanics(t, func() { test.Frame(w.Canvas()) })
-	assert.Equal(t, 0, c.CurrentItem)
+	assert.Equal(t, 0, c.currentItem)
 	assert.Len(t, r.dots, 1)
-	assert.True(t, c.Items[0].Visible())
+	assert.True(t, c.items[0].Visible())
 
-	c.Items = nil
-	c.Refresh()
+	c.SetItems(nil)
 	assert.NotPanics(t, func() { test.Frame(w.Canvas()) })
-	assert.Equal(t, 0, c.CurrentItem)
+	assert.Equal(t, 0, c.currentItem)
 	assert.Empty(t, r.dots)
 }

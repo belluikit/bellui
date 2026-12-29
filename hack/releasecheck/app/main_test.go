@@ -55,7 +55,7 @@ func TestTabsFitTheirText(t *testing.T) {
 			text := ""
 			switch v := o.(type) {
 			case *widget.Card:
-				text = v.Title + " / " + v.Subtitle
+				text = v.Title() + " / " + v.Subtitle()
 			case *widget.Label:
 				text = v.Text()
 			case *widget.Check:
@@ -94,7 +94,7 @@ func TestPersianGetsEnglishGreeting(t *testing.T) {
 func TestExcludableCardRefusesTheLastStyle(t *testing.T) {
 	test.NewTempApp(t)
 	card := excludableCard().(*widget.Card)
-	box := card.Content.(*bellui.Container)
+	box := card.Content().(*bellui.Container)
 	g := box.Objects()[0].(*widget.ChipGroup)
 	tapChip := func(opt string) {
 		for _, o := range test.TempWidgetRenderer(t, g).Objects() {

@@ -17,7 +17,7 @@ func TestIconButton_New(t *testing.T) {
 	test.NewTempApp(t)
 	b := widget.NewIconButton(theme.CancelIcon(), nil)
 	assert.NotNil(t, b)
-	assert.Equal(t, widget.IconButtonStyleStandard, b.Style)
+	assert.Equal(t, widget.IconButtonStyleStandard, b.Style())
 }
 
 func TestIconButton_MinSize(t *testing.T) {
@@ -37,7 +37,7 @@ func TestIconButton_Styles(t *testing.T) {
 		widget.IconButtonStyleOutlined,
 	} {
 		b := widget.NewIconButton(theme.CancelIcon(), nil)
-		b.Style = style
+		b.SetStyle(style)
 		assert.NotPanics(t, func() { test.TempWidgetRenderer(t, b) })
 	}
 }
@@ -93,7 +93,7 @@ func TestIconButton_ButtonSizes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := widget.NewIconButton(theme.CancelIcon(), nil)
-			b.ButtonSize = tc.size
+			b.SetButtonSize(tc.size)
 			assert.Equal(t, geo.NewSize(tc.container, tc.container), b.MinSize())
 			icon := iconButtonIcon(t, b)
 			assert.Equal(t, geo.NewSize(tc.icon, tc.icon), icon.Size())
@@ -116,6 +116,6 @@ func TestIconButton_DefaultSizeFollowsTheme(t *testing.T) {
 	assert.Equal(t, geo.NewSize(20, 20), iconButtonIcon(t, b).Size())
 
 	b = widget.NewIconButton(theme.CancelIcon(), nil)
-	b.ButtonSize = widget.IconButtonSizeLarge
+	b.SetButtonSize(widget.IconButtonSizeLarge)
 	assert.Equal(t, geo.NewSize(96, 96), b.MinSize())
 }

@@ -1658,12 +1658,12 @@ func newBranchIcon(tree *Tree) (i *branchIcon) {
 
 func (i *branchIcon) Refresh() {
 	if i.tree.IsBranchOpen(i.uid) {
-		i.Resource = theme.MoveDownIcon()
+		i.resource = theme.MoveDownIcon()
 	} else {
-		i.Resource = theme.NavigateNextIcon()
+		i.resource = theme.NavigateNextIcon()
 	}
 	if i.tree.Disabled() {
-		i.Resource = theme.NewDisabledResource(i.Resource)
+		i.resource = theme.NewDisabledResource(i.resource)
 	}
 	i.Icon.Refresh()
 }

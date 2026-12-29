@@ -13,7 +13,7 @@ func TestLoadingIndicator_New(t *testing.T) {
 	test.NewTempApp(t)
 	l := widget.NewLoadingIndicator(widget.LoadingShapeRect)
 	assert.NotNil(t, l)
-	assert.Equal(t, widget.LoadingShapeRect, l.Shape)
+	assert.Equal(t, widget.LoadingShapeRect, l.Shape())
 }
 
 func TestLoadingIndicator_Shapes(t *testing.T) {

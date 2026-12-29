@@ -62,7 +62,7 @@ func (f *FABMenu) Show(c core.Canvas, pos geo.Position) {
 				menuItem.OnTapped()
 			}
 		})
-		miniFab.Style = FABStyleSurface
+		miniFab.style = FABStyleSurface
 		objects = append(objects, miniFab)
 	}
 

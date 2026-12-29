@@ -11,17 +11,27 @@ import (
 type ShadowingRenderer struct {
 	BaseRenderer
 	shadow core.CanvasObject
+	level  ElevationLevel
 }
 
 // NewShadowingRenderer creates a ShadowingRenderer.
 func NewShadowingRenderer(objects []core.CanvasObject, level ElevationLevel) *ShadowingRenderer {
-	var s core.CanvasObject
-	if level > 0 {
-		s = NewShadow(ShadowAround, level)
-	}
-	r := &ShadowingRenderer{shadow: s}
+	r := &ShadowingRenderer{}
+	r.SetLevel(level)
 	r.SetObjects(objects)
 	return r
+}
+
+// SetLevel changes how far up the content is, with no shadow for level 0. Call
+// SetObjects and then LayoutShadow after it.
+func (r *ShadowingRenderer) SetLevel(level ElevationLevel) {
+	if r.level == level {
+		return
+	}
+	r.level, r.shadow = level, nil
+	if level > 0 {
+		r.shadow = NewShadow(ShadowAround, level)
+	}
 }
 
 // LayoutShadow adjusts the size and position of the shadow if necessary.

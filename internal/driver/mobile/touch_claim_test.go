@@ -86,7 +86,7 @@ func Test_canvas_SwipeOnCarouselInAPage(t *testing.T) {
 	scrolled := page.Offset
 	at := on.SubtractXY(0, scrolled.Y-1) // still on the carousel, which moved up with the page
 	swipe(c, 2, at, at.SubtractXY(90, 0))
-	assert.Equal(t, 1, carousel.CurrentItem, "the sideways swipe paged the carousel")
+	assert.Equal(t, 1, carousel.CurrentItem(), "the sideways swipe paged the carousel")
 	assert.Equal(t, scrolled, page.Offset, "and not the page")
 }
 
@@ -337,7 +337,7 @@ func Test_canvas_SwipeOnInteractiveInAPage(t *testing.T) {
 
 	page.ScrollToTop()
 	drags := 0
-	target.OnDragged = func(*event.DragEvent) { drags++ }
+	target.SetOnDragged(func(*event.DragEvent) { drags++ })
 	swipe(c, 2, on, on.SubtractXY(0, 40))
 	assert.Zero(t, page.Offset.Y)
 	assert.Positive(t, drags, "the Interactive took the swipe")

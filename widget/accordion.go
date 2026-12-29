@@ -1,9 +1,13 @@
 package widget
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -17,8 +21,8 @@ var (
 // Each item is represented by a button that reveals a detailed view when tapped.
 type Accordion struct {
 	BaseWidget
-	Items     []*AccordionItem
-	MultiOpen bool
+	items     []*AccordionItem
+	multiOpen bool
 }
 
 // AccessibleRole returns [core.RoleAccordion].
@@ -29,37 +33,71 @@ func (a *Accordion) AccessibleLabel() string { return "" }
 
 // NewAccordion creates a new accordion widget.
 func NewAccordion(items ...*AccordionItem) *Accordion {
-	a := &Accordion{
-		Items: items,
-	}
+	a := &Accordion{items: slices.Clone(items)}
 	a.ExtendBaseWidget(a)
 	return a
 }
 
+// Items is the list of items, open and closed. It is a copy.
+//
+// Since: 2.0
+func (a *Accordion) Items() []*AccordionItem {
+	own.Check()
+	return slices.Clone(a.items)
+}
+
+// SetItems replaces the items. The items stay the app's own: after changing one
+// in place, call Refresh.
+//
+// Since: 2.0
+func (a *Accordion) SetItems(items []*AccordionItem) {
+	own.Check()
+	if slices.Equal(a.items, items) {
+		return
+	}
+	a.items = slices.Clone(items)
+	a.stateChanged(tree.Layout)
+}
+
+// MultiOpen is whether more than one item can be open at a time.
+//
+// Since: 2.0
+func (a *Accordion) MultiOpen() bool {
+	own.Check()
+	return a.multiOpen
+}
+
+// SetMultiOpen sets whether more than one item can be open at a time. Turned off,
+// it leaves the items open that are, until the next one is opened.
+//
+// Since: 2.0
+func (a *Accordion) SetMultiOpen(multi bool) {
+	own.Check()
+	a.multiOpen = multi
+}
+
 // Append adds the given item to this Accordion.
 func (a *Accordion) Append(item *AccordionItem) {
-	a.Items = append(a.Items, item)
-
-	a.Refresh()
+	own.Check()
+	a.items = append(a.items, item)
+	a.stateChanged(tree.Layout)
 }
 
 // Close collapses the item at the given index.
 func (a *Accordion) Close(index int) {
-	if index < 0 || index >= len(a.Items) {
+	if index < 0 || index >= len(a.items) {
 		return
 	}
-	a.Items[index].Open = false
-
-	a.Refresh()
+	a.items[index].Open = false
+	a.stateChanged(tree.Layout)
 }
 
 // CloseAll collapses all items.
 func (a *Accordion) CloseAll() {
-	for _, i := range a.Items {
+	for _, i := range a.items {
 		i.Open = false
 	}
-
-	a.Refresh()
+	a.stateChanged(tree.Layout)
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -86,63 +124,56 @@ func (a *Accordion) HeightForWidth(width float32) float32 {
 
 // Open expands the item at the given index.
 func (a *Accordion) Open(index int) {
-	if index < 0 || index >= len(a.Items) {
+	if index < 0 || index >= len(a.items) {
 		return
 	}
 
-	for i, ai := range a.Items {
+	for i, ai := range a.items {
 		if i == index {
 			ai.Open = true
-		} else if !a.MultiOpen {
+		} else if !a.multiOpen {
 			ai.Open = false
 		}
 	}
-
-	a.Refresh()
+	a.stateChanged(tree.Layout)
 }
 
-// OpenAll expands all items, note that your Accordion should have [MultiOpen] set to `true` for this to operate as
+// OpenAll expands all items, note that your Accordion should allow more than one with [Accordion.SetMultiOpen] for this to operate as
 // expected. For single-open accordions it will open only the first item.
 func (a *Accordion) OpenAll() {
-	if !a.MultiOpen {
+	if !a.multiOpen {
 		a.Open(0)
 		return
 	}
 
-	for _, i := range a.Items {
+	for _, i := range a.items {
 		i.Open = true
 	}
-
-	a.Refresh()
+	a.stateChanged(tree.Layout)
 }
 
 // Prepend adds the given item to the beginning of this Accordion.
 //
 // Since: 1.0
 func (a *Accordion) Prepend(item *AccordionItem) {
-	a.Items = append([]*AccordionItem{item}, a.Items...)
-
-	a.Refresh()
+	own.Check()
+	a.items = append([]*AccordionItem{item}, a.items...)
+	a.stateChanged(tree.Layout)
 }
 
 // Remove deletes the given item from this Accordion.
 func (a *Accordion) Remove(item *AccordionItem) {
-	for i, ai := range a.Items {
-		if ai == item {
-			a.Items = append(a.Items[:i], a.Items[i+1:]...)
-			return
-		}
-	}
+	a.RemoveIndex(slices.Index(a.items, item))
 }
 
 // RemoveIndex deletes the item at the given index from this Accordion.
 func (a *Accordion) RemoveIndex(index int) {
-	if index < 0 || index >= len(a.Items) {
+	own.Check()
+	if index < 0 || index >= len(a.items) {
 		return
 	}
-	a.Items = append(a.Items[:index], a.Items[index+1:]...)
-
-	a.Refresh()
+	a.items = slices.Delete(a.items, index, index+1)
+	a.stateChanged(tree.Layout)
 }
 
 type accordionRenderer struct {
@@ -169,8 +200,8 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 	}
 
 	// The height each open detail needs at the width it gets.
-	heights := make([]float32, len(r.container.Items))
-	for i, ai := range r.container.Items {
+	heights := make([]float32, len(r.container.items))
+	for i, ai := range r.container.items {
 		h := r.headers[i]
 		min := h.MinSize().Height
 		y += min
@@ -180,7 +211,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 			y += pad + heights[i]
 			hasOpen++
 		}
-		if i < len(r.container.Items)-1 {
+		if i < len(r.container.items)-1 {
 			y += pad
 		}
 	}
@@ -190,7 +221,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 		extra = 0
 	}
 	y = 0
-	for i, ai := range r.container.Items {
+	for i, ai := range r.container.items {
 		if i != 0 {
 			div := r.dividers[i-1]
 			if i > 0 {
@@ -214,7 +245,7 @@ func (r *accordionRenderer) Layout(size geo.Size) {
 			d.Resize(geo.NewSize(size.Width, openSize))
 			y += openSize
 		}
-		if i < len(r.container.Items)-1 {
+		if i < len(r.container.items)-1 {
 			y += pad
 		}
 	}
@@ -230,7 +261,7 @@ func (r *accordionRenderer) MinSize() geo.Size {
 	pad := th.Size(theme.SizeNamePadding)
 	size := geo.Size{}
 
-	for i, ai := range r.container.Items {
+	for i, ai := range r.container.items {
 		if i != 0 {
 			size.Height += pad
 		}
@@ -253,7 +284,7 @@ func (r *accordionRenderer) HeightForWidth(width float32) float32 {
 	r.MinSize() // makes the headers match the items, when they may not
 	pad := r.container.Theme().Size(theme.SizeNamePadding)
 	height := float32(0)
-	for i, ai := range r.container.Items {
+	for i, ai := range r.container.items {
 		if i != 0 {
 			height += pad
 		}
@@ -269,17 +300,17 @@ func (r *accordionRenderer) Refresh() {
 	r.minSizeCache = geo.Size{}
 	r.updateObjects()
 	r.Layout(r.container.Size())
-	canvas.Refresh(r.container)
+	canvas.Refresh(r.container.super())
 }
 
 func (r *accordionRenderer) updateObjects() {
 	th := r.container.Theme()
-	is := len(r.container.Items)
+	is := len(r.container.items)
 	hs := len(r.headers)
 	ds := len(r.dividers)
 	i := 0
 	for ; i < is; i++ {
-		ai := r.container.Items[i]
+		ai := r.container.items[i]
 		var h *Button
 		if i < hs {
 			h = r.headers[i]
@@ -320,12 +351,12 @@ func (r *accordionRenderer) updateObjects() {
 	for i, header := range r.headers {
 		objects[i] = header
 	}
-	for i, item := range r.container.Items {
+	for i, item := range r.container.items {
 		objects[hs+i] = item.Detail
 	}
 	// add dividers
 	for i = 0; i < ds; i++ {
-		if i < len(r.container.Items)-1 {
+		if i < len(r.container.items)-1 {
 			r.dividers[i].Show()
 		} else {
 			r.dividers[i].Hide()

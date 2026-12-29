@@ -35,8 +35,8 @@ func TestNavigationBar_New(t *testing.T) {
 	}
 	nav := widget.NewNavigationBar(items, nil)
 	assert.NotNil(t, nav)
-	assert.Equal(t, 0, nav.Selected)
-	assert.Len(t, nav.Items, 2)
+	assert.Equal(t, 0, nav.Selected())
+	assert.Len(t, nav.Items(), 2)
 }
 
 func TestNavigationBar_MinSize(t *testing.T) {
@@ -78,15 +78,15 @@ func TestNavigationBar_SelectedChange(t *testing.T) {
 	}
 	nav := widget.NewNavigationBar(items, func(idx int) { selected = idx })
 
-	assert.Equal(t, 0, nav.Selected)
+	assert.Equal(t, 0, nav.Selected())
 
-	nav.Selected = 2
+	nav.SetSelectedSilently(2)
 	nav.Refresh()
-	assert.Equal(t, 2, nav.Selected)
+	assert.Equal(t, 2, nav.Selected())
 
 	// Verify callback was wired.
-	assert.NotNil(t, nav.OnChanged)
-	nav.OnChanged(1)
+	assert.NotNil(t, nav.OnChanged())
+	nav.OnChanged()(1)
 	assert.Equal(t, 1, selected)
 }
 
@@ -106,7 +106,7 @@ func TestNavigationBar_ItemTap(t *testing.T) {
 
 	// A real tap on the third destination must update Selected and fire OnChanged.
 	test.Tap(taps[2])
-	assert.Equal(t, 2, nav.Selected)
+	assert.Equal(t, 2, nav.Selected())
 	assert.Equal(t, 2, got)
 	assert.Equal(t, 1, calls)
 }
@@ -126,21 +126,21 @@ func TestNavigationBar_RefreshResyncsItems(t *testing.T) {
 	assert.Len(t, tappableChildren(r.Objects()), 2)
 
 	// Append: the new destination must draw and select on tap.
-	nav.Items = append(nav.Items, &widget.NavigationBarItem{Label: "C", Icon: theme.AccountIcon()})
+	nav.SetItems(append(nav.Items(), &widget.NavigationBarItem{Label: "C", Icon: theme.AccountIcon()}))
 	nav.Refresh()
 	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 3)
 	test.Tap(taps[2])
-	assert.Equal(t, 2, nav.Selected)
+	assert.Equal(t, 2, nav.Selected())
 	assert.Equal(t, 2, got)
 
 	// Wholesale replacement re-points the surviving widgets at the new items.
-	nav.Items = []*widget.NavigationBarItem{
+	nav.SetItems([]*widget.NavigationBarItem{
 		{Label: "X", Icon: theme.HomeIcon()},
 		{Label: "Y", Icon: theme.SearchIcon()},
-	}
-	nav.Selected = 0
+	})
+	nav.SetSelectedSilently(0)
 	nav.Refresh()
 	tree.CatchUpAll()
 	taps = tappableChildren(r.Objects())
@@ -149,7 +149,7 @@ func TestNavigationBar_RefreshResyncsItems(t *testing.T) {
 	assert.Equal(t, "Y", taps[1].(core.Accessible).AccessibleLabel())
 
 	// Emptying is legal too — layout must cope with zero destinations.
-	nav.Items = nil
+	nav.SetItems(nil)
 	nav.Refresh()
 	tree.CatchUpAll()
 	assert.Empty(t, tappableChildren(r.Objects()))

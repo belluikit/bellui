@@ -645,9 +645,9 @@ func (r *searchSelectRenderer) updateIcon() {
 	th := r.combo.Theme()
 	icon := th.Icon(theme.IconNameArrowDropDown)
 	if r.combo.Disabled() {
-		r.icon.Resource = theme.NewDisabledResource(icon)
+		r.icon.resource = theme.NewDisabledResource(icon)
 	} else {
-		r.icon.Resource = icon
+		r.icon.resource = icon
 	}
 	r.icon.Refresh()
 }

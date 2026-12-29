@@ -43,7 +43,7 @@ func disabledTab() core.CanvasObject {
 	rich.SetSegments([]widget.RichTextSegment{&widget.TextSegment{Style: widget.RichTextStyleInline, Text: " a rich entry with an orange image"}})
 	rich.InsertImage(swatch(color.NRGBA{R: 255, G: 120, B: 0, A: 255}))
 	bar := widget.NewTopAppBar("App bar title", theme.MenuIcon(), tapped("App bar menu"))
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tapped("App bar search")}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tapped("App bar search")}})
 	nav := widget.NewNavigationBar([]*widget.NavigationBarItem{
 		{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Search", Icon: theme.SearchIcon()}, {Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
@@ -127,15 +127,13 @@ func disabledTab() core.CanvasObject {
 	formAppDisabled := widget.NewEntry()
 	formAppDisabled.SetText("disabled by the app")
 	formAppDisabled.Disable()
-	form := &widget.Form{
-		Items: []*widget.FormItem{
-			{Text: "Name", Widget: name, HintText: "A hint under the name"},
-			{Text: "Code", Widget: code, HintText: "Four characters"},
-			{Text: "App's own", Widget: formAppDisabled},
-		},
-		OnSubmit: tapped("Form submit"),
-		OnCancel: tapped("Form cancel"),
-	}
+	form := widget.NewForm(
+		&widget.FormItem{Text: "Name", Widget: name, HintText: "A hint under the name"},
+		&widget.FormItem{Text: "Code", Widget: code, HintText: "Four characters"},
+		&widget.FormItem{Text: "App's own", Widget: formAppDisabled},
+	)
+	form.SetOnSubmit(tapped("Form submit"))
+	form.SetOnCancel(tapped("Form cancel"))
 	code.Validate()
 
 	widgets := []core.Disableable{
@@ -246,7 +244,7 @@ func drawerTab(w bellui.Window) core.CanvasObject {
 			word, icon = "open", theme.CancelIcon()
 		}
 		state.SetText(fmt.Sprintf("Drawer: %s. OnOpenChanged has fired %d times.", word, fired))
-		bar.NavigationIcon = icon
+		bar.SetNavigationIcon(icon)
 		bar.Refresh()
 	}
 

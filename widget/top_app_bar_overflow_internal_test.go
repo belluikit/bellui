@@ -25,7 +25,7 @@ func overflowBar(t *testing.T, dir bellui.Direction, width float32, actions ...T
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := NewTopAppBar("Communication", theme.NavigateBackIcon(), nil)
-	bar.Actions = actions
+	bar.actions = actions
 	// The bar at the top of a phone-high window, so its menu has room below.
 	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), bar))
 	w.SetPadded(false)

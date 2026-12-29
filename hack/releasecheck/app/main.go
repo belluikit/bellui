@@ -306,11 +306,11 @@ func touchTab() core.CanvasObject {
 	pages := []core.CanvasObject{carouselPage(1), carouselPage(2), carouselPage(3)}
 	carousel := widget.NewCarousel(pages...)
 	pageLabel := widget.NewLabel("Carousel page 1 of 3")
-	carousel.OnChanged = func(i int) { pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", i+1, len(carousel.Items))) }
+	carousel.SetOnChanged(func(i int) { pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", i+1, len(carousel.Items()))) })
 	addPage := widget.NewButton("Add a carousel page", func() {
-		carousel.Items = append(carousel.Items, carouselPage(len(carousel.Items)+1))
+		carousel.SetItems(append(carousel.Items(), carouselPage(len(carousel.Items())+1)))
 		carousel.Refresh()
-		pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", carousel.CurrentItem+1, len(carousel.Items)))
+		pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", carousel.CurrentItem()+1, len(carousel.Items())))
 	})
 
 	rows := make([]string, 200)

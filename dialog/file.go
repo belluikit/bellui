@@ -935,7 +935,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 			grid.SetOnSelected(choose)
 		}
 		f.files = grid
-		f.toggleViewButton.Icon = theme.ListIcon()
+		f.toggleViewButton.SetIcon(theme.ListIcon())
 		f.toggleViewButton.Refresh()
 		selectF = grid.Select
 	} else {
@@ -944,7 +944,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 			list.SetOnSelected(choose)
 		}
 		f.files = list
-		f.toggleViewButton.Icon = theme.GridIcon()
+		f.toggleViewButton.SetIcon(theme.GridIcon())
 		f.toggleViewButton.Refresh()
 		selectF = list.Select
 	}

@@ -2,6 +2,7 @@ package widget
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -11,6 +12,9 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -26,7 +30,7 @@ var (
 func (s *SplitButton) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 
 // AccessibleLabel returns the button text.
-func (s *SplitButton) AccessibleLabel() string { return s.Text }
+func (s *SplitButton) AccessibleLabel() string { return s.text }
 
 // AccessibleActions returns the "press" action.
 func (s *SplitButton) AccessibleActions() []core.AccessibleAction {
@@ -45,10 +49,12 @@ func (s *SplitButton) PerformAccessibleAction(name string) {
 // that opens a menu of secondary actions.
 type SplitButton struct {
 	DisableableWidget
-	Text      string
-	Icon      bellui.Resource
-	OnTapped  func() `json:"-"`
-	MenuItems []*bellui.MenuItem
+	text      string
+	icon      bellui.Resource
+	menuItems []*bellui.MenuItem
+
+	onTapped        func()
+	tappedListeners listen.List[func()]
 
 	pressTarget
 	pressDrop bool // the press began on the dropdown half
@@ -61,9 +67,102 @@ const splitDropWidth = float32(36)
 
 // NewSplitButton creates a split button with a primary action and menu items.
 func NewSplitButton(text string, tapped func(), items []*bellui.MenuItem) *SplitButton {
-	s := &SplitButton{Text: text, OnTapped: tapped, MenuItems: items}
+	s := &SplitButton{text: text, onTapped: tapped, menuItems: slices.Clone(items)}
 	s.ExtendBaseWidget(s)
 	return s
+}
+
+// Text is the label of the button.
+//
+// Since: 2.0
+func (s *SplitButton) Text() string {
+	own.Check()
+	return s.text
+}
+
+// SetText sets the label.
+//
+// Since: 2.0
+func (s *SplitButton) SetText(text string) {
+	own.Check()
+	if s.text == text {
+		return
+	}
+	s.text = text
+	s.stateChanged(tree.Layout)
+}
+
+// Icon is the icon beside the label, or nil if there is none.
+//
+// Since: 2.0
+func (s *SplitButton) Icon() bellui.Resource {
+	own.Check()
+	return s.icon
+}
+
+// SetIcon sets the icon beside the label, or none with nil.
+//
+// Since: 2.0
+func (s *SplitButton) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(s.icon, icon) {
+		return
+	}
+	s.icon = icon
+	s.stateChanged(tree.Layout)
+}
+
+// MenuItems is the list of secondary actions. It is a copy.
+//
+// Since: 2.0
+func (s *SplitButton) MenuItems() []*bellui.MenuItem {
+	own.Check()
+	return slices.Clone(s.menuItems)
+}
+
+// SetMenuItems replaces the secondary actions. The menu shows them the next time
+// it opens.
+//
+// Since: 2.0
+func (s *SplitButton) SetMenuItems(items []*bellui.MenuItem) {
+	own.Check()
+	s.menuItems = slices.Clone(items)
+}
+
+// OnTapped is the handler [SplitButton.SetOnTapped] set, or nil.
+//
+// Since: 2.0
+func (s *SplitButton) OnTapped() func() {
+	own.Check()
+	return s.onTapped
+}
+
+// SetOnTapped sets the one function to call when the primary half is tapped, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [SplitButton.AddTappedListener].
+//
+// Since: 2.0
+func (s *SplitButton) SetOnTapped(tapped func()) {
+	own.Check()
+	s.onTapped = tapped
+}
+
+// AddTappedListener adds a function to call when the primary half is tapped,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (s *SplitButton) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
+	return s.tappedListeners.Add(tapped)
+}
+
+// fireTapped tells the handler and then the listeners.
+func (s *SplitButton) fireTapped() {
+	if f := s.onTapped; f != nil {
+		f()
+	}
+	s.tappedListeners.Each(func(tapped func()) { tapped() })
 }
 
 func (s *SplitButton) Tapped(e *event.PointEvent) {
@@ -77,15 +176,13 @@ func (s *SplitButton) Tapped(e *event.PointEvent) {
 		s.showMenu()
 		return
 	}
-	if s.OnTapped != nil {
-		s.OnTapped()
-	}
+	s.fireTapped()
 }
 
 // onDropAt reports whether pos is on the dropdown half: the trailing end,
 // which the layout mirrors to the left under RTL (#835).
 func (s *SplitButton) onDropAt(pos geo.Position) bool {
-	if isRTLAt(s) {
+	if isRTLAt(s.super()) {
 		return pos.X < splitDropWidth
 	}
 	return pos.X > s.Size().Width-splitDropWidth
@@ -106,7 +203,7 @@ func (s *SplitButton) TouchDown(ev *mobile.TouchEvent) {
 // pressShape is the half the press began on, rounded on its outer side only
 // as MD3 gives each half its own state layer (#1156), in the label's colour.
 func (s *SplitButton) pressShape() (internalWidget.PressShape, bool) {
-	r, ok := cache.Renderer(s).(*splitButtonRenderer)
+	r, ok := cache.Renderer(s.super()).(*splitButtonRenderer)
 	if s.Disabled() || !ok {
 		return internalWidget.PressShape{}, false
 	}
@@ -119,7 +216,7 @@ func (s *SplitButton) pressShape() (internalWidget.PressShape, bool) {
 		shape.Size.Width = splitDropWidth
 	}
 	// The half at the left edge is rounded on its left, the other on its right.
-	atLeft := s.pressDrop == isRTLAt(s)
+	atLeft := s.pressDrop == isRTLAt(s.super())
 	if atLeft {
 		shape.TopLeftCornerRadius, shape.BottomLeftCornerRadius = radius, radius
 	} else {
@@ -154,58 +251,42 @@ func (s *SplitButton) HeightForWidth(width float32) float32 {
 }
 
 func (s *SplitButton) showMenu() {
-	c := bellui.CurrentApp().Driver().CanvasForObject(s)
-	if c == nil || len(s.MenuItems) == 0 {
+	c := bellui.CurrentApp().Driver().CanvasForObject(s.super())
+	if c == nil || len(s.menuItems) == 0 {
 		return
 	}
-	menu := bellui.NewMenu("", s.MenuItems...)
+	menu := bellui.NewMenu("", s.menuItems...)
 	s.popUp = NewPopUpMenu(menu, c)
-	InheritDirection(s.popUp, s) // #749
+	InheritDirection(s.popUp, s.super()) // #749
 	// The menu lines up with the button's start edge: the right one under
 	// RTL, kept on the canvas when the menu is wider than the room (#835).
 	// The corner is where a transform draws it (#1003).
-	if isRTLAt(s) {
-		corner := bellui.AbsolutePositionForPoint(s, geo.NewPos(s.Size().Width, s.Size().Height))
+	if isRTLAt(s.super()) {
+		corner := bellui.AbsolutePositionForPoint(s.super(), geo.NewPos(s.Size().Width, s.Size().Height))
 		s.popUp.ShowAtPosition(geo.NewPos(max(0, corner.X-s.popUp.MinSize().Width), corner.Y))
 		return
 	}
-	s.popUp.ShowAtPosition(bellui.AbsolutePositionForPoint(s, geo.NewPos(0, s.Size().Height)))
+	s.popUp.ShowAtPosition(bellui.AbsolutePositionForPoint(s.super(), geo.NewPos(0, s.Size().Height)))
 }
 
 func (s *SplitButton) CreateRenderer() core.WidgetRenderer {
 	s.ExtendBaseWidget(s)
 	bg := canvas.NewRectangle(color.Transparent)
 	divider := canvas.NewRectangle(color.Transparent)
-	label := canvas.NewText(s.Text, color.White)
+	label := canvas.NewText(s.text, color.White)
 	label.TextStyle.Bold = true
 	label.TextSize = 14
-
-	var icon *canvas.Image
-	if s.Icon != nil {
-		icon = canvas.NewImageFromResource(s.Icon)
-		icon.FillMode = canvas.ImageFillContain
-	}
 
 	dropIcon := canvas.NewImageFromResource(theme.MenuDropDownIcon())
 	dropIcon.FillMode = canvas.ImageFillContain
 
-	// The ripple is not mirrored with the rest under RTL: pressShape places
-	// it on the half that was pressed, where it shows.
-	mirrored := []core.CanvasObject{bg, label, divider, dropIcon}
-	if icon != nil {
-		mirrored = append(mirrored, icon)
-	}
-	objects := append([]core.CanvasObject{bg, internalWidget.AttachPress(&s.pressTarget, s.pressShape)}, mirrored[1:]...)
-
 	r := &splitButtonRenderer{
-		BaseRenderer: internalWidget.NewBaseRenderer(objects),
-		mirrored:     mirrored,
-		bg:           bg,
-		divider:      divider,
-		label:        label,
-		icon:         icon,
-		dropIcon:     dropIcon,
-		btn:          s,
+		bg:       bg,
+		ripple:   internalWidget.AttachPress(&s.pressTarget, s.pressShape),
+		divider:  divider,
+		label:    label,
+		dropIcon: dropIcon,
+		btn:      s,
 	}
 	r.Refresh()
 	return r
@@ -214,18 +295,19 @@ func (s *SplitButton) CreateRenderer() core.WidgetRenderer {
 type splitButtonRenderer struct {
 	internalWidget.BaseRenderer
 	bg       *canvas.Rectangle
+	ripple   core.CanvasObject
 	divider  *canvas.Rectangle
 	label    *canvas.Text
-	icon     *canvas.Image
+	icon     *canvas.Image // nil without an icon
 	dropIcon *canvas.Image
 	btn      *SplitButton
 	mirrored []core.CanvasObject // the objects but the ripple
 }
 
 func (r *splitButtonRenderer) MinSize() geo.Size {
-	textW := bellui.MeasureText(r.btn.Text, 14, bellui.TextStyle{Bold: true}).Width
+	textW := bellui.MeasureText(r.btn.text, 14, bellui.TextStyle{Bold: true}).Width
 	w := float32(16) + textW + 16 + 1 + 36 // pad + text + pad + divider + dropdown
-	if r.btn.Icon != nil {
+	if r.btn.icon != nil {
 		w += 24 + 8 // icon + gap
 	}
 	return geo.NewSize(w, 40)
@@ -259,6 +341,23 @@ func (r *splitButtonRenderer) Layout(size geo.Size) {
 	mirrorIfRTL(r.mirrored, size.Width)
 }
 
+// syncIcon makes the icon, or drops it, and lists the objects.
+func (r *splitButtonRenderer) syncIcon() {
+	if r.btn.icon == nil {
+		r.icon = nil
+	} else if r.icon == nil {
+		r.icon = canvas.NewImageFromResource(r.btn.icon)
+		r.icon.FillMode = canvas.ImageFillContain
+	}
+	// The ripple is not mirrored with the rest under RTL: pressShape places
+	// it on the half that was pressed, where it shows.
+	r.mirrored = []core.CanvasObject{r.bg, r.label, r.divider, r.dropIcon}
+	if r.icon != nil {
+		r.mirrored = append(r.mirrored, r.icon)
+	}
+	r.SetObjects(append([]core.CanvasObject{r.bg, r.ripple}, r.mirrored[1:]...))
+}
+
 func (r *splitButtonRenderer) Refresh() {
 	th := r.btn.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
@@ -283,13 +382,13 @@ func (r *splitButtonRenderer) Refresh() {
 		fgName = theme.ColorNameDisabled
 	}
 
-	r.label.Text = r.btn.Text
+	r.label.Text = r.btn.text
 	r.label.Color = th.Color(fgName, v)
 	r.label.Refresh()
 
-	if r.icon != nil && r.btn.Icon != nil {
-		r.icon.Resource = theme.NewColoredResource(r.btn.Icon, fgName)
-		r.icon.Refresh()
+	r.syncIcon()
+	if r.icon != nil {
+		setColoredIcon(r.icon, r.btn.icon, fgName)
 	}
 
 	r.dropIcon.Resource = theme.NewColoredResource(theme.MenuDropDownIcon(), fgName)

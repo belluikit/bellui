@@ -17,19 +17,20 @@ import (
 func TestAccordion(t *testing.T) {
 	ai := widget.NewAccordionItem("foo", widget.NewLabel("foobar"))
 	t.Run("Initializer", func(t *testing.T) {
-		ac := &widget.Accordion{Items: []*widget.AccordionItem{ai}}
-		assert.Len(t, ac.Items, 1)
+		ac := &widget.Accordion{}
+		ac.SetItems([]*widget.AccordionItem{ai})
+		assert.Len(t, ac.Items(), 1)
 	})
 	t.Run("Constructor", func(t *testing.T) {
 		ac := widget.NewAccordion(ai)
-		assert.Len(t, ac.Items, 1)
+		assert.Len(t, ac.Items(), 1)
 	})
 }
 
 func TestAccordion_Append(t *testing.T) {
 	ac := widget.NewAccordion()
 	ac.Append(widget.NewAccordionItem("foo", widget.NewLabel("foobar")))
-	assert.Len(t, ac.Items, 1)
+	assert.Len(t, ac.Items(), 1)
 }
 
 func TestAccordion_ChangeTheme(t *testing.T) {
@@ -61,9 +62,10 @@ func TestAccordion_Close(t *testing.T) {
 			Detail: widget.NewLabel("foobar"),
 			Open:   true,
 		})
+		test.TempWidgetRenderer(t, ac)
 		ac.Close(0)
-		assert.False(t, ac.Items[0].Open)
-		assert.False(t, ac.Items[0].Detail.Visible())
+		assert.False(t, ac.Items()[0].Open)
+		assert.False(t, ac.Items()[0].Detail.Visible())
 	})
 	t.Run("BelowBounds", func(t *testing.T) {
 		ac := widget.NewAccordion()
@@ -73,7 +75,7 @@ func TestAccordion_Close(t *testing.T) {
 			Open:   true,
 		})
 		ac.Close(-1)
-		assert.True(t, ac.Items[0].Open)
+		assert.True(t, ac.Items()[0].Open)
 	})
 	t.Run("AboveBounds", func(t *testing.T) {
 		ac := widget.NewAccordion()
@@ -83,7 +85,7 @@ func TestAccordion_Close(t *testing.T) {
 			Open:   true,
 		})
 		ac.Close(1)
-		assert.True(t, ac.Items[0].Open)
+		assert.True(t, ac.Items()[0].Open)
 	})
 }
 
@@ -94,9 +96,9 @@ func TestAccordion_CloseAll(t *testing.T) {
 	ac.Append(widget.NewAccordionItem("foo2", widget.NewLabel("foobar2")))
 
 	ac.CloseAll()
-	assert.False(t, ac.Items[0].Open)
-	assert.False(t, ac.Items[1].Open)
-	assert.False(t, ac.Items[2].Open)
+	assert.False(t, ac.Items()[0].Open)
+	assert.False(t, ac.Items()[1].Open)
+	assert.False(t, ac.Items()[2].Open)
 }
 
 func TestAccordion_Layout(t *testing.T) {
@@ -197,9 +199,8 @@ func TestAccordion_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			accordion := &widget.Accordion{
-				MultiOpen: tt.multiOpen,
-			}
+			accordion := widget.NewAccordion()
+			accordion.SetMultiOpen(tt.multiOpen)
 			for _, ai := range tt.items {
 				accordion.Append(ai)
 			}
@@ -313,9 +314,8 @@ func TestAccordion_Layout_Expanded(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			accordion := &widget.Accordion{
-				MultiOpen: tt.multiOpen,
-			}
+			accordion := widget.NewAccordion()
+			accordion.SetMultiOpen(tt.multiOpen)
 			for _, ai := range tt.items {
 				accordion.Append(ai)
 			}
@@ -461,9 +461,8 @@ func TestAccordion_MinSize(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			accordion := &widget.Accordion{
-				MultiOpen: tt.multiOpen,
-			}
+			accordion := widget.NewAccordion()
+			accordion.SetMultiOpen(tt.multiOpen)
 			for _, ai := range tt.items {
 				accordion.Append(ai)
 			}
@@ -480,11 +479,11 @@ func TestAccordion_MinSize_ChangeItems(t *testing.T) {
 	ac := widget.NewAccordion()
 	m1 := ac.MinSize()
 
-	ac.Items = []*widget.AccordionItem{widget.NewAccordionItem("foo1", widget.NewLabel("foobar1"))}
+	ac.SetItems([]*widget.AccordionItem{widget.NewAccordionItem("foo1", widget.NewLabel("foobar1"))})
 	m2 := ac.MinSize() // has crashed before as internal state changed
 	assert.NotEqual(t, m1, m2)
 
-	ac.Items = nil
+	ac.SetItems(nil)
 	ac.Append(widget.NewAccordionItem("foo1", widget.NewLabel("foobar1")))
 	m3 := ac.MinSize() // completely replace
 	assert.Equal(t, m2, m3)
@@ -496,41 +495,41 @@ func TestAccordion_Open(t *testing.T) {
 		ac.Append(widget.NewAccordionItem("foo0", widget.NewLabel("foobar0")))
 		ac.Append(widget.NewAccordionItem("foo1", widget.NewLabel("foobar1")))
 		ac.Append(widget.NewAccordionItem("foo2", widget.NewLabel("foobar2")))
-		assert.False(t, ac.Items[0].Open)
-		assert.False(t, ac.Items[1].Open)
-		assert.False(t, ac.Items[2].Open)
+		assert.False(t, ac.Items()[0].Open)
+		assert.False(t, ac.Items()[1].Open)
+		assert.False(t, ac.Items()[2].Open)
 
 		ac.Open(0)
-		assert.True(t, ac.Items[0].Open)
-		assert.False(t, ac.Items[1].Open)
-		assert.False(t, ac.Items[2].Open)
+		assert.True(t, ac.Items()[0].Open)
+		assert.False(t, ac.Items()[1].Open)
+		assert.False(t, ac.Items()[2].Open)
 
 		// Opening index 1 should close index 0
 		ac.Open(1)
-		assert.False(t, ac.Items[0].Open)
-		assert.True(t, ac.Items[1].Open)
-		assert.False(t, ac.Items[2].Open)
+		assert.False(t, ac.Items()[0].Open)
+		assert.True(t, ac.Items()[1].Open)
+		assert.False(t, ac.Items()[2].Open)
 
-		ac.MultiOpen = true
+		ac.SetMultiOpen(true)
 		ac.Open(2)
 		// Opening index 2 should not close index 1
-		assert.False(t, ac.Items[0].Open)
-		assert.True(t, ac.Items[1].Open)
-		assert.True(t, ac.Items[2].Open)
+		assert.False(t, ac.Items()[0].Open)
+		assert.True(t, ac.Items()[1].Open)
+		assert.True(t, ac.Items()[2].Open)
 	})
 	t.Run("BelowBounds", func(t *testing.T) {
 		ac := widget.NewAccordion()
 		ac.Append(widget.NewAccordionItem("foo", widget.NewLabel("foobar")))
-		assert.False(t, ac.Items[0].Open)
+		assert.False(t, ac.Items()[0].Open)
 		ac.Open(-1)
-		assert.False(t, ac.Items[0].Open)
+		assert.False(t, ac.Items()[0].Open)
 	})
 	t.Run("AboveBounds", func(t *testing.T) {
 		ac := widget.NewAccordion()
 		ac.Append(widget.NewAccordionItem("foo", widget.NewLabel("foobar")))
-		assert.False(t, ac.Items[0].Open)
+		assert.False(t, ac.Items()[0].Open)
 		ac.Open(1)
-		assert.False(t, ac.Items[0].Open)
+		assert.False(t, ac.Items()[0].Open)
 	})
 }
 
@@ -542,32 +541,32 @@ func TestAccordion_OpenAll(t *testing.T) {
 
 	ac.OpenAll()
 	// Can only open first item if !accordion.MultiOpen
-	assert.True(t, ac.Items[0].Open)
-	assert.False(t, ac.Items[1].Open)
-	assert.False(t, ac.Items[2].Open)
+	assert.True(t, ac.Items()[0].Open)
+	assert.False(t, ac.Items()[1].Open)
+	assert.False(t, ac.Items()[2].Open)
 
-	ac.MultiOpen = true
+	ac.SetMultiOpen(true)
 	ac.OpenAll()
 	// All items should be open
-	assert.True(t, ac.Items[0].Open)
-	assert.True(t, ac.Items[1].Open)
-	assert.True(t, ac.Items[2].Open)
+	assert.True(t, ac.Items()[0].Open)
+	assert.True(t, ac.Items()[1].Open)
+	assert.True(t, ac.Items()[2].Open)
 }
 
 func TestAccordion_Prepend(t *testing.T) {
 	ac := widget.NewAccordion(widget.NewAccordionItem("foo", widget.NewLabel("foobar")))
-	assert.Len(t, ac.Items, 1)
+	assert.Len(t, ac.Items(), 1)
 
 	ac.Prepend(widget.NewAccordionItem("bar", widget.NewLabel("more bar")))
-	assert.Len(t, ac.Items, 2)
-	assert.Equal(t, "bar", ac.Items[0].Title)
+	assert.Len(t, ac.Items(), 2)
+	assert.Equal(t, "bar", ac.Items()[0].Title)
 }
 
 func TestAccordion_Remove(t *testing.T) {
 	ai := widget.NewAccordionItem("foo", widget.NewLabel("foobar"))
 	ac := widget.NewAccordion(ai)
 	ac.Remove(ai)
-	assert.Empty(t, ac.Items)
+	assert.Empty(t, ac.Items())
 }
 
 func TestAccordion_RemoveIndex(t *testing.T) {
@@ -583,7 +582,7 @@ func TestAccordion_RemoveIndex(t *testing.T) {
 			ac := widget.NewAccordion()
 			ac.Append(widget.NewAccordionItem("foo", widget.NewLabel("foobar")))
 			ac.RemoveIndex(tt.index)
-			assert.Len(t, ac.Items, tt.length)
+			assert.Len(t, ac.Items(), tt.length)
 		})
 	}
 }

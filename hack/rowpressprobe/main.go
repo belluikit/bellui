@@ -52,11 +52,11 @@ func main() {
 		{Label: "Mail", Icon: theme.MailComposeIcon()},
 		{Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
-	nav.OnChanged = func(i int) {
+	nav.SetOnChanged(func(i int) {
 		log.Printf("TAP nav %d", i)
-		nav.Selected = i
+		nav.SetSelectedSilently(i)
 		nav.Refresh()
-	}
+	})
 
 	w.SetContent(container.NewBorder(nil, nav, nil, nil, tabs))
 	w.Resize(geo.NewSize(400, 700))

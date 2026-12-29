@@ -304,7 +304,7 @@ func TestDatePicker_Limits(t *testing.T) {
 	// The month buttons stop at the limits.
 	assert.True(t, r.prevBtn.Disabled(), "the month button goes before the earliest month")
 	assert.False(t, r.nextBtn.Disabled())
-	r.prevBtn.OnTapped()
+	r.prevBtn.onTapped()
 	assert.Equal(t, time.March, dp.viewing.Month())
 
 	// So do the keys.
