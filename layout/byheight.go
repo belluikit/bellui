@@ -9,7 +9,7 @@ import (
 // [core.WidthForHeighter].
 func widthAt(o core.CanvasObject, height float32) float32 {
 	if f, ok := o.(core.WidthForHeighter); ok && height > 0 {
-		if w := f.WidthForHeight(height); w > o.MinSize().Width {
+		if w := f.WidthForHeight(height); w > 0 && w > o.MinSize().Width {
 			return w
 		}
 	}
