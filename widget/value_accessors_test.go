@@ -966,3 +966,23 @@ func TestValueWidgets_SilentSettersLeaveBoundDataAlone(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, str)
 }
+
+func TestRangeSlider_TheFocusRingMovesToTheOtherThumb(t *testing.T) {
+	test.NewTempApp(t)
+	s := &drawnRangeSlider{}
+	s.ExtendBaseWidget(s)
+	s.SetMax(10)
+	s.SetValuesSilently(3, 6)
+	w := test.NewTempWindow(t, s)
+	w.Resize(geo.NewSize(200, 60))
+	w.Canvas().Focus(s)
+	low := w.Canvas().Capture()
+	s.TypedKey(&event.KeyEvent{Name: event.KeyUp})
+	assert.NotEqual(t, low, w.Canvas().Capture())
+	assert.Equal(t, 3.0, s.LowValue(), "only the focus moved")
+
+	s.draws = 0
+	s.TypedKey(&event.KeyEvent{Name: event.KeyUp})
+	test.Frame(w.Canvas())
+	assert.Zero(t, s.draws)
+}
