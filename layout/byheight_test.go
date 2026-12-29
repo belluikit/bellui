@@ -251,3 +251,46 @@ func TestByHeight_BesideSomethingTooTall(t *testing.T) {
 	inSize(bellui.NewContainer(flexRow(1, 0), tall, sq), 400, 100)
 	assert.Equal(t, float32(100), sq.Size().Width)
 }
+
+// unasking wants no width for its height, and counts how often it is asked for
+// its MinSize.
+type unasking struct {
+	*canvas.Rectangle
+	n int
+}
+
+func (u *unasking) MinSize() geo.Size {
+	u.n++
+	return u.Rectangle.MinSize()
+}
+
+func (u *unasking) HeightForWidth(float32) float32 { return u.MinSize().Height }
+
+func (u *unasking) WidthForHeight(float32) float32 { return 0 }
+
+// Every object is asked for its width in each frame it is resized in, and each
+// asks what is in it, so an object that wants none must cost no MinSize. When it
+// did, DaySong's main screen took up to 25% longer to resize than in v1 (#2161).
+func TestByHeight_NoWishCostsNoMinSize(t *testing.T) {
+	test.NewTempApp(t)
+	for name, hold := range map[string]func(o core.CanvasObject) core.CanvasObject{
+		"row":    func(o core.CanvasObject) core.CanvasObject { return container.NewHBox(o) },
+		"flex":   func(o core.CanvasObject) core.CanvasObject { return bellui.NewContainer(flexRow(1), o) },
+		"stack":  func(o core.CanvasObject) core.CanvasObject { return container.NewStack(o) },
+		"padded": func(o core.CanvasObject) core.CanvasObject { return container.NewPadded(o) },
+		"custom": func(o core.CanvasObject) core.CanvasObject {
+			return bellui.NewContainer(layout.NewCustomPaddedLayout(1, 2, 3, 4), o)
+		},
+		"left":   func(o core.CanvasObject) core.CanvasObject { return container.NewBorder(nil, nil, o, nil) },
+		"right":  func(o core.CanvasObject) core.CanvasObject { return container.NewBorder(nil, nil, nil, o) },
+		"middle": func(o core.CanvasObject) core.CanvasObject { return container.NewBorder(nil, nil, nil, nil, o) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := &unasking{Rectangle: canvas.NewRectangle(nil)}
+			held := hold(o)
+			o.n = 0
+			assert.Zero(t, held.(core.WidthForHeighter).WidthForHeight(100))
+			assert.Zero(t, o.n)
+		})
+	}
+}

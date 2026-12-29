@@ -135,26 +135,34 @@ func (b *borderLayout) sides(objects []core.CanvasObject, size geo.Size) (left, 
 func (b *borderLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
 	padding := theme.Padding()
 	at := func(height float32) float32 {
-		width, any := float32(0), false
-		for _, o := range []core.CanvasObject{b.left, b.right} {
-			if o != nil && o.Visible() {
-				w := widthAt(o, height)
-				any = any || w > 0
-				width += geo.Max(w, o.MinSize().Width) + padding
-			}
+		left, right, middle := float32(0), float32(0), float32(0)
+		if b.left != nil && b.left.Visible() {
+			left = widthAt(b.left, height)
 		}
-		middle := float32(0)
+		if b.right != nil && b.right.Visible() {
+			right = widthAt(b.right, height)
+		}
 		for _, o := range objects {
 			if o.Visible() && b.isMiddle(o) {
-				w := widthAt(o, height)
-				any = any || w > 0
-				middle = geo.Max(middle, geo.Max(w, o.MinSize().Width))
+				middle = geo.Max(middle, widthAt(o, height))
 			}
 		}
-		if !any {
-			return 0
+		if left == 0 && right == 0 && middle == 0 {
+			return 0 // most borders end here, with no MinSize asked for
 		}
-		return width + middle
+		for _, o := range objects {
+			if o.Visible() && b.isMiddle(o) {
+				middle = geo.Max(middle, o.MinSize().Width)
+			}
+		}
+		width := middle
+		if b.left != nil && b.left.Visible() {
+			width += geo.Max(left, b.left.MinSize().Width) + padding
+		}
+		if b.right != nil && b.right.Visible() {
+			width += geo.Max(right, b.right.MinSize().Width) + padding
+		}
+		return width
 	}
 	least, ends := height, height
 	for _, o := range []core.CanvasObject{b.top, b.bottom} {
