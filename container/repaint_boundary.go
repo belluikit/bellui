@@ -69,6 +69,13 @@ func (r *repaintBoundaryRenderer) HeightForWidth(width float32) float32 {
 	return 0
 }
 
+func (r *repaintBoundaryRenderer) WidthForHeight(height float32) float32 {
+	if f, ok := r.objects[0].(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 func (r *repaintBoundaryRenderer) Objects() []core.CanvasObject {
 	return r.objects
 }

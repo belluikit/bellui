@@ -459,6 +459,9 @@ func (r *scrollContainerRenderer) layoutBars(size geo.Size) {
 func (r *scrollContainerRenderer) Layout(size geo.Size) {
 	c := r.scroll.Content
 	minWidth := c.MinSize().Width
+	if f, ok := c.(core.WidthForHeighter); ok && r.scroll.Direction == ScrollHorizontalOnly {
+		minWidth = geo.Max(minWidth, f.WidthForHeight(size.Height)) // it has all the width it likes
+	}
 	// The size of the content at a width: as tall as it needs to be there.
 	at := func(width float32) geo.Size { return geo.NewSize(width, c.HeightForWidth(width)) }
 

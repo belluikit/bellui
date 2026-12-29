@@ -140,6 +140,25 @@ func (r *Renderer) doHeightForWidth(width float32) float32 {
 	return h
 }
 
+func (r *Renderer) doWidthForHeight(height float32) float32 {
+	if r.layoutFn != nil {
+		return 0
+	}
+	return widestAt(r.objects, height)
+}
+
+// widestAt is the most width any of objects would like at height, for a widget
+// that gives each its full height.
+func widestAt(objects []core.CanvasObject, height float32) float32 {
+	w := float32(0)
+	for _, obj := range objects {
+		if f, ok := obj.(core.WidthForHeighter); ok && obj.Visible() {
+			w = max(w, f.WidthForHeight(height))
+		}
+	}
+	return w
+}
+
 func (r *Renderer) doRefresh() {
 	if r.refreshFn != nil {
 		r.refreshFn()
@@ -174,5 +193,9 @@ func (a *rendererAdapter) MinSize() geo.Size            { return a.r.doMinSize()
 func (a *rendererAdapter) Objects() []core.CanvasObject { return a.r.objects }
 func (a *rendererAdapter) HeightForWidth(width float32) float32 {
 	return a.r.doHeightForWidth(width)
+}
+
+func (a *rendererAdapter) WidthForHeight(height float32) float32 {
+	return a.r.doWidthForHeight(height)
 }
 func (a *rendererAdapter) Refresh() { a.r.doRefresh() }

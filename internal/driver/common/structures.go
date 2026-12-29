@@ -81,6 +81,9 @@ type RenderCacheNode struct {
 	measured     bool
 	measuredSize geo.Size
 	minSizeDirty atomic.Bool
+	// wish is the width the object liked at the height of measuredSize, 0 for
+	// none: see core.WidthForHeighter.
+	wish float32
 	// descDirty marks that this node or a descendant was refreshed since the
 	// last min-size pass, which must then visit it; a pass that walks only
 	// changed paths skips the rest (#487). Main thread only.

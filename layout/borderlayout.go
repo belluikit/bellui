@@ -40,14 +40,13 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		b.bottom.Move(geo.NewPos(0, size.Height-bottomHeight))
 		bottomSize = geo.NewSize(size.Width, bottomHeight+padding)
 	}
+	leftWidth, rightWidth := b.sides(objects, geo.NewSize(size.Width, size.Height-topSize.Height-bottomSize.Height))
 	if b.left != nil && b.left.Visible() {
-		leftWidth := b.left.MinSize().Width
 		b.left.Resize(geo.NewSize(leftWidth, size.Height-topSize.Height-bottomSize.Height))
 		b.left.Move(geo.NewPos(0, topSize.Height))
 		leftSize = geo.NewSize(leftWidth+padding, size.Height-topSize.Height-bottomSize.Height)
 	}
 	if b.right != nil && b.right.Visible() {
-		rightWidth := b.right.MinSize().Width
 		b.right.Resize(geo.NewSize(rightWidth, size.Height-topSize.Height-bottomSize.Height))
 		b.right.Move(geo.NewPos(size.Width-rightWidth, topSize.Height))
 		rightSize = geo.NewSize(rightWidth+padding, size.Height-topSize.Height-bottomSize.Height)
@@ -60,7 +59,7 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 			continue
 		}
 
-		if child != b.top && child != b.bottom && child != b.left && child != b.right {
+		if b.isMiddle(child) {
 			child.Resize(middleSize)
 			child.Move(middlePos)
 		}
@@ -69,6 +68,110 @@ func (b *borderLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	if layoutRTL() {
 		MirrorChildren(objects, size.Width)
 	}
+}
+
+func (b *borderLayout) isMiddle(o core.CanvasObject) bool {
+	return o != b.top && o != b.bottom && o != b.left && o != b.right
+}
+
+// sides returns the widths of the left and the right, 0 for one that is not
+// there or hidden, between a top and a bottom that leave size: their MinSizes,
+// and what they ask for because of their height as far as the middle has room.
+func (b *borderLayout) sides(objects []core.CanvasObject, size geo.Size) (left, right float32) {
+	padding := theme.Padding()
+	row := make([]core.CanvasObject, 0, len(objects)+2)
+	var had []float32
+	middle, ends := size.Width, 0
+	for _, o := range []core.CanvasObject{b.left, b.right} {
+		if o == nil || !o.Visible() {
+			continue
+		}
+		w := o.MinSize().Width
+		row, had = append(row, o), append(had, w)
+		middle -= w + padding
+		ends++
+	}
+	if ends > 0 {
+		ask := all(size.Height)
+		more := wishes(row, had, ask)
+		if more != nil {
+			for _, o := range objects {
+				if o.Visible() && b.isMiddle(o) {
+					row, had, more = append(row, o), append(had, middle), append(more, 0)
+				}
+			}
+			had = grant(row, size.Height, had, more, func(more []float32) []float32 {
+				got, rest := make([]float32, len(row)), middle
+				for i := range ends {
+					got[i] = had[i] + more[i]
+					rest -= more[i]
+				}
+				if rest < 0 {
+					return nil
+				}
+				for i := ends; i < len(row); i++ {
+					got[i] = rest
+				}
+				return got
+			})
+		}
+	}
+	i := 0
+	if b.left != nil && b.left.Visible() {
+		left = had[i]
+		i++
+	}
+	if b.right != nil && b.right.Visible() {
+		right = had[i]
+	}
+	return left, right
+}
+
+// WidthForHeight is the width of the left, the middle and the right when each
+// gets the width it would like at height less the top and the bottom, which are
+// as tall as they need at that width: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (b *borderLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	padding := theme.Padding()
+	at := func(height float32) float32 {
+		width, any := float32(0), false
+		for _, o := range []core.CanvasObject{b.left, b.right} {
+			if o != nil && o.Visible() {
+				w := widthAt(o, height)
+				any = any || w > 0
+				width += geo.Max(w, o.MinSize().Width) + padding
+			}
+		}
+		middle := float32(0)
+		for _, o := range objects {
+			if o.Visible() && b.isMiddle(o) {
+				w := widthAt(o, height)
+				any = any || w > 0
+				middle = geo.Max(middle, geo.Max(w, o.MinSize().Width))
+			}
+		}
+		if !any {
+			return 0
+		}
+		return width + middle
+	}
+	least, ends := height, height
+	for _, o := range []core.CanvasObject{b.top, b.bottom} {
+		if o != nil && o.Visible() {
+			least -= o.MinSize().Height + padding
+		}
+	}
+	width := at(least)
+	if width == 0 || least == height {
+		return width
+	}
+	for _, o := range []core.CanvasObject{b.top, b.bottom} {
+		if o != nil && o.Visible() {
+			ends -= o.HeightForWidth(width) + padding
+		}
+	}
+	return at(ends)
 }
 
 // MinSize finds the smallest size that satisfies all the child objects.

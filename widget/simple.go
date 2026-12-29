@@ -129,6 +129,13 @@ func (r *simpleRenderer) HeightForWidth(width float32) float32 {
 	return height
 }
 
+func (r *simpleRenderer) WidthForHeight(height float32) float32 {
+	if r.widget.layout != nil {
+		return 0
+	}
+	return widestAt(r.widget.objects(), height)
+}
+
 func (r *simpleRenderer) Objects() []core.CanvasObject {
 	return r.widget.objects()
 }

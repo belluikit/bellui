@@ -379,3 +379,15 @@ func placed(c *Container) {
 		}
 	}
 }
+
+// WidthForHeight is the width c would like at height, as its [Container.Layout]
+// answers it, or 0 when that has no answer: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (c *Container) WidthForHeight(height float32) float32 {
+	own.Check()
+	if l, ok := c.Layout.(core.WidthForHeightLayout); ok {
+		return l.WidthForHeight(c.objects, height)
+	}
+	return 0
+}

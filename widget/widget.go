@@ -249,6 +249,20 @@ func (w *BaseWidget) HeightForWidth(width float32) float32 {
 	return q.Answer(impl.MinSize().Height, false)
 }
 
+// WidthForHeight is the width the widget would like at height, as its renderer
+// answers it, or 0 when that has no answer: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (w *BaseWidget) WidthForHeight(height float32) float32 {
+	own.Check()
+	if impl := w.super(); impl != nil {
+		if r, ok := cache.Renderer(impl).(core.WidthForHeighter); ok {
+			return r.WidthForHeight(height)
+		}
+	}
+	return 0
+}
+
 // minSource is where a widget's MinSize comes from.
 type minSource uint8
 

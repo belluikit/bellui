@@ -54,6 +54,17 @@ func (c CustomPaddedLayout) HeightForWidth(objects []core.CanvasObject, width fl
 	return tallest(objects, width-c.LeftPadding-c.RightPadding) + c.TopPadding + c.BottomPadding
 }
 
+// WidthForHeight is the most width any child would like at height less the
+// paddings, plus the paddings: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (c CustomPaddedLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	if w := widestAt(objects, height-c.TopPadding-c.BottomPadding); w > 0 {
+		return w + c.LeftPadding + c.RightPadding
+	}
+	return 0
+}
+
 // MinSize finds the smallest size that satisfies all the child objects.
 // For CustomPaddedLayout this is determined simply as the MinSize of the largest child plus the given paddings all around.
 func (c CustomPaddedLayout) MinSize(objects []core.CanvasObject) (min geo.Size) {

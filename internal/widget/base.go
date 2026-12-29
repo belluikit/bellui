@@ -124,6 +124,18 @@ func (w *Base) HeightForWidth(width float32) float32 {
 	return q.Answer(impl.MinSize().Height, false)
 }
 
+// WidthForHeight is the width the widget would like at height, as its renderer
+// answers it, or 0 when that has no answer: see [core.WidthForHeighter].
+func (w *Base) WidthForHeight(height float32) float32 {
+	own.Check()
+	if impl := w.super(); impl != nil {
+		if r, ok := cache.Renderer(impl).(core.WidthForHeighter); ok {
+			return r.WidthForHeight(height)
+		}
+	}
+	return 0
+}
+
 // Visible returns whether or not this widget should be visible.
 // Note that this may not mean it is currently visible if a parent has been hidden.
 func (w *Base) Visible() bool {

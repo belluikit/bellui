@@ -85,6 +85,13 @@ func (r *opacityRenderer) HeightForWidth(width float32) float32 {
 	return r.objects[0].HeightForWidth(width)
 }
 
+func (r *opacityRenderer) WidthForHeight(height float32) float32 {
+	if f, ok := r.objects[0].(core.WidthForHeighter); ok {
+		return f.WidthForHeight(height)
+	}
+	return 0
+}
+
 func (r *opacityRenderer) Objects() []core.CanvasObject { return r.objects }
 
 func (r *opacityRenderer) Refresh() {
