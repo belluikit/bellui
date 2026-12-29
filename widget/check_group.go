@@ -88,7 +88,6 @@ func (r *CheckGroup) Remove(option string) bool {
 	if j := slices.IndexFunc(r.selected, same); j >= 0 {
 		r.selected = slices.Delete(slices.Clone(r.selected), j, j+1)
 	}
-	r.update()
 	r.stateChanged(tree.Layout)
 	return true
 }
@@ -123,7 +122,6 @@ func (r *CheckGroup) setSelected(options []string) (changed bool) {
 		return false
 	}
 	r.selected = slices.Clone(options)
-	r.update()
 	r.stateChanged(tree.Paint)
 	return true
 }
@@ -155,7 +153,6 @@ func (r *CheckGroup) SetOptions(options []string) {
 		return
 	}
 	r.options = options
-	r.update()
 	r.stateChanged(tree.Layout)
 }
 
@@ -249,8 +246,7 @@ func (r *CheckGroup) itemTapped(item *Check) {
 // Drawing them again is up to the caller.
 func (r *CheckGroup) update() {
 	for len(r.items) < len(r.options) {
-		var item *Check
-		item = NewCheck("", nil)
+		item := NewCheck("", nil)
 		item.onChangedInternal = func(bool) { r.itemTapped(item) }
 		r.items = append(r.items, item)
 	}

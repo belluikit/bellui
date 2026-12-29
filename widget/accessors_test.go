@@ -173,9 +173,13 @@ func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make
 			w := make()
 			c := show(w)
 			before := c.Capture()
+			*draws(w) = 0
 			tt.set(w)
 			assert.Equal(t, tt.want, tt.got(w))
 			test.Frame(c)
+			if !unseen[tt.name] && !reflect.DeepEqual(want, c.Capture()) {
+				assert.NotZero(t, *draws(w), "nothing asked for it to be drawn")
+			}
 			// A window gives the widget its new height here. The test driver
 			// doesn't. This only resizes: a Refresh would hide a missing one.
 			box.Layout().Layout(box.Objects(), box.Size())

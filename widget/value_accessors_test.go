@@ -698,12 +698,51 @@ func TestValueWidgets_KeepTheirOwnSlices(t *testing.T) {
 	}
 }
 
-// A handler may keep or sort what it is given.
-func TestCheckGroup_HandlerGetsACopy(t *testing.T) {
+// A handler or listener may keep or sort what it is given.
+func TestGroups_HandlersGetTheirOwnCopy(t *testing.T) {
 	test.NewTempApp(t)
-	g := widget.NewCheckGroup([]string{"a", "b"}, func(s []string) { s[0] = "changed" })
+	var heard []string
+	spoil := func(s []string) {
+		heard = append(heard, s[0])
+		s[0] = "changed"
+	}
+	g := widget.NewCheckGroup([]string{"a", "b"}, spoil)
+	g.AddChangedListener(spoil)
+	g.AddChangedListener(spoil)
 	g.SetSelected([]string{"b"})
 	assert.Equal(t, []string{"b"}, g.Selected())
+
+	c := widget.NewChipGroup([]string{"a", "b"}, true, spoil)
+	c.AddChangedListener(spoil)
+	c.AddChangedListener(spoil)
+	c.SetSelected([]string{"b"})
+	assert.Equal(t, []string{"b"}, c.Selected())
+	assert.Equal(t, []string{"b", "b", "b", "b", "b", "b"}, heard)
+}
+
+func TestCheckGroup_RemoveShows(t *testing.T) {
+	test.NewTempApp(t)
+	g := widget.NewCheckGroup([]string{"a", "b", "c"}, nil)
+	g.SetSelected([]string{"b", "c"})
+	test.NewTempWindow(t, container.NewVBox(g)).Canvas().Capture()
+	tall := g.MinSize()
+	assert.True(t, g.Remove("b"))
+	assert.False(t, g.Remove("b"))
+	assert.Less(t, g.MinSize().Height, tall.Height)
+	assert.Equal(t, []string{"a", "c"}, g.Options())
+	assert.Equal(t, []string{"c"}, g.Selected())
+}
+
+func TestSearchSelect_ReadOnlyAsksForAFrame(t *testing.T) {
+	test.NewTempApp(t)
+	s := &drawnSearchSelect{}
+	s.ExtendBaseWidget(s)
+	w := test.NewTempWindow(t, s)
+	w.Canvas().Capture()
+	s.draws = 0
+	s.SetReadOnly(true)
+	test.Frame(w.Canvas())
+	assert.NotZero(t, s.draws, "a screen reader is told with the frame")
 }
 
 // The boxes used to be compared with the option they had before.
@@ -732,6 +771,10 @@ func TestSlider_KeepsItsValueInRange(t *testing.T) {
 	s.SetOnChanged(func(float64) { t.Error("a range that moves the value is not reported") })
 	s.SetMax(3)
 	assert.Equal(t, 3.0, s.Value())
+	s.SetMin(0)
+	s.SetMax(5)
+	s.SetMin(4)
+	assert.Equal(t, 4.0, s.Value())
 	s.SetMin(0)
 	s.SetMax(10.6)
 	s.SetValueSilently(10.55)

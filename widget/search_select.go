@@ -226,7 +226,7 @@ func (s *SearchSelect) SetReadOnly(readOnly bool) {
 		return
 	}
 	s.readOnly = readOnly
-	s.stateChanged(tree.Paint)
+	s.stateChanged(tree.Paint) // a screen reader reads it after a frame
 }
 
 // OnChanged is the handler [SearchSelect.SetOnChanged] set, or nil.

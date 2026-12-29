@@ -45,3 +45,12 @@ func TestList_ChangedWhileItRuns(t *testing.T) {
 	fire(&l)
 	assert.Equal(t, []string{"b", "late"}, got)
 }
+
+func TestList_Empty(t *testing.T) {
+	var l List[func()]
+	assert.True(t, l.Empty())
+	remove := l.Add(func() {})
+	assert.False(t, l.Empty())
+	remove()
+	assert.True(t, l.Empty())
+}
