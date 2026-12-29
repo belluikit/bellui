@@ -178,3 +178,78 @@ func TestFileTree_NoteChangedReListsBranch(t *testing.T) {
 	// A change for a never-listed branch is harmless.
 	assert.NotPanics(t, func() { tree.noteChanged("file:///nonexistent") })
 }
+
+func TestFileTree_SetWatch(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root := newTestFileTree(t)
+	tree.watchNotify = func(TreeNodeID) {}
+	t.Cleanup(tree.stopWatching)
+
+	tree.SetWatch(true)
+	assert.True(t, tree.Watch())
+	assert.Nil(t, tree.watchCancels, "it watches while it is shown only")
+	tree.SetWatch(false)
+
+	w := test.NewTempWindow(t, tree)
+	test.Frame(w.Canvas())
+	require.Nil(t, tree.watchCancels)
+	tree.SetWatch(true)
+	assert.Contains(t, tree.watchCancels, root.String())
+	tree.SetWatch(false)
+	assert.Nil(t, tree.watchCancels)
+}
+
+// The handlers are the app's: setting one must not end the watching.
+func TestFileTree_BranchHandlersKeepTheWatches(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root := newTestFileTree(t)
+	tree.watchNotify = func(TreeNodeID) {}
+	t.Cleanup(tree.stopWatching)
+	tree.SetWatch(true)
+	w := test.NewTempWindow(t, tree)
+	test.Frame(w.Canvas())
+
+	var heard []string
+	tree.SetOnBranchOpened(func(TreeNodeID) { heard = append(heard, "opened") })
+	tree.SetOnBranchClosed(func(TreeNodeID) { heard = append(heard, "closed") })
+	branchB, err := storage.Child(root, "B")
+	require.NoError(t, err)
+	tree.OpenBranch(branchB.String())
+	assert.Contains(t, tree.watchCancels, branchB.String())
+	tree.CloseBranch(branchB.String())
+	assert.NotContains(t, tree.watchCancels, branchB.String())
+	assert.Equal(t, []string{"opened", "closed"}, heard)
+}
+
+func TestFileTree_SetShowHidden(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root, names := shownFileTree(t)
+	tree.OpenBranch(root.String())
+	require.Equal(t, []string{"A", "B"}, names())
+	tree.SetShowHidden(true)
+	assert.True(t, tree.ShowHidden())
+	assert.ElementsMatch(t, []string{".hidden.txt", "A", "B"}, names())
+	tree.SetShowHidden(false)
+	assert.Equal(t, []string{"A", "B"}, names())
+}
+
+func TestFileTree_SettersListAgain(t *testing.T) {
+	test.NewTempApp(t)
+	tree, root, names := shownFileTree(t)
+	branchB, err := storage.Child(root, "B")
+	require.NoError(t, err)
+	tree.OpenBranch(root.String())
+	tree.OpenBranch(branchB.String())
+	require.Equal(t, []string{"A", "B", "C.txt", "D.txt"}, names())
+
+	png := storage.NewExtensionFileFilter([]string{".png"})
+	tree.SetFilter(png)
+	assert.Equal(t, png, tree.Filter())
+	assert.Equal(t, []string{"A", "B"}, names())
+	tree.SetFilter(nil)
+	assert.Equal(t, []string{"A", "B", "C.txt", "D.txt"}, names())
+
+	tree.SetSorter(func(a, b bellui.URI) bool { return a.Name() > b.Name() })
+	assert.NotNil(t, tree.Sorter())
+	assert.Equal(t, []string{"B", "D.txt", "C.txt", "A"}, names())
+}
