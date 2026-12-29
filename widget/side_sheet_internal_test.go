@@ -23,7 +23,7 @@ func slidingSideSheet(t *testing.T) (*SideSheet, *carouselAnimDriver, bellui.Win
 	w.Resize(geo.NewSize(1000, 800))
 
 	sheet := NewSideSheet(NewLabel("Details"))
-	sheet.Show(w.Canvas())
+	sheet.ShowOn(w.Canvas())
 	require.NotNil(t, sheet.slide)
 	return sheet, drv, w
 }
@@ -50,7 +50,7 @@ func TestSideSheet_ShowWhileSlidingIn(t *testing.T) {
 	first := sheet.slide
 	first.Tick(0.5)
 
-	sheet.Show(w.Canvas())
+	sheet.ShowOn(w.Canvas())
 	require.NotNil(t, sheet.slide)
 	assert.NotSame(t, first, sheet.slide)
 	assert.Contains(t, drv.stopped, first, "the first slide stops")

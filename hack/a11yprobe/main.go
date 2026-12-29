@@ -145,12 +145,12 @@ func drawerWindow(a bellui.App) {
 		{Label: "Drawer home", Icon: theme.HomeIcon()},
 		{Label: "Drawer settings", Icon: theme.SettingsIcon()},
 	}, func(i int) { fmt.Println("PROBE drawer item", i) })
-	d.Modal = true
+	d.SetModal(true)
 	w.Show()
 	bellui.Do(func() {
-		d.Top = header.Position().Y + header.Size().Height
-		d.Show(w.Canvas())
-		fmt.Println("PROBE drawer open, top", d.Top)
+		d.SetTop(header.Position().Y + header.Size().Height)
+		d.ShowOn(w.Canvas())
+		fmt.Println("PROBE drawer open, top", d.Top())
 	})
 	a.Run()
 }

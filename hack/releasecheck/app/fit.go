@@ -20,7 +20,7 @@ func fitTab(w bellui.Window) core.CanvasObject {
 			s.SetTheme(theme.DefaultTheme())
 		}
 	})
-	open := widget.NewButton("Open a bottom sheet", func() { wrappedSheet().Show(w.Canvas()) })
+	open := widget.NewButton("Open a bottom sheet", func() { wrappedSheet().ShowOn(w.Canvas()) })
 	edge := widget.NewCard("The window's edges", "This card and the tab bar reach the padding on every side", nil)
 	return container.NewBorder(container.NewVBox(wide, open), nil, nil, nil, edge)
 }
@@ -35,7 +35,7 @@ func wrappedSheet() *widget.BottomSheet {
 	var sheet *widget.BottomSheet
 	last := widget.NewButton("Close the sheet", func() { sheet.Hide() })
 	sheet = widget.NewBottomSheet(container.NewVBox(widget.NewLabel("Listen together?"), why, last))
-	sheet.Modal = true
+	sheet.SetModal(true)
 	return sheet
 }
 

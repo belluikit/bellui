@@ -67,7 +67,7 @@ func TestNavigationDrawerItem_PressFeedback(t *testing.T) {
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Mail", Icon: theme.MailComposeIcon()}}, func(int) {})
 	w := test.NewTempWindow(t, NewLabel(""))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	var items []*drawerItemWidget
 	for _, o := range test.LaidOutObjects(d.popUp) {
 		if item, ok := o.(*drawerItemWidget); ok {

@@ -50,7 +50,7 @@ func requireRowsRefuse(t *testing.T, d *NavigationDrawer, changed *[]int, when s
 		test.Tap(row)
 	}
 	assert.Empty(t, *changed, "%s: OnChanged fired from input", when)
-	assert.Equal(t, 0, d.Selected, "%s: the selection moved", when)
+	assert.Equal(t, 0, d.selected, "%s: the selection moved", when)
 	assert.True(t, d.IsOpen(), "%s: a refused tap closed the drawer", when)
 }
 
@@ -62,9 +62,9 @@ func TestNavigationDrawer_DisableRefusesDestinations(t *testing.T) {
 		// disable disables the drawer at the moment the case is about.
 		disable func(d *NavigationDrawer, c core.Canvas)
 	}{
-		{"before the first Show", func(d *NavigationDrawer, c core.Canvas) { d.Disable(); d.Show(c) }},
-		{"while open", func(d *NavigationDrawer, c core.Canvas) { d.Show(c); d.Disable() }},
-		{"then shown again", func(d *NavigationDrawer, c core.Canvas) { d.Show(c); d.Disable(); d.Hide(); d.Show(c) }},
+		{"before the first Show", func(d *NavigationDrawer, c core.Canvas) { d.Disable(); d.ShowOn(c) }},
+		{"while open", func(d *NavigationDrawer, c core.Canvas) { d.ShowOn(c); d.Disable() }},
+		{"then shown again", func(d *NavigationDrawer, c core.Canvas) { d.ShowOn(c); d.Disable(); d.Hide(); d.ShowOn(c) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, c, changed := newDisableDrawer(t)
@@ -82,7 +82,7 @@ func TestNavigationDrawer_DisableRefusesDestinations(t *testing.T) {
 			}
 			rows[1].Tapped(&event.PointEvent{})
 			assert.Equal(t, []int{1}, *changed, "a tap after Enable must select")
-			assert.Equal(t, 1, d.Selected)
+			assert.Equal(t, 1, d.selected)
 			assert.False(t, d.IsOpen(), "a destination tap closes the drawer")
 		})
 	}
@@ -95,7 +95,7 @@ func TestNavigationDrawer_DisabledStillOpensAndCloses(t *testing.T) {
 	d, c, changed := newDisableDrawer(t)
 	d.Disable()
 
-	d.Show(c)
+	d.ShowOn(c)
 	require.True(t, d.IsOpen(), "Show on a disabled drawer")
 	d.popUp.dismiss() // a tap on the scrim
 	assert.False(t, d.IsOpen(), "the scrim must close a disabled drawer")
@@ -105,7 +105,7 @@ func TestNavigationDrawer_DisabledStillOpensAndCloses(t *testing.T) {
 	require.True(t, d.popUp.DismissOnEscape(), "Escape must be taken by the disabled drawer")
 	assert.False(t, d.IsOpen(), "Escape must close a disabled drawer")
 
-	d.Show(c)
+	d.ShowOn(c)
 	d.Hide()
 	assert.False(t, d.IsOpen(), "Hide closes a disabled drawer")
 	assert.Empty(t, *changed, "closing chooses no destination")
@@ -121,7 +121,7 @@ func TestNavigationDrawer_DisabledListDoesNotScroll(t *testing.T) {
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 300))
 	d := NewNavigationDrawer(items, nil)
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	scroll := d.popUp.content.(*internalWidget.Scroll)
 	require.Greater(t, scroll.Content.MinSize().Height, w.Canvas().Size().Height, "the list must overflow for the test to mean anything")
 
@@ -144,19 +144,19 @@ func TestNavigationDrawer_DisableCascadesIntoHeader(t *testing.T) {
 	live := NewButton("Profile", nil)
 	appDisabled := NewButton("Sign out", nil)
 	appDisabled.Disable()
-	d.Header = bellui.NewContainer(layout.NewVBoxLayout(),
+	d.header = bellui.NewContainer(layout.NewVBoxLayout(),
 		NewCard("", "", bellui.NewContainer(layout.NewVBoxLayout(), live)),
 		appDisabled,
 	)
 
 	d.Disable() // before the first Show: Player disables while it builds
 	assert.True(t, live.Disabled(), "a button in the Header (inside a Card) is disabled with the drawer")
-	d.Show(c)
+	d.ShowOn(c)
 	assert.True(t, live.Disabled())
 
 	live.Enable() // the app enables it while the drawer is disabled
 	d.Hide()
-	d.Show(c)
+	d.ShowOn(c)
 	assert.True(t, live.Disabled(), "showing a disabled drawer disables its Header's widgets again")
 
 	d.Enable()
@@ -165,8 +165,8 @@ func TestNavigationDrawer_DisableCascadesIntoHeader(t *testing.T) {
 
 	d.Disable()
 	replacement := NewButton("Other", nil)
-	d.Header = replacement
-	d.Show(c)
+	d.header = replacement
+	d.ShowOn(c)
 	assert.False(t, live.Disabled(), "the old Header's button is released when the Header is replaced")
 	assert.True(t, replacement.Disabled(), "the new Header's button is disabled")
 }
@@ -201,8 +201,8 @@ func TestNavigationDrawer_DisabledLook(t *testing.T) {
 	content := newAppContent()
 	button := NewButton("Profile", nil)
 	header := bellui.NewContainer(layout.NewVBoxLayout(), content, button)
-	d.Header = header
-	d.Show(c)
+	d.header = header
+	d.ShowOn(c)
 
 	opacityUnder := func(path ...core.CanvasObject) float32 {
 		var s driver.OpacityStack
@@ -212,8 +212,8 @@ func TestNavigationDrawer_DisabledLook(t *testing.T) {
 		return s.Current()
 	}
 	row := drawerRows(t, d)[0]
-	require.Same(t, header, cache.Renderer(d.header).Objects()[0], "the header box holds the Header")
-	headerDraw := func() float32 { return opacityUnder(d.header, header, content, content.rect) }
+	require.Same(t, header, cache.Renderer(d.headerBox).Objects()[0], "the header box holds the Header")
+	headerDraw := func() float32 { return opacityUnder(d.headerBox, header, content, content.rect) }
 	assert.InDelta(t, 1, opacityUnder(row, row.label), 0.001, "an enabled row is at full opacity")
 	assert.InDelta(t, 1, headerDraw(), 0.001, "an enabled header is at full opacity")
 
@@ -221,7 +221,7 @@ func TestNavigationDrawer_DisabledLook(t *testing.T) {
 	assert.InDelta(t, 0.38, opacityUnder(row, row.label), 0.001, "a disabled drawer's row label")
 	assert.InDelta(t, 0.38, opacityUnder(row, row.bg), 0.001, "a disabled drawer's row pill")
 	assert.InDelta(t, 0.38, headerDraw(), 0.001, "what an app widget in the Header draws")
-	assert.InDelta(t, 1, opacityUnder(d.header, header, button), 0.001, "a header Button draws its own disabled look and is not dimmed again")
+	assert.InDelta(t, 1, opacityUnder(d.headerBox, header, button), 0.001, "a header Button draws its own disabled look and is not dimmed again")
 	assert.True(t, button.Disabled())
 
 	d.Enable()

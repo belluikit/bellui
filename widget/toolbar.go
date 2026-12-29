@@ -3,6 +3,8 @@ package widget
 import (
 	"slices"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -21,19 +23,16 @@ type ToolbarItem interface {
 
 // ToolbarAction is push button style of ToolbarItem
 type ToolbarAction struct {
-	Icon        bellui.Resource
-	OnActivated func() `json:"-"`
-	button      Button
+	icon   bellui.Resource
+	button Button
+
+	onActivated        func()
+	activatedListeners listen.List[func()]
 }
 
 // ToolbarObject gets a button to render this ToolbarAction
 func (t *ToolbarAction) ToolbarObject() core.CanvasObject {
-	t.button.importance = LowImportance
-
-	// synchronize properties
-	t.button.icon = t.Icon
-	t.button.onTapped = t.OnActivated
-
+	t.button.icon = t.icon
 	return t.btn()
 }
 
@@ -42,15 +41,62 @@ func (t *ToolbarAction) ToolbarObject() core.CanvasObject {
 // ExtendBaseWidget warning (#1425).
 func (t *ToolbarAction) btn() *Button {
 	t.button.ExtendBaseWidget(&t.button)
+	t.button.importance = LowImportance
+	t.button.onTapped = t.fireActivated
 	return &t.button
+}
+
+// Icon is the icon the button shows.
+//
+// Since: 2.0
+func (t *ToolbarAction) Icon() bellui.Resource {
+	own.Check()
+	return t.icon
 }
 
 // SetIcon updates the icon on a ToolbarItem
 //
 // Since: 1.0
 func (t *ToolbarAction) SetIcon(icon bellui.Resource) {
-	t.Icon = icon
-	t.btn().SetIcon(t.Icon)
+	own.Check()
+	t.icon = icon
+	t.btn().SetIcon(icon)
+}
+
+// OnActivated is the handler [ToolbarAction.SetOnActivated] set, or nil.
+//
+// Since: 2.0
+func (t *ToolbarAction) OnActivated() func() {
+	own.Check()
+	return t.onActivated
+}
+
+// SetOnActivated sets the one function to call when the user presses the button,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [ToolbarAction.AddActivatedListener].
+//
+// Since: 2.0
+func (t *ToolbarAction) SetOnActivated(activated func()) {
+	own.Check()
+	t.onActivated = activated
+}
+
+// AddActivatedListener adds a function to call when the user presses the button,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *ToolbarAction) AddActivatedListener(activated func()) (remove func()) {
+	own.Check()
+	return t.activatedListeners.Add(activated)
+}
+
+// fireActivated tells the handler and then the listeners.
+func (t *ToolbarAction) fireActivated() {
+	if f := t.onActivated; f != nil {
+		f()
+	}
+	t.activatedListeners.Each(func(activated func()) { activated() })
 }
 
 // Enable this ToolbarAction, updating any style or features appropriately.
@@ -76,7 +122,7 @@ func (t *ToolbarAction) Disabled() bool {
 
 // NewToolbarAction returns a new push button style ToolbarItem
 func NewToolbarAction(icon bellui.Resource, onActivated func()) *ToolbarAction {
-	return &ToolbarAction{Icon: icon, OnActivated: onActivated}
+	return &ToolbarAction{icon: icon, onActivated: onActivated}
 }
 
 // ToolbarSpacer is a blank, stretchable space for a toolbar.

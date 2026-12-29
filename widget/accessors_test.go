@@ -100,6 +100,13 @@ var converted = []any{
 	widget.PopUp{},
 	widget.Toast{},
 	widget.Tooltip{},
+	widget.BottomSheet{},
+	widget.FABMenu{},
+	widget.NavigationDrawer{},
+	widget.SideSheet{},
+	widget.Snackbar{},
+	widget.ToolbarAction{},
+	widget.TwoStateToolbarAction{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {

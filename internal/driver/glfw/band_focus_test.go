@@ -26,11 +26,11 @@ func drawerBelowHeader(t *testing.T) (w *window, header, covered, inDrawer *widg
 	w = &window{canvas: c}
 
 	drawer = widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-	drawer.Header = inDrawer
-	drawer.Modal = true
-	drawer.Top = header.Position().Y + header.Size().Height
-	require.Greater(t, drawer.Top, float32(0), "precondition: the header is laid out")
-	drawer.Show(c)
+	drawer.SetHeader(inDrawer)
+	drawer.SetModal(true)
+	drawer.SetTop(header.Position().Y + header.Size().Height)
+	require.Greater(t, drawer.Top(), float32(0), "precondition: the header is laid out")
+	drawer.ShowOn(c)
 	return w, header, covered, inDrawer, drawer
 }
 
@@ -75,7 +75,7 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 
 	// Shown again, the drawer has the keyboard, not the content.
 	drawer.Hide()
-	drawer.Show(w.canvas)
+	drawer.ShowOn(w.canvas)
 	assert.Nil(t, w.canvas.Focused(), "the drawer shown again started with the content's focus")
 }
 
@@ -84,8 +84,8 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 func TestWindow_FullHeightDrawerKeepsTheKeyboard(t *testing.T) {
 	w, header, _, _, drawer := drawerBelowHeader(t)
 	drawer.Hide()
-	drawer.Top = 0
-	drawer.Show(w.canvas)
+	drawer.SetTop(0)
+	drawer.ShowOn(w.canvas)
 
 	w.canvas.Focus(header)
 	w.typeText("q")

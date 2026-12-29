@@ -51,8 +51,8 @@ func TestSnackbar_DoesNotBlockContentBeneath(t *testing.T) {
 	c := w.Canvas()
 
 	s := NewSnackbar("Saved", "Undo", func() { action.Add(1) })
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	t.Cleanup(s.Hide)
 
 	// A tap aimed at the button beneath the snackbar reaches it (pre-rebrand tracker #569) and
@@ -85,9 +85,9 @@ func TestSnackbar_BottomInset(t *testing.T) {
 
 	restingY := func(inset float32) float32 {
 		s := NewSnackbar("Message", "", nil)
-		s.Duration = time.Minute
-		s.BottomInset = inset
-		s.Show(w.Canvas())
+		s.duration = time.Minute
+		s.bottomInset = inset
+		s.ShowOn(w.Canvas())
 		defer s.Hide()
 		// Let the slide-up animation (if animations are on) come to rest.
 		time.Sleep(canvas.DurationShort4 + 100*time.Millisecond)
@@ -115,8 +115,8 @@ func TestSnackbar_HideWhileSlidingIn(t *testing.T) {
 	require.True(t, bellui.CurrentApp().Settings().ShowAnimations(), "the slide-up only runs with animations on")
 
 	s := NewSnackbar("Asking…", "", nil)
-	s.Duration = time.Minute
-	s.Show(w.Canvas())
+	s.duration = time.Minute
+	s.ShowOn(w.Canvas())
 	s.mu.Lock()
 	slide := s.slide
 	s.mu.Unlock()
@@ -143,8 +143,8 @@ func TestSnackbar_ShowAgainWhileFading(t *testing.T) {
 	c := w.Canvas()
 
 	s := NewSnackbar("Asking…", "", nil)
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	s.mu.Lock()
 	old := s.popUp
 	s.mu.Unlock()
@@ -155,8 +155,8 @@ func TestSnackbar_ShowAgainWhileFading(t *testing.T) {
 	c.Overlays().Add(old)
 	old.overlayShown = true
 
-	s.Text = "Loading the song…"
-	s.Show(c)
+	s.text = "Loading the song…"
+	s.ShowOn(c)
 	s.mu.Lock()
 	current := s.popUp
 	s.mu.Unlock()
@@ -182,7 +182,7 @@ func TestShowSnackbar_OneAtATime(t *testing.T) {
 	s, ok := canvasSnackbars.Load(c)
 	require.True(t, ok)
 	snack := s.(*Snackbar)
-	assert.Equal(t, "Second", snack.Text)
+	assert.Equal(t, "Second", snack.text)
 	assert.Same(t, snack.popUp, overlays[0])
 	snack.Hide()
 	_, ok = canvasSnackbars.Load(c)
@@ -194,11 +194,11 @@ func TestShowSnackbar_OneAtATime(t *testing.T) {
 func TestShowSnackbar_OneAtATimeWhileFading(t *testing.T) {
 	c := holdAnimations(t)
 	first := NewSnackbar("First", "", nil)
-	first.Duration = time.Minute
-	first.Show(c)
+	first.duration = time.Minute
+	first.ShowOn(c)
 	second := NewSnackbar("Second", "", nil)
-	second.Duration = time.Minute
-	second.Show(c)
+	second.duration = time.Minute
+	second.ShowOn(c)
 	t.Cleanup(second.Hide)
 	assert.Equal(t, []core.CanvasObject{second.popUp}, c.Overlays().List())
 }
@@ -214,8 +214,8 @@ func TestSnackbar_LongMessageWrapsInsideMargins(t *testing.T) {
 		c := w.Canvas()
 
 		s := NewSnackbar(message, actionText, func() {})
-		s.Duration = time.Minute
-		s.Show(c)
+		s.duration = time.Minute
+		s.ShowOn(c)
 		t.Cleanup(s.Hide)
 
 		margin := theme.Padding() * 2
@@ -239,8 +239,8 @@ func TestSnackbar_RTLPutsActionFirst(t *testing.T) {
 	w.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 
 	s := NewSnackbar("Like not kept: DaySong can't be reached right now. Check your connection.", "Retry", func() {})
-	s.Duration = time.Minute
-	s.Show(w.Canvas())
+	s.duration = time.Minute
+	s.ShowOn(w.Canvas())
 	t.Cleanup(s.Hide)
 
 	content := s.popUp.content.(*bellui.Container).Objects()[0].(*bellui.Container)

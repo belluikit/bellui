@@ -227,17 +227,17 @@ func drawerTab(w bellui.Window) core.CanvasObject {
 		{IsDivider: true},
 		{Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
-	drawer.Header = widget.NewLabelWithStyle("Release check", bellui.TextAlignLeading, bellui.TextStyle{Bold: true})
+	drawer.SetHeader(widget.NewLabelWithStyle("Release check", bellui.TextAlignLeading, bellui.TextStyle{Bold: true}))
 	bar := widget.NewTopAppBar("Drawer", theme.MenuIcon(), func() {
 		if drawer.IsOpen() {
 			drawer.Hide()
 		} else {
-			drawer.Show(w.Canvas())
+			drawer.ShowOn(w.Canvas())
 		}
 	})
-	drawer.OnChanged = func(i int) { picked.SetText("Destination: " + drawer.Items[i].Label) }
+	drawer.SetOnChanged(func(i int) { picked.SetText("Destination: " + drawer.Items()[i].Label) })
 	fired := 0
-	drawer.OnOpenChanged = func(open bool) {
+	drawer.SetOnOpenChanged(func(open bool) {
 		fired++
 		word, icon := "closed", theme.MenuIcon()
 		if open {
@@ -246,27 +246,27 @@ func drawerTab(w bellui.Window) core.CanvasObject {
 		state.SetText(fmt.Sprintf("Drawer: %s. OnOpenChanged has fired %d times.", word, fired))
 		bar.SetNavigationIcon(icon)
 		bar.Refresh()
-	}
+	})
 
 	side := widget.NewRadioGroup([]string{"Start edge", "End edge"}, func(s string) {
-		drawer.Side = widget.DrawerSideStart
+		drawer.SetSide(widget.DrawerSideStart)
 		if s == "End edge" {
-			drawer.Side = widget.DrawerSideEnd
+			drawer.SetSide(widget.DrawerSideEnd)
 		}
 	})
 	side.SetHorizontal(true)
 	side.SetSelected("Start edge")
 	below := widget.NewCheck("Open below the app bar", func(on bool) {
-		drawer.Top = 0
+		drawer.SetTop(0)
 		if on {
 			d := bellui.CurrentApp().Driver()
-			drawer.Top = d.AbsolutePositionForObject(bar).Y + bar.Size().Height
+			drawer.SetTop(d.AbsolutePositionForObject(bar).Y + bar.Size().Height)
 		}
 	})
-	open := widget.NewButton("Show", func() { drawer.Show(w.Canvas()) })
+	open := widget.NewButton("Show", func() { drawer.ShowOn(w.Canvas()) })
 	hideLater := widget.NewButton("Show twice, then Hide after 2 seconds", func() {
-		drawer.Show(w.Canvas())
-		drawer.Show(w.Canvas()) // already open: OnOpenChanged must not fire again
+		drawer.ShowOn(w.Canvas())
+		drawer.ShowOn(w.Canvas()) // already open: OnOpenChanged must not fire again
 		time.AfterFunc(2*time.Second, func() { bellui.Do(drawer.Hide) })
 	})
 

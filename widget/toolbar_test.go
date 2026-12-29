@@ -80,8 +80,8 @@ func TestToolbar_SetIcon(t *testing.T) {
 	toolbarItem := NewToolbarAction(oldIcon, nil)
 	newIcon := theme.QuestionIcon()
 	toolbarItem.SetIcon(newIcon)
-	assert.NotEqual(t, oldIcon, toolbarItem.Icon)
-	assert.Equal(t, newIcon, toolbarItem.Icon)
+	assert.NotEqual(t, oldIcon, toolbarItem.icon)
+	assert.Equal(t, newIcon, toolbarItem.icon)
 }
 
 type toolbarLabel struct {
@@ -122,7 +122,7 @@ func TestToolbarAction_UpdateOnActivated(t *testing.T) {
 	activated = false
 
 	// verify that changes are synchronized as well
-	toolbarAction.OnActivated = func() {}
+	toolbarAction.onActivated = func() {}
 
 	test.Tap(toolbarAction.ToolbarObject().(*Button))
 
@@ -131,7 +131,7 @@ func TestToolbarAction_UpdateOnActivated(t *testing.T) {
 
 func TestToolbarAction_DefaultCreation(t *testing.T) {
 	testIcon := theme.InfoIcon()
-	toolbarAction := ToolbarAction{Icon: testIcon}
+	toolbarAction := ToolbarAction{icon: testIcon}
 	obj := toolbarAction.ToolbarObject()
 	assert.Equal(t, testIcon, obj.(*Button).icon)
 }

@@ -55,7 +55,7 @@ func TestSnackbar_AnnouncesOnShow(t *testing.T) {
 	defer remove()
 
 	s := widget.NewSnackbar("message sent", "Undo", func() {})
-	s.Show(w.Canvas())
+	s.ShowOn(w.Canvas())
 	defer s.Hide()
 
 	// Only the message text is announced, politely; the action button stays

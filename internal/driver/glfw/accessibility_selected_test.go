@@ -95,7 +95,7 @@ func TestA11ySelected_AnyRole(t *testing.T) {
 		d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{
 			{Label: "Inbox"}, {Label: "Sent"},
 		}, nil)
-		d.Show(w.Canvas())
+		d.ShowOn(w.Canvas())
 
 		assert.Equal(t, 1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleMenuItem, "Inbox")))
 		assert.Equal(t, -1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleMenuItem, "Sent")))

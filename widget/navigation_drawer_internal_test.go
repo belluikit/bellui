@@ -53,7 +53,7 @@ func TestNavigationDrawer_CaptionsAreSized(t *testing.T) {
 	d := NewNavigationDrawer(items, nil)
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 
 	rows := drawerRows(t, d)
 	require.Len(t, rows, 2)
@@ -72,10 +72,10 @@ func TestNavigationDrawer_ItemWithoutIcon(t *testing.T) {
 		{Label: "Account"},
 	}
 	d := NewNavigationDrawer(items, nil)
-	d.Selected = 1
+	d.selected = 1
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	w.Canvas().Capture()
 
 	rows := drawerRows(t, d)
@@ -103,7 +103,7 @@ func TestNavigationDrawer_ItemTap(t *testing.T) {
 
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	require.True(t, d.IsOpen())
 
 	rows := drawerRows(t, d)
@@ -111,7 +111,7 @@ func TestNavigationDrawer_ItemTap(t *testing.T) {
 
 	// Tapping a destination selects it, fires OnChanged and dismisses the drawer.
 	rows[2].Tapped(&event.PointEvent{})
-	assert.Equal(t, 2, d.Selected)
+	assert.Equal(t, 2, d.selected)
 	assert.Equal(t, 2, got)
 	assert.Equal(t, 1, calls)
 	assert.False(t, d.IsOpen(), "selecting a destination closes the drawer")
@@ -132,7 +132,7 @@ func TestNavigationDrawer_ScrollsLongLists(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 
 	drawer := NewNavigationDrawer(items, nil)
-	drawer.Show(w.Canvas())
+	drawer.ShowOn(w.Canvas())
 	defer drawer.Hide()
 
 	scroll, ok := drawer.popUp.content.(*internalWidget.Scroll)
@@ -185,14 +185,14 @@ func TestNavigationDrawer_KeepsDestinationsInsideInsets(t *testing.T) {
 	// Reference: the same drawer on a canvas without insets. The test canvas
 	// reports a small inset of its own, so the reference zeroes it.
 	plain := NewNavigationDrawer(items, nil)
-	plain.Show(insetCanvas{Canvas: w.Canvas()})
+	plain.ShowOn(insetCanvas{Canvas: w.Canvas()})
 	plainTop, plainLeft, plainBottom := drawerRowsAbs(t, plain)
 	plainSurfaceY := plain.popUp.content.Position().Y
 	plain.Hide()
 
 	c := insetCanvas{Canvas: w.Canvas(), top: 48, bottom: 24, left: 30}
 	d := NewNavigationDrawer(items, nil)
-	d.Show(c)
+	d.ShowOn(c)
 	defer d.Hide()
 	top, left, bottom := drawerRowsAbs(t, d)
 
@@ -246,7 +246,7 @@ func TestNavigationDrawer_DefaultsUnchanged(t *testing.T) {
 	c := w.Canvas()
 
 	d := NewNavigationDrawer(items, nil)
-	d.Show(c)
+	d.ShowOn(c)
 	pos, size := drawerSurface(t, d)
 	assert.Equal(t, geo.NewPos(0, 0), pos)
 	assert.Equal(t, c.Size().Height, size.Height)
@@ -291,8 +291,8 @@ func TestNavigationDrawer_Side(t *testing.T) {
 			t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 			d := NewNavigationDrawer(items, nil)
-			d.Side = tc.side
-			d.Show(c)
+			d.side = tc.side
+			d.ShowOn(c)
 			defer d.Hide()
 
 			pos, size := drawerSurface(t, d)
@@ -338,14 +338,14 @@ func TestNavigationDrawer_RowsMirror(t *testing.T) {
 	}
 
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	width, ltr := at()
 	d.Hide()
 	assert.Equal(t, spot{16, 52}, ltr[0])
 	assert.Equal(t, float32(16), ltr[1].label)
 
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	defer d.Hide()
 	rtlWidth, rtl := at()
 	require.Equal(t, width, rtlWidth)
@@ -380,8 +380,8 @@ func TestNavigationDrawer_NarrowCanvas(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d := NewNavigationDrawer(items, nil)
-			d.Side = tc.side
-			d.Show(w.Canvas())
+			d.side = tc.side
+			d.ShowOn(w.Canvas())
 			defer d.Hide()
 
 			pos, size := drawerSurface(t, d)
@@ -410,9 +410,9 @@ func TestNavigationDrawer_Top(t *testing.T) {
 	top := at.Y + header.Size().Height
 
 	d := NewNavigationDrawer(items, nil)
-	d.Side = DrawerSideEnd
-	d.Top = top
-	d.Show(c)
+	d.side = DrawerSideEnd
+	d.top = top
+	d.ShowOn(c)
 
 	pos, size := drawerSurface(t, d)
 	assert.Equal(t, top, pos.Y, "the drawer starts at Top")
@@ -442,20 +442,20 @@ func TestNavigationDrawer_TopPastStatusBar(t *testing.T) {
 	w.Resize(geo.NewSize(400, 600))
 
 	plain := NewNavigationDrawer(items, nil)
-	plain.Show(insetCanvas{Canvas: w.Canvas()})
+	plain.ShowOn(insetCanvas{Canvas: w.Canvas()})
 	plainTop, _, _ := drawerRowsAbs(t, plain)
 	plain.Hide()
 
 	c := insetCanvas{Canvas: w.Canvas(), top: 48}
 	d := NewNavigationDrawer(items, nil)
-	d.Top = 100
-	d.Show(c)
+	d.top = 100
+	d.ShowOn(c)
 	defer d.Hide()
 	rowTop, _, _ := drawerRowsAbs(t, d)
 	assert.Equal(t, plainTop+100, rowTop)
 
-	d.Top = 20 // under the status bar: the rest of the bar still applies
-	d.Show(c)
+	d.top = 20 // under the status bar: the rest of the bar still applies
+	d.ShowOn(c)
 	rowTop, _, _ = drawerRowsAbs(t, d)
 	assert.Equal(t, plainTop+48, rowTop)
 }
@@ -476,9 +476,9 @@ func TestNavigationDrawer_SlidesIn(t *testing.T) {
 		w := test.NewTempWindow(t, NewLabel("content"))
 		w.Resize(geo.NewSize(800, 400))
 		d := NewNavigationDrawer(items, nil)
-		d.Side = side
-		d.Top = 50
-		d.Show(insetCanvas{Canvas: w.Canvas()})
+		d.side = side
+		d.top = 50
+		d.ShowOn(insetCanvas{Canvas: w.Canvas()})
 		t.Cleanup(d.Hide)
 		return d, drv, w.Canvas().Size().Width
 	}
@@ -570,9 +570,9 @@ func TestNavigationDrawer_SlidesOut(t *testing.T) {
 		w := test.NewTempWindow(t, NewLabel("content"))
 		w.Resize(geo.NewSize(800, 400))
 		d := NewNavigationDrawer(items, nil)
-		d.Side = side
-		d.Top = 50
-		d.Show(insetCanvas{Canvas: w.Canvas()})
+		d.side = side
+		d.top = 50
+		d.ShowOn(insetCanvas{Canvas: w.Canvas()})
 		if d.slide != nil {
 			d.slide.Tick(1)
 		}
@@ -649,7 +649,7 @@ func TestNavigationDrawer_SlidesOut(t *testing.T) {
 	t.Run("closing mid slide in starts from where it got to", func(t *testing.T) {
 		d, _, c := show(t, false, bellui.DirectionLTR, DrawerSideEnd)
 		d.hideNow()
-		d.Show(insetCanvas{Canvas: c})
+		d.ShowOn(insetCanvas{Canvas: c})
 		p := d.popUp
 		d.slide.Tick(0.5)
 		at := p.innerPos.X
@@ -687,7 +687,7 @@ func TestNavigationDrawer_SlidesOut(t *testing.T) {
 	t.Run("a destination tapped while sliding out is not chosen", func(t *testing.T) {
 		d, _, _ := show(t, false, bellui.DirectionLTR, DrawerSideEnd)
 		calls := 0
-		d.OnChanged = func(int) { calls++ }
+		d.onChanged = func(int) { calls++ }
 		row := drawerRows(t, d)[0]
 		d.Hide()
 		row.Tapped(&event.PointEvent{})
@@ -697,7 +697,7 @@ func TestNavigationDrawer_SlidesOut(t *testing.T) {
 	t.Run("OnChanged hiding it too keeps the slide", func(t *testing.T) {
 		d, _, _ := show(t, false, bellui.DirectionLTR, DrawerSideEnd)
 		p := d.popUp
-		d.OnChanged = func(int) { d.Hide() }
+		d.onChanged = func(int) { d.Hide() }
 		drawerRows(t, d)[0].Tapped(&event.PointEvent{})
 		assert.Same(t, p, d.closing, "the second Hide does not cut it short")
 		require.NotNil(t, d.slide)
@@ -739,7 +739,7 @@ func TestNavigationDrawer_OnOpenChanged(t *testing.T) {
 	items := []*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Account", Icon: theme.AccountIcon()}}
 	d := NewNavigationDrawer(items, func(int) {})
 	var got []bool
-	d.OnOpenChanged = func(open bool) { got = append(got, open) }
+	d.onOpenChanged = func(open bool) { got = append(got, open) }
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
 	c := w.Canvas()
@@ -749,15 +749,15 @@ func TestNavigationDrawer_OnOpenChanged(t *testing.T) {
 		do   func()
 		want []bool
 	}{
-		{"Show", func() { d.Show(c) }, []bool{true}},
-		{"Show again, open", func() { d.Show(c) }, []bool{true}},
+		{"Show", func() { d.ShowOn(c) }, []bool{true}},
+		{"Show again, open", func() { d.ShowOn(c) }, []bool{true}},
 		{"Hide", d.Hide, []bool{true, false}},
 		{"Hide again, closed", d.Hide, []bool{true, false}},
 		{"Toggle open", func() { d.Toggle(c) }, []bool{true, false, true}},
 		{"the scrim tapped", func() { d.popUp.dismiss() }, []bool{true, false, true, false}},
 		{"Toggle open again", func() { d.Toggle(c) }, []bool{true, false, true, false, true}},
 		{"Toggle closed", func() { d.Toggle(c) }, []bool{true, false, true, false, true, false}},
-		{"Show, then a destination tapped", func() { d.Show(c); drawerRows(t, d)[1].Tapped(&event.PointEvent{}) }, []bool{true, false, true, false, true, false, true, false}},
+		{"Show, then a destination tapped", func() { d.ShowOn(c); drawerRows(t, d)[1].Tapped(&event.PointEvent{}) }, []bool{true, false, true, false, true, false, true, false}},
 	}
 	for _, s := range steps {
 		s.do()

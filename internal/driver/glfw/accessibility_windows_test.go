@@ -95,7 +95,7 @@ func TestA11ySelectable_Widgets(t *testing.T) {
 	nav := test.NewTempWindow(t, widget.NewLabel("content"))
 	nav.Resize(geo.NewSize(400, 600))
 	d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "Inbox"}, {Label: "Sent"}}, nil)
-	d.Show(nav.Canvas())
+	d.ShowOn(nav.Canvas())
 	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Inbox")))
 	assert.Equal(t, 0, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Sent")))
 }

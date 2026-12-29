@@ -68,8 +68,8 @@ func run(w bellui.Window, items []*widget.NavigationDrawerItem) {
 	for i, side := range sides {
 		phase := i + 1
 		d := widget.NewNavigationDrawer(items, nil)
-		d.Side = side
-		bellui.DoAndWait(func() { d.Show(w.Canvas()) })
+		d.SetSide(side)
+		bellui.DoAndWait(func() { d.ShowOn(w.Canvas()) })
 		log.Printf("drawerrotateprobe phase=%d shown", phase)
 		end := time.Now().Add(phaseLen)
 		lastOK := true

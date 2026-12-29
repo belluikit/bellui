@@ -42,7 +42,7 @@ func TestNavigationDrawer_CaptureDrawsItemIcons(t *testing.T) {
 	d := NewNavigationDrawer(items, nil)
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 
 	rows := drawerRows(t, d)
 	require.Len(t, rows, 2)
