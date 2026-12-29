@@ -26,6 +26,10 @@ Done so far: `Button` and `Label`.
 
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
+- **The compiler misses a read without its `()` where any type is accepted.**
+  `assert.Equal(t, "Save", button.Text)` and `fmt.Println(button.Text)` still
+  build, and get the method and not the text. Look for them by hand, also in
+  files behind a build tag.
 - **Call setters on the main goroutine.** From another one, wrap them in
   `bellui.Do`. `Button.SetText`, `Button.SetIcon` and `Label.SetText` used to
   switch by themselves and don't any more. A build with `-race` or
