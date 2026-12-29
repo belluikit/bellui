@@ -3,6 +3,11 @@ package widget
 import (
 	"fmt"
 	"image/color"
+	"slices"
+
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -32,20 +37,17 @@ type Select struct {
 	DisableableWidget
 	pressTarget
 
-	// Alignment sets the text alignment of the select and its list of options.
-	//
-	// Since: 1.0
-	Alignment   bellui.TextAlign
-	Selected    string
-	Options     []string
-	PlaceHolder string
-	OnChanged   func(string) `json:"-"`
+	alignment   bellui.TextAlign
+	selected    string
+	options     []string
+	placeHolder string
 
-	// onChangedInternal is the data-binding write-back. It is deliberately not
-	// the public OnChanged field: Bind used to claim that field, so binding and
-	// an app handler silently destroyed each other in both directions.
-	// It runs before OnChanged so a handler reading the bound source never
-	// sees a stale value.
+	onChanged        func(string)
+	changedListeners listen.List[func(string)]
+
+	// onChangedInternal is the write-back of Bind. It is not the app's handler,
+	// which a binding must not replace, and runs before it, so that it never reads
+	// a stale value from the source.
 	onChangedInternal func(string)
 
 	binder basicBinder
@@ -58,9 +60,9 @@ type Select struct {
 // NewSelect creates a new select widget with the set list of options and changes handler
 func NewSelect(options []string, changed func(string)) *Select {
 	s := &Select{
-		OnChanged:   changed,
-		Options:     options,
-		PlaceHolder: defaultPlaceHolder,
+		onChanged:   changed,
+		options:     slices.Clone(options),
+		placeHolder: defaultPlaceHolder,
 	}
 	s.ExtendBaseWidget(s)
 	return s
@@ -81,10 +83,18 @@ func (s *Select) AccessibleRole() core.AccessibleRole { return core.RoleComboBox
 
 // AccessibleLabel returns the selected value or the placeholder text.
 func (s *Select) AccessibleLabel() string {
-	if s.Selected != "" {
-		return s.Selected
+	if s.selected != "" {
+		return s.selected
 	}
-	return s.PlaceHolder
+	return s.shownPlaceHolder()
+}
+
+// shownPlaceHolder is what shows while no option is selected.
+func (s *Select) shownPlaceHolder() string {
+	if s.placeHolder == "" {
+		return defaultPlaceHolder
+	}
+	return s.placeHolder
 }
 
 // AccessibleState returns the disabled state.
@@ -100,8 +110,8 @@ func (s *Select) AccessibleState() core.AccessibleState {
 // The current value will be displayed and any changes in the data will cause the widget
 // to update.
 //
-// The public [Select.OnChanged] field is left alone: binding and an app change
-// handler coexist, and OnChanged may be assigned before or after Bind.
+// It leaves the handler of [Select.SetOnChanged] alone: both are called, whichever
+// was set first.
 //
 // Since: 1.0
 func (s *Select) Bind(data binding.String) {
@@ -113,11 +123,12 @@ func (s *Select) Bind(data binding.String) {
 	}
 }
 
-// ClearSelected clears the current option of the select widget.  After
-// clearing the current option, the Select widget's PlaceHolder will
-// be displayed.
+// ClearSelected selects no option, so that the placeholder shows, and reports it as
+// a choice of the user's is. [Select.SetSelectedSilently] with "" doesn't report.
 func (s *Select) ClearSelected() {
-	s.updateSelected("")
+	if s.setSelected("") {
+		s.fireChanged()
+	}
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -127,10 +138,7 @@ func (s *Select) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	icon := NewIcon(th.Icon(theme.IconNameArrowDropDown))
-	if s.PlaceHolder == "" {
-		s.PlaceHolder = defaultPlaceHolder
-	}
-	txtProv := NewRichTextWithText(s.Selected)
+	txtProv := NewRichTextWithText(s.selected)
 	txtProv.inset = geo.NewSquareSize(th.Size(theme.SizeNamePadding))
 	txtProv.ExtendBaseWidget(txtProv)
 	txtProv.Truncation = bellui.TextTruncateEllipsis
@@ -223,45 +231,161 @@ func (s *Select) Resize(size geo.Size) {
 // SelectedIndex returns the index value of the currently selected item in Options list.
 // It will return -1 if there is no selection.
 func (s *Select) SelectedIndex() int {
-	for i, option := range s.Options {
-		if s.Selected == option {
+	for i, option := range s.options {
+		if s.selected == option {
 			return i
 		}
 	}
 	return -1 // not selected/found
 }
 
-// SetOptions updates the list of options available and refreshes the widget
+// Options is the options to choose from. It is a copy.
+//
+// Since: 2.0
+func (s *Select) Options() []string {
+	own.Check()
+	return slices.Clone(s.options)
+}
+
+// SetOptions sets the options to choose from. It leaves [Select.Selected] alone,
+// and a menu that is open keeps the ones it has.
 //
 // Since: 1.0
 func (s *Select) SetOptions(options []string) {
-	onMain(func() {
-		s.Options = options
-		s.Refresh()
-	})
+	own.Check()
+	if slices.Equal(s.options, options) {
+		return
+	}
+	s.options = slices.Clone(options)
 }
 
-// SetSelected sets the current option of the select widget.
-// It is safe to call from any goroutine.
+// PlaceHolder is the text that shows while no option is selected.
+//
+// Since: 2.0
+func (s *Select) PlaceHolder() string {
+	own.Check()
+	return s.placeHolder
+}
+
+// SetPlaceHolder sets the text that shows while no option is selected, or for ""
+// the default one. The widget is as wide as this text needs.
+//
+// Since: 2.0
+func (s *Select) SetPlaceHolder(placeHolder string) {
+	own.Check()
+	if s.placeHolder == placeHolder {
+		return
+	}
+	s.placeHolder = placeHolder
+	s.stateChanged(tree.Layout)
+}
+
+// Alignment is where the text sits in the widget and in its menu.
+//
+// Since: 2.0
+func (s *Select) Alignment() bellui.TextAlign {
+	own.Check()
+	return s.alignment
+}
+
+// SetAlignment sets where the text sits in the widget and in its menu.
+//
+// Since: 2.0
+func (s *Select) SetAlignment(alignment bellui.TextAlign) {
+	own.Check()
+	if s.alignment == alignment {
+		return
+	}
+	s.alignment = alignment
+	s.stateChanged(tree.Paint)
+}
+
+// OnChanged is the handler [Select.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (s *Select) OnChanged() func(string) {
+	own.Check()
+	return s.onChanged
+}
+
+// SetOnChanged sets the one function to call with the selected option, or "",
+// when the user chooses one or the selection changes, in place of the one it had.
+// It belongs to whoever makes the widget; other code uses
+// [Select.AddChangedListener].
+//
+// Since: 2.0
+func (s *Select) SetOnChanged(changed func(string)) {
+	own.Check()
+	s.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the selected option, or "",
+// when the user chooses one or the selection changes, after the handler and the
+// listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (s *Select) AddChangedListener(changed func(string)) (remove func()) {
+	own.Check()
+	return s.changedListeners.Add(changed)
+}
+
+// Selected is the selected option, or "".
+//
+// Since: 2.0
+func (s *Select) Selected() string {
+	own.Check()
+	return s.selected
+}
+
+// SetSelected selects the option, and reports it as a choice of the user's is. It
+// does nothing for a text that is not one of [Select.Options].
+// [Select.SetSelectedSilently] doesn't report.
 func (s *Select) SetSelected(text string) {
-	onMain(func() {
-		for _, option := range s.Options {
-			if text == option {
-				s.updateSelected(text)
-			}
-		}
-	})
+	own.Check()
+	if slices.Contains(s.options, text) && s.setSelected(text) {
+		s.fireChanged()
+	}
 }
 
-// SetSelectedIndex will set the Selected option from the value in Options list at index position.
-// It is safe to call from any goroutine.
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called, and a bound data source is not written. With "" no option is selected.
+//
+// Since: 2.0
+func (s *Select) SetSelectedSilently(text string) {
+	own.Check()
+	if text == "" || slices.Contains(s.options, text) {
+		s.setSelected(text)
+	}
+}
+
+func (s *Select) setSelected(text string) (changed bool) {
+	own.Check()
+	if s.selected == text {
+		return false
+	}
+	s.selected = text
+	s.stateChanged(tree.Layout)
+	return true
+}
+
+// fireChanged tells the bound source, the handler and then the listeners.
+func (s *Select) fireChanged() {
+	if s.onChangedInternal != nil {
+		s.onChangedInternal(s.selected)
+	}
+	if s.onChanged != nil {
+		s.onChanged(s.selected)
+	}
+	s.changedListeners.Each(func(changed func(string)) { changed(s.selected) })
+}
+
+// SetSelectedIndex is [Select.SetSelected] for the option at index. It does nothing
+// for one that is not there.
 func (s *Select) SetSelectedIndex(index int) {
-	onMain(func() {
-		if index < 0 || index >= len(s.Options) {
-			return
-		}
-		s.updateSelected(s.Options[index])
-	})
+	own.Check()
+	if index >= 0 && index < len(s.options) {
+		s.SetSelected(s.options[index])
+	}
 }
 
 // Tapped is called when a pointer tapped event is captured and triggers any tap handler
@@ -306,7 +430,7 @@ func (s *Select) TypedKey(ev *event.KeyEvent) {
 // cycleSelection advances the selected option by step (+1 next, -1 previous),
 // wrapping around the ends.
 func (s *Select) cycleSelection(step int) {
-	count := len(s.Options)
+	count := len(s.options)
 	if count == 0 {
 		return
 	}
@@ -327,8 +451,7 @@ func (s *Select) TypedRune(_ rune) {
 // Unbind disconnects any configured data source from this Select.
 // The current value will remain at the last value of the data source.
 //
-// Any [Select.OnChanged] handler the app installed is left in place -- Unbind
-// only clears the write-back it installed itself.
+// It leaves the handler of [Select.SetOnChanged] alone.
 //
 // Since: 1.0
 func (s *Select) Unbind() {
@@ -341,12 +464,13 @@ func (s *Select) popUpPos() geo.Position {
 }
 
 func (s *Select) showPopUp() {
-	items := make([]*bellui.MenuItem, len(s.Options))
-	for i := range s.Options {
-		text := s.Options[i] // capture
+	items := make([]*bellui.MenuItem, len(s.options))
+	for i := range s.options {
+		text := s.options[i] // capture
 		items[i] = bellui.NewMenuItem(text, func() {
-			s.updateSelected(text)
+			s.setSelected(text)
 			s.popUp = nil
+			s.fireChanged() // for the option it had too, as the user chose it
 		})
 	}
 
@@ -355,7 +479,7 @@ func (s *Select) showPopUp() {
 		return // widget not yet attached to a canvas (e.g., hidden tab)
 	}
 	pop := NewPopUpMenu(bellui.NewMenu("", items...), c)
-	pop.alignment = s.Alignment
+	pop.alignment = s.alignment
 	InheritDirection(pop, s.super()) // a scope around the Select applies to its menu (#749)
 	pop.ShowAtPosition(s.popUpPos())
 	pop.Resize(geo.NewSize(s.Size().Width, pop.MinSize().Height))
@@ -400,26 +524,7 @@ func (s *Select) updateFromData(data binding.DataItem) {
 	if err != nil {
 		return
 	}
-	if val == s.Selected {
-		// SetSelected has no equality guard of its own (unlike Check.SetChecked),
-		// so without this the write-back's own notification re-enters and reports
-		// a single change twice.
-		return
-	}
 	s.SetSelected(val)
-}
-
-func (s *Select) updateSelected(text string) {
-	s.Selected = text
-
-	if s.onChangedInternal != nil {
-		s.onChangedInternal(s.Selected)
-	}
-	if s.OnChanged != nil {
-		s.OnChanged(s.Selected)
-	}
-
-	s.Refresh()
 }
 
 func (s *Select) writeData(data binding.DataItem) {
@@ -434,10 +539,10 @@ func (s *Select) writeData(data binding.DataItem) {
 	if err != nil {
 		return
 	}
-	if currentValue != s.Selected {
-		err := stringTarget.Set(s.Selected)
+	if currentValue != s.selected {
+		err := stringTarget.Set(s.selected)
 		if err != nil {
-			bellui.LogError(fmt.Sprintf("Failed to set binding value to %s", s.Selected), err)
+			bellui.LogError(fmt.Sprintf("Failed to set binding value to %s", s.selected), err)
 		}
 	}
 }
@@ -486,7 +591,7 @@ func (s *selectRenderer) MinSize() geo.Size {
 	th := s.combo.Theme()
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 
-	minPlaceholderWidth := bellui.MeasureText(s.combo.PlaceHolder, th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
+	minPlaceholderWidth := bellui.MeasureText(s.combo.shownPlaceHolder(), th.Size(theme.SizeNameText), bellui.TextStyle{}).Width
 	min := s.label.MinSize()
 	min.Width = minPlaceholderWidth
 	min = min.Add(geo.NewSize(innerPad*3, innerPad))
@@ -514,7 +619,7 @@ func (s *selectRenderer) Refresh() {
 
 	s.Layout(s.combo.Size())
 	if s.combo.popUp != nil {
-		s.combo.popUp.alignment = s.combo.Alignment
+		s.combo.popUp.alignment = s.combo.alignment
 		s.combo.popUp.Move(s.combo.popUpPos())
 		s.combo.popUp.Resize(geo.NewSize(s.combo.Size().Width, s.combo.popUp.MinSize().Height))
 		s.combo.popUp.Refresh()
@@ -555,22 +660,18 @@ func (s *selectRenderer) updateIcon(th bellui.Theme) {
 }
 
 func (s *selectRenderer) updateLabel() {
-	if s.combo.PlaceHolder == "" {
-		s.combo.PlaceHolder = defaultPlaceHolder
-	}
-
 	segment := s.label.Segments[0].(*TextSegment)
 	oldText, oldStyle := segment.Text, segment.Style
-	segment.Style.Alignment = s.combo.Alignment
+	segment.Style.Alignment = s.combo.alignment
 	if s.combo.Disabled() {
 		segment.Style.ColorName = theme.ColorNameDisabled
 	} else {
 		segment.Style.ColorName = theme.ColorNameForeground
 	}
-	if s.combo.Selected == "" {
-		segment.Text = s.combo.PlaceHolder
+	if s.combo.selected == "" {
+		segment.Text = s.combo.shownPlaceHolder()
 	} else {
-		segment.Text = s.combo.Selected
+		segment.Text = s.combo.selected
 	}
 	s.label.segmentEdited(segment, oldText, oldStyle)
 	s.label.Refresh()

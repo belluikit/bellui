@@ -34,7 +34,7 @@ func TestRefreshOfAnObjectInNoWindowAsksForNoFrame(t *testing.T) {
 	c.EnsureMinSize() // the walk that registers what it visits
 
 	// a widget kept up to date off screen: made, refreshed, in no tree
-	detached := widget.NewSlider(0, 1)
+	detached := widget.NewSlider(0, 3)
 
 	// canvas.Refresh reaches the canvas through this interface on mobile
 	var asked core.Canvas = c
@@ -51,8 +51,8 @@ func TestRefreshOfAnObjectInNoWindowAsksForNoFrame(t *testing.T) {
 		"a placed object's refresh asks for a frame (the test's own control)")
 
 	checked := 0
-	for range 3 {
-		detached.Value += 0.1
+	for i := range 3 {
+		detached.SetValueSilently(float64(i + 1))
 		assert.False(t, dirtyAfter(func() { asked.Refresh(detached) }),
 			"a refresh of an object in no window marked the canvas dirty")
 		checked++

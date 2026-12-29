@@ -386,13 +386,13 @@ func TestReadOnly_SearchSelect(t *testing.T) {
 	test.NewTempApp(t)
 	changes := 0
 	s := NewSearchSelect([]string{"apple", "pear"}, func(string) { changes++ })
-	s.Selected = "apple"
+	s.selected = "apple"
 	w := test.NewTempWindow(t, bellui.NewContainer(&fixedSizeLayout{width: 300, height: 40}, s))
 	w.Resize(geo.NewSize(500, 700))
 	c := w.Canvas()
 
 	editable := c.Capture()
-	s.ReadOnly = true
+	s.readOnly = true
 	s.Refresh()
 	assertLooksEditable(t, c, s, editable)
 
@@ -402,21 +402,21 @@ func TestReadOnly_SearchSelect(t *testing.T) {
 	assert.False(t, pressed, "a tap that does nothing shows no press")
 
 	// A list left open when the field became read-only.
-	s.ReadOnly = false
+	s.readOnly = false
 	tapObject(c, s)
 	require.NotNil(t, c.Overlays().Top())
-	s.ReadOnly = true
+	s.readOnly = true
 	s.list.Select(1)
-	assert.Equal(t, "apple", s.Selected)
+	assert.Equal(t, "apple", s.selected)
 	assert.Nil(t, c.Overlays().Top(), "the list closes")
 	assert.Zero(t, changes)
 
 	s.SetSelected("pear") // the program still sets it, as with Entry.SetText
-	assert.Equal(t, "pear", s.Selected)
+	assert.Equal(t, "pear", s.selected)
 
-	s.ReadOnly = false
+	s.readOnly = false
 	tapObject(c, s)
 	require.NotNil(t, c.Overlays().Top())
 	s.list.Select(0)
-	assert.Equal(t, "apple", s.Selected)
+	assert.Equal(t, "apple", s.selected)
 }

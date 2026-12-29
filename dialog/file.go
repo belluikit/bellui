@@ -519,7 +519,7 @@ func (f *fileDialog) optionsMenu(corner geo.Position) {
 		f.showHidden = changed
 		f.refreshDir(f.dir)
 	})
-	hiddenFiles.Checked = f.showHidden
+	hiddenFiles.SetCheckedSilently(f.showHidden)
 	hiddenFiles.Refresh()
 	content := container.NewVBox(hiddenFiles)
 
@@ -679,7 +679,7 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 				bellui.LogError("Failed to set directory", err)
 			}
 		})
-		chip.Style = widget.ChipStyleSuggestion
+		chip.SetStyle(widget.ChipStyleSuggestion)
 		crumbs = append(crumbs, chip)
 	}
 

@@ -89,7 +89,7 @@ func main() {
 
 	// Slider (adjustable — the pre-existing increment/decrement path).
 	slider := widget.NewSlider(0, 100)
-	slider.OnChanged = func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) }
+	slider.SetOnChanged(func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) })
 
 	top := container.NewVBox(
 		widget.NewLabelWithStyle("#762 a11y gestures", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

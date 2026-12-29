@@ -24,7 +24,7 @@ func TestFilterChip_CheckMarkWhileSelected(t *testing.T) {
 	unselected := c.MinSize()
 
 	test.Tap(c)
-	assert.True(t, c.Selected)
+	assert.True(t, c.selected)
 	assert.True(t, r.check.Visible(), "selected: a check mark")
 	iconSz := c.Theme().Size(theme.SizeNameIconSize) * 0.75
 	assert.InDelta(t, unselected.Width+iconSz+8, c.MinSize().Width, 0.01, "the chip widens by the mark and its gap")
@@ -43,7 +43,7 @@ func TestFilterChip_CheckMarkWhileSelected(t *testing.T) {
 func TestFilterChip_CheckMarkReplacesTheIcon(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Icon = theme.HomeIcon()
+	c.icon = theme.HomeIcon()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	require.NotNil(t, r.icon)
 	before := c.MinSize()
@@ -62,7 +62,7 @@ func TestFilterChip_CheckMarkReplacesTheIcon(t *testing.T) {
 func TestFilterChip_CheckMarkDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Selected = true
+	c.selected = true
 	c.Disable()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	r.Refresh()
@@ -76,7 +76,7 @@ func TestFilterChip_CheckMarkRTL(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	c := NewFilterChip("Pop", nil)
-	c.Selected = true
+	c.selected = true
 	w := test.NewWindow(c)
 	defer w.Close()
 	c.Resize(c.MinSize())
@@ -90,7 +90,7 @@ func TestFilterChip_CheckMarkRTL(t *testing.T) {
 func TestChip_NoCheckMarkUnlessFilter(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewChip("Help", nil)
-	c.Selected = true
+	c.selected = true
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	assert.Nil(t, r.check)
 }
@@ -118,7 +118,7 @@ func TestChipGroup_RelaysOutForTheCheckMark(t *testing.T) {
 func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	test.NewTempApp(t)
 	c := NewFilterChip("Pop", nil)
-	c.Icon = theme.HomeIcon()
+	c.icon = theme.HomeIcon()
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	require.NotNil(t, r.cross)
 	assert.False(t, r.cross.Visible())
@@ -140,13 +140,13 @@ func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	c.Enable()
 
 	// Selected wins over excluded.
-	c.Selected = true
+	c.selected = true
 	c.Refresh()
 	assert.False(t, r.cross.Visible())
 	assert.True(t, r.check.Visible())
 	assert.False(t, r.label.TextStyle.Strikethrough)
 
-	c.Selected, c.excluded, c.Icon = false, true, nil
+	c.selected, c.excluded, c.icon = false, true, nil
 	plain := NewFilterChip("Pop", nil)
 	c.Refresh()
 	iconSz := c.Theme().Size(theme.SizeNameIconSize) * 0.75

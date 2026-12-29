@@ -30,7 +30,7 @@ func TestChip_PressFeedback(t *testing.T) {
 	assertTapFromCode(t, &c.pressTarget, func() { c.Tapped(nil) })
 
 	f := NewFilterChip("Filter", func(bool) {})
-	f.Selected = true
+	f.selected = true
 	f.Resize(f.MinSize())
 	cache.Renderer(f)
 	f.TouchDown(&mobile.TouchEvent{})
@@ -42,7 +42,7 @@ func TestChip_PressFeedback(t *testing.T) {
 // not press the chip.
 func TestChip_DeletePressFeedback(t *testing.T) {
 	test.NewTempApp(t)
-	c := &Chip{Text: "Tag", Style: ChipStyleInput, OnTapped: func() {}, OnDeleted: func() {}}
+	c := &Chip{text: "Tag", style: ChipStyleInput, onTapped: func() {}, onDeleted: func() {}}
 	c.ExtendBaseWidget(c)
 	c.Resize(c.MinSize())
 	x := cache.Renderer(c).(*chipRenderer).deleteBtn

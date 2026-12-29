@@ -29,7 +29,7 @@ func TestSegmentedButton_TapMovesFocus(t *testing.T) {
 
 	// Tap the second segment: it always selects.
 	r.segments[1].Tapped(&event.PointEvent{})
-	assert.Equal(t, 1, sb.Selected)
+	assert.Equal(t, 1, sb.selected)
 
 	if bellui.CurrentDevice().IsMobile() {
 		// Focus is intentionally not taken on mobile (focusIfNotMobile).
@@ -41,5 +41,5 @@ func TestSegmentedButton_TapMovesFocus(t *testing.T) {
 	// without a prior Tab.
 	assert.Equal(t, sb, c.Focused())
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 2, sb.Selected)
+	assert.Equal(t, 2, sb.selected)
 }

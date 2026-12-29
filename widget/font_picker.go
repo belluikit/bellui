@@ -281,7 +281,7 @@ func (fp *FontPicker) setupUI() {
 		familyOpts[i] = f.Name
 	}
 	fp.familySelect = NewSearchSelect(familyOpts, nil)
-	fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
+	fp.familySelect.placeHolder = fontPickerFamilyPlaceHolder()
 
 	fp.sizeSpinBox = NewSpinBox(1, 200, 1)
 
@@ -322,7 +322,7 @@ func (fp *FontPicker) setupUI() {
 	fp.settingValue = false
 
 	// Wire callbacks after all widgets exist.
-	fp.familySelect.OnChanged = func(selected string) {
+	fp.familySelect.onChanged = func(selected string) {
 		if fp.settingValue {
 			return
 		}
@@ -332,7 +332,7 @@ func (fp *FontPicker) setupUI() {
 		fp.syncPreview()
 		fp.fireChanged()
 	}
-	fp.sizeSpinBox.OnChanged = func(val float64) {
+	fp.sizeSpinBox.onChanged = func(val float64) {
 		if fp.settingValue {
 			return
 		}
@@ -340,7 +340,7 @@ func (fp *FontPicker) setupUI() {
 		fp.syncPreview()
 		fp.fireChanged()
 	}
-	fp.weightSelect.OnChanged = func(string) {
+	fp.weightSelect.onChanged = func(string) {
 		if fp.settingValue {
 			return
 		}
@@ -646,7 +646,7 @@ func (fp *FontPicker) fireChanged() {
 }
 
 func (fp *FontPicker) loadSystemFontsAsync() {
-	fp.familySelect.PlaceHolder = fontPickerLoadingPlaceHolder()
+	fp.familySelect.placeHolder = fontPickerLoadingPlaceHolder()
 	fp.familySelect.Refresh()
 
 	go func() {
@@ -696,7 +696,7 @@ func (fp *FontPicker) applySystemFamilies(names []string, files, bold, italic, b
 	fp.familyBoldItalicFiles = boldItalic
 	fp.familySelect.SetOptions(names)
 	fp.familySelect.SetPreferred(fp.recentFonts)
-	fp.familySelect.PlaceHolder = fontPickerFamilyPlaceHolder()
+	fp.familySelect.placeHolder = fontPickerFamilyPlaceHolder()
 	if fp.Config.Family != "" {
 		fp.settingValue = true
 		fp.familySelect.SetSelected(fp.Config.Family)

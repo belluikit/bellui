@@ -201,7 +201,7 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 		[]string{lang.L("System"), lang.L("Light"), lang.L("Dark")},
 		func(index int) { t.setVariant(ThemeVariantSelection(index)) },
 	)
-	variants.Selected = int(t.Selection.Variant)
+	variants.selected = int(t.Selection.Variant)
 	if t.Disabled() {
 		variants.Disable()
 	}
@@ -269,8 +269,8 @@ func (r *themeSelectorRenderer) Refresh() {
 	} else {
 		r.variants.Enable()
 	}
-	if v := int(r.selector.Selection.Variant); v != r.variants.Selected {
-		r.variants.Selected = v
+	if v := int(r.selector.Selection.Variant); v != r.variants.selected {
+		r.variants.selected = v
 		r.variants.Refresh()
 	}
 	for _, s := range r.swatches {

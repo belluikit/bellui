@@ -3,6 +3,10 @@ package widget
 import (
 	"slices"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -26,9 +30,9 @@ type ChipState int
 const (
 	// ChipStateOff is an option neither selected nor excluded.
 	ChipStateOff ChipState = iota
-	// ChipStateSelected is an option in the group's Selected list.
+	// ChipStateSelected is an option in the group's [ChipGroup.Selected].
 	ChipStateSelected
-	// ChipStateExcluded is an option in the Excluded list of a group
+	// ChipStateExcluded is an option in the [ChipGroup.Excluded] of a group
 	// whose chips have the excluded state (Multiple and Excludable).
 	ChipStateExcluded
 )
@@ -39,60 +43,36 @@ const (
 // when the row is full, 8 dp apart at the default theme's padding, as MD3
 // spaces chips.
 //
-// With Multiple set any number of chips can be selected; without it one
-// can, and tapping another chip moves the selection to it. Tapping a
-// selected chip deselects it, unless Required is set and it is the last
-// one selected. A disabled group's chips are disabled.
+// With [ChipGroup.SetMultiple] any number of chips can be selected; without it
+// one can, and tapping another chip moves the selection to it. Tapping a
+// selected chip deselects it, unless [ChipGroup.SetRequired] is on and it is the
+// last one selected. A disabled group's chips are disabled.
 //
-// With Multiple and Excludable both set, a chip has a third state: each tap
-// moves it from off to selected, to excluded, and back to off. Excluded
-// options are kept in Excluded, apart from Selected. An option is never in
-// both lists. The excluded look is BellUI's own, as MD3 has no excluded
+// With both SetMultiple and [ChipGroup.SetExcludable], a chip has a third state:
+// each tap moves it from off to selected, to excluded, and back to off. The
+// excluded options are in [ChipGroup.Excluded], apart from [ChipGroup.Selected].
+// An option is never in both. The excluded look is BellUI's own, as MD3 has no excluded
 // filter chip: a leading cross, an error-coloured outline and the label
 // struck through. A screen reader hears "Rock, excluded" (#1383).
 //
-// Alignment places each row of chips at the start, the center or the end
-// of the group's width. Start and end follow the layout direction, so under
-// right-to-left the rows start at the right edge.
+// [ChipGroup.SetAlignment] places each row of chips at the start, the center or
+// the end of the group's width.
 //
 // Since: 1.3
 type ChipGroup struct {
 	DisableableWidget
-	Options  []string
-	Selected []string
-	Multiple bool
-	Required bool
-	// Alignment places each row of chips: TextAlignLeading (the default)
-	// at the start of the group's width, TextAlignCenter in its middle and
-	// TextAlignTrailing at its end (#1371).
-	//
-	// Since: 1.3
-	Alignment bellui.TextAlign
-	// Excludable gives the chips of a Multiple group the excluded state,
-	// reached by tapping a selected chip. It does nothing without Multiple.
-	//
-	// Since: 1.3
-	Excludable bool
-	// Excluded holds the excluded options, in the order they were
-	// excluded. It is drawn only while Excludable and Multiple are set. An
-	// option in Selected too is drawn selected, and the next refresh drops
-	// it from Excluded.
-	//
-	// Since: 1.3
-	Excluded []string
-	// OnChanged fires with the selected options after a tap or SetSelected
-	// changes them, in the order they were selected.
-	OnChanged func([]string) `json:"-"`
-	// OnStateChanged fires with an option and its new state for each
-	// option whose state a tap, SetSelected or SetExcluded changes, in the
-	// order of Options, after OnChanged. A tap changes one option, or two
-	// in a single-choice group when the selection moves. Selected and
-	// Excluded are both updated before anything fires. A callback can
-	// refuse the change by putting the lists back with SetSelectedSilently
-	// and SetExcludedSilently.
-	//
-	// Since: 1.3
-	OnStateChanged func(option string, state ChipState) `json:"-"`
+	options    []string // no option twice
+	selected   []string
+	excluded   []string // none of selected
+	multiple   bool
+	required   bool
+	excludable bool
+	alignment  bellui.TextAlign
+
+	onChanged             func([]string)
+	changedListeners      listen.List[func([]string)]
+	onStateChanged        func(option string, state ChipState)
+	stateChangedListeners listen.List[func(option string, state ChipState)]
 
 	chips []*Chip
 }
@@ -102,48 +82,232 @@ type ChipGroup struct {
 //
 // Since: 1.3
 func NewChipGroup(options []string, multiple bool, changed func([]string)) *ChipGroup {
-	g := &ChipGroup{Options: options, Multiple: multiple, OnChanged: changed}
+	g := &ChipGroup{options: removeDuplicates(options), multiple: multiple, onChanged: changed}
 	g.ExtendBaseWidget(g)
 	return g
 }
 
-// SetSelected selects the options, fires OnChanged and OnStateChanged, and
-// refreshes. An option it selects leaves Excluded.
+// Selected is the selected options, in the order they were selected. It is a
+// copy.
+//
+// Since: 2.0
+func (g *ChipGroup) Selected() []string {
+	own.Check()
+	return slices.Clone(g.selected)
+}
+
+// SetSelected selects these options and deselects the others, and reports it as a
+// tap does. One that was excluded no longer is. [ChipGroup.SetSelectedSilently]
+// doesn't report.
 //
 // Since: 1.3
 func (g *ChipGroup) SetSelected(options []string) {
-	exc := slices.Clone(g.Excluded)
-	dropFrom(&exc, options)
-	g.change(options, exc, true)
+	g.change(options, without(g.excluded, options), true)
 }
 
-// SetSelectedSilently selects the options and refreshes, as SetSelected
-// does, without firing a callback. The refresh takes them out of Excluded.
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called.
 //
 // Since: 1.3
 func (g *ChipGroup) SetSelectedSilently(options []string) {
-	g.Selected = options
-	g.Refresh()
+	g.change(options, without(g.excluded, options), false)
 }
 
-// SetExcluded excludes the options, fires OnStateChanged and refreshes. An
-// option it excludes leaves Selected, which fires OnChanged too.
+// Excluded is the excluded options, in the order they were excluded. It is a
+// copy. They show as excluded only with both [ChipGroup.SetMultiple] and
+// [ChipGroup.SetExcludable].
+//
+// Since: 2.0
+func (g *ChipGroup) Excluded() []string {
+	own.Check()
+	return slices.Clone(g.excluded)
+}
+
+// SetExcluded excludes these options and no others, and reports it as a tap does.
+// One that was selected no longer is. [ChipGroup.SetExcludedSilently] doesn't
+// report.
 //
 // Since: 1.3
 func (g *ChipGroup) SetExcluded(options []string) {
-	sel := slices.Clone(g.Selected)
-	dropFrom(&sel, options)
-	g.change(sel, options, false)
+	g.change(without(g.selected, options), options, true)
 }
 
-// SetExcludedSilently excludes the options and refreshes, as SetExcluded
-// does, without firing a callback.
+// SetExcludedSilently is SetExcluded without a report: no handler or listener is
+// called.
 //
 // Since: 1.3
 func (g *ChipGroup) SetExcludedSilently(options []string) {
-	g.Excluded = options
-	dropFrom(&g.Selected, options)
-	g.Refresh()
+	g.change(without(g.selected, options), options, false)
+}
+
+// Options is the options, one chip for each. It is a copy.
+//
+// Since: 2.0
+func (g *ChipGroup) Options() []string {
+	own.Check()
+	return slices.Clone(g.options)
+}
+
+// SetOptions sets the options, one chip for each. One that is there twice counts
+// once. It leaves [ChipGroup.Selected] and [ChipGroup.Excluded] alone.
+//
+// Since: 2.0
+func (g *ChipGroup) SetOptions(options []string) {
+	own.Check()
+	options = removeDuplicates(options)
+	if slices.Equal(g.options, options) {
+		return
+	}
+	g.options = options
+	g.stateChanged(tree.Layout)
+}
+
+// Multiple is whether the user can select more than one option.
+//
+// Since: 2.0
+func (g *ChipGroup) Multiple() bool {
+	own.Check()
+	return g.multiple
+}
+
+// SetMultiple lets the user select more than one option, or only one. It leaves
+// [ChipGroup.Selected] alone.
+//
+// Since: 2.0
+func (g *ChipGroup) SetMultiple(multiple bool) {
+	own.Check()
+	if g.multiple == multiple {
+		return
+	}
+	g.multiple = multiple
+	g.stateChanged(tree.Layout)
+}
+
+// Required is whether the user can't deselect the last option that is selected.
+//
+// Since: 2.0
+func (g *ChipGroup) Required() bool {
+	own.Check()
+	return g.required
+}
+
+// SetRequired keeps the user from deselecting the last option that is selected.
+// It selects none itself.
+//
+// Since: 2.0
+func (g *ChipGroup) SetRequired(required bool) {
+	own.Check()
+	if g.required == required {
+		return
+	}
+	g.required = required
+}
+
+// Excludable is whether a tap on a selected chip excludes its option.
+//
+// Since: 2.0
+func (g *ChipGroup) Excludable() bool {
+	own.Check()
+	return g.excludable
+}
+
+// SetExcludable gives the chips the excluded state, which a tap on a selected
+// chip reaches. It does nothing without [ChipGroup.SetMultiple].
+//
+// Since: 2.0
+func (g *ChipGroup) SetExcludable(excludable bool) {
+	own.Check()
+	if g.excludable == excludable {
+		return
+	}
+	g.excludable = excludable
+	g.stateChanged(tree.Layout)
+}
+
+// Alignment is where each row of chips sits in the width of the group.
+//
+// Since: 2.0
+func (g *ChipGroup) Alignment() bellui.TextAlign {
+	own.Check()
+	return g.alignment
+}
+
+// SetAlignment places each row of chips at the start of the group's width, as at
+// first, in its center or at its end (#1371). Start and end follow the layout
+// direction, so right-to-left the rows start at the right edge.
+//
+// Since: 2.0
+func (g *ChipGroup) SetAlignment(alignment bellui.TextAlign) {
+	own.Check()
+	if g.alignment == alignment {
+		return
+	}
+	g.alignment = alignment
+	g.stateChanged(tree.Paint)
+}
+
+// OnChanged is the handler [ChipGroup.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (g *ChipGroup) OnChanged() func([]string) {
+	own.Check()
+	return g.onChanged
+}
+
+// SetOnChanged sets the one function to call with the selected options, in the
+// order they were selected, when they change, in place of the one it had. It
+// belongs to whoever makes the widget; other code uses
+// [ChipGroup.AddChangedListener].
+//
+// Since: 2.0
+func (g *ChipGroup) SetOnChanged(changed func([]string)) {
+	own.Check()
+	g.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the selected options, in the
+// order they were selected, when they change, after the handler and the listeners
+// added before. The function it returns removes it.
+//
+// Since: 2.0
+func (g *ChipGroup) AddChangedListener(changed func([]string)) (remove func()) {
+	own.Check()
+	return g.changedListeners.Add(changed)
+}
+
+// OnStateChanged is the handler [ChipGroup.SetOnStateChanged] set, or nil.
+//
+// Since: 2.0
+func (g *ChipGroup) OnStateChanged() func(option string, state ChipState) {
+	own.Check()
+	return g.onStateChanged
+}
+
+// SetOnStateChanged sets the one function to call with an option and its new
+// state, for each option whose state changes, in place of the one it had. It
+// belongs to whoever makes the widget; other code uses
+// [ChipGroup.AddStateChangedListener]. A tap changes one option, or two when the
+// selection moves. They come in the order of [ChipGroup.Options], after the
+// handler of [ChipGroup.SetOnChanged] and its listeners.
+//
+// [ChipGroup.Selected] and [ChipGroup.Excluded] are both up to date by then. To
+// refuse a change, put them back with [ChipGroup.SetSelectedSilently] and
+// [ChipGroup.SetExcludedSilently].
+//
+// Since: 2.0
+func (g *ChipGroup) SetOnStateChanged(stateChanged func(option string, state ChipState)) {
+	own.Check()
+	g.onStateChanged = stateChanged
+}
+
+// AddStateChangedListener adds a function to call with an option and its new
+// state, for each option whose state changes, after the handler and the listeners
+// added before. The function it returns removes it.
+//
+// Since: 2.0
+func (g *ChipGroup) AddStateChangedListener(stateChanged func(option string, state ChipState)) (remove func()) {
+	own.Check()
+	return g.stateChangedListeners.Add(stateChanged)
 }
 
 // State returns the option's state: excluded only in a group whose chips
@@ -152,58 +316,64 @@ func (g *ChipGroup) SetExcludedSilently(options []string) {
 // Since: 1.3
 func (g *ChipGroup) State(option string) ChipState {
 	switch {
-	case slices.Contains(g.Selected, option):
+	case slices.Contains(g.selected, option):
 		return ChipStateSelected
-	case g.excludes() && slices.Contains(g.Excluded, option):
+	case g.excludes() && slices.Contains(g.excluded, option):
 		return ChipStateExcluded
 	}
 	return ChipStateOff
 }
 
-// change sets both lists, then fires OnChanged, when the selection changed
-// or always is set, and OnStateChanged for each option whose state
-// changed, and refreshes. The states are compared once, before anything
-// fires, so a callback that puts the lists back does not fire more.
-func (g *ChipGroup) change(sel, exc []string, always bool) {
+// change sets both lists and draws the chips, and with report tells the handlers
+// and listeners: of the selection, when that changed, and of each option whose
+// state did. The states are compared once, before anything is called, so a function
+// that puts the lists back does not cause more calls.
+func (g *ChipGroup) change(sel, exc []string, report bool) {
+	own.Check()
+	selChanged := !slices.Equal(sel, g.selected)
+	if !selChanged && slices.Equal(exc, g.excluded) {
+		return
+	}
 	before := g.states()
-	selChanged := !slices.Equal(sel, g.Selected)
-	g.Selected, g.Excluded = sel, exc
+	g.selected, g.excluded = slices.Clone(sel), slices.Clone(exc)
 	after := g.states()
-	if (always || selChanged) && g.OnChanged != nil {
-		g.OnChanged(sel)
+	g.stateChanged(tree.Layout)
+	if !report {
+		return
 	}
-	if g.OnStateChanged != nil {
-		for i, opt := range g.Options {
-			if before[i] != after[i] {
-				g.OnStateChanged(opt, after[i])
-			}
+	if selChanged {
+		if g.onChanged != nil {
+			g.onChanged(slices.Clone(sel))
 		}
+		g.changedListeners.Each(func(changed func([]string)) { changed(slices.Clone(sel)) })
 	}
-	g.Refresh()
+	for i, opt := range slices.Clone(g.options) {
+		if i >= len(after) || before[i] == after[i] {
+			continue
+		}
+		if g.onStateChanged != nil {
+			g.onStateChanged(opt, after[i])
+		}
+		g.stateChangedListeners.Each(func(changed func(string, ChipState)) { changed(opt, after[i]) })
+	}
 }
 
 // states returns each option's state, in the order of Options.
 func (g *ChipGroup) states() []ChipState {
-	out := make([]ChipState, len(g.Options))
-	for i, opt := range g.Options {
+	out := make([]ChipState, len(g.options))
+	for i, opt := range g.options {
 		out[i] = g.State(opt)
 	}
 	return out
 }
 
-// dropFrom removes the options from *list, reporting whether any was there.
-// It replaces the slice rather than editing it, as the app may hold it.
-func dropFrom(list *[]string, options []string) bool {
-	kept := slices.DeleteFunc(slices.Clone(*list), func(o string) bool { return slices.Contains(options, o) })
-	if len(kept) == len(*list) {
-		return false
-	}
-	*list = kept
-	return true
+// without is list less the options.
+func without(list, options []string) []string {
+	return slices.DeleteFunc(slices.Clone(list), func(o string) bool { return slices.Contains(options, o) })
 }
 
 // excludes reports whether the group's chips have the excluded state.
-func (g *ChipGroup) excludes() bool { return g.Multiple && g.Excludable }
+func (g *ChipGroup) excludes() bool { return g.multiple && g.excludable }
 
 // MinSize is the widest chip's width and the height the rows take.
 func (g *ChipGroup) MinSize() geo.Size {
@@ -235,17 +405,17 @@ func (g *ChipGroup) chipTapped(c *Chip) {
 		return
 	}
 	if g.excludes() {
-		g.cycle(c.Text)
+		g.cycle(c.text)
 		return
 	}
-	opt := c.Text
-	sel := slices.Clone(g.Selected)
+	opt := c.text
+	sel := slices.Clone(g.selected)
 	if i := slices.Index(sel, opt); i >= 0 {
-		if g.Required && len(sel) == 1 {
+		if g.required && len(sel) == 1 {
 			return
 		}
 		sel = slices.Delete(sel, i, i+1)
-	} else if g.Multiple {
+	} else if g.multiple {
 		sel = append(sel, opt)
 	} else {
 		sel = []string{opt}
@@ -253,16 +423,16 @@ func (g *ChipGroup) chipTapped(c *Chip) {
 	g.SetSelected(sel)
 }
 
-// cycle moves opt one state on, off → selected → excluded → off, and fires
-// the callbacks once both lists are updated. A Required group's last
-// selected chip stays selected.
+// cycle moves opt one state on, off → selected → excluded → off, and reports it
+// once both lists are updated. A Required group's last selected chip stays
+// selected.
 func (g *ChipGroup) cycle(opt string) {
-	sel, exc := g.Selected, g.Excluded
+	sel, exc := g.selected, g.excluded
 	switch {
 	case slices.Contains(exc, opt):
 		exc = slices.DeleteFunc(slices.Clone(exc), func(o string) bool { return o == opt })
 	case slices.Contains(sel, opt):
-		if g.Required && len(sel) == 1 {
+		if g.required && len(sel) == 1 {
 			return
 		}
 		sel = slices.DeleteFunc(slices.Clone(sel), func(o string) bool { return o == opt })
@@ -270,7 +440,7 @@ func (g *ChipGroup) cycle(opt string) {
 	default:
 		sel = append(slices.Clone(sel), opt)
 	}
-	g.change(sel, exc, false)
+	g.change(sel, exc, true)
 }
 
 type chipGroupRenderer struct {
@@ -282,7 +452,7 @@ type chipGroupRenderer struct {
 func (r *chipGroupRenderer) Layout(size geo.Size) {
 	objects := r.Objects()
 	r.layout.Layout(objects, size)
-	alignRows(objects, size.Width, r.group.Alignment)
+	alignRows(objects, size.Width, r.group.alignment)
 }
 
 // alignRows moves each row the row-wrap layout made, the chips that share a
@@ -350,23 +520,21 @@ func (r *chipGroupRenderer) Refresh() {
 // the disabled state.
 func (r *chipGroupRenderer) sync() {
 	g := r.group
-	g.Options = removeDuplicates(g.Options)
-	dropFrom(&g.Excluded, g.Selected) // never in both: selected wins
 	chips := g.chips
-	for len(chips) < len(g.Options) {
-		c := &Chip{Style: ChipStyleFilter}
-		c.OnTapped = func() { g.chipTapped(c) }
+	for len(chips) < len(g.options) {
+		c := &Chip{style: ChipStyleFilter}
+		c.tapHook = func() { g.chipTapped(c) }
 		c.ExtendBaseWidget(c)
 		chips = append(chips, c)
 	}
-	chips = chips[:len(g.Options)]
+	chips = chips[:len(g.options)]
 	g.chips = chips
 
 	objects := make([]core.CanvasObject, len(chips))
 	for i, c := range chips {
-		c.Text = g.Options[i]
-		c.Selected = slices.Contains(g.Selected, c.Text)
-		c.excluded = g.excludes() && slices.Contains(g.Excluded, c.Text)
+		c.text = g.options[i]
+		c.selected = slices.Contains(g.selected, c.text)
+		c.excluded = g.excludes() && slices.Contains(g.excluded, c.text)
 		switch {
 		case g.Disabled() && !c.Disabled():
 			c.Disable() // also drops a press or hover under way

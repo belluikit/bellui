@@ -53,7 +53,7 @@ func TestCheck_KeyboardActivationSignal(t *testing.T) {
 	if assert.Len(t, *recs, 1, "space rune fires one activation") {
 		assert.Equal(t, core.CanvasObject(c), (*recs)[0].obj, "reports the Check itself")
 		assert.True(t, (*recs)[0].viaKeyboard, "flagged keyboard")
-		assert.True(t, c.Checked, "and actually toggled")
+		assert.True(t, c.Checked(), "and actually toggled")
 	}
 
 	// A disabled Check neither toggles nor signals.
@@ -78,9 +78,9 @@ func TestSwitch_KeyboardActivation(t *testing.T) {
 		"only space activates")
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.True(t, s.On, "space toggles the switch on")
+	assert.True(t, s.On(), "space toggles the switch on")
 	s.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.False(t, s.On, "space toggles it back off")
+	assert.False(t, s.On(), "space toggles it back off")
 	assert.Equal(t, []bool{true, false}, changed, "OnChanged fired per toggle")
 
 	// Focus is tracked (drives the focus indicator) without panicking.

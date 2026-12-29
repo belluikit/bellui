@@ -85,13 +85,13 @@ func TestDisableContainers_FocusAndKeys(t *testing.T) {
 
 			entry.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 			entry.TypedRune('+')
-			assert.Zero(t, entry.Value, "a key reached the slider in a disabled container")
+			assert.Zero(t, entry.Value(), "a key reached the slider in a disabled container")
 
 			c.Enable()
 			canvas.Focus(entry)
 			assert.True(t, entry == canvas.Focused(), "the slider took no focus once the container was enabled")
 			entry.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-			assert.NotZero(t, entry.Value, "the key the check relies on does not move the slider")
+			assert.NotZero(t, entry.Value(), "the key the check relies on does not move the slider")
 		})
 	}
 }

@@ -35,7 +35,7 @@ func TestRadioGroup_MinSize_Horizontal(t *testing.T) {
 	min := radio.MinSize()
 
 	radio2 := NewRadioGroup([]string{"Hi", "He"}, nil)
-	radio2.Horizontal = true
+	radio2.horizontal = true
 	min2 := radio2.MinSize()
 
 	assert.Greater(t, min2.Width, min.Width)
@@ -57,7 +57,7 @@ func TestRadioGroup_Unselected(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi"}, func(sel string) {
 		selected = sel
 	})
-	radio.Selected = selected
+	radio.selected = selected
 	radioGroupTestTapItem(t, radio, 0)
 
 	assert.Equal(t, "", selected)
@@ -95,26 +95,26 @@ func TestRadioGroup_SelectedOther(t *testing.T) {
 func TestRadioGroup_Append(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi"}, nil)
 
-	assert.Len(t, radio.Options, 1)
+	assert.Len(t, radio.options, 1)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 1)
 
-	radio.Options = append(radio.Options, "Another")
+	radio.options = append(radio.options, "Another")
 	radio.Refresh()
 
-	assert.Len(t, radio.Options, 2)
+	assert.Len(t, radio.options, 2)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 2)
 }
 
 func TestRadioGroup_Remove(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi", "Another"}, nil)
 
-	assert.Len(t, radio.Options, 2)
+	assert.Len(t, radio.options, 2)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 2)
 
-	radio.Options = radio.Options[:1]
+	radio.options = radio.options[:1]
 	radio.Refresh()
 
-	assert.Len(t, radio.Options, 1)
+	assert.Len(t, radio.options, 1)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 1)
 }
 
@@ -127,40 +127,40 @@ func TestRadioGroup_SetSelected(t *testing.T) {
 
 	radio.SetSelected("Another")
 
-	assert.Equal(t, "Another", radio.Selected)
+	assert.Equal(t, "Another", radio.selected)
 	assert.True(t, changed)
 }
 
 func TestRadioGroup_SetSelectedWithSameOption(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi", "Another"}, nil)
 
-	radio.Selected = "Another"
+	radio.selected = "Another"
 	radio.Refresh()
 
 	radio.SetSelected("Another")
 
-	assert.Equal(t, "Another", radio.Selected)
+	assert.Equal(t, "Another", radio.selected)
 }
 
 func TestRadioGroup_SetSelectedEmpty(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi", "Another"}, nil)
 
-	radio.Selected = "Another"
+	radio.selected = "Another"
 	radio.Refresh()
 
 	radio.SetSelected("")
 
-	assert.Equal(t, "", radio.Selected)
+	assert.Equal(t, "", radio.selected)
 }
 
 func TestRadioGroup_DuplicatedOptions(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi", "Hi", "Hi", "Another", "Another"}, nil)
 
-	assert.Len(t, radio.Options, 5)
+	assert.Len(t, radio.options, 5)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 5)
 
 	radioGroupTestTapItem(t, radio, 1)
-	assert.Equal(t, "Hi", radio.Selected)
+	assert.Equal(t, "Hi", radio.selected)
 	assert.Equal(t, 1, radio.selectedIndex())
 	item0 := test.TempWidgetRenderer(t, radio).Objects()[0].(*radioItem)
 	assert.False(t, item0.focused)
@@ -173,7 +173,7 @@ func TestRadioGroup_AppendDuplicate(t *testing.T) {
 
 	radio.Append("Hi")
 
-	assert.Len(t, radio.Options, 2)
+	assert.Len(t, radio.options, 2)
 	assert.Len(t, test.TempWidgetRenderer(t, radio).(*radioGroupRenderer).items, 2)
 }
 
@@ -234,7 +234,7 @@ func TestRadioGroup_Hovered(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			radio := NewRadioGroup(tt.options, nil)
-			radio.Horizontal = tt.isHorizontal
+			radio.horizontal = tt.isHorizontal
 			item1 := test.TempWidgetRenderer(t, radio).Objects()[0].(*radioItem)
 			render1 := radioGroupTestItemRenderer(t, radio, 0)
 			render2 := radioGroupTestItemRenderer(t, radio, 1)
@@ -270,29 +270,29 @@ func TestRadioGroup_Hovered(t *testing.T) {
 
 func TestRadioGroup_Required(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi", "There"}, func(string) {})
-	radio.Required = true
-	assert.True(t, radio.Required)
-	assert.Equal(t, "", radio.Selected, "the developer should select the default value if “none” is not wanted")
+	radio.required = true
+	assert.True(t, radio.required)
+	assert.Equal(t, "", radio.selected, "the developer should select the default value if “none” is not wanted")
 
 	radio = NewRadioGroup([]string{"Hi", "There"}, func(string) {})
 	radio.SetSelected("There")
-	radio.Required = true
-	assert.True(t, radio.Required)
-	assert.Equal(t, "There", radio.Selected, "radio becoming required does not affect a valid selection")
+	radio.required = true
+	assert.True(t, radio.required)
+	assert.Equal(t, "There", radio.selected, "radio becoming required does not affect a valid selection")
 
 	radio.SetSelected("")
-	assert.True(t, radio.Required)
-	assert.Equal(t, "", radio.Selected, "the developer should select the default value if “none” is not wanted")
+	assert.True(t, radio.required)
+	assert.Equal(t, "", radio.selected, "the developer should select the default value if “none” is not wanted")
 
 	radio = NewRadioGroup([]string{"Hi", "There"}, func(string) {})
-	radio.Required = true
+	radio.required = true
 	radio.Resize(radio.MinSize())
 	radio.SetSelected("Hi")
-	require.Equal(t, "Hi", radio.Selected)
+	require.Equal(t, "Hi", radio.selected)
 	radioGroupTestTapItem(t, radio, 0)
-	assert.Equal(t, "Hi", radio.Selected, "tapping selected option of required radio does nothing")
+	assert.Equal(t, "Hi", radio.selected, "tapping selected option of required radio does nothing")
 	radioGroupTestTapItem(t, radio, 1)
-	assert.Equal(t, "There", radio.Selected)
+	assert.Equal(t, "There", radio.selected)
 }
 
 func TestRadioGroupRenderer_ApplyTheme(t *testing.T) {

@@ -17,8 +17,8 @@ type extendedSlider struct {
 func newExtendedSlider() *extendedSlider {
 	slider := &extendedSlider{}
 	slider.ExtendBaseWidget(slider)
-	slider.Min = 0
-	slider.Max = 10
+	slider.min = 0
+	slider.max = 10
 	return slider
 }
 
@@ -30,7 +30,7 @@ func TestSlider_Extended_Value(t *testing.T) {
 	thumb := objs[2]
 	thumbPos := thumb.Position()
 
-	slider.Value = 2
+	slider.value = 2
 	slider.Refresh()
 	assert.Greater(t, thumb.Position().X, thumbPos.X)
 	assert.Equal(t, thumbPos.Y, thumb.Position().Y)

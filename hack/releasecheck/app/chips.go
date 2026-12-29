@@ -34,22 +34,22 @@ func excludableCard() core.CanvasObject {
 	status := widget.NewLabel("")
 	status.SetWrapping(bellui.TextWrapWord)
 	g := widget.NewChipGroup([]string{"Rock", "Jazz", "Pop", "Folk"}, true, nil)
-	g.Excludable = true
+	g.SetExcludable(true)
 	last := "nothing yet"
 	show := func() {
 		status.SetText(fmt.Sprintf("Selected: %s\nExcluded: %s\nLast change: %s",
-			listOrNone(g.Selected), listOrNone(g.Excluded), last))
+			listOrNone(g.Selected()), listOrNone(g.Excluded()), last))
 	}
-	g.OnStateChanged = func(opt string, s widget.ChipState) {
-		if s == widget.ChipStateExcluded && len(g.Excluded) == len(g.Options) {
-			g.SetExcludedSilently(slices.DeleteFunc(slices.Clone(g.Excluded), func(e string) bool { return e == opt }))
-			g.SetSelectedSilently(append(slices.Clone(g.Selected), opt))
+	g.SetOnStateChanged(func(opt string, s widget.ChipState) {
+		if s == widget.ChipStateExcluded && len(g.Excluded()) == len(g.Options()) {
+			g.SetExcludedSilently(slices.DeleteFunc(slices.Clone(g.Excluded()), func(e string) bool { return e == opt }))
+			g.SetSelectedSilently(append(slices.Clone(g.Selected()), opt))
 			last = opt + " stays selected: the last style cannot be excluded"
 		} else {
 			last = opt + " is now " + chipStateName(s)
 		}
 		show()
-	}
+	})
 	show()
 	disable := widget.NewCheck("Disable the group", func(on bool) {
 		if on {
@@ -60,7 +60,7 @@ func excludableCard() core.CanvasObject {
 	})
 
 	single := widget.NewChipGroup([]string{"Small", "Medium", "Large"}, false, nil)
-	single.Excludable = true // does nothing without Multiple
+	single.SetExcludable(true) // does nothing without Multiple
 	return widget.NewCard("Chips: selected and excluded", "Tap a chip to move it off → selected → excluded → off",
 		container.NewVBox(g, status, disable,
 			widget.NewLabel("One at a time (Excludable is ignored without Multiple):"), single))
@@ -88,12 +88,12 @@ func listOrNone(l []string) string {
 func alignmentCard() core.CanvasObject {
 	g := widget.NewChipGroup([]string{"Ocean", "Bugs and plants", "Dinosaurs", "Space", "Animals of the farm", "Trains"}, true, nil)
 	pick := widget.NewRadioGroup([]string{"Start", "Center", "End"}, func(s string) {
-		g.Alignment = map[string]bellui.TextAlign{
+		g.SetAlignment(map[string]bellui.TextAlign{
 			"Start": bellui.TextAlignLeading, "Center": bellui.TextAlignCenter, "End": bellui.TextAlignTrailing,
-		}[s]
+		}[s])
 		g.Refresh()
 	})
-	pick.Horizontal = true
+	pick.SetHorizontal(true)
 	pick.SetSelected("Start")
 	return widget.NewCard("Chip rows: start, center, end", "",
 		container.NewVBox(pick, container.NewGridWrap(geo.NewSize(300, 170), g)))

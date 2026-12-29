@@ -23,12 +23,19 @@ A field is read with a method of its name, and changed with `Set` before it.
 | `label.Hidden` | `!label.Visible()` |
 | `label.Hidden = true` | `label.Hide()` |
 | `label.TextStyle.Bold = true` | `label.SetTextStyle(bellui.TextStyle{Bold: true})` |
+| `slider.Value = 3` then `slider.Refresh()` | `slider.SetValueSilently(3)`, or `SetValue(3)` to have it reported |
+| `check.OnChanged = save` | `check.SetOnChanged(save)` |
 
 Done so far: `Button`, `Label`, `Container`, the containers listed under
 [Tabs, splits and the other containers](#tabs-splits-and-the-other-containers), and `Hidden` on every widget and
 canvas shape. In a renderer, `r.mark.Hidden = !on` becomes `r.mark.Show()` or
 `r.mark.Hide()`, which do nothing when nothing changes. A widget's constructor
 can call `Hide()` before `ExtendBaseWidget`.
+
+Also done, the widgets that hold a value: `Check`, `CheckGroup`, `Chip`,
+`ChipGroup`, `ProgressBar`, `RadioGroup`, `RangeSlider`, `SearchSelect`,
+`SegmentedButton`, `Select`, `Slider`, `SpinBox`, `Switch` and `WheelPicker`. See
+"A widget that holds a value" below.
 
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
@@ -48,6 +55,27 @@ can call `Hide()` before `ExtendBaseWidget`.
   style.Bold = true
   label.SetTextStyle(style)
   ```
+
+## A widget that holds a value
+
+- **A write to the field reported nothing. `SetValue` reports.** So
+  `check.Checked = true` becomes `check.SetCheckedSilently(true)`, unless
+  `OnChanged` should be called. Each of these widgets has both now. The silent ones
+  leave bound data alone too.
+- **Setting the value it has already reports nothing.** A handler that a setter was
+  used to run once at the start is better called directly.
+- **A list is copied**, both ways. `group.Options()[0] = "x"` changes nothing, and
+  nor does changing a slice after `SetOptions` took it.
+- **A value is kept in its range at once**, not at the next `Refresh`. So set the
+  range and the step before the value: `SetValueSilently(50)` on a slider that goes
+  to 1 leaves it at 1. A new range or step that moves the value doesn't report it.
+  `ProgressBar` is the exception. It keeps the value it was given, so the order
+  doesn't matter there.
+- **`Select` takes only its options.** `SetSelected` and `SetSelectedSilently` do
+  nothing for another string, where a write to `Selected` showed any text.
+  `SetSelectedSilently("")` selects none. For any text, use `SearchSelect`.
+- **`SetOnTapped` on a filter chip** no longer stops it from being selected.
+  Selecting it was itself the `OnTapped` that `NewFilterChip` had set.
 
 ## Making a widget
 

@@ -31,7 +31,7 @@ func TestSelect_SetOptions(t *testing.T) {
 	assert.Equal(t, "16", sel.popUp.Items[1].(*menuItem).Item.Label)
 
 	sel.popUp.Hide()
-	sel.Options = []string{"20", "21"}
+	sel.options = []string{"20", "21"}
 	sel.Refresh()
 
 	test.Tap(sel)

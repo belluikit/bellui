@@ -59,8 +59,8 @@ func TestCarousel_ControlsStayMirroredAfterNextInRTLScope(t *testing.T) {
 func TestInputChip_DeleteRegionInRTLScope(t *testing.T) {
 	var tapped, deleted bool
 	c := widget.NewChip("Tag", func() { tapped = true })
-	c.Style = widget.ChipStyleInput
-	c.OnDeleted = func() { deleted = true }
+	c.SetStyle(widget.ChipStyleInput)
+	c.SetOnDeleted(func() { deleted = true })
 	inRTLScope(t, container.NewHBox(c))
 
 	// Under RTL the X sits on the leading (left) edge.
@@ -71,13 +71,13 @@ func TestInputChip_DeleteRegionInRTLScope(t *testing.T) {
 
 func TestSegmentedButton_ArrowKeysInRTLScope(t *testing.T) {
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	inRTLScope(t, sb)
 
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 0, sb.Selected, "RTL KeyRight retreats")
+	assert.Equal(t, 0, sb.Selected(), "RTL KeyRight retreats")
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, 1, sb.Selected, "RTL KeyLeft advances")
+	assert.Equal(t, 1, sb.Selected(), "RTL KeyLeft advances")
 }
 
 func TestSelect_ArrowKeysInRTLScope(t *testing.T) {
@@ -86,9 +86,9 @@ func TestSelect_ArrowKeysInRTLScope(t *testing.T) {
 	inRTLScope(t, s)
 
 	s.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, "A", s.Selected, "RTL KeyRight steps to the previous option")
+	assert.Equal(t, "A", s.Selected(), "RTL KeyRight steps to the previous option")
 	s.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, "B", s.Selected, "RTL KeyLeft steps to the next option")
+	assert.Equal(t, "B", s.Selected(), "RTL KeyLeft steps to the next option")
 }
 
 func TestGridWrap_ArrowKeysInRTLScope(t *testing.T) {
@@ -111,14 +111,14 @@ func TestDirectionScope_ReadersOutsideScopeFollowApp(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	c := widget.NewCarousel(widget.NewLabel("1"), widget.NewLabel("2"))
 	scoped := widget.NewLabel("scoped")
 	w := test.NewTempWindow(t, container.NewVBox(sb, c, container.NewDirectionScope(scoped, bellui.DirectionRTL)))
 	w.Resize(geo.NewSize(300, 300))
 
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 2, sb.Selected, "LTR KeyRight advances outside the scope")
+	assert.Equal(t, 2, sb.Selected(), "LTR KeyRight advances outside the scope")
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(sb))
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(scoped))
 }
@@ -167,13 +167,13 @@ func TestDirectionOf_ScopeInEarlierWindow(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	test.NewTempWindow(t, container.NewDirectionScope(sb, bellui.DirectionRTL))
 	test.NewTempWindow(t, widget.NewLabel("opened later"))
 
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(sb))
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 0, sb.Selected, "RTL KeyRight retreats")
+	assert.Equal(t, 0, sb.Selected(), "RTL KeyRight retreats")
 }
 
 // A renderer that lays itself out from its own Refresh — here the badge —

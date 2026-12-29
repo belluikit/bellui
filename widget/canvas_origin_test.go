@@ -25,7 +25,7 @@ import (
 func TestSlider_ValueIndicatorSitsAboveTheThumbOnTheCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	s := NewSlider(0, 100)
-	s.ShowValueIndicator = true
+	s.showValueIndicator = true
 	s.SetValue(50)
 	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), s))
 	w.Resize(geo.NewSize(300, 200))

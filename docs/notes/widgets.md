@@ -302,4 +302,9 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **A flag that tells the renderer to do less** has to survive another change before the frame, as all of them share one refresh: `Split.pending` is only `splitOffset` while the offset is all that changed.
 - **What a user can lose belongs to the widget**, not to its renderer, which goes when the widget leaves its window: `Navigation.start` fills the page stack once.
 - **A container that manages others** hooks in through a field of its own (`InnerWindow.manager`), and leaves their handlers to the app.
+- **A widget that holds a value** (#2203) also has a silent setter, such as `SetValueSilently`. The two share one unexported method. It keeps the value in range at once, because `stateChanged` doesn't run a widget's own `Refresh`: a correction made there would come only when somebody calls it.
+- **A `Refresh` override is not run by a setter either**, for the same reason. What it did belongs in the renderer's `Refresh` or in the setter. That is why `CheckGroup`, `RadioGroup` and `SpinBox` have none any more.
+- **A list is cloned**, by its getter, by its setter, and before a handler gets it.
+- **Parts that a renderer makes on a condition** (tick marks, a chip's icon or X) are made or hidden in its `Refresh`, because each setter can change the condition after the first drawing.
+- **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

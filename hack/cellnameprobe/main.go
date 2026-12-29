@@ -76,7 +76,7 @@ func table() core.CanvasObject {
 			open := controls.Objects()[0].(*widget.Button)
 			open.SetOnTapped(func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) })
 			done := controls.Objects()[1].(*widget.Check)
-			done.OnChanged = func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) }
+			done.SetOnChanged(func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) })
 		},
 	)
 	t.SetColumnWidth(0, 90)

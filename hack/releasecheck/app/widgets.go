@@ -35,7 +35,7 @@ func disabledTab() core.CanvasObject {
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(40)
 	sw := widget.NewSwitch(nil)
-	sw.On = true
+	sw.SetOnSilently(true)
 	radio := widget.NewRadioGroup([]string{"Left", "Right"}, nil)
 	radio.SetSelected("Left")
 	segments := widget.NewSegmentedButton([]string{"Day", "Week", "Month"}, nil)
@@ -256,7 +256,7 @@ func drawerTab(w bellui.Window) core.CanvasObject {
 			drawer.Side = widget.DrawerSideEnd
 		}
 	})
-	side.Horizontal = true
+	side.SetHorizontal(true)
 	side.SetSelected("Start edge")
 	below := widget.NewCheck("Open below the app bar", func(on bool) {
 		drawer.Top = 0

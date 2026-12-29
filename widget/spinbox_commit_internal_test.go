@@ -16,7 +16,7 @@ func spinBoxIn(t *testing.T, min, max, step float64) (*SpinBox, bellui.Window, *
 	s := NewSpinBox(min, max, step)
 	w := test.NewTempWindow(t, s)
 	calls := 0
-	s.OnChanged = func(float64) { calls++ }
+	s.onChanged = func(float64) { calls++ }
 	return s, w, &calls
 }
 
@@ -46,12 +46,12 @@ func TestSpinBox_CommitOutOfRangeText(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, w, calls := spinBoxIn(t, 0, 10, 1)
 			typeInto(w, s, "12")
-			assert.Equal(t, 10.0, s.Value, "typing already clamps Value")
+			assert.Equal(t, 10.0, s.value, "typing already clamps Value")
 			assert.Equal(t, "12", s.entry.Text, "not corrected while typing")
 			before := *calls
 			tc.done(s, w)
 			assert.Equal(t, "10", s.entry.Text)
-			assert.Equal(t, 10.0, s.Value)
+			assert.Equal(t, 10.0, s.value)
 			assert.Equal(t, before, *calls, "the correction does not report: Value did not change")
 		})
 	}
@@ -80,7 +80,7 @@ func TestSpinBox_NoCorrectionMidTyping(t *testing.T) {
 	assert.Equal(t, "15", s.entry.Text)
 	w.Canvas().Unfocus()
 	assert.Equal(t, "15", s.entry.Text)
-	assert.Equal(t, 15.0, s.Value)
+	assert.Equal(t, 15.0, s.value)
 }
 
 // Loose or empty text is shown as Value formatted for Step; text that is
@@ -99,13 +99,13 @@ func TestSpinBox_CommitNormalizes(t *testing.T) {
 		s.entry.SetText("")
 		w.Canvas().Unfocus()
 		assert.Equal(t, "4", s.entry.Text)
-		assert.Equal(t, 4.0, s.Value)
+		assert.Equal(t, 4.0, s.value)
 	})
 	t.Run("kept when the format would round it", func(t *testing.T) {
 		s, w, _ := spinBoxIn(t, 0, 10, 1)
 		typeInto(w, s, "2.5")
 		w.Canvas().Unfocus()
-		assert.Equal(t, 2.5, s.Value)
+		assert.Equal(t, 2.5, s.value)
 		assert.Equal(t, "2.5", s.entry.Text, "not shown as 2 while Value is 2.5")
 	})
 }

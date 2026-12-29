@@ -57,8 +57,8 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 	c.SetContent(container.NewGridWithRows(2, slider, widget.NewLabel("Outside")))
 	c.Resize(geo.NewSize(100, 200))
 
-	assert.Zero(t, slider.Value)
-	lastValue := slider.Value
+	assert.Zero(t, slider.Value())
+	lastValue := slider.Value()
 
 	dragged := false
 	c.TapDown(geo.NewPos(23, 13), 0)
@@ -68,8 +68,8 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 		dragged = true
 	})
 	assert.True(t, dragged)
-	assert.Greater(t, slider.Value, lastValue)
-	lastValue = slider.Value
+	assert.Greater(t, slider.Value(), lastValue)
+	lastValue = slider.Value()
 
 	dragged = false
 	c.TapMove(geo.NewPos(40, 120), 0, func(wid event.Draggable, ev *event.DragEvent) {
@@ -78,7 +78,7 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 		dragged = true
 	})
 	assert.True(t, dragged)
-	assert.Greater(t, slider.Value, lastValue)
+	assert.Greater(t, slider.Value(), lastValue)
 }
 
 func Test_canvas_Focusable(t *testing.T) {

@@ -41,7 +41,7 @@ func TestChip_RTLMirror(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	chip := widget.NewChip("Tag", nil)
-	chip.Icon = theme.HomeIcon()
+	chip.SetIcon(theme.HomeIcon())
 	r := test.TempWidgetRenderer(t, chip)
 
 	bellui.SetLayoutDirection(bellui.DirectionLTR)

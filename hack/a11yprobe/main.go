@@ -52,9 +52,9 @@ func main() {
 
 	wA := a.NewWindow("Probe A")
 	slider := widget.NewSlider(0, 100)
-	slider.Step = 5
+	slider.SetStep(5)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { fmt.Println("PROBE slider:", v) }
+	slider.SetOnChanged(func(v float64) { fmt.Println("PROBE slider:", v) })
 
 	entry := widget.NewMultiLineEntry()
 	entry.SetText("hello\nworld wide\nrows")

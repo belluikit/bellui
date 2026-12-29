@@ -301,7 +301,7 @@ func touchTab() core.CanvasObject {
 	value := widget.NewLabel("Slider value: 50.0")
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.1f", v)) }
+	slider.SetOnChanged(func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.1f", v)) })
 
 	pages := []core.CanvasObject{carouselPage(1), carouselPage(2), carouselPage(3)}
 	carousel := widget.NewCarousel(pages...)

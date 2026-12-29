@@ -113,7 +113,7 @@ func TestNoOSDriver_SelectOpensItsList(t *testing.T) {
 			}
 			r.tapOn(list.Items[1])
 			r.on(func() {
-				assert.Equal(t, "two", sel.Selected)
+				assert.Equal(t, "two", sel.Selected())
 				assert.Zero(t, overlays(), "the list closed")
 			})
 

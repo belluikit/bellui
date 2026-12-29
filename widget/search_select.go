@@ -2,7 +2,12 @@ package widget
 
 import (
 	"image/color"
+	"slices"
 	"strings"
+
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -28,19 +33,14 @@ type SearchSelect struct {
 	DisableableWidget
 	pressTarget
 
-	Options     []string     // All available options
-	Preferred   []string     // Options shown first, above a divider
-	Selected    string       // Currently selected value
-	PlaceHolder string       // Text shown when nothing is selected
-	OnChanged   func(string) `json:"-"`
+	options     []string
+	preferred   []string // shown first, above a divider
+	selected    string
+	placeHolder string
+	readOnly    bool
 
-	// ReadOnly stops the user from changing the value while keeping the normal
-	// look (no dimming): it takes the focus, but neither a tap nor a key opens
-	// the list. Unlike Disable(), it says the value is fixed, not unavailable.
-	// SetSelected and ClearSelected still set the value.
-	//
-	// Since: 1.17
-	ReadOnly bool
+	onChanged        func(string)
+	changedListeners listen.List[func(string)]
 
 	entry   *Entry
 	list    *List
@@ -53,9 +53,9 @@ type SearchSelect struct {
 // NewSearchSelect creates a new SearchSelect with the given options and change handler.
 func NewSearchSelect(options []string, changed func(string)) *SearchSelect {
 	s := &SearchSelect{
-		Options:     options,
-		OnChanged:   changed,
-		PlaceHolder: defaultPlaceHolder,
+		options:     slices.Clone(options),
+		onChanged:   changed,
+		placeHolder: defaultPlaceHolder,
 	}
 	s.ExtendBaseWidget(s)
 	return s
@@ -73,7 +73,7 @@ func (s *SearchSelect) AccessibleState() core.AccessibleState {
 	if s.Disabled() {
 		st |= core.StateDisabled
 	}
-	if s.ReadOnly {
+	if s.readOnly {
 		st |= core.StateReadOnly
 	}
 	return st
@@ -81,41 +81,186 @@ func (s *SearchSelect) AccessibleState() core.AccessibleState {
 
 // shownText is what the field shows: the selected value, or the placeholder.
 func (s *SearchSelect) shownText() string {
-	if s.Selected != "" {
-		return s.Selected
+	if s.selected != "" {
+		return s.selected
 	}
-	if s.PlaceHolder != "" {
-		return s.PlaceHolder
+	if s.placeHolder != "" {
+		return s.placeHolder
 	}
 	return defaultPlaceHolder
 }
 
-// SetSelected sets the current option and updates the displayed label.
+// Selected is the current value, or "".
+//
+// Since: 2.0
+func (s *SearchSelect) Selected() string {
+	own.Check()
+	return s.selected
+}
+
+// SetSelected sets the current value, and reports it as a choice of the user's is.
+// It need not be one of [SearchSelect.Options].
+// [SearchSelect.SetSelectedSilently] doesn't report.
 func (s *SearchSelect) SetSelected(text string) {
-	s.updateSelected(text)
+	if s.setSelected(text) {
+		s.fireChanged()
+	}
 }
 
-// SetOptions updates the list of available options.
-func (s *SearchSelect) SetOptions(options []string) {
-	s.Options = options
-	s.Refresh()
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called.
+//
+// Since: 2.0
+func (s *SearchSelect) SetSelectedSilently(text string) {
+	s.setSelected(text)
 }
 
-// SetPreferred updates the preferred options shown at the top.
-func (s *SearchSelect) SetPreferred(preferred []string) {
-	s.Preferred = preferred
+func (s *SearchSelect) setSelected(text string) (changed bool) {
+	own.Check()
+	if s.selected == text {
+		return false
+	}
+	s.selected = text
+	s.stateChanged(tree.Layout)
+	return true
 }
 
-// ClearSelected resets the selection to empty.
+// fireChanged tells the handler and then the listeners.
+func (s *SearchSelect) fireChanged() {
+	if s.onChanged != nil {
+		s.onChanged(s.selected)
+	}
+	s.changedListeners.Each(func(changed func(string)) { changed(s.selected) })
+}
+
+// ClearSelected sets the value to "", so that the placeholder shows. It is not
+// reported.
 func (s *SearchSelect) ClearSelected() {
-	s.Selected = ""
-	s.Refresh()
+	s.setSelected("")
+}
+
+// Options is the options to choose from. It is a copy.
+//
+// Since: 2.0
+func (s *SearchSelect) Options() []string {
+	own.Check()
+	return slices.Clone(s.options)
+}
+
+// SetOptions sets the options to choose from. It leaves [SearchSelect.Selected]
+// alone.
+func (s *SearchSelect) SetOptions(options []string) {
+	own.Check()
+	if slices.Equal(s.options, options) {
+		return
+	}
+	s.options = slices.Clone(options)
+	s.optionsChanged()
+}
+
+// Preferred is the options the list shows first, above a divider. It is a copy.
+//
+// Since: 2.0
+func (s *SearchSelect) Preferred() []string {
+	own.Check()
+	return slices.Clone(s.preferred)
+}
+
+// SetPreferred sets the options the list shows first, above a divider.
+func (s *SearchSelect) SetPreferred(preferred []string) {
+	own.Check()
+	if slices.Equal(s.preferred, preferred) {
+		return
+	}
+	s.preferred = slices.Clone(preferred)
+	s.optionsChanged()
+}
+
+// optionsChanged shows the options in the list, if that is open. The field itself
+// doesn't show them.
+func (s *SearchSelect) optionsChanged() {
+	if s.popUp != nil && s.popUp.Visible() {
+		s.list.Refresh()
+	}
+}
+
+// PlaceHolder is the text that shows while the value is "".
+//
+// Since: 2.0
+func (s *SearchSelect) PlaceHolder() string {
+	own.Check()
+	return s.placeHolder
+}
+
+// SetPlaceHolder sets the text that shows while the value is "", or for "" the
+// default one. The widget is as wide as this text needs.
+//
+// Since: 2.0
+func (s *SearchSelect) SetPlaceHolder(placeHolder string) {
+	own.Check()
+	if s.placeHolder == placeHolder {
+		return
+	}
+	s.placeHolder = placeHolder
+	s.stateChanged(tree.Layout)
+}
+
+// ReadOnly is whether the user can't change the value.
+//
+// Since: 2.0
+func (s *SearchSelect) ReadOnly() bool {
+	own.Check()
+	return s.readOnly
+}
+
+// SetReadOnly keeps the user from changing the value. The field looks as it does
+// otherwise and takes the focus, but neither a tap nor a key opens the list.
+// Disable says that the value is unavailable; this says that it is fixed.
+//
+// The setters still change it.
+//
+// Since: 2.0
+func (s *SearchSelect) SetReadOnly(readOnly bool) {
+	own.Check()
+	if s.readOnly == readOnly {
+		return
+	}
+	s.readOnly = readOnly
+	s.stateChanged(tree.Paint) // a screen reader reads it after a frame
+}
+
+// OnChanged is the handler [SearchSelect.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (s *SearchSelect) OnChanged() func(string) {
+	own.Check()
+	return s.onChanged
+}
+
+// SetOnChanged sets the one function to call with the value when the user chooses
+// one or it changes, in place of the one it had. It belongs to whoever makes the
+// widget; other code uses [SearchSelect.AddChangedListener].
+//
+// Since: 2.0
+func (s *SearchSelect) SetOnChanged(changed func(string)) {
+	own.Check()
+	s.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the value when the user chooses
+// one or it changes, after the handler and the listeners added before. The
+// function it returns removes it.
+//
+// Since: 2.0
+func (s *SearchSelect) AddChangedListener(changed func(string)) (remove func()) {
+	own.Check()
+	return s.changedListeners.Add(changed)
 }
 
 // isReadOnly reports whether the user cannot change the value, being disabled
-// or [SearchSelect.ReadOnly].
+// or [SearchSelect.SetReadOnly].
 func (s *SearchSelect) isReadOnly() bool {
-	return s.Disabled() || s.ReadOnly
+	return s.Disabled() || s.readOnly
 }
 
 // Tapped focuses the field, except on mobile, and opens the search popup. A
@@ -225,14 +370,6 @@ func (s *SearchSelect) HeightForWidth(width float32) float32 {
 	return s.BaseWidget.HeightForWidth(width)
 }
 
-func (s *SearchSelect) updateSelected(text string) {
-	s.Selected = text
-	if s.OnChanged != nil {
-		s.OnChanged(text)
-	}
-	s.Refresh()
-}
-
 type displayItem struct {
 	text    string
 	divider bool
@@ -243,8 +380,8 @@ func (s *SearchSelect) displayItems() []displayItem {
 	filter := strings.ToLower(s.filter)
 
 	var preferred []displayItem
-	prefSet := make(map[string]bool, len(s.Preferred))
-	for _, p := range s.Preferred {
+	prefSet := make(map[string]bool, len(s.preferred))
+	for _, p := range s.preferred {
 		prefSet[p] = true
 		if filter == "" || strings.Contains(strings.ToLower(p), filter) {
 			preferred = append(preferred, displayItem{text: p})
@@ -252,7 +389,7 @@ func (s *SearchSelect) displayItems() []displayItem {
 	}
 
 	var others []displayItem
-	for _, opt := range s.Options {
+	for _, opt := range s.options {
 		if prefSet[opt] {
 			continue
 		}
@@ -312,7 +449,7 @@ func (s *SearchSelect) showPopUp() {
 
 	// Find the longest option name to size the template appropriately.
 	longestOpt := ""
-	for _, opt := range s.Options {
+	for _, opt := range s.options {
 		if len(opt) > len(longestOpt) {
 			longestOpt = opt
 		}
@@ -352,7 +489,8 @@ func (s *SearchSelect) showPopUp() {
 			return
 		}
 		if !s.isReadOnly() { // it may have become read-only under the open list
-			s.updateSelected(di.text)
+			s.setSelected(di.text)
+			s.fireChanged() // for the value it had too, as the user chose it
 		}
 		if s.popUp != nil {
 			s.popUp.Hide()
@@ -394,9 +532,9 @@ func (s *SearchSelect) showPopUp() {
 // firstRow is the row the keys start on: the first match of a search, and
 // without one the current value, so that Return alone changes nothing.
 func (s *SearchSelect) firstRow() ListItemID {
-	if s.filter == "" && s.Selected != "" {
+	if s.filter == "" && s.selected != "" {
 		for i, item := range s.displayItems() {
-			if !item.divider && item.text == s.Selected {
+			if !item.divider && item.text == s.selected {
 				return i
 			}
 		}
@@ -469,7 +607,7 @@ func (r *searchSelectRenderer) MinSize() geo.Size {
 	th := r.combo.Theme()
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 
-	placeholder := r.combo.PlaceHolder
+	placeholder := r.combo.placeHolder
 	if placeholder == "" {
 		placeholder = defaultPlaceHolder
 	}
