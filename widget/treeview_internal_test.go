@@ -29,8 +29,8 @@ func TestTreeViewItem_HoverOverLabel_ShowsActions(t *testing.T) {
 		{ID: "1", Text: "One"},
 		{ID: "2", Text: "Two"},
 	})
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 	w := test.NewTempWindow(t, tv)
 	w.Resize(geo.NewSize(300, 200))
 
@@ -105,8 +105,8 @@ func TestTreeViewItem_RenameDeleteAccessibleActions(t *testing.T) {
 	item.PerformAccessibleAction(core.ActionRename)
 	assert.False(t, item.renaming)
 
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 	assert.Contains(t, names(), core.ActionRename)
 	assert.Contains(t, names(), core.ActionDelete)
 

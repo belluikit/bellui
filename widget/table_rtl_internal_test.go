@@ -24,7 +24,7 @@ func rtlTable() *Table {
 		func() (int, int) { return 40, 12 },
 		func() core.CanvasObject { return NewLabel("cell") },
 		func(id TableCellID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprintf("%d,%d", id.Row, id.Col)) })
-	tb.StickyColumnCount = 1
+	tb.stickyColumnCount = 1
 	return tb
 }
 

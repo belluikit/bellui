@@ -60,9 +60,9 @@ func swipesTab() core.CanvasObject {
 	tree.OpenAllBranches()
 	moved := widget.NewLabel("Moved: nothing yet")
 	reorder := newTreeView(true)
-	reorder.OnMoved = func(id, parent string, index int) {
+	reorder.SetOnMoved(func(id, parent string, index int) {
 		moved.SetText(fmt.Sprintf("Moved: %s to position %d of %s", id, index+1, parent))
-	}
+	})
 
 	text := widget.NewLabel(strings.Repeat("Selectable text: a finger drag over it scrolls the page, a long-press selects a word. ", 3))
 	text.SetSelectable(true)

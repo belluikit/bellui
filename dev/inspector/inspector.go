@@ -57,7 +57,7 @@ func (ins *Inspector) build() {
 			o.(*widget.Label).SetText(nodeLabel(ins.snap.byUID[uid]))
 		},
 	)
-	ins.tree.OnSelected = ins.selectNode
+	ins.tree.SetOnSelected(ins.selectNode)
 
 	ins.detail = container.NewVBox(widget.NewLabelWithStyle(
 		"Select a node", bellui.TextAlignLeading, bellui.TextStyle{Italic: true},

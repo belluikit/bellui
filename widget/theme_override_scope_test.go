@@ -236,12 +236,12 @@ func TestThemeOverride_TableHeadersSizedByIt(t *testing.T) {
 		func() core.CanvasObject { return widget.NewLabel("x") },
 		func(widget.TableCellID, core.CanvasObject) {},
 	)
-	table.CreateHeader = func() core.CanvasObject {
+	table.SetCreateHeader(func() core.CanvasObject {
 		l := widget.NewLabel("Header")
 		made = append(made, l)
 		return l
-	}
-	table.UpdateHeader = func(widget.TableCellID, core.CanvasObject) {}
+	})
+	table.SetUpdateHeader(func(widget.TableCellID, core.CanvasObject) {})
 	w := test.NewTempWindow(t, container.NewThemeOverride(table, bigTextTheme{test.Theme()}))
 	w.Resize(geo.NewSize(800, 800))
 	table.Refresh()

@@ -98,7 +98,7 @@ func TestGridWrap_ArrowKeysInRTLScope(t *testing.T) {
 		func() core.CanvasObject { return widget.NewLabel("item") },
 		func(widget.GridWrapItemID, core.CanvasObject) {},
 	)
-	g.OnSelected = func(id widget.GridWrapItemID) { selected = id }
+	g.SetOnSelected(func(id widget.GridWrapItemID) { selected = id })
 	inRTLScope(t, g)
 
 	g.TypedKey(&event.KeyEvent{Name: event.KeyLeft}) // RTL: the left arrow advances

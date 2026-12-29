@@ -37,7 +37,7 @@ func TestList_FlingLeavesNoRowPressed(t *testing.T) {
 	list := widget.NewList(func() int { return 100 },
 		func() core.CanvasObject { return widget.NewLabel("row") },
 		func(widget.ListItemID, core.CanvasObject) {})
-	list.OnSelected = func(widget.ListItemID) { t.Error("the fling selected a row") }
+	list.SetOnSelected(func(widget.ListItemID) { t.Error("the fling selected a row") })
 	w := test.NewTempWindow(t, list)
 	w.Resize(geo.NewSize(200, 300))
 	c := w.Canvas()

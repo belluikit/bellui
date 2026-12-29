@@ -99,9 +99,9 @@ func tableScreen() *bellui.Container {
 			o.(*widget.Label).SetText(fmt.Sprintf("row %d col %d", id.Row+1, id.Col+1))
 		},
 	)
-	t.OnSelected = func(id widget.TableCellID) {
+	t.SetOnSelected(func(id widget.TableCellID) {
 		log.Printf("voswipe: table cell row %d col %d selected", id.Row+1, id.Col+1)
-	}
+	})
 	return container.NewStack(t)
 }
 

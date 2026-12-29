@@ -43,15 +43,15 @@ func TestBindListEditing_ActivateEditCommit(t *testing.T) {
 	list, ed, unbind := newEditableList(t, m, passThroughEditor())
 	defer unbind()
 
-	tmpl := list.CreateItem()
+	tmpl := list.createItem()
 
 	// Activation (selection) begins editing.
-	list.OnSelected(1)
+	list.fireSelected(1)
 	if _, editing := ed.Editing(); !assert.True(t, editing) {
 		return
 	}
 
-	list.UpdateItem(1, tmpl) // renders the inline editor and seeds it
+	list.updateItem(1, tmpl) // renders the inline editor and seeds it
 	display, entry, ok := templateParts(tmpl)
 	assert.True(t, ok)
 	assert.True(t, entry.Visible(), "editor shown for the editing row")
@@ -73,9 +73,9 @@ func TestBindListEditing_CancelDiscards(t *testing.T) {
 	list, ed, unbind := newEditableList(t, m, passThroughEditor())
 	defer unbind()
 
-	tmpl := list.CreateItem()
+	tmpl := list.createItem()
 	ed.Edit(0)
-	list.UpdateItem(0, tmpl)
+	list.updateItem(0, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	entry.SetText("changed")
 
@@ -101,9 +101,9 @@ func TestBindListEditing_ValidationRejectsAndKeepsOpen(t *testing.T) {
 	list, ed, unbind := newEditableList(t, m, editor)
 	defer unbind()
 
-	tmpl := list.CreateItem()
+	tmpl := list.createItem()
 	ed.Edit(1)
-	list.UpdateItem(1, tmpl)
+	list.updateItem(1, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	entry.SetText("")
 
@@ -134,9 +134,9 @@ func TestBindListEditing_CommitNotifiesOnce(t *testing.T) {
 		fired = true
 	}))
 
-	tmpl := list.CreateItem()
+	tmpl := list.createItem()
 	ed.Edit(0)
-	list.UpdateItem(0, tmpl)
+	list.updateItem(0, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	entry.SetText("A")
 	assert.NoError(t, ed.Commit())
@@ -153,9 +153,9 @@ func TestBindListEditing_WritesThroughSortProxy(t *testing.T) {
 	list, ed, unbind := newEditableList(t, sorted, passThroughEditor())
 	defer unbind()
 
-	tmpl := list.CreateItem()
+	tmpl := list.createItem()
 	ed.Edit(0) // displayed row 0 is "apple"
-	list.UpdateItem(0, tmpl)
+	list.updateItem(0, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	assert.Equal(t, "apple", entry.Text)
 	entry.SetText("apricot")
@@ -192,20 +192,20 @@ func TestBindTableEditing_ActivateEditCommit(t *testing.T) {
 	)
 	defer unbind()
 
-	tmpl := table.CreateCell()
+	tmpl := table.createCell()
 
 	// Column 0 is not editable: activation there does not begin an edit.
-	table.OnSelected(TableCellID{Row: 0, Col: 0})
+	table.fireSelected(TableCellID{Row: 0, Col: 0})
 	if _, editing := ed.Editing(); !assert.False(t, editing) {
 		return
 	}
 
 	// Column 1 is editable.
-	table.OnSelected(TableCellID{Row: 1, Col: 1})
+	table.fireSelected(TableCellID{Row: 1, Col: 1})
 	if _, editing := ed.Editing(); !assert.True(t, editing) {
 		return
 	}
-	table.UpdateCell(TableCellID{Row: 1, Col: 1}, tmpl)
+	table.updateCell(TableCellID{Row: 1, Col: 1}, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	assert.Equal(t, "b1", entry.Text)
 	entry.SetText("edited")
@@ -232,9 +232,9 @@ func TestBindTableEditing_CancelDiscards(t *testing.T) {
 	)
 	defer unbind()
 
-	tmpl := table.CreateCell()
+	tmpl := table.createCell()
 	ed.Edit(TableCellID{Row: 0, Col: 0})
-	table.UpdateCell(TableCellID{Row: 0, Col: 0}, tmpl)
+	table.updateCell(TableCellID{Row: 0, Col: 0}, tmpl)
 	_, entry, _ := templateParts(tmpl)
 	entry.SetText("changed")
 	ed.Cancel()

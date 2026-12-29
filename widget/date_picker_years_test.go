@@ -50,7 +50,7 @@ func day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0,
 func TestDatePicker_YearPickByTap(t *testing.T) {
 	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
 	var picked time.Time
-	dp.OnChanged = func(t time.Time) { picked = t }
+	dp.onChanged = func(t time.Time) { picked = t }
 
 	require.False(t, dp.years)
 	test.Tap(r.monthBtn)
@@ -120,7 +120,7 @@ func TestDatePicker_YearPickByKeyboard(t *testing.T) {
 	assert.False(t, dp.HandlesEscape())
 	assert.Equal(t, day(1986, time.June, 15), dp.viewing)
 	press(event.KeyReturn)
-	assert.Equal(t, day(1986, time.June, 15), dp.Selected, "the day cursor did not move with the year")
+	assert.Equal(t, day(1986, time.June, 15), dp.selected, "the day cursor did not move with the year")
 
 	// Shift with Page Up and Page Down moves a year.
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyPageUp, Modifier: event.KeyModifierShift})
@@ -267,8 +267,8 @@ func TestDatePicker_Limits(t *testing.T) {
 	lang.SetLocaleForTests(t, "en-US")
 	changed := 0
 	dp := NewDatePicker(day(2020, time.March, 5), func(time.Time) { changed++ })
-	dp.Min = time.Date(2020, time.March, 10, 15, 30, 0, 0, time.Local) // the time of day does not count
-	dp.Max = day(2021, time.May, 20)
+	dp.min = time.Date(2020, time.March, 10, 15, 30, 0, 0, time.Local) // the time of day does not count
+	dp.max = day(2021, time.May, 20)
 	w := test.NewTempWindow(t, dp)
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 
@@ -286,20 +286,20 @@ func TestDatePicker_Limits(t *testing.T) {
 	assert.False(t, first.outside, "the earliest day is outside the limits")
 	test.Tap(first)
 	assert.Equal(t, 1, changed)
-	assert.Equal(t, day(2020, time.March, 10), dp.Selected)
+	assert.Equal(t, day(2020, time.March, 10), dp.selected)
 
 	// Nor does Enter take it.
 	w.Canvas().Unfocus()
 	dp.cursor = time.Time{} // the tap put it on the 10th
-	dp.Selected = day(2020, time.March, 5)
+	dp.selected = day(2020, time.March, 5)
 	w.Canvas().Focus(dp)
 	require.Equal(t, day(2020, time.March, 5), dp.cursor)
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
 	assert.Equal(t, 1, changed, "Enter took a day outside the limits")
-	assert.Equal(t, day(2020, time.March, 5), dp.Selected)
+	assert.Equal(t, day(2020, time.March, 5), dp.selected)
 	w.Canvas().Unfocus()
 	dp.cursor = time.Time{}
-	dp.Selected = day(2020, time.March, 10)
+	dp.selected = day(2020, time.March, 10)
 
 	// The month buttons stop at the limits.
 	assert.True(t, r.prevBtn.Disabled(), "the month button goes before the earliest month")
@@ -369,8 +369,8 @@ func TestDateEntry_Limits(t *testing.T) {
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
-	assert.Equal(t, e.Min, picker.Min)
-	assert.Equal(t, e.Max, picker.Max)
+	assert.Equal(t, e.Min, picker.min)
+	assert.Equal(t, e.Max, picker.max)
 }
 
 func TestDateTimeEntry_Limits(t *testing.T) {
@@ -389,23 +389,22 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 	tree.CatchUpAll()
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
-	assert.Equal(t, e.Min, picker.Min)
-	assert.Equal(t, e.Min, picker.datePicker.Min)
-	assert.Equal(t, e.Max, picker.datePicker.Max)
+	assert.Equal(t, e.Min, picker.min)
+	assert.Equal(t, e.Min, picker.datePicker.min)
+	assert.Equal(t, e.Max, picker.datePicker.max)
 }
 
 func TestDateTimePicker_Limits(t *testing.T) {
 	test.NewTempApp(t)
 	dt := NewDateTimePicker(day(2020, time.June, 1), true, nil)
-	dt.Min, dt.Max = day(2020, time.January, 1), day(2020, time.December, 31)
+	dt.SetMin(day(2020, time.January, 1))
+	dt.SetMax(day(2020, time.December, 31))
 	test.NewTempWindow(t, dt)
-	assert.Equal(t, dt.Min, dt.datePicker.Min)
-	assert.Equal(t, dt.Max, dt.datePicker.Max)
+	assert.Equal(t, dt.min, dt.datePicker.min)
+	assert.Equal(t, dt.max, dt.datePicker.max)
 
-	dt.Max = day(2022, time.December, 31)
-	dt.Refresh()
-	tree.CatchUpAll()
-	assert.Equal(t, dt.Max, dt.datePicker.Max, "Refresh did not pass a changed Max on")
+	dt.SetMax(day(2022, time.December, 31))
+	assert.Equal(t, dt.max, dt.datePicker.max, "a Max set later was not passed on")
 }
 
 func TestShowDatePickerWithLimits(t *testing.T) {
@@ -417,13 +416,13 @@ func TestShowDatePickerWithLimits(t *testing.T) {
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok, "no pop-up shown")
 	picker := popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
-	assert.Equal(t, min, picker.Min)
-	assert.Equal(t, max, picker.Max)
+	assert.Equal(t, min, picker.min)
+	assert.Equal(t, max, picker.max)
 }
 
 func TestDatePicker_LimitsFocusInFirstMonth(t *testing.T) {
 	dp, _, w := yearPicker(t, day(2020, time.June, 1))
-	dp.Min = day(2020, time.March, 10)
+	dp.min = day(2020, time.March, 10)
 	dp.viewing = day(2020, time.March, 1) // the user went back to the earliest month
 	dp.Refresh()
 	w.Canvas().Focus(dp)
@@ -517,7 +516,7 @@ func TestDatePicker_YearPickFocusesTheDay(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dp, r, w := yearPicker(t, tt.sel)
-			dp.Min, dp.Max = day(2020, time.March, 5), day(2030, time.November, 20)
+			dp.min, dp.max = day(2020, time.March, 5), day(2030, time.November, 20)
 			assert.Nil(t, dp.AccessibleActiveDescendant(), "an unfocused picker names a day")
 
 			r.monthBtn.PerformAccessibleAction(core.ActionPress)
@@ -625,7 +624,7 @@ func TestDatePicker_DayPickFocusesTheDay(t *testing.T) {
 			w.Canvas().Unfocus()                // as the driver does for a click on a day
 			cell := dayCellFor(t, dp, 20)
 			pick(cell)
-			assert.Equal(t, day(2026, time.June, 20), dp.Selected)
+			assert.Equal(t, day(2026, time.June, 20), dp.selected)
 			require.Equal(t, event.Focusable(dp), w.Canvas().Focused())
 			assert.Same(t, cell, dp.AccessibleActiveDescendant())
 			assert.True(t, cell.AccessibleState().Has(core.StateFocused|core.StateSelected))
@@ -635,7 +634,7 @@ func TestDatePicker_DayPickFocusesTheDay(t *testing.T) {
 		})
 	}
 
-	dp.OnChanged = func(time.Time) { w.Canvas().Unfocus() }
+	dp.onChanged = func(time.Time) { w.Canvas().Unfocus() }
 	test.Tap(dayCellFor(t, dp, 22))
 	assert.Nil(t, w.Canvas().Focused(), "the picker took the focus back from OnChanged")
 }

@@ -63,7 +63,7 @@ func TestDatePicker_Disable(t *testing.T) {
 	test.Tap(r.nextBtn)
 	r.prevBtn.PerformAccessibleAction(core.ActionPress)
 	assert.Equal(t, 0, changed, "a tap on a day of a disabled picker fired OnChanged")
-	assert.Equal(t, sel, dp.Selected)
+	assert.Equal(t, sel, dp.selected)
 	assert.Equal(t, time.June, dp.viewing.Month(), "a month button of a disabled picker moved the month")
 	// Drag and scroll: the picker has neither gesture. Both are sent at a day
 	// to show nothing there takes them.
@@ -74,7 +74,7 @@ func TestDatePicker_Disable(t *testing.T) {
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
 	assert.Equal(t, 0, changed, "a key on a disabled picker fired OnChanged")
-	assert.Equal(t, sel, dp.Selected)
+	assert.Equal(t, sel, dp.selected)
 	assert.Equal(t, time.June, dp.viewing.Month(), "PageDown on a disabled picker moved the month")
 
 	// Tab skips the picker and its month buttons.
@@ -127,8 +127,8 @@ func TestTimePicker_Disable(t *testing.T) {
 	refuse := func(what string) {
 		t.Helper()
 		assert.Equal(t, 0, changed, "%s on a disabled picker fired OnChanged", what)
-		assert.Equal(t, 10, tp.Hour, "%s on a disabled picker changed the hour", what)
-		assert.Equal(t, 30, tp.Minute, "%s on a disabled picker changed the minute", what)
+		assert.Equal(t, 10, tp.hour, "%s on a disabled picker changed the hour", what)
+		assert.Equal(t, 30, tp.minute, "%s on a disabled picker changed the minute", what)
 		assert.False(t, tp.selectingMinute, "%s on a disabled picker switched the dial", what)
 	}
 	test.TapAt(tp, dial3)
@@ -160,15 +160,15 @@ func TestTimePicker_Disable(t *testing.T) {
 	assert.Equal(t, pickerColor(theme.ColorNamePrimary), r.selectedBg.FillColor, "Enable left the dial selection disabled")
 	test.TapAt(tp, dial3)
 	assert.Equal(t, 1, changed, "a dial tap on an enabled picker did not fire OnChanged")
-	assert.Equal(t, 3, tp.Hour)
+	assert.Equal(t, 3, tp.hour)
 	tp.selectingMinute = false
 	test.Drag(c, pickerAbsPos(tp).Add(dial3), 0, 5)
 	assert.Equal(t, 2, changed, "a dial drag on an enabled picker did not fire OnChanged")
 	test.Tap(r.pmBtn)
-	assert.Equal(t, 15, tp.Hour, "the PM field of an enabled picker did nothing")
+	assert.Equal(t, 15, tp.hour, "the PM field of an enabled picker did nothing")
 	test.Tap(r.hourBtn)
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 16, tp.Hour, "Up on an enabled picker did nothing")
+	assert.Equal(t, 16, tp.hour, "Up on an enabled picker did nothing")
 
 	// A half-typed value is discarded by Disable; the focus goes with it.
 	c.Focus(tp)
@@ -222,7 +222,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	dt.timePicker.TypedKey(&event.KeyEvent{Name: event.KeyUp})
 	assert.Equal(t, 0, dt.tabs.selected, "a key on the tabs of a disabled picker switched the page")
 	assert.Equal(t, 0, changed, "a key on a disabled picker fired OnChanged")
-	assert.Equal(t, sel, dt.Selected)
+	assert.Equal(t, sel, dt.selected)
 
 	c.FocusNext()
 	assert.Equal(t, other, c.Focused(), "Tab stopped on the disabled picker or a part of it")

@@ -64,7 +64,7 @@ func TestGridWrap_New(t *testing.T) {
 	g := createGridWrap(1000)
 	template := NewIcon(theme.AccountIcon())
 
-	assert.Equal(t, 1000, g.Length())
+	assert.Equal(t, 1000, g.length())
 	assert.GreaterOrEqual(t, g.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, float32(0), g.offsetY)
 }
@@ -83,9 +83,9 @@ func TestGridWrap_ScrollTo(t *testing.T) {
 	g := createGridWrap(1000)
 
 	// override update item to keep track of greatest item rendered
-	oldUpdateFunc := g.UpdateItem
+	oldUpdateFunc := g.updateItem
 	var greatest GridWrapItemID = -1
-	g.UpdateItem = func(id GridWrapItemID, item core.CanvasObject) {
+	g.updateItem = func(id GridWrapItemID, item core.CanvasObject) {
 		if id > greatest {
 			greatest = id
 		}
@@ -177,8 +177,8 @@ func TestGridWrap_IndexIsInt(t *testing.T) {
 
 	// Both of these should be allowed to match List behaviour.
 	// It allows the same update item function to be shared between both widgets if necessary.
-	gw.UpdateItem = func(id GridWrapItemID, item core.CanvasObject) {}
-	gw.UpdateItem = func(id int, item core.CanvasObject) {}
+	gw.updateItem = func(id GridWrapItemID, item core.CanvasObject) {}
+	gw.updateItem = func(id int, item core.CanvasObject) {}
 }
 
 func TestGridWrap_RefreshItem(t *testing.T) {
@@ -215,12 +215,12 @@ func TestGridWrap_Selection(t *testing.T) {
 
 	selected := -1
 	unselected := -1
-	g.OnSelected = func(id GridWrapItemID) {
+	g.onSelected = func(id GridWrapItemID) {
 		selected = id
 		unselected = -1
 	}
 
-	g.OnUnselected = func(id GridWrapItemID) {
+	g.onUnselected = func(id GridWrapItemID) {
 		selected = -1
 		unselected = id
 	}

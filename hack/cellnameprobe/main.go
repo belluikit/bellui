@@ -82,9 +82,9 @@ func table() core.CanvasObject {
 	t.SetColumnWidth(0, 90)
 	t.SetColumnWidth(1, 90)
 	t.SetColumnWidth(2, 200)
-	t.OnSelected = func(id widget.TableCellID) {
+	t.SetOnSelected(func(id widget.TableCellID) {
 		log.Printf("cellnameprobe selected=table row=%d col=%d", id.Row, id.Col)
-	}
+	})
 	return t
 }
 
@@ -94,7 +94,7 @@ func list() core.CanvasObject {
 		func() core.CanvasObject { return widget.NewLabel("item") },
 		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("item %d", id)) },
 	)
-	l.OnSelected = func(id widget.ListItemID) { log.Printf("cellnameprobe selected=list row=%d", id) }
+	l.SetOnSelected(func(id widget.ListItemID) { log.Printf("cellnameprobe selected=list row=%d", id) })
 	return l
 }
 
@@ -106,7 +106,7 @@ func grid() core.CanvasObject {
 			o.(*widget.Label).SetText(fmt.Sprintf("tile %d", id))
 		},
 	)
-	g.OnSelected = func(id widget.GridWrapItemID) { log.Printf("cellnameprobe selected=grid item=%d", id) }
+	g.SetOnSelected(func(id widget.GridWrapItemID) { log.Printf("cellnameprobe selected=grid item=%d", id) })
 	return g
 }
 
@@ -116,6 +116,6 @@ func tree() core.CanvasObject {
 		"Fruit": {"Apple", "Pear"},
 	})
 	t.OpenBranch("Fruit")
-	t.OnSelected = func(id widget.TreeNodeID) { log.Printf("cellnameprobe selected=tree node=%s", id) }
+	t.SetOnSelected(func(id widget.TreeNodeID) { log.Printf("cellnameprobe selected=tree node=%s", id) })
 	return t
 }

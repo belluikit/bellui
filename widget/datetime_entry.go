@@ -222,13 +222,14 @@ func (e *DateTimeEntry) showPickerPopup(c core.Canvas) {
 	}
 
 	picker := NewDateTimePicker(sel, e.Use24Hour, nil)
-	picker.Min, picker.Max = e.Min, e.Max
+	picker.SetMin(e.Min)
+	picker.SetMax(e.Max)
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
-			e.SetDateTime(picker.Selected)
+			e.SetDateTime(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()

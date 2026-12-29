@@ -80,7 +80,7 @@ func TestList_Disable(t *testing.T) {
 		func() core.CanvasObject { return NewLabel("row") },
 		func(id ListItemID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprint(id)) },
 	)
-	l.OnSelected = func(ListItemID) { selected++ }
+	l.onSelected = func(ListItemID) { selected++ }
 
 	l.Disable() // before the first draw: no renderer, no window
 	assert.True(t, l.Disabled())
@@ -165,9 +165,9 @@ func treeNodes(t *testing.T, tr *Tree) (map[string]*branch, map[string]*leaf) {
 func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	t.Helper()
 	selected, opened := 0, 0
-	tr.OnSelected = func(TreeNodeID) { selected++ }
-	wasOpened := tr.OnBranchOpened // a FileTree watches through it
-	tr.OnBranchOpened = func(id TreeNodeID) {
+	tr.onSelected = func(TreeNodeID) { selected++ }
+	wasOpened := tr.onBranchOpened // a FileTree watches through it
+	tr.onBranchOpened = func(id TreeNodeID) {
 		if id == a {
 			opened++
 		}
@@ -286,12 +286,12 @@ func TestTreeView_Disable(t *testing.T) {
 	for i := range 30 { // rows enough to scroll
 		require.NoError(t, tv.AddNode("", TreeViewNode{ID: fmt.Sprintf("n%d", i), Text: "More"}))
 	}
-	tv.AllowReorder, tv.AllowRename, tv.AllowDelete = true, true, true
+	tv.allowReorder, tv.allowRename, tv.allowDelete = true, true, true
 	selected, opened, moved, deleted := 0, 0, 0, 0
-	tv.OnSelected = func(TreeViewNodeID) { selected++ }
-	tv.OnBranchOpened = func(TreeViewNodeID) { opened++ }
-	tv.OnMoved = func(TreeViewNodeID, TreeViewNodeID, int) { moved++ }
-	tv.OnDeleted = func(TreeViewNodeID) { deleted++ }
+	tv.onSelected = func(TreeViewNodeID) { selected++ }
+	tv.onBranchOpened = func(TreeViewNodeID) { opened++ }
+	tv.onMoved = func(TreeViewNodeID, TreeViewNodeID, int) { moved++ }
+	tv.onDeleted = func(TreeViewNodeID) { deleted++ }
 
 	tv.Disable() // before the first draw
 	assert.True(t, tv.Disabled())

@@ -3,6 +3,10 @@ package widget
 import (
 	"image/color"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -133,8 +137,8 @@ func LoadThemeSelection(p bellui.Preferences) (ThemeSelection, bool) {
 
 // ThemeSelector is a compact appearance picker for app settings pages: a
 // System/Light/Dark variant selector above the standard primary color
-// swatches. It is callback-driven — interacting updates Selection and fires
-// OnChanged, but nothing is applied or persisted by the widget itself.
+// swatches. It is callback-driven — a tap changes Selection and calls the
+// handler of OnChanged, but nothing is applied or persisted by the widget itself.
 // Use [ThemeSelection.Apply] and [SaveThemeSelection] for that.
 //
 // A disabled ThemeSelector keeps its place in the disabled look: its variant
@@ -145,10 +149,10 @@ func LoadThemeSelection(p bellui.Preferences) (ThemeSelection, bool) {
 type ThemeSelector struct {
 	DisableableWidget
 
-	// Selection is the current choice shown by the widget.
-	Selection ThemeSelection
-	// OnChanged fires whenever the user changes the selection.
-	OnChanged func(ThemeSelection) `json:"-"`
+	selection ThemeSelection
+
+	onChanged        func(ThemeSelection)
+	changedListeners listen.List[func(ThemeSelection)]
 }
 
 // NewThemeSelector creates a theme selector. The initial selection is the
@@ -156,27 +160,86 @@ type ThemeSelector struct {
 //
 // Since: 1.0
 func NewThemeSelector(changed func(ThemeSelection)) *ThemeSelector {
-	t := &ThemeSelector{OnChanged: changed}
+	t := &ThemeSelector{onChanged: changed}
 	if a := bellui.CurrentApp(); a != nil {
-		t.Selection.Primary = a.Settings().PrimaryColor()
+		t.selection.Primary = a.Settings().PrimaryColor()
 	}
-	if t.Selection.Primary == "" {
-		t.Selection.Primary = theme.ColorBlue
+	if t.selection.Primary == "" {
+		t.selection.Primary = theme.ColorBlue
 	}
 	t.ExtendBaseWidget(t)
 	return t
 }
 
-// SetSelection updates the shown selection, firing OnChanged if it changed.
-func (t *ThemeSelector) SetSelection(sel ThemeSelection) {
-	if sel == t.Selection {
-		return
+// Selection is the choice shown.
+//
+// Since: 2.0
+func (t *ThemeSelector) Selection() ThemeSelection {
+	own.Check()
+	return t.selection
+}
+
+// SetSelection sets the choice shown. It reports the change as the user's own
+// does. [ThemeSelector.SetSelectionSilently] doesn't.
+//
+// Since: 2.0
+func (t *ThemeSelector) SetSelection(selection ThemeSelection) {
+	if t.setSelection(selection) {
+		t.fireChanged()
 	}
-	t.Selection = sel
-	if t.OnChanged != nil {
-		t.OnChanged(sel)
+}
+
+// SetSelectionSilently is SetSelection without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (t *ThemeSelector) SetSelectionSilently(selection ThemeSelection) {
+	t.setSelection(selection)
+}
+
+func (t *ThemeSelector) setSelection(selection ThemeSelection) (changed bool) {
+	own.Check()
+	if t.selection == selection {
+		return false
 	}
-	t.Refresh()
+	t.selection = selection
+	t.stateChanged(tree.Paint)
+	return true
+}
+
+// OnChanged is the handler [ThemeSelector.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (t *ThemeSelector) OnChanged() func(ThemeSelection) {
+	own.Check()
+	return t.onChanged
+}
+
+// SetOnChanged sets the one function to call with the choice when it changes, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [ThemeSelector.AddChangedListener].
+//
+// Since: 2.0
+func (t *ThemeSelector) SetOnChanged(changed func(ThemeSelection)) {
+	own.Check()
+	t.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the choice when it changes,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *ThemeSelector) AddChangedListener(changed func(ThemeSelection)) (remove func()) {
+	own.Check()
+	return t.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (t *ThemeSelector) fireChanged() {
+	if f := t.onChanged; f != nil {
+		f(t.selection)
+	}
+	t.changedListeners.Each(func(changed func(ThemeSelection)) { changed(t.selection) })
 }
 
 // MinSize returns the size that this widget should not shrink below.
@@ -201,7 +264,7 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 		[]string{lang.L("System"), lang.L("Light"), lang.L("Dark")},
 		func(index int) { t.setVariant(ThemeVariantSelection(index)) },
 	)
-	variants.selected = int(t.Selection.Variant)
+	variants.selected = int(t.selection.Variant)
 	if t.Disabled() {
 		variants.Disable()
 	}
@@ -222,24 +285,17 @@ func (t *ThemeSelector) CreateRenderer() core.WidgetRenderer {
 }
 
 func (t *ThemeSelector) setVariant(v ThemeVariantSelection) {
-	if t.Selection.Variant == v || t.Disabled() {
+	if t.Disabled() {
 		return
 	}
-	t.Selection.Variant = v
-	if t.OnChanged != nil {
-		t.OnChanged(t.Selection)
-	}
+	t.SetSelection(ThemeSelection{Variant: v, Primary: t.selection.Primary})
 }
 
 func (t *ThemeSelector) setPrimary(name string) {
-	if t.Selection.Primary == name || t.Disabled() {
+	if t.Disabled() {
 		return
 	}
-	t.Selection.Primary = name
-	if t.OnChanged != nil {
-		t.OnChanged(t.Selection)
-	}
-	t.Refresh()
+	t.SetSelection(ThemeSelection{Variant: t.selection.Variant, Primary: name})
 }
 
 type themeSelectorRenderer struct {
@@ -269,7 +325,7 @@ func (r *themeSelectorRenderer) Refresh() {
 	} else {
 		r.variants.Enable()
 	}
-	if v := int(r.selector.Selection.Variant); v != r.variants.selected {
+	if v := int(r.selector.selection.Variant); v != r.variants.selected {
 		r.variants.selected = v
 		r.variants.Refresh()
 	}
@@ -391,7 +447,7 @@ func (r *themeSwatchRenderer) Refresh() {
 		c = disabledSwatchColor(c)
 	}
 	r.dot.FillColor = c
-	if r.swatch.owner.Selection.Primary == r.swatch.name {
+	if r.swatch.owner.selection.Primary == r.swatch.name {
 		r.ring.StrokeColor = c
 	} else {
 		r.ring.StrokeColor = color.Transparent

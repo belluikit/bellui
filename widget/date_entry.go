@@ -223,13 +223,13 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 	}
 
 	picker := NewDatePicker(sel, nil)
-	picker.Min, picker.Max = e.Min, e.Max
+	picker.min, picker.max = e.Min, e.Max
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
-			e.SetDate(picker.Selected)
+			e.SetDate(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()

@@ -52,8 +52,8 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 
 	// A translated name is read back as its weight.
 	fp.weightSelect.SetSelected("Halbfett")
-	assert.Equal(t, bellui.WeightSemiBold, fp.Config.Weight)
-	assert.True(t, fp.Config.Bold)
+	assert.Equal(t, bellui.WeightSemiBold, fp.config.Weight)
+	assert.True(t, fp.config.Bold)
 	test.Tap(fp.boldBtn) // off: the weight drops to Normal
 	assert.Equal(t, "Normal", fp.weightSelect.selected)
 
@@ -69,7 +69,7 @@ func TestFontPicker_UnnamedWeightShowsNormal(t *testing.T) {
 	test.NewTempApp(t)
 	fp := NewFontPicker(FontPickerConfig{Size: 14, Weight: 350}, nil, nil)
 	assert.Equal(t, "Normal", fp.weightSelect.selected)
-	assert.Equal(t, bellui.TextWeight(350), fp.Config.Weight)
+	assert.Equal(t, bellui.TextWeight(350), fp.config.Weight)
 }
 
 // The select reads a choice back by its text's index, so two weights with

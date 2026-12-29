@@ -41,6 +41,19 @@ var converted = []any{
 	container.RepaintBoundary{},
 	container.Split{},
 	container.ThemeOverride{},
+	widget.DatePicker{},
+	widget.DateTimePicker{},
+	widget.FileTree{},
+	widget.FontPicker{},
+	widget.GridWrap{},
+	widget.List{},
+	widget.ListEditor[string]{},
+	widget.Table{},
+	widget.TableEditor[string]{},
+	widget.ThemeSelector{},
+	widget.TimePicker{},
+	widget.Tree{},
+	widget.TreeView{},
 	widget.Check{},
 	widget.CheckGroup{},
 	widget.Chip{},
@@ -148,21 +161,42 @@ var unseen = map[string]bool{
 	"MenuOptions": true, "Preferred": true,
 	// shows during a drag
 	"ShowValueIndicator": true,
+	// what the user can do, or a menu shows
+	"AllowReorder": true, "AllowReparent": true, "ContextActions": true,
+	// the row under the mouse shows them
+	"AllowRename": true, "AllowDelete": true,
+}
+
+// provider are the cases of functions. They can't be compared, so the same one
+// again draws.
+var provider = map[string]bool{
+	"Length": true, "MoreLength": true, "ChildUIDs": true, "IsBranch": true,
+	"CreateItem": true, "CreateCell": true, "CreateHeader": true, "CreateNode": true,
+	"UpdateItem": true, "UpdateCell": true, "UpdateHeader": true, "UpdateNode": true,
 }
 
 // checkSetters sets each value on a widget that is drawn already. The widget
 // then has to look as one that had the value from the start, with no Refresh
 // call, and setting the value again must not draw.
 func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make func() W, draws func(W) *int) {
+	t.Helper()
+	// In a box, so the widget has its smallest height: a taller button changes
+	// the shape of its corners at a refresh.
+	checkSettersIn(t, geo.NewSize(140, 90), func(w W) *bellui.Container { return container.NewVBox(w) }, cases, make, draws)
+}
+
+// checkSettersIn is checkSetters for a widget in a box of its own choice.
+func checkSettersIn[W core.CanvasObject](t *testing.T, size geo.Size, hold func(W) *bellui.Container,
+	cases []setterCase[W], make func() W, draws func(W) *int,
+) {
+	t.Helper()
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			var box *bellui.Container
 			show := func(w W) core.Canvas {
-				// In a box, so the widget has its smallest height: a taller
-				// button changes the shape of its corners at a refresh.
-				box = container.NewVBox(w)
+				box = hold(w)
 				win := test.NewTempWindow(t, box)
-				win.Resize(geo.NewSize(140, 90))
+				win.Resize(size)
 				test.Frame(win.Canvas())
 				return win.Canvas()
 			}
@@ -192,7 +226,9 @@ func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make
 			*draws(w) = 0
 			tt.set(w)
 			test.Frame(c)
-			assert.Zero(t, *draws(w), "the same value again draws")
+			if !provider[tt.name] {
+				assert.Zero(t, *draws(w), "the same value again draws")
+			}
 		})
 	}
 }

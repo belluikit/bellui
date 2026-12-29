@@ -5,6 +5,10 @@ import (
 	"math"
 	"sort"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -53,31 +57,17 @@ func (l *List) AccessibleLabel() string { return "" }
 type List struct {
 	DisableableWidget
 
-	// Length is a callback for returning the number of items in the list.
-	Length func() int `json:"-"`
+	length         func() int
+	createItem     func() core.CanvasObject
+	updateItem     func(id ListItemID, item core.CanvasObject)
+	hideSeparators bool
 
-	// CreateItem is a callback invoked to create a new widget to render
-	// a row in the list.
-	CreateItem func() core.CanvasObject `json:"-"`
-
-	// UpdateItem is a callback invoked to update a list row widget
-	// to display a new row in the list. The UpdateItem callback should
-	// only update the given item, it should not invoke APIs that would
-	// change other properties of the list itself.
-	UpdateItem func(id ListItemID, item core.CanvasObject) `json:"-"`
-
-	// OnSelected is a callback to be notified when a given item
-	// in the list has been selected.
-	OnSelected func(id ListItemID) `json:"-"`
-
-	// OnUnselected is a callback to be notified when a given item
-	// in the list has been unselected.
-	OnUnselected func(id ListItemID) `json:"-"`
-
-	// HideSeparators hides the separators between list rows
-	//
-	// Since: 1.0
-	HideSeparators bool
+	onSelected          func(id ListItemID)
+	selectedListeners   listen.List[func(id ListItemID)]
+	onUnselected        func(id ListItemID)
+	unselectedListeners listen.List[func(id ListItemID)]
+	// boundSelected are the functions of BindListSelection and BindListEditing.
+	boundSelected listen.List[func(id ListItemID)]
 
 	currentFocus  ListItemID
 	focused       bool
@@ -97,9 +87,186 @@ type List struct {
 //
 // Since: 1.0
 func NewList(length func() int, createItem func() core.CanvasObject, updateItem func(ListItemID, core.CanvasObject)) *List {
-	list := &List{Length: length, CreateItem: createItem, UpdateItem: updateItem}
+	list := &List{length: length, createItem: createItem, updateItem: updateItem}
 	list.ExtendBaseWidget(list)
 	return list
+}
+
+// Length is the function that says how many rows there are, or nil.
+//
+// Since: 2.0
+func (l *List) Length() func() int {
+	own.Check()
+	return l.length
+}
+
+// SetLength sets the function that says how many rows there are. Call Refresh
+// when it would answer something else than before.
+//
+// Since: 2.0
+func (l *List) SetLength(length func() int) {
+	own.Check()
+	if l.length == nil && length == nil {
+		return
+	}
+	l.length = length
+	l.cleanItemHeights()
+	l.minSizeCache = geo.Size{}
+	l.stateChanged(tree.Layout)
+}
+
+// CreateItem is the function that makes the object a row is shown with, or nil.
+//
+// Since: 2.0
+func (l *List) CreateItem() func() core.CanvasObject {
+	own.Check()
+	return l.createItem
+}
+
+// SetCreateItem sets the function that makes the object a row is shown with. The
+// List makes only as many as it shows, and uses them again for other rows.
+// Setting it lets go of those made before. When UpdateItem has to change with it,
+// set both one after the other: the new objects are made for the next frame.
+//
+// Since: 2.0
+func (l *List) SetCreateItem(createItem func() core.CanvasObject) {
+	own.Check()
+	if l.createItem == nil && createItem == nil {
+		return
+	}
+	l.createItem = createItem
+	l.dropItems()
+	l.stateChanged(tree.Layout)
+}
+
+// UpdateItem is the function that fills in an object of CreateItem, or nil.
+//
+// Since: 2.0
+func (l *List) UpdateItem() func(id ListItemID, item core.CanvasObject) {
+	own.Check()
+	return l.updateItem
+}
+
+// SetUpdateItem sets the function that fills in an object of CreateItem for the
+// row it is to show. It should change that object only, and nothing else of the
+// List.
+//
+// Since: 2.0
+func (l *List) SetUpdateItem(updateItem func(id ListItemID, item core.CanvasObject)) {
+	own.Check()
+	if l.updateItem == nil && updateItem == nil {
+		return
+	}
+	l.updateItem = updateItem
+	l.stateChanged(tree.Paint)
+}
+
+// HideSeparators is whether there are no lines between the rows.
+//
+// Since: 2.0
+func (l *List) HideSeparators() bool {
+	own.Check()
+	return l.hideSeparators
+}
+
+// SetHideSeparators hides the lines between the rows, or shows them, as they are
+// at first.
+//
+// Since: 2.0
+func (l *List) SetHideSeparators(hide bool) {
+	own.Check()
+	if l.hideSeparators == hide {
+		return
+	}
+	l.hideSeparators = hide
+	l.stateChanged(tree.Paint)
+}
+
+// OnSelected is the handler [List.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (l *List) OnSelected() func(id ListItemID) {
+	own.Check()
+	return l.onSelected
+}
+
+// SetOnSelected sets the one function to call with a row that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [List.AddSelectedListener].
+//
+// Since: 2.0
+func (l *List) SetOnSelected(selected func(id ListItemID)) {
+	own.Check()
+	l.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with a row that was selected, after
+// the handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (l *List) AddSelectedListener(selected func(id ListItemID)) (remove func()) {
+	own.Check()
+	return l.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [List.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (l *List) OnUnselected() func(id ListItemID) {
+	own.Check()
+	return l.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with a row that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [List.AddUnselectedListener].
+//
+// Since: 2.0
+func (l *List) SetOnUnselected(unselected func(id ListItemID)) {
+	own.Check()
+	l.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with a row that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (l *List) AddUnselectedListener(unselected func(id ListItemID)) (remove func()) {
+	own.Check()
+	return l.unselectedListeners.Add(unselected)
+}
+
+// fireSelected tells what is bound to the list, the handler and then the
+// listeners.
+func (l *List) fireSelected(id ListItemID) {
+	l.boundSelected.Each(func(f func(id ListItemID)) { f(id) })
+	if f := l.onSelected; f != nil {
+		f(id)
+	}
+	l.selectedListeners.Each(func(selected func(id ListItemID)) { selected(id) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (l *List) fireUnselected(id ListItemID) {
+	if f := l.onUnselected; f != nil {
+		f(id)
+	}
+	l.unselectedListeners.Each(func(unselected func(id ListItemID)) { unselected(id) })
+}
+
+// dropItems lets go of the objects CreateItem made, shown or kept for later.
+func (l *List) dropItems() {
+	if l.scroller == nil {
+		return
+	}
+	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
+	for _, shown := range lo.visible {
+		unfocusInside(l.super(), shown.item)
+	}
+	clear(lo.visible)
+	lo.visible = lo.visible[:0]
+	lo.itemPool.drain()
 }
 
 // NewListWithData creates a new list widget that will display the contents of the provided data.
@@ -127,7 +294,7 @@ func NewListWithData(data binding.DataList, createItem func() core.CanvasObject,
 func (l *List) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 
-	if f := l.CreateItem; f != nil && l.itemMin.IsZero() {
+	if f := l.createItem; f != nil && l.itemMin.IsZero() {
 		l.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l))
 	}
 
@@ -271,7 +438,7 @@ func (l *List) Select(id ListItemID) {
 		return
 	}
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -280,12 +447,10 @@ func (l *List) Select(id ListItemID) {
 	old := l.selected
 	l.selected = []ListItemID{id}
 	defer func() {
-		if f := l.OnUnselected; f != nil && len(old) > 0 {
-			f(old[0])
+		if len(old) > 0 {
+			l.fireUnselected(old[0])
 		}
-		if f := l.OnSelected; f != nil {
-			f(id)
-		}
+		l.fireSelected(id)
 	}()
 	l.scrollTo(id)
 	l.Refresh()
@@ -296,7 +461,7 @@ func (l *List) Select(id ListItemID) {
 // Since: 1.0
 func (l *List) ScrollTo(id ListItemID) {
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -362,7 +527,7 @@ func (l *List) TypedKey(ev *event.KeyEvent) {
 	case event.KeySpace:
 		l.selectFocused()
 	case event.KeyDown:
-		if f := l.Length; f != nil && l.currentFocus >= f()-1 {
+		if f := l.length; f != nil && l.currentFocus >= f()-1 {
 			return
 		}
 		l.moveFocus(l.currentFocus + 1)
@@ -411,9 +576,7 @@ func (l *List) Unselect(id ListItemID) {
 
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		f(id)
-	}
+	l.fireUnselected(id)
 }
 
 // UnselectAll removes all items from the selection.
@@ -427,10 +590,8 @@ func (l *List) UnselectAll() {
 	selected := l.selected
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		for _, id := range selected {
-			f(id)
-		}
+	for _, id := range selected {
+		l.fireUnselected(id)
 	}
 }
 
@@ -444,10 +605,10 @@ func (l *List) Refresh() {
 // cleanItemHeights removes stale entries from itemHeights for IDs that
 // are no longer within the current list length.
 func (l *List) cleanItemHeights() {
-	if l.itemHeights == nil || l.Length == nil {
+	if l.itemHeights == nil || l.length == nil {
 		return
 	}
-	length := l.Length()
+	length := l.length()
 	for id := range l.itemHeights {
 		if id >= length {
 			delete(l.itemHeights, id)
@@ -461,10 +622,10 @@ func (l *List) contentMinSize() geo.Size {
 	}
 
 	separatorThickness := l.Theme().Size(theme.SizeNamePadding)
-	if l.Length == nil {
+	if l.length == nil {
 		return geo.NewSize(0, 0)
 	}
-	items := l.Length()
+	items := l.length()
 
 	if len(l.itemHeights) == 0 {
 		return geo.NewSize(l.itemMin.Width,
@@ -576,8 +737,10 @@ func (l *listRenderer) MinSize() geo.Size {
 
 func (l *listRenderer) Refresh() {
 	l.list.minSizeCache = geo.Size{}
-	if f := l.list.CreateItem; f != nil {
+	if f := l.list.createItem; f != nil {
 		l.list.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l.list))
+	} else {
+		l.list.itemMin = geo.Size{}
 	}
 	l.Layout(l.list.Size())
 	l.scroller.Refresh()
@@ -855,9 +1018,11 @@ func (l *listLayout) HeightForWidth(objs []core.CanvasObject, _ float32) float32
 func (l *listLayout) getItem() *listItem {
 	li, ok := l.itemPool.get()
 	if !ok {
-		if f := l.list.CreateItem; f != nil {
-			li = newListItem(createItemAndApplyThemeScope(f, l.list), nil)
+		f := l.list.createItem
+		if f == nil {
+			return nil
 		}
+		li = newListItem(createItemAndApplyThemeScope(f, l.list), nil)
 	}
 	li.list = l.list
 	return matchThemeScope(li, l.list)
@@ -888,7 +1053,7 @@ func (l *listLayout) setupListItem(li *listItem, id ListItemID, focus bool) {
 		li.hovered = false
 		li.Refresh()
 	}
-	if f := l.list.UpdateItem; f != nil {
+	if f := l.list.updateItem; f != nil {
 		f(id, li.child)
 	}
 	li.onTapped = func() {
@@ -910,10 +1075,10 @@ func (l *listLayout) updateList(newOnly bool) {
 	separatorThickness := th.Size(theme.SizeNamePadding)
 	width := l.list.Size().Width
 	length := 0
-	if f := l.list.Length; f != nil {
+	if f := l.list.length; f != nil {
 		length = f()
 	}
-	if l.list.UpdateItem == nil {
+	if l.list.updateItem == nil {
 		bellui.LogError("Missing UpdateCell callback required for List", nil)
 	}
 
@@ -998,7 +1163,7 @@ func (l *listLayout) updateList(newOnly bool) {
 }
 
 func (l *listLayout) updateSeparators() {
-	if l.list.HideSeparators {
+	if l.list.hideSeparators {
 		l.separators = dropObjects(l.separators, 0)
 		return
 	}

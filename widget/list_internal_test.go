@@ -31,7 +31,7 @@ func TestNewList(t *testing.T) {
 	)
 	template := newListItem(content, nil)
 
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 	assert.GreaterOrEqual(t, list.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, list.MinSize(), template.MinSize().Max(test.TempWidgetRenderer(t, list).(*listRenderer).scroller.MinSize()))
 	assert.Equal(t, float32(0), list.offsetY)
@@ -55,7 +55,7 @@ func TestNewListWithData(t *testing.T) {
 
 	template := NewLabel("Template Object")
 
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 	assert.GreaterOrEqual(t, list.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, list.MinSize(), template.MinSize().Max(test.TempWidgetRenderer(t, list).(*listRenderer).scroller.MinSize()))
 	assert.Equal(t, float32(0), list.offsetY)
@@ -377,7 +377,7 @@ func TestList_Select(t *testing.T) {
 func TestList_Unselect(t *testing.T) {
 	list := createList(1000)
 	var unselected ListItemID
-	list.OnUnselected = func(id ListItemID) {
+	list.onUnselected = func(id ListItemID) {
 		unselected = id
 	}
 
@@ -470,9 +470,9 @@ func TestList_SmallList(t *testing.T) {
 func TestList_ClearList(t *testing.T) {
 	test.NewTempApp(t)
 	list, w := setupList(t)
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 
-	list.Length = func() int {
+	list.length = func() int {
 		return 0
 	}
 	list.Refresh()
@@ -656,10 +656,10 @@ func createList(items int) *List {
 
 func changeData(list *List) {
 	data := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"}
-	list.Length = func() int {
+	list.length = func() int {
 		return len(data)
 	}
-	list.UpdateItem = func(id ListItemID, item core.CanvasObject) {
+	list.updateItem = func(id ListItemID, item core.CanvasObject) {
 		item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 	}
 }

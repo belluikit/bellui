@@ -313,11 +313,11 @@ func Test_canvas_SwipeOnTableAtItsEnd(t *testing.T) {
 	// row is resized by it.
 	page.ScrollToTop()
 	table.ScrollToTop()
-	table.UpdateCell = func(id widget.TableCellID, o core.CanvasObject) {
+	table.SetUpdateCell(func(id widget.TableCellID, o core.CanvasObject) {
 		if id.Row == 0 {
 			lastRowHeight = o.Size().Height
 		}
-	}
+	})
 	swipe(c, 2, on, on.AddXY(0, 60))
 	table.RefreshItem(widget.TableCellID{Row: 0, Col: 0})
 	assert.Zero(t, page.Offset.Y)
@@ -367,7 +367,7 @@ func Test_canvas_LongPressThenDragMovesTreeViewRow(t *testing.T) {
 	for i := range 40 {
 		require.NoError(t, tree.AddNode("", widget.TreeViewNode{ID: widget.TreeViewNodeID(strconv.Itoa(i)), Text: "row " + strconv.Itoa(i)}))
 	}
-	tree.AllowReorder = true
+	tree.SetAllowReorder(true)
 	box := container.NewGridWrap(geo.NewSize(200, 200), tree)
 	page := container.NewVScroll(container.NewVBox(box, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(200, 300))
@@ -412,7 +412,7 @@ func Test_canvas_LongPressThenDragResizesTableColumn(t *testing.T) {
 			}
 		},
 	)
-	table.ShowHeaderRow = true
+	table.SetShowHeaderRow(true)
 	box := container.NewGridWrap(geo.NewSize(300, 200), table)
 	page := container.NewVScroll(container.NewVBox(box, filler(100, 600)))
 	c := claimCanvas(page, geo.NewSize(300, 300))

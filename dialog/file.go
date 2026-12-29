@@ -322,9 +322,9 @@ func (f *fileDialog) makeUI() *bellui.Container {
 			kids.Of(item.(*bellui.Container))[1].(*widget.Label).SetText(f.favorites[id].locName)
 		},
 	)
-	f.favoritesList.OnSelected = func(id widget.ListItemID) {
+	f.favoritesList.SetOnSelected(func(id widget.ListItemID) {
 		f.setLocation(f.favorites[id].loc)
-	}
+	})
 
 	// --- Action buttons ---
 	searchButton := widget.NewIconButton(theme.SearchIcon(), func() {
@@ -932,7 +932,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 	if f.view == GridView {
 		grid := widget.NewGridWrap(count, template, update)
 		if !f.file.multiSelect {
-			grid.OnSelected = choose
+			grid.SetOnSelected(choose)
 		}
 		f.files = grid
 		f.toggleViewButton.Icon = theme.ListIcon()
@@ -941,7 +941,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 	} else {
 		list := widget.NewList(count, template, update)
 		if !f.file.multiSelect {
-			list.OnSelected = choose
+			list.SetOnSelected(choose)
 		}
 		f.files = list
 		f.toggleViewButton.Icon = theme.GridIcon()

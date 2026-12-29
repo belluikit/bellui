@@ -43,19 +43,19 @@ func TestFileTree_ZeroValue(t *testing.T) {
 func TestFileTree_Filter(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
-	tree.Filter = storage.NewExtensionFileFilter([]string{".txt"})
-	tree.ShowHidden = true
+	tree.filter = storage.NewExtensionFileFilter([]string{".txt"})
+	tree.showHidden = true
 
-	ids := tree.ChildUIDs(root.String())
+	ids := tree.childUIDs(root.String())
 	branchA, _ := storage.Child(root, "A")
 	branchB, _ := storage.Child(root, "B")
 	hidden, _ := storage.Child(root, ".hidden.txt")
 	assert.ElementsMatch(t, []TreeNodeID{branchA.String(), branchB.String(), hidden.String()}, ids,
 		"filter matches files; directories always shown")
 
-	tree.Filter = storage.NewExtensionFileFilter([]string{".png"})
+	tree.filter = storage.NewExtensionFileFilter([]string{".png"})
 	tree.Refresh()
-	ids = tree.ChildUIDs(root.String())
+	ids = tree.childUIDs(root.String())
 	assert.ElementsMatch(t, []TreeNodeID{branchA.String(), branchB.String()}, ids)
 }
 
@@ -64,15 +64,15 @@ func TestFileTree_UpdateNode(t *testing.T) {
 	tree, root := newTestFileTree(t)
 
 	label := func(id TreeNodeID, branch bool) string {
-		node := tree.CreateNode(branch)
-		tree.UpdateNode(id, branch, node)
+		node := tree.createNode(branch)
+		tree.updateNode(id, branch, node)
 		return node.(*bellui.Container).Objects()[1].(*Label).text
 	}
 
 	assert.Equal(t, filepath.Base(root.Path()), label(root.String(), true),
 		"root labelled by name by default")
 
-	tree.ShowRootPath = true
+	tree.showRootPath = true
 	assert.Equal(t, root.String(), label(root.String(), true),
 		"ShowRootPath labels the root with the full URI")
 
@@ -112,13 +112,13 @@ func TestFileTree_OpenBranchReLists(t *testing.T) {
 
 	branchB, _ := storage.Child(root, "B")
 	id := branchB.String()
-	assert.Len(t, tree.ChildUIDs(id), 2)
+	assert.Len(t, tree.childUIDs(id), 2)
 
 	tree.OpenBranch(id)
 	tree.CloseBranch(id)
 	require.NoError(t, os.WriteFile(path.Join(root.Path(), "B", "E.txt"), []byte("e"), os.ModePerm))
 
-	assert.Len(t, tree.ChildUIDs(id), 3, "closing a branch marks its listing stale, reopening re-lists")
+	assert.Len(t, tree.childUIDs(id), 3, "closing a branch marks its listing stale, reopening re-lists")
 }
 
 // --- pre-rebrand tracker #454: file-system watching ---
@@ -133,7 +133,7 @@ func TestFileTree_WatchDisabledByDefault(t *testing.T) {
 func TestFileTree_WatchNotifySeam(t *testing.T) {
 	test.NewTempApp(t)
 	tree, root := newTestFileTree(t)
-	tree.Watch = true
+	tree.watch = true
 
 	notified := make(chan TreeNodeID, 16)
 	tree.watchNotify = func(id TreeNodeID) {

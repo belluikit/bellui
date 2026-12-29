@@ -449,14 +449,14 @@ func TestTimePicker_HeaderAdjust_ChangesTime(t *testing.T) {
 	r := TempWidgetRendererTimePicker(t, tp)
 
 	r.hourBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 11, tp.Hour)
+	assert.Equal(t, 11, tp.hour)
 	r.hourBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 10, tp.Hour)
+	assert.Equal(t, 10, tp.hour)
 
 	r.minuteBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 31, tp.Minute)
+	assert.Equal(t, 31, tp.minute)
 	r.minuteBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 30, tp.Minute)
+	assert.Equal(t, 30, tp.minute)
 }
 
 func TestTimePicker_HeaderAdjust_Wraps(t *testing.T) {
@@ -465,9 +465,9 @@ func TestTimePicker_HeaderAdjust_Wraps(t *testing.T) {
 	r := TempWidgetRendererTimePicker(t, tp)
 
 	r.hourBtn.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 0, tp.Hour, "hour wraps 23 -> 0")
+	assert.Equal(t, 0, tp.hour, "hour wraps 23 -> 0")
 	r.minuteBtn.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 59, tp.Minute, "minute wraps 0 -> 59")
+	assert.Equal(t, 59, tp.minute, "minute wraps 0 -> 59")
 }
 
 func TempWidgetRendererTimePicker(t *testing.T, tp *TimePicker) *timePickerRenderer {
@@ -653,7 +653,7 @@ func TestTable_AccessibleGridDimensions(t *testing.T) {
 	assert.Equal(t, 40, node.GridRows)
 	assert.Equal(t, 7, node.GridCols)
 
-	tb.Length = nil
+	tb.length = nil
 	rows, cols = tb.AccessibleGridDimensions()
 	assert.Zero(t, rows)
 	assert.Zero(t, cols)
@@ -983,7 +983,7 @@ func TestTreeViewItem_Accessible(t *testing.T) {
 func TestTreeViewItem_AccessibleLabel_CustomContent(t *testing.T) {
 	test.NewTempApp(t)
 	tv := NewTreeView()
-	tv.CreateNode = func(branch bool) core.CanvasObject { return NewLabel("custom") }
+	tv.createNode = func(branch bool) core.CanvasObject { return NewLabel("custom") }
 	tv.SetChildren("", []TreeViewNode{{ID: "a", Text: "Node A"}})
 
 	item := newTreeViewItem(tv, NewLabel("custom"), false)

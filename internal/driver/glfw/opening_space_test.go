@@ -23,7 +23,7 @@ func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
 		"button": {func(open func()) core.CanvasObject { return widget.NewButton("b", open) }, event.KeySpace, ' ', ""},
 		"list row": {func(open func()) core.CanvasObject {
 			l := widget.NewList(func() int { return 3 }, func() core.CanvasObject { return widget.NewLabel("r") }, func(int, core.CanvasObject) {})
-			l.OnSelected = func(int) { open() }
+			l.SetOnSelected(func(int) { open() })
 			return l
 		}, event.KeySpace, ' ', ""},
 		"key down": {func(open func()) core.CanvasObject { return &spaceOpener{down: open} }, event.KeySpace, ' ', ""},
