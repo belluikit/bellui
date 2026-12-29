@@ -90,6 +90,38 @@ func TestRefreshUnderHiddenContainer(t *testing.T) {
 	assert.True(t, c.IsDirty(), "a refresh under the container shown again must draw")
 }
 
+// ownVisible is an app's widget that decides itself whether it shows, and says
+// so with a refresh only.
+type ownVisible struct {
+	widget.Label
+	away bool
+}
+
+func newOwnVisible() *ownVisible {
+	l := &ownVisible{}
+	l.ExtendBaseWidget(l)
+	l.SetText("shown")
+	l.Resize(geo.NewSize(80, 30))
+	return l
+}
+
+func (l *ownVisible) Visible() bool { return !l.away && l.Label.Visible() }
+
+// TestRefreshOfAWidgetThatDecidesItShows is the same for a widget with a Visible
+// of its own, which asks for a frame without Show.
+func TestRefreshOfAWidgetThatDecidesItShows(t *testing.T) {
+	test.NewTempApp(t)
+	l := newOwnVisible()
+	l.away = true
+	c := walkedCanvas(container.NewVBox(l, widget.NewLabel("other")))
+	c.SetPainter(&recordingPainter{})
+	c.CheckDirtyAndClear()
+
+	l.away = false
+	c.Refresh(l)
+	assert.True(t, c.IsDirty())
+}
+
 // TestSetLayout_MakesRoom pins that another layout moves what is around the
 // container too, in one frame and with no Refresh.
 func TestSetLayout_MakesRoom(t *testing.T) {

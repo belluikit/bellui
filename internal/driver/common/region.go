@@ -23,8 +23,8 @@ import (
 // object deeper in a tree has its parent walked by every region instead
 // (foreignParents), so an app sees no change in what repaints.
 //
-// Setting an object's Hidden field reports nothing either, only the refresh
-// that follows it (#619). Shown that way, a hidden object has no node to
+// A widget with a Visible of its own reports nothing either when its answer
+// changes, only the refresh that follows does (#619). Shown that way, a hidden object has no node to
 // refresh, so its refresh walks the nearest one above it in the object tree
 // (noteShown). Hidden that way, the refresh
 // may reach only objects below it, so a region walks from above the highest
@@ -198,8 +198,8 @@ func rootOf(n *RenderCacheNode) *RenderCacheNode {
 
 // noteRefreshed records for the next region that obj was refreshed, and
 // returns its node. An object with no node is not drawn, is new to the tree,
-// and the walk that adds its node reports it (addChild), or was shown by its
-// Hidden field (noteShown).
+// and the walk that adds its node reports it (addChild), or shows by a
+// Visible of its own (noteShown).
 func (c *Canvas) noteRefreshed(obj core.CanvasObject) (*RenderCacheNode, bool) {
 	node, ok := c.nodeMap.Load(obj)
 	if build.PartialRepaint {
@@ -213,7 +213,7 @@ func (c *Canvas) noteRefreshed(obj core.CanvasObject) (*RenderCacheNode, bool) {
 }
 
 // noteShown queues for the next region walk the node nearest above obj, if obj
-// has none and is in sight: it was shown by its Hidden field, and refreshed.
+// has none and is in sight: its own Visible says it shows now, and it was refreshed.
 func (c *Canvas) noteShown(obj core.CanvasObject) {
 	if !build.PartialRepaint || !obj.Visible() {
 		return

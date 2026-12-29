@@ -65,7 +65,7 @@ func TestScrollBar_ThinVisualWideHit(t *testing.T) {
 
 		// The full-width track is hidden so the wide hit area does not obscure
 		// the content edge underneath it.
-		assert.True(t, areaR.background.Hidden, "track should be hidden while the bar draws thin")
+		assert.False(t, areaR.background.Visible(), "track should be hidden while the bar draws thin")
 	}
 }
 

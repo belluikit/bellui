@@ -211,16 +211,16 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 			l.Hide()
 			return container.NewWithoutLayout(l), l.Show
 		}, 2},
-		{"shown by field", func() (core.CanvasObject, func()) {
-			// Not through Show, which counts in paintgen: the field set and
-			// the object refreshed, which reaches a canvas with no node for
-			// it (#619).
-			r := rect(10, 10, 20, 20)
-			return container.NewWithoutLayout(r, rect(100, 100, 5, 5)), func() {
-				r.Hidden = !r.Hidden
-				r.Refresh()
+		{"decides itself that it shows", func() (core.CanvasObject, func()) {
+			// Not through Show, which counts in paintgen: only its refresh
+			// tells, and reaches a canvas with no node for it (#619).
+			l := newOwnVisible()
+			l.away = true
+			return container.NewWithoutLayout(l, rect(100, 100, 5, 5)), func() {
+				l.away = !l.away
+				l.Refresh()
 			}
-		}, 2},
+		}, 3},
 		{"widget shown", func() (core.CanvasObject, func()) {
 			l := widget.NewLabel("shown")
 			l.Resize(geo.NewSize(80, 30))
@@ -232,19 +232,18 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 				}
 			}
 		}, 2},
-		{"shown by field in a hidden container", func() (core.CanvasObject, func()) {
-			// Shown under a container still hidden: nothing to draw, until
-			// the container is shown too.
-			r := rect(10, 10, 20, 20)
-			r.Hidden = true
-			inner := container.NewWithoutLayout(r)
+		{"decides itself, in a hidden container", func() (core.CanvasObject, func()) {
+			// Nothing to draw until the container is shown too.
+			l := newOwnVisible()
+			l.away = true
+			inner := container.NewWithoutLayout(l)
 			inner.Resize(geo.NewSize(50, 50))
 			inner.Hide()
 			step := 0
 			return container.NewWithoutLayout(inner, rect(100, 100, 5, 5)), func() {
 				if step == 0 {
-					r.Hidden = false
-					r.Refresh()
+					l.away = false
+					l.Refresh()
 				} else {
 					inner.Show()
 				}
@@ -376,13 +375,15 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 			parents := map[core.CanvasObject]*bellui.Container{}
 			leaf := func() core.CanvasObject {
 				var o core.CanvasObject
-				switch rnd.Intn(5) {
+				switch rnd.Intn(6) {
 				case 0, 1:
 					o = canvas.NewRectangle(color.White)
 				case 2:
 					o = canvas.NewText(fmt.Sprint("text ", rnd.Intn(1000)), color.White)
 				case 3:
 					o = widget.NewLabel(fmt.Sprint("label ", rnd.Intn(1000)))
+				case 4:
+					o = newOwnVisible()
 				default:
 					o = &ownObject{}
 				}
@@ -450,19 +451,11 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 							did = append(did, "transform")
 						}
 					case 8:
-						// Hidden or shown by the field, and refreshed: no
-						// report but the refresh (#619).
-						var flip *bool
-						switch o := o.(type) {
-						case *canvas.Rectangle:
-							flip = &o.Hidden
-						case *canvas.Text:
-							flip = &o.Hidden
-						}
-						if flip != nil {
-							*flip = !*flip
-							o.Refresh()
-							did = append(did, fmt.Sprintf("hidden field %v %T", *flip, o))
+						// No report but the refresh (#619).
+						if l, ok := o.(*ownVisible); ok {
+							l.away = !l.away
+							l.Refresh()
+							did = append(did, fmt.Sprintf("away %v", l.away))
 						}
 					default:
 						if txt, ok := o.(*canvas.Text); ok {
@@ -507,17 +500,16 @@ func TestPartialDirtyRegion_NodeAddedByAnotherWalk(t *testing.T) {
 	frame(t, c, ref, "added")
 }
 
-// TestPartialDirtyRegion_ShownByFieldAfterFullWalks pins that an object shown by
-// its field is noticed however many walks passed it hidden (#619).
-func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
+// TestPartialDirtyRegion_ShownByItselfAfterFullWalks pins that a widget that
+// decides itself when it shows is noticed however many walks passed it hidden (#619).
+func TestPartialDirtyRegion_ShownByItselfAfterFullWalks(t *testing.T) {
 	test.NewTempApp(t)
 
-	r := canvas.NewRectangle(color.White)
+	r := newOwnVisible()
 	r.Move(geo.NewPos(10, 10))
-	r.Resize(geo.NewSize(20, 20))
-	r.Hidden = true
+	r.away = true
 	gone := canvas.NewRectangle(color.White)
-	gone.Hidden = true
+	gone.Hide()
 	inner := container.NewWithoutLayout(r, gone)
 	inner.Resize(geo.NewSize(200, 200))
 	content := container.NewWithoutLayout(inner)
@@ -536,9 +528,9 @@ func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
 		}
 	}
 
-	r.Hidden = false
+	r.away = false
 	r.Refresh()
-	frame(t, c, ref, "shown by field after full walks")
+	frame(t, c, ref, "shown after full walks")
 }
 
 // TestPartialDirtyRegion_UnderSomethingHidden pins that a refresh of what is in a

@@ -243,7 +243,7 @@ func (r *scrollBarAreaRenderer) Refresh() {
 	// The full-width track shows only while the bar draws expanded; over the
 	// thin idle (and touch) visual it would re-obscure the content edge the
 	// wide invisible hit area just freed (pre-rebrand tracker #17).
-	r.background.Hidden = !r.area.expanded()
+	ShowIf(r.background, r.area.expanded())
 	r.layoutWithTheme(th, r.area.Size())
 	canvas.Refresh(r.bar)
 	canvas.Refresh(r.background)
@@ -302,7 +302,7 @@ func (a *scrollBarArea) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	a.bar = newScrollBar(a)
 	background := canvas.NewRectangle(th.Color(theme.ColorNameScrollBarBackground, v))
-	background.Hidden = !a.expanded()
+	ShowIf(background, a.expanded())
 	return &scrollBarAreaRenderer{BaseRenderer: NewBaseRenderer([]core.CanvasObject{background, a.bar}), area: a, bar: a.bar, background: background}
 }
 

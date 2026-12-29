@@ -19,7 +19,7 @@ type Circle struct {
 	node      tree.Node
 	Position1 geo.Position // The current top-left position of the Circle
 	Position2 geo.Position // The current bottomright position of the Circle
-	Hidden    bool         // Is this circle currently hidden
+	hidden    bool         // Is this circle currently hidden
 
 	FillColor   color.Color // The circle fill color
 	StrokeColor color.Color // The circle stroke color
@@ -36,8 +36,8 @@ func NewCircle(color color.Color) *Circle {
 // Hide will set this circle to not be visible
 func (c *Circle) Hide() {
 	own.Check()
-	changed := !c.Hidden
-	c.Hidden = true
+	changed := !c.hidden
+	c.hidden = true
 	if changed {
 		c.node.Changed()
 	}
@@ -97,8 +97,8 @@ func (c *Circle) Resize(size geo.Size) {
 // Show will set this circle to be visible
 func (c *Circle) Show() {
 	own.Check()
-	changed := c.Hidden
-	c.Hidden = false
+	changed := c.hidden
+	c.hidden = false
 	if changed {
 		paintgen.Changed()
 		c.node.Changed()
@@ -145,7 +145,7 @@ func (c *Circle) SetTransform(m geo.Matrix) {
 // Visible returns true if this circle is visible, false otherwise
 func (c *Circle) Visible() bool {
 	own.Check()
-	return !c.Hidden
+	return !c.hidden
 }
 
 // TreeNode is the object's place in the object tree, for Bellui's own use.

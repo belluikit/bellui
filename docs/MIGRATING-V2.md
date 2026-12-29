@@ -24,8 +24,10 @@ A field is read with a method of its name, and changed with `Set` before it.
 | `label.Hidden = true` | `label.Hide()` |
 | `label.TextStyle.Bold = true` | `label.SetTextStyle(bellui.TextStyle{Bold: true})` |
 
-Done so far: `Button`, `Label`, `Container`, and `Hidden` on every widget. Shapes
-in `canvas` still have their `Hidden` field.
+Done so far: `Button`, `Label`, `Container`, and `Hidden` on every widget and
+canvas shape. In a renderer, `r.mark.Hidden = !on` becomes `r.mark.Show()` or
+`r.mark.Hide()`, which do nothing when nothing changes. A widget's constructor
+can call `Hide()` before `ExtendBaseWidget`.
 
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.

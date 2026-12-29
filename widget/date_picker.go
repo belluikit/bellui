@@ -826,12 +826,12 @@ func (r *datePickerRenderer) Refresh() {
 
 	years := r.picker.years
 	for _, o := range []core.CanvasObject{r.prevBtn, r.nextBtn} {
-		showIf(o, !years)
+		internalWidget.ShowIf(o, !years)
 	}
 	for _, h := range r.dayHeaders {
-		showIf(h, !years)
+		internalWidget.ShowIf(h, !years)
 	}
-	showIf(r.yearScroll, years)
+	internalWidget.ShowIf(r.yearScroll, years)
 
 	// Day headers (refresh text in case locale changed).
 	headerTextSize := th.Size(theme.SizeNameBodySmall)
@@ -1006,15 +1006,6 @@ func setEnabled(d core.Disableable, on bool) {
 		d.Enable()
 	} else {
 		d.Disable()
-	}
-}
-
-// showIf shows or hides o.
-func showIf(o core.CanvasObject, show bool) {
-	if show {
-		o.Show()
-	} else {
-		o.Hide()
 	}
 }
 

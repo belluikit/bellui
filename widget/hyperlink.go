@@ -444,9 +444,9 @@ func (r *hyperlinkRenderer) Refresh() {
 
 	linkColor := th.Color(r.hl.colorName(), v)
 	r.focus.StrokeColor = linkColor
-	r.focus.Hidden = !r.hl.focused
+	widget.ShowIf(r.focus, r.hl.focused)
 	r.focus.Refresh()
 	r.under.FillColor = linkColor
-	r.under.Hidden = !r.hl.hovered
+	widget.ShowIf(r.under, r.hl.hovered)
 	r.under.Refresh()
 }

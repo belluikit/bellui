@@ -270,3 +270,12 @@ func refreshInDirection(impl core.Widget, r core.WidgetRenderer) {
 	defer dirhook.Exit(dirhook.Enter(impl))
 	r.Refresh()
 }
+
+// ShowIf shows or hides o.
+func ShowIf(o core.CanvasObject, show bool) {
+	if show {
+		o.Show()
+	} else {
+		o.Hide()
+	}
+}

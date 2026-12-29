@@ -481,7 +481,7 @@ func pagesHeight(t baseTabs, width float32) float32 {
 
 func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bellui.Theme, animate bool) {
 	isSameState := r.lastIndicatorPos == pos && r.lastIndicatorSize == siz &&
-		r.lastIndicatorHidden == r.indicator.Hidden
+		r.lastIndicatorHidden != r.indicator.Visible()
 	if isSameState {
 		return
 	}
@@ -506,7 +506,7 @@ func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bell
 
 	r.lastIndicatorPos = pos
 	r.lastIndicatorSize = siz
-	r.lastIndicatorHidden = r.indicator.Hidden
+	r.lastIndicatorHidden = !r.indicator.Visible()
 
 	if animate && bellui.CurrentApp().Settings().ShowAnimations() {
 		r.positionAnimation = canvas.NewPositionAnimation(r.indicator.Position(), pos, canvas.DurationShort, func(p geo.Position) {

@@ -2006,19 +2006,19 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	kids.Set(r.cells.t.left.Content.(*bellui.Container), over)
 	r.cells.t.left.Content.Refresh()
 
-	r.headColBG.Hidden = !r.cells.t.ShowHeaderColumn
+	widget.ShowIf(r.headColBG, r.cells.t.ShowHeaderColumn)
 	r.headColBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headColBG.Move(geo.Position{}) // mirrored below under RTL, so placed afresh
 	r.headColBG.Resize(geo.NewSize(colWidth, r.cells.t.Size().Height))
 
-	r.headColStickyBG.Hidden = !r.cells.t.ShowHeaderColumn
+	widget.ShowIf(r.headColStickyBG, r.cells.t.ShowHeaderColumn)
 	r.headColStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headColStickyBG.Move(geo.Position{})
 	r.headColStickyBG.Resize(geo.NewSize(colWidth, r.cells.t.stuckHeight+rowHeight))
-	r.headRowBG.Hidden = !r.cells.t.ShowHeaderRow
+	widget.ShowIf(r.headRowBG, r.cells.t.ShowHeaderRow)
 	r.headRowBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headRowBG.Resize(geo.NewSize(r.cells.t.Size().Width, rowHeight))
-	r.headRowStickyBG.Hidden = !r.cells.t.ShowHeaderRow
+	widget.ShowIf(r.headRowStickyBG, r.cells.t.ShowHeaderRow)
 	r.headRowStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))
