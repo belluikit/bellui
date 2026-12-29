@@ -437,3 +437,31 @@ func TestTree_ANodeThatMovedIsIndentedAnew(t *testing.T) {
 	test.Frame(w.Canvas())
 	assert.Equal(t, []int{0, 0}, []int{r.leaves["leaf"].depth, r.branches["branch"].depth})
 }
+
+func TestDatePicker_TheKeysBeginAtTheDateSet(t *testing.T) {
+	test.NewTempApp(t)
+	d := NewDatePicker(day(2020, time.June, 10), nil)
+	d.FocusGained()
+	d.TypedKey(&event.KeyEvent{Name: event.KeyRight})
+	d.FocusLost()
+	d.SetSelected(day(2020, time.June, 20))
+	d.FocusGained()
+	d.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
+	assert.Equal(t, 20, d.Selected().Day())
+}
+
+func TestDateTimePicker_KeepsItsPageWhenItLeavesTheWindow(t *testing.T) {
+	test.NewTempApp(t)
+	dt := NewDateTimePicker(day(2020, time.June, 10), true, nil)
+	w := test.NewTempWindow(t, dt)
+	test.Frame(w.Canvas())
+	dt.tabs.SetSelected(1)
+	require.True(t, dt.timePicker.Visible())
+	w.SetContent(NewLabel(""))
+	test.Frame(w.Canvas())
+	w.SetContent(dt)
+	test.Frame(w.Canvas())
+	assert.True(t, dt.timePicker.Visible())
+	assert.False(t, dt.datePicker.Visible())
+	assert.Equal(t, 1, dt.tabs.Selected())
+}
