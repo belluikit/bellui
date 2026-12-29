@@ -4436,7 +4436,7 @@ func (r *entryRenderer) Refresh() {
 		r.icon.Hide()
 	}
 
-	r.entry.sel.Hidden = !r.entry.focused && !r.entry.KeepSelectionVisible
+	r.entry.sel.hidden = !r.entry.focused && !r.entry.KeepSelectionVisible
 	r.entry.updateSelectionHandles()
 	r.entry.updateCaretHandle()
 

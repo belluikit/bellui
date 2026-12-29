@@ -400,10 +400,10 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	nextBtn.SetAccessibilityLabel(lang.L("Next month"))
 
 	// The year list, filled when it is first shown.
-	yearGrid := &bellui.Container{Layout: &yearGridLayout{
+	yearGrid := bellui.NewContainer(&yearGridLayout{
 		cellHeight: func() float32 { return d.Theme().Size(theme.SizeNameIconButtonSize) },
 		rtl:        func() bool { return isRTLAt(d) },
-	}}
+	})
 	yearScroll := internalWidget.NewVScroll(yearGrid)
 	yearScroll.HideShadows = true // drawn as bars across the picker's surface
 	yearScroll.Hide()
@@ -966,7 +966,7 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 
 	gridH := r.yearGrid.MinSize().Height
 	r.yearGrid.Resize(geo.NewSize(r.yearScroll.Size().Width, gridH))
-	r.yearGrid.Layout.Layout(kids.Of(r.yearGrid), r.yearGrid.Size()) // the cells may be new
+	r.yearGrid.Layout().Layout(kids.Of(r.yearGrid), r.yearGrid.Size()) // the cells may be new
 	if r.yearsShown && !rebuilt && r.scrolledTo == r.picker.yearCursor {
 		return
 	}

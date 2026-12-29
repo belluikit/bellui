@@ -121,7 +121,7 @@ func TestLayouts_HeightForWidth(t *testing.T) {
 					require.Equal(t, before, geometry(c), "asking moved something")
 					require.Equal(t, height, c.HeightForWidth(width), "asked twice")
 
-					if c.Layout == nil {
+					if c.Layout() == nil {
 						require.Equal(t, c.MinSize().Height, height)
 						continue
 					}
@@ -129,7 +129,7 @@ func TestLayouts_HeightForWidth(t *testing.T) {
 					for range 4 {
 						settled.Resize(geo.NewSize(width, height))
 						settled.Refresh()
-						settled.Layout.Layout(kids.Of(settled), settled.Size())
+						settled.Layout().Layout(kids.Of(settled), settled.Size())
 					}
 					switch tc.name {
 					case "aspect":
@@ -167,7 +167,7 @@ func TestLayouts_FirstLayoutAtAWidthIsFinal(t *testing.T) {
 				first := geometry(c)
 				for range 3 {
 					c.Refresh()
-					c.Layout.Layout(kids.Of(c), c.Size())
+					c.Layout().Layout(kids.Of(c), c.Size())
 				}
 				assert.Equal(t, geometry(c), first, "at %v", width)
 			}

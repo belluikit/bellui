@@ -66,7 +66,7 @@ func themeColor(w interface{ Theme() bellui.Theme }, name bellui.ThemeColorName)
 
 func listRow(t *testing.T, l *List, id ListItemID) *listItem {
 	t.Helper()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*listLayout)
+	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
 	row, ok := lo.searchVisible(lo.visible, id)
 	require.True(t, ok, "row %d is not shown", id)
 	return row

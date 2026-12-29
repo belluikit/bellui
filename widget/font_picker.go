@@ -365,7 +365,7 @@ func (fp *FontPicker) setupUI() {
 		fp.previewLines[0], fp.previewLines[1], fp.previewLines[2],
 	)
 	fp.previewBox = bellui.NewContainer(&fixedHeightLayout{height: fp.previewHeight()}, previewLines)
-	fp.previewBox.ClipToBounds = true
+	fp.previewBox.SetClipToBounds(true)
 	previewCard := &Card{Content: fp.previewBox, Style: CardStyleOutlined}
 
 	fp.content = bellui.NewContainer(layout.NewVBoxLayout(), row1, row2, previewCard)

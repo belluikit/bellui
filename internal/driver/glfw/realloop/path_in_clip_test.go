@@ -56,7 +56,8 @@ func TestPathInsideRoundedClipDraws(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			img, scale, origin := shootClip(t, func() core.CanvasObject {
 				clip := bellui.NewContainer(nil, tc.content())
-				clip.ClipToBounds, clip.ClipCornerRadius = true, 40
+				clip.SetClipToBounds(true)
+				clip.SetClipCornerRadius(40)
 				clip.Move(geo.NewPos(50, 50))
 				clip.Resize(geo.NewSize(200, 200))
 				return clip
@@ -94,7 +95,8 @@ func TestRoundedClipInsidePathClipDraws(t *testing.T) {
 		fill.Move(geo.NewPos(-60, -60))
 		fill.Resize(geo.NewSize(320, 320))
 		rounded := bellui.NewContainer(nil, fill)
-		rounded.ClipToBounds, rounded.ClipCornerRadius = true, 10
+		rounded.SetClipToBounds(true)
+		rounded.SetClipCornerRadius(10)
 		rounded.Resize(geo.NewSize(200, 200))
 		w := newPathClipWidget(rounded)
 		w.path = canvas.NewPath(func(p *canvas.Path) {

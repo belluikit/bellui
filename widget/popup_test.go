@@ -463,9 +463,9 @@ func TestModalPopUp_TappedInside(t *testing.T) {
 	assert.Equal(t, size.Subtract(geo.NewSize(theme.InnerPadding(), theme.InnerPadding())), pop.Content.Size())
 
 	pop.Tapped(&event.PointEvent{Position: geo.NewPos(30, 30)})
-	assert.False(t, pop.Hidden)
+	assert.True(t, pop.Visible())
 	pop.Tapped(&event.PointEvent{Position: geo.NewPos(5, 5)})
-	assert.True(t, pop.Hidden)
+	assert.False(t, pop.Visible())
 }
 
 func TestModalPopUp_Resize_Constrained(t *testing.T) {

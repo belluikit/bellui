@@ -823,7 +823,7 @@ func isClip(o core.CanvasObject, r core.WidgetRenderer) bool {
 	if _, scroll := o.(event.Scrollable); scroll {
 		return true
 	}
-	if cont, ok := o.(*bellui.Container); ok && cont.ClipToBounds {
+	if cont, ok := o.(*bellui.Container); ok && cont.ClipToBounds() {
 		return true
 	}
 	_, clip := r.(interface{ IsClip() })
@@ -900,8 +900,8 @@ func RepaintBoundaryStatus(o core.CanvasObject) (boundary, settled bool) {
 // containerRoundedClip reports a container's rounded clip: its
 // ClipCornerRadius, when it clips to its bounds.
 func containerRoundedClip(c *bellui.Container) (bool, float32) {
-	if c.ClipToBounds && c.ClipCornerRadius > 0 {
-		return true, c.ClipCornerRadius
+	if c.ClipToBounds() && c.ClipCornerRadius() > 0 {
+		return true, c.ClipCornerRadius()
 	}
 	return false, 0
 }

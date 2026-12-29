@@ -134,7 +134,11 @@ func (r *splitContainerRenderer) Layout(size geo.Size) {
 
 	r.divider.Move(dividerPos)
 	r.divider.Resize(dividerSize)
-	r.divider.Hidden = !dividerVisible
+	if dividerVisible {
+		r.divider.Show()
+	} else {
+		r.divider.Hide()
+	}
 
 	r.split.Leading.Move(leadingPos)
 	r.split.Leading.Resize(leadingSize)

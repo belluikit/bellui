@@ -13,6 +13,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -47,13 +48,15 @@ func TestSettersDrawOneFrame(t *testing.T) {
 }
 
 // TestPrimitiveSettersDrawAFrame pins that a primitive shown, given a transform
-// or another smallest size is drawn with no Refresh (#2162).
+// or another smallest size is drawn with no Refresh (#2162), and so is a
+// container given another layout or clip (#2126).
 func TestPrimitiveSettersDrawAFrame(t *testing.T) {
 	w := createWindow("Primitives")
 	defer w.Close()
 	dot := canvas.NewRectangle(color.White)
 	dot.SetMinSize(geo.NewSize(20, 20))
-	w.SetContent(container.NewVBox(dot, widget.NewLabel("below")))
+	box := container.NewHBox(dot, widget.NewLabel("beside"))
+	w.SetContent(container.NewVBox(box, widget.NewLabel("below")))
 	runOnMain(w.window.Show)
 	repaintWindow(w)
 	was := stillWindow(t, w)
@@ -67,6 +70,9 @@ func TestPrimitiveSettersDrawAFrame(t *testing.T) {
 		{"Hide", dot.Hide},
 		{"Show", dot.Show},
 		{"SetMinSize", func() { dot.SetMinSize(geo.NewSize(30, 30)) }},
+		{"SetLayout", func() { box.SetLayout(layout.NewVBoxLayout()) }},
+		{"SetClipToBounds", func() { box.SetClipToBounds(true) }},
+		{"SetClipCornerRadius", func() { box.SetClipCornerRadius(8) }},
 	} {
 		runOnMain(change.do)
 		time.Sleep(settleTime)

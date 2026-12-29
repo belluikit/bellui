@@ -39,7 +39,7 @@ func newVisibleCounter(pos geo.Position) *visibleCounter {
 // clipOwner is a ClipToBounds container at pos holding child.
 func clipOwner(pos geo.Position, child core.CanvasObject) *bellui.Container {
 	c := container.NewWithoutLayout(child)
-	c.ClipToBounds = true
+	c.SetClipToBounds(true)
 	c.Resize(geo.NewSize(100, 50))
 	c.Move(pos)
 	return c
@@ -60,7 +60,7 @@ func TestSpatialIndexSkipsCulledOffGrid(t *testing.T) {
 		clipOwner(geo.NewPos(0, 2000), offChild),
 		clipOwner(geo.NewPos(0, -150), onChild),
 	)
-	region.ClipToBounds = true
+	region.SetClipToBounds(true)
 	region.Resize(geo.NewSize(400, 100))
 	region.Move(geo.NewPos(0, 200))
 	content := container.NewWithoutLayout(region)
@@ -135,7 +135,7 @@ func TestSpatialIndexSkipsCulledOnGrid(t *testing.T) {
 	child := newVisibleCounter(geo.NewPos(5, 5))
 	owner := clipOwner(geo.NewPos(0, 10), child)
 	region := container.NewWithoutLayout(owner)
-	region.ClipToBounds = true
+	region.SetClipToBounds(true)
 	region.Resize(geo.NewSize(400, 100))
 	region.Move(geo.NewPos(0, 200))
 	content := container.NewWithoutLayout(region)

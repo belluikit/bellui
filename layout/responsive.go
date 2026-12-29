@@ -113,7 +113,7 @@ func responsiveConfig(o core.CanvasObject) (conf [responsiveClassCount]float32, 
 	if !isContainer {
 		return conf, false
 	}
-	rs, isWrap := c.Layout.(*responsiveStack)
+	rs, isWrap := c.Layout().(*responsiveStack)
 	if !isWrap {
 		return conf, false
 	}

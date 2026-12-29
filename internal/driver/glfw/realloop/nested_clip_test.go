@@ -38,7 +38,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 			blue := canvas.NewRectangle(color.NRGBA{B: 255, A: 255})
 			blue.Resize(geo.NewSize(60, 60))
 			c := bellui.NewContainer(nil, blue)
-			c.ClipToBounds, c.ClipCornerRadius = true, 10
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(10)
 			c.Move(geo.NewPos(70, 70))
 			c.Resize(geo.NewSize(60, 60))
 			return c
@@ -48,7 +49,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
 			fill.Resize(geo.NewSize(120, 120))
 			c := bellui.NewContainer(nil, fill)
-			c.ClipToBounds, c.ClipCornerRadius = true, 1
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(1)
 			c.Move(geo.NewPos(-20, -20))
 			c.Resize(geo.NewSize(120, 120))
 			return c
@@ -68,7 +70,8 @@ func TestNestedRoundedClipsDraw(t *testing.T) {
 				fill.Move(geo.NewPos(-60, -60))
 				fill.Resize(geo.NewSize(320, 320))
 				outer := bellui.NewContainer(nil, tc.inner(), fill)
-				outer.ClipToBounds, outer.ClipCornerRadius = true, 40
+				outer.SetClipToBounds(true)
+				outer.SetClipCornerRadius(40)
 				outer.Move(geo.NewPos(50, 50))
 				outer.Resize(geo.NewSize(200, 200))
 				return outer

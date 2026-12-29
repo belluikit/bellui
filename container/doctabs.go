@@ -324,7 +324,7 @@ func (r *docTabsRenderer) Layout(size geo.Size) {
 
 	// lay out buttons before updating indicator, which is relative to their position
 	buttons := r.scroller.Content.(*bellui.Container)
-	buttons.Layout.Layout(kids.Of(buttons), buttons.Size())
+	buttons.Layout().Layout(kids.Of(buttons), buttons.Size())
 	r.updateIndicator(r.docTabs.transitioning())
 
 	if r.docTabs.transitioning() {
@@ -428,9 +428,9 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 	}
 	if !r.barBuilt || r.barLocation != r.docTabs.location {
 		if vertical {
-			buttons.Layout = layout.NewVBoxLayout()
+			kids.SetLayout(buttons, layout.NewVBoxLayout())
 		} else {
-			buttons.Layout = layout.NewHBoxLayout()
+			kids.SetLayout(buttons, layout.NewHBoxLayout())
 		}
 		structural = true
 	}
@@ -628,10 +628,10 @@ func (r *docTabsRenderer) updateTabs() {
 
 	// Set layout of tab bar containing tab buttons and overflow action
 	if r.docTabs.location == TabLocationLeading || r.docTabs.location == TabLocationTrailing {
-		r.bar.Layout = layout.NewBorderLayout(nil, r.box, nil, nil)
+		kids.SetLayout(r.bar, layout.NewBorderLayout(nil, r.box, nil, nil))
 		r.scroller.Direction = ScrollVerticalOnly
 	} else {
-		r.bar.Layout = layout.NewBorderLayout(nil, nil, nil, r.box)
+		kids.SetLayout(r.bar, layout.NewBorderLayout(nil, nil, nil, r.box))
 		r.scroller.Direction = ScrollHorizontalOnly
 	}
 

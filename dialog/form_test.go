@@ -35,7 +35,7 @@ func TestFormDialog_InvalidCannotSubmit(t *testing.T) {
 	fd := validatingFormDialog(&result, test.NewTempWindow(t, nil))
 	fd.Show()
 
-	assert.False(t, fd.win.Hidden)
+	assert.True(t, fd.win.Visible())
 	assert.True(t, fd.confirm.Disabled(), "Confirm button should be disabled due to validation state")
 	test.Tap(fd.confirm)
 
@@ -47,7 +47,7 @@ func TestFormDialog_ValidCanSubmit(t *testing.T) {
 	fd := validatingFormDialog(&result, test.NewTempWindow(t, nil))
 	fd.Show()
 
-	assert.False(t, fd.win.Hidden)
+	assert.True(t, fd.win.Visible())
 	assert.True(t, fd.confirm.Disabled(), "Confirm button should be disabled due to validation state")
 
 	if validatingEntry, ok := fd.items[0].Widget.(*widget.Entry); ok {
@@ -65,7 +65,7 @@ func TestFormDialog_CanCancelInvalid(t *testing.T) {
 	var result formDialogResult
 	fd := validatingFormDialog(&result, test.NewTempWindow(t, nil))
 	fd.Show()
-	assert.False(t, fd.win.Hidden)
+	assert.True(t, fd.win.Visible())
 
 	test.Tap(fd.dismiss)
 
@@ -76,7 +76,7 @@ func TestFormDialog_CanCancelNoValidation(t *testing.T) {
 	var result formDialogResult
 	fd := controlFormDialog(&result, test.NewTempWindow(t, nil))
 	fd.Show()
-	assert.False(t, fd.win.Hidden)
+	assert.True(t, fd.win.Visible())
 
 	test.Tap(fd.dismiss)
 
@@ -93,7 +93,7 @@ func TestFormDialog_Hints(t *testing.T) {
 	fd := hintsFormDialog(&result, w)
 	w.Resize(fd.MinSize())
 	fd.Show()
-	assert.False(t, fd.win.Hidden)
+	assert.True(t, fd.win.Visible())
 
 	assert.True(t, fd.confirm.Disabled(), "Confirm button should be disabled due to validation state")
 
@@ -139,13 +139,13 @@ func TestFormDialog_Submit(t *testing.T) {
 
 	form.Submit()
 	assert.False(t, confirmed)
-	assert.False(t, form.win.Hidden)
+	assert.True(t, form.win.Visible())
 
 	validatingEntry.SetText("abc")
 
 	form.Submit()
 	assert.True(t, confirmed)
-	assert.True(t, form.win.Hidden)
+	assert.False(t, form.win.Visible())
 }
 
 func validatingFormDialog(result *formDialogResult, parent bellui.Window) *FormDialog {

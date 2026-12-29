@@ -113,8 +113,8 @@ func (c *Canvas) regionRootsFor(placed []*RenderCacheNode) (roots []*RenderCache
 			return true // left the tree, which cleared where it was drawn
 		}
 		// A hidden object's parent walks without it, clearing where it was.
-		// So does a hidden ancestor's, hidden by its Hidden field, which
-		// reports nothing, and found when something below it is refreshed
+		// So does a hidden ancestor's, of a type that reports
+		// nothing, and found when something below it is refreshed
 		// (#619).
 		var hidden *RenderCacheNode
 		for a := n; a != nil; a = a.parent {

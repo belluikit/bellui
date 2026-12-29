@@ -174,20 +174,20 @@ func Test_mobileTreeWalker_BoundaryRendersContentOffClip(t *testing.T) {
 	nestedMarker := belluicanvas.NewRectangle(color.White)
 	nestedMarker.SetMinSize(geo.NewSize(50, 50))
 	nested := container.NewStack(nestedMarker) // a clip-owner in a clip-owner (#566)
-	nested.ClipToBounds = true
+	nested.SetClipToBounds(true)
 	tall := belluicanvas.NewRectangle(color.Black)
 	tall.SetMinSize(geo.NewSize(50, 100)) // past the cull margin of the boundary's top
 	clipped := container.NewVBox(marker, tall, nested)
-	clipped.ClipToBounds = true
+	clipped.SetClipToBounds(true)
 	boundary := container.NewRepaintBoundary(clipped)
 
 	hidden := belluicanvas.NewRectangle(color.Black)
 	hiddenOwner := container.NewStack(hidden)
-	hiddenOwner.ClipToBounds = true
+	hiddenOwner.SetClipToBounds(true)
 	hiddenOwner.Move(geo.NewPos(0, 400))
 	hiddenOwner.Resize(geo.NewSize(50, 50))
 	innerClip := container.NewWithoutLayout(hiddenOwner)
-	innerClip.ClipToBounds = true
+	innerClip.SetClipToBounds(true)
 	innerClip.Resize(geo.NewSize(50, 50))
 	inner := container.NewRepaintBoundary(innerClip)
 

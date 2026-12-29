@@ -54,7 +54,7 @@ func TestContainerCenterLayoutMinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	container.Layout = layout.NewCenterLayout()
+	container.SetLayout(layout.NewCenterLayout())
 	layoutMin := container.MinSize()
 
 	assert.Equal(t, minSize, layoutMin)

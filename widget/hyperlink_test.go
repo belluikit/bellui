@@ -65,12 +65,12 @@ func TestHyperlink_Hide(t *testing.T) {
 	hyperlink.Hide()
 	hyperlink.Refresh()
 
-	assert.True(t, hyperlink.Hidden)
-	assert.False(t, hyperlink.provider.Hidden) // we don't propagate hide
+	assert.False(t, hyperlink.Visible())
+	assert.True(t, hyperlink.provider.Visible()) // we don't propagate hide
 
 	hyperlink.Show()
-	assert.False(t, hyperlink.Hidden)
-	assert.False(t, hyperlink.provider.Hidden)
+	assert.True(t, hyperlink.Visible())
+	assert.True(t, hyperlink.provider.Visible())
 }
 
 func TestHyperlink_Focus(t *testing.T) {

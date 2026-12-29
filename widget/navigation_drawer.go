@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -332,7 +333,7 @@ func (d *NavigationDrawer) place(c core.Canvas) (x, top float32, size geo.Size) 
 	// wider drawer to the canvas but keep its x, so an end drawer stopped
 	// short of its edge (#1238).
 	width := min(float32(360)+insetLeft+insetRight, max(room.Size.Width-drawerScrimStrip, 0))
-	d.inset.Layout = layout.NewCustomPaddedLayout(insetTop, insetBottom, insetLeft, insetRight)
+	kids.SetLayout(d.inset, layout.NewCustomPaddedLayout(insetTop, insetBottom, insetLeft, insetRight))
 	x = room.Pos.X
 	if d.atRight {
 		x = right - width

@@ -131,7 +131,7 @@ func (l *List) CreateRenderer() core.WidgetRenderer {
 		l.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l))
 	}
 
-	layout := &bellui.Container{Layout: newListLayout(l)}
+	layout := bellui.NewContainer(newListLayout(l))
 	l.scroller = widget.NewVScroll(layout)
 	l.scroller.Inert = l.Disabled // a disabled list does not scroll (#1215)
 	layout.Resize(layout.MinSize())
@@ -174,7 +174,7 @@ func (l *List) RefreshItem(id ListItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*listLayout)
+	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupListItem(item, id, l.showsFocus(id))
@@ -192,7 +192,7 @@ func (l *List) focusedItemObject() core.CanvasObject {
 	if !ok {
 		return nil
 	}
-	lo, ok := cont.Layout.(*listLayout)
+	lo, ok := cont.Layout().(*listLayout)
 	if !ok {
 		return nil
 	}
@@ -262,7 +262,7 @@ func (l *List) Resize(s geo.Size) {
 	}
 
 	l.offsetUpdated(l.scroller.Offset)
-	l.scroller.Content.(*bellui.Container).Layout.(*listLayout).updateList(true)
+	l.scroller.Content.(*bellui.Container).Layout().(*listLayout).updateList(true)
 }
 
 // Select add the item identified by the given ID to the selection.
@@ -581,7 +581,7 @@ func (l *listRenderer) Refresh() {
 	}
 	l.Layout(l.list.Size())
 	l.scroller.Refresh()
-	layout := l.layout.Layout.(*listLayout)
+	layout := l.layout.Layout().(*listLayout)
 	layout.updateList(false)
 
 	for _, s := range layout.separators {

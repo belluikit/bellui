@@ -20,9 +20,12 @@ A field is read with a method of its name, and changed with `Set` before it.
 | `label.Text = "Done"` then `label.Refresh()` | `label.SetText("Done")` |
 | `button.OnTapped = save` | `button.SetOnTapped(save)` |
 | `button.OnTapped()` | `button.OnTapped()()`, or `test.Tap(button)` in a test |
+| `label.Hidden` | `!label.Visible()` |
+| `label.Hidden = true` | `label.Hide()` |
 | `label.TextStyle.Bold = true` | `label.SetTextStyle(bellui.TextStyle{Bold: true})` |
 
-Done so far: `Button` and `Label`.
+Done so far: `Button`, `Label`, `Container`, and `Hidden` on every widget. Shapes
+in `canvas` still have their `Hidden` field.
 
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
@@ -82,3 +85,14 @@ are needed.
 `Container.Objects` is a method that returns a copy. `Add`, `Remove` and
 `SetObjects` change the children, and `bellui.NewContainer(layout, objects...)`
 replaces the struct literal.
+
+| v1 | v2 |
+|---|---|
+| `box.Layout = layout.NewVBoxLayout()` then `box.Refresh()` | `box.SetLayout(layout.NewVBoxLayout())` |
+| `box.Layout.(*myLayout)` | `box.Layout().(*myLayout)` |
+| `box.ClipToBounds = true` | `box.SetClipToBounds(true)` |
+| `box.ClipCornerRadius = 8` | `box.SetClipCornerRadius(8)` |
+| `box.Hidden` | `!box.Visible()` |
+
+After a change inside a layout, such as a field of `*myLayout`, call
+`box.Refresh()`. Setting the same layout again does nothing.

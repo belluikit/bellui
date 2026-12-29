@@ -296,4 +296,6 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **What a renderer reads once** (R3 in the v2 design record) needs handling in `Refresh`, as `Label.syncTooltip` does.
 - **A resource is compared with `sameResource`**: `==` panics on a `Resource` whose type holds a slice.
 - **An event** has three methods: `OnTapped()`, `SetOnTapped(f)` and `AddTappedListener(f) (remove func())`. Listeners are a `listen.List` (`internal/listen`). The event fires in one place, such as `fireTapped`, handler first. Bellui's own code uses neither, as in "Bind Never Claims a Public Callback Field". Functions that provide something (`Length`, `CreateItem`, a validator) get no listeners.
+- **`Hidden` has no accessor of its own** on `BaseWidget` and `Container`: `Visible`, `Show` and `Hide` are its methods.
+- **A renderer that swaps a container's layout** uses `kids.SetLayout` (`internal/kids`), which only stores it, as `kids.Set` does for the children. `Container.SetLayout` lays out and asks for a frame, which an update in progress doesn't need.
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

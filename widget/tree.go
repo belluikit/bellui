@@ -1193,7 +1193,7 @@ func (n *treeNode) partialRefresh() {
 func (n *treeNode) update(uid string, depth int) {
 	n.uid = uid
 	n.depth = depth
-	n.Hidden = false
+	n.hidden = false
 	n.partialRefresh()
 }
 

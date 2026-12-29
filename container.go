@@ -1,6 +1,7 @@
 package bellui
 
 import (
+	"reflect"
 	"slices"
 
 	"github.com/belluikit/bellui/v2/core"
@@ -21,19 +22,13 @@ type Container struct {
 	node     tree.Node
 	size     geo.Size     // The current size of the Container
 	position geo.Position // The current position of the Container
-	Hidden   bool         // Is this Container hidden
+	hidden   bool
 
 	objects []core.CanvasObject // changed only by setObjects
+	layout  core.Layout         // arranges objects; nil leaves them where they are
 
-	Layout       core.Layout // The Layout algorithm for arranging child [core.CanvasObject]s
-	ClipToBounds bool        // When true, children are clipped to the container's bounds
-
-	// ClipCornerRadius rounds the corners of the clip ClipToBounds sets up,
-	// so children are cut to a rounded rectangle, as a Card cuts its content.
-	// It has no effect without ClipToBounds, and 0 keeps square corners.
-	//
-	// Since: 1.3
-	ClipCornerRadius float32
+	clip       bool    // see SetClipToBounds
+	clipRadius float32 // see SetClipCornerRadius
 }
 
 func init() {
@@ -47,6 +42,7 @@ func init() {
 	kids.Install(
 		func(c core.CanvasObject) []core.CanvasObject { return c.(*Container).objects },
 		func(c core.CanvasObject, objs []core.CanvasObject) { c.(*Container).setObjects(objs) },
+		func(c core.CanvasObject, l core.Layout) { c.(*Container).layout = l },
 	)
 }
 
@@ -56,7 +52,7 @@ func init() {
 // Since: 2.0
 func NewContainer(layout core.Layout, objects ...core.CanvasObject) *Container {
 	own.Check()
-	c := &Container{Layout: layout}
+	c := &Container{layout: layout}
 	c.setObjects(slices.Clone(objects))
 	return c
 }
@@ -81,6 +77,96 @@ func (c *Container) SetObjects(objects ...core.CanvasObject) {
 	repaint(c)
 }
 
+// Layout returns what arranges the objects c holds, or nil when they stay where
+// they were put.
+//
+// Since: 2.0
+func (c *Container) Layout() core.Layout {
+	own.Check()
+	return c.layout
+}
+
+// SetLayout changes what arranges the objects c holds, and lays them out. With
+// nil they stay where they are.
+//
+// Setting the layout c has already does nothing. After a change inside that
+// layout, call [Container.Refresh].
+//
+// Since: 2.0
+func (c *Container) SetLayout(layout core.Layout) {
+	own.Check()
+	if sameLayout(c.layout, layout) {
+		return
+	}
+	c.layout = layout
+	c.arrange()
+	repaint(c)
+}
+
+// sameLayout reports whether a and b are the same layout. Two of a type that
+// can't be compared never are.
+func sameLayout(a, b core.Layout) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return reflect.TypeOf(a) == reflect.TypeOf(b) && reflect.ValueOf(a).Comparable() &&
+		reflect.ValueOf(b).Comparable() && a == b
+}
+
+// ClipToBounds reports whether what c holds is cut off at its edges.
+//
+// Since: 2.0
+func (c *Container) ClipToBounds() bool {
+	own.Check()
+	return c.clip
+}
+
+// SetClipToBounds sets whether what c holds is cut off at its edges. It is not
+// by default.
+//
+// Since: 2.0
+func (c *Container) SetClipToBounds(clip bool) {
+	own.Check()
+	if c.clip == clip {
+		return
+	}
+	c.clip = clip
+	c.clipChanged()
+}
+
+// ClipCornerRadius returns the radius [Container.SetClipCornerRadius] set.
+//
+// Since: 2.0
+func (c *Container) ClipCornerRadius() float32 {
+	own.Check()
+	return c.clipRadius
+}
+
+// SetClipCornerRadius rounds the corners of the clip [Container.SetClipToBounds]
+// sets up, so what c holds is cut to a rounded rectangle, as a Card cuts its
+// content. It has no effect without that clip, and 0 keeps square corners.
+//
+// Since: 2.0
+func (c *Container) SetClipCornerRadius(radius float32) {
+	own.Check()
+	if c.clipRadius == radius {
+		return
+	}
+	c.clipRadius = radius
+	if c.clip {
+		c.clipChanged()
+	}
+}
+
+// clipChanged repaints c after its clip changed, which moves and resizes nothing.
+func (c *Container) clipChanged() {
+	// With no canvas there is nothing to repaint: c is drawn with its clip once
+	// it is on one.
+	if cv := tree.Canvas(c); cv != nil {
+		cv.Refresh(c)
+	}
+}
+
 // arrange lays c out before the next frame, however often its objects change
 // until then, or now in an update.
 func (c *Container) arrange() {
@@ -98,7 +184,7 @@ func (c *Container) redrawNow(what tree.Change) {
 		c.refreshNow()
 		return
 	}
-	c.layout()
+	c.arrangeNow()
 	placed(c)
 }
 
@@ -126,21 +212,21 @@ func (c *Container) Add(add core.CanvasObject) {
 // Hide sets this container, and all its children, to be not visible.
 func (c *Container) Hide() {
 	own.Check()
-	if c.Hidden {
+	if c.hidden {
 		return
 	}
 
-	c.Hidden = true
+	c.hidden = true
 	c.node.Remeasure()
 	repaint(c)
 }
 
 // MinSize calculates the minimum size of c.
-// This is delegated to the [Container.Layout], if specified, otherwise it will be calculated.
+// This is delegated to the [Container.Layout], if it has one, otherwise it will be calculated.
 func (c *Container) MinSize() geo.Size {
 	own.Check()
-	if c.Layout != nil {
-		return c.Layout.MinSize(c.objects)
+	if c.layout != nil {
+		return c.layout.MinSize(c.objects)
 	}
 
 	minSize := geo.NewSize(1, 1)
@@ -163,8 +249,8 @@ func (c *Container) HeightForWidth(width float32) float32 {
 	switch {
 	case kept:
 		return height
-	case c.Layout != nil:
-		height = c.Layout.HeightForWidth(c.objects, width)
+	case c.layout != nil:
+		height = c.layout.HeightForWidth(c.objects, width)
 	default:
 		height = c.MinSize().Height
 	}
@@ -270,9 +356,9 @@ func (c *Container) Resize(size geo.Size) {
 	if widened {
 		c.node.Widening()
 	}
-	c.layout()
+	c.arrangeNow()
 	if widened {
-		c.node.WidenedLayout(c.Layout, c.objects)
+		c.node.WidenedLayout(c.layout, c.objects)
 	}
 	placed(c)
 }
@@ -280,11 +366,11 @@ func (c *Container) Resize(size geo.Size) {
 // Show sets this container, and all its children, to be visible.
 func (c *Container) Show() {
 	own.Check()
-	if !c.Hidden {
+	if !c.hidden {
 		return
 	}
 
-	c.Hidden = false
+	c.hidden = false
 	// A container hidden from the start was never walked, so no canvas knows
 	// it: the next min-size pass must walk everything to lay it out (#487),
 	// and the next partial repaint everything to find where it shows (#599).
@@ -304,21 +390,21 @@ func (c *Container) Size() geo.Size {
 func (c *Container) Visible() bool {
 	own.Check()
 	c.node.Place()
-	return !c.Hidden
+	return !c.hidden
 }
 
-// layout lays the objects out. Outside a layout walk (Add, Remove, a Resize
+// arrangeNow lays the objects out. Outside a layout walk (Add, Remove, a Resize
 // by hand) it runs in the direction c sits in, so a container inside a
 // DirectionScope mirrors as the walk would have it (#749).
-func (c *Container) layout() {
-	if c.Layout == nil {
+func (c *Container) arrangeNow() {
+	if c.layout == nil {
 		return
 	}
 	if dirhook.InUse() {
 		c.layoutInDirection()
 		return
 	}
-	c.Layout.Layout(c.objects, c.size)
+	c.layout.Layout(c.objects, c.size)
 }
 
 // refreshTreeInDirection is refreshTree in the direction c sits in. It takes
@@ -336,10 +422,10 @@ func (c *Container) layoutInDirection() {
 }
 
 func (c *Container) doLayout() {
-	if c.Layout == nil {
+	if c.layout == nil {
 		return
 	}
-	c.Layout.Layout(c.objects, c.size)
+	c.layout.Layout(c.objects, c.size)
 }
 
 // repaint instructs the containing canvas to redraw, even if nothing changed.
@@ -386,7 +472,7 @@ func placed(c *Container) {
 // Since: 2.0
 func (c *Container) WidthForHeight(height float32) float32 {
 	own.Check()
-	if l, ok := c.Layout.(core.WidthForHeightLayout); ok {
+	if l, ok := c.layout.(core.WidthForHeightLayout); ok {
 		return l.WidthForHeight(c.objects, height)
 	}
 	return 0

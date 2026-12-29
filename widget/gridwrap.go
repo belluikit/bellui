@@ -115,7 +115,7 @@ func (l *GridWrap) CreateRenderer() core.WidgetRenderer {
 		l.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l))
 	}
 
-	layout := &bellui.Container{Layout: newGridWrapLayout(l)}
+	layout := bellui.NewContainer(newGridWrapLayout(l))
 	l.scroller = widget.NewVScroll(layout)
 	layout.Resize(layout.MinSize())
 
@@ -173,7 +173,7 @@ func (l *GridWrap) RefreshItem(id GridWrapItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*gridWrapLayout)
+	lo := l.scroller.Content.(*bellui.Container).Layout().(*gridWrapLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupGridItem(item, id, l.focused && l.currentFocus == id)
@@ -191,7 +191,7 @@ func (l *GridWrap) focusedItemObject() core.CanvasObject {
 	if !ok {
 		return nil
 	}
-	lo, ok := cont.Layout.(*gridWrapLayout)
+	lo, ok := cont.Layout().(*gridWrapLayout)
 	if !ok {
 		return nil
 	}
@@ -227,7 +227,7 @@ func (l *GridWrap) resize(s geo.Size) {
 
 	if l.scroller != nil {
 		l.offsetUpdated(l.scroller.Offset)
-		l.scroller.Content.(*bellui.Container).Layout.(*gridWrapLayout).updateGrid(true)
+		l.scroller.Content.(*bellui.Container).Layout().(*gridWrapLayout).updateGrid(true)
 	}
 }
 
@@ -484,7 +484,7 @@ func (l *gridWrapRenderer) Refresh() {
 	inDirectionOf(l.list.super(), func() {
 		l.Layout(l.list.Size())
 		l.scroller.Refresh()
-		l.layout.Layout.(*gridWrapLayout).updateGrid(false)
+		l.layout.Layout().(*gridWrapLayout).updateGrid(false)
 	})
 	canvas.Refresh(l.list)
 }

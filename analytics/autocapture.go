@@ -224,7 +224,7 @@ func NoCapture(content core.CanvasObject) core.CanvasObject {
 // the marker layout).
 func isNoCapture(obj core.CanvasObject) bool {
 	if c, ok := obj.(*bellui.Container); ok {
-		_, ok := c.Layout.(noCaptureLayout)
+		_, ok := c.Layout().(noCaptureLayout)
 		return ok
 	}
 	return false

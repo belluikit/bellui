@@ -54,7 +54,7 @@ func TestBindListEditing_ActivateEditCommit(t *testing.T) {
 	list.UpdateItem(1, tmpl) // renders the inline editor and seeds it
 	display, entry, ok := templateParts(tmpl)
 	assert.True(t, ok)
-	assert.False(t, entry.Hidden, "editor shown for the editing row")
+	assert.True(t, entry.Visible(), "editor shown for the editing row")
 	assert.True(t, display.Visible() == false, "display hidden while editing")
 	assert.Equal(t, "b", entry.Text, "editor seeded from the item")
 

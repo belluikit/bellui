@@ -135,7 +135,7 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	for _, o := range collectAboutObjects(obj) {
 		switch v := o.(type) {
 		case *bellui.Container:
-			if _, ok := v.Layout.(*parallaxLayout); ok && len(v.Objects()) == 1 {
+			if _, ok := v.Layout().(*parallaxLayout); ok && len(v.Objects()) == 1 {
 				underlay = v.Objects()[0].(*canvas.Image)
 			}
 		case *container.Scroll:

@@ -129,9 +129,9 @@ func (f *Form) Refresh() {
 	f.updateLabels()
 
 	if f.isVertical() {
-		f.itemGrid.Layout = layout.NewVBoxLayout()
+		kids.SetLayout(f.itemGrid, layout.NewVBoxLayout())
 	} else {
-		f.itemGrid.Layout = layout.NewFormLayout()
+		kids.SetLayout(f.itemGrid, layout.NewFormLayout())
 	}
 
 	f.BaseWidget.Refresh()
@@ -503,11 +503,11 @@ func (f *Form) CreateRenderer() core.WidgetRenderer {
 	f.buttonBox = bellui.NewContainer(layout.NewBorderLayout(nil, nil, nil, buttons), buttons)
 	f.validationError = errFormItemInitialState // set initial state error to guarantee next error (if triggers) is always different
 
-	f.itemGrid = &bellui.Container{Layout: layout.NewFormLayout()}
+	f.itemGrid = &bellui.Container{}
 	if f.isVertical() {
-		f.itemGrid.Layout = layout.NewVBoxLayout()
+		kids.SetLayout(f.itemGrid, layout.NewVBoxLayout())
 	} else {
-		f.itemGrid.Layout = layout.NewFormLayout()
+		kids.SetLayout(f.itemGrid, layout.NewFormLayout())
 	}
 	content := bellui.NewContainer(layout.NewVBoxLayout(), f.itemGrid, f.buttonBox)
 	renderer := NewSimpleRenderer(content)

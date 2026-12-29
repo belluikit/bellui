@@ -642,7 +642,7 @@ func TestClipsOfMatchesSeparateChecks(t *testing.T) {
 
 	for name, obj := range map[string]core.CanvasObject{
 		"scroll":          container.NewVScroll(widget.NewLabel("x")),
-		"clip container":  &bellui.Container{ClipToBounds: true},
+		"clip container":  bellui.With(&bellui.Container{}, func(c *bellui.Container) { c.SetClipToBounds(true) }),
 		"plain container": &bellui.Container{},
 		"card":            card,
 		"path clip":       pathClip,
@@ -741,16 +741,16 @@ func TestFindObjectAtPositionMatching_NestedClip(t *testing.T) {
 func TestWalkVisibleObjectTree_NestedClip(t *testing.T) {
 	inside := canvas.NewRectangle(color.White)
 	inner := container.NewWithoutLayout(inside)
-	inner.ClipToBounds = true
+	inner.SetClipToBounds(true)
 	inner.Resize(geo.NewSize(100, 100))
 	inner.Move(geo.NewPos(50, -40))
 	away := canvas.NewRectangle(color.White)
 	gone := container.NewWithoutLayout(away)
-	gone.ClipToBounds = true
+	gone.SetClipToBounds(true)
 	gone.Resize(geo.NewSize(20, 20))
 	gone.Move(geo.NewPos(300, 0))
 	outer := container.NewWithoutLayout(inner, gone)
-	outer.ClipToBounds = true
+	outer.SetClipToBounds(true)
 	outer.Resize(geo.NewSize(120, 80))
 	outer.Move(geo.NewPos(10, 10))
 
