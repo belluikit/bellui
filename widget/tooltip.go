@@ -214,7 +214,7 @@ func (t *Tooltip) showPopUp() {
 	if t.text == "" {
 		return
 	}
-	c := bellui.CurrentApp().Driver().CanvasForObject(t.super())
+	c := bellui.CurrentApp().Driver().CanvasForObject(t)
 	if c == nil {
 		return
 	}
@@ -231,7 +231,7 @@ func (t *Tooltip) showPopUp() {
 	tip := t.tip
 	t.mu.Unlock()
 
-	InheritDirection(tip, t.super()) // #749
+	InheritDirection(tip, t) // #749
 	c.Overlays().Add(tip)
 }
 
@@ -295,7 +295,7 @@ func (r *tooltipOverlayRenderer) Refresh() { canvas.Refresh(r.overlay) }
 func (r *tooltipOverlayRenderer) Destroy() {}
 
 func (t *Tooltip) tooltipPos() geo.Position {
-	return bellui.AbsolutePositionForPoint(t.super(), geo.NewPos(0, t.Size().Height))
+	return bellui.AbsolutePositionForPoint(t, geo.NewPos(0, t.Size().Height))
 }
 
 // --- hoverOverlay: transparent widget that intercepts hover events ---

@@ -396,7 +396,7 @@ func (r *menuRenderer) Refresh() {
 		if size := r.MinSize(); r.m.customSized {
 			w.Resize(geo.NewSize(max(r.m.Size().Width, size.Width), size.Height))
 		}
-		r.Layout(r.m.Size()) // the new items have no place yet
+		r.box.Refresh() // the new items have no place yet
 	}
 	r.layoutActiveChild()
 	r.ShadowingRenderer.RefreshShadow()
@@ -474,7 +474,6 @@ func newMenuBox() *menuBox {
 
 func (b *menuBox) setItems(items []core.CanvasObject) {
 	kids.Set(b.cont, items)
-	b.stateChanged(tree.Layout)
 }
 
 func (b *menuBox) CreateRenderer() core.WidgetRenderer {
@@ -517,5 +516,6 @@ func (r *menuBoxRenderer) Refresh() {
 	r.background.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
 	r.background.Refresh()
+	r.cont.Refresh() // lays the items out
 	canvas.Refresh(r.b)
 }

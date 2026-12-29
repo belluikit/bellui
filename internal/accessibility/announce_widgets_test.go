@@ -34,6 +34,11 @@ func TestToast_AnnouncesOnShow(t *testing.T) {
 	defer toast.Dismiss()
 	assert.Equal(t, []announcement{{"saved", false}}, got)
 
+	toast.SetText("saved twice")
+	assert.Equal(t, []announcement{{"saved", false}, {"saved twice", false}}, got, "a new text is read out")
+	toast.SetText("saved twice")
+	assert.Len(t, got, 2)
+
 	danger := widget.ShowToastWithImportance("disk full", widget.DangerImportance, w.Canvas())
 	defer danger.Dismiss()
 	assert.Equal(t, announcement{"disk full", true}, got[len(got)-1])
