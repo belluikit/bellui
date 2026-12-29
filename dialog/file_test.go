@@ -203,7 +203,7 @@ func TestShowFileOpen(t *testing.T) {
 	var chipTexts []string
 	for _, object := range breadcrumb.Objects() {
 		if chip, ok := object.(*widget.Chip); ok {
-			chipTexts = append(chipTexts, chip.Text)
+			chipTexts = append(chipTexts, chip.Text())
 		}
 	}
 	if assert.Equal(t, len(components), len(chipTexts)) {

@@ -37,7 +37,7 @@ func TestCheckUnChecked(t *testing.T) {
 	check := NewCheck("Hi", func(on bool) {
 		checked = on
 	})
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 
 	assert.False(t, checked)
@@ -105,7 +105,7 @@ func TestCheck_Disable(t *testing.T) {
 	})
 
 	check.Disable()
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 	assert.False(t, checked, "Check box should have been disabled.")
 }
@@ -117,7 +117,7 @@ func TestCheck_Enable(t *testing.T) {
 	})
 
 	check.Disable()
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 	assert.False(t, checked, "Check box should have been disabled.")
 
@@ -230,27 +230,27 @@ func TestCheck_TappedOutsideActiveArea(t *testing.T) {
 	check.Tapped(&event.PointEvent{
 		Position: geo.NewPos(ms.Width+2, 1),
 	})
-	assert.True(t, check.Checked)
+	assert.True(t, check.checked)
 }
 
 func TestCheck_TypedRune(t *testing.T) {
 	check := NewCheck("Test", func(on bool) {})
 	w := test.NewWindow(check)
 	defer w.Close()
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 
 	test.Tap(check)
 	if !bellui.CurrentDevice().IsMobile() {
 		assert.True(t, check.focused)
 	}
-	assert.True(t, check.Checked)
+	assert.True(t, check.checked)
 
 	test.Type(check, " ")
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 
 	check.Disable()
 	test.Type(check, " ")
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 }
 
 func TestCheck_Disabled(t *testing.T) {

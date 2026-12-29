@@ -47,3 +47,6 @@ func (l *List[F]) Each(call func(F)) {
 		}
 	}
 }
+
+// Empty reports whether nothing listens.
+func (l *List[F]) Empty() bool { return len(l.entries) == 0 }

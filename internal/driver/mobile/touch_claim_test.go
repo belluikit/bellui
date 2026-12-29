@@ -141,11 +141,11 @@ func Test_canvas_SwipeOnSliderInAPage(t *testing.T) {
 
 	swipe(c, 1, on, on.SubtractXY(0, 100))
 	assert.Equal(t, float32(100), page.Offset.Y)
-	assert.Zero(t, slider.Value, "the slider ignored the swipe across it")
+	assert.Zero(t, slider.Value(), "the slider ignored the swipe across it")
 
 	page.ScrollToTop()
 	swipe(c, 2, on, on.AddXY(60, 0))
-	assert.Greater(t, slider.Value, float64(0))
+	assert.Greater(t, slider.Value(), float64(0))
 	assert.Zero(t, page.Offset.Y)
 }
 

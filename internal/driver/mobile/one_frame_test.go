@@ -124,10 +124,10 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 
 	// a widget kept up to date in no window: its refreshes reach this canvas
 	// as one from an app that has the canvas at hand
-	detached := widget.NewSlider(0, 1)
-	for range 3 {
+	detached := widget.NewSlider(0, 3)
+	for i := range 3 {
 		bellui.DoAndWait(func() {
-			detached.Value += 0.1
+			detached.SetValueSilently(float64(i + 1))
 			c.Refresh(detached)
 		})
 		assert.Zero(t, paintFrames(5), "a refresh of a widget in no window painted a frame")

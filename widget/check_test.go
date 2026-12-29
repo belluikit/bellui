@@ -16,17 +16,17 @@ import (
 func TestCheck_Binding(t *testing.T) {
 	c := widget.NewCheck("", nil)
 	c.SetChecked(true)
-	assert.True(t, c.Checked)
+	assert.True(t, c.Checked())
 
 	val := binding.NewBool()
 	c.Bind(val)
 	waitForBinding()
-	assert.False(t, c.Checked)
+	assert.False(t, c.Checked())
 
 	err := val.Set(true)
 	assert.NoError(t, err)
 	waitForBinding()
-	assert.True(t, c.Checked)
+	assert.True(t, c.Checked())
 
 	c.SetChecked(false)
 	v, err := val.Get()
@@ -35,7 +35,7 @@ func TestCheck_Binding(t *testing.T) {
 
 	c.Unbind()
 	waitForBinding()
-	assert.False(t, c.Checked)
+	assert.False(t, c.Checked())
 }
 
 func TestCheck_Layout(t *testing.T) {
@@ -64,10 +64,9 @@ func TestCheck_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			check := &widget.Check{
-				Text:    tt.text,
-				Checked: tt.checked,
-			}
+			check := bellui.With(widget.NewCheck(tt.text, nil), func(c *widget.Check) {
+				c.SetCheckedSilently(tt.checked)
+			})
 			if tt.disabled {
 				check.Disable()
 			}
@@ -87,7 +86,7 @@ func TestNewCheckWithData(t *testing.T) {
 
 	c := widget.NewCheckWithData("", val)
 	waitForBinding()
-	assert.True(t, c.Checked)
+	assert.True(t, c.Checked())
 
 	c.SetChecked(false)
 	v, err := val.Get()
@@ -96,42 +95,42 @@ func TestNewCheckWithData(t *testing.T) {
 }
 
 func TestCheck_SetText(t *testing.T) {
-	check := &widget.Check{Text: "Test"}
+	check := widget.NewCheck("Test", nil)
 	check.SetText("New")
 
-	assert.Equal(t, "New", check.Text)
+	assert.Equal(t, "New", check.Text())
 }
 
 func TestCheck_Tapped(t *testing.T) {
-	check := &widget.Check{Text: "test"}
-	assert.False(t, check.Checked)
+	check := widget.NewCheck("test", nil)
+	assert.False(t, check.Checked())
 
 	test.Tap(check)
-	assert.True(t, check.Checked)
+	assert.True(t, check.Checked())
 	test.Tap(check)
-	assert.False(t, check.Checked)
+	assert.False(t, check.Checked())
 
 	// and test the resetting from partial as well
-	check.Partial = true
+	check.SetPartial(true)
 	test.Tap(check)
-	assert.True(t, check.Checked)
-	assert.False(t, check.Partial)
+	assert.True(t, check.Checked())
+	assert.False(t, check.Partial())
 	test.Tap(check)
-	assert.False(t, check.Checked)
-	assert.False(t, check.Partial)
+	assert.False(t, check.Checked())
+	assert.False(t, check.Partial())
 }
 
 func TestCheck_Resize(t *testing.T) {
-	check := &widget.Check{Text: "test"}
+	check := widget.NewCheck("test", nil)
 	check.Resize(geo.NewSize(300, 200))
 	min := check.MinSize() // set up min cache
 	assert.Less(t, min.Height, check.Size().Height)
 
 	test.TapAt(check, geo.NewPos(10, 100))
-	assert.True(t, check.Checked)
+	assert.True(t, check.Checked())
 	test.TapAt(check, geo.NewPos(10, 100))
-	assert.False(t, check.Checked)
+	assert.False(t, check.Checked())
 
 	test.TapAt(check, geo.NewPos(10, 10))
-	assert.False(t, check.Checked)
+	assert.False(t, check.Checked())
 }

@@ -3,6 +3,10 @@ package widget
 import (
 	"image/color"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -42,16 +46,16 @@ func (c *Chip) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 // state for it, and the label is what every screen reader reads (#1383).
 func (c *Chip) AccessibleLabel() string {
 	if c.isExcluded() {
-		return lang.LocalizeKey("chip.excluded", "{Label}, excluded", map[string]any{"Label": c.Text})
+		return lang.LocalizeKey("chip.excluded", "{Label}, excluded", map[string]any{"Label": c.text})
 	}
-	return c.Text
+	return c.text
 }
 
 // AccessibleState reports a selected filter chip as selected, so a screen
 // reader can tell it from an unselected one (#1348). The tree adds the
 // disabled state itself.
 func (c *Chip) AccessibleState() core.AccessibleState {
-	if c.Style == ChipStyleFilter && c.Selected {
+	if c.style == ChipStyleFilter && c.selected {
 		return core.StateSelected
 	}
 	return 0
@@ -60,7 +64,7 @@ func (c *Chip) AccessibleState() core.AccessibleState {
 // isExcluded reports whether the chip shows the excluded state: a filter
 // chip a ChipGroup has excluded, and not selected.
 func (c *Chip) isExcluded() bool {
-	return c.Style == ChipStyleFilter && c.excluded && !c.Selected
+	return c.style == ChipStyleFilter && c.excluded && !c.selected
 }
 
 // Chip is a compact MD3 element for selections, filters, or actions.
@@ -69,12 +73,21 @@ func (c *Chip) isExcluded() bool {
 // the chip or on its delete X, and shows no hover or pressed state (#1212).
 type Chip struct {
 	DisableableWidget
-	Text      string
-	Icon      bellui.Resource // optional leading icon
-	Style     ChipStyle
-	Selected  bool   // for Filter chips
-	OnTapped  func() `json:"-"`
-	OnDeleted func() `json:"-"` // for Input chips (shows X)
+	text     string
+	icon     bellui.Resource
+	style    ChipStyle
+	selected bool // for filter chips
+
+	// tapHook is what a tap does for Bellui itself: it selects a chip of
+	// NewFilterChip and tells a ChipGroup of a tap on one of its chips. It is not
+	// the app's handler, and runs before it.
+	tapHook          func()
+	onTapped         func()
+	tappedListeners  listen.List[func()]
+	onDeleted        func()
+	deletedListeners listen.List[func()]
+	// onSelected is the function given to NewFilterChip.
+	onSelected func(bool)
 
 	pressTarget
 	deletePress internalWidget.PressTarget // the delete X's own, on an input chip
@@ -87,46 +100,217 @@ type Chip struct {
 
 // NewChip creates an assist/suggestion chip.
 func NewChip(text string, tapped func()) *Chip {
-	c := &Chip{Text: text, OnTapped: tapped}
+	c := &Chip{text: text, onTapped: tapped}
 	c.ExtendBaseWidget(c)
 	return c
 }
 
-// NewFilterChip creates a filter chip with selection toggle.
+// NewFilterChip creates a filter chip that a tap selects, or deselects. It calls
+// changed, which may be nil, with whether the chip is selected.
 func NewFilterChip(text string, changed func(bool)) *Chip {
-	c := &Chip{Text: text, Style: ChipStyleFilter}
-	c.OnTapped = func() {
-		c.Selected = !c.Selected
-		if changed != nil {
-			changed(c.Selected)
-		}
-		c.Refresh()
-	}
+	c := &Chip{text: text, style: ChipStyleFilter, onSelected: changed}
+	c.tapHook = func() { c.SetSelected(!c.selected) }
 	c.ExtendBaseWidget(c)
 	return c
 }
 
-// Tapped fires OnTapped, or OnDeleted for a tap on an input chip's delete X.
-// It does nothing while the chip is disabled.
+// Text is the chip's label.
+//
+// Since: 2.0
+func (c *Chip) Text() string {
+	own.Check()
+	return c.text
+}
+
+// SetText sets the chip's label.
+//
+// Since: 2.0
+func (c *Chip) SetText(text string) {
+	own.Check()
+	if c.text == text {
+		return
+	}
+	c.text = text
+	c.stateChanged(tree.Layout)
+}
+
+// Icon is the icon before the label, or nil.
+//
+// Since: 2.0
+func (c *Chip) Icon() bellui.Resource {
+	own.Check()
+	return c.icon
+}
+
+// SetIcon puts an icon before the label, or takes it away with nil. The check
+// mark of a selected filter chip takes its place.
+//
+// Since: 2.0
+func (c *Chip) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(c.icon, icon) {
+		return
+	}
+	c.icon = icon
+	c.stateChanged(tree.Layout)
+}
+
+// Style is the kind of chip this is.
+//
+// Since: 2.0
+func (c *Chip) Style() ChipStyle {
+	own.Check()
+	return c.style
+}
+
+// SetStyle sets the kind of chip this is. It changes what the chip looks like,
+// and not what a tap does: only a chip of [NewFilterChip] is selected by one.
+//
+// Since: 2.0
+func (c *Chip) SetStyle(style ChipStyle) {
+	own.Check()
+	if c.style == style {
+		return
+	}
+	c.style = style
+	c.stateChanged(tree.Layout)
+}
+
+// Selected is whether a filter chip is selected. The other styles don't show it.
+//
+// Since: 2.0
+func (c *Chip) Selected() bool {
+	own.Check()
+	return c.selected
+}
+
+// SetSelected selects a filter chip, or deselects it, and calls the function given
+// to [NewFilterChip], as a tap does. [Chip.SetSelectedSilently] doesn't call it.
+//
+// Since: 2.0
+func (c *Chip) SetSelected(selected bool) {
+	if c.setSelected(selected) && c.onSelected != nil {
+		c.onSelected(selected)
+	}
+}
+
+// SetSelectedSilently is SetSelected without a report: no function is called.
+//
+// Since: 2.0
+func (c *Chip) SetSelectedSilently(selected bool) {
+	c.setSelected(selected)
+}
+
+func (c *Chip) setSelected(selected bool) (changed bool) {
+	own.Check()
+	if c.selected == selected {
+		return false
+	}
+	c.selected = selected
+	c.stateChanged(tree.Layout) // for the check mark
+	return true
+}
+
+// OnTapped is the handler [Chip.SetOnTapped] set, or nil.
+//
+// Since: 2.0
+func (c *Chip) OnTapped() func() {
+	own.Check()
+	return c.onTapped
+}
+
+// SetOnTapped sets the one function to call when the chip is tapped, in place of
+// the one it had. It belongs to whoever makes the widget; other code uses
+// [Chip.AddTappedListener]. A tap still selects a chip of [NewFilterChip], before
+// this is called.
+//
+// Since: 2.0
+func (c *Chip) SetOnTapped(tapped func()) {
+	own.Check()
+	c.onTapped = tapped
+}
+
+// AddTappedListener adds a function to call when the chip is tapped, after the
+// handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (c *Chip) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
+	return c.tappedListeners.Add(tapped)
+}
+
+// OnDeleted is the handler [Chip.SetOnDeleted] set, or nil.
+//
+// Since: 2.0
+func (c *Chip) OnDeleted() func() {
+	own.Check()
+	return c.onDeleted
+}
+
+// SetOnDeleted sets the one function to call when the X of an input chip is
+// tapped, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [Chip.AddDeletedListener]. The X is there while the chip has
+// this handler, so nil takes it away. A listener alone doesn't show it.
+//
+// Since: 2.0
+func (c *Chip) SetOnDeleted(deleted func()) {
+	own.Check()
+	shown := c.onDeleted != nil
+	c.onDeleted = deleted
+	if shown != (deleted != nil) {
+		c.stateChanged(tree.Layout)
+	}
+}
+
+// AddDeletedListener adds a function to call when the X of an input chip is
+// tapped, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (c *Chip) AddDeletedListener(deleted func()) (remove func()) {
+	own.Check()
+	return c.deletedListeners.Add(deleted)
+}
+
+// Tapped is called for a tap on the chip, or on the X of an input chip. It does
+// nothing while the chip is disabled.
 func (c *Chip) Tapped(e *event.PointEvent) {
 	if c.Disabled() {
 		return
 	}
 	// On an input chip a tap landing on the trailing delete (X) button fires
-	// OnDeleted rather than OnTapped; otherwise the X would be inert (pre-rebrand tracker #291).
+	// a deletion rather than a tap; otherwise the X would be inert (pre-rebrand tracker #291).
 	if c.hasDelete() && e != nil && c.inDeleteRegion(e.Position.X) {
 		internalWidget.TapPress(&c.deletePress, nil)
-		c.OnDeleted()
+		c.onDeleted()
+		c.deletedListeners.Each(func(deleted func()) { deleted() })
 		return
 	}
-	if c.OnTapped != nil {
+	if c.takesTap() {
 		internalWidget.TapPress(&c.pressTarget, e)
-		c.OnTapped()
+		c.fireTapped()
 	}
 }
 
+// takesTap reports whether a tap does anything.
+func (c *Chip) takesTap() bool {
+	return c.tapHook != nil || c.onTapped != nil || !c.tappedListeners.Empty()
+}
+
+// fireTapped does what a tap does for Bellui, then tells the handler and the
+// listeners.
+func (c *Chip) fireTapped() {
+	if c.tapHook != nil {
+		c.tapHook()
+	}
+	if c.onTapped != nil {
+		c.onTapped()
+	}
+	c.tappedListeners.Each(func(tapped func()) { tapped() })
+}
+
 // hasDelete reports whether the chip shows a delete X.
-func (c *Chip) hasDelete() bool { return c.Style == ChipStyleInput && c.OnDeleted != nil }
+func (c *Chip) hasDelete() bool { return c.style == ChipStyleInput && c.onDeleted != nil }
 
 // TouchDown shows the pressed state of the chip, or of its delete X for a
 // touch on the X (#1091).
@@ -166,16 +350,16 @@ func (c *Chip) MouseUp(ev *desktop.MouseEvent) {
 	c.pressTarget.MouseUp(ev)
 }
 
-// pressShape is the whole chip, in its label's colour, while it has a tap
-// handler and is enabled.
+// pressShape is the whole chip, in its label's colour, while a tap does anything
+// and it is enabled.
 func (c *Chip) pressShape() (internalWidget.PressShape, bool) {
-	if c.OnTapped == nil || c.Disabled() {
+	if !c.takesTap() || c.Disabled() {
 		return internalWidget.PressShape{}, false
 	}
 	th := c.Theme()
 	content := theme.ColorNameOnSurface
 	switch {
-	case c.Style == ChipStyleFilter && c.Selected:
+	case c.style == ChipStyleFilter && c.selected:
 		content = theme.ColorNameOnSecondaryContainer
 	case c.isExcluded():
 		content = theme.ColorNameError
@@ -266,56 +450,11 @@ func (c *Chip) HeightForWidth(width float32) float32 {
 
 func (c *Chip) CreateRenderer() core.WidgetRenderer {
 	c.ExtendBaseWidget(c)
-	th := c.Theme()
-	bg := canvas.NewRectangle(color.Transparent)
-	label := canvas.NewText(c.Text, color.White)
-	label.TextSize = th.Size(theme.SizeNameLabelLarge)
-
-	var icon *canvas.Image
-	objects := []core.CanvasObject{bg, internalWidget.AttachPress(&c.pressTarget, c.pressShape)}
-	var deleteRipple *canvas.Ripple
-	if c.hasDelete() {
-		deleteRipple = internalWidget.AttachPress(&c.deletePress, c.deletePressShape)
-		objects = append(objects, deleteRipple)
-	}
-	objects = append(objects, label)
-
-	if c.Icon != nil {
-		icon = canvas.NewImageFromResource(c.Icon)
-		icon.FillMode = canvas.ImageFillContain
-		objects = append(objects, icon)
-	}
-
-	// MD3's filter chip shows a check mark while selected, in the leading
-	// icon's place (#1364): the fill alone was hard to tell from unselected.
-	// An excluded chip shows a cross in the same place (#1383).
-	var check, cross *canvas.Image
-	if c.Style == ChipStyleFilter {
-		check = canvas.NewImageFromResource(theme.ConfirmIcon())
-		check.FillMode = canvas.ImageFillContain
-		check.Hide()
-		cross = canvas.NewImageFromResource(theme.CancelIcon())
-		cross.FillMode = canvas.ImageFillContain
-		cross.Hide()
-		objects = append(objects, check, cross)
-	}
-
-	var deleteBtn *canvas.Image
-	if c.Style == ChipStyleInput && c.OnDeleted != nil {
-		deleteBtn = canvas.NewImageFromResource(theme.CancelIcon())
-		deleteBtn.FillMode = canvas.ImageFillContain
-		objects = append(objects, deleteBtn)
-	}
-
 	r := &chipRenderer{
-		BaseRenderer: internalWidget.NewBaseRenderer(objects),
-		bg:           bg,
-		label:        label,
-		icon:         icon,
-		check:        check,
-		cross:        cross,
-		deleteBtn:    deleteBtn,
-		chip:         c,
+		bg:     canvas.NewRectangle(color.Transparent),
+		ripple: internalWidget.AttachPress(&c.pressTarget, c.pressShape),
+		label:  canvas.NewText(c.text, color.White),
+		chip:   c,
 	}
 	r.Refresh()
 	return r
@@ -323,23 +462,66 @@ func (c *Chip) CreateRenderer() core.WidgetRenderer {
 
 type chipRenderer struct {
 	internalWidget.BaseRenderer
-	bg        *canvas.Rectangle
-	label     *canvas.Text
-	icon      *canvas.Image
-	check     *canvas.Image // a filter chip's check mark, shown while selected
-	cross     *canvas.Image // a filter chip's cross, shown while excluded
-	deleteBtn *canvas.Image
-	chip      *Chip
+	bg     *canvas.Rectangle
+	ripple *canvas.Ripple
+	label  *canvas.Text
+	chip   *Chip
+
+	// The parts below are nil until the chip first needs them.
+	icon         *canvas.Image
+	check        *canvas.Image // a filter chip's check mark, shown while selected
+	cross        *canvas.Image // a filter chip's cross, shown while excluded
+	deleteBtn    *canvas.Image
+	deleteRipple *canvas.Ripple
+}
+
+// syncParts makes the parts that the chip's kind needs and that it does not have
+// yet, and shows those that are to be seen now.
+func (r *chipRenderer) syncParts() {
+	c := r.chip
+	part := func(img **canvas.Image, needed, shown bool) {
+		if *img == nil && needed {
+			*img = &canvas.Image{FillMode: canvas.ImageFillContain}
+		}
+		if *img != nil {
+			internalWidget.ShowIf(*img, shown)
+		}
+	}
+	filter := c.style == ChipStyleFilter
+	// MD3's filter chip shows a check mark while selected, in the leading
+	// icon's place (#1364): the fill alone was hard to tell from unselected.
+	// An excluded chip shows a cross in the same place (#1383).
+	part(&r.icon, c.icon != nil, c.icon != nil && !r.checked() && !r.crossed())
+	part(&r.check, filter, r.checked())
+	part(&r.cross, filter, r.crossed())
+	part(&r.deleteBtn, c.hasDelete(), c.hasDelete())
+	if c.hasDelete() && r.deleteRipple == nil {
+		r.deleteRipple = internalWidget.AttachPress(&c.deletePress, c.deletePressShape)
+	}
+
+	objects := []core.CanvasObject{r.bg, r.ripple}
+	if r.deleteRipple != nil {
+		objects = append(objects, r.deleteRipple)
+	}
+	objects = append(objects, r.label)
+	for _, img := range []*canvas.Image{r.icon, r.check, r.cross, r.deleteBtn} {
+		if img != nil {
+			objects = append(objects, img)
+		}
+	}
+	if len(objects) != len(r.Objects()) { // parts are only ever added
+		r.SetObjects(objects)
+	}
 }
 
 // checked is whether the chip shows its check mark: a selected filter chip.
 func (r *chipRenderer) checked() bool {
-	return r.check != nil && r.chip.Style == ChipStyleFilter && r.chip.Selected
+	return r.chip.style == ChipStyleFilter && r.chip.selected
 }
 
 // crossed is whether the chip shows its cross: an excluded filter chip.
 func (r *chipRenderer) crossed() bool {
-	return r.cross != nil && r.chip.isExcluded()
+	return r.chip.isExcluded()
 }
 
 // leading is the icon at the chip's start: the check mark while checked or
@@ -351,8 +533,10 @@ func (r *chipRenderer) leading() *canvas.Image {
 		return r.check
 	case r.crossed():
 		return r.cross
+	case r.chip.icon != nil:
+		return r.icon
 	}
-	return r.icon
+	return nil
 }
 
 func (r *chipRenderer) MinSize() geo.Size {
@@ -362,12 +546,12 @@ func (r *chipRenderer) MinSize() geo.Size {
 	iconSz := th.Size(theme.SizeNameIconSize) * 0.75
 	hPad := chipH * 0.375 // horizontal padding derived from chip height
 
-	textWidth := bellui.MeasureText(r.chip.Text, textSize, bellui.TextStyle{}).Width
+	textWidth := bellui.MeasureText(r.chip.text, textSize, bellui.TextStyle{}).Width
 	w := hPad + textWidth + hPad // left pad + text + right pad
-	if r.chip.Icon != nil || r.checked() || r.crossed() {
+	if r.chip.icon != nil || r.checked() || r.crossed() {
 		w += iconSz + 8 // leading icon, check mark or cross + gap
 	}
-	if r.deleteBtn != nil {
+	if r.chip.hasDelete() {
 		w += iconSz + 4 // delete + gap
 	}
 	return geo.NewSize(w, chipH)
@@ -415,8 +599,9 @@ func (r *chipRenderer) Refresh() {
 	th := r.chip.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
+	r.syncParts()
 	r.bg.CornerRadius = th.Size(theme.SizeNameShapeSmall) // MD3: small shape for chips
-	r.label.Text = r.chip.Text
+	r.label.Text = r.chip.text
 	r.label.TextSize = th.Size(theme.SizeNameLabelLarge)
 	// Struck through while excluded, so the state does not rest on colour
 	// alone (#1383).
@@ -427,7 +612,7 @@ func (r *chipRenderer) Refresh() {
 		return
 	}
 
-	if r.chip.Style == ChipStyleFilter && r.chip.Selected {
+	if r.chip.style == ChipStyleFilter && r.chip.selected {
 		bgColor := th.Color(theme.ColorNameSecondaryContainer, v)
 		if r.chip.hovered {
 			bgColor = blendColor(bgColor, theme.StateLayerHover(th.Color(theme.ColorNameOnSecondaryContainer, v)))
@@ -459,17 +644,12 @@ func (r *chipRenderer) Refresh() {
 	r.bg.Refresh()
 	r.label.Refresh()
 
-	if r.icon != nil && r.chip.Icon != nil {
-		r.icon.Resource = theme.NewColoredResource(r.chip.Icon, theme.ColorNamePrimary)
-		r.icon.Refresh()
+	if r.chip.icon != nil {
+		showPart(r.icon, theme.NewColoredResource(r.chip.icon, theme.ColorNamePrimary))
 	}
-	r.showCheck(theme.NewColoredResource(theme.ConfirmIcon(), theme.ColorNameOnSecondaryContainer),
-		theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameError))
-	if r.deleteBtn != nil {
-		r.deleteBtn.Resource = theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameOnSurfaceVariant)
-		r.deleteBtn.Refresh()
-	}
-
+	showPart(r.check, theme.NewColoredResource(theme.ConfirmIcon(), theme.ColorNameOnSecondaryContainer))
+	showPart(r.cross, theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameError))
+	showPart(r.deleteBtn, theme.NewColoredResource(theme.CancelIcon(), theme.ColorNameOnSurfaceVariant))
 	r.relayout()
 }
 
@@ -478,7 +658,7 @@ func (r *chipRenderer) Refresh() {
 // outline in the disabled container colour, and no state layer (#1212).
 func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 	container := th.Color(theme.ColorNameDisabledButton, v)
-	if r.chip.Style == ChipStyleFilter && r.chip.Selected {
+	if r.chip.style == ChipStyleFilter && r.chip.selected {
 		r.bg.FillColor = container
 		r.bg.StrokeWidth = 0
 	} else {
@@ -490,45 +670,21 @@ func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 	r.bg.Refresh()
 	r.label.Refresh()
 
-	if r.icon != nil && r.chip.Icon != nil {
-		r.icon.Resource = theme.NewDisabledResource(r.chip.Icon)
-		r.icon.Refresh()
+	if r.chip.icon != nil {
+		showPart(r.icon, theme.NewDisabledResource(r.chip.icon))
 	}
-	r.showCheck(theme.NewDisabledResource(theme.ConfirmIcon()), theme.NewDisabledResource(theme.CancelIcon()))
-	if r.deleteBtn != nil {
-		r.deleteBtn.Resource = theme.NewDisabledResource(theme.CancelIcon())
-		r.deleteBtn.Refresh()
-	}
+	showPart(r.check, theme.NewDisabledResource(theme.ConfirmIcon()))
+	showPart(r.cross, theme.NewDisabledResource(theme.CancelIcon()))
+	showPart(r.deleteBtn, theme.NewDisabledResource(theme.CancelIcon()))
 	r.relayout()
 }
 
-// showCheck shows the check mark, drawn as checkRes, while the chip is
-// checked, the cross, drawn as crossRes, while it is crossed, and the chip's
-// own icon only while neither is: the mark takes its place.
-func (r *chipRenderer) showCheck(checkRes, crossRes bellui.Resource) {
-	if r.check == nil {
-		return
+// showPart draws img, a part of the chip or nil, as res, unless it is hidden.
+func showPart(img *canvas.Image, res bellui.Resource) {
+	if img != nil && img.Visible() {
+		img.Resource = res
+		img.Refresh()
 	}
-	showMark(r.check, checkRes, r.checked())
-	showMark(r.cross, crossRes, r.crossed())
-	if r.icon != nil {
-		if r.checked() || r.crossed() {
-			r.icon.Hide()
-		} else {
-			r.icon.Show()
-		}
-	}
-}
-
-// showMark shows img drawn as res while on, and hides it otherwise.
-func showMark(img *canvas.Image, res bellui.Resource, on bool) {
-	if !on {
-		img.Hide()
-		return
-	}
-	img.Resource = res
-	img.Show()
-	img.Refresh()
 }
 
 func (r *chipRenderer) relayout() {

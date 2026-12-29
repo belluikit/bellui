@@ -67,16 +67,16 @@ func TestCheck_AccessibleState(t *testing.T) {
 
 func TestCheck_AccessibleState_Partial(t *testing.T) {
 	c := NewCheck("Mixed", nil)
-	c.Partial = true
+	c.partial = true
 	assert.True(t, c.AccessibleState().Has(core.StatePartial))
 }
 
 func TestCheck_PerformAccessibleAction(t *testing.T) {
 	c := NewCheck("Toggle", nil)
 	c.PerformAccessibleAction(core.ActionToggle)
-	assert.True(t, c.Checked)
+	assert.True(t, c.checked)
 	c.PerformAccessibleAction(core.ActionToggle)
-	assert.False(t, c.Checked)
+	assert.False(t, c.checked)
 }
 
 // --- Entry ---
@@ -227,24 +227,24 @@ func TestSlider_AccessibleRange(t *testing.T) {
 
 func TestSlider_AccessibleValue(t *testing.T) {
 	s := NewSlider(0, 100)
-	s.Step = 1
+	s.step = 1
 	s.SetValue(42)
 	assert.Equal(t, "42", s.AccessibleValue())
 
-	s.Step = 0.5
+	s.step = 0.5
 	assert.Equal(t, "42.0", s.AccessibleValue())
 }
 
 func TestSlider_PerformAccessibleAction(t *testing.T) {
 	s := NewSlider(0, 10)
-	s.Step = 1
+	s.step = 1
 	s.SetValue(5)
 
 	s.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 6.0, s.Value)
+	assert.Equal(t, 6.0, s.value)
 
 	s.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 5.0, s.Value)
+	assert.Equal(t, 5.0, s.value)
 }
 
 // --- RangeSlider ---
@@ -283,25 +283,25 @@ func TestRangeSliderThumb_AccessibleRoleAndActions(t *testing.T) {
 
 func TestRangeSliderThumb_AdjustIndependently(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 5
+	s.step = 5
 	s.SetValues(20, 80)
 	low := &rangeSliderThumb{slider: s, high: false}
 	high := &rangeSliderThumb{slider: s, high: true}
 
 	// The low thumb adjusts the low value only.
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 25.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 25.0, s.lowValue)
+	assert.Equal(t, 80.0, s.highValue)
 
 	// The high thumb adjusts the high value only — directly, with no mode switch.
 	high.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 75.0, s.HighValue)
-	assert.Equal(t, 25.0, s.LowValue, "adjusting the high thumb must not move the low thumb")
+	assert.Equal(t, 75.0, s.highValue)
+	assert.Equal(t, 25.0, s.lowValue, "adjusting the high thumb must not move the low thumb")
 }
 
 func TestRangeSliderThumb_ClampsToOtherThumb(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 10
+	s.step = 10
 	s.SetValues(50, 60)
 	low := &rangeSliderThumb{slider: s, high: false}
 
@@ -309,8 +309,8 @@ func TestRangeSliderThumb_ClampsToOtherThumb(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		low.PerformAccessibleAction(core.ActionIncrement)
 	}
-	assert.Equal(t, 60.0, s.LowValue)
-	assert.Equal(t, 60.0, s.HighValue)
+	assert.Equal(t, 60.0, s.lowValue)
+	assert.Equal(t, 60.0, s.highValue)
 }
 
 // A disabled RangeSlider must reach a screen reader. The thumb proxies are the
@@ -337,17 +337,17 @@ func TestRangeSliderThumb_AccessibleState_Disabled(t *testing.T) {
 // performing it must not move a thumb.
 func TestRangeSliderThumb_Disabled_ActionDoesNothing(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 10
+	s.step = 10
 	s.SetValuesSilently(20, 80)
 	s.Disable()
 
 	changed := 0
-	s.OnChanged = func(float64, float64) { changed++ }
+	s.onChanged = func(float64, float64) { changed++ }
 
 	(&rangeSliderThumb{slider: s, high: false}).PerformAccessibleAction(core.ActionIncrement)
 	(&rangeSliderThumb{slider: s, high: true}).PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 20.0, s.LowValue)
-	assert.Equal(t, 80.0, s.HighValue)
+	assert.Equal(t, 20.0, s.lowValue)
+	assert.Equal(t, 80.0, s.highValue)
 	assert.Zero(t, changed)
 }
 
@@ -355,30 +355,30 @@ func TestRangeSliderThumb_DefaultStep(t *testing.T) {
 	s := NewRangeSlider(0, 100) // Step unset -> a11yStep is (max-min)/100 = 1
 	s.SetValues(20, 80)
 	(&rangeSliderThumb{slider: s, high: false}).PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 21.0, s.LowValue)
+	assert.Equal(t, 21.0, s.lowValue)
 }
 
 // A screen-reader adjustment is a complete interaction, so it reports the
 // change as settled — previously asserted only to move a thumb, not to report it.
 func TestRangeSliderThumb_ReportsChange(t *testing.T) {
 	s := NewRangeSlider(0, 100)
-	s.Step = 5
+	s.step = 5
 	s.SetValuesSilently(20, 80)
 	low := &rangeSliderThumb{slider: s, high: false}
 
 	changed, ended := 0, 0
-	s.OnChanged = func(float64, float64) { changed++ }
-	s.OnChangeEnded = func(float64, float64) { ended++ }
+	s.onChanged = func(float64, float64) { changed++ }
+	s.onChangeEnded = func(float64, float64) { ended++ }
 
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 25.0, s.LowValue)
+	assert.Equal(t, 25.0, s.lowValue)
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, 1, ended)
 
 	// An adjustment blocked by the other thumb moves nothing and reports nothing.
 	s.SetValuesSilently(80, 80)
 	low.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 80.0, s.LowValue)
+	assert.Equal(t, 80.0, s.lowValue)
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, 1, ended)
 }
@@ -498,7 +498,7 @@ func TestSelect_AccessibleRole(t *testing.T) {
 
 func TestSelect_AccessibleLabel(t *testing.T) {
 	s := NewSelect([]string{"A", "B"}, nil)
-	s.PlaceHolder = "Choose"
+	s.placeHolder = "Choose"
 	assert.Equal(t, "Choose", s.AccessibleLabel())
 
 	s.SetSelected("A")
@@ -516,14 +516,14 @@ func TestSwitch_AccessibleState(t *testing.T) {
 	s := NewSwitch(nil)
 	assert.False(t, s.AccessibleState().Has(core.StateChecked))
 
-	s.On = true
+	s.on = true
 	assert.True(t, s.AccessibleState().Has(core.StateChecked))
 }
 
 func TestSwitch_PerformAccessibleAction(t *testing.T) {
 	s := NewSwitch(nil)
 	s.PerformAccessibleAction(core.ActionToggle)
-	assert.True(t, s.On)
+	assert.True(t, s.on)
 }
 
 // --- ProgressBar ---
@@ -568,9 +568,9 @@ func TestSpinBox_PerformAccessibleAction(t *testing.T) {
 	s := NewSpinBox(0, 10, 1)
 	s.SetValue(5)
 	s.PerformAccessibleAction(core.ActionIncrement)
-	assert.Equal(t, 6.0, s.Value)
+	assert.Equal(t, 6.0, s.value)
 	s.PerformAccessibleAction(core.ActionDecrement)
-	assert.Equal(t, 5.0, s.Value)
+	assert.Equal(t, 5.0, s.value)
 }
 
 // --- Hyperlink ---

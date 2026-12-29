@@ -26,7 +26,7 @@ func TestSwitch_DisabledLook(t *testing.T) {
 
 			sw := func(on, disabled bool) *widget.Switch {
 				s := widget.NewSwitch(nil)
-				s.On = on
+				s.SetOnSilently(on)
 				if disabled {
 					s.Disable()
 				}

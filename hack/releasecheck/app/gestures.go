@@ -23,7 +23,7 @@ func swipesTab() core.CanvasObject {
 	value := widget.NewLabel("Slider value: 50")
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.0f", v)) }
+	slider.SetOnChanged(func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.0f", v)) })
 	off := widget.NewSlider(0, 100)
 	off.SetValue(50)
 	off.Disable()

@@ -55,7 +55,7 @@ func disableTestColor(th bellui.Theme, name bellui.ThemeColorName) color.Color {
 func TestChip_Disable(t *testing.T) {
 	test.NewTempApp(t)
 	tapped, deleted := 0, 0
-	chip := &Chip{Text: "Tag", Style: ChipStyleInput, Icon: theme.HomeIcon(), OnTapped: func() { tapped++ }, OnDeleted: func() { deleted++ }}
+	chip := &Chip{text: "Tag", style: ChipStyleInput, icon: theme.HomeIcon(), onTapped: func() { tapped++ }, onDeleted: func() { deleted++ }}
 	chip.ExtendBaseWidget(chip)
 
 	chip.Disable() // before any window or renderer
@@ -109,12 +109,12 @@ func TestChip_Disable(t *testing.T) {
 
 	// A selected filter chip's fill turns to the disabled container colour.
 	filter := NewFilterChip("F", nil)
-	filter.Selected = true
+	filter.selected = true
 	filter.Disable()
 	fr := test.TempWidgetRenderer(t, filter).(*chipRenderer)
 	assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), fr.bg.FillColor)
 	test.Tap(filter)
-	assert.True(t, filter.Selected, "a disabled filter chip toggled")
+	assert.True(t, filter.selected, "a disabled filter chip toggled")
 }
 
 func TestButtonGroup_Disable(t *testing.T) {
@@ -206,7 +206,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 		disableTestDragScroll(c, sb)
 		sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 		assert.Zero(t, changed, "OnChanged fired while disabled")
-		assert.Equal(t, 0, sb.Selected, "the selection moved while disabled")
+		assert.Equal(t, 0, sb.selected, "the selection moved while disabled")
 	}
 	refuse()
 	c.FocusNext()
@@ -221,8 +221,8 @@ func TestSegmentedButton_Disable(t *testing.T) {
 	}
 	test.TapCanvas(c, disableTestCentre(r.segments[2]))
 	assert.Equal(t, 1, changed, "an enabled segment did not take the tap")
-	assert.Equal(t, 2, sb.Selected)
-	sb.Selected = 0
+	assert.Equal(t, 2, sb.selected)
+	sb.selected = 0
 	sb.Refresh()
 	changed = 0
 

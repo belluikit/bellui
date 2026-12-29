@@ -54,7 +54,7 @@ func TestSearchSelect_TabReachesIt(t *testing.T) {
 	c.FocusPrevious()
 	assert.Equal(t, event.Focusable(s), c.Focused())
 
-	s.ReadOnly = true
+	s.readOnly = true
 	c.Focus(before)
 	c.FocusNext()
 	assert.Equal(t, event.Focusable(s), c.Focused(), "a read-only field takes the focus")
@@ -118,11 +118,11 @@ func TestSearchSelect_Keys(t *testing.T) {
 			}
 
 			c.Focus(s)
-			s.ReadOnly = true
+			s.readOnly = true
 			press()
 			assert.Nil(t, c.Overlays().Top(), "a read-only field opens no list")
 			assert.Equal(t, event.Focusable(s), c.Focused())
-			s.ReadOnly = false
+			s.readOnly = false
 
 			press()
 			require.NotNil(t, c.Overlays().Top(), "the key opens the list")
@@ -130,7 +130,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 			assert.Len(t, s.filteredItems(), 2)
 
 			s.list.Select(1)
-			assert.Equal(t, "pear", s.Selected)
+			assert.Equal(t, "pear", s.selected)
 			assert.Nil(t, c.Overlays().Top())
 			assert.Equal(t, event.Focusable(s), c.Focused(), "the focus returns after a choice")
 
@@ -139,7 +139,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 			require.True(t, s.popUp.DismissOnEscape())
 			assert.Nil(t, c.Overlays().Top())
 			assert.Equal(t, event.Focusable(s), c.Focused(), "and after Escape")
-			assert.Equal(t, "pear", s.Selected)
+			assert.Equal(t, "pear", s.selected)
 		})
 	}
 
@@ -148,7 +148,7 @@ func TestSearchSelect_Keys(t *testing.T) {
 	for _, key := range []event.KeyName{event.KeyReturn, event.KeyLeft, event.KeyRight, event.KeyEscape} {
 		s.TypedKey(&event.KeyEvent{Name: key})
 		assert.Nil(t, c.Overlays().Top(), key)
-		assert.Empty(t, s.Selected, key)
+		assert.Empty(t, s.selected, key)
 	}
 }
 
@@ -167,7 +167,7 @@ func TestSearchSelect_TapFocuses(t *testing.T) {
 	assert.Equal(t, want, c.Focused())
 
 	c.Unfocus()
-	s.ReadOnly = true
+	s.readOnly = true
 	tapObject(c, s)
 	assert.Nil(t, c.Overlays().Top())
 	assert.Equal(t, want, c.Focused(), "a tap focuses a read-only field")
@@ -178,15 +178,15 @@ func TestSearchSelect_Accessible(t *testing.T) {
 	s := NewSearchSelect([]string{"apple"}, nil)
 	assert.Equal(t, core.RoleComboBox, s.AccessibleRole())
 	assert.Equal(t, "(Select one)", s.AccessibleLabel())
-	s.PlaceHolder = "Fruit"
+	s.placeHolder = "Fruit"
 	assert.Equal(t, "Fruit", s.AccessibleLabel())
 	s.SetSelected("apple")
 	assert.Equal(t, "apple", s.AccessibleLabel())
 
 	assert.Zero(t, s.AccessibleState())
-	s.ReadOnly = true
+	s.readOnly = true
 	assert.Equal(t, core.StateReadOnly, s.AccessibleState())
-	s.ReadOnly = false
+	s.readOnly = false
 	s.Disable()
 	assert.Equal(t, core.StateDisabled, s.AccessibleState())
 }

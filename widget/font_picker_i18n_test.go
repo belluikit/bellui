@@ -36,9 +36,9 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 	assert.Equal(t, []string{
 		"Dünn", "Extraleicht", "Leicht", "Normal", "Mittel",
 		"Halbfett", "Fett", "Extrafett", "Schwarz",
-	}, fp.weightSelect.Options)
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
-	assert.Equal(t, "Schriftfamilie", fp.familySelect.PlaceHolder)
+	}, fp.weightSelect.options)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
+	assert.Equal(t, "Schriftfamilie", fp.familySelect.placeHolder)
 	assert.Equal(t, "Schriften werden geladen…", fontPickerLoadingPlaceHolder(),
 		"the placeholder shown while system fonts load")
 	for btn, want := range map[*Button]string{
@@ -55,7 +55,7 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 	assert.Equal(t, bellui.WeightSemiBold, fp.Config.Weight)
 	assert.True(t, fp.Config.Bold)
 	test.Tap(fp.boldBtn) // off: the weight drops to Normal
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
 
 	assert.True(t, strings.HasPrefix(previewText(fp), "Victor jagt"), previewText(fp))
 
@@ -68,7 +68,7 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 func TestFontPicker_UnnamedWeightShowsNormal(t *testing.T) {
 	test.NewTempApp(t)
 	fp := NewFontPicker(FontPickerConfig{Size: 14, Weight: 350}, nil, nil)
-	assert.Equal(t, "Normal", fp.weightSelect.Selected)
+	assert.Equal(t, "Normal", fp.weightSelect.selected)
 	assert.Equal(t, bellui.TextWeight(350), fp.Config.Weight)
 }
 

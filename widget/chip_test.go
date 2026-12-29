@@ -15,8 +15,8 @@ func TestChip_New(t *testing.T) {
 	test.NewTempApp(t)
 	c := widget.NewChip("Tag", nil)
 	assert.NotNil(t, c)
-	assert.Equal(t, "Tag", c.Text)
-	assert.False(t, c.Selected)
+	assert.Equal(t, "Tag", c.Text())
+	assert.False(t, c.Selected())
 }
 
 func TestChip_MinSize(t *testing.T) {
@@ -32,14 +32,14 @@ func TestFilterChip_Toggle(t *testing.T) {
 	var lastVal bool
 	c := widget.NewFilterChip("Filter", func(sel bool) { lastVal = sel })
 
-	assert.False(t, c.Selected)
+	assert.False(t, c.Selected())
 
 	test.Tap(c)
-	assert.True(t, c.Selected)
+	assert.True(t, c.Selected())
 	assert.True(t, lastVal)
 
 	test.Tap(c)
-	assert.False(t, c.Selected)
+	assert.False(t, c.Selected())
 	assert.False(t, lastVal)
 }
 
@@ -54,8 +54,8 @@ func TestChip_Tapped(t *testing.T) {
 
 func newInputChip(text string, tapped, deleted *bool) *widget.Chip {
 	c := widget.NewChip(text, func() { *tapped = true })
-	c.Style = widget.ChipStyleInput
-	c.OnDeleted = func() { *deleted = true }
+	c.SetStyle(widget.ChipStyleInput)
+	c.SetOnDeleted(func() { *deleted = true })
 	c.Resize(c.MinSize())
 	return c
 }
@@ -92,6 +92,6 @@ func TestChip_AccessibleState(t *testing.T) {
 	assert.True(t, c.AccessibleState().Has(core.StateSelected))
 
 	assist := widget.NewChip("Help", nil)
-	assist.Selected = true
+	assist.SetSelectedSilently(true)
 	assert.Equal(t, core.AccessibleState(0), assist.AccessibleState())
 }

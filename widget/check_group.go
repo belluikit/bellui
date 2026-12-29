@@ -1,7 +1,12 @@
 package widget
 
 import (
+	"slices"
 	"strings"
+
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -17,11 +22,13 @@ var _ core.Widget = (*CheckGroup)(nil)
 // Since: 1.0
 type CheckGroup struct {
 	DisableableWidget
-	Horizontal bool
-	Required   bool
-	OnChanged  func([]string) `json:"-"`
-	Options    []string
-	Selected   []string
+	horizontal bool
+	required   bool
+	options    []string // no option twice
+	selected   []string
+
+	onChanged        func([]string)
+	changedListeners listen.List[func([]string)]
 
 	items []*Check
 }
@@ -31,8 +38,8 @@ type CheckGroup struct {
 // Since: 1.0
 func NewCheckGroup(options []string, changed func([]string)) *CheckGroup {
 	r := &CheckGroup{
-		Options:   options,
-		OnChanged: changed,
+		options:   removeDuplicates(options),
+		onChanged: changed,
 	}
 	r.ExtendBaseWidget(r)
 	r.update()
@@ -41,9 +48,7 @@ func NewCheckGroup(options []string, changed func([]string)) *CheckGroup {
 
 // Append adds a new option to the end of a CheckGroup widget.
 func (r *CheckGroup) Append(option string) {
-	r.Options = append(r.Options, option)
-
-	r.Refresh()
+	r.SetOptions(append(slices.Clone(r.options), option))
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -51,12 +56,7 @@ func (r *CheckGroup) CreateRenderer() core.WidgetRenderer {
 	r.ExtendBaseWidget(r)
 
 	r.update()
-	objects := make([]core.CanvasObject, len(r.items))
-	for i, item := range r.items {
-		objects[i] = item
-	}
-
-	return &checkGroupRenderer{widget.NewBaseRenderer(objects), r.items, r}
+	return &checkGroupRenderer{widget.NewBaseRenderer(r.itemObjects()), r}
 }
 
 // MinSize returns the size that this widget should not shrink below
@@ -73,46 +73,159 @@ func (r *CheckGroup) HeightForWidth(width float32) float32 {
 	return r.BaseWidget.HeightForWidth(width)
 }
 
-// Refresh causes this widget to be redrawn in it's current state.
-func (r *CheckGroup) Refresh() {
-	r.update()
-	r.BaseWidget.Refresh()
-}
-
 // Remove removes the first occurrence of the specified option found from a CheckGroup widget.
 // Return true if an option was removed.
 //
 // Since: 1.0
 func (r *CheckGroup) Remove(option string) bool {
-	for i, o := range r.Options {
-		if strings.EqualFold(option, o) {
-			r.Options = append(r.Options[:i], r.Options[i+1:]...)
-			for j, s := range r.Selected {
-				if strings.EqualFold(option, s) {
-					r.Selected = append(r.Selected[:j], r.Selected[j+1:]...)
-					break
-				}
-			}
-			r.Refresh()
-			return true
-		}
+	own.Check()
+	same := func(o string) bool { return strings.EqualFold(option, o) }
+	i := slices.IndexFunc(r.options, same)
+	if i < 0 {
+		return false
 	}
-	return false
+	r.options = slices.Delete(slices.Clone(r.options), i, i+1)
+	if j := slices.IndexFunc(r.selected, same); j >= 0 {
+		r.selected = slices.Delete(slices.Clone(r.selected), j, j+1)
+	}
+	r.update()
+	r.stateChanged(tree.Layout)
+	return true
 }
 
-// SetSelected sets the checked options, it can be used to set a default option.
+// Selected is the checked options, in the order they were checked. It is a copy.
+//
+// Since: 2.0
+func (r *CheckGroup) Selected() []string {
+	own.Check()
+	return slices.Clone(r.selected)
+}
+
+// SetSelected checks these options and unchecks the others, and reports it as a
+// tap does. [CheckGroup.SetSelectedSilently] doesn't report.
 func (r *CheckGroup) SetSelected(options []string) {
-	//if r.Selected == options {
-	//	return
-	//}
-
-	r.Selected = options
-
-	if r.OnChanged != nil {
-		r.OnChanged(options)
+	if r.setSelected(options) {
+		r.fireChanged()
 	}
+}
 
-	r.Refresh()
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called.
+//
+// Since: 2.0
+func (r *CheckGroup) SetSelectedSilently(options []string) {
+	r.setSelected(options)
+}
+
+func (r *CheckGroup) setSelected(options []string) (changed bool) {
+	own.Check()
+	if slices.Equal(r.selected, options) {
+		return false
+	}
+	r.selected = slices.Clone(options)
+	r.update()
+	r.stateChanged(tree.Paint)
+	return true
+}
+
+// fireChanged tells the handler and then the listeners. Each gets a copy.
+func (r *CheckGroup) fireChanged() {
+	if r.onChanged != nil {
+		r.onChanged(slices.Clone(r.selected))
+	}
+	r.changedListeners.Each(func(changed func([]string)) { changed(slices.Clone(r.selected)) })
+}
+
+// Options is the options, one check box for each. It is a copy.
+//
+// Since: 2.0
+func (r *CheckGroup) Options() []string {
+	own.Check()
+	return slices.Clone(r.options)
+}
+
+// SetOptions sets the options, one check box for each. One that is there twice
+// counts once. It leaves [CheckGroup.Selected] alone.
+//
+// Since: 2.0
+func (r *CheckGroup) SetOptions(options []string) {
+	own.Check()
+	options = removeDuplicates(options)
+	if slices.Equal(r.options, options) {
+		return
+	}
+	r.options = options
+	r.update()
+	r.stateChanged(tree.Layout)
+}
+
+// Horizontal is whether the check boxes are in a row and not in a column.
+//
+// Since: 2.0
+func (r *CheckGroup) Horizontal() bool {
+	own.Check()
+	return r.horizontal
+}
+
+// SetHorizontal puts the check boxes in a row, or in a column, as they are at
+// first.
+//
+// Since: 2.0
+func (r *CheckGroup) SetHorizontal(horizontal bool) {
+	own.Check()
+	if r.horizontal == horizontal {
+		return
+	}
+	r.horizontal = horizontal
+	r.stateChanged(tree.Layout)
+}
+
+// Required is whether the user can't uncheck the last option that is checked.
+//
+// Since: 2.0
+func (r *CheckGroup) Required() bool {
+	own.Check()
+	return r.required
+}
+
+// SetRequired keeps the user from unchecking the last option that is checked. It
+// checks none itself.
+//
+// Since: 2.0
+func (r *CheckGroup) SetRequired(required bool) {
+	own.Check()
+	if r.required == required {
+		return
+	}
+	r.required = required
+}
+
+// OnChanged is the handler [CheckGroup.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (r *CheckGroup) OnChanged() func([]string) {
+	own.Check()
+	return r.onChanged
+}
+
+// SetOnChanged sets the one function to call with the checked options when they
+// change, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [CheckGroup.AddChangedListener].
+//
+// Since: 2.0
+func (r *CheckGroup) SetOnChanged(changed func([]string)) {
+	own.Check()
+	r.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the checked options when they
+// change, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (r *CheckGroup) AddChangedListener(changed func([]string)) (remove func()) {
+	own.Check()
+	return r.changedListeners.Add(changed)
 }
 
 func (r *CheckGroup) itemTapped(item *Check) {
@@ -120,77 +233,57 @@ func (r *CheckGroup) itemTapped(item *Check) {
 		return
 	}
 
-	contains := false
-	for i, s := range r.Selected {
-		if s == item.Text {
-			contains = true
-			if len(r.Selected) <= 1 {
-				if r.Required {
-					item.SetChecked(true)
-					return
-				}
-				r.Selected = nil
-			} else {
-				r.Selected = append(r.Selected[:i], r.Selected[i+1:]...)
-			}
-			break
-		}
+	selected := slices.Clone(r.selected)
+	if i := slices.Index(selected, item.text); i < 0 {
+		selected = append(selected, item.text)
+	} else if r.required && len(selected) == 1 {
+		item.SetCheckedSilently(true)
+		return
+	} else {
+		selected = slices.Delete(selected, i, i+1)
 	}
-
-	if !contains {
-		r.Selected = append(r.Selected, item.Text)
-	}
-
-	if r.OnChanged != nil {
-		r.OnChanged(r.Selected)
-	}
-	r.Refresh()
+	r.SetSelected(selected)
 }
 
+// update makes the items match the options, the selection and the disabled state.
+// Drawing them again is up to the caller.
 func (r *CheckGroup) update() {
-	r.Options = removeDuplicates(r.Options)
-	if len(r.items) < len(r.Options) {
-		for i := len(r.items); i < len(r.Options); i++ {
-			var item *Check
-			item = NewCheck(r.Options[i], func(bool) {
-				r.itemTapped(item)
-			})
-			r.items = append(r.items, item)
-		}
-	} else if len(r.items) > len(r.Options) {
-		r.items = r.items[:len(r.Options)]
+	for len(r.items) < len(r.options) {
+		var item *Check
+		item = NewCheck("", nil)
+		item.onChangedInternal = func(bool) { r.itemTapped(item) }
+		r.items = append(r.items, item)
 	}
+	r.items = r.items[:len(r.options)]
 	for i, item := range r.items {
-		contains := false
-		for _, s := range r.Selected {
-			if s == item.Text {
-				contains = true
-				break
-			}
-		}
-
-		item.Text = r.Options[i]
-		item.Checked = contains
-		item.DisableableWidget.disabled = r.Disabled()
-		item.Refresh()
+		item.text = r.options[i]
+		item.checked = slices.Contains(r.selected, item.text)
+		item.disabled = r.Disabled()
 	}
+}
+
+func (r *CheckGroup) itemObjects() []core.CanvasObject {
+	objects := make([]core.CanvasObject, len(r.items))
+	for i, item := range r.items {
+		objects[i] = item
+	}
+	return objects
 }
 
 type checkGroupRenderer struct {
 	widget.BaseRenderer
-	items  []*Check
 	checks *CheckGroup
 }
 
 // Layout the components of the checks widget
 func (r *checkGroupRenderer) Layout(size geo.Size) {
 	count := 1
-	if len(r.items) > 0 {
-		count = len(r.items)
+	if len(r.Objects()) > 0 {
+		count = len(r.Objects())
 	}
 	var itemHeight, itemWidth float32
 	minSize := r.checks.MinSize()
-	if r.checks.Horizontal {
+	if r.checks.horizontal {
 		itemHeight = minSize.Height
 		itemWidth = minSize.Width / float32(count)
 	} else {
@@ -200,10 +293,10 @@ func (r *checkGroupRenderer) Layout(size geo.Size) {
 
 	itemSize := geo.NewSize(itemWidth, itemHeight)
 	x, y := float32(0), float32(0)
-	for _, item := range r.items {
+	for _, item := range r.Objects() {
 		item.Resize(itemSize)
 		item.Move(geo.NewPos(x, y))
-		if r.checks.Horizontal {
+		if r.checks.horizontal {
 			x += itemWidth
 		} else {
 			y += itemHeight
@@ -211,11 +304,7 @@ func (r *checkGroupRenderer) Layout(size geo.Size) {
 	}
 	// Under RTL the items run from the right edge, the first rightmost
 	// (#1392).
-	items := make([]core.CanvasObject, len(r.items))
-	for i, item := range r.items {
-		items[i] = item
-	}
-	mirrorIfRTL(items, size.Width)
+	mirrorIfRTL(r.Objects(), size.Width)
 }
 
 // MinSize calculates the minimum size of a checks item.
@@ -224,56 +313,30 @@ func (r *checkGroupRenderer) Layout(size geo.Size) {
 func (r *checkGroupRenderer) MinSize() geo.Size {
 	width := float32(0)
 	height := float32(0)
-	for _, item := range r.items {
+	for _, item := range r.Objects() {
 		itemMin := item.MinSize()
 
 		width = geo.Max(width, itemMin.Width)
 		height = geo.Max(height, itemMin.Height)
 	}
 
-	if r.checks.Horizontal {
-		width = width * float32(len(r.items))
+	if r.checks.horizontal {
+		width = width * float32(len(r.Objects()))
 	} else {
-		height = height * float32(len(r.items))
+		height = height * float32(len(r.Objects()))
 	}
 
 	return geo.NewSize(width, height)
 }
 
 func (r *checkGroupRenderer) Refresh() {
-	r.updateItems()
-	canvas.Refresh(r.checks.super())
-}
-
-func (r *checkGroupRenderer) updateItems() {
-	if len(r.items) < len(r.checks.Options) {
-		for i := len(r.items); i < len(r.checks.Options); i++ {
-			var item *Check
-			item = NewCheck(r.checks.Options[i], func(bool) {
-				r.checks.itemTapped(item)
-			})
-			r.SetObjects(append(r.Objects(), item))
-			r.items = append(r.items, item)
-		}
-		r.Layout(r.checks.Size())
-	} else if len(r.items) > len(r.checks.Options) {
-		total := len(r.checks.Options)
-		r.items = r.items[:total]
-		r.SetObjects(r.Objects()[:total])
-	}
-	for i, item := range r.items {
-		contains := false
-		for _, s := range r.checks.Selected {
-			if s == item.Text {
-				contains = true
-				break
-			}
-		}
-		item.Text = r.checks.Options[i]
-		item.Checked = contains
-		item.disabled = r.checks.Disabled()
+	r.checks.update()
+	r.SetObjects(r.checks.itemObjects())
+	for _, item := range r.checks.items {
 		item.Refresh()
 	}
+	r.Layout(r.checks.Size())
+	canvas.Refresh(r.checks.super())
 }
 
 func removeDuplicates(options []string) []string {

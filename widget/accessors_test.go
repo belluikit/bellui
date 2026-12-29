@@ -41,6 +41,20 @@ var converted = []any{
 	container.RepaintBoundary{},
 	container.Split{},
 	container.ThemeOverride{},
+	widget.Check{},
+	widget.CheckGroup{},
+	widget.Chip{},
+	widget.ChipGroup{},
+	widget.ProgressBar{},
+	widget.RadioGroup{},
+	widget.RangeSlider{},
+	widget.SearchSelect{},
+	widget.SegmentedButton{},
+	widget.Select{},
+	widget.Slider{},
+	widget.SpinBox{},
+	widget.Switch{},
+	widget.WheelPicker{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {
@@ -124,16 +138,30 @@ type setterCase[W any] struct {
 	want any
 }
 
+// unseen are the cases of values that change nothing in the picture.
+var unseen = map[string]bool{
+	"Selectable":               true,
+	"ShowTooltipWhenTruncated": true,
+	// what the user can do
+	"Required": true, "Excludable": true, "ReadOnly": true,
+	// a menu shows them once it is open
+	"MenuOptions": true, "Preferred": true,
+	// shows during a drag
+	"ShowValueIndicator": true,
+}
+
 // checkSetters sets each value on a widget that is drawn already. The widget
 // then has to look as one that had the value from the start, with no Refresh
 // call, and setting the value again must not draw.
 func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make func() W, draws func(W) *int) {
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
+			var box *bellui.Container
 			show := func(w W) core.Canvas {
 				// In a box, so the widget has its smallest height: a taller
 				// button changes the shape of its corners at a refresh.
-				win := test.NewTempWindow(t, container.NewVBox(w))
+				box = container.NewVBox(w)
+				win := test.NewTempWindow(t, box)
 				win.Resize(geo.NewSize(140, 90))
 				test.Frame(win.Canvas())
 				return win.Canvas()
@@ -148,9 +176,12 @@ func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make
 			tt.set(w)
 			assert.Equal(t, tt.want, tt.got(w))
 			test.Frame(c)
+			// A window gives the widget its new height here. The test driver
+			// doesn't. This only resizes: a Refresh would hide a missing one.
+			box.Layout().Layout(box.Objects(), box.Size())
 			got := c.Capture()
 			assert.True(t, reflect.DeepEqual(want, got), "the change is not shown")
-			if tt.name != "Selectable" && tt.name != "ShowTooltipWhenTruncated" {
+			if !unseen[tt.name] {
 				assert.False(t, reflect.DeepEqual(before, got), "the case proves nothing: nothing changed")
 			}
 

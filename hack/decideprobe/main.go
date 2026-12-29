@@ -97,12 +97,12 @@ func main() {
 	car.OnChanged = func(i int) { logf("decideprobe carousel changed cur=%d t=%d\n", i, ms()) }
 
 	slider := widget.NewSlider(0, 100)
-	slider.OnChanged = func(v float64) { logf("decideprobe slider v=%.1f t=%d\n", v, ms()) }
-	slider.OnChangeEnded = func(v float64) { logf("decideprobe slider ended v=%.1f t=%d\n", v, ms()) }
+	slider.SetOnChanged(func(v float64) { logf("decideprobe slider v=%.1f t=%d\n", v, ms()) })
+	slider.SetOnChangeEnded(func(v float64) { logf("decideprobe slider ended v=%.1f t=%d\n", v, ms()) })
 
 	inner := widget.NewSlider(0, 100)
-	inner.OnChanged = func(v float64) { logf("decideprobe inner v=%.1f t=%d\n", v, ms()) }
-	inner.OnChangeEnded = func(v float64) { logf("decideprobe inner ended v=%.1f t=%d\n", v, ms()) }
+	inner.SetOnChanged(func(v float64) { logf("decideprobe inner v=%.1f t=%d\n", v, ms()) })
+	inner.SetOnChangeEnded(func(v float64) { logf("decideprobe inner ended v=%.1f t=%d\n", v, ms()) })
 
 	rows := []core.CanvasObject{inner}
 	for i := range 40 {

@@ -64,22 +64,16 @@ func BindCheck(check *Check, value *flow.Value[bool]) func() {
 	check.SetChecked(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if check.Checked != v {
+		if check.checked != v {
 			check.SetChecked(v)
 		}
 	})
 
-	prev := check.OnChanged
-	check.OnChanged = func(b bool) {
-		value.Set(b)
-		if prev != nil {
-			prev(b)
-		}
-	}
+	unbind := check.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		check.OnChanged = prev
+		unbind()
 	}
 }
 
@@ -89,22 +83,16 @@ func BindSlider(slider *Slider, value *flow.Value[float64]) func() {
 	slider.SetValue(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if slider.Value != v {
+		if slider.value != v {
 			slider.SetValue(v)
 		}
 	})
 
-	prev := slider.OnChanged
-	slider.OnChanged = func(f float64) {
-		value.Set(f)
-		if prev != nil {
-			prev(f)
-		}
-	}
+	unbind := slider.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		slider.OnChanged = prev
+		unbind()
 	}
 }
 

@@ -207,7 +207,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	// Tap: the Time tab, and a day on the date page.
 	test.Tap(segs[1])
 	segs[1].PerformAccessibleAction(core.ActionSelect)
-	assert.Equal(t, 0, dt.tabs.Selected, "a tap on a tab of a disabled picker switched the page")
+	assert.Equal(t, 0, dt.tabs.selected, "a tap on a tab of a disabled picker switched the page")
 	assert.True(t, dt.datePicker.Visible())
 	assert.False(t, dt.timePicker.Visible(), "a tap on a tab of a disabled picker showed the time page")
 	test.Tap(dayCellFor(t, dt.datePicker, 20))
@@ -220,7 +220,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	dt.tabs.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	dt.datePicker.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
 	dt.timePicker.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 0, dt.tabs.Selected, "a key on the tabs of a disabled picker switched the page")
+	assert.Equal(t, 0, dt.tabs.selected, "a key on the tabs of a disabled picker switched the page")
 	assert.Equal(t, 0, changed, "a key on a disabled picker fired OnChanged")
 	assert.Equal(t, sel, dt.Selected)
 

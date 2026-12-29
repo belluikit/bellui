@@ -152,7 +152,7 @@ func (d *device) walk(a bellui.App, p *page) {
 	d.shot("2-select")
 	d.tapText(p.w, "Two")
 	var chosen string
-	bellui.DoAndWait(func() { chosen = p.choice.Selected })
+	bellui.DoAndWait(func() { chosen = p.choice.Selected() })
 	d.expect(chosen == "Two" && overlays(p.w) == 0, "a tap on an option picks it and closes the list (#2063)", chosen)
 
 	d.tap(p.w, "Ask")

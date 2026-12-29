@@ -22,7 +22,7 @@ func TestThemeSelector_New(t *testing.T) {
 
 	r := test.TempWidgetRenderer(t, sel).(*themeSelectorRenderer)
 	assert.Len(t, r.swatches, len(theme.PrimaryColorNames()))
-	assert.Equal(t, 0, r.variants.Selected)
+	assert.Equal(t, 0, r.variants.selected)
 	min := sel.MinSize()
 	assert.Positive(t, min.Width)
 	assert.Positive(t, min.Height)
@@ -78,7 +78,7 @@ func TestThemeSelector_SetSelection(t *testing.T) {
 	sel.SetSelection(want)
 	assert.Equal(t, 1, fired)
 	assert.Equal(t, want, sel.Selection)
-	assert.Equal(t, int(ThemeVariantDark), r.variants.Selected)
+	assert.Equal(t, int(ThemeVariantDark), r.variants.selected)
 
 	// setting the same selection again does not fire
 	sel.SetSelection(want)

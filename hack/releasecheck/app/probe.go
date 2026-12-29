@@ -400,11 +400,11 @@ func button(text string) func(core.CanvasObject) bool {
 }
 
 func check(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Check); return ok && c.Text == text }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Check); return ok && c.Text() == text }
 }
 
 func chip(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Chip); return ok && c.Text == text }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Chip); return ok && c.Text() == text }
 }
 
 func labelPrefix(prefix string) func(core.CanvasObject) bool {
@@ -568,7 +568,7 @@ func (p *probe) tabWalk(n int) []string {
 			switch o := p.w.Canvas().Focused().(type) {
 			case nil:
 			case *widget.Check:
-				d = "Check:" + o.Text
+				d = "Check:" + o.Text()
 			case *widget.Button:
 				d = "Button:" + o.Text()
 			case *widget.Hyperlink:
@@ -629,9 +629,9 @@ func (p *probe) chips() {
 	var sel []string
 	g := p.must("the single group", func(o core.CanvasObject) bool {
 		c, ok := o.(*widget.ChipGroup)
-		return ok && len(c.Options) > 0 && c.Options[0] == "Small"
+		return ok && len(c.Options()) > 0 && c.Options()[0] == "Small"
 	})
-	bellui.DoAndWait(func() { sel = g.obj.(*widget.ChipGroup).Selected })
+	bellui.DoAndWait(func() { sel = g.obj.(*widget.ChipGroup).Selected() })
 	p.expect(len(sel) == 0, "WG-07: in the one-at-a-time group a second tap deselects, never excludes", fmt.Sprint(sel))
 }
 
@@ -639,11 +639,11 @@ func (p *probe) layouts() {
 	p.selectTab("Chips & layout")
 	group := func(o core.CanvasObject) bool {
 		c, ok := o.(*widget.ChipGroup)
-		return ok && len(c.Options) > 0 && c.Options[0] == "Ocean"
+		return ok && len(c.Options()) > 0 && c.Options()[0] == "Ocean"
 	}
 	radio := p.must("the alignment choice", func(o core.CanvasObject) bool {
 		r, ok := o.(*widget.RadioGroup)
-		return ok && len(r.Options) == 3 && r.Options[0] == "Start"
+		return ok && len(r.Options()) == 3 && r.Options()[0] == "Start"
 	})
 	for _, rtl := range []bool{false, true} {
 		if rtl {
@@ -696,11 +696,11 @@ func (p *probe) scopeSlider() {
 	p.selectTab("Direction")
 	f := p.reveal("the scope's slider", func(o core.CanvasObject) bool {
 		s, ok := o.(*widget.Slider)
-		return ok && s.Max == 10
+		return ok && s.Max() == 10
 	})
 	slider := f.obj.(*widget.Slider)
 	value := func() (v float64) {
-		bellui.DoAndWait(func() { v = slider.Value })
+		bellui.DoAndWait(func() { v = slider.Value() })
 		return v
 	}
 	size := f.obj.Size()
@@ -965,7 +965,7 @@ func (p *probe) drawer() {
 
 	side := p.must("the edge choice", func(o core.CanvasObject) bool {
 		r, ok := o.(*widget.RadioGroup)
-		return ok && len(r.Options) == 2 && r.Options[0] == "Start edge"
+		return ok && len(r.Options()) == 2 && r.Options()[0] == "Start edge"
 	})
 	bellui.DoAndWait(func() { side.obj.(*widget.RadioGroup).SetSelected("End edge") })
 	p.click("Show", button("Show"))

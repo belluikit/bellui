@@ -46,8 +46,8 @@ func popUpDrawn(p *PopUp) geo.Rectangle {
 }
 
 func switchTab(dt *DateTimePicker, i int) {
-	dt.tabs.Selected = i
-	dt.tabs.OnChanged(i)
+	dt.tabs.selected = i
+	dt.tabs.onChanged(i)
 }
 
 func TestDateTimeEntry_PopUpTakesTheShownTabsHeight(t *testing.T) {

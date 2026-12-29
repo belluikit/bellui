@@ -2,6 +2,11 @@ package widget
 
 import (
 	"image/color"
+	"slices"
+
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -24,9 +29,11 @@ func (s *SegmentedButton) AccessibleLabel() string { return "" }
 // SegmentedButton is an MD3 group of 2-5 mutually exclusive toggle buttons.
 type SegmentedButton struct {
 	DisableableWidget
-	Items     []string
-	Selected  int       // index of selected item; -1 or out of range selects none
-	OnChanged func(int) `json:"-"`
+	items    []string
+	selected int // index of selected item; -1 or out of range selects none
+
+	onChanged        func(int)
+	changedListeners listen.List[func(int)]
 
 	focused bool
 }
@@ -74,32 +81,124 @@ func (s *SegmentedButton) TypedKey(ev *event.KeyEvent) {
 }
 
 // cycleSelection moves the selection by step, clamped to the item range, and
-// fires OnChanged when the selection actually changes.
+// reports it when it changes.
 func (s *SegmentedButton) cycleSelection(step int) {
-	if len(s.Items) == 0 {
+	if len(s.items) == 0 {
 		return
 	}
-	next := s.Selected + step
+	next := s.selected + step
 	if next < 0 {
 		next = 0
-	} else if next >= len(s.Items) {
-		next = len(s.Items) - 1
+	} else if next >= len(s.items) {
+		next = len(s.items) - 1
 	}
-	if next == s.Selected {
+	if next == s.selected {
 		return
 	}
-	s.Selected = next
-	if s.OnChanged != nil {
-		s.OnChanged(next)
-	}
-	s.Refresh()
+	s.SetSelected(next)
 }
 
 // NewSegmentedButton creates a segmented button group.
 func NewSegmentedButton(items []string, changed func(int)) *SegmentedButton {
-	s := &SegmentedButton{Items: items, Selected: 0, OnChanged: changed}
+	s := &SegmentedButton{items: slices.Clone(items), selected: 0, onChanged: changed}
 	s.ExtendBaseWidget(s)
 	return s
+}
+
+// Selected is the index of the selected item. When there is no item with that
+// index, none is selected.
+//
+// Since: 2.0
+func (s *SegmentedButton) Selected() int {
+	own.Check()
+	return s.selected
+}
+
+// SetSelected selects the item with that index, or none when there is no such item,
+// as for -1. It is reported as a tap is. [SegmentedButton.SetSelectedSilently]
+// doesn't report.
+//
+// Since: 2.0
+func (s *SegmentedButton) SetSelected(index int) {
+	if s.setSelected(index) {
+		s.fireChanged()
+	}
+}
+
+// SetSelectedSilently is SetSelected without a report: no handler or listener is
+// called.
+//
+// Since: 2.0
+func (s *SegmentedButton) SetSelectedSilently(index int) {
+	s.setSelected(index)
+}
+
+func (s *SegmentedButton) setSelected(index int) (changed bool) {
+	own.Check()
+	if s.selected == index {
+		return false
+	}
+	s.selected = index
+	s.stateChanged(tree.Paint)
+	return true
+}
+
+// fireChanged tells the handler and then the listeners.
+func (s *SegmentedButton) fireChanged() {
+	if s.onChanged != nil {
+		s.onChanged(s.selected)
+	}
+	s.changedListeners.Each(func(changed func(int)) { changed(s.selected) })
+}
+
+// Items is the labels of the segments, in order. It is a copy.
+//
+// Since: 2.0
+func (s *SegmentedButton) Items() []string {
+	own.Check()
+	return slices.Clone(s.items)
+}
+
+// SetItems sets the labels of the segments, in order. It leaves
+// [SegmentedButton.Selected] alone.
+//
+// Since: 2.0
+func (s *SegmentedButton) SetItems(items []string) {
+	own.Check()
+	if slices.Equal(s.items, items) {
+		return
+	}
+	s.items = slices.Clone(items)
+	s.stateChanged(tree.Layout)
+}
+
+// OnChanged is the handler [SegmentedButton.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (s *SegmentedButton) OnChanged() func(int) {
+	own.Check()
+	return s.onChanged
+}
+
+// SetOnChanged sets the one function to call with the index of the selected item
+// when the user taps one or the selection changes, in place of the one it had. It
+// belongs to whoever makes the widget; other code uses
+// [SegmentedButton.AddChangedListener].
+//
+// Since: 2.0
+func (s *SegmentedButton) SetOnChanged(changed func(int)) {
+	own.Check()
+	s.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the index of the selected item
+// when the user taps one or the selection changes, after the handler and the
+// listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (s *SegmentedButton) AddChangedListener(changed func(int)) (remove func()) {
+	own.Check()
+	return s.changedListeners.Add(changed)
 }
 
 func (s *SegmentedButton) MinSize() geo.Size {
@@ -122,7 +221,7 @@ func (s *SegmentedButton) CreateRenderer() core.WidgetRenderer {
 		BaseRenderer: internalWidget.NewBaseRenderer(nil),
 		btn:          s,
 	}
-	r.Refresh() // populates the segments from Items
+	r.Refresh() // populates the segments
 	return r
 }
 
@@ -259,7 +358,7 @@ func (r *segmentRenderer) Refresh() {
 	th := r.seg.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	// The segment's text may have been re-synced from a mutated Items by
+	// The segment's text may have been re-synced from the button's items by
 	// segButtonRenderer.updateSegments.
 	r.label.Text = r.seg.text
 
@@ -365,8 +464,8 @@ func (r *segButtonRenderer) Refresh() {
 	// reads it without a lookup of their own.
 	inDirectionOf(r.btn.super(), func() {
 		for i, seg := range r.segments {
-			seg.selected = i == r.btn.Selected
-			seg.focused = r.btn.focused && i == r.btn.Selected
+			seg.selected = i == r.btn.selected
+			seg.focused = r.btn.focused && i == r.btn.selected
 			seg.Refresh()
 		}
 		r.Layout(r.btn.Size())
@@ -374,37 +473,31 @@ func (r *segButtonRenderer) Refresh() {
 	canvas.Refresh(r.btn.super())
 }
 
-// updateSegments re-syncs the drawn segments with the button's current Items,
-// the radioGroupRenderer.updateItems pattern (#203, #234): Items is a public
-// slice, so it can be appended to, replaced or truncated at any time — and
-// cycleSelection already walks the live slice, so before this re-sync the
-// keyboard could select an index the renderer never drew. Surviving segments
+// updateSegments re-syncs the drawn segments with the button's current items,
+// the radioGroupRenderer.updateItems pattern (#203, #234). Surviving segments
 // keep their tap closure (it captures the index, which never moves) and get
 // their text re-synced; first/last are recomputed for the whole row because an
 // append or truncate moves the pill's outer corners.
 func (r *segButtonRenderer) updateSegments() {
-	if len(r.segments) > len(r.btn.Items) {
-		clear(r.segments[len(r.btn.Items):]) // drop the tail's references too
-		r.segments = r.segments[:len(r.btn.Items)]
+	if len(r.segments) > len(r.btn.items) {
+		clear(r.segments[len(r.btn.items):]) // drop the tail's references too
+		r.segments = r.segments[:len(r.btn.items)]
 	}
-	for i, item := range r.btn.Items {
+	for i, item := range r.btn.items {
 		if i == len(r.segments) {
 			btn, idx := r.btn, i
 			seg := &segmentWidget{
 				text:  item,
 				group: btn,
 				onTap: func() {
-					btn.Selected = idx
+					btn.setSelected(idx)
 					// Move keyboard focus to the parent group so that
 					// click-then-arrow navigation works without first Tabbing to
 					// it (#174). Mirrors widget.Select.Tapped.
 					if !btn.focused {
 						focusIfNotMobile(btn.super())
 					}
-					if btn.OnChanged != nil {
-						btn.OnChanged(idx)
-					}
-					btn.Refresh()
+					btn.fireChanged() // for the one it had too, as the user tapped it
 				},
 			}
 			seg.ExtendBaseWidget(seg)

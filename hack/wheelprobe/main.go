@@ -66,7 +66,7 @@ func main() {
 			p := bellui.CurrentApp().Driver().AbsolutePositionForObject(wheel)
 			s := wheel.Size()
 			fmt.Printf("wheelprobe ready scale=%.3f wheel=%.0f,%.0f+%.0fx%.0fpt selected=%d\n",
-				w.Canvas().Scale(), p.X, p.Y, s.Width, s.Height, wheel.Selected)
+				w.Canvas().Scale(), p.X, p.Y, s.Width, s.Height, wheel.Selected())
 		})
 	}()
 	// App.Quit does nothing on a phone, whose guidelines forbid an app

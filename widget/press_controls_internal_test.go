@@ -78,7 +78,7 @@ func TestSwitch_PressFeedback(t *testing.T) {
 	assertPressCycle(t, s, &s.pressTarget, s.HoverOut)
 	halo := cache.Renderer(s).(*switchRenderer).focusIndicator
 	assertCircleShape(t, s, &s.pressTarget, geo.NewPos(40, 5), halo, theme.ColorNameOnSurface)
-	s.On = true
+	s.on = true
 	s.Refresh()
 	assertCircleShape(t, s, &s.pressTarget, geo.NewPos(2, 5), halo, theme.ColorNamePrimary)
 	assertTapFromCode(t, &s.pressTarget, func() { s.TypedKey(&event.KeyEvent{Name: event.KeySpace}) })

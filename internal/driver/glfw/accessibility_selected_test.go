@@ -78,9 +78,10 @@ func TestA11ySelected_AnyRole(t *testing.T) {
 	t.Run("filter chip", func(t *testing.T) {
 		test.NewTempApp(t)
 		on := widget.NewChip("Rock", nil)
-		on.Style, on.Selected = widget.ChipStyleFilter, true
+		on.SetStyle(widget.ChipStyleFilter)
+		on.SetSelectedSilently(true)
 		off := widget.NewChip("Jazz", nil)
-		off.Style = widget.ChipStyleFilter
+		off.SetStyle(widget.ChipStyleFilter)
 		w := test.NewTempWindow(t, container.NewVBox(on, off))
 
 		assert.Equal(t, 1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleButton, "Rock")))

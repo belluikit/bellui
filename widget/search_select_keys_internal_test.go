@@ -69,7 +69,7 @@ func TestSearchSelect_ArrowsAndReturnChoose(t *testing.T) {
 		assert.Empty(t, got)
 
 		pressKeys(c, enter)
-		assert.Equal(t, "Banana", s.Selected)
+		assert.Equal(t, "Banana", s.selected)
 		assert.Equal(t, []string{"Banana"}, got)
 		assert.Nil(t, c.Overlays().Top())
 		assert.Equal(t, event.Focusable(s), c.Focused(), "the field has the focus back")
@@ -77,14 +77,14 @@ func TestSearchSelect_ArrowsAndReturnChoose(t *testing.T) {
 		pressKeys(c, event.KeySpace)
 		assert.Equal(t, []string{"Banana"}, litRows(s), "opened again, it starts on the value")
 		pressKeys(c, enter)
-		assert.Equal(t, "Banana", s.Selected, "so Return alone keeps it")
+		assert.Equal(t, "Banana", s.selected, "so Return alone keeps it")
 	}
 }
 
 func TestSearchSelect_KeysFollowTheFilter(t *testing.T) {
 	test.NewTempApp(t)
 	s := NewSearchSelect([]string{"Apple", "Banana", "Cherry", "Cranberry"}, nil)
-	s.Selected = "Cranberry"
+	s.selected = "Cranberry"
 	c := openSearchSelect(t, s)
 	assert.Equal(t, []string{"Cranberry"}, litRows(s))
 
@@ -101,7 +101,7 @@ func TestSearchSelect_KeysFollowTheFilter(t *testing.T) {
 	assert.Equal(t, "r", s.entry.Text, "the other keys still edit the search")
 	assert.Equal(t, []string{"Cherry"}, litRows(s))
 	pressKeys(c, event.KeyReturn)
-	assert.Equal(t, "Cherry", s.Selected)
+	assert.Equal(t, "Cherry", s.selected)
 	assert.Nil(t, c.Overlays().Top())
 }
 
@@ -109,7 +109,7 @@ func TestSearchSelect_KeysSkipTheDivider(t *testing.T) {
 	test.NewTempApp(t)
 	for _, inList := range []bool{false, true} {
 		s := NewSearchSelect([]string{"Apple", "Banana"}, nil)
-		s.Preferred = []string{"Cherry"}
+		s.preferred = []string{"Cherry"}
 		c := openSearchSelect(t, s)
 		if inList {
 			c.FocusNext()
@@ -134,7 +134,7 @@ func TestSearchSelect_KeysInTheList(t *testing.T) {
 		require.Equal(t, event.Focusable(s.list), c.Focused())
 		assert.Equal(t, []string{"Banana"}, litRows(s))
 		pressKeys(c, event.KeyDown, choose)
-		assert.Equal(t, "Cherry", s.Selected, choose)
+		assert.Equal(t, "Cherry", s.selected, choose)
 		assert.Nil(t, c.Overlays().Top())
 		assert.Equal(t, event.Focusable(s), c.Focused())
 	}
@@ -147,7 +147,7 @@ func TestSearchSelect_KeysScrollTheHighlightIntoView(t *testing.T) {
 		options = append(options, fmt.Sprint("option ", i))
 	}
 	s := NewSearchSelect(options, nil)
-	s.Selected = "option 40"
+	s.selected = "option 40"
 	c := openSearchSelect(t, s)
 	assert.Equal(t, []string{"option 40"}, litRows(s), "the value is in view at once")
 	for i := 41; i < 60; i++ {
@@ -166,11 +166,11 @@ func TestSearchSelect_KeysAfterOptionsChange(t *testing.T) {
 	pressKeys(c, event.KeyDown, event.KeyDown)
 	s.SetOptions([]string{"Pear"})
 	pressKeys(c, event.KeyReturn)
-	assert.Empty(t, s.Selected)
+	assert.Empty(t, s.selected)
 	pressKeys(c, event.KeyDown)
 	assert.Equal(t, []string{"Pear"}, litRows(s))
 	pressKeys(c, event.KeyReturn)
-	assert.Equal(t, "Pear", s.Selected)
+	assert.Equal(t, "Pear", s.selected)
 }
 
 // While a word is composed the arrows and Return belong to the input method,
@@ -183,13 +183,13 @@ func TestSearchSelect_KeysWhileComposing(t *testing.T) {
 		s.entry.Compose(&event.PreeditEvent{Text: "a", CursorPos: 1})
 		pressKeys(c, keys...)
 		assert.Equal(t, []string{"Apple"}, litRows(s))
-		assert.Empty(t, s.Selected)
+		assert.Empty(t, s.selected)
 		assert.NotNil(t, c.Overlays().Top())
 		if keys == nil {
 			s.entry.ComposeCommit("ba")
 			assert.Equal(t, []string{"Banana"}, litRows(s))
 			pressKeys(c, event.KeyReturn)
-			assert.Equal(t, "Banana", s.Selected)
+			assert.Equal(t, "Banana", s.selected)
 		}
 	}
 }

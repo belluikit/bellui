@@ -57,7 +57,7 @@ func touchAt(cd *driver, w *window, x, y float32, typ touch.Type) {
 func Test_driver_SliderStopsWhereTheFingerLifts(t *testing.T) {
 	slider := widget.NewSlider(0, 100)
 	ended := 0
-	slider.OnChangeEnded = func(float64) { ended++ }
+	slider.SetOnChangeEnded(func(float64) { ended++ })
 	cd, w := momentumWindow(t, slider)
 
 	var atRelease float64
@@ -68,13 +68,13 @@ func Test_driver_SliderStopsWhereTheFingerLifts(t *testing.T) {
 			touchAt(cd, w, x, 100, touch.TypeMove)
 		}
 		touchAt(cd, w, 180, 100, touch.TypeEnd)
-		atRelease = slider.Value
+		atRelease = slider.Value()
 		assert.False(t, slider.Dragging(), "the release ends the drag at once: no coast")
 		assert.Equal(t, 1, ended, "OnChangeEnded fires on release, not after a coast")
 	})
 	time.Sleep(300 * time.Millisecond) // well past where a coast would have ended it
 	onMain(func() {
-		assert.Equal(t, atRelease, slider.Value, "the value stays where the finger lifted")
+		assert.Equal(t, atRelease, slider.Value(), "the value stays where the finger lifted")
 		assert.Equal(t, 1, ended)
 	})
 }

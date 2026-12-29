@@ -19,8 +19,8 @@ type extendedRadioGroup struct {
 
 func newextendedRadioGroup(opts []string, f func(string)) *extendedRadioGroup {
 	ret := &extendedRadioGroup{}
-	ret.Options = opts
-	ret.OnChanged = f
+	ret.options = opts
+	ret.onChanged = f
 	ret.ExtendBaseWidget(ret)
 
 	return ret
@@ -41,7 +41,7 @@ func TestRadioGroup_Extended_Unselected(t *testing.T) {
 	radio := newextendedRadioGroup([]string{"Hi"}, func(sel string) {
 		selected = sel
 	})
-	radio.Selected = selected
+	radio.selected = selected
 	extendedRadioGroupTestTapItem(t, radio, 0)
 
 	assert.Equal(t, "", selected)
@@ -50,26 +50,26 @@ func TestRadioGroup_Extended_Unselected(t *testing.T) {
 func TestRadioGroup_Extended_Append(t *testing.T) {
 	radio := newextendedRadioGroup([]string{"Hi"}, nil)
 
-	assert.Len(t, radio.Options, 1)
+	assert.Len(t, radio.options, 1)
 	assert.Len(t, cache.Renderer(radio).(*radioGroupRenderer).items, 1)
 
-	radio.Options = append(radio.Options, "Another")
+	radio.options = append(radio.options, "Another")
 	radio.Refresh()
 
-	assert.Len(t, radio.Options, 2)
+	assert.Len(t, radio.options, 2)
 	assert.Len(t, cache.Renderer(radio).(*radioGroupRenderer).items, 2)
 }
 
 func TestRadioGroup_Extended_Remove(t *testing.T) {
 	radio := newextendedRadioGroup([]string{"Hi", "Another"}, nil)
 
-	assert.Len(t, radio.Options, 2)
+	assert.Len(t, radio.options, 2)
 	assert.Len(t, cache.Renderer(radio).(*radioGroupRenderer).items, 2)
 
-	radio.Options = radio.Options[:1]
+	radio.options = radio.options[:1]
 	radio.Refresh()
 
-	assert.Len(t, radio.Options, 1)
+	assert.Len(t, radio.options, 1)
 	assert.Len(t, cache.Renderer(radio).(*radioGroupRenderer).items, 1)
 }
 
@@ -78,7 +78,7 @@ func TestRadioGroup_Extended_SetSelected(t *testing.T) {
 
 	radio.SetSelected("Another")
 
-	assert.Equal(t, "Another", radio.Selected)
+	assert.Equal(t, "Another", radio.selected)
 }
 
 func TestRadioGroup_Extended_Disable(t *testing.T) {
@@ -129,7 +129,7 @@ func TestRadioGroup_Extended_Hovered(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			radio := newextendedRadioGroup(tt.options, nil)
-			radio.Horizontal = tt.isHorizontal
+			radio.horizontal = tt.isHorizontal
 			item1 := test.TempWidgetRenderer(t, radio).Objects()[0].(*radioItem)
 			render1 := cache.Renderer(item1).(*radioItemRenderer)
 			render2 := cache.Renderer(test.TempWidgetRenderer(t, radio).Objects()[1].(*radioItem)).(*radioItemRenderer)

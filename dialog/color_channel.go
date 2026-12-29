@@ -41,17 +41,10 @@ func newColorChannel(name string, min, max, value int, onChanged func(int)) *col
 func (c *colorChannel) CreateRenderer() core.WidgetRenderer {
 	label := widget.NewLabelWithStyle(c.name, bellui.TextAlignTrailing, bellui.TextStyle{Bold: true})
 	entry := newColorChannelEntry(c)
-	slider := &widget.Slider{
-		Value:       0.0,
-		Min:         float64(c.min),
-		Max:         float64(c.max),
-		Step:        1.0,
-		Orientation: widget.Horizontal,
-		OnChanged: func(value float64) {
-			c.SetValue(int(value))
-		},
-	}
-	slider.ExtendBaseWidget(slider)
+	slider := widget.NewSlider(float64(c.min), float64(c.max))
+	slider.SetOnChanged(func(value float64) {
+		c.SetValue(int(value))
+	})
 	r := &colorChannelRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{
 			label,
@@ -128,8 +121,7 @@ func (r *colorChannelRenderer) Refresh() {
 
 func (r *colorChannelRenderer) updateObjects() {
 	r.entry.SetText(strconv.Itoa(r.control.value))
-	r.slider.Value = float64(r.control.value)
-	r.slider.Refresh()
+	r.slider.SetValueSilently(float64(r.control.value))
 }
 
 type colorChannelEntry struct {

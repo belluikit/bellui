@@ -80,7 +80,7 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 	animations := widget.NewCheck("Animate widgets", func(on bool) {
 		s.belluiSettings.DisableAnimations = !on
 	})
-	animations.Checked = !s.belluiSettings.DisableAnimations
+	animations.SetCheckedSilently(!s.belluiSettings.DisableAnimations)
 	for _, c := range theme.PrimaryColorNames() {
 		b := newPrimaryColorButton(c, s)
 		s.colors = append(s.colors, b)

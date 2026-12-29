@@ -52,9 +52,9 @@ func TestWheelPicker_FlingThroughAStall(t *testing.T) {
 		wp, _, elapsed := newWheelBench(t, 20, Vertical, false)
 		stalledFlick(wp, elapsed, wheelNow(), geo.NewDelta(0, -20), stamped)
 		if stamped {
-			assert.Equal(t, 19, wp.Selected, "a stamped flick coasts to the end")
+			assert.Equal(t, 19, wp.selected, "a stamped flick coasts to the end")
 		} else {
-			assert.Equal(t, 1, wp.Selected, "unstamped, it settles where the finger left it")
+			assert.Equal(t, 1, wp.selected, "unstamped, it settles where the finger left it")
 		}
 	}
 }

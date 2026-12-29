@@ -20,10 +20,10 @@ func TestSelect_ArrowKeys_RTL(t *testing.T) {
 	// Under RTL the right arrow steps to the previous option and the left arrow
 	// to the next, mirroring the visual reading order.
 	sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, "A", sel.Selected)
+	assert.Equal(t, "A", sel.Selected())
 
 	sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, "B", sel.Selected)
+	assert.Equal(t, "B", sel.Selected())
 	sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-	assert.Equal(t, "C", sel.Selected)
+	assert.Equal(t, "C", sel.Selected())
 }

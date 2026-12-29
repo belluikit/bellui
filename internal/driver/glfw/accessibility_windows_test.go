@@ -84,9 +84,10 @@ func TestA11ySelectable_Widgets(t *testing.T) {
 	assert.Equal(t, 1, days, "the selected day")
 
 	on := widget.NewChip("Rock", nil)
-	on.Style, on.Selected = widget.ChipStyleFilter, true
+	on.SetStyle(widget.ChipStyleFilter)
+	on.SetSelectedSilently(true)
 	off := widget.NewChip("Jazz", nil)
-	off.Style = widget.ChipStyleFilter
+	off.SetStyle(widget.ChipStyleFilter)
 	chips := test.NewTempWindow(t, container.NewVBox(on, off))
 	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Rock")))
 	assert.Equal(t, -1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Jazz")))

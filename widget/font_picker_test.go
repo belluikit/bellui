@@ -194,11 +194,11 @@ func TestFontPicker_SystemFontsDoNotNotifyOnLoad(t *testing.T) {
 
 	require.Eventually(t, func() bool {
 		var loaded bool
-		bellui.DoAndWait(func() { loaded = fp.familySelect.PlaceHolder == fontPickerFamilyPlaceHolder() })
+		bellui.DoAndWait(func() { loaded = fp.familySelect.placeHolder == fontPickerFamilyPlaceHolder() })
 		return loaded
 	}, 5*time.Second, 5*time.Millisecond)
 	assert.Empty(t, changes, "loading system fonts is not a user edit")
-	assert.Equal(t, family, fp.familySelect.Selected)
+	assert.Equal(t, family, fp.familySelect.selected)
 
 	bellui.DoAndWait(func() { test.Tap(fp.underlineBtn) })
 	require.Len(t, changes, 1)
@@ -243,8 +243,8 @@ func TestFontPicker_SetFamilies(t *testing.T) {
 	_ = w
 
 	fp.SetFamilies([]FontFamily{{Name: "Arial"}, {Name: "Helvetica"}, {Name: "Roboto"}})
-	assert.Equal(t, 3, len(fp.familySelect.Options))
-	assert.Equal(t, "Roboto", fp.familySelect.Selected)
+	assert.Equal(t, 3, len(fp.familySelect.options))
+	assert.Equal(t, "Roboto", fp.familySelect.selected)
 }
 
 func TestFontPicker_PreviewUpdates(t *testing.T) {
@@ -422,7 +422,7 @@ func TestFontPicker_SetFamiliesIsNotAPick(t *testing.T) {
 	test.NewTempWindow(t, fp)
 
 	fp.SetFamilies([]FontFamily{{Name: "Sans"}, {Name: "Serif"}})
-	assert.Equal(t, "Sans", fp.familySelect.Selected)
+	assert.Equal(t, "Sans", fp.familySelect.selected)
 	assert.Empty(t, changes)
 	assert.Empty(t, fp.recentFonts)
 

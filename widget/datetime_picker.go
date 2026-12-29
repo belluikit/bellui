@@ -171,7 +171,7 @@ func (dt *DateTimePicker) CreateRenderer() core.WidgetRenderer {
 			dt.onShownResized()
 		}
 	})
-	tabs.Selected = 0
+	tabs.selected = 0
 	if dt.Disabled() {
 		tabs.Disable()
 	}

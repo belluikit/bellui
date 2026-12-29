@@ -39,7 +39,7 @@ func TestRadioGroup_FocusRendering(t *testing.T) {
 	})
 
 	t.Run("disable/enable focused", func(t *testing.T) {
-		radio := &widget.RadioGroup{Options: []string{"Option A", "Option B", "Option C"}}
+		radio := widget.NewRadioGroup([]string{"Option A", "Option B", "Option C"}, nil)
 		window := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), radio))
 		defer window.Close()
 		window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
@@ -56,7 +56,7 @@ func TestRadioGroup_FocusRendering(t *testing.T) {
 	})
 
 	t.Run("append disabled", func(t *testing.T) {
-		radio := &widget.RadioGroup{Options: []string{"Option A", "Option B"}}
+		radio := widget.NewRadioGroup([]string{"Option A", "Option B"}, nil)
 		window := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), radio))
 		defer window.Close()
 		window.Resize(radio.MinSize().Max(geo.NewSize(150, 200)))
@@ -150,11 +150,10 @@ func TestRadioGroup_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			radio := &widget.RadioGroup{
-				Horizontal: tt.horizontal,
-				Options:    tt.options,
-				Selected:   tt.selected,
-			}
+			radio := bellui.With(widget.NewRadioGroup(tt.options, nil), func(r *widget.RadioGroup) {
+				r.SetHorizontal(tt.horizontal)
+				r.SetSelectedSilently(tt.selected)
+			})
 			if tt.disabled {
 				radio.Disable()
 			}
@@ -168,32 +167,32 @@ func TestRadioGroup_Layout(t *testing.T) {
 }
 
 func TestRadioGroup_ToggleSelectionWithSpaceKey(t *testing.T) {
-	radio := &widget.RadioGroup{Options: []string{"Option A", "Option B", "Option C"}}
+	radio := widget.NewRadioGroup([]string{"Option A", "Option B", "Option C"}, nil)
 	window := test.NewWindow(radio)
 	defer window.Close()
 
-	assert.Equal(t, "", radio.Selected)
+	assert.Equal(t, "", radio.Selected())
 
 	canvas := window.Canvas().(test.WindowlessCanvas)
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, "Option B", radio.Selected)
+	assert.Equal(t, "Option B", radio.Selected())
 
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, "Option A", radio.Selected)
+	assert.Equal(t, "Option A", radio.Selected())
 
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, "", radio.Selected)
+	assert.Equal(t, "", radio.Selected())
 
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, "Option C", radio.Selected)
+	assert.Equal(t, "Option C", radio.Selected())
 
-	radio.Required = true
+	radio.SetRequired(true)
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, "Option C", radio.Selected, "cannot unselect required radio")
+	assert.Equal(t, "Option C", radio.Selected(), "cannot unselect required radio")
 }
