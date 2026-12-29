@@ -21,14 +21,12 @@ func TestClip_Refresh(t *testing.T) {
 	w := test.NewWindow(container.NewWithoutLayout(clip))
 	w.Resize(geo.NewSquareSize(50))
 
-	clip.Content = canvas.NewRectangle(color.White)
-	clip.Refresh()
+	clip.SetContent(canvas.NewRectangle(color.White))
 	test.AssertImageMatches(t, "clip/rect.png", w.Canvas().Capture().(*image.NRGBA))
 
-	clip.Content = bellui.With(widget.NewButton("Bye", nil), func(b *widget.Button) {
+	clip.SetContent(bellui.With(widget.NewButton("Bye", nil), func(b *widget.Button) {
 		b.SetImportance(widget.HighImportance)
-	})
-	clip.Refresh()
+	}))
 	test.AssertImageMatches(t, "clip/button.png", w.Canvas().Capture().(*image.NRGBA))
 }
 

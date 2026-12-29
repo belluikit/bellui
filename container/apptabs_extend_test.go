@@ -22,7 +22,7 @@ func newExtendedAppTabs(items ...*TabItem) *extendedAppTabs {
 	ret := &extendedAppTabs{}
 	ret.ExtendBaseWidget(ret)
 
-	ret.Items = items
+	ret.items = items
 	return ret
 }
 
@@ -43,20 +43,20 @@ func TestAppTabs_Extended_Tapped(t *testing.T) {
 	assert.Equal(t, 1, tabs.SelectedIndex())
 	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
 	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.False(t, tabs.Items[0].Content.Visible())
-	assert.True(t, tabs.Items[1].Content.Visible())
+	assert.False(t, tabs.items[0].Content.Visible())
+	assert.True(t, tabs.items[1].Content.Visible())
 
 	tab2.Tapped(&event.PointEvent{})
 	assert.Equal(t, 1, tabs.SelectedIndex())
 	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
 	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.False(t, tabs.Items[0].Content.Visible())
-	assert.True(t, tabs.Items[1].Content.Visible())
+	assert.False(t, tabs.items[0].Content.Visible())
+	assert.True(t, tabs.items[1].Content.Visible())
 
 	tab1.Tapped(&event.PointEvent{})
 	assert.Equal(t, 0, tabs.SelectedIndex())
 	require.Equal(t, theme.Color(theme.ColorNamePrimary), test.TempWidgetRenderer(t, tab1).(*tabButtonRenderer).label.Color)
 	require.Equal(t, theme.Color(theme.ColorNameForeground), test.TempWidgetRenderer(t, tab2).(*tabButtonRenderer).label.Color)
-	assert.True(t, tabs.Items[0].Content.Visible())
-	assert.False(t, tabs.Items[1].Content.Visible())
+	assert.True(t, tabs.items[0].Content.Visible())
+	assert.False(t, tabs.items[1].Content.Visible())
 }

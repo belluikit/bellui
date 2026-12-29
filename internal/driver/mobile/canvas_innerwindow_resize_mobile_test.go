@@ -29,13 +29,13 @@ func resizeDrag(wid event.Draggable, ev *event.DragEvent) {
 func showResizableDialogFrame(c *canvas) (*widget.PopUp, *container.Scroll) {
 	scroll := container.NewScroll(widget.NewLabel(strings.Repeat("line\n", 100)))
 	win := container.NewInnerWindow("", scroll)
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, c)
 	pop.SetPadded(false)
-	win.OnMaximized = func() {}
-	win.OnResized = func(ev *event.DragEvent) {
+	win.SetOnMaximized(func() {})
+	win.SetOnResized(func(ev *event.DragEvent) {
 		pop.Resize(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
-	}
+	})
 	pop.Resize(geo.NewSize(300, 300))
 	pop.Show()
 	c.EnsureMinSize()

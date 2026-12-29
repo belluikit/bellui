@@ -62,11 +62,11 @@ func TestTabs_RemoveBeforeSelected(t *testing.T) {
 	kinds := map[string]func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)){
 		"AppTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			a := NewAppTabs(items...)
-			return a, &a.OnSelected, &a.OnUnselected
+			return a, &a.onSelected, &a.onUnselected
 		},
 		"DocTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			d := NewDocTabs(items...)
-			return d, &d.OnSelected, &d.OnUnselected
+			return d, &d.onSelected, &d.onUnselected
 		},
 	}
 	for name, newTabs := range kinds {
@@ -117,11 +117,11 @@ func TestTabs_RemoveSelectedReports(t *testing.T) {
 	kinds := map[string]func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)){
 		"AppTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			a := NewAppTabs(items...)
-			return a, &a.OnSelected, &a.OnUnselected
+			return a, &a.onSelected, &a.onUnselected
 		},
 		"DocTabs": func(items ...*TabItem) (tabs, *func(*TabItem), *func(*TabItem)) {
 			d := NewDocTabs(items...)
-			return d, &d.OnSelected, &d.OnUnselected
+			return d, &d.onSelected, &d.onUnselected
 		},
 	}
 	for name, newTabs := range kinds {
@@ -173,9 +173,9 @@ func TestDocTabs_CloseSelectedReports(t *testing.T) {
 	d := NewDocTabs(a, b)
 	d.SelectIndex(0)
 	var fired []string
-	d.OnSelected = func(ti *TabItem) { fired = append(fired, "selected "+ti.Text) }
-	d.OnUnselected = func(ti *TabItem) { fired = append(fired, "unselected "+ti.Text) }
-	d.OnClosed = func(ti *TabItem) { fired = append(fired, "closed "+ti.Text) }
+	d.onSelected = func(ti *TabItem) { fired = append(fired, "selected "+ti.Text) }
+	d.onUnselected = func(ti *TabItem) { fired = append(fired, "unselected "+ti.Text) }
+	d.onClosed = func(ti *TabItem) { fired = append(fired, "closed "+ti.Text) }
 
 	d.close(a)
 	assert.Equal(t, []string{"unselected a", "selected b", "closed a"}, fired)

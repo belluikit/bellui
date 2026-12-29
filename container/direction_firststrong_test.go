@@ -280,7 +280,7 @@ func TestDirectionScopeFirstStrong_LaidOutOutsideWalk(t *testing.T) {
 	w2 := labelWindow(container.NewStack(scope))
 	defer w2.Close()
 	require.False(t, onRight(t, w2))
-	scope.Content = leadingLabel(arabic)
+	scope.SetContent(leadingLabel(arabic))
 	scope.Refresh()
 	assert.True(t, onRight(t, w2), "the scope's Refresh laid its new content out in the UI's direction")
 }

@@ -71,7 +71,7 @@ func TestSplit_RTL(t *testing.T) {
 			Dragged:    geo.NewDelta(10, 0),
 		})
 		divider.DragEnd()
-		assert.InDelta(t, 0.4, split.Offset, 1e-9, "dragging right takes from Leading")
+		assert.InDelta(t, 0.4, split.offset, 1e-9, "dragging right takes from Leading")
 
 		top, bottom := smallRect(), smallRect()
 		v := NewVSplit(top, bottom)

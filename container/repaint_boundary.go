@@ -3,6 +3,9 @@ package container
 import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -21,16 +24,36 @@ var _ core.Widget = (*RepaintBoundary)(nil)
 // Since: 1.0
 type RepaintBoundary struct {
 	widget.BaseWidget
-	Content core.CanvasObject
+	content core.CanvasObject
 }
 
 // NewRepaintBoundary creates a new RepaintBoundary wrapping the given content.
 //
 // Since: 1.0
 func NewRepaintBoundary(content core.CanvasObject) *RepaintBoundary {
-	rb := &RepaintBoundary{Content: content}
+	rb := &RepaintBoundary{content: content}
 	rb.ExtendBaseWidget(rb)
 	return rb
+}
+
+// Content returns what is repainted on its own.
+//
+// Since: 2.0
+func (rb *RepaintBoundary) Content() core.CanvasObject {
+	own.Check()
+	return rb.content
+}
+
+// SetContent changes what is repainted on its own. Setting the content it has already does nothing.
+//
+// Since: 2.0
+func (rb *RepaintBoundary) SetContent(content core.CanvasObject) {
+	own.Check()
+	if rb.content == content {
+		return
+	}
+	rb.content = content
+	intWidget.StateChanged(rb, tree.Layout)
 }
 
 // CreateRenderer returns a renderer for the RepaintBoundary.
@@ -38,7 +61,7 @@ func (rb *RepaintBoundary) CreateRenderer() core.WidgetRenderer {
 	rb.ExtendBaseWidget(rb)
 	return &repaintBoundaryRenderer{
 		boundary: rb,
-		objects:  []core.CanvasObject{rb.Content},
+		objects:  []core.CanvasObject{rb.content},
 	}
 }
 
@@ -81,7 +104,7 @@ func (r *repaintBoundaryRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *repaintBoundaryRenderer) Refresh() {
-	r.objects[0] = r.boundary.Content
+	r.objects[0] = r.boundary.content
 	if r.objects[0] != nil {
 		r.Layout(r.boundary.Size())
 		r.objects[0].Refresh()

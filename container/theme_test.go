@@ -34,7 +34,7 @@ func TestThemeOverride_Icons(t *testing.T) {
 	plain := w.Canvas().Capture().(*image.NRGBA)
 	test.AssertImageMatches(t, "theme/icon-test-theme.png", plain)
 
-	o.Theme = test.NewTheme()
+	o.contentTheme = test.NewTheme()
 	o.Refresh()
 	changed := w.Canvas().Capture().(*image.NRGBA)
 	test.AssertImageMatches(t, "theme/icon-other-theme.png", changed)
@@ -47,7 +47,7 @@ func TestThemeOverride_Refresh(t *testing.T) {
 	plain := w.Canvas().Capture().(*image.NRGBA)
 	test.AssertImageMatches(t, "theme/text-test-theme.png", plain)
 
-	o.Theme = test.NewTheme()
+	o.contentTheme = test.NewTheme()
 	o.Refresh()
 	changed := w.Canvas().Capture().(*image.NRGBA)
 	test.AssertImageMatches(t, "theme/text-other-theme.png", changed)

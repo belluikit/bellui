@@ -74,7 +74,7 @@ func TestCustomDialog_UserResizeLiftsShareAndCap(t *testing.T) {
 	before := frame.Size()
 	assert.Equal(t, float32(300), before.Width)
 
-	frame.OnResized(&event.DragEvent{Dragged: geo.NewDelta(50, 20)})
+	frame.OnResized()(&event.DragEvent{Dragged: geo.NewDelta(50, 20)})
 	after := frame.Size()
 	assert.Equal(t, before.Add(geo.NewSize(50, 20)), after, "the user's resize did not take, or the cap held against it")
 
@@ -116,9 +116,9 @@ func TestCustomDialog_MaximiseLiftsTheCap(t *testing.T) {
 	defer d.Hide()
 
 	frame := d.win.Content.(*container.InnerWindow)
-	if frame.OnMaximized == nil {
+	if frame.OnMaximized() == nil {
 		t.Skip("no maximise button on a mobile device")
 	}
-	frame.OnMaximized()
+	frame.OnMaximized()()
 	assert.Equal(t, w.Canvas().Size(), frame.Size(), "the cap held against maximise")
 }

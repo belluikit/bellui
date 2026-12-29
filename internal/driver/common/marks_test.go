@@ -41,10 +41,11 @@ func TestStaticScreenAllocatesNothing(t *testing.T) {
 	require.NotZero(t, tree.Watching())
 	assert.Zero(t, testing.AllocsPerRun(100, tree.Settle))
 	// The walk may push the canvas's direction once any was set in the process,
-	// as another test may have.
+	// as another test may have. The push stores by the goroutine's number, which
+	// takes one more from 256 up.
 	want := 0.0
 	if dirhook.InUse() {
-		want = 3
+		want = 4
 	}
 	assert.LessOrEqual(t, testing.AllocsPerRun(100, frame), want)
 }

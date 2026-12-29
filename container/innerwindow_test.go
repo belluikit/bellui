@@ -18,15 +18,15 @@ import (
 func TestInnerWindow_Alignment(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 	w.Resize(geo.NewSize(150, 100))
-	assert.Equal(t, widget.ButtonAlignCenter, w.Alignment)
+	assert.Equal(t, widget.ButtonAlignCenter, w.alignment)
 	assert.NotEqual(t, widget.ButtonAlignCenter, w.buttonPosition())
 
 	buttons := test.WidgetRenderer(w).(*innerWindowRenderer).buttonBox
-	w.Alignment = widget.ButtonAlignLeading
+	w.alignment = widget.ButtonAlignLeading
 	w.Refresh()
 	assert.Zero(t, buttons.Position().X)
 
-	w.Alignment = widget.ButtonAlignTrailing
+	w.alignment = widget.ButtonAlignTrailing
 	w.Refresh()
 	// The bar is inset by one padding each side; trailing buttons sit at its
 	// right edge. Derived rather than a literal so it holds for the larger
@@ -54,7 +54,7 @@ func TestInnerWindow_Close(t *testing.T) {
 	assert.True(t, w.Visible())
 
 	closing := true
-	w.CloseIntercept = func() {
+	w.closeIntercept = func() {
 		closing = true
 	}
 

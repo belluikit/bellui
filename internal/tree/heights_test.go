@@ -113,7 +113,7 @@ func TestHeights_FollowEveryChange(t *testing.T) {
 		{"remove", func() { inner.Remove(late) }},
 		{"other children", func() { group.SetObjects(late, other) }},
 		{"layout", func() { group.SetLayout(layout.NewStackLayout()); group.Refresh() }},
-		{"theme of a part", func() { themed.Theme = largeText{test.NewTheme()}; themed.Refresh() }},
+		{"theme of a part", func() { themed.SetContentTheme(largeText{test.NewTheme()}); themed.Refresh() }},
 		{"theme", func() { test.ApplyTheme(t, largeText{test.NewTheme()}) }},
 	} {
 		// The first changes after a question may drop more than they need to.

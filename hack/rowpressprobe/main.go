@@ -45,7 +45,7 @@ func main() {
 		container.NewTabItem("Second", widget.NewLabel("Second tab")),
 		container.NewTabItem("Third", widget.NewLabel("Third tab")),
 	)
-	tabs.OnSelected = func(t *container.TabItem) { log.Printf("TAP tab %s", t.Text) }
+	tabs.SetOnSelected(func(t *container.TabItem) { log.Printf("TAP tab %s", t.Text) })
 
 	nav := widget.NewNavigationBar([]*widget.NavigationBarItem{
 		{Label: "Home", Icon: theme.HomeIcon()},

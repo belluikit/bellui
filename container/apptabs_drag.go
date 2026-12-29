@@ -164,7 +164,7 @@ func (r *appTabsRenderer) tabLengthAt(center float32, n int) float32 {
 func (r *appTabsRenderer) nearestEnabledTab(center float32) int {
 	best, bestDist := -1, float32(0)
 	for i := range r.barState.shown {
-		if r.appTabs.Items[i].Disabled() {
+		if r.appTabs.items[i].Disabled() {
 			continue
 		}
 		if d := abs32(r.tabCenter(i) - center); best < 0 || d < bestDist {

@@ -6,6 +6,7 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/uidir"
 	"github.com/belluikit/bellui/v2/widget"
 )
@@ -37,12 +38,8 @@ import (
 type DirectionScope struct {
 	widget.BaseWidget
 
-	// Content is the object whose subtree adopts Direction.
-	Content core.CanvasObject
-	// Direction is the ambient direction applied to Content. Changing it at
-	// runtime requires a call to [DirectionScope.Refresh] (use
-	// [DirectionScope.SetDirection], which does this for you).
-	Direction bellui.Direction
+	content   core.CanvasObject // the object whose subtree adopts direction
+	direction bellui.Direction  // see SetDirection
 
 	holder *bellui.Container
 }
@@ -54,7 +51,7 @@ type DirectionScope struct {
 //
 // Since: 1.0
 func NewDirectionScope(obj core.CanvasObject, dir bellui.Direction) *DirectionScope {
-	d := &DirectionScope{Content: obj, Direction: dir, holder: NewStack(obj)}
+	d := &DirectionScope{content: obj, direction: dir, holder: NewStack(obj)}
 	d.ExtendBaseWidget(d)
 	d.apply()
 
@@ -69,6 +66,36 @@ func NewDirectionScope(obj core.CanvasObject, dir bellui.Direction) *DirectionSc
 	return d
 }
 
+// Content returns what the scope holds.
+//
+// Since: 2.0
+func (d *DirectionScope) Content() core.CanvasObject {
+	own.Check()
+	return d.content
+}
+
+// SetContent changes what the scope holds, and lays it out in the scope's
+// direction. Setting the content it has already does nothing.
+//
+// Since: 2.0
+func (d *DirectionScope) SetContent(content core.CanvasObject) {
+	own.Check()
+	if d.content == content {
+		return
+	}
+	d.content = content
+	d.Refresh()
+}
+
+// Direction returns the direction [DirectionScope.SetDirection] set, which the
+// content takes. [DirectionOf] answers the one the scope itself sits in.
+//
+// Since: 2.0
+func (d *DirectionScope) Direction() bellui.Direction {
+	own.Check()
+	return d.direction
+}
+
 // CreateRenderer is an internal method.
 func (d *DirectionScope) CreateRenderer() core.WidgetRenderer {
 	d.apply()
@@ -78,7 +105,7 @@ func (d *DirectionScope) CreateRenderer() core.WidgetRenderer {
 // apply gives the object tree the directions of what the scope holds.
 func (d *DirectionScope) apply() {
 	uidir.NoteScope()
-	uidir.SetInherited(d, uidir.ScopeOf(d.Direction))
+	uidir.SetInherited(d, uidir.ScopeOf(d.direction))
 }
 
 // ScopedDirection reports the ambient direction this scope applies to its
@@ -87,7 +114,7 @@ func (d *DirectionScope) apply() {
 // uidir stack while painting the subtree — the paint-time mirror of the layout
 // hook in internal/driver/common.Canvas.EnsureMinSize.
 func (d *DirectionScope) ScopedDirection() bellui.Direction {
-	return uidir.Layout(d.Direction)
+	return uidir.Layout(d.direction)
 }
 
 // ScopedTextDirection reports the text direction this scope applies to the
@@ -95,7 +122,7 @@ func (d *DirectionScope) ScopedDirection() bellui.Direction {
 // [github.com/belluikit/bellui/v2.TextDirectionFirstStrong] or DirectionAuto.
 // The driver walks read it as they read [DirectionScope.ScopedDirection].
 func (d *DirectionScope) ScopedTextDirection() bellui.Direction {
-	return uidir.ScopeOf(d.Direction).Text
+	return uidir.ScopeOf(d.direction).Text
 }
 
 // SetDirection updates the ambient direction applied to the content and
@@ -103,22 +130,23 @@ func (d *DirectionScope) ScopedTextDirection() bellui.Direction {
 //
 // Since: 1.0
 func (d *DirectionScope) SetDirection(dir bellui.Direction) {
-	if d.Direction == dir {
+	own.Check()
+	if d.direction == dir {
 		return
 	}
-	d.Direction = dir
+	d.direction = dir
 	d.Refresh()
 }
 
-// Refresh re-applies the scope to its content, and adopts a replaced Content.
+// Refresh re-applies the scope to its content.
 // Refreshing anything inside the scope, or adding to a container in it, lays it
 // out in the scope's direction without calling this.
 func (d *DirectionScope) Refresh() {
-	if kids.Of(d.holder)[0] != d.Content {
-		kids.SetAt(d.holder, 0, d.Content)
+	if kids.Of(d.holder)[0] != d.content {
+		kids.SetAt(d.holder, 0, d.content)
 		d.holder.Refresh()
 	}
-	d.apply() // Direction may have been set by hand, as its doc allows
+	d.apply()
 
 	// Refresh runs outside a layout walk, so push the directions the content
 	// takes here, or its re-layout would read the global ones (#696, #1733).
@@ -129,7 +157,7 @@ func (d *DirectionScope) Refresh() {
 	uidir.PushScope(in)
 	defer uidir.PopScope(in)
 
-	d.Content.Refresh()
+	d.content.Refresh()
 	d.BaseWidget.Refresh()
 }
 
@@ -179,7 +207,7 @@ func (r *directionScopeRenderer) Destroy() {
 }
 
 func (r *directionScopeRenderer) Layout(s geo.Size) {
-	sc := uidir.ScopeOf(r.scope.Direction)
+	sc := uidir.ScopeOf(r.scope.direction)
 	uidir.PushScope(sc)
 	defer uidir.PopScope(sc)
 
@@ -187,27 +215,27 @@ func (r *directionScopeRenderer) Layout(s geo.Size) {
 }
 
 func (r *directionScopeRenderer) MinSize() geo.Size {
-	sc := uidir.ScopeOf(r.scope.Direction)
+	sc := uidir.ScopeOf(r.scope.direction)
 	uidir.PushScope(sc)
 	defer uidir.PopScope(sc)
 
-	return r.scope.Content.MinSize()
+	return r.scope.content.MinSize()
 }
 
 func (r *directionScopeRenderer) HeightForWidth(width float32) float32 {
-	sc := uidir.ScopeOf(r.scope.Direction)
+	sc := uidir.ScopeOf(r.scope.direction)
 	uidir.PushScope(sc)
 	defer uidir.PopScope(sc)
 
-	return r.scope.Content.HeightForWidth(width)
+	return r.scope.content.HeightForWidth(width)
 }
 
 func (r *directionScopeRenderer) WidthForHeight(height float32) float32 {
-	sc := uidir.ScopeOf(r.scope.Direction)
+	sc := uidir.ScopeOf(r.scope.direction)
 	uidir.PushScope(sc)
 	defer uidir.PopScope(sc)
 
-	if f, ok := r.scope.Content.(core.WidthForHeighter); ok {
+	if f, ok := r.scope.content.(core.WidthForHeighter); ok {
 		return f.WidthForHeight(height)
 	}
 	return 0

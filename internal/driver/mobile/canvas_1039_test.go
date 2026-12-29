@@ -32,7 +32,7 @@ func Test_canvas_BorderSideAfterReattach(t *testing.T) {
 	editor := widget.NewLabel("editor")
 
 	split := container.NewHSplit(border, widget.NewLabel("trailing"))
-	split.Offset = 0.8
+	split.SetOffset(0.8)
 
 	c.SetContent(split)
 	c.Resize(geo.NewSize(800, 600))
@@ -41,12 +41,12 @@ func Test_canvas_BorderSideAfterReattach(t *testing.T) {
 	assert.GreaterOrEqual(t, side.Size().Width, float32(240), "first attachment")
 
 	// Toggle off: swap the editor into the split slot.
-	split.Leading = editor
+	split.SetLeading(editor)
 	split.Refresh()
 	c.EnsureMinSize()
 
 	// Toggle on: re-attach the same Border instance.
-	split.Leading = border
+	split.SetLeading(border)
 	split.Refresh()
 	c.EnsureMinSize()
 

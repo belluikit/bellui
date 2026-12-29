@@ -3,6 +3,9 @@ package container
 import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -14,16 +17,36 @@ var _ core.Widget = (*Clip)(nil)
 // Since: 1.0
 type Clip struct {
 	widget.BaseWidget
-	Content core.CanvasObject
+	content core.CanvasObject
 }
 
 // NewClip returns a new rectangular clipping object.
 //
 // Since: 1.0
 func NewClip(content core.CanvasObject) *Clip {
-	c := &Clip{Content: content}
+	c := &Clip{content: content}
 	c.ExtendBaseWidget(c)
 	return c
+}
+
+// Content returns what the clip cuts off at its bounds.
+//
+// Since: 2.0
+func (c *Clip) Content() core.CanvasObject {
+	own.Check()
+	return c.content
+}
+
+// SetContent changes what the clip cuts off at its bounds. Setting the content it has already does nothing.
+//
+// Since: 2.0
+func (c *Clip) SetContent(content core.CanvasObject) {
+	own.Check()
+	if c.content == content {
+		return
+	}
+	c.content = content
+	intWidget.StateChanged(c, tree.Layout)
 }
 
 func (c *Clip) CreateRenderer() core.WidgetRenderer {
@@ -52,7 +75,7 @@ type clipRenderer struct {
 }
 
 func newClipRenderer(c *Clip) *clipRenderer {
-	return &clipRenderer{c: c, objects: []core.CanvasObject{c.Content}}
+	return &clipRenderer{c: c, objects: []core.CanvasObject{c.content}}
 }
 
 func (r *clipRenderer) Destroy() {
@@ -78,7 +101,7 @@ func (r *clipRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *clipRenderer) Refresh() {
-	r.objects[0] = r.c.Content
+	r.objects[0] = r.c.content
 	r.Layout(r.c.Size())
 	r.objects[0].Refresh()
 }

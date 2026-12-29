@@ -16,20 +16,20 @@ func TestAppTabs_Selected(t *testing.T) {
 	tab2 := &TabItem{Text: "Test2", Content: widget.NewLabel("Test2")}
 	tabs := NewAppTabs(tab1, tab2)
 
-	assert.Equal(t, 2, len(tabs.Items))
+	assert.Equal(t, 2, len(tabs.items))
 	assert.Equal(t, tab1, tabs.Selected())
 }
 
 func TestAppTabs_SelectedIndex(t *testing.T) {
 	tabs := NewAppTabs(&TabItem{Text: "Test", Content: widget.NewLabel("Test")})
 
-	assert.Equal(t, 1, len(tabs.Items))
+	assert.Equal(t, 1, len(tabs.items))
 	assert.Equal(t, 0, tabs.SelectedIndex())
 }
 
 func TestAppTabs_Empty(t *testing.T) {
 	tabs := NewAppTabs()
-	assert.Equal(t, 0, len(tabs.Items))
+	assert.Equal(t, 0, len(tabs.items))
 	assert.Equal(t, -1, tabs.SelectedIndex())
 	assert.Nil(t, tabs.Selected())
 	min := tabs.MinSize()
@@ -38,7 +38,7 @@ func TestAppTabs_Empty(t *testing.T) {
 	assert.Equal(t, theme.Padding()+theme.Size(theme.SizeNameTabContentMargin), min.Height)
 
 	tabs = &AppTabs{}
-	assert.Equal(t, 0, len(tabs.Items))
+	assert.Equal(t, 0, len(tabs.items))
 	assert.Nil(t, tabs.Selected())
 	assert.NotNil(t, test.TempWidgetRenderer(t, tabs)) // doesn't crash
 }
@@ -72,15 +72,15 @@ func TestAppTabs_Select(t *testing.T) {
 	tab2 := &TabItem{Text: "Test2", Content: widget.NewLabel("Test2")}
 	tabs := NewAppTabs(tab1, tab2)
 
-	assert.Equal(t, 2, len(tabs.Items))
+	assert.Equal(t, 2, len(tabs.items))
 	assert.Equal(t, tab1, tabs.Selected())
 
 	var selectedTab *TabItem
-	tabs.OnSelected = func(tab *TabItem) {
+	tabs.onSelected = func(tab *TabItem) {
 		selectedTab = tab
 	}
 	var unselectedTab *TabItem
-	tabs.OnUnselected = func(tab *TabItem) {
+	tabs.onUnselected = func(tab *TabItem) {
 		unselectedTab = tab
 	}
 	tabs.Select(tab2)
@@ -88,10 +88,10 @@ func TestAppTabs_Select(t *testing.T) {
 	assert.Equal(t, tab2, selectedTab)
 	assert.Equal(t, tab1, unselectedTab)
 
-	tabs.OnSelected = func(tab *TabItem) {
+	tabs.onSelected = func(tab *TabItem) {
 		assert.Fail(t, "unexpected tab selected")
 	}
-	tabs.OnUnselected = func(tab *TabItem) {
+	tabs.onUnselected = func(tab *TabItem) {
 		assert.Fail(t, "unexpected tab unselected")
 	}
 	tabs.Select(NewTabItem("Test3", widget.NewLabel("Test3")))
@@ -104,7 +104,7 @@ func TestAppTabs_SelectFocus(t *testing.T) {
 	tabs := NewAppTabs(tab1, tab2)
 	w := test.NewTempWindow(t, tabs)
 
-	tabs.OnSelected = func(t *TabItem) {
+	tabs.onSelected = func(t *TabItem) {
 		w.Canvas().Focus(t.Content.(*widget.Entry))
 	}
 
@@ -116,21 +116,21 @@ func TestAppTabs_SelectIndex(t *testing.T) {
 	tabs := NewAppTabs(&TabItem{Text: "Test1", Content: widget.NewLabel("Test1")},
 		&TabItem{Text: "Test2", Content: widget.NewLabel("Test2")})
 
-	assert.Equal(t, 2, len(tabs.Items))
+	assert.Equal(t, 2, len(tabs.items))
 	assert.Equal(t, 0, tabs.SelectedIndex())
 
 	var selectedTab *TabItem
-	tabs.OnSelected = func(tab *TabItem) {
+	tabs.onSelected = func(tab *TabItem) {
 		selectedTab = tab
 	}
 	var unselectedTab *TabItem
-	tabs.OnUnselected = func(tab *TabItem) {
+	tabs.onUnselected = func(tab *TabItem) {
 		unselectedTab = tab
 	}
 	tabs.SelectIndex(1)
 	assert.Equal(t, 1, tabs.SelectedIndex())
-	assert.Equal(t, tabs.Items[1], selectedTab)
-	assert.Equal(t, tabs.Items[0], unselectedTab)
+	assert.Equal(t, tabs.items[1], selectedTab)
+	assert.Equal(t, tabs.items[0], unselectedTab)
 }
 
 func TestAppTabs_RemoveIndex(t *testing.T) {

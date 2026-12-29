@@ -38,7 +38,7 @@ func TestNavigation_RootWithTitle(t *testing.T) {
 	assert.Equal(t, "Testing", r.title.Text())
 
 	nav.SetTitle("Meep")
-	assert.Equal(t, "Meep", nav.Title)
+	assert.Equal(t, "Meep", nav.title)
 	b := widget.NewLabel("b")
 	nav.Push(b)
 	assert.Equal(t, "Meep", r.title.Text())
@@ -126,7 +126,7 @@ func TestNavigation_Empty(t *testing.T) {
 }
 
 func TestNavigation_WithoutConstructor(t *testing.T) {
-	nav := &Navigation{Title: "Nav Test"}
+	nav := &Navigation{title: "Nav Test"}
 	_ = test.TempWidgetRenderer(t, nav)
 
 	assert.Equal(t, 0, len(nav.stack.Objects()))
@@ -134,13 +134,13 @@ func TestNavigation_WithoutConstructor(t *testing.T) {
 
 	assert.Nil(t, nav.Back())
 
-	assert.Equal(t, "Nav Test", nav.Title)
+	assert.Equal(t, "Nav Test", nav.title)
 }
 
 func TestNavigation_StructWithRootAndTitle(t *testing.T) {
 	nav := &Navigation{
-		Title: "Nav Test",
-		Root:  widget.NewLabel("Something"),
+		title: "Nav Test",
+		root:  widget.NewLabel("Something"),
 	}
 
 	assert.Equal(t, 0, len(nav.stack.Objects()))
@@ -154,7 +154,7 @@ func TestNavigation_StructWithRootAndTitle(t *testing.T) {
 
 	assert.Nil(t, nav.Back())
 
-	assert.Equal(t, "Nav Test", nav.Title)
+	assert.Equal(t, "Nav Test", nav.title)
 	assert.Equal(t, "Nav Test", r.title.Text())
 }
 

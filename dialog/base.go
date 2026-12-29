@@ -295,17 +295,17 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 	win := container.NewInnerWindow("", body)
 	// Pin the frame buttons to one side: InnerWindow's default placement
 	// is OS-dependent, which would make dialog rendering differ per platform.
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, cv)
 	// The InnerWindow draws its own frame; popup padding would offset the
 	// drag/resize math and draw a second chrome ring around it.
 	pop.SetPadded(false)
 
-	win.CloseIntercept = onClose
+	win.SetCloseIntercept(onClose)
 	pop.OnDismissed = onClose
-	win.OnDragged = func(ev *event.DragEvent) {
+	win.SetOnDragged(func(ev *event.DragEvent) {
 		pop.Move(win.Position().Add(ev.Dragged))
-	}
+	})
 	// The user's own size replaces the app's share and cap (#1697). It is
 	// set first: lifting the share before would lay the frame out at the
 	// size from Resize, and the drag would start from there.
@@ -314,9 +314,9 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		pop.SetSizeShare(geo.Size{})
 		pop.SetMaxSize(geo.Size{})
 	}
-	win.OnResized = func(ev *event.DragEvent) {
+	win.SetOnResized(func(ev *event.DragEvent) {
 		userSized(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
-	}
+	})
 
 	// On a phone or tablet a dialog shows only its close button: there is
 	// nothing to minimise to, and a dialog already spans the width (#654).
@@ -326,7 +326,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 	var restoreSize geo.Size
 	var restorePos geo.Position
 	maximized := false
-	win.OnMaximized = func() {
+	win.SetOnMaximized(func() {
 		if maximized {
 			pop.Resize(restoreSize)
 			pop.Move(restorePos)
@@ -338,7 +338,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		}
 		maximized = !maximized
 		win.SetMaximized(maximized)
-	}
+	})
 
 	return pop
 }

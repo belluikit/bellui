@@ -83,10 +83,10 @@ type baseTabs interface {
 	core.Widget
 	Disabled() bool
 
-	onUnselected() func(*TabItem)
-	onSelected() func(*TabItem)
+	fireUnselected(*TabItem)
+	fireSelected(*TabItem)
 
-	items() []*TabItem
+	tabItems() []*TabItem
 	setItems([]*TabItem)
 
 	selected() int
@@ -159,7 +159,7 @@ func buildPopUpMenu(t baseTabs, button *widget.Button, items []*bellui.MenuItem)
 }
 
 func removeIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -182,19 +182,15 @@ func removeIndex(t baseTabs, index int) {
 
 	// The selected tab went, so the selection changed: report it as
 	// selectIndex does, wherever the tab was (#1204).
-	if f := t.onUnselected(); f != nil {
-		f(removed)
-	}
+	t.fireUnselected(removed)
 	if s := t.selected(); s >= 0 {
 		t.setTransitioning(true)
-		if f := t.onSelected(); f != nil {
-			f(t.items()[s])
-		}
+		t.fireSelected(t.tabItems()[s])
 	}
 }
 
 func removeItem(t baseTabs, item *TabItem) {
-	for index, existingItem := range t.items() {
+	for index, existingItem := range t.tabItems() {
 		if existingItem == item {
 			removeIndex(t, index)
 			break
@@ -204,7 +200,7 @@ func removeItem(t baseTabs, item *TabItem) {
 
 func selected(t baseTabs) *TabItem {
 	selected := t.selected()
-	items := t.items()
+	items := t.tabItems()
 	if selected < 0 || selected >= len(items) {
 		return nil
 	}
@@ -219,11 +215,10 @@ func selectIndex(t baseTabs, index int) {
 		return
 	}
 
-	items := t.items()
+	items := t.tabItems()
 
-	if f := t.onUnselected(); f != nil && selected >= 0 && selected < len(items) {
-		// Notification of unselected
-		f(items[selected])
+	if selected >= 0 && selected < len(items) {
+		t.fireUnselected(items[selected])
 	}
 
 	if index < 0 || index >= len(items) {
@@ -235,14 +230,11 @@ func selectIndex(t baseTabs, index int) {
 	t.setSelected(index)
 	t.Refresh()
 
-	if f := t.onSelected(); f != nil {
-		// Notification of selected
-		f(items[index])
-	}
+	t.fireSelected(items[index])
 }
 
 func selectItem(t baseTabs, item *TabItem) {
-	for i, child := range t.items() {
+	for i, child := range t.tabItems() {
 		if child == item {
 			selectIndex(t, i)
 			return
@@ -272,7 +264,7 @@ func setItems(t baseTabs, items []*TabItem) {
 }
 
 func disableIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -296,7 +288,7 @@ func disableIndex(t baseTabs, index int) {
 }
 
 func disableItem(t baseTabs, item *TabItem) {
-	for i, it := range t.items() {
+	for i, it := range t.tabItems() {
 		if it == item {
 			disableIndex(t, i)
 			return
@@ -305,7 +297,7 @@ func disableItem(t baseTabs, item *TabItem) {
 }
 
 func enableIndex(t baseTabs, index int) {
-	items := t.items()
+	items := t.tabItems()
 	if index < 0 || index >= len(items) {
 		return
 	}
@@ -315,7 +307,7 @@ func enableIndex(t baseTabs, index int) {
 }
 
 func enableItem(t baseTabs, item *TabItem) {
-	for i, it := range t.items() {
+	for i, it := range t.tabItems() {
 		if it == item {
 			enableIndex(t, i)
 			return
@@ -351,7 +343,7 @@ func (r *baseTabsRenderer) applyTheme(t baseTabs) {
 	r.indicator.FillColor = th.Color(r.indicatorColor(), v)
 	r.indicator.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
 
-	for _, tab := range r.tabs.items() {
+	for _, tab := range r.tabs.tabItems() {
 		tab.Content.Refresh()
 	}
 }
@@ -409,7 +401,7 @@ func (r *baseTabsRenderer) layout(t baseTabs, size geo.Size) {
 	r.divider.Move(dividerPos)
 	r.divider.Resize(dividerSize)
 	selected := t.selected()
-	for i, ti := range t.items() {
+	for i, ti := range t.tabItems() {
 		if i == selected {
 			ti.Content.Move(contentPos)
 			ti.Content.Resize(contentSize)
@@ -441,7 +433,7 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	}
 
 	contentMin := geo.NewSize(0, 0)
-	for _, content := range t.items() {
+	for _, content := range t.tabItems() {
 		contentMin = contentMin.Max(content.Content.MinSize())
 	}
 
@@ -473,7 +465,7 @@ func (r *baseTabsRenderer) heightForWidth(t baseTabs, width float32, barMin geo.
 // pagesHeight is the height the tallest of the pages needs at width.
 func pagesHeight(t baseTabs, width float32) float32 {
 	height := float32(0)
-	for _, ti := range t.items() {
+	for _, ti := range t.tabItems() {
 		height = geo.Max(height, ti.Content.HeightForWidth(width))
 	}
 	return height
@@ -566,7 +558,7 @@ func (r *baseTabsRenderer) objects(t baseTabs) []core.CanvasObject {
 // is hidden. They are still in the window, and the object tree has to know:
 // their canvas, theme and direction are those of the tabs (#2154).
 func tabPages(t baseTabs) []core.CanvasObject {
-	selected, items := t.selected(), t.items()
+	selected, items := t.selected(), t.tabItems()
 	pages := make([]core.CanvasObject, 0, len(items))
 	for i, ti := range items {
 		if i == selected || !ti.Content.Visible() {

@@ -51,7 +51,7 @@ func holders() map[string]func() core.CanvasObject {
 		}
 	}
 	split := func(s *container.Split, offset float64) core.CanvasObject {
-		s.Offset = offset
+		s.SetOffset(offset)
 		return s
 	}
 	return map[string]func() core.CanvasObject{
@@ -72,7 +72,7 @@ func holders() map[string]func() core.CanvasObject {
 		"tabs, leading":     tabs(container.TabLocationLeading),
 		"tabs, no bar": func() core.CanvasObject {
 			t := container.NewAppTabs(container.NewTabItem("One", wrapped(4)), container.NewTabItem("Two", wrapped(9)))
-			t.HideTabBar = true
+			t.SetHideTabBar(true)
 			return t
 		},
 		"doc tabs": func() core.CanvasObject {
@@ -82,7 +82,7 @@ func holders() map[string]func() core.CanvasObject {
 		"vertical split":   func() core.CanvasObject { return split(container.NewVSplit(wrapped(3), wrapped(9)), 0.3) },
 		"split, one side hidden": func() core.CanvasObject {
 			s := container.NewHSplit(wrapped(3), wrapped(9))
-			s.Leading.Hide()
+			s.Leading().Hide()
 			return s
 		},
 		"horizontal panes": func() core.CanvasObject { return container.NewHPaned(wrapped(3), wrapped(9), wrapped(5)) },
@@ -263,7 +263,9 @@ func TestMultipleWindows_ResizedNarrower(t *testing.T) {
 	w := test.NewTempWindow(t, container.NewMultipleWindows(inner))
 	w.Resize(geo.NewSize(1000, 1000))
 	inner.Resize(geo.NewSize(700, 10))
-	inner.OnResized(&event.DragEvent{Dragged: geo.NewDelta(-400, 0)})
+	objs := test.WidgetRenderer(inner).Objects()
+	corner := objs[len(objs)-1].(event.Draggable)
+	corner.Dragged(&event.DragEvent{Dragged: geo.NewDelta(-400, 0)})
 	assert.Equal(t, float32(300), inner.Size().Width)
 	assert.Equal(t, inner.MinSize().Height, inner.Size().Height)
 }

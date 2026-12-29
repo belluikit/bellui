@@ -40,11 +40,11 @@ func tapAt(c *canvas, pos geo.Position) {
 func showWindowedDialogFrame(c *canvas, onClose func()) *widget.PopUp {
 	body := widget.NewLabel("dialog body")
 	win := container.NewInnerWindow("", body)
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, c)
 	pop.SetPadded(false)
-	win.CloseIntercept = onClose
-	win.OnMaximized = func() {}
+	win.SetCloseIntercept(onClose)
+	win.SetOnMaximized(func() {})
 	pop.Resize(geo.NewSize(300, 200))
 	pop.Show()
 	c.EnsureMinSize()
