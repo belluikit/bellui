@@ -355,6 +355,28 @@ func TestToast_SetDurationWhileShowing(t *testing.T) {
 	toast.Dismiss()
 }
 
+func TestToast_NoDurationIsTheDefault(t *testing.T) {
+	test.NewTempApp(t)
+	toast := newToast("a", MediumImportance, emptyCanvas(t))
+	toast.Show()
+	toast.SetDuration(0)
+	time.Sleep(60 * time.Millisecond)
+	assert.NotNil(t, toast.showing())
+	toast.Dismiss()
+}
+
+func TestToast_AnOldTimerLeavesTheNewOne(t *testing.T) {
+	test.NewTempApp(t)
+	toast := newToast("a", MediumImportance, emptyCanvas(t))
+	toast.Show()
+	old := toast.showing()
+	toast.Show()
+	toast.timeOver(old)
+	assert.NotNil(t, toast.showing())
+	toast.timeOver(toast.showing())
+	assert.Nil(t, toast.showing())
+}
+
 func TestToast_ShowAgain(t *testing.T) {
 	test.NewTempApp(t)
 	c := emptyCanvas(t)

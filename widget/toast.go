@@ -228,12 +228,16 @@ func (t *Toast) startTimer(p *PopUp) {
 		t.timer.Stop()
 	}
 	t.timer = time.AfterFunc(dur-time.Since(t.shownAt), func() {
-		bellui.Do(func() {
-			if t.showing() == p {
-				t.Dismiss()
-			}
-		})
+		bellui.Do(func() { t.timeOver(p) })
 	})
+}
+
+// timeOver dismisses the toast shown as p, unless it was shown again since: a
+// timer that was stopped too late still gets here.
+func (t *Toast) timeOver(p *PopUp) {
+	if t.showing() == p {
+		t.Dismiss()
+	}
 }
 
 // Direction is the direction [Toast.SetDirection] set.
