@@ -61,4 +61,9 @@ func TestSnackbar_AnnouncesOnShow(t *testing.T) {
 	// Only the message text is announced, politely; the action button stays
 	// an ordinary tree node.
 	assert.Equal(t, []announcement{{"message sent", false}}, got)
+
+	s.SetText("message sent twice")
+	assert.Equal(t, []announcement{{"message sent", false}, {"message sent twice", false}}, got, "a new text is read out")
+	s.SetText("message sent twice")
+	assert.Len(t, got, 2)
 }

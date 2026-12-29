@@ -119,12 +119,14 @@ func modalOf[W interface{ SetModal(bool) }](w W) W {
 func TestSideSheet_Setters(t *testing.T) {
 	test.NewTempApp(t)
 	small, large := blocks()
+	wide := colored(color.Black, 280, 30) // wider than the sheet
 	row, _, _ := sheetRow()
 	type W = *SideSheet
 	content := func(w W) any { return w.Content() }
 	popUp := func(w W) *PopUp { return w.popUp }
 	checkOpenSetters(t, func() W { return NewSideSheet(small) }, popUp, []openCase[W]{
 		{name: "Content", set: func(w W) { w.SetContent(large) }, got: content, want: large},
+		{name: "WideContent", set: func(w W) { w.SetContent(wide) }, got: content, want: wide},
 		{name: "NoContent", set: func(w W) { w.SetContent(nil) }, got: content, want: nil},
 		{name: "Modal", set: func(w W) { w.SetModal(true) }, got: func(w W) any { return w.Modal() }, want: true},
 	})
@@ -148,6 +150,7 @@ func drawerItems(labels ...string) []*NavigationDrawerItem {
 func TestNavigationDrawer_Setters(t *testing.T) {
 	test.NewTempApp(t)
 	small, large := blocks()
+	tall := colored(color.Black, 300, 400) // larger than the drawer
 	other, none := drawerItems("Songs", "-", "Artists"), []*NavigationDrawerItem(nil)
 	type W = *NavigationDrawer
 	items := func(w W) any { return w.Items() }
@@ -158,6 +161,7 @@ func TestNavigationDrawer_Setters(t *testing.T) {
 		{name: "Items", set: func(w W) { w.SetItems(other) }, got: items, want: other},
 		{name: "NoItems", set: func(w W) { w.SetItems(nil) }, got: items, want: none},
 		{name: "Header", set: func(w W) { w.SetHeader(large) }, got: header, want: large},
+		{name: "TallHeader", set: func(w W) { w.SetHeader(tall) }, got: header, want: tall},
 		{name: "NoHeader", set: func(w W) { w.SetHeader(nil) }, got: header, want: nil},
 		{name: "Selected", set: func(w W) { w.SetSelected(1) }, got: selected, want: 1},
 		{name: "SelectedSilently", set: func(w W) { w.SetSelectedSilently(1) }, got: selected, want: 1},
@@ -378,6 +382,7 @@ func TestShowOn_SetModalKeepsWhatIsOver(t *testing.T) {
 				d.SetHeader(entry)
 			}
 			c := emptyCanvas(t)
+			w.SetModal(false)
 			w.ShowOn(c)
 			t.Cleanup(w.Hide)
 			c.Focus(entry)
@@ -642,8 +647,8 @@ func TestSnackbar_AnOldTimerLeavesTheNewOne(t *testing.T) {
 	assert.False(t, s.Visible())
 }
 
-// The message wrapped at the width of the canvas it was shown on, and ran out of a
-// narrower one.
+// The message kept the width it had on the canvas it was shown on, and ran under the
+// action button and out of the snackbar on a narrower one.
 func TestSnackbar_WrapsAgainOnANarrowerCanvas(t *testing.T) {
 	test.NewTempApp(t)
 	w := test.NewTempWindow(t, canvas.NewRectangle(color.White))
@@ -654,9 +659,10 @@ func TestSnackbar_WrapsAgainOnANarrowerCanvas(t *testing.T) {
 	test.Frame(w.Canvas())
 	w.Resize(geo.NewSize(260, 300))
 	test.Frame(w.Canvas())
-	size := s.box.Size()
-	assert.LessOrEqual(t, s.popUp.drawnPos.X+size.Width, w.Canvas().Size().Width)
-	assert.InDelta(t, 300, s.popUp.drawnPos.Y+size.Height+s.msg.pad*2, 0.5, "at the bottom, higher than before")
+	right := s.msg.text.Position().X + s.msg.text.Size().Width - s.msg.outset
+	assert.LessOrEqual(t, right, s.msg.action.Position().X)
+	assert.LessOrEqual(t, s.popUp.drawnPos.X+s.box.Size().Width, w.Canvas().Size().Width)
+	assert.InDelta(t, 300, s.popUp.drawnPos.Y+s.box.Size().Height+s.msg.pad*2, 0.5, "at the bottom, higher than before")
 }
 
 // A slide in under way goes on when the change leaves the place alone, and ends at
@@ -705,6 +711,102 @@ func TestShowOn_SettersWhileSlidingIn(t *testing.T) {
 	}
 }
 
+// A place that is taken again was taken for one it never left.
+func TestShowOn_MovesThereAndBack(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, canvas.NewRectangle(color.White))
+	w.Resize(geo.NewSize(700, 300))
+	sheet := NewBottomSheet(NewLabel("a")) // as wide as a sheet gets, so its size stays
+	sheet.ShowOn(w.Canvas())
+	t.Cleanup(sheet.Hide)
+	snackbar := NewSnackbar("a", "", nil)
+	snackbar.ShowOn(w.Canvas())
+	t.Cleanup(snackbar.Hide)
+	test.Frame(w.Canvas())
+	sheetAt, snackbarAt := sheet.popUp.drawnPos, snackbar.popUp.drawnPos
+	w.Resize(geo.NewSize(900, 300))
+	snackbar.SetBottomInset(30)
+	test.Frame(w.Canvas())
+	assert.NotEqual(t, sheetAt, sheet.popUp.drawnPos)
+	assert.NotEqual(t, snackbarAt, snackbar.popUp.drawnPos)
+	w.Resize(geo.NewSize(700, 300))
+	snackbar.SetBottomInset(0)
+	test.Frame(w.Canvas())
+	assert.Equal(t, sheetAt, sheet.popUp.drawnPos)
+	assert.Equal(t, snackbarAt, snackbar.popUp.drawnPos)
+}
+
+// One that fades out is closed already, and stays where it is.
+func TestShowOn_WhileItFadesOut(t *testing.T) {
+	a := test.NewTempApp(t)
+	bellui.SetCurrentApp(&carouselAnimApp{App: a, drv: &carouselAnimDriver{Driver: a.Driver()}})
+	t.Cleanup(func() { bellui.SetCurrentApp(a) })
+	c := emptyCanvas(t)
+	sheet := NewBottomSheet(NewLabel("a"))
+	sheet.ShowInPlace(c)
+	p := sheet.popUp
+	p.Tapped(&event.PointEvent{Position: geo.NewPos(1, 1)})
+	require.True(t, p.isHiding)
+	assert.False(t, sheet.Visible())
+
+	snackbar := NewSnackbar("a", "", nil)
+	snackbar.ShowOn(c)
+	p = snackbar.popUp
+	snackbar.slide.Tick(1)
+	at := p.innerPos
+	snackbar.Hide()
+	snackbar.SetBottomInset(40)
+	p.Refresh()
+	test.Frame(c)
+	assert.Equal(t, at, p.innerPos)
+}
+
+func TestSnackbar_ActionIsTheOneAtThePress(t *testing.T) {
+	test.NewTempApp(t)
+	heard := make(chan string, 2)
+	s := NewSnackbar("Deleted", "Undo", func() { heard <- "at the press" })
+	s.ShowOn(emptyCanvas(t))
+	button := findButtonIn(s.popUp.content)
+	bellui.DoAndWait(func() {
+		test.Tap(button)
+		s.SetOnAction(func() { heard <- "later" })
+	})
+	select {
+	case got := <-heard:
+		assert.Equal(t, "at the press", got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("not told")
+	}
+}
+
+// oneColor is a theme in which only one role is red.
+type oneColor struct {
+	bellui.Theme
+	red bellui.ThemeColorName
+}
+
+func (o oneColor) Color(n bellui.ThemeColorName, _ bellui.ThemeVariant) color.Color {
+	if n == o.red {
+		return color.NRGBA{R: 255, A: 255}
+	}
+	return color.Black
+}
+
+func TestShowOn_Background(t *testing.T) {
+	a := test.NewTempApp(t)
+	red := color.NRGBA{R: 255, A: 255}
+	for name, w := range surfaces() {
+		role := map[string]bellui.ThemeColorName{"snackbar": theme.ColorNameInverseSurface, "FAB menu": theme.ColorNameSurface}[name]
+		if role == "" {
+			role = theme.ColorNameSurfaceContainerLow
+		}
+		c := emptyCanvas(t)
+		w.ShowOn(c)
+		assert.Equal(t, red, c.Overlays().Top().(*PopUp).background(oneColor{a.Settings().Theme(), role}, theme.VariantLight), name)
+		w.Hide()
+	}
+}
+
 func TestToolbarActions_Accessors(t *testing.T) {
 	test.NewTempApp(t)
 	home, info := theme.HomeIcon(), theme.InfoIcon()
@@ -715,6 +817,7 @@ func TestToolbarActions_Accessors(t *testing.T) {
 	w := test.NewTempWindow(t, bar)
 	test.Frame(w.Canvas())
 	button := a.ToolbarObject().(*Button)
+	assert.Equal(t, LowImportance, button.Importance())
 
 	assert.Equal(t, home, a.Icon())
 	before := w.Canvas().Capture()
@@ -739,6 +842,7 @@ func TestToolbarActions_Accessors(t *testing.T) {
 	assert.Equal(t, home, two.OffIcon())
 	assert.Equal(t, info, two.OnIcon())
 	button = two.ToolbarObject().(*Button)
+	assert.Equal(t, LowImportance, button.Importance())
 	two.SetOffIcon(theme.SearchIcon())
 	assert.Equal(t, theme.SearchIcon(), two.OffIcon())
 	assert.Equal(t, theme.SearchIcon(), button.Icon())

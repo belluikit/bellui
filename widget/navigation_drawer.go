@@ -298,7 +298,6 @@ func (d *NavigationDrawer) SetModal(modal bool) {
 	d.modal = modal
 	if p := d.popUp; p.showing() {
 		p.modalDismissOnTap = modal
-		p.edgeToEdge = !modal
 		p.setModal(modal)
 	}
 }
@@ -491,7 +490,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	d.popUp = NewPopUp(scroll, c)
 	d.popUp.modal = d.modal
 	d.popUp.modalDismissOnTap = d.modal
-	d.popUp.edgeToEdge = !d.modal // it keeps its destinations clear of the bars itself
+	d.popUp.edgeToEdge = true // it keeps its destinations clear of the bars itself
 	d.popUp.coverTop = top - d.placedFor.room.Pos.Y
 	driver.ApplyDirection(d.popUp, d.direction) // the canvas forgets it when the drawer closes (#1744)
 	// The scrim, Escape and the accessibility dismiss close the drawer as

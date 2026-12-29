@@ -78,7 +78,6 @@ func (s *BottomSheet) SetModal(modal bool) {
 	}
 	s.modal = modal
 	if p := s.popUp; p.showing() {
-		p.edgeToEdge = !modal
 		p.setModal(modal)
 	}
 }
@@ -180,7 +179,7 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 
 	s.popUp = NewPopUp(s.box, c)
 	s.popUp.modal = s.modal
-	s.popUp.edgeToEdge = !s.modal               // it rests on the bottom edge of the canvas
+	s.popUp.edgeToEdge = true                   // it rests on the bottom edge of the canvas
 	driver.ApplyDirection(s.popUp, s.direction) // the canvas forgets it when the sheet closes (#1746)
 
 	p := s.popUp
