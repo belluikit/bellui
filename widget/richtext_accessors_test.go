@@ -1,8 +1,14 @@
 package widget_test
 
 import (
+	"bytes"
+	"image"
 	"image/color"
+	"image/draw"
+	"image/png"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +20,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/storage"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -134,6 +141,30 @@ func TestHyperlink_TappedHandlerAndListeners(t *testing.T) {
 	assert.Nil(t, h.OnTapped())
 	h.Tapped(on)
 	assert.Equal(t, []string{"b"}, got)
+}
+
+// openedURLs is an app that keeps the URLs it is asked to open.
+type openedURLs struct {
+	bellui.App
+	got []string
+}
+
+func (a *openedURLs) OpenURL(u *url.URL) error {
+	a.got = append(a.got, u.String())
+	return nil
+}
+
+func TestHyperlink_AHandlerTakesThePlaceOfTheURL(t *testing.T) {
+	app := &openedURLs{App: test.NewTempApp(t)}
+	bellui.SetCurrentApp(app)
+	h := widget.NewHyperlink("Go", nil)
+	require.NoError(t, h.SetURLFromString("https://example.com/a"))
+	h.AddTappedListener(func() {})
+	h.PerformAccessibleAction(core.ActionPress)
+	assert.Equal(t, []string{"https://example.com/a"}, app.got, "a listener leaves the URL")
+	h.SetOnTapped(func() {})
+	h.PerformAccessibleAction(core.ActionPress)
+	assert.Len(t, app.got, 1)
 }
 
 func TestRichText_Setters(t *testing.T) {
@@ -385,10 +416,74 @@ func TestRichText_ScrollIsTurnedOnAndOff(t *testing.T) {
 
 func TestRichText_AllowRemoteContent(t *testing.T) {
 	test.NewTempApp(t)
-	r := widget.NewRichText()
+	img := image.NewNRGBA(image.Rect(0, 0, 20, 20))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.NRGBA{R: 255, A: 255}), image.Point{}, draw.Src)
+	var data bytes.Buffer
+	require.NoError(t, png.Encode(&data, img))
+	path := filepath.Join(t.TempDir(), "red.png")
+	require.NoError(t, os.WriteFile(path, data.Bytes(), 0o600))
+
+	r := &drawnRichText{}
+	r.ExtendBaseWidget(r)
+	r.SetSegments([]widget.RichTextSegment{&widget.ImageSegment{Source: storage.NewFileURI(path)}})
+	w := test.NewTempWindow(t, container.NewGridWrap(geo.NewSize(100, 100), r))
+	c := w.Canvas()
+	reds := func() (n int) {
+		got := c.Capture()
+		for y := range got.Bounds().Dy() {
+			for x := range got.Bounds().Dx() {
+				if r, g, b, _ := got.At(x, y).RGBA(); r > 0xf000 && g < 0x1000 && b < 0x1000 {
+					n++
+				}
+			}
+		}
+		return n
+	}
+	test.Frame(c)
 	assert.False(t, r.AllowRemoteContent())
+	assert.Zero(t, reds())
 	r.SetAllowRemoteContent(true)
 	assert.True(t, r.AllowRemoteContent())
+	test.Frame(c)
+	assert.NotZero(t, reds())
+
+	r.draws = 0
+	r.SetAllowRemoteContent(true)
+	test.Frame(c)
+	assert.Zero(t, r.draws)
+}
+
+// These change nothing in the picture, but the renderer or an assistive
+// technology has to hear of them.
+func TestRichText_UnseenChangesAreDrawnOnce(t *testing.T) {
+	test.NewTempApp(t)
+	text := &drawnRichText{}
+	text.ExtendBaseWidget(text)
+	text.SetScroll(bellui.ScrollBoth)
+	text.SetSegments([]widget.RichTextSegment{plain(strings.Repeat("A line\n", 60))})
+	entry := &drawnRichEntry{}
+	widget.InitRichEntry(&entry.RichEntry)
+	entry.ExtendBaseWidget(entry)
+	w := test.NewTempWindow(t, container.NewVBox(text, entry))
+	for name, tt := range map[string]struct {
+		set   func()
+		draws *int
+	}{
+		"Virtualize": {func() { text.SetVirtualize(true) }, &text.draws},
+		"Selectable": {func() { text.SetSelectable(true) }, &text.draws},
+		"ReadOnly":   {func() { entry.SetReadOnly(true) }, &entry.draws},
+	} {
+		test.Frame(w.Canvas())
+		*tt.draws = 0
+		tt.set()
+		test.Frame(w.Canvas())
+		assert.NotZero(t, *tt.draws, name)
+		*tt.draws = 0
+		tt.set()
+		test.Frame(w.Canvas())
+		assert.Zero(t, *tt.draws, "%s again", name)
+	}
+	assert.True(t, text.Virtualize())
 }
 
 func TestRichEntry_Setters(t *testing.T) {
@@ -579,6 +674,47 @@ func TestTextGrid_BeforeItIsDrawn(t *testing.T) {
 	test.Frame(w.Canvas())
 	g.SetShowLineNumbers(true)
 	assert.Greater(t, g.PositionForCursorLocation(1, 2).X, pos.X, "after the line numbers, with no frame between")
+}
+
+func TestTextGrid_AppendIsShown(t *testing.T) {
+	test.NewTempApp(t)
+	show := func(text string) (*widget.TextGrid, core.Canvas) {
+		g := widget.NewTextGridFromString(text)
+		w := test.NewTempWindow(t, container.NewGridWrap(geo.NewSize(120, 80), g))
+		test.Frame(w.Canvas())
+		return g, w.Canvas()
+	}
+	g, c := show("first")
+	g.Append("second")
+	test.Frame(c)
+	_, want := show("first\nsecond")
+	assert.Equal(t, want.Capture(), c.Capture())
+}
+
+// A line longer than the grid is wide gets cells that no resize places.
+func TestTextGrid_ALineGrowsPastTheView(t *testing.T) {
+	test.NewTempApp(t)
+	for _, scroll := range []bellui.ScrollDirection{bellui.ScrollNone, bellui.ScrollVerticalOnly, bellui.ScrollBoth} {
+		show := func(text string) (*widget.TextGrid, core.Canvas) {
+			g := widget.NewTextGridFromString(text)
+			g.SetScroll(scroll)
+			w := test.NewTempWindow(t, container.NewGridWrap(geo.NewSize(120, 80), g))
+			test.Frame(w.Canvas())
+			return g, w.Canvas()
+		}
+		long := "first" + strings.Repeat(" more", 20)
+		_, want := show(long)
+		g, c := show("first")
+		g.SetText(long)
+		test.Frame(c)
+		assert.Equal(t, want.Capture(), c.Capture(), "SetText, scroll %d", scroll)
+		g, c = show("first")
+		for i, r := range long {
+			g.SetRune(0, i, r)
+		}
+		test.Frame(c)
+		assert.Equal(t, want.Capture(), c.Capture(), "SetRune, scroll %d", scroll)
+	}
 }
 
 func TestTextGrid_AppendThenScrollToBottom(t *testing.T) {

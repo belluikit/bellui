@@ -490,6 +490,7 @@ type textGridRenderer struct {
 
 	text   *textGridContent
 	scroll *widget.Scroll
+	shown  geo.Size // how large the content was at the last refresh
 }
 
 func (t *textGridRenderer) Layout(s geo.Size) {
@@ -526,9 +527,11 @@ func (t *textGridRenderer) Refresh() {
 
 	canvas.Refresh(t.text.text.super())
 	t.text.Refresh()
-	if turned {
+	size := t.text.MinSize()
+	if turned || t.text.text.scroll != widget.ScrollNone && size != t.shown {
 		t.scroll.Refresh() // for its bars
 	}
+	t.shown = size
 }
 
 type textGridContent struct {
