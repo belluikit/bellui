@@ -17,7 +17,7 @@ func TestNewScrollIndicator(t *testing.T) {
 	si := NewScrollIndicator(scroll)
 
 	assert.NotNil(t, si)
-	assert.Equal(t, scroll, si.Scroll)
+	assert.Equal(t, scroll, si.scroll)
 }
 
 func TestScrollIndicator_Render(t *testing.T) {

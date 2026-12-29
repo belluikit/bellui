@@ -652,9 +652,9 @@ func selectBgColor(th bellui.Theme, v bellui.ThemeVariant, disabled, focused, ho
 func (s *selectRenderer) updateIcon(th bellui.Theme) {
 	icon := th.Icon(theme.IconNameArrowDropDown)
 	if s.combo.Disabled() {
-		s.icon.Resource = theme.NewDisabledResource(icon)
+		s.icon.resource = theme.NewDisabledResource(icon)
 	} else {
-		s.icon.Resource = icon
+		s.icon.resource = icon
 	}
 	s.icon.Refresh()
 }

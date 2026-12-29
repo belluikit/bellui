@@ -72,6 +72,29 @@ var converted = []any{
 	widget.RichEntry{},
 	widget.RichText{},
 	widget.TextGrid{},
+	widget.Accordion{},
+	widget.AuthButton{},
+	widget.Badge{},
+	widget.BottomAppBar{},
+	widget.ButtonGroup{},
+	widget.Card{},
+	widget.Carousel{},
+	widget.FAB{},
+	widget.FileIcon{},
+	widget.Form{},
+	widget.Icon{},
+	widget.IconButton{},
+	widget.Interactive{},
+	widget.LoadingIndicator{},
+	widget.NavigationBar{},
+	widget.NavigationRail{},
+	widget.ScrollIndicator{},
+	widget.SplitButton{},
+	widget.StatusBar{},
+	widget.StatusBarLabel{},
+	widget.SwipeArea{},
+	widget.Toolbar{},
+	widget.TopAppBar{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {
@@ -171,6 +194,9 @@ var unseen = map[string]bool{
 	"HiddenRoot": true,
 	// the row under the mouse shows them
 	"AllowRename": true, "AllowDelete": true,
+	// the next sign-in, tap or swipe goes by them
+	"ClientID": true, "Issuer": true, "Scopes": true, "MultiOpen": true,
+	"MenuItems": true, "CursorStyle": true, "Follow": true, "Directions": true,
 }
 
 // provider are the cases of functions. They can't be compared, so the same one
@@ -179,6 +205,7 @@ var provider = map[string]bool{
 	"Length": true, "MoreLength": true, "ChildUIDs": true, "IsBranch": true,
 	"CreateItem": true, "CreateCell": true, "CreateHeader": true, "CreateNode": true,
 	"UpdateItem": true, "UpdateCell": true, "UpdateHeader": true, "UpdateNode": true,
+	"BarActions": true, // they hold functions
 }
 
 // checkSetters sets each value on a widget that is drawn already. The widget

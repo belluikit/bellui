@@ -59,7 +59,7 @@ func TestIconButton_PressColor(t *testing.T) {
 		IconButtonStyleOutlined:    theme.ColorNameOnSurfaceVariant,
 	} {
 		b := NewIconButton(theme.HomeIcon(), nil)
-		b.Style = style
+		b.style = style
 		b.Resize(geo.NewSquareSize(40))
 		press := cache.Renderer(b).(*iconButtonRenderer).press
 		b.TouchDown(&mobile.TouchEvent{})

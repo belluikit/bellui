@@ -45,6 +45,13 @@ And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
 Also done, rich text: `RichText`, `RichEntry`, `Hyperlink` and `TextGrid`. See "Rich
 text, links and text grids" below.
 
+And the bars, cards and small widgets: `Accordion`, `AuthButton`, `Badge`,
+`BottomAppBar`, `ButtonGroup`, `Card`, `Carousel`, `FAB`, `FileIcon`, `Form`,
+`Icon`, `IconButton`, `Interactive`, `LoadingIndicator`, `NavigationBar`,
+`NavigationRail`, `ScrollIndicator`, `SplitButton`, `StatusBar`, `StatusBarLabel`,
+`SwipeArea`, `Toolbar` and `TopAppBar`. See
+[Bars, cards, forms and small widgets](#bars-cards-forms-and-small-widgets).
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -244,3 +251,36 @@ a struct.
   nearest one that does.
 - **`SetSelected` shows the date's month.** In v1 a new `Selected` was marked, and
   the calendar stayed at the month it showed.
+
+## Bars, cards, forms and small widgets
+
+| v1 | v2 |
+|---|---|
+| `&widget.Form{Items: items, OnSubmit: save}` | `form := widget.NewForm(items...)` then `form.SetOnSubmit(save)` |
+| `form.Items = append(form.Items, item)` then `form.Refresh()` | `form.AppendItem(item)` |
+| `card.SetSubTitle("New")` | **`card.SetSubtitle("New")`** |
+| `icon.IconSize = 48` then `icon.Refresh()` | `icon.SetIconSize(48)` |
+| `button.Icon = icon` then `button.Refresh()` | `button.SetIcon(icon)` |
+| `bar.Actions = actions` then `bar.Refresh()` | `bar.SetActions(actions)` |
+| `rail.Selected = 2` then `rail.Refresh()` | `rail.SetSelectedSilently(2)`, or `SetSelected(2)` to have it reported |
+| `carousel.CurrentItem = 2` then `carousel.Refresh()` | `carousel.SetCurrentItemSilently(2)`, or `SetCurrentItem(2)` |
+| `area.OnDragged = f` | `area.SetOnDragged(f)`, or `area.AddDraggedListener(f)` beside it |
+
+`FormItem`, `AccordionItem`, `NavigationBarItem`, `NavigationRailItem`,
+`BottomAppBarAction` and `TopAppBarAction` stay structs.
+
+- **`Items()`, `Actions()`, `Buttons()`, `MenuItems()` and `Directions()` return
+  copies.** The items in the list are the app's own: after changing one in place,
+  call `Refresh()` on the widget. Setting the list the widget has already does
+  nothing.
+- **A `Form` shows its submit and cancel buttons for a handler**, and no `Refresh`
+  is needed after `SetOnSubmit`. A listener alone shows no button. `SubmitText()`
+  is empty until the app sets it. In v1 the default label was written into the
+  field.
+- **`Carousel` keeps its current item in range at once.** So set the items before
+  the current one.
+- **A tap on a `NavigationBar` or a `NavigationRail` reports also when the
+  destination is selected already**, as before. `SetSelected` with the index it has
+  reports nothing.
+- **`AuthButton` signs in with what was set when it was tapped.** A change during
+  the sign-in is for the next one.

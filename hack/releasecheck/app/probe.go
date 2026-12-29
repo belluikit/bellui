@@ -423,7 +423,7 @@ func tab(text string) func(core.CanvasObject) bool {
 }
 
 func card(title string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Card); return ok && c.Title == title }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Card); return ok && c.Title() == title }
 }
 
 func ofType[T any]() func(core.CanvasObject) bool {
@@ -776,8 +776,8 @@ func (p *probe) swipes() {
 		if !ok {
 			return false
 		}
-		c, isCard := s.Content.(*widget.Card)
-		return ok && isCard && c.Title == "Swipe card"
+		c, isCard := s.Content().(*widget.Card)
+		return ok && isCard && c.Title() == "Swipe card"
 	}
 	f := p.reveal("the swipe card", cardMatch)
 	x, y := centre(f)
@@ -785,18 +785,18 @@ func (p *probe) swipes() {
 	got := p.text("card status", labelPrefix("Card:"))
 	p.expect(got == "Card: swiped left", "TK-13: a long drag left throws the card", got)
 
-	modes := func(o core.CanvasObject) bool { s, ok := o.(*widget.SwipeArea); return ok && s.Directions != nil }
+	modes := func(o core.CanvasObject) bool { s, ok := o.(*widget.SwipeArea); return ok && s.Directions() != nil }
 	f = p.reveal("the directions card", modes)
 	x, y = centre(f)
 	var before core.CanvasObject
-	bellui.DoAndWait(func() { before = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { before = f.obj.(*widget.SwipeArea).Content() })
 	const pull = 260
 	furthest := p.furthest(before, func() { p.drag(x, y, pull, 0) })
 	got = p.text("directions status", labelPrefix("Directions card:"))
 	p.expect(furthest > pull/2 && furthest <= pull+1, "TK-13 (#1103): let go to the right, the card goes no further that way",
 		fmt.Sprintf("pulled %d, went %.0f", pull, furthest))
 	var after core.CanvasObject
-	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content() })
 	p.expect(got == "Directions card: swiped right (1 so far)" && after == before,
 		"TK-13 (#1103): right springs the card back, reported once, no new card", got)
 	p.drag(x, y, 0, -120)
@@ -805,7 +805,7 @@ func (p *probe) swipes() {
 	p.expect(got == "Directions card: swiped right (1 so far)", "TK-13 (#1103): up and down report nothing", got)
 	p.drag(x, y, -260, 0)
 	got = p.text("directions status", labelPrefix("Directions card:"))
-	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content() })
 	p.expect(got == "Directions card: swiped left (2 so far)" && after != before, "TK-13 (#1103): left throws it and a new card comes", got)
 }
 

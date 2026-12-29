@@ -82,30 +82,30 @@ func swipesTab() core.CanvasObject {
 	wheel := widget.NewWheelPicker(items, func(i int) { picked.SetText(fmt.Sprintf("Wheel: Item %d", i+1)) })
 	swiped := widget.NewLabel("Card: not swiped yet")
 	card := widget.NewSwipeArea(widget.NewCard("Swipe card", "Drag it sideways and let go", nil), nil)
-	card.Follow = true
-	card.OnSwiped = func(d widget.SwipeDirection) {
+	card.SetFollow(true)
+	card.SetOnSwiped(func(d widget.SwipeDirection) {
 		swiped.SetText(fmt.Sprintf("Card: swiped %s", d))
-		card.Content = widget.NewCard("Swipe card", "A new card: swipe it too", nil)
+		card.SetContent(widget.NewCard("Swipe card", "A new card: swipe it too", nil))
 		card.Refresh()
-	}
+	})
 
 	// A second card treats each way differently (#1103): left throws it,
 	// right springs it back, up and down leave it at rest.
 	moded := widget.NewLabel("Directions card: not swiped yet")
 	modes := widget.NewSwipeArea(widget.NewCard("Directions card", "Left throws, right returns, up/down: nothing", nil), nil)
-	modes.Follow = true
-	modes.Directions = map[widget.SwipeDirection]widget.SwipeCardMode{
+	modes.SetFollow(true)
+	modes.SetDirections(map[widget.SwipeDirection]widget.SwipeCardMode{
 		widget.SwipeRight: widget.SwipeStay, widget.SwipeUp: widget.SwipeIgnore, widget.SwipeDown: widget.SwipeIgnore,
-	}
+	})
 	n := 0
-	modes.OnSwiped = func(d widget.SwipeDirection) {
+	modes.SetOnSwiped(func(d widget.SwipeDirection) {
 		n++
 		moded.SetText(fmt.Sprintf("Directions card: swiped %s (%d so far)", d, n))
 		if d == widget.SwipeLeft {
-			modes.Content = widget.NewCard("Directions card", "A new card: left throws, right springs back", nil)
+			modes.SetContent(widget.NewCard("Directions card", "A new card: left throws, right springs back", nil))
 			modes.Refresh()
 		}
-	}
+	})
 
 	var filler []core.CanvasObject
 	for i := 1; i <= 15; i++ {

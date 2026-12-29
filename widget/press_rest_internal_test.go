@@ -79,7 +79,7 @@ func TestFAB_PressFeedback(t *testing.T) {
 		FABStyleTertiary:  theme.ColorNameOnTertiaryContainer,
 	} {
 		f := NewFAB(theme.ContentAddIcon(), func() {})
-		f.Style = style
+		f.style = style
 		f.Resize(f.MinSize())
 		assertPressCycle(t, f, &f.pressTarget, f.HoverOut)
 		f.TouchDown(&mobile.TouchEvent{})
@@ -185,7 +185,7 @@ func TestFAB_PressFeedbackAfterTextCleared(t *testing.T) {
 	press := widget.PressFeedbackOf(&f.pressTarget)
 	assert.Contains(t, r.Objects(), core.CanvasObject(press.Ripple))
 
-	f.Text = ""
+	f.text = ""
 	f.Refresh()
 	assert.Contains(t, r.Objects(), core.CanvasObject(press.Ripple), "clearing Text dropped the ripple")
 
@@ -194,7 +194,7 @@ func TestFAB_PressFeedbackAfterTextCleared(t *testing.T) {
 	assert.True(t, press.Ripple.Visible(), "a press after the clear shows nothing")
 	f.TouchUp(&mobile.TouchEvent{})
 
-	f.Text = "Compose"
+	f.text = "Compose"
 	f.Refresh()
 	assert.Contains(t, r.Objects(), core.CanvasObject(press.Ripple), "setting Text again dropped the ripple")
 }

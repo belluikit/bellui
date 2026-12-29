@@ -14,7 +14,7 @@ func TestTopAppBar_New(t *testing.T) {
 	test.NewTempApp(t)
 	bar := widget.NewTopAppBar("Title", theme.NavigateBackIcon(), nil)
 	assert.NotNil(t, bar)
-	assert.Equal(t, "Title", bar.Title)
+	assert.Equal(t, "Title", bar.Title())
 }
 
 func TestTopAppBar_MinSize(t *testing.T) {
@@ -34,9 +34,9 @@ func TestTopAppBar_NoNavIcon(t *testing.T) {
 func TestTopAppBar_WithActions(t *testing.T) {
 	test.NewTempApp(t)
 	bar := widget.NewTopAppBar("Title", nil, nil)
-	bar.Actions = []widget.TopAppBarAction{
+	bar.SetActions([]widget.TopAppBarAction{
 		{Icon: theme.SearchIcon(), OnTapped: func() {}},
 		{Icon: theme.MoreVerticalIcon(), OnTapped: func() {}},
-	}
+	})
 	assert.NotPanics(t, func() { test.TempWidgetRenderer(t, bar) })
 }

@@ -19,8 +19,8 @@ func TestSplitButton_New(t *testing.T) {
 	}
 	sb := widget.NewSplitButton("Save", nil, items)
 	assert.NotNil(t, sb)
-	assert.Equal(t, "Save", sb.Text)
-	assert.Len(t, sb.MenuItems, 1)
+	assert.Equal(t, "Save", sb.Text())
+	assert.Len(t, sb.MenuItems(), 1)
 }
 
 func TestSplitButton_MinSize(t *testing.T) {

@@ -186,7 +186,7 @@ func TestShowFileOpen(t *testing.T) {
 	// Use dialog fields directly instead of navigating the widget tree
 	fd := d.dialog
 	assert.Equal(t, lang.L("Open")+" "+lang.L("File"), fd.title.Text())
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	nameLabel := fd.fileName.(*widget.Label)
 	open := fd.open
@@ -564,7 +564,7 @@ func TestView(t *testing.T) {
 	// view should be a grid
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	// toggle view
 	test.Tap(fd.toggleViewButton)
@@ -572,7 +572,7 @@ func TestView(t *testing.T) {
 	// view should be a list
 	_, isList := fd.files.(*widget.List)
 	assert.True(t, isList)
-	assert.Equal(t, theme.GridIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.GridIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	// toggle view
 	test.Tap(fd.toggleViewButton)
@@ -580,7 +580,7 @@ func TestView(t *testing.T) {
 	// view should be a grid again
 	_, isGrid = fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
+	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon().Name())
 
 	assert.Equal(t, "File Selection", fd.title.Text())
 	assert.Equal(t, "Yes", fd.open.Text())
@@ -615,7 +615,7 @@ func TestSetView(t *testing.T) {
 	// view should be a list
 	_, isList := fd.files.(*widget.List)
 	assert.True(t, isList)
-	assert.Equal(t, theme.GridIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.GridIcon(), fd.toggleViewButton.Icon())
 
 	assert.Equal(t, "File Selection", fd.title.Text())
 	assert.Equal(t, "Yes", fd.open.Text())
@@ -627,7 +627,7 @@ func TestSetView(t *testing.T) {
 	// view should be a grid again
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon())
 }
 
 func TestSetViewPreferences(t *testing.T) {
@@ -657,7 +657,7 @@ func TestSetViewPreferences(t *testing.T) {
 	// check that preference setting overrules configured default view
 	_, isGrid := fd.files.(*widget.GridWrap)
 	assert.True(t, isGrid)
-	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon)
+	assert.Equal(t, theme.ListIcon(), fd.toggleViewButton.Icon())
 }
 
 func TestViewPreferences(t *testing.T) {
@@ -829,7 +829,7 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	headerBar := topSection.Objects()[0].(*bellui.Container)   // headerBarLayout
 	actionsHBox := headerBar.Objects()[3].(*bellui.Container)  // HBox
 	createNewFolderButton := actionsHBox.Objects()[2].(*widget.IconButton)
-	assert.Equal(t, theme.FolderNewIcon().Name(), createNewFolderButton.Icon.Name())
+	assert.Equal(t, theme.FolderNewIcon().Name(), createNewFolderButton.Icon().Name())
 
 	// open folder name input dialog
 	test.Tap(createNewFolderButton)
@@ -843,10 +843,10 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	folderNameInputTitle := folderNameInputUI.Objects()[4].(*widget.Label)
 	assert.Equal(t, "New Folder", folderNameInputTitle.Text())
 
-	folderNameInputLabel := folderNameInputUI.Objects()[2].(*widget.Form).Items[0].Text
+	folderNameInputLabel := folderNameInputUI.Objects()[2].(*widget.Form).Items()[0].Text
 	assert.Equal(t, "Name", folderNameInputLabel)
 
-	folderNameInputEntry := folderNameInputUI.Objects()[2].(*widget.Form).Items[0].Widget.(*widget.Entry)
+	folderNameInputEntry := folderNameInputUI.Objects()[2].(*widget.Form).Items()[0].Widget.(*widget.Entry)
 	assert.Equal(t, "", folderNameInputEntry.Text)
 
 	folderNameInputCancel := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[0].(*widget.Button)

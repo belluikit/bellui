@@ -15,16 +15,16 @@ import (
 )
 
 func TestFormSize(t *testing.T) {
-	form := &Form{Items: []*FormItem{
+	form := &Form{items: []*FormItem{
 		{Text: "test1", Widget: NewEntry()},
 		{Text: "test2", Widget: NewEntry()},
 	}}
 
-	assert.Len(t, form.Items, 2)
+	assert.Len(t, form.items, 2)
 }
 
 func TestForm_CreateRenderer(t *testing.T) {
-	form := &Form{Items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
+	form := &Form{items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
 	assert.NotNil(t, test.TempWidgetRenderer(t, form))
 	assert.Len(t, form.itemGrid.Objects(), 2)
 
@@ -33,25 +33,25 @@ func TestForm_CreateRenderer(t *testing.T) {
 }
 
 func TestForm_Append(t *testing.T) {
-	form := &Form{Items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
-	assert.Len(t, form.Items, 1)
+	form := &Form{items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
+	assert.Len(t, form.items, 1)
 
 	form.Append("test2", NewEntry())
-	assert.Len(t, form.Items, 2)
+	assert.Len(t, form.items, 2)
 
 	item := &FormItem{Text: "test3", Widget: NewEntry()}
 	form.AppendItem(item)
-	assert.Len(t, form.Items, 3)
-	assert.Equal(t, item, form.Items[2])
+	assert.Len(t, form.items, 3)
+	assert.Equal(t, item, form.items[2])
 }
 
 func TestForm_Append_Items(t *testing.T) {
-	form := &Form{Items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
-	assert.Len(t, form.Items, 1)
+	form := &Form{items: []*FormItem{{Text: "test1", Widget: NewEntry()}}}
+	assert.Len(t, form.items, 1)
 	renderer := test.TempWidgetRenderer(t, form)
 
-	form.Items = append(form.Items, NewFormItem("test2", NewEntry()))
-	assert.Len(t, form.Items, 2)
+	form.items = append(form.items, NewFormItem("test2", NewEntry()))
+	assert.Len(t, form.items, 2)
 
 	form.Refresh()
 	c := renderer.Objects()[0].(*bellui.Container).Objects()[0].(*bellui.Container)
@@ -59,13 +59,14 @@ func TestForm_Append_Items(t *testing.T) {
 }
 
 func TestForm_CustomButtonsText(t *testing.T) {
-	form := &Form{OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{onSubmit: func() {}, onCancel: func() {}}
 	form.Append("test", NewEntry())
+	test.TempWidgetRenderer(t, form)
 	assert.Equal(t, "Submit", form.submitButton.text)
 	assert.Equal(t, "Cancel", form.cancelButton.text)
 
-	form.SubmitText = "Apply"
-	form.CancelText = "Close"
+	form.submitText = "Apply"
+	form.cancelText = "Close"
 	form.Refresh()
 	assert.Equal(t, "Apply", form.submitButton.text)
 	assert.Equal(t, "Close", form.cancelButton.text)
@@ -75,10 +76,10 @@ func TestForm_AddRemoveButton(t *testing.T) {
 	scount := 0
 	ccount := 0
 	sscount := 10
-	form := &Form{OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{onSubmit: func() {}, onCancel: func() {}}
 	form.Append("test", NewEntry())
-	form.OnSubmit = func() { scount++ }
-	form.OnCancel = func() { ccount++ }
+	form.onSubmit = func() { scount++ }
+	form.onCancel = func() { ccount++ }
 	form.Refresh()
 
 	test.Tap(form.submitButton)
@@ -87,12 +88,12 @@ func TestForm_AddRemoveButton(t *testing.T) {
 	test.Tap(form.cancelButton)
 	assert.Equal(t, 1, ccount, "tapping cancel should incr ccount")
 
-	form.OnSubmit = func() { sscount++ }
+	form.onSubmit = func() { sscount++ }
 	form.Refresh()
 	test.Tap(form.submitButton)
 	assert.Equal(t, 11, sscount, "tapping new submit should incr sscount from 10 to 11")
 
-	form.OnCancel = func() { sscount = sscount - 6 }
+	form.onCancel = func() { sscount = sscount - 6 }
 	form.Refresh()
 	test.Tap(form.cancelButton)
 	assert.Equal(t, 5, sscount, "tapping new cancel should decr ssount from 11 down to 5")
@@ -102,11 +103,11 @@ func TestForm_Renderer(t *testing.T) {
 	test.NewTempApp(t)
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "test1", Widget: NewEntry()},
 			{Text: "test2", Widget: NewEntry()},
 		},
-		OnSubmit: func() {}, OnCancel: func() {},
+		onSubmit: func() {}, onCancel: func() {},
 	}
 	w := test.NewWindow(form)
 	defer w.Close()
@@ -131,11 +132,11 @@ func TestForm_ChangeTheme(t *testing.T) {
 	test.NewTempApp(t)
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "test1", Widget: NewEntry()},
 			{Text: "test2", Widget: NewLabel("static")},
 		},
-		OnSubmit: func() {}, OnCancel: func() {},
+		onSubmit: func() {}, onCancel: func() {},
 	}
 	w := test.NewWindow(form)
 	defer w.Close()
@@ -177,7 +178,7 @@ func TestForm_Hints(t *testing.T) {
 		{Text: "Second", Widget: entry2},
 	}
 
-	form := &Form{Items: items, OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{items: items, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
 	defer w.Close()
 
@@ -206,7 +207,7 @@ func TestForm_Validation(t *testing.T) {
 		{Text: "Third", Widget: entry3},
 	}
 
-	form := &Form{Items: items, OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{items: items, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
 	defer w.Close()
 
@@ -235,12 +236,12 @@ func TestForm_Validation_Reset(t *testing.T) {
 		{Text: "Input", Widget: entry},
 	}
 
-	form := &Form{Items: items, OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{items: items, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
 	defer w.Close()
 
 	w.Canvas().Focus(entry)
-	form.Items = []*FormItem{}
+	form.items = []*FormItem{}
 	w.Canvas().Focus(slide)
 }
 
@@ -262,7 +263,7 @@ func TestForm_EntryValidation_FirstTypeValid(t *testing.T) {
 		{Text: "Second", Widget: entry2},
 	}
 
-	form := &Form{Items: items, OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{items: items, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
 	defer w.Close()
 
@@ -288,10 +289,10 @@ func TestForm_DisableEnable(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "test1", Widget: NewEntry()},
 		},
-		OnSubmit: func() {}, OnCancel: func() {},
+		onSubmit: func() {}, onCancel: func() {},
 	}
 	w := test.NewWindow(form)
 	defer w.Close()
@@ -325,7 +326,7 @@ func TestForm_Disable_Validation(t *testing.T) {
 
 	entry := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), Text: "wrong"}
 
-	form := &Form{Items: []*FormItem{{Text: "test", Widget: entry}}, OnSubmit: func() {}, OnCancel: func() {}}
+	form := &Form{items: []*FormItem{{Text: "test", Widget: entry}}, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
 	defer w.Close()
 
@@ -365,8 +366,8 @@ func TestForm_DisableBeforeRender(t *testing.T) {
 		"NewForm": NewForm(NewFormItem("test", NewEntry())),
 	} {
 		t.Run(name, func(t *testing.T) {
-			form.OnSubmit = func() {}
-			form.OnCancel = func() {}
+			form.onSubmit = func() {}
+			form.onCancel = func() {}
 			form.Disable()
 			assert.True(t, form.Disabled())
 
@@ -381,7 +382,7 @@ func TestForm_DisableBeforeRender(t *testing.T) {
 	}
 
 	form := NewForm(NewFormItem("test", NewEntry()))
-	form.OnSubmit = func() {}
+	form.onSubmit = func() {}
 	form.Disable()
 	form.Enable()
 	assert.False(t, form.Disabled())
@@ -421,7 +422,7 @@ func TestForm_Validate(t *testing.T) {
 	entry2 := &Entry{Validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid 2"), Text: "wrong"}
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "First", Widget: entry1},
 			{Text: "Second", Widget: entry2},
 		},
@@ -453,7 +454,7 @@ func TestForm_SetOnValidationChanged(t *testing.T) {
 	entry1 := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), Text: "15-true"}
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "First", Widget: entry1},
 		},
 	}
@@ -481,7 +482,7 @@ func TestForm_ExtendedEntry(t *testing.T) {
 	test.NewTempApp(t)
 
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "Extended entry", Widget: extendedEntry},
 		},
 	}
@@ -493,7 +494,7 @@ func TestForm_ExtendedEntry(t *testing.T) {
 
 func TestForm_RefreshFromStructInit(t *testing.T) {
 	form := &Form{
-		Items: []*FormItem{
+		items: []*FormItem{
 			{Text: "Entry", Widget: NewEntry()},
 		},
 	}

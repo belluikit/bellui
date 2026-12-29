@@ -7,7 +7,10 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
@@ -44,29 +47,129 @@ var _ core.Accessible = (*TopAppBar)(nil)
 func (t *TopAppBar) AccessibleRole() core.AccessibleRole { return core.RoleToolbar }
 
 // AccessibleLabel returns the app bar title.
-func (t *TopAppBar) AccessibleLabel() string { return t.Title }
+func (t *TopAppBar) AccessibleLabel() string { return t.title }
 
 // TopAppBar is an MD3 top application bar with title, navigation icon, and action icons.
 //
 // A disabled bar draws its navigation and action icons in the disabled
 // colours, and those buttons refuse every press. They are the bar's own, built
-// from NavigationIcon and Actions. The title keeps its colour: it takes no
+// from its navigation icon and actions. The title keeps its colour: it takes no
 // input, so only the controls look disabled (#1251). The overflow (⋮) button
 // stays pressable, so the folded actions can still be seen, but every item in
 // its menu is disabled (#1456).
 type TopAppBar struct {
 	DisableableWidget
-	Title          string
-	NavigationIcon bellui.Resource
-	Actions        []TopAppBarAction
-	OnNavigation   func() `json:"-"`
+	title          string
+	navigationIcon bellui.Resource
+	actions        []TopAppBarAction
+
+	onNavigation        func()
+	navigationListeners listen.List[func()]
 }
 
 // NewTopAppBar creates a top app bar.
 func NewTopAppBar(title string, navIcon bellui.Resource, navAction func()) *TopAppBar {
-	t := &TopAppBar{Title: title, NavigationIcon: navIcon, OnNavigation: navAction}
+	t := &TopAppBar{title: title, navigationIcon: navIcon, onNavigation: navAction}
 	t.ExtendBaseWidget(t)
 	return t
+}
+
+// Title is the title of the bar.
+//
+// Since: 2.0
+func (t *TopAppBar) Title() string {
+	own.Check()
+	return t.title
+}
+
+// SetTitle sets the title.
+//
+// Since: 2.0
+func (t *TopAppBar) SetTitle(title string) {
+	own.Check()
+	if t.title == title {
+		return
+	}
+	t.title = title
+	t.stateChanged(tree.Paint)
+}
+
+// NavigationIcon is the icon of the navigation button, or nil if there is none.
+//
+// Since: 2.0
+func (t *TopAppBar) NavigationIcon() bellui.Resource {
+	own.Check()
+	return t.navigationIcon
+}
+
+// SetNavigationIcon sets the icon of the navigation button, or takes the button
+// away with nil.
+//
+// Since: 2.0
+func (t *TopAppBar) SetNavigationIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(t.navigationIcon, icon) {
+		return
+	}
+	t.navigationIcon = icon
+	t.stateChanged(tree.Layout)
+}
+
+// Actions is the list of the actions at the end of the bar. It is a copy.
+//
+// Since: 2.0
+func (t *TopAppBar) Actions() []TopAppBarAction {
+	own.Check()
+	return slices.Clone(t.actions)
+}
+
+// SetActions replaces the actions at the end of the bar. It draws the bar again
+// also when they are the ones it has, as their functions can't be compared.
+//
+// Since: 2.0
+func (t *TopAppBar) SetActions(actions []TopAppBarAction) {
+	own.Check()
+	if len(t.actions) == 0 && len(actions) == 0 {
+		return
+	}
+	t.actions = slices.Clone(actions)
+	t.stateChanged(tree.Layout)
+}
+
+// OnNavigation is the handler [TopAppBar.SetOnNavigation] set, or nil.
+//
+// Since: 2.0
+func (t *TopAppBar) OnNavigation() func() {
+	own.Check()
+	return t.onNavigation
+}
+
+// SetOnNavigation sets the one function to call when the navigation button is
+// tapped, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [TopAppBar.AddNavigationListener].
+//
+// Since: 2.0
+func (t *TopAppBar) SetOnNavigation(navigation func()) {
+	own.Check()
+	t.onNavigation = navigation
+}
+
+// AddNavigationListener adds a function to call when the navigation button is
+// tapped, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (t *TopAppBar) AddNavigationListener(navigation func()) (remove func()) {
+	own.Check()
+	return t.navigationListeners.Add(navigation)
+}
+
+// fireNavigation tells the handler and then the listeners.
+func (t *TopAppBar) fireNavigation() {
+	if f := t.onNavigation; f != nil {
+		f()
+	}
+	t.navigationListeners.Each(func(navigation func()) { navigation() })
 }
 
 func (t *TopAppBar) MinSize() geo.Size {
@@ -89,15 +192,15 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	divider := canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
-	title := canvas.NewText(t.Title, th.Color(theme.ColorNameOnSurface, v))
+	title := canvas.NewText(t.title, th.Color(theme.ColorNameOnSurface, v))
 	title.TextSize = th.Size(theme.SizeNameTitleLarge)
 	title.TextStyle.Bold = true
 
 	objects := []core.CanvasObject{bg, divider, title}
 
 	var navBtn *IconButton
-	if t.NavigationIcon != nil {
-		navBtn = NewIconButton(t.NavigationIcon, t.OnNavigation)
+	if t.navigationIcon != nil {
+		navBtn = NewIconButton(t.navigationIcon, t.fireNavigation)
 		objects = append(objects, navBtn)
 	}
 
@@ -126,7 +229,7 @@ type topAppBarRenderer struct {
 
 	// actions is what actionBtns were last built from, so Layout folds
 	// the actions the buttons show, even before Refresh sees a change to
-	// TopAppBar.Actions.
+	// the bar's own.
 	actions []TopAppBarAction
 	// folded holds the indexes of the actions in the overflow menu, in
 	// order; their buttons are left out of the bar while it is not empty, and
@@ -290,12 +393,12 @@ func (r *topAppBarRenderer) showOverflow() {
 // English bar, sits at the room's far end, where it starts (#1735).
 func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
 	shown := r.title.Text
-	r.title.Text = r.bar.Title
+	r.title.Text = r.bar.title
 	if r.title.MinSize().Width > room {
-		runes := []rune(r.bar.Title)
+		runes := []rune(r.bar.title)
 		keep := 0
 		if room > 0 {
-			keep, _ = truncateLimit(r.bar.Title, r.title, room, []rune{'…'})
+			keep, _ = truncateLimit(r.bar.title, r.title, room, []rune{'…'})
 			keep = min(keep, len(runes))
 		}
 		// The shaper's measure and MinSize can disagree by a fraction of a
@@ -338,24 +441,23 @@ func (r *topAppBarRenderer) Refresh() {
 
 	// Dynamically add/remove the navigation button.
 	changed := false
-	if r.bar.NavigationIcon != nil && r.navBtn == nil {
-		r.navBtn = NewIconButton(r.bar.NavigationIcon, r.bar.OnNavigation)
+	if r.bar.navigationIcon != nil && r.navBtn == nil {
+		r.navBtn = NewIconButton(r.bar.navigationIcon, r.bar.fireNavigation)
 		r.navBtn.disabled = r.bar.Disabled()
 		changed = true
-	} else if r.bar.NavigationIcon == nil && r.navBtn != nil {
+	} else if r.bar.navigationIcon == nil && r.navBtn != nil {
 		r.navBtn = nil
 		changed = true
 	} else if r.navBtn != nil {
-		r.navBtn.Icon = r.bar.NavigationIcon
-		r.navBtn.OnTapped = r.bar.OnNavigation
+		r.navBtn.icon = r.bar.navigationIcon
 		r.navBtn.disabled = r.bar.Disabled()
 		r.navBtn.Refresh()
 	}
 
 	// Rebuild action buttons only if the count changed.
-	if len(r.bar.Actions) != len(r.actionBtns) {
+	if len(r.bar.actions) != len(r.actionBtns) {
 		r.actionBtns = nil
-		for _, a := range r.bar.Actions {
+		for _, a := range r.bar.actions {
 			btn := NewIconButton(a.Icon, a.OnTapped)
 			btn.disabled = r.bar.Disabled()
 			btn.SetAccessibilityLabel(a.Label)
@@ -364,15 +466,15 @@ func (r *topAppBarRenderer) Refresh() {
 		r.folded = nil // Layout folds afresh
 		changed = true
 	} else {
-		for i, a := range r.bar.Actions {
-			r.actionBtns[i].Icon = a.Icon
-			r.actionBtns[i].OnTapped = a.OnTapped
+		for i, a := range r.bar.actions {
+			r.actionBtns[i].icon = a.Icon
+			r.actionBtns[i].onTapped = a.OnTapped
 			r.actionBtns[i].disabled = r.bar.Disabled()
 			r.actionBtns[i].SetAccessibilityLabel(a.Label)
 			r.actionBtns[i].Refresh()
 		}
 	}
-	r.actions = slices.Clone(r.bar.Actions)
+	r.actions = slices.Clone(r.bar.actions)
 	r.overflowBtn.Refresh() // never disabled: its menu's items are (#1456)
 
 	if changed {

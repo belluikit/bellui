@@ -92,12 +92,12 @@ func holders() map[string]func() core.CanvasObject {
 		"card, untitled": func() core.CanvasObject { return widget.NewCard("", "", wrapped(8)) },
 		"card, image": func() core.CanvasObject {
 			c := widget.NewCard("", "Subtitle", wrapped(8))
-			c.Image = canvas.NewImageFromResource(nil)
+			c.SetImage(canvas.NewImageFromResource(nil))
 			return c
 		},
 		"accordion": func() core.CanvasObject {
 			a := widget.NewAccordion(widget.NewAccordionItem("One", wrapped(5)), widget.NewAccordionItem("Closed", wrapped(20)), widget.NewAccordionItem("Three", wrapped(9)))
-			a.MultiOpen = true
+			a.SetMultiOpen(true)
 			a.Open(0)
 			a.Open(2)
 			return a
@@ -119,7 +119,7 @@ func holders() map[string]func() core.CanvasObject {
 			item := widget.NewFormItem("Label", wrapped(8))
 			item.HintText = "hint"
 			f := widget.NewForm(item, widget.NewFormItem("Other", widget.NewEntry()))
-			f.OnSubmit = func() {}
+			f.SetOnSubmit(func() {})
 			return f
 		},
 		"rich entry": func() core.CanvasObject {
@@ -161,7 +161,7 @@ func openAll(o core.CanvasObject, size geo.Size) {
 		o.SelectIndex(0)
 	case *widget.Carousel:
 		for _, i := range []int{1, 0} {
-			o.CurrentItem = i
+			o.SetCurrentItemSilently(i)
 			o.Refresh()
 			tree.CatchUpAll()
 		}

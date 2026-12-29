@@ -8,6 +8,7 @@ import (
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/auth"
+	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
@@ -55,13 +56,71 @@ func TestAuthButton_SavesTokenUnderItsIssuer(t *testing.T) {
 		return nil
 	}
 
-	realm := &AuthButton{Provider: "keycloak", Issuer: "https://sso.example.com/realms/a"}
-	realm.authenticate(context.Background())
-	google := &AuthButton{Provider: "google"}
-	google.authenticate(context.Background())
+	realm := &AuthButton{provider: "keycloak", issuer: "https://sso.example.com/realms/a"}
+	realm.authenticate(context.Background(), realm.config())
+	google := &AuthButton{provider: "google"}
+	google.authenticate(context.Background(), google.config())
 
 	assert.Equal(t, []string{
 		"keycloak https://sso.example.com/realms/a refresh",
 		"google  refresh",
 	}, saved)
+}
+
+// A sign-in that was cancelled leaves the one started after it alone, and each
+// uses what was set when it was tapped (#2205).
+func TestAuthButton_OneSignInAtATimeAfterCancel(t *testing.T) {
+	test.NewTempApp(t)
+	prevAuth := authenticate
+	t.Cleanup(func() { authenticate = prevAuth })
+	type signIn struct {
+		cfg    auth.OIDCConfig
+		finish chan error
+	}
+	started := make(chan signIn, 3)
+	authenticate = func(cfg auth.OIDCConfig) (*auth.OIDCResult, error) {
+		s := signIn{cfg, make(chan error)}
+		started <- s
+		return nil, <-s.finish
+	}
+	next := func() signIn {
+		select {
+		case s := <-started:
+			return s
+		case <-time.After(5 * time.Second):
+			t.Fatal("no sign-in started")
+			return signIn{}
+		}
+	}
+	b := NewAuthButton("google", "first", nil)
+	b.SetScopes("a b")
+	heard := make(chan error, 3)
+	b.AddErrorListener(func(err error) { heard <- err })
+	b.Tapped(&event.PointEvent{})
+	first := next()
+	b.SetClientID("second")
+	b.SetProvider("github")
+	assert.Equal(t, auth.OIDCConfig{Provider: "google", ClientID: "first", Scopes: []string{"a", "b"}}, first.cfg)
+
+	b.CancelAuth()
+	b.Tapped(&event.PointEvent{})
+	second := next()
+	assert.Equal(t, "second", second.cfg.ClientID)
+	assert.Equal(t, "github", second.cfg.Provider)
+	first.finish <- context.Canceled
+	time.Sleep(50 * time.Millisecond) // the first one's end
+	b.Tapped(&event.PointEvent{})
+	select {
+	case <-started:
+		t.Error("a third sign-in started beside the second")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	second.finish <- assert.AnError
+	select {
+	case err := <-heard:
+		assert.Equal(t, assert.AnError, err, "the listener hears of the second one only")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the listener heard nothing")
+	}
 }

@@ -39,7 +39,7 @@ func TestCarousel_SwipeInRTLScope(t *testing.T) {
 	w := inRTLScope(t, c)
 
 	test.Drag(w.Canvas(), geo.NewPos(150, 80), 150, 0) // a right swipe advances under RTL
-	assert.Equal(t, 1, c.CurrentItem)
+	assert.Equal(t, 1, c.CurrentItem())
 }
 
 func TestCarousel_ControlsStayMirroredAfterNextInRTLScope(t *testing.T) {
@@ -194,7 +194,7 @@ func TestBadge_RefreshKeepsMirrorInRTLScope(t *testing.T) {
 	require.NotNil(t, pill, "the count pill")
 	require.Less(t, pill.Position().X, float32(50), "laid out mirrored: the pill leads on the left")
 
-	b.Count = 12
+	b.SetCount(12)
 	b.Refresh() // Refresh -> Layout outside any layout walk
 	assert.Less(t, pill.Position().X, float32(50), "still on the left after Refresh")
 }

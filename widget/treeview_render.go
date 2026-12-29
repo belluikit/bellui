@@ -958,8 +958,8 @@ type rowHoverButton struct {
 
 func newRowHoverButton(icon bellui.Resource, row *treeViewItem, tapped func()) *rowHoverButton {
 	b := &rowHoverButton{row: row}
-	b.Icon = icon
-	b.OnTapped = tapped
+	b.icon = icon
+	b.onTapped = tapped
 	b.ExtendBaseWidget(b)
 	return b
 }
@@ -1249,10 +1249,10 @@ func (r *treeViewItemRenderer) Refresh() {
 	// Chevron icon
 	if r.item.isBranch {
 		if r.item.tree.IsBranchOpen(r.item.uid) {
-			r.chevron.Icon = theme.MoveDownIcon()
+			r.chevron.icon = theme.MoveDownIcon()
 			r.chevron.SetAccessibilityLabel(lang.L("Collapse"))
 		} else {
-			r.chevron.Icon = theme.NavigateNextIcon()
+			r.chevron.icon = theme.NavigateNextIcon()
 			r.chevron.SetAccessibilityLabel(lang.L("Expand"))
 		}
 		r.chevron.Refresh()

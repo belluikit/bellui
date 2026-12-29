@@ -36,7 +36,7 @@ func TestTopAppBar_Layout_LTR(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := widget.NewTopAppBar("Title", theme.NavigateBackIcon(), nil)
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}})
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(400, 64))
 
@@ -61,7 +61,7 @@ func TestTopAppBar_Layout_RTL(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := widget.NewTopAppBar("Title", theme.NavigateBackIcon(), nil)
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: func() {}}})
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(400, 64))
 
@@ -94,7 +94,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 			bellui.SetLayoutDirection(dir)
 			bar := widget.NewTopAppBar(title, theme.NavigateBackIcon(), nil)
 			for range actions {
-				bar.Actions = append(bar.Actions, widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}})
+				bar.SetActions(append(bar.Actions(), widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}}))
 			}
 			r := test.TempWidgetRenderer(t, bar)
 
@@ -161,7 +161,7 @@ func TestTopAppBar_TitleTruncatesAtGalleryWidth(t *testing.T) {
 
 	bar := widget.NewTopAppBar("Communication", theme.NavigateBackIcon(), nil)
 	for range 5 {
-		bar.Actions = append(bar.Actions, widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}})
+		bar.SetActions(append(bar.Actions(), widget.TopAppBarAction{Icon: theme.SearchIcon(), OnTapped: func() {}}))
 	}
 	r := test.TempWidgetRenderer(t, bar)
 	bar.Resize(geo.NewSize(360, 64))

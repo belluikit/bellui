@@ -76,7 +76,7 @@ func TestDestroyRenderers(t *testing.T) {
 	hidden := widget.NewLabel("hidden")
 	cache.Renderer(hidden)
 	hidden.Hide()
-	tree.(*widget.Card).Content.(*bellui.Container).Add(hidden)
+	tree.(*widget.Card).Content().(*bellui.Container).Add(hidden)
 	rendered = append(rendered, hidden)
 
 	// The card, its box's labels and entries, and widgets only a renderer

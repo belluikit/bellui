@@ -36,8 +36,8 @@ func newSwipeLiftBench(t *testing.T) *swipeLiftBench {
 
 	b := &swipeLiftBench{red: color.NRGBA{R: 0xff, A: 0xff}, blue: color.NRGBA{B: 0xff, A: 0xff}}
 	b.area = NewSwipeArea(canvas.NewRectangle(b.red), func(d SwipeDirection) { b.swiped = append(b.swiped, d) })
-	b.area.Follow = true
-	b.area.Directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
+	b.area.follow = true
+	b.area.directions = map[SwipeDirection]SwipeCardMode{SwipeDown: SwipeStay}
 	below := canvas.NewRectangle(b.blue)
 	button := NewButton("", func() { b.tapped++ })
 	button.Hide() // tappable, drawn by the blue square: shown only for the tap test
@@ -138,7 +138,7 @@ func TestSwipeArea_HiddenCardLeavesNoLift(t *testing.T) {
 func TestSwipeArea_LandingKeepsWhatOnSwipedOpened(t *testing.T) {
 	b := newSwipeLiftBench(t)
 	opened := canvas.NewRectangle(color.NRGBA{G: 0xff, A: 0xff})
-	b.area.OnSwiped = func(SwipeDirection) { b.win.Canvas().Overlays().Add(opened) }
+	b.area.onSwiped = func(SwipeDirection) { b.win.Canvas().Overlays().Add(opened) }
 	b.area.Dragged(dragBy(80, 0))
 	b.area.DragEnd()
 

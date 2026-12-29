@@ -133,7 +133,7 @@ func TestButtonGroup_Disable(t *testing.T) {
 	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), g, other))
 	c := w.Canvas()
 
-	for _, btn := range g.Buttons {
+	for _, btn := range g.buttons {
 		test.TapCanvas(c, disableTestCentre(btn))
 		disableTestDragScroll(c, btn)
 		btn.TypedKey(&event.KeyEvent{Name: event.KeySpace})
@@ -147,7 +147,7 @@ func TestButtonGroup_Disable(t *testing.T) {
 
 	// A button added while the group is disabled is disabled when drawn.
 	late := NewButton("Late", func() { taps++ })
-	g.Buttons = append(g.Buttons, late)
+	g.buttons = append(g.buttons, late)
 	g.Refresh()
 	tree.CatchUpAll()
 	assert.True(t, late.Disabled(), "a button added to a disabled group stayed enabled")

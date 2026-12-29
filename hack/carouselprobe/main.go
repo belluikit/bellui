@@ -65,7 +65,7 @@ func main() {
 		page("three", color.NRGBA{R: 0x2e, G: 0x7d, B: 0x32, A: 0xff}),
 	)
 	ms := func() int64 { return time.Since(start).Milliseconds() }
-	c.OnChanged = func(i int) { fmt.Printf("carouselprobe changed cur=%d t=%d\n", i, ms()) }
+	c.SetOnChanged(func(i int) { fmt.Printf("carouselprobe changed cur=%d t=%d\n", i, ms()) })
 	w.SetContent(c)
 
 	go func() {
@@ -81,15 +81,15 @@ func main() {
 		defer tick.Stop()
 		for range tick.C {
 			bellui.Do(func() {
-				xs := make([]string, len(c.Items))
-				for i, it := range c.Items {
+				xs := make([]string, len(c.Items()))
+				for i, it := range c.Items() {
 					if it.Visible() {
 						xs[i] = fmt.Sprintf("%.0f", it.Position().X)
 					} else {
 						xs[i] = "off"
 					}
 				}
-				line := fmt.Sprintf("cur=%d x=[%s]", c.CurrentItem, strings.Join(xs, " "))
+				line := fmt.Sprintf("cur=%d x=[%s]", c.CurrentItem(), strings.Join(xs, " "))
 				if line != last {
 					last = line
 					fmt.Printf("carouselprobe pos t=%d %s\n", ms(), line)

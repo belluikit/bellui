@@ -98,12 +98,8 @@ func TestCard_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			card := &widget.Card{
-				Title:    tt.title,
-				Subtitle: tt.subtitle,
-				Image:    tt.icon,
-				Content:  tt.content,
-			}
+			card := widget.NewCard(tt.title, tt.subtitle, tt.content)
+			card.SetImage(tt.icon)
 
 			window := test.NewTempWindow(t, card)
 			size := card.MinSize().Max(geo.NewSize(80, 0)) // give a little width for image only tests
@@ -118,7 +114,7 @@ func TestCard_Layout(t *testing.T) {
 
 func TestCard_MinSize(t *testing.T) {
 	content := widget.NewLabel("simple")
-	card := &widget.Card{Content: content}
+	card := widget.NewCard("", "", content)
 
 	// shadow + content pad; across, the content is inset to the title's edge (#494)
 	inner := card.MinSize().Subtract(geo.NewSize(theme.InnerPadding()*2+theme.Padding(), theme.InnerPadding()+theme.Padding()))

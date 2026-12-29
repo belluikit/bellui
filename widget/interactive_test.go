@@ -17,9 +17,9 @@ func TestInteractive_Tapped(t *testing.T) {
 	rect := canvas.NewRectangle(color.NRGBA{R: 200, A: 255})
 	var tapped bool
 	w := widget.NewInteractive(rect)
-	w.OnTapped = func(*event.PointEvent) {
+	w.SetOnTapped(func(*event.PointEvent) {
 		tapped = true
-	}
+	})
 
 	w.Tapped(&event.PointEvent{})
 	if !tapped {
@@ -52,8 +52,8 @@ func TestInteractive_Dragged(t *testing.T) {
 	var dragged bool
 	var ended bool
 	w := widget.NewInteractive(rect)
-	w.OnDragged = func(*event.DragEvent) { dragged = true }
-	w.OnDragEnd = func() { ended = true }
+	w.SetOnDragged(func(*event.DragEvent) { dragged = true })
+	w.SetOnDragEnd(func() { ended = true })
 
 	w.Dragged(&event.DragEvent{})
 	w.DragEnd()
@@ -111,7 +111,7 @@ func TestInteractive_CursorCustom(t *testing.T) {
 
 	rect := canvas.NewRectangle(color.White)
 	w := widget.NewInteractive(rect)
-	w.CursorStyle = desktop.PointerCursor
+	w.SetCursorStyle(desktop.PointerCursor)
 
 	if w.Cursor() != desktop.PointerCursor {
 		t.Error("expected pointer cursor")

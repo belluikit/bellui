@@ -25,9 +25,7 @@ func TestIcon_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			icon := &widget.Icon{
-				Resource: tt.resource,
-			}
+			icon := widget.NewIcon(tt.resource)
 
 			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 			window.Resize(icon.MinSize().Max(geo.NewSize(150, 200)))
@@ -54,7 +52,7 @@ func TestIcon_IconSize(t *testing.T) {
 	window := test.NewTempWindow(t, box)
 	window.Resize(geo.NewSize(200, 200))
 
-	icon.IconSize = 96
+	icon.SetIconSize(96)
 	icon.Refresh()
 	box.Refresh()
 	if got := icon.MinSize(); got != geo.NewSquareSize(96) {
@@ -68,7 +66,7 @@ func TestIcon_IconSize(t *testing.T) {
 		t.Errorf("IconSize 96: image drawn at %v, want 96x96", got)
 	}
 
-	icon.IconSize = 0
+	icon.SetIconSize(0)
 	icon.Refresh()
 	box.Refresh()
 	if got := icon.Size(); got != themed {
@@ -85,7 +83,7 @@ func TestIcon_ColorizedResource(t *testing.T) {
 	for i, th := range []bellui.Theme{test.Theme(), test.NewTheme()} {
 		test.ApplyTheme(t, th)
 		icon := widget.NewIcon(theme.NewColorizedResource(theme.CancelIcon(), red))
-		icon.IconSize = 48
+		icon.SetIconSize(48)
 		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
 
@@ -125,8 +123,8 @@ func TestIcon_Color(t *testing.T) {
 	for i, th := range []bellui.Theme{test.Theme(), test.NewTheme()} {
 		test.ApplyTheme(t, th)
 		icon := widget.NewIcon(theme.CancelIcon())
-		icon.IconSize = 48
-		icon.Color = red
+		icon.SetIconSize(48)
+		icon.SetColor(red)
 		icon.Refresh()
 		window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), icon))
 		window.Resize(geo.NewSize(100, 100))
@@ -139,7 +137,7 @@ func TestIcon_Color(t *testing.T) {
 			t.Errorf("theme %d: a new Resource lost the tint", i)
 		}
 
-		icon.Color = nil
+		icon.SetColor(nil)
 		icon.Refresh()
 		if n := reds(window); n != 0 {
 			t.Errorf("theme %d: Color back to nil, but %d pixels are still red", i, n)
@@ -153,7 +151,7 @@ func TestIcon_ColorLeavesNonSVGAlone(t *testing.T) {
 	test.NewTempApp(t)
 	png := bellui.NewStaticResource("dot.png", []byte("\x89PNG\r\n\x1a\n"))
 	icon := widget.NewIcon(png)
-	icon.Color = color.NRGBA{R: 0xff, A: 0xff}
+	icon.SetColor(color.NRGBA{R: 0xff, A: 0xff})
 	icon.Refresh()
 
 	raster := test.WidgetRenderer(icon).Objects()[0].(*canvas.Image)

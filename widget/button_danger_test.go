@@ -109,8 +109,8 @@ func TestIconButton_Danger(t *testing.T) {
 		} {
 			t.Run(st.name+"/"+tc.name, func(t *testing.T) {
 				b := NewIconButton(theme.DeleteIcon(), nil)
-				b.Style = tc.style
-				b.Importance = st.imp
+				b.style = tc.style
+				b.importance = st.imp
 				r := cache.Renderer(b).(*iconButtonRenderer)
 
 				assert.Equal(t, tc.fg, themeColorOf(t, r.icon), "icon")
@@ -129,8 +129,8 @@ func TestIconButton_Danger(t *testing.T) {
 func TestIconButton_DangerDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	b := NewIconButton(theme.DeleteIcon(), nil)
-	b.Style = IconButtonStyleOutlined
-	b.Importance = DangerImportance
+	b.style = IconButtonStyleOutlined
+	b.importance = DangerImportance
 	b.Disable()
 	r := cache.Renderer(b).(*iconButtonRenderer)
 
@@ -143,8 +143,8 @@ func TestIconButton_PlainImportanceKeepsStyleColours(t *testing.T) {
 	test.NewTempApp(t)
 	for _, imp := range []Importance{MediumImportance, HighImportance, LowImportance} {
 		b := NewIconButton(theme.DeleteIcon(), nil)
-		b.Style = IconButtonStyleOutlined
-		b.Importance = imp
+		b.style = IconButtonStyleOutlined
+		b.importance = imp
 		r := cache.Renderer(b).(*iconButtonRenderer)
 		assert.Equal(t, theme.ColorNameOnSurfaceVariant, themeColorOf(t, r.icon))
 		assert.Equal(t, colorOf(theme.ColorNameOutlineVariant), r.bg.StrokeColor)
