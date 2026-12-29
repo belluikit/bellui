@@ -138,6 +138,7 @@ func (c *Circle) SetTransform(m geo.Matrix) {
 	c.transform = m
 	if changed {
 		paintgen.Changed()
+		c.node.WantFrame()
 	}
 }
 

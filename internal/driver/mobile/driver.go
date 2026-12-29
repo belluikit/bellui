@@ -42,7 +42,6 @@ import (
 	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/painter"
-	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	"github.com/belluikit/bellui/v2/internal/textinput"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -1087,12 +1086,7 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	// while painting still asks for the frame after.
 	freed := c.FreeDirtyTextures() > 0
 	dirty := c.CheckDirtyAndClear()
-	// An object shown since the last frame gets one. Not every object's Show
-	// asks its canvas for it, but each records itself in paintgen.
-	epoch := paintgen.Epoch()
-	shown := epoch != w.shownEpoch
-	w.shownEpoch = epoch
-	canvasNeedRefresh := freed || dirty || shown
+	canvasNeedRefresh := freed || dirty
 	if canvasNeedRefresh {
 		newSize := d.prepareFrame(w)
 		d.paintWindow(w, newSize)

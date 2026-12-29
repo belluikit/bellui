@@ -7,7 +7,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -91,11 +91,11 @@ func TestAppTabs_OverflowLayoutTogglesNothing(t *testing.T) {
 	require.Greater(t, shown, 0)
 	require.True(t, r.action.Visible())
 
-	epoch := layoutgen.Epoch()
+	epoch := tree.Remeasures()
 	for range 3 {
 		r.Layout(tabs.Size())
 	}
-	assert.Equal(t, epoch, layoutgen.Epoch())
+	assert.Equal(t, epoch, tree.Remeasures())
 	assert.Same(t, buttons, r.bar.Objects()[0])
 	assert.Len(t, buttonsIn(buttons), shown)
 	assert.True(t, r.action.Visible())
@@ -118,14 +118,14 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	button := buttons.Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon
 	res := icon.Resource
-	epoch := layoutgen.Epoch()
+	epoch := tree.Remeasures()
 
 	for range 3 {
 		r.Layout(tabs.Size())
 	}
 	assert.Same(t, res, icon.Resource)
 	assert.Equal(t, objects, buttons.Objects())
-	assert.Equal(t, epoch, layoutgen.Epoch())
+	assert.Equal(t, epoch, tree.Remeasures())
 
 	tabs.Items[0].Text = "Uno"
 	r.Layout(tabs.Size())

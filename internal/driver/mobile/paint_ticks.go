@@ -4,8 +4,6 @@ package mobile
 
 import (
 	"time"
-
-	"github.com/belluikit/bellui/v2/internal/paintgen"
 )
 
 // frameTick is how far apart paint ticks are while the current window needs a
@@ -43,7 +41,7 @@ func (d *driver) needsFrame(w *window) bool {
 	if w.surfaceStale || !w.canvas.initialized {
 		return true // a surface to rebuild, or a painter still to set up
 	}
-	return d.animation.Active() || w.canvas.IsDirty() || paintgen.Epoch() != w.shownEpoch
+	return d.animation.Active() || w.canvas.IsDirty()
 }
 
 // nextTickDue returns when the next paint tick is due: a frame after the last

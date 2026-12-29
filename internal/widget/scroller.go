@@ -9,7 +9,6 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -782,8 +781,7 @@ func (s *Scroll) HeightForWidth(width float32) float32 {
 // This can be helpful to appear larger than default if the layout is collapsing this widget.
 func (s *Scroll) SetMinSize(size geo.Size) {
 	if s.minSize != size {
-		layoutgen.Changed()
-		s.node.Changed()
+		s.node.Remeasure()
 	}
 	s.minSize = size
 }

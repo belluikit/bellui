@@ -41,6 +41,7 @@ func (f *twinSizeable) Size() geo.Size { return f.size }
 func (f *twinSizeable) MarkPlacementDirty(o core.CanvasObject) { f.c.MarkPlacementDirty(o) }
 
 func (f *twinSizeable) MarkMinSizeDirty(o core.CanvasObject) { f.c.MarkMinSizeDirty(o) }
+func (f *twinSizeable) Remeasure(o core.CanvasObject)        { f.c.Remeasure(o) }
 
 func (f *twinSizeable) SetDirty() {}
 
@@ -508,9 +509,8 @@ func TestPartialDirtyRegion_NodeAddedByAnotherWalk(t *testing.T) {
 	frame(t, c, ref, "added")
 }
 
-// TestPartialDirtyRegion_ShownByFieldAfterFullWalks pins that the full walk
-// keeps what it records of an object still hidden, so showing it by its field
-// later is still noticed, and drops it once the object left the tree (#619).
+// TestPartialDirtyRegion_ShownByFieldAfterFullWalks pins that an object shown by
+// its field is noticed however many walks passed it hidden (#619).
 func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
 	test.NewTempApp(t)
 
@@ -526,8 +526,6 @@ func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
 	content.Resize(geo.NewSize(400, 400))
 	c, ref := newTwinCanvases(content, geo.NewSize(400, 400))
 	frame(t, c, ref, "first frame")
-	_, ok := c.hiddenUnder.Load(gone)
-	require.True(t, ok, "a hidden object is recorded")
 
 	r.Refresh()
 	frame(t, c, ref, "refreshed while hidden")
@@ -539,12 +537,29 @@ func TestPartialDirtyRegion_ShownByFieldAfterFullWalks(t *testing.T) {
 			cv.WalkTrees(nil, nil) // the min-size pass
 		}
 	}
-	_, ok = c.hiddenUnder.Load(gone)
-	assert.False(t, ok, "an object that left the tree is dropped")
 
 	r.Hidden = false
 	r.Refresh()
 	frame(t, c, ref, "shown by field after full walks")
+}
+
+// TestPartialDirtyRegion_UnderSomethingHidden pins that a refresh of what is in a
+// hidden container, which has no node, walks nothing.
+func TestPartialDirtyRegion_UnderSomethingHidden(t *testing.T) {
+	test.NewTempApp(t)
+
+	r := canvas.NewRectangle(color.White)
+	r.Resize(geo.NewSize(20, 20))
+	inner := container.NewWithoutLayout(r)
+	inner.Hidden = true
+	content := container.NewWithoutLayout(inner)
+	content.Resize(geo.NewSize(400, 400))
+	c, ref := newTwinCanvases(content, geo.NewSize(400, 400))
+	frame(t, c, ref, "first frame")
+
+	r.Refresh()
+	frame(t, c, ref, "refreshed")
+	assert.Zero(t, c.RegionVisits())
 }
 
 // TestPartialDirtyRegion_WalksOnlyWhatChanged pins the point of #599: a frame

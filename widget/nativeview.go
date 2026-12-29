@@ -8,7 +8,6 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/driver"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 )
 
 // NativeViewHost embeds an OS-owned view — a web view, a native video surface,
@@ -211,8 +210,7 @@ func (h *NativeViewHost) HeightForWidth(width float32) float32 {
 // device-independent points, not pixels, as with any other widget size.
 func (h *NativeViewHost) SetMinSize(min geo.Size) {
 	if h.min != min {
-		layoutgen.Changed()
-		h.node.Changed()
+		h.node.Remeasure()
 	}
 	h.min = min
 }

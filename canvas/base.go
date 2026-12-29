@@ -10,7 +10,6 @@ package canvas // import "github.com/belluikit/bellui/v2/canvas"
 import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
-	"github.com/belluikit/bellui/v2/internal/layoutgen"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -31,8 +30,7 @@ func (o *baseObject) Hide() {
 	changed := !o.Hidden
 	o.Hidden = true
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 	}
 }
 
@@ -77,8 +75,7 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 	changed := o.min != size
 	o.min = size
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 	}
 }
 
@@ -89,8 +86,7 @@ func (o *baseObject) Show() {
 	changed := o.Hidden
 	o.Hidden = false
 	if changed {
-		layoutgen.Changed()
-		o.node.Changed()
+		o.node.Remeasure()
 		paintgen.Changed()
 	}
 }
@@ -120,13 +116,14 @@ func (o *baseObject) Transform() geo.Matrix {
 }
 
 // SetTransform sets the local affine transform for this object.
-// Use [geo.Identity] to clear the transform.
+// Use [geo.Identity] to clear the transform. It asks for a frame.
 func (o *baseObject) SetTransform(m geo.Matrix) {
 	own.Check()
 	changed := !sameTransform(o.transform, m)
 	o.transform = m
 	if changed {
 		paintgen.Changed()
+		o.node.WantFrame()
 	}
 }
 

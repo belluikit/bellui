@@ -117,6 +117,7 @@ func (l *Line) SetTransform(m geo.Matrix) {
 	l.transform = m
 	if changed {
 		paintgen.Changed()
+		l.node.WantFrame()
 	}
 }
 

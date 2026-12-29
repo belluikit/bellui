@@ -444,7 +444,7 @@ func TestWindow_TouchScrollPositionUnderTransform(t *testing.T) {
 	w := createWindow("Test")
 	taker := &positionTaker{}
 	taker.SetMinSize(geo.NewSize(100, 100))
-	taker.SetTransform(geo.NewTranslation(30, 40))
+	runOnMain(func() { taker.SetTransform(geo.NewTranslation(30, 40)) })
 	w.SetPadded(false)
 	w.SetContent(container.NewWithoutLayout(taker))
 	w.Resize(geo.NewSize(300, 300))

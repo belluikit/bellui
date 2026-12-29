@@ -33,7 +33,7 @@ func (t *positionTaker) TryScrolled(ev *event.ScrollEvent) bool {
 func Test_canvas_TouchScrollPositionUnderTransform(t *testing.T) {
 	taker := &positionTaker{}
 	taker.SetMinSize(geo.NewSize(100, 100))
-	taker.SetTransform(geo.NewTranslation(30, 40))
+	onMain(func() { taker.SetTransform(geo.NewTranslation(30, 40)) })
 	c := claimCanvas(container.NewWithoutLayout(taker), geo.NewSize(300, 300))
 	taker.Resize(geo.NewSize(100, 100))
 	taker.Move(geo.NewPos(10, 20))
