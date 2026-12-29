@@ -84,7 +84,8 @@ const suites = {
       await touch('touchEnd'); await sleep(700)
     }
     const tapped = (await p.state()).panes.b.taps, at = await p.at('b', 'button')
-    await touch('touchStart', ...at); await touch('touchEnd'); await sleep(500)
+    await Promise.all([touch('touchStart', ...at), touch('touchEnd')]); // together: a slow page's answer to the press would make it a long one
+    await sleep(500)
     check('a finger taps', (await p.state()).panes.b.taps === tapped + 1, (await p.state()).panes.b.taps)
     const list = await p.at('b', 'list'), from = (await p.state()).panes.b.scroll
     await swipe(...list, 60); check('and scrolls a list, not the page', (await p.state()).panes.b.scroll !== from && await p.js('scrollY') === 0, [from, (await p.state()).panes.b.scroll, await p.js('scrollY')])
@@ -375,7 +376,7 @@ const suites = {
 
     // A finger.
     const touch = (type, x, y) => p.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]})
-    const tap = async (x, y) => { await touch('touchStart', x, y); await touch('touchEnd'); await sleep(600) }
+    const tap = async (x, y) => { await Promise.all([touch('touchStart', x, y), touch('touchEnd')]); await sleep(600) }
     b = await p.box('sel'); await tap(b.x + 60, b.y + b.h / 2); check('a finger opens a menu', (await pops()).length === 1, await pops())
     await tap(b.x + 60, b.y + b.h + 17 + 42); check('and picks from it', (await of('sel')).picked === 'two' && await none('sel'), await of('sel'))
     await tap(b.x + 60, b.y + b.h / 2); const r = await p.box('right'), had = (await of('right')).taps
