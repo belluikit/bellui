@@ -209,3 +209,25 @@ func TestLabel_SetTextOutsideAWindowIsMeasuredAgain(t *testing.T) {
 	l.SetText("One and two and three and four")
 	assert.Greater(t, box.HeightForWidth(60), one)
 }
+
+// A widget out of a window has no renderer, and what holds it may still keep a
+// height it answered with.
+func TestLabel_SetTextAfterItLeftItsWindowIsMeasuredAgain(t *testing.T) {
+	test.NewTempApp(t)
+	l := widget.NewLabel("One")
+	l.SetWrapping(bellui.TextWrapWord)
+	box := container.NewVBox(l)
+	w := test.NewTempWindow(t, box)
+	test.Frame(w.Canvas())
+	w.SetContent(widget.NewLabel("Another page"))
+	test.Frame(w.Canvas())
+
+	one := box.HeightForWidth(60)
+	w.SetContent(box)
+	test.Frame(w.Canvas())
+	assert.Equal(t, one, box.HeightForWidth(60))
+	w.SetContent(widget.NewLabel("Another page"))
+	test.Frame(w.Canvas())
+	l.SetText("One and two and three and four")
+	assert.Greater(t, box.HeightForWidth(60), one)
+}

@@ -264,6 +264,7 @@ func (b *Button) SetOnTapped(tapped func()) {
 //
 // Since: 2.0
 func (b *Button) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
 	return b.tappedListeners.Add(tapped)
 }
 

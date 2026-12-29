@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -16,6 +17,7 @@ type loadButton struct {
 }
 
 func TestWith_KeepsTheTypeOfAWidgetThatEmbedsAnother(t *testing.T) {
+	test.NewTempApp(t)
 	made := &loadButton{}
 	made.ExtendBaseWidget(made)
 
