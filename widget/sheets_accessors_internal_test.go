@@ -690,6 +690,7 @@ func TestShowOn_SettersWhileSlidingIn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := emptyCanvas(t)
+			t.Cleanup(tt.w.Hide) // a snackbar's timer would run into a later test
 			tt.w.ShowOn(c)
 			slide := tt.slide()
 			require.NotNil(t, slide)
