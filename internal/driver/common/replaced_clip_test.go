@@ -25,7 +25,7 @@ func TestReleaseKeepsWhatASwapPutInARoundedClip(t *testing.T) {
 	before := widget.NewLabel("loading")
 	inner := container.NewStack(before)
 	clip := container.New(layout.NewStackLayout(), inner)
-	clip.ClipCornerRadius = 12
+	clip.SetClipCornerRadius(12)
 	c := walkedCanvas(container.NewVBox(widget.NewLabel("title"), clip))
 	c.SetPainter(&stubPainter{})
 	idleFrame(c)

@@ -43,7 +43,7 @@ func TestContainer_PaddedLayout_MinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	container.Layout = layout.NewPaddedLayout()
+	container.SetLayout(layout.NewPaddedLayout())
 	layoutMin := container.MinSize()
 
 	assert.Equal(t, minSize.Width+2*theme.Padding(), layoutMin.Width)

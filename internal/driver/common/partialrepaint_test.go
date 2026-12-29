@@ -228,6 +228,56 @@ func TestPartialDirtyRegion_KeepsWalkGeneration(t *testing.T) {
 	assert.Equal(t, gen, c.walkGen)
 }
 
+// TestPartialDirtyRegion_ClipChanged pins that a clip that comes or goes, or
+// gets other corners, repaints all that a container holds: also what sticks out
+// of it, which has moved nowhere.
+func TestPartialDirtyRegion_ClipChanged(t *testing.T) {
+	test.NewTempApp(t)
+
+	deep := canvas.NewRectangle(color.White)
+	deep.Resize(geo.NewSize(20, 20))
+	deep.Move(geo.NewPos(100, 100))
+	inner := container.NewWithoutLayout(deep)
+	inner.Resize(geo.NewSize(10, 10))
+	// A clip of its own, so far out that no walk goes into it under owner's clip.
+	far := container.NewWithoutLayout(canvas.NewRectangle(color.White))
+	far.SetClipToBounds(true)
+	far.Objects()[0].Resize(geo.NewSize(20, 20))
+	far.Resize(geo.NewSize(20, 20))
+	far.Move(geo.NewPos(300, 300))
+	owner := container.NewWithoutLayout(inner, far)
+	owner.Resize(geo.NewSize(30, 30))
+	owner.Move(geo.NewPos(40, 40))
+	content := container.NewWithoutLayout(owner)
+	content.Resize(geo.NewSize(400, 400))
+	c := newPartialCanvas(content, geo.NewSize(400, 400))
+	c.PartialDirtyRegion()
+
+	covers := func(what string, x1, y1, x2, y2 float32) {
+		t.Helper()
+		tree.Settle()
+		pos, sz, set := c.PartialDirtyRegion()
+		require.True(t, set, what)
+		assert.True(t, pos.X <= x1 && pos.Y <= y1 && pos.X+sz.Width >= x2 && pos.Y+sz.Height >= y2,
+			"%s: the region is %v %v", what, pos, sz)
+		_, _, set = c.PartialDirtyRegion()
+		assert.False(t, set, "%s: a second frame has something to draw", what)
+	}
+	owner.SetClipToBounds(true)
+	covers("clip on", 40, 40, 360, 360)
+	node, ok := c.NodeFor(far)
+	require.True(t, ok)
+	require.True(t, node.childrenCulled, "the case proves nothing: the far one is walked")
+	owner.SetClipCornerRadius(8)
+	covers("rounder", 40, 40, 70, 70)
+	owner.SetClipToBounds(false)
+	covers("clip off", 40, 40, 360, 360)
+
+	owner.SetClipCornerRadius(12)
+	_, _, set := c.PartialDirtyRegion()
+	assert.False(t, set, "a radius without a clip changes nothing")
+}
+
 // TestPartialDirtyRegion_CulledClipOwner pins that the walk culls what the
 // paint walk culls (#496) and still clears what a culled subtree drew: the
 // children of a clip-owner that leaves its clip may draw outside it (shadows
@@ -241,11 +291,11 @@ func TestPartialDirtyRegion_CulledClipOwner(t *testing.T) {
 	child.Resize(geo.NewSize(50, 50))
 	child.Move(geo.NewPos(-10, -10))
 	owner := container.NewWithoutLayout(child)
-	owner.ClipToBounds = true
+	owner.SetClipToBounds(true)
 	owner.Resize(geo.NewSize(30, 30))
 	owner.Move(geo.NewPos(40, 40))
 	clip := container.NewWithoutLayout(owner)
-	clip.ClipToBounds = true
+	clip.SetClipToBounds(true)
 	clip.Resize(geo.NewSize(200, 200))
 	content := container.NewWithoutLayout(clip)
 	content.Resize(geo.NewSize(400, 400))

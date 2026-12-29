@@ -95,10 +95,10 @@ func TestDialog_InformationCallback(t *testing.T) {
 	d.Show()
 
 	information := d.(*dialog)
-	assert.False(t, information.win.Hidden)
+	assert.True(t, information.win.Visible())
 	test.Tap(information.dismiss)
 	assert.True(t, tapped)
-	assert.True(t, information.win.Hidden)
+	assert.False(t, information.win.Visible())
 }
 
 func TestDialog_ErrorCallback(t *testing.T) {
@@ -109,10 +109,10 @@ func TestDialog_ErrorCallback(t *testing.T) {
 	d.Show()
 
 	information := d.(*dialog)
-	assert.False(t, information.win.Hidden)
+	assert.True(t, information.win.Visible())
 	test.Tap(information.dismiss)
 	assert.True(t, tapped)
-	assert.True(t, information.win.Hidden)
+	assert.False(t, information.win.Visible())
 }
 
 func TestDialog_ErrorCapitalize(t *testing.T) {

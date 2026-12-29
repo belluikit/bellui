@@ -37,7 +37,8 @@ func TestContainerClipCornerRadiusDraws(t *testing.T) {
 	}{
 		{"container", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
 			c := bellui.NewContainer(nil, fill)
-			c.ClipToBounds, c.ClipCornerRadius = true, radius
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(radius)
 			return c, c
 		}},
 		{"widget", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
@@ -46,7 +47,8 @@ func TestContainerClipCornerRadiusDraws(t *testing.T) {
 		}},
 		{"container in a RepaintBoundary", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
 			c := bellui.NewContainer(nil, fill)
-			c.ClipToBounds, c.ClipCornerRadius = true, radius
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(radius)
 			return c, container.NewRepaintBoundary(c)
 		}},
 	} {

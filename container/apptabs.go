@@ -686,8 +686,8 @@ func (r *appTabsRenderer) updateTabs(max int) {
 
 	if structural {
 		r.barState = state
-		r.buttons.Layout = r.buttonsLayout(state.shown, mobile)
-		r.bar.Layout = r.barLayout(state.overflow, r.action)
+		kids.SetLayout(r.buttons, r.buttonsLayout(state.shown, mobile))
+		kids.SetLayout(r.bar, r.barLayout(state.overflow, r.action))
 		for i, item := range r.appTabs.Items {
 			if i < state.shown {
 				item.button.Show()
@@ -699,8 +699,8 @@ func (r *appTabsRenderer) updateTabs(max int) {
 		r.bar.Refresh()
 	} else if r.buttonsChanged {
 		r.buttonsChanged = false
-		r.bar.Layout.Layout(kids.Of(r.bar), r.bar.Size())
-		r.buttons.Layout.Layout(kids.Of(r.buttons), r.buttons.Size())
+		r.bar.Layout().Layout(kids.Of(r.bar), r.bar.Size())
+		r.buttons.Layout().Layout(kids.Of(r.buttons), r.buttons.Size())
 	}
 }
 

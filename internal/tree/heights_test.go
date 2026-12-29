@@ -112,7 +112,7 @@ func TestHeights_FollowEveryChange(t *testing.T) {
 		{"text of what was added", func() { late.SetText("two\nlines") }},
 		{"remove", func() { inner.Remove(late) }},
 		{"other children", func() { group.SetObjects(late, other) }},
-		{"layout", func() { group.Layout = layout.NewStackLayout(); group.Refresh() }},
+		{"layout", func() { group.SetLayout(layout.NewStackLayout()); group.Refresh() }},
 		{"theme of a part", func() { themed.Theme = largeText{test.NewTheme()}; themed.Refresh() }},
 		{"theme", func() { test.ApplyTheme(t, largeText{test.NewTheme()}) }},
 	} {

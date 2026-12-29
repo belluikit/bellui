@@ -140,7 +140,7 @@ func (nav *Navigation) setup() {
 		titles = append(titles, nav.Title)
 	}
 	nav.level = len(objs)
-	nav.stack.Layout = layout.NewStackLayout()
+	kids.SetLayout(&nav.stack, layout.NewStackLayout())
 	kids.Set(&nav.stack, objs)
 	nav.titles = titles
 	nav.ExtendBaseWidget(nav)

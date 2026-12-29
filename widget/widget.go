@@ -67,7 +67,7 @@ type BaseWidget struct {
 
 	size     geo.Size
 	position geo.Position
-	Hidden   bool
+	hidden   bool
 
 	impl       core.Widget
 	refreshing bool // re-entrance guard
@@ -297,17 +297,17 @@ func (w *BaseWidget) answersByRenderer(impl core.Widget) bool {
 func (w *BaseWidget) Visible() bool {
 	own.Check()
 	w.node.Place()
-	return !w.Hidden
+	return !w.hidden
 }
 
 // Show this widget so it becomes visible
 func (w *BaseWidget) Show() {
 	own.Check()
-	if !w.Hidden {
+	if !w.hidden {
 		return
 	}
 
-	w.Hidden = false
+	w.hidden = false
 	// A widget hidden before any walk has no node, so its refresh below marks
 	// nothing: the next min-size pass must walk everything to lay it out, as
 	// for a container or a canvas object shown (#973, player#278).
@@ -324,11 +324,11 @@ func (w *BaseWidget) Show() {
 // Hide this widget so it is no longer visible
 func (w *BaseWidget) Hide() {
 	own.Check()
-	if w.Hidden {
+	if w.hidden {
 		return
 	}
 
-	w.Hidden = true
+	w.hidden = true
 	// The walk drops a hidden widget's node without telling its parent, so
 	// the parent must be laid out again for its other children to take the
 	// space, as for a container or a canvas object hidden (#973, player#278).

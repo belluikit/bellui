@@ -221,30 +221,32 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 				r.Refresh()
 			}
 		}, 2},
-		{"widget shown by field", func() (core.CanvasObject, func()) {
+		{"widget shown", func() (core.CanvasObject, func()) {
 			l := widget.NewLabel("shown")
 			l.Resize(geo.NewSize(80, 30))
 			return container.NewWithoutLayout(l, rect(100, 100, 5, 5)), func() {
-				l.Hidden = !l.Hidden
-				l.Refresh()
+				if l.Visible() {
+					l.Hide()
+				} else {
+					l.Show()
+				}
 			}
 		}, 2},
 		{"shown by field in a hidden container", func() (core.CanvasObject, func()) {
 			// Shown under a container still hidden: nothing to draw, until
-			// the container is shown by its field too.
+			// the container is shown too.
 			r := rect(10, 10, 20, 20)
 			r.Hidden = true
 			inner := container.NewWithoutLayout(r)
 			inner.Resize(geo.NewSize(50, 50))
-			inner.Hidden = true
+			inner.Hide()
 			step := 0
 			return container.NewWithoutLayout(inner, rect(100, 100, 5, 5)), func() {
 				if step == 0 {
 					r.Hidden = false
 					r.Refresh()
 				} else {
-					inner.Hidden = false
-					inner.Refresh()
+					inner.Show()
 				}
 				step++
 			}
@@ -319,11 +321,11 @@ func TestPartialDirtyRegion_FromReported(t *testing.T) {
 		}, 1},
 		{"clip-owner scrolled off and back", func() (core.CanvasObject, func()) {
 			owner := container.NewWithoutLayout(rect(-10, -10, 50, 50))
-			owner.ClipToBounds = true
+			owner.SetClipToBounds(true)
 			owner.Resize(geo.NewSize(30, 30))
 			owner.Move(geo.NewPos(40, 40))
 			clip := container.NewWithoutLayout(owner)
-			clip.ClipToBounds = true
+			clip.SetClipToBounds(true)
 			clip.Resize(geo.NewSize(200, 200))
 			off := true
 			return container.NewWithoutLayout(clip), func() {
@@ -396,7 +398,7 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 			containers = append(containers, root)
 			for range 4 {
 				inner := container.NewWithoutLayout()
-				inner.ClipToBounds = rnd.Intn(2) == 0
+				inner.SetClipToBounds(rnd.Intn(2) == 0)
 				inner.Move(pos())
 				inner.Resize(size().AddWidthHeight(100, 100))
 				root.Add(inner)
@@ -455,10 +457,6 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 						case *canvas.Rectangle:
 							flip = &o.Hidden
 						case *canvas.Text:
-							flip = &o.Hidden
-						case *widget.Label:
-							flip = &o.Hidden
-						case *bellui.Container:
 							flip = &o.Hidden
 						}
 						if flip != nil {
@@ -551,7 +549,7 @@ func TestPartialDirtyRegion_UnderSomethingHidden(t *testing.T) {
 	r := canvas.NewRectangle(color.White)
 	r.Resize(geo.NewSize(20, 20))
 	inner := container.NewWithoutLayout(r)
-	inner.Hidden = true
+	inner.Hide()
 	content := container.NewWithoutLayout(inner)
 	content.Resize(geo.NewSize(400, 400))
 	c, ref := newTwinCanvases(content, geo.NewSize(400, 400))
@@ -597,7 +595,7 @@ func TestPartialDirtyRegion_WalksOnlyWhatChanged(t *testing.T) {
 	assert.Equal(t, 1, c.RegionVisits(), "a refreshed object is visited alone (of %d)", full)
 
 	grid := scroll.Content.(*bellui.Container)
-	grid.Layout.Layout(grid.Objects(), grid.Size()) // as a relayout does: every card moved to where it is
+	grid.Layout().Layout(grid.Objects(), grid.Size()) // as a relayout does: every card moved to where it is
 	_, _, set = c.PartialDirtyRegion()
 	assert.False(t, set)
 	assert.Zero(t, c.RegionVisits(), "a relayout that moves nothing visits nothing (of %d)", full)

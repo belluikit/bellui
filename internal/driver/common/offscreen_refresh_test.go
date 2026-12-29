@@ -14,7 +14,9 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -64,8 +66,7 @@ func TestRefreshInUnselectedTabDrawsNoFrame(t *testing.T) {
 }
 
 // TestRefreshUnderHiddenContainer is the same for an ancestor's Hide and
-// Show, and for an ancestor shown by its Hidden field and refreshed, which
-// asks for a frame without Show.
+// Show.
 func TestRefreshUnderHiddenContainer(t *testing.T) {
 	test.NewTempApp(t)
 	glow := canvas.NewRectangle(color.White)
@@ -87,14 +88,27 @@ func TestRefreshUnderHiddenContainer(t *testing.T) {
 	c.CheckDirtyAndClear()
 	c.Refresh(glow) // before any walk has placed it again
 	assert.True(t, c.IsDirty(), "a refresh under the container shown again must draw")
+}
 
-	inner.Hide()
-	c.Refresh(inner)
+// TestSetLayout_MakesRoom pins that another layout moves what is around the
+// container too, in one frame and with no Refresh.
+func TestSetLayout_MakesRoom(t *testing.T) {
+	test.NewTempApp(t)
+	block := func(h float32) *canvas.Rectangle {
+		r := canvas.NewRectangle(color.White)
+		r.SetMinSize(geo.NewSize(20, h))
+		return r
+	}
+	stack := container.NewStack(block(20), block(30))
+	below := block(10)
+	c := walkedCanvas(container.NewVBox(stack, below))
 	c.EnsureMinSize()
-	c.CheckDirtyAndClear()
-	inner.Hidden = false
-	c.Refresh(inner)
-	assert.True(t, c.IsDirty(), "a container shown by its Hidden field and refreshed must draw")
+	y := below.Position().Y
+
+	stack.SetLayout(layout.NewVBoxLayout())
+	c.EnsureMinSize()
+	assert.Equal(t, y+20+theme.Padding(), below.Position().Y)
+	assert.Equal(t, 50+theme.Padding(), stack.Size().Height)
 }
 
 // TestHiddenTabShownAgainIsNotStale is #1061's second half: what an object

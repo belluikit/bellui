@@ -163,7 +163,7 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 	rightCol := container.NewVBox(rightObj1, rightObj2)
 	content := container.NewWithoutLayout(leftCol, rightCol)
 	layout := &recordingLayout{}
-	content.Layout = layout
+	content.SetLayout(layout)
 	w.SetContent(content)
 
 	repaintWindow(w)

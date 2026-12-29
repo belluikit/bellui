@@ -64,12 +64,12 @@ func TestLabel_Hide(t *testing.T) {
 	label.Hide()
 	label.Refresh()
 
-	assert.True(t, label.Hidden)
-	assert.False(t, label.provider.Hidden) // we don't propagate hide
+	assert.False(t, label.Visible())
+	assert.True(t, label.provider.Visible()) // we don't propagate hide
 
 	label.Show()
-	assert.False(t, label.Hidden)
-	assert.False(t, label.provider.Hidden)
+	assert.True(t, label.Visible())
+	assert.True(t, label.provider.Visible())
 }
 
 func TestLabel_MinSize(t *testing.T) {

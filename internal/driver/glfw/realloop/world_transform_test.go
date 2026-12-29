@@ -40,7 +40,7 @@ func (b *tiltBox) CreateRenderer() core.WidgetRenderer {
 // at (40, 40) turned an eighth about its centre.
 func rotatedClip(content core.CanvasObject) core.CanvasObject {
 	clip := bellui.NewContainer(nil, content)
-	clip.ClipToBounds = true
+	clip.SetClipToBounds(true)
 	clip.Move(geo.NewPos(20, 20))
 	clip.Resize(geo.NewSize(60, 60))
 	box := newTiltBox(geo.NewRotationAround(math.Pi/4, 50, 50), clip)
@@ -124,7 +124,7 @@ func TestWorldTransformDraws(t *testing.T) {
 			name: "clip under a transform",
 			scene: func() core.CanvasObject {
 				clip := bellui.NewContainer(nil, rect(0, 0, 80, 80))
-				clip.ClipToBounds = true
+				clip.SetClipToBounds(true)
 				clip.Move(geo.NewPos(10, 10))
 				clip.Resize(geo.NewSize(40, 40))
 				box := newTiltBox(geo.NewTranslation(100, 0), clip)
@@ -148,7 +148,8 @@ func TestWorldTransformDraws(t *testing.T) {
 			name: "clip under a rotation, in a rounded clip",
 			scene: func() core.CanvasObject {
 				outer := bellui.NewContainer(nil, rotatedClip(rect(-50, -50, 160, 160)))
-				outer.ClipToBounds, outer.ClipCornerRadius = true, 10
+				outer.SetClipToBounds(true)
+				outer.SetClipCornerRadius(10)
 				outer.Resize(geo.NewSize(200, 200))
 				return outer
 			},

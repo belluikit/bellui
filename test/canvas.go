@@ -52,8 +52,8 @@ func layoutAndCollect(objects []core.CanvasObject, o core.CanvasObject, size geo
 			objects = layoutAndCollect(objects, child, child.Size())
 		}
 	case *bellui.Container:
-		if c.Layout != nil {
-			c.Layout.Layout(kids.Of(c), size)
+		if c.Layout() != nil {
+			c.Layout().Layout(kids.Of(c), size)
 		}
 		for _, child := range kids.Of(c) {
 			objects = layoutAndCollect(objects, child, child.Size())

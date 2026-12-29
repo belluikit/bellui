@@ -22,7 +22,7 @@ func newContainerWithoutLayout(objects ...core.CanvasObject) *Container {
 func newContainerWithLayout(layout core.Layout, objects ...core.CanvasObject) *Container {
 	ret := NewContainer(layout, objects...)
 	ret.size = layout.MinSize(objects)
-	ret.layout()
+	ret.arrangeNow()
 	return ret
 }
 

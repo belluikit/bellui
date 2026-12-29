@@ -815,7 +815,7 @@ func (r *buttonRenderer) padding(th bellui.Theme) geo.Size {
 
 // must be called with r.button.propertyLock RLocked
 func (r *buttonRenderer) updateIconAndText() {
-	if r.button.icon != nil && !r.button.Hidden {
+	if r.button.icon != nil && !r.button.hidden {
 		icon := r.button.icon
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(icon)

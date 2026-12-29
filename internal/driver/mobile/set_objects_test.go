@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // oneCanvasApp has a driver that finds every object on c.
@@ -31,8 +32,9 @@ type oneCanvasDriver struct {
 
 func (d *oneCanvasDriver) CanvasForObject(core.CanvasObject) core.Canvas { return d.c }
 
-// SetObjects shows its change by itself, with no Refresh (#2126).
-func TestContainerSetObjectsAsksForAFrame(t *testing.T) {
+// Every setter of a container shows its change by itself, with no Refresh, and
+// asks for nothing when the container has the value already (#2126).
+func TestContainerSettersAskForAFrame(t *testing.T) {
 	content := container.NewWithoutLayout(belluicanvas.NewRectangle(color.Black))
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	was := bellui.CurrentApp()
@@ -48,5 +50,24 @@ func TestContainerSetObjectsAsksForAFrame(t *testing.T) {
 
 		content.SetObjects(belluicanvas.NewRectangle(color.White))
 		assert.True(t, c.IsDirty())
+
+		grid := layout.NewGridLayoutWithColumns(1)
+		for _, set := range []struct {
+			name string
+			do   func()
+		}{
+			{"SetLayout", func() { content.SetLayout(grid) }},
+			{"SetClipToBounds", func() { content.SetClipToBounds(true) }},
+			{"SetClipCornerRadius", func() { content.SetClipCornerRadius(4) }},
+			{"SetClipToBounds off", func() { content.SetClipToBounds(false) }},
+		} {
+			for _, want := range []bool{true, false} {
+				c.EnsureMinSize()
+				c.CheckDirtyAndClear()
+				require.False(t, c.IsDirty(), set.name)
+				set.do()
+				assert.Equal(t, want, c.IsDirty(), set.name)
+			}
+		}
 	})
 }

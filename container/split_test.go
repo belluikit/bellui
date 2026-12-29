@@ -580,3 +580,20 @@ func (r *refreshCountingWidget) Refresh() {
 	r.refreshCount += 1
 	r.BaseWidget.Refresh()
 }
+
+// The divider goes with either side, and comes back with it, with no Refresh.
+func TestSplit_DividerFollowsItsSides(t *testing.T) {
+	test.NewTempApp(t)
+	leading, trailing := widget.NewLabel("a"), widget.NewLabel("b")
+	split := NewHSplit(leading, trailing)
+	split.Resize(geo.NewSize(200, 100))
+	divider := test.TempWidgetRenderer(t, split).Objects()[1]
+	assert.True(t, divider.Visible())
+
+	trailing.Hide()
+	split.Refresh()
+	assert.False(t, divider.Visible())
+	trailing.Show()
+	split.Refresh()
+	assert.True(t, divider.Visible())
+}

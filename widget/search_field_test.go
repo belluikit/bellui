@@ -54,17 +54,17 @@ func TestSearchField_ClearButton(t *testing.T) {
 	_ = w
 
 	// Initially hidden
-	assert.True(t, sf.clearBtn.Hidden, "Clear button should be hidden when text is empty")
+	assert.False(t, sf.clearBtn.Visible(), "Clear button should be hidden when text is empty")
 
 	// Type something
 	sf.SetText("hello")
-	assert.False(t, sf.clearBtn.Hidden, "Clear button should be visible when text is non-empty")
+	assert.True(t, sf.clearBtn.Visible(), "Clear button should be visible when text is non-empty")
 
 	// Clear via button
 	test.Tap(sf.clearBtn)
 	assert.Equal(t, "", sf.Text)
 	assert.Equal(t, "", result, "OnChanged should fire with empty string on clear")
-	assert.True(t, sf.clearBtn.Hidden, "Clear button should be hidden after clear")
+	assert.False(t, sf.clearBtn.Visible(), "Clear button should be hidden after clear")
 }
 
 func TestSearchField_ClearButtonVisibilityOnTyping(t *testing.T) {
@@ -72,13 +72,13 @@ func TestSearchField_ClearButtonVisibilityOnTyping(t *testing.T) {
 	w := test.NewTempWindow(t, sf)
 	_ = w
 
-	assert.True(t, sf.clearBtn.Hidden)
+	assert.False(t, sf.clearBtn.Visible())
 
 	sf.TypedRune('a')
-	assert.False(t, sf.clearBtn.Hidden)
+	assert.True(t, sf.clearBtn.Visible())
 
 	sf.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
-	assert.True(t, sf.clearBtn.Hidden)
+	assert.False(t, sf.clearBtn.Visible())
 }
 
 func TestSearchField_SearchIcon(t *testing.T) {

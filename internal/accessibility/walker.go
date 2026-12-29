@@ -349,7 +349,7 @@ func (s *orderStack) enter(obj core.CanvasObject, stack []*Node, forest *[]*Node
 	if !ok {
 		return
 	}
-	if _, ok := c.Layout.(ReadingOrderLayout); !ok {
+	if _, ok := c.Layout().(ReadingOrderLayout); !ok {
 		return
 	}
 	f := &orderFrame{container: c, forest: forest, runs: map[core.CanvasObject][2]int{}}
@@ -398,7 +398,7 @@ func (f *orderFrame) reorder() {
 			ordered = append(ordered, list[r[0]:r[1]]...)
 		}
 	}
-	for _, o := range f.container.Layout.(ReadingOrderLayout).ReadingOrder(kids.Of(f.container)) {
+	for _, o := range f.container.Layout().(ReadingOrderLayout).ReadingOrder(kids.Of(f.container)) {
 		take(o)
 	}
 	for _, o := range kids.Of(f.container) {

@@ -205,9 +205,9 @@ func (w *InnerWindow) SetMaximized(max bool) {
 
 func (w *InnerWindow) SetPadded(pad bool) {
 	if pad {
-		w.content.Layout = layout.NewPaddedLayout()
+		kids.SetLayout(w.content, layout.NewPaddedLayout())
 	} else {
-		w.content.Layout = layout.NewStackLayout()
+		kids.SetLayout(w.content, layout.NewStackLayout())
 	}
 	w.content.Refresh()
 }

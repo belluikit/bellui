@@ -399,7 +399,7 @@ func (c *Carousel) CreateRenderer() core.WidgetRenderer {
 	// The items sit on a clipped track so a neighbour sliding in during a
 	// drag is cut at the track's edge rather than drawn over the buttons.
 	track := bellui.NewContainer(nil, c.Items...)
-	track.ClipToBounds = true
+	track.SetClipToBounds(true)
 	objects := []core.CanvasObject{track}
 
 	dots := newCarouselDots(len(c.Items))

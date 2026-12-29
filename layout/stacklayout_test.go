@@ -40,7 +40,7 @@ func TestContainerStackLayoutMinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	container.Layout = layout.NewStackLayout()
+	container.SetLayout(layout.NewStackLayout())
 	layoutMin := container.MinSize()
 
 	assert.Equal(t, minSize, layoutMin)

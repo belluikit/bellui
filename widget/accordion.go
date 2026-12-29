@@ -292,7 +292,6 @@ func (r *accordionRenderer) updateObjects() {
 		}
 		h.alignment = ButtonAlignLeading
 		h.iconPlacement = ButtonIconLeadingText
-		h.Hidden = false
 		h.importance = LowImportance
 		h.text = ai.Title
 		index := i // capture

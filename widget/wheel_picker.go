@@ -455,7 +455,8 @@ func (w *WheelPicker) CreateRenderer() core.WidgetRenderer {
 	w.Selected = w.normalise(w.Selected)
 	w.pos = float32(w.Selected)
 	// Items moving in and out at the ends are cut at the wheel's edge.
-	track := &bellui.Container{ClipToBounds: true}
+	track := &bellui.Container{}
+	track.SetClipToBounds(true)
 	r := &wheelPickerRenderer{BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{track}), track: track, wheel: w}
 	r.syncSlots()
 	return r

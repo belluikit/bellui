@@ -135,7 +135,7 @@ func TestPainter_drawTransformed_clipped(t *testing.T) {
 	// 200×200, centred on the box.
 	r.SetTransform(geo.NewTranslation(50, 50).Multiply(geo.NewScale(2, 2)).Multiply(geo.NewTranslation(-50, -50)))
 	box := container.NewWithoutLayout(r)
-	box.ClipToBounds = true
+	box.SetClipToBounds(true)
 	box.Resize(geo.NewSize(100, 100))
 	box.Move(geo.NewPos(100, 100))
 

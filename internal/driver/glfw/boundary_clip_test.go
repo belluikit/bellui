@@ -107,21 +107,21 @@ func TestPaint_BoundaryRendersContentOffClip(t *testing.T) {
 	nestedMarker := canvas.NewRectangle(color.White)
 	nestedMarker.SetMinSize(geo.NewSize(50, 50))
 	nested := container.NewStack(nestedMarker) // a clip-owner in a clip-owner (#566)
-	nested.ClipToBounds = true
+	nested.SetClipToBounds(true)
 	tall := canvas.NewRectangle(color.Black)
 	tall.SetMinSize(geo.NewSize(50, 100)) // past the cull margin of the boundary's top
 	clipped := container.NewVBox(marker, tall, nested)
-	clipped.ClipToBounds = true // a clip-owner, which the walk culls off its clip
+	clipped.SetClipToBounds(true) // a clip-owner, which the walk culls off its clip
 	boundary := container.NewRepaintBoundary(clipped)
 
 	hidden := canvas.NewRectangle(color.White) // below the inner scroll's view
 	hidden.Move(geo.NewPos(0, 400))
 	hidden.Resize(geo.NewSize(50, 50))
 	innerClip := container.NewWithoutLayout(hidden)
-	innerClip.ClipToBounds = true
+	innerClip.SetClipToBounds(true)
 	innerClip.Resize(geo.NewSize(50, 50))
 	hiddenOwner := container.NewStack(canvas.NewRectangle(color.Black))
-	hiddenOwner.ClipToBounds = true
+	hiddenOwner.SetClipToBounds(true)
 	hiddenOwner.Move(geo.NewPos(0, 400))
 	hiddenOwner.Resize(geo.NewSize(50, 50))
 	innerClip.Add(hiddenOwner)

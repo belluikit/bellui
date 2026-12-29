@@ -27,7 +27,7 @@ func pressKeys(c core.Canvas, names ...event.KeyName) {
 func litRows(s *SearchSelect) []string {
 	var lit []string
 	scroll := s.list.scroller
-	for _, row := range scroll.Content.(*bellui.Container).Layout.(*listLayout).visible {
+	for _, row := range scroll.Content.(*bellui.Container).Layout().(*listLayout).visible {
 		back := cache.Renderer(row.item).(*listItemRenderer).item.background
 		y := row.item.Position().Y - scroll.Offset.Y
 		if back.Visible() && y >= 0 && y+row.item.Size().Height <= scroll.Size().Height+0.5 {

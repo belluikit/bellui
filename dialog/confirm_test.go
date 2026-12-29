@@ -26,11 +26,11 @@ func TestDialog_ConfirmDoubleCallback(t *testing.T) {
 	})
 	cnf.Show()
 
-	assert.False(t, cnf.win.Hidden)
+	assert.True(t, cnf.win.Visible())
 	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 42, <-ch)
 	assert.EqualValues(t, 43, <-ch)
-	assert.True(t, cnf.win.Hidden)
+	assert.False(t, cnf.win.Visible())
 }
 
 func TestDialog_ConfirmCallbackOnlyOnClosed(t *testing.T) {
@@ -43,10 +43,10 @@ func TestDialog_ConfirmCallbackOnlyOnClosed(t *testing.T) {
 	})
 	cnf.Show()
 
-	assert.False(t, cnf.win.Hidden)
+	assert.True(t, cnf.win.Visible())
 	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 43, <-ch)
-	assert.True(t, cnf.win.Hidden)
+	assert.False(t, cnf.win.Visible())
 }
 
 func TestDialog_ConfirmCallbackOnlyOnConfirm(t *testing.T) {
@@ -62,16 +62,16 @@ func TestDialog_ConfirmCallbackOnlyOnConfirm(t *testing.T) {
 	cnf.SetConfirmText("Yes")
 	cnf.Show()
 
-	assert.False(t, cnf.win.Hidden)
+	assert.True(t, cnf.win.Visible())
 	go bellui.DoAndWait(cnf.Dismiss)
 	assert.EqualValues(t, 0, <-ch)
-	assert.True(t, cnf.win.Hidden)
+	assert.False(t, cnf.win.Visible())
 
 	cnf.Show()
-	assert.False(t, cnf.win.Hidden)
+	assert.True(t, cnf.win.Visible())
 	go bellui.DoAndWait(cnf.Confirm)
 	assert.EqualValues(t, 42, <-ch)
-	assert.True(t, cnf.win.Hidden)
+	assert.False(t, cnf.win.Visible())
 }
 
 func TestConfirmDialog_Resize(t *testing.T) {

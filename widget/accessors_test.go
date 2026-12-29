@@ -16,9 +16,12 @@ import (
 	"github.com/belluikit/bellui/v2/widget"
 )
 
-// converted are the widgets whose state is reached through methods only
+// converted are the types whose state is reached through methods only
 // (#2126). A field anyone can write changes without the widget knowing.
 var converted = []any{
+	bellui.Container{},
+	widget.BaseWidget{},
+	widget.DisableableWidget{},
 	widget.Button{},
 	widget.Label{},
 }

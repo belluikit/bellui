@@ -50,7 +50,7 @@ func applyThemeTo(content core.CanvasObject, canv core.Canvas) {
 		for _, co := range kids.Of(o) {
 			applyThemeTo(co, canv)
 		}
-		if l := o.Layout; l != nil {
+		if l := o.Layout(); l != nil {
 			l.Layout(kids.Of(o), o.Size()) // theme can cause sizing changes
 		}
 	}

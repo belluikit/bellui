@@ -149,7 +149,7 @@ func buttonsSize(buttons core.CanvasObject, avail float32) geo.Size {
 		return min
 	}
 	if c, ok := buttons.(*bellui.Container); ok {
-		if l, ok := c.Layout.(*buttonRowLayout); ok {
+		if l, ok := c.Layout().(*buttonRowLayout); ok {
 			return l.sizeFor(kids.Of(c), geo.Min(min.Width, avail))
 		}
 	}

@@ -856,8 +856,8 @@ func (c *Canvas) MarkMinSizeDirty(obj core.CanvasObject) {
 	}
 	node, ok := c.nodeMap.Load(obj)
 	if !ok {
-		// A widget refresh asks this of the widget itself, which may have
-		// been shown by its Hidden field (#619).
+		// A widget refresh asks this of the widget itself, which may be of a
+		// type that is shown without a report (#619).
 		c.noteShown(obj)
 		// An object no walk has placed in the tree takes no part in layout
 		// yet. It joins the tree through a container or widget that was
@@ -1618,8 +1618,8 @@ type activatableMenu interface {
 func (c *Canvas) updateLayout(objToLayout core.CanvasObject) {
 	switch cont := objToLayout.(type) {
 	case *bellui.Container:
-		if cont.Layout != nil {
-			layout := cont.Layout
+		if cont.Layout() != nil {
+			layout := cont.Layout()
 			objects := kids.Of(cont)
 			layout.Layout(objects, cont.Size())
 		}

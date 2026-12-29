@@ -18,13 +18,13 @@ func TestDeduplicatedObjectQueue(t *testing.T) {
 	assert.Zero(t, queue.Len())
 	assert.Nil(t, queue.Out())
 
-	obj1 := &bellui.Container{Layout: layout.NewCenterLayout()}
+	obj1 := bellui.NewContainer(layout.NewCenterLayout())
 	queue.In(obj1)
 	assert.Equal(t, uint64(1), queue.Len())
 	queue.In(obj1)
 	assert.Equal(t, uint64(1), queue.Len())
 
-	obj2 := &bellui.Container{Layout: layout.NewFormLayout()}
+	obj2 := bellui.NewContainer(layout.NewFormLayout())
 	queue.In(obj2)
 	assert.Equal(t, uint64(2), queue.Len())
 
@@ -104,12 +104,12 @@ func TestDeduplicatedObjectQueueAllocations(t *testing.T) {
 func TestOverlayStack(t *testing.T) {
 	stack := overlayStack{}
 
-	obj1 := &bellui.Container{Layout: layout.NewCenterLayout()}
+	obj1 := bellui.NewContainer(layout.NewCenterLayout())
 	stack.Add(obj1)
 	assert.Equal(t, 1, len(stack.List()))
 	assert.Equal(t, 1, len(stack.renderCaches))
 
-	obj2 := &bellui.Container{Layout: layout.NewFormLayout()}
+	obj2 := bellui.NewContainer(layout.NewFormLayout())
 	stack.Add(obj2)
 	assert.Equal(t, 2, len(stack.List()))
 	assert.Equal(t, 2, len(stack.renderCaches))
