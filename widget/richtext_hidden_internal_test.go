@@ -75,7 +75,7 @@ func TestRichTextRowToLineTranslation(t *testing.T) {
 	// "aa\nbbbb cccc\ndd": a0 a1 \n2 b3..6 ' '7 c8..11 \n12 d13 d14.
 	// Simulated wrapped layout: r0 "aa"@0, r1 "bbbb"@3, r2 "cccc"@8, r3 "dd"@13.
 	seg := &TextSegment{Text: "aa\nbbbb cccc\ndd"}
-	rt := &RichText{Segments: []RichTextSegment{seg}, rowBounds: []rowBoundary{
+	rt := &RichText{segments: []RichTextSegment{seg}, rowBounds: []rowBoundary{
 		{begin: 0}, {begin: 3}, {begin: 8}, {begin: 13},
 	}}
 	rt.buildRowToLine()

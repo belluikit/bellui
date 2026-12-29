@@ -8,6 +8,9 @@ Build it, then run it from the top of the checkout. Each run loads the module on
 for each platform and set of tags it is built with, which takes about a minute.
 `-j` says how many it loads at a time.
 
+`-only 'tags=ci;tags=mobile,ci'` loads just the configurations with those names, for
+a quicker first conversion. A run without it has to follow, and report no places.
+
 ```bash
 (cd hack/accessors && go build -o /tmp/accessors .)
 ```

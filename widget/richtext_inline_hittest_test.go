@@ -175,7 +175,7 @@ func TestSelectableRichText_InlineImageHitTest(t *testing.T) {
 		img,
 		&TextSegment{Style: RichTextStyle{Inline: true}, Text: "cd"},
 	)
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 80))

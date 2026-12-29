@@ -45,7 +45,7 @@ func TestRichText_SizeInAThemeOverride(t *testing.T) {
 			small := tc.make().MinSize()
 
 			asked, wrapped := tc.make(), tc.make()
-			wrapped.Wrapping = bellui.TextWrapWord
+			wrapped.SetWrapping(bellui.TextWrapWord)
 			w := test.NewTempWindow(t, container.NewThemeOverride(container.NewWithoutLayout(asked, wrapped), large))
 			first, height := asked.MinSize(), wrapped.HeightForWidth(500)
 			assert.Greater(t, first.Width, small.Width*1.5)

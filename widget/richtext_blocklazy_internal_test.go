@@ -54,7 +54,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 			const paras = 2200
 			// Dense reference: virtualisation off ⇒ full eager rowBounds.
 			dense := NewRichText(mixedBlockSegments(paras)...)
-			dense.Wrapping = wrap
+			dense.wrapping = wrap
 			dense.Resize(geo.NewSize(400, 600))
 			dense.updateRowBounds()
 			require.False(t, dense.blockLazy)
@@ -62,14 +62,14 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 
 			// Block-lazy: same content (distinct segment instances), virtualised.
 			lazy := NewRichText(mixedBlockSegments(paras)...)
-			lazy.Wrapping = wrap
+			lazy.wrapping = wrap
 			lazy.windowed = true
 			lazy.Resize(geo.NewSize(400, 600))
 			lazy.updateRowBounds()
 			require.True(t, lazy.blockLazy, "large multi-segment content must build block-lazy")
 
 			var got []rowBoundary
-			gotSegs := lazy.Segments
+			gotSegs := lazy.segments
 			for b := range lazy.blocks {
 				lazy.ensureBlockMeasured(b)
 				got = append(got, lazy.blockRows[b]...)
@@ -95,7 +95,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 				assert.Equal(t, d.firstSegmentReuse, g.firstSegmentReuse, "row %d reuse", i)
 				require.Equal(t, len(d.segments), len(g.segments), "row %d segment count", i)
 				for j := range d.segments {
-					assert.Equal(t, indexOf(dense.Segments, d.segments[j]), indexOf(gotSegs, g.segments[j]),
+					assert.Equal(t, indexOf(dense.segments, d.segments[j]), indexOf(gotSegs, g.segments[j]),
 						"row %d segment %d must map to the same flat-list index", i, j)
 				}
 			}
@@ -109,7 +109,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 func TestRichText_BlockLazy_WindowedBuild(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(1500)...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	r := cache.Renderer(rich).(*textRenderer)
@@ -141,7 +141,7 @@ func TestRichText_BlockLazy_NonASCIIBuildIsLazy(t *testing.T) {
 		segs = append(segs, &TextSegment{Text: fmt.Sprintf("段落番号 %d これは日本語のテキストで折り返しを強制します", i)})
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
@@ -168,7 +168,7 @@ func TestRichText_BlockLazy_NonASCIIBuildIsLazy(t *testing.T) {
 func TestRichText_BlockLazy_FoldFallbackRebuilds(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
@@ -190,7 +190,7 @@ func TestRichText_BlockLazy_FoldFallbackRebuilds(t *testing.T) {
 func TestRichText_BlockLazy_GeometryMonotonic(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
@@ -219,7 +219,7 @@ func TestBlockLazy_SizeInAThemeOverride(t *testing.T) {
 		texts[i] = &TextSegment{Text: "some words", Style: RichTextStyleParagraph}
 	}
 	rt := NewRichText(&ParagraphSegment{Texts: texts}, &TextSegment{Text: "the end"})
-	rt.Virtualize, rt.Scroll = true, widget.ScrollVerticalOnly
+	rt.virtualize, rt.scroll = true, widget.ScrollVerticalOnly
 	scope := bellui.NewContainer(nil, rt)
 	cache.OverrideTheme(scope, test.NewTheme())
 	test.NewTempWindow(t, scope)

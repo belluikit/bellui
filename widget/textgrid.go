@@ -3,6 +3,7 @@ package widget
 import (
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -10,7 +11,10 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -75,19 +79,14 @@ func (c *CustomTextGridStyle) Style() bellui.TextStyle {
 // This is designed to be used by a text editor, code preview or terminal emulator.
 type TextGrid struct {
 	BaseWidget
-	Rows []TextGridRow
+	rows            []TextGridRow
+	showLineNumbers bool
+	showWhitespace  bool
+	tabWidth        int // 0 for the default
+	scroll          bellui.ScrollDirection
 
 	scroller *widget.Scroll
-	content *textGridContent
-
-	ShowLineNumbers bool
-	ShowWhitespace  bool
-	TabWidth        int // If set to 0 the bellui.DefaultTabWidth is used
-
-	// Scroll can be used to turn off the scrolling of our TextGrid.
-	//
-	// Since: 1.0
-	Scroll bellui.ScrollDirection
+	content  *textGridContent
 }
 
 // Append will add new lines to the end of this TextGrid.
@@ -95,10 +94,9 @@ type TextGrid struct {
 //
 // Since: 1.0
 func (t *TextGrid) Append(text string) {
-	rows := t.parseRows(text)
-
-	t.Rows = append(t.Rows, rows...)
-	t.Refresh()
+	own.Check()
+	t.rows = append(t.rows, t.parseRows(text)...)
+	t.stateChanged(tree.Layout)
 }
 
 // CursorLocationForPosition returns the location where a cursor would be if it was located in the cell under the
@@ -111,6 +109,7 @@ func (t *TextGrid) Append(text string) {
 //
 // Since: 1.0
 func (t *TextGrid) CursorLocationForPosition(p geo.Position) (row, col int) {
+	content := t.measured()
 	y := p.Y
 	x := p.X
 
@@ -119,8 +118,8 @@ func (t *TextGrid) CursorLocationForPosition(p geo.Position) (row, col int) {
 		x += t.scroller.Offset.X
 	}
 
-	row = int(y / t.content.cellSize.Height)
-	col = max(int(x/t.content.cellSize.Width)-t.content.gutterCells(), 0)
+	row = int(y / content.cellSize.Height)
+	col = max(int(x/content.cellSize.Width)-content.gutterCells(), 0)
 	return row, col
 }
 
@@ -130,7 +129,7 @@ func (t *TextGrid) CursorLocationForPosition(p geo.Position) (row, col int) {
 // instead of dereferencing a nil scroller/content (pre-rebrand tracker #387). Mirrors the guard SetText
 // already applies before touching t.scroller.
 func (t *TextGrid) canScroll() bool {
-	return t.scroller != nil && t.Scroll != bellui.ScrollNone && t.scroller.Content != nil
+	return t.scroller != nil && t.scroll != bellui.ScrollNone && t.scroller.Content != nil
 }
 
 // ScrollToTop will scroll content to container top
@@ -164,7 +163,7 @@ func (t *TextGrid) ScrollToBottom() {
 //
 // Since: 1.0
 func (t *TextGrid) PositionForCursorLocation(row, col int) geo.Position {
-	return t.positionForDrawnCell(row, t.content.gutterCells()+col)
+	return t.positionForDrawnCell(row, t.measured().gutterCells()+col)
 }
 
 // positionForDrawnCell is the relative position of the cell drawn at index
@@ -207,14 +206,18 @@ func (t *TextGrid) Resize(size geo.Size) {
 // The grid will use default text style and any previous content and style will be removed.
 // Tab characters are padded with spaces to the next tab stop.
 func (t *TextGrid) SetText(text string) {
+	own.Check()
 	rows := t.parseRows(text)
+	if slices.EqualFunc(t.rows, rows, sameTextGridRow) {
+		return
+	}
 
-	oldRowsLen := len(t.Rows)
-	t.Rows = rows
+	oldRowsLen := len(t.rows)
+	t.rows = rows
 
 	// If we don't update the scroll offset when the text is shorter,
 	// we may end up with no text displayed or text appearing partially cut off
-	if t.scroller != nil && t.Scroll != bellui.ScrollNone && len(rows) < oldRowsLen && t.scroller.Content != nil {
+	if t.scroller != nil && t.scroll != bellui.ScrollNone && len(rows) < oldRowsLen && t.scroller.Content != nil {
 		// The drawn cell 0, not text column 0: that would scroll the
 		// line-number gutter out of view.
 		offset := t.positionForDrawnCell(len(rows), 0)
@@ -222,15 +225,15 @@ func (t *TextGrid) SetText(text string) {
 		t.scroller.Refresh()
 	}
 
-	t.Refresh()
+	t.stateChanged(tree.Layout)
 }
 
 // Text returns the contents of the buffer as a single string (with no style information).
 // It reconstructs the lines by joining with a `\n` character.
 // Tab characters have padded spaces removed.
 func (t *TextGrid) Text() string {
-	count := len(t.Rows) - 1 // newlines
-	for _, row := range t.Rows {
+	count := len(t.rows) - 1 // newlines
+	for _, row := range t.rows {
 		count += len(row.Cells)
 	}
 
@@ -240,7 +243,7 @@ func (t *TextGrid) Text() string {
 
 	runes := make([]rune, 0, count)
 
-	for i, row := range t.Rows {
+	for i, row := range t.rows {
 		next := 0
 		for col, cell := range row.Cells {
 			if col < next {
@@ -248,10 +251,10 @@ func (t *TextGrid) Text() string {
 			}
 			runes = append(runes, cell.Rune)
 			if cell.Rune == '\t' {
-				next = nextTab(col, t.tabWidth())
+				next = nextTab(col, t.tabStops())
 			}
 		}
-		if i < len(t.Rows)-1 {
+		if i < len(t.rows)-1 {
 			runes = append(runes, '\n')
 		}
 	}
@@ -262,17 +265,22 @@ func (t *TextGrid) Text() string {
 // Row returns a copy of the content in a specified row as a TextGridRow.
 // If the index is out of bounds it returns an empty row object.
 func (t *TextGrid) Row(row int) TextGridRow {
-	if row < 0 || row >= len(t.Rows) {
+	own.Check()
+	if row < 0 || row >= len(t.rows) {
 		return TextGridRow{}
 	}
 
-	return t.Rows[row]
+	return TextGridRow{Cells: slices.Clone(t.rows[row].Cells), Style: t.rows[row].Style}
 }
 
 // RowText returns a string representation of the content at the row specified.
 // If the index is out of bounds it returns an empty string.
 func (t *TextGrid) RowText(row int) string {
-	rowData := t.Row(row)
+	own.Check()
+	if row < 0 || row >= len(t.rows) {
+		return ""
+	}
+	rowData := t.rows[row]
 	count := len(rowData.Cells)
 
 	if count <= 0 {
@@ -288,86 +296,86 @@ func (t *TextGrid) RowText(row int) string {
 		}
 		runes = append(runes, cell.Rune)
 		if cell.Rune == '\t' {
-			next = nextTab(col, t.tabWidth())
+			next = nextTab(col, t.tabStops())
 		}
 	}
 	return string(runes)
 }
 
-// SetRow updates the specified row of the grid's contents using the specified content and style and then refreshes.
+// SetRow sets the content and style of a row, and keeps a copy.
 // If the row is beyond the end of the current buffer it will be expanded.
 // Tab characters are not padded with spaces.
 func (t *TextGrid) SetRow(row int, content TextGridRow) {
-	if row < 0 {
+	own.Check()
+	if row < 0 || row < len(t.rows) && sameTextGridRow(t.rows[row], content) {
 		return
 	}
-	for len(t.Rows) <= row {
-		t.Rows = append(t.Rows, TextGridRow{})
+	for len(t.rows) <= row {
+		t.rows = append(t.rows, TextGridRow{})
 	}
 
-	t.Rows[row] = content
-	for col := 0; col > len(content.Cells); col++ {
-		t.refreshCell(row, col)
-	}
+	t.rows[row] = TextGridRow{Cells: slices.Clone(content.Cells), Style: content.Style}
+	t.stateChanged(tree.Layout)
 }
 
 // SetRowStyle sets a grid style to all the cells cell at the specified row.
 // Any cells in this row with their own style will override this value when displayed.
 func (t *TextGrid) SetRowStyle(row int, style TextGridStyle) {
-	if row < 0 {
+	own.Check()
+	if row < 0 || row < len(t.rows) && same.Value(t.rows[row].Style, style) {
 		return
 	}
-	for len(t.Rows) <= row {
-		t.Rows = append(t.Rows, TextGridRow{})
+	for len(t.rows) <= row {
+		t.rows = append(t.rows, TextGridRow{})
 	}
-	t.Rows[row].Style = style
+	t.rows[row].Style = style
+	t.stateChanged(tree.Layout)
 }
 
 // SetCell sets a grid data to the cell at named row and column.
 func (t *TextGrid) SetCell(row, col int, cell TextGridCell) {
-	if row < 0 || col < 0 {
-		return
-	}
-	t.ensureCells(row, col)
-
-	t.Rows[row].Cells[col] = cell
-	t.refreshCell(row, col)
+	t.changeCell(row, col, func(c *TextGridCell) { *c = cell })
 }
 
 // SetRune sets a character to the cell at named row and column.
 func (t *TextGrid) SetRune(row, col int, r rune) {
-	if row < 0 || col < 0 {
-		return
-	}
-	t.ensureCells(row, col)
-
-	t.Rows[row].Cells[col].Rune = r
-	t.refreshCell(row, col)
+	t.changeCell(row, col, func(c *TextGridCell) { c.Rune = r })
 }
 
 // SetStyle sets a grid style to the cell at named row and column.
 func (t *TextGrid) SetStyle(row, col int, style TextGridStyle) {
+	t.changeCell(row, col, func(c *TextGridCell) { c.Style = style })
+}
+
+// changeCell changes one cell, which it adds when it isn't there. A cell that is
+// there is drawn by itself, as a terminal changes many of them in a frame, and that
+// draws nothing when it looks the same.
+func (t *TextGrid) changeCell(row, col int, change func(*TextGridCell)) {
+	own.Check()
 	if row < 0 || col < 0 {
 		return
 	}
-	t.ensureCells(row, col)
-
-	t.Rows[row].Cells[col].Style = style
-	t.refreshCell(row, col)
+	added := t.ensureCells(row, col)
+	change(&t.rows[row].Cells[col])
+	if added {
+		t.stateChanged(tree.Layout)
+	} else if t.content != nil {
+		t.content.refreshCell(row, col)
+	}
 }
 
 // SetStyleRange sets a grid style to all the cells between the start row and column through to the end row and column.
 func (t *TextGrid) SetStyleRange(startRow, startCol, endRow, endCol int, style TextGridStyle) {
-	if startRow >= len(t.Rows) || endRow < 0 {
+	if startRow >= len(t.rows) || endRow < 0 {
 		return
 	}
 	if startRow < 0 {
 		startRow = 0
 		startCol = 0
 	}
-	if endRow >= len(t.Rows) {
-		endRow = len(t.Rows) - 1
-		endCol = len(t.Rows[endRow].Cells) - 1
+	if endRow >= len(t.rows) {
+		endRow = len(t.rows) - 1
+		endCol = len(t.rows[endRow].Cells) - 1
 	}
 
 	if startRow == endRow {
@@ -378,13 +386,13 @@ func (t *TextGrid) SetStyleRange(startRow, startCol, endRow, endCol int, style T
 	}
 
 	// first row
-	for col := startCol; col < len(t.Rows[startRow].Cells); col++ {
+	for col := startCol; col < len(t.rows[startRow].Cells); col++ {
 		t.SetStyle(startRow, col, style)
 	}
 
 	// possible middle rows
 	for rowNum := startRow + 1; rowNum < endRow; rowNum++ {
-		for col := 0; col < len(t.Rows[rowNum].Cells); col++ {
+		for col := 0; col < len(t.rows[rowNum].Cells); col++ {
 			t.SetStyle(rowNum, col, style)
 		}
 	}
@@ -407,12 +415,12 @@ func (t *TextGrid) CreateRenderer() core.WidgetRenderer {
 	var scroll *widget.Scroll
 	content := newTextGridContent(t)
 	objs := make([]core.CanvasObject, 1)
-	if t.Scroll == widget.ScrollNone {
+	if t.scroll == widget.ScrollNone {
 		scroll = widget.NewScroll(nil)
 		objs[0] = content
 	} else {
 		scroll = widget.NewScroll(content)
-		scroll.Direction = t.Scroll
+		scroll.Direction = t.scroll
 		objs[0] = scroll
 	}
 	t.scroller = scroll
@@ -422,16 +430,17 @@ func (t *TextGrid) CreateRenderer() core.WidgetRenderer {
 	return r
 }
 
-func (t *TextGrid) ensureCells(row, col int) {
-	for len(t.Rows) <= row {
-		t.Rows = append(t.Rows, TextGridRow{})
+// ensureCells adds the cells up to row and col, and reports whether it had to.
+func (t *TextGrid) ensureCells(row, col int) (added bool) {
+	for len(t.rows) <= row {
+		t.rows = append(t.rows, TextGridRow{})
+		added = true
 	}
-	data := t.Rows[row]
-
-	for len(data.Cells) <= col {
-		data.Cells = append(data.Cells, TextGridCell{})
-		t.Rows[row] = data
+	for len(t.rows[row].Cells) <= col {
+		t.rows[row].Cells = append(t.rows[row].Cells, TextGridCell{})
+		added = true
 	}
+	return added
 }
 
 func (t *TextGrid) parseRows(text string) []TextGridRow {
@@ -443,7 +452,7 @@ func (t *TextGrid) parseRows(text string) []TextGridRow {
 			cells = append(cells, TextGridCell{Rune: r})
 			if r == '\t' {
 				col := len(cells)
-				next := nextTab(col-1, t.tabWidth())
+				next := nextTab(col-1, t.tabStops())
 				for i := col; i < next; i++ {
 					cells = append(cells, TextGridCell{Rune: ' '})
 				}
@@ -455,15 +464,10 @@ func (t *TextGrid) parseRows(text string) []TextGridRow {
 	return rows
 }
 
-func (t *TextGrid) refreshCell(row, col int) {
-	r := t.content
-	r.refreshCell(row, col)
-}
-
 // NewTextGrid creates a new empty TextGrid widget.
 func NewTextGrid() *TextGrid {
 	grid := &TextGrid{}
-	grid.Scroll = widget.ScrollNone
+	grid.scroll = widget.ScrollNone
 	grid.ExtendBaseWidget(grid)
 	return grid
 }
@@ -493,7 +497,7 @@ func (t *textGridRenderer) Layout(s geo.Size) {
 }
 
 func (t *textGridRenderer) MinSize() geo.Size {
-	if t.text.text.Scroll == widget.ScrollNone {
+	if t.text.text.scroll == widget.ScrollNone {
 		return t.text.MinSize()
 	}
 
@@ -502,15 +506,16 @@ func (t *textGridRenderer) MinSize() geo.Size {
 
 func (t *textGridRenderer) Refresh() {
 	content := t.text
-	if t.text.text.Scroll != widget.ScrollNone {
-		t.scroll.Direction = t.text.text.Scroll
+	turned := t.text.text.scroll != widget.ScrollNone && t.scroll.Direction != t.text.text.scroll
+	if turned {
+		t.scroll.Direction = t.text.text.scroll
 	}
-	if t.text.text.Scroll == widget.ScrollNone && t.scroll.Content != nil {
+	if t.text.text.scroll == widget.ScrollNone && t.scroll.Content != nil {
 		t.scroll.Hide()
 		t.scroll.Content = nil
 		content.Resize(t.text.Size())
 		t.SetObjects([]core.CanvasObject{t.text})
-	} else if (t.text.text.Scroll != widget.ScrollNone) && t.scroll.Content == nil {
+	} else if (t.text.text.scroll != widget.ScrollNone) && t.scroll.Content == nil {
 		t.scroll.Content = content
 		t.scroll.Show()
 
@@ -521,6 +526,9 @@ func (t *textGridRenderer) Refresh() {
 
 	canvas.Refresh(t.text.text.super())
 	t.text.Refresh()
+	if turned {
+		t.scroll.Refresh() // for its bars
+	}
 }
 
 type textGridContent struct {
@@ -556,13 +564,13 @@ func (t *textGridContent) CreateRenderer() core.WidgetRenderer {
 // have no number, and counting them made the gutter, and with it the grid's
 // minimum width, change with the grid's height.
 func (t *textGridContent) lineNumberWidth() int {
-	return len(strconv.Itoa(len(t.text.Rows) + 1))
+	return len(strconv.Itoa(len(t.text.rows) + 1))
 }
 
 // gutterCells is how many cells come before a row's text: with
 // ShowLineNumbers, the right-aligned line number and its "|" separator.
 func (t *textGridContent) gutterCells() int {
-	if !t.text.ShowLineNumbers {
+	if !t.text.showLineNumbers {
 		return 0
 	}
 	return t.lineNumberWidth() + 1
@@ -574,11 +582,11 @@ func (t *textGridContent) gutterCells() int {
 // many cells wide, so a scroller can reach all of them (#1422).
 func (t *textGridContent) contentCells() int {
 	longest := 0
-	for _, row := range t.text.Rows {
+	for _, row := range t.text.rows {
 		longest = max(longest, len(row.Cells))
 	}
 	n := t.gutterCells() + longest
-	if t.text.ShowWhitespace {
+	if t.text.showWhitespace {
 		n++
 	}
 	return n
@@ -604,7 +612,7 @@ type textGridContentRenderer struct {
 }
 
 func (t *textGridContentRenderer) updateGridSize(size geo.Size) {
-	bufRows := len(t.text.text.Rows)
+	bufRows := len(t.text.text.rows)
 	sizeRows := int(size.Height / t.text.cellSize.Height)
 
 	if sizeRows > bufRows {
@@ -630,7 +638,7 @@ func (t *textGridContentRenderer) Layout(s geo.Size) {
 
 func (t *textGridContentRenderer) MinSize() geo.Size {
 	return geo.NewSize(t.text.cellSize.Width*float32(t.text.contentCells()),
-		t.text.cellSize.Height*float32(len(t.text.text.Rows)))
+		t.text.cellSize.Height*float32(len(t.text.text.rows)))
 }
 
 func (t *textGridContentRenderer) Objects() []core.CanvasObject {
@@ -640,7 +648,7 @@ func (t *textGridContentRenderer) Objects() []core.CanvasObject {
 func (t *textGridContentRenderer) Refresh() {
 	// theme could change text size
 	t.updateCellSize()
-	t.updateGridSize(t.text.text.Size())
+	t.Layout(t.text.Size().Max(t.text.text.Size())) // there may be rows it adds here
 
 	for _, o := range t.text.visible {
 		o.Refresh()
@@ -650,7 +658,7 @@ func (t *textGridContentRenderer) Refresh() {
 func (t *textGridContentRenderer) addRowsIfRequired() {
 	start := 0
 	end := t.text.rows
-	if t.text.text.Scroll == widget.ScrollBoth || t.text.text.Scroll == widget.ScrollVerticalOnly {
+	if t.text.text.scroll == widget.ScrollBoth || t.text.text.scroll == widget.ScrollVerticalOnly {
 		off := t.text.text.scroller.Offset.Y
 		start = int(math.Floor(float64(off / t.text.cellSize.Height)))
 
@@ -760,7 +768,7 @@ func (t *textGridRow) refreshCell(col int) {
 	// UI callback while scrolled, before any relayout re-assigned the
 	// pool (observed as a crash in a console that clears between runs).
 	// refreshCells already guards this; guard here too.
-	if t.row < 0 || t.row >= len(t.text.text.Rows) {
+	if t.row < 0 || t.row >= len(t.text.text.rows) {
 		return
 	}
 
@@ -770,7 +778,7 @@ func (t *textGridRow) refreshCell(col int) {
 		return
 	}
 
-	row := t.text.text.Rows[t.row]
+	row := t.text.text.rows[t.row]
 
 	if len(row.Cells) > col {
 		t.setTextCell(pos, row.Cells[col], row.Style)
@@ -780,7 +788,7 @@ func (t *textGridRow) refreshCell(col int) {
 // setTextCell draws one of the row's text cells at cell position x, showing a
 // space or tab as its whitespace symbol when ShowWhitespace is on.
 func (t *textGridRow) setTextCell(x int, r TextGridCell, rowStyle TextGridStyle) {
-	if !t.text.text.ShowWhitespace || (r.Rune != ' ' && r.Rune != '\t') {
+	if !t.text.text.showWhitespace || (r.Rune != ' ' && r.Rune != '\t') {
 		t.setCellRune(r.Rune, x, r.Style, rowStyle) // regular char
 		return
 	}
@@ -870,7 +878,7 @@ func (t *textGridRow) addCellsIfRequired() {
 
 func (t *textGridRow) refreshCells() {
 	x := 0
-	if t.row >= len(t.text.text.Rows) {
+	if t.row >= len(t.text.text.rows) {
 		for ; x < len(t.objects)/3; x++ {
 			t.setCellRune(' ', x, TextGridStyleDefault, nil) // blank rows no longer needed
 		}
@@ -878,10 +886,10 @@ func (t *textGridRow) refreshCells() {
 		return // we can have more rows than content rows (filling space)
 	}
 
-	row := t.text.text.Rows[t.row]
+	row := t.text.text.rows[t.row]
 	rowStyle := row.Style
 	i := 0
-	if t.text.text.ShowLineNumbers {
+	if t.text.text.showLineNumbers {
 		lineStr := []rune(strconv.Itoa(t.row + 1))
 		pad := t.text.lineNumberWidth() - len(lineStr)
 		for ; i < pad; i++ {
@@ -906,7 +914,7 @@ func (t *textGridRow) refreshCells() {
 		i++
 		x++
 	}
-	if t.text.text.ShowWhitespace && i < t.cols && t.row < len(t.text.text.Rows)-1 {
+	if t.text.text.showWhitespace && i < t.cols && t.row < len(t.text.text.rows)-1 {
 		t.setCellRune(textAreaNewLineSymbol, x, TextGridStyleWhitespace, rowStyle) // newline
 		i++
 		x++
@@ -921,21 +929,25 @@ func (t *textGridRow) refreshCells() {
 	}
 }
 
-// tabWidth either returns the set tab width or if not set the returns the DefaultTabWidth
-func (t *TextGrid) tabWidth() int {
-	if t.TabWidth == 0 {
+// tabStops either returns the set tab width or if not set the returns the DefaultTabWidth
+func (t *TextGrid) tabStops() int {
+	if t.tabWidth <= 0 {
 		return painter.DefaultTabWidth
 	}
-	return t.TabWidth
+	return t.tabWidth
 }
 
 // updateGridSize sets how many cells the row has: as many as fit its width,
 // or more when the longest row needs them. The gutter and the newline marker
 // are part of what the longest row needs, never added on top of what fits:
 // that pushed a row style's background past the grid's right edge (#1422).
-func (t *textGridRow) updateGridSize(size geo.Size) {
+//
+// It reports whether there are cells that the row's Layout hasn't placed.
+func (t *textGridRow) updateGridSize(size geo.Size) (added bool) {
+	before := len(t.objects)
 	t.cols = max(int(size.Width/t.text.cellSize.Width), t.text.contentCells())
 	t.addCellsIfRequired()
+	return len(t.objects) > before
 }
 
 type textGridRowRenderer struct {
@@ -974,7 +986,9 @@ func (t *textGridRowRenderer) Refresh() {
 	t.obj.cachedFGColor = th.Color(theme.ColorNameOnSurface, v)
 	t.obj.cachedTextSize = th.Size(theme.SizeNameText)
 	TextGridStyleWhitespace = &CustomTextGridStyle{FGColor: th.Color(theme.ColorNameOnSurfaceVariant, v)}
-	t.obj.updateGridSize(t.obj.text.text.Size())
+	if size := t.obj.text.text.Size(); t.obj.updateGridSize(size) {
+		t.Layout(size)
+	}
 	t.obj.refreshCells()
 }
 

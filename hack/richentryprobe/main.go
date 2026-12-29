@@ -76,9 +76,9 @@ func main() {
 
 	readout := widget.NewLabel("")
 	readout.SetWrapping(bellui.TextWrapWord)
-	re.OnContentChanged = func(segs []widget.RichTextSegment) {
+	re.SetOnContentChanged(func(segs []widget.RichTextSegment) {
 		readout.SetText(fmt.Sprintf("String()=%q\n%s", re.String(), segSummary(segs)))
-	}
+	})
 	// Prime the readout once (OnContentChanged fires only on edits).
 	readout.SetText(fmt.Sprintf("String()=%q\n%s", re.String(), segSummary(re.Segments())))
 
@@ -109,15 +109,15 @@ func main() {
 	// Chrome toggle: eyeball filled vs outlined MD3 chrome (pre-rebrand tracker #749).
 	styleToggle := widget.NewButton("Chrome: Filled", nil)
 	styleToggle.SetOnTapped(func() {
-		if re.Style == widget.EntryStyleFilled {
-			re.Style = widget.EntryStyleOutlined
+		if re.Style() == widget.EntryStyleFilled {
+			re.SetStyle(widget.EntryStyleOutlined)
 			styleToggle.SetText("Chrome: Outlined")
 		} else {
-			re.Style = widget.EntryStyleFilled
+			re.SetStyle(widget.EntryStyleFilled)
 			styleToggle.SetText("Chrome: Filled")
 		}
 		re.Refresh()
-		logf("Style=%v", re.Style)
+		logf("Style=%v", re.Style())
 	})
 
 	// A second, empty RichEntry: verify the empty-field caret sits at the LEADING

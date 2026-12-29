@@ -53,7 +53,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Hyperlink.SetText": {
 			build: func(text string) core.CanvasObject {
 				hl := NewHyperlink(text, u)
-				hl.Wrapping = bellui.TextWrapWord
+				hl.wrapping = bellui.TextWrapWord
 				return hl
 			},
 			set:  func(obj core.CanvasObject, text string) { obj.(*Hyperlink).SetText(text) },
@@ -178,7 +178,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			test.NewTempApp(t)
 			show := func(seg TextSegment) *RichText {
 				rt := NewRichText(&seg)
-				rt.Wrapping = bellui.TextWrapWord
+				rt.wrapping = bellui.TextWrapWord
 				w := test.NewTempWindow(t, rt)
 				w.SetPadded(false)
 				w.Resize(geo.NewSize(120, 300))
@@ -191,7 +191,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			before := drawnRows(replaced)
 			require.NotEqual(t, rowLens(want), rowLens(before), "old and new content break alike; this proves nothing")
 			next := tc.to
-			replaced.Segments[0] = &next
+			replaced.segments[0] = &next
 			replaced.Refresh()
 			assert.Equal(t, want, drawnRows(replaced), "a replaced segment must be laid out afresh")
 
@@ -199,7 +199,7 @@ func TestRichText_SegmentChangeContract(t *testing.T) {
 			// covered after all: update the TextSegment and RichText.Segments docs
 			// and the #1305 changelog advice, then drop this half.
 			edited := show(tc.from)
-			seg := edited.Segments[0].(*TextSegment)
+			seg := edited.segments[0].(*TextSegment)
 			seg.Text, seg.Style = tc.to.Text, tc.to.Style
 			edited.Refresh()
 			assert.Equal(t, rowLens(before), rowLens(drawnRows(edited)), "in-place edits now re-lay out; the docs say they don't")

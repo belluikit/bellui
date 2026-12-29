@@ -33,8 +33,8 @@ func TestSelectable_CopyIncludesInlineSegment(t *testing.T) {
 		&HyperlinkSegment{Text: "docs"},
 		&TextSegment{Text: " now", Style: RichTextStyleInline},
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 80))
 
@@ -69,8 +69,8 @@ func TestSelectable_CopyIncludesInlineSegmentRTL(t *testing.T) {
 		&HyperlinkSegment{Text: "lnk"},
 		&TextSegment{Text: " דהו", Style: RichTextStyleInline},
 	)
-	rt.Wrapping = bellui.TextWrapOff
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapOff
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 80))
 

@@ -29,7 +29,7 @@ func TestRichEntry_ComposePreeditDoesNotTouchDocument(t *testing.T) {
 	e.FocusGained()
 
 	changed := 0
-	e.OnChanged = func() { changed++ }
+	e.onChanged = func() { changed++ }
 	e.caret, e.anchor = 1, 1
 
 	e.Compose(&event.PreeditEvent{Text: "ni", CursorPos: 2})

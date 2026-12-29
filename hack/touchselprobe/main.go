@@ -59,8 +59,8 @@ func main() {
 	rich := widget.NewRichTextFromMarkdown("**Bold words** and *italic words* mix in this " +
 		"selectable rich text. Long-press any word to select it, then drag the " +
 		"handles across style runs.\n\nA second paragraph keeps multi-row drags honest.")
-	rich.Selectable = true
-	rich.Wrapping = bellui.TextWrapWord
+	rich.SetSelectable(true)
+	rich.SetWrapping(bellui.TextWrapWord)
 	selectableTab := container.NewVBox(label, widget.NewSeparator(), rich)
 
 	// RichEntry tab (pre-rebrand tracker #888/#1000): the editable rich-text surface — long-press
@@ -69,7 +69,7 @@ func main() {
 	// (bold/heading runs must magnify true to their drawn widths), and the
 	// editor context menu on lift / handle tap.
 	richEntry := widget.NewRichEntry()
-	richEntry.Wrapping = bellui.TextWrapWord
+	richEntry.SetWrapping(bellui.TextWrapWord)
 	inline := image.NewRGBA(image.Rect(0, 0, 24, 24))
 	for y := 0; y < 24; y++ {
 		for x := 0; x < 24; x++ {

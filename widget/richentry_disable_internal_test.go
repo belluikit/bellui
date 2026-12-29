@@ -34,7 +34,7 @@ func TestRichEntry_Disable(t *testing.T) {
 		&TextSegment{Style: RichTextStyleInline, Text: " world\nsecond line"},
 	})
 	changes := 0
-	e.OnChanged = func() { changes++ }
+	e.onChanged = func() { changes++ }
 
 	// Disable before the first draw: no window, no renderer.
 	e.Disable()
@@ -202,7 +202,7 @@ func TestRichEntry_DisableKeepsWrapRows(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: RichTextStyleInline, Text: "a long first run that wraps "},
 		&TextSegment{Style: RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Bold: true}}, Text: "and a bold second run that wraps too"},

@@ -68,7 +68,7 @@ func TestRichEntry_ChromeFocusBorder(t *testing.T) {
 func TestRichEntry_ChromeOutlined(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewRichEntry()
-	e.Style = EntryStyleOutlined
+	e.style = EntryStyleOutlined
 	r := richEntryChrome(t, e)
 	th := e.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()

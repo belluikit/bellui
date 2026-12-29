@@ -42,7 +42,7 @@ func TestLazyEdit_IncrementalMatchesRebuild(t *testing.T) {
 
 	p := e.textProvider()
 	p.updateRowBounds()
-	seg := p.Segments[0].(*TextSegment)
+	seg := p.segments[0].(*TextSegment)
 
 	if !p.lazyCanEdit() {
 		t.Fatal("expected the single-segment lazy edit fast path to be active")
@@ -98,7 +98,7 @@ func TestLazyEdit_ByteSpliceParity(t *testing.T) {
 	for pos := 0; pos <= p.len(); pos++ {
 		p.insertAt(pos, []rune("Ω\n"))
 		reencoded := string(p.buf.Slice(0, p.buf.Len()))
-		assert.Equalf(t, reencoded, p.Segments[0].(*TextSegment).Text, "insert at rune %d: byte-splice must equal re-encode", pos)
+		assert.Equalf(t, reencoded, p.segments[0].(*TextSegment).Text, "insert at rune %d: byte-splice must equal re-encode", pos)
 		// undo the insert to keep positions comparable
 		p.deleteFromTo(pos, pos+2)
 		assert.Equalf(t, "aé界b\ncд\nz", p.buf.String(), "after undo at %d", pos)

@@ -36,7 +36,7 @@ func newVarHeightRichText(t *testing.T, paras int) (*RichText, *textRenderer) {
 		}
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()
@@ -58,7 +58,7 @@ func TestRichText_VarHeight_Engages(t *testing.T) {
 	assert.True(t, rich.canVirtualize())
 
 	small := NewRichText(&TextSegment{Text: "a"}, &SeparatorSegment{}, &TextSegment{Text: "b"})
-	small.Wrapping = bellui.TextWrapWord
+	small.wrapping = bellui.TextWrapWord
 	small.windowed = true
 	small.Resize(geo.NewSize(400, 600))
 	small.CreateRenderer()
@@ -134,9 +134,9 @@ func TestRichText_VarHeight_ScrollDrivesWindow(t *testing.T) {
 		segs = append(segs, &TextSegment{Text: fmt.Sprintf("line number %d here", i)})
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapWord
-	rich.Scroll = intWidget.ScrollVerticalOnly
-	rich.Virtualize = true // opt in (pre-rebrand tracker #169)
+	rich.wrapping = bellui.TextWrapWord
+	rich.scroll = intWidget.ScrollVerticalOnly
+	rich.virtualize = true // opt in (pre-rebrand tracker #169)
 	rich.Resize(geo.NewSize(400, 600))
 
 	r := cache.Renderer(rich).(*textRenderer)
@@ -205,9 +205,9 @@ func TestRichText_VarHeight_Selection(t *testing.T) {
 		segs = append(segs, &TextSegment{Text: fmt.Sprintf("paragraph %d", i), Style: RichTextStyleParagraph})
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.windowed = true
-	rich.Selectable = true
+	rich.selectable = true
 	w := test.NewTempWindow(t, rich)
 	w.Resize(geo.NewSize(400, 600))
 	require.True(t, rich.blockLazy)
@@ -230,8 +230,8 @@ func scrollableRichText(t *testing.T, n int, wrap bellui.TextWrap) *RichText {
 		segs = append(segs, &TextSegment{Text: fmt.Sprintf("line %d", i)})
 	}
 	rich := NewRichText(segs...)
-	rich.Wrapping = wrap
-	rich.Scroll = intWidget.ScrollVerticalOnly
+	rich.wrapping = wrap
+	rich.scroll = intWidget.ScrollVerticalOnly
 	return rich
 }
 
@@ -250,7 +250,7 @@ func TestRichText_Virtualize_OptIn(t *testing.T) {
 	assert.False(t, off.canVirtualize())
 
 	on := scrollableRichText(t, 2100, bellui.TextWrapWord)
-	on.Virtualize = true
+	on.virtualize = true
 	on.Resize(geo.NewSize(400, 600))
 	on.CreateRenderer()
 	on.updateRowBounds()
@@ -289,7 +289,7 @@ func TestRichText_VarHeight_VirtualWidth_BoundedSample(t *testing.T) {
 	segs[wide] = &TextSegment{Text: strings.Repeat("really wide content ", 40)}
 
 	rich := NewRichText(segs...)
-	rich.Wrapping = bellui.TextWrapOff
+	rich.wrapping = bellui.TextWrapOff
 	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()

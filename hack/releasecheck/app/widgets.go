@@ -73,14 +73,14 @@ func disabledTab() core.CanvasObject {
 	link := func() *widget.Hyperlink {
 		u, _ := url.Parse("https://example.com/")
 		l := widget.NewHyperlink("A link to example.com", u)
-		l.OnTapped = func() {
+		l.SetOnTapped(func() {
 			tapped("Link")()
 			if !probing { // the probe checks the tap without opening a browser
 				if err := bellui.OpenURL(u); err != nil {
 					bellui.LogError("open the link", err)
 				}
 			}
-		}
+		})
 		return l
 	}
 	appDisabled := widget.NewCheck("Disabled by the app", nil)

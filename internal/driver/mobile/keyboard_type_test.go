@@ -59,7 +59,7 @@ func TestNativeKeyboard(t *testing.T) {
 		}},
 		"read-only rich entry": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewRichEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			return nativeKeyboard(e)
 		}},
 		"entry made editable again": {mobile.SingleLineKeyboard, app.SingleLineKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {

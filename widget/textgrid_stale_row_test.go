@@ -22,7 +22,7 @@ import (
 func TestTextGrid_StyleAfterShrinkWhileScrolled(t *testing.T) {
 	test.NewTempApp(t)
 	g := NewTextGrid()
-	g.Scroll = bellui.ScrollBoth
+	g.scroll = bellui.ScrollBoth
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 120))
@@ -34,7 +34,7 @@ func TestTextGrid_StyleAfterShrinkWhileScrolled(t *testing.T) {
 	// Clear + repopulate in one callback (no relayout in between), with
 	// a pool entry forced into the crash shape: showing a high document
 	// row whose last laid-out content was short.
-	g.Rows = nil
+	g.rows = nil
 	g.Append("$ govm record …")
 	if len(g.content.visible) > 0 {
 		wid := g.content.visible[0].(*textGridRow)
@@ -50,7 +50,7 @@ func TestTextGrid_StyleAfterShrinkWhileScrolled(t *testing.T) {
 func TestTextGrid_RefreshCellLastVisibleRow(t *testing.T) {
 	test.NewTempApp(t)
 	g := NewTextGrid()
-	g.Scroll = bellui.ScrollBoth
+	g.scroll = bellui.ScrollBoth
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 120))
@@ -62,8 +62,8 @@ func TestTextGrid_RefreshCellLastVisibleRow(t *testing.T) {
 	}
 	wid := g.content.visible[last].(*textGridRow)
 	g.SetStyle(wid.row, 0, TextGridStyleWhitespace)
-	if wid.row < len(g.Rows) && len(g.Rows[wid.row].Cells) > 0 {
-		if g.Rows[wid.row].Cells[0].Style != TextGridStyleWhitespace {
+	if wid.row < len(g.rows) && len(g.rows[wid.row].Cells) > 0 {
+		if g.rows[wid.row].Cells[0].Style != TextGridStyleWhitespace {
 			t.Fatal("style not applied to the last visible row's cell")
 		}
 	}

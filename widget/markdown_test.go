@@ -11,8 +11,8 @@ import (
 func TestRichTextMarkdown_Blockquote(t *testing.T) {
 	r := NewRichTextFromMarkdown("p1\n\n> quote\n\np2")
 
-	assert.Len(t, r.Segments, 5)
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	assert.Len(t, r.segments, 5)
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, "quote", text.Text)
 		assert.Equal(t, RichTextStyleBlockquote, text.Style)
 	} else {
@@ -23,8 +23,8 @@ func TestRichTextMarkdown_Blockquote(t *testing.T) {
 func TestRichTextMarkdown_Code(t *testing.T) {
 	r := NewRichTextFromMarkdown("a `code` inline")
 
-	assert.Len(t, r.Segments, 4)
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	assert.Len(t, r.segments, 4)
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "code", text.Text)
 		assert.Equal(t, RichTextStyleCodeInline, text.Style)
 	} else {
@@ -32,8 +32,8 @@ func TestRichTextMarkdown_Code(t *testing.T) {
 	}
 
 	r.ParseMarkdown("``` go\ncode\nblock\n```")
-	assert.Len(t, r.Segments, 1)
-	if code, ok := r.Segments[0].(*CodeSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if code, ok := r.segments[0].(*CodeSegment); ok {
 		assert.Equal(t, "code\nblock", code.Text)
 		assert.Equal(t, "go", code.Language)
 	} else {
@@ -42,8 +42,8 @@ func TestRichTextMarkdown_Code(t *testing.T) {
 
 	// Unrecognized languages still produce TextSegment
 	r.ParseMarkdown("```\nplain\n```")
-	assert.Len(t, r.Segments, 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "plain", text.Text)
 		assert.Equal(t, RichTextStyleCodeBlock, text.Style)
 	} else {
@@ -54,8 +54,8 @@ func TestRichTextMarkdown_Code(t *testing.T) {
 func TestRichTextMarkdown_Code_Incomplete(t *testing.T) {
 	r := NewRichTextFromMarkdown("` ")
 
-	assert.Len(t, r.Segments, 2)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "`", text.Text)
 		assert.Equal(t, RichTextStyleInline, text.Style)
 	} else {
@@ -63,17 +63,17 @@ func TestRichTextMarkdown_Code_Incomplete(t *testing.T) {
 	}
 
 	r.ParseMarkdown("``` ")
-	assert.Empty(t, r.Segments)
+	assert.Empty(t, r.segments)
 
 	r.ParseMarkdown("~~~ ")
-	assert.Empty(t, r.Segments)
+	assert.Empty(t, r.segments)
 }
 
 func TestRichTextMarkdown_Emphasis(t *testing.T) {
 	r := NewRichTextFromMarkdown("*a*")
 
-	assert.Len(t, r.Segments, 2)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "a", text.Text)
 		assert.True(t, text.Style.TextStyle.Italic)
 	} else {
@@ -82,8 +82,8 @@ func TestRichTextMarkdown_Emphasis(t *testing.T) {
 
 	r.ParseMarkdown("**b**.")
 
-	assert.Len(t, r.Segments, 3)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 3)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "b", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold)
 	} else {
@@ -94,21 +94,21 @@ func TestRichTextMarkdown_Emphasis(t *testing.T) {
 func TestRichTextMarkdown_Heading(t *testing.T) {
 	r := NewRichTextFromMarkdown("# Head1\n\n## Head2!\n### Head3\n")
 
-	assert.Len(t, r.Segments, 3)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 3)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "Head1", text.Text)
 		assert.Equal(t, RichTextStyleHeading, text.Style)
 	} else {
 		t.Error("Segment should be Heading")
 	}
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "Head2!", text.Text)
 		assert.Equal(t, RichTextStyleSubHeading, text.Style)
 	} else {
 		t.Error("Segment should be SubHeading")
 	}
 
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, "Head3", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold) // we don't have 6 levels of heading so just bold others
 	} else {
@@ -119,8 +119,8 @@ func TestRichTextMarkdown_Heading(t *testing.T) {
 func TestRichTextMarkdown_Heading_Blank(t *testing.T) {
 	r := NewRichTextFromMarkdown("#")
 
-	assert.Len(t, r.Segments, 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "", text.Text)
 		assert.Equal(t, RichTextStyleHeading, text.Style)
 	} else {
@@ -129,8 +129,8 @@ func TestRichTextMarkdown_Heading_Blank(t *testing.T) {
 
 	r = NewRichTextFromMarkdown("# ")
 
-	assert.Len(t, r.Segments, 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "", text.Text)
 		assert.Equal(t, RichTextStyleHeading, text.Style)
 	} else {
@@ -141,8 +141,8 @@ func TestRichTextMarkdown_Heading_Blank(t *testing.T) {
 func TestRichTextMarkdown_Hyperlink(t *testing.T) {
 	r := NewRichTextFromMarkdown("[title](https://bellui.io/)")
 
-	assert.Len(t, r.Segments, 2)
-	if link, ok := r.Segments[0].(*HyperlinkSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if link, ok := r.segments[0].(*HyperlinkSegment); ok {
 		assert.Equal(t, "title", link.Text)
 		assert.Equal(t, "bellui.io", link.URL.Host)
 	} else {
@@ -153,14 +153,14 @@ func TestRichTextMarkdown_Hyperlink(t *testing.T) {
 func TestRichTextMarkdown_Lines(t *testing.T) {
 	r := NewRichTextFromMarkdown("line1\nline2\n") // a single newline is not a new paragraph
 
-	assert.Len(t, r.Segments, 3)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 3)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "line1 ", text.Text)
 		assert.True(t, text.Inline())
 	} else {
 		t.Error("Segment should be Text")
 	}
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "line2", text.Text)
 	} else {
 		t.Error("Segment should be Text")
@@ -168,14 +168,14 @@ func TestRichTextMarkdown_Lines(t *testing.T) {
 
 	r.ParseMarkdown("line1\n\nline2\n")
 
-	assert.Len(t, r.Segments, 4)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.Len(t, r.segments, 4)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "line1", text.Text)
 		assert.True(t, text.Inline())
 	} else {
 		t.Error("Segment should be Text")
 	}
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, "line2", text.Text)
 	} else {
 		t.Error("Segment should be Text")
@@ -185,8 +185,8 @@ func TestRichTextMarkdown_Lines(t *testing.T) {
 func TestRichTextMarkdown_List(t *testing.T) {
 	r := NewRichTextFromMarkdown("* line1 in _three_ segments\n* line2")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.Len(t, list.Items, 2)
 		assert.Len(t, list.Items[0].(*ParagraphSegment).Texts, 3)
 		assert.Equal(t, "line1 in ", list.Items[0].(*ParagraphSegment).Texts[0].(*TextSegment).Text)
@@ -196,8 +196,8 @@ func TestRichTextMarkdown_List(t *testing.T) {
 
 	r.ParseMarkdown("1. line1\n2. line2")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.True(t, list.Ordered)
 		assert.Len(t, list.Items, 2)
 		assert.Len(t, list.Items[1].(*ParagraphSegment).Texts, 1)
@@ -220,8 +220,8 @@ func TestRichTextMarkdown_ListWithDifferentStartingIndex(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := NewRichTextFromMarkdown(tt.text)
 
-			assert.Len(t, r.Segments, 1)
-			if list, ok := r.Segments[0].(*ListSegment); ok {
+			assert.Len(t, r.segments, 1)
+			if list, ok := r.segments[0].(*ListSegment); ok {
 				assert.Equal(t, tt.Start, list.StartNumber())
 				assert.Equal(t, tt.startIndex, list.startIndex)
 			} else {
@@ -234,8 +234,8 @@ func TestRichTextMarkdown_ListWithDifferentStartingIndex(t *testing.T) {
 func TestRichTextMarkdown_NestedList(t *testing.T) {
 	r := NewRichTextFromMarkdown("* item 1\n  * item 1.1\n* item 2")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.Len(t, list.Items, 3)
 		assert.Len(t, list.Items[0].(*ParagraphSegment).Texts, 1)
 		assert.Equal(t, "item 1", list.Items[0].(*ParagraphSegment).Texts[0].(*TextSegment).Text)
@@ -253,8 +253,8 @@ func TestRichTextMarkdown_NestedList(t *testing.T) {
 
 	r.ParseMarkdown("1. item 1\n   - item 1.1\n2. item 2")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.True(t, list.Ordered)
 		assert.Len(t, list.Items, 3)
 		assert.Len(t, list.Items[0].(*ParagraphSegment).Texts, 1)
@@ -274,8 +274,8 @@ func TestRichTextMarkdown_NestedList(t *testing.T) {
 func TestRichTextMarkdown_Separator(t *testing.T) {
 	r := NewRichTextFromMarkdown("---\n")
 
-	assert.Len(t, r.Segments, 1)
-	if _, ok := r.Segments[0].(*SeparatorSegment); !ok {
+	assert.Len(t, r.segments, 1)
+	if _, ok := r.segments[0].(*SeparatorSegment); !ok {
 		t.Error("Segment should be a separator")
 	}
 }
@@ -283,19 +283,19 @@ func TestRichTextMarkdown_Separator(t *testing.T) {
 func TestRichTextMarkdown_TextEncode(t *testing.T) {
 	r := NewRichTextFromMarkdown("a&mdash;b")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 1)
-	if _, ok := r.Segments[0].(*TextSegment); !ok {
+	assert.GreaterOrEqual(t, len(r.segments), 1)
+	if _, ok := r.segments[0].(*TextSegment); !ok {
 		t.Error("Segment should be a text segment")
 	}
 
-	assert.Equal(t, "a—b", r.Segments[0].(*TextSegment).Text)
+	assert.Equal(t, "a—b", r.segments[0].(*TextSegment).Text)
 }
 
 func TestRichTextMarkdown_Paragraph(t *testing.T) {
 	r := NewRichTextFromMarkdown("foo")
 
-	assert.Len(t, r.Segments, 2)
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	assert.Len(t, r.segments, 2)
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "", text.Text)
 		assert.Equal(t, RichTextStyleParagraph, text.Style)
 	} else {
@@ -331,8 +331,8 @@ func TestRichTextMarkdown_NewlineInHyperlink(t *testing.T) {
 func TestRichTextMarkdown_Table(t *testing.T) {
 	r := NewRichTextFromMarkdown("| Name | Age |\n| --- | --- |\n| Alice | 30 |\n| Bob | 25 |")
 
-	assert.Len(t, r.Segments, 1)
-	tbl, ok := r.Segments[0].(*TableSegment)
+	assert.Len(t, r.segments, 1)
+	tbl, ok := r.segments[0].(*TableSegment)
 	if !ok {
 		t.Fatal("Segment should be a TableSegment")
 	}
@@ -345,8 +345,8 @@ func TestRichTextMarkdown_Table(t *testing.T) {
 func TestRichTextMarkdown_Table_Alignment(t *testing.T) {
 	r := NewRichTextFromMarkdown("| Left | Center | Right |\n| :--- | :---: | ---: |\n| a | b | c |")
 
-	assert.Len(t, r.Segments, 1)
-	tbl, ok := r.Segments[0].(*TableSegment)
+	assert.Len(t, r.segments, 1)
+	tbl, ok := r.segments[0].(*TableSegment)
 	if !ok {
 		t.Fatal("Segment should be a TableSegment")
 	}
@@ -358,7 +358,7 @@ func TestRichTextMarkdown_Table_Alignment(t *testing.T) {
 func TestRichTextMarkdown_Table_Visual(t *testing.T) {
 	r := NewRichTextFromMarkdown("| A | B |\n| --- | --- |\n| 1 | 2 |")
 
-	tbl := r.Segments[0].(*TableSegment)
+	tbl := r.segments[0].(*TableSegment)
 	vis := tbl.Visual()
 	assert.NotNil(t, vis)
 	assert.False(t, tbl.Inline())
@@ -402,7 +402,7 @@ func TestRichTextMarkdown_UnderscoreInWord(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := NewRichTextFromMarkdown(tt.markdown)
 			if tt.name == "table_with_underscore" {
-				tbl, ok := r.Segments[0].(*TableSegment)
+				tbl, ok := r.segments[0].(*TableSegment)
 				if !ok {
 					t.Fatal("Segment should be a TableSegment")
 				}
@@ -419,8 +419,8 @@ func TestRichTextMarkdown_UnderscoreInWord(t *testing.T) {
 func TestRichTextMarkdown_BoldItalic(t *testing.T) {
 	r := NewRichTextFromMarkdown("***bold italic***")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 1)
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	assert.GreaterOrEqual(t, len(r.segments), 1)
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "bold italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold, "should be bold")
 		assert.True(t, text.Style.TextStyle.Italic, "should be italic")
@@ -432,9 +432,9 @@ func TestRichTextMarkdown_BoldItalic(t *testing.T) {
 func TestRichTextMarkdown_BoldInsideItalic(t *testing.T) {
 	r := NewRichTextFromMarkdown("*italic **bold italic** italic*")
 
-	assert.GreaterOrEqual(t, len(r.Segments), 3)
+	assert.GreaterOrEqual(t, len(r.segments), 3)
 
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "italic ", text.Text)
 		assert.True(t, text.Style.TextStyle.Italic)
 		assert.False(t, text.Style.TextStyle.Bold)
@@ -442,7 +442,7 @@ func TestRichTextMarkdown_BoldInsideItalic(t *testing.T) {
 		t.Error("First segment should be italic text")
 	}
 
-	if text, ok := r.Segments[1].(*TextSegment); ok {
+	if text, ok := r.segments[1].(*TextSegment); ok {
 		assert.Equal(t, "bold italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Bold, "should be bold")
 		assert.True(t, text.Style.TextStyle.Italic, "should be italic")
@@ -450,7 +450,7 @@ func TestRichTextMarkdown_BoldInsideItalic(t *testing.T) {
 		t.Error("Second segment should be bold+italic text")
 	}
 
-	if text, ok := r.Segments[2].(*TextSegment); ok {
+	if text, ok := r.segments[2].(*TextSegment); ok {
 		assert.Equal(t, " italic", text.Text)
 		assert.True(t, text.Style.TextStyle.Italic)
 		assert.False(t, text.Style.TextStyle.Bold)
@@ -463,7 +463,7 @@ func TestRichTextMarkdown_HeadingWithLink(t *testing.T) {
 	r := NewRichTextFromMarkdown("# Heading with [link](https://bellui.io/)")
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if link, ok := seg.(*HyperlinkSegment); ok {
 			assert.Equal(t, "link", link.Text)
 			assert.Equal(t, "bellui.io", link.URL.Host)
@@ -474,7 +474,7 @@ func TestRichTextMarkdown_HeadingWithLink(t *testing.T) {
 	assert.True(t, found, "Heading should preserve link")
 
 	// The text part should have heading style
-	if text, ok := r.Segments[0].(*TextSegment); ok {
+	if text, ok := r.segments[0].(*TextSegment); ok {
 		assert.Equal(t, "Heading with ", text.Text)
 		assert.Equal(t, RichTextStyleHeading, text.Style)
 	} else {
@@ -491,8 +491,8 @@ func TestRichTextMarkdown_Strikethrough(t *testing.T) {
 	assert.Contains(t, text, "deleted")
 	assert.NotContains(t, text, "~~")
 
-	if assert.GreaterOrEqual(t, len(r.Segments), 1) {
-		if seg, ok := r.Segments[0].(*TextSegment); assert.True(t, ok, "first segment should be text") {
+	if assert.GreaterOrEqual(t, len(r.segments), 1) {
+		if seg, ok := r.segments[0].(*TextSegment); assert.True(t, ok, "first segment should be text") {
 			assert.Equal(t, "deleted", seg.Text)
 			assert.True(t, seg.Style.TextStyle.Strikethrough, "should be struck through")
 		}
@@ -502,8 +502,8 @@ func TestRichTextMarkdown_Strikethrough(t *testing.T) {
 func TestRichTextMarkdown_StrikethroughComposesWithBold(t *testing.T) {
 	r := NewRichTextFromMarkdown("**~~gone~~**")
 
-	if assert.GreaterOrEqual(t, len(r.Segments), 1) {
-		if seg, ok := r.Segments[0].(*TextSegment); assert.True(t, ok, "first segment should be text") {
+	if assert.GreaterOrEqual(t, len(r.segments), 1) {
+		if seg, ok := r.segments[0].(*TextSegment); assert.True(t, ok, "first segment should be text") {
 			assert.Equal(t, "gone", seg.Text)
 			assert.True(t, seg.Style.TextStyle.Strikethrough, "should be struck through")
 			assert.True(t, seg.Style.TextStyle.Bold, "should also be bold")
@@ -514,8 +514,8 @@ func TestRichTextMarkdown_StrikethroughComposesWithBold(t *testing.T) {
 func TestRichTextMarkdown_TaskList(t *testing.T) {
 	r := NewRichTextFromMarkdown("- [x] done\n- [ ] todo")
 
-	assert.Len(t, r.Segments, 1)
-	if list, ok := r.Segments[0].(*ListSegment); ok {
+	assert.Len(t, r.segments, 1)
+	if list, ok := r.segments[0].(*ListSegment); ok {
 		assert.Len(t, list.Items, 2)
 		// First item should have checkbox prefix
 		para := list.Items[0].(*ParagraphSegment)
@@ -535,7 +535,7 @@ func TestRichTextMarkdown_AutoLink(t *testing.T) {
 	r := NewRichTextFromMarkdown("<https://bellui.io/>")
 
 	found := false
-	for _, seg := range r.Segments {
+	for _, seg := range r.segments {
 		if link, ok := seg.(*HyperlinkSegment); ok {
 			assert.Equal(t, "https://bellui.io/", link.Text)
 			assert.Equal(t, "bellui.io", link.URL.Host)

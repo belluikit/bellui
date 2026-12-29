@@ -18,7 +18,7 @@ import (
 func wrappedRichEntry(t *testing.T, segs []RichTextSegment) (*RichEntry, bellui.Window) {
 	t.Helper()
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments(segs)
 	w := test.NewWindow(e)
 	w.Resize(geo.NewSize(120, 200))
@@ -212,7 +212,7 @@ func TestRichEntry_RowModelMemoInvalidatesOnEdit(t *testing.T) {
 func TestRichEntry_IMECaretOnWrappedRow(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: normalStyle(), Text: "the quick brown fox jumps over the lazy dog"},
 	})

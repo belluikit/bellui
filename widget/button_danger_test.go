@@ -52,7 +52,7 @@ func TestButton_DangerInEveryStyle(t *testing.T) {
 				b.importance = st.imp
 				r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-				assert.Equal(t, tc.fg, r.label.Segments[0].(*TextSegment).Style.ColorName, "label")
+				assert.Equal(t, tc.fg, r.label.segments[0].(*TextSegment).Style.ColorName, "label")
 				assert.Equal(t, tc.fg, themeColorOf(t, r.icon), "icon")
 				assert.Equal(t, colorOf(tc.bg), r.background.FillColor, "background")
 				if tc.outline != "" {
@@ -73,7 +73,7 @@ func TestButton_DangerDisabled(t *testing.T) {
 	b.Disable()
 	r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-	assert.Equal(t, theme.ColorNameDisabled, r.label.Segments[0].(*TextSegment).Style.ColorName)
+	assert.Equal(t, theme.ColorNameDisabled, r.label.segments[0].(*TextSegment).Style.ColorName)
 	assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor)
 }
 
@@ -86,7 +86,7 @@ func TestButton_PlainImportanceIgnoredOutsideDefault(t *testing.T) {
 		b.importance = imp
 		r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-		assert.Equal(t, theme.ColorNamePrimary, r.label.Segments[0].(*TextSegment).Style.ColorName)
+		assert.Equal(t, theme.ColorNamePrimary, r.label.segments[0].(*TextSegment).Style.ColorName)
 		assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor)
 	}
 }

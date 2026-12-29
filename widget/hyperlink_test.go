@@ -35,7 +35,7 @@ func TestHyperlink_MinSize(t *testing.T) {
 	minB := hyperlink.MinSize()
 	assert.Less(t, minA.Width, minB.Width)
 
-	hyperlink.Text = "."
+	hyperlink.text = "."
 	hyperlink.Refresh()
 	minC := hyperlink.MinSize()
 	assert.Greater(t, minB.Width, minC.Width)
@@ -53,14 +53,14 @@ func TestHyperlink_Cursor(t *testing.T) {
 }
 
 func TestHyperlink_Alignment(t *testing.T) {
-	hyperlink := &Hyperlink{Text: "Test", Alignment: bellui.TextAlignTrailing}
+	hyperlink := &Hyperlink{text: "Test", alignment: bellui.TextAlignTrailing}
 	hyperlink.CreateRenderer()
 
 	assert.Equal(t, bellui.TextAlignTrailing, richTextRenderTexts(&hyperlink.provider)[0].Alignment)
 }
 
 func TestHyperlink_Hide(t *testing.T) {
-	hyperlink := &Hyperlink{Text: "Test"}
+	hyperlink := &Hyperlink{text: "Test"}
 	hyperlink.CreateRenderer()
 	hyperlink.Hide()
 	hyperlink.Refresh()
@@ -77,7 +77,7 @@ func TestHyperlink_Focus(t *testing.T) {
 	app := test.NewTempApp(t)
 	app.Settings().SetTheme(test.Theme())
 
-	hyperlink := &Hyperlink{Text: "Test"}
+	hyperlink := &Hyperlink{text: "Test"}
 	w := test.NewWindow(hyperlink)
 	defer w.Close()
 	w.SetPadded(false)
@@ -92,11 +92,11 @@ func TestHyperlink_Focus(t *testing.T) {
 
 func TestHyperlink_OnTapped(t *testing.T) {
 	tapped := 0
-	link := &Hyperlink{Text: "Test"}
+	link := &Hyperlink{text: "Test"}
 	test.Tap(link)
 	assert.Equal(t, 0, tapped)
 
-	link.OnTapped = func() {
+	link.onTapped = func() {
 		tapped++
 	}
 	test.Tap(link)
@@ -105,8 +105,8 @@ func TestHyperlink_OnTapped(t *testing.T) {
 
 func TestHyperlink_TappedOutsideTextBoundary(t *testing.T) {
 	tapped := 0
-	link := &Hyperlink{Text: "Test"}
-	link.OnTapped = func() {
+	link := &Hyperlink{text: "Test"}
+	link.onTapped = func() {
 		tapped++
 	}
 	link.syncSegments()
@@ -118,11 +118,11 @@ func TestHyperlink_TappedOutsideTextBoundary(t *testing.T) {
 
 func TestHyperlink_KeyboardOnTapped(t *testing.T) {
 	tapped := 0
-	link := &Hyperlink{Text: "Test"}
+	link := &Hyperlink{text: "Test"}
 	link.TypedKey(&event.KeyEvent{Name: event.KeySpace})
 	assert.Equal(t, 0, tapped)
 
-	link.OnTapped = func() {
+	link.onTapped = func() {
 		tapped++
 	}
 	link.TypedKey(&event.KeyEvent{Name: event.KeySpace})
@@ -130,7 +130,7 @@ func TestHyperlink_KeyboardOnTapped(t *testing.T) {
 }
 
 func TestHyperlink_Resize(t *testing.T) {
-	hyperlink := &Hyperlink{Text: "Test"}
+	hyperlink := &Hyperlink{text: "Test"}
 	hyperlink.CreateRenderer()
 	size := geo.NewSize(100, 20)
 	hyperlink.Resize(size)
@@ -143,11 +143,13 @@ func TestHyperlink_SetText(t *testing.T) {
 	u, err := url.Parse("https://bellui.io/")
 	assert.NoError(t, err)
 
-	hyperlink := &Hyperlink{Text: "Test", URL: u}
-	hyperlink.CreateRenderer()
+	hyperlink := &Hyperlink{text: "Test", url: u}
+	w := test.NewTempWindow(t, hyperlink)
+	test.Frame(w.Canvas())
 	hyperlink.SetText("New")
+	test.Frame(w.Canvas())
 
-	assert.Equal(t, "New", hyperlink.Text)
+	assert.Equal(t, "New", hyperlink.text)
 	assert.Equal(t, "New", richTextRenderTexts(&hyperlink.provider)[0].Text)
 }
 
@@ -157,20 +159,20 @@ func TestHyperlink_SetUrl(t *testing.T) {
 
 	// test constructor
 	hyperlink := NewHyperlink("Test", sURL)
-	assert.Equal(t, sURL, hyperlink.URL)
+	assert.Equal(t, sURL, hyperlink.url)
 
 	// test setting functions
 	sURL, err = url.Parse("https://bellui.io")
 	assert.NoError(t, err)
 	hyperlink.SetURL(sURL)
-	assert.Equal(t, sURL, hyperlink.URL)
+	assert.Equal(t, sURL, hyperlink.url)
 }
 
 func TestHyperlink_ThemeOverride(t *testing.T) {
 	test.NewTempApp(t)
 	test.ApplyTheme(t, test.Theme())
 
-	hyperlink := &Hyperlink{Text: "Test"}
+	hyperlink := &Hyperlink{text: "Test"}
 	bg := canvas.NewRectangle(color.Gray{Y: 0xc0})
 	w := test.NewWindow(bellui.NewContainer(layout.NewStackLayout(), bg, hyperlink))
 	defer w.Close()
@@ -190,21 +192,21 @@ func TestHyperlink_ThemeOverride(t *testing.T) {
 }
 
 func TestHyperlink_Truncate(t *testing.T) {
-	hyperlink := &Hyperlink{Text: "TestingWithLongText"}
+	hyperlink := &Hyperlink{text: "TestingWithLongText"}
 	hyperlink.CreateRenderer()
 	hyperlink.Resize(geo.NewSize(100, 20))
 
 	texts := richTextRenderTexts(&hyperlink.provider)
 	assert.Equal(t, "TestingWithLongText", texts[0].Text)
 
-	hyperlink.Truncation = bellui.TextTruncateClip
+	hyperlink.truncation = bellui.TextTruncateClip
 	hyperlink.Refresh()
 	texts = richTextRenderTexts(&hyperlink.provider)
 	// With clip truncation, text is cut to fit the available width.
 	assert.True(t, len(texts[0].Text) < len("TestingWithLongText"),
 		"Expected truncated text shorter than full text, got %q", texts[0].Text)
 
-	hyperlink.Truncation = bellui.TextTruncateEllipsis
+	hyperlink.truncation = bellui.TextTruncateEllipsis
 	hyperlink.Refresh()
 	texts = richTextRenderTexts(&hyperlink.provider)
 	// With ellipsis truncation, text ends with "…" and is shorter than the full text.

@@ -79,7 +79,7 @@ func (s *Snackbar) Show(c core.Canvas) {
 		ColorName: theme.ColorNameInverseOnSurface,
 		Inline:    true,
 	}})
-	label.Wrapping = bellui.TextWrapWord
+	label.wrapping = bellui.TextWrapWord
 	msg := &snackbarLayout{
 		text:   label,
 		outset: th.Size(theme.SizeNameInnerPadding),

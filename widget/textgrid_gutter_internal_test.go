@@ -87,9 +87,9 @@ func TestTextGrid_RowStyleEndsAtGridEdge(t *testing.T) {
 					t.Run(name, func(t *testing.T) {
 						test.NewTempApp(t)
 						g := NewTextGrid()
-						g.Scroll = sc
-						g.ShowLineNumbers = ln
-						g.ShowWhitespace = ws
+						g.scroll = sc
+						g.showLineNumbers = ln
+						g.showWhitespace = ws
 						g.SetText(strings.TrimSuffix(strings.Repeat("ab\n", tc.lines), "\n"))
 						w := test.NewWindow(g)
 						defer w.Close()
@@ -141,9 +141,9 @@ func TestTextGrid_LongestRowFitsWithGutter(t *testing.T) {
 func longestRowTest(t *testing.T, height float32, ln, ws bool) {
 	test.NewTempApp(t)
 	g := NewTextGrid()
-	g.Scroll = bellui.ScrollBoth
-	g.ShowLineNumbers = ln
-	g.ShowWhitespace = ws
+	g.scroll = bellui.ScrollBoth
+	g.showLineNumbers = ln
+	g.showWhitespace = ws
 	g.SetText(strings.Repeat("x", 39) + "Z\nab")
 	w := test.NewWindow(g)
 	defer w.Close()
@@ -172,7 +172,7 @@ func TestTextGrid_CellUpdatesPaintAtTheirColumn(t *testing.T) {
 		t.Run(fmt.Sprintf("lineNumbers=%v", ln), func(t *testing.T) {
 			test.NewTempApp(t)
 			g := NewTextGrid()
-			g.ShowLineNumbers = ln
+			g.showLineNumbers = ln
 			g.SetText("ab\ncd")
 			w := test.NewWindow(g)
 			defer w.Close()
@@ -201,7 +201,7 @@ func TestTextGrid_CellUpdatesPaintAtTheirColumn(t *testing.T) {
 func TestTextGrid_CellUpdateShowsWhitespaceSymbol(t *testing.T) {
 	test.NewTempApp(t)
 	g := NewTextGrid()
-	g.ShowWhitespace = true
+	g.showWhitespace = true
 	g.SetText("ab\ncd")
 	w := test.NewWindow(g)
 	defer w.Close()

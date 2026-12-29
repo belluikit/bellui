@@ -79,7 +79,7 @@ func (t *RichText) eachWrapLeaf(segs []RichTextSegment, f func(wrapLeaf) bool) b
 
 func (t *RichText) askedKey(width float32, th bellui.Theme) askedWrapKey {
 	return askedWrapKey{
-		width: width, version: t.rowBoundsVersion, wrapping: t.Wrapping,
+		width: width, version: t.rowBoundsVersion, wrapping: t.wrapping,
 		textDir: textdir.Effective(bellui.TextDirectionAuto), inset: t.inset,
 		measure: rowMeasureOf(th),
 	}
@@ -92,7 +92,7 @@ func (t *RichText) askedWrapFor(width float32) *askedWrap {
 		return nil
 	}
 	i := 0
-	same := t.eachWrapLeaf(t.Segments, func(now wrapLeaf) bool {
+	same := t.eachWrapLeaf(t.segments, func(now wrapLeaf) bool {
 		i++
 		return i <= len(a.leaves) && now.equal(&a.leaves[i-1])
 	})
@@ -109,7 +109,7 @@ func (t *RichText) takeAskedWrap(width float32) bool {
 		return false
 	}
 	a := t.askedWrapFor(width)
-	if a == nil || t.Truncation != bellui.TextTruncateOff {
+	if a == nil || t.truncation != bellui.TextTruncateOff {
 		return false
 	}
 	t.asked = nil // its rows are the model's now, which edits them in place
@@ -130,9 +130,9 @@ func (t *RichText) takeAskedWrap(width float32) bool {
 // measuredByRows reports whether the text is as tall as its rows, all of them.
 func (t *RichText) measuredByRows() bool {
 	switch {
-	case t.Truncation != bellui.TextTruncateOff, // one line, or as many as it is given
-		t.Scroll == widget.ScrollBoth, t.Scroll == widget.ScrollVerticalOnly, // a fixed height
-		t.windowed || t.canVirtualize(),                   // scrolls, inside itself or in its Entry
+	case t.truncation != bellui.TextTruncateOff, // one line, or as many as it is given
+		t.scroll == widget.ScrollBoth, t.scroll == widget.ScrollVerticalOnly, // a fixed height
+		t.windowed || t.canVirtualize(),                     // scrolls, inside itself or in its Entry
 		len(t.hiddenRanges) > 0 || len(t.hiddenLogical) > 0: // folds, which only an Entry has
 		return false
 	}
@@ -145,7 +145,7 @@ func (t *RichText) heightVariesWithWidth() bool {
 	if !t.measuredByRows() {
 		return false
 	}
-	if t.Wrapping == bellui.TextWrapOff {
+	if t.wrapping == bellui.TextWrapOff {
 		_, plain := t.singleSegment()
 		return !plain
 	}
@@ -164,15 +164,15 @@ func (r *textRenderer) HeightForWidth(width float32) float32 {
 	}
 
 	th := t.Theme()
-	a := &askedWrap{leaves: make([]wrapLeaf, 0, len(t.Segments)), build: t.newDenseBuild(th, width)}
-	t.eachWrapLeaf(t.Segments, func(l wrapLeaf) bool {
+	a := &askedWrap{leaves: make([]wrapLeaf, 0, len(t.segments)), build: t.newDenseBuild(th, width)}
+	t.eachWrapLeaf(t.segments, func(l wrapLeaf) bool {
 		a.leaves = append(a.leaves, l)
 		return true
 	})
 	if t.denseIncrEligible() {
-		a.cps = a.build.iterate(t.Segments, 0, len(t.Segments), make([]denseCheckpoint, 0, len(t.Segments)), true)
+		a.cps = a.build.iterate(t.segments, 0, len(t.segments), make([]denseCheckpoint, 0, len(t.segments)), true)
 	} else {
-		a.build.iterate(t.Segments, 0, len(t.Segments), nil, false)
+		a.build.iterate(t.segments, 0, len(t.segments), nil, false)
 	}
 	resolveParagraphDirs(a.build.bounds, 0, len(a.build.bounds))
 	a.height = t.rowsHeight(a.build.bounds, width, th)

@@ -166,7 +166,7 @@ func (s *selectable) Dragged(d *event.DragEvent) {
 
 func (s *selectable) dragged(d *event.DragEvent) {
 	// Ignore drags that originate inside the gutter (line numbers / breakpoints).
-	if gw := s.provider.GutterWidth; gw > 0 {
+	if gw := s.provider.gutterWidth; gw > 0 {
 		startX := d.Position.X - d.Dragged.DX
 		if startX < gw {
 			return
@@ -228,7 +228,7 @@ func (s *selectable) MouseDown(m *desktop.MouseEvent) {
 		return
 	}
 	// Ignore clicks inside the gutter (line numbers / breakpoints).
-	if gw := s.provider.GutterWidth; gw > 0 && m.Position.X < gw {
+	if gw := s.provider.gutterWidth; gw > 0 && m.Position.X < gw {
 		return
 	}
 	if isTripleTap(s.doubleTappedAtUnixMillis, time.Now().UnixMilli()) {
@@ -598,7 +598,7 @@ func (s *selectable) getRowCol(p geo.Position) (row, col int, downstream bool) {
 		col = s.provider.rowLength(row)
 	} else {
 		// Adjust X for text alignment and gutter offset before column hit-testing.
-		gutterOff := s.provider.GutterWidth
+		gutterOff := s.provider.gutterWidth
 		adjusted := geo.NewPos(p.X-s.alignOffsetX(row)-gutterOff, p.Y)
 		col, downstream = s.cursorColAt(row, s.provider.row(row), adjusted)
 	}
@@ -846,7 +846,7 @@ func (r *selectableRenderer) buildSelection() {
 		if ix, ok := provider.inlineColumnX(row, column, textSize, innerPad); ok {
 			xw = ix
 		}
-		x := xw + r.sel.alignOffsetX(row) + provider.GutterWidth
+		x := xw + r.sel.alignOffsetX(row) + provider.gutterWidth
 		ry, _ := provider.RowGeometry(row)
 		y := ry
 		if y == 0 && row > 0 {
@@ -932,7 +932,7 @@ func (r *selectableRenderer) buildSelection() {
 		if provider.isBlockRow(row) {
 			if w := provider.rowWidth(row, textSize); w > 0 {
 				_, y := getCoordinates(0, row)
-				leftX := r.sel.alignOffsetX(row) + provider.GutterWidth + innerPad - provider.inset.Width
+				leftX := r.sel.alignOffsetX(row) + provider.gutterWidth + innerPad - provider.inset.Width
 				rects = append(rects, selRect{x: leftX - 1, y: y, w: w + 1, h: rh})
 			}
 			continue
@@ -948,7 +948,7 @@ func (r *selectableRenderer) buildSelection() {
 		}
 		if spansOK {
 			_, y := getCoordinates(startCol, row)
-			base := r.sel.alignOffsetX(row) + provider.GutterWidth
+			base := r.sel.alignOffsetX(row) + provider.gutterWidth
 			for _, sp := range spans {
 				rects = append(rects, selRect{x: base + sp[0] - 1, y: y, w: sp[1] - sp[0] + 1, h: rh})
 			}

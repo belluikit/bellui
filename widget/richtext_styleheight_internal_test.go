@@ -25,9 +25,9 @@ func TestRichText_StyleHeightCache(t *testing.T) {
 		fmt.Fprintf(&b, "## Heading %d\n\nbody paragraph %d\n\n", i, i)
 	}
 	rich := NewRichTextFromMarkdown(b.String())
-	rich.Wrapping = bellui.TextWrapWord
-	rich.Scroll = bellui.ScrollVerticalOnly
-	rich.Virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.scroll = bellui.ScrollVerticalOnly
+	rich.virtualize = true
 	rich.Resize(geo.NewSize(700, 800))
 	cache.Renderer(rich)
 	rich.updateRowBounds()

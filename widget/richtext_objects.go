@@ -155,8 +155,8 @@ func (h *HyperlinkSegment) Textual() string {
 // Visual returns a new instance of a hyperlink widget required to render this segment.
 func (h *HyperlinkSegment) Visual() core.CanvasObject {
 	link := NewHyperlink(h.Text, h.URL)
-	link.Alignment = h.Alignment
-	link.OnTapped = h.OnTapped
+	link.alignment = h.Alignment
+	link.onTapped = h.OnTapped
 	h.applyStyle(link)
 	return bellui.NewContainer(&unpadTextWidgetLayout{parent: link}, link)
 }
@@ -165,10 +165,10 @@ func (h *HyperlinkSegment) Visual() core.CanvasObject {
 // widget. Zero-value fields leave the widget at its defaults (theme font/size,
 // primary color), keeping unstyled links byte-identical.
 func (h *HyperlinkSegment) applyStyle(link *Hyperlink) {
-	link.TextStyle = h.Style.TextStyle
-	link.SizeName = h.Style.SizeName
-	link.ColorName = h.Style.ColorName
-	link.FontSource = h.Style.FontSource
+	link.textStyle = h.Style.TextStyle
+	link.sizeName = h.Style.SizeName
+	link.colorName = h.Style.ColorName
+	link.fontSource = h.Style.FontSource
 }
 
 // Update applies the current state of this hyperlink segment to an existing visual.
@@ -181,10 +181,10 @@ func (h *HyperlinkSegment) Update(o core.CanvasObject) {
 	if !ok {
 		return
 	}
-	link.Text = h.Text
-	link.URL = h.URL
-	link.Alignment = h.Alignment
-	link.OnTapped = h.OnTapped
+	link.text = h.Text
+	link.url = h.URL
+	link.alignment = h.Alignment
+	link.onTapped = h.OnTapped
 	h.applyStyle(link)
 	link.Refresh()
 }

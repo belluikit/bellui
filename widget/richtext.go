@@ -3,6 +3,7 @@ package widget
 import (
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,7 +78,7 @@ func (t *RichText) SetAccessibleSelection(start, end int) {
 		return
 	}
 	onMain(func() {
-		t.selection.setAccessibleSelection(start, end, t.Wrapping)
+		t.selection.setAccessibleSelection(start, end, t.wrapping)
 	})
 }
 
@@ -100,7 +101,7 @@ func (t *RichText) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 
 	t.visualMu.Lock()
 	defer t.visualMu.Unlock()
-	for _, seg := range t.Segments {
+	for _, seg := range t.segments {
 		ts, ok := seg.(*TextSegment)
 		if !ok || ts.Style.HeadingLevel == 0 {
 			continue
@@ -161,63 +162,19 @@ func (t *RichText) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 type RichText struct {
 	BaseWidget
 
-	// Segments is the content, in order. After changing it, call Refresh. To
-	// change a segment, replace it with a new one rather than editing its
-	// fields: the layout is rebuilt when a segment is added, removed, replaced
-	// or changes length, and an in-place edit that keeps the length is missed.
-	Segments []RichTextSegment
-	Wrapping bellui.TextWrap
-	Scroll   bellui.ScrollDirection
+	segments           []RichTextSegment
+	wrapping           bellui.TextWrap
+	truncation         bellui.TextTruncation
+	scroll             bellui.ScrollDirection
+	virtualize         bool // make only the rows in view while it scrolls; Entry sets windowed instead
+	allowRemoteContent bool // load images from the network and from files
+	selectable         bool
 
-	// The truncation mode of the text
-	//
-	// Since: 1.0
-	Truncation bellui.TextTruncation
-
-	// AllowRemoteContent opts this RichText into loading image segments whose
-	// source is a remote (http/https) or local-file URI. It is false by default
-	// so that rendering untrusted HTML/Markdown cannot, with no user
-	// interaction, trigger network requests (SSRF, unbounded downloads) or read
-	// local files (pre-rebrand tracker #285). When false, such ImageSegments render a broken-image
-	// placeholder instead of being fetched. Set it to true only for content you
-	// trust (e.g. local documentation or your own markdown).
-	//
-	// Since: 1.0
-	AllowRemoteContent bool
-
-	// Virtualize opts a scrollable RichText (Scroll != ScrollNone) into row
-	// virtualisation: only the rows whose vertical band intersects the viewport
-	// are materialised and shaped, so a very large document (thousands of rows)
-	// scrolls without laying out every row up front (pre-rebrand tracker #158). It has no effect when
-	// Scroll is ScrollNone, or on the truncation/single-row configurations that
-	// cannot virtualise (see canVirtualize).
-	//
-	// Off by default: virtualisation trades exact, eager measurement for a
-	// windowed model whose vertical (and, for wrap-off content, horizontal) scroll
-	// extent is estimated from the materialised window and refines as you scroll
-	// (pre-rebrand tracker #157/#170 jitter). That is a worthwhile trade only for genuinely large
-	// documents, so it is opt-in rather than automatic for every scrolling
-	// RichText. Entry enables the equivalent path internally regardless of this
-	// field.
-	Virtualize bool
-
-	// RowHighlighter, when set, returns styled runs for a row. Used by Entry
-	// for syntax highlighting without modifying the segment model.
-	RowHighlighter func(row int) []StyleRun
-
-	// ShowLineNumbers renders line numbers in the gutter area.
-	// GutterWidth is computed and used by Layout, CursorPosition, and getRowCol.
-	ShowLineNumbers bool
-	GutterWidth     float32 // computed; read by Entry for cursor offset
-
-	// BreakpointLines is the set of 1-based line numbers where breakpoint
-	// markers (red dots) should be rendered in the gutter.
-	BreakpointLines map[int]bool
-
-	// HighlightedRow is the 1-based line number to highlight with a
-	// background color (e.g., current execution line in a debugger).
-	// Set to 0 to disable.
-	HighlightedRow int
+	rowHighlighter  func(row int) []StyleRun
+	showLineNumbers bool
+	gutterWidth     float32      // computed by Layout; Entry reads it for the cursor's place
+	breakpointLines map[int]bool // from 1
+	highlightedRow  int          // from 1; 0 for none
 
 	inset     geo.Size      // this varies due to how the widget works (entry with scroller vs others with padding)
 	rowBounds []rowBoundary // cache for boundaries
@@ -253,13 +210,6 @@ type RichText struct {
 	// min-size pass asks each label for it, and looking it up in the global
 	// font metrics cache cost about a third of the pass in the labels scene.
 	charMemo measureMemo
-
-	// Selectable enables text selection on this RichText when the window's
-	// SelectableMode is SelectableAll. Default false — internal RichText
-	// widgets (e.g. inside Button) leave this false so they remain non-selectable.
-	//
-	// Since: 1.0
-	Selectable bool
 
 	selection *focusSelectable // overlay for text selection (created in CreateRenderer)
 
@@ -300,15 +250,16 @@ type RichText struct {
 	// band intersects the viewport (+buffer) are materialised and shaped. Row
 	// geometry for every row is still filled analytically (uniform stride) so
 	// selection/cursor/gutter consumers are unaffected. See canVirtualize.
-	windowed     bool
-	winStart     int     // first materialised row (inclusive)
-	winEnd       int     // last materialised row (exclusive)
-	winRows      []int   // exact materialised logical rows (skips folded rows)
-	viewTop      float32 // viewport top in content coordinates
-	viewHeight   float32 // viewport height; 0 = unknown, use a bootstrap window
-	virtWidth    float32 // cached widest-row width for the virtual MinSize
-	virtWidthVer int     // rowBoundsVersion virtWidth was computed for
-	virtWidthOK  bool    // whether virtWidth has been computed at least once
+	windowed         bool
+	windowedByScroll bool    // windowed is set because of virtualize (syncScroll)
+	winStart         int     // first materialised row (inclusive)
+	winEnd           int     // last materialised row (exclusive)
+	winRows          []int   // exact materialised logical rows (skips folded rows)
+	viewTop          float32 // viewport top in content coordinates
+	viewHeight       float32 // viewport height; 0 = unknown, use a bootstrap window
+	virtWidth        float32 // cached widest-row width for the virtual MinSize
+	virtWidthVer     int     // rowBoundsVersion virtWidth was computed for
+	virtWidthOK      bool    // whether virtWidth has been computed at least once
 
 	// Code folding (pre-rebrand tracker #141). hiddenRanges are the resolved visual-row ranges laid
 	// out and painted as absent: zero height, not materialised. The text model,
@@ -469,8 +420,8 @@ func (t *RichText) DrawsDisabledLook() bool { return t.drawnDisabled }
 //
 // Since: 1.0
 func NewRichText(segments ...RichTextSegment) *RichText {
-	t := &RichText{Segments: segments}
-	t.Scroll = widget.ScrollNone
+	t := &RichText{segments: slices.Clone(segments)}
+	t.scroll = widget.ScrollNone
 	t.ExtendBaseWidget(t)
 	return t
 }
@@ -533,19 +484,19 @@ func normalizeFontName(name string) string {
 // isSelectable returns whether this RichText should support text selection,
 // considering both the Selectable property and the window-level SelectableMode.
 func (t *RichText) isSelectable() bool {
-	if !t.Selectable {
+	if !t.selectable {
 		return false // no window mode makes a non-selectable RichText selectable
 	}
 	c := bellui.CurrentApp().Driver().CanvasForObject(t)
 	if sc, ok := c.(selectableCanvas); ok {
 		switch sc.SelectableMode() {
 		case bellui.SelectableAll:
-			return t.Selectable
+			return t.selectable
 		case bellui.SelectableNone:
 			return false
 		}
 	}
-	return t.Selectable
+	return t.selectable
 }
 
 // SelectedText returns the text currently selected in this RichText.
@@ -572,7 +523,7 @@ func (t *RichText) updateVirtualViewport() {
 		return
 	}
 	if t.SetVisibleRange(t.scr.Offset.Y, t.scr.Size().Height) {
-		cache.Renderer(t).Refresh()
+		cache.Renderer(t.drawn()).Refresh()
 	}
 }
 
@@ -606,19 +557,7 @@ func (richTextScrollLayout) HeightForWidth(objects []core.CanvasObject, width fl
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (t *RichText) CreateRenderer() core.WidgetRenderer {
 	t.prop = canvas.NewRectangle(color.Transparent)
-	if t.scr == nil && t.Scroll != widget.ScrollNone {
-		t.scr = widget.NewScroll(bellui.NewContainer(richTextScrollLayout{t},
-			t.prop, &bellui.Container{},
-		))
-		if t.Virtualize {
-			// Opted in: the scrollable RichText drives its own virtual window from
-			// the scroll offset (pre-rebrand tracker #158); large multi-segment documents then window
-			// via varHeight. Without opt-in the scroll container shows the fully
-			// materialised content, identical to the before pre-rebrand tracker #158 behaviour (pre-rebrand tracker #169).
-			t.windowed = true
-			t.scr.OnScrolled = func(geo.Position) { t.updateVirtualViewport() }
-		}
-	}
+	t.syncScroll()
 
 	t.selection = &focusSelectable{}
 	t.selection.ExtendBaseWidget(t.selection)
@@ -667,7 +606,7 @@ func (t *RichText) HeightForWidth(width float32) float32 {
 // MinSize.
 func (t *RichText) IntrinsicSize() geo.Size {
 	t.ExtendBaseWidget(t)
-	if t.Wrapping == bellui.TextWrapOff && t.Truncation == bellui.TextTruncateOff {
+	if t.wrapping == bellui.TextWrapOff && t.truncation == bellui.TextTruncateOff {
 		return t.MinSize()
 	}
 	// Prefer the side-effect-free natural measurement for the common single
@@ -704,10 +643,10 @@ func (t *RichText) FitWidth() float32 {
 // IntrinsicSize is a content-autosizing query (an exact widest-line answer
 // inherently requires examining every line), never the layout hot path.
 func (t *RichText) naturalSize() (geo.Size, bool) {
-	if len(t.Segments) != 1 || len(t.hiddenRanges) > 0 {
+	if len(t.segments) != 1 || len(t.hiddenRanges) > 0 {
 		return geo.Size{}, false
 	}
-	seg, ok := t.Segments[0].(*TextSegment)
+	seg, ok := t.segments[0].(*TextSegment)
 	if !ok {
 		return geo.Size{}, false
 	}
@@ -747,11 +686,11 @@ func (t *RichText) naturalSize() (geo.Size, bool) {
 // goroutine-only (it refreshes), so it is reserved for the content-autosizers
 // that call IntrinsicSize, never the layout hot path.
 func (t *RichText) intrinsicSizeViaRefresh() geo.Size {
-	wrap, trunc := t.Wrapping, t.Truncation
-	t.Wrapping, t.Truncation = bellui.TextWrapOff, bellui.TextTruncateOff
+	wrap, trunc := t.wrapping, t.truncation
+	t.wrapping, t.truncation = bellui.TextWrapOff, bellui.TextTruncateOff
 	t.Refresh()
 	size := t.MinSize()
-	t.Wrapping, t.Truncation = wrap, trunc
+	t.wrapping, t.truncation = wrap, trunc
 	t.Refresh()
 	return size
 }
@@ -768,7 +707,7 @@ func (t *RichText) setInset(inset geo.Size) {
 // adoptSegments tells the text segments whose they are. They look up their text
 // size in its theme, so it comes before measuring them.
 func (t *RichText) adoptSegments() {
-	for _, s := range t.Segments {
+	for _, s := range t.segments {
 		if txt, ok := s.(*TextSegment); ok {
 			txt.parent = t
 		}
@@ -778,6 +717,9 @@ func (t *RichText) adoptSegments() {
 // SyncState syncs RichText's segments to internal rendering state.
 // Called automatically by BaseWidget.Refresh() before the renderer refreshes.
 func (t *RichText) SyncState() {
+	if t.prop != nil { // else it has no renderer yet
+		t.syncScroll()
+	}
 	// Only invalidate row bounds when content has actually changed: segment
 	// count, text lengths or segment identity.
 	// Mutation methods also bump rowBoundsVersion explicitly for immediate detection.
@@ -805,14 +747,18 @@ func (t *RichText) Resize(size geo.Size) {
 	tree.Begin()
 	defer tree.End()
 	// Not BaseWidget.Resize, which would tell the canvas: tell it here (#599).
-	defer widget.Repaint(t)
+	defer widget.Repaint(t.drawn())
 
 	min := t.MinSize()
-	skipResize := !min.IsZero() && size.Width >= min.Width && size.Height >= min.Height && t.Wrapping == bellui.TextWrapOff && t.Truncation == bellui.TextTruncateOff
+	skipResize := !min.IsZero() && size.Width >= min.Width && size.Height >= min.Height && t.wrapping == bellui.TextWrapOff && t.truncation == bellui.TextTruncateOff
 
 	if skipResize {
-		if len(t.Segments) < 2 { // we can simplify :)
-			cache.Renderer(t).Layout(size)
+		if len(t.segments) < 2 { // we can simplify :)
+			r := cache.Renderer(t.drawn())
+			r.Layout(size)
+			if r, ok := r.(*textRenderer); ok && t.highlightFollowsWidth() {
+				r.splitIntoFragments()
+			}
 			return
 		}
 	}
@@ -828,10 +774,30 @@ func (t *RichText) Resize(size geo.Size) {
 		return
 	}
 	// It needs what it said it would, unless that was for the theme before.
-	if r, ok := cache.Renderer(t).(*textRenderer); !ok || r.shown == rowMeasureOf(t.Theme()) {
+	if r, ok := cache.Renderer(t.drawn()).(*textRenderer); !ok || r.shown == rowMeasureOf(t.Theme()) {
 		defer t.node.Quiet(t.node.Quiet(true))
 	}
 	t.Refresh()
+}
+
+// drawn is the widget that is in the tree: the one that extends t, or t itself.
+// Asking for the renderer of t would make a second one, which nothing draws.
+func (t *RichText) drawn() core.Widget {
+	if t.impl != nil {
+		return t.impl
+	}
+	return t
+}
+
+// highlightFollowsWidth reports whether a new width moves what splitIntoFragments
+// made, which laying out the rows doesn't do: the highlighted row's background, and
+// the coloured pieces of text that isn't at the left.
+func (t *RichText) highlightFollowsWidth() bool {
+	if t.rowHighlighter == nil {
+		return false
+	}
+	seg, ok := t.singleSegment()
+	return t.highlightedRow != 0 || ok && seg.Style.Alignment != bellui.TextAlignLeading || lang.IsRTLDirection()
 }
 
 // String returns the text widget buffer as string
@@ -839,8 +805,8 @@ func (t *RichText) String() string {
 	// A single segment (the Entry editing case) is returned verbatim: no builder
 	// copy, and the returned string keeps its identity so the lazy edit path's
 	// seg.Text == lazyStr guard stays an O(1) pointer compare next keystroke (pre-rebrand tracker #380).
-	if len(t.Segments) == 1 {
-		return t.Segments[0].Textual()
+	if len(t.segments) == 1 {
+		return t.segments[0].Textual()
 	}
 
 	// Multi-segment content memoizes the concatenation (pre-rebrand tracker #560): repeated calls
@@ -857,7 +823,7 @@ func (t *RichText) String() string {
 		return t.strMemo
 	}
 	ret := strings.Builder{}
-	for _, seg := range t.Segments {
+	for _, seg := range t.segments {
 		ret.WriteString(seg.Textual())
 	}
 	t.strMemo = ret.String()
@@ -889,10 +855,10 @@ func (t *RichText) charMinSize(concealed bool, style bellui.TextStyle, textSize 
 // singleSegment returns the sole *TextSegment of this RichText, if the content
 // is exactly one text segment (the virtualisation precondition).
 func (t *RichText) singleSegment() (*TextSegment, bool) {
-	if len(t.Segments) != 1 {
+	if len(t.segments) != 1 {
 		return nil, false
 	}
-	seg, ok := t.Segments[0].(*TextSegment)
+	seg, ok := t.segments[0].(*TextSegment)
 	return seg, ok
 }
 
@@ -917,7 +883,7 @@ func (t *RichText) canVirtualize() bool {
 // (lazy model) applies: virtualisation opted in, truncation off, wrapping in
 // {off, word, break}, and exactly one text segment so every row shares one style.
 func (t *RichText) canVirtualizeSingle() bool {
-	if !t.windowed || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.truncation != bellui.TextTruncateOff {
 		return false
 	}
 	// Single-segment content has one uniform row height (stride) whether a row is
@@ -926,7 +892,7 @@ func (t *RichText) canVirtualizeSingle() bool {
 	// analytic geometry in minVirtual/layoutVirtual holds for word/break wrapping
 	// too (pre-rebrand tracker #139): only the row count grows; rowBounds still carries each wrapped
 	// fragment's begin/end. Truncation is excluded (it changes per-row content).
-	switch t.Wrapping {
+	switch t.wrapping {
 	case bellui.TextWrapOff, bellui.TextWrapWord, bellui.TextWrapBreak:
 	default:
 		return false
@@ -940,10 +906,10 @@ func (t *RichText) canVirtualizeSingle() bool {
 // off, wrapping in {off, word, break}, more than one segment, and a document large
 // enough that windowing pays off (pre-rebrand tracker #158).
 func (t *RichText) varHeightEligible() bool {
-	if !t.windowed || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.truncation != bellui.TextTruncateOff {
 		return false
 	}
-	switch t.Wrapping {
+	switch t.wrapping {
 	case bellui.TextWrapOff, bellui.TextWrapWord, bellui.TextWrapBreak:
 	default:
 		return false
@@ -1090,7 +1056,7 @@ func (t *RichText) deleteFromTo(lowBound int, highBound int) []rune {
 	ret := make([]rune, 0, highBound-lowBound)
 	deleting := false
 	var segs []RichTextSegment
-	for i, seg := range t.Segments {
+	for i, seg := range t.segments {
 		if _, ok := seg.(*TextSegment); !ok {
 			if !deleting {
 				segs = append(segs, seg)
@@ -1115,13 +1081,13 @@ func (t *RichText) deleteFromTo(lowBound int, highBound int) []rune {
 		// prepare next iteration
 		start = end
 		if start >= highBound {
-			segs = append(segs, t.Segments[i+1:]...)
+			segs = append(segs, t.segments[i+1:]...)
 			break
 		} else if start >= lowBound {
 			deleting = true
 		}
 	}
-	t.Segments = segs
+	t.segments = segs
 	t.rowBoundsVersion++ // invalidate row bounds cache after text change
 	t.Refresh()
 	return ret
@@ -1141,7 +1107,7 @@ func (t *RichText) cachedSegmentVisual(seg RichTextSegment, offset int) core.Can
 	// visual is (re)built or updated, so a remote/file image is only ever
 	// fetched when the embedding RichText opted in (pre-rebrand tracker #285).
 	if img, ok := seg.(*ImageSegment); ok {
-		img.allowRemote = t.AllowRemoteContent
+		img.allowRemote = t.allowRemoteContent
 		img.dimmed = t.dimImages
 	}
 
@@ -1203,8 +1169,8 @@ func (t *RichText) cleanVisualCache() {
 	// current segments makes this O(cache + segments); the previous nested scan
 	// was O(cache × segments), which for a large multi-segment document (e.g. an
 	// editable RichEntry) cost quadratically per refresh — the pre-rebrand tracker #671 hotspot.
-	current := make(map[RichTextSegment]struct{}, len(t.Segments))
-	for _, seg := range t.Segments {
+	current := make(map[RichTextSegment]struct{}, len(t.segments))
+	for _, seg := range t.segments {
 		current[seg] = struct{}{}
 	}
 	for seg := range t.visualCache {
@@ -1233,7 +1199,7 @@ func (t *RichText) insertAt(pos int, runes []rune) {
 	index := 0
 	start := 0
 	var into *TextSegment
-	for i, seg := range t.Segments {
+	for i, seg := range t.segments {
 		ts, ok := seg.(*TextSegment)
 		if !ok {
 			continue
@@ -1265,7 +1231,7 @@ func (t *RichText) insertAt(pos int, runes []rune) {
 	}
 	r2 := append(r[:localPos], append(runes, r[localPos:]...)...)
 	into.Text = string(r2)
-	t.Segments[index] = into
+	t.segments[index] = into
 	t.rowBoundsVersion++ // invalidate row bounds cache after text change
 }
 
@@ -1280,7 +1246,7 @@ func (t *RichText) len() int {
 		return t.buf.Len()
 	}
 	ret := 0
-	for _, seg := range t.Segments {
+	for _, seg := range t.segments {
 		ret += utf8.RuneCountInString(seg.Textual())
 	}
 	return ret
@@ -1359,7 +1325,7 @@ func (t *RichText) lineSizeToColumn(col, row int, textSize, innerPad float32, do
 			// for this one row (pre-rebrand tracker #375): fetch only the runes actually measured (up to
 			// col), never a full-document slice.
 			var measureText []rune
-			if t.lazy && t.buf != nil && len(bound.segments) == 1 && text == t.Segments[0] {
+			if t.lazy && t.buf != nil && len(bound.segments) == 1 && text == t.segments[0] {
 				end := t.buf.Len()
 				if col < counted+(end-start) {
 					end = start + (col - counted)
@@ -1580,8 +1546,8 @@ func (t *RichText) rowVisualLayout(row int) (paint.LineLayout, bool) {
 		return paint.LineLayout{}, false
 	}
 	var hl []StyleRun
-	if t.RowHighlighter != nil && len(bound.segments) == 1 {
-		hl = t.RowHighlighter(row)
+	if t.rowHighlighter != nil && len(bound.segments) == 1 {
+		hl = t.rowHighlighter(row)
 	}
 	if !t.rowMayReorder(bound) && !hasRTLIsolate(hl) {
 		return paint.LineLayout{}, false
@@ -1983,7 +1949,7 @@ func (t *RichText) rowHasRTL(bound *rowBoundary) bool {
 // runes, not a conversion of the document (#1901). Under DeferTextSync the
 // buffer is also the current text, where ts.Text may lag behind it.
 func (t *RichText) segmentRunes(ts *TextSegment) (int, func(lo, hi int) []rune) {
-	if t.lazy && t.buf != nil && len(t.Segments) == 1 && t.Segments[0] == RichTextSegment(ts) {
+	if t.lazy && t.buf != nil && len(t.segments) == 1 && t.segments[0] == RichTextSegment(ts) {
 		return t.buf.Len(), t.buf.Slice
 	}
 	runes := []rune(ts.Text)
@@ -2066,7 +2032,7 @@ func (t *RichText) row(row int) []rune {
 			// In the lazy single-segment path the buffer holds the whole segment
 			// with absolute begin/end offsets, so fetch just this row's runes
 			// instead of re-converting the entire document per row (pre-rebrand tracker #375).
-			if t.lazy && t.buf != nil && nSegs == 1 && text == t.Segments[0] {
+			if t.lazy && t.buf != nil && nSegs == 1 && text == t.segments[0] {
 				n := t.buf.Len()
 				start := bound.begin
 				end := n
@@ -2318,8 +2284,8 @@ func (t *RichText) rows() int {
 // contentFingerprint computes a cheap fingerprint from segment count and total text length.
 // Used by SyncState to detect external modifications to segment content.
 func (t *RichText) contentFingerprint() uint64 {
-	fp := uint64(len(t.Segments))
-	for _, seg := range t.Segments {
+	fp := uint64(len(t.segments))
+	for _, seg := range t.segments {
 		if ts, ok := seg.(*TextSegment); ok {
 			fp = fp*31 + uint64(len(ts.Text))
 		} else {
@@ -2334,7 +2300,7 @@ func (t *RichText) contentFingerprint() uint64 {
 // does not allocate.
 func (t *RichText) stampContent() {
 	t.lastContentFP = t.contentFingerprint()
-	t.lastSegments = append(t.lastSegments[:0], t.Segments...)
+	t.lastSegments = append(t.lastSegments[:0], t.segments...)
 }
 
 // contentChanged reports whether the content moved since the last stampContent.
@@ -2343,10 +2309,10 @@ func (t *RichText) stampContent() {
 // segments are compared by identity too. Segments are already required to be
 // comparable (visualCache keys on them).
 func (t *RichText) contentChanged() bool {
-	if t.contentFingerprint() != t.lastContentFP || len(t.Segments) != len(t.lastSegments) {
+	if t.contentFingerprint() != t.lastContentFP || len(t.segments) != len(t.lastSegments) {
 		return true
 	}
-	for i, seg := range t.Segments {
+	for i, seg := range t.segments {
 		if seg != t.lastSegments[i] {
 			return true
 		}
@@ -2362,7 +2328,7 @@ func (t *RichText) contentChanged() bool {
 // still requires the matching model's structures to be populated.
 func (t *RichText) rowBoundsCacheValid(width float32, lazy bool) bool {
 	if t.rowBoundsComputed != t.rowBoundsVersion ||
-		t.rowBoundsTruncation != t.Truncation || t.rowBoundsWrapping != t.Wrapping ||
+		t.rowBoundsTruncation != t.truncation || t.rowBoundsWrapping != t.wrapping ||
 		t.rowBoundsTextDir != textdir.Effective(bellui.TextDirectionAuto) {
 		return false
 	}
@@ -2371,7 +2337,7 @@ func (t *RichText) rowBoundsCacheValid(width float32, lazy bool) bool {
 	// an O(lines) rebuild. Without this, typing into the document's widest
 	// line grows the scroll content width every keystroke and each one paid a
 	// full rebuild (pre-rebrand tracker #410).
-	if t.rowBoundsWidth != width && !(lazy && t.Wrapping == bellui.TextWrapOff) {
+	if t.rowBoundsWidth != width && !(lazy && t.wrapping == bellui.TextWrapOff) {
 		return false
 	}
 	switch {
@@ -2441,8 +2407,8 @@ func (t *RichText) updateRowBoundsInner() bool {
 	// it at newlines, find none, and return that row unmeasured. Building the
 	// row directly skips the build's machinery, which was about a fifth of a
 	// Label.SetText (#492).
-	if seg, ok := t.singleSegment(); ok && t.Wrapping == bellui.TextWrapOff &&
-		t.Truncation == bellui.TextTruncateOff && strings.IndexByte(seg.Text, '\n') < 0 {
+	if seg, ok := t.singleSegment(); ok && t.wrapping == bellui.TextWrapOff &&
+		t.truncation == bellui.TextTruncateOff && strings.IndexByte(seg.Text, '\n') < 0 {
 		t.lazy = false
 		t.lineRowCount = nil
 		t.updateRowBoundsBlockLazyReset()
@@ -2477,9 +2443,9 @@ func (t *RichText) updateRowBoundsInner() bool {
 	record := t.denseIncrEligible()
 	var cps []denseCheckpoint
 	if record {
-		cps = ctx.iterate(t.Segments, 0, len(t.Segments), make([]denseCheckpoint, 0, len(t.Segments)), true)
+		cps = ctx.iterate(t.segments, 0, len(t.segments), make([]denseCheckpoint, 0, len(t.segments)), true)
 	} else {
-		ctx.iterate(t.Segments, 0, len(t.Segments), nil, false)
+		ctx.iterate(t.segments, 0, len(t.segments), nil, false)
 	}
 	t.rowBounds = ctx.bounds
 	resolveParagraphDirs(t.rowBounds, 0, len(t.rowBounds))
@@ -2623,16 +2589,16 @@ func (r *textRenderer) Layout(size geo.Size) {
 
 	xInset := innerPadding - r.obj.inset.Width
 	// Compute and apply gutter offset for line numbers.
-	if r.obj.ShowLineNumbers && r.obj.RowHighlighter != nil {
+	if r.obj.showLineNumbers && r.obj.rowHighlighter != nil {
 		textSize := th.Size(theme.SizeNameText)
 		digits := len(strconv.Itoa(len(r.obj.rowBounds)))
 		if digits < 3 {
 			digits = 3
 		}
-		r.obj.GutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
-		xInset += r.obj.GutterWidth
+		r.obj.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		xInset += r.obj.gutterWidth
 	} else {
-		r.obj.GutterWidth = 0
+		r.obj.gutterWidth = 0
 	}
 	left := xInset
 	yPos := innerPadding - r.obj.inset.Height
@@ -2706,9 +2672,9 @@ func (r *textRenderer) MinSize() geo.Size {
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 
 	bounds := r.obj.rowBounds
-	wrap := r.obj.Wrapping
-	trunc := r.obj.Truncation
-	scroll := r.obj.Scroll
+	wrap := r.obj.wrapping
+	trunc := r.obj.truncation
+	scroll := r.obj.scroll
 	// Use origObjs for size calculation (1 per row, no fragments).
 	objs := r.origObjs
 	if len(objs) == 0 {
@@ -2724,7 +2690,7 @@ func (r *textRenderer) MinSize() geo.Size {
 		r.obj.prop.SetMinSize(min)
 	}
 
-	if trunc != bellui.TextTruncateOff && r.obj.Scroll == widget.ScrollNone {
+	if trunc != bellui.TextTruncateOff && r.obj.scroll == widget.ScrollNone {
 		minBounds := charMinSize
 		if wrap == bellui.TextWrapOff {
 			minBounds.Height = min.Height
@@ -2853,7 +2819,7 @@ func (r *textRenderer) calculateMin(bounds []rowBoundary, wrap bellui.TextWrap, 
 	height := float32(0)
 	width := float32(0)
 	rowWidth := float32(0)
-	trunc := r.obj.Truncation
+	trunc := r.obj.truncation
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 
 	// Accessing the theme here is slow, so we cache the value
@@ -2964,7 +2930,7 @@ func (r *textRenderer) minVirtual() geo.Size {
 		r.obj.prop.SetMinSize(min)
 	}
 
-	switch r.obj.Scroll {
+	switch r.obj.scroll {
 	case widget.ScrollBoth:
 		return geo.NewSize(32, 32)
 	case widget.ScrollHorizontalOnly:
@@ -3002,7 +2968,7 @@ func (r *textRenderer) virtualWidth() float32 {
 		// Wrapped rows fit the content width, so (like the dense calculateMin)
 		// the natural width is reported as 0; only wrap-off rows can exceed it and
 		// need a widest-row scan (pre-rebrand tracker #158).
-		if t.Wrapping != bellui.TextWrapOff {
+		if t.wrapping != bellui.TextWrapOff {
 			return 0
 		}
 		t.virtWidth = t.varHeightVirtualWidth()
@@ -3067,16 +3033,16 @@ func (r *textRenderer) layoutVirtual(size geo.Size) {
 	// Gutter offset depends on the total row count (not the window), so the
 	// gutter width stays stable as the user scrolls.
 	xInset := innerPadding - t.inset.Width
-	if t.ShowLineNumbers && t.RowHighlighter != nil {
+	if t.showLineNumbers && t.rowHighlighter != nil {
 		textSize := th.Size(theme.SizeNameText)
 		digits := len(strconv.Itoa(n))
 		if digits < 3 {
 			digits = 3
 		}
-		t.GutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
-		xInset += t.GutterWidth
+		t.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		xInset += t.gutterWidth
 	} else {
-		t.GutterWidth = 0
+		t.gutterWidth = 0
 	}
 	left := xInset
 	lineWidth := size.Width - left*2
@@ -3127,7 +3093,7 @@ func (r *textRenderer) layoutVirtualLazy(size geo.Size) {
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 
 	xInset := innerPadding - t.inset.Width
-	if t.ShowLineNumbers && t.RowHighlighter != nil {
+	if t.showLineNumbers && t.rowHighlighter != nil {
 		textSize := th.Size(theme.SizeNameText)
 		// Gutter width from the exact logical-line count (stable; the visual-row
 		// total is only an estimate until fully scrolled).
@@ -3139,10 +3105,10 @@ func (r *textRenderer) layoutVirtualLazy(size geo.Size) {
 		if digits < 3 {
 			digits = 3
 		}
-		t.GutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
-		xInset += t.GutterWidth
+		t.gutterWidth = bellui.MeasureText(strings.Repeat("0", digits)+" ", textSize, bellui.TextStyle{Monospace: true}).Width
+		xInset += t.gutterWidth
 	} else {
-		t.GutterWidth = 0
+		t.gutterWidth = 0
 	}
 	left := xInset
 	lineWidth := size.Width - left*2
@@ -3179,7 +3145,7 @@ func (r *textRenderer) layoutVirtualLazy(size geo.Size) {
 // single-segment case and the caller must take the generic decode path.
 func (r *textRenderer) lazyWindowRowText(txt *canvas.Text, bound rowBoundary, seg *TextSegment) bool {
 	buf := r.obj.buf
-	if !r.obj.lazy || buf == nil || len(bound.segments) != 1 || seg != r.obj.Segments[0] {
+	if !r.obj.lazy || buf == nil || len(bound.segments) != 1 || seg != r.obj.segments[0] {
 		return false
 	}
 	// Clamp stale layout bounds to the current text length to avoid panics when
@@ -3207,7 +3173,7 @@ func (r *textRenderer) Refresh() {
 	}
 
 	bounds := r.obj.rowBounds
-	scroll := r.obj.Scroll
+	scroll := r.obj.scroll
 
 	// Row virtualisation: materialise only the rows in the visible window. Row
 	// geometry for every row is still derived analytically in layoutVirtual, so
@@ -3316,6 +3282,7 @@ func (r *textRenderer) Refresh() {
 		}
 		r.obj.scr.Direction = scroll
 		r.SetObjects([]core.CanvasObject{r.obj.scr})
+		r.MinSize() // tells prop how large the content is, for the bars
 		r.obj.scr.Refresh()
 	} else {
 		if r.obj.isSelectable() && r.obj.selection != nil {
@@ -3332,7 +3299,7 @@ func (r *textRenderer) Refresh() {
 	r.Layout(r.obj.Size())
 
 	// Post-layout: replace each row's text with colored fragments.
-	if r.obj.RowHighlighter != nil {
+	if r.obj.rowHighlighter != nil {
 		r.splitIntoFragments()
 	}
 
@@ -3385,7 +3352,7 @@ func (r *textRenderer) splitIntoFragments() {
 		rowH := txt.Size().Height
 
 		// Row highlight background.
-		if r.obj.HighlightedRow == row1 {
+		if r.obj.highlightedRow == row1 {
 			bg := canvas.NewRectangle(highlightColor)
 			bg.Move(geo.NewPos(0, pos.Y))
 			bg.Resize(geo.NewSize(r.obj.Size().Width, rowH))
@@ -3393,9 +3360,9 @@ func (r *textRenderer) splitIntoFragments() {
 		}
 
 		// Breakpoint dot in the gutter.
-		if r.obj.BreakpointLines[row1] && r.obj.GutterWidth > 0 {
+		if r.obj.breakpointLines[row1] && r.obj.gutterWidth > 0 {
 			dotSize := textSize * 0.6
-			dotX := pos.X - r.obj.GutterWidth + (dotSize * 0.3)
+			dotX := pos.X - r.obj.gutterWidth + (dotSize * 0.3)
 			dotY := pos.Y + (rowH-dotSize)/2
 			dot := canvas.NewCircle(breakpointColor)
 			dot.Move(geo.NewPos(dotX, dotY))
@@ -3431,16 +3398,16 @@ func (r *textRenderer) splitIntoFragments() {
 			continue
 		}
 
-		runs := r.obj.RowHighlighter(row0)
+		runs := r.obj.rowHighlighter(row0)
 		row := row0 + 1 // 1-based for line numbers, breakpoints and highlight
 
 		if len(runs) == 0 {
 			// Still render line number even for unhighlighted rows.
-			if r.obj.ShowLineNumbers {
+			if r.obj.showLineNumbers {
 				pos := txt.Position()
 				numStr := strconv.Itoa(row)
 				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-				numX := pos.X - r.obj.GutterWidth + (r.obj.GutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
 				num.TextSize = textSize
 				num.TextStyle = bellui.TextStyle{Monospace: true}
@@ -3463,10 +3430,10 @@ func (r *textRenderer) splitIntoFragments() {
 
 		if totalRunRunes != len(txtRunes) {
 			// Mismatch — skip highlighting but still render line number.
-			if r.obj.ShowLineNumbers {
+			if r.obj.showLineNumbers {
 				numStr := strconv.Itoa(row)
 				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-				numX := pos.X - r.obj.GutterWidth + (r.obj.GutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
 				num.TextSize = textSize
 				num.TextStyle = bellui.TextStyle{Monospace: true}
@@ -3482,10 +3449,10 @@ func (r *textRenderer) splitIntoFragments() {
 		txt.Color = transparent
 
 		// Render line number.
-		if r.obj.ShowLineNumbers {
+		if r.obj.showLineNumbers {
 			numStr := strconv.Itoa(row)
 			numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
-			numX := pos.X - r.obj.GutterWidth + (r.obj.GutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
+			numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 			num := canvas.NewText(numStr, gutterColor)
 			num.TextSize = textSize
 			num.TextStyle = bellui.TextStyle{Monospace: true}
@@ -3514,7 +3481,15 @@ func (r *textRenderer) splitIntoFragments() {
 	// sizing (their MinSize is used by the scroll container), while the
 	// fragments provide the visible colored text.
 	if len(fragments) > 0 {
-		r.SetObjects(append(objs, fragments...))
+		all := append(objs, fragments...)
+		if t := r.obj; t.scr != nil {
+			kids.Set(kids.Of(t.scr.Content.(*bellui.Container))[1].(*bellui.Container), all)
+			t.scr.Refresh()
+		} else if t.selection != nil && t.isSelectable() {
+			r.SetObjects(append([]core.CanvasObject{t.selection}, all...))
+		} else {
+			r.SetObjects(all)
+		}
 	}
 }
 
@@ -3586,7 +3561,7 @@ func (r *textRenderer) layoutRowTrimmed(texts []core.CanvasObject, align bellui.
 		} else if c, ok := text.(*bellui.Container); ok && len(kids.Of(c)) > 0 {
 			wid := kids.Of(c)[0]
 			if link, ok := wid.(*Hyperlink); ok {
-				s, base := driver.RenderedTextSize(link.Text, textSize, link.TextStyle, nil)
+				s, base := driver.RenderedTextSize(link.text, textSize, link.textStyle, nil)
 				if base > tallestBaseline {
 					if tallestBaseline > 0 {
 						realign = true
@@ -4189,7 +4164,7 @@ func setAlign(obj core.CanvasObject, align bellui.TextAlign) {
 	if c, ok := obj.(*bellui.Container); ok && len(kids.Of(c)) > 0 {
 		wid := kids.Of(c)[0]
 		if link, ok := wid.(*Hyperlink); ok {
-			link.Alignment = align
+			link.alignment = align
 			link.Refresh()
 		}
 	}

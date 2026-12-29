@@ -36,9 +36,9 @@ func TestRichText_VarHeight_MixedMarkdownWindows(t *testing.T) {
 		fmt.Fprintf(&b, "- item %d-a\n- item %d-b\n\n", i, i)
 	}
 	rich := NewRichTextFromMarkdown(b.String())
-	rich.Wrapping = bellui.TextWrapWord
-	rich.Scroll = bellui.ScrollVerticalOnly
-	rich.Virtualize = true
+	rich.wrapping = bellui.TextWrapWord
+	rich.scroll = bellui.ScrollVerticalOnly
+	rich.virtualize = true
 	rich.Resize(geo.NewSize(700, 800))
 
 	r := cache.Renderer(rich).(*textRenderer)

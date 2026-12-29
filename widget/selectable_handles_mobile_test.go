@@ -174,7 +174,7 @@ func TestSelectableLabel_TouchDragSelection_ShowsHandles(t *testing.T) {
 func TestSelectableRichText_LongPressed_SelectsWordAndShowsHandles(t *testing.T) {
 	test.NewTempApp(t)
 	rt := NewRichTextWithText("alpha beta gamma")
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(250, 100))
 

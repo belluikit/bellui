@@ -66,8 +66,8 @@ func TestRichText_FontSource_AffectsMeasurement(t *testing.T) {
 	// rowWidth (the alignment/selection width) must also reflect the source.
 	plain.Resize(plain.MinSize())
 	custom.Resize(custom.MinSize())
-	assert.NotEqual(t, plain.rowWidth(0, plain.Segments[0].(*TextSegment).size()),
-		custom.rowWidth(0, custom.Segments[0].(*TextSegment).size()))
+	assert.NotEqual(t, plain.rowWidth(0, plain.segments[0].(*TextSegment).size()),
+		custom.rowWidth(0, custom.segments[0].(*TextSegment).size()))
 }
 
 // TestRichText_FontSource_NilIsByteIdentical guards the zero-value contract:
@@ -144,7 +144,7 @@ func TestRichText_FontSource_Wraps(t *testing.T) {
 		Text:  "one two three four five six seven eight nine ten",
 		Style: RichTextStyle{Inline: true, FontSource: distinctFont()},
 	})
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.Resize(geo.NewSize(80, 200))
 	assert.NotPanics(t, func() { rich.Refresh() })
 	assert.Greater(t, len(rich.rowBounds), 1, "content should wrap into multiple rows")
@@ -159,7 +159,7 @@ func TestRichText_FontSource_Truncates(t *testing.T) {
 		Text:  "a long single line that will not fit and must be truncated",
 		Style: RichTextStyle{Inline: true, FontSource: distinctFont()},
 	})
-	rich.Truncation = bellui.TextTruncateEllipsis
+	rich.truncation = bellui.TextTruncateEllipsis
 	rich.Resize(geo.NewSize(80, 40))
 	assert.NotPanics(t, func() { rich.Refresh() })
 }

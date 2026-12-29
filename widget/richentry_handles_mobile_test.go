@@ -288,7 +288,7 @@ func TestSelectableRichText_Loupe_StyledRuns(t *testing.T) {
 		&TextSegment{Style: RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Bold: true}}, Text: "beta"},
 		&TextSegment{Style: RichTextStyleInline, Text: " gamma"},
 	)
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(250, 100))
 

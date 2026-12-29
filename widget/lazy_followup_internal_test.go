@@ -101,8 +101,8 @@ func TestRichText_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	test.NewTempApp(t)
 	const text = "alpha beta gamma delta epsilon zeta eta theta"
 	rt := NewRichTextWithText(text)
-	rt.Wrapping = bellui.TextWrapWord
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapWord
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(90, 200))
@@ -124,8 +124,8 @@ func TestRichText_MixedSegment_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	seg1 := &TextSegment{Style: RichTextStyleInline, Text: "Alpha "}
 	seg2 := &TextSegment{Style: RichTextStyleInline, Text: "bravo charlie delta echo foxtrot golf hotel"}
 	rt := NewRichText(seg1, seg2)
-	rt.Wrapping = bellui.TextWrapWord
-	rt.Selectable = true
+	rt.wrapping = bellui.TextWrapWord
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(110, 200))
@@ -167,8 +167,8 @@ func TestRichText_MixedSegment_SelectAcrossWrap_WidthSweep(t *testing.T) {
 				segs[i] = &TextSegment{Style: RichTextStyleInline, Text: p}
 			}
 			rt := NewRichText(segs...)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(wpx, 400))
 			rt.Refresh()

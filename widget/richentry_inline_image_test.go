@@ -81,7 +81,7 @@ func TestRichEntry_InlineImageRoundTrip(t *testing.T) {
 	test.NewTempApp(t)
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
 		e := NewRichEntry()
-		e.Wrapping = wrap
+		e.wrapping = wrap
 		e.SetSegments([]RichTextSegment{
 			&TextSegment{Style: normalStyle(), Text: "hello "},
 			inlineImageSeg(),

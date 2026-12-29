@@ -855,7 +855,7 @@ func (p *CompletionPopup) CreateRenderer() core.WidgetRenderer {
 
 	if p.docRich == nil {
 		p.docRich = NewRichText()
-		p.docRich.Wrapping = bellui.TextWrapWord
+		p.docRich.wrapping = bellui.TextWrapWord
 		p.docScroll = intWidget.NewVScroll(p.docRich)
 	}
 	docDivider := canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
@@ -1169,12 +1169,12 @@ func (r *completionPopupRenderer) refreshDoc() {
 	item := p.items[sel]
 	if item.Documentation != "" {
 		if item.DocumentationMarkdown {
-			segments = NewRichTextFromMarkdown(item.Documentation).Segments
+			segments = NewRichTextFromMarkdown(item.Documentation).segments
 		} else {
 			segments = []RichTextSegment{&TextSegment{Text: item.Documentation, Style: RichTextStyleParagraph}}
 		}
 	}
-	p.docRich.Segments = segments
+	p.docRich.segments = segments
 	p.docRich.Refresh()
 	p.docScroll.Offset = geo.Position{}
 	p.docScroll.Refresh()

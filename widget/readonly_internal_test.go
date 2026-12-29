@@ -324,7 +324,7 @@ func TestReadOnly_WhileComposing(t *testing.T) {
 	typeString(r, "ab")
 	r.Compose(&event.PreeditEvent{Text: "xy", CursorPos: 2})
 	require.True(t, r.composing)
-	r.ReadOnly = true
+	r.readOnly = true
 	r.ComposeCommit("xy")
 	assert.False(t, r.composing)
 	assert.Equal(t, "ab", r.String())
@@ -342,10 +342,10 @@ func TestReadOnly_RichEntry(t *testing.T) {
 	e.Undo() // takes out "again"
 	require.True(t, e.undo.canUndo())
 	require.True(t, e.undo.canRedo())
-	e.OnChanged = func() { changes++ }
+	e.onChanged = func() { changes++ }
 
 	editable := c.Capture()
-	e.ReadOnly = true
+	e.readOnly = true
 	e.Refresh()
 	assertLooksEditable(t, c, e, editable)
 
@@ -375,7 +375,7 @@ func TestReadOnly_RichEntry(t *testing.T) {
 	e.SetSegments([]RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "new"}})
 	assert.Equal(t, "new", e.String())
 
-	e.ReadOnly = false
+	e.readOnly = false
 	e.TypedRune('x')
 	assert.Equal(t, "xnew", e.String())
 	assert.Equal(t, 1, changes)

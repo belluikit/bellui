@@ -26,7 +26,7 @@ func TestSegsToHTML(t *testing.T) {
 }
 
 func TestFlattenHTMLToInline(t *testing.T) {
-	segs := flattenHTMLToInline(NewRichTextFromHTML("<p>one</p><p>two</p>").Segments)
+	segs := flattenHTMLToInline(NewRichTextFromHTML("<p>one</p><p>two</p>").segments)
 	// paragraph break becomes a newline; trailing break trimmed
 	out := ""
 	for _, s := range segs {

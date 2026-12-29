@@ -58,9 +58,9 @@ func main() {
 
 	// Subject: RichEntry.
 	re := widget.NewRichEntry()
-	re.OnContentChanged = func(segs []widget.RichTextSegment) {
+	re.SetOnContentChanged(func(segs []widget.RichTextSegment) {
 		logf("RichEntry.String()=%q", re.String())
-	}
+	})
 
 	// Regression guard for the iOS mirror (pre-rebrand tracker #771): plain caret input still routes
 	// through TypedRune, so NumericEntry's filter must reject letters.

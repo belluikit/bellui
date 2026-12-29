@@ -130,7 +130,7 @@ func (e *RichEntry) showContextMenu(pos geo.Position) {
 	})
 
 	var menuItems []*bellui.MenuItem
-	if e.ReadOnly {
+	if e.readOnly {
 		menuItems = []*bellui.MenuItem{copyItem, selectAllItem}
 	} else {
 		menuItems = e.editMenuItems(clipboard, copyItem, selectAllItem)

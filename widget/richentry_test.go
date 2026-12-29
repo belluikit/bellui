@@ -159,7 +159,7 @@ func TestRichEntry_ShiftModifierSelection(t *testing.T) {
 	for _, readOnly := range []bool{false, true} {
 		e, w := newTestRichEntry(t)
 		defer w.Close()
-		e.ReadOnly = readOnly
+		e.readOnly = readOnly
 		e.caret, e.anchor = 5, 5 // after "Hello"
 		e.TypedKey(&event.KeyEvent{Name: event.KeyLeft, Modifier: event.KeyModifierShift})
 		e.TypedKey(&event.KeyEvent{Name: event.KeyLeft, Modifier: event.KeyModifierShift})
@@ -243,7 +243,7 @@ func TestRichEntry_DeleteAtEndIsNoOp(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func() { changed++ }
+	e.onChanged = func() { changed++ }
 	e.selecting, e.anchor, e.caret = false, e.doc.len(), e.doc.len()
 	e.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
 	assert.Equal(t, "Hello World", e.String())
@@ -290,7 +290,7 @@ func TestRichEntry_OnContentChanged(t *testing.T) {
 
 	var last []RichTextSegment
 	calls := 0
-	e.OnContentChanged = func(segs []RichTextSegment) {
+	e.onContentChanged = func(segs []RichTextSegment) {
 		calls++
 		last = segs
 	}

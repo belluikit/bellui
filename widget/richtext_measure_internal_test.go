@@ -43,8 +43,8 @@ func TestRichText_WrapsAgainInAnotherTheme(t *testing.T) {
 					test.ApplyTheme(t, theme.DefaultTheme())
 					made := func() *RichText {
 						text := NewRichText(content()...)
-						text.Wrapping = bellui.TextWrapWord
-						text.Scroll = dir
+						text.wrapping = bellui.TextWrapWord
+						text.scroll = dir
 						text.Resize(geo.NewSize(200, 300))
 						return text
 					}
@@ -72,7 +72,7 @@ func TestRichText_WrapsAgainInItsOverrideOnly(t *testing.T) {
 	test.NewTempApp(t)
 	made := func() *RichText {
 		text := NewRichTextWithText(strings.Repeat("ill lit willing mills ", 12))
-		text.Wrapping = bellui.TextWrapWord
+		text.wrapping = bellui.TextWrapWord
 		text.Resize(geo.NewSize(200, 300))
 		return text
 	}
@@ -97,17 +97,17 @@ func TestRichText_WrapsAgainWhenEditedInAnotherTheme(t *testing.T) {
 	made := func(last string) *RichText {
 		text := NewRichText()
 		for range 2 * denseIncrMinSegments {
-			text.Segments = append(text.Segments, &TextSegment{Text: strings.Repeat("ill lit willing mills ", 8), Style: RichTextStyleParagraph})
+			text.segments = append(text.segments, &TextSegment{Text: strings.Repeat("ill lit willing mills ", 8), Style: RichTextStyleParagraph})
 		}
-		text.Segments = append(text.Segments, &TextSegment{Text: last, Style: RichTextStyleParagraph})
-		text.Wrapping = bellui.TextWrapWord
+		text.segments = append(text.segments, &TextSegment{Text: last, Style: RichTextStyleParagraph})
+		text.wrapping = bellui.TextWrapWord
 		text.Resize(geo.NewSize(200, 300))
 		return text
 	}
 	text := made("before")
 
 	test.ApplyTheme(t, &otherFont{theme.DefaultTheme()})
-	text.Segments[len(text.Segments)-1].(*TextSegment).Text = "after"
+	text.segments[len(text.segments)-1].(*TextSegment).Text = "after"
 	text.Refresh()
 	fresh := made("after")
 	assert.Equal(t, fresh.rows(), text.rows())

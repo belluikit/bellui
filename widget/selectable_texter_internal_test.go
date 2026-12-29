@@ -83,8 +83,8 @@ func TestRichTextAccessibleTexter(t *testing.T) {
 	test.NewTempApp(t)
 
 	rt := NewRichTextWithText("first line\nsecond line")
-	rt.Selectable = true
-	rt.Wrapping = bellui.TextWrapOff
+	rt.selectable = true
+	rt.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 120))
 

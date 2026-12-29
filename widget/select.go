@@ -141,9 +141,9 @@ func (s *Select) CreateRenderer() core.WidgetRenderer {
 	txtProv := NewRichTextWithText(s.selected)
 	txtProv.inset = geo.NewSquareSize(th.Size(theme.SizeNamePadding))
 	txtProv.ExtendBaseWidget(txtProv)
-	txtProv.Truncation = bellui.TextTruncateEllipsis
+	txtProv.truncation = bellui.TextTruncateEllipsis
 	if s.Disabled() {
-		txtProv.Segments[0].(*TextSegment).Style.ColorName = theme.ColorNameDisabled
+		txtProv.segments[0].(*TextSegment).Style.ColorName = theme.ColorNameDisabled
 	}
 
 	background := &canvas.Rectangle{}
@@ -660,7 +660,7 @@ func (s *selectRenderer) updateIcon(th bellui.Theme) {
 }
 
 func (s *selectRenderer) updateLabel() {
-	segment := s.label.Segments[0].(*TextSegment)
+	segment := s.label.segments[0].(*TextSegment)
 	oldText, oldStyle := segment.Text, segment.Style
 	segment.Style.Alignment = s.combo.alignment
 	if s.combo.Disabled() {
