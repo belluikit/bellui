@@ -1,6 +1,7 @@
 package widget
 
 import (
+	"net/url"
 	"testing"
 	"time"
 
@@ -575,6 +576,41 @@ func TestSpinBox_PerformAccessibleAction(t *testing.T) {
 
 // --- Hyperlink ---
 
+type hyperlinkURLApp struct {
+	bellui.App
+	opened *url.URL
+}
+
+func (a *hyperlinkURLApp) OpenURL(u *url.URL) error {
+	a.opened = u
+	return nil
+}
+
+func TestHyperlink_PerformAccessibleAction(t *testing.T) {
+	base := test.NewTempApp(t)
+	app := &hyperlinkURLApp{App: base}
+	previous := bellui.CurrentApp()
+	bellui.SetCurrentApp(app)
+	t.Cleanup(func() { bellui.SetCurrentApp(previous) })
+
+	u, err := url.Parse("https://example.test")
+	assert.NoError(t, err)
+	h := NewHyperlink("Bellui", u)
+	h.PerformAccessibleAction(core.ActionPress)
+	assert.Same(t, u, app.opened, "a link without a handler should fall back to its URL")
+
+	app.opened = nil
+	tapped := false
+	h.OnTapped = func() { tapped = true }
+	h.PerformAccessibleAction(core.ActionPress)
+	assert.True(t, tapped, "an accessible press should invoke OnTapped")
+	assert.Nil(t, app.opened, "OnTapped should take precedence over opening the URL")
+
+	tapped = false
+	h.PerformAccessibleAction("unknown")
+	assert.False(t, tapped, "an unsupported accessible action should be ignored")
+	assert.Nil(t, app.opened, "an unsupported accessible action should not open its URL")
+}
 func TestHyperlink_AccessibleRole(t *testing.T) {
 	h := NewHyperlink("Bellui", nil)
 	assert.Equal(t, core.RoleLink, h.AccessibleRole())
