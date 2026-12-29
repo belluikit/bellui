@@ -254,8 +254,8 @@ func TestPooledRowsStayAttached(t *testing.T) {
 		},
 		"Table": func() (core.CanvasObject, func(), func()) {
 			l := widget.NewTableWithHeaders(func() (int, int) { return n, 3 }, newRow, func(widget.TableCellID, core.CanvasObject) {})
-			l.CreateHeader = newRow
-			l.UpdateHeader = func(widget.TableCellID, core.CanvasObject) {}
+			l.SetCreateHeader(newRow)
+			l.SetUpdateHeader(func(widget.TableCellID, core.CanvasObject) {})
 			return l, l.ScrollToBottom, l.ScrollToTop
 		},
 		"Tree": func() (core.CanvasObject, func(), func()) {

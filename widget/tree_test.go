@@ -47,8 +47,8 @@ func TestNewTreeWithData(t *testing.T) {
 
 	template := widget.NewLabel("Template Object")
 
-	assert.Len(t, tree.ChildUIDs(""), 1000)
-	assert.Len(t, tree.ChildUIDs("1"), 10)
+	assert.Len(t, tree.ChildUIDs()(""), 1000)
+	assert.Len(t, tree.ChildUIDs()("1"), 10)
 	assert.GreaterOrEqual(t, tree.MinSize().Width, template.MinSize().Width)
 }
 
@@ -58,12 +58,12 @@ func TestTree_OpenClose(t *testing.T) {
 
 		closed := make(chan string, 1)
 		opened := make(chan string, 1)
-		tree.OnBranchClosed = func(uid widget.TreeNodeID) {
+		tree.SetOnBranchClosed(func(uid widget.TreeNodeID) {
 			closed <- uid
-		}
-		tree.OnBranchOpened = func(uid widget.TreeNodeID) {
+		})
+		tree.SetOnBranchOpened(func(uid widget.TreeNodeID) {
 			opened <- uid
-		}
+		})
 
 		assert.False(t, tree.IsBranchOpen("foo"))
 
@@ -356,7 +356,7 @@ func TestTree_Refresh(t *testing.T) {
 
 	value := "Foo Leaf"
 	tree := widget.NewTreeWithStrings(treeData)
-	tree.UpdateNode = func(uid widget.TreeNodeID, branch bool, node core.CanvasObject) {
+	tree.SetUpdateNode(func(uid widget.TreeNodeID, branch bool, node core.CanvasObject) {
 		if uid == "foobar" {
 			node.(*widget.Label).SetText(value)
 			assert.False(t, branch)
@@ -364,7 +364,7 @@ func TestTree_Refresh(t *testing.T) {
 			node.(*widget.Label).SetText(uid)
 			assert.True(t, branch)
 		}
-	}
+	})
 	tree.OpenBranch("foo")
 
 	window := test.NewWindow(tree)

@@ -38,7 +38,7 @@ func TestTable_Hovered(t *testing.T) {
 
 	test.AssertRendersToMarkup(t, "table/desktop/hovered_out.xml", w.Canvas())
 
-	table.Length = func() (int, int) { return 3, 5 }
+	table.length = func() (int, int) { return 3, 5 }
 	table.Refresh()
 
 	w.SetContent(table)

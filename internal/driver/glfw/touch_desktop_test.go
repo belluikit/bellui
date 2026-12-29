@@ -477,7 +477,7 @@ func TestWindow_TreeViewRowMouseDragMovesTouchSwipeScrolls(t *testing.T) {
 	for i := range 40 {
 		assert.NoError(t, tree.AddNode("", widget.TreeViewNode{ID: widget.TreeViewNodeID(strconv.Itoa(i)), Text: "row " + strconv.Itoa(i)}))
 	}
-	tree.AllowReorder = true
+	tree.SetAllowReorder(true)
 	w.SetPadded(false)
 	w.SetContent(tree)
 	w.Resize(geo.NewSize(200, 300))

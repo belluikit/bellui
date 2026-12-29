@@ -38,7 +38,7 @@ func main() {
 	list := widget.NewList(func() int { return 100 },
 		func() core.CanvasObject { return widget.NewLabel("row") },
 		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("Row %d", id)) })
-	list.OnSelected = func(id widget.ListItemID) { log.Printf("TAP row %d", id) }
+	list.SetOnSelected(func(id widget.ListItemID) { log.Printf("TAP row %d", id) })
 
 	tabs := container.NewAppTabs(
 		container.NewTabItem("Rows", list),

@@ -2,9 +2,14 @@ package widget
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -58,6 +63,21 @@ func (c FontPickerConfig) TextStyle() bellui.TextStyle {
 		s.Weight = bellui.Ptr(c.Weight)
 	}
 	return s
+}
+
+const (
+	fontPickerMinSize = 1
+	fontPickerMaxSize = 200
+)
+
+// inRange is c with a size the picker has: 14 for none, and otherwise the
+// nearest.
+func (c FontPickerConfig) inRange() FontPickerConfig {
+	if c.Size <= 0 {
+		c.Size = 14
+	}
+	c.Size = min(max(c.Size, fontPickerMinSize), fontPickerMaxSize)
+	return c
 }
 
 // weightNames lists the weight select's options in order: the catalog key and
@@ -120,9 +140,11 @@ func indexFromWeight(w bellui.TextWeight) int {
 type FontPicker struct {
 	DisableableWidget
 
-	Config    FontPickerConfig
-	Families  []FontFamily           // nil = use system fonts
-	OnChanged func(FontPickerConfig) `json:"-"`
+	config   FontPickerConfig
+	families []FontFamily // nil for the system's
+
+	onChanged        func(FontPickerConfig)
+	changedListeners listen.List[func(FontPickerConfig)]
 
 	familySelect *SearchSelect
 	sizeSpinBox  *SpinBox
@@ -148,16 +170,17 @@ type FontPicker struct {
 	// recentFonts tracks recently selected font families for the preferred section.
 	recentFonts []string
 
-	cancelled    atomic.Bool
+	cancelled    atomic.Bool // the picker is not shown, or has no use for the system's fonts
+	loading      bool        // the system's fonts are still to come
 	settingValue bool
 }
 
 // NewFontPicker creates a font picker with an explicit font family list.
 func NewFontPicker(config FontPickerConfig, families []FontFamily, changed func(FontPickerConfig)) *FontPicker {
 	fp := &FontPicker{
-		Config:    config,
-		Families:  families,
-		OnChanged: changed,
+		config:    config.inRange(),
+		families:  slices.Clone(families),
+		onChanged: changed,
 		fontCache: make(map[string]bellui.Resource),
 	}
 	fp.ExtendBaseWidget(fp)
@@ -169,8 +192,8 @@ func NewFontPicker(config FontPickerConfig, families []FontFamily, changed func(
 // The font list loads asynchronously.
 func NewFontPickerWithSystemFonts(config FontPickerConfig, changed func(FontPickerConfig)) *FontPicker {
 	fp := &FontPicker{
-		Config:                config,
-		OnChanged:             changed,
+		config:                config.inRange(),
+		onChanged:             changed,
 		fontCache:             make(map[string]bellui.Resource),
 		familyFiles:           make(map[string]string),
 		familyBoldFiles:       make(map[string]string),
@@ -183,30 +206,120 @@ func NewFontPickerWithSystemFonts(config FontPickerConfig, changed func(FontPick
 	return fp
 }
 
-// SetConfig updates the picker's configuration and refreshes all controls.
-func (fp *FontPicker) SetConfig(config FontPickerConfig) {
-	fp.Config = config
-	fp.syncControls()
+// Config is the font picked.
+//
+// Since: 2.0
+func (fp *FontPicker) Config() FontPickerConfig {
+	own.Check()
+	return fp.config
 }
 
-// SetFamilies updates the available font families.
+// SetConfig picks a font and shows it in every control. A size of zero is 14, and
+// any other is kept between 1 and 200. It reports the change as the user's own
+// does. [FontPicker.SetConfigSilently] doesn't.
+//
+// Since: 2.0
+func (fp *FontPicker) SetConfig(config FontPickerConfig) {
+	if fp.setConfig(config) {
+		fp.fireChanged()
+	}
+}
+
+// SetConfigSilently is SetConfig without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (fp *FontPicker) SetConfigSilently(config FontPickerConfig) {
+	fp.setConfig(config)
+}
+
+func (fp *FontPicker) setConfig(config FontPickerConfig) (changed bool) {
+	own.Check()
+	config = config.inRange()
+	if fp.config == config {
+		return false
+	}
+	fp.config = config
+	if fp.content != nil {
+		fp.syncControls()
+	}
+	fp.stateChanged(tree.Layout)
+	return true
+}
+
+// Families is the fonts to pick from that the app gave, or nil. It is a copy.
+//
+// Since: 2.0
+func (fp *FontPicker) Families() []FontFamily {
+	own.Check()
+	return slices.Clone(fp.families)
+}
+
+// SetFamilies sets the fonts to pick from, in place of those there were, the
+// system's too. It leaves [FontPicker.Config] alone.
 func (fp *FontPicker) SetFamilies(families []FontFamily) {
-	fp.Families = families
+	own.Check()
+	if (fp.families == nil) == (families == nil) && slices.EqualFunc(fp.families, families, func(a, b FontFamily) bool {
+		return a.Name == b.Name && sameResource(a.Resource, b.Resource)
+	}) {
+		return
+	}
+	fp.families = slices.Clone(families)
+	fp.loading = false
+	fp.cancelled.Store(true)
+	fp.familyFiles, fp.familyBoldFiles, fp.familyItalicFiles, fp.familyBoldItalicFiles = nil, nil, nil, nil
+	if fp.content == nil {
+		return
+	}
 	opts := make([]string, len(families))
 	for i, f := range families {
 		opts[i] = f.Name
 	}
+	fp.familySelect.SetPlaceHolder(fontPickerFamilyPlaceHolder())
 	fp.familySelect.SetOptions(opts)
 	fp.familySelect.SetPreferred(fp.recentFonts)
-	if fp.Config.Family != "" {
+	if fp.config.Family != "" {
 		// Restoring the selection is not a user's pick: it neither reports
 		// a change nor adds the family to the recent fonts.
-		fp.settingValue = true
-		fp.familySelect.SetSelected(fp.Config.Family)
-		fp.settingValue = false
+		fp.familySelect.SetSelectedSilently(fp.config.Family)
 	}
 	fp.syncStyleButtons()
 	fp.syncPreview()
+	fp.stateChanged(tree.Layout)
+}
+
+// OnChanged is the handler [FontPicker.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (fp *FontPicker) OnChanged() func(FontPickerConfig) {
+	own.Check()
+	return fp.onChanged
+}
+
+// SetOnChanged sets the one function to call with the font that is picked, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [FontPicker.AddChangedListener].
+//
+// Since: 2.0
+func (fp *FontPicker) SetOnChanged(changed func(FontPickerConfig)) {
+	own.Check()
+	fp.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the font that is picked, after
+// the handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (fp *FontPicker) AddChangedListener(changed func(FontPickerConfig)) (remove func()) {
+	own.Check()
+	return fp.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (fp *FontPicker) fireChanged() {
+	if f := fp.onChanged; f != nil {
+		f(fp.config)
+	}
+	fp.changedListeners.Each(func(changed func(FontPickerConfig)) { changed(fp.config) })
 }
 
 // CreateRenderer returns the renderer for the font picker.
@@ -214,6 +327,9 @@ func (fp *FontPicker) CreateRenderer() core.WidgetRenderer {
 	fp.ExtendBaseWidget(fp)
 	if fp.content == nil {
 		fp.setupUI()
+	}
+	if fp.loading && fp.cancelled.Load() {
+		fp.loadSystemFontsAsync() // it left its window before they came
 	}
 	return &fontPickerRenderer{content: fp.content, picker: fp}
 }
@@ -224,7 +340,6 @@ type fontPickerRenderer struct {
 }
 
 func (r *fontPickerRenderer) Destroy()                     { r.picker.cancelled.Store(true) }
-func (r *fontPickerRenderer) Layout(s geo.Size)            { r.content.Resize(s) }
 func (r *fontPickerRenderer) MinSize() geo.Size            { return r.content.MinSize() }
 func (r *fontPickerRenderer) Objects() []core.CanvasObject { return []core.CanvasObject{r.content} }
 func (r *fontPickerRenderer) SetObjects(o []core.CanvasObject) {
@@ -232,6 +347,15 @@ func (r *fontPickerRenderer) SetObjects(o []core.CanvasObject) {
 		r.content = o[0]
 	}
 }
+
+func (r *fontPickerRenderer) Layout(s geo.Size) {
+	before := r.picker.previewBox.Size().Width
+	r.content.Resize(s)
+	if r.picker.previewBox.Size().Width != before {
+		r.picker.syncPreview() // its lines were wrapped for another width
+	}
+}
+
 func (r *fontPickerRenderer) Refresh() { r.content.Refresh() }
 
 // MinSize returns the minimum size of the font picker.
@@ -276,29 +400,29 @@ func (fp *FontPicker) Disable() {
 
 func (fp *FontPicker) setupUI() {
 	// Create all widgets first before wiring callbacks that reference them.
-	familyOpts := make([]string, len(fp.Families))
-	for i, f := range fp.Families {
+	familyOpts := make([]string, len(fp.families))
+	for i, f := range fp.families {
 		familyOpts[i] = f.Name
 	}
 	fp.familySelect = NewSearchSelect(familyOpts, nil)
 	fp.familySelect.placeHolder = fontPickerFamilyPlaceHolder()
 
-	fp.sizeSpinBox = NewSpinBox(1, 200, 1)
+	fp.sizeSpinBox = NewSpinBox(fontPickerMinSize, fontPickerMaxSize, 1)
 
 	fp.weightSelect = NewSelect(weightOptions(), nil)
 
 	// The toggles show the Latin B, I and U, as most editors do whatever
 	// their language; a screen reader names each by what it does.
 	fp.boldBtn = NewButton("B", fp.toggleBold)
-	fp.boldBtn.style = fp.toggleStyle(fp.Config.Bold)
+	fp.boldBtn.style = fp.toggleStyle(fp.config.Bold)
 	fp.boldBtn.SetAccessibilityLabel(lang.X("font_picker.style.bold", "Bold"))
 
 	fp.italicBtn = NewButton("I", fp.toggleItalic)
-	fp.italicBtn.style = fp.toggleStyle(fp.Config.Italic)
+	fp.italicBtn.style = fp.toggleStyle(fp.config.Italic)
 	fp.italicBtn.SetAccessibilityLabel(lang.X("font_picker.style.italic", "Italic"))
 
 	fp.underlineBtn = NewButton("U", fp.toggleUnderline)
-	fp.underlineBtn.style = fp.toggleStyle(fp.Config.Underline)
+	fp.underlineBtn.style = fp.toggleStyle(fp.config.Underline)
 	fp.underlineBtn.SetAccessibilityLabel(lang.X("font_picker.style.underline", "Underline"))
 
 	// Preview: 3 canvas.Text lines.
@@ -309,16 +433,12 @@ func (fp *FontPicker) setupUI() {
 
 	// Set initial values (settingValue guard prevents callback firing).
 	fp.settingValue = true
-	if fp.Config.Family != "" {
-		fp.familySelect.SetSelected(fp.Config.Family)
+	if fp.config.Family != "" {
+		fp.familySelect.SetSelected(fp.config.Family)
 	}
-	if fp.Config.Size > 0 {
-		fp.sizeSpinBox.SetValue(fp.Config.Size)
-	} else {
-		fp.Config.Size = 14
-		fp.sizeSpinBox.SetValue(14)
-	}
-	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
+	fp.config = fp.config.inRange()
+	fp.sizeSpinBox.SetValue(fp.config.Size)
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.config.Weight))
 	fp.settingValue = false
 
 	// Wire callbacks after all widgets exist.
@@ -326,7 +446,7 @@ func (fp *FontPicker) setupUI() {
 		if fp.settingValue {
 			return
 		}
-		fp.Config.Family = selected
+		fp.config.Family = selected
 		fp.addRecentFont(selected)
 		fp.syncStyleButtons()
 		fp.syncPreview()
@@ -336,7 +456,7 @@ func (fp *FontPicker) setupUI() {
 		if fp.settingValue {
 			return
 		}
-		fp.Config.Size = val
+		fp.config.Size = val
 		fp.syncPreview()
 		fp.fireChanged()
 	}
@@ -345,10 +465,10 @@ func (fp *FontPicker) setupUI() {
 			return
 		}
 		w := weightFromIndex(fp.weightSelect.SelectedIndex())
-		fp.Config.Weight = w
+		fp.config.Weight = w
 		fp.settingValue = true
-		fp.Config.Bold = w >= bellui.WeightSemiBold
-		fp.updateToggleStyle(fp.boldBtn, fp.Config.Bold)
+		fp.config.Bold = w >= bellui.WeightSemiBold
+		fp.updateToggleStyle(fp.boldBtn, fp.config.Bold)
 		fp.settingValue = false
 		fp.syncPreview()
 		fp.fireChanged()
@@ -381,20 +501,20 @@ func (fp *FontPicker) previewHeight() float32 {
 }
 
 func (fp *FontPicker) toggleBold() {
-	fp.Config.Bold = !fp.Config.Bold
-	fp.updateToggleStyle(fp.boldBtn, fp.Config.Bold)
+	fp.config.Bold = !fp.config.Bold
+	fp.updateToggleStyle(fp.boldBtn, fp.config.Bold)
 
 	fp.settingValue = true
-	if fp.Config.Bold {
-		if fp.Config.Weight < bellui.WeightSemiBold {
-			fp.Config.Weight = bellui.WeightBold
+	if fp.config.Bold {
+		if fp.config.Weight < bellui.WeightSemiBold {
+			fp.config.Weight = bellui.WeightBold
 		}
 	} else {
-		if fp.Config.Weight >= bellui.WeightSemiBold {
-			fp.Config.Weight = bellui.WeightNormal
+		if fp.config.Weight >= bellui.WeightSemiBold {
+			fp.config.Weight = bellui.WeightNormal
 		}
 	}
-	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.config.Weight))
 	fp.settingValue = false
 
 	fp.syncPreview()
@@ -402,34 +522,34 @@ func (fp *FontPicker) toggleBold() {
 }
 
 func (fp *FontPicker) toggleItalic() {
-	fp.Config.Italic = !fp.Config.Italic
-	fp.updateToggleStyle(fp.italicBtn, fp.Config.Italic)
+	fp.config.Italic = !fp.config.Italic
+	fp.updateToggleStyle(fp.italicBtn, fp.config.Italic)
 	fp.syncPreview()
 	fp.fireChanged()
 }
 
 func (fp *FontPicker) toggleUnderline() {
-	fp.Config.Underline = !fp.Config.Underline
-	fp.updateToggleStyle(fp.underlineBtn, fp.Config.Underline)
+	fp.config.Underline = !fp.config.Underline
+	fp.updateToggleStyle(fp.underlineBtn, fp.config.Underline)
 	fp.syncPreview()
 	fp.fireChanged()
 }
 
 // hasBold returns true if the selected font has a bold variant.
 func (fp *FontPicker) hasBold() bool {
-	return fp.familyBoldFiles[fp.Config.Family] != "" || fp.familyBoldItalicFiles[fp.Config.Family] != ""
+	return fp.familyBoldFiles[fp.config.Family] != "" || fp.familyBoldItalicFiles[fp.config.Family] != ""
 }
 
 // hasItalic returns true if the selected font has an italic variant.
 func (fp *FontPicker) hasItalic() bool {
-	return fp.familyItalicFiles[fp.Config.Family] != "" || fp.familyBoldItalicFiles[fp.Config.Family] != ""
+	return fp.familyItalicFiles[fp.config.Family] != "" || fp.familyBoldItalicFiles[fp.config.Family] != ""
 }
 
 // styleAvailable reports whether the selected family can be drawn bold and
 // italic. A family without a system font file of its own (none selected, one
 // the app provides, or the system fonts not loaded yet) offers both.
 func (fp *FontPicker) styleAvailable() (bold, italic bool) {
-	family := fp.Config.Family
+	family := fp.config.Family
 	if family == "" {
 		return true, true
 	}
@@ -469,8 +589,8 @@ func (fp *FontPicker) syncPreview() {
 		return
 	}
 
-	textSize := float32(fp.Config.Size)
-	style := fp.Config.TextStyle()
+	textSize := float32(fp.config.Size)
+	style := fp.config.TextStyle()
 	fg := fp.Theme().Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())
 
 	// Word-wrap the preview text into up to 3 lines.
@@ -539,13 +659,13 @@ func (fp *FontPicker) wordWrap(text string, maxWidth, textSize float32, style be
 // currentFontResource returns the font resource for the current family and style.
 // It picks the bold or italic variant file when available.
 func (fp *FontPicker) currentFontResource() bellui.Resource {
-	family := fp.Config.Family
+	family := fp.config.Family
 	if family == "" {
 		return nil
 	}
 
 	// Check user-provided families (no variant support).
-	for _, f := range fp.Families {
+	for _, f := range fp.families {
 		if f.Name == family && f.Resource != nil {
 			return f.Resource
 		}
@@ -553,8 +673,8 @@ func (fp *FontPicker) currentFontResource() bellui.Resource {
 
 	// Pick the right variant file.
 	filePath := fp.familyFiles[family]
-	bold := fp.Config.Bold
-	italic := fp.Config.Italic
+	bold := fp.config.Bold
+	italic := fp.config.Italic
 	switch {
 	case bold && italic:
 		if f := fp.familyBoldItalicFiles[family]; f != "" {
@@ -607,12 +727,12 @@ func (fp *FontPicker) syncControls() {
 	fp.settingValue = true
 	defer func() { fp.settingValue = false }()
 
-	fp.familySelect.SetSelected(fp.Config.Family)
-	fp.sizeSpinBox.SetValue(fp.Config.Size)
-	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.Config.Weight))
-	fp.updateToggleStyle(fp.boldBtn, fp.Config.Bold)
-	fp.updateToggleStyle(fp.italicBtn, fp.Config.Italic)
-	fp.updateToggleStyle(fp.underlineBtn, fp.Config.Underline)
+	fp.familySelect.SetSelected(fp.config.Family)
+	fp.sizeSpinBox.SetValue(fp.config.Size)
+	fp.weightSelect.SetSelectedIndex(indexFromWeight(fp.config.Weight))
+	fp.updateToggleStyle(fp.boldBtn, fp.config.Bold)
+	fp.updateToggleStyle(fp.italicBtn, fp.config.Italic)
+	fp.updateToggleStyle(fp.underlineBtn, fp.config.Underline)
 	fp.syncStyleButtons()
 	fp.syncPreview()
 }
@@ -639,13 +759,9 @@ func (fp *FontPicker) addRecentFont(family string) {
 	fp.familySelect.SetPreferred(fp.recentFonts)
 }
 
-func (fp *FontPicker) fireChanged() {
-	if f := fp.OnChanged; f != nil {
-		f(fp.Config)
-	}
-}
-
 func (fp *FontPicker) loadSystemFontsAsync() {
+	fp.loading = true
+	fp.cancelled.Store(false)
 	fp.familySelect.placeHolder = fontPickerLoadingPlaceHolder()
 	fp.familySelect.Refresh()
 
@@ -676,7 +792,7 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 		}
 
 		bellui.Do(func() {
-			if fp.cancelled.Load() {
+			if !fp.loading || fp.cancelled.Load() {
 				return
 			}
 			fp.applySystemFamilies(names, fileMap, boldMap, italicMap, boldItalicMap)
@@ -690,6 +806,7 @@ func (fp *FontPicker) loadSystemFontsAsync() {
 // the config alone; it only brings the buttons and the preview in line with
 // the families now known.
 func (fp *FontPicker) applySystemFamilies(names []string, files, bold, italic, boldItalic map[string]string) {
+	fp.loading = false
 	fp.familyFiles = files
 	fp.familyBoldFiles = bold
 	fp.familyItalicFiles = italic
@@ -697,9 +814,9 @@ func (fp *FontPicker) applySystemFamilies(names []string, files, bold, italic, b
 	fp.familySelect.SetOptions(names)
 	fp.familySelect.SetPreferred(fp.recentFonts)
 	fp.familySelect.placeHolder = fontPickerFamilyPlaceHolder()
-	if fp.Config.Family != "" {
+	if fp.config.Family != "" {
 		fp.settingValue = true
-		fp.familySelect.SetSelected(fp.Config.Family)
+		fp.familySelect.SetSelected(fp.config.Family)
 		fp.settingValue = false
 	}
 	fp.syncStyleButtons()
@@ -729,7 +846,7 @@ func ShowFontPickerPopupWithDirection(config FontPickerConfig, families []FontFa
 	var popUp *PopUp
 	okBtn := NewButton(lang.L("OK"), func() {
 		if changed != nil {
-			changed(picker.Config)
+			changed(picker.config)
 		}
 		if popUp != nil {
 			popUp.Hide()

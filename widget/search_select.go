@@ -476,9 +476,9 @@ func (s *SearchSelect) showPopUp() {
 			obj.(*Label).SetText(items[id].text)
 		},
 	)
-	s.list.HideSeparators = true
+	s.list.hideSeparators = true
 	s.list.keyHook = s.typedListKey
-	s.list.OnSelected = func(id ListItemID) {
+	s.list.onSelected = func(id ListItemID) {
 		items := s.displayItems()
 		if id >= len(items) {
 			return

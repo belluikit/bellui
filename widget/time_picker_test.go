@@ -16,17 +16,17 @@ import (
 func TestTimePicker_Create(t *testing.T) {
 	test.NewTempApp(t)
 	tp := NewTimePicker(14, 30, false, nil)
-	assert.Equal(t, 14, tp.Hour)
-	assert.Equal(t, 30, tp.Minute)
-	assert.False(t, tp.Use24Hour)
+	assert.Equal(t, 14, tp.hour)
+	assert.Equal(t, 30, tp.minute)
+	assert.False(t, tp.use24Hour)
 }
 
 func TestTimePicker_Create24h(t *testing.T) {
 	test.NewTempApp(t)
 	tp := NewTimePicker(23, 59, true, nil)
-	assert.Equal(t, 23, tp.Hour)
-	assert.Equal(t, 59, tp.Minute)
-	assert.True(t, tp.Use24Hour)
+	assert.Equal(t, 23, tp.hour)
+	assert.Equal(t, 59, tp.minute)
+	assert.True(t, tp.use24Hour)
 }
 
 // visibleLabelTexts returns the text of every shown clock label, in slot order.
@@ -91,7 +91,7 @@ func TestTimePicker_24hInnerRingSelection(t *testing.T) {
 	assert.Equal(t, "00", r.clockLabels[selected24HourLabelIndex(0)].Text)
 
 	// An outer-ring hour keeps the arm at the full radius.
-	tp.Hour = 10
+	tp.hour = 10
 	tp.Refresh()
 	assert.Greater(t, armLen(), radius*0.8, "hour 10 arm should reach the outer ring")
 
@@ -180,7 +180,7 @@ func TestTimePicker_MinuteSelection(t *testing.T) {
 func TestTimePicker_AMPMToggle(t *testing.T) {
 	test.NewTempApp(t)
 	tp := NewTimePicker(9, 30, false, nil) // 9 AM
-	assert.True(t, tp.Hour < 12)
+	assert.True(t, tp.hour < 12)
 
 	tp.Resize(tp.MinSize())
 	tp.Refresh()
@@ -189,10 +189,10 @@ func TestTimePicker_AMPMToggle(t *testing.T) {
 
 	// The AM/PM fields are widgets that receive their own taps (pre-rebrand tracker #543).
 	r.pmBtn.Tapped(&event.PointEvent{})
-	assert.Equal(t, 21, tp.Hour) // 9 AM + 12 = 21
+	assert.Equal(t, 21, tp.hour) // 9 AM + 12 = 21
 
 	r.amBtn.Tapped(&event.PointEvent{})
-	assert.Equal(t, 9, tp.Hour) // back to 9 AM
+	assert.Equal(t, 9, tp.hour) // back to 9 AM
 }
 
 func TestTimePicker_ModeSwitch(t *testing.T) {
@@ -242,23 +242,23 @@ func TestTimePicker_KeyboardNavigation(t *testing.T) {
 
 	// Up/Down adjust the hour with wrap.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 10, tp.Hour)
+	assert.Equal(t, 10, tp.hour)
 	assert.Equal(t, 10, gotH)
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyDown})
-	assert.Equal(t, 9, tp.Hour)
+	assert.Equal(t, 9, tp.hour)
 
 	// Right moves to the minute field and syncs the dial mode.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.Equal(t, tpFieldMinute, tp.focusField)
 	assert.True(t, tp.selectingMinute)
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 31, tp.Minute)
+	assert.Equal(t, 31, tp.minute)
 	assert.Equal(t, 31, gotM)
 
 	// Minute wraps at the hour boundary.
-	tp.Minute = 59
+	tp.minute = 59
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 0, tp.Minute)
+	assert.Equal(t, 0, tp.minute)
 
 	// Right again reaches AM, Enter forces AM (no-op here), PM sets PM.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
@@ -266,11 +266,11 @@ func TestTimePicker_KeyboardNavigation(t *testing.T) {
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.Equal(t, tpFieldPM, tp.focusField)
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
-	assert.Equal(t, 21, tp.Hour, "Enter on PM moves 9 AM to 9 PM")
+	assert.Equal(t, 21, tp.hour, "Enter on PM moves 9 AM to 9 PM")
 
 	// Up/Down on the meridiem fields toggles it.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 9, tp.Hour)
+	assert.Equal(t, 9, tp.hour)
 
 	tp.FocusLost()
 	assert.False(t, tp.focused)
@@ -288,7 +288,7 @@ func TestTimePicker_Keyboard24hSkipsMeridiem(t *testing.T) {
 	// Hour wraps 23 -> 0.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyUp})
-	assert.Equal(t, 0, tp.Hour)
+	assert.Equal(t, 0, tp.hour)
 }
 
 func TestTimePicker_DigitEntry(t *testing.T) {
@@ -373,8 +373,8 @@ func TestTimePicker_DigitEntry(t *testing.T) {
 				tp.TypedRune(r)
 			}
 
-			assert.Equal(t, c.wantH, tp.Hour, "hour")
-			assert.Equal(t, c.wantM, tp.Minute, "minute")
+			assert.Equal(t, c.wantH, tp.hour, "hour")
+			assert.Equal(t, c.wantM, tp.minute, "minute")
 			assert.Equal(t, c.wantCalls, calls, "OnChanged call count")
 			assert.Equal(t, c.wantField, tp.focusField, "field cursor")
 			if c.wantCalls > 0 {
@@ -395,13 +395,13 @@ func TestTimePicker_DigitEntryEscapeClearsPartial(t *testing.T) {
 	// A first digit that can be a tens prefix is buffered, not committed.
 	tp.TypedRune('1')
 	assert.True(t, tp.hasPartial)
-	assert.Equal(t, 9, tp.Hour, "value unchanged while partial is pending")
+	assert.Equal(t, 9, tp.hour, "value unchanged while partial is pending")
 	assert.Equal(t, 0, calls, "no commit yet")
 
 	// Escape discards the pending digit; the value keeps following the dial.
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
 	assert.False(t, tp.hasPartial)
-	assert.Equal(t, 9, tp.Hour)
+	assert.Equal(t, 9, tp.hour)
 	assert.Equal(t, 0, calls)
 
 	// Moving the cursor also discards a pending digit.
@@ -409,7 +409,7 @@ func TestTimePicker_DigitEntryEscapeClearsPartial(t *testing.T) {
 	assert.True(t, tp.hasPartial)
 	tp.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	assert.False(t, tp.hasPartial, "cursor move clears the partial buffer")
-	assert.Equal(t, 9, tp.Hour)
+	assert.Equal(t, 9, tp.hour)
 	assert.Equal(t, 0, calls)
 }
 
@@ -444,7 +444,7 @@ func TestTimePickerButton_Accessible(t *testing.T) {
 
 	// Activating via the accessibility action behaves like a tap.
 	r.pmBtn.PerformAccessibleAction(core.ActionSelect)
-	assert.Equal(t, 21, tp.Hour)
+	assert.Equal(t, 21, tp.hour)
 	tp.Refresh()
 	assert.True(t, r.pmBtn.AccessibleState().Has(core.StateChecked))
 
@@ -473,16 +473,16 @@ func TestNewAutoTimePicker_US(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	tp := NewAutoTimePicker(14, 30, nil)
-	assert.False(t, tp.Use24Hour, "US locale should auto-detect 12-hour")
-	assert.Equal(t, 14, tp.Hour)
-	assert.Equal(t, 30, tp.Minute)
+	assert.False(t, tp.use24Hour, "US locale should auto-detect 12-hour")
+	assert.Equal(t, 14, tp.hour)
+	assert.Equal(t, 30, tp.minute)
 }
 
 func TestNewAutoTimePicker_Germany(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "de-DE")
 	tp := NewAutoTimePicker(14, 30, nil)
-	assert.True(t, tp.Use24Hour, "German locale should auto-detect 24-hour")
+	assert.True(t, tp.use24Hour, "German locale should auto-detect 24-hour")
 }
 
 func TestNewAutoDateTimePicker_US(t *testing.T) {
@@ -492,7 +492,7 @@ func TestNewAutoDateTimePicker_US(t *testing.T) {
 		time.Date(2025, time.March, 5, 14, 30, 0, 0, time.UTC),
 		nil,
 	)
-	assert.False(t, dt.Use24Hour, "US locale should auto-detect 12-hour")
+	assert.False(t, dt.use24Hour, "US locale should auto-detect 12-hour")
 }
 
 func TestNewAutoDateTimePicker_France(t *testing.T) {
@@ -502,5 +502,5 @@ func TestNewAutoDateTimePicker_France(t *testing.T) {
 		time.Date(2025, time.March, 5, 14, 30, 0, 0, time.UTC),
 		nil,
 	)
-	assert.True(t, dt.Use24Hour, "French locale should auto-detect 24-hour")
+	assert.True(t, dt.use24Hour, "French locale should auto-detect 24-hour")
 }

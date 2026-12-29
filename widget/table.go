@@ -4,6 +4,10 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -55,52 +59,22 @@ type TableCellID struct {
 type Table struct {
 	BaseWidget
 
-	Length       func() (rows int, cols int)                      `json:"-"`
-	CreateCell   func() core.CanvasObject                         `json:"-"`
-	UpdateCell   func(id TableCellID, template core.CanvasObject) `json:"-"`
-	OnSelected   func(id TableCellID)                             `json:"-"`
-	OnUnselected func(id TableCellID)                             `json:"-"`
+	length            func() (rows int, cols int)
+	createCell        func() core.CanvasObject
+	updateCell        func(id TableCellID, template core.CanvasObject)
+	showHeaderRow     bool
+	showHeaderColumn  bool
+	createHeader      func() core.CanvasObject
+	updateHeader      func(id TableCellID, template core.CanvasObject)
+	stickyRowCount    int
+	stickyColumnCount int
+	hideSeparators    bool
 
-	// ShowHeaderRow specifies that a row should be added to the table with header content.
-	// This will default to an A-Z style content, unless overridden with `CreateHeader` and `UpdateHeader` calls.
-	//
-	// Since: 1.0
-	ShowHeaderRow bool
-
-	// ShowHeaderColumn specifies that a column should be added to the table with header content.
-	// This will default to an 1-10 style numeric content, unless overridden with `CreateHeader` and `UpdateHeader` calls.
-	//
-	// Since: 1.0
-	ShowHeaderColumn bool
-
-	// CreateHeader is an optional function that allows overriding of the default header widget.
-	// Developers must also override `UpdateHeader`.
-	//
-	// Since: 1.0
-	CreateHeader func() core.CanvasObject `json:"-"`
-
-	// UpdateHeader is used with `CreateHeader` to support custom header content.
-	// The `id` parameter will have `-1` value to indicate a header, and `> 0` where the column or row refer to data.
-	//
-	// Since: 1.0
-	UpdateHeader func(id TableCellID, template core.CanvasObject) `json:"-"`
-
-	// StickyRowCount specifies how many data rows should not scroll when the content moves.
-	// If `ShowHeaderRow` us `true` then the stuck row will appear immediately underneath.
-	//
-	// Since: 1.0
-	StickyRowCount int
-
-	// StickyColumnCount specifies how many data columns should not scroll when the content moves.
-	// If `ShowHeaderColumn` us `true` then the stuck column will appear immediately next to the header.
-	//
-	// Since: 1.0
-	StickyColumnCount int
-
-	// HideSeparators hides the separator lines between the table cells
-	//
-	// Since: 1.0
-	HideSeparators bool
+	onSelected          func(id TableCellID)
+	selectedListeners   listen.List[func(id TableCellID)]
+	onUnselected        func(id TableCellID)
+	unselectedListeners listen.List[func(id TableCellID)]
+	boundSelected       listen.List[func(id TableCellID)] // of BindTableEditing
 
 	currentFocus              TableCellID
 	focused                   bool
@@ -139,10 +113,10 @@ func (t *Table) AccessibleLabel() string { return "" }
 // a widget that reorders or filters rows returns its current-view count (see
 // [core.AccessibleGridDimensioner]).
 func (t *Table) AccessibleGridDimensions() (rows, cols int) {
-	if t.Length == nil {
+	if t.length == nil {
 		return 0, 0
 	}
-	return t.Length()
+	return t.length()
 }
 
 // NewTable returns a new performant table widget defined by the passed functions.
@@ -152,7 +126,7 @@ func (t *Table) AccessibleGridDimensions() (rows, cols int) {
 //
 // Since: 1.0
 func NewTable(length func() (rows int, cols int), create func() core.CanvasObject, update func(TableCellID, core.CanvasObject)) *Table {
-	t := &Table{Length: length, CreateCell: create, UpdateCell: update}
+	t := &Table{length: length, createCell: create, updateCell: update}
 	t.ExtendBaseWidget(t)
 	return t
 }
@@ -166,17 +140,353 @@ func NewTable(length func() (rows int, cols int), create func() core.CanvasObjec
 // Since: 1.0
 func NewTableWithHeaders(length func() (rows int, cols int), create func() core.CanvasObject, update func(TableCellID, core.CanvasObject)) *Table {
 	t := NewTable(length, create, update)
-	t.ShowHeaderRow = true
-	t.ShowHeaderColumn = true
+	t.showHeaderRow = true
+	t.showHeaderColumn = true
 
 	return t
+}
+
+// Length is the function that says how many rows and columns of data there are,
+// or nil.
+//
+// Since: 2.0
+func (t *Table) Length() func() (rows int, cols int) {
+	own.Check()
+	return t.length
+}
+
+// SetLength sets the function that says how many rows and columns of data there
+// are. Call Refresh when it would answer something else than before.
+//
+// Since: 2.0
+func (t *Table) SetLength(length func() (rows int, cols int)) {
+	own.Check()
+	if t.length == nil && length == nil {
+		return
+	}
+	t.length = length
+	t.stateChanged(tree.Layout)
+}
+
+// CreateCell is the function that makes the object a cell is shown with, or nil.
+//
+// Since: 2.0
+func (t *Table) CreateCell() func() core.CanvasObject {
+	own.Check()
+	return t.createCell
+}
+
+// SetCreateCell sets the function that makes the object a cell is shown with. The
+// Table makes only as many as it shows, and uses them again for other cells.
+// Setting it lets go of those made before. When UpdateCell has to change with it,
+// set both one after the other: the new objects are made for the next frame.
+//
+// Since: 2.0
+func (t *Table) SetCreateCell(createCell func() core.CanvasObject) {
+	own.Check()
+	if t.createCell == nil && createCell == nil {
+		return
+	}
+	t.createCell = createCell
+	t.dropCells()
+	t.stateChanged(tree.Layout)
+}
+
+// UpdateCell is the function that fills in an object of CreateCell, or nil.
+//
+// Since: 2.0
+func (t *Table) UpdateCell() func(id TableCellID, template core.CanvasObject) {
+	own.Check()
+	return t.updateCell
+}
+
+// SetUpdateCell sets the function that fills in an object of CreateCell for the
+// cell it is to show.
+//
+// Since: 2.0
+func (t *Table) SetUpdateCell(updateCell func(id TableCellID, template core.CanvasObject)) {
+	own.Check()
+	if t.updateCell == nil && updateCell == nil {
+		return
+	}
+	t.updateCell = updateCell
+	t.stateChanged(tree.Paint)
+}
+
+// ShowHeaderRow is whether there is a row of headers above the data.
+//
+// Since: 2.0
+func (t *Table) ShowHeaderRow() bool {
+	own.Check()
+	return t.showHeaderRow
+}
+
+// SetShowHeaderRow adds a row of headers above the data, or takes it away. It
+// doesn't scroll. The headers are A, B, C and so on unless
+// [Table.SetCreateHeader] and [Table.SetUpdateHeader] make others.
+//
+// Since: 2.0
+func (t *Table) SetShowHeaderRow(show bool) {
+	own.Check()
+	if t.showHeaderRow == show {
+		return
+	}
+	t.showHeaderRow = show
+	t.stateChanged(tree.Layout)
+}
+
+// ShowHeaderColumn is whether there is a column of headers before the data.
+//
+// Since: 2.0
+func (t *Table) ShowHeaderColumn() bool {
+	own.Check()
+	return t.showHeaderColumn
+}
+
+// SetShowHeaderColumn adds a column of headers before the data, or takes it away.
+// It doesn't scroll. The headers are 1, 2, 3 and so on unless
+// [Table.SetCreateHeader] and [Table.SetUpdateHeader] make others.
+//
+// Since: 2.0
+func (t *Table) SetShowHeaderColumn(show bool) {
+	own.Check()
+	if t.showHeaderColumn == show {
+		return
+	}
+	t.showHeaderColumn = show
+	t.stateChanged(tree.Layout)
+}
+
+// CreateHeader is the function that makes the object a header is shown with, or
+// nil for a label.
+//
+// Since: 2.0
+func (t *Table) CreateHeader() func() core.CanvasObject {
+	own.Check()
+	return t.createHeader
+}
+
+// SetCreateHeader sets the function that makes the object a header is shown with,
+// or nil for a label. One that makes something else needs a
+// [Table.SetUpdateHeader] too, to fill it in.
+//
+// Since: 2.0
+func (t *Table) SetCreateHeader(createHeader func() core.CanvasObject) {
+	own.Check()
+	if t.createHeader == nil && createHeader == nil {
+		return
+	}
+	t.createHeader = createHeader
+	t.dropHeaders()
+	t.stateChanged(tree.Layout)
+}
+
+// UpdateHeader is the function that fills in a header, or nil for the default
+// text.
+//
+// Since: 2.0
+func (t *Table) UpdateHeader() func(id TableCellID, template core.CanvasObject) {
+	own.Check()
+	return t.updateHeader
+}
+
+// SetUpdateHeader sets the function that fills in an object of CreateHeader. The
+// id has -1 as its row for a header above a column, and as its column for one
+// before a row. With nil a label gets the default text.
+//
+// Since: 2.0
+func (t *Table) SetUpdateHeader(updateHeader func(id TableCellID, template core.CanvasObject)) {
+	own.Check()
+	if t.updateHeader == nil && updateHeader == nil {
+		return
+	}
+	t.updateHeader = updateHeader
+	t.stateChanged(tree.Paint)
+}
+
+// StickyRowCount is how many rows of data stay in place when the others scroll.
+//
+// Since: 2.0
+func (t *Table) StickyRowCount() int {
+	own.Check()
+	return t.stickyRowCount
+}
+
+// SetStickyRowCount keeps the first rows of data in place when the others scroll,
+// above the data, under the row of headers. Less than zero is zero.
+//
+// Since: 2.0
+func (t *Table) SetStickyRowCount(count int) {
+	own.Check()
+	count = max(0, count)
+	if t.stickyRowCount == count {
+		return
+	}
+	t.stickyRowCount = count
+	t.stateChanged(tree.Layout)
+}
+
+// StickyColumnCount is how many columns of data stay in place when the others
+// scroll.
+//
+// Since: 2.0
+func (t *Table) StickyColumnCount() int {
+	own.Check()
+	return t.stickyColumnCount
+}
+
+// SetStickyColumnCount keeps the first columns of data in place when the others
+// scroll, before the data, after the column of headers. Less than zero is zero.
+//
+// Since: 2.0
+func (t *Table) SetStickyColumnCount(count int) {
+	own.Check()
+	count = max(0, count)
+	if t.stickyColumnCount == count {
+		return
+	}
+	t.stickyColumnCount = count
+	t.stateChanged(tree.Layout)
+}
+
+// HideSeparators is whether there are no lines between the cells.
+//
+// Since: 2.0
+func (t *Table) HideSeparators() bool {
+	own.Check()
+	return t.hideSeparators
+}
+
+// SetHideSeparators hides the lines between the cells, or shows them, as they are
+// at first.
+//
+// Since: 2.0
+func (t *Table) SetHideSeparators(hide bool) {
+	own.Check()
+	if t.hideSeparators == hide {
+		return
+	}
+	t.hideSeparators = hide
+	t.stateChanged(tree.Paint)
+}
+
+// OnSelected is the handler [Table.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (t *Table) OnSelected() func(id TableCellID) {
+	own.Check()
+	return t.onSelected
+}
+
+// SetOnSelected sets the one function to call with a cell that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Table.AddSelectedListener].
+//
+// Since: 2.0
+func (t *Table) SetOnSelected(selected func(id TableCellID)) {
+	own.Check()
+	t.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with a cell that was selected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Table) AddSelectedListener(selected func(id TableCellID)) (remove func()) {
+	own.Check()
+	return t.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [Table.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (t *Table) OnUnselected() func(id TableCellID) {
+	own.Check()
+	return t.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with a cell that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Table.AddUnselectedListener].
+//
+// Since: 2.0
+func (t *Table) SetOnUnselected(unselected func(id TableCellID)) {
+	own.Check()
+	t.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with a cell that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Table) AddUnselectedListener(unselected func(id TableCellID)) (remove func()) {
+	own.Check()
+	return t.unselectedListeners.Add(unselected)
+}
+
+// fireSelected tells what is bound to the table, the handler and then the
+// listeners.
+func (t *Table) fireSelected(id TableCellID) {
+	t.boundSelected.Each(func(f func(id TableCellID)) { f(id) })
+	if f := t.onSelected; f != nil {
+		f(id)
+	}
+	t.selectedListeners.Each(func(selected func(id TableCellID)) { selected(id) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (t *Table) fireUnselected(id TableCellID) {
+	if f := t.onUnselected; f != nil {
+		f(id)
+	}
+	t.unselectedListeners.Each(func(unselected func(id TableCellID)) { unselected(id) })
+}
+
+// setHeaders sets both functions of the headers at once, for a binding.
+func (t *Table) setHeaders(create func() core.CanvasObject, update func(id TableCellID, template core.CanvasObject)) {
+	t.createHeader, t.updateHeader = create, update
+	t.dropHeaders()
+	t.stateChanged(tree.Layout)
+}
+
+func (t *Table) cellsRenderer() *tableCellsRenderer {
+	if t.cells == nil {
+		return nil
+	}
+	cached, _ := cache.CachedRenderer(t.cells)
+	r, _ := cached.(*tableCellsRenderer)
+	return r
+}
+
+// dropCells lets go of the objects CreateCell made, shown or kept for later.
+func (t *Table) dropCells() {
+	if r := t.cellsRenderer(); r != nil {
+		for _, cell := range r.visible {
+			unfocusInside(t.super(), cell)
+		}
+		clear(r.visible)
+		r.pool.drain()
+	}
+}
+
+// dropHeaders is dropCells for the headers.
+func (t *Table) dropHeaders() {
+	if r := t.cellsRenderer(); r != nil {
+		for _, header := range r.headers {
+			unfocusInside(t.super(), header)
+		}
+		clear(r.headers)
+		r.headerPool.drain()
+	}
 }
 
 // CreateRenderer returns a new renderer for the table.
 func (t *Table) CreateRenderer() core.WidgetRenderer {
 	t.ExtendBaseWidget(t)
 
-	t.headerSize = measureTemplate(t.createHeader())
+	t.headerSize = measureTemplate(t.newHeader())
 	if t.columnWidths != nil {
 		if v, ok := t.columnWidths[-1]; ok {
 			t.headerSize.Width = v
@@ -311,11 +621,11 @@ func (t *Table) RefreshItem(id TableCellID) {
 
 // Select will mark the specified cell as selected.
 func (t *Table) Select(id TableCellID) {
-	if t.Length == nil {
+	if t.length == nil {
 		return
 	}
 
-	rows, cols := t.Length()
+	rows, cols := t.length()
 	if id.Row < 0 || id.Row >= rows || id.Col < 0 || id.Col >= cols {
 		return
 	}
@@ -323,17 +633,15 @@ func (t *Table) Select(id TableCellID) {
 	if t.selectedCell != nil && *t.selectedCell == id {
 		return
 	}
-	if f := t.OnUnselected; f != nil && t.selectedCell != nil {
-		f(*t.selectedCell)
+	if t.selectedCell != nil {
+		t.fireUnselected(*t.selectedCell)
 	}
 	t.selectedCell = &id
 	t.currentFocus = id
 
 	t.ScrollTo(id)
 
-	if f := t.OnSelected; f != nil {
-		f(id)
-	}
+	t.fireSelected(id)
 }
 
 // SetColumnWidth supports changing the width of the specified column. Columns normally take the width of the template
@@ -409,7 +717,7 @@ func (t *Table) TypedKey(ev *event.KeyEvent) {
 			core.NotifyActivation(cell, true)
 		}
 	case event.KeyDown:
-		if f := t.Length; f != nil {
+		if f := t.length; f != nil {
 			rows, _ := f()
 			if t.currentFocus.Row >= rows-1 {
 				return
@@ -428,7 +736,7 @@ func (t *Table) TypedKey(ev *event.KeyEvent) {
 		t.ScrollTo(t.currentFocus)
 		t.RefreshItem(t.currentFocus)
 	case t.towardLastColumn():
-		if f := t.Length; f != nil {
+		if f := t.length; f != nil {
 			_, cols := f()
 			if t.currentFocus.Col >= cols-1 {
 				return
@@ -465,9 +773,7 @@ func (t *Table) Unselect(id TableCellID) {
 		t.moveCallback()
 	}
 
-	if f := t.OnUnselected; f != nil {
-		f(id)
-	}
+	t.fireUnselected(id)
 }
 
 // UnselectAll will mark all cells as unselected.
@@ -485,9 +791,7 @@ func (t *Table) UnselectAll() {
 		t.moveCallback()
 	}
 
-	if f := t.OnUnselected; f != nil {
-		f(selected)
-	}
+	t.fireUnselected(selected)
 }
 
 // ScrollTo will scroll to the given cell without changing the selection.
@@ -496,7 +800,7 @@ func (t *Table) UnselectAll() {
 //
 // Since: 1.0
 func (t *Table) ScrollTo(id TableCellID) {
-	if t.Length == nil {
+	if t.length == nil {
 		return
 	}
 
@@ -504,7 +808,7 @@ func (t *Table) ScrollTo(id TableCellID) {
 		return
 	}
 
-	rows, cols := t.Length()
+	rows, cols := t.length()
 	if id.Row >= rows {
 		id.Row = rows - 1
 	}
@@ -516,11 +820,11 @@ func (t *Table) ScrollTo(id TableCellID) {
 	scrollPos := t.offset
 
 	cellX, cellWidth := t.findX(id.Col)
-	stickCols := t.StickyColumnCount
+	stickCols := t.stickyColumnCount
 	if stickCols > 0 {
 		cellX -= t.stuckXOff + t.stuckWidth
 	}
-	if t.ShowHeaderColumn {
+	if t.showHeaderColumn {
 		cellX += t.headerSize.Width
 		stickCols--
 	}
@@ -533,11 +837,11 @@ func (t *Table) ScrollTo(id TableCellID) {
 	}
 
 	cellY, cellHeight := t.findY(id.Row)
-	stickRows := t.StickyRowCount
+	stickRows := t.stickyRowCount
 	if stickRows > 0 {
 		cellY -= t.stuckYOff + t.stuckHeight
 	}
-	if t.ShowHeaderRow {
+	if t.showHeaderRow {
 		cellY += t.headerSize.Height
 		stickRows--
 	}
@@ -559,11 +863,11 @@ func (t *Table) ScrollTo(id TableCellID) {
 //
 // Since: 1.0
 func (t *Table) ScrollToBottom() {
-	if t.Length == nil || t.content == nil {
+	if t.length == nil || t.content == nil {
 		return
 	}
 
-	rows, _ := t.Length()
+	rows, _ := t.length()
 	cellY, cellHeight := t.findY(rows - 1)
 	y := cellY + cellHeight - t.content.Size().Height
 	if y <= 0 {
@@ -621,11 +925,11 @@ func (t *Table) ScrollToTop() {
 //
 // Since: 1.0
 func (t *Table) ScrollToTrailing() {
-	if t.content == nil || t.Length == nil {
+	if t.content == nil || t.length == nil {
 		return
 	}
 
-	_, cols := t.Length()
+	_, cols := t.length()
 	cellX, cellWidth := t.findX(cols - 1)
 	scrollX := cellX + cellWidth - t.content.Size().Width
 	if scrollX <= 0 {
@@ -693,8 +997,8 @@ func (t *Table) realizedCell(id TableCellID) core.CanvasObject {
 // i.e. -1 means the gap between 0 and 1.
 func (t *Table) columnAt(pos geo.Position) int {
 	dataCols := 0
-	if f := t.Length; f != nil {
-		_, dataCols = t.Length()
+	if f := t.length; f != nil {
+		_, dataCols = t.length()
 	}
 
 	visibleColWidths, offX, minCol, maxCol := t.visibleColumnWidths(t.cellSize.Width, dataCols)
@@ -703,7 +1007,7 @@ func (t *Table) columnAt(pos geo.Position) int {
 	end := maxCol
 	if pos.X < t.stuckXOff+t.stuckWidth {
 		offX = t.stuckXOff
-		end = t.StickyColumnCount
+		end = t.stickyColumnCount
 		i = 0
 	} else {
 		pos.X += t.scrollX()
@@ -721,8 +1025,9 @@ func (t *Table) columnAt(pos geo.Position) int {
 	return noCellMatch
 }
 
-func (t *Table) createHeader() core.CanvasObject {
-	if f := t.CreateHeader; f != nil {
+// newHeader makes a header cell, with CreateHeader or as the default label.
+func (t *Table) newHeader() core.CanvasObject {
+	if f := t.createHeader; f != nil {
 		return f()
 	}
 
@@ -868,8 +1173,8 @@ func (t *Table) hoverAt(pos geo.Position) {
 	col := t.columnAt(pos)
 	row := t.rowAt(pos)
 	t.hoveredCell = &TableCellID{row, col}
-	overHeaderRow := t.ShowHeaderRow && pos.Y < t.headerSize.Height
-	overHeaderCol := t.ShowHeaderColumn && t.ltrX(pos.X) < t.headerSize.Width
+	overHeaderRow := t.showHeaderRow && pos.Y < t.headerSize.Height
+	overHeaderCol := t.showHeaderColumn && t.ltrX(pos.X) < t.headerSize.Width
 	if overHeaderRow && !overHeaderCol {
 		if col >= 0 {
 			t.hoverHeaderCol = noCellMatch
@@ -890,8 +1195,8 @@ func (t *Table) hoverAt(pos geo.Position) {
 	}
 
 	rows, cols := 0, 0
-	if f := t.Length; f != nil {
-		rows, cols = t.Length()
+	if f := t.length; f != nil {
+		rows, cols = t.length()
 	}
 	if t.hoveredCell.Col >= cols || t.hoveredCell.Row >= rows || t.hoveredCell.Col < 0 || t.hoveredCell.Row < 0 {
 		t.hoverOut()
@@ -916,8 +1221,8 @@ func (t *Table) hoverOut() {
 // i.e. -1 means the gap between rows 0 and 1.
 func (t *Table) rowAt(pos geo.Position) int {
 	dataRows := 0
-	if f := t.Length; f != nil {
-		dataRows, _ = t.Length()
+	if f := t.length; f != nil {
+		dataRows, _ = t.length()
 	}
 
 	visibleRowHeights, offY, minRow, maxRow := t.visibleRowHeights(t.cellSize.Height, dataRows)
@@ -925,7 +1230,7 @@ func (t *Table) rowAt(pos geo.Position) int {
 	end := maxRow
 	if pos.Y < t.stuckYOff+t.stuckHeight {
 		offY = t.stuckYOff
-		end = t.StickyRowCount
+		end = t.stickyRowCount
 		i = 0
 	} else {
 		pos.Y += t.content.Offset.Y
@@ -997,25 +1302,29 @@ func (t *Table) longPressHeader(pos, start geo.Position) bool {
 }
 
 func (t *Table) templateSize() geo.Size {
-	if f := t.CreateCell; f != nil {
+	if f := t.createCell; f != nil {
 		size := measureTemplate(createItemAndApplyThemeScope(f, t)) // don't use cache, we need new template
-		if !t.ShowHeaderRow && !t.ShowHeaderColumn {
+		if !t.showHeaderRow && !t.showHeaderColumn {
 			return size
 		}
-		return size.Max(measureTemplate(createItemAndApplyThemeScope(t.createHeader, t)))
+		return size.Max(measureTemplate(createItemAndApplyThemeScope(t.newHeader, t)))
 	}
 
 	bellui.LogError("Missing CreateCell callback required for Table", nil)
 	return geo.Size{}
 }
 
-func (t *Table) updateHeader(id TableCellID, o core.CanvasObject) {
-	if f := t.UpdateHeader; f != nil {
+// fillHeader fills in a header cell, with UpdateHeader or the default text.
+func (t *Table) fillHeader(id TableCellID, o core.CanvasObject) {
+	if f := t.updateHeader; f != nil {
 		f(id, o)
 		return
 	}
 
-	l := o.(*Label)
+	l, ok := o.(*Label)
+	if !ok {
+		return // of a CreateHeader set without an UpdateHeader
+	}
 	if id.Row < 0 {
 		ids := []rune{'A' + rune(id.Col%26)}
 		pre := (id.Col - id.Col%26) / 26
@@ -1036,7 +1345,7 @@ func (t *Table) stickyColumnWidths(colWidth float32, cols int) (visible []float3
 		return []float32{}
 	}
 
-	max := t.StickyColumnCount
+	max := t.stickyColumnCount
 	if max > cols {
 		max = cols
 	}
@@ -1073,7 +1382,7 @@ func (t *Table) visibleColumnWidths(colWidth float32, cols int) (visible map[int
 	}
 
 	padding := t.Theme().Size(theme.SizeNamePadding)
-	stick := t.StickyColumnCount
+	stick := t.stickyColumnCount
 	size := t.Size()
 
 	if len(t.columnWidths) == 0 {
@@ -1136,7 +1445,7 @@ func (t *Table) stickyRowHeights(rowHeight float32, rows int) (visible []float32
 		return []float32{}
 	}
 
-	max := t.StickyRowCount
+	max := t.stickyRowCount
 	if max > rows {
 		max = rows
 	}
@@ -1173,7 +1482,7 @@ func (t *Table) visibleRowHeights(rowHeight float32, rows int) (visible map[int]
 	}
 
 	padding := t.Theme().Size(theme.SizeNamePadding)
-	stick := t.StickyRowCount
+	stick := t.stickyRowCount
 	size := t.Size()
 
 	if len(t.rowHeights) == 0 {
@@ -1245,10 +1554,10 @@ func (t *tableRenderer) Layout(s geo.Size) {
 
 	t.calculateHeaderSizes(th)
 	off := geo.NewPos(t.t.stuckWidth, t.t.stuckHeight)
-	if t.t.ShowHeaderRow {
+	if t.t.showHeaderRow {
 		off.Y += t.t.headerSize.Height
 	}
-	if t.t.ShowHeaderColumn {
+	if t.t.showHeaderColumn {
 		off.X += t.t.headerSize.Width
 	}
 
@@ -1268,7 +1577,7 @@ func (t *tableRenderer) Layout(s geo.Size) {
 	}
 
 	t.t.dividerLayer.Resize(s)
-	if t.t.HideSeparators {
+	if t.t.hideSeparators {
 		t.t.dividerLayer.Hide()
 	} else {
 		t.t.dividerLayer.Show()
@@ -1278,14 +1587,14 @@ func (t *tableRenderer) Layout(s geo.Size) {
 func (t *tableRenderer) MinSize() geo.Size {
 	sep := t.t.Theme().Size(theme.SizeNamePadding)
 	min := t.t.content.MinSize().Max(t.t.cellSize)
-	if t.t.ShowHeaderRow {
+	if t.t.showHeaderRow {
 		min.Height += t.t.headerSize.Height + sep
 	}
-	if t.t.ShowHeaderColumn {
+	if t.t.showHeaderColumn {
 		min.Width += t.t.headerSize.Width + sep
 	}
-	if t.t.StickyRowCount > 0 {
-		for i := 0; i < t.t.StickyRowCount; i++ {
+	if t.t.stickyRowCount > 0 {
+		for i := 0; i < t.t.stickyRowCount; i++ {
 			height := t.t.cellSize.Height
 			if h, ok := t.t.rowHeights[i]; ok {
 				height = h
@@ -1294,8 +1603,8 @@ func (t *tableRenderer) MinSize() geo.Size {
 			min.Height += height + sep
 		}
 	}
-	if t.t.StickyColumnCount > 0 {
-		for i := 0; i < t.t.StickyColumnCount; i++ {
+	if t.t.stickyColumnCount > 0 {
+		for i := 0; i < t.t.stickyColumnCount; i++ {
 			width := t.t.cellSize.Width
 			if w, ok := t.t.columnWidths[i]; ok {
 				width = w
@@ -1309,7 +1618,7 @@ func (t *tableRenderer) MinSize() geo.Size {
 
 func (t *tableRenderer) Refresh() {
 	th := t.t.Theme()
-	t.t.headerSize = measureTemplate(createItemAndApplyThemeScope(t.t.createHeader, t.t))
+	t.t.headerSize = measureTemplate(createItemAndApplyThemeScope(t.t.newHeader, t.t))
 	if t.t.columnWidths != nil {
 		if v, ok := t.t.columnWidths[-1]; ok {
 			t.t.headerSize.Width = v
@@ -1324,23 +1633,23 @@ func (t *tableRenderer) Refresh() {
 	t.calculateHeaderSizes(th)
 
 	t.Layout(t.t.Size())
-	t.t.cells.Refresh()
+	t.t.content.Refresh() // the cells, and the scroll bars when their size is another
 }
 
 func (t *tableRenderer) calculateHeaderSizes(th bellui.Theme) {
 	t.t.stuckXOff = 0
 	t.t.stuckYOff = 0
 
-	if t.t.ShowHeaderRow {
+	if t.t.showHeaderRow {
 		t.t.stuckYOff = t.t.headerSize.Height
 	}
-	if t.t.ShowHeaderColumn {
+	if t.t.showHeaderColumn {
 		t.t.stuckXOff = t.t.headerSize.Width
 	}
 
 	separatorThickness := th.Size(theme.SizeNamePadding)
-	stickyColWidths := t.t.stickyColumnWidths(t.t.cellSize.Width, t.t.StickyColumnCount)
-	stickyRowHeights := t.t.stickyRowHeights(t.t.cellSize.Height, t.t.StickyRowCount)
+	stickyColWidths := t.t.stickyColumnWidths(t.t.cellSize.Width, t.t.stickyColumnCount)
+	stickyRowHeights := t.t.stickyRowHeights(t.t.cellSize.Height, t.t.stickyRowCount)
 
 	var stuckHeight float32
 	for _, rowHeight := range stickyRowHeights {
@@ -1499,14 +1808,14 @@ func (r *tableCellsRenderer) Layout(geo.Size) {
 
 func (r *tableCellsRenderer) MinSize() geo.Size {
 	rows, cols := 0, 0
-	if f := r.cells.t.Length; f != nil {
-		rows, cols = r.cells.t.Length()
+	if f := r.cells.t.length; f != nil {
+		rows, cols = r.cells.t.length()
 	} else {
 		bellui.LogError("Missing Length callback required for Table", nil)
 	}
 
-	stickRows := r.cells.t.StickyRowCount
-	stickCols := r.cells.t.StickyColumnCount
+	stickRows := r.cells.t.stickyRowCount
+	stickCols := r.cells.t.stickyColumnCount
 
 	width := float32(0)
 	if len(r.cells.t.columnWidths) == 0 {
@@ -1552,8 +1861,8 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 
 	separatorThickness := th.Size(theme.SizeNamePadding)
 	dataRows, dataCols := 0, 0
-	if f := r.cells.t.Length; f != nil {
-		dataRows, dataCols = r.cells.t.Length()
+	if f := r.cells.t.length; f != nil {
+		dataRows, dataCols = r.cells.t.length()
 	}
 	visibleColWidths, offX, minCol, maxCol := r.cells.t.visibleColumnWidths(r.cells.t.cellSize.Width, dataCols)
 	if len(visibleColWidths) == 0 && dataCols > 0 { // we can't show anything until we have some dimensions
@@ -1565,12 +1874,12 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 	}
 
 	var cellXOffset, cellYOffset float32
-	stickRows := r.cells.t.StickyRowCount
-	if r.cells.t.ShowHeaderRow {
+	stickRows := r.cells.t.stickyRowCount
+	if r.cells.t.showHeaderRow {
 		cellYOffset += r.cells.t.headerSize.Height
 	}
-	stickCols := r.cells.t.StickyColumnCount
-	if r.cells.t.ShowHeaderColumn {
+	stickCols := r.cells.t.stickyColumnCount
+	if r.cells.t.showHeaderColumn {
 		cellXOffset += r.cells.t.headerSize.Width
 	}
 	startRow := minRow + stickRows
@@ -1591,7 +1900,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 		c, ok := wasVisible[id]
 		if !ok {
 			c, _ = r.pool.get()
-			if f := r.cells.t.CreateCell; f != nil && c == nil {
+			if f := r.cells.t.createCell; f != nil && c == nil {
 				c = newTableCellHost(r.cells.t, createItemAndApplyThemeScope(f, r.cells.t))
 			}
 			if c == nil {
@@ -1619,7 +1928,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 			displayCol(row, col, rowHeight, cells)
 		}
 		cellXOffset = r.cells.t.scrollX()
-		if r.cells.t.ShowHeaderColumn {
+		if r.cells.t.showHeaderColumn {
 			cellXOffset += r.cells.t.headerSize.Width
 		}
 		cellYOffset += rowHeight + separatorThickness
@@ -1683,7 +1992,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 
 	r.updateCells(toDraw, r.visible, wasVisible)
 	for id, head := range r.headers {
-		r.cells.t.updateHeader(id, head)
+		r.cells.t.fillHeader(id, head)
 	}
 
 	r.moveIndicators()
@@ -1696,7 +2005,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 }
 
 func (r *tableCellsRenderer) updateCells(toDraw TableCellID, visible, wasVisible map[TableCellID]core.CanvasObject) {
-	updateCell := r.cells.t.UpdateCell
+	updateCell := r.cells.t.updateCell
 	if updateCell == nil {
 		bellui.LogError("Missing UpdateCell callback required for Table", nil)
 		return
@@ -1721,8 +2030,8 @@ func (r *tableCellsRenderer) updateCells(toDraw TableCellID, visible, wasVisible
 
 func (r *tableCellsRenderer) moveIndicators() {
 	rows, cols := 0, 0
-	if f := r.cells.t.Length; f != nil {
-		rows, cols = r.cells.t.Length()
+	if f := r.cells.t.length; f != nil {
+		rows, cols = r.cells.t.length()
 	}
 	visibleColWidths, offX, minCol, maxCol := r.cells.t.visibleColumnWidths(r.cells.t.cellSize.Width, cols)
 	visibleRowHeights, offY, minRow, maxRow := r.cells.t.visibleRowHeights(r.cells.t.cellSize.Height, rows)
@@ -1731,13 +2040,13 @@ func (r *tableCellsRenderer) moveIndicators() {
 	padding := th.Size(theme.SizeNamePadding)
 	dividerOff := (padding - separatorThickness) / 2
 
-	stickRows := r.cells.t.StickyRowCount
-	stickCols := r.cells.t.StickyColumnCount
+	stickRows := r.cells.t.stickyRowCount
+	stickCols := r.cells.t.stickyColumnCount
 
-	if r.cells.t.ShowHeaderColumn {
+	if r.cells.t.showHeaderColumn {
 		offX += r.cells.t.headerSize.Width
 	}
-	if r.cells.t.ShowHeaderRow {
+	if r.cells.t.showHeaderRow {
 		offY += r.cells.t.headerSize.Height
 	}
 	if r.cells.t.selectedCell == nil {
@@ -1846,9 +2155,9 @@ func (r *tableCellsRenderer) moveMarker(marker core.CanvasObject, row, col int, 
 	}
 
 	xPos := offX
-	stickCols := r.cells.t.StickyColumnCount
+	stickCols := r.cells.t.stickyColumnCount
 	if col < stickCols {
-		if r.cells.t.ShowHeaderColumn {
+		if r.cells.t.showHeaderColumn {
 			xPos = r.cells.t.stuckXOff
 		} else {
 			xPos = 0
@@ -1869,9 +2178,9 @@ func (r *tableCellsRenderer) moveMarker(marker core.CanvasObject, row, col int, 
 	x2 := x1 + widths[col]
 
 	yPos := offY
-	stickRows := r.cells.t.StickyRowCount
+	stickRows := r.cells.t.stickyRowCount
 	if row < stickRows {
-		if r.cells.t.ShowHeaderRow {
+		if r.cells.t.showHeaderRow {
 			yPos = r.cells.t.stuckYOff
 		} else {
 			yPos = 0
@@ -1921,7 +2230,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	var cells, over []core.CanvasObject
 	corner := []core.CanvasObject{r.headColStickyBG, r.headRowStickyBG}
 	over = []core.CanvasObject{r.headRowBG}
-	if r.cells.t.ShowHeaderRow {
+	if r.cells.t.showHeaderRow {
 		cellXOffset := offX - r.cells.t.scrollX()
 		displayColHeader := func(col int, list *[]core.CanvasObject) {
 			id := TableCellID{-1, col}
@@ -1930,7 +2239,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			if !ok {
 				c, _ = r.headerPool.get()
 				if c == nil {
-					c = r.cells.t.createHeader()
+					c = r.cells.t.newHeader()
 				}
 				if c == nil {
 					return
@@ -1949,13 +2258,13 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			displayColHeader(col, &over)
 		}
 
-		if r.cells.t.StickyColumnCount > 0 {
+		if r.cells.t.stickyColumnCount > 0 {
 			cellXOffset = 0
-			if r.cells.t.ShowHeaderColumn {
+			if r.cells.t.showHeaderColumn {
 				cellXOffset += r.cells.t.headerSize.Width
 			}
 
-			for col := 0; col < r.cells.t.StickyColumnCount; col++ {
+			for col := 0; col < r.cells.t.stickyColumnCount; col++ {
 				displayColHeader(col, &corner)
 			}
 		}
@@ -1964,7 +2273,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	r.cells.t.top.Content.Refresh()
 
 	over = []core.CanvasObject{r.headColBG}
-	if r.cells.t.ShowHeaderColumn {
+	if r.cells.t.showHeaderColumn {
 		cellYOffset := offY - r.cells.t.content.Offset.Y
 		displayRowHeader := func(row int, list *[]core.CanvasObject) {
 			id := TableCellID{row, -1}
@@ -1973,7 +2282,7 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			if !ok {
 				c, _ = r.headerPool.get()
 				if c == nil {
-					c = r.cells.t.createHeader()
+					c = r.cells.t.newHeader()
 				}
 				if c == nil {
 					return
@@ -1992,13 +2301,13 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			displayRowHeader(row, &over)
 		}
 
-		if r.cells.t.StickyRowCount > 0 {
+		if r.cells.t.stickyRowCount > 0 {
 			cellYOffset = 0
-			if r.cells.t.ShowHeaderRow {
+			if r.cells.t.showHeaderRow {
 				cellYOffset += r.cells.t.headerSize.Height
 			}
 
-			for row := 0; row < r.cells.t.StickyRowCount; row++ {
+			for row := 0; row < r.cells.t.stickyRowCount; row++ {
 				displayRowHeader(row, &corner)
 			}
 		}
@@ -2006,19 +2315,19 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	kids.Set(r.cells.t.left.Content.(*bellui.Container), over)
 	r.cells.t.left.Content.Refresh()
 
-	widget.ShowIf(r.headColBG, r.cells.t.ShowHeaderColumn)
+	widget.ShowIf(r.headColBG, r.cells.t.showHeaderColumn)
 	r.headColBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headColBG.Move(geo.Position{}) // mirrored below under RTL, so placed afresh
 	r.headColBG.Resize(geo.NewSize(colWidth, r.cells.t.Size().Height))
 
-	widget.ShowIf(r.headColStickyBG, r.cells.t.ShowHeaderColumn)
+	widget.ShowIf(r.headColStickyBG, r.cells.t.showHeaderColumn)
 	r.headColStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headColStickyBG.Move(geo.Position{})
 	r.headColStickyBG.Resize(geo.NewSize(colWidth, r.cells.t.stuckHeight+rowHeight))
-	widget.ShowIf(r.headRowBG, r.cells.t.ShowHeaderRow)
+	widget.ShowIf(r.headRowBG, r.cells.t.showHeaderRow)
 	r.headRowBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headRowBG.Resize(geo.NewSize(r.cells.t.Size().Width, rowHeight))
-	widget.ShowIf(r.headRowStickyBG, r.cells.t.ShowHeaderRow)
+	widget.ShowIf(r.headRowStickyBG, r.cells.t.showHeaderRow)
 	r.headRowStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))

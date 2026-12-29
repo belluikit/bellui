@@ -70,8 +70,8 @@ func main() {
 	selLabel.SetSelectable(true)
 
 	tree := widget.NewTreeView()
-	tree.AllowRename = true
-	tree.AllowDelete = true
+	tree.SetAllowRename(true)
+	tree.SetAllowDelete(true)
 	_ = tree.AddNode("", widget.TreeViewNode{ID: "branch", Text: "branch"})
 	_ = tree.AddNode("branch", widget.TreeViewNode{ID: "leaf-1", Text: "leaf-1"})
 	_ = tree.AddNode("branch", widget.TreeViewNode{ID: "leaf-2", Text: "leaf-2"})
@@ -115,7 +115,7 @@ func main() {
 			o.(*widget.Label).SetText(fmt.Sprintf("r%dc%d", id.Row, id.Col))
 		},
 	)
-	table.OnSelected = func(id widget.TableCellID) { fmt.Println("PROBE table selected:", id.Row, id.Col) }
+	table.SetOnSelected(func(id widget.TableCellID) { fmt.Println("PROBE table selected:", id.Row, id.Col) })
 	wB.SetContent(container.NewBorder(container.NewVBox(
 		widget.NewLabel("window B"),
 		widget.NewButton("B Button", func() { fmt.Println("PROBE B tapped") }),

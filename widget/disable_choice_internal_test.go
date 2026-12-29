@@ -248,8 +248,8 @@ func TestThemeSelector_Disable(t *testing.T) {
 	c := w.Canvas()
 	r := test.TempWidgetRenderer(t, sel).(*themeSelectorRenderer)
 	target := r.swatches[len(r.swatches)-1]
-	require.NotEqual(t, sel.Selection.Primary, target.name)
-	start := sel.Selection
+	require.NotEqual(t, sel.selection.Primary, target.name)
+	start := sel.selection
 
 	assertDisabledLook := func(want bool) {
 		t.Helper()
@@ -273,7 +273,7 @@ func TestThemeSelector_Disable(t *testing.T) {
 		r.variants.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 		disableTestDragScroll(c, sel)
 		assert.Zero(t, fired, "OnChanged fired while disabled")
-		assert.Equal(t, start, sel.Selection, "the selection changed while disabled")
+		assert.Equal(t, start, sel.selection, "the selection changed while disabled")
 	}
 	refuse()
 	c.FocusNext()

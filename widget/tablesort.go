@@ -81,9 +81,9 @@ type TableSorter[T any] struct {
 }
 
 // BindTableSort adds header-click sorting to t, driving proxy's comparator from
-// the descriptors in cols. It enables t.ShowHeaderRow and installs CreateHeader
-// and UpdateHeader that render each column's Title with an ascending/descending
-// arrow and a click target; it does not touch t.Length/CreateCell/UpdateCell,
+// the descriptors in cols. It shows the header row and sets CreateHeader and
+// UpdateHeader to functions that render each column's Title with an ascending/descending
+// arrow and a click target; it does not touch Length, CreateCell or UpdateCell,
 // so it composes with [BindTableModel] over the same proxy:
 //
 //	proxy := model.NewSortProxy[person](src)
@@ -101,9 +101,8 @@ type TableSorter[T any] struct {
 func BindTableSort[T any](t *Table, proxy *model.SortProxy[T], cols []SortableColumn[T]) *TableSorter[T] {
 	s := &TableSorter[T]{table: t, proxy: proxy, cols: cols}
 
-	t.ShowHeaderRow = true
-	t.CreateHeader = func() core.CanvasObject { return newTableSortHeader() }
-	t.UpdateHeader = func(id TableCellID, o core.CanvasObject) {
+	t.SetShowHeaderRow(true)
+	t.setHeaders(func() core.CanvasObject { return newTableSortHeader() }, func(id TableCellID, o core.CanvasObject) {
 		h, ok := o.(*tableSortHeader)
 		if !ok {
 			return
@@ -122,7 +121,7 @@ func BindTableSort[T any](t *Table, proxy *model.SortProxy[T], cols []SortableCo
 		} else {
 			h.set("", SortNone)
 		}
-	}
+	})
 
 	return s
 }
@@ -182,8 +181,7 @@ func (s *TableSorter[T]) Sorts() []ColumnSort {
 // Unbind detaches the sorter from the table by clearing the header callbacks it
 // installed. It leaves the proxy comparator untouched.
 func (s *TableSorter[T]) Unbind() {
-	s.table.CreateHeader = nil
-	s.table.UpdateHeader = nil
+	s.table.setHeaders(nil, nil)
 }
 
 // apply composes the active keys into a single comparator and pushes it to the

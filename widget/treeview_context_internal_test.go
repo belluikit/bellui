@@ -66,8 +66,8 @@ func newRenderedTree(t *testing.T) (*TreeView, bellui.Window) {
 
 func TestTreeViewItem_ContextMenu_BuiltInsOnly(t *testing.T) {
 	tv, _ := newRenderedTree(t)
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 
 	item := &treeViewItem{tree: tv, uid: "1"}
 	assert.Equal(t, []string{"Rename", "Delete"}, menuLabels(item.contextMenuItems()))
@@ -82,11 +82,11 @@ func TestTreeViewItem_ContextMenu_NoActionsMeansNoMenu(t *testing.T) {
 
 func TestTreeViewItem_ContextMenu_HostActionsAppended(t *testing.T) {
 	tv, _ := newRenderedTree(t)
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 
 	var askedFor TreeViewNodeID
-	tv.ContextActions = func(id TreeViewNodeID) []*bellui.MenuItem {
+	tv.contextActions = func(id TreeViewNodeID) []*bellui.MenuItem {
 		askedFor = id
 		return []*bellui.MenuItem{
 			bellui.NewMenuItem("Duplicate", func() {}),
@@ -101,7 +101,7 @@ func TestTreeViewItem_ContextMenu_HostActionsAppended(t *testing.T) {
 
 func TestTreeViewItem_ContextMenu_HostActionsWithoutBuiltIns(t *testing.T) {
 	tv, _ := newRenderedTree(t)
-	tv.ContextActions = func(TreeViewNodeID) []*bellui.MenuItem {
+	tv.contextActions = func(TreeViewNodeID) []*bellui.MenuItem {
 		return []*bellui.MenuItem{bellui.NewMenuItem("Reveal in Finder", func() {})}
 	}
 
@@ -112,8 +112,8 @@ func TestTreeViewItem_ContextMenu_HostActionsWithoutBuiltIns(t *testing.T) {
 
 func TestTreeViewItem_ContextMenu_EmptyHostActionsLeaveMenuAlone(t *testing.T) {
 	tv, _ := newRenderedTree(t)
-	tv.AllowRename = true
-	tv.ContextActions = func(TreeViewNodeID) []*bellui.MenuItem { return nil }
+	tv.allowRename = true
+	tv.contextActions = func(TreeViewNodeID) []*bellui.MenuItem { return nil }
 
 	item := &treeViewItem{tree: tv, uid: "1"}
 	assert.Equal(t, []string{"Rename"}, menuLabels(item.contextMenuItems()))
@@ -133,7 +133,7 @@ func TestTreeView_BeginRename_IgnoresAllowRename(t *testing.T) {
 	// AllowRename gates the user's own gestures. An application asking for the
 	// editor outright gets it.
 	tv, w := newRenderedTree(t)
-	tv.AllowRename = false
+	tv.allowRename = false
 
 	tv.BeginRename("1")
 
@@ -189,7 +189,7 @@ func TestTreeView_BeginRename_DroppedWhenTheNodeGoes(t *testing.T) {
 
 func TestTreeViewItem_RenameSurvivesRelayout(t *testing.T) {
 	tv, w := newRenderedTree(t)
-	tv.AllowRename = true
+	tv.allowRename = true
 
 	item := firstTreeViewItem(t, w.Canvas())
 	require.NotNil(t, item)

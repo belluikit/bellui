@@ -723,9 +723,9 @@ func TestFileFavorites(t *testing.T) {
 	assert.Len(t, fd.favorites, len(favoriteLocations)+len(places))
 
 	favoritesList := fd.favoritesList
-	assert.Len(t, fd.favorites, favoritesList.Length())
+	assert.Len(t, fd.favorites, favoritesList.Length()())
 
-	for i := 0; i < favoritesList.Length(); i++ {
+	for i := 0; i < favoritesList.Length()(); i++ {
 		favoritesList.Select(i)
 
 		f := fd.favorites[i]

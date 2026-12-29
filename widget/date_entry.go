@@ -28,7 +28,7 @@ type DateEntry struct {
 	OnChanged func(time.Time) `json:"-"`
 
 	// Min is the earliest date the user can pick, and Max the latest. The
-	// calendar treats them as [DatePicker.Min] describes, and a typed date
+	// calendar treats them as [DatePicker.SetMin] describes, and a typed date
 	// outside them fails validation. A zero Min or Max sets no limit on a
 	// typed date; the calendar then offers 1900 to 2100.
 	//
@@ -223,13 +223,13 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 	}
 
 	picker := NewDatePicker(sel, nil)
-	picker.Min, picker.Max = e.Min, e.Max
+	picker.min, picker.max = e.Min, e.Max
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
-			e.SetDate(picker.Selected)
+			e.SetDate(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()

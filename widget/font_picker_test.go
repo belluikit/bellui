@@ -17,9 +17,9 @@ func TestFontPicker_Creation(t *testing.T) {
 	fp := NewFontPicker(config, families, nil)
 
 	assert.NotNil(t, fp)
-	assert.Equal(t, "Roboto", fp.Config.Family)
-	assert.Equal(t, 16.0, fp.Config.Size)
-	assert.Equal(t, bellui.WeightNormal, fp.Config.Weight)
+	assert.Equal(t, "Roboto", fp.config.Family)
+	assert.Equal(t, 16.0, fp.config.Size)
+	assert.Equal(t, bellui.WeightNormal, fp.config.Weight)
 	assert.NotNil(t, fp.familySelect)
 	assert.NotNil(t, fp.sizeSpinBox)
 	assert.NotNil(t, fp.weightSelect)
@@ -31,7 +31,7 @@ func TestFontPicker_Creation(t *testing.T) {
 
 func TestFontPicker_DefaultSize(t *testing.T) {
 	fp := NewFontPicker(FontPickerConfig{}, nil, nil)
-	assert.Equal(t, 14.0, fp.Config.Size, "Default size should be 14")
+	assert.Equal(t, 14.0, fp.config.Size, "Default size should be 14")
 }
 
 func TestFontPicker_SetConfig(t *testing.T) {
@@ -47,11 +47,11 @@ func TestFontPicker_SetConfig(t *testing.T) {
 		Italic: true,
 	})
 
-	assert.Equal(t, "Arial", fp.Config.Family)
-	assert.Equal(t, 24.0, fp.Config.Size)
-	assert.Equal(t, bellui.WeightBold, fp.Config.Weight)
-	assert.True(t, fp.Config.Bold)
-	assert.True(t, fp.Config.Italic)
+	assert.Equal(t, "Arial", fp.config.Family)
+	assert.Equal(t, 24.0, fp.config.Size)
+	assert.Equal(t, bellui.WeightBold, fp.config.Weight)
+	assert.True(t, fp.config.Bold)
+	assert.True(t, fp.config.Italic)
 }
 
 func TestFontPicker_FamilySelect(t *testing.T) {
@@ -64,7 +64,7 @@ func TestFontPicker_FamilySelect(t *testing.T) {
 	_ = w
 
 	fp.familySelect.SetSelected("Courier")
-	assert.Equal(t, "Courier", fp.Config.Family)
+	assert.Equal(t, "Courier", fp.config.Family)
 	assert.Equal(t, "Courier", received.Family)
 }
 
@@ -77,7 +77,7 @@ func TestFontPicker_SizeChange(t *testing.T) {
 	_ = w
 
 	fp.sizeSpinBox.SetValue(24)
-	assert.Equal(t, 24.0, fp.Config.Size)
+	assert.Equal(t, 24.0, fp.config.Size)
 	assert.Equal(t, 24.0, received.Size)
 }
 
@@ -90,8 +90,8 @@ func TestFontPicker_WeightSelect(t *testing.T) {
 	_ = w
 
 	fp.weightSelect.SetSelected("Bold")
-	assert.Equal(t, bellui.WeightBold, fp.Config.Weight)
-	assert.True(t, fp.Config.Bold, "Bold should auto-activate when weight >= SemiBold")
+	assert.Equal(t, bellui.WeightBold, fp.config.Weight)
+	assert.True(t, fp.config.Bold, "Bold should auto-activate when weight >= SemiBold")
 	assert.Equal(t, bellui.WeightBold, received.Weight)
 }
 
@@ -101,8 +101,8 @@ func TestFontPicker_WeightSelectLight(t *testing.T) {
 	_ = w
 
 	fp.weightSelect.SetSelected("Light")
-	assert.Equal(t, bellui.WeightLight, fp.Config.Weight)
-	assert.False(t, fp.Config.Bold, "Bold should deactivate when weight < SemiBold")
+	assert.Equal(t, bellui.WeightLight, fp.config.Weight)
+	assert.False(t, fp.config.Bold, "Bold should deactivate when weight < SemiBold")
 }
 
 func TestFontPicker_BoldToggle(t *testing.T) {
@@ -110,14 +110,14 @@ func TestFontPicker_BoldToggle(t *testing.T) {
 	w := test.NewTempWindow(t, fp)
 	_ = w
 
-	assert.False(t, fp.Config.Bold)
+	assert.False(t, fp.config.Bold)
 	test.Tap(fp.boldBtn)
-	assert.True(t, fp.Config.Bold)
-	assert.Equal(t, bellui.WeightBold, fp.Config.Weight)
+	assert.True(t, fp.config.Bold)
+	assert.Equal(t, bellui.WeightBold, fp.config.Weight)
 
 	test.Tap(fp.boldBtn)
-	assert.False(t, fp.Config.Bold)
-	assert.Equal(t, bellui.WeightNormal, fp.Config.Weight)
+	assert.False(t, fp.config.Bold)
+	assert.Equal(t, bellui.WeightNormal, fp.config.Weight)
 }
 
 func TestFontPicker_ItalicToggle(t *testing.T) {
@@ -125,12 +125,12 @@ func TestFontPicker_ItalicToggle(t *testing.T) {
 	w := test.NewTempWindow(t, fp)
 	_ = w
 
-	assert.False(t, fp.Config.Italic)
+	assert.False(t, fp.config.Italic)
 	test.Tap(fp.italicBtn)
-	assert.True(t, fp.Config.Italic)
+	assert.True(t, fp.config.Italic)
 
 	test.Tap(fp.italicBtn)
-	assert.False(t, fp.Config.Italic)
+	assert.False(t, fp.config.Italic)
 }
 
 func TestFontPicker_UnderlineToggle(t *testing.T) {
@@ -138,12 +138,12 @@ func TestFontPicker_UnderlineToggle(t *testing.T) {
 	w := test.NewTempWindow(t, fp)
 	_ = w
 
-	assert.False(t, fp.Config.Underline)
+	assert.False(t, fp.config.Underline)
 	test.Tap(fp.underlineBtn)
-	assert.True(t, fp.Config.Underline)
+	assert.True(t, fp.config.Underline)
 
 	test.Tap(fp.underlineBtn)
-	assert.False(t, fp.Config.Underline)
+	assert.False(t, fp.config.Underline)
 }
 
 func TestFontPicker_BoldWeightSync(t *testing.T) {
@@ -153,12 +153,12 @@ func TestFontPicker_BoldWeightSync(t *testing.T) {
 
 	// Selecting SemiBold should activate bold
 	fp.weightSelect.SetSelected("SemiBold")
-	assert.True(t, fp.Config.Bold)
+	assert.True(t, fp.config.Bold)
 	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.style)
 
 	// Selecting Normal should deactivate bold
 	fp.weightSelect.SetSelected("Normal")
-	assert.False(t, fp.Config.Bold)
+	assert.False(t, fp.config.Bold)
 	assert.Equal(t, ButtonStyleOutlined, fp.boldBtn.style)
 }
 
@@ -312,8 +312,8 @@ func loadFakeSystemFamilies(fp *FontPicker) {
 func newSystemFontPicker(t *testing.T, config FontPickerConfig, changed func(FontPickerConfig)) *FontPicker {
 	t.Helper()
 	fp := &FontPicker{
-		Config:      config,
-		OnChanged:   changed,
+		config:      config,
+		onChanged:   changed,
 		fontCache:   make(map[string]bellui.Resource),
 		familyFiles: make(map[string]string),
 	}
@@ -341,7 +341,7 @@ func TestFontPicker_DisabledStaysDisabledThroughLoadAndSetConfig(t *testing.T) {
 	assert.True(t, fp.italicBtn.Disabled(), "Italic after SetConfig")
 
 	test.Tap(fp.boldBtn)
-	assert.False(t, fp.Config.Bold, "a tap on a disabled Bold changes nothing")
+	assert.False(t, fp.config.Bold, "a tap on a disabled Bold changes nothing")
 	assert.Empty(t, changes)
 
 	fp.Enable()
@@ -363,7 +363,7 @@ func TestFontPicker_EnableKeepsMissingStylesDisabled(t *testing.T) {
 	assert.False(t, fp.underlineBtn.Disabled(), "Underline does not depend on the family")
 
 	test.Tap(fp.boldBtn)
-	assert.False(t, fp.Config.Bold)
+	assert.False(t, fp.config.Bold)
 }
 
 // The buttons follow the family after the load; without the sync there,
@@ -388,14 +388,14 @@ func TestFontPicker_MissingStyleStaysInConfig(t *testing.T) {
 	})
 
 	loadFakeSystemFamilies(fp)
-	assert.Equal(t, config, fp.Config, "the load")
+	assert.Equal(t, config, fp.config, "the load")
 	assert.True(t, fp.boldBtn.Disabled())
 	assert.True(t, fp.italicBtn.Disabled())
 	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.style, "the button still shows Bold is on")
 	assert.Empty(t, changes, "the load reports nothing")
 
 	fp.SetConfig(config)
-	assert.Equal(t, config, fp.Config, "SetConfig")
+	assert.Equal(t, config, fp.config, "SetConfig")
 	assert.True(t, fp.boldBtn.Disabled())
 
 	fp.familySelect.SetSelected("Full")

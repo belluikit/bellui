@@ -178,7 +178,7 @@ func TestTreeNode_PressFeedback(t *testing.T) {
 func TestTreeViewItem_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	tv := NewTreeView()
-	tv.AllowReorder = true
+	tv.allowReorder = true
 	ti := newTreeViewItem(tv, NewLabel("node"), false)
 	ti.Resize(geo.NewSize(150, 36))
 	assertPressCycle(t, ti, &ti.pressTarget, ti.HoverOut)

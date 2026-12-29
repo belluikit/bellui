@@ -69,10 +69,10 @@ func main() {
 	sorted.AddListener(listenerFunc(updateStatus))
 
 	// Tap toggles selection; we paint our own highlight so drop the built-in one.
-	list.OnSelected = func(id widget.ListItemID) {
+	list.SetOnSelected(func(id widget.ListItemID) {
 		list.Unselect(id)
 		sel.ToggleIndex(id)
-	}
+	})
 
 	applyFilter := func(q string) {
 		if q == "" {

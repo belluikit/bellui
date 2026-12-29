@@ -36,11 +36,11 @@ func headerTableWith(t *testing.T, createHeader func() core.CanvasObject) *Table
 		},
 		func(TableCellID, core.CanvasObject) {},
 	)
-	table.ShowHeaderRow = true
-	table.ShowHeaderColumn = true
+	table.showHeaderRow = true
+	table.showHeaderColumn = true
 	if createHeader != nil {
-		table.CreateHeader = createHeader
-		table.UpdateHeader = func(TableCellID, core.CanvasObject) {}
+		table.createHeader = createHeader
+		table.updateHeader = func(TableCellID, core.CanvasObject) {}
 	}
 	w := test.NewTempWindow(t, table)
 	w.Resize(geo.NewSize(400, 400))

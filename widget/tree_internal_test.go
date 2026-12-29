@@ -65,7 +65,7 @@ func TestTree(t *testing.T) {
 	})
 	t.Run("Initializer_Populated", func(t *testing.T) {
 		tree := &Tree{
-			ChildUIDs: func(uid string) (children []string) {
+			childUIDs: func(uid string) (children []string) {
 				if uid == "" {
 					children = append(children, "a", "b", "c")
 				} else if uid == "c" {
@@ -73,13 +73,13 @@ func TestTree(t *testing.T) {
 				}
 				return children
 			},
-			IsBranch: func(uid string) bool {
+			isBranch: func(uid string) bool {
 				return uid == "" || uid == "c"
 			},
-			CreateNode: func(branch bool) core.CanvasObject {
+			createNode: func(branch bool) core.CanvasObject {
 				return &Label{}
 			},
-			UpdateNode: func(uid string, branch bool, node core.CanvasObject) {
+			updateNode: func(uid string, branch bool, node core.CanvasObject) {
 				node.(*Label).SetText(uid)
 			},
 		}
@@ -412,7 +412,7 @@ func TestTree_MinSize(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				assert.Equal(t, tt.expectedMinSize, (&Tree{
-					CreateNode: func(isBranch bool) core.CanvasObject {
+					createNode: func(isBranch bool) core.CanvasObject {
 						r := canvas.NewRectangle(color.Black)
 						if isBranch {
 							r.SetMinSize(tt.branchSize)
@@ -515,7 +515,7 @@ func TestTree_Select(t *testing.T) {
 	tree.Refresh() // Force layout
 
 	selection := make(chan string, 1)
-	tree.OnSelected = func(uid TreeNodeID) {
+	tree.onSelected = func(uid TreeNodeID) {
 		selection <- uid
 	}
 
@@ -539,7 +539,7 @@ func TestTree_Select_Unselects(t *testing.T) {
 	tree.Select("A")
 
 	unselection := make(chan string, 1)
-	tree.OnUnselected = func(uid TreeNodeID) {
+	tree.onUnselected = func(uid TreeNodeID) {
 		unselection <- uid
 	}
 
@@ -730,7 +730,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		selected := false
-		tree.OnSelected = func(uid string) {
+		tree.onSelected = func(uid string) {
 			selected = true
 		}
 
@@ -746,7 +746,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		tapped := false
-		tree.OnBranchOpened = func(uid TreeNodeID) {
+		tree.onBranchOpened = func(uid TreeNodeID) {
 			tapped = true
 		}
 		test.Tap(getBranch(t, tree, "A").icon.(*branchIcon))
@@ -760,7 +760,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		selected := false
-		tree.OnSelected = func(uid TreeNodeID) {
+		tree.onSelected = func(uid TreeNodeID) {
 			selected = true
 		}
 		test.Tap(getLeaf(t, tree, "A"))
@@ -778,7 +778,7 @@ func TestTree_Unselect(t *testing.T) {
 	tree.Select("A")
 
 	unselection := ""
-	tree.OnUnselected = func(uid TreeNodeID) {
+	tree.onUnselected = func(uid TreeNodeID) {
 		unselection = uid
 	}
 
@@ -888,7 +888,7 @@ func TestTree_RefreshItem(t *testing.T) {
 
 	value := "Leaf"
 	tree := NewTreeWithStrings(data)
-	tree.UpdateNode = func(uid TreeNodeID, branch bool, node core.CanvasObject) {
+	tree.updateNode = func(uid TreeNodeID, branch bool, node core.CanvasObject) {
 		if uid == "foobar1" || uid == "foobar2" || uid == "foobar3" {
 			node.(*Label).SetText(value)
 			assert.False(t, branch)

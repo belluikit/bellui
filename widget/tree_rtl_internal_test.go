@@ -153,7 +153,7 @@ func TestTreeView_RTL(t *testing.T) {
 	treeDirections(t, func(t *testing.T, rtl bool, show func(core.CanvasObject) bellui.Window) {
 		tv := NewTreeViewWithNodes([]TreeViewNode{{ID: "a", Text: "a"}, {ID: "b", Text: "b"}})
 		require.NoError(t, tv.AddNode("a", TreeViewNode{ID: "a1", Text: "a1"}))
-		tv.AllowRename, tv.AllowDelete, tv.ShowGuideLines = true, true, true
+		tv.allowRename, tv.allowDelete, tv.showGuideLines = true, true, true
 		tv.SetHasMore("a", true)
 		tv.OpenBranch("a")
 		w := show(tv)

@@ -231,8 +231,8 @@ func TestTable_Sticky(t *testing.T) {
 	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "7"))
 	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "8"))
 
-	table.StickyRowCount = 1
-	table.StickyColumnCount = 1
+	table.stickyRowCount = 1
+	table.stickyColumnCount = 1
 	table.Refresh()
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 7,2"))
 	assert.True(t, areaContainsLabel(cellRenderer.Objects(), "text 7,4"))
@@ -308,16 +308,16 @@ func TestTable_MinSize(t *testing.T) {
 				},
 				func(TableCellID, core.CanvasObject) {},
 			)
-			table.ShowHeaderRow = tt.headRow
-			table.ShowHeaderColumn = tt.headCol
-			table.CreateHeader = func() core.CanvasObject {
+			table.showHeaderRow = tt.headRow
+			table.showHeaderColumn = tt.headCol
+			table.createHeader = func() core.CanvasObject {
 				r := canvas.NewRectangle(color.White)
 				r.SetMinSize(geo.NewSize(10, 10))
 				r.Resize(geo.NewSize(10, 10))
 				return r
 			}
-			table.StickyRowCount = tt.stickRows
-			table.StickyColumnCount = tt.stickCols
+			table.stickyRowCount = tt.stickRows
+			table.stickyColumnCount = tt.stickCols
 
 			assert.Equal(t, tt.expectedMinSize, table.MinSize())
 		})
@@ -352,7 +352,7 @@ func TestTable_Unselect(t *testing.T) {
 		},
 	)
 	unselectedRow, unselectedColumn := -1, -1
-	table.OnUnselected = func(id TableCellID) {
+	table.onUnselected = func(id TableCellID) {
 		unselectedRow = id.Row
 		unselectedColumn = id.Col
 	}
@@ -671,7 +671,7 @@ func TestTable_Selection(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selectedCol, selectedRow := 0, 0
-	table.OnSelected = func(id TableCellID) {
+	table.onSelected = func(id TableCellID) {
 		selectedCol = id.Col
 		selectedRow = id.Row
 	}
@@ -715,7 +715,7 @@ func TestTable_Selection_OnHeader(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selected := false
-	table.OnSelected = func(TableCellID) {
+	table.onSelected = func(TableCellID) {
 		selected = true
 	}
 	test.TapCanvas(w.Canvas(), geo.NewPos(35, 5))
@@ -744,7 +744,7 @@ func TestTable_Select(t *testing.T) {
 	w.Resize(geo.NewSize(180, 180))
 
 	selectedCol, selectedRow := 0, 0
-	table.OnSelected = func(id TableCellID) {
+	table.onSelected = func(id TableCellID) {
 		selectedCol = id.Col
 		selectedRow = id.Row
 	}
@@ -825,8 +825,8 @@ func TestTable_SetColumnWidth_Dragged(t *testing.T) {
 		func(id TableCellID, obj core.CanvasObject) {
 		},
 	)
-	table.ShowHeaderColumn = false
-	table.StickyColumnCount = 0
+	table.showHeaderColumn = false
+	table.stickyColumnCount = 0
 	table.Refresh()
 
 	c := test.NewCanvas()
@@ -907,8 +907,8 @@ func TestTable_SetRowHeight_Dragged(t *testing.T) {
 		func(id TableCellID, obj core.CanvasObject) {
 		},
 	)
-	table.ShowHeaderRow = false
-	table.StickyRowCount = 0
+	table.showHeaderRow = false
+	table.stickyRowCount = 0
 	table.Refresh()
 
 	c := test.NewCanvas()

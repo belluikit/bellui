@@ -56,7 +56,7 @@ func (r *treeViewRenderer) Refresh() {
 }
 
 func (r *treeViewRenderer) updateMinSizes() {
-	if f := r.tree.CreateNode; f != nil {
+	if f := r.tree.createNode; f != nil {
 		branch := createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.tree)
 		r.tree.branchMinSize = measureTemplate(newTreeViewItem(r.tree, branch, true))
 
@@ -124,7 +124,8 @@ type treeViewContentRenderer struct {
 	guideLines  []core.CanvasObject
 	objects     []core.CanvasObject
 	items       map[TreeViewNodeID]*treeViewItem
-	itemPool    rowPool[*treeViewItem]
+	// CreateNode makes the rows of branches and leaves apart.
+	branchPool, leafPool rowPool[*treeViewItem]
 
 	wasVisible         []TreeViewNodeID
 	visible            []TreeViewNodeID
@@ -192,8 +193,8 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 		contentWidth:   size.Width,
 		separatorSize:  geo.NewSize(width, separatorThickness),
 		separatorOff:   (pad + separatorThickness) / 2,
-		hideSeparators: tree.HideSeparators,
-		showGuideLines: tree.ShowGuideLines,
+		hideSeparators: tree.hideSeparators,
+		showGuideLines: tree.showGuideLines,
 		iconSize:       iconSize,
 		indentWidth:    iconSize + pad,
 	}
@@ -224,7 +225,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 			// scrolled back into view — it would reopen the editor unasked.
 			item.renaming = false
 			unfocusInside(r.treeContent.tree.super(), item)
-			r.itemPool.put(item, r.treeContent)
+			r.poolOf(item.isBranch).put(item, r.treeContent)
 		}
 	}
 	r.items = st.newItems
@@ -286,11 +287,19 @@ func (r *treeViewContentRenderer) layoutRow(st *treeViewLayoutState, uid TreeVie
 
 	// Get or create item
 	item, exists := r.items[uid]
+	if exists && item.isBranch != isBranch && tree.createNode != nil {
+		// It got its first node, or lost its last: it needs the other object.
+		item.renaming = false
+		unfocusInside(tree.super(), item)
+		r.poolOf(item.isBranch).put(item, r.treeContent)
+		exists = false
+	}
 	if !exists {
 		item = r.getItem(isBranch)
 	}
 	item.update(uid, depth, isBranch)
-	if f := tree.UpdateNode; f != nil {
+	if f := tree.updateNode; f != nil {
+		item.nodeIcon = nil
 		f(uid, isBranch, item.content)
 	} else {
 		// Default: update label text and icon
@@ -380,12 +389,10 @@ func (r *treeViewContentRenderer) layoutLoadMoreIndicators(st *treeViewLayoutSta
 
 		// Trigger load if not already loading
 		tree.mu.Lock()
-		if !tree.loadingInProgress[entry.parentID] {
-			tree.loadingInProgress[entry.parentID] = true
+		if !tree.loadingInProgress[entry.parentID] && tree.loadsMore() {
+			tree.markLoading(entry.parentID)
 			tree.mu.Unlock()
-			if f := tree.OnLoadMore; f != nil {
-				f(entry.parentID)
-			}
+			tree.fireLoadMore(entry.parentID)
 		} else {
 			tree.mu.Unlock()
 		}
@@ -507,7 +514,7 @@ func (r *treeViewContentRenderer) Objects() []core.CanvasObject {
 // destroy walk would not reach them (#722). Every shown child, including the
 // load-more Activity widgets, whose own renderer.Destroy stops their
 // animation, is reachable via Objects and torn down by that walk. The
-// indicator maps are plain memory. Items in the itemPool keep their cached
+// indicator maps are plain memory. Items in the pools keep their cached
 // renderers, which nothing here can reach (#740).
 func (r *treeViewContentRenderer) Destroy() {
 	for _, s := range r.separators {
@@ -607,14 +614,21 @@ func (r *treeViewContentRenderer) getLoadMoreIndicator(parentID TreeViewNodeID) 
 	return a
 }
 
+func (r *treeViewContentRenderer) poolOf(branch bool) *rowPool[*treeViewItem] {
+	if branch {
+		return &r.branchPool
+	}
+	return &r.leafPool
+}
+
 func (r *treeViewContentRenderer) getItem(isBranch bool) *treeViewItem {
-	if item, ok := r.itemPool.get(); ok {
+	if item, ok := r.poolOf(isBranch).get(); ok {
 		return matchThemeScope(item, r.treeContent.tree)
 	}
 
 	tree := r.treeContent.tree
 	var content core.CanvasObject
-	if f := tree.CreateNode; f != nil {
+	if f := tree.createNode; f != nil {
 		content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(isBranch) }, tree)
 	} else {
 		content = NewLabel("") // default
@@ -711,7 +725,7 @@ func (ti *treeViewItem) DoubleTapped(*event.PointEvent) {
 	if ti.tree.Disabled() {
 		return
 	}
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		ti.startRename()
 		return
 	}
@@ -740,18 +754,18 @@ func (ti *treeViewItem) TappedSecondary(e *event.PointEvent) {
 // this node. An empty result means no menu is worth showing.
 func (ti *treeViewItem) contextMenuItems() []*bellui.MenuItem {
 	var items []*bellui.MenuItem
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		items = append(items, bellui.NewMenuItem(lang.L("Rename"), func() {
 			ti.startRename()
 		}))
 	}
-	if ti.tree.AllowDelete {
+	if ti.tree.allowDelete {
 		items = append(items, bellui.NewMenuItem(lang.L("Delete"), func() {
 			ti.tree.DeleteNode(ti.uid)
 		}))
 	}
 
-	f := ti.tree.ContextActions
+	f := ti.tree.contextActions
 	if f == nil {
 		return items
 	}
@@ -828,7 +842,7 @@ func (ti *treeViewItem) AccessibleRole() core.AccessibleRole { return core.RoleT
 // AccessibleLabel returns the node's text; custom CreateNode content
 // provides its own semantics as child nodes instead.
 func (ti *treeViewItem) AccessibleLabel() string {
-	if ti.tree.CreateNode != nil {
+	if ti.tree.createNode != nil {
 		return ""
 	}
 	ti.tree.mu.RLock()
@@ -869,10 +883,10 @@ func (ti *treeViewItem) AccessibleActions() []core.AccessibleAction {
 			actions = append(actions, core.AccessibleAction{Name: core.ActionExpand, Description: "Expand this branch"})
 		}
 	}
-	if ti.tree.AllowRename {
+	if ti.tree.allowRename {
 		actions = append(actions, core.AccessibleAction{Name: core.ActionRename, Description: "Rename this item"})
 	}
-	if ti.tree.AllowDelete {
+	if ti.tree.allowDelete {
 		actions = append(actions, core.AccessibleAction{Name: core.ActionDelete, Description: "Delete this item"})
 	}
 	return actions
@@ -898,11 +912,11 @@ func (ti *treeViewItem) PerformAccessibleAction(name string) {
 			ti.tree.CloseBranch(ti.uid)
 		}
 	case core.ActionRename:
-		if ti.tree.AllowRename && !ti.renaming {
+		if ti.tree.allowRename && !ti.renaming {
 			ti.startRename()
 		}
 	case core.ActionDelete:
-		if ti.tree.AllowDelete {
+		if ti.tree.allowDelete {
 			ti.tree.DeleteNode(ti.uid)
 		}
 	}
@@ -973,7 +987,7 @@ func (b *rowHoverButton) HoverOut() {
 }
 
 func (ti *treeViewItem) Dragged(e *event.DragEvent) {
-	if ti.tree.Disabled() || (!ti.tree.AllowReorder && !ti.tree.AllowReparent) {
+	if ti.tree.Disabled() || (!ti.tree.allowReorder && !ti.tree.allowReparent) {
 		return
 	}
 	widget.CancelPress(&ti.pressTarget) // a row being moved is not being tapped
@@ -1016,7 +1030,7 @@ func (ti *treeViewItem) LongPressed(ev *event.PointEvent) {
 }
 
 func (ti *treeViewItem) DragEnd() {
-	if ti.tree.Disabled() || (!ti.tree.AllowReorder && !ti.tree.AllowReparent) {
+	if ti.tree.Disabled() || (!ti.tree.allowReorder && !ti.tree.allowReparent) {
 		return
 	}
 	ti.tree.finalizeDrag()
@@ -1145,7 +1159,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 	rightX := size.Width - pad
 	btnSize := iconSize
 	if r.item.hovered && !r.item.renaming {
-		if r.item.tree.AllowDelete {
+		if r.item.tree.allowDelete {
 			rightX -= btnSize
 			r.deleteBtn.Show()
 			r.deleteBtn.Move(geo.NewPos(rightX, (size.Height-btnSize)/2))
@@ -1154,7 +1168,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 		} else {
 			r.deleteBtn.Hide()
 		}
-		if r.item.tree.AllowRename {
+		if r.item.tree.allowRename {
 			rightX -= btnSize
 			r.renameBtn.Show()
 			r.renameBtn.Move(geo.NewPos(rightX, (size.Height-btnSize)/2))
@@ -1259,7 +1273,7 @@ func (r *treeViewItemRenderer) Refresh() {
 	if r.content != r.item.content {
 		r.content = r.item.content
 	}
-	if lbl, ok := r.content.(*Label); ok && r.item.tree.CreateNode == nil {
+	if lbl, ok := r.content.(*Label); ok && r.item.tree.createNode == nil {
 		// The default label is the tree's own; CreateNode's content is the app's.
 		lbl.importance = MediumImportance
 		if disabled {

@@ -82,7 +82,7 @@ func TestScrollingWidgets_RTLMirrorAcrossBarStrip(t *testing.T) {
 					panic(err)
 				}
 			}
-			tv.ShowGuideLines = true
+			tv.showGuideLines = true
 			tv.OpenBranch("a")
 			return tv
 		}},
@@ -130,7 +130,7 @@ func TestTreeView_RTLChromeMirrorsAcrossBarStrip(t *testing.T) {
 			id := TreeViewNodeID(fmt.Sprintf("a%d", i))
 			require.NoError(t, tv.AddNode("a", TreeViewNode{ID: id, Text: string(id)}))
 		}
-		tv.ShowGuideLines = true
+		tv.showGuideLines = true
 		tv.SetHasMore("a", true)
 		tv.OpenBranch("a")
 		w := show(tv)

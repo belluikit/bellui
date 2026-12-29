@@ -205,7 +205,7 @@ func swatch(c color.Color) image.Image {
 // newTreeView is a small TreeView, its rows movable or not.
 func newTreeView(reorder bool) *widget.TreeView {
 	tv := widget.NewTreeView()
-	tv.AllowReorder = reorder
+	tv.SetAllowReorder(reorder)
 	for _, b := range []string{"Inbox", "Projects"} {
 		_ = tv.AddNode("", widget.TreeViewNode{ID: b, Text: b})
 		for i := 1; i <= 4; i++ {

@@ -5,6 +5,10 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -26,9 +30,12 @@ import (
 // Since: 1.0
 type TimePicker struct {
 	DisableableWidget
-	Hour, Minute    int
-	Use24Hour       bool
-	OnChanged       func(hour, minute int) `json:"-"`
+	hour, minute int // always a time of day
+	use24Hour    bool
+
+	onChanged        func(hour, minute int)
+	changedListeners listen.List[func(hour, minute int)]
+
 	selectingMinute bool
 
 	focused    bool
@@ -94,7 +101,7 @@ func (t *TimePicker) TypedRune(r rune) {
 	if t.Disabled() {
 		return
 	}
-	if !t.Use24Hour {
+	if !t.use24Hour {
 		switch r {
 		case 'a', 'A':
 			t.clearPartial()
@@ -125,7 +132,7 @@ func (t *TimePicker) typeHourDigit(d int) {
 		return
 	}
 	maxTens := 1 // 12h hours 01-12 have tens digit 0 or 1.
-	if t.Use24Hour {
+	if t.use24Hour {
 		maxTens = 2 // 24h hours 00-23 have tens digit 0, 1 or 2.
 	}
 	if d <= maxTens {
@@ -141,11 +148,11 @@ func (t *TimePicker) typeHourDigit(d int) {
 // commitHour clamps and stores a fully-typed hour value, then auto-advances to
 // the minute field.
 func (t *TimePicker) commitHour(v int) {
-	if t.Use24Hour {
+	if t.use24Hour {
 		if v > 23 {
 			v = 23
 		}
-		t.Hour = v
+		t.hour = v
 	} else {
 		t.setHour12(v)
 	}
@@ -166,12 +173,12 @@ func (t *TimePicker) setHour12(h12 int) {
 	if h12 > 12 {
 		h12 = 12
 	}
-	pm := t.Hour >= 12
+	pm := t.hour >= 12
 	h := h12 % 12 // 12 o'clock maps to 0.
 	if pm {
 		h += 12
 	}
-	t.Hour = h
+	t.hour = h
 }
 
 // typeMinuteDigit feeds one digit into the minute field.
@@ -181,7 +188,7 @@ func (t *TimePicker) typeMinuteDigit(d int) {
 		if v > 59 {
 			v = 59
 		}
-		t.Minute = v
+		t.minute = v
 		t.clearPartial()
 		t.fireChanged()
 		t.Refresh()
@@ -195,7 +202,7 @@ func (t *TimePicker) typeMinuteDigit(d int) {
 		return
 	}
 	// 6-9 cannot be a tens digit; commit immediately as 0d.
-	t.Minute = d
+	t.minute = d
 	t.clearPartial()
 	t.fireChanged()
 	t.Refresh()
@@ -257,7 +264,7 @@ func (t *TimePicker) TypedKey(ev *event.KeyEvent) {
 func (t *TimePicker) moveFocusField(dir int) {
 	t.clearPartial() // moving the cursor discards a pending digit (pre-rebrand tracker #549)
 	last := tpFieldMinute
-	if !t.Use24Hour {
+	if !t.use24Hour {
 		last = tpFieldPM
 	}
 	f := t.focusField + dir
@@ -282,11 +289,11 @@ func (t *TimePicker) moveFocusField(dir int) {
 func (t *TimePicker) adjustFocusField(delta int) {
 	switch t.focusField {
 	case tpFieldHour:
-		t.Hour = (t.Hour + delta + 24) % 24
+		t.hour = (t.hour + delta + 24) % 24
 	case tpFieldMinute:
-		t.Minute = (t.Minute + delta + 60) % 60
+		t.minute = (t.minute + delta + 60) % 60
 	case tpFieldAM, tpFieldPM:
-		t.setMeridiem(t.Hour < 12) // toggle
+		t.setMeridiem(t.hour < 12) // toggle
 		return
 	}
 	t.Refresh()
@@ -296,10 +303,10 @@ func (t *TimePicker) adjustFocusField(delta int) {
 // setMeridiem forces the hour into AM (pm false) or PM (pm true).
 func (t *TimePicker) setMeridiem(pm bool) {
 	switch {
-	case pm && t.Hour < 12:
-		t.Hour += 12
-	case !pm && t.Hour >= 12:
-		t.Hour -= 12
+	case pm && t.hour < 12:
+		t.hour += 12
+	case !pm && t.hour >= 12:
+		t.hour -= 12
 	default:
 		t.Refresh()
 		return
@@ -312,9 +319,120 @@ func (t *TimePicker) setMeridiem(pm bool) {
 //
 // Since: 1.0
 func NewTimePicker(hour, minute int, use24h bool, changed func(hour, minute int)) *TimePicker {
-	t := &TimePicker{Hour: hour, Minute: minute, Use24Hour: use24h, OnChanged: changed}
+	hour, minute = timeOfDay(hour, minute)
+	t := &TimePicker{hour: hour, minute: minute, use24Hour: use24h, onChanged: changed}
 	t.ExtendBaseWidget(t)
 	return t
+}
+
+// Hour is the hour picked, from 0 to 23 with either clock.
+//
+// Since: 2.0
+func (t *TimePicker) Hour() int {
+	own.Check()
+	return t.hour
+}
+
+// Minute is the minute picked, from 0 to 59.
+//
+// Since: 2.0
+func (t *TimePicker) Minute() int {
+	own.Check()
+	return t.minute
+}
+
+// SetTime picks a time of day: an hour from 0 to 23 and a minute from 0 to 59. One
+// outside them becomes the nearest inside. It reports the change as the user's
+// own does. [TimePicker.SetTimeSilently] doesn't.
+//
+// Since: 2.0
+func (t *TimePicker) SetTime(hour, minute int) {
+	if t.setTime(hour, minute) {
+		t.fireChanged()
+	}
+}
+
+// SetTimeSilently is SetTime without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (t *TimePicker) SetTimeSilently(hour, minute int) {
+	t.setTime(hour, minute)
+}
+
+func (t *TimePicker) setTime(hour, minute int) (changed bool) {
+	own.Check()
+	hour, minute = timeOfDay(hour, minute)
+	if t.hour == hour && t.minute == minute {
+		return false
+	}
+	t.hour, t.minute = hour, minute
+	t.clearPartial() // a digit typed belongs to the time there was
+	t.stateChanged(tree.Paint)
+	return true
+}
+
+func timeOfDay(hour, minute int) (int, int) {
+	return min(max(hour, 0), 23), min(max(minute, 0), 59)
+}
+
+// Use24Hour is whether the hours go to 23, with no AM and PM.
+//
+// Since: 2.0
+func (t *TimePicker) Use24Hour() bool {
+	own.Check()
+	return t.use24Hour
+}
+
+// SetUse24Hour shows the hours up to 23, or up to 12 with AM and PM.
+//
+// Since: 2.0
+func (t *TimePicker) SetUse24Hour(use bool) {
+	own.Check()
+	if t.use24Hour == use {
+		return
+	}
+	t.use24Hour = use
+	t.clearPartial()
+	if use {
+		t.focusField = min(t.focusField, tpFieldMinute) // there is no AM or PM now
+	}
+	t.stateChanged(tree.Layout)
+}
+
+// OnChanged is the handler [TimePicker.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (t *TimePicker) OnChanged() func(hour, minute int) {
+	own.Check()
+	return t.onChanged
+}
+
+// SetOnChanged sets the one function to call with the hour and the minute that
+// are picked, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [TimePicker.AddChangedListener].
+//
+// Since: 2.0
+func (t *TimePicker) SetOnChanged(changed func(hour, minute int)) {
+	own.Check()
+	t.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the hour and the minute that
+// are picked, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (t *TimePicker) AddChangedListener(changed func(hour, minute int)) (remove func()) {
+	own.Check()
+	return t.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (t *TimePicker) fireChanged() {
+	if f := t.onChanged; f != nil {
+		f(t.hour, t.minute)
+	}
+	t.changedListeners.Each(func(changed func(hour, minute int)) { changed(t.hour, t.minute) })
 }
 
 // AccessibleRole returns [core.RoleGroup]; the hour/minute controls inside
@@ -326,7 +444,7 @@ func (t *TimePicker) AccessibleLabel() string { return lang.L("Select time") }
 
 // AccessibleValue returns the chosen time in the locale's format.
 func (t *TimePicker) AccessibleValue() string {
-	return lang.FormatTime(t.Hour, t.Minute)
+	return lang.FormatTime(t.hour, t.minute)
 }
 
 // AccessibleRange is not applicable to time pickers; it returns zeros.
@@ -367,7 +485,7 @@ func (t *TimePicker) CreateRenderer() core.WidgetRenderer {
 		if t.Disabled() {
 			return
 		}
-		t.Hour = (t.Hour + delta + 24) % 24
+		t.hour = (t.hour + delta + 24) % 24
 		t.Refresh()
 		t.fireChanged()
 	}
@@ -380,7 +498,7 @@ func (t *TimePicker) CreateRenderer() core.WidgetRenderer {
 		if t.Disabled() {
 			return
 		}
-		t.Minute = (t.Minute + delta + 60) % 60
+		t.minute = (t.minute + delta + 60) % 60
 		t.Refresh()
 		t.fireChanged()
 	}
@@ -524,14 +642,14 @@ func (t *TimePicker) handleClockInteraction(pos geo.Position, tr *timePickerRend
 
 	if t.selectingMinute {
 		minute := int(math.Round(angle/(2*math.Pi)*60)) % 60
-		t.Minute = minute
+		t.minute = minute
 		t.fireChanged()
 	} else {
 		hourVal := int(math.Round(angle/(2*math.Pi)*12)) % 12
 		if hourVal == 0 {
 			hourVal = 12
 		}
-		if t.Use24Hour {
+		if t.use24Hour {
 			if dist < radius*0.65 {
 				if hourVal == 12 {
 					hourVal = 0
@@ -540,7 +658,7 @@ func (t *TimePicker) handleClockInteraction(pos geo.Position, tr *timePickerRend
 				}
 			}
 		} else {
-			isPM := t.Hour >= 12
+			isPM := t.hour >= 12
 			if isPM {
 				if hourVal != 12 {
 					hourVal += 12
@@ -551,7 +669,7 @@ func (t *TimePicker) handleClockInteraction(pos geo.Position, tr *timePickerRend
 				}
 			}
 		}
-		t.Hour = hourVal
+		t.hour = hourVal
 		if autoAdvance {
 			t.selectingMinute = true
 		}
@@ -572,12 +690,6 @@ func selected24HourLabelIndex(hour int) int {
 		return 23 // 00 at the 12-o'clock inner position
 	}
 	return hour - 1 // 13→12 … 23→22
-}
-
-func (t *TimePicker) fireChanged() {
-	if t.OnChanged != nil {
-		t.OnChanged(t.Hour, t.Minute)
-	}
 }
 
 // NewAutoTimePicker creates a time picker that auto-detects 12h/24h mode
@@ -622,7 +734,7 @@ func ShowTimePickerWithDirection(hour, minute int, use24h bool, changed func(hou
 	var popUp *PopUp
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
-			changed(picker.Hour, picker.Minute)
+			changed(picker.hour, picker.minute)
 		}
 		if popUp != nil {
 			popUp.Hide()
@@ -856,7 +968,7 @@ func (r *timePickerRenderer) MinSize() geo.Size {
 	w := dialSize + padding*2
 	_, _, mx, ampmX := headerXs(padding, timeBoxW)
 	headerRight := mx + timeBoxW
-	if !r.picker.Use24Hour {
+	if !r.picker.use24Hour {
 		headerRight = ampmX + ampmW
 	}
 	w = geo.Max(w, headerRight+padding)
@@ -910,7 +1022,7 @@ func (r *timePickerRenderer) Layout(size geo.Size) {
 	r.minuteBtn.Resize(geo.NewSize(timeBoxW, timeBoxH))
 
 	// AM/PM — vertically centered alongside the time buttons.
-	if !r.picker.Use24Hour {
+	if !r.picker.use24Hour {
 		ampmTotalH := ampmH * 2
 		ampmY := timeY + (timeBoxH-ampmTotalH)/2
 		r.ampmBorder.Move(geo.NewPos(ampmX, ampmY))
@@ -976,9 +1088,9 @@ func (r *timePickerRenderer) layoutClockNumbers(cx, cy, radius float32) {
 			ny := cy - radius*float32(math.Cos(angle))
 			r.placeClockLabel(i, fmt.Sprintf("%02d", i*5), nx, ny, bubbleSize)
 		}
-		selectedAngle = float64(picker.Minute) / 60.0 * 2 * math.Pi
+		selectedAngle = float64(picker.minute) / 60.0 * 2 * math.Pi
 		selectedRadius = radius
-	} else if picker.Use24Hour {
+	} else if picker.use24Hour {
 		// MD3 24h dial: two concentric rings. Outer ring 1–12 at full radius
 		// (label indices 0–11); inner ring 13–23 and 00 at 0.6× radius (label
 		// indices 12–23), placed at o'clock positions 1..12 with 00 at the top.
@@ -999,12 +1111,12 @@ func (r *timePickerRenderer) layoutClockNumbers(cx, cy, radius float32) {
 			ny := cy - innerRadius*float32(math.Cos(angle))
 			r.placeClockLabel(11+p, fmt.Sprintf("%02d", hourVal), nx, ny, bubbleSize)
 		}
-		h := picker.Hour % 12
+		h := picker.hour % 12
 		if h == 0 {
 			h = 12
 		}
 		selectedAngle = float64(h) / 12.0 * 2 * math.Pi
-		if picker.Hour == 0 || picker.Hour > 12 {
+		if picker.hour == 0 || picker.hour > 12 {
 			selectedRadius = innerRadius
 		} else {
 			selectedRadius = radius
@@ -1017,7 +1129,7 @@ func (r *timePickerRenderer) layoutClockNumbers(cx, cy, radius float32) {
 			ny := cy - radius*float32(math.Cos(angle))
 			r.placeClockLabel(i, fmt.Sprintf("%d", hourVal), nx, ny, bubbleSize)
 		}
-		h := picker.Hour % 12
+		h := picker.hour % 12
 		if h == 0 {
 			h = 12
 		}
@@ -1128,25 +1240,25 @@ func (r *timePickerRenderer) Refresh() {
 	r.minuteBtn.bg.CornerRadius = 8
 
 	// Format time.
-	h := r.picker.Hour
-	if !r.picker.Use24Hour {
+	h := r.picker.hour
+	if !r.picker.use24Hour {
 		h = h % 12
 		if h == 0 {
 			h = 12
 		}
 	}
 	r.hourBtn.label.Text = fmt.Sprintf("%02d", h)
-	r.minuteBtn.label.Text = fmt.Sprintf("%02d", r.picker.Minute)
+	r.minuteBtn.label.Text = fmt.Sprintf("%02d", r.picker.minute)
 
 	// AM/PM.
-	if !r.picker.Use24Hour {
+	if !r.picker.use24Hour {
 		r.ampmBorder.StrokeColor = outline
 		r.ampmBorder.StrokeWidth = 1
 		r.ampmBorder.FillColor = color.Transparent
 		r.ampmBorder.CornerRadius = 8
 		r.ampmBorder.Refresh()
 
-		isAM := r.picker.Hour < 12
+		isAM := r.picker.hour < 12
 		if isAM {
 			r.amBtn.bg.FillColor = tertiaryContainer
 			r.amBtn.label.Color = onTertiary
@@ -1199,14 +1311,14 @@ func (r *timePickerRenderer) Refresh() {
 	selectedIdx := -1
 	if r.picker.selectingMinute {
 		for i := 0; i < 12; i++ {
-			if r.picker.Minute == i*5 {
+			if r.picker.minute == i*5 {
 				selectedIdx = i
 			}
 		}
-	} else if r.picker.Use24Hour {
-		selectedIdx = selected24HourLabelIndex(r.picker.Hour)
+	} else if r.picker.use24Hour {
+		selectedIdx = selected24HourLabelIndex(r.picker.hour)
 	} else {
-		h := r.picker.Hour % 12
+		h := r.picker.hour % 12
 		if h == 0 {
 			h = 12
 		}

@@ -170,7 +170,7 @@ func Test_driver_TapThatStopsAFlingDoesNotSelect(t *testing.T) {
 			func() core.CanvasObject { return widget.NewLabel("row") },
 			func(widget.ListItemID, core.CanvasObject) {},
 		)
-		list.OnSelected = func(id widget.ListItemID) { selected = append(selected, id) }
+		list.SetOnSelected(func(id widget.ListItemID) { selected = append(selected, id) })
 		w = cd.CreateWindow("fling").(*window)
 		w.SetContent(list)
 		w.Show()

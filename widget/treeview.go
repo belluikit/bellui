@@ -4,6 +4,10 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
@@ -64,38 +68,35 @@ type internalNode struct {
 // BeginRename, which opens an editor for the user to type in.
 type TreeView struct {
 	DisableableWidget
-	Root TreeViewNodeID // hidden root ID, default ""
+	root TreeViewNodeID
 
-	// Feature toggles
-	AllowReorder   bool // enable drag-to-reorder within same parent
-	AllowReparent  bool // enable drag to reparent into other branches
-	AllowRename    bool // enable double-click inline rename
-	AllowDelete    bool // enable Delete key and context menu delete
-	ShowGuideLines bool // show vertical indent guide lines
-	HideSeparators bool // hide row separators
+	allowReorder   bool
+	allowReparent  bool
+	allowRename    bool
+	allowDelete    bool
+	showGuideLines bool
+	hideSeparators bool
 
-	// Custom rendering (optional — defaults to icon + label)
-	CreateNode func(branch bool) core.CanvasObject
-	UpdateNode func(id TreeViewNodeID, branch bool, node core.CanvasObject)
+	createNode     func(branch bool) core.CanvasObject
+	updateNode     func(id TreeViewNodeID, branch bool, node core.CanvasObject)
+	contextActions func(id TreeViewNodeID) []*bellui.MenuItem
 
-	// ContextActions supplies extra entries for a node's right-click menu.
-	// It is called per node, so the actions offered can depend on what that
-	// node is, and its items are appended below the built-in Rename and
-	// Delete entries with a separator between the two groups. Leaving it nil
-	// — or returning no items — gives exactly the built-in menu.
-	//
-	// Since: 1.0
-	ContextActions func(id TreeViewNodeID) []*bellui.MenuItem `json:"-"`
-
-	// Event callbacks
-	OnSelected     func(id TreeViewNodeID)                         `json:"-"`
-	OnUnselected   func(id TreeViewNodeID)                         `json:"-"`
-	OnBranchOpened func(id TreeViewNodeID)                         `json:"-"`
-	OnBranchClosed func(id TreeViewNodeID)                         `json:"-"`
-	OnMoved        func(id, newParentID TreeViewNodeID, index int) `json:"-"`
-	OnRenamed      func(id TreeViewNodeID, newName string)         `json:"-"`
-	OnDeleted      func(id TreeViewNodeID)                         `json:"-"`
-	OnLoadMore     func(parentID TreeViewNodeID)                   `json:"-"`
+	onSelected            func(id TreeViewNodeID)
+	selectedListeners     listen.List[func(id TreeViewNodeID)]
+	onUnselected          func(id TreeViewNodeID)
+	unselectedListeners   listen.List[func(id TreeViewNodeID)]
+	onBranchOpened        func(id TreeViewNodeID)
+	branchOpenedListeners listen.List[func(id TreeViewNodeID)]
+	onBranchClosed        func(id TreeViewNodeID)
+	branchClosedListeners listen.List[func(id TreeViewNodeID)]
+	onMoved               func(id, newParentID TreeViewNodeID, index int)
+	movedListeners        listen.List[func(id, newParentID TreeViewNodeID, index int)]
+	onRenamed             func(id TreeViewNodeID, newName string)
+	renamedListeners      listen.List[func(id TreeViewNodeID, newName string)]
+	onDeleted             func(id TreeViewNodeID)
+	deletedListeners      listen.List[func(id TreeViewNodeID)]
+	onLoadMore            func(parentID TreeViewNodeID)
+	loadMoreListeners     listen.List[func(parentID TreeViewNodeID)]
 
 	mu           sync.RWMutex
 	nodeMap      map[TreeViewNodeID]*internalNode
@@ -138,11 +139,7 @@ type dropPosition struct {
 
 // NewTreeView creates an empty TreeView.
 func NewTreeView() *TreeView {
-	tv := &TreeView{
-		nodeMap:           make(map[TreeViewNodeID]*internalNode),
-		open:              make(map[TreeViewNodeID]bool),
-		loadingInProgress: make(map[TreeViewNodeID]bool),
-	}
+	tv := &TreeView{}
 	tv.ExtendBaseWidget(tv)
 	return tv
 }
@@ -156,6 +153,558 @@ func NewTreeViewWithNodes(nodes []TreeViewNode) *TreeView {
 	return tv
 }
 
+// Root is the id that stands for the top of the tree, an empty one at first.
+//
+// Since: 2.0
+func (tv *TreeView) Root() TreeViewNodeID {
+	own.Check()
+	return tv.root
+}
+
+// SetRoot sets the id that stands for the top of the tree. It is of no node
+// shown, and [TreeView.IsBranchOpen] always reports it open.
+//
+// Since: 2.0
+func (tv *TreeView) SetRoot(root TreeViewNodeID) {
+	own.Check()
+	if tv.root == root {
+		return
+	}
+	tv.root = root
+	tv.stateChanged(tree.Paint)
+}
+
+// AllowReorder is whether the user can drag a node to another place in its
+// branch.
+//
+// Since: 2.0
+func (tv *TreeView) AllowReorder() bool {
+	own.Check()
+	return tv.allowReorder
+}
+
+// SetAllowReorder lets the user drag a node to another place in its branch, or
+// not, as at first.
+//
+// Since: 2.0
+func (tv *TreeView) SetAllowReorder(allow bool) {
+	own.Check()
+	if tv.allowReorder == allow {
+		return
+	}
+	tv.allowReorder = allow
+	if !tv.allowReorder && !tv.allowReparent {
+		tv.cancelDrag() // its end would not be told
+	}
+}
+
+// AllowReparent is whether the user can drag a node into another branch.
+//
+// Since: 2.0
+func (tv *TreeView) AllowReparent() bool {
+	own.Check()
+	return tv.allowReparent
+}
+
+// SetAllowReparent lets the user drag a node into another branch, or not, as at
+// first.
+//
+// Since: 2.0
+func (tv *TreeView) SetAllowReparent(allow bool) {
+	own.Check()
+	if tv.allowReparent == allow {
+		return
+	}
+	tv.allowReparent = allow
+	if !tv.allowReorder && !tv.allowReparent {
+		tv.cancelDrag() // its end would not be told
+	}
+}
+
+// AllowRename is whether the user can rename a node.
+//
+// Since: 2.0
+func (tv *TreeView) AllowRename() bool {
+	own.Check()
+	return tv.allowRename
+}
+
+// SetAllowRename lets the user rename a node, with a double tap, its menu or the
+// button on its row, or not, as at first.
+//
+// Since: 2.0
+func (tv *TreeView) SetAllowRename(allow bool) {
+	own.Check()
+	if tv.allowRename == allow {
+		return
+	}
+	tv.allowRename = allow
+	tv.stateChanged(tree.Paint)
+}
+
+// AllowDelete is whether the user can delete a node.
+//
+// Since: 2.0
+func (tv *TreeView) AllowDelete() bool {
+	own.Check()
+	return tv.allowDelete
+}
+
+// SetAllowDelete lets the user delete a node, with the Delete key, its menu or
+// the button on its row, or not, as at first.
+//
+// Since: 2.0
+func (tv *TreeView) SetAllowDelete(allow bool) {
+	own.Check()
+	if tv.allowDelete == allow {
+		return
+	}
+	tv.allowDelete = allow
+	tv.stateChanged(tree.Paint)
+}
+
+// ShowGuideLines is whether lines show how deep the nodes are.
+//
+// Since: 2.0
+func (tv *TreeView) ShowGuideLines() bool {
+	own.Check()
+	return tv.showGuideLines
+}
+
+// SetShowGuideLines shows lines that tell how deep the nodes are, or not, as at
+// first.
+//
+// Since: 2.0
+func (tv *TreeView) SetShowGuideLines(show bool) {
+	own.Check()
+	if tv.showGuideLines == show {
+		return
+	}
+	tv.showGuideLines = show
+	tv.stateChanged(tree.Paint)
+}
+
+// HideSeparators is whether there are no lines between the rows.
+//
+// Since: 2.0
+func (tv *TreeView) HideSeparators() bool {
+	own.Check()
+	return tv.hideSeparators
+}
+
+// SetHideSeparators hides the lines between the rows, or shows them, as they are
+// at first.
+//
+// Since: 2.0
+func (tv *TreeView) SetHideSeparators(hide bool) {
+	own.Check()
+	if tv.hideSeparators == hide {
+		return
+	}
+	tv.hideSeparators = hide
+	tv.stateChanged(tree.Paint)
+}
+
+// CreateNode is the function that makes the object a node is shown with, or nil
+// for a label.
+//
+// Since: 2.0
+func (tv *TreeView) CreateNode() func(branch bool) core.CanvasObject {
+	own.Check()
+	return tv.createNode
+}
+
+// SetCreateNode sets the function that makes the object a branch or a leaf is
+// shown with, beside its icon, or nil for a label with its text. The TreeView
+// makes only as many as it shows, and uses them again for other nodes. Setting it
+// lets go of those made before. When UpdateNode has to change with it, set both
+// one after the other: the new objects are made for the next frame.
+//
+// Since: 2.0
+func (tv *TreeView) SetCreateNode(create func(branch bool) core.CanvasObject) {
+	own.Check()
+	if tv.createNode == nil && create == nil {
+		return
+	}
+	tv.createNode = create
+	tv.dropRows()
+	tv.stateChanged(tree.Layout)
+}
+
+// UpdateNode is the function that fills in an object of CreateNode, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) UpdateNode() func(id TreeViewNodeID, branch bool, node core.CanvasObject) {
+	own.Check()
+	return tv.updateNode
+}
+
+// SetUpdateNode sets the function that fills in an object of CreateNode for the
+// node it is to show. With nil, a label gets the text of the node, and the row
+// its icon.
+//
+// Since: 2.0
+func (tv *TreeView) SetUpdateNode(update func(id TreeViewNodeID, branch bool, node core.CanvasObject)) {
+	own.Check()
+	if tv.updateNode == nil && update == nil {
+		return
+	}
+	tv.updateNode = update
+	tv.stateChanged(tree.Paint)
+}
+
+// ContextActions is the function that adds entries to the menu of a node, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) ContextActions() func(id TreeViewNodeID) []*bellui.MenuItem {
+	own.Check()
+	return tv.contextActions
+}
+
+// SetContextActions sets the function that adds entries to the menu of a node. It
+// is called with the node each time, so what it offers can depend on that. Its
+// entries come after Rename and Delete, with a separator between them. With nil,
+// or when it returns none, the menu has only those two.
+//
+// Since: 2.0
+func (tv *TreeView) SetContextActions(actions func(id TreeViewNodeID) []*bellui.MenuItem) {
+	own.Check()
+	if tv.contextActions == nil && actions == nil {
+		return
+	}
+	tv.contextActions = actions
+}
+
+// OnSelected is the handler [TreeView.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnSelected() func(id TreeViewNodeID) {
+	own.Check()
+	return tv.onSelected
+}
+
+// SetOnSelected sets the one function to call with a node that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddSelectedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnSelected(selected func(id TreeViewNodeID)) {
+	own.Check()
+	tv.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with a node that was selected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddSelectedListener(selected func(id TreeViewNodeID)) (remove func()) {
+	own.Check()
+	return tv.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [TreeView.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnUnselected() func(id TreeViewNodeID) {
+	own.Check()
+	return tv.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with a node that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddUnselectedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnUnselected(unselected func(id TreeViewNodeID)) {
+	own.Check()
+	tv.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with a node that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddUnselectedListener(unselected func(id TreeViewNodeID)) (remove func()) {
+	own.Check()
+	return tv.unselectedListeners.Add(unselected)
+}
+
+// OnBranchOpened is the handler [TreeView.SetOnBranchOpened] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnBranchOpened() func(id TreeViewNodeID) {
+	own.Check()
+	return tv.onBranchOpened
+}
+
+// SetOnBranchOpened sets the one function to call with a branch that was opened,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddBranchOpenedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnBranchOpened(branchOpened func(id TreeViewNodeID)) {
+	own.Check()
+	tv.onBranchOpened = branchOpened
+}
+
+// AddBranchOpenedListener adds a function to call with a branch that was opened,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddBranchOpenedListener(branchOpened func(id TreeViewNodeID)) (remove func()) {
+	own.Check()
+	return tv.branchOpenedListeners.Add(branchOpened)
+}
+
+// OnBranchClosed is the handler [TreeView.SetOnBranchClosed] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnBranchClosed() func(id TreeViewNodeID) {
+	own.Check()
+	return tv.onBranchClosed
+}
+
+// SetOnBranchClosed sets the one function to call with a branch that was closed,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddBranchClosedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnBranchClosed(branchClosed func(id TreeViewNodeID)) {
+	own.Check()
+	tv.onBranchClosed = branchClosed
+}
+
+// AddBranchClosedListener adds a function to call with a branch that was closed,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddBranchClosedListener(branchClosed func(id TreeViewNodeID)) (remove func()) {
+	own.Check()
+	return tv.branchClosedListeners.Add(branchClosed)
+}
+
+// OnMoved is the handler [TreeView.SetOnMoved] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnMoved() func(id, newParentID TreeViewNodeID, index int) {
+	own.Check()
+	return tv.onMoved
+}
+
+// SetOnMoved sets the one function to call with a node that was moved, the parent
+// it is in now and its place there, in place of the one it had. It belongs to
+// whoever makes the widget; other code uses [TreeView.AddMovedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnMoved(moved func(id, newParentID TreeViewNodeID, index int)) {
+	own.Check()
+	tv.onMoved = moved
+}
+
+// AddMovedListener adds a function to call with a node that was moved, the parent
+// it is in now and its place there, after the handler and the listeners added
+// before. The function it returns removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddMovedListener(moved func(id, newParentID TreeViewNodeID, index int)) (remove func()) {
+	own.Check()
+	return tv.movedListeners.Add(moved)
+}
+
+// OnRenamed is the handler [TreeView.SetOnRenamed] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnRenamed() func(id TreeViewNodeID, newName string) {
+	own.Check()
+	return tv.onRenamed
+}
+
+// SetOnRenamed sets the one function to call with a node that was renamed and its
+// new name, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [TreeView.AddRenamedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnRenamed(renamed func(id TreeViewNodeID, newName string)) {
+	own.Check()
+	tv.onRenamed = renamed
+}
+
+// AddRenamedListener adds a function to call with a node that was renamed and its
+// new name, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddRenamedListener(renamed func(id TreeViewNodeID, newName string)) (remove func()) {
+	own.Check()
+	return tv.renamedListeners.Add(renamed)
+}
+
+// OnDeleted is the handler [TreeView.SetOnDeleted] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnDeleted() func(id TreeViewNodeID) {
+	own.Check()
+	return tv.onDeleted
+}
+
+// SetOnDeleted sets the one function to call with a node that was deleted, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddDeletedListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnDeleted(deleted func(id TreeViewNodeID)) {
+	own.Check()
+	tv.onDeleted = deleted
+}
+
+// AddDeletedListener adds a function to call with a node that was deleted, after
+// the handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddDeletedListener(deleted func(id TreeViewNodeID)) (remove func()) {
+	own.Check()
+	return tv.deletedListeners.Add(deleted)
+}
+
+// OnLoadMore is the handler [TreeView.SetOnLoadMore] set, or nil.
+//
+// Since: 2.0
+func (tv *TreeView) OnLoadMore() func(parentID TreeViewNodeID) {
+	own.Check()
+	return tv.onLoadMore
+}
+
+// SetOnLoadMore sets the one function to call with a branch that is to get more
+// nodes: one marked with SetHasMore, when it is opened or its end is reached, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [TreeView.AddLoadMoreListener].
+//
+// Since: 2.0
+func (tv *TreeView) SetOnLoadMore(loadMore func(parentID TreeViewNodeID)) {
+	own.Check()
+	asked := tv.loadsMore()
+	tv.onLoadMore = loadMore
+	tv.askForMore(asked)
+}
+
+// AddLoadMoreListener adds a function to call with a branch that is to get more
+// nodes: one marked with SetHasMore, when it is opened or its end is reached,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (tv *TreeView) AddLoadMoreListener(loadMore func(parentID TreeViewNodeID)) (remove func()) {
+	own.Check()
+	asked := tv.loadsMore()
+	remove = tv.loadMoreListeners.Add(loadMore)
+	tv.askForMore(asked)
+	return remove
+}
+
+// fireSelected tells the handler and then the listeners.
+func (tv *TreeView) fireSelected(id TreeViewNodeID) {
+	if f := tv.onSelected; f != nil {
+		f(id)
+	}
+	tv.selectedListeners.Each(func(selected func(id TreeViewNodeID)) { selected(id) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (tv *TreeView) fireUnselected(id TreeViewNodeID) {
+	if f := tv.onUnselected; f != nil {
+		f(id)
+	}
+	tv.unselectedListeners.Each(func(unselected func(id TreeViewNodeID)) { unselected(id) })
+}
+
+// fireBranchOpened tells the handler and then the listeners.
+func (tv *TreeView) fireBranchOpened(id TreeViewNodeID) {
+	if f := tv.onBranchOpened; f != nil {
+		f(id)
+	}
+	tv.branchOpenedListeners.Each(func(branchOpened func(id TreeViewNodeID)) { branchOpened(id) })
+}
+
+// fireBranchClosed tells the handler and then the listeners.
+func (tv *TreeView) fireBranchClosed(id TreeViewNodeID) {
+	if f := tv.onBranchClosed; f != nil {
+		f(id)
+	}
+	tv.branchClosedListeners.Each(func(branchClosed func(id TreeViewNodeID)) { branchClosed(id) })
+}
+
+// fireMoved tells the handler and then the listeners.
+func (tv *TreeView) fireMoved(id, newParentID TreeViewNodeID, index int) {
+	if f := tv.onMoved; f != nil {
+		f(id, newParentID, index)
+	}
+	tv.movedListeners.Each(func(moved func(id, newParentID TreeViewNodeID, index int)) { moved(id, newParentID, index) })
+}
+
+// fireRenamed tells the handler and then the listeners.
+func (tv *TreeView) fireRenamed(id TreeViewNodeID, newName string) {
+	if f := tv.onRenamed; f != nil {
+		f(id, newName)
+	}
+	tv.renamedListeners.Each(func(renamed func(id TreeViewNodeID, newName string)) { renamed(id, newName) })
+}
+
+// fireDeleted tells the handler and then the listeners.
+func (tv *TreeView) fireDeleted(id TreeViewNodeID) {
+	if f := tv.onDeleted; f != nil {
+		f(id)
+	}
+	tv.deletedListeners.Each(func(deleted func(id TreeViewNodeID)) { deleted(id) })
+}
+
+// fireLoadMore tells the handler and then the listeners.
+func (tv *TreeView) fireLoadMore(parentID TreeViewNodeID) {
+	if f := tv.onLoadMore; f != nil {
+		f(parentID)
+	}
+	tv.loadMoreListeners.Each(func(loadMore func(parentID TreeViewNodeID)) { loadMore(parentID) })
+}
+
+// loadsMore reports whether anything hears of a branch that is to get more nodes.
+func (tv *TreeView) loadsMore() bool {
+	return tv.onLoadMore != nil || !tv.loadMoreListeners.Empty()
+}
+
+// askForMore draws the tree when it has its first handler or listener for more
+// nodes: the branches that wait for some are found then.
+func (tv *TreeView) askForMore(asked bool) {
+	if !asked && tv.loadsMore() {
+		tv.stateChanged(tree.Paint)
+	}
+}
+
+// markLoading notes that more nodes were asked for. Hold mu.
+func (tv *TreeView) markLoading(id TreeViewNodeID) {
+	if tv.loadingInProgress == nil {
+		tv.loadingInProgress = make(map[TreeViewNodeID]bool)
+	}
+	tv.loadingInProgress[id] = true
+}
+
+// dropRows lets go of the rows, shown or kept for later, with the objects
+// CreateNode made.
+func (tv *TreeView) dropRows() {
+	r := tv.contentRenderer()
+	if r == nil {
+		return
+	}
+	for _, item := range r.items {
+		unfocusInside(tv.super(), item)
+	}
+	clear(r.items)
+	r.branchPool.drain()
+	r.leafPool.drain()
+}
+
 // === Data Model Methods ===
 
 // AddNode adds a node as the last child of parentID.
@@ -167,6 +716,7 @@ func (tv *TreeView) AddNode(parentID TreeViewNodeID, node TreeViewNode) error {
 }
 
 func (tv *TreeView) addNodeInternal(parentID TreeViewNodeID, node TreeViewNode) error {
+	tv.makeNodeMap()
 	if _, exists := tv.nodeMap[node.ID]; exists {
 		return fmt.Errorf("node %q already exists", node.ID)
 	}
@@ -191,11 +741,20 @@ func (tv *TreeView) addNodeInternal(parentID TreeViewNodeID, node TreeViewNode) 
 	return nil
 }
 
+// makeNodeMap makes the map of the nodes. A TreeView in an app's own widget
+// comes without one.
+func (tv *TreeView) makeNodeMap() {
+	if tv.nodeMap == nil {
+		tv.nodeMap = make(map[TreeViewNodeID]*internalNode)
+	}
+}
+
 // InsertNode adds a node as a child of parentID at the given index.
 func (tv *TreeView) InsertNode(parentID TreeViewNodeID, index int, node TreeViewNode) error {
 	tv.mu.Lock()
 	defer tv.mu.Unlock()
 
+	tv.makeNodeMap()
 	if _, exists := tv.nodeMap[node.ID]; exists {
 		return fmt.Errorf("node %q already exists", node.ID)
 	}
@@ -225,6 +784,7 @@ func (tv *TreeView) SetChildren(parentID TreeViewNodeID, nodes []TreeViewNode) {
 	tv.mu.Lock()
 	defer tv.mu.Unlock()
 
+	tv.makeNodeMap()
 	// Remove old children recursively
 	var oldChildren []TreeViewNodeID
 	if parentID == "" {
@@ -363,19 +923,15 @@ func (tv *TreeView) OpenBranch(id TreeViewNodeID) {
 	}
 	tv.open[id] = true
 	n, ok := tv.nodeMap[id]
-	needsLoad := ok && n.hasMore && len(n.children) == 0 && !tv.loadingInProgress[id]
+	needsLoad := ok && n.hasMore && len(n.children) == 0 && !tv.loadingInProgress[id] && tv.loadsMore()
 	if needsLoad {
-		tv.loadingInProgress[id] = true
+		tv.markLoading(id)
 	}
 	tv.mu.Unlock()
 
-	if f := tv.OnBranchOpened; f != nil {
-		f(id)
-	}
+	tv.fireBranchOpened(id)
 	if needsLoad {
-		if f := tv.OnLoadMore; f != nil {
-			f(id)
-		}
+		tv.fireLoadMore(id)
 	}
 	tv.Refresh()
 }
@@ -389,9 +945,7 @@ func (tv *TreeView) CloseBranch(id TreeViewNodeID) {
 	tv.open[id] = false
 	tv.mu.Unlock()
 
-	if f := tv.OnBranchClosed; f != nil {
-		f(id)
-	}
+	tv.fireBranchClosed(id)
 	tv.Refresh()
 }
 
@@ -406,7 +960,7 @@ func (tv *TreeView) ToggleBranch(id TreeViewNodeID) {
 
 // IsBranchOpen returns true if the branch is expanded.
 func (tv *TreeView) IsBranchOpen(id TreeViewNodeID) bool {
-	if id == tv.Root {
+	if id == tv.root {
 		return true
 	}
 	tv.mu.RLock()
@@ -452,13 +1006,9 @@ func (tv *TreeView) Select(id TreeViewNodeID) {
 	tv.mu.Unlock()
 
 	if old != "" {
-		if f := tv.OnUnselected; f != nil {
-			f(old)
-		}
+		tv.fireUnselected(old)
 	}
-	if f := tv.OnSelected; f != nil {
-		f(id)
-	}
+	tv.fireSelected(id)
 	tv.ScrollTo(id)
 	tv.setItemFocus(id)
 	tv.Refresh()
@@ -474,9 +1024,7 @@ func (tv *TreeView) Unselect(id TreeViewNodeID) {
 	tv.selected = ""
 	tv.mu.Unlock()
 
-	if f := tv.OnUnselected; f != nil {
-		f(id)
-	}
+	tv.fireUnselected(id)
 	tv.Refresh()
 }
 
@@ -491,9 +1039,7 @@ func (tv *TreeView) UnselectAll() {
 	tv.selected = ""
 	tv.mu.Unlock()
 
-	if f := tv.OnUnselected; f != nil {
-		f(old)
-	}
+	tv.fireUnselected(old)
 	tv.Refresh()
 }
 
@@ -572,7 +1118,7 @@ func (tv *TreeView) GetScrollOffset() float32 {
 
 // RefreshItem refreshes a single item.
 func (tv *TreeView) RefreshItem(id TreeViewNodeID) {
-	if r := cache.Renderer(tv); r != nil {
+	if r := cache.Renderer(tv.super()); r != nil {
 		tvr := r.(*treeViewRenderer)
 		tvr.content.refreshForID(id)
 	}
@@ -650,12 +1196,8 @@ func (tv *TreeView) TypedKey(ev *event.KeyEvent) {
 		tv.mu.RLock()
 		sel := tv.selected
 		tv.mu.RUnlock()
-		if tv.AllowDelete && sel != "" {
-			tv.RemoveNode(sel)
-			if f := tv.OnDeleted; f != nil {
-				f(sel)
-			}
-			tv.Refresh()
+		if tv.allowDelete && sel != "" {
+			tv.DeleteNode(sel)
 		}
 	}
 }
@@ -702,7 +1244,7 @@ func (tv *TreeView) Resize(size geo.Size) {
 
 func (tv *TreeView) offsetUpdated(pos geo.Position) {
 	tv.offset = pos
-	if r := cache.Renderer(tv); r != nil {
+	if r := cache.Renderer(tv.super()); r != nil {
 		tvr := r.(*treeViewRenderer)
 		tvr.content.refreshForID(onlyNewTreeViewNodesID)
 	}
@@ -801,7 +1343,7 @@ func (tv *TreeView) calculateNodeY(targetID TreeViewNodeID) float32 {
 		if found >= 0 {
 			return
 		}
-		if tv.Root == "" && uid == "" {
+		if tv.root == "" && uid == "" {
 			return
 		}
 		if y > 0 {
@@ -884,9 +1426,7 @@ func (tv *TreeView) MoveNode(id, newParentID TreeViewNodeID, index int) {
 	}
 	tv.mu.Unlock()
 
-	if f := tv.OnMoved; f != nil {
-		f(id, newParentID, index)
-	}
+	tv.fireMoved(id, newParentID, index)
 	tv.Refresh()
 }
 
@@ -898,9 +1438,7 @@ func (tv *TreeView) RenameNode(id TreeViewNodeID, newName string) {
 	}
 	tv.mu.Unlock()
 
-	if f := tv.OnRenamed; f != nil {
-		f(id, newName)
-	}
+	tv.fireRenamed(id, newName)
 	tv.RefreshItem(id)
 }
 
@@ -976,9 +1514,7 @@ func (tv *TreeView) takePendingRename() TreeViewNodeID {
 // DeleteNode removes a node. Emits OnDeleted.
 func (tv *TreeView) DeleteNode(id TreeViewNodeID) {
 	tv.RemoveNode(id)
-	if f := tv.OnDeleted; f != nil {
-		f(id)
-	}
+	tv.fireDeleted(id)
 	tv.Refresh()
 }
 
@@ -1002,23 +1538,23 @@ func (tv *TreeView) Disable() {
 // items returns the rows the tree is showing, or nil before it is drawn. It
 // builds no renderer: Disable runs before the first draw too.
 func (tv *TreeView) items() map[TreeViewNodeID]*treeViewItem {
-	r, ok := cache.CachedRenderer(tv)
+	if r := tv.contentRenderer(); r != nil {
+		return r.items
+	}
+	return nil
+}
+
+// contentRenderer returns the renderer of the rows, or nil before the tree is
+// drawn.
+func (tv *TreeView) contentRenderer() *treeViewContentRenderer {
+	cached, _ := cache.CachedRenderer(tv.super())
+	shown, ok := cached.(*treeViewRenderer)
 	if !ok {
 		return nil
 	}
-	tvr, ok := r.(*treeViewRenderer)
-	if !ok {
-		return nil
-	}
-	cr, ok := cache.CachedRenderer(tvr.content)
-	if !ok {
-		return nil
-	}
-	tcr, ok := cr.(*treeViewContentRenderer)
-	if !ok {
-		return nil
-	}
-	return tcr.items
+	cached, _ = cache.CachedRenderer(shown.content)
+	r, _ := cached.(*treeViewContentRenderer)
+	return r
 }
 
 // === Drag handling ===
@@ -1077,7 +1613,7 @@ func (tv *TreeView) handleDrag(sourceID TreeViewNodeID, e *event.DragEvent) {
 			}
 
 			third := m.Height / 3
-			if tv.AllowReparent && isBranch && mouseY > nodeTop+third && mouseY < nodeBottom-third {
+			if tv.allowReparent && isBranch && mouseY > nodeTop+third && mouseY < nodeBottom-third {
 				newDrop = dropPosition{targetID: uid, location: dropInside}
 			} else if mouseY < nodeTop+m.Height/2 {
 				newDrop = dropPosition{targetID: uid, location: dropBefore}
@@ -1121,7 +1657,7 @@ func (tv *TreeView) finalizeDrag() {
 
 	switch drop.location {
 	case dropInside:
-		if !tv.AllowReparent {
+		if !tv.allowReparent {
 			return
 		}
 		// Move source as last child of target
@@ -1137,10 +1673,10 @@ func (tv *TreeView) finalizeDrag() {
 		newParent := targetNode.parent
 		sameParent := sourceNode.parent == newParent
 
-		if sameParent && !tv.AllowReorder {
+		if sameParent && !tv.allowReorder {
 			return
 		}
-		if !sameParent && !tv.AllowReparent {
+		if !sameParent && !tv.allowReparent {
 			return
 		}
 
@@ -1179,7 +1715,7 @@ func (tv *TreeView) finalizeDrag() {
 }
 
 func (tv *TreeView) updateDropIndicator() {
-	if r := cache.Renderer(tv); r != nil {
+	if r := cache.Renderer(tv.super()); r != nil {
 		tvr := r.(*treeViewRenderer)
 		if cr := cache.Renderer(tvr.content); cr != nil {
 			tcr := cr.(*treeViewContentRenderer)
@@ -1189,7 +1725,7 @@ func (tv *TreeView) updateDropIndicator() {
 }
 
 func (tv *TreeView) hideDropIndicator() {
-	if r := cache.Renderer(tv); r != nil {
+	if r := cache.Renderer(tv.super()); r != nil {
 		tvr := r.(*treeViewRenderer)
 		if cr := cache.Renderer(tvr.content); cr != nil {
 			tcr := cr.(*treeViewContentRenderer)

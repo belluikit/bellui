@@ -66,7 +66,7 @@ func TestDisabledContainer_DropsTaps(t *testing.T) {
 		tbl := widget.NewTable(func() (int, int) { return 3, 2 },
 			func() core.CanvasObject { return widget.NewLabel("cell") },
 			func(widget.TableCellID, core.CanvasObject) {})
-		tbl.OnSelected = func(widget.TableCellID) { selected++ }
+		tbl.SetOnSelected(func(widget.TableCellID) { selected++ })
 		tabs := container.NewAppTabs(container.NewTabItem("a", tbl))
 		w := test.NewTempWindow(t, tabs)
 		w.Resize(geo.NewSize(300, 300))
