@@ -339,20 +339,22 @@ func TestToast_SameValueDrawsNothing(t *testing.T) {
 
 func TestToast_SetDurationWhileShowing(t *testing.T) {
 	test.NewTempApp(t)
-	gone := func(toast *Toast) func() bool { return func() bool { return toast.showing() == nil } }
 	toast := newToast("a", MediumImportance, emptyCanvas(t))
 	toast.SetDuration(time.Hour)
 	toast.Show()
+	before := toast.timer
+	toast.SetDuration(2 * time.Hour)
+	assert.False(t, before.Stop(), "the timer for the old duration still runs")
+
 	toast.shownAt = time.Now().Add(-time.Minute)
 	toast.SetDuration(time.Minute + 20*time.Millisecond) // counted from when it was shown
-	assert.Eventually(t, gone(toast), 5*time.Second, 5*time.Millisecond)
-
-	toast.SetDuration(20 * time.Millisecond)
-	toast.Show()
-	toast.SetDuration(time.Hour)
-	time.Sleep(60 * time.Millisecond)
-	assert.False(t, gone(toast)())
-	toast.Dismiss()
+	assert.Eventually(t, func() bool {
+		// The timer dismisses it on a goroutine of its own here. This waits for
+		// that to be over, and not only begun.
+		gone := false
+		bellui.DoAndWait(func() { gone = toast.showing() == nil })
+		return gone
+	}, 5*time.Second, 5*time.Millisecond)
 }
 
 func TestToast_NoDurationIsTheDefault(t *testing.T) {
