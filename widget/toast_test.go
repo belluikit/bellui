@@ -18,7 +18,7 @@ func TestToast_Show(t *testing.T) {
 	c := w.Canvas()
 
 	toast := newToast("Hello", MediumImportance, c)
-	toast.Duration = 50 * time.Millisecond
+	toast.duration = 50 * time.Millisecond
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 
@@ -78,7 +78,7 @@ func TestToast_UsesCanvasText(t *testing.T) {
 
 		if toast.popUp != nil {
 			found := false
-			content := toast.popUp.Content.(*bellui.Container)
+			content := toast.popUp.content.(*bellui.Container)
 			for _, obj := range content.Objects() {
 				if txt, ok := obj.(*canvas.Text); ok {
 					assert.Equal(t, "Test text", txt.Text)
@@ -124,7 +124,7 @@ func TestToast_DoesNotBlockContentBeneath(t *testing.T) {
 	c := w.Canvas()
 
 	toast := newToast("Transient", MediumImportance, c)
-	toast.Duration = time.Minute
+	toast.duration = time.Minute
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 
@@ -145,7 +145,7 @@ func TestToast_DoesNotStealFocus(t *testing.T) {
 
 	c.Focus(entry)
 	toast := newToast("Transient", MediumImportance, c)
-	toast.Duration = time.Minute
+	toast.duration = time.Minute
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 

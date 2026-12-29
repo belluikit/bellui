@@ -108,7 +108,7 @@ func (s *SideSheet) place() (geo.Position, geo.Size) {
 // canvasChanged places the open sheet again when its canvas changed size, as
 // BottomSheet.canvasChanged does.
 func (s *SideSheet) canvasChanged(p *PopUp) {
-	if p != s.popUp || placementOf(p.Canvas) == s.placedFor {
+	if p != s.popUp || placementOf(p.canvas) == s.placedFor {
 		return
 	}
 	if s.slide != nil {

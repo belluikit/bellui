@@ -288,7 +288,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		pop := widget.NewModalPopUp(body, cv)
 		// Escape dismisses the pop-up, and a dialog has a result to report when
 		// it closes — so route it through the dialog rather than a bare Hide.
-		pop.OnDismissed = onClose
+		pop.SetOnDismissed(onClose)
 		return pop
 	}
 
@@ -302,7 +302,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 	pop.SetPadded(false)
 
 	win.SetCloseIntercept(onClose)
-	pop.OnDismissed = onClose
+	pop.SetOnDismissed(onClose)
 	win.SetOnDragged(func(ev *event.DragEvent) {
 		pop.Move(win.Position().Add(ev.Dragged))
 	})
@@ -492,8 +492,8 @@ func (l *dialogLayout) HeightForWidth(obj []core.CanvasObject, width float32) fl
 // popUpBody returns the dialog layout container hosted in pop, unwrapping
 // the window frame when the dialog is windowed.
 func popUpBody(pop *widget.PopUp) *bellui.Container {
-	if win, ok := pop.Content.(*container.InnerWindow); ok {
+	if win, ok := pop.Content().(*container.InnerWindow); ok {
 		return win.Content().(*bellui.Container)
 	}
-	return pop.Content.(*bellui.Container)
+	return pop.Content().(*bellui.Container)
 }

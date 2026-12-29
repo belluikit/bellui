@@ -130,16 +130,16 @@ func TestFileDialogResize(t *testing.T) {
 	size := geo.NewSize(200, 180) // normal size to fit (600,400)
 	file.Resize(size)
 	expectedWidth := float32(200)
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight := float32(180)
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 	// Test resize - normal size scenario again
 	size = geo.NewSize(300, 280) // normal size to fit (600,400)
 	file.Resize(size)
 	expectedWidth = 300
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight = 280
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 
 	// Test resize - greater than max size scenario
 	size = geo.NewSize(800, 600)
@@ -149,18 +149,18 @@ func TestFileDialogResize(t *testing.T) {
 	// The content stays inside the canvas's interactive area, which the test
 	// canvas reports a few pixels smaller than the canvas (#654).
 	_, area := win.Canvas().InteractiveArea()
-	assert.Equal(t, area.Width, file.dialog.win.Content.Size().Width+theme.Padding()*2)
+	assert.Equal(t, area.Width, file.dialog.win.Content().Size().Width+theme.Padding()*2)
 	expectedHeight = 400                                           // since win height only 400
 	assert.Equal(t, expectedHeight, file.dialog.win.Size().Height) // max, also work
-	assert.Equal(t, area.Height, file.dialog.win.Content.Size().Height+theme.Padding()*2)
+	assert.Equal(t, area.Height, file.dialog.win.Content().Size().Height+theme.Padding()*2)
 
 	// Test again - extreme small size
 	size = geo.NewSize(1, 1)
 	file.Resize(size)
-	expectedWidth = file.dialog.win.Content.MinSize().Width
-	assert.Equal(t, expectedWidth, file.dialog.win.Content.Size().Width)
-	expectedHeight = file.dialog.win.Content.MinSize().Height
-	assert.Equal(t, expectedHeight, file.dialog.win.Content.Size().Height)
+	expectedWidth = file.dialog.win.Content().MinSize().Width
+	assert.Equal(t, expectedWidth, file.dialog.win.Content().Size().Width)
+	expectedHeight = file.dialog.win.Content().MinSize().Height
+	assert.Equal(t, expectedHeight, file.dialog.win.Content().Size().Height)
 }
 
 func TestShowFileOpen(t *testing.T) {

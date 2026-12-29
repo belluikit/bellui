@@ -122,7 +122,7 @@ func TestNavigationDrawer_DisabledListDoesNotScroll(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 	d := NewNavigationDrawer(items, nil)
 	d.Show(w.Canvas())
-	scroll := d.popUp.Content.(*internalWidget.Scroll)
+	scroll := d.popUp.content.(*internalWidget.Scroll)
 	require.Greater(t, scroll.Content.MinSize().Height, w.Canvas().Size().Height, "the list must overflow for the test to mean anything")
 
 	wheel := &event.ScrollEvent{Scrolled: geo.NewDelta(0, -50)}

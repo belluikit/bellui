@@ -317,5 +317,8 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **A button that shows only while it does something** (`Form`) goes by the handler. A listener doesn't show it, as somebody who only watches must not change what the user sees.
 - **What a goroutine needs** is read in the tap that starts it (`AuthButton.config`), because the setters are free to change it meanwhile.
 - **A renderer hands `canvas.Refresh` the widget's `super()`**, not the embedded type: the canvas knows only the outer one.
+- **What Bellui does itself at an event** (`Menu.dismissHook`, #2205) is a hook of its own, run before the handler: a `PopUpMenu` hides and a submenu dismisses its parent, whatever the app sets. `PopUp.SetOnDismissed` is the exception, because a dialog takes the closing over with it.
+- **What a widget shows somewhere else** (`Toast`, `Tooltip`) isn't redrawn by its own `stateChanged`. Its setters act on the pop-up or overlay that shows it.
+- **A renderer that takes new children over lays them out itself**: one that keeps its size gets no `Resize`, so they would stay without a place. The tests set content of the same size to catch it.
 - **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

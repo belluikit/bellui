@@ -3,6 +3,9 @@ package widget
 import (
 	"image/color"
 
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -24,19 +27,11 @@ var _ core.Widget = (*PopUp)(nil)
 type PopUp struct {
 	BaseWidget
 
-	Content core.CanvasObject
-	Canvas  core.Canvas
+	content core.CanvasObject
+	canvas  core.Canvas
 
-	// OnDismissed, when set, replaces hiding as the response to the user
-	// dismissing this pop-up: pressing Escape (see DismissOnEscape), tapping or
-	// secondary-tapping outside the content (when the pop-up dismisses on tap),
-	// or invoking the accessibility dismiss action. A host that has its own
-	// close path — a dialog with a result to report — sets it so that path runs
-	// whatever the user dismissed with; it is then responsible for hiding the
-	// pop-up. Calling Hide from code does not run it.
-	//
-	// Since: 1.0
-	OnDismissed func() `json:"-"`
+	onDismissed        func()
+	dismissedListeners listen.List[func()]
 
 	innerPos          geo.Position
 	innerPosMoved     bool // true if Move was called explicitly
@@ -66,6 +61,71 @@ type PopUp struct {
 	// geometry, as a navigation drawer does, places it again here (#1467). It
 	// sets the fields it changes directly: Move and Resize would refresh again.
 	onRefresh func()
+}
+
+// Content is the object the pop-up shows.
+//
+// Since: 2.0
+func (p *PopUp) Content() core.CanvasObject {
+	own.Check()
+	return p.content
+}
+
+// SetContent sets the object the pop-up shows. An open pop-up keeps the size
+// given to Resize, and grows when the content needs more.
+//
+// Since: 2.0
+func (p *PopUp) SetContent(content core.CanvasObject) {
+	own.Check()
+	if sameObject(p.content, content) {
+		return
+	}
+	p.content = content
+	p.stateChanged(tree.Layout)
+}
+
+// Canvas is the canvas the pop-up is shown on. It is the one it was made for.
+//
+// Since: 2.0
+func (p *PopUp) Canvas() core.Canvas {
+	own.Check()
+	return p.canvas
+}
+
+// OnDismissed is the handler [PopUp.SetOnDismissed] set, or nil.
+//
+// Since: 2.0
+func (p *PopUp) OnDismissed() func() {
+	own.Check()
+	return p.onDismissed
+}
+
+// SetOnDismissed sets the one function to call when the user dismisses the
+// pop-up: by pressing Escape (see [PopUp.DismissOnEscape]), by tapping or
+// secondary-tapping outside the content when that dismisses it, or with the
+// accessibility dismiss action, in place of the one it had. It belongs to whoever
+// makes the widget; other code uses [PopUp.AddDismissedListener].
+//
+// With a handler the pop-up doesn't hide by itself: whoever sets one has a close
+// path of its own, as a dialog with a result to report does, and hides the pop-up
+// in it. Calling Hide from code does not run it.
+//
+// Since: 2.0
+func (p *PopUp) SetOnDismissed(dismissed func()) {
+	own.Check()
+	p.onDismissed = dismissed
+}
+
+// AddDismissedListener adds a function to call when the user dismisses the
+// pop-up: by pressing Escape (see [PopUp.DismissOnEscape]), by tapping or
+// secondary-tapping outside the content when that dismisses it, or with the
+// accessibility dismiss action, after the handler and the listeners added before.
+// The function it returns removes it.
+//
+// Since: 2.0
+func (p *PopUp) AddDismissedListener(dismissed func()) (remove func()) {
+	own.Check()
+	return p.dismissedListeners.Add(dismissed)
 }
 
 // Hide this widget, if it was previously visible
@@ -116,7 +176,7 @@ func (p *PopUp) PassesInputThroughAt(pos geo.Position) bool {
 }
 
 // room is where the pop-up may show: its canvas, or the page around that.
-func (p *PopUp) room() geo.Rectangle { return driver.PopUpRoom(p.Canvas) }
+func (p *PopUp) room() geo.Rectangle { return driver.PopUpRoom(p.canvas) }
 
 // PlacedOnCanvas reports whether the pop-up keeps its place on the canvas: a
 // dialog, or what a host places again when the canvas changes (onRefresh). Any
@@ -159,7 +219,7 @@ func (p *PopUp) overlaysAbove() []core.CanvasObject {
 	if p.passThrough {
 		return nil
 	}
-	list := p.Canvas.Overlays().List()
+	list := p.canvas.Overlays().List()
 	for i, o := range list {
 		if o == p {
 			return list[i+1:]
@@ -194,7 +254,7 @@ func (p *PopUp) forgetAbove() {
 // itself. A stack without RemoveOnly drops everything above the pop-up, as
 // core.OverlayStack.Remove does.
 func (p *PopUp) removeOverlay() {
-	stack := p.Canvas.Overlays()
+	stack := p.canvas.Overlays()
 	only, ok := stack.(overlaySubset)
 	if !ok {
 		stack.Remove(p)
@@ -317,7 +377,7 @@ func (p *PopUp) show(fade bool) {
 	p.isHiding = false // shown again while it faded out: it takes input again
 
 	if !p.overlayShown {
-		p.Canvas.Overlays().Add(p)
+		p.canvas.Overlays().Add(p)
 		p.overlayShown = true
 	}
 
@@ -396,14 +456,15 @@ func (p *PopUp) PerformAccessibleAction(name string) {
 	p.dismiss()
 }
 
-// dismiss responds to a user-initiated dismissal: the host's OnDismissed when
-// set, otherwise a plain Hide.
+// dismiss responds to a user-initiated dismissal: it runs the handler when there
+// is one, and hides the pop-up otherwise. Then it tells the listeners.
 func (p *PopUp) dismiss() {
-	if p.OnDismissed != nil {
-		p.OnDismissed()
-		return
+	if p.onDismissed != nil {
+		p.onDismissed()
+	} else {
+		p.Hide()
 	}
-	p.Hide()
+	p.dismissedListeners.Each(func(dismissed func()) { dismissed() })
 }
 
 // DismissOnEscape closes the pop-up because the user pressed Escape, reporting
@@ -421,8 +482,6 @@ func (p *PopUp) DismissOnEscape() bool {
 		return false
 	}
 
-	// A host with OnDismissed owns the close path — a dialog has a result to
-	// report.
 	p.dismiss()
 	return true
 }
@@ -483,18 +542,20 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 	background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
 	if p.modal {
 		underlay := canvas.NewRectangle(th.Color(theme.ColorNameScrim, v))
-		objects := []core.CanvasObject{underlay, background, p.Content}
-		return &modalPopUpRenderer{
-			ShadowingRenderer: widget.NewShadowingRenderer(objects, widget.DialogLevel),
+		r := &modalPopUpRenderer{
+			ShadowingRenderer: widget.NewShadowingRenderer(nil, widget.DialogLevel),
 			popUpBaseRenderer: popUpBaseRenderer{popUp: p, background: background},
 			underlay:          underlay,
 		}
+		r.syncContent(r.ShadowingRenderer, underlay, background)
+		return r
 	}
-	objects := []core.CanvasObject{background, p.Content}
-	return &popUpRenderer{
-		ShadowingRenderer: widget.NewShadowingRenderer(objects, widget.PopUpLevel),
+	r := &popUpRenderer{
+		ShadowingRenderer: widget.NewShadowingRenderer(nil, widget.PopUpLevel),
 		popUpBaseRenderer: popUpBaseRenderer{popUp: p, background: background},
 	}
+	r.syncContent(r.ShadowingRenderer, background)
+	return r
 }
 
 // isInsideContent reports whether pos falls on the pop-up as it is drawn.
@@ -531,13 +592,13 @@ func ShowPopUpAtRelativePosition(content core.CanvasObject, canvas core.Canvas, 
 }
 
 func newPopUp(content core.CanvasObject, canvas core.Canvas) *PopUp {
-	ret := &PopUp{Content: content, Canvas: canvas, modal: false}
+	ret := &PopUp{content: content, canvas: canvas, modal: false}
 	ret.ExtendBaseWidget(ret)
 	return ret
 }
 
 func newPopUpWithBgColor(content core.CanvasObject, canvas core.Canvas, bg color.Color) *PopUp {
-	ret := &PopUp{Content: content, Canvas: canvas, modal: false, bgColor: bg, noPadding: true}
+	ret := &PopUp{content: content, canvas: canvas, modal: false, bgColor: bg, noPadding: true}
 	ret.ExtendBaseWidget(ret)
 	return ret
 }
@@ -554,7 +615,7 @@ func ShowPopUp(content core.CanvasObject, canvas core.Canvas) {
 }
 
 func newModalPopUp(content core.CanvasObject, canvas core.Canvas) *PopUp {
-	p := &PopUp{Content: content, Canvas: canvas, modal: true}
+	p := &PopUp{content: content, canvas: canvas, modal: true}
 	p.ExtendBaseWidget(p)
 	return p
 }
@@ -576,6 +637,26 @@ func ShowModalPopUp(content core.CanvasObject, canvas core.Canvas) {
 type popUpBaseRenderer struct {
 	popUp      *PopUp
 	background *canvas.Rectangle
+	content    core.CanvasObject // the pop-up's, or none when it has none
+	none       *bellui.Container
+}
+
+// syncContent takes the pop-up's content over, to draw it after the objects in
+// behind, and reports whether it is another one.
+func (r *popUpBaseRenderer) syncContent(s *widget.ShadowingRenderer, behind ...core.CanvasObject) bool {
+	content := r.popUp.content
+	if content == nil {
+		if r.none == nil {
+			r.none = bellui.NewContainer(nil)
+		}
+		content = r.none
+	}
+	if sameObject(r.content, content) {
+		return false
+	}
+	r.content = content
+	s.SetObjects(append(behind, content))
+	return true
 }
 
 func (r *popUpBaseRenderer) padding() geo.Size {
@@ -590,7 +671,7 @@ func (r *popUpBaseRenderer) padding() geo.Size {
 // MinSize is its size, though the pop-up itself covers the canvas.
 func (r *popUpBaseRenderer) HeightForWidth(width float32) float32 {
 	pad := r.padding()
-	return r.popUp.Content.HeightForWidth(width-pad.Width) + pad.Height
+	return r.content.HeightForWidth(width-pad.Width) + pad.Height
 }
 
 func (r *popUpBaseRenderer) offset() geo.Position {
@@ -612,7 +693,7 @@ type popUpRenderer struct {
 }
 
 func (r *popUpRenderer) Layout(_ geo.Size) {
-	areaPos, area := r.popUp.Canvas.InteractiveArea()
+	areaPos, area := r.popUp.canvas.InteractiveArea()
 	r.areaPos, r.areaSize = areaPos, area
 	pad := r.padding()
 
@@ -630,8 +711,8 @@ func (r *popUpRenderer) Layout(_ geo.Size) {
 		innerSize = r.popUp.wantedSize(area, r.widest(area)).Min(area)
 		innerPos = keepInside(innerPos, innerSize, areaPos, area)
 	}
-	r.popUp.Content.Resize(innerSize.Subtract(pad))
-	r.popUp.Content.Move(innerPos.Add(r.offset()))
+	r.content.Resize(innerSize.Subtract(pad))
+	r.content.Move(innerPos.Add(r.offset()))
 
 	r.background.Resize(innerSize)
 	r.background.Move(innerPos)
@@ -648,7 +729,7 @@ func (r *popUpRenderer) widest(area geo.Size) float32 {
 }
 
 func (r *popUpRenderer) MinSize() geo.Size {
-	return r.popUp.Content.MinSize().Add(r.padding())
+	return r.content.MinSize().Add(r.padding())
 }
 
 func (r *popUpRenderer) Refresh() {
@@ -671,12 +752,13 @@ func (r *popUpRenderer) Refresh() {
 	}
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	swapped := r.syncContent(r.ShadowingRenderer, r.background)
 	// Before it is measured: another theme or text shows in its size only then.
-	r.popUp.Content.Refresh()
-	areaPos, area := r.popUp.Canvas.InteractiveArea()
+	r.content.Refresh()
+	areaPos, area := r.popUp.canvas.InteractiveArea()
 	wanted := r.popUp.wantedSize(area, r.widest(area))
 	expectedContentSize := wanted.Subtract(r.padding())
-	shouldRelayout := r.popUp.Content.Size() != expectedContentSize
+	shouldRelayout := swapped || r.content.Size() != expectedContentSize
 	if areaPos != r.areaPos || area != r.areaSize {
 		shouldRelayout = true // a keyboard opened or closed, or the bars moved
 	}
@@ -684,8 +766,8 @@ func (r *popUpRenderer) Refresh() {
 	if r.background.Size() != wanted || r.background.Position() != r.popUp.innerPos || shouldRelayout {
 		r.Layout(r.popUp.Size())
 	}
-	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
-		r.popUp.BaseWidget.Resize(r.popUp.Canvas.Size())
+	if r.popUp.canvas.Size() != r.popUp.BaseWidget.Size() {
+		r.popUp.BaseWidget.Resize(r.popUp.canvas.Size())
 	}
 	r.background.Refresh()
 	r.ShadowingRenderer.RefreshShadow()
@@ -719,7 +801,7 @@ func (r *modalPopUpRenderer) Layout(geo.Size) {
 	coverTop := min(r.popUp.coverTop, canvasSize.Height)
 	r.underlay.Move(room.Pos.AddXY(0, coverTop))
 	r.underlay.Resize(canvasSize.SubtractWidthHeight(0, coverTop))
-	r.areaPos, r.areaSize = r.popUp.Canvas.InteractiveArea()
+	r.areaPos, r.areaSize = r.popUp.canvas.InteractiveArea()
 
 	padding := r.padding()
 	// The content's minimum size, the share and the cap are all in
@@ -737,8 +819,8 @@ func (r *modalPopUpRenderer) Layout(geo.Size) {
 		pos = room.Pos.AddXY((canvasSize.Width-size.Width)/2, (canvasSize.Height-size.Height)/2)
 		pos = keepInside(pos, size, r.areaPos.Add(r.offset()), r.areaSize.Subtract(padding))
 	}
-	r.popUp.Content.Move(pos)
-	r.popUp.Content.Resize(size)
+	r.content.Move(pos)
+	r.content.Resize(size)
 
 	innerPos := pos.Subtract(r.offset())
 	r.background.Move(innerPos)
@@ -768,7 +850,7 @@ func (r *modalPopUpRenderer) widest(area geo.Size) float32 {
 }
 
 func (r *modalPopUpRenderer) MinSize() geo.Size {
-	return r.popUp.Content.MinSize().Add(r.padding())
+	return r.content.MinSize().Add(r.padding())
 }
 
 func (r *modalPopUpRenderer) Refresh() {
@@ -790,12 +872,13 @@ func (r *modalPopUpRenderer) Refresh() {
 	r.underlay.FillColor = scrimColor
 	r.background.FillColor = bgColor
 	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	swapped := r.syncContent(r.ShadowingRenderer, r.underlay, r.background)
 	// Before it is measured: another theme or text shows in its size only then.
-	r.popUp.Content.Refresh()
-	areaPos, areaSize := r.popUp.Canvas.InteractiveArea()
+	r.content.Refresh()
+	areaPos, areaSize := r.popUp.canvas.InteractiveArea()
 	wanted := r.popUp.wantedSize(areaSize, r.widest(areaSize))
 	expectedContentSize := wanted.Subtract(r.padding())
-	shouldLayout := r.popUp.Content.Size() != expectedContentSize
+	shouldLayout := swapped || r.content.Size() != expectedContentSize
 	if areaPos != r.areaPos || areaSize != r.areaSize {
 		shouldLayout = true // a keyboard opened or closed
 	}
@@ -803,8 +886,8 @@ func (r *modalPopUpRenderer) Refresh() {
 	if r.background.Size() != wanted || r.background.Position() != r.popUp.innerPos || shouldLayout {
 		r.Layout(r.popUp.Size())
 	}
-	if r.popUp.Canvas.Size() != r.popUp.BaseWidget.Size() {
-		r.popUp.BaseWidget.Resize(r.popUp.Canvas.Size())
+	if r.popUp.canvas.Size() != r.popUp.BaseWidget.Size() {
+		r.popUp.BaseWidget.Resize(r.popUp.canvas.Size())
 	}
 	r.background.Refresh()
 	// The scrim's colour fades with the entrance and exit animations, and it

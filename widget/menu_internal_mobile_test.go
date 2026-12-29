@@ -44,9 +44,9 @@ func TestMenu_ItemWithChildTapped(t *testing.T) {
 	size := m.MinSize()
 	m.Resize(size)
 
-	sub1Widget := m.Items[3].(*menuItem)
+	sub1Widget := m.items[3].(*menuItem)
 	assert.Equal(t, sub1, sub1Widget.Item)
-	sub2Widget := m.Items[4].(*menuItem)
+	sub2Widget := m.items[4].(*menuItem)
 	assert.Equal(t, sub2, sub2Widget.Item)
 	assert.False(t, sub1Widget.child.Visible(), "submenu is invisible initially")
 	assert.False(t, sub2Widget.child.Visible(), "submenu is invisible initially")
@@ -57,7 +57,7 @@ func TestMenu_ItemWithChildTapped(t *testing.T) {
 	assert.False(t, sub1Widget.child.Visible(), "tapping other item hides current submenu")
 	assert.True(t, sub2Widget.child.Visible(), "other child menu shows up")
 
-	sub2subWidget := sub2Widget.child.Items[2].(*menuItem)
+	sub2subWidget := sub2Widget.child.items[2].(*menuItem)
 	assert.Equal(t, sub2sub, sub2subWidget.Item)
 	assert.False(t, sub2subWidget.child.Visible(), "2nd level submenu is invisible initially")
 	test.Tap(sub2subWidget)
@@ -84,7 +84,7 @@ func TestMenu_KeyActivatedItemIsDrawn(t *testing.T) {
 	))
 	m.Resize(m.MinSize())
 	drawn := func(i int) bool {
-		item := m.Items[i].(*menuItem)
+		item := m.items[i].(*menuItem)
 		return test.WidgetRenderer(item).(*menuItemRenderer).background.Visible()
 	}
 
@@ -94,12 +94,12 @@ func TestMenu_KeyActivatedItemIsDrawn(t *testing.T) {
 	assert.False(t, drawn(0), "the item left behind is no longer drawn")
 	assert.True(t, drawn(1), "the next item is drawn")
 
-	test.Tap(m.Items[2].(*menuItem))
+	test.Tap(m.items[2].(*menuItem))
 	assert.False(t, drawn(1))
 	assert.False(t, drawn(2), "a tapped item with a submenu is active but not drawn")
 
 	// The arrows now move in the open submenu, and draw what they reach.
 	m.ActivateNext()
-	child := m.Items[2].(*menuItem).Child().Items[0].(*menuItem)
+	child := m.items[2].(*menuItem).Child().items[0].(*menuItem)
 	assert.True(t, test.WidgetRenderer(child).(*menuItemRenderer).background.Visible())
 }

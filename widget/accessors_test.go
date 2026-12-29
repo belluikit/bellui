@@ -95,6 +95,11 @@ var converted = []any{
 	widget.SwipeArea{},
 	widget.Toolbar{},
 	widget.TopAppBar{},
+	widget.ContextMenu{},
+	widget.Menu{},
+	widget.PopUp{},
+	widget.Toast{},
+	widget.Tooltip{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {
@@ -197,6 +202,8 @@ var unseen = map[string]bool{
 	// the next sign-in, tap or swipe goes by them
 	"ClientID": true, "Issuer": true, "Scopes": true, "MultiOpen": true,
 	"MenuItems": true, "CursorStyle": true, "Follow": true, "Directions": true,
+	// shows once it is open
+	"Menu": true, "ContextItems": true, "TooltipText": true,
 }
 
 // provider are the cases of functions. They can't be compared, so the same one

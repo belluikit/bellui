@@ -70,12 +70,12 @@ func TestNoOSDriver_PopUpRelativeBeforeFirstFrame(t *testing.T) {
 	rel := geo.NewPos(0, -40)
 	pop := widget.NewPopUp(widget.NewLabel("menu"), w.Canvas())
 	pop.ShowAtRelativePosition(rel, play)
-	before := pop.Content.Position()
+	before := pop.Content().Position()
 	pop.Hide()
 
 	w.Canvas().Capture() // a frame
 	pop.ShowAtRelativePosition(rel, play)
-	after := pop.Content.Position()
+	after := pop.Content().Position()
 	pop.Hide()
 
 	require.Greater(t, after.Y, float32(100), "the pop-up sits 40 above a button at the bottom of a 200-high window")

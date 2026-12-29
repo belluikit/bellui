@@ -53,7 +53,7 @@ func showFABMenuAt(t *testing.T, pos geo.Position) (geo.Position, geo.Size, core
 	t.Cleanup(menu.Hide)
 	pop, ok := c.Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the menu is the top overlay")
-	return pop.Content.Position(), pop.Content.Size(), c
+	return pop.Content().Position(), pop.Content().Size(), c
 }
 
 // assertInArea checks the menu is inside the canvas's interactive area, which

@@ -65,7 +65,7 @@ func TestSnackbar_DoesNotBlockContentBeneath(t *testing.T) {
 
 	// The snackbar's own action button is inside the content and still
 	// receives taps through the hit test.
-	actionBtn := findButtonIn(s.popUp.Content)
+	actionBtn := findButtonIn(s.popUp.content)
 	require.NotNil(t, actionBtn)
 	pos := intdriver.AbsolutePositionForObject(actionBtn, []core.CanvasObject{s.popUp})
 	test.TapCanvas(c, pos.Add(geo.NewPos(actionBtn.Size().Width/2, actionBtn.Size().Height/2)))
@@ -224,7 +224,7 @@ func TestSnackbar_LongMessageWrapsInsideMargins(t *testing.T) {
 		assert.LessOrEqual(t, pos.X+size.Width, c.Size().Width-margin, "action %q: right edge inside the margin", actionText)
 
 		line := bellui.MeasureText("Hg", theme.TextSize(), bellui.TextStyle{}).Height
-		layout := s.popUp.Content.(*bellui.Container).Objects()[0].(*bellui.Container).Layout().(*snackbarLayout)
+		layout := s.popUp.content.(*bellui.Container).Objects()[0].(*bellui.Container).Layout().(*snackbarLayout)
 		lines := layout.textSize().Height / line
 		assert.True(t, lines > 1.5 && lines < 2.5, "action %q: two lines, got %.2f", actionText, lines)
 	}
@@ -243,7 +243,7 @@ func TestSnackbar_RTLPutsActionFirst(t *testing.T) {
 	s.Show(w.Canvas())
 	t.Cleanup(s.Hide)
 
-	content := s.popUp.Content.(*bellui.Container).Objects()[0].(*bellui.Container)
+	content := s.popUp.content.(*bellui.Container).Objects()[0].(*bellui.Container)
 	l := content.Layout().(*snackbarLayout)
 	assert.Less(t, l.action.Position().X, l.text.Position().X, "the action leads")
 	assert.Equal(t, content.Size().Width, l.text.Position().X+l.text.Size().Width-l.outset,

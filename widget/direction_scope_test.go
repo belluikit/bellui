@@ -237,15 +237,15 @@ func TestSelect_PopUpInRTLScope(t *testing.T) {
 		}
 	}
 	require.NotNil(t, menu, "the popup menu")
-	require.NotEmpty(t, menu.Items)
-	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(menu.Items[0]), "the menu lays out right to left")
+	require.NotEmpty(t, menu.Items())
+	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(menu.Items()[0]), "the menu lays out right to left")
 
 	outside := widget.NewSelect([]string{"A", "B"}, nil)
 	w.SetContent(container.NewVBox(outside))
 	test.Tap(outside)
 	for _, o := range cache.Renderer(w.Canvas().Overlays().Top().(core.Widget)).Objects() {
 		if m, ok := o.(*widget.PopUpMenu); ok {
-			assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(m.Items[0]), "outside a scope the menu follows the app")
+			assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(m.Items()[0]), "outside a scope the menu follows the app")
 		}
 	}
 }
@@ -259,7 +259,7 @@ func TestDateEntry_PopUpButtonsMirrorInRTLScope(t *testing.T) {
 
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the calendar popup is open")
-	content := pop.Content.(*bellui.Container)
+	content := pop.Content().(*bellui.Container)
 	buttons := content.Objects()[1].(*bellui.Container)
 	cancel, okBtn := buttons.Objects()[1], buttons.Objects()[2]
 	assert.Less(t, okBtn.Position().X, cancel.Position().X, "OK leads on the left under RTL")
@@ -272,7 +272,7 @@ func searchSelectPopUp(t *testing.T, w bellui.Window, s *widget.SearchSelect) (*
 	test.Tap(s)
 	pop, ok := w.Canvas().Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the search popup is open")
-	content := pop.Content.(*bellui.Container)
+	content := pop.Content().(*bellui.Container)
 	entry := content.Objects()[0].(*widget.Entry)
 	list := content.Objects()[1].(*bellui.Container).Objects()[0].(*widget.List)
 	return entry, list

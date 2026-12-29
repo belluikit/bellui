@@ -23,7 +23,7 @@ import (
 // a test can drive a real tap through them.
 func drawerRows(t *testing.T, d *NavigationDrawer) []*drawerItemWidget {
 	t.Helper()
-	scroll, ok := d.popUp.Content.(*internalWidget.Scroll)
+	scroll, ok := d.popUp.content.(*internalWidget.Scroll)
 	require.True(t, ok, "drawer popup content should be a scroll")
 	inset, ok := scroll.Content.(*bellui.Container)
 	require.True(t, ok)
@@ -135,9 +135,9 @@ func TestNavigationDrawer_ScrollsLongLists(t *testing.T) {
 	drawer.Show(w.Canvas())
 	defer drawer.Hide()
 
-	scroll, ok := drawer.popUp.Content.(*internalWidget.Scroll)
+	scroll, ok := drawer.popUp.content.(*internalWidget.Scroll)
 	if !ok {
-		t.Fatalf("expected drawer popup content to be a scroll container, got %T", drawer.popUp.Content)
+		t.Fatalf("expected drawer popup content to be a scroll container, got %T", drawer.popUp.content)
 	}
 	if scroll.Content.MinSize().Height <= w.Canvas().Size().Height {
 		t.Fatal("expected the 30-item list to exceed the canvas height")
@@ -164,7 +164,7 @@ func drawerRowsAbs(t *testing.T, d *NavigationDrawer) (firstTop, firstLeft, last
 	drv := bellui.CurrentApp().Driver()
 	first := drv.AbsolutePositionForObject(rows[0])
 
-	scroll := d.popUp.Content.(*internalWidget.Scroll)
+	scroll := d.popUp.content.(*internalWidget.Scroll)
 	scroll.ScrollToBottom()
 	last := rows[len(rows)-1]
 	lastPos := drv.AbsolutePositionForObject(last)
@@ -187,7 +187,7 @@ func TestNavigationDrawer_KeepsDestinationsInsideInsets(t *testing.T) {
 	plain := NewNavigationDrawer(items, nil)
 	plain.Show(insetCanvas{Canvas: w.Canvas()})
 	plainTop, plainLeft, plainBottom := drawerRowsAbs(t, plain)
-	plainSurfaceY := plain.popUp.Content.Position().Y
+	plainSurfaceY := plain.popUp.content.Position().Y
 	plain.Hide()
 
 	c := insetCanvas{Canvas: w.Canvas(), top: 48, bottom: 24, left: 30}
@@ -199,7 +199,7 @@ func TestNavigationDrawer_KeepsDestinationsInsideInsets(t *testing.T) {
 	assert.Equal(t, plainTop+c.top, top, "first destination sits below the status bar")
 	assert.Equal(t, plainLeft+c.left, left, "destinations clear a left notch")
 	assert.Equal(t, plainBottom-c.bottom, bottom, "last destination scrolls clear of the home indicator")
-	assert.Equal(t, plainSurfaceY, d.popUp.Content.Position().Y,
+	assert.Equal(t, plainSurfaceY, d.popUp.content.Position().Y,
 		"the drawer surface still starts at the top edge")
 }
 
@@ -671,7 +671,7 @@ func TestNavigationDrawer_SlidesOut(t *testing.T) {
 			p := d.popUp
 			switch name {
 			case "toggle":
-				d.Toggle(p.Canvas)
+				d.Toggle(p.canvas)
 			case "item selected":
 				drawerRows(t, d)[0].Tapped(&event.PointEvent{})
 			default:

@@ -216,9 +216,9 @@ func Test_canvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 	c.Resize(canvasSize)
 
 	// get popup content padding dynamically
-	popupContentPadding := popup.MinSize().Subtract(popup.Content.MinSize())
+	popupContentPadding := popup.MinSize().Subtract(popup.Content().MinSize())
 
-	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content.Size())
+	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content().Size())
 	assert.Equal(t, canvasSize, popup.Size())
 }
 

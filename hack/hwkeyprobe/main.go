@@ -64,12 +64,11 @@ func main() {
 			return bellui.NewMenuItem(name, func() { picked = true; p.log("menu picked %s", name) })
 		}
 		m := widget.NewPopUpMenu(bellui.NewMenu("", item("One"), item("Two"), item("Three")), w.Canvas())
-		m.OnDismiss = func() {
+		m.SetOnDismiss(func() {
 			if !picked {
 				p.log("menu closed")
 			}
-			m.Hide()
-		}
+		})
 		pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(menuButton)
 		m.ShowAtPosition(pos.Add(geo.NewPos(0, menuButton.Size().Height)))
 		p.log("menu opened")

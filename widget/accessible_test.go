@@ -762,7 +762,7 @@ func TestMenuItem_Accessible(t *testing.T) {
 	belluiItem := bellui.NewMenuItem("Copy", func() { triggered = true })
 	belluiItem.Checked = true
 	parent := NewMenu(bellui.NewMenu("", belluiItem))
-	item := parent.Items[0].(*menuItem)
+	item := parent.items[0].(*menuItem)
 
 	assert.Equal(t, core.RoleMenuItem, item.AccessibleRole())
 	assert.Equal(t, "Copy", item.AccessibleLabel())

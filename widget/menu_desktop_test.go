@@ -350,7 +350,7 @@ func TestMenu_TriggerTraversedMenu(t *testing.T) {
 			bellui.NewMenuItemSeparator(),
 			bellui.NewMenuItem("Baz", func() { triggered = "3rd" }),
 		))
-		m.OnDismiss = func() { dismissed = true }
+		m.SetOnDismiss(func() { dismissed = true })
 		w := bellui.CurrentApp().NewWindow("")
 		t.Cleanup(w.Close)
 		w.SetContent(internalWidget.NewOverlayContainer(m, w.Canvas(), nil))

@@ -49,7 +49,7 @@ func TestMobileCanvas_DismissMenu(t *testing.T) {
 	point := &event.PointEvent{Position: geo.NewPos(10, 10)}
 	menuObj.Tapped(point)
 
-	tapMeItem := c.Overlays().Top().(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items[0].(event.Tappable)
+	tapMeItem := c.Overlays().Top().(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items()[0].(event.Tappable)
 	tapMeItem.Tapped(point)
 	assert.Nil(t, c.menu)
 }
@@ -97,7 +97,7 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 	test.Tap(topObj)
 	assert.Equal(t, 1, len(c.Overlays().List()))
 	rootOverlay := c.Overlays().Top()
-	parentItem := rootOverlay.(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items[0]
+	parentItem := rootOverlay.(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items()[0]
 	parentDetails := test.WidgetRenderer(parentItem.(core.Widget))
 	text := parentDetails.Objects()[2].(*belluicanvas.Text)
 	assert.Equal(t, "Parent", text.Text)
@@ -108,9 +108,9 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 	childMenu := parentItem.(interface{ Child() *widget.Menu }).Child()
 	assert.NotNil(t, childMenu)
 	assert.True(t, childMenu.Visible())
-	assert.Equal(t, 1, len(childMenu.Items))
+	assert.Equal(t, 1, len(childMenu.Items()))
 
-	childDetails := test.WidgetRenderer(childMenu.Items[0].(core.Widget))
+	childDetails := test.WidgetRenderer(childMenu.Items()[0].(core.Widget))
 	text = childDetails.Objects()[2].(*belluicanvas.Text)
 	assert.Equal(t, "One", text.Text)
 }

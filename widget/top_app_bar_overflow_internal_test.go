@@ -181,7 +181,7 @@ func menuItems(t *testing.T, r *topAppBarRenderer) []*menuItem {
 	t.Helper()
 	require.NotNil(t, r.menu, "the overflow menu opened")
 	var items []*menuItem
-	for _, o := range r.menu.Items {
+	for _, o := range r.menu.items {
 		if it, ok := o.(*menuItem); ok {
 			items = append(items, it)
 		}

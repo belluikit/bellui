@@ -35,7 +35,7 @@ func dateTimePopUp(t *testing.T, height float32) (*DateTimeEntry, *DateTimePicke
 	e.Selected = time.Date(2026, time.December, 15, 9, 30, 0, 0, time.Local)
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
+	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	return e, picker
 }
 
@@ -94,7 +94,7 @@ func TestDateEntry_YearListShrinksThePopUp(t *testing.T) {
 	w.Resize(geo.NewSize(500, 1200))
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+	dp := e.popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 	h := popUpDrawn(e.popUp).Size.Height
 	cell := dp.Theme().Size(theme.SizeNameIconButtonSize)
 
@@ -111,7 +111,7 @@ func TestShowDatePicker_YearListShrinksThePopUp(t *testing.T) {
 	ShowDatePicker(time.Date(2026, time.June, 1, 0, 0, 0, 0, time.Local), nil, w.Canvas())
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok)
-	dp := popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+	dp := popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 	h := popUpDrawn(popUp).Size.Height
 
 	dp.showYears()
@@ -125,7 +125,7 @@ func TestShowDateTimePicker_PopUpTakesTheShownTabsHeight(t *testing.T) {
 	ShowDateTimePicker(time.Date(2026, time.June, 1, 9, 0, 0, 0, time.Local), true, nil, w.Canvas())
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok)
-	dt := popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
+	dt := popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	h := popUpDrawn(popUp).Size.Height
 
 	switchTab(dt, 1)
@@ -163,7 +163,7 @@ func TestShowDateTimePicker_GrowingKeepsTheBottomEdgeInTheWindow(t *testing.T) {
 	ShowDateTimePicker(time.Date(2026, time.June, 1, 9, 0, 0, 0, time.Local), true, nil, w.Canvas())
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok)
-	dt := popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
+	dt := popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	require.LessOrEqual(t, popUpDrawn(popUp).Size.Height, float32(500))
 
 	switchTab(dt, 1)
@@ -188,7 +188,7 @@ func TestDateEntry_LayingOutInPlaceKeepsThePopUpsTop(t *testing.T) {
 	require.NotNil(t, e.popUp)
 	top := popUpDrawn(e.popUp).Pos.Y
 	require.Less(t, top, e.Position().Y, "the pop-up was not pushed up over the entry, so the test proves nothing")
-	dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+	dp := e.popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 
 	dp.showYears()
 	e.Resize(e.Size())
@@ -206,15 +206,15 @@ func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
 	d := func() bellui.Driver { return bellui.CurrentApp().Driver() }
 	bottom := func(o core.CanvasObject) float32 { return d().AbsolutePositionForObject(o).Y + o.Size().Height }
 	okTop := func(p *PopUp) float32 {
-		return d().AbsolutePositionForObject(p.Content.(*bellui.Container).Objects()[1].(*bellui.Container).Objects()[2]).Y
+		return d().AbsolutePositionForObject(p.content.(*bellui.Container).Objects()[1].(*bellui.Container).Objects()[2]).Y
 	}
 
 	t.Run("DateTimeEntry", func(t *testing.T) {
 		e, _ := dateTimePopUp(t, 1200)
 		e.popUp.Hide()
 		e.Selected = jan2027
-		e.showPickerPopup(e.popUp.Canvas)
-		dt := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
+		e.showPickerPopup(e.popUp.canvas)
+		dt := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 		dr := test.TempWidgetRenderer(t, dt.datePicker).(*datePickerRenderer)
 		require.True(t, dr.dayCells[35].Visible(), "January 2027 should use its sixth week")
 		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.dayCells[35]), "days")
@@ -234,7 +234,7 @@ func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
 		w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), e))
 		w.Resize(geo.NewSize(500, 1000))
 		e.showCalendarPopup(w.Canvas())
-		dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+		dp := e.popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 		dr := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 		assert.Equal(t, float32(8), okTop(e.popUp)-bottom(dr.dayCells[35]), "days")
 		dp.showYears()

@@ -504,7 +504,7 @@ func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
 	ensureCanvasSize(t, w, geo.NewSize(69, 36))
 
 	size := geo.NewSize(200, 100)
-	overContentSize := over.Content.Size()
+	overContentSize := over.Content().Size()
 	assert.NotZero(t, overContentSize)
 	assert.NotEqual(t, size, content.Size())
 	assert.NotEqual(t, size, over.Size())
@@ -517,7 +517,7 @@ func TestGlCanvas_ResizeWithPopUpOverlay(t *testing.T) {
 	// The popup content was height-clamped by the original tiny canvas; once
 	// the canvas offers room it returns to its natural min size — it must not
 	// follow the canvas dimensions themselves.
-	assert.Equal(t, over.Content.MinSize(), over.Content.Size(), "canvas overlay content is _not_ resized to the canvas")
+	assert.Equal(t, over.Content().MinSize(), over.Content().Size(), "canvas overlay content is _not_ resized to the canvas")
 }
 
 func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
@@ -540,9 +540,9 @@ func TestGlCanvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 	ensureCanvasSize(t, w, winSize)
 
 	// get popup content padding dynamically
-	popupContentPadding := popup.MinSize().Subtract(popup.Content.MinSize())
+	popupContentPadding := popup.MinSize().Subtract(popup.Content().MinSize())
 
-	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content.Size())
+	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content().Size())
 	assert.Equal(t, winSize, popup.Size())
 }
 

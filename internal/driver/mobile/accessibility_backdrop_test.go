@@ -97,10 +97,10 @@ func TestMobileA11yBackdrop_OnlyWhereATapOutsideCloses(t *testing.T) {
 
 	pop := widget.NewPopUp(widget.NewButton("Inside", nil), w.Canvas())
 	dismissed := 0
-	pop.OnDismissed = func() { // as a tap outside it calls; Hide alone animates out
+	pop.SetOnDismissed(func() { // as a tap outside it calls; Hide alone animates out
 		dismissed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 	nodes, _ := w.mobileA11yGather()
 	back := backdrops(nodes)
@@ -319,7 +319,7 @@ func TestMobileA11yEditMenu_ScrubLeavesTheDialog(t *testing.T) {
 	w.Resize(geo.NewSize(300, 200))
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
-	pop.OnDismissed = func() { closed++ }
+	pop.SetOnDismissed(func() { closed++ })
 	pop.Show()
 	hides := withEditMenu(t, w)
 

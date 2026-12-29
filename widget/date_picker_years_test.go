@@ -368,7 +368,7 @@ func TestDateEntry_Limits(t *testing.T) {
 
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 	assert.Equal(t, e.Min, picker.min)
 	assert.Equal(t, e.Max, picker.max)
 }
@@ -388,7 +388,7 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 	e.showPickerPopup(w.Canvas())
 	tree.CatchUpAll()
 	require.NotNil(t, e.popUp)
-	picker := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker)
+	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 	assert.Equal(t, e.Min, picker.min)
 	assert.Equal(t, e.Min, picker.datePicker.min)
 	assert.Equal(t, e.Max, picker.datePicker.max)
@@ -415,7 +415,7 @@ func TestShowDatePickerWithLimits(t *testing.T) {
 	ShowDatePickerWithLimits(day(2020, time.June, 1), min, max, nil, w.Canvas())
 	popUp, ok := w.Canvas().Overlays().Top().(*PopUp)
 	require.True(t, ok, "no pop-up shown")
-	picker := popUp.Content.(*bellui.Container).Objects()[0].(*DatePicker)
+	picker := popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
 	assert.Equal(t, min, picker.min)
 	assert.Equal(t, max, picker.max)
 }
@@ -472,7 +472,7 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	w.Resize(geo.NewSize(443, 986))
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
-	dp := e.popUp.Content.(*bellui.Container).Objects()[0].(*DateTimePicker).datePicker
+	dp := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker).datePicker
 	r := test.TempWidgetRenderer(t, dp).(*datePickerRenderer)
 	dp.showYears()
 	// Scroll to half way through a row, so that the top row is cut off by

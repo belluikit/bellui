@@ -284,3 +284,26 @@ a struct.
   reports nothing.
 - **`AuthButton` signs in with what was set when it was tapped.** A change during
   the sign-in is for the next one.
+
+## Pop-ups, menus, toasts and tooltips
+
+| v1 | v2 |
+|---|---|
+| `popUp.Content = content` then `popUp.Refresh()` | `popUp.SetContent(content)` |
+| `popUp.Canvas` | `popUp.Canvas()` |
+| `popUp.OnDismissed = f` | `popUp.SetOnDismissed(f)`, or `popUp.AddDismissedListener(f)` beside it |
+| `menu.OnDismiss = f` | `menu.SetOnDismiss(f)`, or `menu.AddDismissListener(f)` beside it |
+| `contextMenu.Items = items` | `contextMenu.SetItems(items)` |
+| `tooltip.Text = "New"` | `tooltip.SetText("New")` |
+| `toast.Duration = d` | `toast.SetDuration(d)` |
+
+- **The canvas of a `PopUp` is the one it was made for.** To show the content on
+  another, make another pop-up.
+- **`PopUp.SetOnDismissed` still takes the hiding over**: the handler hides the
+  pop-up. A listener doesn't change that, it is only told.
+- **A `PopUpMenu` always hides when it is dismissed**, and then calls the handler. In
+  v1 setting `OnDismiss` replaced the hiding, so a handler had to call `Hide` or the
+  function that was there before. `OnDismiss()` is nil until the app sets one, so
+  don't call what it returns without a check.
+- **A `Toast` that is showing takes a new text, importance or duration at once.** The
+  duration counts from when it was shown.

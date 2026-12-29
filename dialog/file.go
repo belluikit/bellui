@@ -1064,13 +1064,13 @@ func showFile(file *FileDialog) *fileDialog {
 		// Escape backs out of touch selection mode before it cancels the
 		// dialog (#259). Only OnDismissed is wrapped: the windowed frame's
 		// close button (CloseIntercept) keeps closing outright.
-		dismissDialog := d.win.OnDismissed
-		d.win.OnDismissed = func() {
+		dismissDialog := d.win.OnDismissed()
+		d.win.SetOnDismissed(func() {
 			if d.exitSelectionMode() {
 				return
 			}
 			dismissDialog()
-		}
+		})
 		d.win.Resize(size)
 	}
 

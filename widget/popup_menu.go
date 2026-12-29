@@ -41,9 +41,7 @@ func NewPopUpMenu(menu *bellui.Menu, c core.Canvas) *PopUpMenu {
 	o := widget.NewOverlayContainer(p, c, p.Dismiss)
 	o.Resize(o.MinSize())
 	p.overlay = o
-	p.OnDismiss = func() {
-		p.Hide()
-	}
+	p.dismissHook = p.Hide
 	return p
 }
 

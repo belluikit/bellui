@@ -28,12 +28,10 @@ func (m *menuLabel) Tapped(*event.PointEvent) {
 	menu := widget.NewPopUpMenu(m.menu, m.canvas)
 	menu.ShowAtPosition(bellui.AbsolutePositionForPoint(m, geo.NewPos(m.Size().Width, 0)))
 
-	menuDismiss := menu.OnDismiss // this dismisses the menu stack
-	menu.OnDismiss = func() {
-		menuDismiss()
+	menu.SetOnDismiss(func() {
 		m.bar.Hide() // dismiss the overlay menu bar
 		m.canvas.setMenu(nil)
-	}
+	})
 }
 
 func (m *menuLabel) CreateRenderer() core.WidgetRenderer {

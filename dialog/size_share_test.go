@@ -26,7 +26,7 @@ func TestCustomDialog_SizeShareAndCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content
+	frame := d.win.Content()
 	_, area := w.Canvas().InteractiveArea()
 	assert.Equal(t, geo.NewSize(0.9*area.Width, 0.5*area.Height), frame.Size())
 
@@ -48,11 +48,11 @@ func TestCustomDialog_SizeShareSurvivesSetWindowed(t *testing.T) {
 	defer d.Hide()
 
 	_, area := w.Canvas().InteractiveArea()
-	body := d.win.Content.Size().Width
+	body := d.win.Content().Size().Width
 	w.Resize(geo.NewSize(800, 600))
 	_, wider := w.Canvas().InteractiveArea()
 	assert.Greater(t, wider.Width, area.Width)
-	assert.Equal(t, body+0.5*(wider.Width-area.Width), d.win.Content.Size().Width,
+	assert.Equal(t, body+0.5*(wider.Width-area.Width), d.win.Content().Size().Width,
 		"the rebuilt pop-up lost the share")
 }
 
@@ -70,7 +70,7 @@ func TestCustomDialog_UserResizeLiftsShareAndCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content.(*container.InnerWindow)
+	frame := d.win.Content().(*container.InnerWindow)
 	before := frame.Size()
 	assert.Equal(t, float32(300), before.Width)
 
@@ -115,7 +115,7 @@ func TestCustomDialog_MaximiseLiftsTheCap(t *testing.T) {
 	d.Show()
 	defer d.Hide()
 
-	frame := d.win.Content.(*container.InnerWindow)
+	frame := d.win.Content().(*container.InnerWindow)
 	if frame.OnMaximized() == nil {
 		t.Skip("no maximise button on a mobile device")
 	}

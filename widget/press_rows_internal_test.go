@@ -121,11 +121,11 @@ func TestMenuItem_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	m := NewMenu(bellui.NewMenu("", bellui.NewMenuItem("Open", func() {}), &bellui.MenuItem{Label: "Off", Disabled: true}))
 	m.Resize(m.MinSize())
-	item := m.Items[0].(*menuItem)
+	item := m.items[0].(*menuItem)
 	assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 	assertRowShape(t, item, &item.pressTarget, test.Theme().Size(theme.SizeNameSelectionRadius))
 
-	off := m.Items[1].(*menuItem)
+	off := m.items[1].(*menuItem)
 	cache.Renderer(off)
 	off.TouchDown(&mobile.TouchEvent{})
 	assert.False(t, widget.PressFeedbackOf(&off.pressTarget).Pressed(), "a disabled item showed a press")

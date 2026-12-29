@@ -519,7 +519,7 @@ func (p *probe) measureOcclusion() {
 	// A shown PopUp's own rectangle is the full-canvas overlay container; the
 	// visible body is its Content. Read it only after the popup has been laid
 	// out — ShowAtPosition records a position, it does not place the content.
-	popRect := p.rectOf(pop.Content)
+	popRect := p.rectOf(pop.Content())
 
 	shot2 := p.shot("b.png")
 	cap2 := belluiCapture(p.w)
