@@ -189,17 +189,17 @@ func TestRichText_BlockquoteMinWidthCountsItsIndent(t *testing.T) {
 		}, func(rt *RichText) bool { return !rt.lazy && !rt.blockLazy && !rt.varHeight }},
 		{"lazy", func() *RichText {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: quote})
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.lazy }},
 		{"windowed blocks", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 		{"folded (variable height)", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			rt.Resize(geo.NewSize(400, 600))
 			rt.CreateRenderer()
 			rt.updateRowBounds()
@@ -245,7 +245,7 @@ func TestRichText_BlockquoteScrolledInWidensByItsIndent(t *testing.T) {
 		segs = append(segs, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 	}
 	rt := NewRichText(segs...)
-	rt.virtualize = true
+	rt.windowed = true
 	rt.Resize(geo.NewSize(400, 600))
 	rt.CreateRenderer()
 	rt.updateRowBounds()

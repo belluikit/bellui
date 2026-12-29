@@ -47,7 +47,7 @@ func TestRichText_VarHeight_MixedMarkdownWindows(t *testing.T) {
 	r.Refresh()
 	r.Layout(geo.NewSize(700, 800))
 
-	require.True(t, rich.virtualize, "scrollable RichText opted into virtualisation")
+	require.True(t, rich.windowed, "scrollable RichText opted into virtualisation")
 	require.True(t, rich.blockLazy, "mixed multi-segment content uses the windowed block build (#317)")
 	totalRows := rich.rows()
 	require.Greater(t, totalRows, 2000, "want a large mixed document")

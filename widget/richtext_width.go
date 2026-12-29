@@ -132,7 +132,7 @@ func (t *RichText) measuredByRows() bool {
 	switch {
 	case t.Truncation != bellui.TextTruncateOff, // one line, or as many as it is given
 		t.Scroll == widget.ScrollBoth, t.Scroll == widget.ScrollVerticalOnly, // a fixed height
-		t.virtualize || t.canVirtualize(),                   // scrolls, inside itself or in its Entry
+		t.windowed || t.canVirtualize(),                   // scrolls, inside itself or in its Entry
 		len(t.hiddenRanges) > 0 || len(t.hiddenLogical) > 0: // folds, which only an Entry has
 		return false
 	}

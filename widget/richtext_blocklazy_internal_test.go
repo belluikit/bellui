@@ -63,7 +63,7 @@ func TestRichText_BlockLazy_ShapeMatchesDense(t *testing.T) {
 			// Block-lazy: same content (distinct segment instances), virtualised.
 			lazy := NewRichText(mixedBlockSegments(paras)...)
 			lazy.Wrapping = wrap
-			lazy.virtualize = true
+			lazy.windowed = true
 			lazy.Resize(geo.NewSize(400, 600))
 			lazy.updateRowBounds()
 			require.True(t, lazy.blockLazy, "large multi-segment content must build block-lazy")
@@ -110,7 +110,7 @@ func TestRichText_BlockLazy_WindowedBuild(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(1500)...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	r := cache.Renderer(rich).(*textRenderer)
 	rich.updateRowBounds()
@@ -142,7 +142,7 @@ func TestRichText_BlockLazy_NonASCIIBuildIsLazy(t *testing.T) {
 	}
 	rich := NewRichText(segs...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)
@@ -169,7 +169,7 @@ func TestRichText_BlockLazy_FoldFallbackRebuilds(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)
@@ -191,7 +191,7 @@ func TestRichText_BlockLazy_GeometryMonotonic(t *testing.T) {
 	test.NewTempApp(t)
 	rich := NewRichText(mixedBlockSegments(900)...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.updateRowBounds()
 	require.True(t, rich.blockLazy)

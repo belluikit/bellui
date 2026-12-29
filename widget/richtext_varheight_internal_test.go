@@ -37,7 +37,7 @@ func newVarHeightRichText(t *testing.T, paras int) (*RichText, *textRenderer) {
 	}
 	rich := NewRichText(segs...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()
 	rich.updateRowBounds()
@@ -59,7 +59,7 @@ func TestRichText_VarHeight_Engages(t *testing.T) {
 
 	small := NewRichText(&TextSegment{Text: "a"}, &SeparatorSegment{}, &TextSegment{Text: "b"})
 	small.Wrapping = bellui.TextWrapWord
-	small.virtualize = true
+	small.windowed = true
 	small.Resize(geo.NewSize(400, 600))
 	small.CreateRenderer()
 	small.updateRowBounds()
@@ -145,7 +145,7 @@ func TestRichText_VarHeight_ScrollDrivesWindow(t *testing.T) {
 	r.Refresh()
 	r.Layout(geo.NewSize(400, 600))
 
-	require.True(t, rich.virtualize, "Virtualize opts the scrollable RichText into windowing")
+	require.True(t, rich.windowed, "Virtualize opts the scrollable RichText into windowing")
 	require.True(t, rich.blockLazy)
 	require.NotNil(t, rich.scr)
 
@@ -206,7 +206,7 @@ func TestRichText_VarHeight_Selection(t *testing.T) {
 	}
 	rich := NewRichText(segs...)
 	rich.Wrapping = bellui.TextWrapWord
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Selectable = true
 	w := test.NewTempWindow(t, rich)
 	w.Resize(geo.NewSize(400, 600))
@@ -245,7 +245,7 @@ func TestRichText_Virtualize_OptIn(t *testing.T) {
 	off.Resize(geo.NewSize(400, 600))
 	off.CreateRenderer()
 	off.updateRowBounds()
-	assert.False(t, off.virtualize, "scrollable RichText does not virtualise unless opted in (#169)")
+	assert.False(t, off.windowed, "scrollable RichText does not virtualise unless opted in (#169)")
 	assert.False(t, off.varHeight, "no windowing without opt-in")
 	assert.False(t, off.canVirtualize())
 
@@ -254,7 +254,7 @@ func TestRichText_Virtualize_OptIn(t *testing.T) {
 	on.Resize(geo.NewSize(400, 600))
 	on.CreateRenderer()
 	on.updateRowBounds()
-	assert.True(t, on.virtualize, "Virtualize opts the scrollable RichText into windowing (#169)")
+	assert.True(t, on.windowed, "Virtualize opts the scrollable RichText into windowing (#169)")
 	assert.True(t, on.blockLazy, "large multi-segment document windows its build once opted in (#317)")
 	assert.True(t, on.canVirtualize())
 }
@@ -290,7 +290,7 @@ func TestRichText_VarHeight_VirtualWidth_BoundedSample(t *testing.T) {
 
 	rich := NewRichText(segs...)
 	rich.Wrapping = bellui.TextWrapOff
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()
 	rich.updateRowBounds()

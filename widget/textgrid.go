@@ -77,7 +77,7 @@ type TextGrid struct {
 	BaseWidget
 	Rows []TextGridRow
 
-	scroll  *widget.Scroll
+	scroller *widget.Scroll
 	content *textGridContent
 
 	ShowLineNumbers bool
@@ -114,9 +114,9 @@ func (t *TextGrid) CursorLocationForPosition(p geo.Position) (row, col int) {
 	y := p.Y
 	x := p.X
 
-	if t.scroll != nil && t.scroll.Visible() {
-		y += t.scroll.Offset.Y
-		x += t.scroll.Offset.X
+	if t.scroller != nil && t.scroller.Visible() {
+		y += t.scroller.Offset.Y
+		x += t.scroller.Offset.X
 	}
 
 	row = int(y / t.content.cellSize.Height)
@@ -128,9 +128,9 @@ func (t *TextGrid) CursorLocationForPosition(p geo.Position) (row, col int) {
 // false for a ScrollNone grid (whose scroller is built with nil Content) and before
 // the first render (scroller not yet created), so the ScrollTo* helpers no-op
 // instead of dereferencing a nil scroller/content (pre-rebrand tracker #387). Mirrors the guard SetText
-// already applies before touching t.scroll.
+// already applies before touching t.scroller.
 func (t *TextGrid) canScroll() bool {
-	return t.scroll != nil && t.Scroll != bellui.ScrollNone && t.scroll.Content != nil
+	return t.scroller != nil && t.Scroll != bellui.ScrollNone && t.scroller.Content != nil
 }
 
 // ScrollToTop will scroll content to container top
@@ -140,7 +140,7 @@ func (t *TextGrid) ScrollToTop() {
 	if !t.canScroll() {
 		return
 	}
-	t.scroll.ScrollToTop()
+	t.scroller.ScrollToTop()
 	t.Refresh()
 }
 
@@ -151,7 +151,7 @@ func (t *TextGrid) ScrollToBottom() {
 	if !t.canScroll() {
 		return
 	}
-	t.scroll.ScrollToBottom()
+	t.scroller.ScrollToBottom()
 	t.Refresh()
 }
 
@@ -174,9 +174,9 @@ func (t *TextGrid) positionForDrawnCell(row, cell int) geo.Position {
 	y := float32(row) * t.content.cellSize.Height
 	x := float32(cell) * t.content.cellSize.Width
 
-	if t.scroll != nil && t.scroll.Visible() {
-		y -= t.scroll.Offset.Y
-		x -= t.scroll.Offset.X
+	if t.scroller != nil && t.scroller.Visible() {
+		y -= t.scroller.Offset.Y
+		x -= t.scroller.Offset.X
 	}
 
 	return geo.NewPos(x, y)
@@ -214,12 +214,12 @@ func (t *TextGrid) SetText(text string) {
 
 	// If we don't update the scroll offset when the text is shorter,
 	// we may end up with no text displayed or text appearing partially cut off
-	if t.scroll != nil && t.Scroll != bellui.ScrollNone && len(rows) < oldRowsLen && t.scroll.Content != nil {
+	if t.scroller != nil && t.Scroll != bellui.ScrollNone && len(rows) < oldRowsLen && t.scroller.Content != nil {
 		// The drawn cell 0, not text column 0: that would scroll the
 		// line-number gutter out of view.
 		offset := t.positionForDrawnCell(len(rows), 0)
-		t.scroll.ScrollToOffset(geo.NewPos(offset.X, t.scroll.Offset.Y))
-		t.scroll.Refresh()
+		t.scroller.ScrollToOffset(geo.NewPos(offset.X, t.scroller.Offset.Y))
+		t.scroller.Refresh()
 	}
 
 	t.Refresh()
@@ -415,7 +415,7 @@ func (t *TextGrid) CreateRenderer() core.WidgetRenderer {
 		scroll.Direction = t.Scroll
 		objs[0] = scroll
 	}
-	t.scroll = scroll
+	t.scroller = scroll
 	t.content = content
 	r := &textGridRenderer{text: content, scroll: scroll}
 	r.SetObjects(objs)
@@ -544,7 +544,7 @@ func (t *textGridContent) CreateRenderer() core.WidgetRenderer {
 	r := &textGridContentRenderer{text: t}
 
 	r.updateCellSize()
-	t.text.scroll.OnScrolled = func(_ geo.Position) {
+	t.text.scroller.OnScrolled = func(_ geo.Position) {
 		r.addRowsIfRequired()
 		r.Layout(t.Size())
 	}
@@ -651,7 +651,7 @@ func (t *textGridContentRenderer) addRowsIfRequired() {
 	start := 0
 	end := t.text.rows
 	if t.text.text.Scroll == widget.ScrollBoth || t.text.text.Scroll == widget.ScrollVerticalOnly {
-		off := t.text.text.scroll.Offset.Y
+		off := t.text.text.scroller.Offset.Y
 		start = int(math.Floor(float64(off / t.text.cellSize.Height)))
 
 		off += t.text.text.Size().Height

@@ -172,7 +172,7 @@ func TestRichText_BlockLazy_SplitWordMatchesOneSegment(t *testing.T) {
 		}
 		rt := NewRichText(segs...)
 		rt.Wrapping = bellui.TextWrapWord
-		rt.virtualize = true
+		rt.windowed = true
 		return rt
 	}
 	for _, width := range []float32{150, 170, 190, 230} {

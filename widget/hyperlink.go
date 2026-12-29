@@ -303,7 +303,7 @@ func (hl *Hyperlink) pressShape() (widget.PressShape, bool) {
 		Pos:          r.focus.Position(),
 		Size:         r.focus.Size(),
 		CornerRadius: th.Size(theme.SizeNameSelectionRadius),
-		Content:      th.Color(hl.colorName(), bellui.CurrentApp().Settings().ThemeVariant()),
+		Content:      th.Color(hl.linkColorName(), bellui.CurrentApp().Settings().ThemeVariant()),
 	}, true
 }
 
@@ -358,7 +358,7 @@ func (hl *Hyperlink) syncSegments() {
 			&TextSegment{
 				Style: RichTextStyle{
 					Alignment:  hl.Alignment,
-					ColorName:  hl.colorName(),
+					ColorName:  hl.linkColorName(),
 					Inline:     true,
 					TextStyle:  hl.TextStyle,
 					FontSource: hl.FontSource,
@@ -371,7 +371,7 @@ func (hl *Hyperlink) syncSegments() {
 		oldText, oldStyle := segment.Text, segment.Style
 		defer func() { hl.provider.segmentEdited(segment, oldText, oldStyle) }()
 		segment.Style.Alignment = hl.Alignment
-		segment.Style.ColorName = hl.colorName()
+		segment.Style.ColorName = hl.linkColorName()
 		segment.Style.TextStyle = hl.TextStyle
 		segment.Style.FontSource = hl.FontSource
 		segment.Text = hl.Text
@@ -385,10 +385,10 @@ func (hl *Hyperlink) syncSegments() {
 	hl.textSize, _ = bellui.MeasureTextFull(hl.Text, th.Size(sizeName), hl.TextStyle, hl.FontSource)
 }
 
-// colorName is the theme color used for the link text, hover underline and
+// linkColorName is the theme color used for the link text, hover underline and
 // focus ring — the explicit ColorName override when set, else the theme's
 // primary color (the historical default).
-func (hl *Hyperlink) colorName() bellui.ThemeColorName {
+func (hl *Hyperlink) linkColorName() bellui.ThemeColorName {
 	if hl.ColorName != "" {
 		return hl.ColorName
 	}
@@ -442,7 +442,7 @@ func (r *hyperlinkRenderer) Refresh() {
 	th := r.hl.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	linkColor := th.Color(r.hl.colorName(), v)
+	linkColor := th.Color(r.hl.linkColorName(), v)
 	r.focus.StrokeColor = linkColor
 	widget.ShowIf(r.focus, r.hl.focused)
 	r.focus.Refresh()

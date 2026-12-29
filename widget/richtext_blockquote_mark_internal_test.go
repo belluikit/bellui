@@ -167,7 +167,7 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndent(t *testing.T) {
 				all = append(all, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 			}
 			rt := NewRichText(all...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 	}

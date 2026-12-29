@@ -53,7 +53,7 @@ func BenchmarkRichText_VarHeight_Build10k(b *testing.B) {
 		rich := NewRichText(segs...)
 		rich.Wrapping = bellui.TextWrapWord
 		rich.Scroll = bellui.ScrollVerticalOnly
-		rich.virtualize = true
+		rich.windowed = true
 		rich.Resize(geo.NewSize(400, 760))
 		rich.CreateRenderer()
 		rich.updateRowBounds()
@@ -77,7 +77,7 @@ func BenchmarkRichText_Lazy_Build10k(b *testing.B) {
 		rich := NewRichText(&TextSegment{Text: text})
 		rich.Wrapping = bellui.TextWrapWord
 		rich.Scroll = bellui.ScrollVerticalOnly
-		rich.virtualize = true
+		rich.windowed = true
 		rich.Resize(geo.NewSize(400, 760))
 		rich.CreateRenderer()
 		rich.updateRowBounds()
@@ -94,7 +94,7 @@ func BenchmarkRichText_VarHeight_Scroll10k(b *testing.B) {
 	rich := NewRichText(tenKMixedSegments(10000)...)
 	rich.Wrapping = bellui.TextWrapWord
 	rich.Scroll = bellui.ScrollVerticalOnly
-	rich.virtualize = true
+	rich.windowed = true
 	rich.Resize(geo.NewSize(400, 760))
 	rich.CreateRenderer()
 	rich.updateRowBounds()

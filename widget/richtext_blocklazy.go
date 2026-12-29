@@ -200,7 +200,7 @@ func (t *RichText) makeBlock(segs []RichTextSegment) richBlock {
 // more than one segment, no active folds (those keep the dense varHeight path), and
 // a structural row estimate large enough that windowing pays off.
 func (t *RichText) blockLazyEligible(width float32) bool {
-	if !t.virtualize || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.Truncation != bellui.TextTruncateOff {
 		return false
 	}
 	switch t.Wrapping {

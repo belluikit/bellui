@@ -51,7 +51,7 @@ func TestTextGrid_CursorLocationForPosition(t *testing.T) {
 	assert.Equal(t, 1, row)
 	assert.Equal(t, 2, col)
 
-	grid.scroll.ScrollToOffset(geo.NewPos(20, 0))
+	grid.scroller.ScrollToOffset(geo.NewPos(20, 0))
 	row, col = grid.CursorLocationForPosition(geo.NewPos(0, 20))
 	assert.Equal(t, 1, row)
 	assert.Equal(t, 2, col)

@@ -295,12 +295,12 @@ type RichText struct {
 	// the resulting dirty rows. Nil whenever the incremental path is ineligible.
 	denseIncr *denseIncrState
 
-	// Row virtualisation (pre-rebrand tracker #119). When virtualize is set — by Entry for
+	// Row virtualisation (pre-rebrand tracker #119). When windowed is set — by Entry for
 	// scrollable, non-wrapping, single-segment content — only the rows whose Y
 	// band intersects the viewport (+buffer) are materialised and shaped. Row
 	// geometry for every row is still filled analytically (uniform stride) so
 	// selection/cursor/gutter consumers are unaffected. See canVirtualize.
-	virtualize   bool
+	windowed     bool
 	winStart     int     // first materialised row (inclusive)
 	winEnd       int     // last materialised row (exclusive)
 	winRows      []int   // exact materialised logical rows (skips folded rows)
@@ -615,7 +615,7 @@ func (t *RichText) CreateRenderer() core.WidgetRenderer {
 			// the scroll offset (pre-rebrand tracker #158); large multi-segment documents then window
 			// via varHeight. Without opt-in the scroll container shows the fully
 			// materialised content, identical to the before pre-rebrand tracker #158 behaviour (pre-rebrand tracker #169).
-			t.virtualize = true
+			t.windowed = true
 			t.scr.OnScrolled = func(geo.Position) { t.updateVirtualViewport() }
 		}
 	}
@@ -897,7 +897,7 @@ func (t *RichText) singleSegment() (*TextSegment, bool) {
 }
 
 // canVirtualize reports whether the uniform-height row-virtualisation fast path
-// applies: a parent (Entry) opted in via virtualize, wrapping and truncation are
+// applies: a parent (Entry) opted in via windowed, wrapping and truncation are
 // off (rows map 1:1 to lines and the row count is cheap to derive), and the
 // content is a single text segment so every row shares one style ⇒ uniform
 // stride. Mixed/wrapped content falls back to full materialisation.
@@ -917,7 +917,7 @@ func (t *RichText) canVirtualize() bool {
 // (lazy model) applies: virtualisation opted in, truncation off, wrapping in
 // {off, word, break}, and exactly one text segment so every row shares one style.
 func (t *RichText) canVirtualizeSingle() bool {
-	if !t.virtualize || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.Truncation != bellui.TextTruncateOff {
 		return false
 	}
 	// Single-segment content has one uniform row height (stride) whether a row is
@@ -940,7 +940,7 @@ func (t *RichText) canVirtualizeSingle() bool {
 // off, wrapping in {off, word, break}, more than one segment, and a document large
 // enough that windowing pays off (pre-rebrand tracker #158).
 func (t *RichText) varHeightEligible() bool {
-	if !t.virtualize || t.Truncation != bellui.TextTruncateOff {
+	if !t.windowed || t.Truncation != bellui.TextTruncateOff {
 		return false
 	}
 	switch t.Wrapping {

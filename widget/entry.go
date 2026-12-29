@@ -3754,9 +3754,9 @@ func (e *Entry) syncSegments() {
 	// stride, so only the visible window is materialised while rowBounds still
 	// holds every wrapped fragment for caret/selection geometry.
 	scrollActive := e.Wrapping != bellui.TextWrapOff || e.Scroll != widget.ScrollNone
-	text.virtualize = e.MultiLine && scrollActive
+	text.windowed = e.MultiLine && scrollActive
 
-	// Deferred text sync (pre-rebrand tracker #410): pushed to the provider like virtualize, so the
+	// Deferred text sync (pre-rebrand tracker #410): pushed to the provider like windowed, so the
 	// lazy splice path knows whether to skip the per-edit materialization.
 	text.deferText = e.DeferTextSync
 
