@@ -290,13 +290,13 @@ func (r *accordionRenderer) updateObjects() {
 			r.headers = append(r.headers, h)
 			hs++
 		}
-		h.Alignment = ButtonAlignLeading
-		h.IconPlacement = ButtonIconLeadingText
+		h.alignment = ButtonAlignLeading
+		h.iconPlacement = ButtonIconLeadingText
 		h.Hidden = false
-		h.Importance = LowImportance
-		h.Text = ai.Title
+		h.importance = LowImportance
+		h.text = ai.Title
 		index := i // capture
-		h.OnTapped = func() {
+		h.onTapped = func() {
 			if ai.Open {
 				r.container.Close(index)
 			} else {
@@ -304,10 +304,10 @@ func (r *accordionRenderer) updateObjects() {
 			}
 		}
 		if ai.Open {
-			h.Icon = th.Icon(theme.IconNameArrowDropUp)
+			h.icon = th.Icon(theme.IconNameArrowDropUp)
 			ai.Detail.Show()
 		} else {
-			h.Icon = th.Icon(theme.IconNameArrowDropDown)
+			h.icon = th.Icon(theme.IconNameArrowDropDown)
 			ai.Detail.Hide()
 		}
 		h.Refresh()

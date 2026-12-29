@@ -45,7 +45,7 @@ func replacedScreen(s *screenState) (core.CanvasObject, *widget.List, *widget.En
 		func() int { return 100 },
 		func() core.CanvasObject { return widget.NewButton("row", nil) },
 		func(_ widget.ListItemID, o core.CanvasObject) {
-			o.(*widget.Button).OnTapped = func() { s.events++ }
+			o.(*widget.Button).SetOnTapped(func() { s.events++ })
 		},
 	)
 	list.OnSelected = func(widget.ListItemID) { s.events++ }

@@ -350,7 +350,7 @@ func TestTreeView_Disable(t *testing.T) {
 	assert.True(t, ra.chevron.Disabled(), "the expand button is not disabled")
 	assert.True(t, ra.renameBtn.Disabled() && ra.deleteBtn.Disabled(), "the row buttons are not disabled")
 	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource)
-	assert.Equal(t, LowImportance, ra.content.(*Label).Importance)
+	assert.Equal(t, LowImportance, ra.content.(*Label).importance)
 	tv.Select("a")
 	tree.CatchUpAll()
 	selected = 0
@@ -362,7 +362,7 @@ func TestTreeView_Disable(t *testing.T) {
 	_, ra = treeViewRow(t, tv, "a")
 	assert.False(t, ra.chevron.Disabled())
 	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource)
-	assert.Equal(t, MediumImportance, ra.content.(*Label).Importance)
+	assert.Equal(t, MediumImportance, ra.content.(*Label).importance)
 	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor)
 
 	// Enabled, the same input works.
@@ -532,7 +532,8 @@ func TestList_DisabledSwallowsScrolls(t *testing.T) {
 		func(id ListItemID, o core.CanvasObject) { o.(*Label).SetText(fmt.Sprint(id)) },
 	)
 	filler := NewLabel("below")
-	page := bellui.NewContainer(layout.NewVBoxLayout(),
+	page := bellui.NewContainer(
+		layout.NewVBoxLayout(),
 		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 200)), l),
 		bellui.NewContainer(layout.NewGridWrapLayout(geo.NewSize(200, 600)), filler),
 	)

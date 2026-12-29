@@ -7,6 +7,7 @@ import (
 	"go/parser"
 	"go/token"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,6 +55,43 @@ func TestCheck_IsInEveryMethodOfTheBaseTypes(t *testing.T) {
 		for _, name := range types {
 			assert.NotZero(t, found[name], "%s has no method of %s: it moved", file, name)
 		}
+	}
+}
+
+// Every setter of a widget whose state is reached through methods (#2126), the
+// getter of the same name, and what adds a listener start with the check too.
+func TestCheck_IsInEveryAccessor(t *testing.T) {
+	for file, name := range map[string]string{
+		"../../widget/button.go": "Button",
+		"../../widget/label.go":  "Label",
+	} {
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		require.NoError(t, err)
+		bodies := map[string]*ast.BlockStmt{}
+		for _, d := range parsed.Decls {
+			f, ok := d.(*ast.FuncDecl)
+			if !ok || f.Recv == nil || !f.Name.IsExported() {
+				continue
+			}
+			if star, ok := f.Recv.List[0].Type.(*ast.StarExpr); ok && star.X.(*ast.Ident).Name == name {
+				bodies[f.Name.Name] = f.Body
+			}
+		}
+		pairs := 0
+		for method, body := range bodies {
+			getter, isSetter := strings.CutPrefix(method, "Set")
+			if strings.HasPrefix(getter, "Accessible") {
+				continue // for screen readers, which call from their own goroutine
+			}
+			if isSetter && bodies[getter] != nil {
+				pairs++
+				assert.True(t, startsWithCheck(bodies[getter]), "(*%s).%s does not call own.Check first", name, getter)
+			}
+			if isSetter && bodies[getter] != nil || strings.HasPrefix(method, "Add") {
+				assert.True(t, startsWithCheck(body), "(*%s).%s does not call own.Check first", name, method)
+			}
+		}
+		assert.Greater(t, pairs, 5, "%s has fewer accessors than it should: they moved", file)
 	}
 }
 

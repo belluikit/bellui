@@ -133,7 +133,7 @@ func (w *window) Show() {
 			w.tryClose()
 		})
 		title := widget.NewLabel(w.title)
-		title.Alignment = bellui.TextAlignCenter
+		title.SetAlignment(bellui.TextAlignCenter)
 		w.canvas.setWindowHead(container.NewHBox(menuButton,
 			layout.NewSpacer(), title, layout.NewSpacer(), exit))
 		w.canvas.Resize(w.canvas.size)

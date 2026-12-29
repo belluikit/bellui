@@ -15,7 +15,7 @@ type extendedLabel struct {
 
 func newExtendedLabel(text string) *extendedLabel {
 	label := &extendedLabel{}
-	label.Text = text
+	label.text = text
 	label.ExtendBaseWidget(label)
 	return label
 }

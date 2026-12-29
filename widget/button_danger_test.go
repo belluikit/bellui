@@ -48,8 +48,8 @@ func TestButton_DangerInEveryStyle(t *testing.T) {
 		} {
 			t.Run(st.name+"/"+tc.name, func(t *testing.T) {
 				b := NewButtonWithIcon("Delete", theme.DeleteIcon(), nil)
-				b.Style = tc.style
-				b.Importance = st.imp
+				b.style = tc.style
+				b.importance = st.imp
 				r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
 				assert.Equal(t, tc.fg, r.label.Segments[0].(*TextSegment).Style.ColorName, "label")
@@ -68,8 +68,8 @@ func TestButton_DangerInEveryStyle(t *testing.T) {
 func TestButton_DangerDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	b := NewButton("Delete", nil)
-	b.Style = ButtonStyleOutlined
-	b.Importance = DangerImportance
+	b.style = ButtonStyleOutlined
+	b.importance = DangerImportance
 	b.Disable()
 	r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
@@ -82,8 +82,8 @@ func TestButton_PlainImportanceIgnoredOutsideDefault(t *testing.T) {
 	test.NewTempApp(t)
 	for _, imp := range []Importance{HighImportance, LowImportance} {
 		b := NewButton("Save", nil)
-		b.Style = ButtonStyleOutlined
-		b.Importance = imp
+		b.style = ButtonStyleOutlined
+		b.importance = imp
 		r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
 		assert.Equal(t, theme.ColorNamePrimary, r.label.Segments[0].(*TextSegment).Style.ColorName)

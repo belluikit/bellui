@@ -28,9 +28,9 @@ func TestLabel_FitWidthBesideAButton(t *testing.T) {
 		for _, truncate := range []bool{false, true} {
 			lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 			if truncate {
-				lbl.Truncation = bellui.TextTruncateEllipsis
+				lbl.SetTruncation(bellui.TextTruncateEllipsis)
 			} else {
-				lbl.Wrapping = bellui.TextWrapWord
+				lbl.SetWrapping(bellui.TextWrapWord)
 			}
 			btn := widget.NewButtonWithIcon("", theme.ContentCopyIcon(), nil)
 			row := bellui.NewContainer(newLayout(), lbl, btn)
@@ -85,10 +85,10 @@ func TestLabel_FitWidthInCenterAndColumns(t *testing.T) {
 			lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 			msg := name
 			if truncate {
-				lbl.Truncation = bellui.TextTruncateEllipsis
+				lbl.SetTruncation(bellui.TextTruncateEllipsis)
 				msg += " truncating"
 			} else {
-				lbl.Wrapping = bellui.TextWrapWord
+				lbl.SetWrapping(bellui.TextWrapWord)
 			}
 			box := bellui.NewContainer(newLayout(), lbl)
 			w := test.NewTempWindow(t, box)
@@ -119,7 +119,7 @@ func TestLabel_FitWidthInCenterAndColumns(t *testing.T) {
 func TestLabel_FitWidthInRowWrap(t *testing.T) {
 	test.NewTempApp(t)
 	lbl := widget.NewLabel("Filters apply to every playlist you open")
-	lbl.Wrapping = bellui.TextWrapWord
+	lbl.SetWrapping(bellui.TextWrapWord)
 	before := widget.NewButton("Rock", nil)
 	after := widget.NewButton("Jazz", nil)
 	flow := bellui.NewContainer(layout.NewRowWrapLayout(), before, lbl, after)
@@ -150,10 +150,10 @@ func TestLabel_FitWidthInFormLabelColumn(t *testing.T) {
 		lbl := widget.NewLabel("Your code: K7Q-42X · Friends: 2")
 		msg := "wrapping"
 		if truncate {
-			lbl.Truncation = bellui.TextTruncateEllipsis
+			lbl.SetTruncation(bellui.TextTruncateEllipsis)
 			msg = "truncating"
 		} else {
-			lbl.Wrapping = bellui.TextWrapWord
+			lbl.SetWrapping(bellui.TextWrapWord)
 		}
 		field := widget.NewEntry()
 		form := bellui.NewContainer(layout.NewFormLayout(), lbl, field, widget.NewLabel("Name"), widget.NewEntry())

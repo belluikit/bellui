@@ -22,8 +22,7 @@ type CustomDialog struct {
 func NewCustom(title, dismiss string, content core.CanvasObject, parent bellui.Window) *CustomDialog {
 	d := &dialog{content: content, title: title, parent: parent, windowed: true}
 
-	d.dismiss = &widget.Button{Text: dismiss, OnTapped: d.Hide}
-	d.dismiss.ExtendBaseWidget(d.dismiss)
+	d.dismiss = widget.NewButton(dismiss, d.Hide)
 	d.create(newButtonRow(d.dismiss))
 
 	return &CustomDialog{dialog: d}
@@ -82,18 +81,12 @@ func NewCustomConfirm(title, confirm, dismiss string, content core.CanvasObject,
 ) *ConfirmDialog {
 	d := &dialog{content: content, title: title, parent: parent, callback: callback, windowed: true}
 
-	d.dismiss = &widget.Button{
-		Text: dismiss, Icon: theme.CancelIcon(),
-		OnTapped: d.Hide,
-	}
-	d.dismiss.ExtendBaseWidget(d.dismiss)
-	ok := &widget.Button{
-		Text: confirm, Icon: theme.ConfirmIcon(), Importance: widget.HighImportance,
-		OnTapped: func() {
-			d.hideWithResponse(true)
-		},
-	}
-	ok.ExtendBaseWidget(ok)
+	d.dismiss = widget.NewButtonWithIcon(dismiss, theme.CancelIcon(), d.Hide)
+	ok := bellui.With(widget.NewButtonWithIcon(confirm, theme.ConfirmIcon(), func() {
+		d.hideWithResponse(true)
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.HighImportance)
+	})
 	d.create(newButtonRow(d.dismiss, ok))
 
 	return &ConfirmDialog{dialog: d, confirm: ok}

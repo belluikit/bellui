@@ -35,12 +35,10 @@ func (s *Settings) chooseScale(value float32) {
 
 	for _, scale := range scales {
 		if scale.scale == value {
-			scale.button.Importance = widget.HighImportance
+			scale.button.SetImportance(widget.HighImportance)
 		} else {
-			scale.button.Importance = widget.MediumImportance
+			scale.button.SetImportance(widget.MediumImportance)
 		}
-
-		scale.button.Refresh()
 	}
 }
 
@@ -52,7 +50,7 @@ func (s *Settings) makeScaleButtons() []core.CanvasObject {
 			s.chooseScale(value)
 		})
 		if s.belluiSettings.Scale == scale.scale {
-			button.Importance = widget.HighImportance
+			button.SetImportance(widget.HighImportance)
 		}
 
 		scale.button = button

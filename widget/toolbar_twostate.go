@@ -36,7 +36,7 @@ type TwoStateToolbarAction struct {
 func NewTwoStateToolbarAction(offIcon, onIcon bellui.Resource, onActivated func(on bool)) *TwoStateToolbarAction {
 	t := &TwoStateToolbarAction{OnActivated: onActivated, offIcon: offIcon, onIcon: onIcon}
 	t.btn().SetIcon(t.offIcon)
-	t.button.OnTapped = t.activated
+	t.button.onTapped = t.activated
 	return t
 }
 
@@ -79,11 +79,11 @@ func (t *TwoStateToolbarAction) SetOnIcon(icon bellui.Resource) {
 
 // ToolbarObject gets a button to render this ToolbarAction.
 func (t *TwoStateToolbarAction) ToolbarObject() core.CanvasObject {
-	t.button.Importance = LowImportance
+	t.button.importance = LowImportance
 
 	// synchronize properties
 	t.syncIcon()
-	t.button.OnTapped = t.activated
+	t.button.onTapped = t.activated
 	return t.btn()
 }
 

@@ -276,11 +276,11 @@ func (s *SpinBox) HeightForWidth(width float32) float32 {
 func (s *SpinBox) setupUI() {
 	s.decBtn = NewButton("", s.decrement)
 	s.decBtn.SetIcon(theme.NewThemedResource(theme.ContentRemoveIcon()))
-	s.decBtn.Importance = LowImportance
+	s.decBtn.importance = LowImportance
 
 	s.incBtn = NewButton("", s.increment)
 	s.incBtn.SetIcon(theme.NewThemedResource(theme.ContentAddIcon()))
-	s.incBtn.Importance = LowImportance
+	s.incBtn.importance = LowImportance
 
 	s.entry = NewNumericEntry()
 	s.entry.ValidateWithBorder = true

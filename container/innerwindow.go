@@ -125,7 +125,7 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 		borderIcon.Hide()
 	}
 	title := newDraggableLabel(w.title, w)
-	title.Truncation = bellui.TextTruncateEllipsis
+	title.SetTruncation(bellui.TextTruncateEllipsis)
 
 	height := w.barHeight()
 	off := (height - title.labelMinSize().Height) / 2
@@ -375,7 +375,7 @@ type draggableLabel struct {
 func newDraggableLabel(title string, win *InnerWindow) *draggableLabel {
 	d := &draggableLabel{win: win}
 	d.ExtendBaseWidget(d)
-	d.Text = title
+	d.SetText(title)
 	return d
 }
 
@@ -546,8 +546,9 @@ func newBorderButton(icon bellui.Resource, mode titleBarButtonMode, th bellui.Th
 	if mode == modeIcon {
 		buttonImportance = widget.LowImportance
 	}
-	b := &widget.Button{Icon: icon, Importance: buttonImportance, OnTapped: fn}
-	b.ExtendBaseWidget(b) // NewThemeOverride refreshes it
+	b := bellui.With(widget.NewButtonWithIcon("", icon, fn), func(b *widget.Button) {
+		b.SetImportance(buttonImportance)
+	})
 	c := NewThemeOverride(b, &buttonTheme{Theme: th, mode: mode})
 
 	ret := &borderButton{b: b, c: c, mode: mode}
@@ -646,7 +647,7 @@ func (b *borderButton) setDisabled(off bool) {
 }
 
 func (b *borderButton) SetOnTapped(fn func()) {
-	b.b.OnTapped = fn
+	b.b.SetOnTapped(fn)
 }
 
 func (b *borderButton) MinSize() geo.Size {

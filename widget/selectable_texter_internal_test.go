@@ -20,8 +20,8 @@ func newShownSelectableLabel(t *testing.T, text string) *Label {
 	lang.SetLocaleForTests(t, "en-US")
 	test.NewTempApp(t)
 	l := NewLabel(text)
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(320, 120))
 	return l
@@ -58,7 +58,7 @@ func TestLabelAccessibleTexter(t *testing.T) {
 	// Read-only: replacing is a no-op.
 	tx.SetAccessibleSelection(0, 5)
 	tx.ReplaceAccessibleSelection("nope")
-	assert.Equal(t, "héllo\nwörld", l.Text)
+	assert.Equal(t, "héllo\nwörld", l.text)
 }
 
 func TestLabelAccessibleTexter_NotSelectable(t *testing.T) {

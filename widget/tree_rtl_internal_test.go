@@ -52,7 +52,7 @@ func labelBoxes(w bellui.Window) map[string][2]float32 {
 	boxes := map[string][2]float32{}
 	driver.WalkVisibleObjectTree(w.Canvas().Content(), func(o core.CanvasObject, pos, _ geo.Position, _ geo.Size) bool {
 		if l, ok := o.(*Label); ok {
-			boxes[l.Text] = [2]float32{pos.X, pos.X + l.Size().Width}
+			boxes[l.text] = [2]float32{pos.X, pos.X + l.Size().Width}
 		}
 		return false
 	}, nil)

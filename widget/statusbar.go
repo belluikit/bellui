@@ -67,9 +67,9 @@ func (s *StatusBarLabel) SetText(text string) {
 // StatusBarObject returns the canvas object for this label.
 func (s *StatusBarLabel) StatusBarObject() core.CanvasObject {
 	s.label = NewLabel(s.Text)
-	s.label.TextStyle.Bold = false
+	s.label.textStyle.Bold = false
 	if !s.NoTruncate {
-		s.label.Truncation = bellui.TextTruncateEllipsis
+		s.label.truncation = bellui.TextTruncateEllipsis
 	}
 	if s.Icon != nil {
 		s.icon = canvas.NewImageFromResource(s.Icon)
@@ -362,12 +362,12 @@ func statusBarSectionWidths(obj core.CanvasObject) (min, natural float32, flexib
 	min = obj.MinSize().Width
 	switch o := obj.(type) {
 	case *Label:
-		if o.Truncation != bellui.TextTruncateOff {
+		if o.truncation != bellui.TextTruncateOff {
 			return min, o.IntrinsicSize().Width, true
 		}
 	case *bellui.Container:
 		for _, child := range kids.Of(o) {
-			if lbl, ok := child.(*Label); ok && lbl.Truncation != bellui.TextTruncateOff {
+			if lbl, ok := child.(*Label); ok && lbl.truncation != bellui.TextTruncateOff {
 				return min, min - lbl.MinSize().Width + lbl.IntrinsicSize().Width, true
 			}
 		}

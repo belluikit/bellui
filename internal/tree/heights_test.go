@@ -58,7 +58,7 @@ func takeKept(t *testing.T) {
 
 func wrapped(text string) *widget.Label {
 	l := widget.NewLabel(text)
-	l.Wrapping = bellui.TextWrapWord
+	l.SetWrapping(bellui.TextWrapWord)
 	return l
 }
 
@@ -91,7 +91,7 @@ func TestHeights_FollowEveryChange(t *testing.T) {
 		change func()
 	}{
 		{"text of a label", func() { label.SetText(longText) }},
-		{"wrapping", func() { label.Wrapping = bellui.TextWrapOff; label.Refresh() }},
+		{"wrapping", func() { label.SetWrapping(bellui.TextWrapOff); label.Refresh() }},
 		{"size of a primitive's text", func() { txt.TextSize = 60; txt.Refresh() }},
 		{"a widget's own height", func() { own.h = 44; own.Refresh() }},
 		{"min size", func() { box.SetMinSize(geo.NewSize(1, 90)) }},
@@ -165,7 +165,7 @@ func TestHeights_ARepaintKeepsThem(t *testing.T) {
 	text.Wrapping = bellui.TextWrapWord
 	label, seen := wrapped(longText), newProbe()
 	selected := wrapped(longText)
-	selected.Selectable = true
+	selected.SetSelectable(true)
 	scroll := container.NewVScroll(wrapped(longText))
 	inner := container.NewVBox(txt, rect, img, text, label, selected, scroll, seen)
 	outer := container.NewStack(container.NewStack(inner))

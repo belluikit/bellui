@@ -56,7 +56,7 @@ func main() {
 
 	scaleLabel := widget.NewLabel("scale: collecting…")
 	localeLabel := widget.NewLabel("locales: collecting…")
-	localeLabel.Wrapping = bellui.TextWrapWord
+	localeLabel.SetWrapping(bellui.TextWrapWord)
 	var report func(trigger string)
 	// Mirrored, "first" is at the right edge (#1912).
 	first := widget.NewLabel("first")

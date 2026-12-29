@@ -23,7 +23,7 @@ import (
 // look (#1212–#1218, #1221, #1223, #1232, #1251).
 func disabledTab() core.CanvasObject {
 	status := widget.NewLabel("Everything below is enabled.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	tapped := func(what string) func() {
 		return func() { status.SetText(fmt.Sprintf("%s tapped at %s", what, now().Format("15:04:05"))) }
 	}

@@ -61,14 +61,14 @@ func TestForm_Append_Items(t *testing.T) {
 func TestForm_CustomButtonsText(t *testing.T) {
 	form := &Form{OnSubmit: func() {}, OnCancel: func() {}}
 	form.Append("test", NewEntry())
-	assert.Equal(t, "Submit", form.submitButton.Text)
-	assert.Equal(t, "Cancel", form.cancelButton.Text)
+	assert.Equal(t, "Submit", form.submitButton.text)
+	assert.Equal(t, "Cancel", form.cancelButton.text)
 
 	form.SubmitText = "Apply"
 	form.CancelText = "Close"
 	form.Refresh()
-	assert.Equal(t, "Apply", form.submitButton.Text)
-	assert.Equal(t, "Close", form.cancelButton.Text)
+	assert.Equal(t, "Apply", form.submitButton.text)
+	assert.Equal(t, "Close", form.cancelButton.text)
 }
 
 func TestForm_AddRemoveButton(t *testing.T) {

@@ -227,7 +227,7 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
 			e.SetDate(picker.Selected)
 		}
@@ -236,7 +236,7 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 		}
 		e.popUp = nil
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}

@@ -154,12 +154,12 @@ func TestFontPicker_BoldWeightSync(t *testing.T) {
 	// Selecting SemiBold should activate bold
 	fp.weightSelect.SetSelected("SemiBold")
 	assert.True(t, fp.Config.Bold)
-	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.Style)
+	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.style)
 
 	// Selecting Normal should deactivate bold
 	fp.weightSelect.SetSelected("Normal")
 	assert.False(t, fp.Config.Bold)
-	assert.Equal(t, ButtonStyleOutlined, fp.boldBtn.Style)
+	assert.Equal(t, ButtonStyleOutlined, fp.boldBtn.style)
 }
 
 func TestFontPicker_OnChanged(t *testing.T) {
@@ -391,7 +391,7 @@ func TestFontPicker_MissingStyleStaysInConfig(t *testing.T) {
 	assert.Equal(t, config, fp.Config, "the load")
 	assert.True(t, fp.boldBtn.Disabled())
 	assert.True(t, fp.italicBtn.Disabled())
-	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.Style, "the button still shows Bold is on")
+	assert.Equal(t, ButtonStyleFilledTonal, fp.boldBtn.style, "the button still shows Bold is on")
 	assert.Empty(t, changes, "the load reports nothing")
 
 	fp.SetConfig(config)

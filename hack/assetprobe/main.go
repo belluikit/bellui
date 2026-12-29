@@ -40,7 +40,7 @@ func main() {
 	a := app.New()
 	w := a.NewWindow("assetprobe")
 	label := widget.NewLabel("assetprobe: waiting…")
-	label.Wrapping = bellui.TextWrapWord
+	label.SetWrapping(bellui.TextWrapWord)
 	w.SetContent(label)
 
 	go func() {

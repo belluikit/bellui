@@ -322,7 +322,7 @@ func TestPooledRowsStayAttached(t *testing.T) {
 func TestNoRendererIsMadeTwice(t *testing.T) {
 	test.NewTempApp(t)
 	selectable := widget.NewLabel("text to select")
-	selectable.Selectable = true
+	selectable.SetSelectable(true)
 	for name, o := range map[string]core.CanvasObject{
 		"Label":           widget.NewLabel("a label"),
 		"SelectableLabel": selectable,

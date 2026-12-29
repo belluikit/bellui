@@ -45,7 +45,7 @@ func main() {
 		line := "OPENED " + strings.Join(args, " ")
 		fmt.Println(line)
 		appendLine(line)
-		log.SetText(log.Text + "\n" + line)
+		log.SetText(log.Text() + "\n" + line)
 		if quitOnForward {
 			a.Quit()
 		}

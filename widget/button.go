@@ -12,6 +12,9 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
@@ -73,31 +76,15 @@ var (
 // Button widget has a text label and triggers an event func when clicked
 type Button struct {
 	DisableableWidget
-	Text string
-	Icon bellui.Resource
-	// Specify how prominent the button should be. While Style is
-	// ButtonStyleDefault: High draws the button Filled; Danger, Success and Warning
-	// fill it with that status colour; Medium and Low both draw it FilledTonal.
-	// Low differs from Medium only when disabled, where it draws no disabled
-	// background. For a low-emphasis button, set Style to ButtonStyleText.
-	//
-	// Danger, Success and Warning also apply in the other styles, so a
-	// destructive action can be any emphasis (#1327): Filled fills with the
-	// status colour, FilledTonal with its container (Success and Warning have
-	// none, so the colour itself), and Elevated, Outlined and Text draw their
-	// label and icon (and Outlined its outline) in the status colour. High and
-	// Low apply only to ButtonStyleDefault.
-	//
-	// Since: 1.0
-	Importance Importance
-	// Style sets the MD3 visual variant. When ButtonStyleDefault, the Importance
-	// field controls colors. Other styles override Importance for color
-	// selection, except Danger, Success and Warning (see Importance).
-	Style         ButtonStyle
-	Alignment     ButtonAlign
-	IconPlacement ButtonIconPlacement
+	text          string
+	icon          bellui.Resource
+	importance    Importance
+	style         ButtonStyle
+	alignment     ButtonAlign
+	iconPlacement ButtonIconPlacement
 
-	OnTapped func() `json:"-"`
+	onTapped        func()
+	tappedListeners listen.List[func()]
 
 	hovered, focused bool
 }
@@ -105,8 +92,8 @@ type Button struct {
 // NewButton creates a new button widget with the set label and tap handler
 func NewButton(label string, tapped func()) *Button {
 	button := &Button{
-		Text:     label,
-		OnTapped: tapped,
+		text:     label,
+		onTapped: tapped,
 	}
 
 	button.ExtendBaseWidget(button)
@@ -116,13 +103,177 @@ func NewButton(label string, tapped func()) *Button {
 // NewButtonWithIcon creates a new button widget with the specified label, themed icon and tap handler
 func NewButtonWithIcon(label string, icon bellui.Resource, tapped func()) *Button {
 	button := &Button{
-		Text:     label,
-		Icon:     icon,
-		OnTapped: tapped,
+		text:     label,
+		icon:     icon,
+		onTapped: tapped,
 	}
 
 	button.ExtendBaseWidget(button)
 	return button
+}
+
+// Text is the label of the button.
+//
+// Since: 2.0
+func (b *Button) Text() string {
+	own.Check()
+	return b.text
+}
+
+// SetText allows the button label to be changed.
+func (b *Button) SetText(text string) {
+	own.Check()
+	if b.text == text {
+		return
+	}
+	b.text = text
+	b.stateChanged(tree.Layout)
+}
+
+// Icon is the icon beside the label, or nil if there is none.
+//
+// Since: 2.0
+func (b *Button) Icon() bellui.Resource {
+	own.Check()
+	return b.icon
+}
+
+// SetIcon updates the icon on a label - pass nil to hide an icon.
+func (b *Button) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(b.icon, icon) {
+		return
+	}
+	b.icon = icon
+	b.stateChanged(tree.Layout)
+}
+
+// Importance is how prominent the button is. See [Button.SetImportance].
+//
+// Since: 2.0
+func (b *Button) Importance() Importance {
+	own.Check()
+	return b.importance
+}
+
+// SetImportance specifies how prominent the button should be. While its style is
+// ButtonStyleDefault: High draws the button Filled; Danger, Success and Warning
+// fill it with that status colour; Medium and Low both draw it FilledTonal.
+// Low differs from Medium only when disabled, where it draws no disabled
+// background. For a low-emphasis button, set the style to ButtonStyleText.
+//
+// Danger, Success and Warning also apply in the other styles, so a
+// destructive action can be any emphasis (#1327): Filled fills with the
+// status colour, FilledTonal with its container (Success and Warning have
+// none, so the colour itself), and Elevated, Outlined and Text draw their
+// label and icon (and Outlined its outline) in the status colour. High and
+// Low apply only to ButtonStyleDefault.
+//
+// Since: 2.0
+func (b *Button) SetImportance(importance Importance) {
+	own.Check()
+	if b.importance == importance {
+		return
+	}
+	b.importance = importance
+	b.stateChanged(tree.Paint)
+}
+
+// Style is the MD3 visual variant of the button.
+//
+// Since: 2.0
+func (b *Button) Style() ButtonStyle {
+	own.Check()
+	return b.style
+}
+
+// SetStyle sets the MD3 visual variant. With ButtonStyleDefault the importance
+// decides the colors. Other styles override the importance for color
+// selection, except Danger, Success and Warning (see [Button.SetImportance]).
+//
+// Since: 2.0
+func (b *Button) SetStyle(style ButtonStyle) {
+	own.Check()
+	if b.style == style {
+		return
+	}
+	b.style = style
+	b.stateChanged(tree.Paint)
+}
+
+// Alignment is where the icon and label sit in a button wider than they are.
+//
+// Since: 2.0
+func (b *Button) Alignment() ButtonAlign {
+	own.Check()
+	return b.alignment
+}
+
+// SetAlignment sets where the icon and label sit in a button wider than they are.
+//
+// Since: 2.0
+func (b *Button) SetAlignment(alignment ButtonAlign) {
+	own.Check()
+	if b.alignment == alignment {
+		return
+	}
+	b.alignment = alignment
+	b.stateChanged(tree.Paint)
+}
+
+// IconPlacement is the side of the label the icon is on.
+//
+// Since: 2.0
+func (b *Button) IconPlacement() ButtonIconPlacement {
+	own.Check()
+	return b.iconPlacement
+}
+
+// SetIconPlacement sets the side of the label the icon is on.
+//
+// Since: 2.0
+func (b *Button) SetIconPlacement(placement ButtonIconPlacement) {
+	own.Check()
+	if b.iconPlacement == placement {
+		return
+	}
+	b.iconPlacement = placement
+	b.stateChanged(tree.Paint)
+}
+
+// OnTapped is the handler [Button.SetOnTapped] set, or nil.
+//
+// Since: 2.0
+func (b *Button) OnTapped() func() {
+	own.Check()
+	return b.onTapped
+}
+
+// SetOnTapped sets the one function to call when the button is tapped, in place
+// of the one it had. It belongs to whoever makes the button. Other code that
+// wants to know of a tap uses [Button.AddTappedListener].
+//
+// Since: 2.0
+func (b *Button) SetOnTapped(tapped func()) {
+	own.Check()
+	b.onTapped = tapped
+}
+
+// AddTappedListener adds a function to call when the button is tapped, after the
+// handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (b *Button) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
+	return b.tappedListeners.Add(tapped)
+}
+
+// fireTapped tells the handler and then the listeners of a tap.
+func (b *Button) fireTapped() {
+	if b.onTapped != nil {
+		b.onTapped()
+	}
+	b.tappedListeners.Each(func(tapped func()) { tapped() })
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -131,7 +282,7 @@ func (b *Button) CreateRenderer() core.WidgetRenderer {
 	th := b.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	seg := &TextSegment{Text: b.Text, Style: RichTextStyleStrong}
+	seg := &TextSegment{Text: b.text, Style: RichTextStyleStrong}
 	seg.Style.Alignment = bellui.TextAlignCenter
 	text := NewRichText(seg)
 	text.inset = geo.NewSquareSize(th.Size(theme.SizeNameInnerPadding))
@@ -169,7 +320,7 @@ func (b *Button) CreateRenderer() core.WidgetRenderer {
 func (b *Button) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 
 // AccessibleLabel returns the button text.
-func (b *Button) AccessibleLabel() string { return b.Text }
+func (b *Button) AccessibleLabel() string { return b.text }
 
 // AccessibleActions returns the "press" action.
 func (b *Button) AccessibleActions() []core.AccessibleAction {
@@ -178,8 +329,8 @@ func (b *Button) AccessibleActions() []core.AccessibleAction {
 
 // PerformAccessibleAction invokes the button's tap handler.
 func (b *Button) PerformAccessibleAction(name string) {
-	if name == core.ActionPress && !b.Disabled() && b.OnTapped != nil {
-		b.OnTapped()
+	if name == core.ActionPress && !b.Disabled() {
+		b.fireTapped()
 	}
 }
 
@@ -270,24 +421,6 @@ func (b *Button) TouchCancel(*mobile.TouchEvent) {
 	}
 }
 
-// SetIcon updates the icon on a label - pass nil to hide an icon.
-// It is safe to call from any goroutine.
-func (b *Button) SetIcon(icon bellui.Resource) {
-	onMain(func() {
-		b.Icon = icon
-		b.Refresh()
-	})
-}
-
-// SetText allows the button label to be changed.
-// It is safe to call from any goroutine.
-func (b *Button) SetText(text string) {
-	onMain(func() {
-		b.Text = text
-		b.Refresh()
-	})
-}
-
 // Tapped is called when a pointer tapped event is captured and triggers any tap handler
 func (b *Button) Tapped(ev *event.PointEvent) {
 	impl := b.super()
@@ -301,9 +434,7 @@ func (b *Button) Tapped(ev *event.PointEvent) {
 
 	b.tapFeedback(ev)
 
-	if onTapped := b.OnTapped; onTapped != nil {
-		onTapped()
-	}
+	b.fireTapped()
 }
 
 // TypedRune is a hook called by the input handling logic on text input events if this object is focused.
@@ -390,7 +521,7 @@ func (r *buttonRenderer) Layout(size geo.Size) {
 		if hasIcon {
 			// Both
 			var objects []core.CanvasObject
-			if r.button.IconPlacement == ButtonIconLeadingText {
+			if r.button.iconPlacement == ButtonIconLeadingText {
 				objects = append(objects, r.icon, r.label)
 			} else {
 				objects = append(objects, r.label, r.icon)
@@ -398,18 +529,18 @@ func (r *buttonRenderer) Layout(size geo.Size) {
 			r.icon.SetMinSize(iconSize)
 			min := r.layout.MinSize(objects)
 			r.layout.Layout(objects, min)
-			pos := alignedPosition(r.button.Alignment, padding, min, size)
+			pos := alignedPosition(r.button.alignment, padding, min, size)
 			labelOff := (min.Height - labelSize.Height) / 2
 			r.label.Move(r.label.Position().Add(pos).AddXY(0, labelOff))
 			r.icon.Move(r.icon.Position().Add(pos))
 		} else {
 			// Label Only
-			r.label.Move(alignedPosition(r.button.Alignment, padding, labelSize, size))
+			r.label.Move(alignedPosition(r.button.alignment, padding, labelSize, size))
 			r.label.Resize(labelSize)
 		}
 	} else {
 		// Icon Only
-		r.icon.Move(alignedPosition(r.button.Alignment, padding, iconSize, size))
+		r.icon.Move(alignedPosition(r.button.alignment, padding, iconSize, size))
 		r.icon.Resize(iconSize)
 	}
 }
@@ -446,7 +577,7 @@ func (r *buttonRenderer) Refresh() {
 	th := r.button.Theme()
 	r.label.inset = geo.NewSquareSize(th.Size(theme.SizeNameInnerPadding))
 
-	r.label.Segments[0].(*TextSegment).Text = r.button.Text
+	r.label.Segments[0].(*TextSegment).Text = r.button.text
 	r.updateIconAndText()
 	r.applyTheme()
 
@@ -491,7 +622,7 @@ func (r *buttonRenderer) applyTheme() {
 		bg.CornerRadius = h / 2
 
 		// MD3 button style-specific border handling.
-		switch r.button.Style {
+		switch r.button.style {
 		case ButtonStyleOutlined:
 			bg.StrokeWidth = 1
 			bg.StrokeColor = th.Color(r.outlineColorName(), v)
@@ -518,7 +649,7 @@ func (r *buttonRenderer) applyTheme() {
 	r.label.Refresh()
 	if r.icon != nil && r.icon.Resource != nil {
 		icon := r.icon.Resource
-		if r.button.Importance != MediumImportance && r.button.Importance != LowImportance {
+		if r.button.importance != MediumImportance && r.button.importance != LowImportance {
 			if thRes, ok := icon.(bellui.ThemedResource); ok {
 				if thRes.ThemeColorName() != fgColorName {
 					icon = theme.NewColoredResource(icon, fgColorName)
@@ -535,7 +666,7 @@ func (r *buttonRenderer) applyTheme() {
 // flat.
 func (r *buttonRenderer) applyElevation(th bellui.Theme, v bellui.ThemeVariant, cornerRadius float32) {
 	b := r.button
-	if b.Style != ButtonStyleElevated || b.Disabled() {
+	if b.style != ButtonStyleElevated || b.Disabled() {
 		r.shadow.Hide()
 		return
 	}
@@ -556,7 +687,7 @@ func (r *buttonRenderer) buttonColorNames() (foreground, background, backgroundB
 
 	if b.Disabled() {
 		foreground = theme.ColorNameDisabled
-		if b.Importance != LowImportance && b.Style != ButtonStyleText {
+		if b.importance != LowImportance && b.style != ButtonStyleText {
 			background = theme.ColorNameDisabledButton
 		}
 		return
@@ -569,10 +700,10 @@ func (r *buttonRenderer) buttonColorNames() (foreground, background, backgroundB
 	}
 
 	// MD3 Style color selection. Default uses FilledTonal (no legacy Importance-based colors).
-	style := b.Style
+	style := b.style
 	if style == ButtonStyleDefault {
 		// Map Importance to MD3 styles for backwards compatibility.
-		switch b.Importance {
+		switch b.importance {
 		case DangerImportance:
 			foreground = theme.ColorNameForegroundOnError
 			background = theme.ColorNameError
@@ -591,8 +722,8 @@ func (r *buttonRenderer) buttonColorNames() (foreground, background, backgroundB
 			style = ButtonStyleFilledTonal
 		}
 	}
-	if _, _, _, _, ok := statusRoles(b.Importance); ok {
-		return statusColorNames(style, b.Importance, backgroundBlend)
+	if _, _, _, _, ok := statusRoles(b.importance); ok {
+		return statusColorNames(style, b.importance, backgroundBlend)
 	}
 	switch style {
 	case ButtonStyleFilled:
@@ -664,7 +795,7 @@ func statusColorNames(style ButtonStyle, imp Importance, blend bellui.ThemeColor
 // outlineColorName is the colour of an Outlined button's outline: the status
 // colour for a status importance button that is not disabled.
 func (r *buttonRenderer) outlineColorName() bellui.ThemeColorName {
-	if col, _, _, _, ok := statusRoles(r.button.Importance); ok && !r.button.Disabled() {
+	if col, _, _, _, ok := statusRoles(r.button.importance); ok && !r.button.Disabled() {
 		return col
 	}
 	return theme.ColorNameOutline
@@ -684,8 +815,8 @@ func (r *buttonRenderer) padding(th bellui.Theme) geo.Size {
 
 // must be called with r.button.propertyLock RLocked
 func (r *buttonRenderer) updateIconAndText() {
-	if r.button.Icon != nil && !r.button.Hidden {
-		icon := r.button.Icon
+	if r.button.icon != nil && !r.button.Hidden {
+		icon := r.button.icon
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(icon)
 			r.icon.FillMode = canvas.ImageFillContain
@@ -700,7 +831,7 @@ func (r *buttonRenderer) updateIconAndText() {
 	} else if r.icon != nil {
 		r.icon.Hide()
 	}
-	if r.button.Text == "" {
+	if r.button.text == "" {
 		r.label.Hide()
 	} else {
 		r.label.Show()

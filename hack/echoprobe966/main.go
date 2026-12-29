@@ -35,7 +35,7 @@ func main() {
 	w := a.NewWindow("#966 shadow-echo probe")
 
 	status := widget.NewLabel("")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	entryA := widget.NewEntry()
 	entryA.SetPlaceHolder("A: plain")

@@ -48,7 +48,7 @@ func TestLabelRendererRefreshAloneSyncs(t *testing.T) {
 	l := NewLabel("before")
 	r := cache.Renderer(l)
 
-	l.Text = "direct"
+	l.text = "direct"
 	assert.Equal(t, 1, richTextRefreshes(t, r.Refresh))
 	assert.Equal(t, "direct", l.provider.String())
 }

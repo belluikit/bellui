@@ -118,7 +118,7 @@ func main() {
 	w := a.NewWindow("webview #143")
 
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)

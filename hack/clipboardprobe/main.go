@@ -279,7 +279,7 @@ func runUI(a bellui.App) {
 	cb := a.Clipboard()
 
 	status := widget.NewLabel("capabilities: " + capabilities(cb))
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	preview := canvas.NewImageFromImage(image.NewNRGBA(image.Rect(0, 0, 1, 1)))
 	preview.FillMode = canvas.ImageFillContain
 	preview.SetMinSize(geo.NewSize(128, 128))

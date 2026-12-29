@@ -31,7 +31,7 @@ func (d *ConfirmDialog) SetConfirmText(label string) {
 //
 // Since: 1.0
 func (d *ConfirmDialog) SetConfirmImportance(importance widget.Importance) {
-	d.confirm.Importance = importance
+	d.confirm.SetImportance(importance)
 }
 
 // NewConfirm creates a dialog over the specified window for user confirmation.
@@ -41,18 +41,12 @@ func NewConfirm(title, message string, callback func(bool), parent bellui.Window
 	d := newTextDialog(title, message, theme.QuestionIcon(), parent)
 	d.callback = callback
 
-	d.dismiss = &widget.Button{
-		Text: lang.L("No"), Icon: theme.CancelIcon(),
-		OnTapped: d.Hide,
-	}
-	d.dismiss.ExtendBaseWidget(d.dismiss)
-	confirm := &widget.Button{
-		Text: lang.L("Yes"), Icon: theme.ConfirmIcon(), Importance: widget.HighImportance,
-		OnTapped: func() {
-			d.hideWithResponse(true)
-		},
-	}
-	confirm.ExtendBaseWidget(confirm)
+	d.dismiss = widget.NewButtonWithIcon(lang.L("No"), theme.CancelIcon(), d.Hide)
+	confirm := bellui.With(widget.NewButtonWithIcon(lang.L("Yes"), theme.ConfirmIcon(), func() {
+		d.hideWithResponse(true)
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.HighImportance)
+	})
 	d.create(newButtonRow(d.dismiss, confirm))
 
 	return &ConfirmDialog{dialog: d, confirm: confirm}

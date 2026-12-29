@@ -31,7 +31,7 @@ func litRows(s *SearchSelect) []string {
 		back := cache.Renderer(row.item).(*listItemRenderer).item.background
 		y := row.item.Position().Y - scroll.Offset.Y
 		if back.Visible() && y >= 0 && y+row.item.Size().Height <= scroll.Size().Height+0.5 {
-			lit = append(lit, row.item.child.(*Label).Text)
+			lit = append(lit, row.item.child.(*Label).text)
 		}
 	}
 	return lit

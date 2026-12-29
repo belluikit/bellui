@@ -382,6 +382,25 @@ func (w *BaseWidget) changed(c tree.Change) {
 	}
 }
 
+// stateChanged is what a setter calls after it stored a value: Paint when no size
+// can change by it, else Layout.
+//
+// A widget that is on no canvas and was never drawn only keeps the value: its
+// renderer reads it when it is made. So setting up a new widget costs nothing,
+// and works before there is an app and before ExtendBaseWidget.
+func (w *BaseWidget) stateChanged(c tree.Change) {
+	if w.impl == nil {
+		return
+	}
+	if _, drawn := cache.CachedRenderer(w.impl); !drawn && cache.GetCanvasForObject(w.impl) == nil {
+		if c > tree.Paint {
+			w.node.Changed() // what it answered about its size is out of date
+		}
+		return
+	}
+	w.changed(c)
+}
+
 // redrawNow brings the widget up to date.
 func (w *BaseWidget) redrawNow(c tree.Change) {
 	// 1. Re-entrance guard.

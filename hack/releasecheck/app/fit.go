@@ -31,7 +31,7 @@ func wrappedSheet() *widget.BottomSheet {
 	why := widget.NewLabel("Everyone in the party hears the same song at the same moment, and anyone can skip it. " +
 		"The party ends when the person who started it leaves, or an hour after the last song. " +
 		"Songs you add stay in your own list too, so nothing is lost when it ends.")
-	why.Wrapping = bellui.TextWrapWord
+	why.SetWrapping(bellui.TextWrapWord)
 	var sheet *widget.BottomSheet
 	last := widget.NewButton("Close the sheet", func() { sheet.Hide() })
 	sheet = widget.NewBottomSheet(container.NewVBox(widget.NewLabel("Listen together?"), why, last))

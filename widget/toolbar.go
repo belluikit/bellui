@@ -23,11 +23,11 @@ type ToolbarAction struct {
 
 // ToolbarObject gets a button to render this ToolbarAction
 func (t *ToolbarAction) ToolbarObject() core.CanvasObject {
-	t.button.Importance = LowImportance
+	t.button.importance = LowImportance
 
 	// synchronize properties
-	t.button.Icon = t.Icon
-	t.button.OnTapped = t.OnActivated
+	t.button.icon = t.Icon
+	t.button.onTapped = t.OnActivated
 
 	return t.btn()
 }

@@ -225,7 +225,7 @@ func Test_canvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 func Test_canvas_Tappable(t *testing.T) {
 	// Not NewLabel: it extends the label with itself, and ExtendBaseWidget
 	// keeps the first widget it is given (#1146).
-	content := &touchableLabel{Label: &widget.Label{Text: "Hi\nHi\nHi"}}
+	content := &touchableLabel{Label: widget.NewLabel("Hi\nHi\nHi")}
 	content.ExtendBaseWidget(content)
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(content)
@@ -343,9 +343,9 @@ func Test_canvas_LongPressToolTip(t *testing.T) {
 func Test_canvas_TappedAndDoubleTapped(t *testing.T) {
 	tapped := 0
 	but := newDoubleTappableButton()
-	but.OnTapped = func() {
+	but.SetOnTapped(func() {
 		tapped = 1
-	}
+	})
 	but.onDoubleTap = func() {
 		tapped = 2
 	}

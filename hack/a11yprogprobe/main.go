@@ -38,7 +38,7 @@ func main() {
 	e.SetText("prog-0")
 
 	status := widget.NewLabel("shadow should read: prog-0")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("#763 programmatic mirror", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

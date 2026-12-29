@@ -29,7 +29,7 @@ func main() {
 	w := a.NewWindow("A11y adjust probe (#796)")
 
 	status := widget.NewLabel("last change: (none)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	set := func(s string) { bellui.Do(func() { status.SetText("last change: " + s) }) }
 
 	// Reference: a plain Slider (already adjustable).

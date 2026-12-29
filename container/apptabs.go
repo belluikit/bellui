@@ -432,7 +432,7 @@ func (r *appTabsRenderer) syncDisabled() {
 }
 
 func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
-	overflow = &widget.Button{Icon: moreIcon(r.appTabs), Importance: widget.LowImportance, OnTapped: func() {
+	overflow = bellui.With(widget.NewButtonWithIcon("", moreIcon(r.appTabs), func() {
 		// Show pop up containing all tabs which did not fit in the tab bar
 
 		itemLen, shown := len(r.appTabs.Items), r.barState.shown
@@ -456,12 +456,13 @@ func (r *appTabsRenderer) buildOverflowTabsButton() (overflow *widget.Button) {
 		}
 
 		r.appTabs.popUpMenu = buildPopUpMenu(r.appTabs, overflow, items)
-	}}
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.LowImportance)
+	})
 
 	// Extend before the renderer Hide()/Show()/Refresh()/SetIcon()s it during setup —
 	// otherwise those calls hit BaseWidget.super() with a nil impl and log a spurious
 	// "ExtendBaseWidget not called" warning (pre-rebrand tracker #388). Mirrors the tab/close buttons.
-	overflow.ExtendBaseWidget(overflow)
 	return overflow
 }
 

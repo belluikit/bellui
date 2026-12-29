@@ -66,7 +66,9 @@ func (d *dialog) frameWidth() float32 {
 }
 
 func newCenterWrappedLabel(message string) core.CanvasObject {
-	l := &widget.Label{Text: message, Alignment: bellui.TextAlignCenter, Wrapping: bellui.TextWrapWord}
-	l.ExtendBaseWidget(l)
+	l := bellui.With(widget.NewLabel(message), func(l *widget.Label) {
+		l.SetAlignment(bellui.TextAlignCenter)
+		l.SetWrapping(bellui.TextWrapWord)
+	})
 	return l
 }

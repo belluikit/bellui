@@ -65,8 +65,8 @@ func swipesTab() core.CanvasObject {
 	}
 
 	text := widget.NewLabel(strings.Repeat("Selectable text: a finger drag over it scrolls the page, a long-press selects a word. ", 3))
-	text.Selectable = true
-	text.Wrapping = bellui.TextWrapWord
+	text.SetSelectable(true)
+	text.SetWrapping(bellui.TextWrapWord)
 	multi := widget.NewMultiLineEntry()
 	lines := make([]string, 20)
 	for i := range lines {
@@ -136,14 +136,14 @@ func swipesTab() core.CanvasObject {
 // #1202), with snackbars too long for one line (#1038, #1106).
 func textTab(w bellui.Window) core.CanvasObject {
 	press := widget.NewLabel("Long-press the word unwrapped in this sentence, then drag right across the words after it, and back.")
-	press.Selectable = true
-	press.Wrapping = bellui.TextWrapWord
+	press.SetSelectable(true)
+	press.SetWrapping(bellui.TextWrapWord)
 	field := widget.NewEntry()
 	field.SetText("an unwrapped word in a text field")
 
 	wrap := func(s string) *widget.Label {
 		l := widget.NewLabel(s)
-		l.Wrapping = bellui.TextWrapWord
+		l.SetWrapping(bellui.TextWrapWord)
 		return l
 	}
 	long := "This wrapping label is longer than the row it sits in, so it wraps over several lines."

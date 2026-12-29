@@ -727,8 +727,8 @@ func (t *Table) createHeader() core.CanvasObject {
 	}
 
 	l := NewLabel("00")
-	l.TextStyle.Bold = true
-	l.Alignment = bellui.TextAlignCenter
+	l.textStyle.Bold = true
+	l.alignment = bellui.TextAlignCenter
 	return l
 }
 

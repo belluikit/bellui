@@ -48,7 +48,7 @@ func TestButton_Style(t *testing.T) {
 	render.applyTheme()
 	bg := render.background.FillColor
 
-	button.Importance = HighImportance
+	button.importance = HighImportance
 	render.applyTheme()
 	assert.NotEqual(t, bg, render.background.FillColor)
 }
@@ -58,7 +58,7 @@ func TestButton_DisabledColor(t *testing.T) {
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	render.applyTheme()
 	bg := render.background.FillColor
-	button.Importance = MediumImportance
+	button.importance = MediumImportance
 	render.applyTheme()
 	assert.Equal(t, bg, render.background.FillColor)
 
@@ -132,7 +132,7 @@ func TestButton_DisabledIconChangedDirectly(t *testing.T) {
 
 	// re-enable, then change the icon
 	button.Enable()
-	button.Icon = theme.SearchIcon()
+	button.icon = theme.SearchIcon()
 	render.Refresh()
 	assert.Equal(t, render.icon.Resource.Name(), theme.SearchIcon().Name())
 
@@ -293,13 +293,13 @@ func TestButton_PressColor(t *testing.T) {
 		build func(*Button)
 		want  bellui.ThemeColorName
 	}{
-		{"filled", func(b *Button) { b.Style = ButtonStyleFilled }, theme.ColorNameForegroundOnPrimary},
-		{"high importance", func(b *Button) { b.Importance = HighImportance }, theme.ColorNameForegroundOnPrimary},
-		{"tonal", func(b *Button) { b.Style = ButtonStyleFilledTonal }, theme.ColorNameOnSecondaryContainer},
-		{"elevated", func(b *Button) { b.Style = ButtonStyleElevated }, theme.ColorNamePrimary},
-		{"outlined", func(b *Button) { b.Style = ButtonStyleOutlined }, theme.ColorNamePrimary},
-		{"text", func(b *Button) { b.Style = ButtonStyleText }, theme.ColorNamePrimary},
-		{"danger", func(b *Button) { b.Importance = DangerImportance }, theme.ColorNameForegroundOnError},
+		{"filled", func(b *Button) { b.style = ButtonStyleFilled }, theme.ColorNameForegroundOnPrimary},
+		{"high importance", func(b *Button) { b.importance = HighImportance }, theme.ColorNameForegroundOnPrimary},
+		{"tonal", func(b *Button) { b.style = ButtonStyleFilledTonal }, theme.ColorNameOnSecondaryContainer},
+		{"elevated", func(b *Button) { b.style = ButtonStyleElevated }, theme.ColorNamePrimary},
+		{"outlined", func(b *Button) { b.style = ButtonStyleOutlined }, theme.ColorNamePrimary},
+		{"text", func(b *Button) { b.style = ButtonStyleText }, theme.ColorNamePrimary},
+		{"danger", func(b *Button) { b.importance = DangerImportance }, theme.ColorNameForegroundOnError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			button := NewButton("Hi", nil)
@@ -320,7 +320,7 @@ func TestButton_PressColor(t *testing.T) {
 func TestButton_IconKeepsShadow(t *testing.T) {
 	test.NewTempApp(t)
 	button := NewButtonWithIcon("Hi", theme.HomeIcon(), nil)
-	button.Style = ButtonStyleElevated
+	button.style = ButtonStyleElevated
 	button.Resize(button.MinSize())
 	r := cache.Renderer(button).(*buttonRenderer)
 	assert.Contains(t, r.Objects(), core.CanvasObject(r.shadow))
@@ -337,12 +337,12 @@ func TestButton_ElevatedShadow(t *testing.T) {
 	}
 	for _, style := range []ButtonStyle{ButtonStyleDefault, ButtonStyleFilled, ButtonStyleFilledTonal, ButtonStyleOutlined, ButtonStyleText} {
 		b := NewButton("flat", nil)
-		b.Style = style
+		b.style = style
 		assert.False(t, shadowOf(b).Visible(), "style %d sits flat", style)
 	}
 
 	b := NewButton("raised", nil)
-	b.Style = ButtonStyleElevated
+	b.style = ButtonStyleElevated
 	s := shadowOf(b)
 	require.True(t, s.Visible())
 	assert.Equal(t, float32(1.5), s.BlurRadius, "level 1 at rest")

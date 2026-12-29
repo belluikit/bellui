@@ -80,13 +80,13 @@ func aboutContent(content string, links []*widget.Hyperlink, meta bellui.AppMeta
 	}
 	if meta.Name != "" {
 		name := widget.NewLabelWithStyle(meta.Name, bellui.TextAlignCenter, theme.TypographyHeadlineSmall)
-		name.SizeName = theme.SizeNameHeadlineSmall
+		name.SetSizeName(theme.SizeNameHeadlineSmall)
 		header.Add(name)
 	}
 	if meta.Version != "" {
 		version := widget.NewLabelWithStyle(lang.L("Version")+" "+meta.Version,
 			bellui.TextAlignCenter, theme.TypographyBodyMedium)
-		version.SizeName = theme.SizeNameBodyMedium
+		version.SetSizeName(theme.SizeNameBodyMedium)
 		header.Add(version)
 	}
 

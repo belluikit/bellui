@@ -1441,9 +1441,9 @@ func TestWindow_TappedAndDoubleTapped(t *testing.T) {
 	waitSingleTapped := make(chan struct{}, 1)
 	waitDoubleTapped := make(chan struct{}, 1)
 	but := newDoubleTappableButton()
-	but.OnTapped = func() {
+	but.SetOnTapped(func() {
 		waitSingleTapped <- struct{}{}
-	}
+	})
 	but.onDoubleTap = func() {
 		waitDoubleTapped <- struct{}{}
 	}

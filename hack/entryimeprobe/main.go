@@ -31,7 +31,7 @@ func main() {
 	w := a.NewWindow("Entry IME/TalkBack probe (#572)")
 
 	status := widget.NewLabel("text=\"\" caret=(0,0)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	e := widget.NewEntry()
 	e.SetPlaceHolder("Type here with TalkBack on")

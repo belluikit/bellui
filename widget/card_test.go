@@ -131,7 +131,7 @@ func TestCard_Refresh(t *testing.T) {
 	w := test.NewTempWindow(t, card)
 	test.AssertRendersToMarkup(t, "card/content_label.xml", w.Canvas())
 
-	text.Text = "Changed"
+	text.SetText("Changed")
 	card.Refresh()
 	test.AssertRendersToMarkup(t, "card/content_label_changed.xml", w.Canvas())
 }

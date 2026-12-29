@@ -201,7 +201,7 @@ func Test_canvas_DragOverEntryTextScrolls(t *testing.T) {
 // #999 asking the selectable whether it claimed the drag recursed forever.
 func Test_canvas_DragOverSelectableTextScrolls(t *testing.T) {
 	label := widget.NewLabel("word word word word")
-	label.Selectable = true
+	label.SetSelectable(true)
 	rich := widget.NewRichTextWithText("word word word word")
 	rich.Selectable = true
 	page := container.NewVScroll(container.NewVBox(label, rich, filler(100, 600)))

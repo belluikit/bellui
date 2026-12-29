@@ -123,11 +123,11 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 	const content = "the quick brown fox jumps over the lazy dog"
 
 	ref := NewLabel(content)
-	ref.Wrapping = bellui.TextWrapOff
+	ref.wrapping = bellui.TextWrapOff
 	want := ref.MinSize()
 
 	l := NewLabel(content)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	test.TempWidgetRenderer(t, l)
 	l.Resize(geo.NewSize(40, 200)) // force wrapping
 
@@ -135,7 +135,7 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 
 	got := l.IntrinsicSize()
 	assert.Equal(t, want, got, "Label.IntrinsicSize should equal the unwrapped natural size")
-	assert.Equal(t, bellui.TextWrapWord, l.Wrapping, "Wrapping must be unchanged")
+	assert.Equal(t, bellui.TextWrapWord, l.wrapping, "Wrapping must be unchanged")
 	assert.Less(t, l.MinSize().Width, want.Width, "wrapped MinSize must be unchanged after IntrinsicSize")
 }
 
@@ -144,10 +144,10 @@ func TestLabel_IntrinsicSize(t *testing.T) {
 func TestLabel_IntrinsicSize_BeforeRender(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("never rendered")
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 
 	ref := NewLabel("never rendered")
-	ref.Wrapping = bellui.TextWrapOff
+	ref.wrapping = bellui.TextWrapOff
 	assert.Equal(t, ref.MinSize(), l.IntrinsicSize())
 }
 
@@ -206,7 +206,7 @@ func TestLabel_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 	const content = "Ready"
 
 	l := NewLabel(content)
-	l.Truncation = bellui.TextTruncateEllipsis
+	l.truncation = bellui.TextTruncateEllipsis
 	test.TempWidgetRenderer(t, l)
 
 	intrinsic := l.IntrinsicSize()

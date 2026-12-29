@@ -35,15 +35,15 @@ func TestButton_LocalizedText(t *testing.T) {
 	remove := lang.BindText("Cancel", button.SetText)
 	t.Cleanup(remove)
 	waitForBinding()
-	assert.Equal(t, "Cancel", button.Text)
+	assert.Equal(t, "Cancel", button.Text())
 
 	lang.SetLocale("fr-FR")
 	waitForBinding()
-	assert.Equal(t, "Annuler", button.Text)
+	assert.Equal(t, "Annuler", button.Text())
 
 	lang.SetLocale("en")
 	waitForBinding()
-	assert.Equal(t, "Cancel", button.Text)
+	assert.Equal(t, "Cancel", button.Text())
 }
 
 func TestButton_SetText(t *testing.T) {
@@ -151,7 +151,9 @@ func TestButton_Disabled(t *testing.T) {
 func TestButton_LowImportance(t *testing.T) {
 	test.NewTempApp(t)
 
-	b := &widget.Button{Text: "Text", Icon: theme.HomeIcon(), Importance: widget.LowImportance}
+	b := bellui.With(widget.NewButtonWithIcon("Text", theme.HomeIcon(), nil), func(b *widget.Button) {
+		b.SetImportance(widget.LowImportance)
+	})
 	w := test.NewWindow(b)
 	defer w.Close()
 
@@ -174,7 +176,7 @@ func TestButton_Hover(t *testing.T) {
 		test.AssertImageMatches(t, "button/hovered.png", w.Canvas().Capture())
 	}
 
-	b.Importance = widget.HighImportance
+	b.SetImportance(widget.HighImportance)
 	b.Refresh()
 	if !bellui.CurrentDevice().IsMobile() {
 		test.AssertImageMatches(t, "button/high_importance_hovered.png", w.Canvas().Capture())
@@ -184,7 +186,7 @@ func TestButton_Hover(t *testing.T) {
 	}
 	test.AssertImageMatches(t, "button/high_importance.png", w.Canvas().Capture())
 
-	b.Importance = widget.MediumImportance
+	b.SetImportance(widget.MediumImportance)
 	b.Refresh()
 	test.AssertImageMatches(t, "button/initial.png", w.Canvas().Capture())
 }
@@ -300,12 +302,10 @@ func TestButton_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			button := &widget.Button{
-				Text:          tt.text,
-				Icon:          tt.icon,
-				Alignment:     tt.alignment,
-				IconPlacement: tt.placement,
-			}
+			button := bellui.With(widget.NewButtonWithIcon(tt.text, tt.icon, nil), func(b *widget.Button) {
+				b.SetAlignment(tt.alignment)
+				b.SetIconPlacement(tt.placement)
+			})
 
 			window := test.NewWindow(button)
 			defer window.Close()
@@ -341,7 +341,7 @@ func TestButtonCompatImportance(t *testing.T) {
 	var imp widget.Importance = widget.HighImportance
 
 	btn := widget.NewButton("test", func() {})
-	btn.Importance = imp
+	btn.SetImportance(imp)
 }
 
 func TestButtonSuccess(t *testing.T) {
@@ -352,7 +352,7 @@ func TestButtonSuccess(t *testing.T) {
 	w := test.NewWindow(b)
 	defer w.Close()
 
-	b.Importance = widget.SuccessImportance
+	b.SetImportance(widget.SuccessImportance)
 	b.Refresh()
 
 	test.AssertImageMatches(t, "button/success_importance.png", w.Canvas().Capture())

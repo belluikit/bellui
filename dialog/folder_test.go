@@ -38,7 +38,7 @@ func TestShowFolderOpen(t *testing.T) {
 	topSection := border.Objects()[1].(*bellui.Container) // Border top = VBox(header, breadcrumbBar, search)
 	header := topSection.Objects()[0].(*bellui.Container) // header = headerBarLayout(bg, divider, title, actions)
 	title := header.Objects()[2].(*widget.Label)
-	assert.Equal(t, lang.L("Open")+" "+lang.L("Folder"), title.Text)
+	assert.Equal(t, lang.L("Open")+" "+lang.L("Folder"), title.Text())
 
 	footer := border.Objects()[2].(*bellui.Container)        // Border bottom = footerBarLayout(bg, divider, content)
 	footerContent := footer.Objects()[2].(*bellui.Container) // footerContent = Border(nil, nil, nil, buttons, HScroll)
@@ -70,7 +70,7 @@ func TestShowFolderOpen(t *testing.T) {
 
 	assert.NotNil(t, target, "Failed to find folder in testdata")
 	d.dialog.files.(*widget.GridWrap).Select(id)
-	assert.Equal(t, (*target).Name(), nameLabel.Text)
+	assert.Equal(t, (*target).Name(), nameLabel.Text())
 	assert.False(t, open.Disabled())
 
 	test.Tap(open)

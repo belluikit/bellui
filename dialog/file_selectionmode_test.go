@@ -250,6 +250,6 @@ func TestFileDialog_SelectionMode_ClosingDialogEndsMode(t *testing.T) {
 	// Cancel via the button — the frame's X and the confirm path share this
 	// teardown. Closing must end the mode, or a re-Show would reopen with
 	// plain taps still toggling.
-	fd.dismiss.OnTapped()
+	fd.dismiss.OnTapped()()
 	assert.False(t, fd.selectionMode, "closing the dialog ends selection mode")
 }

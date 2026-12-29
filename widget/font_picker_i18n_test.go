@@ -30,8 +30,8 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 	fp := content.Objects()[0].(*FontPicker)
 	buttons := content.Objects()[1].(*bellui.Container)
 	cancel, ok := buttons.Objects()[1].(*Button), buttons.Objects()[2].(*Button)
-	assert.Equal(t, "Abbrechen", cancel.Text)
-	assert.Equal(t, "OK", ok.Text)
+	assert.Equal(t, "Abbrechen", cancel.text)
+	assert.Equal(t, "OK", ok.text)
 
 	assert.Equal(t, []string{
 		"Dünn", "Extraleicht", "Leicht", "Normal", "Mittel",
@@ -48,7 +48,7 @@ func TestFontPicker_FollowsLocale(t *testing.T) {
 		require.True(t, found)
 		assert.Equal(t, want, node.Label)
 	}
-	assert.Equal(t, "B", fp.boldBtn.Text, "the toggle keeps the Latin letter")
+	assert.Equal(t, "B", fp.boldBtn.text, "the toggle keeps the Latin letter")
 
 	// A translated name is read back as its weight.
 	fp.weightSelect.SetSelected("Halbfett")

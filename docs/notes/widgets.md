@@ -286,3 +286,14 @@ The event loop's goroutine owns every widget. `own.Check()` (`internal/own`) is 
 - **In a test,** a goroutine that touches a widget wraps it: `go bellui.DoAndWait(func() { test.Tap(b) })`.
 - **Canvas objects have no locks.** Anything that reads one, painters included, runs on the owner.
 - **A renderer's `Objects()` only reads.** The tree and the walks ask through `tree.Objects`, which panics in the same builds when the call changes or refreshes something. A walk that finds a child nobody announced panics there too (`Node.Walked`).
+
+## State Through Methods (#2126)
+
+A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and `converted` in `widget/accessors_test.go` lists the widgets done so far and fails when one has an exported field again.
+
+- **A setter** calls `own.Check()`, returns when the value is the one it has, stores it, and calls `stateChanged` with `tree.Paint` or `tree.Layout`. Paint is only for a change that can't alter a size. The test of a setter compares the picture with a widget made with that value, and checks that the same value again draws nothing.
+- **`stateChanged` and not `Refresh`.** `Refresh` on a widget outside a window makes its renderer at once, which a constructor followed by three setters would do for nothing, and which panics before there is an app. A widget nobody has drawn only keeps the value. `Refresh` keeps its meaning, because some widgets correct their state in it.
+- **What a renderer reads once** (R3 in the v2 design record) needs handling in `Refresh`, as `Label.syncTooltip` does.
+- **A resource is compared with `sameResource`**: `==` panics on a `Resource` whose type holds a slice.
+- **An event** has three methods: `OnTapped()`, `SetOnTapped(f)` and `AddTappedListener(f) (remove func())`. Listeners are a `listen.List` (`internal/listen`). The event fires in one place, such as `fireTapped`, handler first. Bellui's own code uses neither, as in "Bind Never Claims a Public Callback Field". Functions that provide something (`Length`, `CreateItem`, a validator) get no listeners.
+- **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

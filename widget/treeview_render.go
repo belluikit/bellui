@@ -1261,9 +1261,9 @@ func (r *treeViewItemRenderer) Refresh() {
 	}
 	if lbl, ok := r.content.(*Label); ok && r.item.tree.CreateNode == nil {
 		// The default label is the tree's own; CreateNode's content is the app's.
-		lbl.Importance = MediumImportance
+		lbl.importance = MediumImportance
 		if disabled {
-			lbl.Importance = LowImportance
+			lbl.importance = LowImportance
 		}
 	}
 	r.content.Refresh()

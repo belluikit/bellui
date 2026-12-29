@@ -283,14 +283,14 @@ func (f *Form) updateButtons() {
 		f.cancelButton.Hide()
 	} else {
 		f.cancelButton.SetText(f.CancelText)
-		f.cancelButton.OnTapped = f.OnCancel
+		f.cancelButton.onTapped = f.OnCancel
 		f.cancelButton.Show()
 	}
 	if f.OnSubmit == nil {
 		f.submitButton.Hide()
 	} else {
 		f.submitButton.SetText(f.SubmitText)
-		f.submitButton.OnTapped = f.OnSubmit
+		f.submitButton.onTapped = f.OnSubmit
 		f.submitButton.Show()
 	}
 	if f.OnCancel == nil && f.OnSubmit == nil {
@@ -491,9 +491,9 @@ func (f *Form) updateLabels() {
 func (f *Form) CreateRenderer() core.WidgetRenderer {
 	f.ExtendBaseWidget(f)
 	th := f.Theme()
-	f.cancelButton = &Button{Icon: th.Icon(theme.IconNameCancel), OnTapped: f.OnCancel}
+	f.cancelButton = &Button{icon: th.Icon(theme.IconNameCancel), onTapped: f.OnCancel}
 	f.cancelButton.ExtendBaseWidget(f.cancelButton)
-	f.submitButton = &Button{Icon: th.Icon(theme.IconNameConfirm), OnTapped: f.OnSubmit, Importance: HighImportance}
+	f.submitButton = &Button{icon: th.Icon(theme.IconNameConfirm), onTapped: f.OnSubmit, importance: HighImportance}
 	f.submitButton.ExtendBaseWidget(f.submitButton)
 	if f.disabled {
 		f.cancelButton.Disable()

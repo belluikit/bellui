@@ -74,7 +74,7 @@ func TestDatePicker_YearPickByTap(t *testing.T) {
 	assert.False(t, dp.years, "picking a year did not go back to the days")
 	assert.Equal(t, 1986, dp.viewing.Year())
 	assert.Equal(t, time.June, dp.viewing.Month())
-	assert.Equal(t, lang.FormatMonthYear(dp.viewing), r.monthBtn.Text)
+	assert.Equal(t, lang.FormatMonthYear(dp.viewing), r.monthBtn.text)
 	assert.True(t, r.dayCells[10].Visible())
 	assert.True(t, r.prevBtn.Visible())
 	test.Tap(dayCellFor(t, dp, 3))

@@ -135,7 +135,7 @@ func TestDialog_WindowHosted_HeightAtItsWidth(t *testing.T) {
 	w.Resize(geo.NewSize(600, 900))
 
 	text := widget.NewLabel(strings.Repeat("some words ", 60))
-	text.Wrapping = bellui.TextWrapWord
+	text.SetWrapping(bellui.TextWrapWord)
 	d := NewCustom("Title", "OK", text, w)
 	d.SetWindowHosted(true)
 	d.SetSizeShare(geo.NewSize(0.5, 0))

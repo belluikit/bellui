@@ -1,0 +1,254 @@
+package widget_test
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
+)
+
+// converted are the widgets whose state is reached through methods only
+// (#2126). A field anyone can write changes without the widget knowing.
+var converted = []any{
+	widget.Button{},
+	widget.Label{},
+}
+
+func TestAccessors_NoExportedFields(t *testing.T) {
+	for _, w := range converted {
+		typ := reflect.TypeOf(w)
+		for i := range typ.NumField() {
+			f := typ.Field(i)
+			assert.False(t, f.IsExported() && !f.Anonymous, "%s.%s is a field; make it a method", typ, f.Name)
+		}
+	}
+}
+
+// drawnButton and drawnLabel count how often they are brought up to date.
+type drawnButton struct {
+	widget.Button
+	draws int
+}
+
+func (b *drawnButton) SyncState() { b.draws++ }
+
+type drawnLabel struct {
+	widget.Label
+	draws int
+}
+
+func (l *drawnLabel) SyncState() {
+	l.draws++
+	l.Label.SyncState()
+}
+
+type setterCase[W any] struct {
+	name string
+	set  func(W)
+	got  func(W) any
+	want any
+}
+
+// checkSetters sets each value on a widget that is drawn already. The widget
+// then has to look as one that had the value from the start, with no Refresh
+// call, and setting the value again must not draw.
+func checkSetters[W core.CanvasObject](t *testing.T, cases []setterCase[W], make func() W, draws func(W) *int) {
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			show := func(w W) core.Canvas {
+				// In a box, so the widget has its smallest height: a taller
+				// button changes the shape of its corners at a refresh.
+				win := test.NewTempWindow(t, container.NewVBox(w))
+				win.Resize(geo.NewSize(140, 90))
+				test.Frame(win.Canvas())
+				return win.Canvas()
+			}
+			fresh := make()
+			tt.set(fresh)
+			want := show(fresh).Capture()
+
+			w := make()
+			c := show(w)
+			before := c.Capture()
+			tt.set(w)
+			assert.Equal(t, tt.want, tt.got(w))
+			test.Frame(c)
+			got := c.Capture()
+			assert.True(t, reflect.DeepEqual(want, got), "the change is not shown")
+			if tt.name != "Selectable" && tt.name != "ShowTooltipWhenTruncated" {
+				assert.False(t, reflect.DeepEqual(before, got), "the case proves nothing: nothing changed")
+			}
+
+			*draws(w) = 0
+			tt.set(w)
+			test.Frame(c)
+			assert.Zero(t, *draws(w), "the same value again draws")
+		})
+	}
+}
+
+func TestButton_Setters(t *testing.T) {
+	test.NewTempApp(t)
+	icon := theme.HomeIcon()
+	checkSetters(t, []setterCase[*drawnButton]{
+		{"Text", func(b *drawnButton) { b.SetText("Other") }, func(b *drawnButton) any { return b.Text() }, "Other"},
+		{"NoText", func(b *drawnButton) { b.SetText("") }, func(b *drawnButton) any { return b.Text() }, ""},
+		{"Icon", func(b *drawnButton) { b.SetIcon(icon) }, func(b *drawnButton) any { return b.Icon() }, icon},
+		{"NoIcon", func(b *drawnButton) { b.SetIcon(nil) }, func(b *drawnButton) any { return b.Icon() }, nil},
+		{"Importance", func(b *drawnButton) { b.SetImportance(widget.DangerImportance) }, func(b *drawnButton) any { return b.Importance() }, widget.DangerImportance},
+		{"Style", func(b *drawnButton) { b.SetStyle(widget.ButtonStyleOutlined) }, func(b *drawnButton) any { return b.Style() }, widget.ButtonStyleOutlined},
+		{"Elevated", func(b *drawnButton) { b.SetStyle(widget.ButtonStyleElevated) }, func(b *drawnButton) any { return b.Style() }, widget.ButtonStyleElevated},
+		{"Alignment", func(b *drawnButton) { b.SetAlignment(widget.ButtonAlignTrailing) }, func(b *drawnButton) any { return b.Alignment() }, widget.ButtonAlignTrailing},
+		{"IconPlacement", func(b *drawnButton) { b.SetIconPlacement(widget.ButtonIconTrailingText) }, func(b *drawnButton) any { return b.IconPlacement() }, widget.ButtonIconTrailingText},
+	}, func() *drawnButton {
+		b := &drawnButton{}
+		b.ExtendBaseWidget(b)
+		b.SetText("Go")
+		b.SetIcon(theme.CancelIcon())
+		return b
+	}, func(b *drawnButton) *int { return &b.draws })
+}
+
+func TestLabel_Setters(t *testing.T) {
+	test.NewTempApp(t)
+	bold := bellui.TextStyle{Bold: true}
+	checkSetters(t, []setterCase[*drawnLabel]{
+		{"Text", func(l *drawnLabel) { l.SetText("Other") }, func(l *drawnLabel) any { return l.Text() }, "Other"},
+		{"Alignment", func(l *drawnLabel) { l.SetAlignment(bellui.TextAlignTrailing) }, func(l *drawnLabel) any { return l.Alignment() }, bellui.TextAlignTrailing},
+		{"Wrapping", func(l *drawnLabel) { l.SetWrapping(bellui.TextWrapWord) }, func(l *drawnLabel) any { return l.Wrapping() }, bellui.TextWrapWord},
+		{"TextStyle", func(l *drawnLabel) { l.SetTextStyle(bold) }, func(l *drawnLabel) any { return l.TextStyle() }, bold},
+		{"Truncation", func(l *drawnLabel) { l.SetTruncation(bellui.TextTruncateEllipsis) }, func(l *drawnLabel) any { return l.Truncation() }, bellui.TextTruncateEllipsis},
+		{"Importance", func(l *drawnLabel) { l.SetImportance(widget.DangerImportance) }, func(l *drawnLabel) any { return l.Importance() }, widget.DangerImportance},
+		{"SizeName", func(l *drawnLabel) { l.SetSizeName(theme.SizeNameHeadingText) }, func(l *drawnLabel) any { return l.SizeName() }, theme.SizeNameHeadingText},
+		{"Selectable", func(l *drawnLabel) { l.SetSelectable(true) }, func(l *drawnLabel) any { return l.Selectable() }, true},
+		{"ShowTooltipWhenTruncated", func(l *drawnLabel) { l.SetShowTooltipWhenTruncated(true) }, func(l *drawnLabel) any { return l.ShowTooltipWhenTruncated() }, true},
+	}, func() *drawnLabel {
+		l := &drawnLabel{}
+		l.ExtendBaseWidget(l)
+		l.SetText("A line of text wider than its window")
+		return l
+	}, func(l *drawnLabel) *int { return &l.draws })
+}
+
+// valueResource is a resource that Go can't compare: its value holds a slice.
+type valueResource struct{ data []byte }
+
+func (valueResource) Name() string      { return "value.svg" }
+func (r valueResource) Content() []byte { return r.data }
+
+func TestButton_SetIconTakesAResourceThatCannotBeCompared(t *testing.T) {
+	test.NewTempApp(t)
+	icon := valueResource{theme.HomeIcon().Content()}
+	b := widget.NewButtonWithIcon("", icon, nil)
+	assert.NotPanics(t, func() { b.SetIcon(icon) })
+}
+
+func TestButton_TappedHandlerAndListeners(t *testing.T) {
+	test.NewTempApp(t)
+	var got []string
+	say := func(s string) func() { return func() { got = append(got, s) } }
+	b := widget.NewButton("Save", say("first handler"))
+	remove := b.AddTappedListener(say("a"))
+	b.AddTappedListener(say("b"))
+
+	b.SetOnTapped(say("handler"))
+	test.Tap(b)
+	assert.Equal(t, []string{"handler", "a", "b"}, got, "a new handler keeps the listeners")
+
+	got = nil
+	remove()
+	b.SetOnTapped(nil)
+	assert.Nil(t, b.OnTapped())
+	b.PerformAccessibleAction(core.ActionPress)
+	b.TypedKey(&event.KeyEvent{Name: event.KeySpace})
+	assert.Equal(t, []string{"b", "b"}, got, "listeners hear every way to press, with no handler set")
+
+	got = nil
+	b.Disable()
+	test.Tap(b)
+	b.PerformAccessibleAction(core.ActionPress)
+	assert.Empty(t, got)
+}
+
+func TestSetters_OnAWidgetNotDrawnYet(t *testing.T) {
+	test.NewTempApp(t)
+	b := &drawnButton{}
+	l := &drawnLabel{}
+
+	b.SetText("before ExtendBaseWidget")
+	b.ExtendBaseWidget(b)
+	l.ExtendBaseWidget(l)
+	b.SetText("Go")
+	b.SetImportance(widget.HighImportance)
+	l.SetText("Name")
+	l.SetWrapping(bellui.TextWrapWord)
+	assert.Zero(t, b.draws)
+	assert.Zero(t, l.draws)
+
+	assert.Equal(t, widget.NewButton("Go", nil).MinSize(), b.MinSize())
+	small := b.MinSize()
+	b.SetText("A longer label")
+	assert.Greater(t, b.MinSize().Width, small.Width, "it was measured, so it has a renderer to bring up to date")
+}
+
+func TestLabel_SetTextOutsideAWindowIsMeasuredAgain(t *testing.T) {
+	test.NewTempApp(t)
+	l := widget.NewLabel("One")
+	l.SetWrapping(bellui.TextWrapWord)
+	box := container.NewVBox(l)
+	one := box.HeightForWidth(60)
+	l.SetText("One and two and three and four")
+	assert.Greater(t, box.HeightForWidth(60), one)
+}
+
+// A widget out of a window has no renderer, and what holds it may still keep a
+// height it answered with.
+func TestLabel_SetTextAfterItLeftItsWindowIsMeasuredAgain(t *testing.T) {
+	test.NewTempApp(t)
+	l := widget.NewLabel("One")
+	l.SetWrapping(bellui.TextWrapWord)
+	box := container.NewVBox(l)
+	w := test.NewTempWindow(t, box)
+	test.Frame(w.Canvas())
+	w.SetContent(widget.NewLabel("Another page"))
+	test.Frame(w.Canvas())
+
+	one := box.HeightForWidth(60)
+	w.SetContent(box)
+	test.Frame(w.Canvas())
+	assert.Equal(t, one, box.HeightForWidth(60))
+	w.SetContent(widget.NewLabel("Another page"))
+	test.Frame(w.Canvas())
+	l.SetText("One and two and three and four")
+	assert.Greater(t, box.HeightForWidth(60), one)
+}
+
+// loadButton is an app's own widget, built on a Button.
+type loadButton struct {
+	widget.Button
+	loads int
+}
+
+func TestWith_KeepsTheTypeOfAWidgetThatEmbedsAnother(t *testing.T) {
+	test.NewTempApp(t)
+	made := &loadButton{}
+	made.ExtendBaseWidget(made)
+
+	got := bellui.With(made, func(b *loadButton) {
+		b.SetText("Load")
+		b.loads = 2
+	})
+
+	assert.Same(t, made, got)
+	assert.Equal(t, "Load", got.Text())
+	assert.Equal(t, 2, got.loads)
+}

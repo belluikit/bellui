@@ -138,8 +138,8 @@ func TestDirectionScopeFirstStrong_ExplicitDirectionKept(t *testing.T) {
 
 	ltr := func() core.CanvasObject {
 		l := widget.NewLabel(arabic)
-		l.Alignment = bellui.TextAlignCenter
-		l.TextStyle.Direction = bellui.TextDirectionLTR
+		l.SetAlignment(bellui.TextAlignCenter)
+		l.SetTextStyle(bellui.TextStyle{Direction: bellui.TextDirectionLTR})
 		return l
 	}
 	assert.Equal(t, textShape(t, ltr()), textShape(t, firstStrong(ltr())))

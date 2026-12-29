@@ -57,8 +57,8 @@ func measureLabel(text string) geo.Size {
 
 func (i *fileDialogItem) CreateRenderer() core.WidgetRenderer {
 	text := widget.NewLabelWithStyle(i.name, bellui.TextAlignCenter, bellui.TextStyle{})
-	text.Truncation = bellui.TextTruncateEllipsis
-	text.Wrapping = bellui.TextWrapBreak
+	text.SetTruncation(bellui.TextTruncateEllipsis)
+	text.SetWrapping(bellui.TextWrapBreak)
 	icon := widget.NewFileIcon(i.location)
 
 	bg := canvas.NewRectangle(color.Transparent)
@@ -192,14 +192,14 @@ func (s *fileItemRenderer) Layout(size geo.Size) {
 		s.icon.Resize(geo.NewSize(fileIconSize, fileIconSize))
 		s.icon.Move(geo.NewPos((size.Width-fileIconSize)/2, padding))
 
-		s.text.Alignment = bellui.TextAlignCenter
+		s.text.SetAlignment(bellui.TextAlignCenter)
 		s.text.Resize(geo.NewSize(size.Width-padding*2, s.fileTextSize))
 		s.text.Move(geo.NewPos(padding, size.Height-s.fileTextSize-padding))
 	} else {
 		s.icon.Resize(geo.NewSize(fileInlineIconSize, fileInlineIconSize))
 		s.icon.Move(geo.NewPos(theme.Padding()*2, (size.Height-fileInlineIconSize)/2))
 
-		s.text.Alignment = bellui.TextAlignLeading
+		s.text.SetAlignment(bellui.TextAlignLeading)
 		textMin := s.text.MinSize()
 		s.text.Resize(geo.NewSize(size.Width-fileInlineIconSize-theme.Padding()*3, textMin.Height))
 		s.text.Move(geo.NewPos(fileInlineIconSize+theme.Padding()*3, (size.Height-textMin.Height)/2))

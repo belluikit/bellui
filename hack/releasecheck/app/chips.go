@@ -32,7 +32,7 @@ func chipsTab() core.CanvasObject {
 // exclude the last style the way DaySong does.
 func excludableCard() core.CanvasObject {
 	status := widget.NewLabel("")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	g := widget.NewChipGroup([]string{"Rock", "Jazz", "Pop", "Folk"}, true, nil)
 	g.Excludable = true
 	last := "nothing yet"

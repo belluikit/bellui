@@ -157,7 +157,7 @@ func tapButtonNamed(t *testing.T, c core.Canvas, text string) {
 	top := c.Overlays().Top()
 	require.NotNil(t, top)
 	for _, o := range test.LaidOutObjects(top) {
-		if b, ok := o.(*Button); ok && b.Text == text {
+		if b, ok := o.(*Button); ok && b.text == text {
 			tapObject(c, b)
 			return
 		}

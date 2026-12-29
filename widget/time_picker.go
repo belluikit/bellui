@@ -620,7 +620,7 @@ func ShowTimePickerWithDirection(hour, minute int, use24h bool, changed func(hou
 	picker := NewTimePicker(hour, minute, use24h, nil)
 
 	var popUp *PopUp
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
 			changed(picker.Hour, picker.Minute)
 		}
@@ -628,7 +628,7 @@ func ShowTimePickerWithDirection(hour, minute int, use24h bool, changed func(hou
 			popUp.Hide()
 		}
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}

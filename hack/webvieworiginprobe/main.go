@@ -194,7 +194,7 @@ func main() {
 					verdict, ok = "FAIL", false
 				}
 				line = fmt.Sprintf("%s: got %v want %v; refused %v want %v %s", r.name, got, r.want, refused, r.refuse, verdict)
-				status.SetText(status.Text + "\n" + line)
+				status.SetText(status.Text() + "\n" + line)
 			})
 			fmt.Println("webvieworiginprobe " + line)
 		}
