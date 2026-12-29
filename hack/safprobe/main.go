@@ -44,7 +44,7 @@ func say(format string, args ...any) {
 	line := "safprobe: " + fmt.Sprintf(format, args...)
 	fmt.Println(line)
 	bellui.Do(func() {
-		log.SetText(strings.TrimPrefix(log.Text+"\n"+line, "\n"))
+		log.SetText(strings.TrimPrefix(log.Text()+"\n"+line, "\n"))
 	})
 }
 
@@ -95,7 +95,7 @@ func main() {
 				rerun(saved)
 				return
 			}
-			pick.OnTapped()
+			pick.OnTapped()()
 		})
 	})
 

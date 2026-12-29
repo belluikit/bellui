@@ -109,7 +109,7 @@ const consoleRows = 22
 
 func newTraceConsole() *traceConsole {
 	c := &traceConsole{label: widget.NewLabel("trace console\n")}
-	c.label.TextStyle = bellui.TextStyle{Monospace: true}
+	c.label.SetTextStyle(bellui.TextStyle{Monospace: true})
 	return c
 }
 

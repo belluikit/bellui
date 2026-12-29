@@ -66,7 +66,7 @@ func main() {
 	w := a.NewWindow("A11y gesture probe (#762)")
 
 	status := widget.NewLabel("last gesture: (none)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	set := func(s string) { bellui.Do(func() { status.SetText("last gesture: " + s) }) }
 
 	// Scrollable list.

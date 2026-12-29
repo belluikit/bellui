@@ -49,7 +49,7 @@ func main() {
 	w := a.NewWindow("Notify Probe")
 
 	status := widget.NewLabel("No callback yet — send a notification, then click it.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	note := func(msg string) {
 		logger.Println(msg)

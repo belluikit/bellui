@@ -28,8 +28,8 @@ func showHandlesLabel(t *testing.T) (*Label, core.Canvas) {
 	t.Helper()
 	test.NewTempApp(t)
 	l := NewLabel("hello world this is a test\nsecond line of text here")
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(250, 100))
 	return l, w.Canvas()
@@ -56,8 +56,8 @@ func TestSelectableLabel_LongPressed_SelectsWordAndShowsHandles(t *testing.T) {
 func TestSelectableLabel_LongPressed_WhitespaceSnapsToNearestWord(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("hi      countryside")
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(300, 60))
 

@@ -103,7 +103,7 @@ func TestRichText_FirstStrongParagraphsResolveApart(t *testing.T) {
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	l := NewLabel("Hello!\nهذا يومي!\n123\nשלום")
-	l.TextStyle.Direction = bellui.TextDirectionFirstStrong
+	l.textStyle.Direction = bellui.TextDirectionFirstStrong
 	w := test.NewWindow(l)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 200))
@@ -122,7 +122,7 @@ func TestRichText_FirstStrongParagraphsResolveApart(t *testing.T) {
 	assert.Equal(t, bellui.TextAlignLeading, rt.rowResolveAlign(2, bellui.TextAlignLeading))
 
 	// Text left at Auto keeps the UI's direction.
-	l.TextStyle.Direction = bellui.TextDirectionAuto
+	l.textStyle.Direction = bellui.TextDirectionAuto
 	l.Refresh()
 	tree.CatchUpAll()
 	for r := range rt.rowBounds {

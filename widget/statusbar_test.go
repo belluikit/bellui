@@ -81,7 +81,7 @@ func TestStatusBarLabel_SetText(t *testing.T) {
 
 	label.SetText("Updated")
 	assert.Equal(t, "Updated", label.Text)
-	assert.Equal(t, "Updated", label.label.Text)
+	assert.Equal(t, "Updated", label.label.text)
 }
 
 func TestStatusBarLabel_WithIcon(t *testing.T) {

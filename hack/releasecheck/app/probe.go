@@ -396,7 +396,7 @@ func (p *probe) press(k probeKey) {
 // Matchers.
 
 func button(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { b, ok := o.(*widget.Button); return ok && b.Text == text }
+	return func(o core.CanvasObject) bool { b, ok := o.(*widget.Button); return ok && b.Text() == text }
 }
 
 func check(text string) func(core.CanvasObject) bool {
@@ -410,7 +410,7 @@ func chip(text string) func(core.CanvasObject) bool {
 func labelPrefix(prefix string) func(core.CanvasObject) bool {
 	return func(o core.CanvasObject) bool {
 		l, ok := o.(*widget.Label)
-		return ok && strings.HasPrefix(l.Text, prefix)
+		return ok && strings.HasPrefix(l.Text(), prefix)
 	}
 }
 
@@ -433,7 +433,7 @@ func ofType[T any]() func(core.CanvasObject) bool {
 func (p *probe) text(what string, match func(core.CanvasObject) bool) string {
 	f := p.must(what, match)
 	var s string
-	bellui.DoAndWait(func() { s = f.obj.(*widget.Label).Text })
+	bellui.DoAndWait(func() { s = f.obj.(*widget.Label).Text() })
 	return s
 }
 
@@ -453,7 +453,7 @@ func (p *probe) control() {
 	p.click("Button", button("Button"))
 	got := p.text("status", func(o core.CanvasObject) bool {
 		l, ok := o.(*widget.Label)
-		return ok && (strings.HasPrefix(l.Text, "Everything below") || strings.Contains(l.Text, "tapped at"))
+		return ok && (strings.HasPrefix(l.Text(), "Everything below") || strings.Contains(l.Text(), "tapped at"))
 	})
 	p.expect(strings.HasPrefix(got, "Button tapped"), "a posted click on an enabled Button runs its tap", got)
 	if !strings.HasPrefix(got, "Button tapped") {
@@ -464,8 +464,8 @@ func (p *probe) control() {
 
 func statusLabel(o core.CanvasObject) bool {
 	l, ok := o.(*widget.Label)
-	return ok && (strings.HasPrefix(l.Text, "Everything below") || strings.Contains(l.Text, "tapped at") ||
-		strings.HasPrefix(l.Text, "Disabling in"))
+	return ok && (strings.HasPrefix(l.Text(), "Everything below") || strings.Contains(l.Text(), "tapped at") ||
+		strings.HasPrefix(l.Text(), "Disabling in"))
 }
 
 func (p *probe) disabled() {
@@ -570,7 +570,7 @@ func (p *probe) tabWalk(n int) []string {
 			case *widget.Check:
 				d = "Check:" + o.Text
 			case *widget.Button:
-				d = "Button:" + o.Text
+				d = "Button:" + o.Text()
 			case *widget.Hyperlink:
 				d = "Hyperlink:" + o.Text
 			default:
@@ -1028,7 +1028,7 @@ func (p *probe) sheet() {
 	p.expect(bottom <= height, "WG-09 (#2055): the sheet is tall enough for its wrapped text, so its last button is in the window",
 		fmt.Sprintf("the button ends at %.1f of %.1f", bottom, height))
 	p.shot("wg09-sheet", "WG-09: the text on several lines, the whole button under it")
-	bellui.DoAndWait(func() { f.obj.(*widget.Button).OnTapped() })
+	bellui.DoAndWait(func() { f.obj.(*widget.Button).OnTapped()() })
 	p.settle(500 * time.Millisecond)
 }
 

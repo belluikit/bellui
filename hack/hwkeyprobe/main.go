@@ -58,7 +58,7 @@ func main() {
 	p := &probe{shown: widget.NewLabel("")}
 
 	menuButton := widget.NewButton("Menu", nil)
-	menuButton.OnTapped = func() {
+	menuButton.SetOnTapped(func() {
 		picked := false
 		item := func(name string) *bellui.MenuItem {
 			return bellui.NewMenuItem(name, func() { picked = true; p.log("menu picked %s", name) })
@@ -73,7 +73,7 @@ func main() {
 		pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(menuButton)
 		m.ShowAtPosition(pos.Add(geo.NewPos(0, menuButton.Size().Height)))
 		p.log("menu opened")
-	}
+	})
 
 	dialogButton := widget.NewButton("Dialog", func() {
 		d := dialog.NewInformation("hwkeyprobe", "Nothing here has the focus. Press Escape.", w)

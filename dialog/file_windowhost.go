@@ -28,11 +28,11 @@ func (f *fileDialog) showHostWindow(size geo.Size) {
 		return
 	}
 
-	w := bellui.CurrentApp().NewWindow(f.title.Text)
+	w := bellui.CurrentApp().NewWindow(f.title.Text())
 	f.hostWin = w
 	w.SetContent(f.body)
 	w.Resize(size)
-	w.SetCloseIntercept(func() { f.dismiss.OnTapped() })
+	w.SetCloseIntercept(func() { f.dismiss.OnTapped()() })
 	w.SetOnClosed(f.hostWindowClosed)
 	w.Canvas().SetOnTypedKey(func(ev *event.KeyEvent) {
 		if ev.Name == event.KeyEscape {
@@ -41,7 +41,7 @@ func (f *fileDialog) showHostWindow(size geo.Size) {
 			if f.exitSelectionMode() {
 				return
 			}
-			f.dismiss.OnTapped()
+			f.dismiss.OnTapped()()
 		}
 	})
 

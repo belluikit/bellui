@@ -108,11 +108,7 @@ func (p *ColorPickerDialog) updateUI() {
 	if w := p.win; w != nil {
 		w.Hide()
 	}
-	p.dialog.dismiss = &widget.Button{
-		Text: lang.L("Cancel"), Icon: theme.CancelIcon(),
-		OnTapped: p.dialog.Hide,
-	}
-	p.dialog.dismiss.ExtendBaseWidget(p.dialog.dismiss)
+	p.dialog.dismiss = widget.NewButtonWithIcon(lang.L("Cancel"), theme.CancelIcon(), p.dialog.Hide)
 	if p.Advanced {
 		p.picker = newColorAdvancedPicker(p.color, func(c color.Color) {
 			p.color = c
@@ -134,13 +130,11 @@ func (p *ColorPickerDialog) updateUI() {
 			p.advanced,
 		)
 
-		confirm := &widget.Button{
-			Text: lang.L("Confirm"), Icon: theme.ConfirmIcon(), Importance: widget.HighImportance,
-			OnTapped: func() {
-				p.selectColor(p.color)
-			},
-		}
-		confirm.ExtendBaseWidget(confirm)
+		confirm := bellui.With(widget.NewButtonWithIcon(lang.L("Confirm"), theme.ConfirmIcon(), func() {
+			p.selectColor(p.color)
+		}), func(b *widget.Button) {
+			b.SetImportance(widget.HighImportance)
+		})
 		p.dialog.create(newButtonRow(p.dialog.dismiss, confirm))
 	} else {
 		p.dialog.content = container.NewVBox(p.createSimplePickers()...)

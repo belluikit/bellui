@@ -43,7 +43,7 @@ func main() {
 	note := func(line string) {
 		fmt.Println(line)
 		appendLine(line)
-		log.SetText(log.Text + "\n" + line)
+		log.SetText(log.Text() + "\n" + line)
 		if quitOnEvent {
 			a.Quit()
 		}

@@ -230,7 +230,7 @@ func (f *fileDialog) makeUI() *bellui.Container {
 		}
 		saveName.SetPlaceHolder(lang.L("Enter filename"))
 		saveName.OnSubmitted = func(s string) {
-			f.open.OnTapped()
+			f.open.OnTapped()()
 		}
 		f.fileName = saveName
 	} else {
@@ -478,7 +478,7 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 		}
 	})
 
-	btn.Importance = widget.HighImportance
+	btn.SetImportance(widget.HighImportance)
 	btn.Disable()
 
 	return btn
@@ -922,7 +922,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 			item.setLocation(dir, isDir || parent, parent)
 			item.choose = selectF
 			item.id = id
-			item.open = f.open.OnTapped
+			item.open = f.open.OnTapped()
 			item.selected = f.file.multiSelect && f.isSelected(dir)
 		}
 	}
@@ -1059,7 +1059,7 @@ func showFile(file *FileDialog) *fileDialog {
 		d.body = ui
 	} else {
 		d.win = wrapModal(ui, file.parent.Canvas(), file.windowed, func() {
-			d.dismiss.OnTapped()
+			d.dismiss.OnTapped()()
 		})
 		// Escape backs out of touch selection mode before it cancels the
 		// dialog (#259). Only OnDismissed is wrapped: the windowed frame's
@@ -1091,7 +1091,7 @@ func showFile(file *FileDialog) *fileDialog {
 //
 // Since: 1.0
 func (f *FileDialog) Dismiss() {
-	f.dialog.dismiss.OnTapped()
+	f.dialog.dismiss.OnTapped()()
 }
 
 // MinSize returns the size that this dialog should not shrink below

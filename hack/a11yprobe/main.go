@@ -67,7 +67,7 @@ func main() {
 	rich := widget.NewRichTextFromMarkdown("# Top Title\n\nSome body text.\n\n## Second Section\n\nMore body.")
 
 	selLabel := widget.NewLabel("selectme grabme copyme")
-	selLabel.Selectable = true
+	selLabel.SetSelectable(true)
 
 	tree := widget.NewTreeView()
 	tree.AllowRename = true

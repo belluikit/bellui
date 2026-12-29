@@ -74,10 +74,11 @@ func table() core.CanvasObject {
 			label.Hide()
 			controls.Show()
 			open := controls.Objects()[0].(*widget.Button)
-			open.OnTapped = func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) }
+			open.SetOnTapped(func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) })
 			done := controls.Objects()[1].(*widget.Check)
 			done.OnChanged = func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) }
-		})
+		},
+	)
 	t.SetColumnWidth(0, 90)
 	t.SetColumnWidth(1, 90)
 	t.SetColumnWidth(2, 200)
@@ -91,7 +92,8 @@ func list() core.CanvasObject {
 	l := widget.NewList(
 		func() int { return 5 },
 		func() core.CanvasObject { return widget.NewLabel("item") },
-		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("item %d", id)) })
+		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("item %d", id)) },
+	)
 	l.OnSelected = func(id widget.ListItemID) { log.Printf("cellnameprobe selected=list row=%d", id) }
 	return l
 }
@@ -102,7 +104,8 @@ func grid() core.CanvasObject {
 		func() core.CanvasObject { return widget.NewLabel("tile") },
 		func(id widget.GridWrapItemID, o core.CanvasObject) {
 			o.(*widget.Label).SetText(fmt.Sprintf("tile %d", id))
-		})
+		},
+	)
 	g.OnSelected = func(id widget.GridWrapItemID) { log.Printf("cellnameprobe selected=grid item=%d", id) }
 	return g
 }

@@ -150,34 +150,22 @@ var _ core.WidgetRenderer = (*navigatorRenderer)(nil)
 
 type navigatorRenderer struct {
 	nav     *Navigation
-	back    widget.Button
-	forward widget.Button
-	title   widget.Label
+	back    *widget.Button
+	forward *widget.Button
+	title   *widget.Label
 	object  core.CanvasObject
 }
 
 func (nav *Navigation) CreateRenderer() core.WidgetRenderer {
 	r := &navigatorRenderer{
 		nav: nav,
-		title: widget.Label{
-			Text:       nav.Title,
-			Alignment:  bellui.TextAlignCenter,
-			Truncation: bellui.TextTruncateEllipsis,
-		},
-		back: widget.Button{
-			Icon:     theme.NavigateBackIcon(),
-			OnTapped: nav.OnBack,
-		},
-		forward: widget.Button{
-			Icon:     theme.NavigateNextIcon(),
-			OnTapped: nav.OnForward,
-		},
+		title: bellui.With(widget.NewLabel(nav.Title), func(l *widget.Label) {
+			l.SetAlignment(bellui.TextAlignCenter)
+			l.SetTruncation(bellui.TextTruncateEllipsis)
+		}),
+		back:    widget.NewButtonWithIcon("", theme.NavigateBackIcon(), nav.OnBack),
+		forward: widget.NewButtonWithIcon("", theme.NavigateNextIcon(), nav.OnForward),
 	}
-	// The buttons and title are held by value, so extend each before its first
-	// method call; Disable on an unextended widget logs the warning (#1425).
-	r.title.ExtendBaseWidget(&r.title)
-	r.back.ExtendBaseWidget(&r.back)
-	r.forward.ExtendBaseWidget(&r.forward)
 	r.back.Disable()
 	r.forward.Disable()
 
@@ -185,8 +173,8 @@ func (nav *Navigation) CreateRenderer() core.WidgetRenderer {
 
 	pad := r.back.MinSize().Width
 	r.object = NewBorder(
-		NewStack(NewHBox(&r.back, layout.NewSpacer(), &r.forward),
-			bellui.NewContainer(layout.NewCustomPaddedLayout(0, 0, pad, pad), &r.title)),
+		NewStack(NewHBox(r.back, layout.NewSpacer(), r.forward),
+			bellui.NewContainer(layout.NewCustomPaddedLayout(0, 0, pad, pad), r.title)),
 		nil,
 		nil,
 		nil,
@@ -229,9 +217,9 @@ func (r *navigatorRenderer) Refresh() {
 	}
 
 	if r.nav.level-1 >= 0 && r.nav.level-1 < len(r.nav.titles) {
-		r.title.Text = r.nav.titles[r.nav.level-1]
+		r.title.SetText(r.nav.titles[r.nav.level-1])
 	} else {
-		r.title.Text = r.nav.Title
+		r.title.SetText(r.nav.Title)
 	}
 
 	r.object.Refresh()

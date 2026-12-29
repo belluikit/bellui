@@ -78,7 +78,7 @@ func main() {
 	w := a.NewWindow("touchprobe (#266)")
 
 	status := widget.NewLabel("gestures: none yet — touch the pad")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	count := 0
 	logf := func(kind string) {
 		count++

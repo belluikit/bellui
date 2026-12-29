@@ -625,9 +625,9 @@ func (r *richTableRenderer) buildObjects() {
 		r.objects = make([]core.CanvasObject, 0, total+1)
 		for i, h := range r.table.header {
 			l := NewLabel(h)
-			l.TextStyle.Bold = true
+			l.textStyle.Bold = true
 			if i < len(r.table.alignments) {
-				l.Alignment = r.table.alignments[i]
+				l.alignment = r.table.alignments[i]
 			}
 			r.objects = append(r.objects, l)
 		}
@@ -640,7 +640,7 @@ func (r *richTableRenderer) buildObjects() {
 				}
 				l := NewLabel(text)
 				if i < len(r.table.alignments) {
-					l.Alignment = r.table.alignments[i]
+					l.alignment = r.table.alignments[i]
 				}
 				r.objects = append(r.objects, l)
 			}
@@ -650,9 +650,9 @@ func (r *richTableRenderer) buildObjects() {
 		for i, h := range r.table.header {
 			l := r.objects[idx].(*Label)
 			l.SetText(h)
-			l.TextStyle.Bold = true
+			l.textStyle.Bold = true
 			if i < len(r.table.alignments) {
-				l.Alignment = r.table.alignments[i]
+				l.alignment = r.table.alignments[i]
 			}
 			idx++
 		}
@@ -666,7 +666,7 @@ func (r *richTableRenderer) buildObjects() {
 				}
 				l.SetText(text)
 				if i < len(r.table.alignments) {
-					l.Alignment = r.table.alignments[i]
+					l.alignment = r.table.alignments[i]
 				}
 				idx++
 			}
@@ -681,7 +681,7 @@ func (r *richTableRenderer) buildObjects() {
 	// padding and matches the actual rendering exactly.
 	for i, h := range r.table.header {
 		ref := NewLabel(h)
-		ref.TextStyle.Bold = true
+		ref.textStyle.Bold = true
 		w := measureTemplate(ref).Width
 		r.table.headerWidths[i] = w
 		if w > r.table.naturalColWidths[i] {
@@ -722,7 +722,7 @@ func (r *richTableRenderer) buildObjects() {
 			continue
 		}
 		if l, ok := obj.(*Label); ok && pastSep {
-			l.Wrapping = bellui.TextWrapWord
+			l.wrapping = bellui.TextWrapWord
 		}
 	}
 }

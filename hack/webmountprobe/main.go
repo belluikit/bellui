@@ -80,7 +80,7 @@ func main() {
 			return o
 		case "text":
 			texts[id] = widget.NewLabel(long)
-			texts[id].Wrapping = bellui.TextWrapWord
+			texts[id].SetWrapping(bellui.TextWrapWord)
 			return texts[id]
 		case "kept":
 			return kept

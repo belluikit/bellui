@@ -22,7 +22,7 @@ func TestSelectableLabel_LongPressed_SelectsWord_NoHandlesOnDesktop(t *testing.T
 		t.Skip("the mobile leg exercises the overlay in selectable_handles_mobile_test.go")
 	}
 	l := NewLabel("hello world")
-	l.Selectable = true
+	l.selectable = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(200, 60))
 
@@ -95,7 +95,7 @@ func TestSelectable_OwnsSelectionHandles(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("hello")
-	l.Selectable = true
+	l.selectable = true
 	test.NewTempWindow(t, l)
 	assert.True(t, l.selection.ownsSelectionHandles(), "a standalone selectable owns its handles")
 

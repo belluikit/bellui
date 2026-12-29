@@ -19,7 +19,7 @@ import (
 func alignedButtons() (lead, centre, trail *widget.Button, acc *widget.Accordion, all core.CanvasObject) {
 	mk := func(text string, a widget.ButtonAlign) *widget.Button {
 		b := widget.NewButtonWithIcon(text, theme.HomeIcon(), nil)
-		b.Alignment = a
+		b.SetAlignment(a)
 		return b
 	}
 	lead = mk("Leading", widget.ButtonAlignLeading)

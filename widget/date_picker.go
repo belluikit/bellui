@@ -360,8 +360,8 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 
 	// The month and year shown, as a button that opens the year list (#1963).
 	monthBtn := &dateMonthButton{open: func() bool { return d.years }}
-	monthBtn.Icon, monthBtn.IconPlacement, monthBtn.Style = theme.MenuDropDownIcon(), ButtonIconTrailingText, ButtonStyleText
-	monthBtn.OnTapped = func() {
+	monthBtn.icon, monthBtn.iconPlacement, monthBtn.style = theme.MenuDropDownIcon(), ButtonIconTrailingText, ButtonStyleText
+	monthBtn.onTapped = func() {
 		if d.years {
 			d.hideYears()
 		} else {
@@ -485,7 +485,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
 		}
@@ -493,7 +493,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 			popUp.Hide()
 		}
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}
@@ -821,7 +821,7 @@ func (r *datePickerRenderer) Refresh() {
 		return th.Color(name, v)
 	}
 
-	r.monthBtn.Text = lang.FormatMonthYear(viewing)
+	r.monthBtn.text = lang.FormatMonthYear(viewing)
 	r.monthBtn.Refresh()
 
 	years := r.picker.years

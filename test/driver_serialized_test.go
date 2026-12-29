@@ -42,7 +42,7 @@ func TestDriver_DoFromGoroutineSerialized(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for got != final && time.Now().Before(deadline) {
 		bellui.DoAndWait(func() {
-			got = label.Text
+			got = label.Text()
 		})
 	}
 	<-done

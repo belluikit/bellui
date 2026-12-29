@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func labelText(o core.CanvasObject) string { return o.(*widget.Label).Text }
+func labelText(o core.CanvasObject) string { return o.(*widget.Label).Text() }
 
 func TestBindListModel_RendersAndTracks(t *testing.T) {
 	test.NewTempApp(t)

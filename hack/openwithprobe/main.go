@@ -29,7 +29,7 @@ func main() {
 	w := a.NewWindow("Open-With Probe (#622)")
 
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := time.Now().Format("15:04:05") + "  " + fmt.Sprintf(format, args...)

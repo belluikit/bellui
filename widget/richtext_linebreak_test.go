@@ -91,7 +91,7 @@ func TestLabel_WrapWordCJKPunctuation(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel(cjkWrapText)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	r := test.TempWidgetRenderer(t, l)
 	text := []rune(cjkWrapText)
 
@@ -191,7 +191,7 @@ func TestLabel_WrapWordCJKKeepsLatinWord(t *testing.T) {
 
 	const text = "昆比亚Choro昆比亚"
 	l := NewLabel(text)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	r := test.TempWidgetRenderer(t, l)
 	require.LessOrEqual(t, NewLabel("Choro").MinSize().Width, float32(55), "Choro must fit the row for this to prove anything")
 

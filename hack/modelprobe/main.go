@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/app"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
@@ -50,10 +51,10 @@ func main() {
 		func(item string, o core.CanvasObject) {
 			lbl := o.(*widget.Label)
 			if sel.IsSelected(item) { // app-driven multi-select highlight
-				lbl.TextStyle.Bold = true
+				lbl.SetTextStyle(bellui.TextStyle{Bold: true})
 				lbl.SetText("● " + item)
 			} else {
-				lbl.TextStyle.Bold = false
+				lbl.SetTextStyle(bellui.TextStyle{Bold: false})
 				lbl.SetText(item)
 			}
 		},
@@ -88,7 +89,7 @@ func main() {
 
 	ascending := false
 	sortBtn := widget.NewButton("Sort: off", nil)
-	sortBtn.OnTapped = func() {
+	sortBtn.SetOnTapped(func() {
 		ascending = !ascending
 		if ascending {
 			sorted.SetLess(model.StringLess)
@@ -97,7 +98,7 @@ func main() {
 			sorted.SetLess(nil)
 			sortBtn.SetText("Sort: off")
 		}
-	}
+	})
 
 	clearSel := widget.NewButton("Clear selection", func() { sel.Clear() })
 

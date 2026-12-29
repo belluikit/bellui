@@ -58,7 +58,7 @@ func main() {
 	a := app.New()
 	w := a.NewWindow("signinprobe")
 	status := widget.NewLabel("Tap a provider to sign in.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	signIn := func(provider, clientID string) {
 		nonce := newNonce()

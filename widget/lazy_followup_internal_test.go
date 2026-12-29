@@ -81,8 +81,8 @@ func TestLabel_SelectAcrossWrap_PreservesSpace(t *testing.T) {
 	test.NewTempApp(t)
 	const text = "the quick brown fox jumps over the lazy dog"
 	l := NewLabel(text)
-	l.Wrapping = bellui.TextWrapWord
-	l.Selectable = true
+	l.wrapping = bellui.TextWrapWord
+	l.selectable = true
 	w := test.NewWindow(l)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(90, 200)) // narrow ⇒ several word-wrapped rows

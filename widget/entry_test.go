@@ -2166,7 +2166,7 @@ func TestNewEntryWithData(t *testing.T) {
 func TestPasswordEntry_ActionItemSizeAndPlacement(t *testing.T) {
 	e := widget.NewEntry()
 	b := widget.NewButton("", func() {})
-	b.Icon = theme.CancelIcon()
+	b.SetIcon(theme.CancelIcon())
 	e.ActionItem = b
 	test.TempWidgetRenderer(t, e).Layout(e.MinSize())
 	assert.Equal(t, theme.IconInlineSize()+theme.InnerPadding()*2, b.Size().Width)

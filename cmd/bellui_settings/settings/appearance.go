@@ -94,7 +94,7 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 
 	box.Add(widget.NewCard("Appearance", "", appearance))
 	bottom := container.NewHBox(layout.NewSpacer(),
-		&widget.Button{Text: "Apply", Importance: widget.HighImportance, OnTapped: func() {
+		bellui.With(widget.NewButton("Apply", func() {
 			if s.belluiSettings.Scale == 0.0 {
 				s.chooseScale(1.0)
 			}
@@ -104,7 +104,9 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 			}
 
 			s.appliedScale(s.belluiSettings.Scale)
-		}})
+		}), func(b *widget.Button) {
+			b.SetImportance(widget.HighImportance)
+		}))
 
 	return container.NewBorder(box, bottom, nil, nil,
 		container.NewCenter(s.preview))

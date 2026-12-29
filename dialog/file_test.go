@@ -185,7 +185,7 @@ func TestShowFileOpen(t *testing.T) {
 
 	// Use dialog fields directly instead of navigating the widget tree
 	fd := d.dialog
-	assert.Equal(t, lang.L("Open")+" "+lang.L("File"), fd.title.Text)
+	assert.Equal(t, lang.L("Open")+" "+lang.L("File"), fd.title.Text())
 	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
 
 	nameLabel := fd.fileName.(*widget.Label)
@@ -232,7 +232,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 	assert.NotNil(t, target, "Failed to find file in testdata")
 	fd.files.(*widget.GridWrap).Select(id)
-	assert.Equal(t, target.location.Name(), nameLabel.Text)
+	assert.Equal(t, target.location.Name(), nameLabel.Text())
 	assert.False(t, open.Disabled())
 
 	test.Tap(open)
@@ -381,7 +381,7 @@ func TestShowFileSave(t *testing.T) {
 	assert.NotNil(t, popup)
 
 	fd := saver.dialog
-	assert.Equal(t, "Save File", fd.title.Text)
+	assert.Equal(t, "Save File", fd.title.Text())
 
 	nameEntry := fd.fileName.(*widget.Entry)
 	save := fd.open
@@ -582,9 +582,9 @@ func TestView(t *testing.T) {
 	assert.True(t, isGrid)
 	assert.Equal(t, theme.ListIcon().Name(), fd.toggleViewButton.Icon.Name())
 
-	assert.Equal(t, "File Selection", fd.title.Text)
-	assert.Equal(t, "Yes", fd.open.Text)
-	assert.Equal(t, "Dismiss", fd.dismiss.Text)
+	assert.Equal(t, "File Selection", fd.title.Text())
+	assert.Equal(t, "Yes", fd.open.Text())
+	assert.Equal(t, "Dismiss", fd.dismiss.Text())
 }
 
 func TestSetView(t *testing.T) {
@@ -617,9 +617,9 @@ func TestSetView(t *testing.T) {
 	assert.True(t, isList)
 	assert.Equal(t, theme.GridIcon(), fd.toggleViewButton.Icon)
 
-	assert.Equal(t, "File Selection", fd.title.Text)
-	assert.Equal(t, "Yes", fd.open.Text)
-	assert.Equal(t, "Dismiss", fd.dismiss.Text)
+	assert.Equal(t, "File Selection", fd.title.Text())
+	assert.Equal(t, "Yes", fd.open.Text())
+	assert.Equal(t, "Dismiss", fd.dismiss.Text())
 
 	// set view to grid on already opened dialog - should be updated automatically
 	dlg.SetView(GridView)
@@ -759,7 +759,7 @@ func TestSetFileNameBeforeShow(t *testing.T) {
 	dOpen.SetFileName("testfile.zip")
 	dOpen.Show()
 
-	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text)
+	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text())
 }
 
 func TestSetFileNameAfterShow(t *testing.T) {
@@ -775,7 +775,7 @@ func TestSetFileNameAfterShow(t *testing.T) {
 	dOpen.Show()
 	dOpen.SetFileName("testfile.zip")
 
-	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text)
+	assert.NotEqual(t, "testfile.zip", dOpen.dialog.fileName.(*widget.Label).Text())
 }
 
 func TestTapParent_GoesUpOne(t *testing.T) {
@@ -841,7 +841,7 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	folderNameInputUI := popUpBody(inputPopup)
 
 	folderNameInputTitle := folderNameInputUI.Objects()[4].(*widget.Label)
-	assert.Equal(t, "New Folder", folderNameInputTitle.Text)
+	assert.Equal(t, "New Folder", folderNameInputTitle.Text())
 
 	folderNameInputLabel := folderNameInputUI.Objects()[2].(*widget.Form).Items[0].Text
 	assert.Equal(t, "Name", folderNameInputLabel)
@@ -850,11 +850,11 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	assert.Equal(t, "", folderNameInputEntry.Text)
 
 	folderNameInputCancel := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[0].(*widget.Button)
-	assert.Equal(t, "Cancel", folderNameInputCancel.Text)
-	assert.Equal(t, theme.CancelIcon(), folderNameInputCancel.Icon)
+	assert.Equal(t, "Cancel", folderNameInputCancel.Text())
+	assert.Equal(t, theme.CancelIcon(), folderNameInputCancel.Icon())
 
 	folderNameInputCreate := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[1].(*widget.Button)
-	assert.Equal(t, theme.ConfirmIcon(), folderNameInputCreate.Icon)
+	assert.Equal(t, theme.ConfirmIcon(), folderNameInputCreate.Icon())
 }
 
 func TestSetOnClosedBeforeShow(t *testing.T) {

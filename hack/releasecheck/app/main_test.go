@@ -57,11 +57,11 @@ func TestTabsFitTheirText(t *testing.T) {
 			case *widget.Card:
 				text = v.Title + " / " + v.Subtitle
 			case *widget.Label:
-				text = v.Text
+				text = v.Text()
 			case *widget.Check:
 				text = v.Text
 			case *widget.Button:
-				text = v.Text
+				text = v.Text()
 			}
 			if text != "" && o.Size().Width+0.5 < o.MinSize().Width {
 				t.Errorf("%s tab: %T %q is %.0f pt wide and needs %.0f", name, o, text, o.Size().Width, o.MinSize().Width)
@@ -118,7 +118,7 @@ func TestExcludableCardRefusesTheLastStyle(t *testing.T) {
 	if !slices.Equal(g.Selected, []string{last}) || slices.Contains(g.Excluded, last) {
 		t.Errorf("the last style was excluded: selected %v, excluded %v", g.Selected, g.Excluded)
 	}
-	status := box.Objects()[1].(*widget.Label).Text
+	status := box.Objects()[1].(*widget.Label).Text()
 	if !strings.Contains(status, "cannot be excluded") {
 		t.Errorf("status does not say the change was refused: %q", status)
 	}

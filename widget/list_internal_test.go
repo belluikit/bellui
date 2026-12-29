@@ -24,7 +24,8 @@ import (
 func TestNewList(t *testing.T) {
 	list := createList(1000)
 
-	content := bellui.NewContainer(layout.NewHBoxLayout(),
+	content := bellui.NewContainer(
+		layout.NewHBoxLayout(),
 		NewIcon(theme.DocumentIcon()),
 		NewLabel("Template Object"),
 	)
@@ -408,12 +409,12 @@ func TestList_DataChange(t *testing.T) {
 	list, w := setupList(t)
 	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	changeData(list)
 	list.Refresh()
 	tree.CatchUpAll()
 	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	test.AssertRendersToMarkup(t, "list/new_data.xml", w.Canvas())
 }
 
@@ -422,11 +423,11 @@ func TestList_ItemDataChange(t *testing.T) {
 
 	list, _ := setupList(t)
 	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	changeData(list)
 	list.RefreshItem(0)
 	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).Text)
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 }
 
 func TestList_SmallList(t *testing.T) {
@@ -440,7 +441,8 @@ func TestList_SmallList(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return bellui.NewContainer(layout.NewHBoxLayout(),
+			return bellui.NewContainer(
+				layout.NewHBoxLayout(),
 				NewIcon(theme.DocumentIcon()),
 				NewLabel("Template Object"),
 			)
@@ -492,7 +494,8 @@ func TestList_RemoveItem(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return bellui.NewContainer(layout.NewHBoxLayout(),
+			return bellui.NewContainer(
+				layout.NewHBoxLayout(),
 				NewIcon(theme.DocumentIcon()),
 				NewLabel("Template Object"),
 			)
@@ -544,7 +547,7 @@ func TestList_ScrollThenShrink(t *testing.T) {
 
 	list.scroller.ScrollToBottom()
 	visibles = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "Data 19", visibles[len(visibles)-1].(*listItem).child.(*Label).Text)
+	assert.Equal(t, "Data 19", visibles[len(visibles)-1].(*listItem).child.(*Label).text)
 
 	data = data[:1]
 	list.Refresh()
@@ -553,7 +556,7 @@ func TestList_ScrollThenShrink(t *testing.T) {
 	visibles = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 	visibleCount = len(visibles)
 	assert.Equal(t, 1, visibleCount)
-	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).Text)
+	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).text)
 }
 
 func TestList_ScrollThenResizeWindow(t *testing.T) {
@@ -586,7 +589,7 @@ func TestList_ScrollThenResizeWindow(t *testing.T) {
 	visibles := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
 	visibleCount := len(visibles)
 	assert.Equal(t, 20, visibleCount)
-	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).Text)
+	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).text)
 }
 
 func TestList_NoFunctionsSet(t *testing.T) {

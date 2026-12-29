@@ -60,7 +60,7 @@ func main() {
 	w := a.NewWindow("A11y batch probe (#1015/#1009/#995)")
 
 	status := widget.NewLabel("ready")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	e := widget.NewMultiLineEntry()
 	e.SetPlaceHolder("Focus me, Select all, type — then Undo once")

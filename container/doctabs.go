@@ -373,7 +373,7 @@ func (r *docTabsRenderer) syncDisabled() {
 }
 
 func (r *docTabsRenderer) buildAllTabsButton() (all *widget.Button) {
-	all = &widget.Button{Importance: widget.LowImportance, OnTapped: func() {
+	all = bellui.With(widget.NewButton("", func() {
 		// Show pop up containing all tabs
 
 		items := make([]*bellui.MenuItem, len(r.docTabs.Items))
@@ -391,12 +391,13 @@ func (r *docTabsRenderer) buildAllTabsButton() (all *widget.Button) {
 		}
 
 		r.docTabs.popUpMenu = buildPopUpMenu(r.docTabs, all, items)
-	}}
+	}), func(b *widget.Button) {
+		b.SetImportance(widget.LowImportance)
+	})
 
 	// Extend before the renderer Hide()/Show()/Refresh()/SetIcon()s it during setup —
 	// otherwise those calls hit BaseWidget.super() with a nil impl and log a spurious
 	// "ExtendBaseWidget not called" warning (pre-rebrand tracker #388). Mirrors the tab/close buttons.
-	all.ExtendBaseWidget(all)
 	return all
 }
 
@@ -412,7 +413,7 @@ func (r *docTabsRenderer) buildCreateTabsButton() *widget.Button {
 			}
 		}
 	})
-	create.Importance = widget.LowImportance
+	create.SetImportance(widget.LowImportance)
 	return create
 }
 
@@ -600,7 +601,7 @@ func (r *docTabsRenderer) updateAllTabs() {
 
 func (r *docTabsRenderer) updateCreateTab() {
 	if r.docTabs.CreateTab != nil {
-		if icon := theme.ContentAddIcon(); r.create.Icon != icon {
+		if icon := theme.ContentAddIcon(); r.create.Icon() != icon {
 			r.create.SetIcon(icon) // SetIcon refreshes even when the icon is the same
 		}
 		r.create.Show()

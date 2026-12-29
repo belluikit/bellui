@@ -44,7 +44,7 @@ func main() {
 	w := a.NewWindow("Image Clipboard Probe (#580)")
 
 	status := widget.NewLabel("Tap Copy, then Paste. Paste should show the pattern.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	src := makePattern()
 	srcImg := canvas.NewImageFromImage(src)

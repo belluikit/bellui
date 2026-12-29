@@ -26,7 +26,7 @@ func drawnBoxes(w bellui.Window) map[string][2]float32 {
 		var key string
 		switch v := o.(type) {
 		case *Label:
-			key = "label " + v.Text
+			key = "label " + v.text
 		case *canvas.Text:
 			key = "text " + v.Text
 		case *listItem, *leaf, *branch, *treeViewItem:

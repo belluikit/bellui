@@ -229,7 +229,7 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
 			changed(picker.Selected)
 		}
@@ -237,7 +237,7 @@ func ShowDateTimePickerWithDirection(selected time.Time, use24h bool, changed fu
 			popUp.Hide()
 		}
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}

@@ -205,8 +205,8 @@ func TestGridWrap_RefreshItem(t *testing.T) {
 	list.RefreshItem(2)
 
 	children := list.scroller.Content.(*bellui.Container).Objects()
-	assert.Equal(t, "Text", children[1].(*gridWrapItem).child.(*Label).Text)
-	assert.Equal(t, "Replace", children[2].(*gridWrapItem).child.(*Label).Text)
+	assert.Equal(t, "Text", children[1].(*gridWrapItem).child.(*Label).text)
+	assert.Equal(t, "Replace", children[2].(*gridWrapItem).child.(*Label).text)
 }
 
 func TestGridWrap_Selection(t *testing.T) {

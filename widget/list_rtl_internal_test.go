@@ -29,7 +29,7 @@ func TestList_RTLAccentAtLeadingEdge(t *testing.T) {
 
 		var row *listItem
 		driver.WalkVisibleObjectTree(w.Canvas().Content(), func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-			if li, ok := o.(*listItem); ok && li.child.(*Label).Text == "item 1" {
+			if li, ok := o.(*listItem); ok && li.child.(*Label).text == "item 1" {
 				row = li
 			}
 			return false

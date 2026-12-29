@@ -55,7 +55,7 @@ func main() {
 	label := widget.NewLabel("This selectable label has several words to long-press, " +
 		"select and copy. It never edits, it only selects.\nA second line keeps " +
 		"multi-row selections honest.")
-	label.Selectable = true
+	label.SetSelectable(true)
 	rich := widget.NewRichTextFromMarkdown("**Bold words** and *italic words* mix in this " +
 		"selectable rich text. Long-press any word to select it, then drag the " +
 		"handles across style runs.\n\nA second paragraph keeps multi-row drags honest.")

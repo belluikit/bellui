@@ -141,7 +141,7 @@ func newPage(a bellui.App) *page {
 }
 
 func (d *device) walk(a bellui.App, p *page) {
-	status := func() (s string) { bellui.DoAndWait(func() { s = p.status.Text }); return s }
+	status := func() (s string) { bellui.DoAndWait(func() { s = p.status.Text() }); return s }
 
 	d.tap(p.w, "Tap")
 	d.expect(status() == "Tapped", "a tap reaches a button", status())
@@ -205,7 +205,7 @@ func (d *device) send(e embedded.Event) {
 func (d *device) tap(w bellui.Window, button string) {
 	d.tapObject(w, "the "+button+" button", func(o core.CanvasObject) bool {
 		b, ok := o.(*widget.Button)
-		return ok && b.Text == button
+		return ok && b.Text() == button
 	})
 }
 

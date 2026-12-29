@@ -40,7 +40,7 @@ func newDropZone() *dropZone {
 		label: widget.NewLabel("Drag files here"),
 	}
 	z.bg.CornerRadius = theme.Padding()
-	z.label.Alignment = bellui.TextAlignCenter
+	z.label.SetAlignment(bellui.TextAlignCenter)
 	z.ExtendBaseWidget(z)
 	return z
 }

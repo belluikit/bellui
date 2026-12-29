@@ -37,7 +37,7 @@ func aboutLabelTexts(obj core.CanvasObject) []string {
 	var texts []string
 	for _, o := range collectAboutObjects(obj) {
 		if l, ok := o.(*widget.Label); ok {
-			texts = append(texts, l.Text)
+			texts = append(texts, l.Text())
 		}
 	}
 	return texts

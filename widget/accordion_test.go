@@ -332,9 +332,17 @@ func TestAccordion_Layout_Expanded(t *testing.T) {
 }
 
 func TestAccordion_MinSize(t *testing.T) {
-	headerA := &widget.Button{Text: "A", Icon: theme.MenuDropUpIcon(), Alignment: widget.ButtonAlignLeading, IconPlacement: widget.ButtonIconLeadingText, Importance: widget.LowImportance}
+	headerA := bellui.With(widget.NewButtonWithIcon("A", theme.MenuDropUpIcon(), nil), func(b *widget.Button) {
+		b.SetAlignment(widget.ButtonAlignLeading)
+		b.SetIconPlacement(widget.ButtonIconLeadingText)
+		b.SetImportance(widget.LowImportance)
+	})
 	minSizeA := headerA.MinSize()
-	headerB := &widget.Button{Text: "B", Icon: theme.MenuDropUpIcon(), Alignment: widget.ButtonAlignLeading, IconPlacement: widget.ButtonIconLeadingText, Importance: widget.LowImportance}
+	headerB := bellui.With(widget.NewButtonWithIcon("B", theme.MenuDropUpIcon(), nil), func(b *widget.Button) {
+		b.SetAlignment(widget.ButtonAlignLeading)
+		b.SetIconPlacement(widget.ButtonIconLeadingText)
+		b.SetImportance(widget.LowImportance)
+	})
 	minSizeB := headerB.MinSize()
 	minSize1 := bellui.MeasureText("111111", theme.TextSize(), bellui.TextStyle{})
 	minSize1.Width += theme.Padding() * 4

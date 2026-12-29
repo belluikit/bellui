@@ -52,7 +52,7 @@ func TestSlider_ValueIndicatorSitsAboveTheThumbOnTheCanvas(t *testing.T) {
 func TestSelectable_CopyMenuOpensAtThePress(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("press and hold")
-	l.Selectable = true
+	l.selectable = true
 	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("above"), l))
 	w.Resize(geo.NewSize(300, 200))
 	c := w.Canvas()

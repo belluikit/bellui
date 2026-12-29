@@ -19,7 +19,7 @@ import (
 
 func wrapped(words int) *widget.Label {
 	l := widget.NewLabel(strings.TrimSpace(strings.Repeat("several words that wrap ", words)))
-	l.Wrapping = bellui.TextWrapWord
+	l.SetWrapping(bellui.TextWrapWord)
 	return l
 }
 

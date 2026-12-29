@@ -78,7 +78,7 @@ func TestFileItem_Wrap(t *testing.T) {
 	item := f.newFileItem(storage.NewFileURI("/path/to/filename.txt"), false, false)
 	item.Resize(item.MinSize())
 	label := test.TempWidgetRenderer(t, item).(*fileItemRenderer).text
-	assert.Equal(t, "filename", label.Text)
+	assert.Equal(t, "filename", label.Text())
 	texts := test.TempWidgetRenderer(t, label).Objects()
 	assert.Len(t, texts, 1)
 

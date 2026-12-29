@@ -213,17 +213,17 @@ func TestBaseWidget_HeightForWidth(t *testing.T) {
 
 	big := &bigLabel{}
 	big.ExtendBaseWidget(big)
-	big.Text, big.Wrapping = text, bellui.TextWrapWord
+	big.text, big.wrapping = text, bellui.TextWrapWord
 	assert.Equal(t, float32(200), big.HeightForWidth(100))
 
 	label := NewLabelWithStyle(text, bellui.TextAlignLeading, bellui.TextStyle{})
-	label.Wrapping = bellui.TextWrapWord
+	label.wrapping = bellui.TextWrapWord
 	want := label.HeightForWidth(100)
 	assert.Greater(t, want, label.HeightForWidth(1000)*2)
 
 	ext := &extended{}
 	ext.ExtendBaseWidget(ext)
-	ext.Text, ext.Wrapping = text, bellui.TextWrapWord
+	ext.text, ext.wrapping = text, bellui.TextWrapWord
 	assert.Equal(t, want, ext.HeightForWidth(100))
 
 	h := &holder{text: label}
@@ -232,13 +232,13 @@ func TestBaseWidget_HeightForWidth(t *testing.T) {
 	h.Refresh()
 	assert.Equal(t, want, h.HeightForWidth(100))
 
-	assert.Equal(t, NewButton("OK", nil).MinSize().Height, (&Button{Text: "OK"}).HeightForWidth(100), "a literal")
+	assert.Equal(t, NewButton("OK", nil).MinSize().Height, (&Button{text: "OK"}).HeightForWidth(100), "a literal")
 }
 
 func TestRenderer_HeightForWidth(t *testing.T) {
 	test.NewTempApp(t)
 	text := NewLabel(strings.Repeat("some words ", 20))
-	text.Wrapping = bellui.TextWrapWord
+	text.wrapping = bellui.TextWrapWord
 	answer := func(r *Renderer) float32 { return r.Build().(core.WidthRenderer).HeightForWidth(100) }
 
 	assert.Equal(t, text.HeightForWidth(100), answer(NewRenderer(text, canvas.NewRectangle(color.Black))))
@@ -267,7 +267,7 @@ func TestPopUp_HeightForWidth(t *testing.T) {
 				w.SetPadded(false)
 				w.Resize(geo.NewSize(400, 800))
 				label := NewLabel(text)
-				label.Wrapping = bellui.TextWrapWord
+				label.wrapping = bellui.TextWrapWord
 				p := build(label, w.Canvas())
 				if tc.setUp != nil {
 					tc.setUp(p)
@@ -298,7 +298,7 @@ func TestPopUp_HeightForWidth(t *testing.T) {
 func TestAccordion_MinSizeAfterResize(t *testing.T) {
 	test.NewTempApp(t)
 	label := NewLabel(strings.Repeat("some words ", 60))
-	label.Wrapping = bellui.TextWrapWord
+	label.wrapping = bellui.TextWrapWord
 	a := NewAccordion(NewAccordionItem("One", label))
 	a.Open(0)
 	for _, width := range []float32{500, 200, 350} {
@@ -329,7 +329,7 @@ func TestEntry_HeightForWidth(t *testing.T) {
 func TestSimpleWidget_HeightForWidth(t *testing.T) {
 	test.NewTempApp(t)
 	text := NewLabel(strings.Repeat("some words ", 20))
-	text.Wrapping = bellui.TextWrapWord
+	text.wrapping = bellui.TextWrapWord
 	objects := func() []core.CanvasObject { return []core.CanvasObject{text} }
 	w := NewSimpleWidget(objects, func(geo.Size) {})
 	assert.Equal(t, text.MinSize().Height, w.HeightForWidth(100), "it can't tell what the layout does")

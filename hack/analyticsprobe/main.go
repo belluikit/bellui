@@ -87,7 +87,7 @@ func main() {
 
 	fired := 0
 	status := widget.NewLabel("consent: OFF — fire events, watch for NO batch until enabled")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	refresh := func(msg string) {
 		bellui.Do(func() {
 			status.SetText(fmt.Sprintf("%s\nfired=%d  batches=%d  sent=%d",

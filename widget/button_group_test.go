@@ -85,7 +85,7 @@ func TestButtonGroup_RefreshExtendsAddedButtons(t *testing.T) {
 	g := widget.NewButtonGroup()
 	r := test.TempWidgetRenderer(t, g)
 
-	late := &widget.Button{Text: "late"}
+	late := widget.NewButton("late", nil)
 	g.Buttons = []*widget.Button{late}
 	g.Refresh()
 

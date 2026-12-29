@@ -23,25 +23,25 @@ func TestNavigation_RootWithTitle(t *testing.T) {
 	assert.Nil(t, nav.Back())
 	assert.Nil(t, nav.Forward())
 
-	assert.Equal(t, "Title", r.title.Text)
+	assert.Equal(t, "Title", r.title.Text())
 
 	nav.SetCurrentTitle("Testing")
-	assert.Equal(t, "Title", r.title.Text)
+	assert.Equal(t, "Title", r.title.Text())
 	assert.Len(t, nav.titles, 1)
 
 	a := widget.NewLabel("a")
 	nav.PushWithTitle(a, "A")
-	assert.Equal(t, "A", r.title.Text)
+	assert.Equal(t, "A", r.title.Text())
 	assert.Len(t, nav.titles, 2)
 
 	nav.SetCurrentTitle("Testing")
-	assert.Equal(t, "Testing", r.title.Text)
+	assert.Equal(t, "Testing", r.title.Text())
 
 	nav.SetTitle("Meep")
 	assert.Equal(t, "Meep", nav.Title)
 	b := widget.NewLabel("b")
 	nav.Push(b)
-	assert.Equal(t, "Meep", r.title.Text)
+	assert.Equal(t, "Meep", r.title.Text())
 	assert.Len(t, nav.titles, 3)
 }
 
@@ -61,13 +61,13 @@ func TestNavigation_EmptyPushWithTitle(t *testing.T) {
 	nav.PushWithTitle(a, "A")
 	assert.Equal(t, 1, len(nav.stack.Objects()))
 	assert.Equal(t, 1, nav.level)
-	assert.Equal(t, "A", r.title.Text)
+	assert.Equal(t, "A", r.title.Text())
 	assert.Equal(t, false, r.back.Disabled())
 
 	nav.PushWithTitle(b, "B")
 	assert.Equal(t, 2, len(nav.stack.Objects()))
 	assert.Equal(t, 2, nav.level)
-	assert.Equal(t, "B", r.title.Text)
+	assert.Equal(t, "B", r.title.Text())
 	assert.Equal(t, false, r.back.Disabled())
 
 	assert.Equal(t, b, nav.Back())
@@ -78,7 +78,7 @@ func TestNavigation_EmptyPushWithTitle(t *testing.T) {
 	nav.PushWithTitle(c, "C")
 	assert.Equal(t, 3, len(nav.stack.Objects()))
 	assert.Equal(t, 3, nav.level)
-	assert.Equal(t, "C", r.title.Text)
+	assert.Equal(t, "C", r.title.Text())
 	assert.Equal(t, false, r.back.Disabled())
 
 	assert.Equal(t, 3, len(nav.titles))
@@ -86,25 +86,25 @@ func TestNavigation_EmptyPushWithTitle(t *testing.T) {
 	assert.Equal(t, c, nav.Back())
 	assert.Equal(t, 3, len(nav.stack.Objects()))
 	assert.Equal(t, 2, nav.level)
-	assert.Equal(t, "B", r.title.Text)
+	assert.Equal(t, "B", r.title.Text())
 	assert.Equal(t, false, r.back.Disabled())
 
 	assert.Equal(t, b, nav.Back())
-	assert.Equal(t, "A", r.title.Text)
+	assert.Equal(t, "A", r.title.Text())
 	assert.Equal(t, 3, len(nav.stack.Objects()))
 	assert.Equal(t, 3, len(nav.titles))
 	assert.Equal(t, 1, nav.level)
 	assert.Equal(t, false, r.back.Disabled())
 
 	assert.Equal(t, a, nav.Back())
-	assert.Equal(t, "Title", r.title.Text)
+	assert.Equal(t, "Title", r.title.Text())
 	assert.Equal(t, 3, len(nav.stack.Objects()))
 	assert.Equal(t, 3, len(nav.titles))
 	assert.Equal(t, 0, nav.level)
 	assert.Equal(t, true, r.back.Disabled())
 
 	assert.Nil(t, nav.Back())
-	assert.Equal(t, "Title", r.title.Text)
+	assert.Equal(t, "Title", r.title.Text())
 	assert.Equal(t, 3, len(nav.stack.Objects()))
 	assert.Equal(t, 3, len(nav.titles))
 	assert.Equal(t, 0, nav.level)
@@ -122,7 +122,7 @@ func TestNavigation_Empty(t *testing.T) {
 
 	assert.Nil(t, nav.Back())
 
-	assert.Equal(t, "Title", r.title.Text)
+	assert.Equal(t, "Title", r.title.Text())
 }
 
 func TestNavigation_WithoutConstructor(t *testing.T) {
@@ -155,7 +155,7 @@ func TestNavigation_StructWithRootAndTitle(t *testing.T) {
 	assert.Nil(t, nav.Back())
 
 	assert.Equal(t, "Nav Test", nav.Title)
-	assert.Equal(t, "Nav Test", r.title.Text)
+	assert.Equal(t, "Nav Test", r.title.Text())
 }
 
 func TestNavigation_ForwardRefresh(t *testing.T) {
@@ -194,9 +194,9 @@ func TestNavigation_ForwardRefresh(t *testing.T) {
 	nav.Back()
 
 	nav.Forward()
-	assert.Equal(t, secTit, r.title.Text)
+	assert.Equal(t, secTit, r.title.Text())
 	nav.Forward()
-	assert.Equal(t, thrTit, r.title.Text)
+	assert.Equal(t, thrTit, r.title.Text())
 }
 
 // Navigation's renderer holds its back/forward buttons and title by value and

@@ -40,7 +40,7 @@ func main() {
 	}
 	button := func(label string, imp widget.Importance) *widget.Button {
 		b := widget.NewButton(label, tap(label))
-		b.Importance = imp
+		b.SetImportance(imp)
 		return b
 	}
 

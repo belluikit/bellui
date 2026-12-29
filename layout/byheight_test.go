@@ -168,7 +168,7 @@ func TestByHeight_TextIsNotCut(t *testing.T) {
 	test.NewTempApp(t)
 	for _, flex := range []float32{0, 1} {
 		title, sq := widget.NewLabel("The title of a song"), square()
-		title.Truncation = bellui.TextTruncateEllipsis
+		title.SetTruncation(bellui.TextTruncateEllipsis)
 		inSize(bellui.NewContainer(flexRow(flex, 0), title, sq), 300, 280)
 		assert.GreaterOrEqual(t, title.Size().Width, title.FitWidth()-0.02, "flex %v", flex)
 		assert.Greater(t, sq.Size().Width, float32(80), "the square has the rest")

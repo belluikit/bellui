@@ -328,7 +328,7 @@ func (s *SearchSelect) showPopUp() {
 		},
 		func() core.CanvasObject {
 			l := NewLabel(longestOpt)
-			l.Truncation = bellui.TextTruncateEllipsis
+			l.truncation = bellui.TextTruncateEllipsis
 			return l
 		},
 		func(id ListItemID, obj core.CanvasObject) {

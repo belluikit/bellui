@@ -86,7 +86,7 @@ func main() {
 		line := fmt.Sprintf("round %d: message=%t load=%t navigate-asked=%t navigated-away=%t %s",
 			n, r.message, r.load, r.asked, r.away, verdict)
 		fmt.Println(line)
-		status.SetText(status.Text + "\n" + line)
+		status.SetText(status.Text() + "\n" + line)
 		return ok
 	}
 

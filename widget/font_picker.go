@@ -290,15 +290,15 @@ func (fp *FontPicker) setupUI() {
 	// The toggles show the Latin B, I and U, as most editors do whatever
 	// their language; a screen reader names each by what it does.
 	fp.boldBtn = NewButton("B", fp.toggleBold)
-	fp.boldBtn.Style = fp.toggleStyle(fp.Config.Bold)
+	fp.boldBtn.style = fp.toggleStyle(fp.Config.Bold)
 	fp.boldBtn.SetAccessibilityLabel(lang.X("font_picker.style.bold", "Bold"))
 
 	fp.italicBtn = NewButton("I", fp.toggleItalic)
-	fp.italicBtn.Style = fp.toggleStyle(fp.Config.Italic)
+	fp.italicBtn.style = fp.toggleStyle(fp.Config.Italic)
 	fp.italicBtn.SetAccessibilityLabel(lang.X("font_picker.style.italic", "Italic"))
 
 	fp.underlineBtn = NewButton("U", fp.toggleUnderline)
-	fp.underlineBtn.Style = fp.toggleStyle(fp.Config.Underline)
+	fp.underlineBtn.style = fp.toggleStyle(fp.Config.Underline)
 	fp.underlineBtn.SetAccessibilityLabel(lang.X("font_picker.style.underline", "Underline"))
 
 	// Preview: 3 canvas.Text lines.
@@ -459,7 +459,7 @@ func (fp *FontPicker) toggleStyle(active bool) ButtonStyle {
 }
 
 func (fp *FontPicker) updateToggleStyle(btn *Button, active bool) {
-	btn.Style = fp.toggleStyle(active)
+	btn.style = fp.toggleStyle(active)
 	btn.Refresh()
 }
 
@@ -735,14 +735,14 @@ func ShowFontPickerPopupWithDirection(config FontPickerConfig, families []FontFa
 			popUp.Hide()
 		}
 	})
-	okBtn.Style = ButtonStyleFilled
+	okBtn.style = ButtonStyleFilled
 
 	cancelBtn := NewButton(lang.L("Cancel"), func() {
 		if popUp != nil {
 			popUp.Hide()
 		}
 	})
-	cancelBtn.Style = ButtonStyleText
+	cancelBtn.style = ButtonStyleText
 
 	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 

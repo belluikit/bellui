@@ -222,7 +222,7 @@ func TestRichEntry_EditMenuIsThePlatformsOwn(t *testing.T) {
 func TestSelectableLabel_EditMenuIsThePlatformsOwn(t *testing.T) {
 	d := withEditMenuDriver(t)
 	l := NewLabel("Hello World")
-	l.Selectable = true
+	l.selectable = true
 	w := test.NewWindow(l)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 100))

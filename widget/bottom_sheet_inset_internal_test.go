@@ -156,7 +156,7 @@ func TestBottomSheet_SizedForAWrappedLabel(t *testing.T) {
 			c := &insetCanvas{Canvas: w.Canvas(), bottom: 48}
 
 			why := NewLabel("Everyone in the party hears the same song at the same moment, and anyone can skip it.")
-			why.Wrapping = bellui.TextWrapWord
+			why.wrapping = bellui.TextWrapWord
 			oneLine := why.MinSize().Height
 			last := NewButton("Play it", nil)
 			sheet := NewBottomSheet(bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("Listen together?"), why, last))

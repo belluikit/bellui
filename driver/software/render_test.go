@@ -26,7 +26,7 @@ func TestRender_State(t *testing.T) {
 	obj := widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), func() {})
 	test.AssertImageMatches(t, "button.png", Render(obj, test.Theme()))
 
-	obj.Importance = widget.HighImportance
+	obj.SetImportance(widget.HighImportance)
 	obj.Refresh()
 	test.AssertImageMatches(t, "button_important.png", Render(obj, test.Theme()))
 }

@@ -904,13 +904,13 @@ func TestTree_RefreshItem(t *testing.T) {
 
 	r := test.TempWidgetRenderer(t, tree.scroller.Content.(*treeContent)).(*treeContentRenderer)
 
-	assert.Equal(t, "Leaf", r.leaves["foobar1"].content.(*Label).Text)
+	assert.Equal(t, "Leaf", r.leaves["foobar1"].content.(*Label).text)
 
 	value = "Replaced"
 	tree.RefreshItem("foobar1")
 	uitree.CatchUpAll()
-	assert.Equal(t, "Replaced", r.leaves["foobar1"].content.(*Label).Text)
-	assert.Equal(t, "Leaf", r.leaves["foobar2"].content.(*Label).Text)
+	assert.Equal(t, "Replaced", r.leaves["foobar1"].content.(*Label).text)
+	assert.Equal(t, "Leaf", r.leaves["foobar2"].content.(*Label).text)
 }
 
 func TestTreeNodeRenderer_BackgroundColor(t *testing.T) {

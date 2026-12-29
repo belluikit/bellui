@@ -105,7 +105,7 @@ func (s *Snackbar) Show(c core.Canvas) {
 				s.mu.Unlock()
 			}
 		})
-		actionBtn.Importance = HighImportance
+		actionBtn.importance = HighImportance
 
 		objects = append(objects, actionBtn)
 		msg.action = actionBtn

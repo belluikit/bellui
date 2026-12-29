@@ -29,7 +29,7 @@ func wordSnapTargets() map[string]func() (core.CanvasObject, func() string) {
 		},
 		"selectable Label": func() (core.CanvasObject, func() string) {
 			l := widget.NewLabel(wordSnapText)
-			l.Selectable = true
+			l.SetSelectable(true)
 			return l, l.SelectedText
 		},
 		"RichEntry": func() (core.CanvasObject, func() string) {

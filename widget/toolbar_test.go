@@ -47,11 +47,11 @@ func TestToolbar_Replace(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarAction(icon, func() {}))
 	assert.Len(t, toolbar.Items, 1)
 	render := test.TempWidgetRenderer(t, toolbar)
-	assert.Equal(t, icon.Name(), render.Objects()[0].(*Button).Icon.Name())
+	assert.Equal(t, icon.Name(), render.Objects()[0].(*Button).icon.Name())
 
 	toolbar.Items[0] = NewToolbarAction(theme.HelpIcon(), func() {})
 	toolbar.Refresh()
-	assert.NotEqual(t, icon, render.Objects()[0].(*Button).Icon)
+	assert.NotEqual(t, icon, render.Objects()[0].(*Button).icon)
 }
 
 func TestToolbar_ItemPositioning(t *testing.T) {
@@ -133,5 +133,5 @@ func TestToolbarAction_DefaultCreation(t *testing.T) {
 	testIcon := theme.InfoIcon()
 	toolbarAction := ToolbarAction{Icon: testIcon}
 	obj := toolbarAction.ToolbarObject()
-	assert.Equal(t, testIcon, obj.(*Button).Icon)
+	assert.Equal(t, testIcon, obj.(*Button).icon)
 }

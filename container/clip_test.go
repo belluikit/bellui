@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/geo"
@@ -24,7 +25,9 @@ func TestClip_Refresh(t *testing.T) {
 	clip.Refresh()
 	test.AssertImageMatches(t, "clip/rect.png", w.Canvas().Capture().(*image.NRGBA))
 
-	clip.Content = &widget.Button{Text: "Bye", Importance: widget.HighImportance}
+	clip.Content = bellui.With(widget.NewButton("Bye", nil), func(b *widget.Button) {
+		b.SetImportance(widget.HighImportance)
+	})
 	clip.Refresh()
 	test.AssertImageMatches(t, "clip/button.png", w.Canvas().Capture().(*image.NRGBA))
 }

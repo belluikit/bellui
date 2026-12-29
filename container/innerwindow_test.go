@@ -92,20 +92,20 @@ func TestInnerWindow_SetContent(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 	r := cache.Renderer(w).(*innerWindowRenderer)
 	title := r.Objects()[4].(*bellui.Container)
-	assert.Equal(t, "Content", title.Objects()[0].(*widget.Label).Text)
+	assert.Equal(t, "Content", title.Objects()[0].(*widget.Label).Text())
 
 	w.SetContent(widget.NewLabel("Content2"))
-	assert.Equal(t, "Content2", title.Objects()[0].(*widget.Label).Text)
+	assert.Equal(t, "Content2", title.Objects()[0].(*widget.Label).Text())
 }
 
 func TestInnerWindow_SetMaximized(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 
 	icon := test.WidgetRenderer(w).(*innerWindowRenderer).buttons[2]
-	assert.Equal(t, "foreground_maximize.svg", icon.b.Icon.Name())
+	assert.Equal(t, "foreground_maximize.svg", icon.b.Icon().Name())
 
 	w.SetMaximized(true)
-	assert.Equal(t, "foreground_fullscreen-exit.svg", icon.b.Icon.Name())
+	assert.Equal(t, "foreground_fullscreen-exit.svg", icon.b.Icon().Name())
 }
 
 func TestInnerWindow_SetPadded(t *testing.T) {
@@ -123,8 +123,8 @@ func TestInnerWindow_SetTitle(t *testing.T) {
 	w := NewInnerWindow("Title1", widget.NewLabel("Content"))
 	r := cache.Renderer(w).(*innerWindowRenderer)
 	title := r.bar.Objects()[2].(*bellui.Container).Objects()[0].(*draggableLabel)
-	assert.Equal(t, "Title1", title.Text)
+	assert.Equal(t, "Title1", title.Text())
 
 	w.SetTitle("Title2")
-	assert.Equal(t, "Title2", title.Text)
+	assert.Equal(t, "Title2", title.Text())
 }

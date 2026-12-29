@@ -84,7 +84,7 @@ func TestFileDialog_MultiSelect_ToggleAndReturn(t *testing.T) {
 	fd.applyMultiTap(ids[0], event.KeyModifierControl)
 	require.Len(t, fd.multiSelected, 2)
 
-	fd.open.OnTapped()
+	fd.open.OnTapped()()
 	require.True(t, called)
 	require.NoError(t, gotErr)
 	require.Len(t, got, 2)

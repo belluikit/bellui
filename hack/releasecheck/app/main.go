@@ -93,7 +93,7 @@ var localePresses []string
 
 func localeTab(w bellui.Window) core.CanvasObject {
 	info := widget.NewLabel("")
-	info.Wrapping = bellui.TextWrapWord
+	info.SetWrapping(bellui.TextWrapWord)
 	refresh := func() {
 		info.SetText(fmt.Sprintf(
 			"Locale: %s\nRight-to-left: %v\nApp greeting: %s\nBuilt-in string \"Cancel\": %s\n"+

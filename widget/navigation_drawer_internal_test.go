@@ -256,7 +256,7 @@ func TestNavigationDrawer_DefaultsUnchanged(t *testing.T) {
 
 	// Over the header, outside the drawer: the scrim takes the tap.
 	tapped := false
-	header.OnTapped = func() { tapped = true }
+	header.onTapped = func() { tapped = true }
 	at := bellui.CurrentApp().Driver().AbsolutePositionForObject(header)
 	require.Greater(t, at.X+header.Size().Width, size.Width, "the header reaches past the drawer")
 	test.TapCanvas(c, geo.NewPos(at.X+header.Size().Width-2, at.Y+2))

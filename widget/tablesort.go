@@ -244,8 +244,8 @@ type tableSortHeader struct {
 
 func newTableSortHeader() *tableSortHeader {
 	h := &tableSortHeader{label: NewLabel("")}
-	h.label.TextStyle.Bold = true
-	h.label.Alignment = bellui.TextAlignCenter
+	h.label.textStyle.Bold = true
+	h.label.alignment = bellui.TextAlignCenter
 	h.ExtendBaseWidget(h)
 	return h
 }

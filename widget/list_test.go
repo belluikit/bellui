@@ -112,8 +112,8 @@ type resizeRefreshCountingLabel struct {
 
 func newResizeRefreshCountingLabel(text string) *resizeRefreshCountingLabel {
 	r := &resizeRefreshCountingLabel{}
-	r.Text = text
 	r.ExtendBaseWidget(r)
+	r.SetText(text)
 	return r
 }
 

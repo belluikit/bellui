@@ -50,7 +50,7 @@ func TestTable_Cache(t *testing.T) {
 		return unwrapTableCell(cellRenderer.Objects()[i]).(*Label)
 	}
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
-	assert.Equal(t, "Cell 0, 0", cellLabel(0).Text)
+	assert.Equal(t, "Cell 0, 0", cellLabel(0).text)
 	objRef := cellLabel(0)
 
 	test.Scroll(c, geo.NewPos(10, 10), -150, -150)
@@ -58,7 +58,7 @@ func TestTable_Cache(t *testing.T) {
 	assert.Equal(t, float32(0), table.content.Offset.Y) // we didn't scroll as data shorter
 	assert.Equal(t, float32(150), table.content.Offset.X)
 	assert.Greater(t, len(cellRenderer.(*tableCellsRenderer).visible), 0)
-	assert.Equal(t, "Cell 0, 1", cellLabel(0).Text)
+	assert.Equal(t, "Cell 0, 1", cellLabel(0).text)
 	assert.NotEqual(t, objRef, cellLabel(0)) // we want to re-use visible cells without rewriting them
 }
 
@@ -84,7 +84,7 @@ func TestTable_ChangeTheme(t *testing.T) {
 	defer w.Close()
 	w.Resize(geo.NewSize(180, 180))
 	test.AssertImageMatches(t, "table/theme_initial.png", w.Canvas().Capture())
-	assert.Equal(t, "Cell 0, 0", unwrapTableCell(content.Objects()[0]).(*Label).Text)
+	assert.Equal(t, "Cell 0, 0", unwrapTableCell(content.Objects()[0]).(*Label).text)
 	assert.Equal(t, NewLabel("placeholder").MinSize(), unwrapTableCell(content.Objects()[0]).(*Label).Size())
 
 	test.WithTestTheme(t, func() {
@@ -174,8 +174,8 @@ func TestTable_Headers(t *testing.T) {
 	table.Resize(geo.NewSize(120, 120))
 
 	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
-	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[2]).(*Label).Text)
-	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).Text)
+	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[2]).(*Label).text)
+	assert.Equal(t, "text", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).text)
 	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "A"))
 	assert.True(t, areaContainsLabel(table.top.Content.(*bellui.Container).Objects(), "B"))
 	assert.True(t, areaContainsLabel(table.left.Content.(*bellui.Container).Objects(), "1"))
@@ -392,16 +392,16 @@ func TestTable_Refresh(t *testing.T) {
 	table.Resize(geo.NewSize(120, 300))
 
 	cellRenderer := test.TempWidgetRenderer(t, table.content.Content.(*tableCells))
-	assert.Equal(t, "placeholder", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).Text)
+	assert.Equal(t, "placeholder", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).text)
 
 	displayText = "replaced"
 	table.Refresh()
-	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).Text)
+	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[7]).(*Label).text)
 
 	displayText = "only"
 	table.RefreshItem(TableCellID{2, 1})
-	assert.Equal(t, "only", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).Text)
-	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[6]).(*Label).Text)
+	assert.Equal(t, "only", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[5]).(*Label).text)
+	assert.Equal(t, "replaced", unwrapTableCell(cellRenderer.(*tableCellsRenderer).Objects()[6]).(*Label).text)
 }
 
 func TestTable_ScrollTo(t *testing.T) {
@@ -786,9 +786,9 @@ func TestTable_SetColumnWidth(t *testing.T) {
 		},
 		func(id TableCellID, obj core.CanvasObject) {
 			if id.Col == 0 {
-				obj.(*Label).Text = "p"
+				obj.(*Label).text = "p"
 			} else {
-				obj.(*Label).Text = "placeholder"
+				obj.(*Label).text = "placeholder"
 			}
 			obj.Refresh()
 		},
@@ -868,9 +868,9 @@ func TestTable_SetRowHeight(t *testing.T) {
 		},
 		func(id TableCellID, obj core.CanvasObject) {
 			if id.Row == 0 {
-				obj.(*Label).Text = "p"
+				obj.(*Label).text = "p"
 			} else {
-				obj.(*Label).Text = "place\nholder"
+				obj.(*Label).text = "place\nholder"
 			}
 			obj.Refresh()
 		},
@@ -989,7 +989,7 @@ func areaContainsLabel(list []core.CanvasObject, text string) bool {
 		if !ok {
 			continue
 		}
-		if l.Text == text {
+		if l.text == text {
 			return true
 		}
 	}

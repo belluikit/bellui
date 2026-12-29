@@ -25,8 +25,8 @@ func TestLabel_TruncationTooltip_HoverStartsTimer(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("some quite long text that will certainly not fit")
-	l.Truncation = bellui.TextTruncateEllipsis
-	l.ShowTooltipWhenTruncated = true
+	l.truncation = bellui.TextTruncateEllipsis
+	l.showTooltipWhenTruncated = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(60, 40))
 
@@ -52,8 +52,8 @@ func TestLabel_TruncationTooltip_DestroyCancelsTimer(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel("some quite long text that will certainly not fit")
-	l.Truncation = bellui.TextTruncateEllipsis
-	l.ShowTooltipWhenTruncated = true
+	l.truncation = bellui.TextTruncateEllipsis
+	l.showTooltipWhenTruncated = true
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(60, 40))
 
