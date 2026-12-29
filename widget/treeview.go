@@ -701,7 +701,8 @@ func (tv *TreeView) dropRows() {
 		unfocusInside(tv.super(), item)
 	}
 	clear(r.items)
-	r.itemPool.drain()
+	r.branchPool.drain()
+	r.leafPool.drain()
 }
 
 // === Data Model Methods ===

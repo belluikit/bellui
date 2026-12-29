@@ -124,7 +124,8 @@ type treeViewContentRenderer struct {
 	guideLines  []core.CanvasObject
 	objects     []core.CanvasObject
 	items       map[TreeViewNodeID]*treeViewItem
-	itemPool    rowPool[*treeViewItem]
+	// CreateNode makes the rows of branches and leaves apart.
+	branchPool, leafPool rowPool[*treeViewItem]
 
 	wasVisible         []TreeViewNodeID
 	visible            []TreeViewNodeID
@@ -224,7 +225,7 @@ func (r *treeViewContentRenderer) Layout(size geo.Size) {
 			// scrolled back into view — it would reopen the editor unasked.
 			item.renaming = false
 			unfocusInside(r.treeContent.tree.super(), item)
-			r.itemPool.put(item, r.treeContent)
+			r.poolOf(item.isBranch).put(item, r.treeContent)
 		}
 	}
 	r.items = st.newItems
@@ -286,6 +287,13 @@ func (r *treeViewContentRenderer) layoutRow(st *treeViewLayoutState, uid TreeVie
 
 	// Get or create item
 	item, exists := r.items[uid]
+	if exists && item.isBranch != isBranch && tree.createNode != nil {
+		// It got its first node, or lost its last: it needs the other object.
+		item.renaming = false
+		unfocusInside(tree.super(), item)
+		r.poolOf(item.isBranch).put(item, r.treeContent)
+		exists = false
+	}
 	if !exists {
 		item = r.getItem(isBranch)
 	}
@@ -506,7 +514,7 @@ func (r *treeViewContentRenderer) Objects() []core.CanvasObject {
 // destroy walk would not reach them (#722). Every shown child, including the
 // load-more Activity widgets, whose own renderer.Destroy stops their
 // animation, is reachable via Objects and torn down by that walk. The
-// indicator maps are plain memory. Items in the itemPool keep their cached
+// indicator maps are plain memory. Items in the pools keep their cached
 // renderers, which nothing here can reach (#740).
 func (r *treeViewContentRenderer) Destroy() {
 	for _, s := range r.separators {
@@ -606,8 +614,15 @@ func (r *treeViewContentRenderer) getLoadMoreIndicator(parentID TreeViewNodeID) 
 	return a
 }
 
+func (r *treeViewContentRenderer) poolOf(branch bool) *rowPool[*treeViewItem] {
+	if branch {
+		return &r.branchPool
+	}
+	return &r.leafPool
+}
+
 func (r *treeViewContentRenderer) getItem(isBranch bool) *treeViewItem {
-	if item, ok := r.itemPool.get(); ok {
+	if item, ok := r.poolOf(isBranch).get(); ok {
 		return matchThemeScope(item, r.treeContent.tree)
 	}
 

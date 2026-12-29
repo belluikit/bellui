@@ -293,3 +293,40 @@ func TestFontPicker_SystemFontsThatComeLate(t *testing.T) {
 		return !loading
 	}, 20*time.Second, 5*time.Millisecond)
 }
+
+// CreateNode is told whether the row is for a branch, so an object it made for a
+// leaf must never come back for a branch.
+func TestTreeView_BranchesAndLeavesKeepTheirOwnObjects(t *testing.T) {
+	test.NewTempApp(t)
+	tv := NewTreeView()
+	tv.SetCreateNode(func(branch bool) core.CanvasObject {
+		if branch {
+			return NewButton("", nil)
+		}
+		return NewLabel("")
+	})
+	tv.SetUpdateNode(func(id string, branch bool, o core.CanvasObject) {
+		_, button := o.(*Button)
+		assert.Equal(t, branch, button, "%s got a %T", id, o)
+	})
+	add := func(parent, id string) { require.NoError(t, tv.AddNode(parent, TreeViewNode{ID: id})) }
+	add("", "a")
+	add("a", "a1")
+	add("a", "a2")
+	add("", "b")
+	w := test.NewTempWindow(t, tv)
+	w.Resize(geo.NewSize(200, 400))
+	frame := func() { tv.Refresh(); test.Frame(w.Canvas()) }
+	frame()
+	tv.OpenBranch("a")
+	frame()
+	tv.CloseBranch("a") // the rows of two leaves are free now
+	frame()
+	add("", "c")
+	add("c", "c1")
+	frame()
+	add("b", "b1") // a leaf becomes a branch
+	frame()
+	tv.RemoveNode("b1")
+	frame()
+}
