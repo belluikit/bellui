@@ -102,7 +102,7 @@ func (hl *Hyperlink) AccessibleActions() []core.AccessibleAction {
 func (hl *Hyperlink) PerformAccessibleAction(name string) {
 	if name == core.ActionPress {
 		widget.TapPress(&hl.pressTarget, nil)
-		hl.openURL()
+		hl.invokeAction()
 	}
 }
 
