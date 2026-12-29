@@ -53,8 +53,8 @@ func (p *progressRenderer) updateBar() {
 	p.Layout(p.progress.Size()) // Make sure that bar length updates.
 
 	// Don't draw rectangles when they can't be seen.
-	p.background.Hidden = p.ratio == 1.0
-	p.bar.Hidden = p.ratio == 0.0
+	widget.ShowIf(&p.background, p.ratio != 1.0)
+	widget.ShowIf(&p.bar, p.ratio != 0.0)
 
 	if text := p.progress.TextFormatter; text != nil {
 		p.label.Text = text()

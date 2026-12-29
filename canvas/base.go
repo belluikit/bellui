@@ -19,7 +19,7 @@ type baseObject struct {
 	node      tree.Node
 	size      geo.Size     // The current size of the canvas object
 	position  geo.Position // The current position of the object
-	Hidden    bool         // Is this object currently hidden
+	hidden    bool         // Is this object currently hidden
 	min       geo.Size     // The minimum size this object can be
 	transform geo.Matrix   // Local affine transform (zero value = identity)
 }
@@ -27,8 +27,8 @@ type baseObject struct {
 // Hide will set this object to not be visible.
 func (o *baseObject) Hide() {
 	own.Check()
-	changed := !o.Hidden
-	o.Hidden = true
+	changed := !o.hidden
+	o.hidden = true
 	if changed {
 		o.node.Remeasure()
 	}
@@ -83,8 +83,8 @@ func (o *baseObject) SetMinSize(size geo.Size) {
 func (o *baseObject) Show() {
 	own.Check()
 	// Renderers call Show on every layout; only a change counts (#487).
-	changed := o.Hidden
-	o.Hidden = false
+	changed := o.hidden
+	o.hidden = false
 	if changed {
 		o.node.Remeasure()
 		paintgen.Changed()
@@ -102,7 +102,7 @@ func (o *baseObject) Size() geo.Size {
 func (o *baseObject) Visible() bool {
 	own.Check()
 	o.node.Place()
-	return !o.Hidden
+	return !o.hidden
 }
 
 // Transform returns the local affine transform of this object.

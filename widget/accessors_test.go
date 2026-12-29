@@ -1,12 +1,16 @@
 package widget_test
 
 import (
+	"bytes"
+	"log"
+	"os"
 	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
@@ -34,6 +38,52 @@ func TestAccessors_NoExportedFields(t *testing.T) {
 			assert.False(t, f.IsExported() && !f.Anonymous, "%s.%s is a field; make it a method", typ, f.Name)
 		}
 	}
+}
+
+// Whether an object shows is changed by Show and Hide only. The other fields of
+// the shapes come later.
+func TestAccessors_NoShapeHasAHiddenField(t *testing.T) {
+	for _, shape := range []any{
+		canvas.Arc{},
+		canvas.BackdropBlur{},
+		canvas.BoxShadow{},
+		canvas.Circle{},
+		canvas.Image{},
+		canvas.Line{},
+		canvas.LinearGradient{},
+		canvas.Path{},
+		canvas.Polygon{},
+		canvas.RadialGradient{},
+		canvas.Raster{},
+		canvas.Rectangle{},
+		canvas.Ripple{},
+		canvas.Scene3D{},
+		canvas.StyledText{},
+		canvas.Text{},
+		canvas.TextOnPath{},
+	} {
+		_, has := reflect.TypeOf(shape).FieldByName("Hidden")
+		assert.False(t, has, "%T.Hidden is a field", shape)
+	}
+}
+
+// A widget's constructor may hide it before it calls ExtendBaseWidget, as it
+// could set the Hidden field.
+func TestBaseWidget_HideBeforeExtendBaseWidget(t *testing.T) {
+	test.NewTempApp(t)
+	widget.ResetExtendWarningsForTests(t)
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	l := &widget.Label{}
+	l.Hide()
+	assert.False(t, l.Visible())
+	l.Show()
+	l.Hide()
+	l.ExtendBaseWidget(l)
+	assert.False(t, l.Visible())
+	assert.Empty(t, logged.String())
 }
 
 // drawnButton and drawnLabel count how often they are brought up to date.

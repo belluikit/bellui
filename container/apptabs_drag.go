@@ -190,7 +190,7 @@ func (r *baseTabsRenderer) placeIndicator(pos geo.Position, size geo.Size) {
 	r.indicator.Refresh()
 	r.lastIndicatorPos = pos
 	r.lastIndicatorSize = size
-	r.lastIndicatorHidden = r.indicator.Hidden
+	r.lastIndicatorHidden = !r.indicator.Visible()
 }
 
 func abs32(f float32) float32 {

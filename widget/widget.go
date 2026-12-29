@@ -314,11 +314,9 @@ func (w *BaseWidget) Show() {
 	w.node.Remeasure()
 	paintgen.Changed() // a hidden widget has no node to refresh (#599)
 
-	impl := w.super()
-	if impl == nil {
-		return
+	if w.impl != nil { // a constructor may call this before ExtendBaseWidget
+		w.impl.Refresh()
 	}
-	impl.Refresh()
 }
 
 // Hide this widget so it is no longer visible
@@ -334,11 +332,9 @@ func (w *BaseWidget) Hide() {
 	// space, as for a container or a canvas object hidden (#973, player#278).
 	w.node.Remeasure()
 
-	impl := w.super()
-	if impl == nil {
-		return
+	if w.impl != nil { // a constructor may call this before ExtendBaseWidget
+		canvas.Refresh(w.impl)
 	}
-	canvas.Refresh(impl)
 }
 
 // Refresh causes this widget to be redrawn in its current state.

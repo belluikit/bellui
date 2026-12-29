@@ -21,7 +21,7 @@ type Line struct {
 	node      tree.Node
 	Position1 geo.Position // The current top-left position of the Line
 	Position2 geo.Position // The current bottom-right position of the Line
-	Hidden    bool         // Is this Line currently hidden
+	hidden    bool         // Is this Line currently hidden
 
 	StrokeColor color.Color // The line stroke color
 	StrokeWidth float32     // The stroke width of the line
@@ -124,14 +124,14 @@ func (l *Line) SetTransform(m geo.Matrix) {
 // Visible returns true if this line is visible, false otherwise
 func (l *Line) Visible() bool {
 	own.Check()
-	return !l.Hidden
+	return !l.hidden
 }
 
 // Show will set this line to be visible
 func (l *Line) Show() {
 	own.Check()
-	changed := l.Hidden
-	l.Hidden = false
+	changed := l.hidden
+	l.hidden = false
 	if changed {
 		paintgen.Changed()
 		l.node.Changed()
@@ -143,8 +143,8 @@ func (l *Line) Show() {
 // Hide will set this line to not be visible
 func (l *Line) Hide() {
 	own.Check()
-	changed := !l.Hidden
-	l.Hidden = true
+	changed := !l.hidden
+	l.hidden = true
 	if changed {
 		l.node.Changed()
 	}

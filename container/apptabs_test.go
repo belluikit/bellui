@@ -200,9 +200,9 @@ func TestAppTabs_ShowAfterAdd(t *testing.T) {
 	tabs := NewAppTabs()
 	renderer := test.TempWidgetRenderer(t, tabs).(*appTabsRenderer)
 
-	assert.True(t, renderer.indicator.Hidden)
+	assert.False(t, renderer.indicator.Visible())
 
 	tabs.Append(NewTabItem("test", widget.NewLabel("Test")))
 
-	assert.False(t, renderer.indicator.Hidden)
+	assert.True(t, renderer.indicator.Visible())
 }

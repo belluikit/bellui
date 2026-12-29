@@ -351,18 +351,18 @@ func TestCompletionPopup_RendererWindowsRows(t *testing.T) {
 
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Layout(p.Size())
-	assert.False(t, r.rows[0].text.Hidden)
-	assert.False(t, r.rows[7].text.Hidden)
-	assert.True(t, r.rows[8].text.Hidden, "rows past the window are not drawn")
-	assert.False(t, r.bar.Hidden, "overflow shows the scroll indicator")
-	assert.False(t, r.sel.Hidden)
+	assert.True(t, r.rows[0].text.Visible())
+	assert.True(t, r.rows[7].text.Visible())
+	assert.False(t, r.rows[8].text.Visible(), "rows past the window are not drawn")
+	assert.True(t, r.bar.Visible(), "overflow shows the scroll indicator")
+	assert.True(t, r.sel.Visible())
 
 	// Scroll the selection out of the window: its highlight hides with it.
 	p.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -5*m.rowHeight)})
 	r.Layout(p.Size())
-	assert.True(t, r.rows[0].text.Hidden, "rows before the window are not drawn")
-	assert.False(t, r.rows[5].text.Hidden)
-	assert.True(t, r.sel.Hidden, "selected row 0 is scrolled away")
+	assert.False(t, r.rows[0].text.Visible(), "rows before the window are not drawn")
+	assert.True(t, r.rows[5].text.Visible())
+	assert.False(t, r.sel.Visible(), "selected row 0 is scrolled away")
 
 	// The indicator tracks the window position proportionally.
 	trackH := p.Size().Height - m.contentTop - m.pad
@@ -372,8 +372,8 @@ func TestCompletionPopup_RendererWindowsRows(t *testing.T) {
 	// A fitting list hides the indicator and draws every row.
 	p.SetItems(manyItems(3))
 	r.Refresh()
-	assert.True(t, r.bar.Hidden)
-	assert.False(t, r.rows[2].text.Hidden)
+	assert.False(t, r.bar.Visible())
+	assert.True(t, r.rows[2].text.Visible())
 }
 
 func TestCompletionPopup_SetItemsResetsWindow(t *testing.T) {
@@ -470,7 +470,7 @@ func TestCompletionPopup_DocPanelLayout(t *testing.T) {
 	m := p.metrics()
 	_, listW := m.listArea(p.Size().Width, false)
 	assert.True(t, p.docScroll.Visible())
-	assert.False(t, r.docDivider.Hidden)
+	assert.True(t, r.docDivider.Visible())
 	assert.Greater(t, p.docScroll.Position().X, listW, "panel sits on the trailing side of the list (LTR)")
 	assert.Equal(t, listW, r.docDivider.Position().X)
 
@@ -479,7 +479,7 @@ func TestCompletionPopup_DocPanelLayout(t *testing.T) {
 	p.SetItems(sampleItems())
 	r.Refresh()
 	assert.False(t, p.docScroll.Visible())
-	assert.True(t, r.docDivider.Hidden)
+	assert.False(t, r.docDivider.Visible())
 }
 
 func TestCompletionPopup_PageKeysScrollDocPanel(t *testing.T) {
