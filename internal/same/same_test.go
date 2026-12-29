@@ -9,13 +9,13 @@ import (
 )
 
 func TestValue(t *testing.T) {
-	type slice struct{ s []int }
+	type slice []int
 	type inner struct{ v any }
-	p := &slice{}
+	p := new(slice)
 	assert.True(t, same.Value(nil, nil))
 	assert.True(t, same.Value(p, p))
 	assert.True(t, same.Value(inner{1}, inner{1}))
-	assert.False(t, same.Value(p, &slice{}))
+	assert.False(t, same.Value(p, new(slice)))
 	assert.False(t, same.Value(p, nil))
 	assert.False(t, same.Value(nil, p))
 	assert.False(t, same.Value(1, "1"))
