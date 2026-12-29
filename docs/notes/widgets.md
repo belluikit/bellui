@@ -306,5 +306,9 @@ A widget's state is unexported. `Text()` reads it, `SetText(s)` changes it, and 
 - **A `Refresh` override is not run by a setter either**, for the same reason. What it did belongs in the renderer's `Refresh` or in the setter. That is why `CheckGroup`, `RadioGroup` and `SpinBox` have none any more.
 - **A list is cloned**, by its getter, by its setter, and before a handler gets it.
 - **Parts that a renderer makes on a condition** (tick marks, a chip's icon or X) are made or hidden in its `Refresh`, because each setter can change the condition after the first drawing.
+- **A collection's functions** (#2204) always draw when they are set, as they can't be compared. The test's `provider` map lists them. A new `CreateX` drops the objects of the old one at once, shown and pooled (`dropItems`, `dropCells`, `dropNodes`, `dropRows`), and takes the focus out of them, because an entry in one would go on taking keys. Outside an update a widget without a canvas redraws in the setter itself, with the old `UpdateX`, so a binder stores all of them first and refreshes once.
+- **Bellui's own listeners of an event** (`List.boundSelected`, `Tree.branchOpenedHook`) run before the handler, and the app can't replace them.
+- **A widget made of others** (`DateTimePicker`) hands each value on in its setter, with the silent setter of the part, so that the change is reported once.
+- **Work on another goroutine** that a setter makes out of date is thrown away when it lands: `FileTree.listing` counts the changes, and a listing from before the last one is not kept.
 - **`hack/accessors`** converts the code around a type, and finds the accessors that are not called. Run it after each rebase (its README says how).
 - **Inside package `widget`** code reads and writes the unexported field directly. After a write it calls `Refresh` as before.

@@ -37,6 +37,11 @@ Also done, the widgets that hold a value: `Check`, `CheckGroup`, `Chip`,
 `SegmentedButton`, `Select`, `Slider`, `SpinBox`, `Switch` and `WheelPicker`. See
 "A widget that holds a value" below.
 
+And the lists, tables, trees and pickers: `List`, `GridWrap`, `Table`, `Tree`,
+`TreeView`, `FileTree`, `ListEditor`, `TableEditor`, `DatePicker`, `TimePicker`,
+`DateTimePicker`, `FontPicker` and `ThemeSelector`. See
+[Lists, tables and trees](#lists-tables-and-trees) and [Pickers](#pickers).
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -167,3 +172,46 @@ a struct.
 - **`Paned` keeps the weights it is given.** Before, laying it out changed them.
 - **`Navigation` keeps its pages** when it leaves the window and comes back, and
   those pushed before it was first drawn. Code that pushed them again has to stop.
+
+## Lists, tables and trees
+
+| v1 | v2 |
+|---|---|
+| `list.Length = f` then `list.Refresh()` | `list.SetLength(f)` |
+| `list.Length()` | `list.Length()()` |
+| `list.UpdateItem(id, item)` | `list.UpdateItem()(id, item)` |
+| `list.OnSelected = f` | `list.SetOnSelected(f)`, or `list.AddSelectedListener(f)` beside it |
+| `table.ShowHeaderRow = true` then `table.Refresh()` | `table.SetShowHeaderRow(true)` |
+| `tree.IsBranch(id)` | `tree.IsBranch()(id)` |
+| `files.Filter = filter` then `files.Refresh()` | `files.SetFilter(filter)` |
+| `editor.EditOnActivate = false` | `editor.SetEditOnActivate(false)` |
+
+- **`Refresh()` is still how a widget hears of new data.** The functions are the
+  same ones, and only they know that they would answer something else. After setting
+  a function no `Refresh` is needed.
+- **A function can't be compared**, so setting one always draws again, also the one
+  that is set already.
+- **`SetCreateItem`, `SetCreateCell`, `SetCreateHeader` and `SetCreateNode` drop
+  the objects made before**, shown or not. When the object is of another type, set
+  the `Update` function right after, before the next frame.
+- **The bindings leave `OnSelected` to the app.** `BindListSelection`,
+  `BindListEditing` and `BindTableEditing` took its place, and the first of them
+  removed the app's handler when it was unbound. A handler that called the
+  binding's one, to keep it working, no longer has to: `list.OnSelected()` doesn't
+  return it.
+- **`FileTree` lists its branches again** after `SetFilter`, `SetShowHidden` and
+  `SetSorter`, and `SetWatch` works while the tree is shown. `OnBranchOpened` and
+  `OnBranchClosed` are the app's: setting them no longer ends the watching.
+
+## Pickers
+
+- **A write to a field reported nothing. The setters report.** So
+  `picker.Selected = day` becomes `picker.SetSelectedSilently(day)`, unless
+  `OnChanged` should be called.
+- **`FontPicker.SetConfig` calls `OnChanged` now.** `SetConfigSilently` is what it
+  did before. A size of zero is 14, and others are kept between 1 and 200.
+- **The hour and the minute of a `TimePicker` are set together**, with
+  `SetTime(hour, minute)`, which reports once. A time that doesn't exist becomes the
+  nearest one that does.
+- **`SetSelected` shows the date's month.** In v1 a new `Selected` was marked, and
+  the calendar stayed at the month it showed.

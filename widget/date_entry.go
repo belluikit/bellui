@@ -28,7 +28,7 @@ type DateEntry struct {
 	OnChanged func(time.Time) `json:"-"`
 
 	// Min is the earliest date the user can pick, and Max the latest. The
-	// calendar treats them as [DatePicker.Min] describes, and a typed date
+	// calendar treats them as [DatePicker.SetMin] describes, and a typed date
 	// outside them fails validation. A zero Min or Max sets no limit on a
 	// typed date; the calendar then offers 1900 to 2100.
 	//
