@@ -509,3 +509,20 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
   call. In v1 the editor reported it when something next refreshed it.
 - **`OnCursorChanged` is called when the caret moves**, and no longer after every edit
   or refresh that leaves it in place. Use `OnChanged` to hear of edits.
+- **`Editor` has no fields any more.** `ed.Highlighter = h` is `ed.SetHighlighter(h)`,
+  `ed.OnChanged = f` is `ed.SetOnChanged(f)`, and `ed.TabWidth` is `ed.TabWidth()`. The
+  same goes for the others. `AddChangedListener` and the like watch an event without
+  taking the handler.
+- **A setter takes effect at once, also on an editor on screen.** `ApplyGutter` and
+  `ApplyDecorators` are gone, as `SetGutter`, `SetDecorators` and `SetSpanDecorators` do
+  what they did. `SetKeyMap` and `SetMinRows` work after the editor was shown. An
+  editor with `SetAutoGrow(true)` fits its text before the first edit, and `SetMinRows`
+  doesn't matter to it.
+- **`OnDiagnosticsChanged(f)`, `OnRequestNavigation(f)` and `OnProtectedEditAttempt(f)`**
+  are `SetOnDiagnosticsChanged(f)` and so on. The old names return the handler.
+- **The gutters have no fields either**: `BreakpointGutter`, `DiagnosticGutter`,
+  `FoldGutter` and `LineNumberGutter`. Their setters redraw the editor they are in, with
+  no `RefreshGutter` after them. `breakpoints.Lines[3] = true` is
+  `breakpoints.SetLines(lines)`, and `Lines()` returns a copy.
+- The decorators, such as `CurrentLineDecorator`, and the sample providers keep their
+  fields. Call `RefreshDecorators` after a change to a decorator, as before.

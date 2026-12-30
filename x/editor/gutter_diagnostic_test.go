@@ -79,7 +79,7 @@ func TestDiagnosticGutter_ComposesWithLineNumbers(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
 	e.SetText("abc\ndefg")
-	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.DiagnosticGutter())
+	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.DiagnosticGutter()))
 	e.SetDiagnostics(sampleDiagnostics())
 
 	// The composite renders without error and includes the diagnostic marker on
@@ -88,7 +88,7 @@ func TestDiagnosticGutter_ComposesWithLineNumbers(t *testing.T) {
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
 
-	objs := e.Gutter.Render(1, geo.NewSize(e.Gutter.Width(2, 13), 18), 13)
+	objs := e.gutter.Render(1, geo.NewSize(e.gutter.Width(2, 13), 18), 13)
 	if len(objs) < 2 {
 		t.Errorf("composite gutter should render line number + diagnostic marker, got %d objects", len(objs))
 	}
@@ -153,10 +153,10 @@ func TestDiagnosticGutter_MarkerFuncOverride(t *testing.T) {
 	})
 	var gotSev Severity
 	custom := canvas.NewRectangle(nil)
-	g.MarkerFunc = func(sev Severity, _ geo.Size, _ float32) []core.CanvasObject {
+	g.SetMarkerFunc(func(sev Severity, _ geo.Size, _ float32) []core.CanvasObject {
 		gotSev = sev
 		return []core.CanvasObject{custom}
-	}
+	})
 
 	objs := g.Render(1, geo.NewSize(g.Width(10, 13), 18), 13)
 	if len(objs) != 1 || objs[0] != custom {
@@ -176,7 +176,7 @@ func TestDiagnosticGutter_ClickToRevealOptIn(t *testing.T) {
 	g.Tapped(1) // must not panic with RevealOnTap nil
 
 	var revealed []TextRange
-	g.RevealOnTap = func(r TextRange) { revealed = append(revealed, r) }
+	g.SetRevealOnTap(func(r TextRange) { revealed = append(revealed, r) })
 
 	g.Tapped(1) // line 1 carries the diagnostic
 	g.Tapped(2) // no diagnostic → no reveal
@@ -200,7 +200,7 @@ func TestDiagnosticGutter_RevealTargetsMostSevere(t *testing.T) {
 	g.SetDiagnostics([]Diagnostic{hint, err})
 
 	var revealed []TextRange
-	g.RevealOnTap = func(r TextRange) { revealed = append(revealed, r) }
+	g.SetRevealOnTap(func(r TextRange) { revealed = append(revealed, r) })
 	g.Tapped(1)
 	if len(revealed) != 1 || revealed[0] != errRange {
 		t.Fatalf("reveal should target the most-severe (error) range %+v, got %+v", errRange, revealed)
@@ -237,7 +237,7 @@ func TestDiagnosticGutter_CycleOnTap(t *testing.T) {
 	}
 
 	var revealed []TextRange
-	g.RevealOnTap = func(r TextRange) { revealed = append(revealed, r) }
+	g.SetRevealOnTap(func(r TextRange) { revealed = append(revealed, r) })
 
 	// Cycling off (default): every tap reveals the most severe (error).
 	g.SetDiagnostics(diags)
@@ -248,7 +248,7 @@ func TestDiagnosticGutter_CycleOnTap(t *testing.T) {
 	}
 
 	// Cycling on: walk most-severe first, then by severity (wrapping).
-	g.CycleOnTap = true
+	g.SetCycleOnTap(true)
 	g.SetDiagnostics(diags) // resets the cycle
 	revealed = nil
 	for i := 0; i < 4; i++ {
@@ -286,12 +286,12 @@ func TestEditorDiagnosticGutter_ClickToRevealWiring(t *testing.T) {
 	e.SetDiagnostics(sampleDiagnostics()) // error on line 1, warning on line 2
 
 	g := e.DiagnosticGutter()
-	if g.RevealOnTap != nil {
+	if g.revealOnTap != nil {
 		t.Fatal("click-to-reveal must be off by default")
 	}
 
 	e.SetDiagnosticClickToReveal(true)
-	if g.RevealOnTap == nil {
+	if g.revealOnTap == nil {
 		t.Fatal("enabling click-to-reveal must wire RevealOnTap")
 	}
 	g.Tapped(1) // reveals via Editor.RevealRange; selects the line-1 diagnostic ("abc")
@@ -300,7 +300,7 @@ func TestEditorDiagnosticGutter_ClickToRevealWiring(t *testing.T) {
 	}
 
 	e.SetDiagnosticClickToReveal(false)
-	if g.RevealOnTap != nil {
+	if g.revealOnTap != nil {
 		t.Error("disabling click-to-reveal must clear RevealOnTap")
 	}
 }

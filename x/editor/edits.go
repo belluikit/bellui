@@ -19,13 +19,13 @@ type TextEdit struct {
 // the API hosts should use for quick fixes, refactors, formatting and other
 // tool-driven rewrites (pre-rebrand tracker #160):
 //
-//   - one undo step, one [Editor.OnChanged] call with the full new text;
+//   - one undo step, one call of the handler of [Editor.SetOnChanged] with the full new text;
 //   - gated like a manual edit: a splice touching a protected range or masked
 //     redaction vetoes the WHOLE batch (nothing is applied, reported false);
 //   - anchor-tracked (pre-rebrand tracker #130): protected/redaction/fold ranges shift through the
 //     edit, no host re-publish needed;
 //   - the caret lands at the end of the last splice's replacement text;
-//   - a sync point under [Editor.DeferTextSync].
+//   - a sync point under [Editor.SetDeferTextSync].
 //
 // All ranges address the document as it is BEFORE the batch; they may be given
 // in any order but must not overlap (edits touching at an endpoint are fine).

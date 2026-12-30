@@ -17,7 +17,7 @@ import (
 func newDeferredEditor(t *testing.T, text string) *Editor {
 	t.Helper()
 	e := NewEditor()
-	e.DeferTextSync = true
+	e.SetDeferTextSync(true)
 	e.SetText(text)
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
@@ -34,7 +34,7 @@ func TestDeferSync_TypingDefersOnChanged(t *testing.T) {
 
 	changed := 0
 	var last string
-	e.OnChanged = func(s string) { changed++; last = s }
+	e.SetOnChanged(func(s string) { changed++; last = s })
 
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
@@ -64,7 +64,7 @@ func TestDeferSync_EnterSyncsLineCount(t *testing.T) {
 	e := newDeferredEditor(t, "aaa\nbbb")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
@@ -87,7 +87,7 @@ func TestDeferSync_BackspaceMidRowStaysDeferred(t *testing.T) {
 	e := newDeferredEditor(t, "hello\nworld")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 5)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
@@ -107,7 +107,7 @@ func TestDeferSync_BackspaceLineJoinSyncs(t *testing.T) {
 	e := newDeferredEditor(t, "aaa\nbbb")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(1, 0)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
@@ -132,7 +132,7 @@ func TestDeferSync_DeleteForwardAtEOLSyncs(t *testing.T) {
 	e := newDeferredEditor(t, "aaa\nbbb")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
@@ -157,7 +157,7 @@ func TestDeferSync_DeleteForwardMidRowStaysDeferred(t *testing.T) {
 	e := newDeferredEditor(t, "hello\nworld")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 0)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
@@ -178,7 +178,7 @@ func TestDeferSync_GutterLineCountLiveWhileDeferred(t *testing.T) {
 	e := newDeferredEditor(t, "hello")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	// Force a deferred state with the completion/protection features off:
 	// mid-row typing never syncs.
@@ -202,7 +202,7 @@ func TestDeferSync_RowChangeSyncs(t *testing.T) {
 	e := newDeferredEditor(t, "aaa\nbbb")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 3)
 	e.entry.TypedRune('x')
@@ -229,7 +229,7 @@ func TestDeferSync_UndoSyncs(t *testing.T) {
 	}
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 	e.entry.TypedShortcut(&bellui.ShortcutUndo{})
 	if changed != 1 || e.entry.Text() != "hello" {
 		t.Errorf("Entry.Text after undo = %q, want synced %q", e.entry.Text(), "hello")
@@ -284,7 +284,7 @@ func TestDeferSync_CompletionProviderForcesPerEditSync(t *testing.T) {
 	e.SetCompletionProvider(&WordListCompletionProvider{Words: []string{"hexagon"}})
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
@@ -300,7 +300,7 @@ func TestDeferSync_SetDeferTextSyncOffFlushes(t *testing.T) {
 	e := newDeferredEditor(t, "hello")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
@@ -324,7 +324,7 @@ func TestDeferSync_SetDeferTextSyncOffFlushes(t *testing.T) {
 func TestDeferSync_OffByDefault(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
-	if e.DeferTextSync {
+	if e.deferTextSync {
 		t.Fatal("DeferTextSync must default off")
 	}
 	e.SetText("hello")
@@ -333,7 +333,7 @@ func TestDeferSync_OffByDefault(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
 	e.entry.TypedRune('?')
@@ -348,7 +348,7 @@ func TestDeferSync_OffByDefault(t *testing.T) {
 func benchmarkKeystroke(b *testing.B, deferSync bool) {
 	test.NewTempApp(b)
 	e := NewEditor()
-	e.DeferTextSync = deferSync
+	e.SetDeferTextSync(deferSync)
 	e.SetText(strings.Repeat("0123456789abcdef\n", 50_000))
 	w := test.NewWindow(e)
 	defer w.Close()
@@ -373,7 +373,7 @@ func BenchmarkKeystroke_Default(b *testing.B)  { benchmarkKeystroke(b, false) }
 func benchmarkBackspace(b *testing.B, deferSync bool) {
 	test.NewTempApp(b)
 	e := NewEditor()
-	e.DeferTextSync = deferSync
+	e.SetDeferTextSync(deferSync)
 	e.SetText(strings.Repeat("0123456789abcdef\n", 50_000))
 	w := test.NewWindow(e)
 	defer w.Close()
@@ -425,7 +425,7 @@ func TestDeferSync_EditWithAStaticCaretShiftsProtectedRanges(t *testing.T) {
 			e := newDeferredEditor(t, "aaa\nbbb\nSECRET\nccc")
 			e.SetProtectedRanges([]TextRange{{StartRow: 2, StartCol: 0, EndRow: 2, EndCol: 6}})
 			changed := 0
-			e.OnChanged = func(string) { changed++ }
+			e.SetOnChanged(func(string) { changed++ })
 
 			edit(e)
 			if row, col := e.CursorPos(); row != 0 || col != 3 {
@@ -466,7 +466,7 @@ func TestDeferSync_TypingOverOneCharacterIsReported(t *testing.T) {
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyRight})
 	e.entry.KeyUp(&event.KeyEvent{Name: desktop.KeyShiftLeft})
 	var got []string
-	e.OnChanged = func(s string) { got = append(got, s) }
+	e.SetOnChanged(func(s string) { got = append(got, s) })
 
 	e.entry.TypedRune('x')
 	if row, col := e.CursorPos(); row != 0 || col != 2 {

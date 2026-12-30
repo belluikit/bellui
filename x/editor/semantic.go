@@ -316,7 +316,7 @@ func (o *semanticOverlay) runsForRow(row int) []widget.StyleRun {
 // so a full publish here resets both the base and the rendered overlay.
 func (e *Editor) SetSemanticTokens(tokens []SemanticToken) {
 	e.semantic.publish(tokens)
-	e.entry.Refresh()
+	e.redrawText()
 }
 
 // SemanticTokenEdit is a splice on the editor's current semantic-token list: it
@@ -359,7 +359,7 @@ func (e *Editor) ApplySemanticTokenEdits(edits []SemanticTokenEdit) {
 		return
 	}
 	e.semantic.publish(applySemanticTokenEdits(e.semantic.server, edits))
-	e.entry.Refresh()
+	e.redrawText()
 }
 
 // applySemanticTokenEdits returns cur with edits applied as a single splice
@@ -412,7 +412,7 @@ func (e *Editor) SetSemanticStyles(styles map[string]bellui.ThemeColorName) {
 		styles = DefaultSemanticStyles()
 	}
 	e.semantic.styles = styles
-	e.entry.Refresh()
+	e.redrawText()
 }
 
 // SetSemanticModifierStyles replaces the mapping from semantic token-modifier
@@ -424,5 +424,5 @@ func (e *Editor) SetSemanticModifierStyles(styles map[string]SemanticModifierSty
 		styles = DefaultSemanticModifierStyles()
 	}
 	e.semantic.modStyles = styles
-	e.entry.Refresh()
+	e.redrawText()
 }

@@ -22,8 +22,8 @@ func TestShortcutsUsePrimaryModifier(t *testing.T) {
 	e.SetText("alpha beta\nalpha gamma\ndelta")
 
 	saved, ran := 0, 0
-	e.OnSave = func() { saved++ }
-	e.OnRun = func() { ran++ }
+	e.SetOnSave(func() { saved++ })
+	e.SetOnRun(func() { ran++ })
 
 	primary := func(key event.KeyName, extra event.KeyModifier) *desktop.CustomShortcut {
 		return &desktop.CustomShortcut{KeyName: key, Modifier: event.KeyModifierShortcutDefault | extra}

@@ -8,8 +8,7 @@ import (
 // KeyMap holds the editor's configurable interaction shortcuts — the "smart
 // editing" chords whose fixed defaults were historically macOS-hostile (pre-rebrand tracker #110).
 //
-// A host customizes a binding by assigning to [Editor.KeyMap] before the editor
-// is first shown. Start from [DefaultKeyMap] and adjust only the fields you care
+// A host customizes a binding with [Editor.SetKeyMap], at any time. Start from [DefaultKeyMap] and adjust only the fields you care
 // about; a binding left at its zero value (empty key) is unbound, disabling that
 // action:
 //
@@ -18,7 +17,7 @@ import (
 //		KeyName:  event.KeyI,
 //		Modifier: event.KeyModifierShortcutDefault, // Cmd on macOS, Ctrl elsewhere
 //	}
-//	editor.KeyMap = km
+//	ed.SetKeyMap(km)
 //
 // Only these interaction shortcuts are configurable via the keymap. Find, save,
 // run and the hover chord keep their fixed bindings. Completion also triggers

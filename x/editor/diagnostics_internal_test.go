@@ -34,7 +34,7 @@ func TestDiagnostics_OnChangedFires(t *testing.T) {
 
 	var got []Diagnostic
 	calls := 0
-	e.OnDiagnosticsChanged(func(d []Diagnostic) {
+	e.SetOnDiagnosticsChanged(func(d []Diagnostic) {
 		got = d
 		calls++
 	})

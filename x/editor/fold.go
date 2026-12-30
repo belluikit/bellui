@@ -97,13 +97,13 @@ func (e *Editor) Unfold(r TextRange) {
 
 // FoldAll collapses every registered foldable region. Regions that hide nothing
 // (single-line) or are already collapsed are left untouched. Like the other fold
-// operations it never mutates the document text and fires no [Editor.OnChanged].
+// operations it never mutates the document text and doesn't call the handler of [Editor.SetOnChanged].
 func (e *Editor) FoldAll() {
 	e.fold.foldAll()
 }
 
 // UnfoldAll expands every collapsed region, revealing all hidden interiors. It
-// never mutates the document text and fires no [Editor.OnChanged].
+// never mutates the document text and doesn't call the handler of [Editor.SetOnChanged].
 func (e *Editor) UnfoldAll() {
 	e.fold.unfoldAll()
 }
@@ -119,7 +119,7 @@ func (e *Editor) FoldedRanges() []TextRange {
 // so tapping a chevron toggles the region. Compose it into the gutter to show
 // fold affordances, e.g.:
 //
-//	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
+//	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
 func (e *Editor) FoldGutter() *FoldGutter {
 	return e.foldGutter
 }
@@ -473,9 +473,6 @@ func (c *foldController) placeholders() []foldPlaceholder {
 // placeholders. It performs no document mutation and fires no OnChanged.
 func (c *foldController) apply() {
 	c.e.entry.SetHiddenRanges(c.hiddenRanges())
-	// A relayout is needed for the fork to re-resolve HiddenRanges into visual-row
-	// geometry (syncSegments → setHiddenRanges) and reflow the collapsed height.
-	c.e.entry.Refresh()
 	c.e.syncExternalWidgets()
 	c.e.RefreshGutter()
 	c.e.RefreshDecorators()

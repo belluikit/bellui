@@ -81,8 +81,8 @@ func TestEditor_ArabicStringsAndCommentsRead(t *testing.T) {
 		{`name = "Ada"  # الاسم`, `name = "Ada"  # مسالا`},
 	} {
 		e := editor.NewEditor()
-		e.Gutter = nil
-		e.Highlighter = starlark.New()
+		e.SetGutter(nil)
+		e.SetHighlighter(starlark.New())
 		e.SetText(tc.line)
 		w := test.NewTempWindow(t, e)
 		w.Resize(geo.NewSize(420, 120))

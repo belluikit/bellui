@@ -14,7 +14,7 @@ import (
 //
 // It is optional and LSP-shaped but LSP-free: a host can back it with a symbol
 // table, a definition-provider bridge, or a static set. Without one, only
-// [Editor.OnRequestNavigation] (Cmd/Ctrl+click) is active — no link underlines.
+// [Editor.SetOnRequestNavigation] (Cmd/Ctrl+click) is active — no link underlines.
 //
 // IsNavigable is called on the UI goroutine during pointer movement and should
 // return promptly.
@@ -27,7 +27,7 @@ type LinkProvider interface {
 
 // SetLinkProvider installs (or clears, with nil) the link provider that drives
 // Cmd/Ctrl-hover link underlines. Clearing it removes any visible link
-// decoration. Cmd/Ctrl+click navigation via [Editor.OnRequestNavigation] is
+// decoration. Cmd/Ctrl+click navigation via [Editor.SetOnRequestNavigation] is
 // independent and works with no provider.
 func (e *Editor) SetLinkProvider(p LinkProvider) {
 	e.link.provider = p
@@ -36,18 +36,7 @@ func (e *Editor) SetLinkProvider(p LinkProvider) {
 	}
 }
 
-// OnRequestNavigation installs the callback fired when the user Cmd/Ctrl+clicks
-// a position (the "go to definition" gesture). The host resolves the target —
-// possibly in another document — and calls [Editor.RevealRange], or opens a new
-// document and reveals there. Pass nil to clear it.
-//
-// The position is 0-based (row, col). fycoder never opens files itself; this hook
-// plus RevealRange is the whole navigation contract.
-func (e *Editor) OnRequestNavigation(fn func(row, col int)) {
-	e.onRequestNavigation = fn
-}
-
-// GoToDefinitionAtCursor fires [Editor.OnRequestNavigation] for the symbol at
+// GoToDefinitionAtCursor fires [Editor.SetOnRequestNavigation] for the symbol at
 // the current caret — the keyboard counterpart to Cmd/Ctrl+click, bound by
 // default to F12 (see [KeyMap.GoToDefinition]). It mirrors the other keyboard
 // entry points to the help surfaces, [Editor.ShowHoverAtCursor] and
@@ -59,7 +48,7 @@ func (e *Editor) OnRequestNavigation(fn func(row, col int)) {
 // matter. With no provider it fires at the caret unconditionally, matching the
 // provider-free Cmd/Ctrl+click gesture.
 func (e *Editor) GoToDefinitionAtCursor() {
-	if e.onRequestNavigation == nil {
+	if !e.requestNavigation.handled {
 		return
 	}
 	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
@@ -70,7 +59,7 @@ func (e *Editor) GoToDefinitionAtCursor() {
 		}
 		row, col = rng.StartRow, rng.StartCol
 	}
-	e.onRequestNavigation(row, col)
+	e.requestNavigation.fire(func(f func(row, col int)) { f(row, col) })
 }
 
 // WordLinkProvider is a simple [LinkProvider] that treats the identifier under
@@ -220,13 +209,13 @@ func (l *linkController) onKeyEvent(name event.KeyName, down bool) {
 // platform shortcut modifier. Navigability is the host's call — fycoder reports
 // the position and lets the host resolve (and possibly find nothing).
 func (l *linkController) onMouseDown(m *desktop.MouseEvent) {
-	if l.e.onRequestNavigation == nil ||
+	if !l.e.requestNavigation.handled ||
 		m.Button != desktop.MouseButtonPrimary ||
 		m.Modifier&event.KeyModifierShortcutDefault == 0 {
 		return
 	}
 	if row, col, ok := l.e.positionAtPoint(m.Position); ok {
-		l.e.onRequestNavigation(row, col)
+		l.e.requestNavigation.fire(func(f func(row, col int)) { f(row, col) })
 	}
 }
 

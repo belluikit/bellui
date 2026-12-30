@@ -9,9 +9,9 @@ import (
 	"github.com/belluikit/bellui/v2/test"
 )
 
-// TestApplyGutter_AfterRender exercises the #281 re-apply path: installing,
-// swapping and removing a gutter on an editor that has already rendered.
-func TestApplyGutter_AfterRender(t *testing.T) {
+// TestSetGutter_AfterRender installs, swaps and removes a gutter on an editor that
+// has already rendered (#281).
+func TestSetGutter_AfterRender(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
 	e.SetText("one\ntwo\nthree")
@@ -28,10 +28,9 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 	}
 
 	// Remove after first render.
-	e.Gutter = nil
-	e.ApplyGutter()
+	e.SetGutter(nil)
 	if e.gutterW != nil {
-		t.Error("ApplyGutter(nil) left a gutter widget installed")
+		t.Error("SetGutter(nil) left a gutter widget installed")
 	}
 	if e.entry.SuppressGutter() {
 		t.Error("entry's built-in gutter still suppressed after removing the gutter")
@@ -43,10 +42,9 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 	// Install after first render — the player use case: a reconfigured
 	// composite replacing whatever the editor was built with.
 	comp := NewCompositeGutter(NewLineNumberGutter(), NewBreakpointGutter(nil))
-	e.Gutter = comp
-	e.ApplyGutter()
+	e.SetGutter(comp)
 	if e.gutterW == nil {
-		t.Fatal("ApplyGutter did not build the gutter widget")
+		t.Fatal("SetGutter did not build the gutter widget")
 	}
 	if e.gutterW.provider != GutterProvider(comp) {
 		t.Error("gutter widget does not capture the newly assigned provider")
@@ -60,16 +58,15 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 
 	// Swap the provider once more.
 	ln := NewLineNumberGutter()
-	e.Gutter = ln
-	e.ApplyGutter()
+	e.SetGutter(ln)
 	if e.gutterW == nil || e.gutterW.provider != GutterProvider(ln) {
-		t.Error("ApplyGutter did not re-read the swapped provider")
+		t.Error("SetGutter did not use the swapped provider")
 	}
 }
 
-// TestApplyDecorators_AfterRender re-reads Decorators and SpanDecorators on a
-// rendered editor and rebuilds the overlay, keeping the internal decorators.
-func TestApplyDecorators_AfterRender(t *testing.T) {
+// TestSetDecorators_AfterRender changes both kinds of decorators of a rendered
+// editor, which rebuilds the overlay and keeps the internal decorators.
+func TestSetDecorators_AfterRender(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
 	e.SetText("one\ntwo\nthree")
@@ -90,23 +87,12 @@ func TestApplyDecorators_AfterRender(t *testing.T) {
 
 	cur := NewCurrentLineDecorator(1)
 	spans := &StaticSpanDecorator{}
-	e.Decorators = []RowDecorator{cur}
-	e.SpanDecorators = []SpanDecorator{spans}
 	prev := e.decOverlay
-
-	// A plain repaint does not re-read the fields — the overlay holds the
-	// slices it was built with. This is what RefreshDecorators' doc promises
-	// and the reason ApplyDecorators exists.
-	e.Refresh()
-	e.RefreshDecorators()
-	if got := len(e.decOverlay.decorators); got != 0 {
-		t.Errorf("repaint-only refresh picked up %d row decorators, want 0", got)
-	}
-
-	e.ApplyDecorators()
+	e.SetDecorators([]RowDecorator{cur})
+	e.SetSpanDecorators([]SpanDecorator{spans})
 
 	if e.decOverlay == prev {
-		t.Fatal("ApplyDecorators did not rebuild the overlay")
+		t.Fatal("the setters did not rebuild the overlay")
 	}
 	if got := len(e.decOverlay.decorators); got != 1 {
 		t.Errorf("overlay holds %d row decorators, want 1", got)
@@ -137,35 +123,30 @@ func TestApplyDecorators_AfterRender(t *testing.T) {
 	}
 }
 
-// TestApplyGutter_BeforeRender is the degenerate order: a host may configure
-// and apply before the first show; CreateRenderer then applies the same state
-// again and everything still works.
-func TestApplyGutter_BeforeRender(t *testing.T) {
+// TestSetGutter_BeforeRender sets a gutter before the editor is shown, which only
+// keeps it until CreateRenderer.
+func TestSetGutter_BeforeRender(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
 	e.SetText("one\ntwo")
 	ln := NewLineNumberGutter()
-	e.Gutter = ln
-	e.ApplyGutter()
-	e.ApplyDecorators()
+	e.SetGutter(ln)
 
 	win := test.NewWindow(e)
 	defer win.Close()
 	win.Resize(geo.NewSize(300, 200))
 
 	if e.gutterW == nil || e.gutterW.provider != GutterProvider(ln) {
-		t.Error("gutter not installed after pre-render ApplyGutter + show")
+		t.Error("gutter not installed after the first show")
 	}
 	if got := len(e.hbox.Objects()); got != 2 {
 		t.Errorf("hbox holds %d objects, want 2", got)
 	}
-	// The pre-render ApplyDecorators is equally harmless: CreateRenderer built
-	// the overlay again, internal decorators and all.
 	if e.decOverlay == nil {
-		t.Fatal("no decorator overlay after pre-render ApplyDecorators + show")
+		t.Fatal("no decorator overlay after the first show")
 	}
 	if len(e.decOverlay.spanDecorators) == 0 {
-		t.Error("internal span decorators lost across pre-render ApplyDecorators + show")
+		t.Error("internal span decorators missing after the first show")
 	}
 }
 
@@ -173,7 +154,7 @@ func TestApplyGutter_BeforeRender(t *testing.T) {
 // gutter widget and decorator overlay are new objects, and a scrolled editor
 // must hand them its current offset — OnScrolled only fires on a move, so a
 // widget left at 0 would draw (and hit-test) a viewport off. It drives the
-// unexported helpers on purpose: the exported wrappers' refresh chain happens
+// unexported helpers on purpose: the refresh chain of the setters happens
 // to re-notify OnScrolled today, which would mask the invariant rather than
 // test it.
 func TestApply_PreservesScrollOffset(t *testing.T) {
@@ -187,14 +168,14 @@ func TestApply_PreservesScrollOffset(t *testing.T) {
 	const off = 42
 	scrollTo(e, off)
 
-	e.Gutter = NewLineNumberGutter()
+	e.gutter = NewLineNumberGutter()
 	e.applyGutter()
 	if e.gutterW.scrollY != off {
 		t.Errorf("re-applied gutter starts at scrollY %v, want the editor's %v",
 			e.gutterW.scrollY, float32(off))
 	}
 
-	e.Decorators = []RowDecorator{NewCurrentLineDecorator(1)}
+	e.decorators = []RowDecorator{NewCurrentLineDecorator(1)}
 	e.applyDecorators()
 	if e.decOverlay.scrollY != off {
 		t.Errorf("re-applied overlay starts at scrollY %v, want the editor's %v",

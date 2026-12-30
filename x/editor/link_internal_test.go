@@ -33,7 +33,7 @@ func TestNavigation_CmdClickFiresHook(t *testing.T) {
 	e := renderedPopoverEditor(t, "foobar baz\nqux")
 
 	gotRow, gotCol, calls := -1, -1, 0
-	e.OnRequestNavigation(func(row, col int) {
+	e.SetOnRequestNavigation(func(row, col int) {
 		gotRow, gotCol, calls = row, col, calls+1
 	})
 
@@ -172,7 +172,7 @@ func TestGoToDefinition_AtCursorFiresAtSymbolStart(t *testing.T) {
 	})
 
 	gotRow, gotCol, calls := -1, -1, 0
-	e.OnRequestNavigation(func(row, col int) { gotRow, gotCol, calls = row, col, calls+1 })
+	e.SetOnRequestNavigation(func(row, col int) { gotRow, gotCol, calls = row, col, calls+1 })
 
 	e.SetCursorPos(0, 3) // mid-"foobar"
 	e.GoToDefinitionAtCursor()
@@ -193,7 +193,7 @@ func TestGoToDefinition_NonNavigableNoFire(t *testing.T) {
 	})
 
 	calls := 0
-	e.OnRequestNavigation(func(int, int) { calls++ })
+	e.SetOnRequestNavigation(func(int, int) { calls++ })
 
 	e.SetCursorPos(0, 8) // mid-"baz", not navigable
 	e.GoToDefinitionAtCursor()
@@ -210,7 +210,7 @@ func TestGoToDefinition_NoProviderFiresAtCaret(t *testing.T) {
 	e := renderedPopoverEditor(t, "foobar baz")
 
 	gotRow, gotCol, calls := -1, -1, 0
-	e.OnRequestNavigation(func(row, col int) { gotRow, gotCol, calls = row, col, calls+1 })
+	e.SetOnRequestNavigation(func(row, col int) { gotRow, gotCol, calls = row, col, calls+1 })
 
 	e.SetCursorPos(0, 8)
 	e.GoToDefinitionAtCursor()
@@ -240,7 +240,7 @@ func TestGoToDefinition_DefaultF12KeyDispatch(t *testing.T) {
 	})
 
 	calls := 0
-	e.OnRequestNavigation(func(int, int) { calls++ })
+	e.SetOnRequestNavigation(func(int, int) { calls++ })
 
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyF12})
@@ -254,7 +254,9 @@ func TestGoToDefinition_DefaultF12KeyDispatch(t *testing.T) {
 func TestGoToDefinition_ModifiedChordRoutesShortcut(t *testing.T) {
 	chord := desktop.CustomShortcut{KeyName: event.KeyF12, Modifier: event.KeyModifierShortcutDefault}
 	e := renderedWordEditor(t, func(e *Editor) {
-		e.KeyMap.GoToDefinition = chord
+		km := e.KeyMap()
+		km.GoToDefinition = chord
+		e.SetKeyMap(km)
 	}, "foobar")
 	e.SetText("foobar baz")
 	e.SetLinkProvider(&WordLinkProvider{
@@ -263,7 +265,7 @@ func TestGoToDefinition_ModifiedChordRoutesShortcut(t *testing.T) {
 	})
 
 	calls := 0
-	e.OnRequestNavigation(func(int, int) { calls++ })
+	e.SetOnRequestNavigation(func(int, int) { calls++ })
 
 	e.SetCursorPos(0, 3)
 	// The bare-key dispatcher must NOT fire for a modified binding.

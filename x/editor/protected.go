@@ -30,13 +30,6 @@ func (e *Editor) ProtectedRanges() []TextRange {
 	return e.protected.rangesCopy()
 }
 
-// OnProtectedEditAttempt registers a callback fired whenever an edit is rejected
-// for overlapping a protected range. It receives the protected range that was
-// hit. Pass nil to clear the callback.
-func (e *Editor) OnProtectedEditAttempt(fn func(r TextRange)) {
-	e.protected.onAttempt = fn
-}
-
 // protectedController owns the read-only ranges and the rejection callback. It
 // enforces protection through the Entry's BeforeChange hook (not the
 // ProtectedRanges field) because only the hook can surface a rejection callback;
@@ -45,7 +38,7 @@ func (e *Editor) OnProtectedEditAttempt(fn func(r TextRange)) {
 type protectedController struct {
 	e         *Editor
 	ranges    []TextRange
-	onAttempt func(TextRange)
+	attempted callback[func(TextRange)]
 }
 
 func newProtectedController(e *Editor) *protectedController {
@@ -69,7 +62,7 @@ func (c *protectedController) rangesCopy() []TextRange {
 
 // allow is the Entry.BeforeChange hook. It vetoes (returns false) any edit whose
 // replaced range [sel.Start, sel.End) overlaps a protected range, firing
-// onAttempt with the hit range first. sel offsets are rune indices into the
+// attempted with the hit range first. sel offsets are rune indices into the
 // current (pre-edit) Text, so protected ranges are converted against that same
 // text for an apples-to-apples comparison.
 func (c *protectedController) allow(sel widget.TextRange) bool {
@@ -82,9 +75,7 @@ func (c *protectedController) allow(sel widget.TextRange) bool {
 	for _, r := range c.ranges {
 		ps, pe := idx.rangeOffsets(r)
 		if editTouchesRange(sel.Start, sel.End, ps, pe) {
-			if c.onAttempt != nil {
-				c.onAttempt(r)
-			}
+			c.attempted.fire(func(f func(TextRange)) { f(r) })
 			return false
 		}
 	}

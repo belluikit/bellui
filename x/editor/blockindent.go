@@ -31,7 +31,7 @@ import (
 // accepts with Tab first. With AutoIndent off it declines the key, leaving the
 // Entry's literal-tab (Tab) / no-op (Shift-Tab) behavior intact.
 func (e *Editor) handleTabIndent(shift bool) bool {
-	if !e.AutoIndent {
+	if !e.autoIndent {
 		return false
 	}
 	sel, hasSel := e.entry.SelectionRange()
@@ -145,10 +145,10 @@ func dedentLine(line string, width int) string {
 
 // tabWidthOrDefault returns TabWidth, falling back to the default when unset.
 func (e *Editor) tabWidthOrDefault() int {
-	if e.TabWidth <= 0 {
+	if e.tabWidth <= 0 {
 		return defaultTabWidth
 	}
-	return e.TabWidth
+	return e.tabWidth
 }
 
 // runeLen returns the number of runes in s (Entry columns are rune indices).

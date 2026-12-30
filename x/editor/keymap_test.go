@@ -10,8 +10,7 @@ import (
 )
 
 // renderedWordEditor builds an editor with a word-list completion provider,
-// applying configure (which may set e.KeyMap) before the window forces
-// CreateRenderer to install the keymap shortcuts.
+// applying configure (which may set its KeyMap) before it is shown.
 func renderedWordEditor(t *testing.T, configure func(*Editor), words ...string) *Editor {
 	t.Helper()
 	test.NewTempApp(t)
@@ -48,8 +47,8 @@ func TestKeyMap_Defaults(t *testing.T) {
 
 func TestKeyMap_NewEditorInstallsDefaults(t *testing.T) {
 	e := NewEditor()
-	if e.KeyMap != DefaultKeyMap() {
-		t.Errorf("NewEditor should default KeyMap to DefaultKeyMap(), got %+v", e.KeyMap)
+	if e.keyMap != DefaultKeyMap() {
+		t.Errorf("NewEditor should default KeyMap to DefaultKeyMap(), got %+v", e.keyMap)
 	}
 }
 
@@ -76,7 +75,9 @@ func TestKeyMap_DefaultCompletionShortcutInvokes(t *testing.T) {
 func TestKeyMap_CustomCompletionBinding(t *testing.T) {
 	custom := desktop.CustomShortcut{KeyName: event.KeyE, Modifier: event.KeyModifierControl}
 	e := renderedWordEditor(t, func(e *Editor) {
-		e.KeyMap.Completion = custom
+		km := e.KeyMap()
+		km.Completion = custom
+		e.SetKeyMap(km)
 	}, "alpha", "beta")
 
 	// The old default is no longer bound.
@@ -99,7 +100,9 @@ func TestKeyMap_CustomCompletionBinding(t *testing.T) {
 // shortcut (auto-trigger-on-typing is a separate path and unaffected).
 func TestKeyMap_UnboundCompletionDisabled(t *testing.T) {
 	e := renderedWordEditor(t, func(e *Editor) {
-		e.KeyMap.Completion = desktop.CustomShortcut{} // unbound
+		km := e.KeyMap()
+		km.Completion = desktop.CustomShortcut{} // unbound
+		e.SetKeyMap(km)
 	}, "alpha", "beta")
 
 	e.entry.TypedShortcut(&desktop.CustomShortcut{

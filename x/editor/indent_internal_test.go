@@ -73,7 +73,7 @@ func TestAutoIndent_ColumnZeroLineFallsThrough(t *testing.T) {
 func TestAutoIndent_DisabledInsertsBareNewline(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "    foo")
-	e.AutoIndent = false
+	e.SetAutoIndent(false)
 	e.SetCursorPos(0, 7)
 
 	pressEnter(e)
@@ -105,7 +105,7 @@ func TestAutoIndent_OnChangedFiresOnce(t *testing.T) {
 	e.SetCursorPos(0, 7)
 
 	calls := 0
-	e.OnChanged = func(string) { calls++ }
+	e.SetOnChanged(func(string) { calls++ })
 
 	pressEnter(e)
 
@@ -123,7 +123,7 @@ func TestAutoIndent_ProtectedRangeVetoes(t *testing.T) {
 	e.SetCursorPos(0, 5)
 
 	calls := 0
-	e.OnChanged = func(string) { calls++ }
+	e.SetOnChanged(func(string) { calls++ })
 
 	pressEnter(e)
 
@@ -138,7 +138,7 @@ func TestAutoIndent_ProtectedRangeVetoes(t *testing.T) {
 func TestAutoIndent_ProviderControlsIndent(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "  foo")
-	e.IndentProvider = fixedIndentProvider{indent: "\t\t"}
+	e.SetIndentProvider(fixedIndentProvider{indent: "\t\t"})
 	e.SetCursorPos(0, 5)
 
 	pressEnter(e)
@@ -151,9 +151,9 @@ func TestAutoIndent_ProviderControlsIndent(t *testing.T) {
 func TestAutoIndent_ProviderReadsIndentUnit(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "  foo")
-	e.IndentProvider = levelIndentProvider{}
-	e.TabWidth = 2
-	e.UseSpaces = true
+	e.SetIndentProvider(levelIndentProvider{})
+	e.SetTabWidth(2)
+	e.SetUseSpaces(true)
 	e.SetCursorPos(0, 5)
 
 	pressEnter(e)
@@ -179,16 +179,16 @@ func TestAutoIndent_SelectionFallsThrough(t *testing.T) {
 }
 
 func TestIndentUnit_SpacesVsTabs(t *testing.T) {
-	e := &Editor{TabWidth: 3, UseSpaces: true}
+	e := &Editor{tabWidth: 3, useSpaces: true}
 	if got := e.indentUnit(); got != "   " {
 		t.Errorf("spaces unit = %q, want 3 spaces", got)
 	}
-	e.UseSpaces = false
+	e.SetUseSpaces(false)
 	if got := e.indentUnit(); got != "\t" {
 		t.Errorf("tab unit = %q, want a tab", got)
 	}
-	e.UseSpaces = true
-	e.TabWidth = 0
+	e.SetUseSpaces(true)
+	e.SetTabWidth(0)
 	if got := e.indentUnit(); got != "    " {
 		t.Errorf("zero TabWidth should fall back to %d spaces, got %q", defaultTabWidth, got)
 	}

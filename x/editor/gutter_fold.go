@@ -16,7 +16,7 @@ import (
 // An editor keeps an internal FoldGutter wired to its fold state — obtain it via
 // [Editor.FoldGutter] and drop it into your CompositeGutter:
 //
-//	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
+//	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
 type FoldGutter struct {
 	// foldable/collapsed/toggle bridge to the owning editor's fold state, keyed by
 	// 0-based row. They are nil on a bare FoldGutter (drawn empty, inert on tap).
@@ -24,13 +24,9 @@ type FoldGutter struct {
 	collapsed func(row int) bool
 	toggle    func(row int)
 
-	// MarkerColor is the chevron color. Nil falls back to the theme's
-	// [ColorNameFoldMarker].
-	MarkerColor color.Color
-
-	// Scale controls the chevron size relative to the text size. Defaults to 0.5
-	// when zero.
-	Scale float32
+	gutterOwner
+	markerColor color.Color // nil = the theme's ColorNameFoldMarker
+	markerScale float32     // 0 = the default, 0.5
 }
 
 // newFoldGutter builds a FoldGutter bridged to an editor's fold controller.
@@ -38,9 +34,38 @@ func newFoldGutter(foldable, collapsed func(int) bool, toggle func(int)) *FoldGu
 	return &FoldGutter{foldable: foldable, collapsed: collapsed, toggle: toggle}
 }
 
+// MarkerColor returns the color of a chevron, or nil for the theme's
+// [ColorNameFoldMarker].
+func (g *FoldGutter) MarkerColor() color.Color { return g.markerColor }
+
+// SetMarkerColor sets the color of a chevron. With nil it is the theme's
+// [ColorNameFoldMarker].
+func (g *FoldGutter) SetMarkerColor(c color.Color) {
+	if same(g.markerColor, c) {
+		return
+	}
+	g.markerColor = c
+	g.redraw()
+}
+
+// Scale returns the size of a chevron as a part of the text size. 0 is the
+// default, 0.5.
+func (g *FoldGutter) Scale() float32 { return g.markerScale }
+
+// SetScale sets the size of a chevron as a part of the text size. 0 is the
+// default, 0.5.
+func (g *FoldGutter) SetScale(scale float32) {
+	if g.markerScale == scale {
+		return
+	}
+	g.markerScale = scale
+	g.redraw()
+}
+
+// scale returns the size of a chevron as a part of the text size.
 func (g *FoldGutter) scale() float32 {
-	if g.Scale > 0 {
-		return g.Scale
+	if g.markerScale > 0 {
+		return g.markerScale
 	}
 	return 0.5
 }
@@ -62,7 +87,7 @@ func (g *FoldGutter) Render(line int, size geo.Size, textSize float32) []core.Ca
 	if g.foldable == nil || !g.foldable(row) {
 		return nil
 	}
-	col := g.MarkerColor
+	col := g.markerColor
 	if col == nil {
 		col = themeColor(ColorNameFoldMarker)
 	}

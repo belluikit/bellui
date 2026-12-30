@@ -3,7 +3,6 @@ package editor
 import (
 	"image/color"
 	"log"
-	"strings"
 	"time"
 
 	"github.com/belluikit/bellui/v2"
@@ -36,99 +35,29 @@ import (
 type Editor struct {
 	widget.BaseWidget
 
-	// OnChanged is called whenever the text content changes — per user edit by
-	// default; batched to sync points under [Editor.DeferTextSync].
-	OnChanged func(string)
+	// Events. Their setters say when each is called.
+	changed            callback[func(string)]
+	run, save          callback[func()]
+	cursorChanged      callback[func(row, col int)]
+	diagnosticsChanged callback[func([]Diagnostic)]
+	requestNavigation  callback[func(row, col int)]
 
-	// OnRun is called when the user presses Cmd+R on macOS, Ctrl+R elsewhere.
-	OnRun func()
-
-	// OnSave is called when the user presses Cmd+S on macOS, Ctrl+S elsewhere.
-	OnSave func()
-
-	// OnCursorChanged is called when the cursor position changes.
-	OnCursorChanged func(row, col int)
-
-	// Gutter provides the gutter rendering to the left of the text.
-	// Set to nil to hide the gutter. Use [NewCompositeGutter] to combine
-	// multiple providers (e.g. line numbers + breakpoints). The field is read
-	// when the editor first renders; to swap it afterwards call
-	// [Editor.ApplyGutter] (mutating a retained provider's state only needs
-	// [Editor.RefreshGutter]).
-	Gutter GutterProvider
-
-	// Decorators provide row-level background or overlay rendering.
-	// They are applied in order. The field is read when the editor first
-	// renders; to change the set afterwards call [Editor.ApplyDecorators]
-	// (mutating a retained decorator's state only needs
-	// [Editor.RefreshDecorators]).
-	Decorators []RowDecorator
-
-	// SpanDecorators provide character-range (span) decorations: squiggles,
-	// sub-line backgrounds, boxes, and opaque redaction overlays. They are
-	// applied in order, over the row decorators. Like Decorators, the field is
-	// read at first render and re-read by [Editor.ApplyDecorators].
-	SpanDecorators []SpanDecorator
-
-	// Highlighter provides syntax highlighting for the editor content.
-	// Set to nil for plain text editing.
-	Highlighter Highlighter
-
-	// KeyMap configures the "smart editing" interaction shortcuts (completion,
-	// signature help, overload cycling). NewEditor populates it with
-	// [DefaultKeyMap]; a host may override bindings before the editor is first
-	// shown. Find/save/run and navigation shortcuts are not part of the keymap.
-	KeyMap KeyMap
-
-	// MinRows sets the minimum visible rows. Default is 20.
-	// Set to a smaller value (e.g. 5) for compact editors.
-	MinRows int
-
-	// MaxCompletionRows caps the visible rows in the completion popup; extra
-	// matches scroll behind the window ([widget.CompletionPopup.MaxVisibleRows]).
-	// 0 uses the built-in default (8). The popup renders in the canvas overlay,
-	// so it overflows a compact editor into the surrounding window naturally;
-	// this is the knob that keeps a very long list bounded.
-	MaxCompletionRows int
-
-	// AutoGrow makes the editor grow vertically to fit its content.
-	// When true, MinRowsVisible adjusts to match the number of lines.
-	// MinAutoGrowRows and MaxAutoGrowRows bound the range; zero or a
-	// negative value means the default (3 and 50). There is no unlimited
-	// setting: for a very tall editor set MaxAutoGrowRows to the most rows
-	// it may take.
-	AutoGrow        bool
-	MinAutoGrowRows int // 0 = the default, 3
-	MaxAutoGrowRows int // 0 = the default, 50
-
-	// AutoIndent governs the editor's automatic indentation. On Enter the new
-	// line starts with the current line's leading whitespace (or whatever
-	// [Editor.IndentProvider] returns); Tab/Shift-Tab indent and dedent the
-	// current line or selected block. NewEditor enables it. With it off, Enter
-	// inserts a bare newline and Tab a literal tab (the Entry defaults).
-	AutoIndent bool
-	// IndentProvider is the optional language rule for AutoIndent. nil inherits
-	// the current line's indentation (the language-agnostic default).
-	IndentProvider IndentProvider
-	// TabWidth is the width of one indentation level in spaces. NewEditor
-	// defaults it to 4. It defines the indent unit passed to an IndentProvider.
-	TabWidth int
-	// UseSpaces selects the indent unit: TabWidth spaces when true, a single tab
-	// when false. NewEditor enables it (spaces).
-	UseSpaces bool
-
-	// DeferTextSync defers the per-keystroke materialization of the whole
-	// document into the Entry's Text field (pre-rebrand tracker #410), flattening keystroke
-	// latency on multi-megabyte documents. With it on, OnChanged fires at sync
-	// points — a newline or deletion, a caret row change, undo/redo, focus
-	// loss, [Editor.Text] — with the full current text, rather than on every
-	// keystroke. Features that need current text per edit (completion or
-	// signature providers, protected ranges, masked redactions) force a sync
-	// on every edit, so they behave exactly as with the mode off; active
-	// folds disable the fork's deferred path entirely. Default off — behavior
-	// is byte-identical. Set before the editor is shown, or toggle at runtime
-	// via [Editor.SetDeferTextSync]. See defersync.go for the full contract.
-	DeferTextSync bool
+	// What the setters in accessors.go set.
+	gutter            GutterProvider
+	decorators        []RowDecorator
+	spanDecorators    []SpanDecorator
+	highlighter       Highlighter
+	keyMap            KeyMap
+	minRows           int // 0 = the default, 20
+	maxCompletionRows int // 0 = the default, 8
+	autoGrow          bool
+	minAutoGrowRows   int // 0 = the default, 3
+	maxAutoGrowRows   int // 0 = the default, 50
+	autoIndent        bool
+	indentProvider    IndentProvider
+	tabWidth          int
+	useSpaces         bool
+	deferTextSync     bool
 
 	// internal widgets
 	entry       *editorEntry
@@ -152,9 +81,8 @@ type Editor struct {
 	hoverOutline   *StaticSpanDecorator  // outlines the hovered range
 	signature      *signatureController  // signature-help card state (nil-safe)
 
-	diagnostics          *diagnosticSpanDecorator // internal severity-squiggle overlay
-	diagGutter           *DiagnosticGutter        // gutter markers, fed from SetDiagnostics
-	onDiagnosticsChanged func([]Diagnostic)       // problems-panel sync hook (nil-safe)
+	diagnostics *diagnosticSpanDecorator // internal severity-squiggle overlay
+	diagGutter  *DiagnosticGutter        // gutter markers, fed from SetDiagnostics
 
 	// lastDiagSummary gates the screen-reader diagnostics announcement to
 	// actual changes ("" = never announced / no diagnostics); announce is the
@@ -162,10 +90,9 @@ type Editor struct {
 	lastDiagSummary string
 	announce        func(text string, assertive bool)
 
-	link                *linkController      // Cmd/Ctrl-hover link affordance (nil-safe)
-	linkDeco            *StaticSpanDecorator // underlines the navigable symbol
-	linkModWatchStop    func()               // removes the driver modifier listener (pre-rebrand tracker #155)
-	onRequestNavigation func(row, col int)   // Cmd/Ctrl+click "go to definition" hook
+	link             *linkController      // Cmd/Ctrl-hover link affordance (nil-safe)
+	linkDeco         *StaticSpanDecorator // underlines the navigable symbol
+	linkModWatchStop func()               // removes the driver modifier listener (pre-rebrand tracker #155)
 
 	protected *protectedController // read-only ranges enforced via entry.BeforeChange
 	redaction *redactionController // opaque masking bars + caret-bar via entry.ProtectedRanges
@@ -178,7 +105,6 @@ type Editor struct {
 	chordPending bool        // Ctrl/Cmd+K seen, awaiting the chord's second key
 	chordTimer   *time.Timer // resets chordPending if the second key never comes
 
-	shortcutsInstalled bool // guards one-time KeyMap shortcut registration
 	scrollGuardChecked bool // guards the one-time outer-scroll warning (pre-rebrand tracker #111)
 
 	findVisible        bool
@@ -211,26 +137,30 @@ type Editor struct {
 	layers   *bellui.Container
 }
 
+// defaultMinRows is the least number of rows shown when [Editor.SetMinRows] was
+// not called.
+const defaultMinRows = 20
+
 // NewEditor creates a new code editor with default settings.
 func NewEditor() *Editor {
 	e := &Editor{
-		Gutter:     NewLineNumberGutter(),
-		KeyMap:     DefaultKeyMap(),
-		AutoIndent: true,
-		TabWidth:   defaultTabWidth,
-		UseSpaces:  true,
+		keyMap:     DefaultKeyMap(),
+		autoIndent: true,
+		tabWidth:   defaultTabWidth,
+		useSpaces:  true,
 	}
 	e.ExtendBaseWidget(e)
+	e.SetGutter(NewLineNumberGutter())
 
 	// Editor entry.
 	e.entry = newEditorEntry()
 	e.entry.SetTextStyle(bellui.TextStyle{Monospace: true})
-	e.entry.SetMinRowsVisible(20)
+	e.entry.SetMinRowsVisible(defaultMinRows)
 	e.entry.SetKeepSelectionVisible(true)
 
 	e.entry.SetOnChanged(func(s string) {
 		e.syncExternalWidgets()
-		e.updateAutoGrow(s)
+		e.updateAutoGrow()
 		// Anchor-track (pre-rebrand tracker #130): shift protected/redaction/fold ranges through the
 		// edit so line-count changes no longer need a host re-publish. Runs
 		// before the redaction reconcile so the caret-bar offsets are re-derived
@@ -255,8 +185,8 @@ func NewEditor() *Editor {
 		if e.hover != nil && e.hover.keyboardShown {
 			e.hover.dismiss()
 		}
-		if e.OnChanged != nil && !e.suppressChange {
-			e.OnChanged(s)
+		if !e.suppressChange {
+			e.changed.fire(func(f func(string)) { f(s) })
 		}
 	})
 
@@ -272,9 +202,8 @@ func NewEditor() *Editor {
 		if e.hover != nil && e.hover.keyboardShown {
 			e.hover.dismiss()
 		}
-		if e.OnCursorChanged != nil {
-			e.OnCursorChanged(e.entry.CursorRow(), e.entry.CursorColumn())
-		}
+		row, col := e.CursorPos()
+		e.cursorChanged.fire(func(f func(row, col int)) { f(row, col) })
 	})
 
 	// Sync gutter and decorator overlay with the entry's scroll offset.
@@ -337,7 +266,7 @@ func NewEditor() *Editor {
 		// the default F12 go-to-definition) never reaches TypedShortcut. Modified
 		// chords go through installKeyMapShortcuts instead. Ordered after
 		// popovers so an open completion popup keeps first claim on the key.
-		if gd := e.KeyMap.GoToDefinition; gd.Modifier == 0 && gd.KeyName != "" && ev.Name == gd.KeyName {
+		if gd := e.keyMap.GoToDefinition; gd.Modifier == 0 && gd.KeyName != "" && ev.Name == gd.KeyName {
 			e.GoToDefinitionAtCursor()
 			return true
 		}
@@ -409,7 +338,7 @@ func NewEditor() *Editor {
 	e.completion = newCompletionController(e)
 
 	// Link controller (Cmd/Ctrl-hover go-to-definition affordance) + its underline
-	// decoration (inert until SetLinkProvider / OnRequestNavigation are set).
+	// decoration (inert until SetLinkProvider / SetOnRequestNavigation are set).
 	e.link = newLinkController(e)
 	e.linkDeco = &StaticSpanDecorator{}
 
@@ -471,18 +400,15 @@ func NewEditor() *Editor {
 		func() { e.FindPrev() },
 	)
 
-	// The completion / signature-help / overload-cycle shortcuts are configurable
-	// via e.KeyMap and installed lazily in CreateRenderer, so a host can rebind
-	// them after construction. See installKeyMapShortcuts.
+	// The shortcuts of the KeyMap are looked up when one is pressed, as the app may
+	// change them. See handleKeyMapShortcut.
 
 	// Cmd+R (Ctrl+R off macOS) on the main entry — run cell.
 	e.entry.Entry.AddShortcut(&desktop.CustomShortcut{
 		KeyName:  event.KeyR,
 		Modifier: event.KeyModifierShortcutDefault,
 	}, func(_ core.Shortcut) {
-		if e.OnRun != nil {
-			e.OnRun()
-		}
+		e.run.fire(func(f func()) { f() })
 	})
 
 	// Cmd+S (Ctrl+S off macOS) on the main entry — save notebook.
@@ -490,12 +416,10 @@ func NewEditor() *Editor {
 		KeyName:  event.KeyS,
 		Modifier: event.KeyModifierShortcutDefault,
 	}, func(_ core.Shortcut) {
-		if e.OnSave != nil {
-			e.OnSave()
-		}
+		e.save.fire(func(f func()) { f() })
 	})
 
-	// Build layout. The gutter is added in applyGutter when Gutter is set.
+	// Build layout. The gutter is added in applyGutter.
 	e.topBar = container.NewStack() // initially empty
 	e.hbox = container.NewBorder(nil, nil, nil, nil, e.entry)
 	// Code reads left to right whatever the app's direction: a right-to-left
@@ -511,12 +435,6 @@ func NewEditor() *Editor {
 
 // CreateRenderer implements core.Widget.
 func (e *Editor) CreateRenderer() core.WidgetRenderer {
-	// Apply MinRows if set (default 20)
-	if e.MinRows > 0 {
-		e.entry.SetMinRowsVisible(e.MinRows)
-	}
-	e.installKeyMapShortcuts()
-	e.entry.SetDeferTextSync(e.DeferTextSync)
 	e.applyHighlighter()
 	e.applyGutter()
 	e.applyDecorators()
@@ -549,33 +467,31 @@ func (r *editorRenderer) Destroy() {
 	r.WidgetRenderer.Destroy()
 }
 
-// installKeyMapShortcuts registers the configurable interaction shortcuts
-// (completion, signature help, overload cycling) from e.KeyMap onto the entry.
-// It runs once, from CreateRenderer, so a host can customize e.KeyMap after
-// construction but before the editor is shown. A binding left at its zero value
-// (empty key) is skipped, leaving that action unbound. Find/save/run shortcuts
-// are registered eagerly in NewEditor and are not part of the keymap.
-func (e *Editor) installKeyMapShortcuts() {
-	if e.shortcutsInstalled {
-		return
+// handleKeyMapShortcut runs what the KeyMap binds s to and reports whether there
+// is anything. A binding left at its zero value (empty key) is no shortcut. The
+// ones to find, save and run are registered on the entry in NewEditor.
+func (e *Editor) handleKeyMapShortcut(s core.Shortcut) bool {
+	cs, ok := s.(*desktop.CustomShortcut)
+	if !ok || cs.KeyName == "" {
+		return false
 	}
-	e.shortcutsInstalled = true
-
-	add := func(sc desktop.CustomShortcut, fn func()) {
-		if sc.KeyName == "" {
-			return // unbound: skip
-		}
-		s := sc // stable address for the shortcut registry
-		e.entry.Entry.AddShortcut(&s, func(_ core.Shortcut) { fn() })
+	switch *cs {
+	// GoToDefinition only gets here when it was rebound to a modified chord. The
+	// default (F12) has no modifier and is a key (see onKey in NewEditor).
+	case e.keyMap.GoToDefinition:
+		e.GoToDefinitionAtCursor()
+	case e.keyMap.CycleOverloadPrev:
+		e.signature.cycle(-1)
+	case e.keyMap.CycleOverloadNext:
+		e.signature.cycle(1)
+	case e.keyMap.SignatureHelp:
+		e.ShowSignatureHelpAtCursor()
+	case e.keyMap.Completion:
+		e.completion.invoke()
+	default:
+		return false
 	}
-	add(e.KeyMap.Completion, func() { e.completion.invoke() })
-	add(e.KeyMap.SignatureHelp, func() { e.ShowSignatureHelpAtCursor() })
-	add(e.KeyMap.CycleOverloadNext, func() { e.signature.cycle(1) })
-	add(e.KeyMap.CycleOverloadPrev, func() { e.signature.cycle(-1) })
-	// GoToDefinition only reaches the shortcut registry when rebound to a
-	// modified chord; the modifier-less default (F12) is handled in the onKey
-	// dispatcher instead (add skips it there as a no-firing registration).
-	add(e.KeyMap.GoToDefinition, func() { e.GoToDefinitionAtCursor() })
+	return true
 }
 
 // Resize lays the editor out and, once, checks whether a host has nested it in
@@ -640,7 +556,7 @@ func (e *Editor) syncExternalWidgets() {
 	}
 }
 
-// Text returns the current editor content. Under [Editor.DeferTextSync] it is
+// Text returns the current editor content. Under [Editor.SetDeferTextSync] it is
 // a sync point: pending edits materialize and OnChanged observers run first.
 func (e *Editor) Text() string {
 	return e.docText()
@@ -656,22 +572,34 @@ func (e *Editor) SetText(s string) {
 	e.entry.SetText(s)
 	e.suppressChange = false
 	e.noteSynced()
-	e.updateAutoGrow(s)
+	e.updateAutoGrow()
 	e.syncExternalWidgets()
 }
 
-// updateAutoGrow adjusts MinRowsVisible to fit the content when AutoGrow is enabled.
-func (e *Editor) updateAutoGrow(s string) {
-	if !e.AutoGrow {
+// updateAutoGrow makes an editor that grows fit its content.
+func (e *Editor) updateAutoGrow() {
+	if e.autoGrow {
+		e.updateRows()
+	}
+}
+
+// updateRows sets how many rows the entry asks for.
+func (e *Editor) updateRows() {
+	if !e.autoGrow {
+		rows := e.minRows
+		if rows <= 0 {
+			rows = defaultMinRows
+		}
+		e.entry.SetMinRowsVisible(rows)
 		return
 	}
-	lines := strings.Count(s, "\n") + 1
+	lines := e.entry.LineCount()
 
-	minRows := e.MinAutoGrowRows
+	minRows := e.minAutoGrowRows
 	if minRows <= 0 {
 		minRows = 3
 	}
-	maxRows := e.MaxAutoGrowRows
+	maxRows := e.maxAutoGrowRows
 	if maxRows <= 0 {
 		maxRows = 50
 	}
@@ -782,11 +710,11 @@ func (e *Editor) SetReadOnly(ro bool) {
 func (e *Editor) applyHighlighter() {
 	// A disabled editor draws its text in the disabled colour, which the
 	// highlighter's runs would paint over (see applyLook).
-	if e.Highlighter == nil || e.disabled {
+	if e.highlighter == nil || e.disabled {
 		e.entry.SetLineHighlighter(nil)
 		return
 	}
-	h := e.Highlighter
+	h := e.highlighter
 	e.entry.SetLineHighlighter(func(line string, state int) ([]widget.StyleRun, int) {
 		runs, newState := h.Highlight(line, state)
 		// Convert editor.StyleRun to widget.StyleRun.
@@ -818,10 +746,10 @@ func (e *Editor) applyHighlighter() {
 	})
 }
 
-// applyGutter configures the gutter widget from the Gutter field.
+// applyGutter configures the gutter widget from the gutter provider.
 // When a gutter is set, the Entry's built-in gutter is suppressed.
 func (e *Editor) applyGutter() {
-	if e.Gutter == nil {
+	if e.gutter == nil {
 		e.gutterW = nil
 		e.entry.SetSuppressGutter(false)
 		e.rebuildHbox()
@@ -829,7 +757,7 @@ func (e *Editor) applyGutter() {
 	}
 
 	e.entry.SetSuppressGutter(true)
-	e.gutterW = newGutterWidget(e.Gutter)
+	e.gutterW = newGutterWidget(e.gutter)
 	e.gutterW.disabled = e.disabled
 	// Seed the fresh widget with the editor's last known scroll offset: a
 	// re-apply (#281) can rebuild it while the document is scrolled, and
@@ -847,11 +775,11 @@ func (e *Editor) applyGutter() {
 	e.rebuildHbox()
 }
 
-// applyDecorators configures the decorator overlay from the Decorators field.
+// applyDecorators configures the decorator overlay from the decorators.
 // The internal search-match decorator is always appended so the find bar can
 // highlight matches even on an otherwise bare editor.
 func (e *Editor) applyDecorators() {
-	spanDecs := append(append([]SpanDecorator{}, e.SpanDecorators...), e.searchSpans)
+	spanDecs := append(append([]SpanDecorator{}, e.spanDecorators...), e.searchSpans)
 	if e.diagnostics != nil {
 		spanDecs = append(spanDecs, e.diagnostics)
 	}
@@ -867,8 +795,8 @@ func (e *Editor) applyDecorators() {
 		spanDecs = append(spanDecs, e.redaction)
 	}
 
-	e.decOverlay = newDecoratorOverlay(e.Decorators, spanDecs)
-	e.decOverlay.ownSpansFrom = len(e.SpanDecorators)
+	e.decOverlay = newDecoratorOverlay(e.decorators, spanDecs)
+	e.decOverlay.ownSpansFrom = len(e.spanDecorators)
 	e.decOverlay.disabled = e.disabled
 	// Same as the gutter above: a re-applied overlay inherits the current
 	// scroll offset so its row decorations stay on their rows.
@@ -928,62 +856,22 @@ func (e *Editor) rebuildHbox() {
 	}
 }
 
-// RefreshGutter triggers a repaint of the installed gutter. It does not
-// re-read the Gutter field — assigning a new provider (or nil) needs
-// [Editor.ApplyGutter].
+// RefreshGutter draws the gutter again. Call it after a change inside a provider
+// of your own. [Editor.SetGutter] and the setters of [DiagnosticGutter] draw it
+// themselves.
 func (e *Editor) RefreshGutter() {
 	if e.gutterW != nil {
 		e.gutterW.Refresh()
 	}
 }
 
-// ApplyGutter re-applies the Gutter field, rebuilding the gutter widget and
-// the editor layout around it. Call it after assigning a new provider — or
-// nil, which removes the gutter — on an editor that has already rendered;
-// CreateRenderer applies the field on first show, so hosts that only configure
-// Gutter before showing never need it. It is the re-apply counterpart to
-// [Editor.RefreshGutter], which repaints the installed gutter without
-// re-reading the field, and the gutter analogue of [Editor.RefreshHighlighter].
-//
-// Like any refresh of the editor — [Editor.Refresh] and
-// [Editor.RefreshHighlighter] included — it re-anchors the viewport on the
-// caret, so a re-apply while the user has scrolled away from the cursor
-// scrolls the cursor back into view.
-func (e *Editor) ApplyGutter() {
-	e.applyGutter()
-	// Rebuild the entry's highlight/row cache first (SuppressGutter may have
-	// toggled) so the sync below reads populated row metrics — the same order
-	// CreateRenderer uses.
-	e.entry.Refresh()
-	e.syncExternalWidgets()
-	e.hbox.Refresh()
-}
-
-// RefreshDecorators triggers a repaint of all row and span decorators. Call
-// it after mutating a decorator's state (e.g. a StaticSpanDecorator's spans).
-// It does not re-read the Decorators/SpanDecorators fields — the overlay holds
-// the slices it was built with, so changing either set (including adding the
-// first decorator to a bare editor) needs [Editor.ApplyDecorators]; a plain
-// Refresh of the editor will not pick it up.
+// RefreshDecorators draws all row and span decorators again. Call it after a
+// change inside one of them, such as the spans of a [StaticSpanDecorator].
+// [Editor.SetDecorators] and [Editor.SetSpanDecorators] draw them themselves.
 func (e *Editor) RefreshDecorators() {
 	if e.decOverlay != nil {
 		e.decOverlay.Refresh()
 	}
-}
-
-// ApplyDecorators re-applies the Decorators and SpanDecorators fields,
-// rebuilding the decorator overlay (the editor's internal decorators — search
-// matches, diagnostics, hover, links, redaction — are re-appended and keep
-// working). Call it after assigning either slice on an editor that has already
-// rendered; CreateRenderer applies the fields on first show. It is the
-// re-apply counterpart to [Editor.RefreshDecorators], which repaints the
-// installed overlay without re-reading the fields. It re-anchors the viewport
-// on the caret, like every other refresh of the editor (see
-// [Editor.ApplyGutter]).
-func (e *Editor) ApplyDecorators() {
-	e.applyDecorators()
-	e.syncExternalWidgets()
-	e.hbox.Refresh()
 }
 
 // showPopoverAt displays p anchored to the character cell at (row, col). The
@@ -1289,11 +1177,15 @@ func (e *Editor) popoverVisible() bool {
 	return len(e.activePopovers) > 0
 }
 
-// RefreshHighlighter re-wires the highlighter (call after changing
-// the Highlighter field).
+// redrawText draws the text again where it is. [widget.Entry.Refresh] would also
+// scroll to the caret, away from what the user is reading.
+func (e *Editor) redrawText() { e.entry.BaseWidget.Refresh() }
+
+// RefreshHighlighter highlights the text again. Call it after a change inside the
+// highlighter, such as the names it knows. [Editor.SetHighlighter] does it itself.
 func (e *Editor) RefreshHighlighter() {
 	e.applyHighlighter()
-	e.entry.Refresh()
+	e.redrawText()
 }
 
 // chordTimeout bounds how long a pending chord (Ctrl/Cmd+K) waits for its second
@@ -1308,7 +1200,7 @@ func (e *Editor) handleEditorShortcut(s core.Shortcut) bool {
 	// deferred-sync classifier never sees them (pre-rebrand tracker #129): flag a sync here (the
 	// shortcut falls through to the Entry, and the flag is consumed after the
 	// replayed edit's refresh). Harmless no-op when nothing ends up pending.
-	if e.DeferTextSync {
+	if e.deferTextSync {
 		switch s.(type) {
 		case *bellui.ShortcutUndo, *bellui.ShortcutRedo:
 			e.deferredSyncPending = true
@@ -1317,7 +1209,7 @@ func (e *Editor) handleEditorShortcut(s core.Shortcut) bool {
 	if e.handleDocScrollShortcut(s) {
 		return true
 	}
-	return e.handleChordShortcut(s)
+	return e.handleChordShortcut(s) || e.handleKeyMapShortcut(s)
 }
 
 // handleDocScrollShortcut scrolls the completion documentation panel on

@@ -1,6 +1,8 @@
 package editor
 
 import (
+	"reflect"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 )
@@ -236,4 +238,30 @@ func (c *CompositeGutter) breakpointProvider() *BreakpointGutter {
 		}
 	}
 	return nil
+}
+
+// gutterOwner is embedded by the gutters of this package. It keeps the editor the
+// gutter is in, which draws its changes.
+type gutterOwner struct{ editor *Editor }
+
+func (o *gutterOwner) owner() *gutterOwner { return o }
+
+func (o *gutterOwner) redraw() {
+	if o.editor != nil {
+		o.editor.RefreshGutter()
+	}
+}
+
+// eachGutter calls f for g, or for each gutter that g combines, if it is one of
+// this package.
+func eachGutter(g GutterProvider, f func(*gutterOwner)) {
+	if c, ok := g.(*CompositeGutter); ok && c != nil {
+		for _, p := range c.providers {
+			eachGutter(p, f)
+		}
+		return
+	}
+	if o, ok := g.(interface{ owner() *gutterOwner }); ok && !reflect.ValueOf(g).IsNil() {
+		f(o.owner())
+	}
 }

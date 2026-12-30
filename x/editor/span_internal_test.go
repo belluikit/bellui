@@ -170,7 +170,7 @@ func TestSearchMatchSpanDecorator(t *testing.T) {
 func TestApplyHighlighter_RichRunPassthrough(t *testing.T) {
 	red := color.NRGBA{R: 0xff, A: 0xff}
 	e := NewEditor()
-	e.Highlighter = HighlighterFunc(func(line string, state int) ([]StyleRun, int) {
+	e.SetHighlighter(HighlighterFunc(func(line string, state int) ([]StyleRun, int) {
 		return []StyleRun{{
 			Text:            line,
 			Bold:            true,
@@ -180,7 +180,7 @@ func TestApplyHighlighter_RichRunPassthrough(t *testing.T) {
 			UnderlineStyle:  UnderlineWavy,
 			UnderlineColor:  red,
 		}}, 0
-	})
+	}))
 	e.applyHighlighter()
 
 	runs, _ := e.entry.LineHighlighter()("hello", 0)

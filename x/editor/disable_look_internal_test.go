@@ -77,15 +77,15 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 	test.NewTempApp(t)
 
 	ed := NewEditor()
-	ed.MinRows = 10
+	ed.SetMinRows(10)
 	ed.SetText(strings.Repeat("hello world\n", 9) + "last")
 	bp := NewBreakpointGutter(nil)
-	bp.Lines = map[int]bool{1: true}
-	ed.Gutter = NewCompositeGutter(NewLineNumberGutter(), bp, ed.DiagnosticGutter(), ed.FoldGutter(), appGutter{})
-	ed.Decorators = []RowDecorator{&CurrentLineDecorator{Row: 1, Color: appRowColor}}
-	ed.SpanDecorators = []SpanDecorator{&StaticSpanDecorator{SpansList: []DecoratedSpan{
+	bp.SetLines(map[int]bool{1: true})
+	ed.SetGutter(NewCompositeGutter(NewLineNumberGutter(), bp, ed.DiagnosticGutter(), ed.FoldGutter(), appGutter{}))
+	ed.SetDecorators([]RowDecorator{&CurrentLineDecorator{Row: 1, Color: appRowColor}})
+	ed.SetSpanDecorators([]SpanDecorator{&StaticSpanDecorator{SpansList: []DecoratedSpan{
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5}, Kind: SpanBox, Color: appSpanColor},
-	}}}
+	}}})
 	w := test.NewTempWindow(t, ed)
 	w.Resize(geo.NewSize(500, 400))
 
@@ -204,8 +204,8 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 
 	// A gutter and an overlay rebuilt while disabled come up dimmed.
 	ed.Disable()
-	ed.ApplyGutter()
-	ed.ApplyDecorators()
+	ed.applyGutter()
+	ed.applyDecorators()
 	ed.RefreshGutter()
 	ed.RefreshDecorators()
 	assertLook(t, true)

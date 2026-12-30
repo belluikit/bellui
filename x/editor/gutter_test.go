@@ -28,7 +28,7 @@ func TestCompositeGutterRender(t *testing.T) {
 	test.NewTempApp(t)
 	ln := NewLineNumberGutter()
 	bp := NewBreakpointGutter(nil)
-	bp.Lines[3] = true // 1-based: line 3
+	bp.SetLines(map[int]bool{3: true}) // 1-based
 	comp := NewCompositeGutter(ln, bp)
 
 	// Prime the cached totalRows via Width.
@@ -57,7 +57,7 @@ func TestBreakpointToggle(t *testing.T) {
 
 	// Toggle on.
 	bp.Tapped(5)
-	if !bp.Lines[5] {
+	if !bp.Lines()[5] {
 		t.Error("line 5 should be set after first tap")
 	}
 	if !lastLines[5] {
@@ -66,14 +66,14 @@ func TestBreakpointToggle(t *testing.T) {
 
 	// Toggle off.
 	bp.Tapped(5)
-	if bp.Lines[5] {
+	if bp.Lines()[5] {
 		t.Error("line 5 should be unset after second tap")
 	}
 }
 
 func TestLineNumberGutterMinDigits(t *testing.T) {
 	test.NewTempApp(t)
-	g := &LineNumberGutter{MinDigits: 5}
+	g := &LineNumberGutter{minDigits: 5}
 	w5 := g.Width(1, 14) // 1 line but 5-digit minimum
 
 	g2 := NewLineNumberGutter() // default 3-digit minimum
@@ -95,7 +95,7 @@ func TestCompositeGutter_ColumnAwareTapRouting(t *testing.T) {
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 3}, Severity: SeverityError},
 	})
 	var revealed []TextRange
-	diag.RevealOnTap = func(r TextRange) { revealed = append(revealed, r) }
+	diag.SetRevealOnTap(func(r TextRange) { revealed = append(revealed, r) })
 
 	comp := NewCompositeGutter(bp, diag)
 	const textSize = 14
@@ -104,7 +104,7 @@ func TestCompositeGutter_ColumnAwareTapRouting(t *testing.T) {
 
 	// Tap in the breakpoint (left) column: toggles the breakpoint only.
 	comp.TappedAtX(1, bpW/2)
-	if !bp.Lines[1] {
+	if !bp.Lines()[1] {
 		t.Error("tap in breakpoint column should toggle its breakpoint")
 	}
 	if len(revealed) != 0 {
@@ -116,13 +116,13 @@ func TestCompositeGutter_ColumnAwareTapRouting(t *testing.T) {
 	if len(revealed) != 1 {
 		t.Fatalf("tap in diagnostic column should reveal once, got %d", len(revealed))
 	}
-	if len(bp.Lines) != 1 { // still just the one from the first tap
-		t.Errorf("tap in diagnostic column must not toggle a breakpoint, lines = %v", bp.Lines)
+	if len(bp.Lines()) != 1 { // still just the one from the first tap
+		t.Errorf("tap in diagnostic column must not toggle a breakpoint, lines = %v", bp.Lines())
 	}
 
 	// A tap past every column is a no-op (no panic, no effect).
 	comp.TappedAtX(1, bpW+diag.Width(10, textSize)+100)
-	if len(revealed) != 1 || len(bp.Lines) != 1 {
+	if len(revealed) != 1 || len(bp.Lines()) != 1 {
 		t.Error("tap outside all columns should be a no-op")
 	}
 }
@@ -137,7 +137,7 @@ func TestGutterWidget_RoutesTapByColumn(t *testing.T) {
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 3}, Severity: SeverityError},
 	})
 	var revealed int
-	diag.RevealOnTap = func(TextRange) { revealed++ }
+	diag.SetRevealOnTap(func(TextRange) { revealed++ })
 
 	comp := NewCompositeGutter(bp, diag)
 	w := newGutterWidget(comp)
@@ -151,13 +151,13 @@ func TestGutterWidget_RoutesTapByColumn(t *testing.T) {
 	if revealed != 1 {
 		t.Errorf("right-column tap should reveal, got %d", revealed)
 	}
-	if len(bp.Lines) != 0 {
-		t.Errorf("right-column tap must not toggle a breakpoint, lines = %v", bp.Lines)
+	if len(bp.Lines()) != 0 {
+		t.Errorf("right-column tap must not toggle a breakpoint, lines = %v", bp.Lines())
 	}
 
 	// Tap row 1 in the breakpoint (left) column.
 	w.Tapped(&event.PointEvent{Position: geo.NewPos(bpW/2, 1)})
-	if !bp.Lines[1] {
+	if !bp.Lines()[1] {
 		t.Error("left-column tap should toggle the breakpoint")
 	}
 	if revealed != 1 {
@@ -177,7 +177,7 @@ func TestCompositeGutter_MarginTapTogglesBreakpoint(t *testing.T) {
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 3}, Severity: SeverityError},
 	})
 	var revealed []TextRange
-	diag.RevealOnTap = func(r TextRange) { revealed = append(revealed, r) }
+	diag.SetRevealOnTap(func(r TextRange) { revealed = append(revealed, r) })
 	bp := NewBreakpointGutter(nil)
 
 	comp := NewCompositeGutter(ln, diag, bp)
@@ -191,7 +191,7 @@ func TestCompositeGutter_MarginTapTogglesBreakpoint(t *testing.T) {
 
 	// Tap in the wide line-number margin: toggles the breakpoint, reveals nothing.
 	comp.TappedAtX(1, lnX+ln.Width(10, textSize)/2)
-	if !bp.Lines[1] {
+	if !bp.Lines()[1] {
 		t.Error("tap in the line-number margin should toggle the breakpoint (#109)")
 	}
 	if len(revealed) != 0 {
@@ -203,13 +203,13 @@ func TestCompositeGutter_MarginTapTogglesBreakpoint(t *testing.T) {
 	if len(revealed) != 1 {
 		t.Fatalf("tap in the diagnostic column should reveal once, got %d", len(revealed))
 	}
-	if !bp.Lines[1] || len(bp.Lines) != 1 { // unchanged from the margin tap
-		t.Errorf("diagnostic-column tap must not toggle a breakpoint, lines = %v", bp.Lines)
+	if !bp.Lines()[1] || len(bp.Lines()) != 1 { // unchanged from the margin tap
+		t.Errorf("diagnostic-column tap must not toggle a breakpoint, lines = %v", bp.Lines())
 	}
 
 	// Tap in the breakpoint marker column: toggles it back off, reveals nothing.
 	comp.TappedAtX(1, diagW+bpW/2)
-	if bp.Lines[1] {
+	if bp.Lines()[1] {
 		t.Error("tap in the breakpoint column should toggle its breakpoint")
 	}
 	if len(revealed) != 1 {

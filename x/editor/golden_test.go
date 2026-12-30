@@ -83,14 +83,14 @@ func renderGolden(t *testing.T, e *editor.Editor, w, h float32) core.Canvas {
 func TestGolden_Editor(t *testing.T) {
 	test.NewTempApp(t)
 	e := editor.NewEditor()
-	e.Highlighter = starlark.New()
-	e.Gutter = editor.NewCompositeGutter(
+	e.SetHighlighter(starlark.New())
+	e.SetGutter(editor.NewCompositeGutter(
 		editor.NewLineNumberGutter(),
 		e.DiagnosticGutter(),
 		editor.NewBreakpointGutter(nil),
-	)
+	))
 	cur := editor.NewCurrentLineDecorator(1)
-	e.Decorators = []editor.RowDecorator{cur}
+	e.SetDecorators([]editor.RowDecorator{cur})
 	e.SetText(goldenSample)
 	// One diagnostic per severity so the distinct gutter marker shapes render.
 	e.SetDiagnostics([]editor.Diagnostic{
@@ -105,8 +105,8 @@ func TestGolden_Editor(t *testing.T) {
 func TestGolden_Redaction(t *testing.T) {
 	test.NewTempApp(t)
 	e := editor.NewEditor()
-	e.Highlighter = starlark.New()
-	e.Gutter = editor.NewLineNumberGutter()
+	e.SetHighlighter(starlark.New())
+	e.SetGutter(editor.NewLineNumberGutter())
 	e.SetText(goldenSample)
 	// The API-key value: 4-space indent + `api_key = "` = 15 chars, value is 24.
 	e.SetRedactions([]editor.TextRange{{StartRow: 1, StartCol: 15, EndRow: 1, EndCol: 39}})
@@ -134,7 +134,7 @@ func TestGolden_DecorationClip(t *testing.T) {
 	test.NewTempApp(t)
 	e := editor.NewEditor()
 	e.SetText(strings.Repeat("line of content here\n", 40))
-	e.Decorators = []editor.RowDecorator{fillRowDecorator{}}
+	e.SetDecorators([]editor.RowDecorator{fillRowDecorator{}})
 
 	status := canvas.NewRectangle(color.NRGBA{R: 220, G: 70, B: 70, A: 255})
 	status.SetMinSize(geo.NewSize(0, 30))

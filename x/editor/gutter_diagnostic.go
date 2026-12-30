@@ -16,10 +16,10 @@ import (
 // hint) so the four severities are distinguishable without relying on color (pre-rebrand tracker #56).
 //
 // By default it is non-interactive: jumping to a problem is the problems-list →
-// [Editor.RevealRange] path, not a gutter click. Set [DiagnosticGutter.RevealOnTap]
+// [Editor.RevealRange] path, not a gutter click. Use [DiagnosticGutter.SetRevealOnTap]
 // (or call [Editor.SetDiagnosticClickToReveal]) to make a tapped marker reveal
 // the most-severe diagnostic covering that line (pre-rebrand tracker #57, pre-rebrand tracker #97); enable
-// [DiagnosticGutter.CycleOnTap] to walk through a line's other diagnostics on
+// [DiagnosticGutter.SetCycleOnTap] to walk through a line's other diagnostics on
 // repeated taps (pre-rebrand tracker #99).
 //
 // An editor keeps an internal DiagnosticGutter fed automatically from
@@ -39,29 +39,12 @@ type DiagnosticGutter struct {
 	// is 0 (no 1-based line) when no cycle is in progress.
 	tapLine, tapIndex int
 
-	// DotScale controls the marker diameter relative to text size.
-	// Defaults to 0.6 when zero (matching BreakpointGutter).
-	DotScale float32
+	dotScale    float32 // 0 = the default, 0.6
+	markerFunc  func(sev Severity, size geo.Size, textSize float32) []core.CanvasObject
+	revealOnTap func(rng TextRange)
+	cycleOnTap  bool
 
-	// MarkerFunc, when non-nil, overrides the default per-severity marker. It is
-	// called with the most severe severity on a line, the allocated cell size, and
-	// the current text size, and returns the canvas objects to draw (nil draws
-	// nothing). Lets a host supply its own glyphs or icons.
-	MarkerFunc func(sev Severity, size geo.Size, textSize float32) []core.CanvasObject
-
-	// RevealOnTap, when non-nil, makes the gutter interactive: tapping a line that
-	// carries a diagnostic calls it with the range of the most-severe diagnostic
-	// covering that line — the one the marker represents. When nil (the default)
-	// taps are ignored, so the gutter composes alongside an interactive
-	// [BreakpointGutter] without stealing its taps.
-	RevealOnTap func(rng TextRange)
-
-	// CycleOnTap, when true, makes repeated taps on the same line walk through all
-	// diagnostics covering it (most-severe first, then set order, wrapping) instead
-	// of always revealing the most severe. The first tap of a line still reveals
-	// the most severe, and tapping a different line restarts the walk. No effect
-	// unless RevealOnTap is set; off by default (pre-rebrand tracker #99).
-	CycleOnTap bool
+	gutterOwner
 }
 
 // NewDiagnosticGutter creates an empty diagnostic gutter.
@@ -107,6 +90,7 @@ func (g *DiagnosticGutter) SetDiagnostics(diags []Diagnostic) {
 	g.lineRanges = ranges
 	// The set changed: restart any in-progress cycle.
 	g.tapLine, g.tapIndex = 0, 0
+	g.redraw()
 }
 
 // lineDiag is a diagnostic's severity and range, collected per line before
@@ -116,9 +100,57 @@ type lineDiag struct {
 	rng TextRange
 }
 
-func (g *DiagnosticGutter) dotScale() float32 {
-	if g.DotScale > 0 {
-		return g.DotScale
+// DotScale returns the diameter of a marker as a part of the text size. 0 is the
+// default, 0.6.
+func (g *DiagnosticGutter) DotScale() float32 { return g.dotScale }
+
+// SetDotScale sets the diameter of a marker as a part of the text size. 0 is the
+// default, 0.6, as in a [BreakpointGutter].
+func (g *DiagnosticGutter) SetDotScale(scale float32) {
+	if g.dotScale == scale {
+		return
+	}
+	g.dotScale = scale
+	g.redraw()
+}
+
+// MarkerFunc returns the function that draws the markers, or nil for the default
+// ones.
+func (g *DiagnosticGutter) MarkerFunc() func(sev Severity, size geo.Size, textSize float32) []core.CanvasObject {
+	return g.markerFunc
+}
+
+// SetMarkerFunc sets a function that draws the markers, for glyphs or icons of
+// your own. It gets the most severe severity of a line, the size of the cell and
+// the text size, and returns what to draw, or nil for nothing. With nil the gutter
+// draws the default markers.
+func (g *DiagnosticGutter) SetMarkerFunc(f func(sev Severity, size geo.Size, textSize float32) []core.CanvasObject) {
+	g.markerFunc = f
+	g.redraw()
+}
+
+// RevealOnTap returns the function that a tapped marker calls, or nil.
+func (g *DiagnosticGutter) RevealOnTap() func(rng TextRange) { return g.revealOnTap }
+
+// SetRevealOnTap sets the function that a tapped marker calls, with the range of
+// the most severe diagnostic on its line. With nil, as in a new gutter, a tap does
+// nothing, so the gutter doesn't take the taps of a [BreakpointGutter] beside it.
+func (g *DiagnosticGutter) SetRevealOnTap(f func(rng TextRange)) { g.revealOnTap = f }
+
+// CycleOnTap reports whether taps on the same marker go through all diagnostics of
+// its line.
+func (g *DiagnosticGutter) CycleOnTap() bool { return g.cycleOnTap }
+
+// SetCycleOnTap sets whether taps on the same marker go through all diagnostics of
+// its line, the most severe first, and then start again. Otherwise each tap reveals
+// the most severe one. A tap on another line starts with its most severe one. It
+// needs [DiagnosticGutter.SetRevealOnTap].
+func (g *DiagnosticGutter) SetCycleOnTap(on bool) { g.cycleOnTap = on }
+
+// scale returns the diameter of a marker as a part of the text size.
+func (g *DiagnosticGutter) scale() float32 {
+	if g.dotScale > 0 {
+		return g.dotScale
 	}
 	return 0.6
 }
@@ -130,21 +162,21 @@ func (g *DiagnosticGutter) GutterColumn() GutterColumn { return GutterColumnMark
 // Width implements [GutterProvider]. The marker column is sized to fit a dot
 // with padding, matching the breakpoint column.
 func (g *DiagnosticGutter) Width(_ int, textSize float32) float32 {
-	return textSize * g.dotScale() * 1.6
+	return textSize * g.scale() * 1.6
 }
 
 // Render implements [GutterProvider]. line is 1-based. It returns a
 // severity-shaped, severity-colored marker when that line carries a diagnostic,
-// else nothing. A non-nil [DiagnosticGutter.MarkerFunc] replaces the default.
+// else nothing. A non-nil [DiagnosticGutter.SetMarkerFunc] replaces the default.
 func (g *DiagnosticGutter) Render(line int, size geo.Size, textSize float32) []core.CanvasObject {
 	sev, ok := g.severities[line]
 	if !ok {
 		return nil
 	}
-	if g.MarkerFunc != nil {
-		return g.MarkerFunc(sev, size, textSize)
+	if g.markerFunc != nil {
+		return g.markerFunc(sev, size, textSize)
 	}
-	return severityMarker(sev, size, textSize, g.dotScale())
+	return severityMarker(sev, size, textSize, g.scale())
 }
 
 // severityMarker builds the default gutter marker: a distinct shape per severity
@@ -180,7 +212,7 @@ func severityMarker(sev Severity, size geo.Size, textSize, scale float32) []core
 // the same line (wrapping). Otherwise it is a no-op, leaving the gutter
 // non-interactive by default.
 func (g *DiagnosticGutter) Tapped(line int) {
-	if g.RevealOnTap == nil {
+	if g.revealOnTap == nil {
 		return
 	}
 	ranges, ok := g.lineRanges[line]
@@ -188,9 +220,9 @@ func (g *DiagnosticGutter) Tapped(line int) {
 		return
 	}
 	idx := 0
-	if g.CycleOnTap && line == g.tapLine {
+	if g.cycleOnTap && line == g.tapLine {
 		idx = (g.tapIndex + 1) % len(ranges)
 	}
 	g.tapLine, g.tapIndex = line, idx
-	g.RevealOnTap(ranges[idx])
+	g.revealOnTap(ranges[idx])
 }

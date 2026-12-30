@@ -37,7 +37,7 @@ func newFoldEditor(t *testing.T, text string) *Editor {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewEditor()
-	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
+	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(600, 400))
@@ -422,7 +422,7 @@ func TestFold_RowWindowNilBelowThreshold(t *testing.T) {
 // at the fold point (the exact/small-doc path).
 func TestFold_GutterSkipsHiddenRowNumbers(t *testing.T) {
 	e := newFoldEditor(t, foldDoc(12))
-	e.Gutter = NewLineNumberGutter() // line numbers only, so drawn text == row numbers
+	e.SetGutter(NewLineNumberGutter()) // line numbers only, so drawn text == row numbers
 	e.Refresh()
 	e.Fold(rng(2, 0, 8, 0)) // hides logical rows 3..8 (1-based line numbers 4..9)
 
@@ -455,7 +455,7 @@ func TestFold_GutterSkipsHiddenRowNumbers(t *testing.T) {
 // wasm and can nil-deref the software painter's font-fallback path.
 func TestFold_RendersWithoutPanic(t *testing.T) {
 	e := newFoldEditor(t, foldDoc(10))
-	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
+	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
 	e.Refresh()
 	e.SetFoldRegions([]FoldRegion{{Range: rng(1, 0, 6, 0), Collapsed: true}}) // default "..." placeholder
 
