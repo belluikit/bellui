@@ -188,10 +188,10 @@ func TestDirectionScope_ScrollWheelFlipsInRTLScope(t *testing.T) {
 	w := test.NewTempWindow(t, container.NewDirectionScope(scroll, bellui.DirectionRTL))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(100, 100))
-	require.Equal(t, float32(900), scroll.Offset.X, "pinned to the RTL start (right edge)")
+	require.Equal(t, float32(900), scroll.Offset().X, "pinned to the RTL start (right edge)")
 
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, 0)})
-	assert.Equal(t, float32(890), scroll.Offset.X, "the wheel moves toward the content's far (left) end")
+	assert.Equal(t, float32(890), scroll.Offset().X, "the wheel moves toward the content's far (left) end")
 }
 
 // Tab order follows a window's own direction (Canvas.SetDirection): focus

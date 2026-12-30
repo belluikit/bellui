@@ -597,14 +597,14 @@ func TestTree_ScrollTo(t *testing.T) {
 
 	want := 3*min.Height + 2*sep
 	assert.Equal(t, want, tree.offset.Y)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 
 	tree.scroller.ScrollToOffset(geo.NewPos(35, want))
-	assert.Equal(t, float32(35), tree.scroller.Offset.X)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, float32(35), tree.scroller.Offset().X)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 	tree.ScrollTo("A")
-	assert.Equal(t, float32(35), tree.scroller.Offset.X)
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(35), tree.scroller.Offset().X)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToBottom(t *testing.T) {
@@ -639,7 +639,7 @@ func TestTree_ScrollToBottom(t *testing.T) {
 
 	want := 4 * (min.Height + sep)
 	assert.Equal(t, want, tree.offset.Y)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollOffset(t *testing.T) {
@@ -662,7 +662,7 @@ func TestTree_ScrollOffset(t *testing.T) {
 	tree.ScrollToOffset(20)
 
 	assert.Equal(t, float32(20), tree.offset.Y)
-	assert.Equal(t, float32(20), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(20), tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToSelection(t *testing.T) {
@@ -685,18 +685,18 @@ func TestTree_ScrollToSelection(t *testing.T) {
 	tree.Resize(geo.NewSize(m.Width, m.Height*2+separatorThickness))
 
 	// Above
-	tree.scroller.Offset.Y = m.Height*3 + separatorThickness*3 // Showing "D" & "E"
-	tree.Refresh()                                             // Force layout
+	tree.scroller.ScrollToOffset(geo.NewPos(0, m.Height*3+separatorThickness*3)) // Showing "D" & "E"
+	tree.Refresh()                                                               // Force layout
 	tree.Select("A")
 	// Tree should scroll to the top to show A
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 
 	// Below
-	tree.scroller.Offset.Y = 0 // Showing "A" & "B"
-	tree.Refresh()             // Force layout
+	tree.scroller.ScrollToOffset(geo.Position{}) // Showing "A" & "B"
+	tree.Refresh()                               // Force layout
 	tree.Select("F")
 	// Tree should scroll to the bottom to show F
-	assert.Equal(t, m.Height*4+separatorThickness*3, tree.scroller.Offset.Y)
+	assert.Equal(t, m.Height*4+separatorThickness*3, tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToTop(t *testing.T) {
@@ -718,7 +718,7 @@ func TestTree_ScrollToTop(t *testing.T) {
 
 	tree.ScrollToTop()
 	assert.Equal(t, float32(0), tree.offset.Y)
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 }
 
 func TestTree_Tap(t *testing.T) {
@@ -902,7 +902,7 @@ func TestTree_RefreshItem(t *testing.T) {
 	w := test.NewTempWindow(t, tree)
 	w.Resize(geo.NewSize(100, 100))
 
-	r := test.TempWidgetRenderer(t, tree.scroller.Content.(*treeContent)).(*treeContentRenderer)
+	r := test.TempWidgetRenderer(t, tree.scroller.Content().(*treeContent)).(*treeContentRenderer)
 
 	assert.Equal(t, "Leaf", r.leaves["foobar1"].content.(*Label).text)
 

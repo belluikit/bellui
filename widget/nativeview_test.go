@@ -314,14 +314,12 @@ func TestNativeViewHost_ClipsToScrollAndHidesWhenScrolledOut(t *testing.T) {
 	assert.LessOrEqual(t, v.clip.Size.Height, float32(100))
 
 	// Scroll past the host: it leaves the viewport entirely.
-	scroll.Offset = geo.NewPos(0, 1000)
-	scroll.Refresh()
+	scroll.ScrollToOffset(geo.NewPos(0, 1000))
 	h.Refresh()
 	assert.False(t, v.visible, "a host scrolled out of its viewport hides the native view")
 
 	// ...and comes back.
-	scroll.Offset = geo.NewPos(0, 0)
-	scroll.Refresh()
+	scroll.ScrollToTop()
 	h.Refresh()
 	assert.True(t, v.visible, "scrolling back into view shows it again")
 }

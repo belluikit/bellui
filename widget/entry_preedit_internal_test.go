@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
 )
 
@@ -39,10 +40,10 @@ func TestEntry_PreeditCursorRectangle_SubtractsScrollOffset(t *testing.T) {
 	test.Frame(w.Canvas())
 	require.NotNil(t, e.scroller, "a multi-line entry has an internal scroll")
 
-	e.scroller.Offset = geo.NewPos(0, 0)
+	widget.StoreScrollOffset(e.scroller, geo.Position{})
 	unscrolled := e.PreeditCursorRectangle()
 
-	e.scroller.Offset = geo.NewPos(7, 20)
+	widget.StoreScrollOffset(e.scroller, geo.NewPos(7, 20))
 	scrolled := e.PreeditCursorRectangle()
 
 	assert.InDelta(t, unscrolled.Pos.X-7, scrolled.Pos.X, 0.01, "scroll X is subtracted")

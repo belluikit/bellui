@@ -213,7 +213,7 @@ func TestShowFileOpen(t *testing.T) {
 	}
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	fileName := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem).name
@@ -267,7 +267,7 @@ func TestHiddenFiles(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	var target *fileDialogItem
@@ -281,6 +281,7 @@ func TestHiddenFiles(t *testing.T) {
 
 	fd.showHidden = true
 	fd.refreshDir(fd.dir)
+	test.Frame(win.Canvas())
 
 	for _, icon := range objects {
 		item := test.TempWidgetRenderer(t, icon.(core.Widget)).Objects()[2].(*fileDialogItem)
@@ -316,7 +317,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 
 		var target *fileDialogItem
 		for _, icon := range objects {
@@ -340,7 +341,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		fd := d.dialog
 		files := fd.files.(*widget.GridWrap)
-		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+		objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 
 		// hidden files should not be visible initially
 		var target *fileDialogItem
@@ -354,6 +355,7 @@ func TestSetShowHidden(t *testing.T) {
 
 		// call SetShowHidden on already-shown dialog
 		d.SetShowHidden(true)
+		test.Frame(win.Canvas())
 
 		target = nil
 		for _, icon := range objects {
@@ -387,7 +389,7 @@ func TestShowFileSave(t *testing.T) {
 	save := fd.open
 
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	item := test.TempWidgetRenderer(t, objects[0].(core.Widget)).Objects()[2].(*fileDialogItem)
@@ -522,7 +524,7 @@ func TestFileSort(t *testing.T) {
 
 	fd := d.dialog
 	files := fd.files.(*widget.GridWrap)
-	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()
+	objects := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, objects)
 
 	binPos := -1
@@ -790,7 +792,7 @@ func TestTapParent_GoesUpOne(t *testing.T) {
 	d.Show()
 
 	items := test.WidgetRenderer(d.dialog.files)
-	item := items.Objects()[0].(*intWidget.Scroll).Content.(*bellui.Container).Objects()[0]
+	item := items.Objects()[0].(*intWidget.Scroll).Content().(*bellui.Container).Objects()[0]
 	parent := test.TempWidgetRenderer(t, item.(core.Widget)).Objects()[2].(*fileDialogItem)
 	test.Tap(parent)
 

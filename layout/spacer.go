@@ -3,6 +3,7 @@ package layout
 import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -17,8 +18,8 @@ type SpacerObject interface {
 type Spacer struct {
 	node tree.Node
 
-	FixHorizontal bool
-	FixVertical   bool
+	fixHorizontal bool
+	fixVertical   bool
 
 	size   geo.Size
 	pos    geo.Position
@@ -31,14 +32,56 @@ func NewSpacer() core.CanvasObject {
 	return &Spacer{}
 }
 
+// FixHorizontal reports whether the spacer takes no room from left to right.
+//
+// Since: 2.0
+func (s *Spacer) FixHorizontal() bool {
+	own.Check()
+	return s.fixHorizontal
+}
+
+// SetFixHorizontal sets whether the spacer takes no room from left to right. What
+// holds it is laid out again.
+//
+// Since: 2.0
+func (s *Spacer) SetFixHorizontal(fix bool) {
+	own.Check()
+	if s.fixHorizontal == fix {
+		return
+	}
+	s.fixHorizontal = fix
+	s.node.Remeasure()
+}
+
+// FixVertical reports whether the spacer takes no room from top to bottom.
+//
+// Since: 2.0
+func (s *Spacer) FixVertical() bool {
+	own.Check()
+	return s.fixVertical
+}
+
+// SetFixVertical sets whether the spacer takes no room from top to bottom. What holds
+// it is laid out again.
+//
+// Since: 2.0
+func (s *Spacer) SetFixVertical(fix bool) {
+	own.Check()
+	if s.fixVertical == fix {
+		return
+	}
+	s.fixVertical = fix
+	s.node.Remeasure()
+}
+
 // ExpandVertical returns whether or not this spacer expands on the vertical axis
 func (s *Spacer) ExpandVertical() bool {
-	return !s.FixVertical
+	return !s.fixVertical
 }
 
 // ExpandHorizontal returns whether or not this spacer expands on the horizontal axis
 func (s *Spacer) ExpandHorizontal() bool {
-	return !s.FixHorizontal
+	return !s.fixHorizontal
 }
 
 // Size returns the current size of this Spacer

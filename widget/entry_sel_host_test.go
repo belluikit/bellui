@@ -120,7 +120,7 @@ func TestEntry_ClickOnItsSelectableInAScrolledEntry(t *testing.T) {
 	w.Resize(geo.NewSize(300, 120))
 	rowH := e.textView.MinSize().Height / 30
 	e.scroller.ScrollToOffset(geo.NewPos(0, rowH*10))
-	require.NotZero(t, e.scroller.Offset.Y)
+	require.NotZero(t, e.scroller.Offset().Y)
 
 	press := geo.NewPos(20, rowH*12+rowH/2)
 	e.sel.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: press}})
@@ -189,7 +189,7 @@ func TestEntry_SelectableHostPointMatchesTheDriver(t *testing.T) {
 
 			d := bellui.CurrentApp().Driver()
 			c := d.CanvasForObject(e)
-			p := geo.NewPos(17, 13).Add(e.scroller.Offset)
+			p := geo.NewPos(17, 13).Add(e.scroller.Offset())
 			abs := d.AbsolutePositionForObject(e.sel).Add(p)
 			o, _, _ := intdriver.FindObjectAtPositionMatching(abs, func(o core.CanvasObject) bool { return o == e.sel }, nil, c.Content())
 			require.True(t, o == core.CanvasObject(e.sel), "the driver must know where the selectable is for this to compare anything")

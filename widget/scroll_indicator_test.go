@@ -55,7 +55,7 @@ func TestScrollIndicator_ChainsOnScrolled(t *testing.T) {
 	var chained bool
 	content := NewLabel("Test")
 	scroll := iwidget.NewScroll(content)
-	scroll.OnScrolled = func(_ geo.Position) { chained = true }
+	scroll.SetOnScrolled(func(_ geo.Position) { chained = true })
 
 	si := NewScrollIndicator(scroll)
 	_ = si
@@ -71,7 +71,7 @@ func TestScrollIndicator_DestroyDetaches(t *testing.T) {
 	original := func(_ geo.Position) { chainedCalls++ }
 	content := NewLabel("Hello\nWorld\nLine3\nLine4\nLine5\nLine6\nLine7\nLine8\nLine9\nLine10")
 	scroll := iwidget.NewScroll(content)
-	scroll.OnScrolled = original
+	scroll.SetOnScrolled(original)
 	scroll.Resize(geo.NewSize(100, 50))
 
 	si := NewScrollIndicator(scroll)

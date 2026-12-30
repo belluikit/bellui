@@ -514,11 +514,11 @@ func (t *Table) CreateRenderer() core.WidgetRenderer {
 
 	r := &tableRenderer{t: t}
 	r.SetObjects([]core.CanvasObject{t.top, t.left, t.corner, t.dividerLayer, t.content})
-	t.content.OnScrolled = func(pos geo.Position) {
+	t.content.SetOnScrolled(func(pos geo.Position) {
 		t.offset = pos
 		t.offset.X = t.scrollX()
 		t.cells.refreshForID(onlyNewTableCellsID)
-	}
+	})
 
 	r.Layout(t.Size())
 	return r
@@ -854,7 +854,7 @@ func (t *Table) ScrollTo(id TableCellID) {
 	}
 
 	t.offset = scrollPos
-	t.content.Offset = geo.NewPos(t.visualScrollX(scrollPos.X), scrollPos.Y)
+	widget.StoreScrollOffset(t.content, geo.NewPos(t.visualScrollX(scrollPos.X), scrollPos.Y))
 	t.content.Refresh()
 	t.finishScroll()
 }
@@ -874,7 +874,7 @@ func (t *Table) ScrollToBottom() {
 		return
 	}
 
-	t.content.Offset.Y = y
+	widget.StoreScrollOffset(t.content, geo.NewPos(t.content.Offset().X, y))
 	t.offset.Y = y
 	t.finishScroll()
 }
@@ -887,7 +887,7 @@ func (t *Table) ScrollToLeading() {
 		return
 	}
 
-	t.content.Offset.X = t.visualScrollX(0)
+	widget.StoreScrollOffset(t.content, geo.NewPos(t.visualScrollX(0), t.content.Offset().Y))
 	t.offset.X = 0
 	t.finishScroll()
 }
@@ -903,7 +903,7 @@ func (t *Table) ScrollToOffset(off geo.Position) {
 	}
 
 	t.content.ScrollToOffset(geo.NewPos(t.visualScrollX(off.X), off.Y))
-	t.offset = t.content.Offset
+	t.offset = t.content.Offset()
 	t.offset.X = t.scrollX()
 	t.finishScroll()
 }
@@ -916,7 +916,7 @@ func (t *Table) ScrollToTop() {
 		return
 	}
 
-	t.content.Offset.Y = 0
+	widget.StoreScrollOffset(t.content, geo.NewPos(t.content.Offset().X, 0))
 	t.offset.Y = 0
 	t.finishScroll()
 }
@@ -936,7 +936,7 @@ func (t *Table) ScrollToTrailing() {
 		return
 	}
 
-	t.content.Offset.X = t.visualScrollX(scrollX)
+	widget.StoreScrollOffset(t.content, geo.NewPos(t.visualScrollX(scrollX), t.content.Offset().Y))
 	t.offset.X = scrollX
 	t.finishScroll()
 }
@@ -1099,9 +1099,9 @@ func (t *Table) scrollMaxX() float32 {
 // right-to-left.
 func (t *Table) scrollX() float32 {
 	if !t.rtl {
-		return t.content.Offset.X
+		return t.content.Offset().X
 	}
-	return geo.Max(0, t.scrollMaxX()-t.content.Offset.X)
+	return geo.Max(0, t.scrollMaxX()-t.content.Offset().X)
 }
 
 // visualScrollX is the Scroll offset for a scroll x measured from the
@@ -1163,10 +1163,10 @@ func (t *Table) towardLastColumn() event.KeyName {
 func (r *tableCellsRenderer) mirror(cells []core.CanvasObject) {
 	t := r.cells.t
 	layout.MirrorChildren(cells, r.cells.Size().Width)
-	layout.MirrorChildren(kids.Of(t.top.Content.(*bellui.Container)), t.content.Size().Width)
+	layout.MirrorChildren(kids.Of(t.top.Content().(*bellui.Container)), t.content.Size().Width)
 	r.headRowBG.Move(geo.Position{})
-	layout.MirrorChildren(kids.Of(t.left.Content.(*bellui.Container)), t.left.Size().Width)
-	layout.MirrorChildren(kids.Of(t.corner.Content.(*bellui.Container)), t.corner.Size().Width)
+	layout.MirrorChildren(kids.Of(t.left.Content().(*bellui.Container)), t.left.Size().Width)
+	layout.MirrorChildren(kids.Of(t.corner.Content().(*bellui.Container)), t.corner.Size().Width)
 }
 
 func (t *Table) hoverAt(pos geo.Position) {
@@ -1233,7 +1233,7 @@ func (t *Table) rowAt(pos geo.Position) int {
 		end = t.stickyRowCount
 		i = 0
 	} else {
-		pos.Y += t.content.Offset.Y
+		pos.Y += t.content.Offset().Y
 		offY += t.stuckYOff
 	}
 	padding := t.Theme().Size(theme.SizeNamePadding)
@@ -1772,7 +1772,7 @@ func (c *tableCells) Resize(s geo.Size) {
 		// Right-to-left the cells grow and shrink at their left end, so the
 		// scroll keeps its distance from the right, where the first column
 		// is (#779). The scroll applies this offset right after resizing us.
-		c.t.content.Offset.X = c.t.visualScrollX(c.t.offset.X)
+		widget.StoreScrollOffset(c.t.content, geo.NewPos(c.t.visualScrollX(c.t.offset.X), c.t.content.Offset().Y))
 	}
 	c.refreshForID(onlyNewTableCellsID) // trigger a redraw
 }
@@ -1945,16 +1945,16 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 
 	offX -= r.cells.t.scrollX()
 	cellYOffset = r.cells.t.stuckYOff
-	top := r.cells.t.top.Content.(*bellui.Container)
+	top := r.cells.t.top.Content().(*bellui.Container)
 	topCells := kids.Of(top)
 	for row := 0; row < stickRows; row++ {
 		displayRow(row, &topCells)
 	}
 	kids.Set(top, topCells)
 
-	left := r.cells.t.left.Content.(*bellui.Container)
+	left := r.cells.t.left.Content().(*bellui.Container)
 	leftCells := kids.Of(left)
-	cellYOffset = offY - r.cells.t.content.Offset.Y
+	cellYOffset = offY - r.cells.t.content.Offset().Y
 	for row := startRow; row < maxRow; row++ {
 		cellXOffset = r.cells.t.stuckXOff
 		rowHeight := visibleRowHeights[row]
@@ -1965,7 +1965,7 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 	}
 	kids.Set(left, leftCells)
 
-	corner := r.cells.t.corner.Content.(*bellui.Container)
+	corner := r.cells.t.corner.Content().(*bellui.Container)
 	cornerCells := kids.Of(corner)
 	cellYOffset = r.cells.t.stuckYOff
 	for row := 0; row < stickRows; row++ {
@@ -2078,8 +2078,8 @@ func (r *tableCellsRenderer) moveIndicators() {
 		}
 
 		objs := []core.CanvasObject{r.marker, r.hover}
-		kids.Set(r.cells.t.dividerLayer.Content.(*bellui.Container), append(objs, r.dividers...))
-		r.cells.t.dividerLayer.Content.Refresh()
+		kids.Set(r.cells.t.dividerLayer.Content().(*bellui.Container), append(objs, r.dividers...))
+		r.cells.t.dividerLayer.Content().Refresh()
 	} else if needed < len(r.dividers) {
 		// A dropped divider leaves the tree, so its renderer goes with it (#722).
 		for _, d := range r.dividers[needed:] {
@@ -2087,8 +2087,8 @@ func (r *tableCellsRenderer) moveIndicators() {
 		}
 		r.dividers = dropObjects(r.dividers, needed)
 		objs := []core.CanvasObject{r.marker, r.hover}
-		kids.Set(r.cells.t.dividerLayer.Content.(*bellui.Container), append(objs, r.dividers...))
-		r.cells.t.dividerLayer.Content.Refresh()
+		kids.Set(r.cells.t.dividerLayer.Content().(*bellui.Container), append(objs, r.dividers...))
+		r.cells.t.dividerLayer.Content().Refresh()
 	}
 
 	size := r.cells.t.Size()
@@ -2135,7 +2135,7 @@ func (r *tableCellsRenderer) moveIndicators() {
 	for y := offY + r.cells.t.stuckHeight + visibleRowHeights[i]; i < maxRow-1 && divs-colDivs < rowDivs; y += visibleRowHeights[i] + padding {
 		i++
 
-		yPos := y - r.cells.t.content.Offset.Y + dividerOff
+		yPos := y - r.cells.t.content.Offset().Y + dividerOff
 		r.dividers[divs].Resize(geo.NewSize(size.Width, separatorThickness))
 		r.dividers[divs].Move(geo.NewPos(0, yPos))
 		r.dividers[divs].Show()
@@ -2193,7 +2193,7 @@ func (r *tableCellsRenderer) moveMarker(marker core.CanvasObject, row, col int, 
 	}
 	y1 := yPos
 	if row >= stickRows {
-		y1 -= r.cells.t.content.Offset.Y
+		y1 -= r.cells.t.content.Offset().Y
 	}
 	y2 := y1 + heights[row]
 
@@ -2269,12 +2269,12 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			}
 		}
 	}
-	kids.Set(r.cells.t.top.Content.(*bellui.Container), over)
-	r.cells.t.top.Content.Refresh()
+	kids.Set(r.cells.t.top.Content().(*bellui.Container), over)
+	r.cells.t.top.Content().Refresh()
 
 	over = []core.CanvasObject{r.headColBG}
 	if r.cells.t.showHeaderColumn {
-		cellYOffset := offY - r.cells.t.content.Offset.Y
+		cellYOffset := offY - r.cells.t.content.Offset().Y
 		displayRowHeader := func(row int, list *[]core.CanvasObject) {
 			id := TableCellID{row, -1}
 			rowHeight := visibleRowHeights[row]
@@ -2312,8 +2312,8 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 			}
 		}
 	}
-	kids.Set(r.cells.t.left.Content.(*bellui.Container), over)
-	r.cells.t.left.Content.Refresh()
+	kids.Set(r.cells.t.left.Content().(*bellui.Container), over)
+	r.cells.t.left.Content().Refresh()
 
 	widget.ShowIf(r.headColBG, r.cells.t.showHeaderColumn)
 	r.headColBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
@@ -2331,8 +2331,8 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	r.headRowStickyBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))
-	kids.Set(r.cells.t.corner.Content.(*bellui.Container), corner)
-	r.cells.t.corner.Content.Refresh()
+	kids.Set(r.cells.t.corner.Content().(*bellui.Container), corner)
+	r.cells.t.corner.Content().Refresh()
 
 	for id, old := range wasVisible {
 		if _, ok := r.headers[id]; !ok {
@@ -2351,8 +2351,8 @@ type clip struct {
 
 func newClip(t *Table, o core.CanvasObject) *clip {
 	c := &clip{t: t}
-	c.Content = o
-	c.Direction = widget.ScrollNone
+	c.SetContent(o)
+	c.SetDirection(widget.ScrollNone)
 
 	return c
 }
@@ -2368,8 +2368,8 @@ type headerClip struct {
 func newHeaderClip(t *Table, o core.CanvasObject) *headerClip {
 	c := &headerClip{}
 	c.t = t
-	c.Content = o
-	c.Direction = widget.ScrollNone
+	c.SetContent(o)
+	c.SetDirection(widget.ScrollNone)
 	return c
 }
 
@@ -2389,10 +2389,10 @@ func (c *headerClip) LongPressed(e *event.PointEvent) {
 	// The strip's container has no size of its own, so the hit test starts
 	// from the header cells in it.
 	var cells []core.CanvasObject
-	if box, ok := c.Content.(*bellui.Container); ok {
+	if box, ok := c.Content().(*bellui.Container); ok {
 		cells = kids.Of(box)
 	}
-	co, pos, _ := intdriver.FindObjectAtPositionMatching(e.Position.Subtract(c.Content.Position()), func(o core.CanvasObject) bool {
+	co, pos, _ := intdriver.FindObjectAtPositionMatching(e.Position.Subtract(c.Content().Position()), func(o core.CanvasObject) bool {
 		_, ok := o.(event.Tappable)
 		return ok
 	}, nil, cells...)

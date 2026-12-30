@@ -204,7 +204,7 @@ func TestMobileA11yScroll_PagesHorizontalOnlyScroller(t *testing.T) {
 	n := &accessibility.Node{Pos: geo.NewPos(0, 0), Size: geo.NewSize(100, 50), ScrollAncestor: scroll}
 
 	mobileA11yScroll(n, true)
-	assert.Greater(t, scroll.Offset.X, float32(0), "a forward page scrolls horizontal-only content")
+	assert.Greater(t, scroll.Offset().X, float32(0), "a forward page scrolls horizontal-only content")
 }
 
 // fakeLongPressable is an accessible object that records long-press + secondary.

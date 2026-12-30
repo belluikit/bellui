@@ -1,11 +1,14 @@
 package dialog
 
 import (
+	"fmt"
 	"image/color"
+	"reflect"
 	"testing"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	col "github.com/belluikit/bellui/v2/internal/color"
 	"github.com/belluikit/bellui/v2/test"
@@ -38,8 +41,7 @@ func TestColorDialog_Theme(t *testing.T) {
 	w.Resize(geo.NewSize(1000, 800))
 
 	d := NewColorPicker("Color Picker", "Pick a Color", nil, w)
-	d.Advanced = true
-	d.Refresh()
+	d.SetAdvanced(true)
 	d.Show()
 
 	test.AssertRendersToImage(t, "color/dialog_theme_default.png", w.Canvas())
@@ -47,7 +49,7 @@ func TestColorDialog_Theme(t *testing.T) {
 	test.ApplyTheme(t, test.NewTheme())
 	test.AssertRendersToImage(t, "color/dialog_theme_ugly.png", w.Canvas())
 
-	d.advanced.Open(0)
+	d.accordion.Open(0)
 
 	test.ApplyTheme(t, test.Theme())
 	test.AssertRendersToImage(t, "color/dialog_expanded_theme_default.png", w.Canvas())
@@ -65,8 +67,7 @@ func TestColorDialog_Recents(t *testing.T) {
 	w.Resize(geo.NewSize(800, 600))
 
 	d := NewColorPicker("Color Picker", "Pick a Color", nil, w)
-	d.Advanced = true
-	d.Refresh()
+	d.SetAdvanced(true)
 	d.Show()
 
 	test.AssertRendersToImage(t, "color/dialog_recents_theme_default.png", w.Canvas())
@@ -85,7 +86,7 @@ func TestColorDialog_SetColor(t *testing.T) {
 		r, g, b, a := c.RGBA()
 		col = color.RGBA{uint8(r), uint8(g), uint8(b), uint8(a)}
 	}, w)
-	d.Advanced = true
+	d.SetAdvanced(true)
 
 	assert.Nil(t, d.picker)
 	d.SetColor(col)
@@ -417,4 +418,56 @@ func Test_hueToChannel(t *testing.T) {
 			assert.InDelta(t, tt.expected, hueToChannel(tt.h, tt.v1, tt.v2), 0.000000000000001)
 		})
 	}
+}
+
+// An open dialog changes where it is, and then looks as one opened that way.
+func TestColorDialog_SetAdvancedWhileOpen(t *testing.T) {
+	open := func(t *testing.T, advanced bool) (*ColorPickerDialog, core.Canvas) {
+		test.NewTempApp(t)
+		w := test.NewTempWindow(t, canvas.NewRectangle(color.Transparent))
+		w.Resize(geo.NewSize(800, 600))
+		d := NewColorPicker("Color Picker", "Pick a Color", nil, w)
+		d.SetAdvanced(advanced)
+		d.Show()
+		test.Frame(w.Canvas())
+		return d, w.Canvas()
+	}
+	for _, advanced := range []bool{true, false} {
+		t.Run(fmt.Sprint(advanced), func(t *testing.T) {
+			_, c := open(t, advanced)
+			want := c.Capture()
+
+			d, c := open(t, !advanced)
+			before, shown := c.Capture(), c.Overlays().Top()
+			d.SetAdvanced(advanced)
+			assert.Equal(t, advanced, d.Advanced())
+			test.Frame(c)
+			assert.Same(t, shown, c.Overlays().Top(), "the pop-up was closed or replaced")
+			got := c.Capture()
+			assert.False(t, reflect.DeepEqual(before, got), "nothing changed")
+			assert.True(t, reflect.DeepEqual(want, got), "it looks unlike one opened that way")
+
+			body := d.body.Objects()[2]
+			d.SetAdvanced(advanced)
+			assert.Same(t, body, d.body.Objects()[2], "the same value again builds it anew")
+
+			d.Refresh()
+			assert.Same(t, shown, c.Overlays().Top(), "a refresh closes it")
+		})
+	}
+}
+
+func TestColorDialog_SetAdvancedOnAClosedOne(t *testing.T) {
+	test.NewTempApp(t)
+	w := test.NewTempWindow(t, canvas.NewRectangle(color.Transparent))
+	w.Resize(geo.NewSize(800, 600))
+	d := NewColorPicker("Color Picker", "Pick a Color", nil, w)
+	d.Show()
+	assert.Nil(t, d.accordion)
+	d.Hide()
+	d.SetAdvanced(true)
+	assert.Nil(t, w.Canvas().Overlays().Top(), "it opened")
+	d.Show()
+	assert.NotNil(t, d.accordion)
+	assert.NotNil(t, w.Canvas().Overlays().Top())
 }

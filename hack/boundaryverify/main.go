@@ -147,7 +147,7 @@ func main() {
 			if *dump && f == *shotFrame {
 				bellui.DoAndWait(func() {
 					fmt.Printf("DUMP frame %d: scroll offset %v, scroll size %v, content size %v, content min %v\n",
-						f, s2.Offset, s2.Size(), s2.Content.Size(), s2.Content.MinSize())
+						f, s2.Offset(), s2.Size(), s2.Content().Size(), s2.Content().MinSize())
 					for i, c := range cards {
 						p := bellui.CurrentApp().Driver().AbsolutePositionForObject(c)
 						fmt.Printf("DUMP card %d: rel %v abs %v size %v visible %v\n", i, c.Position(), p, c.Size(), c.Visible())

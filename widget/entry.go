@@ -651,7 +651,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	// than fading it; suppress the scroll's edge fade-shadows so they don't dim
 	// the text (or the border) at the scrolled edge (pre-rebrand tracker #357). Multi-line entries
 	// keep their vertical fade-shadow as a genuine "more content" affordance.
-	e.scroller.HideShadows = !e.multiLine
+	e.scroller.SetHideShadows(!e.multiLine)
 	// The border is drawn after the content/scroll so its stroke always
 	// composites crisply on top. The scroll viewport spans the full width and
 	// shows edge fade-shadows when text overflows; drawing it under the border
@@ -659,7 +659,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	// scroll offset flips between edges (pre-rebrand tracker #353).
 	objects := []core.CanvasObject{box}
 	if !e.contentUnscrolled() {
-		e.scroller.Content = e.content
+		e.scroller.SetContent(e.content)
 		objects = append(objects, e.scroller)
 	} else {
 		e.scroller.Hide()
@@ -667,10 +667,10 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 	objects = append(objects, border)
 	e.content.scroll = e.scroller
-	e.scroller.OnScrolled = func(pos geo.Position) {
+	e.scroller.SetOnScrolled(func(pos geo.Position) {
 		e.updateTextViewport()
 		e.fireScrolled(pos)
-	}
+	})
 
 	e.syncAction()
 	e.validationStatus = nil // the last renderer's, if there was one
@@ -688,7 +688,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 
 	e.syncSegments()
-	r := &entryRenderer{box: box, border: border, scroll: e.scroller, icon: icon, objects: objects, entry: e, action: e.actionItem, direction: e.scroller.Direction}
+	r := &entryRenderer{box: box, border: border, scroll: e.scroller, icon: icon, objects: objects, entry: e, action: e.actionItem, direction: e.scroller.Direction()}
 	r.refreshBoxAndBorder(th, v, e.focused && !e.Disabled())
 	r.indicator = shapeEntryChrome(box, border, e.style != EntryStyleOutlined, false,
 		th.Size(theme.SizeNameInputRadius), th.Size(theme.SizeNameInputBorder))
@@ -1465,7 +1465,7 @@ func (e *Entry) updateTextViewport() {
 	if e.scroller == nil || !e.textView.canVirtualize() {
 		return
 	}
-	if e.textView.SetVisibleRange(e.scroller.Offset.Y, e.scroller.Size().Height) {
+	if e.textView.SetVisibleRange(e.scroller.Offset().Y, e.scroller.Size().Height) {
 		cache.Renderer(&e.textView).Refresh()
 		// The selection overlay is windowed to the same band, so rebuild it for
 		// the new window as we scroll.
@@ -3664,7 +3664,7 @@ func (e *Entry) scrollOffset() geo.Position {
 	if e.scroller == nil {
 		return geo.Position{} // not drawn yet
 	}
-	return e.scroller.Offset
+	return e.scroller.Offset()
 }
 
 func (e *Entry) updateMousePointer(p geo.Position, rightClick bool) {
@@ -3903,9 +3903,10 @@ func (r *entryRenderer) syncParts() {
 	if c, ok := cache.Renderer(e.content).(*entryContentRenderer); ok {
 		c.updateScrollDirections()
 	}
-	if hide := !e.multiLine; r.scroll.HideShadows != hide || r.scroll.Direction != r.direction {
-		r.scroll.HideShadows, r.direction = hide, r.scroll.Direction
-		if r.scroll.Content != nil {
+	if hide := !e.multiLine; r.scroll.HideShadows() != hide || r.scroll.Direction() != r.direction {
+		widget.StoreHideScrollShadows(r.scroll, hide)
+		r.direction = r.scroll.Direction()
+		if r.scroll.Content() != nil {
 			r.scroll.Refresh()
 		}
 	}
@@ -4083,7 +4084,7 @@ func (r *entryRenderer) MinSize() geo.Size {
 	th := r.entry.Theme()
 	minSize := geo.Size{}
 
-	if r.scroll.Direction == widget.ScrollNone {
+	if r.scroll.Direction() == widget.ScrollNone {
 		minSize = r.entry.content.MinSize().AddWidthHeight(0, th.Size(theme.SizeNameInputBorder)*2)
 	} else {
 		innerPadding := th.Size(theme.SizeNameInnerPadding)
@@ -4150,7 +4151,7 @@ func (r *entryRenderer) Refresh() {
 	r.syncParts()
 	// The scroll is told of a text that got smaller or larger, also when lines were
 	// folded away: its bar and shadows go by that.
-	if r.scroll.Content != nil {
+	if r.scroll.Content() != nil {
 		if size := content.MinSize(); size != r.content {
 			r.content = size
 			r.scroll.Refresh()
@@ -4194,9 +4195,9 @@ func (r *entryRenderer) Refresh() {
 func (r *entryRenderer) refreshScrollWrapping(content core.CanvasObject, wrapping bellui.TextWrap, scroll widget.ScrollDirection, inputBorder float32) {
 	entrySize := r.entry.Size().Subtract(geo.NewSize(r.trailingInset()+r.leadingInset()+inputBorder*2, inputBorder*2))
 	entryPos := geo.NewPos(r.leadingInset()+inputBorder, inputBorder)
-	if wrapping == bellui.TextWrapOff && scroll == widget.ScrollNone && r.scroll.Content != nil {
+	if wrapping == bellui.TextWrapOff && scroll == widget.ScrollNone && r.scroll.Content() != nil {
 		r.scroll.Hide()
-		r.scroll.Content = nil
+		widget.StoreScrollContent(r.scroll, nil)
 		content.Move(entryPos)
 		content.Resize(entrySize)
 
@@ -4206,8 +4207,8 @@ func (r *entryRenderer) refreshScrollWrapping(content core.CanvasObject, wrappin
 				break
 			}
 		}
-	} else if (wrapping != bellui.TextWrapOff || scroll != widget.ScrollNone) && r.scroll.Content == nil {
-		r.scroll.Content = content
+	} else if (wrapping != bellui.TextWrapOff || scroll != widget.ScrollNone) && r.scroll.Content() == nil {
+		widget.StoreScrollContent(r.scroll, content)
 		content.Move(geo.NewPos(0, 0))
 		r.scroll.Move(entryPos)
 		r.scroll.Resize(entrySize)
@@ -4463,7 +4464,7 @@ func (r *entryContentRenderer) ensureCursorVisible() {
 	cy1 := cy - padY
 	cx2 := cx + r.cursor.Size().Width + padX
 	cy2 := cy + r.cursor.Size().Height + padY
-	offset := r.content.scroll.Offset
+	offset := r.content.scroll.Offset()
 	size := r.content.scroll.Size()
 
 	if offset.X <= cx1 && cx2 < offset.X+size.Width &&
@@ -4482,8 +4483,8 @@ func (r *entryContentRenderer) ensureCursorVisible() {
 	} else if cy2 >= offset.Y+size.Height {
 		move.DY += cy2 - (offset.Y + size.Height)
 	}
-	if r.content.scroll.Content != nil {
-		r.content.scroll.ScrollToOffset(r.content.scroll.Offset.Add(move))
+	if r.content.scroll.Content() != nil {
+		r.content.scroll.ScrollToOffset(r.content.scroll.Offset().Add(move))
 		// ScrollToOffset fires OnScrolled (which re-windows) only when the offset
 		// moved; re-window here too so cursor-driven scrolling (keyboard nav,
 		// paging) always sees the current text, moved or not.
@@ -4513,18 +4514,18 @@ func (r *entryContentRenderer) updateScrollDirections() {
 
 	switch r.content.entry.effectiveWrapping() {
 	case bellui.TextWrapOff:
-		r.content.scroll.Direction = r.content.entry.scroll
+		widget.StoreScrollDirection(r.content.scroll, r.content.entry.scroll)
 	case bellui.TextWrap(bellui.TextTruncateClip): // this is now the default - but we scroll
 		if r.content.entry.multiLine {
-			r.content.scroll.Direction = widget.ScrollBoth
+			widget.StoreScrollDirection(r.content.scroll, widget.ScrollBoth)
 		} else {
 			// One line scrolls sideways only: a line taller than the entry
 			// (an emoji or a CJK glyph makes one) is not something to scroll
 			// up and down to, nor to show a vertical scroll bar for (#1412).
-			r.content.scroll.Direction = widget.ScrollHorizontalOnly
+			widget.StoreScrollDirection(r.content.scroll, widget.ScrollHorizontalOnly)
 		}
 	default: // bellui.TextWrapBreak, bellui.TextWrapWord
-		r.content.scroll.Direction = widget.ScrollVerticalOnly
+		widget.StoreScrollDirection(r.content.scroll, widget.ScrollVerticalOnly)
 	}
 }
 

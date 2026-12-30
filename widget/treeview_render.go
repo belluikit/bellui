@@ -39,7 +39,7 @@ func (r *treeViewRenderer) MinSize() (min geo.Size) {
 func (r *treeViewRenderer) Layout(size geo.Size) {
 	r.content.viewport = size
 	r.scroller.Resize(size)
-	r.tree.offsetUpdated(r.scroller.Offset)
+	r.tree.offsetUpdated(r.scroller.Offset())
 }
 
 func (r *treeViewRenderer) Refresh() {

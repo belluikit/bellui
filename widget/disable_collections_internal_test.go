@@ -66,7 +66,7 @@ func themeColor(w interface{ Theme() bellui.Theme }, name bellui.ThemeColorName)
 
 func listRow(t *testing.T, l *List, id ListItemID) *listItem {
 	t.Helper()
-	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	row, ok := lo.searchVisible(lo.visible, id)
 	require.True(t, ok, "row %d is not shown", id)
 	return row
@@ -115,7 +115,7 @@ func TestList_Disable(t *testing.T) {
 
 	assert.Zero(t, selected, "OnSelected fired")
 	assert.Empty(t, l.selected)
-	assert.Zero(t, l.scroller.Offset.Y, "the list scrolled")
+	assert.Zero(t, l.scroller.Offset().Y, "the list scrolled")
 	assert.Zero(t, l.currentFocus, "a key moved the list's focus row")
 	assertTabSkips(t, c, other)
 
@@ -135,7 +135,7 @@ func TestList_Disable(t *testing.T) {
 	test.Tap(listRow(t, l, 2))
 	assert.Equal(t, 1, selected, "an enabled list's row did not select on a tap")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, l.scroller.Offset.Y, "an enabled list did not scroll")
+	assert.NotZero(t, l.scroller.Offset().Y, "an enabled list did not scroll")
 
 	// Disabled after the first draw, with the focus on the list.
 	c.Focus(l)
@@ -153,7 +153,7 @@ func TestList_Disable(t *testing.T) {
 // treeNodes returns the tree's shown rows by node.
 func treeNodes(t *testing.T, tr *Tree) (map[string]*branch, map[string]*leaf) {
 	t.Helper()
-	r, ok := cache.Renderer(tr.scroller.Content.(*treeContent)).(*treeContentRenderer)
+	r, ok := cache.Renderer(tr.scroller.Content().(*treeContent)).(*treeContentRenderer)
 	require.True(t, ok)
 	return r.branches, r.leaves
 }
@@ -207,7 +207,7 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	assert.Zero(t, opened, "OnBranchOpened fired")
 	assert.False(t, tr.IsBranchOpen(a))
 	assert.Empty(t, tr.selected)
-	assert.Zero(t, tr.scroller.Offset.Y, "the tree scrolled")
+	assert.Zero(t, tr.scroller.Offset().Y, "the tree scrolled")
 	assertTabSkips(t, c, other)
 
 	// The look: the expand icon and a row selected from code.
@@ -231,7 +231,7 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	test.Tap(branches[a])
 	assert.Equal(t, 1, selected, "an enabled tree's row did not select on a tap")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, tr.scroller.Offset.Y, "an enabled tree did not scroll")
+	assert.NotZero(t, tr.scroller.Offset().Y, "an enabled tree did not scroll")
 
 	// Disabled after the first draw, with the focus on the tree.
 	c.Focus(d.(event.Focusable))
@@ -343,7 +343,7 @@ func TestTreeView_Disable(t *testing.T) {
 		item, _ := treeViewRow(t, tv, id)
 		assert.False(t, item.renaming, "a disabled tree opened a rename editor on %s", id)
 	}
-	assert.Zero(t, tv.scroller.Offset.Y, "the tree scrolled")
+	assert.Zero(t, tv.scroller.Offset().Y, "the tree scrolled")
 	assertTabSkips(t, c, other)
 
 	// The look: buttons, node icon, default label, and a row selected from code.
@@ -375,7 +375,7 @@ func TestTreeView_Disable(t *testing.T) {
 	dragC()
 	assert.Equal(t, 1, moved, "an enabled tree's row did not move on a drag")
 	test.Scroll(c, pos, 0, -50)
-	assert.NotZero(t, tv.scroller.Offset.Y, "an enabled tree did not scroll")
+	assert.NotZero(t, tv.scroller.Offset().Y, "an enabled tree did not scroll")
 
 	// Disabled after the first draw, mid-rename and with the focus in the
 	// editor: the editor closes and the focus goes.
@@ -545,16 +545,16 @@ func TestList_DisabledSwallowsScrolls(t *testing.T) {
 
 	l.Disable()
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Zero(t, l.scroller.Offset.Y, "the disabled list scrolled")
-	assert.Zero(t, outer.Offset.Y, "the scroll around the disabled list scrolled")
+	assert.Zero(t, l.scroller.Offset().Y, "the disabled list scrolled")
+	assert.Zero(t, outer.Offset().Y, "the scroll around the disabled list scrolled")
 
 	l.Enable()
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Equal(t, float32(60), l.scroller.Offset.Y, "an enabled list did not take the scroll")
-	assert.Zero(t, outer.Offset.Y)
+	assert.Equal(t, float32(60), l.scroller.Offset().Y, "an enabled list did not take the scroll")
+	assert.Zero(t, outer.Offset().Y)
 
 	// Scrolled to its end, an enabled list hands the rest outward, as before.
 	l.scroller.ScrollToOffset(geo.NewPos(0, 1e6))
 	scrollChain(t, w.Canvas().Content(), over, -60)
-	assert.Equal(t, float32(60), outer.Offset.Y, "an enabled list at its end kept the scroll from the page")
+	assert.Equal(t, float32(60), outer.Offset().Y, "an enabled list at its end kept the scroll from the page")
 }

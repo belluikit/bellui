@@ -46,8 +46,8 @@ func describe(n *node) []detailRow {
 
 	if sc, ok := obj.(*container.Scroll); ok {
 		rows = append(rows,
-			detailRow{"Scroll offset", fmtPos(sc.Offset)},
-			detailRow{"Scroll content", fmtSize(sc.Content.Size())})
+			detailRow{"Scroll offset", fmtPos(sc.Offset())},
+			detailRow{"Scroll content", fmtSize(sc.Content().Size())})
 	}
 
 	if ds, ok := obj.(*container.DirectionScope); ok {

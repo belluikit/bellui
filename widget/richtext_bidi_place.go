@@ -384,7 +384,7 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 	kids.Set(t.bidiOverlay, pieces)
 	want := len(pieces) > 0
 	if t.scr != nil {
-		cont, ok := t.scr.Content.(*bellui.Container)
+		cont, ok := t.scr.Content().(*bellui.Container)
 		if !ok || len(kids.Of(cont)) != 2 {
 			return
 		}

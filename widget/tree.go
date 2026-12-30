@@ -444,7 +444,7 @@ func (t *Tree) dropNodes() {
 	if t.scroller == nil {
 		return
 	}
-	cached, _ := cache.CachedRenderer(t.scroller.Content.(*treeContent))
+	cached, _ := cache.CachedRenderer(t.scroller.Content().(*treeContent))
 	r, ok := cached.(*treeContentRenderer)
 	if !ok {
 		return
@@ -483,14 +483,14 @@ func (t *Tree) CreateRenderer() core.WidgetRenderer {
 	c := newTreeContent(t)
 	s := widget.NewScroll(c)
 	t.scroller = s
-	s.Inert = t.Disabled // a disabled tree does not scroll (#1215)
+	s.SetInert(t.Disabled) // a disabled tree does not scroll (#1215)
 	r := &treeRenderer{
 		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{s}),
 		tree:         t,
 		content:      c,
 		scroller:     s,
 	}
-	s.OnScrolled = t.offsetUpdated
+	s.SetOnScrolled(t.offsetUpdated)
 	r.updateMinSizes()
 	r.content.viewport = r.MinSize()
 	return r
@@ -547,7 +547,7 @@ func (t *Tree) RefreshItem(id TreeNodeID) {
 	if t.scroller == nil {
 		return
 	}
-	t.scroller.Content.(*treeContent).refreshForID(id)
+	t.scroller.Content().(*treeContent).refreshForID(id)
 }
 
 // focusedItemObject returns the realized tree node (branch or leaf) for the
@@ -558,7 +558,7 @@ func (t *Tree) focusedItemObject() core.CanvasObject {
 	if t.scroller == nil {
 		return nil
 	}
-	tc, ok := t.scroller.Content.(*treeContent)
+	tc, ok := t.scroller.Content().(*treeContent)
 	if !ok {
 		return nil
 	}
@@ -605,7 +605,7 @@ func (t *Tree) Resize(size geo.Size) {
 	if t.scroller == nil {
 		return
 	}
-	t.scroller.Content.(*treeContent).refreshForID(onlyNewTreeNodesID)
+	t.scroller.Content().(*treeContent).refreshForID(onlyNewTreeNodesID)
 }
 
 // ScrollToBottom scrolls to the bottom of the tree.
@@ -617,7 +617,7 @@ func (t *Tree) ScrollToBottom() {
 	}
 
 	t.scroller.ScrollToBottom()
-	t.offsetUpdated(t.scroller.Offset)
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollTo scrolls to the node with the given id.
@@ -636,15 +636,15 @@ func (t *Tree) ScrollTo(uid TreeNodeID) {
 		return
 	}
 
-	newY := t.scroller.Offset.Y
-	if y < t.scroller.Offset.Y {
+	newY := t.scroller.Offset().Y
+	if y < t.scroller.Offset().Y {
 		newY = y
-	} else if y+size.Height > t.scroller.Offset.Y+t.scroller.Size().Height {
+	} else if y+size.Height > t.scroller.Offset().Y+t.scroller.Size().Height {
 		newY = y + size.Height - t.scroller.Size().Height
 	}
 
-	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset.X, newY))
-	t.offsetUpdated(t.scroller.Offset)
+	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset().X, newY))
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the tree to the given offset position.
@@ -658,8 +658,8 @@ func (t *Tree) ScrollToOffset(offset float32) {
 		offset = 0
 	}
 
-	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset.X, offset))
-	t.offsetUpdated(t.scroller.Offset)
+	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset().X, offset))
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the top of the tree.
@@ -671,7 +671,7 @@ func (t *Tree) ScrollToTop() {
 	}
 
 	t.scroller.ScrollToTop()
-	t.offsetUpdated(t.scroller.Offset)
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // Select marks the specified node to be selected.
@@ -903,7 +903,7 @@ func (t *Tree) offsetUpdated(pos geo.Position) {
 		return
 	}
 	t.offset = pos
-	t.scroller.Content.(*treeContent).refreshForID(onlyNewTreeNodesID)
+	t.scroller.Content().(*treeContent).refreshForID(onlyNewTreeNodesID)
 }
 
 // ensureFlatNodes rebuilds the cached flat node list if it is dirty.
@@ -969,7 +969,7 @@ func (r *treeRenderer) MinSize() (min geo.Size) {
 func (r *treeRenderer) Layout(size geo.Size) {
 	r.content.viewport = size
 	r.scroller.Resize(size)
-	r.tree.offsetUpdated(r.scroller.Offset)
+	r.tree.offsetUpdated(r.scroller.Offset())
 }
 
 func (r *treeRenderer) Refresh() {

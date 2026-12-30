@@ -217,10 +217,10 @@ func TestNoOSDriver_DrawsWhatATouchStarted(t *testing.T) {
 		}
 		r.events <- &embedded.TouchUpEvent{Position: geo.NewPos(50, 10)}
 		var from float32
-		r.on(func() { r.frames, from = nil, scroll.Offset.Y })
+		r.on(func() { r.frames, from = nil, scroll.Offset().Y })
 		r.eventually(t, "the coast shows", func() bool { return len(r.frames) > 2 })
 		r.on(func() {
-			assert.Greater(t, scroll.Offset.Y, from, "it is not coasting: this test no longer reaches the case")
+			assert.Greater(t, scroll.Offset().Y, from, "it is not coasting: this test no longer reaches the case")
 		})
 	})
 }

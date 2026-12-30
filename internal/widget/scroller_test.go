@@ -100,14 +100,14 @@ func TestScroll_WouldScroll(t *testing.T) {
 
 	assert.False(t, scroll.WouldScroll(up), "at the top")
 	assert.True(t, scroll.WouldScroll(down))
-	assert.Zero(t, scroll.Offset.Y, "asking scrolled it")
+	assert.Zero(t, scroll.Offset().Y, "asking scrolled it")
 
 	scroll.ScrollToBottom()
 	assert.False(t, scroll.WouldScroll(down), "at the bottom")
 	assert.True(t, scroll.WouldScroll(up))
-	assert.Equal(t, float32(200), scroll.Offset.Y, "asking scrolled it")
+	assert.Equal(t, float32(200), scroll.Offset().Y, "asking scrolled it")
 
-	scroll.Direction = widget.ScrollNone
+	scroll.SetDirection(widget.ScrollNone)
 	assert.False(t, scroll.WouldScroll(up))
 }
 
@@ -115,7 +115,7 @@ func TestScroll_TryScrolled_DirectionNone(t *testing.T) {
 	rect := canvas.NewRectangle(color.Transparent)
 	rect.SetMinSize(geo.NewSize(100, 300))
 	scroll := widget.NewScroll(rect)
-	scroll.Direction = widget.ScrollNone
+	scroll.SetDirection(widget.ScrollNone)
 	scroll.Resize(geo.NewSize(100, 100))
 
 	ev := &event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)}
@@ -128,7 +128,7 @@ func TestScroll_TryScrolled_NilContent(t *testing.T) {
 	rect.SetMinSize(geo.NewSize(100, 300))
 	scroll := widget.NewScroll(rect)
 	scroll.Resize(geo.NewSize(100, 100))
-	scroll.Content = nil
+	scroll.SetContent(nil)
 
 	ev := &event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)}
 	assert.False(t, scroll.TryScrolled(ev), "nil content should not consume scroll events")
@@ -170,7 +170,7 @@ func TestScroll_TryScrolled_ReserveBarSpaceFalse(t *testing.T) {
 	rect := canvas.NewRectangle(color.Transparent)
 	rect.SetMinSize(geo.NewSize(100, 300))
 	scroll := widget.NewScroll(rect)
-	scroll.ReserveBarSpace = false
+	scroll.SetReserveBarSpace(false)
 	scroll.Resize(geo.NewSize(100, 100))
 
 	// Should still scroll normally with ReserveBarSpace disabled.
@@ -192,14 +192,14 @@ func TestScroll_ReserveBarSpace_Layout(t *testing.T) {
 	scroll.Resize(geo.NewSize(100, 100))
 
 	// With ReserveBarSpace=true (default), content should be narrower than scroll container.
-	contentWidth := scroll.Content.Size().Width
+	contentWidth := scroll.Content().Size().Width
 	assert.Less(t, contentWidth, float32(100), "content should be narrower than container with ReserveBarSpace")
 
 	// With ReserveBarSpace=false, content gets full width.
 	scroll2 := widget.NewScroll(rect)
-	scroll2.ReserveBarSpace = false
+	scroll2.SetReserveBarSpace(false)
 	scroll2.Resize(geo.NewSize(100, 100))
-	contentWidth2 := scroll2.Content.Size().Width
+	contentWidth2 := scroll2.Content().Size().Width
 	assert.Equal(t, float32(100), contentWidth2, "content should get full width with ReserveBarSpace=false")
 }
 
@@ -217,8 +217,8 @@ func TestScroll_ScrollToOffsetIntoGrownContent(t *testing.T) {
 
 	rect.SetMinSize(geo.NewSize(50, 500)) // grown, not laid out again yet
 	scroll.ScrollToOffset(geo.NewPos(0, 300))
-	assert.Equal(t, float32(300), scroll.Offset.Y, "the offset into the grown content")
+	assert.Equal(t, float32(300), scroll.Offset().Y, "the offset into the grown content")
 
 	scroll.Refresh()
-	assert.Equal(t, float32(300), scroll.Offset.Y, "a refresh keeps it")
+	assert.Equal(t, float32(300), scroll.Offset().Y, "a refresh keeps it")
 }

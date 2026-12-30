@@ -42,7 +42,7 @@ func TestScroll_ReserveBarSpace_HeightForWidth(t *testing.T) {
 			t.Run(name+"/"+before, func(t *testing.T) {
 				content := &areaObject{area: tc.height * 200}
 				s := NewVScroll(content)
-				s.ReserveBarSpace = true
+				s.reserveBarSpace = true
 				s.Resize(geo.NewSize(200, 100))
 				content.Resize(size)
 				content.asked = nil

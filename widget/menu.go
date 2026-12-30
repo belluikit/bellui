@@ -189,7 +189,7 @@ func (m *Menu) CreateRenderer() core.WidgetRenderer {
 	// rather than reserve space, so a tall menu doesn't gain a spurious
 	// horizontal bar from the vertical bar shrinking the content width.
 	scroll := widget.NewScroll(box)
-	scroll.ReserveBarSpace = false
+	scroll.SetReserveBarSpace(false)
 	r := &menuRenderer{
 		ShadowingRenderer: widget.NewShadowingRenderer(nil, widget.MenuLevel),
 		box:               box,

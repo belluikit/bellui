@@ -218,8 +218,8 @@ func TestText_Scroll(t *testing.T) {
 	assert.Less(t, text4.MinSize().Width, text3.MinSize().Width)
 	assert.Equal(t, text4.MinSize().Height, text3.MinSize().Height)
 
-	content3 := test.TempWidgetRenderer(t, text3).Objects()[0].(*widget.Scroll).Content
-	content4 := test.TempWidgetRenderer(t, text4).Objects()[0].(*widget.Scroll).Content
+	content3 := test.TempWidgetRenderer(t, text3).Objects()[0].(*widget.Scroll).Content()
+	content4 := test.TempWidgetRenderer(t, text4).Objects()[0].(*widget.Scroll).Content()
 	assert.Less(t, content4.MinSize().Width, content3.MinSize().Width)
 	assert.Greater(t, content4.MinSize().Height, content3.MinSize().Height)
 }
@@ -1554,14 +1554,14 @@ func TestRichText_AccessibleVirtualNodes_InternalScroll(t *testing.T) {
 	// Fabricate the internal scroller state the virtualized path maintains.
 	rt.scr = widget.NewScroll(&bellui.Container{})
 	rt.scr.Resize(geo.NewSize(300, 200))
-	rt.scr.Offset = geo.NewPos(0, 10)
+	widget.StoreScrollOffset(rt.scr, geo.NewPos(0, 10))
 
 	nodes = rt.AccessibleVirtualNodes()
 	require.Len(t, nodes, 1)
 	assert.Equal(t, unscrolledY-10, nodes[0].Pos.Y, "scroll offset must be subtracted")
 
 	// Scrolled far past the heading: the node is culled.
-	rt.scr.Offset = geo.NewPos(0, 5000)
+	widget.StoreScrollOffset(rt.scr, geo.NewPos(0, 5000))
 	assert.Empty(t, rt.AccessibleVirtualNodes())
 }
 

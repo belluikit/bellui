@@ -109,7 +109,7 @@ func main() {
 		rows = append(rows, widget.NewLabel(fmt.Sprintf("row %d: drag up or down to scroll", i)))
 	}
 	list := container.NewVScroll(container.NewVBox(rows...))
-	list.OnScrolled = func(o geo.Position) { logf("decideprobe scroll y=%.0f t=%d\n", o.Y, ms()) }
+	list.SetOnScrolled(func(o geo.Position) { logf("decideprobe scroll y=%.0f t=%d\n", o.Y, ms()) })
 
 	top := container.NewVBox(sized(car, 200), slider)
 	w.SetContent(container.NewBorder(top, nil, nil, nil, list))

@@ -137,7 +137,7 @@ func (t *RichText) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 		// scrolled out of the viewport are dropped like clipped real
 		// nodes (pre-rebrand tracker #545).
 		if t.scr != nil {
-			rect.Pos = geo.NewPos(rect.Pos.X-t.scr.Offset.X, rect.Pos.Y-t.scr.Offset.Y)
+			rect.Pos = geo.NewPos(rect.Pos.X-t.scr.Offset().X, rect.Pos.Y-t.scr.Offset().Y)
 			viewport := t.scr.Size()
 			if rect.Pos.Y+rect.Size.Height < 0 || rect.Pos.Y > viewport.Height {
 				continue
@@ -524,7 +524,7 @@ func (t *RichText) updateVirtualViewport() {
 	if t.scr == nil || !t.canVirtualize() {
 		return
 	}
-	if t.SetVisibleRange(t.scr.Offset.Y, t.scr.Size().Height) {
+	if t.SetVisibleRange(t.scr.Offset().Y, t.scr.Size().Height) {
 		cache.Renderer(t.drawn()).Refresh()
 	}
 }
@@ -2585,7 +2585,7 @@ func (r *textRenderer) Layout(size geo.Size) {
 	if r.obj.scr != nil {
 		r.obj.scr.Resize(size)
 		if len(r.origObjs) == 0 {
-			objs = kids.Of(kids.Of(r.obj.scr.Content.(*bellui.Container))[1].(*bellui.Container))
+			objs = kids.Of(kids.Of(r.obj.scr.Content().(*bellui.Container))[1].(*bellui.Container))
 		}
 	}
 
@@ -2687,7 +2687,7 @@ func (r *textRenderer) MinSize() geo.Size {
 		objs = r.Objects()
 	}
 	if r.obj.scr != nil {
-		objs = kids.Of(kids.Of(r.obj.scr.Content.(*bellui.Container))[1].(*bellui.Container))
+		objs = kids.Of(kids.Of(r.obj.scr.Content().(*bellui.Container))[1].(*bellui.Container))
 	}
 
 	charMinSize := r.obj.charMinSize(false, bellui.TextStyle{}, textSize)
@@ -3265,7 +3265,7 @@ func (r *textRenderer) Refresh() {
 		// re-renders that drive virtualised scrolling (pre-rebrand tracker #158). Replacing scr.Content
 		// wholesale resets the offset to the top on every scroll, collapsing the
 		// window back to row 0.
-		if cont, ok := r.obj.scr.Content.(*bellui.Container); ok && len(kids.Of(cont)) == 2 {
+		if cont, ok := r.obj.scr.Content().(*bellui.Container); ok && len(kids.Of(cont)) == 2 {
 			kids.SetAt(cont, 0, r.obj.prop)
 			if box, ok := kids.Of(cont)[1].(*bellui.Container); ok {
 				kids.Set(box, objs)
@@ -3273,11 +3273,11 @@ func (r *textRenderer) Refresh() {
 				kids.SetAt(cont, 1, bellui.NewContainer(nil, objs...))
 			}
 		} else {
-			r.obj.scr.Content = bellui.NewContainer(layout.NewStackLayout(),
+			widget.StoreScrollContent(r.obj.scr, bellui.NewContainer(layout.NewStackLayout(),
 				r.obj.prop, bellui.NewContainer(nil, objs...),
-			)
+			))
 		}
-		r.obj.scr.Direction = scroll
+		widget.StoreScrollDirection(r.obj.scr, scroll)
 		r.SetObjects([]core.CanvasObject{r.obj.scr})
 		r.MinSize() // tells prop how large the content is, for the bars
 		r.obj.scr.Refresh()
@@ -3480,7 +3480,7 @@ func (r *textRenderer) splitIntoFragments() {
 	if len(fragments) > 0 {
 		all := append(objs, fragments...)
 		if t := r.obj; t.scr != nil {
-			kids.Set(kids.Of(t.scr.Content.(*bellui.Container))[1].(*bellui.Container), all)
+			kids.Set(kids.Of(t.scr.Content().(*bellui.Container))[1].(*bellui.Container), all)
 			t.scr.Refresh()
 		} else if t.selection != nil && t.isSelectable() {
 			r.SetObjects(append([]core.CanvasObject{t.selection}, all...))

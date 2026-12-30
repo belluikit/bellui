@@ -91,7 +91,7 @@ func TestPalette_RebuildShowsANewComponent(t *testing.T) {
 	shown := func() (names []string) {
 		test.Frame(w.Canvas())
 		scroll := test.TempWidgetRenderer(t, p).Objects()[0].(*container.Scroll)
-		for _, o := range scroll.Content.(*bellui.Container).Objects() {
+		for _, o := range scroll.Content().(*bellui.Container).Objects() {
 			if item, ok := o.(*paletteItem); ok {
 				names = append(names, item.component.Name)
 			}

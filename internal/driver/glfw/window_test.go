@@ -1411,7 +1411,7 @@ func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
 	rect2.SetMinSize(geo.NewSize(100, 100))
 	child := container.NewGridWithColumns(1, button, rect2)
 	scroll := container.NewScroll(child)
-	scroll.Offset = geo.NewPos(0, 50)
+	scroll.ScrollToOffset(geo.NewPos(0, 50))
 
 	base := container.New(layout.NewGridLayout(1), rect, scroll)
 	w.SetContent(base)

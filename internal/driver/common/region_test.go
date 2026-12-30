@@ -586,7 +586,7 @@ func TestPartialDirtyRegion_WalksOnlyWhatChanged(t *testing.T) {
 	assert.True(t, set)
 	assert.Equal(t, 1, c.RegionVisits(), "a refreshed object is visited alone (of %d)", full)
 
-	grid := scroll.Content.(*bellui.Container)
+	grid := scroll.Content().(*bellui.Container)
 	grid.Layout().Layout(grid.Objects(), grid.Size()) // as a relayout does: every card moved to where it is
 	_, _, set = c.PartialDirtyRegion()
 	assert.False(t, set)

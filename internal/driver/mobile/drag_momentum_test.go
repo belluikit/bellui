@@ -100,12 +100,12 @@ func Test_driver_ScrollFlingsAfterAFastSwipe(t *testing.T) {
 	onMain(func() {
 		touchAt(cd, w, 50, 30, touch.TypeMove)
 		touchAt(cd, w, 50, 10, touch.TypeEnd) // still moving as it lets go
-		atRelease = scroll.Offset.Y
+		atRelease = scroll.Offset().Y
 	})
 	require.Positive(t, atRelease)
 	time.Sleep(200 * time.Millisecond)
 	onMain(func() {
-		assert.Greater(t, scroll.Offset.Y, atRelease, "the content flies on past the release")
+		assert.Greater(t, scroll.Offset().Y, atRelease, "the content flies on past the release")
 	})
 }
 
@@ -122,11 +122,11 @@ func Test_driver_ScrollHeldStillBeforeLiftDoesNotCoast(t *testing.T) {
 	var atRelease float32
 	onMain(func() {
 		touchAt(cd, w, 50, 100, touch.TypeEnd)
-		atRelease = scroll.Offset.Y
+		atRelease = scroll.Offset().Y
 	})
 	require.Positive(t, atRelease)
 	time.Sleep(300 * time.Millisecond)
 	onMain(func() {
-		assert.Equal(t, atRelease, scroll.Offset.Y, "a finger held still before lifting does not fling")
+		assert.Equal(t, atRelease, scroll.Offset().Y, "a finger held still before lifting does not fling")
 	})
 }

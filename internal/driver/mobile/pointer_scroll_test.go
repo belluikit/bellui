@@ -60,12 +60,12 @@ func Test_canvas_PointerWheelScrollsTheScrollUnderIt(t *testing.T) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(page)
 	c.Resize(geo.NewSize(100, 200))
-	require.Zero(t, page.Offset.Y)
+	require.Zero(t, page.Offset().Y)
 
 	c.PointerScrolled(geo.NewPos(50, 50), geo.NewDelta(0, -64), false, scroll.PhaseNone)
-	assert.Equal(t, float32(64), page.Offset.Y, "a notch toward the user scrolls down")
+	assert.Equal(t, float32(64), page.Offset().Y, "a notch toward the user scrolls down")
 	c.PointerScrolled(geo.NewPos(50, 50), geo.NewDelta(0, 32), false, scroll.PhaseNone)
-	assert.Equal(t, float32(32), page.Offset.Y)
+	assert.Equal(t, float32(32), page.Offset().Y)
 }
 
 // A wheel step is a mouse wheel scroll with no phase, delivered where the

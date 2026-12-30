@@ -68,9 +68,9 @@ func (c *canvas) revealFocused() {
 		if delta == 0 {
 			continue
 		}
-		old := h.scroll.Offset
+		old := h.scroll.Offset()
 		h.scroll.ScrollToOffset(old.AddXY(0, delta))
-		moved := h.scroll.Offset.Y - old.Y // clamped at the content's ends
+		moved := h.scroll.Offset().Y - old.Y // clamped at the content's ends
 		top -= moved
 		bottom -= moved
 	}

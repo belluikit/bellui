@@ -98,7 +98,7 @@ func (o *opener) state() map[string]any {
 	}
 	s := map[string]any{"popups": len(o.win().Canvas().Overlays().List()), "taps": o.taps, "picked": o.picked, "answered": o.answered, "text": o.name.Text(), "name": at(o.name)}
 	if o.list != nil {
-		s["scroll"] = o.list.Offset.Y
+		s["scroll"] = o.list.Offset().Y
 	}
 	if o.inside != nil {
 		s["inside"] = at(o.inside)

@@ -52,8 +52,8 @@ func TestChart_SwipeOnPlainChartScrollsThePage(t *testing.T) {
 	on := geo.NewPos(200, 100)
 
 	s.Swipe(1, on, on.SubtractXY(0, 80))
-	if page.Offset.Y != 80 {
-		t.Errorf("the page scrolled to %v, want 80: the chart kept the swipe", page.Offset.Y)
+	if page.Offset().Y != 80 {
+		t.Errorf("the page scrolled to %v, want 80: the chart kept the swipe", page.Offset().Y)
 	}
 	if c.ZoomWindow() != interact.FullWindow() {
 		t.Errorf("the chart's window moved to %v", c.ZoomWindow())
@@ -63,8 +63,8 @@ func TestChart_SwipeOnPlainChartScrollsThePage(t *testing.T) {
 	// vertically and the chart has nothing to pan.
 	page.ScrollToTop()
 	s.Swipe(2, on, on.AddXY(-80, 0))
-	if page.Offset.Y != 0 || c.ZoomWindow() != interact.FullWindow() {
-		t.Errorf("a sideways swipe moved the page to %v and the window to %v", page.Offset.Y, c.ZoomWindow())
+	if page.Offset().Y != 0 || c.ZoomWindow() != interact.FullWindow() {
+		t.Errorf("a sideways swipe moved the page to %v and the window to %v", page.Offset().Y, c.ZoomWindow())
 	}
 }
 
@@ -79,14 +79,14 @@ func TestChart_ZoomedChartPansSidewaysAndLeavesUpwardSwipes(t *testing.T) {
 	if got := c.ZoomWindow(); got.Start <= 0.25 {
 		t.Errorf("a sideways swipe left the window at %v: the zoomed chart did not pan", got)
 	}
-	if page.Offset.Y != 0 {
-		t.Errorf("the sideways swipe scrolled the page to %v", page.Offset.Y)
+	if page.Offset().Y != 0 {
+		t.Errorf("the sideways swipe scrolled the page to %v", page.Offset().Y)
 	}
 
 	panned := c.ZoomWindow()
 	s.Swipe(2, on, on.SubtractXY(0, 80))
-	if page.Offset.Y != 80 {
-		t.Errorf("an upward swipe on a zoomed chart scrolled the page to %v, want 80", page.Offset.Y)
+	if page.Offset().Y != 80 {
+		t.Errorf("an upward swipe on a zoomed chart scrolled the page to %v, want 80", page.Offset().Y)
 	}
 	if c.ZoomWindow() != panned {
 		t.Errorf("the upward swipe moved the window from %v to %v", panned, c.ZoomWindow())
@@ -105,8 +105,8 @@ func TestChart_BrushModeKeepsUpwardSwipes(t *testing.T) {
 	on := geo.NewPos(200, 150)
 
 	s.Swipe(1, on, on.SubtractXY(0, 80))
-	if page.Offset.Y != 0 {
-		t.Errorf("the swipe scrolled the page to %v; the brushing chart should keep it", page.Offset.Y)
+	if page.Offset().Y != 0 {
+		t.Errorf("the swipe scrolled the page to %v; the brushing chart should keep it", page.Offset().Y)
 	}
 	if brushed != 1 {
 		t.Errorf("the swipe brushed %d times, want 1", brushed)

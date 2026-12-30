@@ -9,6 +9,8 @@ import (
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -133,7 +135,7 @@ func (b *scrollBar) DragEnd() {
 }
 
 func (b *scrollBar) Dragged(e *event.DragEvent) {
-	if b.area.scroll.inert() {
+	if b.area.scroll.refuses() {
 		return
 	}
 	if !b.area.isDragging {
@@ -159,7 +161,7 @@ func (b *scrollBar) Dragged(e *event.DragEvent) {
 }
 
 func (b *scrollBar) HoverIn(e *event.HoverEvent) {
-	if b.area.scroll.inert() {
+	if b.area.scroll.refuses() {
 		return
 	}
 	b.area.HoverIn(e)
@@ -211,12 +213,12 @@ func (r *scrollBarAreaRenderer) layoutWithTheme(th bellui.Theme, size geo.Size) 
 	var bkgHeight, bkgWidth, bkgX, bkgY float32
 	switch r.area.orientation {
 	case scrollBarOrientationHorizontal:
-		barWidth, barHeight, barX, barY = r.barSizeAndOffset(th, r.area.scroll.Offset.X, r.area.scroll.Content.Size().Width, r.area.scroll.Size().Width)
+		barWidth, barHeight, barX, barY = r.barSizeAndOffset(th, r.area.scroll.offset.X, r.area.scroll.contentSize().Width, r.area.scroll.Size().Width)
 		r.area.barLeadingEdge = barX
 		r.area.barTrailingEdge = barX + barWidth
 		bkgWidth, bkgHeight, bkgX, bkgY = size.Width, barHeight, 0, barY
 	default:
-		barHeight, barWidth, barY, barX = r.barSizeAndOffset(th, r.area.scroll.Offset.Y, r.area.scroll.Content.Size().Height, r.area.scroll.Size().Height)
+		barHeight, barWidth, barY, barX = r.barSizeAndOffset(th, r.area.scroll.offset.Y, r.area.scroll.contentSize().Height, r.area.scroll.Size().Height)
 		r.area.barLeadingEdge = barY
 		r.area.barTrailingEdge = barY + barHeight
 		bkgWidth, bkgHeight, bkgX, bkgY = barWidth, size.Height, barX, 0
@@ -230,7 +232,7 @@ func (r *scrollBarAreaRenderer) layoutWithTheme(th bellui.Theme, size geo.Size) 
 func (r *scrollBarAreaRenderer) MinSize() geo.Size {
 	// The area is permanently the full bar width: the hit target stays
 	// grabbable without a hover dance, and layouts that reserve bar space
-	// (Scroll.ReserveBarSpace) no longer re-wrap when a hover used to grow
+	// (Scroll.SetReserveBarSpace) no longer re-wrap when a hover used to grow
 	// the area (pre-rebrand tracker #449).
 	barSize := theme.CurrentForWidget(r.area).Size(theme.SizeNameScrollBar)
 	return geo.NewSquareSize(barSize)
@@ -313,7 +315,7 @@ func (a *scrollBarArea) CreateRenderer() core.WidgetRenderer {
 // a barely visible thumb movement, and paging to a distant position takes
 // dozens of clicks.
 func (a *scrollBarArea) Tapped(e *event.PointEvent) {
-	if a.scroll.inert() {
+	if a.scroll.refuses() {
 		return
 	}
 	barSize := a.bar.Size()
@@ -334,7 +336,7 @@ func (a *scrollBarArea) Tapped(e *event.PointEvent) {
 // drag-through companion of the jump in Tapped. Drags that start on the bar
 // are delivered to the bar widget instead and move it relatively.
 func (a *scrollBarArea) Dragged(e *event.DragEvent) {
-	if a.scroll.inert() {
+	if a.scroll.refuses() {
 		return
 	}
 	if !a.isDragging {
@@ -362,7 +364,7 @@ func (a *scrollBarArea) DragEnd() {
 }
 
 func (a *scrollBarArea) HoverIn(*event.HoverEvent) {
-	if a.scroll.inert() {
+	if a.scroll.refuses() {
 		return
 	}
 	a.isMouseIn = true
@@ -382,16 +384,16 @@ func (a *scrollBarArea) HoverOut() {
 }
 
 func (a *scrollBarArea) moveBar(offset float32, barSize geo.Size) {
-	oldX := a.scroll.Offset.X
-	oldY := a.scroll.Offset.Y
+	oldX := a.scroll.offset.X
+	oldY := a.scroll.offset.Y
 	switch a.orientation {
 	case scrollBarOrientationHorizontal:
-		a.scroll.Offset.X = a.computeScrollOffset(barSize.Width, offset, a.scroll.Size().Width, a.scroll.Content.Size().Width)
+		a.scroll.offset.X = a.computeScrollOffset(barSize.Width, offset, a.scroll.Size().Width, a.scroll.contentSize().Width)
 	default:
-		a.scroll.Offset.Y = a.computeScrollOffset(barSize.Height, offset, a.scroll.Size().Height, a.scroll.Content.Size().Height)
+		a.scroll.offset.Y = a.computeScrollOffset(barSize.Height, offset, a.scroll.Size().Height, a.scroll.contentSize().Height)
 	}
-	if a.scroll.Offset.X != oldX || a.scroll.Offset.Y != oldY {
-		a.scroll.notifyScrolled(a.scroll.Offset)
+	if a.scroll.offset.X != oldX || a.scroll.offset.Y != oldY {
+		a.scroll.notifyScrolled(a.scroll.offset)
 	}
 	a.scroll.refreshWithoutOffsetUpdate()
 }
@@ -417,19 +419,49 @@ func newScrollBarArea(scroll *Scroll, orientation scrollBarOrientation) *scrollB
 type scrollContainerRenderer struct {
 	BaseRenderer
 	scroll                  *Scroll
+	listed                  core.CanvasObject // the content in Objects, or nil
 	vertArea                *scrollBarArea
 	horizArea               *scrollBarArea
 	leftShadow, rightShadow *Shadow
 	topShadow, bottomShadow *Shadow
 	oldMinSize              geo.Size
+	laidOut                 scrollArrangement // what the last Layout went by
 	// barStrip is the width Layout last took off the content for the
-	// vertical bar (ReserveBarSpace), or 0 (#1496).
+	// vertical bar (SetReserveBarSpace), or 0 (#1496).
 	barStrip float32
+}
+
+// scrollArrangement is what decides, beside the sizes, how the content is laid out.
+type scrollArrangement struct {
+	content         core.CanvasObject
+	direction       ScrollDirection
+	reserveBarSpace bool
+}
+
+func (s *Scroll) arrangement() scrollArrangement {
+	return scrollArrangement{s.content, s.direction, s.reserveBarSpace}
+}
+
+// syncContent lists the content that is set now, which is the first object, in front
+// of the shadows and bars. A Scroll without content lists only those.
+func (r *scrollContainerRenderer) syncContent() {
+	if r.listed == r.scroll.content {
+		return
+	}
+	objects := r.Objects()
+	if r.listed != nil {
+		objects = objects[1:]
+	}
+	r.listed = r.scroll.content
+	if r.listed != nil {
+		objects = append([]core.CanvasObject{r.listed}, objects...)
+	}
+	r.SetObjects(objects)
 }
 
 func (r *scrollContainerRenderer) layoutBars(size geo.Size) {
 	scrollerSize := r.scroll.Size()
-	if r.scroll.Direction == ScrollVerticalOnly || r.scroll.Direction == ScrollBoth {
+	if r.scroll.direction == ScrollVerticalOnly || r.scroll.direction == ScrollBoth {
 		r.vertArea.Resize(geo.NewSize(r.vertArea.MinSize().Width, size.Height))
 		// The vertical bar is on the right, or on the left under
 		// right-to-left, as Flutter and Android place it (#1496).
@@ -443,7 +475,7 @@ func (r *scrollContainerRenderer) layoutBars(size geo.Size) {
 		r.bottomShadow.Move(geo.NewPos(0, scrollerSize.Height))
 	}
 
-	if r.scroll.Direction == ScrollHorizontalOnly || r.scroll.Direction == ScrollBoth {
+	if r.scroll.direction == ScrollHorizontalOnly || r.scroll.direction == ScrollBoth {
 		r.horizArea.Resize(geo.NewSize(size.Width, r.horizArea.MinSize().Height))
 		r.horizArea.Move(geo.NewPos(0, scrollerSize.Height-r.horizArea.Size().Height))
 		r.leftShadow.Resize(geo.NewSize(0, size.Height))
@@ -457,9 +489,15 @@ func (r *scrollContainerRenderer) layoutBars(size geo.Size) {
 }
 
 func (r *scrollContainerRenderer) Layout(size geo.Size) {
-	c := r.scroll.Content
+	r.laidOut = r.scroll.arrangement()
+	c := r.scroll.content
+	if c == nil {
+		r.barStrip = 0
+		r.layoutBars(size)
+		return
+	}
 	minWidth := c.MinSize().Width
-	if f, ok := c.(core.WidthForHeighter); ok && r.scroll.Direction == ScrollHorizontalOnly {
+	if f, ok := c.(core.WidthForHeighter); ok && r.scroll.direction == ScrollHorizontalOnly {
 		minWidth = geo.Max(minWidth, f.WidthForHeight(size.Height)) // it has all the width it likes
 	}
 	// The size of the content at a width: as tall as it needs to be there.
@@ -470,9 +508,9 @@ func (r *scrollContainerRenderer) Layout(size geo.Size) {
 	// width and text does not reflow narrower just because the bar is wide
 	// enough to grab. On desktop the bar reserves space so it never overlaps
 	// content.
-	dir := r.scroll.Direction
+	dir := r.scroll.direction
 	var content geo.Size
-	if r.scroll.ReserveBarSpace && !bellui.CurrentDevice().IsMobile() &&
+	if r.scroll.reserveBarSpace && !bellui.CurrentDevice().IsMobile() &&
 		(dir == ScrollVerticalOnly || dir == ScrollBoth) && minWidth <= size.Width {
 		// Reserve space for the vertical scrollbar when content overflows
 		// vertically but adapts to available width (e.g., wrapped text).
@@ -519,13 +557,11 @@ func (r *scrollContainerRenderer) Refresh() {
 	r.rightShadow.Refresh()
 	r.bottomShadow.Refresh()
 
-	if len(r.BaseRenderer.Objects()) == 0 || r.BaseRenderer.Objects()[0] != r.scroll.Content {
-		// push updated content object to baseRenderer
-		r.BaseRenderer.Objects()[0] = r.scroll.Content
-	}
+	r.syncContent()
 	size := r.scroll.Size()
-	newMin := r.scroll.Content.MinSize()
-	if r.oldMinSize == newMin && r.oldMinSize == r.scroll.Content.Size() &&
+	newMin := r.scroll.contentMinSize()
+	if r.laidOut == r.scroll.arrangement() &&
+		r.oldMinSize == newMin && r.oldMinSize == r.scroll.contentSize() &&
 		(size.Width <= r.oldMinSize.Width && size.Height <= r.oldMinSize.Height) {
 		r.layoutBars(size)
 		return
@@ -547,7 +583,7 @@ func (r *scrollContainerRenderer) handleShadowVisibility(offset, contentSize, sc
 	if !r.scroll.Visible() {
 		return
 	}
-	if r.scroll.HideShadows {
+	if r.scroll.hideShadows {
 		shadowStart.Hide()
 		shadowEnd.Hide()
 		return
@@ -565,26 +601,25 @@ func (r *scrollContainerRenderer) handleShadowVisibility(offset, contentSize, sc
 }
 
 func (r *scrollContainerRenderer) updatePosition() {
-	if r.scroll.Content == nil {
-		return
-	}
 	scrollSize := r.scroll.Size()
-	contentSize := r.scroll.Content.Size()
+	contentSize := r.scroll.contentSize()
 
-	r.scroll.Content.Move(geo.NewPos(r.contentX()-r.scroll.Offset.X, -r.scroll.Offset.Y))
+	if c := r.scroll.content; c != nil {
+		c.Move(geo.NewPos(r.contentX()-r.scroll.offset.X, -r.scroll.offset.Y))
+	}
 
-	if r.scroll.Direction == ScrollVerticalOnly || r.scroll.Direction == ScrollBoth {
+	if r.scroll.direction == ScrollVerticalOnly || r.scroll.direction == ScrollBoth {
 		r.handleAreaVisibility(contentSize.Height, scrollSize.Height, r.vertArea)
-		r.handleShadowVisibility(r.scroll.Offset.Y, contentSize.Height, scrollSize.Height, r.topShadow, r.bottomShadow)
+		r.handleShadowVisibility(r.scroll.offset.Y, contentSize.Height, scrollSize.Height, r.topShadow, r.bottomShadow)
 		cache.Renderer(r.vertArea).Layout(scrollSize)
 	} else {
 		r.vertArea.Hide()
 		r.topShadow.Hide()
 		r.bottomShadow.Hide()
 	}
-	if r.scroll.Direction == ScrollHorizontalOnly || r.scroll.Direction == ScrollBoth {
+	if r.scroll.direction == ScrollHorizontalOnly || r.scroll.direction == ScrollBoth {
 		r.handleAreaVisibility(contentSize.Width, scrollSize.Width, r.horizArea)
-		r.handleShadowVisibility(r.scroll.Offset.X, contentSize.Width, scrollSize.Width, r.leftShadow, r.rightShadow)
+		r.handleShadowVisibility(r.scroll.offset.X, contentSize.Width, scrollSize.Width, r.leftShadow, r.rightShadow)
 		cache.Renderer(r.horizArea).Layout(scrollSize)
 	} else {
 		r.horizArea.Hide()
@@ -592,7 +627,7 @@ func (r *scrollContainerRenderer) updatePosition() {
 		r.rightShadow.Hide()
 	}
 
-	if r.scroll.Direction != ScrollHorizontalOnly {
+	if r.scroll.direction != ScrollHorizontalOnly {
 		canvas.Refresh(r.vertArea) // this is required to force the canvas to update, we have no "Redraw()"
 	} else {
 		canvas.Refresh(r.horizArea) // this is required like above but if we are horizontal
@@ -613,105 +648,70 @@ func (r *scrollContainerRenderer) contentX() float32 {
 	return r.barStrip
 }
 
-// Scroll defines a container that is smaller than the Content.
-// The Offset is used to determine the position of the child widgets within the container.
+// Scroll defines a container that is smaller than its content. Its offset is how far
+// the content is scrolled.
 type Scroll struct {
 	Base
-	minSize   geo.Size
-	Direction ScrollDirection
-	Content   core.CanvasObject
-	Offset    geo.Position
-	// OnScrolled can be set to be notified when the Scroll has changed position.
-	// You should not update the Scroll.Offset from this method.
-	//
-	// Since: 1.0
-	OnScrolled func(geo.Position) `json:"-"`
+	minSize         geo.Size
+	direction       ScrollDirection
+	content         core.CanvasObject
+	offset          geo.Position
+	reserveBarSpace bool
+	hideShadows     bool
+	inert           func() bool
 
-	// ReserveBarSpace, when true, narrows the content by the vertical bar's
-	// width so the bar does not overlap it, and text wraps before the bar.
-	// It applies to a Scroll that scrolls vertically, when the content is
-	// taller than the Scroll and fits its width, and only on desktop: on a
-	// mobile device the bar overlays the content's edge. The horizontal bar
-	// never takes height from the content.
-	//
-	// The vertical bar and the strip reserved for it are at the right edge,
-	// or at the left edge under a right-to-left layout.
-	ReserveBarSpace bool
-
-	// HideShadows, when true, suppresses the edge fade-shadows that are
-	// otherwise shown when the content overflows. Text inputs (widget.Entry)
-	// set this: a text field clips its overflowing text at the edge rather
-	// than fading it, and the fade-shadow gradient otherwise dims content
-	// (and, when the viewport overlaps it, the surrounding border) at the
-	// scrolled edge — see pre-rebrand tracker #353 / pre-rebrand tracker #357.
-	HideShadows bool
-
-	// Inert, when set and returning true, makes the scroll refuse the user's
-	// input: a wheel or touchpad scroll, a touch drag of the content, and a
-	// drag or tap on its bars. A widget that owns the scroll sets it to its
-	// Disabled method, so that a disabled collection does not scroll (#1215).
-	// A refused wheel scroll is consumed (TryScrolled reports true) and a
-	// refused touch drag is claimed, so neither reaches the scroll around it:
-	// over a disabled collection nothing scrolls (#1251). Scrolls from code
-	// (ScrollToOffset and the others) still move it.
-	Inert func() bool `json:"-"`
+	onScrolled        func(geo.Position)
+	scrolledListeners listen.List[func(geo.Position)]
 
 	// rtlPinned records that the initial right-edge position has been applied (or
 	// superseded by an explicit scroll) under a right-to-left layout, so it is
 	// done at most once and never fights a later user scroll.
 	rtlPinned bool
-
-	// scrollListeners holds the registry behind AddScrollListener, keyed by an
-	// incrementing id so registrations can be removed independently of order.
-	scrollListeners map[int]func(geo.Position)
-	nextListenerID  int
 }
 
 // DrawsDisabledLook reports that the paint walk leaves a Scroll's own drawing,
 // its bars and shadows, as it is under a disabled container, as it was before
 // #1393; the widgets it scrolls are dimmed or not by their own looks. A
-// disabled collection stops its scrolling itself (Inert, #1215).
+// disabled collection stops its scrolling itself (SetInert, #1215).
 //
 // Since: 1.3
 func (s *Scroll) DrawsDisabledLook() bool { return true }
 
-// AddScrollListener registers fn to be called whenever the scroll offset
-// changes, returning a function that removes the registration. Unlike the
-// single-slot [Scroll.OnScrolled] field, any number of listeners can attach and
-// detach independently and in any order, so overlays such as ScrollIndicator can
-// observe a Scroll without clobbering each other's callbacks.
-//
-// Listeners run on the main goroutine, after OnScrolled. As with OnScrolled, do
-// not change Scroll.Offset from a listener.
-func (s *Scroll) AddScrollListener(fn func(geo.Position)) (remove func()) {
-	if fn == nil {
-		return func() {}
+// notifyScrolled tells the handler and then the listeners of an offset change.
+// Callers invoke it only when the offset has actually moved.
+func (s *Scroll) notifyScrolled(offset geo.Position) {
+	if s.onScrolled != nil {
+		s.onScrolled(offset)
 	}
-	if s.scrollListeners == nil {
-		s.scrollListeners = make(map[int]func(geo.Position))
-	}
-	id := s.nextListenerID
-	s.nextListenerID++
-	s.scrollListeners[id] = fn
-	return func() { delete(s.scrollListeners, id) }
+	s.scrolledListeners.Each(func(f func(geo.Position)) { f(offset) })
 }
 
-// notifyScrolled dispatches an offset change to OnScrolled and every registered
-// scroll listener. Callers invoke it only when the offset has actually moved.
-func (s *Scroll) notifyScrolled(offset geo.Position) {
-	if s.OnScrolled != nil {
-		s.OnScrolled(offset)
+// contentMinSize is the content's MinSize, and none without content.
+func (s *Scroll) contentMinSize() geo.Size {
+	if s.content == nil {
+		return geo.Size{}
 	}
-	for _, fn := range s.scrollListeners {
-		fn(offset)
+	return s.content.MinSize()
+}
+
+func (s *Scroll) contentSize() geo.Size {
+	if s.content == nil {
+		return geo.Size{}
 	}
+	return s.content.Size()
+}
+
+func (s *Scroll) contentHeight(width float32) float32 {
+	if s.content == nil {
+		return 0
+	}
+	return s.content.HeightForWidth(width)
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (s *Scroll) CreateRenderer() core.WidgetRenderer {
 	scr := &scrollContainerRenderer{
-		BaseRenderer: NewBaseRenderer([]core.CanvasObject{s.Content}),
-		scroll:       s,
+		scroll: s,
 	}
 	scr.vertArea = newScrollBarArea(s, scrollBarOrientationVertical)
 	scr.topShadow = NewShadow(ShadowBottom, SubmergedContentLevel)
@@ -719,26 +719,29 @@ func (s *Scroll) CreateRenderer() core.WidgetRenderer {
 	scr.horizArea = newScrollBarArea(s, scrollBarOrientationHorizontal)
 	scr.leftShadow = NewShadow(ShadowRight, SubmergedContentLevel)
 	scr.rightShadow = NewShadow(ShadowLeft, SubmergedContentLevel)
-	scr.SetObjects(append(scr.Objects(), scr.topShadow, scr.bottomShadow, scr.leftShadow, scr.rightShadow,
-		scr.vertArea, scr.horizArea))
+	scr.SetObjects([]core.CanvasObject{
+		scr.topShadow, scr.bottomShadow, scr.leftShadow, scr.rightShadow,
+		scr.vertArea, scr.horizArea,
+	})
+	scr.syncContent()
 	scr.updatePosition()
 
 	return scr
 }
 
 // ScrollToBottom will scroll content to container bottom - to show latest info which end user just added.
-// Like every programmatic scroll it reports the move through OnScrolled.
+// Like every programmatic scroll it reports the move, as a user scroll does.
 func (s *Scroll) ScrollToBottom() {
 	// Past the end; moveTo clamps it to the true bottom. Only a real move
-	// supersedes the RTL start pin: before the first layout this clamps to
-	// nothing, and the horizontal offset is not the caller's to choose here.
-	if s.moveTo(geo.NewPos(s.Offset.X, s.Content.MinSize().Height)) {
+	// supersedes the RTL start pin: before the first layout there is no start
+	// yet, and the horizontal offset is not the caller's to choose here.
+	if s.moveTo(geo.NewPos(s.offset.X, s.contentMinSize().Height)) && !s.Size().IsZero() {
 		s.rtlPinned = true
 	}
 }
 
 // ScrollToTop will scroll content to container top.
-// Like every programmatic scroll it reports the move through OnScrolled.
+// Like every programmatic scroll it reports the move, as a user scroll does.
 func (s *Scroll) ScrollToTop() {
 	s.ScrollToOffset(geo.Position{})
 }
@@ -746,13 +749,13 @@ func (s *Scroll) ScrollToTop() {
 // MinSize returns the smallest size this widget can shrink to
 func (s *Scroll) MinSize() geo.Size {
 	min := geo.NewSize(scrollContainerMinSize, scrollContainerMinSize).Max(s.minSize)
-	switch s.Direction {
+	switch s.direction {
 	case ScrollHorizontalOnly:
-		min.Height = geo.Max(min.Height, s.Content.MinSize().Height)
+		min.Height = geo.Max(min.Height, s.contentMinSize().Height)
 	case ScrollVerticalOnly:
-		min.Width = geo.Max(min.Width, s.Content.MinSize().Width)
+		min.Width = geo.Max(min.Width, s.contentMinSize().Width)
 	case ScrollNone:
-		return s.Content.MinSize()
+		return s.contentMinSize()
 	}
 	return min
 }
@@ -768,12 +771,12 @@ func (s *Scroll) HeightForWidth(width float32) float32 {
 			return own.Height // of the widget that embeds the Scroll, if one does
 		}
 	}
-	switch s.Direction {
+	switch s.direction {
 	case ScrollNone:
-		return s.Content.HeightForWidth(width)
+		return s.contentHeight(width)
 	case ScrollHorizontalOnly:
 		// The content is at least as wide as it needs, as in Layout.
-		height := s.Content.HeightForWidth(geo.Max(width, s.Content.MinSize().Width))
+		height := s.contentHeight(geo.Max(width, s.contentMinSize().Width))
 		return geo.Max(geo.Max(scrollContainerMinSize, s.minSize.Height), height)
 	}
 	return min.Height
@@ -794,8 +797,8 @@ func (s *Scroll) Refresh() {
 	defer s.node.DoneRefreshing(s.node.Refreshing()) // the refreshes below may be quiet
 	s.refreshBars()
 
-	if s.Content != nil {
-		s.Content.Refresh()
+	if s.content != nil {
+		s.content.Refresh()
 	}
 }
 
@@ -812,11 +815,12 @@ func (s *Scroll) Resize(sz geo.Size) {
 
 // ScrollToOffset will update the location of the content of this scroll container.
 // The offset is clamped to the content, and a resulting move is reported
-// through OnScrolled and the scroll listeners, as a user scroll is.
+// to the handler and the listeners, as a user scroll is. Before the Scroll has a
+// size it keeps the offset, and clamps it once it is laid out.
 //
 // Since: 1.0
 func (s *Scroll) ScrollToOffset(p geo.Position) {
-	if s.Offset == p {
+	if s.offset == p {
 		return
 	}
 
@@ -827,21 +831,58 @@ func (s *Scroll) ScrollToOffset(p geo.Position) {
 // moveTo sets the offset to p, clamped to the content, refreshes, and reports
 // a resulting move. It returns whether the offset changed.
 func (s *Scroll) moveTo(p geo.Position) bool {
-	old := s.Offset
-	s.Offset = p
-	s.clampOffset(0, 0)
-	s.refreshWithoutOffsetUpdate()
-	if s.Offset == old {
+	old := s.offset
+	s.offset = p
+	if !s.Size().IsZero() {
+		s.clampOffset(0, 0)
+	}
+	if s.drawn() {
+		s.refreshWithoutOffsetUpdate()
+	}
+	if s.offset == old {
 		return false
 	}
-	s.notifyScrolled(s.Offset)
+	s.notifyScrolled(s.offset)
 	return true
+}
+
+// drawn reports whether there is anything to redraw. A Scroll that is on no canvas
+// and was never drawn only keeps what is set: its renderer reads it when it is made.
+func (s *Scroll) drawn() bool {
+	impl := s.super()
+	if impl == nil {
+		return false
+	}
+	_, rendered := cache.CachedRenderer(impl)
+	return rendered || tree.Canvas(impl) != nil
+}
+
+// stateChanged is what a setter calls after it stored a value, as that of a
+// BaseWidget is.
+func (s *Scroll) stateChanged(c tree.Change) {
+	if !s.drawn() {
+		if c > tree.Paint {
+			s.node.Changed() // what it answered about its size is out of date
+		}
+		return
+	}
+	impl := s.super()
+	if c > tree.Paint {
+		// Its own min size may be another one, which a refresh of a Scroll doesn't
+		// say, as most of them come from scrolling.
+		if m, ok := tree.Canvas(impl).(interface{ MarkMinSizeDirty(core.CanvasObject) }); ok {
+			m.MarkMinSizeDirty(impl)
+		}
+	}
+	if !tree.Later(impl, c) {
+		s.redrawNow(c)
+	}
 }
 
 // scrollsVertically reports whether the scroller's height is its own: neither
 // its bars nor how tall its content is laid out changes it.
 func (s *Scroll) scrollsVertically() bool {
-	return s.Direction == ScrollBoth || s.Direction == ScrollVerticalOnly
+	return s.direction == ScrollBoth || s.direction == ScrollVerticalOnly
 }
 
 func (s *Scroll) refreshWithoutOffsetUpdate() {
@@ -849,14 +890,14 @@ func (s *Scroll) refreshWithoutOffsetUpdate() {
 	s.Base.Refresh()
 }
 
-// inert reports whether the scroll refuses user input now (see Inert).
-func (s *Scroll) inert() bool {
-	return s.Inert != nil && s.Inert()
+// refuses reports whether the scroll refuses user input now (see SetInert).
+func (s *Scroll) refuses() bool {
+	return s.inert != nil && s.inert()
 }
 
 // Scrolled is called when an input device triggers a scroll event
 func (s *Scroll) Scrolled(ev *event.ScrollEvent) {
-	if s.Direction != ScrollNone && !s.inert() {
+	if s.direction != ScrollNone && !s.refuses() {
 		s.applyScroll(s.eventScrollDelta(ev))
 	}
 }
@@ -882,7 +923,7 @@ func (s *Scroll) TryScrolled(ev *event.ScrollEvent) bool {
 	if !s.WouldScroll(ev) {
 		return false
 	}
-	if !s.inert() {
+	if !s.refuses() {
 		s.applyScroll(s.eventScrollDelta(ev))
 	}
 	return true
@@ -890,29 +931,29 @@ func (s *Scroll) TryScrolled(ev *event.ScrollEvent) bool {
 
 // WouldScroll reports what TryScrolled would, and scrolls nothing.
 func (s *Scroll) WouldScroll(ev *event.ScrollEvent) bool {
-	if s.inert() {
+	if s.refuses() {
 		return true // swallowed: nothing scrolls over a disabled collection (#1251)
 	}
-	if s.Direction == ScrollNone {
+	if s.direction == ScrollNone {
 		return false
 	}
-	if s.Content == nil {
+	if s.content == nil {
 		return false
 	}
 
 	size := s.Size()
-	contentSize := s.Content.Size()
+	contentSize := s.contentSize()
 	if contentSize.Width <= size.Width && contentSize.Height <= size.Height {
 		return false
 	}
 
 	dx, dy := s.eventScrollDelta(ev)
-	min := s.Content.MinSize()
+	min := s.contentMinSize()
 
-	newX := computeOffset(s.Offset.X, -dx, size.Width, min.Width)
-	newY := computeOffset(s.Offset.Y, -dy, size.Height, min.Height)
+	newX := computeOffset(s.offset.X, -dx, size.Width, min.Width)
+	newY := computeOffset(s.offset.Y, -dy, size.Height, min.Height)
 
-	return newX != s.Offset.X || newY != s.Offset.Y // else at boundary, allow propagation
+	return newX != s.offset.X || newY != s.offset.Y // else at boundary, allow propagation
 }
 
 func (s *Scroll) refreshBars() {
@@ -926,10 +967,10 @@ func (s *Scroll) refreshBars() {
 // once; afterwards the user's (or an explicit) scroll position is preserved.
 // Under the default left-to-right layout it is a no-op.
 func (s *Scroll) pinToRTLStart() {
-	if s.rtlPinned || s.Content == nil {
+	if s.rtlPinned || s.content == nil {
 		return
 	}
-	if s.Direction != ScrollHorizontalOnly && s.Direction != ScrollBoth {
+	if s.direction != ScrollHorizontalOnly && s.direction != ScrollBoth {
 		return
 	}
 	// The ambient direction, not a lookup: this runs on every layout of an
@@ -939,11 +980,11 @@ func (s *Scroll) pinToRTLStart() {
 	if !lang.IsRTLDirection() {
 		return
 	}
-	if s.Content.MinSize().Width <= s.Size().Width {
+	if s.contentMinSize().Width <= s.Size().Width {
 		return // not yet overflowing; revisit on a later layout
 	}
 	// A value past the maximum; updateOffset clamps it to the true right edge.
-	s.Offset.X = s.Content.MinSize().Width
+	s.offset.X = s.contentMinSize().Width
 	s.rtlPinned = true
 }
 
@@ -967,7 +1008,7 @@ func (s *Scroll) resolveScrollDelta(dx, dy float32) (float32, float32) {
 // fits vertically and the user scrolls vertically (dx==0). This redirects
 // vertical scroll input to horizontal scrolling for narrow horizontal content.
 func (s *Scroll) swapAxesIfNeeded(dx, dy float32) (float32, float32) {
-	min := s.Content.MinSize()
+	min := s.contentMinSize()
 	size := s.Size()
 	if size.Width < min.Width && size.Height >= min.Height && dx == 0 {
 		return dy, dx
@@ -988,7 +1029,7 @@ func (s *Scroll) applyScroll(dx, dy float32) {
 func (s *Scroll) updateOffset(deltaX, deltaY float32) bool {
 	moved := s.clampOffset(deltaX, deltaY)
 	if moved {
-		s.notifyScrolled(s.Offset)
+		s.notifyScrolled(s.offset)
 	}
 	return moved
 }
@@ -1001,22 +1042,22 @@ func (s *Scroll) clampOffset(deltaX, deltaY float32) bool {
 	// MinSize: content that grew since its last layout still has its old
 	// Size, and judging by that snapped a scroll into the new part back to 0
 	// (#1005).
-	contentSize := s.Content.MinSize().Max(size)
+	contentSize := s.contentMinSize().Max(size)
 	if contentSize.Width <= size.Width && contentSize.Height <= size.Height {
-		if s.Offset.X != 0 || s.Offset.Y != 0 {
-			s.Offset.X = 0
-			s.Offset.Y = 0
+		if s.offset.X != 0 || s.offset.Y != 0 {
+			s.offset.X = 0
+			s.offset.Y = 0
 			return true
 		}
 		return false
 	}
-	oldX := s.Offset.X
-	oldY := s.Offset.Y
-	min := s.Content.MinSize()
-	s.Offset.X = computeOffset(s.Offset.X, -deltaX, size.Width, min.Width)
-	s.Offset.Y = computeOffset(s.Offset.Y, -deltaY, size.Height, min.Height)
+	oldX := s.offset.X
+	oldY := s.offset.Y
+	min := s.contentMinSize()
+	s.offset.X = computeOffset(s.offset.X, -deltaX, size.Width, min.Width)
+	s.offset.Y = computeOffset(s.offset.Y, -deltaY, size.Height, min.Height)
 
-	return s.Offset.X != oldX || s.Offset.Y != oldY
+	return s.offset.X != oldX || s.offset.Y != oldY
 }
 
 func computeOffset(start, delta, outerWidth, innerWidth float32) float32 {
@@ -1054,9 +1095,9 @@ func NewVScroll(content core.CanvasObject) *Scroll {
 
 func newScrollContainerWithDirection(direction ScrollDirection, content core.CanvasObject) *Scroll {
 	s := &Scroll{
-		Direction:       direction,
-		Content:         content,
-		ReserveBarSpace: true,
+		direction:       direction,
+		content:         content,
+		reserveBarSpace: true,
 	}
 	s.ExtendBaseWidget(s)
 	return s

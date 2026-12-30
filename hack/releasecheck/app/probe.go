@@ -298,7 +298,7 @@ func (p *probe) reveal(what string, match func(core.CanvasObject) bool) found {
 	size := f.obj.Size()
 	if f.scroll != nil && (f.pos.Y < 0 || f.pos.Y+size.Height > h) {
 		bellui.DoAndWait(func() {
-			off := f.scroll.Offset
+			off := f.scroll.Offset()
 			off.Y += f.pos.Y - h/3
 			f.scroll.ScrollToOffset(off)
 		})
@@ -1083,7 +1083,7 @@ func (p *probe) fastRecord(scroll *container.Scroll, offStart float32) {
 	bellui.DoAndWait(func() {
 		presses = append(presses, localePresses...)
 		if scroll != nil {
-			offEnd = scroll.Offset.Y
+			offEnd = scroll.Offset().Y
 		}
 		rtl = lang.IsRTL()
 		overlays = len(p.w.Canvas().Overlays().List())
@@ -1107,7 +1107,7 @@ func (p *probe) fast() {
 	bellui.DoAndWait(func() {
 		localePresses = nil
 		if scroll != nil {
-			offStart = scroll.Offset.Y
+			offStart = scroll.Offset().Y
 		}
 	})
 	var at [][2]float32

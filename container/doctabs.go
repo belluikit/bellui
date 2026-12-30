@@ -214,15 +214,15 @@ func (t *DocTabs) CreateRenderer() core.WidgetRenderer {
 		docTabs:  t,
 		scroller: NewScroll(&bellui.Container{}),
 	}
-	r.scroller.Inert = t.Disabled
+	r.scroller.SetInert(t.Disabled)
 	r.action = r.buildAllTabsButton()
 	r.create = r.buildCreateTabsButton()
 	r.tabs = t
 
 	r.box = NewHBox(r.create, r.action)
-	r.scroller.OnScrolled = func(offset geo.Position) {
+	r.scroller.SetOnScrolled(func(offset geo.Position) {
 		r.updateIndicator(false)
-	}
+	})
 	r.updateAllTabs()
 	r.updateCreateTab()
 	r.updateTabs()
@@ -475,7 +475,7 @@ func (r *docTabsRenderer) Layout(size geo.Size) {
 	r.layout(r.docTabs, size)
 
 	// lay out buttons before updating indicator, which is relative to their position
-	buttons := r.scroller.Content.(*bellui.Container)
+	buttons := r.scroller.Content().(*bellui.Container)
 	buttons.Layout().Layout(kids.Of(buttons), buttons.Size())
 	r.updateIndicator(r.docTabs.transitioning())
 
@@ -634,7 +634,7 @@ func (r *docTabsRenderer) buildTabButtons(count int, buttons *bellui.Container) 
 }
 
 func (r *docTabsRenderer) scrollToSelected() {
-	buttons := r.scroller.Content.(*bellui.Container)
+	buttons := r.scroller.Content().(*bellui.Container)
 
 	// https://github.com/fyne-io/fyne/issues/3909
 	// very dirty temporary fix to this crash!
@@ -645,7 +645,7 @@ func (r *docTabsRenderer) scrollToSelected() {
 	button := kids.Of(buttons)[r.docTabs.current]
 	pos := button.Position()
 	size := button.Size()
-	offset := r.scroller.Offset
+	offset := r.scroller.Offset()
 	viewport := r.scroller.Size()
 	if r.docTabs.location == TabLocationLeading || r.docTabs.location == TabLocationTrailing {
 		if pos.Y < offset.Y {
@@ -660,7 +660,7 @@ func (r *docTabsRenderer) scrollToSelected() {
 			offset.X = pos.X + size.Width - viewport.Width
 		}
 	}
-	r.scroller.Offset = offset
+	intWidget.StoreScrollOffset(r.scroller, offset)
 	r.updateIndicator(false)
 }
 
@@ -691,7 +691,7 @@ func (r *docTabsRenderer) updateIndicator(animate bool) {
 	// in a right-to-left layout that is after the create and overflow
 	// buttons, which are mirrored to the leading edge (#1078).
 	var start, length float32
-	buttons := kids.Of(r.scroller.Content.(*bellui.Container))
+	buttons := kids.Of(r.scroller.Content().(*bellui.Container))
 	if r.docTabs.current >= len(buttons) {
 		a := r.action
 		if a == nil {
@@ -707,7 +707,7 @@ func (r *docTabsRenderer) updateIndicator(animate bool) {
 		selected := buttons[r.docTabs.current]
 		viewStart := along(r.bar.Position().Add(r.scroller.Position()))
 		viewEnd := viewStart + alongSize(r.scroller.Size())
-		start = viewStart + along(selected.Position()) - along(r.scroller.Offset)
+		start = viewStart + along(selected.Position()) - along(r.scroller.Offset())
 		size := selected.Size()
 		if minSize := selected.MinSize(); minSize.Width > size.Width {
 			size = minSize
@@ -764,7 +764,7 @@ func (r *docTabsRenderer) updateCreateTab() {
 
 func (r *docTabsRenderer) updateTabs() {
 	tabCount := len(r.docTabs.items)
-	structural := r.buildTabButtons(tabCount, r.scroller.Content.(*bellui.Container))
+	structural := r.buildTabButtons(tabCount, r.scroller.Content().(*bellui.Container))
 	if !structural {
 		if r.buttonsChanged {
 			// The scroller re-measures and resizes the buttons without
@@ -781,10 +781,10 @@ func (r *docTabsRenderer) updateTabs() {
 	// Set layout of tab bar containing tab buttons and overflow action
 	if r.docTabs.location == TabLocationLeading || r.docTabs.location == TabLocationTrailing {
 		kids.SetLayout(r.bar, layout.NewBorderLayout(nil, r.box, nil, nil))
-		r.scroller.Direction = ScrollVerticalOnly
+		intWidget.StoreScrollDirection(r.scroller, ScrollVerticalOnly)
 	} else {
 		kids.SetLayout(r.bar, layout.NewBorderLayout(nil, nil, nil, r.box))
-		r.scroller.Direction = ScrollHorizontalOnly
+		intWidget.StoreScrollDirection(r.scroller, ScrollHorizontalOnly)
 	}
 
 	kids.Set(r.bar, []core.CanvasObject{r.scroller, r.box})

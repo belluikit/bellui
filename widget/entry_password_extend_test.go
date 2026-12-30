@@ -27,7 +27,7 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	entry.password = true
 	entry.wrapping = bellui.TextWrap(bellui.TextTruncateClip)
 	assert.NotNil(t, test.TempWidgetRenderer(t, entry))
-	r := test.TempWidgetRenderer(t, entry).(*entryRenderer).scroll.Content.(*entryContent)
+	r := test.TempWidgetRenderer(t, entry).(*entryRenderer).scroll.Content().(*entryContent)
 	p := test.TempWidgetRenderer(t, r).(*entryContentRenderer).provider
 
 	w.SetContent(entry)

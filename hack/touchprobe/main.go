@@ -109,9 +109,9 @@ func main() {
 		items = append(items, widget.NewLabel(fmt.Sprintf("row %02d — drag/flick me", i)))
 	}
 	list := container.NewVScroll(container.NewVBox(items...))
-	list.OnScrolled = func(off geo.Position) {
+	list.SetOnScrolled(func(off geo.Position) {
 		log.Printf("touchprobe scroll y=%.1f", off.Y)
-	}
+	})
 
 	w.SetContent(container.NewBorder(
 		widget.NewLabel("touchprobe: tap / hold / drag / double-tap the pad; drag/flick the list (#291)"),

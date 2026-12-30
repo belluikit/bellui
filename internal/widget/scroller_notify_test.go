@@ -21,9 +21,9 @@ func TestScroll_ProgrammaticScrollsNotify(t *testing.T) {
 	scroll.Resize(geo.NewSize(100, 100))
 
 	var got []geo.Position
-	scroll.OnScrolled = func(p geo.Position) { got = append(got, p) }
+	scroll.SetOnScrolled(func(p geo.Position) { got = append(got, p) })
 	var listened []geo.Position
-	scroll.AddScrollListener(func(p geo.Position) { listened = append(listened, p) })
+	scroll.AddScrolledListener(func(p geo.Position) { listened = append(listened, p) })
 
 	scroll.ScrollToOffset(geo.NewPos(0, 50))
 	scroll.ScrollToBottom()
@@ -31,7 +31,7 @@ func TestScroll_ProgrammaticScrollsNotify(t *testing.T) {
 
 	want := []geo.Position{{X: 0, Y: 50}, {X: 0, Y: 400}, {X: 0, Y: 0}}
 	assert.Equal(t, want, got, "OnScrolled")
-	assert.Equal(t, want, listened, "AddScrollListener")
+	assert.Equal(t, want, listened, "AddScrolledListener")
 
 	// No movement, no report.
 	scroll.ScrollToTop()
@@ -54,5 +54,5 @@ func TestScroll_ScrollToBottomKeepsHorizontalOffset(t *testing.T) {
 
 	scroll.ScrollToOffset(geo.NewPos(200, 0))
 	scroll.ScrollToBottom()
-	assert.Equal(t, geo.NewPos(200, 0), scroll.Offset)
+	assert.Equal(t, geo.NewPos(200, 0), scroll.Offset())
 }

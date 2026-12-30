@@ -63,6 +63,9 @@ And text entry: `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchFi
 And every shape of package `canvas`, such as `Rectangle`, `Text` and `Image`. See
 [Canvas shapes](#canvas-shapes).
 
+And `container.Scroll`, `layout.Spacer` and `dialog.ColorPickerDialog`. See
+[Scrolling, spacers and the color picker](#scrolling-spacers-and-the-color-picker).
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -402,6 +405,27 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 - **The duration of a snackbar counts from when it was shown**, also when it is set
   while it is showing. Its action runs the handler that was set at the press.
 - They are not placed in a layout. One that is put in a container takes no room there.
+
+## Scrolling, spacers and the color picker
+
+| v1 | v2 |
+|---|---|
+| `scroll.Offset = p` then `scroll.Refresh()` | `scroll.ScrollToOffset(p)` |
+| `scroll.Offset.Y = 0` then `scroll.Refresh()` | `scroll.ScrollToOffset(geo.NewPos(scroll.Offset().X, 0))` |
+| `scroll.Content = content` then `scroll.Refresh()` | `scroll.SetContent(content)` |
+| `scroll.OnScrolled = f` | `scroll.SetOnScrolled(f)`, or `scroll.AddScrolledListener(f)` beside it |
+| `scroll.AddScrollListener(f)` | `scroll.AddScrolledListener(f)` |
+| `scroll.Inert = list.Disabled` | `scroll.SetInert(list.Disabled)` |
+| `&layout.Spacer{FixVertical: true}` | `spacer := &layout.Spacer{}`, `spacer.SetFixVertical(true)` |
+| `picker.Advanced = true` then `picker.Refresh()` | `picker.SetAdvanced(true)` |
+
+- **`ScrollToOffset` reports the move** to the handler and the listeners, which writing
+  the field did not. It also keeps the offset within the content.
+- **It works before the scroller is shown**, for instance to go back to where the user
+  was. The first layout then brings the offset into range.
+- **Listeners run in the order they were added.** In v1 the order was random.
+- **A `Scroll` without content can be shown**: `SetContent(nil)` empties it.
+- **`SetAdvanced` changes a color picker that is open.** In v1 a `Refresh` closed it.
 
 ## Canvas shapes
 

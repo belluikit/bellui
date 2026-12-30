@@ -63,7 +63,7 @@ func holders() map[string]func() core.CanvasObject {
 		"inner window":    func() core.CanvasObject { return container.NewInnerWindow("Title", wrapped(8)) },
 		"no scroll": func() core.CanvasObject {
 			s := container.NewScroll(wrapped(8))
-			s.Direction = container.ScrollNone
+			s.SetDirection(container.ScrollNone)
 			return s
 		},
 		"horizontal scroll": func() core.CanvasObject { return container.NewHScroll(wrapped(8)) },

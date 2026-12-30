@@ -91,8 +91,7 @@ func TestCaptureImage_ClippedByScroll(t *testing.T) {
 	w := test.NewTempWindow(t, container.NewWithoutLayout(header, scroll))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(400, 200))
-	scroll.Offset = geo.NewPos(0, 100) // the chart's top 100 px are hidden
-	scroll.Refresh()
+	scroll.ScrollToOffset(geo.NewPos(0, 100)) // the chart's top 100 px are hidden
 
 	if pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(c); pos.Y > 0 {
 		t.Fatalf("chart at y=%v, want it scrolled partly above the scroll's top", pos.Y)

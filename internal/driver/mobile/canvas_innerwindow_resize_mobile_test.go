@@ -104,7 +104,7 @@ func Test_windowedDialogResizeCorner_TouchTarget(t *testing.T) {
 	_, after, _ := innerWindowRect(pop)
 	assert.Greater(t, after.Width, before.Width, "a drag from the corner must grow the window")
 	assert.Greater(t, after.Height, before.Height, "a drag from the corner must grow the window")
-	assert.Equal(t, geo.NewPos(0, 0), scroll.Offset, "a corner drag must not scroll the content")
+	assert.Equal(t, geo.NewPos(0, 0), scroll.Offset(), "a corner drag must not scroll the content")
 
 	// The deliberate limit of the enlarged target: only drags *starting*
 	// inside the corner square resize. A scroll starting above it — even
@@ -115,7 +115,7 @@ func Test_windowedDialogResizeCorner_TouchTarget(t *testing.T) {
 	c.TapDown(scrollStart, 1)
 	c.TapMove(scrollStart.AddXY(0, -20), 1, resizeDrag)
 	c.TapMove(scrollStart.AddXY(0, -60), 1, resizeDrag)
-	assert.Positive(t, scroll.Offset.Y, "a drag starting outside the corner target must scroll the content")
+	assert.Positive(t, scroll.Offset().Y, "a drag starting outside the corner target must scroll the content")
 	_, final, _ := innerWindowRect(pop)
 	assert.Equal(t, winSize, final, "a content scroll must not resize the window")
 
