@@ -641,3 +641,21 @@ func assertImageMatchesPlatform(t *testing.T, file string, i image.Image) {
 	path := fmt.Sprintf(file, platform)
 	test.AssertImageMatches(t, path, i)
 }
+
+// A Select got the outline of the default theme at its first refresh only (#2274).
+func TestSelect_LooksRightFromItsFirstDrawing(t *testing.T) {
+	for name, th := range map[string]bellui.Theme{
+		"default": theme.DefaultTheme(), "test": test.NewTheme(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t).Settings().SetTheme(th)
+			combo := widget.NewSelect([]string{"1", "2"}, nil)
+			w := test.NewTempWindow(t, combo)
+			w.Resize(geo.NewSize(200, 60))
+
+			first := w.Canvas().Capture()
+			combo.Refresh()
+			assert.Equal(t, w.Canvas().Capture(), first)
+		})
+	}
+}

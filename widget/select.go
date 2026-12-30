@@ -150,8 +150,7 @@ func (s *Select) CreateRenderer() core.WidgetRenderer {
 	ripple := internalWidget.AttachPress(&s.pressTarget, s.pressShape)
 	objects := []core.CanvasObject{background, ripple, txtProv, icon}
 	r := &selectRenderer{icon, txtProv, background, objects, s}
-	background.SetFillColor(r.bgColor(th, v))
-	background.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
+	r.updateBackground(th, v)
 	r.updateIcon(th)
 	r.updateLabel()
 	return r
@@ -598,24 +597,29 @@ func (s *selectRenderer) MinSize() geo.Size {
 	return min.Add(geo.NewSize(th.Size(theme.SizeNameInlineIcon)+innerPad, 0))
 }
 
-func (s *selectRenderer) Refresh() {
-	th := s.combo.Theme()
-	v := bellui.CurrentApp().Settings().ThemeVariant()
-	style := internaltheme.RenderStyleForWidget(s.combo)
-
-	s.updateLabel()
-	s.updateIcon(th)
+// updateBackground gives the background the colors, outline and corners of the
+// theme's render style.
+func (s *selectRenderer) updateBackground(th bellui.Theme, v bellui.ThemeVariant) {
 	bgColor := s.bgColor(th, v)
 	s.background.SetFillColor(bgColor)
 	s.background.SetCornerRadius(buttonRadius(th))
 
-	if style == internaltheme.RenderStyleModern {
+	if internaltheme.RenderStyleForWidget(s.combo) == internaltheme.RenderStyleModern {
 		s.background.SetStrokeWidth(1)
 		s.background.SetStrokeColor(lightenColor(bgColor, 0.15))
 	} else {
 		s.background.SetStrokeWidth(0)
 		s.background.SetStrokeColor(color.Transparent)
 	}
+}
+
+func (s *selectRenderer) Refresh() {
+	th := s.combo.Theme()
+	v := bellui.CurrentApp().Settings().ThemeVariant()
+
+	s.updateLabel()
+	s.updateIcon(th)
+	s.updateBackground(th, v)
 
 	s.Layout(s.combo.Size())
 	if s.combo.popUp != nil {
