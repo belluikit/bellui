@@ -85,7 +85,7 @@ func (p *painter) ReleaseWhileHidden() {
 	// wgpu frees what was destroyed when the device is polled and the GPU is
 	// done with it. A hidden app submits nothing more to poll for, so wait for
 	// the last frame here.
-	p.dev.device.Poll(true, nil)
+	p.dev.waitIdle()
 }
 
 // BindCanvasFBO begins the frame (if not already begun) and redirects subsequent
