@@ -55,8 +55,8 @@ func VectorPad(obj core.CanvasObject) float32 {
 			return co.StrokeWidth() + 2
 		}
 	case *canvas.Path:
-		if co.StrokeWidth > 0 && co.StrokeColor != nil {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
+			return co.StrokeWidth() + 2
 		}
 	case *canvas.StyledText:
 		for _, r := range shapes.List[canvas.TextRun](co) {

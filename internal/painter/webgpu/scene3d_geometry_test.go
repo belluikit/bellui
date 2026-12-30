@@ -81,19 +81,19 @@ func TestComputeScene3DMVPNoYFlip(t *testing.T) {
 // TestBuildScene3DVerts checks the mesh expansion: 10 floats per vertex, 3
 // vertices per face, a normalized normal facing the camera, and the face color.
 func TestBuildScene3DVerts(t *testing.T) {
-	scene := &canvas.Scene3D{
-		Camera: canvas.Camera3D{Position: canvas.Vec3{X: 0, Y: 0, Z: 5}},
-		Meshes: []canvas.Mesh3D{{
-			Vertices: []canvas.Vec3{
-				{X: -1, Y: -1, Z: 0},
-				{X: 1, Y: -1, Z: 0},
-				{X: 0, Y: 1, Z: 0},
-			},
-			Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
-			FillColor: color.NRGBA{R: 255, G: 0, B: 0, A: 255},
-		}},
-	}
-	verts := buildScene3DVerts(scene, scene.Camera.Position, false)
+	scene := &canvas.Scene3D{}
+	scene.SetCamera(canvas.Camera3D{Position: canvas.Vec3{X: 0, Y: 0, Z: 5}})
+	scene.SetMeshes([]canvas.Mesh3D{{
+		Vertices: []canvas.Vec3{
+			{X: -1, Y: -1, Z: 0},
+			{X: 1, Y: -1, Z: 0},
+			{X: 0, Y: 1, Z: 0},
+		},
+		Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
+		FillColor: color.NRGBA{R: 255, G: 0, B: 0, A: 255},
+	}})
+
+	verts := buildScene3DVerts(scene, scene.Camera().Position, false)
 	if len(verts) != 30 {
 		t.Fatalf("got %d floats, want 30 (1 face × 3 verts × 10)", len(verts))
 	}
@@ -120,23 +120,23 @@ func TestBuildScene3DVerts(t *testing.T) {
 func TestBuildScene3DVertsBackfaceCulling(t *testing.T) {
 	// Triangle with winding such that its geometric normal points away from a
 	// camera at +Z (normal is -Z here: A,B,C are clockwise as seen from +Z).
-	scene := &canvas.Scene3D{
-		Camera: canvas.Camera3D{Position: canvas.Vec3{X: 0, Y: 0, Z: 5}},
-		Meshes: []canvas.Mesh3D{{
-			Vertices: []canvas.Vec3{
-				{X: -1, Y: -1, Z: 0},
-				{X: 0, Y: 1, Z: 0},
-				{X: 1, Y: -1, Z: 0},
-			},
-			Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
-			FillColor: color.White,
-		}},
-	}
-	if v := buildScene3DVerts(scene, scene.Camera.Position, true); len(v) != 0 {
+	scene := &canvas.Scene3D{}
+	scene.SetCamera(canvas.Camera3D{Position: canvas.Vec3{X: 0, Y: 0, Z: 5}})
+	scene.SetMeshes([]canvas.Mesh3D{{
+		Vertices: []canvas.Vec3{
+			{X: -1, Y: -1, Z: 0},
+			{X: 0, Y: 1, Z: 0},
+			{X: 1, Y: -1, Z: 0},
+		},
+		Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
+		FillColor: color.White,
+	}})
+
+	if v := buildScene3DVerts(scene, scene.Camera().Position, true); len(v) != 0 {
 		t.Errorf("back-facing triangle not culled: got %d floats", len(v))
 	}
 	// Without culling the same face is kept (normal flipped toward the viewer).
-	if v := buildScene3DVerts(scene, scene.Camera.Position, false); len(v) != 30 {
+	if v := buildScene3DVerts(scene, scene.Camera().Position, false); len(v) != 30 {
 		t.Errorf("double-sided face dropped: got %d floats, want 30", len(v))
 	}
 }
@@ -150,14 +150,14 @@ func TestBuildScene3DVertsNoGeometry(t *testing.T) {
 
 // TestSceneUniforms checks the directional light flows into the std140 block.
 func TestSceneUniforms(t *testing.T) {
-	scene := &canvas.Scene3D{
-		Camera: canvas.DefaultCamera(),
-		Lights: []canvas.Light3D{{
-			Direction: canvas.Vec3{X: 0, Y: 0, Z: -2}, // normalizes to (0,0,-1)
-			Color:     color.NRGBA{R: 255, G: 128, B: 0, A: 255},
-			Ambient:   0.25,
-		}},
-	}
+	scene := &canvas.Scene3D{}
+	scene.SetCamera(canvas.DefaultCamera())
+	scene.SetLights([]canvas.Light3D{{
+		Direction: canvas.Vec3{X: 0, Y: 0, Z: -2}, // normalizes to (0,0,-1)
+		Color:     color.NRGBA{R: 255, G: 128, B: 0, A: 255},
+		Ambient:   0.25,
+	}})
+
 	u := sceneUniforms(scene, 200, 100)
 	if u.LightDir != [3]float32{0, 0, -1} {
 		t.Errorf("light dir = %v, want (0,0,-1) normalized", u.LightDir)

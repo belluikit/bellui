@@ -507,8 +507,8 @@ func (p *painter) lineCoords(pos, pos1, pos2 geo.Position, lineWidth, feather fl
 // drawPath renders a canvas.Path: a stencil-based fill (winding / even-odd) and
 // an anti-aliased stroke, both via the path shader. Ports gl.drawPath.
 func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) {
-	hasFill := path.FillColor != nil && path.FillColor != color.Transparent
-	hasStroke := path.StrokeColor != nil && path.StrokeColor != color.Transparent && path.StrokeWidth > 0
+	hasFill := path.FillColor() != nil && path.FillColor() != color.Transparent
+	hasStroke := path.StrokeColor() != nil && path.StrokeColor() != color.Transparent && path.StrokeWidth() > 0
 	if !hasFill && !hasStroke {
 		return
 	}
@@ -530,11 +530,11 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 	}
 
 	if hasStroke {
-		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth, path.LineCap, path.LineJoin,
-			path.MiterLimit, path.DashPattern, path.DashOffset, fringeWidth)
+		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth(), path.LineCap(), path.LineJoin(),
+			path.MiterLimit(), shapes.List[float32](path), path.DashOffset(), fringeWidth)
 		if len(strokeTris) >= 9 {
 			verts := p.pathVertsToNDCWithAlpha(strokeTris, pos, frame)
-			c := p.fragColor(path.StrokeColor)
+			c := p.fragColor(path.StrokeColor())
 			u := PathUniforms{FillColor: c}
 			p.record("path", verts, len(verts)/3, uniformBytes(&u), nil)
 		}
@@ -551,7 +551,7 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subpaths [][]geo.Position, fringeWidth float32, pos geo.Position, frame geo.Size) {
 	// Pass 1: winding / even-odd into the winding bits, color masked off.
 	p.clearStencilBits(StencilClearWinding)
-	ref, mode := p.clipRef(path.FillRule != canvas.FillRuleEvenOdd)
+	ref, mode := p.clipRef(path.FillRule() != canvas.FillRuleEvenOdd)
 	p.dev.SetStencilRef(ref)
 	p.stencilMode = mode
 	fan := p.pathFanToNDC(fanTris, pos, frame)
@@ -561,7 +561,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	// Pass 2: bounding-box quad where the winding is non-zero, color on.
 	p.dev.SetStencilRef(0)
 	p.stencilMode = StencilTestNotEqual
-	c := p.fragColor(path.FillColor)
+	c := p.fragColor(path.FillColor())
 	fu := PathUniforms{FillColor: c}
 	minX, minY, maxX, maxY := path.Bounds()
 	quad := [...]float32{

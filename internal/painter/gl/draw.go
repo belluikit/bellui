@@ -846,8 +846,8 @@ func (p *painter) vecSquareCoords(pos geo.Position, rect core.CanvasObject, fram
 }
 
 func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) {
-	hasFill := path.FillColor != nil && path.FillColor != color.Transparent
-	hasStroke := path.StrokeColor != nil && path.StrokeColor != color.Transparent && path.StrokeWidth > 0
+	hasFill := path.FillColor() != nil && path.FillColor() != color.Transparent
+	hasStroke := path.StrokeColor() != nil && path.StrokeColor() != color.Transparent && path.StrokeWidth() > 0
 	if !hasFill && !hasStroke {
 		return
 	}
@@ -882,8 +882,8 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 
 	// Draw stroke with anti-aliased edges.
 	if hasStroke {
-		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth, path.LineCap, path.LineJoin,
-			path.MiterLimit, path.DashPattern, path.DashOffset, fringeWidth)
+		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth(), path.LineCap(), path.LineJoin(),
+			path.MiterLimit(), shapes.List[float32](path), path.DashOffset(), fringeWidth)
 		if len(strokeTris) >= 9 {
 			ndcVerts := p.pathVertsToNDCWithAlpha(strokeTris, pos, frame)
 			p.ctx.BindBuffer(arrayBuffer, program.buff)
@@ -891,7 +891,7 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 			p.UpdateVertexArray(program, "vert", 2, 3, 0)
 			p.UpdateVertexArray(program, "alpha", 1, 3, 2)
 
-			r, g, b, a := getFragmentColor(path.StrokeColor)
+			r, g, b, a := getFragmentColor(path.StrokeColor())
 			p.SetUniform4f(program, "fill_color", r, g, b, p.effectiveAlpha(a))
 			p.logError()
 
@@ -913,7 +913,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	// Pass 1: Render fan triangles to the stencil's winding bits only.
 	p.startWinding()
 
-	if path.FillRule == canvas.FillRuleEvenOdd {
+	if path.FillRule() == canvas.FillRuleEvenOdd {
 		p.ctx.StencilOp(glKeep, glKeep, glInvert)
 	} else {
 		p.ctx.StencilOpSeparate(glFront, glKeep, glKeep, glIncrWrap)
@@ -946,7 +946,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	p.UpdateVertexArray(program, "vert", 2, 3, 0)
 	p.UpdateVertexArray(program, "alpha", 1, 3, 2)
 
-	r, g, b, a := getFragmentColor(path.FillColor)
+	r, g, b, a := getFragmentColor(path.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, p.effectiveAlpha(a))
 	p.logError()
 

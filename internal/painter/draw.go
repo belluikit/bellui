@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
 
@@ -715,24 +717,24 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 	padY := scale(vectorPad) - scale(origin.Y)
 
 	// Fill.
-	if path.FillColor != nil {
-		if path.FillRule == canvas.FillRuleEvenOdd {
-			drawPathFillEvenOdd(raw, width, height, path.FillColor, elements, padX, padY, scale)
+	if path.FillColor() != nil {
+		if path.FillRule() == canvas.FillRuleEvenOdd {
+			drawPathFillEvenOdd(raw, width, height, path.FillColor(), elements, padX, padY, scale)
 		} else {
 			filler := rasterx.NewFiller(width, height, scanner)
-			filler.SetColor(path.FillColor)
+			filler.SetColor(path.FillColor())
 			tracePath(filler, elements, padX, padY, scale)
 			filler.Draw()
 		}
 	}
 
 	// Stroke.
-	if path.StrokeColor != nil && path.StrokeWidth > 0 {
+	if path.StrokeColor() != nil && path.StrokeWidth() > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(path.StrokeColor)
+		dasher.SetColor(path.StrokeColor())
 
 		capFunc := rasterx.ButtCap
-		switch path.LineCap {
+		switch path.LineCap() {
 		case canvas.LineCapRound:
 			capFunc = rasterx.RoundCap
 		case canvas.LineCapSquare:
@@ -741,7 +743,7 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 
 		var joinMode rasterx.JoinMode
 		var gapFunc rasterx.GapFunc
-		switch path.LineJoin {
+		switch path.LineJoin() {
 		case canvas.LineJoinRound:
 			joinMode = rasterx.Round
 			gapFunc = rasterx.RoundGap
@@ -753,21 +755,21 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 			gapFunc = nil
 		}
 
-		miterLimit := path.MiterLimit
+		miterLimit := path.MiterLimit()
 		if miterLimit <= 0 {
 			miterLimit = 4
 		}
 
 		var dashes []float64
-		for _, d := range path.DashPattern {
+		for _, d := range shapes.List[float32](path) {
 			dashes = append(dashes, float64(scale(d)))
 		}
 
 		dasher.SetStroke(
-			fixed.Int26_6(float64(scale(path.StrokeWidth))*64),
+			fixed.Int26_6(float64(scale(path.StrokeWidth()))*64),
 			fixed.Int26_6(float64(scale(miterLimit))*64),
 			capFunc, capFunc, gapFunc, joinMode,
-			dashes, float64(scale(path.DashOffset)),
+			dashes, float64(scale(path.DashOffset())),
 		)
 
 		tracePath(dasher, elements, padX, padY, scale)

@@ -106,6 +106,47 @@ func someTextOnPath() *canvas.TextOnPath {
 	})
 }
 
+func somePath() *canvas.Path {
+	p := canvas.NewPath(func(p *canvas.Path) {
+		p.MoveTo(10, 50)
+		p.LineTo(45, 5)
+		p.LineTo(80, 50)
+		p.LineTo(10, 20)
+		p.LineTo(80, 20)
+	})
+	p.SetFillColor(red)
+	p.SetStrokeColor(color.Black)
+	p.SetStrokeWidth(6)
+	return p
+}
+
+func dashedPath() *canvas.Path {
+	p := somePath()
+	p.SetDashPattern([]float32{8, 8})
+	return p
+}
+
+func someScene() *canvas.Scene3D {
+	s := canvas.NewScene3D()
+	s.SetMeshes([]canvas.Mesh3D{triangle(red, 0, 1, 2)})
+	return s
+}
+
+// backScene shows the back of its triangle.
+func backScene() *canvas.Scene3D {
+	s := canvas.NewScene3D()
+	s.SetMeshes([]canvas.Mesh3D{triangle(red, 0, 2, 1)})
+	return s
+}
+
+func triangle(c color.Color, a, b, d int) canvas.Mesh3D {
+	return canvas.Mesh3D{
+		Vertices:  []canvas.Vec3{{X: -1, Y: -1}, {X: 1, Y: -1}, {Y: 1}},
+		Faces:     []canvas.Face{{A: a, B: b, C: d}},
+		FillColor: c,
+	}
+}
+
 // unseenShape is for what the software painter, which makes the pictures, does not
 // draw: a ripple and a blur.
 func unseenShape(c shapeSetter) shapeSetter {
@@ -116,6 +157,8 @@ func unseenShape(c shapeSetter) shapeSetter {
 var threeStops = []canvas.GradientStop{{Color: green}, {Color: color.White, Position: 0.5}, {Color: red, Position: 1}}
 
 type (
+	path           = canvas.Path
+	scene          = canvas.Scene3D
 	text           = canvas.Text
 	styledText     = canvas.StyledText
 	textOnPath     = canvas.TextOnPath
@@ -222,6 +265,22 @@ var (
 		"TextOnPath.TextSize":      shapeCase(someTextOnPath, (*textOnPath).SetTextSize, (*textOnPath).TextSize, 30),
 		"TextOnPath.FontSource":    shapeCase(someTextOnPath, (*textOnPath).SetFontSource, (*textOnPath).FontSource, bellui.Resource(theme.TextMonospaceFont())),
 		"TextOnPath.TextStyle":     shapeCase(someTextOnPath, (*textOnPath).SetTextStyle, (*textOnPath).TextStyle, bellui.TextStyle{Bold: true}),
+
+		"Path.FillColor":   shapeCase(somePath, (*path).SetFillColor, (*path).FillColor, greenColor),
+		"Path.FillRule":    shapeCase(somePath, (*path).SetFillRule, (*path).FillRule, canvas.FillRuleEvenOdd),
+		"Path.StrokeColor": shapeCase(somePath, (*path).SetStrokeColor, (*path).StrokeColor, greenColor),
+		"Path.StrokeWidth": shapeCase(somePath, (*path).SetStrokeWidth, (*path).StrokeWidth, 2),
+		"Path.LineCap":     shapeCase(somePath, (*path).SetLineCap, (*path).LineCap, canvas.LineCapRound),
+		"Path.LineJoin":    shapeCase(somePath, (*path).SetLineJoin, (*path).LineJoin, canvas.LineJoinRound),
+		"Path.MiterLimit":  shapeCase(somePath, (*path).SetMiterLimit, (*path).MiterLimit, 1),
+		"Path.DashPattern": shapeCase(somePath, (*path).SetDashPattern, (*path).DashPattern, []float32{9, 3}),
+		"Path.DashOffset":  shapeCase(dashedPath, (*path).SetDashOffset, (*path).DashOffset, 5),
+
+		"Scene3D.Camera":          shapeCase(someScene, (*scene).SetCamera, (*scene).Camera, canvas.Camera3D{Position: canvas.Vec3{Z: 9}, Up: canvas.Vec3{Y: 1}}),
+		"Scene3D.Meshes":          shapeCase(someScene, (*scene).SetMeshes, (*scene).Meshes, []canvas.Mesh3D{triangle(green, 0, 1, 2)}),
+		"Scene3D.Lights":          shapeCase(someScene, (*scene).SetLights, (*scene).Lights, []canvas.Light3D{{Direction: canvas.Vec3{Z: 1}, Ambient: 0.1}}),
+		"Scene3D.Background":      shapeCase(someScene, (*scene).SetBackground, (*scene).Background, greenColor),
+		"Scene3D.BackfaceCulling": shapeCase(backScene, (*scene).SetBackfaceCulling, (*scene).BackfaceCulling, true),
 	}
 )
 
@@ -230,7 +289,7 @@ var (
 func TestShapeSetters_AreAllHere(t *testing.T) {
 	found := 0
 	for _, shape := range []core.CanvasObject{
-		&canvas.StyledText{}, &canvas.Text{}, &canvas.TextOnPath{}, &canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
+		&canvas.StyledText{}, &canvas.Text{}, &canvas.TextOnPath{}, &canvas.Path{}, &canvas.Scene3D{}, &canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
 		&canvas.LinearGradient{}, &canvas.Polygon{}, &canvas.RadialGradient{}, &canvas.Rectangle{}, &canvas.Ripple{},
 	} {
 		typ := reflect.TypeOf(shape)
@@ -333,6 +392,79 @@ func TestShapeSetters_DrawOnce(t *testing.T) {
 			assert.False(t, draws, "the same value again draws")
 		})
 	}
+}
+
+// What builds a path, or adds to a scene, shows without a Refresh too.
+func TestShapes_DrawWhatIsAdded(t *testing.T) {
+	path, text, scene := somePath(), someTextOnPath(), canvas.NewScene3D()
+	type builder interface {
+		MoveTo(x, y float32)
+		LineTo(x, y float32)
+		QuadTo(cx, cy, x, y float32)
+		CubicTo(cx1, cy1, cx2, cy2, x, y float32)
+		Close()
+		Reset()
+	}
+	test.NewTempApp(t)
+	c := drawnCanvas(container.NewStack(path, text, scene))
+	draws := func(what string, change func()) {
+		c.EnsureMinSize()
+		c.CheckDirtyAndClear()
+		require.False(t, c.IsDirty())
+		change()
+		assert.True(t, c.IsDirty(), what)
+	}
+	for name, p := range map[string]builder{"Path": path, "TextOnPath": text} {
+		draws(name+".MoveTo", func() { p.MoveTo(1, 1) })
+		draws(name+".LineTo", func() { p.LineTo(9, 1) })
+		draws(name+".QuadTo", func() { p.QuadTo(9, 1, 9, 9) })
+		draws(name+".CubicTo", func() { p.CubicTo(9, 1, 9, 9, 1, 9) })
+		draws(name+".Close", p.Close)
+		draws(name+".Reset", p.Reset)
+		c.EnsureMinSize()
+		c.CheckDirtyAndClear()
+		p.Reset()
+		assert.False(t, c.IsDirty(), "nothing was there to take away")
+	}
+	draws("Scene3D.AddMesh", func() { scene.AddMesh(triangle(red, 0, 1, 2)) })
+}
+
+// The lists a shape got and those it gives away are not the ones it draws.
+func TestShapeSetters_KeepTheirOwnLists(t *testing.T) {
+	stops := []canvas.GradientStop{{Color: red}}
+	g, r := someLinear(), someRadial()
+	g.SetStops(stops)
+	r.SetStops(stops)
+	runs := []canvas.TextRun{{Text: "a"}}
+	st := someStyledText()
+	st.SetRuns(runs)
+	dashes := []float32{1, 2}
+	p := somePath()
+	p.SetDashPattern(dashes)
+	meshes := []canvas.Mesh3D{triangle(red, 0, 1, 2)}
+	lights := []canvas.Light3D{{Ambient: 0.5}}
+	s := canvas.NewScene3D()
+	s.SetMeshes(meshes)
+	s.SetLights(lights)
+
+	stops[0].Color, runs[0].Text, dashes[0], lights[0].Ambient = green, "b", 9, 1
+	meshes[0].Vertices[0].X, meshes[0].Faces[0].A = 9, 9
+	for range 2 {
+		assert.Equal(t, red, g.Stops()[0].Color)
+		assert.Equal(t, red, r.Stops()[0].Color)
+		assert.Equal(t, "a", st.Runs()[0].Text)
+		assert.Equal(t, float32(1), p.DashPattern()[0])
+		assert.Equal(t, float32(0.5), s.Lights()[0].Ambient)
+		assert.Equal(t, triangle(red, 0, 1, 2), s.Meshes()[0])
+
+		g.Stops()[0].Color, r.Stops()[0].Color, st.Runs()[0].Text = green, green, "b"
+		p.DashPattern()[0], s.Lights()[0].Ambient = 9, 1
+		s.Meshes()[0].Vertices[0].X = 9
+	}
+	added := triangle(green, 0, 1, 2)
+	s.AddMesh(added)
+	added.Vertices[0].X = 9
+	assert.Equal(t, triangle(green, 0, 1, 2), s.Meshes()[1])
 }
 
 // A theme may return a pointer to a new colour at each call. A setter that drew

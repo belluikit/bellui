@@ -3,9 +3,11 @@ package canvas
 import (
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 )
 
 // Declare conformity with CanvasObject interface
@@ -79,15 +81,15 @@ func (e PathElement) Point(i int) geo.Position { return e.points[i] }
 type Path struct {
 	baseObject
 
-	FillColor   color.Color // The path fill color
-	FillRule    FillRule    // The fill rule (even-odd or winding)
-	StrokeColor color.Color // The path stroke color
-	StrokeWidth float32     // The stroke width
-	LineCap     LineCap     // The stroke cap style
-	LineJoin    LineJoin    // The stroke join style
-	MiterLimit  float32     // The miter limit for miter joins (0 uses default of 4)
-	DashPattern []float32   // The stroke dash pattern (alternating dash/gap lengths)
-	DashOffset  float32     // The starting offset into the dash pattern
+	fillColor   color.Color
+	fillRule    FillRule
+	strokeColor color.Color
+	strokeWidth float32
+	lineCap     LineCap
+	lineJoin    LineJoin
+	miterLimit  float32
+	dashPattern []float32
+	dashOffset  float32
 
 	elements []PathElement
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
@@ -95,36 +97,43 @@ type Path struct {
 
 // MoveTo begins a new subpath at the given point.
 func (p *Path) MoveTo(x, y float32) {
+	own.Check()
 	p.elements = append(p.elements, PathElement{
 		cmd:    PathMoveTo,
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	p.updateBoundsForPoint(x, y)
+	changed(&p.node, p)
 }
 
 // LineTo adds a straight line segment from the current point to (x, y).
 func (p *Path) LineTo(x, y float32) {
+	own.Check()
 	p.elements = append(p.elements, PathElement{
 		cmd:    PathLineTo,
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	p.updateBoundsForPoint(x, y)
+	changed(&p.node, p)
 }
 
 // QuadTo adds a quadratic Bezier curve from the current point,
 // with control point (cx, cy) and endpoint (x, y).
 func (p *Path) QuadTo(cx, cy, x, y float32) {
+	own.Check()
 	p.elements = append(p.elements, PathElement{
 		cmd:    PathQuadTo,
 		points: [3]geo.Position{geo.NewPos(cx, cy), geo.NewPos(x, y)},
 	})
 	p.updateBoundsForPoint(cx, cy)
 	p.updateBoundsForPoint(x, y)
+	changed(&p.node, p)
 }
 
 // CubicTo adds a cubic Bezier curve from the current point,
 // with control points (cx1, cy1), (cx2, cy2) and endpoint (x, y).
 func (p *Path) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
+	own.Check()
 	p.elements = append(p.elements, PathElement{
 		cmd:    PathCubicTo,
 		points: [3]geo.Position{geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), geo.NewPos(x, y)},
@@ -132,18 +141,26 @@ func (p *Path) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 	p.updateBoundsForPoint(cx1, cy1)
 	p.updateBoundsForPoint(cx2, cy2)
 	p.updateBoundsForPoint(x, y)
+	changed(&p.node, p)
 }
 
 // Close closes the current subpath by drawing a straight line back to the
 // starting point of the subpath.
 func (p *Path) Close() {
+	own.Check()
 	p.elements = append(p.elements, PathElement{cmd: PathClose})
+	changed(&p.node, p)
 }
 
 // Reset clears all path commands, restoring the path to an empty state.
 func (p *Path) Reset() {
+	own.Check()
+	drawn := len(p.elements) != 0
 	p.elements = p.elements[:0]
 	p.bounds = [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+	if drawn {
+		changed(&p.node, p)
+	}
 }
 
 // Elements returns the path elements. The returned slice must not be modified.
@@ -213,4 +230,186 @@ func NewPath(build func(*Path)) *Path {
 		build(p)
 	}
 	return p
+}
+
+// FillColor is the colour inside the path. Nil fills nothing.
+//
+// Since: 2.0
+func (p *Path) FillColor() color.Color {
+	own.Check()
+	return p.fillColor
+}
+
+// SetFillColor changes [Path.FillColor] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetFillColor(fillColor color.Color) {
+	own.Check()
+	was := p.fillColor
+	p.fillColor = fillColor
+	if !sameColor(was, fillColor) {
+		changed(&p.node, p)
+	}
+}
+
+// FillRule is which parts are inside a path that crosses itself.
+//
+// Since: 2.0
+func (p *Path) FillRule() FillRule {
+	own.Check()
+	return p.fillRule
+}
+
+// SetFillRule changes [Path.FillRule] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetFillRule(rule FillRule) {
+	own.Check()
+	if p.fillRule == rule {
+		return
+	}
+	p.fillRule = rule
+	changed(&p.node, p)
+}
+
+// StrokeColor is the colour of the line along the path.
+//
+// Since: 2.0
+func (p *Path) StrokeColor() color.Color {
+	own.Check()
+	return p.strokeColor
+}
+
+// SetStrokeColor changes [Path.StrokeColor] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetStrokeColor(strokeColor color.Color) {
+	own.Check()
+	was := p.strokeColor
+	p.strokeColor = strokeColor
+	if !sameColor(was, strokeColor) {
+		changed(&p.node, p)
+	}
+}
+
+// StrokeWidth is how wide the line along the path is.
+//
+// Since: 2.0
+func (p *Path) StrokeWidth() float32 {
+	own.Check()
+	return p.strokeWidth
+}
+
+// SetStrokeWidth changes [Path.StrokeWidth] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetStrokeWidth(strokeWidth float32) {
+	own.Check()
+	if p.strokeWidth == strokeWidth {
+		return
+	}
+	p.strokeWidth = strokeWidth
+	changed(&p.node, p)
+}
+
+// LineCap is how the line ends.
+//
+// Since: 2.0
+func (p *Path) LineCap() LineCap {
+	own.Check()
+	return p.lineCap
+}
+
+// SetLineCap changes [Path.LineCap] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetLineCap(end LineCap) {
+	own.Check()
+	if p.lineCap == end {
+		return
+	}
+	p.lineCap = end
+	changed(&p.node, p)
+}
+
+// LineJoin is how two parts of the line meet.
+//
+// Since: 2.0
+func (p *Path) LineJoin() LineJoin {
+	own.Check()
+	return p.lineJoin
+}
+
+// SetLineJoin changes [Path.LineJoin] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetLineJoin(join LineJoin) {
+	own.Check()
+	if p.lineJoin == join {
+		return
+	}
+	p.lineJoin = join
+	changed(&p.node, p)
+}
+
+// MiterLimit is how far a [LineJoinMiter] corner may reach, in half widths of the
+// line. 0 is the default, 4.
+//
+// Since: 2.0
+func (p *Path) MiterLimit() float32 {
+	own.Check()
+	return p.miterLimit
+}
+
+// SetMiterLimit changes [Path.MiterLimit] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetMiterLimit(limit float32) {
+	own.Check()
+	if p.miterLimit == limit {
+		return
+	}
+	p.miterLimit = limit
+	changed(&p.node, p)
+}
+
+// DashPattern is how long each dash and each gap after it is. It is a copy.
+// Without any the line is solid.
+//
+// Since: 2.0
+func (p *Path) DashPattern() []float32 {
+	own.Check()
+	return slices.Clone(p.dashPattern)
+}
+
+// SetDashPattern changes [Path.DashPattern] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetDashPattern(pattern []float32) {
+	own.Check()
+	if slices.Equal(p.dashPattern, pattern) {
+		return
+	}
+	p.dashPattern = slices.Clone(pattern)
+	changed(&p.node, p)
+}
+
+// DashOffset is how far into the dash pattern the line starts.
+//
+// Since: 2.0
+func (p *Path) DashOffset() float32 {
+	own.Check()
+	return p.dashOffset
+}
+
+// SetDashOffset changes [Path.DashOffset] and draws the shape again.
+//
+// Since: 2.0
+func (p *Path) SetDashOffset(offset float32) {
+	own.Check()
+	if p.dashOffset == offset {
+		return
+	}
+	p.dashOffset = offset
+	changed(&p.node, p)
 }

@@ -200,7 +200,7 @@ func TestPainter_drawTransformed_paintExtent(t *testing.T) {
 		"overflowing text": func() core.CanvasObject {
 			return canvas.NewText("Wider than its box", red)
 		},
-		"scene3d": func() core.CanvasObject { s := canvas.NewScene3D(); s.Background = red; return s },
+		"scene3d": func() core.CanvasObject { s := canvas.NewScene3D(); s.SetBackground(red); return s },
 	}
 	paint := func(obj core.CanvasObject, scale float32) image.Image {
 		c := test.NewTransparentCanvasWithPainter(software.NewPainter())

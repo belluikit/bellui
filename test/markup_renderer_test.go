@@ -529,7 +529,8 @@ func Test_snapshot(t *testing.T) {
 		},
 		"path": {
 			content: func() core.CanvasObject {
-				p := &belluicanvas.Path{FillColor: color.NRGBA{R: 200, G: 100, B: 0, A: 50}}
+				p := &belluicanvas.Path{}
+				p.SetFillColor(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
 				p.MoveTo(0, 0)
 				p.LineTo(10, 0)
 				p.QuadTo(15, 5, 10, 10)
@@ -547,16 +548,15 @@ func Test_snapshot(t *testing.T) {
 		},
 		"path with stroke": {
 			content: func() core.CanvasObject {
-				p := &belluicanvas.Path{
-					FillRule:    belluicanvas.FillRuleEvenOdd,
-					StrokeColor: theme.Color(theme.ColorNamePlaceHolder),
-					StrokeWidth: 2.5,
-					LineCap:     belluicanvas.LineCapRound,
-					LineJoin:    belluicanvas.LineJoinBevel,
-					MiterLimit:  8,
-					DashPattern: []float32{4, 2},
-					DashOffset:  1.5,
-				}
+				p := &belluicanvas.Path{}
+				p.SetFillRule(belluicanvas.FillRuleEvenOdd)
+				p.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				p.SetStrokeWidth(2.5)
+				p.SetLineCap(belluicanvas.LineCapRound)
+				p.SetLineJoin(belluicanvas.LineJoinBevel)
+				p.SetMiterLimit(8)
+				p.SetDashPattern([]float32{4, 2})
+				p.SetDashOffset(1.5)
 				p.MoveTo(0, 0)
 				p.LineTo(10, 10)
 				return p
@@ -637,12 +637,12 @@ func Test_snapshot(t *testing.T) {
 		"scene3D": {
 			content: func() core.CanvasObject {
 				s := belluicanvas.NewScene3D()
-				s.Camera = belluicanvas.Camera3D{
+				s.SetCamera(belluicanvas.Camera3D{
 					Position: belluicanvas.Vec3{X: 3, Y: 3, Z: 5},
 					FOV:      45,
-				}
-				s.BackfaceCulling = true
-				s.Meshes = []belluicanvas.Mesh3D{{}, {}}
+				})
+				s.SetBackfaceCulling(true)
+				s.SetMeshes([]belluicanvas.Mesh3D{{}, {}})
 				return s
 			}(),
 			want: "<canvas size=\"100x100\">\n" +

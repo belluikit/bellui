@@ -375,8 +375,8 @@ func TestPainter_paintPathZeroSize(t *testing.T) {
 		p.MoveTo(10, 10)
 		p.LineTo(60, 60)
 	})
-	path.StrokeColor = red
-	path.StrokeWidth = 3
+	path.SetStrokeColor(red)
+	path.SetStrokeWidth(3)
 	// NewWithoutLayout does not resize its children, so the path keeps its
 	// default zero Size while its segments span (10,10)-(60,60).
 
@@ -408,8 +408,8 @@ func TestPainter_paintPathNegativeCoords(t *testing.T) {
 		p.MoveTo(-20, -20)
 		p.LineTo(20, 20)
 	})
-	path.StrokeColor = red
-	path.StrokeWidth = 3
+	path.SetStrokeColor(red)
+	path.SetStrokeWidth(3)
 	path.Move(geo.NewPos(30, 30)) // path-local (-20,-20)-(20,20) → canvas (10,10)-(50,50)
 
 	c := test.NewCanvas()

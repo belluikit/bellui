@@ -498,15 +498,15 @@ func (r *markupRenderer) writeBoxShadow(s *belluicanvas.BoxShadow, attrs map[str
 }
 
 func (r *markupRenderer) writePath(p *belluicanvas.Path, attrs map[string]*string) {
-	r.setColorAttr(attrs, "fillColor", p.FillColor)
-	r.setFillRuleAttr(attrs, "fillRule", p.FillRule)
-	r.setColorAttr(attrs, "strokeColor", p.StrokeColor)
-	r.setFloatAttr(attrs, "strokeWidth", float64(p.StrokeWidth))
-	r.setLineCapAttr(attrs, "lineCap", p.LineCap)
-	r.setLineJoinAttr(attrs, "lineJoin", p.LineJoin)
-	r.setFloatAttr(attrs, "miterLimit", float64(p.MiterLimit))
-	r.setFloatsAttr(attrs, "dash", p.DashPattern)
-	r.setFloatAttr(attrs, "dashOffset", float64(p.DashOffset))
+	r.setColorAttr(attrs, "fillColor", p.FillColor())
+	r.setFillRuleAttr(attrs, "fillRule", p.FillRule())
+	r.setColorAttr(attrs, "strokeColor", p.StrokeColor())
+	r.setFloatAttr(attrs, "strokeWidth", float64(p.StrokeWidth()))
+	r.setLineCapAttr(attrs, "lineCap", p.LineCap())
+	r.setLineJoinAttr(attrs, "lineJoin", p.LineJoin())
+	r.setFloatAttr(attrs, "miterLimit", float64(p.MiterLimit()))
+	r.setFloatsAttr(attrs, "dash", p.DashPattern())
+	r.setFloatAttr(attrs, "dashOffset", float64(p.DashOffset()))
 	r.setPathAttr(attrs, "d", p.Elements())
 	r.writeTag("path", true, attrs)
 }
@@ -565,15 +565,15 @@ func (r *markupRenderer) writeRipple(rp *belluicanvas.Ripple, attrs map[string]*
 }
 
 func (r *markupRenderer) writeScene3D(s *belluicanvas.Scene3D, attrs map[string]*string) {
-	r.setColorAttr(attrs, "background", s.Background)
-	r.setBoolAttr(attrs, "backfaceCulling", s.BackfaceCulling)
+	r.setColorAttr(attrs, "background", s.Background())
+	r.setBoolAttr(attrs, "backfaceCulling", s.BackfaceCulling())
 	// Mesh geometry is far too large to assert on; the counts plus the camera
 	// are what a markup master can meaningfully pin down.
-	r.setFloatAttr(attrs, "meshes", float64(len(s.Meshes)))
-	r.setFloatAttr(attrs, "lights", float64(len(s.Lights)))
-	r.setVec3Attr(attrs, "cameraPos", s.Camera.Position)
-	r.setVec3Attr(attrs, "cameraTarget", s.Camera.Target)
-	r.setFloatAttr(attrs, "fov", float64(s.Camera.FOV))
+	r.setFloatAttr(attrs, "meshes", float64(len(s.Meshes())))
+	r.setFloatAttr(attrs, "lights", float64(len(s.Lights())))
+	r.setVec3Attr(attrs, "cameraPos", s.Camera().Position)
+	r.setVec3Attr(attrs, "cameraTarget", s.Camera().Target)
+	r.setFloatAttr(attrs, "fov", float64(s.Camera().FOV))
 	r.writeTag("scene3D", true, attrs)
 }
 

@@ -36,36 +36,43 @@ type TextOnPath struct {
 
 // MoveTo begins a new subpath at the given point.
 func (t *TextOnPath) MoveTo(x, y float32) {
+	own.Check()
 	t.elements = append(t.elements, PathElement{
 		cmd:    PathMoveTo,
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	t.updateBoundsForPoint(x, y)
+	changed(&t.node, t)
 }
 
 // LineTo adds a straight line segment from the current point to (x, y).
 func (t *TextOnPath) LineTo(x, y float32) {
+	own.Check()
 	t.elements = append(t.elements, PathElement{
 		cmd:    PathLineTo,
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	t.updateBoundsForPoint(x, y)
+	changed(&t.node, t)
 }
 
 // QuadTo adds a quadratic Bezier curve from the current point,
 // with control point (cx, cy) and endpoint (x, y).
 func (t *TextOnPath) QuadTo(cx, cy, x, y float32) {
+	own.Check()
 	t.elements = append(t.elements, PathElement{
 		cmd:    PathQuadTo,
 		points: [3]geo.Position{geo.NewPos(cx, cy), geo.NewPos(x, y)},
 	})
 	t.updateBoundsForPoint(cx, cy)
 	t.updateBoundsForPoint(x, y)
+	changed(&t.node, t)
 }
 
 // CubicTo adds a cubic Bezier curve from the current point,
 // with control points (cx1, cy1), (cx2, cy2) and endpoint (x, y).
 func (t *TextOnPath) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
+	own.Check()
 	t.elements = append(t.elements, PathElement{
 		cmd:    PathCubicTo,
 		points: [3]geo.Position{geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), geo.NewPos(x, y)},
@@ -73,18 +80,26 @@ func (t *TextOnPath) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 	t.updateBoundsForPoint(cx1, cy1)
 	t.updateBoundsForPoint(cx2, cy2)
 	t.updateBoundsForPoint(x, y)
+	changed(&t.node, t)
 }
 
 // Close closes the current subpath by drawing a straight line back to the
 // starting point of the subpath.
 func (t *TextOnPath) Close() {
+	own.Check()
 	t.elements = append(t.elements, PathElement{cmd: PathClose})
+	changed(&t.node, t)
 }
 
 // Reset clears all path commands.
 func (t *TextOnPath) Reset() {
+	own.Check()
+	drawn := len(t.elements) != 0
 	t.elements = t.elements[:0]
 	t.bounds = [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
+	if drawn {
+		changed(&t.node, t)
+	}
 }
 
 // Elements returns the path elements. The returned slice must not be modified.

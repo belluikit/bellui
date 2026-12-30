@@ -55,7 +55,9 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 			return p
 		},
 		"path": func() core.CanvasObject {
-			p := &canvas.Path{StrokeColor: stroke, StrokeWidth: 2}
+			p := &canvas.Path{}
+			p.SetStrokeColor(stroke)
+			p.SetStrokeWidth(2)
 			p.MoveTo(0, 0)
 			p.LineTo(60, 20)
 			p.LineTo(0, 40)
@@ -129,11 +131,11 @@ func TestPainter_clippedScene3DDrawsInPlace(t *testing.T) {
 	cut := float32(10) // the clip starts this far into the scene
 	paint := func(clipped bool) image.Image {
 		s := canvas.NewScene3D()
-		s.Meshes = []canvas.Mesh3D{{
+		s.SetMeshes([]canvas.Mesh3D{{
 			Vertices:  []canvas.Vec3{{X: -2, Y: -1.5, Z: 0}, {X: 2, Y: -1, Z: 0}, {X: 0, Y: 2, Z: 0}},
 			Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
 			FillColor: color.NRGBA{R: 0xd0, A: 0xff},
-		}}
+		}})
 		s.Resize(size)
 		var placed core.CanvasObject = s
 		s.Move(pos)

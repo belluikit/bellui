@@ -194,6 +194,10 @@ func init() {
 			return &o.stops
 		case *StyledText:
 			return &o.runs
+		case *Path:
+			return &o.dashPattern
+		case *Scene3D:
+			return &o.meshes
 		}
 		return nil
 	})

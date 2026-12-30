@@ -9,10 +9,12 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 )
 
 // Vec3 represents a 3D vector or point.
@@ -128,17 +130,11 @@ var _ core.CanvasObject = (*Scene3D)(nil)
 type Scene3D struct {
 	baseObject
 
-	Camera Camera3D
-	Meshes []Mesh3D
-	Lights []Light3D
-
-	// Background color for the scene (default transparent).
-	Background color.Color
-
-	// BackfaceCulling, when true, skips triangles whose normals face away from
-	// the camera. When false (default), both sides of every triangle are rendered
-	// with correct lighting (normals are flipped toward the viewer).
-	BackfaceCulling bool
+	camera          Camera3D
+	meshes          []Mesh3D
+	lights          []Light3D
+	background      color.Color
+	backfaceCulling bool
 }
 
 // NewScene3D creates a Scene3D with a default camera and light.
@@ -146,8 +142,8 @@ type Scene3D struct {
 // Since: 1.0
 func NewScene3D() *Scene3D {
 	return &Scene3D{
-		Camera: DefaultCamera(),
-		Lights: []Light3D{DefaultLight()},
+		camera: DefaultCamera(),
+		lights: []Light3D{DefaultLight()},
 	}
 }
 
@@ -180,9 +176,11 @@ func (s *Scene3D) Resize(size geo.Size) {
 	repaint(s)
 }
 
-// AddMesh adds a mesh to the scene.
+// AddMesh adds a copy of a mesh to the scene.
 func (s *Scene3D) AddMesh(m Mesh3D) {
-	s.Meshes = append(s.Meshes, m)
+	own.Check()
+	s.meshes = append(s.meshes, cloneMesh(m))
+	changed(&s.node, s)
 }
 
 // Render produces an NRGBA image of the scene at the given pixel dimensions.
@@ -198,16 +196,16 @@ func (s *Scene3D) Render(width, height int) *image.NRGBA {
 	}
 
 	// Fill background
-	if s.Background != nil {
+	if s.background != nil {
 		for y := 0; y < height; y++ {
 			for x := 0; x < width; x++ {
-				img.Set(x, y, s.Background)
+				img.Set(x, y, s.background)
 			}
 		}
 	}
 
 	// Build view and projection matrices
-	cam := s.Camera
+	cam := s.camera
 	if cam.FOV <= 0 {
 		cam.FOV = 45
 	}
@@ -228,8 +226,8 @@ func (s *Scene3D) Render(width, height int) *image.NRGBA {
 
 	// Light direction (normalized)
 	light := DefaultLight()
-	if len(s.Lights) > 0 {
-		light = s.Lights[0]
+	if len(s.lights) > 0 {
+		light = s.lights[0]
 	}
 	lightDir := light.Direction.Normalize()
 
@@ -244,7 +242,7 @@ func (s *Scene3D) Render(width, height int) *image.NRGBA {
 
 	var faces []renderFace
 
-	for _, mesh := range s.Meshes {
+	for _, mesh := range s.meshes {
 		for fi, face := range mesh.Faces {
 			if face.A >= len(mesh.Vertices) || face.B >= len(mesh.Vertices) || face.C >= len(mesh.Vertices) {
 				continue
@@ -274,7 +272,7 @@ func (s *Scene3D) Render(width, height int) *image.NRGBA {
 			// Check if normal faces away from camera.
 			viewDir := cam.Position.Sub(va).Normalize()
 			if normal.Dot(viewDir) < 0 {
-				if s.BackfaceCulling {
+				if s.backfaceCulling {
 					continue // actually cull back-facing triangles
 				}
 				normal = normal.Scale(-1) // double-sided: flip normal toward viewer
@@ -580,4 +578,131 @@ func max3f(a, b, c float32) float32 {
 		return b
 	}
 	return c
+}
+
+// Camera is the point the scene is seen from.
+//
+// Since: 2.0
+func (s *Scene3D) Camera() Camera3D {
+	own.Check()
+	return s.camera
+}
+
+// SetCamera changes [Scene3D.Camera] and draws the shape again.
+//
+// Since: 2.0
+func (s *Scene3D) SetCamera(camera Camera3D) {
+	own.Check()
+	if s.camera == camera {
+		return
+	}
+	s.camera = camera
+	changed(&s.node, s)
+}
+
+// Meshes is the objects in the scene. It is a copy.
+//
+// Since: 2.0
+func (s *Scene3D) Meshes() []Mesh3D {
+	own.Check()
+	return cloneMeshes(s.meshes)
+}
+
+// SetMeshes changes [Scene3D.Meshes] and draws the shape again.
+//
+// Since: 2.0
+func (s *Scene3D) SetMeshes(meshes []Mesh3D) {
+	own.Check()
+	if slices.EqualFunc(s.meshes, meshes, sameMesh) {
+		return
+	}
+	s.meshes = cloneMeshes(meshes)
+	changed(&s.node, s)
+}
+
+// Lights is the lights of the scene. It is a copy. Only the first one is drawn,
+// and [DefaultLight] when there is none.
+//
+// Since: 2.0
+func (s *Scene3D) Lights() []Light3D {
+	own.Check()
+	return slices.Clone(s.lights)
+}
+
+// SetLights changes [Scene3D.Lights] and draws the shape again.
+//
+// Since: 2.0
+func (s *Scene3D) SetLights(lights []Light3D) {
+	own.Check()
+	if slices.EqualFunc(s.lights, lights, sameLight) {
+		return
+	}
+	s.lights = slices.Clone(lights)
+	changed(&s.node, s)
+}
+
+// Background is the colour behind the scene. Nil lets what is under it through.
+//
+// Since: 2.0
+func (s *Scene3D) Background() color.Color {
+	own.Check()
+	return s.background
+}
+
+// SetBackground changes [Scene3D.Background] and draws the shape again.
+//
+// Since: 2.0
+func (s *Scene3D) SetBackground(clr color.Color) {
+	own.Check()
+	was := s.background
+	s.background = clr
+	if !sameColor(was, clr) {
+		changed(&s.node, s)
+	}
+}
+
+// BackfaceCulling is whether the triangles that face away from the camera are
+// left out. By default both sides of a triangle are drawn, each lit as if it
+// faced the camera.
+//
+// Since: 2.0
+func (s *Scene3D) BackfaceCulling() bool {
+	own.Check()
+	return s.backfaceCulling
+}
+
+// SetBackfaceCulling changes [Scene3D.BackfaceCulling] and draws the shape again.
+//
+// Since: 2.0
+func (s *Scene3D) SetBackfaceCulling(culling bool) {
+	own.Check()
+	if s.backfaceCulling == culling {
+		return
+	}
+	s.backfaceCulling = culling
+	changed(&s.node, s)
+}
+
+func cloneMeshes(meshes []Mesh3D) []Mesh3D {
+	copies := slices.Clone(meshes)
+	for i, m := range copies {
+		copies[i] = cloneMesh(m)
+	}
+	return copies
+}
+
+func cloneMesh(m Mesh3D) Mesh3D {
+	m.Vertices = slices.Clone(m.Vertices)
+	m.Faces = slices.Clone(m.Faces)
+	m.FaceColors = slices.Clone(m.FaceColors)
+	return m
+}
+
+func sameMesh(a, b Mesh3D) bool {
+	return slices.Equal(a.Vertices, b.Vertices) && slices.Equal(a.Faces, b.Faces) &&
+		sameColor(a.FillColor, b.FillColor) && slices.EqualFunc(a.FaceColors, b.FaceColors, sameColor)
+}
+
+func sameLight(a, b Light3D) bool {
+	return a.Direction == b.Direction && a.Ambient == b.Ambient && sameColor(a.Color, b.Color)
 }
