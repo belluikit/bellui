@@ -1,7 +1,19 @@
-# #2118 — Threading protocol: who owns widget state, and how others reach it (design proposal)
+# #2118 — Threading protocol: who owns widget state, and how others reach it (design record)
 
-Status: **open, owner to decide.** Options only; nothing is built. Tracks
-#2118. Every claim is marked **measured** (with how) or **inferred**.
+Status: **P1 decided for v2 (owner, 2026-12-26), and built on branch `v2`.** One
+goroutine, the event loop, owns every widget. Other goroutines use `bellui.Do`.
+Renderers read state once per frame, and a build with `-race` or `-tags debug` panics
+on a call from the wrong goroutine (#2163, PR #2187). Before the loop starts, the
+goroutine that builds the UI is the owner (#2128). **v1 stays as it is**: its widget
+methods are for the main goroutine only, and #2118's plan to make them all hop was
+dropped (owner, 2026-12-26).
+
+What the decision rests on besides this record is in section D of
+[v2-foundation.md](v2-foundation.md).
+
+**The rest is the comparison as it was written on 2026-12-26, before the decision.**
+It describes v1. "Today" means that date. Every claim is marked **measured** (with how)
+or **inferred**.
 
 ## What the user would get
 
