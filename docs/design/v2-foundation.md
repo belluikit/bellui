@@ -1,11 +1,27 @@
 # Bellui v2 — the foundation: tree, layout, redraw, threading (design record)
 
-Status: **scope and the four shapes decided (owner, 2026-12-26).** They are built
-as a prototype; branch `v2` has the module path (#2152) and the tree (#2154,
-finished). Layout is #2161, redraw #2162, threading #2163. Shown / hidden in T3,
-and R2, were decided on 2026-12-27. Tracks #2126, #2127, #2129 and #2118. The threading
-options are set out in full in the record of #2125; this one places them beside
-the other three, because each limits the others.
+Status: **decided (owner, 2026-12-26 and 2026-12-27) and built on branch `v2`**, as of
+2026-12-30. The threading options are set out in full in
+[2118-threading-protocol.md](2118-threading-protocol.md). This record places them
+beside the other three, because each limits the others.
+
+| Part | Built in | Left |
+|---|---|---|
+| Module path | #2152, #2170 (command, release steps, CI) | #2127, #2151 |
+| Tree (T) | #2154 | the video player's use of the shown / hidden calls (#2165) |
+| Layout (L) | #2161 | |
+| Redraw (R) | #2162 | |
+| Threading (D) | #2163 | |
+| State through methods, callbacks, `With` | #2203 to #2209 | #2126 is open; `x/` modules: x/charts and x/dag are done, x/tables is #2261, x/editor #2255, x/mmedia #2256 |
+| Web canvases (W) | #2129 | |
+
+The sections below say what was decided and why. **They describe v1 as "today" and
+report what the prototype measured**, unless they name a pull request. How the code
+works now is in `docs/notes/widgets.md` and `docs/notes/rendering.md`, and what an app
+has to change in `docs/MIGRATING-V2.md`. Three names differ from the sketches here:
+`HeightFor` became `HeightForWidth`, shown and hidden became `core.Appearer` and
+`core.Disappearer`, and a widget of an app's own marks itself with `Repaint()` or
+`Refresh()`.
 
 Every claim is marked **measured** (with how), **read** (in the code or an
 issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
@@ -43,7 +59,7 @@ issue) or **inferred**. The probes are on branches `probe/v2-foundation` and
 | **Redraw:** a setter marks its widget, which redraws once before the next frame. `Refresh()` stays for custom widgets | R1, option B |
 | **What a setter marks:** paint or layout, and layout when a widget doesn't say (2026-12-27) | R2 |
 | **Shown / hidden calls**, and an object scrolled out of view is not hidden (2026-12-27) | T3 |
-| **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, #2125's P1 |
+| **Threading:** one goroutine, the event loop, owns every widget. Others use `bellui.Do`, and debug builds report a call that doesn't | D, the threading record's P1 |
 | **Callbacks:** a setter holds the one handler of whoever creates the widget, and a separate method adds listeners. Setting the handler never removes a listener | #2126 |
 | **Construction:** a constructor, then setters. `bellui.With(widget, func)` does both in one expression, for any widget | #2126 |
 | gallery, player and daysong validate v2; studio can wait. v1 has no other users | #2126 |
@@ -94,7 +110,7 @@ Each was fixed where it showed. The fixes are most of the global maps above.
   **Measured:** a probe on every visible walk looked for an object under two
   parents. It found none in the suites of `widget`, `container`, `dialog`,
   `layout`, the embedded, mobile and common drivers, `webview`, `dev`, and
-  player's `engine`, `registry` and `catalog`. A planted case was reported, so
+  Player. A planted case was reported, so
   the probe works.
 - **Where that is weak:** nothing moved content between places on purpose. It
   did also run clean on 26 gallery pages at three widths, with the chart, table,
@@ -227,7 +243,7 @@ themselves, so read anything under 5% as "no difference seen".
 
 | How | Time for the goroutine (median, two runs) |
 |---|---|
-| Each setter hops by itself (#2125's P2) | 25 and 60 ms |
+| Each setter hops by itself (the threading record's P2) | 25 and 60 ms |
 | All ten in one `DoAndWait` | 0.2 and 0.6 ms |
 | All ten in one `Do` | 0.01 and 0.04 ms |
 
@@ -322,13 +338,17 @@ wrapped labels, so read the ratios and not the times):
 - **Without kept answers it costs 3% to 9% on DaySong's resize** (three long
   runs) and 10% on the median gallery page, alone.
 - DaySong's main screen has no wrong first frame to fix.
-- Player works around this today: its headless render lays the whole tree out
-  again, up to three times, until two pictures match (**read**,
-  `engine/headless.go`, player #630 and #833).
+- An app that renders without a window works around this on v1: it lays the whole
+  tree out again until two pictures match (**read**).
 
 So C carries two conditions: **text must reuse the wrap it answered with, and
 answers are kept per object** until its content, theme or scale changes. They
 are kept on the T1 node, which is why layout depends on the tree.
+
+**On `v2` the gain is smaller than the prototype's below** (**measured**, #2178):
+DaySong's resize is 6% faster than v1, and keeping answers made the median gallery page
+2.7% slower to resize, not faster. It pays for a short scroller and for one change in a
+large tree. #2198 (a width for a height) then measured 4% faster than v1.
 
 **Kept answers: built and measured** (tag `v2heights`). An object's node keeps
 its last two answers. A change drops those of the object and of all above it.
@@ -453,7 +473,7 @@ misses.
 
 ## D. Threading
 
-#2125 lists the options. Three things have changed since it was written.
+The [threading record](2118-threading-protocol.md) lists the options. Three things have changed since it was written.
 
 1. **The fields go**, so its main point against methods that hop to main by
    themselves (P2), that fields stay unguarded, no longer holds for Bellui's own
@@ -471,12 +491,12 @@ refreshes saw one value updated and not the other**. The gap was chosen to show
 this; the rate means nothing, that it happens does. A lock per widget protects
 a value, not a change made of several.
 
-**Decided: #2125's P1, with renderers pulling state** (owner, 2026-12-26).
+**Decided: the threading record's P1, with renderers pulling state** (owner, 2026-12-26).
 
 - One owner, the event loop. Not a window and not a canvas (#2129).
 - Other goroutines use `bellui.Do`, which also makes several changes appear
   together. The local apps already work this way: 114 `bellui.Do` calls against 9
-  `DoAndWait` in player (**measured** in #2125).
+  `DoAndWait` in player (**measured** in the threading record).
 - Under the race detector or a debug tag, a widget method called from the wrong
   goroutine fails loudly and names the call.
 - Before the loop starts, the goroutine building the UI is the owner. All
@@ -508,7 +528,7 @@ func (l *Label) SetText(s string) {
 func (l *Label) Text() string { l.own(); return l.text }
 ```
 
-The names are placeholders. `canvas` types and `Container` need the same
+As built, the check is `own.Check()` and the mark `stateChanged(tree.Layout)`. `canvas` types and `Container` need the same
 treatment: #2126 counts 397 fields in `widget/` and `container/`, and `canvas/`
 exports about 160 more (**measured**, AST count).
 
@@ -521,7 +541,7 @@ stop := save.AddTappedListener(g) // any number; stop removes this one
 
 Proposed with it: the handler runs first, then the listeners in the order they
 were added, and Bellui's own code uses neither (`Bind` keeps its private hook).
-The names are placeholders.
+Built so, and each callback also has a getter, `OnTapped()`.
 
 **Construction: decided** (owner, 2026-12-26). A constructor takes what a widget
 can't do without, setters the rest, and one helper keeps it a single expression:
@@ -640,11 +660,12 @@ What it showed besides:
 - **Checks of behaviour are not enough here.** A dialog's text field took text
   while nothing of it was drawn, and every check passed. The clip mask was
   stamped at the canvas's size and not the pop-up's. The script now reads pixels.
-- Toasts, drawers, sheets and submenus were not tried. They place themselves by
-  the canvas's size, so each has to be looked at.
+- Toasts, drawers, sheets and submenus were not tried in the prototype, as they place
+  themselves by the canvas's size. On `v2` sheets, drawers, toasts and snackbars use
+  the page in view (#2175).
 
 It needs the browser's `popover`, and a WebGPU device shared by both canvases.
-Under WebGL the painter would need another way (**not tried**).
+Under WebGL (`-tags gl`) pop-ups are still cut off at the widget's edge (#2175).
 
 **`Mount`: decided** (owner, 2026-12-26) **and built.** `Mount(element, widget)`
 returns a handle to change the content, set the theme and unmount. The page sets
@@ -690,13 +711,15 @@ gets dark text on it. Such a page has to declare it, or the app calls `SetTheme`
 Testing it found a v1 bug, #2149: a web page froze when the system switched
 between light and dark.
 
-**Open:**
+**An element the page removes without unmounting** was open here. Decided (owner,
+2026-12-28) and built in two steps: what it draws with is freed while it is out of the
+page (#2180), and the widget is usually unmounted once nothing holds the element any
+more (#2182). "Usually", because Go may keep the app's reference to the element:
+29 of 40 were unmounted in a test (**measured**). `Unmount` is the sure way.
 
-- **An element the page removes without unmounting**, as a JavaScript framework
-  may: today its canvas and widget stay alive.
-
-**Not covered:** fingers, Safari, Firefox, a phone, WebGL (`-tags gl`), a lost
-shared GPU device, and screen readers.
+**Not covered:** Safari, Firefox, a phone and screen readers. Fingers were tried in
+Chrome only (#2172). A lost GPU device is drawn again since #2183, tried by destroying
+it from a script and not by a real driver reset.
 
 ## What v2 leaves alone
 
@@ -706,16 +729,15 @@ aren't redesigned.
 
 ## Order of work
 
-1. **Prototype**, on a branch that is thrown away: `Label`, `Button`, `Entry`,
-   `VBox`, `HBox`, a sheet, `List`, and one `x/charts` chart. On the desktop,
-   and in one web page with two canvases.
+1. **Prototype**, on a branch that is thrown away (**done**).
 2. **Decide** T1, L1, R1 and D from what it shows (**done**, 2026-12-26).
-3. **Move the module** (#2127), then the core contracts, then widgets by group.
-4. **Port the `x/` modules player needs, then gallery, then player and daysong.**
+3. **Move the module** (#2127), then the core contracts, then widgets by group
+   (**done** for the main module).
+4. **Port the `x/` modules, then gallery, then player and daysong** (**under way**).
    A v1 widget can't go in a v2 window (**measured** with a toy module, #2127),
    so player can't start before all five `x/` modules it imports.
 
-### What the prototype must show
+### What the prototype had to show
 
 | Check | Fails if |
 |---|---|
@@ -750,13 +772,13 @@ parents, and changed its own state while the tree was being read.
 
 ## Not measured yet
 
-- Shown / hidden calls. Attached / detached are built (#2159).
+As of 2026-12-28, but for the web lines, which are of 2026-12-30.
+
 - `MinSize` kept the same way. Containers asking it take 28% of DaySong's resize
   now (**measured**, profile), so it is the next thing to try there.
 - More of player's custom widgets: one of about 20 is ported.
-- Two canvases with touch, in Safari or Firefox, or under WebGL (W).
+- Two canvases in Safari or Firefox, or on a phone (W).
 - The one-parent rule while a live app moves content around.
-- `HeightFor` inside `Entry`, `RichText` with images, and `DataGrid`.
 - How many renderers in `x/` copy state at creation. In the main module five
   widgets do (R3).
 - Anything here on a phone. In a browser, only W: no layout or redraw timings.
