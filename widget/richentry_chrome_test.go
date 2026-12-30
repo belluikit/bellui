@@ -34,11 +34,11 @@ func TestRichEntry_ChromeFilledDefault(t *testing.T) {
 
 	th := e.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	assert.Equal(t, th.Color(theme.ColorNameInputBackground, v), r.box.FillColor, "filled style fills the box")
-	assert.Positive(t, r.box.TopLeftCornerRadius, "rounded top corners")
-	assert.Zero(t, r.box.CornerRadius, "square bottom corners")
-	assert.Equal(t, th.Color(theme.ColorNameInputBorder, v), r.border.FillColor, "unfocused indicator color")
-	assert.Zero(t, r.border.StrokeWidth, "an indicator line, not an outline")
+	assert.Equal(t, th.Color(theme.ColorNameInputBackground, v), r.box.FillColor(), "filled style fills the box")
+	assert.Positive(t, r.box.TopLeftCornerRadius(), "rounded top corners")
+	assert.Zero(t, r.box.CornerRadius(), "square bottom corners")
+	assert.Equal(t, th.Color(theme.ColorNameInputBorder, v), r.border.FillColor(), "unfocused indicator color")
+	assert.Zero(t, r.border.StrokeWidth(), "an indicator line, not an outline")
 
 	objs := r.Objects()
 	assert.Same(t, r.box, objs[0], "box is drawn first (behind content)")
@@ -56,11 +56,11 @@ func TestRichEntry_ChromeFocusBorder(t *testing.T) {
 
 	e.focused = true
 	r.Refresh()
-	assert.Equal(t, th.Color(theme.ColorNamePrimary, v), r.border.StrokeColor, "focused border is primary")
+	assert.Equal(t, th.Color(theme.ColorNamePrimary, v), r.border.StrokeColor(), "focused border is primary")
 
 	e.focused = false
 	r.Refresh()
-	assert.Equal(t, th.Color(theme.ColorNameInputBorder, v), r.border.StrokeColor, "unfocused border reverts")
+	assert.Equal(t, th.Color(theme.ColorNameInputBorder, v), r.border.StrokeColor(), "unfocused border reverts")
 }
 
 // TestRichEntry_ChromeOutlined verifies the outlined style is transparent-filled
@@ -73,8 +73,8 @@ func TestRichEntry_ChromeOutlined(t *testing.T) {
 	th := e.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	assert.Equal(t, color.Transparent, r.box.FillColor, "outlined style has no fill")
-	assert.Equal(t, th.Color(theme.ColorNameOutline, v), r.border.StrokeColor, "outlined border color")
+	assert.Equal(t, color.Transparent, r.box.FillColor(), "outlined style has no fill")
+	assert.Equal(t, th.Color(theme.ColorNameOutline, v), r.border.StrokeColor(), "outlined border color")
 }
 
 // TestRichEntry_EmptyFieldCaretAtLeadingEdge is the pre-rebrand tracker #749 caret fix: an empty

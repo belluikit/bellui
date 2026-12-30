@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2"
+
 	"golang.org/x/image/draw"
 
 	"github.com/belluikit/bellui/v2/canvas"
@@ -39,7 +41,9 @@ func drawBoxShadow(c core.Canvas, shadow *canvas.BoxShadow, pos geo.Position, ba
 
 	// The shape's coverage, antialiased as any rectangle is.
 	shape := image.NewNRGBA(image.Rect(0, 0, w, h))
-	rect := &canvas.Rectangle{FillColor: color.White, CornerRadius: shadow.CornerRadius}
+	rect := bellui.With(canvas.NewRectangle(color.White), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(shadow.CornerRadius)
+	})
 	rect.Resize(size)
 	drawRectangle(c, rect, geo.NewPos(spread, spread), shape, shape.Bounds())
 	cover := make([]float32, w*h)

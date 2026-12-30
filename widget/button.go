@@ -289,7 +289,7 @@ func (b *Button) CreateRenderer() core.WidgetRenderer {
 	text.drawnDisabled = true // the button colours its label (#1393)
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameButton, v))
-	background.CornerRadius = buttonRadius(th)
+	background.SetCornerRadius(buttonRadius(th))
 
 	press := widget.NewPressFeedback()
 
@@ -460,7 +460,7 @@ func (b *Button) press(at geo.Position) {
 		return
 	}
 	if r := b.renderer(); r != nil {
-		r.press.Press(at, b.Size(), r.background.CornerRadius, r.contentColor())
+		r.press.Press(at, b.Size(), r.background.CornerRadius(), r.contentColor())
 	}
 }
 
@@ -476,7 +476,7 @@ func (b *Button) tapFeedback(ev *event.PointEvent) {
 	if ev != nil {
 		at = ev.Position
 	}
-	r.press.Tap(at, b.Size(), r.background.CornerRadius, r.contentColor())
+	r.press.Tap(at, b.Size(), r.background.CornerRadius(), r.contentColor())
 }
 
 func (b *Button) renderer() *buttonRenderer {
@@ -611,7 +611,7 @@ func (r *buttonRenderer) applyTheme() {
 	}
 
 	if bg := r.background; bg != nil {
-		bg.FillColor = bgColor
+		bg.SetFillColor(bgColor)
 
 		// MD3 pill shape (height/2).
 		minH := th.Size(theme.SizeNameButtonMinHeight)
@@ -619,25 +619,25 @@ func (r *buttonRenderer) applyTheme() {
 		if h < minH {
 			h = minH
 		}
-		bg.CornerRadius = h / 2
+		bg.SetCornerRadius(h / 2)
 
 		// MD3 button style-specific border handling.
 		switch r.button.style {
 		case ButtonStyleOutlined:
-			bg.StrokeWidth = 1
-			bg.StrokeColor = th.Color(r.outlineColorName(), v)
+			bg.SetStrokeWidth(1)
+			bg.SetStrokeColor(th.Color(r.outlineColorName(), v))
 		case ButtonStyleText:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		case ButtonStyleElevated:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		default:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		}
 		bg.Refresh()
-		r.applyElevation(th, v, bg.CornerRadius)
+		r.applyElevation(th, v, bg.CornerRadius())
 	}
 
 	// Hide gradient overlay — all styles now use MD3 flat fill.

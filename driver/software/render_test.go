@@ -61,8 +61,8 @@ func TestRender_ImageSize(t *testing.T) {
 	image := canvas.NewImageFromFile("../../theme/testdata/bellui.png")
 	image.FillMode = canvas.ImageFillOriginal
 	bg := canvas.NewCircle(color.NRGBA{255, 0, 0, 128})
-	bg.StrokeColor = color.White
-	bg.StrokeWidth = 5
+	bg.SetStrokeColor(color.White)
+	bg.SetStrokeWidth(5)
 
 	c := container.NewStack(image, bg)
 

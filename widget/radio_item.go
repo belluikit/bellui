@@ -260,12 +260,12 @@ func (r *radioItemRenderer) update() {
 	r.over.Refresh()
 
 	if r.item.Disabled() {
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	} else if r.item.focused {
-		r.focusIndicator.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v))
+		r.focusIndicator.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v)))
 	} else if r.item.hovered {
-		r.focusIndicator.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		r.focusIndicator.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	}
 }

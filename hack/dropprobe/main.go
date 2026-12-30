@@ -39,7 +39,7 @@ func newDropZone() *dropZone {
 		bg:    canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground)),
 		label: widget.NewLabel("Drag files here"),
 	}
-	z.bg.CornerRadius = theme.Padding()
+	z.bg.SetCornerRadius(theme.Padding())
 	z.label.SetAlignment(bellui.TextAlignCenter)
 	z.ExtendBaseWidget(z)
 	return z
@@ -51,12 +51,12 @@ func (z *dropZone) CreateRenderer() core.WidgetRenderer {
 
 func (z *dropZone) refresh() {
 	if z.hover {
-		z.bg.FillColor = theme.Color(theme.ColorNamePrimary)
-		z.bg.StrokeColor = theme.Color(theme.ColorNameFocus)
-		z.bg.StrokeWidth = 3
+		z.bg.SetFillColor(theme.Color(theme.ColorNamePrimary))
+		z.bg.SetStrokeColor(theme.Color(theme.ColorNameFocus))
+		z.bg.SetStrokeWidth(3)
 	} else {
-		z.bg.FillColor = theme.Color(theme.ColorNameInputBackground)
-		z.bg.StrokeWidth = 0
+		z.bg.SetFillColor(theme.Color(theme.ColorNameInputBackground))
+		z.bg.SetStrokeWidth(0)
 	}
 	z.bg.Refresh()
 }

@@ -333,11 +333,11 @@ func drawPath(c core.Canvas, path *canvas.Path, pos geo.Position, base *image.NR
 }
 
 func drawRectangle(c core.Canvas, rect *canvas.Rectangle, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
-	topRightRadius := painter.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := painter.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := painter.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := painter.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	drawOblong(c, rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect, pos, base, clip)
+	topRightRadius := painter.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := painter.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := painter.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := painter.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	drawOblong(c, rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect(), pos, base, clip)
 }
 
 func drawOblong(c core.Canvas, obj core.CanvasObject, fill, stroke color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, aspect float32, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {

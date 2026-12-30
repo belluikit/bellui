@@ -153,7 +153,7 @@ func (s *Settings) loadFromFile(path string) error {
 }
 
 func (s *Settings) refreshPreview() {
-	kids.Of(s.preview)[0].(*canvas.Rectangle).FillColor = s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark)
+	kids.Of(s.preview)[0].(*canvas.Rectangle).SetFillColor(s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark))
 	s.preview.Refresh()
 }
 
@@ -204,11 +204,11 @@ func newPrimaryColorButton(name string, s *Settings) *primaryColorButton {
 
 func (c *primaryColorButton) CreateRenderer() core.WidgetRenderer {
 	r := canvas.NewRectangle(internaltheme.PrimaryColorNamed(c.name))
-	r.CornerRadius = theme.SelectionRadiusSize()
-	r.StrokeWidth = 5
+	r.SetCornerRadius(theme.SelectionRadiusSize())
+	r.SetStrokeWidth(5)
 
 	if c.name == c.s.belluiSettings.PrimaryColor {
-		r.StrokeColor = theme.Color(theme.ColorNamePrimary)
+		r.SetStrokeColor(theme.Color(theme.ColorNamePrimary))
 	}
 
 	return &primaryColorButtonRenderer{c: c, rect: r, objs: []core.CanvasObject{r}}
@@ -239,12 +239,12 @@ func (c *primaryColorButtonRenderer) MinSize() geo.Size {
 
 func (c *primaryColorButtonRenderer) Refresh() {
 	if c.c.name == c.c.s.belluiSettings.PrimaryColor {
-		c.rect.StrokeColor = theme.Color(theme.ColorNamePrimary)
+		c.rect.SetStrokeColor(theme.Color(theme.ColorNamePrimary))
 	} else {
-		c.rect.StrokeColor = color.Transparent
+		c.rect.SetStrokeColor(color.Transparent)
 	}
-	c.rect.FillColor = internaltheme.PrimaryColorNamed(c.c.name)
-	c.rect.CornerRadius = theme.SelectionRadiusSize()
+	c.rect.SetFillColor(internaltheme.PrimaryColorNamed(c.c.name))
+	c.rect.SetCornerRadius(theme.SelectionRadiusSize())
 
 	c.rect.Refresh()
 }

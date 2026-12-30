@@ -275,7 +275,7 @@ func (d *driver) CreateWindow(title string) bellui.Window {
 	ret := &window{title: title, driver: d, canvas: c, isChild: len(d.AllWindows()) > 0}
 	// Set up before it is listed, and without the lock: setting content may
 	// refresh, and a Refresh can look up the window list (AllWindows).
-	c.setContent(&belluicanvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.setContent(belluicanvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 	c.SetPainter(newCanvasPainter(c, ret))
 	c.AfterQueuedInput = d.afterQueuedInput
 	d.windowsMu.Lock()
@@ -1589,17 +1589,17 @@ func (d *driver) paintA11yFocusRing(c *canvas, ring geo.Rectangle, size geo.Size
 	radius := theme.Size(theme.SizeNameShapeSmall)
 
 	halo := d.a11yRing
-	halo.FillColor = color.Transparent
-	halo.StrokeColor = a11yFocusRingHaloColor
-	halo.StrokeWidth = a11yFocusRingHalo
-	halo.CornerRadius = radius
+	halo.SetFillColor(color.Transparent)
+	halo.SetStrokeColor(a11yFocusRingHaloColor)
+	halo.SetStrokeWidth(a11yFocusRingHalo)
+	halo.SetCornerRadius(radius)
 	halo.Resize(ring.Size)
 
 	core := d.a11yRingCore
-	core.FillColor = color.Transparent
-	core.StrokeColor = a11yFocusRingCoreColor
-	core.StrokeWidth = a11yFocusRingCore
-	core.CornerRadius = radius
+	core.SetFillColor(color.Transparent)
+	core.SetStrokeColor(a11yFocusRingCoreColor)
+	core.SetStrokeWidth(a11yFocusRingCore)
+	core.SetCornerRadius(radius)
 	core.Resize(ring.Size)
 
 	// Reset the transform the content walk left set, then paint the halo and the

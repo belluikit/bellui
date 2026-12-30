@@ -449,7 +449,7 @@ func assertGridStyle(t *testing.T, g *TextGrid, content string, expectedStyles m
 
 			if r == ' ' {
 				assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color)
-				assert.Equal(t, color.Transparent, bg.FillColor)
+				assert.Equal(t, color.Transparent, bg.FillColor())
 			} else if expected != nil {
 				if expected.TextColor() == nil {
 					assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color)
@@ -458,9 +458,9 @@ func assertGridStyle(t *testing.T, g *TextGrid, content string, expectedStyles m
 				}
 
 				if expected.BackgroundColor() == nil {
-					assert.Equal(t, color.Transparent, bg.FillColor)
+					assert.Equal(t, color.Transparent, bg.FillColor())
 				} else {
-					assert.Equal(t, expected.BackgroundColor(), bg.FillColor)
+					assert.Equal(t, expected.BackgroundColor(), bg.FillColor())
 				}
 			}
 

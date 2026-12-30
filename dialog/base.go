@@ -414,7 +414,7 @@ func (renderer *themedBackgroundRenderer) Objects() []core.CanvasObject {
 func (renderer *themedBackgroundRenderer) Refresh() {
 	r, g, b, _ := col.ToNRGBA(renderer.of.color())
 	bg := &color.NRGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 230}
-	renderer.rect.FillColor = bg
+	renderer.rect.SetFillColor(bg)
 }
 
 // ===============================================================

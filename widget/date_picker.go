@@ -926,8 +926,8 @@ func (r *datePickerRenderer) Refresh() {
 	th := r.picker.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
-	r.bg.CornerRadius = 28
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHigh, v))
+	r.bg.SetCornerRadius(28)
 	r.bg.Refresh()
 
 	// A disabled picker draws its text in the disabled colour and its
@@ -991,9 +991,9 @@ func (r *datePickerRenderer) Refresh() {
 			cell.focused = false
 			cell.Hide()
 			cell.label.Text = ""
-			cell.bg.FillColor = color.Transparent
-			cell.bg.StrokeWidth = 0
-			cell.bg.StrokeColor = color.Transparent
+			cell.bg.SetFillColor(color.Transparent)
+			cell.bg.SetStrokeWidth(0)
+			cell.bg.SetStrokeColor(color.Transparent)
 		} else {
 			cell.Show()
 			cell.label.Text = fmt.Sprintf("%d", dayNum)
@@ -1012,32 +1012,32 @@ func (r *datePickerRenderer) Refresh() {
 
 			switch {
 			case isSelected && (disabled || cell.outside):
-				cell.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
-				cell.bg.StrokeWidth = 0
+				cell.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
+				cell.bg.SetStrokeWidth(0)
 				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
 			case isSelected:
-				cell.bg.FillColor = th.Color(theme.ColorNamePrimary, v)
-				cell.bg.StrokeWidth = 0
+				cell.bg.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+				cell.bg.SetStrokeWidth(0)
 				cell.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
 			case cell.outside:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
 				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
 			case isToday:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = textColor(theme.ColorNamePrimary)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(textColor(theme.ColorNamePrimary))
 				cell.label.Color = textColor(theme.ColorNamePrimary)
 			default:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
 				cell.label.Color = textColor(theme.ColorNameOnSurface)
 			}
 			// The keyboard cursor draws a focus ring on top of any of the
 			// three looks above (pre-rebrand tracker #534).
 			if isFocused {
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = th.Color(theme.ColorNameFocus, v)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(th.Color(theme.ColorNameFocus, v))
 			}
 		}
 		cell.bg.Refresh()

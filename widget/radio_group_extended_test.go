@@ -135,16 +135,16 @@ func TestRadioGroup_Extended_Hovered(t *testing.T) {
 			render2 := cache.Renderer(test.TempWidgetRenderer(t, radio).Objects()[1].(*radioItem)).(*radioItemRenderer)
 
 			assert.False(t, item1.hovered)
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			radio.SetSelected("Hi")
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			radio.SetSelected("Another")
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			item1.HoverIn(&event.HoverEvent{
 				PointEvent: event.PointEvent{
@@ -152,13 +152,13 @@ func TestRadioGroup_Extended_Hovered(t *testing.T) {
 				},
 			})
 			assert.True(t, item1.hovered)
-			assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			item1.HoverOut()
 			assert.False(t, item1.hovered)
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 		})
 	}
 }

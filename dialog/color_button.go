@@ -41,9 +41,7 @@ func newColorButton(color color.Color, onTap func(color.Color)) *colorButton {
 func (b *colorButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	background := newCheckeredBackground(false)
-	rectangle := &canvas.Rectangle{
-		FillColor: b.color,
-	}
+	rectangle := canvas.NewRectangle(b.color)
 	return &colorButtonRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{background, rectangle, internalwidget.AttachPress(&b.PressTarget, b.pressShape)}),
 		button:       b,
@@ -128,12 +126,12 @@ func (r *colorButtonRenderer) MinSize() geo.Size {
 
 func (r *colorButtonRenderer) Refresh() {
 	if r.button.hovered {
-		r.rectangle.StrokeColor = r.button.Theme().Color(theme.ColorNameHover, bellui.CurrentApp().Settings().ThemeVariant())
-		r.rectangle.StrokeWidth = theme.Padding()
+		r.rectangle.SetStrokeColor(r.button.Theme().Color(theme.ColorNameHover, bellui.CurrentApp().Settings().ThemeVariant()))
+		r.rectangle.SetStrokeWidth(theme.Padding())
 	} else {
-		r.rectangle.StrokeWidth = 0
+		r.rectangle.SetStrokeWidth(0)
 	}
-	r.rectangle.FillColor = r.button.color
+	r.rectangle.SetFillColor(r.button.color)
 	r.background.Refresh()
 	canvas.Refresh(r.button)
 }

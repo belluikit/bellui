@@ -67,7 +67,7 @@ func main() {
 		for i := 1; i <= steps; i++ {
 			want := palette[i%len(palette)]
 			bellui.DoAndWait(func() {
-				bg.FillColor = want
+				bg.SetFillColor(want)
 				bg.Refresh()
 			})
 			img := w.Canvas().Capture()

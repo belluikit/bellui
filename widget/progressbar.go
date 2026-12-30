@@ -82,10 +82,10 @@ func (p *progressRenderer) applyTheme() {
 	primaryColor := th.Color(theme.ColorNamePrimary, v)
 	inputRadius := th.Size(theme.SizeNameInputRadius)
 
-	p.background.FillColor = progressBlendColor(primaryColor)
-	p.background.CornerRadius = inputRadius
-	p.bar.FillColor = primaryColor
-	p.bar.CornerRadius = inputRadius
+	p.background.SetFillColor(progressBlendColor(primaryColor))
+	p.background.SetCornerRadius(inputRadius)
+	p.bar.SetFillColor(primaryColor)
+	p.bar.SetCornerRadius(inputRadius)
 	p.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
 	p.label.TextSize = th.Size(theme.SizeNameText)
 }

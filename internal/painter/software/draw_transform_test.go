@@ -102,7 +102,7 @@ func TestPainter_drawTransformed_primitives(t *testing.T) {
 	cases := map[string]func() core.CanvasObject{
 		"rectangle": func() core.CanvasObject { return canvas.NewRectangle(red) },
 		"circle":    func() core.CanvasObject { return canvas.NewCircle(red) },
-		"line":      func() core.CanvasObject { l := canvas.NewLine(red); l.StrokeWidth = 4; return l },
+		"line":      func() core.CanvasObject { l := canvas.NewLine(red); l.SetStrokeWidth(4); return l },
 		"text":      func() core.CanvasObject { return canvas.NewText("Xy", red) },
 		"image":     func() core.CanvasObject { return canvas.NewImageFromImage(makeTestImage(40, 40)) },
 	}
@@ -185,15 +185,17 @@ func TestPainter_drawTransformed_paintExtent(t *testing.T) {
 		},
 		"stroked rectangle": func() core.CanvasObject {
 			r := canvas.NewRectangle(red)
-			r.StrokeColor, r.StrokeWidth = red, 8
+			r.SetStrokeColor(red)
+			r.SetStrokeWidth(8)
 			return r
 		},
 		"stroked circle": func() core.CanvasObject {
 			r := canvas.NewCircle(red)
-			r.StrokeColor, r.StrokeWidth = red, 8
+			r.SetStrokeColor(red)
+			r.SetStrokeWidth(8)
 			return r
 		},
-		"line": func() core.CanvasObject { l := canvas.NewLine(red); l.StrokeWidth = 8; return l },
+		"line": func() core.CanvasObject { l := canvas.NewLine(red); l.SetStrokeWidth(8); return l },
 		"overflowing text": func() core.CanvasObject {
 			return canvas.NewText("Wider than its box", red)
 		},

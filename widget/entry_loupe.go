@@ -106,9 +106,9 @@ func newEntryLoupe(owner loupeOwner) *entryLoupe {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	l.bg = canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
-	l.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	l.bg.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	l.bg.CornerRadius = th.Size(theme.SizeNameShapeMedium)
+	l.bg.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	l.bg.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	l.bg.SetCornerRadius(th.Size(theme.SizeNameShapeMedium))
 
 	l.highlight = canvas.NewRectangle(th.Color(theme.ColorNameSelection, v))
 
@@ -328,7 +328,7 @@ func (r *entryLoupeRenderer) IsClip() {}
 // RoundedClipCornerRadius rounds that clip to the bubble's corners where the
 // painter supports stencil clipping (the Card/Entry seam).
 func (r *entryLoupeRenderer) RoundedClipCornerRadius() float32 {
-	return r.l.bg.CornerRadius
+	return r.l.bg.CornerRadius()
 }
 
 func (r *entryLoupeRenderer) Layout(size geo.Size) {
@@ -348,14 +348,14 @@ func (r *entryLoupeRenderer) Refresh() {
 	l := r.l
 	th := l.owner.loupeHost().Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	l.bg.FillColor = th.Color(theme.ColorNameInputBackground, v)
-	l.bg.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	l.bg.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	l.bg.CornerRadius = th.Size(theme.SizeNameShapeMedium)
-	l.highlight.FillColor = th.Color(theme.ColorNameSelection, v)
+	l.bg.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
+	l.bg.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	l.bg.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	l.bg.SetCornerRadius(th.Size(theme.SizeNameShapeMedium))
+	l.highlight.SetFillColor(th.Color(theme.ColorNameSelection, v))
 	l.text.Color = th.Color(theme.ColorNameForeground, v)
 	l.styled.Color = th.Color(theme.ColorNameForeground, v)
-	l.caret.FillColor = th.Color(theme.ColorNamePrimary, v)
+	l.caret.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 	l.bg.Refresh()
 	l.highlight.Refresh()
 	l.text.Refresh()

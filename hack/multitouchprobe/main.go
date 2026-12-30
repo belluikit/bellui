@@ -233,7 +233,7 @@ func (p *pad) trace(line string) {
 		id, _ := strconv.Atoi(m[1])
 		if mk := p.ids[id]; mk != nil {
 			mk.lost = true
-			mk.ring.FillColor = grey
+			mk.ring.SetFillColor(grey)
 			mk.label.Text = fmt.Sprintf("%d lost", id)
 			mk.box.Refresh()
 		}
@@ -264,7 +264,7 @@ func (p *pad) trace(line string) {
 			p.markers.Add(mk.box)
 		}
 		mk.lost = false
-		mk.ring.FillColor = blue
+		mk.ring.SetFillColor(blue)
 		mk.label.Text = strconv.Itoa(id)
 		mk.box.Refresh()
 		mk.box.Move(pos.Subtract(geo.NewPos(markerSize/2, markerSize/2)))
@@ -325,7 +325,8 @@ func (p *pad) remove(id int) {
 
 func newMarker() *marker {
 	ring := canvas.NewCircle(blue)
-	ring.StrokeColor, ring.StrokeWidth = white, 3
+	ring.SetStrokeColor(white)
+	ring.SetStrokeWidth(3)
 	label := canvas.NewText("", white)
 	label.TextSize, label.TextStyle.Bold, label.Alignment = 26, true, bellui.TextAlignCenter
 	box := container.NewStack(ring, container.NewCenter(label))

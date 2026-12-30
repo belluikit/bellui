@@ -266,11 +266,11 @@ func (p *painter) shapeQuad(o box, pos geo.Position, frame geo.Size, aspect floa
 // --- shape draw ops ---
 
 func (p *painter) drawRectangle(rect *canvas.Rectangle, pos geo.Position, frame geo.Size) {
-	trR := paint.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	tlR := paint.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	brR := paint.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	blR := paint.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	p.drawOblong(rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, trR, tlR, brR, blR, rect.Aspect, pos, frame)
+	trR := paint.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	tlR := paint.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	brR := paint.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	blR := paint.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	p.drawOblong(rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), trR, tlR, brR, blR, rect.Aspect(), pos, frame)
 }
 
 func (p *painter) drawOblong(obj box, fill, stroke color.Color, strokeWidth, trR, tlR, brR, blR, aspect float32, pos geo.Position, frame geo.Size) {
@@ -337,7 +337,7 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	}
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
-	strokeWidthScaled := roundToPixel(circle.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(circle.StrokeWidth()*p.pixScale, 1.0)
 	rScaled := roundToPixel(radius*p.pixScale, 1.0)
 	u := RoundRectangleUniforms{
 		FrameSize:       [2]float32{fw, fh},
@@ -346,8 +346,8 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 		RectCoords:      [4]float32{x1, x2, y1, y2},
 		RectSizeHalf:    [2]float32{(x2 - x1 - strokeWidthScaled) * 0.5, (y2 - y1 - strokeWidthScaled) * 0.5},
 		Radius:          [4]float32{rScaled, rScaled, rScaled, rScaled},
-		FillColor:       p.fragColor(circle.FillColor),
-		StrokeColor:     p.fragColor(orTransparent(circle.StrokeColor)),
+		FillColor:       p.fragColor(circle.FillColor()),
+		StrokeColor:     p.fragColor(orTransparent(circle.StrokeColor())),
 		InvTransform:    p.invTransformStd140(pos, frame),
 	}
 	p.record("round_rectangle", points, 4, uniformBytes(&u), nil)
@@ -442,11 +442,11 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 }
 
 func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) {
-	if line.StrokeColor == color.Transparent || line.StrokeColor == nil || line.StrokeWidth == 0 {
+	if line.StrokeColor() == color.Transparent || line.StrokeColor() == nil || line.StrokeWidth() == 0 {
 		return
 	}
-	points, halfWidth, feather := p.lineCoords(pos, line.Position1, line.Position2, line.StrokeWidth, 0.5, frame)
-	u := LineUniforms{Color: p.fragColor(line.StrokeColor), LineWidth: halfWidth, Feather: feather}
+	points, halfWidth, feather := p.lineCoords(pos, line.Position1(), line.Position2(), line.StrokeWidth(), 0.5, frame)
+	u := LineUniforms{Color: p.fragColor(line.StrokeColor()), LineWidth: halfWidth, Feather: feather}
 	p.record("line", points, 6, uniformBytes(&u), nil)
 }
 

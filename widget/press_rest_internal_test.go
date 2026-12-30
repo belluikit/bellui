@@ -161,7 +161,7 @@ func TestSearchSelect_PressFeedback(t *testing.T) {
 func TestTimePickerButton_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	b := newTimePickerButton(core.RoleTab, "Hour", func() {})
-	b.bg.CornerRadius = 8
+	b.bg.SetCornerRadius(8)
 	b.label.Color = color.White
 	b.Resize(geo.NewSize(80, 60))
 	assertPressCycle(t, b, &b.pressTarget, b.HoverOut)

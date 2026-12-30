@@ -52,5 +52,5 @@ func (m *menuButtonRenderer) Objects() []core.CanvasObject {
 }
 
 func (m *menuButtonRenderer) Refresh() {
-	m.bg.FillColor = theme.Color(theme.ColorNameBackground)
+	m.bg.SetFillColor(theme.Color(theme.ColorNameBackground))
 }

@@ -576,7 +576,7 @@ func TestLoadingIndicator_SetShape(t *testing.T) {
 			got, want := test.TempWidgetRenderer(t, w).Objects()[0], test.TempWidgetRenderer(t, fresh).Objects()[0]
 			assert.IsType(t, want, got)
 			if r, ok := want.(*canvas.Rectangle); ok {
-				assert.Equal(t, r.CornerRadius, got.(*canvas.Rectangle).CornerRadius)
+				assert.Equal(t, r.CornerRadius(), got.(*canvas.Rectangle).CornerRadius())
 			}
 		}
 	}

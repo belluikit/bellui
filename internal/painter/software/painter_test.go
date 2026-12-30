@@ -89,8 +89,8 @@ func TestPainter_paintCircle(t *testing.T) {
 func TestPainter_paintCircleStroke(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewCircle(color.White)
-	obj.StrokeColor = color.Black
-	obj.StrokeWidth = 4
+	obj.SetStrokeColor(color.Black)
+	obj.SetStrokeWidth(4)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -299,7 +299,7 @@ func TestPainter_paintImage_cover(t *testing.T) {
 func TestPainter_paintLine(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewLine(color.Black)
-	obj.StrokeWidth = 6
+	obj.SetStrokeWidth(6)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -316,10 +316,10 @@ func TestPainter_paintLine_thin(t *testing.T) {
 	sws := []float32{4, 2, 1, 0.5, 0.3}
 	for i, sw := range sws {
 		lines[i] = canvas.NewLine(color.RGBA{255, 0, 0, 255})
-		lines[i].StrokeWidth = sw
+		lines[i].SetStrokeWidth(sw)
 		x := float32(i * 20)
-		lines[i].Position1 = geo.NewPos(x, 10)
-		lines[i].Position2 = geo.NewPos(x+15, 10)
+		lines[i].SetPosition1(geo.NewPos(x, 10))
+		lines[i].SetPosition2(geo.NewPos(x+15, 10))
 	}
 	c.SetContent(container.NewWithoutLayout(lines[0], lines[1], lines[2], lines[3], lines[4]))
 	c.Resize(geo.NewSize(109, 28))
@@ -512,8 +512,8 @@ func TestPainter_paintRectangle_clipped(t *testing.T) {
 func TestPainter_paintRectangle_stroke(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewRectangle(color.Black)
-	obj.StrokeWidth = 5
-	obj.StrokeColor = &color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
+	obj.SetStrokeWidth(5)
+	obj.SetStrokeColor(&color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -523,25 +523,25 @@ func TestPainter_paintRectangle_stroke(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_rectangle_stroke.png", p.Paint(c))
 
-	obj.Aspect = 2
+	obj.SetAspect(2)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_wide.png", p.Paint(c))
-	obj.Aspect = 0.5
+	obj.SetAspect(0.5)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_narrow.png", p.Paint(c))
-	obj.CornerRadius = canvas.RadiusMaximum
+	obj.SetCornerRadius(canvas.RadiusMaximum)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_narrow_radius_maximum.png", p.Paint(c))
 }
 
 func TestPainter_paintRectangle_perCornerRadius(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewRectangle(color.Black)
-	obj.StrokeWidth = 5
-	obj.StrokeColor = &color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
+	obj.SetStrokeWidth(5)
+	obj.SetStrokeColor(&color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
 
-	obj.CornerRadius = 35
-	obj.TopRightCornerRadius = 2
-	obj.TopLeftCornerRadius = 8
-	obj.BottomLeftCornerRadius = 14
-	obj.BottomRightCornerRadius = 20
+	obj.SetCornerRadius(35)
+	obj.SetTopRightCornerRadius(2)
+	obj.SetTopLeftCornerRadius(8)
+	obj.SetBottomLeftCornerRadius(14)
+	obj.SetBottomRightCornerRadius(20)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -551,18 +551,18 @@ func TestPainter_paintRectangle_perCornerRadius(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius.png", p.Paint(c))
 
-	obj.Aspect = 2
+	obj.SetAspect(2)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_wide.png", p.Paint(c))
-	obj.Aspect = 0.5
+	obj.SetAspect(0.5)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_narrow.png", p.Paint(c))
 
-	obj.TopLeftCornerRadius = 0
-	obj.Aspect = 0
+	obj.SetTopLeftCornerRadius(0)
+	obj.SetAspect(0)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_base.png", p.Paint(c))
 
 	// additional test for zero stroke width and base corner radius to check all per-corner values are effective
-	obj.CornerRadius = 0
-	obj.StrokeWidth = 0
+	obj.SetCornerRadius(0)
+	obj.SetStrokeWidth(0)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_zero_base.png", p.Paint(c))
 }
 

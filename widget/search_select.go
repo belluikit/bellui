@@ -622,8 +622,8 @@ func (r *searchSelectRenderer) Refresh() {
 	r.updateLabel()
 	r.updateIcon()
 	th := r.combo.Theme()
-	r.bg.FillColor = r.combo.bgColor(th)
-	r.bg.CornerRadius = buttonRadius(th)
+	r.bg.SetFillColor(r.combo.bgColor(th))
+	r.bg.SetCornerRadius(buttonRadius(th))
 	r.bg.Refresh()
 	r.Layout(r.combo.Size())
 }
@@ -656,7 +656,7 @@ func (r *searchSelectRenderer) updateIcon() {
 func newSelectBackground(s *SearchSelect) *canvas.Rectangle {
 	th := s.Theme()
 	bg := canvas.NewRectangle(s.bgColor(th))
-	bg.CornerRadius = buttonRadius(th)
+	bg.SetCornerRadius(buttonRadius(th))
 	return bg
 }
 

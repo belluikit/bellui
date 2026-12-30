@@ -50,7 +50,7 @@ func TestMenu_ItemHovered(t *testing.T) {
 	r1 := cache.Renderer(mi).(*menuItemRenderer)
 	assert.False(t, r1.background.Visible())
 	mi.HoverIn(nil)
-	assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNameOnSurface)), r1.background.FillColor)
+	assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNameOnSurface)), r1.background.FillColor())
 	assert.True(t, r1.background.Visible())
 	mi.HoverOut()
 	assert.False(t, r1.background.Visible())

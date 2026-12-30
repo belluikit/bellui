@@ -37,5 +37,5 @@ func TestNewHighlight_HiddenByDefault(t *testing.T) {
 	test.NewTempApp(t)
 	h := newHighlight()
 	assert.False(t, h.Visible(), "highlight starts hidden until a node is selected")
-	assert.Equal(t, float32(2), h.StrokeWidth)
+	assert.Equal(t, float32(2), h.StrokeWidth())
 }

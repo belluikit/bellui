@@ -62,7 +62,7 @@ func TestIsOnScreenTabReturnFirstFrame(t *testing.T) {
 		tabs.SelectIndex(0)
 		// The tick, which runs before the frame's walk (processEventTick).
 		if assert.True(t, d.IsOnScreen(glow), "not on screen on the tick before the first frame back") {
-			glow.FillColor = red
+			glow.SetFillColor(red)
 			glow.Refresh()
 		}
 	})

@@ -26,12 +26,15 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 	for name, make := range map[string]func() core.CanvasObject{
 		"rectangle stroke": func() core.CanvasObject {
 			r := canvas.NewRectangle(color.NRGBA{B: 0xd0, A: 0xff})
-			r.StrokeColor, r.StrokeWidth, r.CornerRadius = stroke, 2, 12
+			r.SetStrokeColor(stroke)
+			r.SetStrokeWidth(2)
+			r.SetCornerRadius(12)
 			return r
 		},
 		"circle": func() core.CanvasObject {
 			c := canvas.NewCircle(color.NRGBA{B: 0xd0, A: 0xff})
-			c.StrokeColor, c.StrokeWidth = stroke, 2
+			c.SetStrokeColor(stroke)
+			c.SetStrokeWidth(2)
 			return c
 		},
 		"arc": func() core.CanvasObject {
@@ -41,7 +44,7 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 		},
 		"line": func() core.CanvasObject {
 			l := canvas.NewLine(stroke)
-			l.StrokeWidth = 2
+			l.SetStrokeWidth(2)
 			return l
 		},
 		"polygon": func() core.CanvasObject {

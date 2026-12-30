@@ -253,7 +253,7 @@ func (b *IconButton) Tapped(ev *event.PointEvent) {
 		if ev != nil {
 			at = ev.Position
 		}
-		r.press.Tap(at, b.Size(), r.bg.CornerRadius, r.contentColor())
+		r.press.Tap(at, b.Size(), r.bg.CornerRadius(), r.contentColor())
 	}
 	b.fireTapped()
 }
@@ -313,7 +313,7 @@ func (b *IconButton) press(at geo.Position) {
 		return
 	}
 	if r := b.renderer(); r != nil {
-		r.press.Press(at, b.Size(), r.bg.CornerRadius, r.contentColor())
+		r.press.Press(at, b.Size(), r.bg.CornerRadius(), r.contentColor())
 	}
 }
 
@@ -387,16 +387,16 @@ func (r *iconButtonRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	container, _ := r.btn.buttonSize.dims(th)
-	r.bg.CornerRadius = container / 2
+	r.bg.SetCornerRadius(container / 2)
 
 	bgColorName, fgColorName, outlineColorName := r.colorNames()
 	if r.btn.style == IconButtonStyleOutlined {
-		r.bg.FillColor = color.Transparent
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = th.Color(outlineColorName, v)
+		r.bg.SetFillColor(color.Transparent)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(th.Color(outlineColorName, v))
 	} else {
-		r.bg.StrokeWidth = 0
-		r.bg.StrokeColor = nil
+		r.bg.SetStrokeWidth(0)
+		r.bg.SetStrokeColor(nil)
 	}
 
 	if bgColorName != "" {
@@ -404,16 +404,16 @@ func (r *iconButtonRenderer) Refresh() {
 		if r.btn.hovered {
 			bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColorName, v)))
 		}
-		r.bg.FillColor = bg
+		r.bg.SetFillColor(bg)
 	} else if r.btn.hovered {
-		r.bg.FillColor = theme.StateLayerHover(th.Color(fgColorName, v))
+		r.bg.SetFillColor(theme.StateLayerHover(th.Color(fgColorName, v)))
 	}
 
 	if r.btn.Disabled() {
 		fgColorName = theme.ColorNameDisabled
-		r.bg.FillColor = color.Transparent
+		r.bg.SetFillColor(color.Transparent)
 		if r.btn.style == IconButtonStyleOutlined {
-			r.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
+			r.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
 		}
 	}
 

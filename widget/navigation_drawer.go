@@ -786,7 +786,7 @@ func newDrawerItemWidget(d *NavigationDrawer, item *NavigationDrawerItem, index 
 		label: canvas.NewText("", color.Transparent),
 		onTap: func() { d.pick(index) },
 	}
-	w.bg.CornerRadius = 28
+	w.bg.SetCornerRadius(28)
 	w.icon.FillMode = canvas.ImageFillContain
 	w.label.TextSize = 14
 	w.look()
@@ -806,7 +806,7 @@ func (w *drawerItemWidget) look() {
 	if w.selected {
 		fg, bg = theme.ColorNameOnSecondaryContainer, th.Color(theme.ColorNameSecondaryContainer, v)
 	}
-	w.bg.FillColor = bg
+	w.bg.SetFillColor(bg)
 	w.label.Text = w.item.Label
 	w.label.Color = th.Color(fg, v)
 	w.label.TextStyle.Bold = w.selected
@@ -854,7 +854,7 @@ func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
 	}
 	return internalWidget.PressShape{
 		Size:         w.Size(),
-		CornerRadius: w.bg.CornerRadius,
+		CornerRadius: w.bg.CornerRadius(),
 		Content:      w.label.Color,
 	}, true
 }

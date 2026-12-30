@@ -68,7 +68,7 @@ func TestChip_Disable(t *testing.T) {
 	assertDisabledLook := func() {
 		t.Helper()
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color)
-		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.StrokeColor)
+		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.StrokeColor())
 		assert.IsType(t, &theme.DisabledResource{}, r.icon.Resource)
 		assert.IsType(t, &theme.DisabledResource{}, r.deleteBtn.Resource)
 	}
@@ -86,13 +86,13 @@ func TestChip_Disable(t *testing.T) {
 	assert.False(t, chip.hovered, "a disabled chip showed a hover")
 	assert.Zero(t, tapped, "OnTapped fired while disabled")
 	assert.Zero(t, deleted, "OnDeleted fired while disabled")
-	assert.Equal(t, color.Transparent, r.bg.FillColor, "a hover state layer was drawn while disabled")
+	assert.Equal(t, color.Transparent, r.bg.FillColor(), "a hover state layer was drawn while disabled")
 	// The chip takes no focus or key, so Tab and typing have nothing to skip.
 
 	chip.Enable()
 	tree.CatchUpAll()
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOnSurface), r.label.Color)
-	assert.Equal(t, disableTestColor(th, theme.ColorNameOutline), r.bg.StrokeColor)
+	assert.Equal(t, disableTestColor(th, theme.ColorNameOutline), r.bg.StrokeColor())
 	assert.IsType(t, &theme.ThemedResource{}, r.icon.Resource)
 	test.TapCanvas(c, disableTestCentre(chip))
 	test.TapCanvas(c, xAt)
@@ -112,7 +112,7 @@ func TestChip_Disable(t *testing.T) {
 	filter.selected = true
 	filter.Disable()
 	fr := test.TempWidgetRenderer(t, filter).(*chipRenderer)
-	assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), fr.bg.FillColor)
+	assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), fr.bg.FillColor())
 	test.Tap(filter)
 	assert.True(t, filter.selected, "a disabled filter chip toggled")
 }
@@ -143,7 +143,7 @@ func TestButtonGroup_Disable(t *testing.T) {
 	assert.Equal(t, other, c.Focused(), "Tab stopped in a disabled group")
 	// The look is the disabled Button's own.
 	ar := test.TempWidgetRenderer(t, a).(*buttonRenderer)
-	assert.Equal(t, disableTestColor(a.Theme(), theme.ColorNameDisabledButton), ar.background.FillColor)
+	assert.Equal(t, disableTestColor(a.Theme(), theme.ColorNameDisabledButton), ar.background.FillColor())
 
 	// A button added while the group is disabled is disabled when drawn.
 	late := NewButton("Late", func() { taps++ })
@@ -156,7 +156,7 @@ func TestButtonGroup_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	assert.False(t, a.Disabled() || b.Disabled() || late.Disabled(), "Enable left a group button disabled")
 	assert.True(t, own.Disabled(), "Enable re-enabled a button the app had disabled")
-	assert.NotEqual(t, disableTestColor(a.Theme(), theme.ColorNameDisabledButton), ar.background.FillColor)
+	assert.NotEqual(t, disableTestColor(a.Theme(), theme.ColorNameDisabledButton), ar.background.FillColor())
 	test.TapCanvas(c, disableTestCentre(a))
 	assert.Equal(t, 1, taps)
 
@@ -188,11 +188,11 @@ func TestSegmentedButton_Disable(t *testing.T) {
 		for i, seg := range r.segments {
 			sr := test.TempWidgetRenderer(t, seg).(*segmentRenderer)
 			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color, "segment %d label", i)
-			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.bg.StrokeColor, "segment %d outline", i)
+			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.bg.StrokeColor(), "segment %d outline", i)
 			assert.True(t, seg.AccessibleState().Has(core.StateDisabled), "segment %d not announced disabled", i)
 		}
 		sel := test.TempWidgetRenderer(t, r.segments[0]).(*segmentRenderer)
-		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), sel.bg.FillColor, "selected segment fill")
+		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), sel.bg.FillColor(), "selected segment fill")
 	}
 	assertDisabledLook()
 
@@ -255,7 +255,7 @@ func TestThemeSelector_Disable(t *testing.T) {
 		t.Helper()
 		assert.Equal(t, want, r.variants.Disabled(), "the variant selector's state")
 		sr := test.TempWidgetRenderer(t, target).(*themeSwatchRenderer)
-		_, _, _, a := sr.dot.FillColor.RGBA()
+		_, _, _, a := sr.dot.FillColor().RGBA()
 		if want {
 			assert.Less(t, a, uint32(0xffff), "a disabled swatch was drawn opaque")
 		} else {
@@ -317,7 +317,7 @@ func TestAuthButton_Disable(t *testing.T) {
 
 	assertDisabledLook := func() {
 		t.Helper()
-		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.FillColor)
+		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.FillColor())
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color)
 		assert.IsType(t, &theme.DisabledResource{}, r.logoImg.Resource)
 	}
@@ -342,7 +342,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	b.Enable()
 	tree.CatchUpAll()
 	preset := b.preset()
-	assert.Equal(t, preset.BgColor, r.bg.FillColor)
+	assert.Equal(t, preset.BgColor, r.bg.FillColor())
 	assert.Equal(t, preset.TextColor, r.label.Color)
 	assert.Equal(t, preset.Logo, r.logoImg.Resource)
 	test.TapCanvas(c, disableTestCentre(b))

@@ -183,7 +183,7 @@ func TestHeights_ARepaintKeepsThem(t *testing.T) {
 	}{
 		{"scrolling", func() { scroll.ScrollToBottom() }},
 		{"width of a scroll", func() { scroll.Resize(geo.NewSize(90, 40)) }}, // scrolled, it moves its content too
-		{"colour", func() { txt.Color = color.White; txt.Refresh(); rect.FillColor = color.White; rect.Refresh() }},
+		{"colour", func() { txt.Color = color.White; txt.Refresh(); rect.SetFillColor(color.White); rect.Refresh() }},
 		{"size", func() { txt.Resize(geo.NewSize(77, 20)); rect.Resize(geo.NewSize(77, 20)) }},
 		{"size of an image", func() { img.Resize(geo.NewSize(33, 33)) }},
 		{"width of a text", func() { text.Resize(geo.NewSize(90, 400)) }},

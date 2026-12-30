@@ -100,8 +100,8 @@ func canvasRect(clr color.Color, pos geo.Position, size geo.Size) *canvas.Rectan
 
 func strokeRect(clr color.Color, pos geo.Position, size geo.Size) *canvas.Rectangle {
 	r := canvas.NewRectangle(color.Transparent)
-	r.StrokeColor = clr
-	r.StrokeWidth = 1
+	r.SetStrokeColor(clr)
+	r.SetStrokeWidth(1)
 	r.Resize(size)
 	r.Move(pos)
 	return r

@@ -271,10 +271,10 @@ func (w *segmentWidget) pressShape() (internalWidget.PressShape, bool) {
 	}
 	return internalWidget.PressShape{
 		Size:                    w.Size(),
-		TopLeftCornerRadius:     r.bg.TopLeftCornerRadius,
-		TopRightCornerRadius:    r.bg.TopRightCornerRadius,
-		BottomRightCornerRadius: r.bg.BottomRightCornerRadius,
-		BottomLeftCornerRadius:  r.bg.BottomLeftCornerRadius,
+		TopLeftCornerRadius:     r.bg.TopLeftCornerRadius(),
+		TopRightCornerRadius:    r.bg.TopRightCornerRadius(),
+		BottomRightCornerRadius: r.bg.BottomRightCornerRadius(),
+		BottomLeftCornerRadius:  r.bg.BottomLeftCornerRadius(),
 		Content:                 r.label.Color,
 	}, true
 }
@@ -372,35 +372,35 @@ func (r *segmentRenderer) Refresh() {
 		roundLeft, roundRight = r.seg.last, r.seg.first
 	}
 	if roundLeft {
-		r.bg.TopLeftCornerRadius = radius
-		r.bg.BottomLeftCornerRadius = radius
+		r.bg.SetTopLeftCornerRadius(radius)
+		r.bg.SetBottomLeftCornerRadius(radius)
 	} else {
-		r.bg.TopLeftCornerRadius = 0
-		r.bg.BottomLeftCornerRadius = 0
+		r.bg.SetTopLeftCornerRadius(0)
+		r.bg.SetBottomLeftCornerRadius(0)
 	}
 	if roundRight {
-		r.bg.TopRightCornerRadius = radius
-		r.bg.BottomRightCornerRadius = radius
+		r.bg.SetTopRightCornerRadius(radius)
+		r.bg.SetBottomRightCornerRadius(radius)
 	} else {
-		r.bg.TopRightCornerRadius = 0
-		r.bg.BottomRightCornerRadius = 0
+		r.bg.SetTopRightCornerRadius(0)
+		r.bg.SetBottomRightCornerRadius(0)
 	}
 
 	// A focused segment shows a thicker primary-coloured ring so keyboard
 	// navigation is visible.
 	if r.seg.focused {
-		r.bg.StrokeWidth = 2
-		r.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
+		r.bg.SetStrokeWidth(2)
+		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 	} else {
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = th.Color(theme.ColorNameOutline, v)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
 	}
 
 	if r.seg.selected {
-		r.bg.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 		r.label.Color = th.Color(theme.ColorNameOnSecondaryContainer, v)
 	} else {
-		r.bg.FillColor = th.Color(theme.ColorNameSurface, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
 		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
 	}
 
@@ -408,11 +408,11 @@ func (r *segmentRenderer) Refresh() {
 	// disabled colour and its selection in the disabled container colour, as
 	// Button does (#1213).
 	if r.seg.group != nil && r.seg.group.Disabled() {
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = th.Color(theme.ColorNameDisabled, v)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameDisabled, v))
 		r.label.Color = th.Color(theme.ColorNameDisabled, v)
 		if r.seg.selected {
-			r.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+			r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}
 	}
 

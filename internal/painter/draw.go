@@ -85,20 +85,20 @@ func DrawCircle(circle *canvas.Circle, vectorPad float32, scale func(float32) fl
 
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
-	stroke := scale(circle.StrokeWidth)
+	stroke := scale(circle.StrokeWidth())
 
 	raw := image.NewRGBA(image.Rect(0, 0, width, height))
 	scanner := rasterx.NewScannerGV(int(size.Width), int(size.Height), raw, raw.Bounds())
 
-	if circle.FillColor != nil {
+	if circle.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(circle.FillColor)
+		filler.SetColor(circle.FillColor())
 		rasterx.AddCircle(float64(width/2), float64(height/2), float64(scale(radius)), filler)
 		filler.Draw()
 	}
 
 	dasher := rasterx.NewDasher(width, height, scanner)
-	dasher.SetColor(circle.StrokeColor)
+	dasher.SetColor(circle.StrokeColor())
 	dasher.SetStroke(fixed.Int26_6(float64(stroke)*64), 0, nil, nil, nil, 0, nil, 0)
 	rasterx.AddCircle(float64(width/2), float64(height/2), float64(scale(radius)), dasher)
 	dasher.Draw()
@@ -110,11 +110,11 @@ func DrawCircle(circle *canvas.Circle, vectorPad float32, scale func(float32) fl
 // The bounds of the output image will be increased by vectorPad to allow for stroke overflow at the edges.
 // The scale function is used to understand how many pixels are required per unit of size.
 func DrawLine(line *canvas.Line, vectorPad float32, scale func(float32) float32) *image.RGBA {
-	col := line.StrokeColor
+	col := line.StrokeColor()
 	size := line.Size()
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
-	stroke := scale(line.StrokeWidth)
+	stroke := scale(line.StrokeWidth())
 	if stroke < 1 { // software painter doesn't fade lines to compensate
 		stroke = 1
 	}
@@ -125,8 +125,8 @@ func DrawLine(line *canvas.Line, vectorPad float32, scale func(float32) float32)
 	dasher.SetColor(col)
 	dasher.SetStroke(fixed.Int26_6(float64(stroke)*64), 0, nil, nil, nil, 0, nil, 0)
 	position := line.Position()
-	p1x, p1y := scale(line.Position1.X-position.X+vectorPad), scale(line.Position1.Y-position.Y+vectorPad)
-	p2x, p2y := scale(line.Position2.X-position.X+vectorPad), scale(line.Position2.Y-position.Y+vectorPad)
+	p1x, p1y := scale(line.Position1().X-position.X+vectorPad), scale(line.Position1().Y-position.Y+vectorPad)
+	p2x, p2y := scale(line.Position2().X-position.X+vectorPad), scale(line.Position2().Y-position.Y+vectorPad)
 
 	if stroke <= 1.5 { // adjust to support 1px
 		if p1x == p2x {
@@ -185,11 +185,11 @@ func DrawPolygon(polygon *canvas.Polygon, vectorPad float32, scale func(float32)
 // The bounds of the output image will be increased by vectorPad to allow for stroke overflow at the edges.
 // The scale function is used to understand how many pixels are required per unit of size.
 func DrawRectangle(rect *canvas.Rectangle, rWidth, rHeight, vectorPad float32, scale func(float32) float32) *image.RGBA {
-	topRightRadius := GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	return drawOblong(rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad, scale)
+	topRightRadius := GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	return drawOblong(rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad, scale)
 }
 
 func drawOblong(fill, strokeCol color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad float32, scale func(float32) float32) *image.RGBA {

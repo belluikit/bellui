@@ -178,7 +178,7 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 			by = 0
 		}
 
-		r.pill.CornerRadius = badgeH / 2
+		r.pill.SetCornerRadius(badgeH / 2)
 		r.pill.Resize(geo.NewSize(badgeW, badgeH))
 		r.pill.Move(geo.NewPos(bx, by))
 		r.pill.Show()
@@ -219,10 +219,10 @@ func (r *badgeRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	errColor := th.Color(theme.ColorNameError, v)
-	r.dot.FillColor = errColor
+	r.dot.SetFillColor(errColor)
 	r.dot.Refresh()
 
-	r.pill.FillColor = errColor
+	r.pill.SetFillColor(errColor)
 	r.pill.Refresh()
 
 	r.label.Color = th.Color(theme.ColorNameForegroundOnError, v)

@@ -132,8 +132,8 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 
 		// Border rectangle.
 		border := canvas.NewRectangle(depthColors[ci])
-		border.StrokeColor = borderColors[ci]
-		border.StrokeWidth = 1
+		border.SetStrokeColor(borderColors[ci])
+		border.SetStrokeWidth(1)
 		border.Move(pos)
 		border.Resize(size)
 		*out = append(*out, border)

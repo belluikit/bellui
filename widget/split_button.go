@@ -207,7 +207,7 @@ func (s *SplitButton) pressShape() (internalWidget.PressShape, bool) {
 	if s.Disabled() || !ok {
 		return internalWidget.PressShape{}, false
 	}
-	size, radius := s.Size(), r.bg.CornerRadius
+	size, radius := s.Size(), r.bg.CornerRadius()
 	shape := internalWidget.PressShape{
 		Size:    geo.NewSize(size.Width-splitDropWidth, size.Height),
 		Content: r.label.Color,
@@ -370,11 +370,11 @@ func (r *splitButtonRenderer) Refresh() {
 		bgColor = th.Color(theme.ColorNameDisabledButton, v)
 	}
 
-	r.bg.FillColor = bgColor
-	r.bg.CornerRadius = 20 // pill shape
+	r.bg.SetFillColor(bgColor)
+	r.bg.SetCornerRadius(20) // pill shape
 	r.bg.Refresh()
 
-	r.divider.FillColor = th.Color(theme.ColorNameForegroundOnPrimary, v)
+	r.divider.SetFillColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 	r.divider.Refresh()
 
 	fgName := theme.ColorNameForegroundOnPrimary

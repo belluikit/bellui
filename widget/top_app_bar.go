@@ -428,10 +428,10 @@ func (r *topAppBarRenderer) Refresh() {
 	th := r.bar.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.bg.Refresh()
 
-	r.divider.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+	r.divider.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 	r.divider.Refresh()
 
 	// Layout below sets the title's text: the whole title, or as much of it as

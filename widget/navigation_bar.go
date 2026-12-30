@@ -284,7 +284,7 @@ func (r *navBarItemRenderer) Layout(size geo.Size) {
 	indicatorH := barH * 0.4
 	cx := size.Width / 2
 
-	r.indicator.CornerRadius = indicatorH / 2
+	r.indicator.SetCornerRadius(indicatorH / 2)
 	r.indicator.Resize(geo.NewSize(indicatorW, indicatorH))
 	r.indicator.Move(geo.NewPos(cx-indicatorW/2, barH*0.15))
 
@@ -308,12 +308,12 @@ func (r *navBarItemRenderer) Refresh() {
 
 	var iconColor bellui.ThemeColorName
 	if r.item.selected {
-		r.indicator.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+		r.indicator.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 		iconColor = theme.ColorNameOnSecondaryContainer
 		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
 		r.label.TextStyle.Bold = true
 	} else {
-		r.indicator.FillColor = color.Transparent
+		r.indicator.SetFillColor(color.Transparent)
 		iconColor = theme.ColorNameOnSurfaceVariant
 		r.label.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
 		r.label.TextStyle.Bold = false
@@ -322,7 +322,7 @@ func (r *navBarItemRenderer) Refresh() {
 		// A disabled bar keeps showing which destination is selected, in
 		// the disabled colours (#1214).
 		if r.item.selected {
-			r.indicator.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+			r.indicator.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}
 		iconColor = theme.ColorNameDisabled
 		r.label.Color = th.Color(theme.ColorNameDisabled, v)
@@ -374,7 +374,7 @@ func (r *navBarRenderer) Refresh() {
 	r.updateItems()
 	th := r.bar.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
 	r.bg.Refresh()
 
 	for i, item := range r.items {

@@ -3,6 +3,7 @@
 package gl
 
 import (
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
 	paint "github.com/belluikit/bellui/v2/internal/painter"
@@ -135,10 +136,9 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 	p.ctx.Clear(bitColorBuffer)
 
 	// Draw a solid rounded rect centered in the FBO (with padding for blur spread)
-	shadowRect := &canvas.Rectangle{
-		FillColor:    shadow.Color,
-		CornerRadius: shadow.CornerRadius,
-	}
+	shadowRect := bellui.With(canvas.NewRectangle(shadow.Color), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(shadow.CornerRadius)
+	})
 	shadowRect.Resize(shadow.Size())
 	p.drawRectangle(shadowRect, geo.NewPos(spread, spread), geo.NewSize(shadowW, shadowH))
 

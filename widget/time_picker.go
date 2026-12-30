@@ -525,7 +525,7 @@ func (t *TimePicker) CreateRenderer() core.WidgetRenderer {
 	// Clock dial.
 	clockFace := &canvas.Circle{}
 	selectorArm := canvas.NewLine(color.White)
-	selectorArm.StrokeWidth = 2
+	selectorArm.SetStrokeWidth(2)
 	selectorDot := &canvas.Circle{}
 	centerDot := &canvas.Circle{}
 
@@ -825,7 +825,7 @@ func (b *timePickerButton) pressShape() (internalWidget.PressShape, bool) {
 	}
 	return internalWidget.PressShape{
 		Size:         b.Size(),
-		CornerRadius: b.bg.CornerRadius,
+		CornerRadius: b.bg.CornerRadius(),
 		Content:      b.label.Color,
 	}, true
 }
@@ -1149,8 +1149,8 @@ func (r *timePickerRenderer) layoutClockNumbers(cx, cy, radius float32) {
 	// Selector arm + dot + selected bg — all centered at the angular position.
 	selX := cx + selectedRadius*float32(math.Sin(selectedAngle))
 	selY := cy - selectedRadius*float32(math.Cos(selectedAngle))
-	r.selectorArm.Position1 = geo.NewPos(cx, cy)
-	r.selectorArm.Position2 = geo.NewPos(selX, selY)
+	r.selectorArm.SetPosition1(geo.NewPos(cx, cy))
+	r.selectorArm.SetPosition2(geo.NewPos(selX, selY))
 
 	r.selectorDot.Move(geo.NewPos(selX-bubbleSize/2, selY-bubbleSize/2))
 	r.selectorDot.Resize(geo.NewSize(bubbleSize, bubbleSize))
@@ -1163,8 +1163,8 @@ func (r *timePickerRenderer) Refresh() {
 	th := r.picker.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
-	r.bg.CornerRadius = 28
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHigh, v))
+	r.bg.SetCornerRadius(28)
 	r.bg.Refresh()
 
 	// Update text sizes from theme.
@@ -1224,20 +1224,20 @@ func (r *timePickerRenderer) Refresh() {
 
 	// Hour/minute buttons.
 	if r.picker.selectingMinute {
-		r.hourBtn.bg.FillColor = surfContHigh
+		r.hourBtn.bg.SetFillColor(surfContHigh)
 		r.hourBtn.label.Color = onSurface
-		r.minuteBtn.bg.FillColor = tertiaryContainer
+		r.minuteBtn.bg.SetFillColor(tertiaryContainer)
 		r.minuteBtn.label.Color = onTertiary
 	} else {
-		r.hourBtn.bg.FillColor = tertiaryContainer
+		r.hourBtn.bg.SetFillColor(tertiaryContainer)
 		r.hourBtn.label.Color = onTertiary
-		r.minuteBtn.bg.FillColor = surfContHigh
+		r.minuteBtn.bg.SetFillColor(surfContHigh)
 		r.minuteBtn.label.Color = onSurface
 	}
 	r.hourBtn.selected = !r.picker.selectingMinute
 	r.minuteBtn.selected = r.picker.selectingMinute
-	r.hourBtn.bg.CornerRadius = 8
-	r.minuteBtn.bg.CornerRadius = 8
+	r.hourBtn.bg.SetCornerRadius(8)
+	r.minuteBtn.bg.SetCornerRadius(8)
 
 	// Format time.
 	h := r.picker.hour
@@ -1252,28 +1252,28 @@ func (r *timePickerRenderer) Refresh() {
 
 	// AM/PM.
 	if !r.picker.use24Hour {
-		r.ampmBorder.StrokeColor = outline
-		r.ampmBorder.StrokeWidth = 1
-		r.ampmBorder.FillColor = color.Transparent
-		r.ampmBorder.CornerRadius = 8
+		r.ampmBorder.SetStrokeColor(outline)
+		r.ampmBorder.SetStrokeWidth(1)
+		r.ampmBorder.SetFillColor(color.Transparent)
+		r.ampmBorder.SetCornerRadius(8)
 		r.ampmBorder.Refresh()
 
 		isAM := r.picker.hour < 12
 		if isAM {
-			r.amBtn.bg.FillColor = tertiaryContainer
+			r.amBtn.bg.SetFillColor(tertiaryContainer)
 			r.amBtn.label.Color = onTertiary
-			r.pmBtn.bg.FillColor = color.Transparent
+			r.pmBtn.bg.SetFillColor(color.Transparent)
 			r.pmBtn.label.Color = onSurface
 		} else {
-			r.amBtn.bg.FillColor = color.Transparent
+			r.amBtn.bg.SetFillColor(color.Transparent)
 			r.amBtn.label.Color = onSurface
-			r.pmBtn.bg.FillColor = tertiaryContainer
+			r.pmBtn.bg.SetFillColor(tertiaryContainer)
 			r.pmBtn.label.Color = onTertiary
 		}
 		r.amBtn.selected = isAM
 		r.pmBtn.selected = !isAM
-		r.amBtn.bg.CornerRadius = 8
-		r.pmBtn.bg.CornerRadius = 8
+		r.amBtn.bg.SetCornerRadius(8)
+		r.pmBtn.bg.SetCornerRadius(8)
 	}
 
 	// Keyboard field cursor: focus ring over whichever look the field has,
@@ -1283,28 +1283,28 @@ func (r *timePickerRenderer) Refresh() {
 	for field, btn := range buttons {
 		btn.focused = r.picker.focused && r.picker.focusField == field
 		if btn.focused {
-			btn.bg.StrokeWidth = 2
-			btn.bg.StrokeColor = focusColor
+			btn.bg.SetStrokeWidth(2)
+			btn.bg.SetStrokeColor(focusColor)
 		} else {
-			btn.bg.StrokeWidth = 0
-			btn.bg.StrokeColor = color.Transparent
+			btn.bg.SetStrokeWidth(0)
+			btn.bg.SetStrokeColor(color.Transparent)
 		}
 		btn.bg.Refresh()
 		btn.label.Refresh()
 	}
 
 	// Clock face.
-	r.clockFace.FillColor = surfContHigh
+	r.clockFace.SetFillColor(surfContHigh)
 	r.clockFace.Refresh()
 
 	// Selector.
-	r.selectorArm.StrokeColor = primary
+	r.selectorArm.SetStrokeColor(primary)
 	r.selectorArm.Refresh()
-	r.centerDot.FillColor = primary
+	r.centerDot.SetFillColor(primary)
 	r.centerDot.Refresh()
-	r.selectorDot.FillColor = color.Transparent
+	r.selectorDot.SetFillColor(color.Transparent)
 	r.selectorDot.Refresh()
-	r.selectedBg.FillColor = selectedFill
+	r.selectedBg.SetFillColor(selectedFill)
 	r.selectedBg.Refresh()
 
 	// Clock labels.

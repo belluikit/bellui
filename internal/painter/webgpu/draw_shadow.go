@@ -3,6 +3,7 @@
 package webgpu
 
 import (
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/webgpu/wgpu"
 
 	"github.com/belluikit/bellui/v2/canvas"
@@ -107,7 +108,9 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 
 	// Render the solid rounded rect into the (transparent) shape target.
 	p.dev.PushOffscreenTarget(shapeTex, texW, texH, wgpu.Color{})
-	shadowRect := &canvas.Rectangle{FillColor: shadow.Color, CornerRadius: shadow.CornerRadius}
+	shadowRect := bellui.With(canvas.NewRectangle(shadow.Color), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(shadow.CornerRadius)
+	})
 	shadowRect.Resize(shadow.Size())
 	fboFrame := geo.NewSize(shadowW, shadowH)
 	p.drawRectangle(shadowRect, geo.NewPos(spread, spread), fboFrame)

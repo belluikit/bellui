@@ -444,7 +444,7 @@ func (r *treeViewContentRenderer) layoutGuideLines(st *treeViewLayoutState, size
 			line = canvas.NewRectangle(guideColor)
 			r.guideLines = append(r.guideLines, line)
 		}
-		line.FillColor = guideColor
+		line.SetFillColor(guideColor)
 		line.Move(geo.NewPos(x, 0))
 		line.Resize(geo.NewSize(guideThickness, size.Height))
 		mirrorIfRTL([]core.CanvasObject{line}, st.contentWidth) // with the rows' indent (#779)
@@ -536,7 +536,7 @@ func (r *treeViewContentRenderer) showDropIndicator(drop dropPosition, tree *Tre
 		if item, ok := r.items[drop.targetID]; ok {
 			if ir := cache.Renderer(item); ir != nil {
 				tir := ir.(*treeViewItemRenderer)
-				tir.bg.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+				tir.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 				tir.bg.Refresh()
 			}
 		}
@@ -549,9 +549,9 @@ func (r *treeViewContentRenderer) showDropIndicator(drop dropPosition, tree *Tre
 	// Before/After: show insertion line
 	if r.dropIndicator == nil {
 		r.dropIndicator = canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
-		r.dropIndicator.CornerRadius = 1
+		r.dropIndicator.SetCornerRadius(1)
 	}
-	r.dropIndicator.FillColor = th.Color(theme.ColorNamePrimary, v)
+	r.dropIndicator.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 
 	// Find Y position of the target node
 	y := float32(0)
@@ -1041,7 +1041,7 @@ func (ti *treeViewItem) CreateRenderer() core.WidgetRenderer {
 	th := ti.Theme()
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = th.Size(theme.SizeNameShapeSmall)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall))
 
 	chevron := newRowHoverButton(theme.NavigateNextIcon(), ti, func() {
 		ti.tree.ToggleBranch(ti.uid)
@@ -1223,21 +1223,21 @@ func (r *treeViewItemRenderer) Refresh() {
 	hovered := r.item.hovered
 
 	if selected && disabled {
-		r.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 	} else if selected && hovered {
 		base := th.Color(theme.ColorNameSecondaryContainer, v)
 		overlay := theme.StateLayerHover(th.Color(theme.ColorNameOnSecondaryContainer, v))
-		r.bg.FillColor = blendColor(base, overlay)
+		r.bg.SetFillColor(blendColor(base, overlay))
 	} else if selected {
-		r.bg.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+		r.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 	} else if hovered {
-		r.bg.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		r.bg.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else if focused {
-		r.bg.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v))
+		r.bg.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		r.bg.FillColor = color.Transparent
+		r.bg.SetFillColor(color.Transparent)
 	}
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeSmall)
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall))
 	r.bg.Refresh()
 
 	// The row's own buttons go with the tree: a disabled one draws disabled,

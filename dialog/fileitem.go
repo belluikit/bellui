@@ -62,7 +62,7 @@ func (i *fileDialogItem) CreateRenderer() core.WidgetRenderer {
 	icon := widget.NewFileIcon(i.location)
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = i.Theme().Size(theme.SizeNameShapeSmall)
+	bg.SetCornerRadius(i.Theme().Size(theme.SizeNameShapeSmall))
 
 	ripple := internalwidget.AttachPress(&i.PressTarget, i.pressShape)
 	return &fileItemRenderer{
@@ -225,14 +225,14 @@ func (s *fileItemRenderer) Refresh() {
 	case s.item.selected:
 		// Multi-select highlight (pre-rebrand tracker #627). Blend the selection color with a hover
 		// layer so a hovered selected item still reads as hovered.
-		s.bg.FillColor = th.Color(theme.ColorNameSelection, v)
+		s.bg.SetFillColor(th.Color(theme.ColorNameSelection, v))
 	case s.item.hovered:
 		onSurface := th.Color(theme.ColorNameOnSurface, v)
-		s.bg.FillColor = theme.StateLayerHover(onSurface)
+		s.bg.SetFillColor(theme.StateLayerHover(onSurface))
 	default:
-		s.bg.FillColor = color.Transparent
+		s.bg.SetFillColor(color.Transparent)
 	}
-	s.bg.CornerRadius = s.item.Theme().Size(theme.SizeNameShapeSmall)
+	s.bg.SetCornerRadius(s.item.Theme().Size(theme.SizeNameShapeSmall))
 	s.bg.Refresh()
 
 	s.text.SetText(s.item.name)

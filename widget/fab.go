@@ -353,9 +353,9 @@ func (r *fabRenderer) Refresh() {
 		bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColor, v)))
 	}
 
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 
-	r.bg.FillColor = bg
+	r.bg.SetFillColor(bg)
 	r.bg.Refresh()
 
 	setColoredIcon(r.icon, r.fab.icon, fgColor)

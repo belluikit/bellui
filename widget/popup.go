@@ -580,7 +580,7 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 
 	p.ExtendBaseWidget(p)
 	background := canvas.NewRectangle(p.background(th, v))
-	background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	background.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	if p.modal {
 		underlay := canvas.NewRectangle(th.Color(theme.ColorNameScrim, v))
 		r := &modalPopUpRenderer{
@@ -793,8 +793,8 @@ func (r *popUpRenderer) Refresh() {
 		a := float32(na) * r.popUp.opacity
 		bgColor = color.NRGBA{R: uint8(nr), G: uint8(ng), B: uint8(nb), A: uint8(a)}
 	}
-	r.background.FillColor = bgColor
-	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	r.background.SetFillColor(bgColor)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	swapped := r.syncContent(r.ShadowingRenderer, r.background)
 	// Before it is measured: another theme or text shows in its size only then.
 	r.content.Refresh()
@@ -911,9 +911,9 @@ func (r *modalPopUpRenderer) Refresh() {
 		br, bg2, bb, ba := col.ToNRGBA(bgColor)
 		bgColor = color.NRGBA{R: uint8(br), G: uint8(bg2), B: uint8(bb), A: uint8(float32(ba) * r.popUp.opacity)}
 	}
-	r.underlay.FillColor = scrimColor
-	r.background.FillColor = bgColor
-	r.background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	r.underlay.SetFillColor(scrimColor)
+	r.background.SetFillColor(bgColor)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	swapped := r.syncContent(r.ShadowingRenderer, r.underlay, r.background)
 	// Before it is measured: another theme or text shows in its size only then.
 	r.content.Refresh()

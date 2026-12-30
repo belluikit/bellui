@@ -7,7 +7,7 @@ import "image/color"
 // Since: 1.0
 func NewSquare(color color.Color) *Rectangle {
 	return &Rectangle{
-		Aspect:    1,
-		FillColor: color,
+		aspect:    1,
+		fillColor: color,
 	}
 }

@@ -852,8 +852,9 @@ func (t *textGridRow) setCellRune(str rune, pos int, style, rowStyle TextGridSty
 		text.Refresh()
 	}
 
-	if underlineStrokeWidth != underline.StrokeWidth || underlineStrokeColor != underline.StrokeColor {
-		underline.StrokeWidth, underline.StrokeColor = underlineStrokeWidth, underlineStrokeColor
+	if underlineStrokeWidth != underline.StrokeWidth() || underlineStrokeColor != underline.StrokeColor() {
+		underline.SetStrokeWidth(underlineStrokeWidth)
+		underline.SetStrokeColor(underlineStrokeColor)
 		underline.Refresh()
 	}
 
@@ -863,8 +864,8 @@ func (t *textGridRow) setCellRune(str rune, pos int, style, rowStyle TextGridSty
 	} else if rowStyle != nil && rowStyle.BackgroundColor() != nil {
 		bg = rowStyle.BackgroundColor()
 	}
-	if rect.FillColor != bg {
-		rect.FillColor = bg
+	if rect.FillColor() != bg {
+		rect.SetFillColor(bg)
 		rect.Refresh()
 	}
 }

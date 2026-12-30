@@ -229,7 +229,7 @@ type cardRenderer struct {
 // Card content is clipped to the card's rounded corners.
 func (c *cardRenderer) RoundedClipCornerRadius() float32 {
 	if c.bg != nil {
-		return c.bg.CornerRadius
+		return c.bg.CornerRadius()
 	}
 	return 0
 }
@@ -386,34 +386,34 @@ func (c *cardRenderer) applyTheme() {
 
 	if c.bg != nil {
 		radius := th.Size(theme.SizeNameCardRadius)
-		c.bg.CornerRadius = radius
+		c.bg.SetCornerRadius(radius)
 
 		switch c.card.style {
 		case CardStyleFilled:
-			c.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHighest, v)
-			c.bg.StrokeWidth = 0
-			c.bg.StrokeColor = color.Transparent
+			c.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHighest, v))
+			c.bg.SetStrokeWidth(0)
+			c.bg.SetStrokeColor(color.Transparent)
 			c.bg.Show()
 			c.bg.Refresh()
 		case CardStyleOutlined:
-			c.bg.FillColor = th.Color(theme.ColorNameSurface, v)
-			c.bg.StrokeWidth = 1
-			c.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
+			c.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
+			c.bg.SetStrokeWidth(1)
+			c.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
 			c.bg.Show()
 			c.bg.Refresh()
 		default: // CardStyleElevated
 			if style == internaltheme.RenderStyleModern {
-				c.bg.FillColor = th.Color(theme.ColorNameCardBackground, v)
-				c.bg.StrokeWidth = 1
-				c.bg.StrokeColor = th.Color(theme.ColorNameSeparator, v)
+				c.bg.SetFillColor(th.Color(theme.ColorNameCardBackground, v))
+				c.bg.SetStrokeWidth(1)
+				c.bg.SetStrokeColor(th.Color(theme.ColorNameSeparator, v))
 				c.bg.Show()
 				c.bg.Refresh()
 			} else {
 				// The shadow is filled, so without a surface over it the
 				// card's interior shows the shadow itself.
-				c.bg.FillColor = th.Color(theme.ColorNameSurface, v)
-				c.bg.StrokeWidth = 0
-				c.bg.StrokeColor = color.Transparent
+				c.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
+				c.bg.SetStrokeWidth(0)
+				c.bg.SetStrokeColor(color.Transparent)
 				c.bg.Show()
 				c.bg.Refresh()
 			}

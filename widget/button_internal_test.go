@@ -46,25 +46,25 @@ func TestButton_Style(t *testing.T) {
 	button := NewButton("Test", nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	render.applyTheme()
-	bg := render.background.FillColor
+	bg := render.background.FillColor()
 
 	button.importance = HighImportance
 	render.applyTheme()
-	assert.NotEqual(t, bg, render.background.FillColor)
+	assert.NotEqual(t, bg, render.background.FillColor())
 }
 
 func TestButton_DisabledColor(t *testing.T) {
 	button := NewButton("Test", nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	render.applyTheme()
-	bg := render.background.FillColor
+	bg := render.background.FillColor()
 	button.importance = MediumImportance
 	render.applyTheme()
-	assert.Equal(t, bg, render.background.FillColor)
+	assert.Equal(t, bg, render.background.FillColor())
 
 	button.Disable()
 	render.applyTheme()
-	assert.Equal(t, theme.Color(theme.ColorNameDisabledButton), render.background.FillColor)
+	assert.Equal(t, theme.Color(theme.ColorNameDisabledButton), render.background.FillColor())
 }
 
 func TestButton_Hover_Math(t *testing.T) {
@@ -84,7 +84,7 @@ func TestButton_Hover_Math(t *testing.T) {
 
 	render.applyTheme()
 
-	assert.Equal(t, color.NRGBAModel.Convert(expected), color.NRGBAModel.Convert(render.background.FillColor))
+	assert.Equal(t, color.NRGBAModel.Convert(expected), color.NRGBAModel.Convert(render.background.FillColor()))
 }
 
 func TestButton_DisabledIcon(t *testing.T) {
@@ -155,20 +155,20 @@ func TestButton_Focus(t *testing.T) {
 	bgColor := th.Color(bgName, v)
 
 	render.applyTheme()
-	assert.Equal(t, bgColor, render.background.FillColor)
+	assert.Equal(t, bgColor, render.background.FillColor())
 
 	assert.False(t, tapped)
 	button.FocusGained()
 	render.Refresh() // force update without waiting
 
 	fgColor := th.Color(fgName, v)
-	assert.Equal(t, blendColor(bgColor, theme.StateLayerFocus(fgColor)), render.background.FillColor)
+	assert.Equal(t, blendColor(bgColor, theme.StateLayerFocus(fgColor)), render.background.FillColor())
 	button.TypedKey(&event.KeyEvent{Name: event.KeySpace})
 	assert.True(t, tapped)
 
 	button.FocusLost()
 	render.applyTheme()
-	assert.Equal(t, bgColor, render.background.FillColor)
+	assert.Equal(t, bgColor, render.background.FillColor())
 }
 
 func TestButtonRenderer_Layout(t *testing.T) {
@@ -348,7 +348,7 @@ func TestButton_ElevatedShadow(t *testing.T) {
 	assert.Equal(t, float32(1.5), s.BlurRadius, "level 1 at rest")
 	assert.Equal(t, float32(0.5), s.OffsetY)
 	assert.Equal(t, s.Size(), b.Size())
-	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius, s.CornerRadius, "the shadow follows the pill")
+	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius(), s.CornerRadius, "the shadow follows the pill")
 
 	b.HoverIn(&event.HoverEvent{})
 	assert.Equal(t, float32(3), s.BlurRadius, "level 2 under the pointer")

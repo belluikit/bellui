@@ -406,7 +406,7 @@ func (b *AuthButton) preset() auth.ProviderPreset {
 func (b *AuthButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = 4
+	bg.SetCornerRadius(4)
 	label := canvas.NewText("", color.Transparent)
 	label.TextStyle.Bold = true
 
@@ -464,7 +464,7 @@ func (r *authButtonRenderer) sync() {
 func (r *authButtonRenderer) applyColors() {
 	preset := r.btn.preset()
 	if !r.btn.Disabled() {
-		r.bg.FillColor = preset.BgColor
+		r.bg.SetFillColor(preset.BgColor)
 		r.label.Color = preset.TextColor
 		if r.logoImg != nil {
 			r.logoImg.Resource = r.logo
@@ -473,7 +473,7 @@ func (r *authButtonRenderer) applyColors() {
 	}
 	th := r.btn.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 	r.label.Color = th.Color(theme.ColorNameDisabled, v)
 	if r.logoImg != nil {
 		r.logoImg.Resource = theme.NewDisabledResource(r.logo)

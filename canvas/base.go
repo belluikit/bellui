@@ -8,10 +8,13 @@
 package canvas // import "github.com/belluikit/bellui/v2/canvas"
 
 import (
+	"image/color"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -144,3 +147,31 @@ func sameTransform(a, b geo.Matrix) bool {
 func (o *baseObject) TreeNode() *tree.Node { return &o.node }
 
 func (o *baseObject) noteDrawn(obj core.CanvasObject) { o.node.Drawn(obj) }
+
+// changed draws a shape again after a setter changed it. n is its node. The
+// canvas knows a type that embeds a shape, and not the shape in it.
+func changed(n *tree.Node, shape core.CanvasObject) {
+	obj := n.Object()
+	if obj == nil {
+		return // it was never put anywhere, so nothing has drawn or measured it
+	}
+	if obj != shape {
+		shape = obj
+	}
+	Refresh(shape)
+}
+
+// sameColor is [same.Value] for colours, and quicker for the usual ones.
+func sameColor(a, b color.Color) bool {
+	switch a := a.(type) {
+	case nil:
+		return b == nil
+	case color.NRGBA:
+		b, ok := b.(color.NRGBA)
+		return ok && a == b
+	case color.RGBA:
+		b, ok := b.(color.RGBA)
+		return ok && a == b
+	}
+	return same.Value(a, b)
+}

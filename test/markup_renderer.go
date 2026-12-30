@@ -386,9 +386,9 @@ func (r *markupRenderer) writeArc(a *belluicanvas.Arc, attrs map[string]*string)
 }
 
 func (r *markupRenderer) writeCircle(c *belluicanvas.Circle, attrs map[string]*string) {
-	r.setColorAttr(attrs, "fillColor", c.FillColor)
-	r.setColorAttr(attrs, "strokeColor", c.StrokeColor)
-	r.setFloatAttr(attrs, "strokeWidth", float64(c.StrokeWidth))
+	r.setColorAttr(attrs, "fillColor", c.FillColor())
+	r.setColorAttr(attrs, "strokeColor", c.StrokeColor())
+	r.setFloatAttr(attrs, "strokeWidth", float64(c.StrokeWidth()))
 	r.writeTag("circle", true, attrs)
 }
 
@@ -439,8 +439,8 @@ func (r *markupRenderer) writeImage(i *belluicanvas.Image, attrs map[string]*str
 }
 
 func (r *markupRenderer) writeLine(l *belluicanvas.Line, attrs map[string]*string) {
-	r.setColorAttr(attrs, "strokeColor", l.StrokeColor)
-	r.setFloatAttrWithDefault(attrs, "strokeWidth", float64(l.StrokeWidth), 1)
+	r.setColorAttr(attrs, "strokeColor", l.StrokeColor())
+	r.setFloatAttrWithDefault(attrs, "strokeWidth", float64(l.StrokeWidth()), 1)
 	r.writeTag("line", true, attrs)
 }
 
@@ -474,15 +474,15 @@ func (r *markupRenderer) writePolygon(rct *belluicanvas.Polygon, attrs map[strin
 }
 
 func (r *markupRenderer) writeRectangle(rct *belluicanvas.Rectangle, attrs map[string]*string) {
-	r.setColorAttr(attrs, "fillColor", rct.FillColor)
-	r.setColorAttr(attrs, "strokeColor", rct.StrokeColor)
-	r.setFloatAttr(attrs, "strokeWidth", float64(rct.StrokeWidth))
-	r.setFloatAttr(attrs, "radius", float64(rct.CornerRadius))
-	r.setFloatAttr(attrs, "aspect", float64(rct.Aspect))
-	r.setFloatAttr(attrs, "topRightRadius", float64(rct.TopRightCornerRadius))
-	r.setFloatAttr(attrs, "topLeftRadius", float64(rct.TopLeftCornerRadius))
-	r.setFloatAttr(attrs, "bottomRightRadius", float64(rct.BottomRightCornerRadius))
-	r.setFloatAttr(attrs, "bottomLeftRadius", float64(rct.BottomLeftCornerRadius))
+	r.setColorAttr(attrs, "fillColor", rct.FillColor())
+	r.setColorAttr(attrs, "strokeColor", rct.StrokeColor())
+	r.setFloatAttr(attrs, "strokeWidth", float64(rct.StrokeWidth()))
+	r.setFloatAttr(attrs, "radius", float64(rct.CornerRadius()))
+	r.setFloatAttr(attrs, "aspect", float64(rct.Aspect()))
+	r.setFloatAttr(attrs, "topRightRadius", float64(rct.TopRightCornerRadius()))
+	r.setFloatAttr(attrs, "topLeftRadius", float64(rct.TopLeftCornerRadius()))
+	r.setFloatAttr(attrs, "bottomRightRadius", float64(rct.BottomRightCornerRadius()))
+	r.setFloatAttr(attrs, "bottomLeftRadius", float64(rct.BottomLeftCornerRadius()))
 	r.writeTag("rectangle", true, attrs)
 }
 

@@ -667,7 +667,7 @@ func (r *docTabsRenderer) scrollToSelected() {
 func (r *docTabsRenderer) updateIndicator(animate bool) {
 	th := r.docTabs.Theme()
 	if r.docTabs.current < 0 {
-		r.indicator.FillColor = color.Transparent
+		r.indicator.SetFillColor(color.Transparent)
 		r.moveIndicator(geo.NewPos(0, 0), geo.NewSize(0, 0), th, animate)
 		return
 	}
@@ -717,7 +717,7 @@ func (r *docTabsRenderer) updateIndicator(animate bool) {
 		length = end - start
 	}
 	if length < 0 { // the selected tab is scrolled out of view
-		r.indicator.FillColor = color.Transparent
+		r.indicator.SetFillColor(color.Transparent)
 		r.indicator.Refresh()
 		return
 	}

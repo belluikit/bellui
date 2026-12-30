@@ -490,7 +490,7 @@ func (s *Slider) presentValueIndicator() {
 		label := canvas.NewText(text, bgColor)
 		label.TextSize = th.Size(theme.SizeNameCaptionText)
 		bg := canvas.NewRectangle(fgColor)
-		bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
+		bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 		content := bellui.NewContainer(&tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)}, bg, label)
 		s.valueIndicator = newPopUpWithBgColor(content, c, fgColor)
 		s.valueIndicatorText, s.valueIndicatorContent = label, content
@@ -883,8 +883,8 @@ func (s *Slider) CreateRenderer() core.WidgetRenderer {
 
 	track := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
 	active := canvas.NewRectangle(th.Color(theme.ColorNameForeground, v))
-	thumb := &canvas.Circle{FillColor: th.Color(theme.ColorNameForeground, v)}
-	focusIndicator := &canvas.Circle{FillColor: color.Transparent}
+	thumb := canvas.NewCircle(th.Color(theme.ColorNameForeground, v))
+	focusIndicator := canvas.NewCircle(color.Transparent)
 
 	objects := []core.CanvasObject{track, active, thumb, focusIndicator}
 
@@ -983,7 +983,7 @@ func (s *sliderRenderer) syncTicks(fill color.Color) {
 		s.SetObjects(objects)
 	}
 	for _, tick := range s.ticks {
-		tick.FillColor = fill
+		tick.SetFillColor(fill)
 		tick.Refresh()
 	}
 }
@@ -994,34 +994,34 @@ func (s *sliderRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	style := internaltheme.RenderStyleForWidget(s.slider)
 
-	s.track.FillColor = th.Color(theme.ColorNameInputBackground, v)
+	s.track.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
 	if s.slider.disabled {
-		s.thumb.FillColor = th.Color(theme.ColorNameDisabled, v)
-		s.active.FillColor = s.thumb.FillColor
+		s.thumb.SetFillColor(th.Color(theme.ColorNameDisabled, v))
+		s.active.SetFillColor(s.thumb.FillColor())
 	} else {
-		s.thumb.FillColor = th.Color(theme.ColorNameForeground, v)
+		s.thumb.SetFillColor(th.Color(theme.ColorNameForeground, v))
 		if style == internaltheme.RenderStyleModern {
-			s.active.FillColor = th.Color(theme.ColorNamePrimary, v)
+			s.active.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 		} else {
-			s.active.FillColor = s.thumb.FillColor
+			s.active.SetFillColor(s.thumb.FillColor())
 		}
 	}
 
 	if style == internaltheme.RenderStyleModern {
 		radius := th.Size(theme.SizeNameInputBorder) * 2
-		s.track.CornerRadius = radius
-		s.active.CornerRadius = radius
+		s.track.SetCornerRadius(radius)
+		s.active.SetCornerRadius(radius)
 	} else {
-		s.track.CornerRadius = 0
-		s.active.CornerRadius = 0
+		s.track.SetCornerRadius(0)
+		s.active.SetCornerRadius(0)
 	}
 
 	if s.slider.focused && !s.slider.disabled {
-		s.focusIndicator.FillColor = th.Color(theme.ColorNameFocus, v)
+		s.focusIndicator.SetFillColor(th.Color(theme.ColorNameFocus, v))
 	} else if s.slider.hovered && !s.slider.disabled {
-		s.focusIndicator.FillColor = th.Color(theme.ColorNameHover, v)
+		s.focusIndicator.SetFillColor(th.Color(theme.ColorNameHover, v))
 	} else {
-		s.focusIndicator.FillColor = color.Transparent
+		s.focusIndicator.SetFillColor(color.Transparent)
 	}
 
 	s.focusIndicator.Refresh()

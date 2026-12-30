@@ -41,7 +41,7 @@ func (i *menuBarItem) Child() *publicWidget.Menu {
 // CreateRenderer returns a new renderer for the menu bar item.
 func (i *menuBarItem) CreateRenderer() core.WidgetRenderer {
 	background := canvas.NewRectangle(theme.Color(theme.ColorNameHover))
-	background.CornerRadius = theme.SelectionRadiusSize()
+	background.SetCornerRadius(theme.SelectionRadiusSize())
 	background.Hide()
 	text := canvas.NewText(i.Menu.Label, theme.Color(theme.ColorNameForeground))
 	objects := []core.CanvasObject{background, text}
@@ -155,12 +155,12 @@ func (r *menuBarItemRenderer) MinSize() geo.Size {
 }
 
 func (r *menuBarItemRenderer) Refresh() {
-	r.background.CornerRadius = theme.SelectionRadiusSize()
+	r.background.SetCornerRadius(theme.SelectionRadiusSize())
 	if r.i.active && r.i.Parent.active {
-		r.background.FillColor = theme.Color(theme.ColorNameFocus)
+		r.background.SetFillColor(theme.Color(theme.ColorNameFocus))
 		r.background.Show()
 	} else if r.i.hovered && !r.i.Parent.active {
-		r.background.FillColor = theme.Color(theme.ColorNameHover)
+		r.background.SetFillColor(theme.Color(theme.ColorNameHover))
 		r.background.Show()
 	} else {
 		r.background.Hide()

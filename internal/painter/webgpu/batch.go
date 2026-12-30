@@ -178,8 +178,8 @@ func (p *painter) batchCircle(circle *canvas.Circle, pos geo.Position, frame geo
 	bounds, _ := p.vecSquareCoords(pos, circle, frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 	r := roundToPixel(paint.GetMaximumRadius(circle.Size())*p.pixScale, 1.0)
-	p.appendInstance(frame, x1, y1, x2, y2, [4]float32{r, r, r, r}, roundToPixel(circle.StrokeWidth*p.pixScale, 1.0)*0.5,
-		kindRounded, p.fragColor(circle.FillColor), p.fragColor(orTransparent(circle.StrokeColor)))
+	p.appendInstance(frame, x1, y1, x2, y2, [4]float32{r, r, r, r}, roundToPixel(circle.StrokeWidth()*p.pixScale, 1.0)*0.5,
+		kindRounded, p.fragColor(circle.FillColor()), p.fragColor(orTransparent(circle.StrokeColor())))
 	return true
 }
 

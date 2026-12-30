@@ -344,7 +344,7 @@ func TestDisableContainers_Look(t *testing.T) {
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), rb.label.Color, "other tab's label")
 		assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource, "selected tab's icon")
 		assert.IsType(t, &theme.DisabledResource{}, rb.icon.Resource, "other tab's icon")
-		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), r.indicator.FillColor, "indicator")
+		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), r.indicator.FillColor(), "indicator")
 		assert.True(t, r.action.Disabled(), "overflow button")
 
 		tabs.Enable()
@@ -353,7 +353,7 @@ func TestDisableContainers_Look(t *testing.T) {
 		assert.Equal(t, th.Color(theme.ColorNameForeground, v), rb.label.Color)
 		assert.IsType(t, &theme.PrimaryThemedResource{}, ra.icon.Resource)
 		assert.IsType(t, &theme.ThemedResource{}, rb.icon.Resource)
-		assert.Equal(t, th.Color(theme.ColorNamePrimary, v), r.indicator.FillColor)
+		assert.Equal(t, th.Color(theme.ColorNamePrimary, v), r.indicator.FillColor())
 		assert.False(t, r.action.Disabled())
 	})
 	t.Run("InnerWindow", func(t *testing.T) {

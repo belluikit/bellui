@@ -90,7 +90,7 @@ func (i *menuItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	text := canvas.NewText(i.Item.Label, th.Color(theme.ColorNameForeground, v))
 	text.Alignment = i.alignment
@@ -371,11 +371,11 @@ func (r *menuItemRenderer) MinSize() geo.Size {
 func (r *menuItemRenderer) updateVisuals() {
 	th := r.i.parent.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	if bellui.CurrentDevice().IsMobile() && !r.i.parent.keyed {
 		r.background.Hide()
 	} else if r.i.isActive() {
-		r.background.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v))
+		r.background.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNameOnSurface, v)))
 		r.background.Show()
 	} else {
 		r.background.Hide()

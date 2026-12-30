@@ -426,9 +426,9 @@ func (w *InnerWindow) CreateRenderer() core.WidgetRenderer {
 	}
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameOverlayBackground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	contentBG := canvas.NewRectangle(th.Color(theme.ColorNameBackground, v))
-	contentBG.CornerRadius = geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding))
+	contentBG.SetCornerRadius(geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding)))
 	corner := newDraggableCorner(w)
 	bar := New(&titleBarLayout{buttons: buttons, icon: borderIcon, title: barMid, win: w},
 		buttons, borderIcon, barMid)
@@ -611,11 +611,11 @@ func (i *innerWindowRenderer) HeightForWidth(width float32) float32 {
 func (i *innerWindowRenderer) Refresh() {
 	th := i.win.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	i.bg.FillColor = th.Color(theme.ColorNameOverlayBackground, v)
-	i.bg.CornerRadius = th.Size(theme.SizeNameShapeLarge)
+	i.bg.SetFillColor(th.Color(theme.ColorNameOverlayBackground, v))
+	i.bg.SetCornerRadius(th.Size(theme.SizeNameShapeLarge))
 	i.bg.Refresh()
-	i.contentBG.FillColor = th.Color(theme.ColorNameBackground, v)
-	i.contentBG.CornerRadius = geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding))
+	i.contentBG.SetFillColor(th.Color(theme.ColorNameBackground, v))
+	i.contentBG.SetCornerRadius(geo.Max(0, th.Size(theme.SizeNameShapeLarge)-th.Size(theme.SizeNamePadding)))
 	i.contentBG.Refresh()
 
 	if i.win.buttonPosition() == widget.ButtonAlignTrailing {

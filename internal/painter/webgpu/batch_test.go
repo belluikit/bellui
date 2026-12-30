@@ -169,15 +169,15 @@ func (b *batchPainter) drawShapes() {
 	b.drawRectangle(rect, geo.NewPos(4, 4), batchFrame())
 
 	stroked := canvas.NewRectangle(color.NRGBA{G: 180, A: 255})
-	stroked.StrokeColor = color.NRGBA{R: 255, G: 255, A: 255}
-	stroked.StrokeWidth = 3
+	stroked.SetStrokeColor(color.NRGBA{R: 255, G: 255, A: 255})
+	stroked.SetStrokeWidth(3)
 	stroked.Resize(geo.NewSize(30, 20))
 	b.drawRectangle(stroked, geo.NewPos(44, 4), batchFrame())
 
 	rounded := canvas.NewRectangle(color.NRGBA{B: 220, A: 255})
-	rounded.CornerRadius = 8
-	rounded.StrokeColor = color.NRGBA{R: 220, B: 220, A: 255}
-	rounded.StrokeWidth = 2
+	rounded.SetCornerRadius(8)
+	rounded.SetStrokeColor(color.NRGBA{R: 220, B: 220, A: 255})
+	rounded.SetStrokeWidth(2)
 	rounded.Resize(geo.NewSize(40, 30))
 	b.drawRectangle(rounded, geo.NewPos(4, 40), batchFrame())
 

@@ -64,7 +64,7 @@ func (r *oldBadgeRenderer) Refresh() {
 	if r.bg == nil {
 		return
 	}
-	r.bg.FillColor = r.widget.Color
+	r.bg.SetFillColor(r.widget.Color)
 	r.label.Text = r.widget.Text
 	canvas.Refresh(r.bg)
 	canvas.Refresh(r.label)
@@ -98,7 +98,7 @@ func (w *newBadge) CreateRenderer() core.WidgetRenderer {
 			return geo.NewSize(ts.Width+16, ts.Height+8)
 		}).
 		Refresh(func() {
-			bg.FillColor = w.Color
+			bg.SetFillColor(w.Color)
 			label.Text = w.Text
 			canvas.Refresh(bg)
 			canvas.Refresh(label)
@@ -145,7 +145,7 @@ func TestRenderer_NewBadge(t *testing.T) {
 	if label.Text != "ERROR" {
 		t.Errorf("expected 'ERROR', got %q", label.Text)
 	}
-	if bg.FillColor != b.Color {
+	if bg.FillColor() != b.Color {
 		t.Error("background color not updated")
 	}
 }

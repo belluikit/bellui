@@ -57,8 +57,8 @@ func TestPaintExtent(t *testing.T) {
 	assert.Equal(t, geo.NewSize(min.Width+50, min.Height+10), size, "a larger box contains the glyphs")
 
 	circle := canvas.NewCircle(color.White)
-	circle.StrokeColor = color.Black
-	circle.StrokeWidth = 4
+	circle.SetStrokeColor(color.Black)
+	circle.SetStrokeWidth(4)
 	circle.Resize(geo.NewSize(20, 20))
 	off, size = painter.PaintExtent(circle)
 	assert.Equal(t, geo.NewPos(-6, -6), off, "a stroke overflows by the painters' VectorPad")

@@ -224,8 +224,8 @@ func (g *virtualGrid) CreateRenderer() core.WidgetRenderer {
 	for r := 0; r < visibleRows; r++ {
 		for col := 0; col < g.cols; col++ {
 			box := canvas.NewRectangle(color.Transparent)
-			box.StrokeColor = color.NRGBA{R: 0x80, G: 0x80, B: 0x80, A: 0xff}
-			box.StrokeWidth = 1
+			box.SetStrokeColor(color.NRGBA{R: 0x80, G: 0x80, B: 0x80, A: 0xff})
+			box.SetStrokeWidth(1)
 			box.Resize(geo.NewSize(cellW, cellH))
 			box.Move(geo.NewPos(float32(col)*cellW, float32(r)*cellH))
 			txt := canvas.NewText("", color.NRGBA{R: 0x30, G: 0x30, B: 0x30, A: 0xff})

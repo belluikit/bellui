@@ -82,8 +82,8 @@ func TestTimePicker_24hInnerRingSelection(t *testing.T) {
 
 	cx, cy, radius := r.clockCenterX, r.clockCenterY, r.clockRadius
 	armLen := func() float32 {
-		dx := r.selectorArm.Position2.X - cx
-		dy := r.selectorArm.Position2.Y - cy
+		dx := r.selectorArm.Position2().X - cx
+		dy := r.selectorArm.Position2().Y - cy
 		return float32(math.Sqrt(float64(dx*dx + dy*dy)))
 	}
 	assert.Less(t, armLen(), radius*0.8, "hour 23 arm should reach the inner ring")

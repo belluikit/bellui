@@ -56,7 +56,7 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	x1Scaled, x2Scaled, y1Scaled, y2Scaled := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 	p.SetUniform4f(program, "rect_coords", x1Scaled, x2Scaled, y1Scaled, y2Scaled)
 
-	strokeWidthScaled := roundToPixel(circle.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(circle.StrokeWidth()*p.pixScale, 1.0)
 	p.SetUniform1f(program, "stroke_width_half", strokeWidthScaled*0.5)
 
 	rectSizeWidthScaled := x2Scaled - x1Scaled - strokeWidthScaled
@@ -66,10 +66,10 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	radiusScaled := roundToPixel(radius*p.pixScale, 1.0)
 	p.SetUniform4f(program, "radius", radiusScaled, radiusScaled, radiusScaled, radiusScaled)
 
-	r, g, b, a := getFragmentColor(circle.FillColor)
+	r, g, b, a := getFragmentColor(circle.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, a)
 
-	strokeColor := circle.StrokeColor
+	strokeColor := circle.StrokeColor()
 	if strokeColor == nil {
 		strokeColor = color.Transparent
 	}
@@ -94,10 +94,10 @@ func (p *painter) drawImage(img *canvas.Image, pos geo.Position, frame geo.Size)
 }
 
 func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) {
-	if line.StrokeColor == color.Transparent || line.StrokeColor == nil || line.StrokeWidth == 0 {
+	if line.StrokeColor() == color.Transparent || line.StrokeColor() == nil || line.StrokeWidth() == 0 {
 		return
 	}
-	points, halfWidth, feather := p.lineCoords(pos, line.Position1, line.Position2, line.StrokeWidth, 0.5, frame)
+	points, halfWidth, feather := p.lineCoords(pos, line.Position1(), line.Position2(), line.StrokeWidth(), 0.5, frame)
 	p.ctx.UseProgram(p.lineProgram.ref)
 	p.updateBuffer(p.lineProgram.buff, points)
 	p.UpdateVertexArray(p.lineProgram, "vert", 2, 4, 0)
@@ -106,7 +106,7 @@ func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) 
 	p.blendFunc(srcAlpha, oneMinusSrcAlpha)
 	p.logError()
 
-	r, g, b, a := getFragmentColor(line.StrokeColor)
+	r, g, b, a := getFragmentColor(line.StrokeColor())
 	p.SetUniform4f(p.lineProgram, "color", r, g, b, a)
 
 	p.SetUniform1f(p.lineProgram, "lineWidth", halfWidth)
@@ -290,11 +290,11 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 }
 
 func (p *painter) drawRectangle(rect *canvas.Rectangle, pos geo.Position, frame geo.Size) {
-	topRightRadius := paint.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := paint.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := paint.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := paint.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	p.drawOblong(rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect, pos, frame)
+	topRightRadius := paint.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := paint.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := paint.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := paint.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	p.drawOblong(rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect(), pos, frame)
 }
 
 func (p *painter) drawOblong(obj core.CanvasObject, fill, stroke color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, aspect float32, pos geo.Position, frame geo.Size) {

@@ -197,18 +197,18 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 	switch obj.(type) {
 	case core.Widget:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 
-		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor)
+		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor())
 		t.TextSize = 10
 		c.Painter().Paint(t, pos.AddXY(2, 2), size)
 	case *bellui.Container:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 	}

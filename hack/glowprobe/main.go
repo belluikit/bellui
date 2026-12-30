@@ -94,7 +94,7 @@ func main() {
 		t := time.Since(start).Seconds()
 		updates++
 		if tiny {
-			dot.FillColor = color.NRGBA{0xFF, uint8(t * 50), 0xFF, 0xFF}
+			dot.SetFillColor(color.NRGBA{0xFF, uint8(t * 50), 0xFF, 0xFF})
 			dot.Refresh()
 			return
 		}

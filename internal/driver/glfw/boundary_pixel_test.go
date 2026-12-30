@@ -28,9 +28,9 @@ import (
 func TestCapture_BoundaryMatchesDrawingInPlace(t *testing.T) {
 	card := func() core.CanvasObject {
 		bg := canvas.NewRectangle(color.NRGBA{R: 40, G: 40, B: 60, A: 255})
-		bg.CornerRadius = 12
-		bg.StrokeColor = color.NRGBA{R: 200, G: 200, B: 220, A: 255}
-		bg.StrokeWidth = 1
+		bg.SetCornerRadius(12)
+		bg.SetStrokeColor(color.NRGBA{R: 200, G: 200, B: 220, A: 255})
+		bg.SetStrokeWidth(1)
 		return container.NewStack(bg, widget.NewLabel("Same pixels"))
 	}
 	const side = 120

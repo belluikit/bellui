@@ -339,9 +339,9 @@ func (r *baseTabsRenderer) applyTheme(t baseTabs) {
 	th := theme.CurrentForWidget(t)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.divider.FillColor = th.Color(theme.ColorNameShadow, v)
-	r.indicator.FillColor = th.Color(r.indicatorColor(), v)
-	r.indicator.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	r.divider.SetFillColor(th.Color(theme.ColorNameShadow, v))
+	r.indicator.SetFillColor(th.Color(r.indicatorColor(), v))
+	r.indicator.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 
 	for _, tab := range r.tabs.tabItems() {
 		tab.Content.Refresh()
@@ -488,7 +488,7 @@ func (r *baseTabsRenderer) moveIndicator(pos geo.Position, siz geo.Size, th bell
 	}
 
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.indicator.FillColor = th.Color(r.indicatorColor(), v)
+	r.indicator.SetFillColor(th.Color(r.indicatorColor(), v))
 	if r.indicator.Position().IsZero() {
 		r.indicator.Move(pos)
 		r.indicator.Resize(siz)
@@ -614,7 +614,7 @@ func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	icon := canvas.NewImageFromResource(b.icon)
 	if b.icon == nil {
@@ -828,8 +828,8 @@ func (r *tabButtonRenderer) Refresh() {
 
 	inert := r.button.inert()
 	if r.button.hovered && !inert {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
-		r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
+		r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 		r.background.Show()
 	} else {
 		r.background.Hide()
@@ -929,7 +929,7 @@ func (b *tabCloseButton) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	icon := canvas.NewImageFromResource(theme.CancelIcon())
 
@@ -1022,8 +1022,8 @@ func (r *tabCloseButtonRenderer) Refresh() {
 
 	inert := r.button.parent.inert()
 	if r.button.hovered && !inert {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
-		r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
+		r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 		r.background.Show()
 	} else {
 		r.background.Hide()

@@ -586,13 +586,13 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 // must be called while holding c.check.propertyLock for reading
 func (c *checkRenderer) updateFocusIndicator(th bellui.Theme, v bellui.ThemeVariant) {
 	if c.check.Disabled() {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	} else if c.check.focused {
-		c.focusIndicator.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v)))
 	} else if c.check.hovered {
-		c.focusIndicator.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	}
 }
 

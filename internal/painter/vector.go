@@ -29,21 +29,21 @@ func PathRasterBounds(path *canvas.Path) (origin geo.Position, size geo.Size) {
 func VectorPad(obj core.CanvasObject) float32 {
 	switch co := obj.(type) {
 	case *canvas.Circle:
-		if co.StrokeWidth > 0 && co.StrokeColor != nil {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
+			return co.StrokeWidth() + 2
 		}
 		return 1 // anti-alias on circle fill
 	case *canvas.Line:
-		if co.StrokeWidth > 0 {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 {
+			return co.StrokeWidth() + 2
 		}
 	case *canvas.Polygon:
 		if co.StrokeWidth > 0 && co.StrokeColor != nil {
 			return co.StrokeWidth + 2
 		}
 	case *canvas.Rectangle:
-		if co.StrokeWidth > 0 && co.StrokeColor != nil {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
+			return co.StrokeWidth() + 2
 		}
 	case *canvas.Text:
 		if co.TextStyle.Italic {

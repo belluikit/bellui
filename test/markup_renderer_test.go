@@ -53,8 +53,8 @@ func Test_snapshot(t *testing.T) {
 		"circle with stroke": {
 			content: func() core.CanvasObject {
 				c := belluicanvas.NewCircle(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				c.StrokeWidth = 3
-				c.StrokeColor = theme.Color(theme.ColorNameBackground)
+				c.SetStrokeWidth(3)
+				c.SetStrokeColor(theme.Color(theme.ColorNameBackground))
 				return c
 			}(),
 			size: geo.NewSize(42, 42),
@@ -217,7 +217,7 @@ func Test_snapshot(t *testing.T) {
 		"line with stroke width": {
 			content: func() core.CanvasObject {
 				l := belluicanvas.NewLine(color.NRGBA{R: 17, G: 42, B: 128, A: 255})
-				l.StrokeWidth = 1.125
+				l.SetStrokeWidth(1.125)
 				return l
 			}(),
 			pos:  geo.NewPos(13, 13),
@@ -288,8 +288,8 @@ func Test_snapshot(t *testing.T) {
 		"rectangle with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewRectangle(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
 				return r
 			}(),
 			size: geo.NewSize(42, 42),

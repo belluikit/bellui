@@ -67,7 +67,7 @@ func TestRichEntry_Disable(t *testing.T) {
 			}
 			assert.Equal(t, th.Color(name, v), txt.Color, "colour of %q", txt.Text)
 		}
-		assert.Equal(t, border, r.border.StrokeColor, "border colour")
+		assert.Equal(t, border, r.border.StrokeColor(), "border colour")
 		// The document keeps its own colours: only the drawn copies are dimmed.
 		assert.Equal(t, theme.ColorNamePrimary, e.doc.segments()[0].(*TextSegment).Style.ColorName)
 	}
