@@ -110,6 +110,8 @@ var (
 )
 
 type window struct {
+	programInput bool // a click of InputButton is handled, whose place isn't the cursor's
+
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
 	// openingSpace keeps a Space out of the field it opened (#1924).
@@ -823,7 +825,7 @@ var refreshCursorOnClick = true
 var clickPos = (*glfw.Window).GetMouseButtonPos
 
 func (w *window) refreshMousePosOnClick() {
-	if view := w.view(); refreshCursorOnClick && view != nil {
+	if view := w.view(); refreshCursorOnClick && view != nil && !w.programInput {
 		xpos, ypos := clickPos(view)
 		w.mousePos = geo.NewPos(scale.ToBelluiCoordinate(w.canvas, int(xpos)), scale.ToBelluiCoordinate(w.canvas, int(ypos)))
 	}

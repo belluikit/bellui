@@ -19,6 +19,9 @@ type window struct {
 	canvas *memcanvas.Canvas
 	driver *driver
 	menu   *bellui.MainMenu
+
+	pointer geo.Position      // InputPointer
+	pressed core.CanvasObject // InputButton
 }
 
 // NewWindow creates and registers a new window for test purposes

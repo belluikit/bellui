@@ -1,5 +1,3 @@
-//go:build accessibility
-
 package accessibility
 
 import (
