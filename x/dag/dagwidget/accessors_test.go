@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,6 +25,10 @@ func TestAccessors_NoExportedFields(t *testing.T) {
 	seen := exportedFields(t, "github.com/belluikit/bellui/x/dag/v2")
 	assert.Contains(t, seen, "dagwidget.DAGCanvas", "the search found no widgets")
 	assert.Contains(t, seen, "dagwidget.Palette")
+	stack := reflect.TypeFor[CommandStack]() // not a widget, but canvases listen to it
+	for i := range stack.NumField() {
+		assert.False(t, stack.Field(i).IsExported(), "CommandStack.%s is a field", stack.Field(i).Name)
+	}
 	for widget, fields := range seen {
 		assert.Empty(t, fields, "%s has fields; make them methods", widget)
 	}

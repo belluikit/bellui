@@ -117,6 +117,6 @@ func (c *DAGCanvas) SetCommands(commands *CommandStack) {
 	}
 	c.commands = commands
 	if commands != nil {
-		c.leaveCommands = commands.changed.add(c.fireGraphChanged)
+		c.leaveCommands = commands.canvases.add(c.fireGraphChanged)
 	}
 }

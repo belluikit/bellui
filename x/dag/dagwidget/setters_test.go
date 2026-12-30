@@ -441,7 +441,7 @@ func TestDAGCanvas_SetCommands(t *testing.T) {
 		return &MoveNodeCommand{Canvas: c, NodeID: "a", NewPos: [2]float32{5, 5}}
 	}
 	old, stackChanges := c.Commands(), 0
-	old.OnChange = func() { stackChanges++ }
+	old.SetOnChange(func() { stackChanges++ })
 	old.Do(move())
 	assert.Equal(t, []int{1, 1}, []int{changes, stackChanges})
 
@@ -534,4 +534,25 @@ func TestPropertiesPanel_Setters(t *testing.T) {
 		assert.Equal(t, was, labels(p), name)
 		p.SetRegistry(reg)
 	}
+}
+
+func TestCommandStack_Events(t *testing.T) {
+	s := NewCommandStack()
+	checkEvent(t, idEvent{
+		set: func(f func(string)) {
+			if f == nil {
+				s.SetOnChange(nil)
+				return
+			}
+			s.SetOnChange(func() { f("") })
+		},
+		add: func(f func(string)) func() { return s.AddChangeListener(func() { f("") }) },
+		get: func() func(string) {
+			if f := s.OnChange(); f != nil {
+				return func(string) { f() }
+			}
+			return nil
+		},
+		fire: func(string) { s.PushDone(&MoveNodeCommand{}) },
+	})
 }

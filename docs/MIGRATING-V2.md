@@ -446,6 +446,9 @@ data (`Option`, the series, `TimelineConfig` and so on) keeps its fields.
   `AddZoomChangeListener` and `AddBrushSelectListener` watch without taking the
   handler. `controls.Labels = names` and the `Refresh` after it are
   `controls.SetLabels(names)`.
+- **`TimelineState` has none either.** `Current()`, `Playing()`, `Total()` and `Config()`
+  read it. `GoTo`, `Next`, `Prev`, `Play` and `Stop` change it as before, and so do
+  `SetTotal` and `SetConfig`, which the controls follow.
 - **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
   the new window at once.
 
@@ -465,8 +468,10 @@ types of package `dag` keep their fields, and it reads the files it saved before
 - **`canvas.OnNodeSelected = f` is `canvas.SetOnNodeSelected(f)`**, for every event of
   the canvas. `AddNodeSelectedListener` and the like watch without taking the handler.
 - **`SetZoom` keeps to the range the user has**, 0.1 to 3. The field took any value.
-- **`Commands().OnChange` is yours.** The canvas reported its `OnGraphChanged` through
-  it, so an app that set it stopped that, and one that replaced `Commands` had to wire
-  it again. Both work by themselves now.
+- **`CommandStack.OnChange` is a method**: `stack.OnChange = f` is
+  `stack.SetOnChange(f)`, or `stack.AddChangeListener(f)` beside it. It is yours. The
+  canvas reported its `OnGraphChanged` through the field, so an app that set it stopped
+  that, and one that replaced `Commands` had to wire it again. Both work by themselves
+  now.
 - **A change to the graph is drawn in the next frame**, as every other change is. A
   click or a key that comes sooner already sees it.

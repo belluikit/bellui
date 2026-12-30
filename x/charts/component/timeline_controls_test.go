@@ -116,8 +116,8 @@ func TestTimelineControls_NothingToStep(t *testing.T) {
 	ts.Next()
 	ts.Prev()
 	ts.GoTo(1)
-	if len(*steps) != 0 || ts.Current != 0 {
-		t.Errorf("an empty timeline stepped: %v, at %d", *steps, ts.Current)
+	if len(*steps) != 0 || ts.current != 0 {
+		t.Errorf("an empty timeline stepped: %v, at %d", *steps, ts.current)
 	}
 	_, one, _ := timelineOf(t, 1, TimelineConfig{Loop: true})
 	wantControls(t, one, `"1 / 1" 0/1 Play no-prev no-play no-next no-slider`)
@@ -128,7 +128,7 @@ func TestTimelineControls_PlayPause(t *testing.T) {
 	ts, c, _ := timelineOf(t, 3, TimelineConfig{Interval: 20 * time.Millisecond})
 	shown(t, c)
 	bellui.DoAndWait(func() { test.Tap(c.play) })
-	eventually(t, "playing to the end", func() bool { return !ts.Playing && ts.Current == 2 })
+	eventually(t, "playing to the end", func() bool { return !ts.playing && ts.current == 2 })
 	bellui.DoAndWait(func() { wantControls(t, c, `"3 / 3" 2/2 Play no-next`) })
 
 	bellui.DoAndWait(func() {
@@ -149,8 +149,8 @@ func TestTimelineControls_PlayGoesOn(t *testing.T) {
 	shown(t, c)
 	ts.GoTo(1)
 	test.Tap(c.play)
-	if !ts.Playing || ts.Current != 1 || len(*steps) != 1 {
-		t.Errorf("after Play at step 1: playing %v, at %d, steps %v", ts.Playing, ts.Current, *steps)
+	if !ts.playing || ts.current != 1 || len(*steps) != 1 {
+		t.Errorf("after Play at step 1: playing %v, at %d, steps %v", ts.playing, ts.current, *steps)
 	}
 	ts.Stop()
 }
@@ -167,11 +167,11 @@ func TestTimelineControls_AutoPlayWhenFirstShown(t *testing.T) {
 		test.WidgetRenderer(c) // as a container measuring its hidden tabs makes
 	})
 	time.Sleep(600 * time.Millisecond) // two looks
-	if onUI(func() bool { return ts.Playing }) {
+	if onUI(func() bool { return ts.playing }) {
 		t.Fatal("AutoPlay started out of sight")
 	}
 	bellui.DoAndWait(tab.Show)
-	eventually(t, "AutoPlay when shown", func() bool { return ts.Playing })
+	eventually(t, "AutoPlay when shown", func() bool { return ts.playing })
 	bellui.DoAndWait(func() {
 		wantControls(t, c, `"1 / 3" 0/2 Pause no-prev`)
 		ts.Stop()
@@ -183,7 +183,7 @@ func TestTimelineControls_AutoPlayWhenFirstShown(t *testing.T) {
 		w.SetContent(c)
 	})
 	time.Sleep(600 * time.Millisecond)
-	if onUI(func() bool { return ts.Playing }) {
+	if onUI(func() bool { return ts.playing }) {
 		t.Error("AutoPlay started a second time")
 	}
 }
@@ -193,7 +193,7 @@ func TestTimelineControls_NoAutoPlay(t *testing.T) {
 	ts, c, _ := timelineOf(t, 3, TimelineConfig{Interval: time.Hour})
 	bellui.DoAndWait(func() { shown(t, c) })
 	time.Sleep(600 * time.Millisecond)
-	if onUI(func() bool { return ts.Playing }) {
+	if onUI(func() bool { return ts.playing }) {
 		t.Error("the timeline plays without AutoPlay")
 	}
 }
@@ -208,7 +208,7 @@ func TestTimelineControls_PausesWhenGone(t *testing.T) {
 		w = shown(t, c)
 		test.Tap(c.play)
 		test.DestroyRenderers(t, c)
-		if ts.Playing {
+		if ts.playing {
 			t.Error("the timeline plays on with its controls gone")
 		}
 		if n := len(ts.watchers); n != 0 {
@@ -217,13 +217,13 @@ func TestTimelineControls_PausesWhenGone(t *testing.T) {
 		w.SetContent(container.NewStack(c))
 		test.WidgetRenderer(c)
 	})
-	eventually(t, "going on", func() bool { return ts.Playing })
+	eventually(t, "going on", func() bool { return ts.playing })
 
 	bellui.DoAndWait(func() {
 		ts.Stop()
 		ts.Play() // the app's
 		test.DestroyRenderers(t, c)
-		if !ts.Playing {
+		if !ts.playing {
 			t.Error("the controls stopped playback the app started")
 		}
 		ts.Stop()
@@ -236,11 +236,11 @@ func TestTimelineControls_GoneBeforeShown(t *testing.T) {
 	bellui.DoAndWait(func() {
 		r := c.CreateRenderer()
 		r.Destroy()
-		ts.Config.AutoPlay = false // so a look that went on is all that could play
+		ts.config.AutoPlay = false // so a look that went on is all that could play
 		shown(t, c)
 	})
 	time.Sleep(600 * time.Millisecond)
-	if onUI(func() bool { return ts.Playing || ts.autoPlayed }) {
+	if onUI(func() bool { return ts.playing || ts.autoPlayed }) {
 		t.Error("AutoPlay started for controls that are gone")
 	}
 }
