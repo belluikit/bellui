@@ -46,7 +46,7 @@ func (d *Device) gpuDrainAfterPresent() {
 		return
 	}
 	t0 := time.Now()
-	d.device.Poll(true, nil)
+	d.waitIdle()
 	d.gpuNanos = uint64(time.Since(t0).Nanoseconds())
 	d.gpuValid = true
 }
