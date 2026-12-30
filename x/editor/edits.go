@@ -1,7 +1,7 @@
 package editor
 
 import (
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TextEdit describes one splice of an [Editor.ApplyEdits] batch: the document

@@ -5,17 +5,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // hoverCardText returns all text rendered in the hover card.
 func hoverCardText(e *Editor) string {
 	var b strings.Builder
-	for _, seg := range e.hover.rich.Segments {
+	for _, seg := range e.hover.rich.Segments() {
 		if ts, ok := seg.(*widget.TextSegment); ok {
 			b.WriteString(ts.Text)
 		}
@@ -305,7 +305,7 @@ func TestHover_ShowAtCursor(t *testing.T) {
 	}
 
 	// A cursor move dismisses the keyboard-anchored card.
-	e.entry.OnCursorChanged()
+	e.entry.OnCursorChanged()()
 	if e.hover.visible() {
 		t.Error("a cursor move should dismiss the keyboard hover card")
 	}

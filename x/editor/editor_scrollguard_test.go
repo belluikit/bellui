@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // captureLog redirects the standard logger to a buffer for the duration of the

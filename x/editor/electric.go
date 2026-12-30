@@ -3,7 +3,7 @@ package editor
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Electric characters / reindent-on-type (pre-rebrand tracker #136) — "layer 2" of the indentation
@@ -53,7 +53,7 @@ func (e *Editor) handleElectricRune(r rune) {
 
 	// Synchronise deferred edits (pre-rebrand tracker #129): the just-typed rune must be in the
 	// inspected line for the reindent decision.
-	row, col := e.entry.CursorRow, e.entry.CursorColumn
+	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
 	lines := strings.Split(e.docText(), "\n")
 	if row < 0 || row >= len(lines) {
 		return

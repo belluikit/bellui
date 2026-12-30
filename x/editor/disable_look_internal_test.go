@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // The app's own content in the gutter and the overlay, in colours nothing of
@@ -48,7 +48,7 @@ func drawnObjects(w core.Widget) []core.CanvasObject {
 		}
 		switch x := o.(type) {
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:
@@ -127,25 +127,25 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 		for _, o := range drawnObjects(ed.gutterW) {
 			switch o := o.(type) {
 			case *canvas.Text:
-				if o.Text == "app" {
+				if o.Text() == "app" {
 					app++
-					assert.Equal(t, appGutterColor, o.Color, "the app's gutter text")
+					assert.Equal(t, appGutterColor, o.Color(), "the app's gutter text")
 					continue
 				}
-				_, err := strconv.Atoi(o.Text)
-				require.NoError(t, err, "gutter text %q", o.Text)
+				_, err := strconv.Atoi(o.Text())
+				require.NoError(t, err, "gutter text %q", o.Text())
 				numbers++
-				assert.Equal(t, wantText, o.Color, "line number %s", o.Text)
+				assert.Equal(t, wantText, o.Color(), "line number %s", o.Text())
 			case *canvas.Circle:
 				dots++
 				want := look(color.NRGBA{R: 220, G: 50, B: 50, A: 255}) // the breakpoint
-				if c := nrgba(o.FillColor); c.R == errorColor.R && c.G == errorColor.G && c.B == errorColor.B {
+				if c := nrgba(o.FillColor()); c.R == errorColor.R && c.G == errorColor.G && c.B == errorColor.B {
 					want = look(errorColor) // the diagnostic marker
 				}
-				assert.Equal(t, want, nrgba(o.FillColor), "gutter dot")
+				assert.Equal(t, want, nrgba(o.FillColor()), "gutter dot")
 			case *canvas.Line:
 				chevrons++
-				assert.Equal(t, look(chevronColor), nrgba(o.StrokeColor), "fold chevron")
+				assert.Equal(t, look(chevronColor), nrgba(o.StrokeColor()), "fold chevron")
 			}
 		}
 		require.Equal(t, 1, app, "the app's gutter provider drew nothing, so the check would prove nothing")
@@ -163,14 +163,14 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 				if disabled {
 					want = disabledText
 				}
-				assert.Equal(t, want, o.Color, "fold placeholder %q", o.Text)
+				assert.Equal(t, want, o.Color(), "fold placeholder %q", o.Text())
 			case *canvas.Line:
 				squiggles++
-				assert.Equal(t, look(errorColor), nrgba(o.StrokeColor), "diagnostic squiggle")
+				assert.Equal(t, look(errorColor), nrgba(o.StrokeColor()), "diagnostic squiggle")
 			case *canvas.Rectangle:
-				fill := nrgba(o.FillColor)
+				fill := nrgba(o.FillColor())
 				switch {
-				case o.StrokeColor != nil && nrgba(o.StrokeColor) == appSpanColor:
+				case o.StrokeColor() != nil && nrgba(o.StrokeColor()) == appSpanColor:
 					appBox++
 				case fill == appRowColor:
 					appRow++

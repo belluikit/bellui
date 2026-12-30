@@ -1,13 +1,13 @@
 package editor
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // popoverPlacement records where a popover sits relative to its anchor cell.
@@ -73,17 +73,17 @@ type popover struct {
 // float over the editor.
 func newPopover(content core.CanvasObject) *popover {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameSurfaceContainerLow))
-	bg.CornerRadius = theme.Size(theme.SizeNameShapeLarge)
-	bg.StrokeColor = theme.Color(theme.ColorNameInputBorder)
-	bg.StrokeWidth = theme.InputBorderSize()
+	bg.SetCornerRadius(theme.Size(theme.SizeNameShapeLarge))
+	bg.SetStrokeColor(theme.Color(theme.ColorNameInputBorder))
+	bg.SetStrokeWidth(theme.InputBorderSize())
 
 	// A soft drop shadow gives the surface elevation so it reads as floating
 	// above the text. canvas.BoxShadow is GPU-blurred on the GL painter (and
 	// falls back to a solid translucent rect on software/test painters), so this
 	// is a true soft shadow rather than the earlier flat offset block. See pre-rebrand tracker #72.
 	shadow := canvas.NewBoxShadow(theme.Color(theme.ColorNameShadow), popoverShadowBlur)
-	shadow.CornerRadius = bg.CornerRadius
-	shadow.OffsetY = popoverShadowOffsetY
+	shadow.SetCornerRadius(bg.CornerRadius())
+	shadow.SetOffsetY(popoverShadowOffsetY)
 
 	body := container.NewStack(bg, container.NewPadded(content))
 	return &popover{
@@ -254,4 +254,10 @@ func (l *popoverLayer) Layout(_ []core.CanvasObject, size geo.Size) {
 
 func (l *popoverLayer) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.Size{}
+}
+
+// HeightForWidth implements [core.Layout]. The layer covers the text and asks for no
+// room of its own.
+func (l *popoverLayer) HeightForWidth(_ []core.CanvasObject, _ float32) float32 {
+	return 0
 }

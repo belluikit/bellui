@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Phase 5 deliverable 5: editing a large document must stay interactive because

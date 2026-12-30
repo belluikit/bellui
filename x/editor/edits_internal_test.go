@@ -3,8 +3,8 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestApplyEdit_UserEditSemantics pins the pre-rebrand tracker #160 contract for a single splice:
@@ -135,7 +135,7 @@ func TestApplyEdit_DeferredModeSyncs(t *testing.T) {
 	if !e.ApplyEdit(TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5}, "bye") {
 		t.Fatal("edit should apply")
 	}
-	if e.entry.Text != "bye" || changed != 1 {
-		t.Errorf("ApplyEdits should be a deferred-mode sync point: text=%q changed=%d", e.entry.Text, changed)
+	if e.entry.Text() != "bye" || changed != 1 {
+		t.Errorf("ApplyEdits should be a deferred-mode sync point: text=%q changed=%d", e.entry.Text(), changed)
 	}
 }

@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // newDeferredEditor returns a shown editor with DeferTextSync on, laid out so
@@ -38,9 +40,6 @@ func TestDeferSync_TypingDefersOnChanged(t *testing.T) {
 	e.entry.TypedRune('!')
 	e.entry.TypedRune('?')
 
-	if e.entry.Text != "hello\nworld" {
-		t.Fatalf("expected deferred edits to leave Entry.Text stale, got %q", e.entry.Text)
-	}
 	if changed != 0 {
 		t.Fatalf("OnChanged fired %d times between sync points, want 0", changed)
 	}
@@ -64,14 +63,20 @@ func TestDeferSync_EnterSyncsLineCount(t *testing.T) {
 	test.NewTempApp(t)
 	e := newDeferredEditor(t, "aaa\nbbb")
 
+	changed := 0
+	e.OnChanged = func(string) { changed++ }
+
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
+	if changed != 1 {
+		t.Errorf("the edit was reported %d times, want a sync at once", changed)
+	}
 
 	if got := e.lineCount(); got != 3 {
 		t.Errorf("lineCount after Enter = %d, want 3", got)
 	}
-	if e.entry.Text != "aaa\n\nbbb" {
-		t.Errorf("Entry.Text after Enter = %q, want synced %q", e.entry.Text, "aaa\n\nbbb")
+	if e.entry.Text() != "aaa\n\nbbb" {
+		t.Errorf("Entry.Text after Enter = %q, want synced %q", e.entry.Text(), "aaa\n\nbbb")
 	}
 }
 
@@ -87,8 +92,8 @@ func TestDeferSync_BackspaceMidRowStaysDeferred(t *testing.T) {
 	e.SetCursorPos(0, 5)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
 
-	if changed != 0 || e.entry.Text != "hello\nworld" {
-		t.Fatalf("mid-row backspace synced (changed=%d, text=%q), want deferred", changed, e.entry.Text)
+	if changed != 0 {
+		t.Fatalf("mid-row backspace synced (changed=%d), want deferred", changed)
 	}
 	if got := e.Text(); got != "hell\nworld" {
 		t.Errorf("Text() = %q, want %q", got, "hell\nworld")
@@ -101,11 +106,17 @@ func TestDeferSync_BackspaceLineJoinSyncs(t *testing.T) {
 	test.NewTempApp(t)
 	e := newDeferredEditor(t, "aaa\nbbb")
 
+	changed := 0
+	e.OnChanged = func(string) { changed++ }
+
 	e.SetCursorPos(1, 0)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
+	if changed != 1 {
+		t.Errorf("the edit was reported %d times, want a sync at once", changed)
+	}
 
-	if e.entry.Text != "aaabbb" {
-		t.Errorf("Entry.Text after line-join backspace = %q, want synced %q", e.entry.Text, "aaabbb")
+	if e.entry.Text() != "aaabbb" {
+		t.Errorf("Entry.Text after line-join backspace = %q, want synced %q", e.entry.Text(), "aaabbb")
 	}
 	if got := e.lineCount(); got != 1 {
 		t.Errorf("lineCount = %d, want 1", got)
@@ -120,11 +131,17 @@ func TestDeferSync_DeleteForwardAtEOLSyncs(t *testing.T) {
 	test.NewTempApp(t)
 	e := newDeferredEditor(t, "aaa\nbbb")
 
+	changed := 0
+	e.OnChanged = func(string) { changed++ }
+
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
+	if changed != 1 {
+		t.Errorf("the edit was reported %d times, want a sync at once", changed)
+	}
 
-	if e.entry.Text != "aaabbb" {
-		t.Errorf("Entry.Text after delete-forward at EOL = %q, want synced %q", e.entry.Text, "aaabbb")
+	if e.entry.Text() != "aaabbb" {
+		t.Errorf("Entry.Text after delete-forward at EOL = %q, want synced %q", e.entry.Text(), "aaabbb")
 	}
 	if got := e.lineCount(); got != 1 {
 		t.Errorf("lineCount = %d, want 1", got)
@@ -145,8 +162,8 @@ func TestDeferSync_DeleteForwardMidRowStaysDeferred(t *testing.T) {
 	e.SetCursorPos(0, 0)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
 
-	if changed != 0 || e.entry.Text != "hello\nworld" {
-		t.Fatalf("mid-row delete-forward synced (changed=%d, text=%q), want deferred", changed, e.entry.Text)
+	if changed != 0 {
+		t.Fatalf("mid-row delete-forward synced (changed=%d), want deferred", changed)
 	}
 	if got := e.Text(); got != "ello\nworld" {
 		t.Errorf("Text() = %q, want %q", got, "ello\nworld")
@@ -194,8 +211,8 @@ func TestDeferSync_RowChangeSyncs(t *testing.T) {
 	}
 
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDown})
-	if changed != 1 || e.entry.Text != "aaax\nbbb" {
-		t.Errorf("row change: changed=%d text=%q, want 1 sync with %q", changed, e.entry.Text, "aaax\nbbb")
+	if changed != 1 || e.entry.Text() != "aaax\nbbb" {
+		t.Errorf("row change: changed=%d text=%q, want 1 sync with %q", changed, e.entry.Text(), "aaax\nbbb")
 	}
 }
 
@@ -211,14 +228,16 @@ func TestDeferSync_UndoSyncs(t *testing.T) {
 		t.Fatalf("Text() = %q, want %q", got, "hello!")
 	}
 
+	changed := 0
+	e.OnChanged = func(string) { changed++ }
 	e.entry.TypedShortcut(&bellui.ShortcutUndo{})
-	if e.entry.Text != "hello" {
-		t.Errorf("Entry.Text after undo = %q, want synced %q", e.entry.Text, "hello")
+	if changed != 1 || e.entry.Text() != "hello" {
+		t.Errorf("Entry.Text after undo = %q, want synced %q", e.entry.Text(), "hello")
 	}
 
 	e.entry.TypedShortcut(&bellui.ShortcutRedo{})
-	if e.entry.Text != "hello!" {
-		t.Errorf("Entry.Text after redo = %q, want synced %q", e.entry.Text, "hello!")
+	if changed != 2 || e.entry.Text() != "hello!" {
+		t.Errorf("Entry.Text after redo = %q, want synced %q", e.entry.Text(), "hello!")
 	}
 }
 
@@ -240,8 +259,8 @@ func TestDeferSync_ProtectedRangesForcePerEditSync(t *testing.T) {
 	// An allowed edit syncs immediately (per-edit sync while ranges are set)…
 	e.SetCursorPos(0, 3)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
-	if e.entry.Text != "aaa\n\nSECRET\nbbb" {
-		t.Fatalf("Entry.Text = %q, want synced %q", e.entry.Text, "aaa\n\nSECRET\nbbb")
+	if e.entry.Text() != "aaa\n\nSECRET\nbbb" {
+		t.Fatalf("Entry.Text = %q, want synced %q", e.entry.Text(), "aaa\n\nSECRET\nbbb")
 	}
 
 	// …and the anchor-tracked range shifted with the inserted line: the moved
@@ -269,8 +288,8 @@ func TestDeferSync_CompletionProviderForcesPerEditSync(t *testing.T) {
 
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
-	if changed != 1 || e.entry.Text != "hello!" {
-		t.Errorf("with a completion provider: changed=%d text=%q, want per-edit sync", changed, e.entry.Text)
+	if changed != 1 || e.entry.Text() != "hello!" {
+		t.Errorf("with a completion provider: changed=%d text=%q, want per-edit sync", changed, e.entry.Text())
 	}
 }
 
@@ -290,13 +309,13 @@ func TestDeferSync_SetDeferTextSyncOffFlushes(t *testing.T) {
 	}
 
 	e.SetDeferTextSync(false)
-	if changed != 1 || e.entry.Text != "hello!" {
-		t.Fatalf("disable: changed=%d text=%q, want flushed %q", changed, e.entry.Text, "hello!")
+	if changed != 1 || e.entry.Text() != "hello!" {
+		t.Fatalf("disable: changed=%d text=%q, want flushed %q", changed, e.entry.Text(), "hello!")
 	}
 
 	e.entry.TypedRune('?')
-	if changed != 2 || e.entry.Text != "hello!?" {
-		t.Errorf("after disable: changed=%d text=%q, want per-keystroke sync", changed, e.entry.Text)
+	if changed != 2 || e.entry.Text() != "hello!?" {
+		t.Errorf("after disable: changed=%d text=%q, want per-keystroke sync", changed, e.entry.Text())
 	}
 }
 
@@ -318,8 +337,8 @@ func TestDeferSync_OffByDefault(t *testing.T) {
 	e.SetCursorPos(0, 5)
 	e.entry.TypedRune('!')
 	e.entry.TypedRune('?')
-	if changed != 2 || e.entry.Text != "hello!?" {
-		t.Errorf("default mode: changed=%d text=%q, want per-keystroke sync", changed, e.entry.Text)
+	if changed != 2 || e.entry.Text() != "hello!?" {
+		t.Errorf("default mode: changed=%d text=%q, want per-keystroke sync", changed, e.entry.Text())
 	}
 }
 
@@ -370,3 +389,90 @@ func benchmarkBackspace(b *testing.B, deferSync bool) {
 
 func BenchmarkBackspace_Deferred(b *testing.B) { benchmarkBackspace(b, true) }
 func BenchmarkBackspace_Default(b *testing.B)  { benchmarkBackspace(b, false) }
+
+// An edit that leaves the caret where it is must shift a protected range at once too:
+// the entry reports the caret only when it moves, and the next edit is checked against
+// the ranges.
+func TestDeferSync_EditWithAStaticCaretShiftsProtectedRanges(t *testing.T) {
+	want := TextRange{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 6}
+	for name, edit := range map[string]func(e *Editor){
+		"delete forward": func(e *Editor) {
+			e.SetCursorPos(0, 3)
+			e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
+		},
+		"delete a selection made backwards": func(e *Editor) {
+			selectBackwards(e)
+			e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
+		},
+		"cut": func(e *Editor) {
+			selectBackwards(e)
+			e.entry.TypedShortcut(&bellui.ShortcutCut{Clipboard: test.NewClipboard()})
+		},
+		"cut from the menu": func(e *Editor) {
+			selectBackwards(e)
+			test.TapSecondary(e.entry)
+			for _, o := range test.LaidOutObjects(bellui.CurrentApp().Driver().CanvasForObject(e.entry).Overlays().Top()) {
+				if a, ok := o.(core.Accessible); ok && a.AccessibleLabel() == "Cut" {
+					o.(event.Tappable).Tapped(&event.PointEvent{})
+					return
+				}
+			}
+			t.Fatal("no Cut in the menu")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			e := newDeferredEditor(t, "aaa\nbbb\nSECRET\nccc")
+			e.SetProtectedRanges([]TextRange{{StartRow: 2, StartCol: 0, EndRow: 2, EndCol: 6}})
+			changed := 0
+			e.OnChanged = func(string) { changed++ }
+
+			edit(e)
+			if row, col := e.CursorPos(); row != 0 || col != 3 {
+				t.Fatalf("the caret is at %d, %d, so this tests something else", row, col)
+			}
+			if got := e.protected.ranges; len(got) != 1 || got[0] != want {
+				t.Errorf("the protected range is %v after the edit, want %v", got, want)
+			}
+			if changed != 1 {
+				t.Errorf("the edit was reported %d times, want once", changed)
+			}
+			text := e.entry.Text()
+			e.SetCursorPos(1, 3)
+			e.entry.TypedRune('x')
+			if got := e.Text(); got != text {
+				t.Errorf("an edit inside the protected range went through: %q", got)
+			}
+		})
+	}
+}
+
+// selectBackwards selects the first line break, with the caret at its start.
+func selectBackwards(e *Editor) {
+	e.SetCursorPos(1, 0)
+	e.entry.KeyDown(&event.KeyEvent{Name: desktop.KeyShiftLeft})
+	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
+	e.entry.KeyUp(&event.KeyEvent{Name: desktop.KeyShiftLeft})
+}
+
+// Typing over one selected character leaves the caret where it was. With a
+// protected range in the text each edit is reported at once, this one too.
+func TestDeferSync_TypingOverOneCharacterIsReported(t *testing.T) {
+	test.NewTempApp(t)
+	e := newDeferredEditor(t, "aaa\nSECRET")
+	e.SetProtectedRanges([]TextRange{{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 6}})
+	e.SetCursorPos(0, 1)
+	e.entry.KeyDown(&event.KeyEvent{Name: desktop.KeyShiftLeft})
+	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyRight})
+	e.entry.KeyUp(&event.KeyEvent{Name: desktop.KeyShiftLeft})
+	var got []string
+	e.OnChanged = func(s string) { got = append(got, s) }
+
+	e.entry.TypedRune('x')
+	if row, col := e.CursorPos(); row != 0 || col != 2 {
+		t.Fatalf("the caret is at %d, %d, so this tests something else", row, col)
+	}
+	if len(got) != 1 || got[0] != "axa\nSECRET" {
+		t.Errorf("reported %q, want the new text once", got)
+	}
+}

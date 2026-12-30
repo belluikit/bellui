@@ -528,6 +528,16 @@ fields, and so do the cell renderers and editors.
   `SetData` again.
 - **Two `render.CellsWidget` values can't be compared with `==`**, as no widget of v2.
 
+## Code editor
+
+The module is `github.com/belluikit/bellui/x/editor/v2`. Its import paths gain `/v2`
+after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlark`.
+
+- **`SetCursorPos` calls `OnCursorChanged`** at once when the caret moves, once per
+  call. In v1 the editor reported it when something next refreshed it.
+- **`OnCursorChanged` is called when the caret moves**, and no longer after every edit
+  or refresh that leaves it in place. Use `OnChanged` to hear of edits.
+
 ## Tests
 
 - **A `bellui.Do` from another goroutine waits for the test.** The test driver used
