@@ -37,7 +37,7 @@ func rotatedHandlesEntry(t *testing.T) (*Entry, core.Canvas) {
 // from, in canvas-absolute coordinates: the caret's foot, as the entry draws it.
 func handleFoot(e *Entry, row, col int) geo.Position {
 	r := e.caretRect(row, col, true)
-	return hostPointAbsolute(e, r.Pos.Subtract(e.scroller.Offset).AddXY(0, r.Size.Height))
+	return hostPointAbsolute(e, r.Pos.Subtract(e.scroller.Offset()).AddXY(0, r.Size.Height))
 }
 
 // TestEntry_SelectionHandles_FollowRotation pins #1008: the handles of a
@@ -114,7 +114,7 @@ func TestEntry_Loupe_FollowsRotation(t *testing.T) {
 	l := e.selHandles.loupe
 	require.True(t, l.Visible(), "loupe shown while the handle drag is active")
 
-	top := hostPointAbsolute(e, e.caretRect(0, 11, true).Pos.Subtract(e.scroller.Offset)).Subtract(e.selHandles.Position())
+	top := hostPointAbsolute(e, e.caretRect(0, 11, true).Pos.Subtract(e.scroller.Offset())).Subtract(e.selHandles.Position())
 	marker := l.Position().X + l.caret.Position().X + l.caret.Size().Width/2
 	assert.InDelta(t, top.X, marker, 0.5, "the loupe's caret marker rides over the turned caret")
 	end.DragEnd()

@@ -428,7 +428,7 @@ func TestTree_ANodeThatMovedIsIndentedAnew(t *testing.T) {
 	w := test.NewTempWindow(t, tree)
 	w.Resize(geo.NewSize(300, 300))
 	test.Frame(w.Canvas())
-	cached, _ := cache.CachedRenderer(tree.scroller.Content.(*treeContent))
+	cached, _ := cache.CachedRenderer(tree.scroller.Content().(*treeContent))
 	r := cached.(*treeContentRenderer)
 	require.Equal(t, []int{1, 1}, []int{r.leaves["leaf"].depth, r.branches["branch"].depth})
 	tree.SetChildUIDs(func(id string) []string {

@@ -133,13 +133,13 @@ func aboutUnderlay(meta bellui.AppMetadata, scroll *container.Scroll) core.Canva
 	slide := &parallaxLayout{}
 	layer := bellui.NewContainer(slide, img)
 
-	scroll.AddScrollListener(func(offset geo.Position) {
+	scroll.AddScrolledListener(func(offset geo.Position) {
 		slide.offset = -offset.Y / aboutParallaxFactor
 		slide.Layout(kids.Of(layer), layer.Size())
 	})
 
 	clip := container.NewScroll(layer)
-	clip.Direction = container.ScrollNone
+	clip.SetDirection(container.ScrollNone)
 	return clip
 }
 

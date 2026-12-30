@@ -145,7 +145,7 @@ func TestDocTabs_NarrowBar_ButtonsNeverOverlap(t *testing.T) {
 			c.Resize(geo.NewSize(width, 300))
 
 			r := cache.Renderer(tabs).(*docTabsRenderer)
-			group, ok := r.scroller.Content.(*bellui.Container)
+			group, ok := r.scroller.Content().(*bellui.Container)
 			require.True(t, ok, "the DocTabs bar scrolls a plain container of buttons")
 
 			buttons := buttonsIn(group)

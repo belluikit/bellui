@@ -42,21 +42,21 @@ func TestEntry_PageScrollsViewport(t *testing.T) {
 	e.Refresh()
 
 	assert.NotNil(t, e.scroller)
-	assert.Zero(t, e.scroller.Offset.Y, "starts scrolled to the top")
+	assert.Zero(t, e.scroller.Offset().Y, "starts scrolled to the top")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
 	tree.CatchUpAll()
-	afterOne := e.scroller.Offset.Y
+	afterOne := e.scroller.Offset().Y
 	assert.Greater(t, afterOne, float32(0), "PageDown scrolls the viewport down")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
 	tree.CatchUpAll()
-	afterTwo := e.scroller.Offset.Y
+	afterTwo := e.scroller.Offset().Y
 	assert.Greater(t, afterTwo, afterOne, "a second PageDown scrolls further")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
 	tree.CatchUpAll()
-	assert.Less(t, e.scroller.Offset.Y, afterTwo, "PageUp scrolls the viewport back up")
+	assert.Less(t, e.scroller.Offset().Y, afterTwo, "PageUp scrolls the viewport back up")
 }
 
 func clickPrimary(e *Entry, ev *event.PointEvent) {
@@ -80,11 +80,11 @@ func TestEntry_HideShadows_SingleVsMultiLine(t *testing.T) {
 	// content" affordance.
 	single := NewEntry()
 	cache.Renderer(single) // build the renderer so e.scroll is created
-	assert.True(t, single.scroller.HideShadows)
+	assert.True(t, single.scroller.HideShadows())
 
 	multi := NewMultiLineEntry()
 	cache.Renderer(multi)
-	assert.False(t, multi.scroller.HideShadows)
+	assert.False(t, multi.scroller.HideShadows())
 }
 
 func TestEntry_DoubleTapped(t *testing.T) {

@@ -22,7 +22,7 @@ var _ core.Widget = (*ScrollIndicator)(nil)
 // minimap in the corner showing the viewport position within the total content.
 //
 // Attach it to a Scroll container using NewScrollIndicator, which automatically
-// registers a scroll listener (via Scroll.AddScrollListener) to stay in sync.
+// registers a scroll listener (via Scroll.AddScrolledListener) to stay in sync.
 //
 // Since: 1.0
 type ScrollIndicator struct {
@@ -164,7 +164,7 @@ func (si *ScrollIndicator) attach() {
 	if si.scroll == nil || si.removeListener != nil {
 		return
 	}
-	si.removeListener = si.scroll.AddScrollListener(func(geo.Position) {
+	si.removeListener = si.scroll.AddScrolledListener(func(geo.Position) {
 		si.Refresh()
 	})
 }
@@ -172,7 +172,7 @@ func (si *ScrollIndicator) attach() {
 // detach removes the indicator's scroll listener, releasing the reference the
 // Scroll holds to it. Without it the listener keeps a detached indicator alive —
 // and refreshing on every scroll — for the whole lifetime of the (longer-lived)
-// Scroll. AddScrollListener removals are order-independent, so this is safe even
+// Scroll. AddScrolledListener removals are order-independent, so this is safe even
 // when other consumers observe the same Scroll.
 func (si *ScrollIndicator) detach() {
 	if si.removeListener == nil {
@@ -187,10 +187,10 @@ func (si *ScrollIndicator) updateState() {
 		si.offset, si.viewSize, si.contentSize = geo.Position{}, geo.Size{}, geo.Size{}
 		return
 	}
-	si.offset = si.scroll.Offset
+	si.offset = si.scroll.Offset()
 	si.viewSize = si.scroll.Size()
-	if si.scroll.Content != nil {
-		si.contentSize = si.scroll.Content.MinSize()
+	if si.scroll.Content() != nil {
+		si.contentSize = si.scroll.Content().MinSize()
 	}
 }
 
@@ -202,7 +202,7 @@ type scrollIndicatorRenderer struct {
 	viewport *canvas.Rectangle
 }
 
-// Destroy detaches from the Scroll's OnScrolled chain so the indicator can be
+// Destroy detaches from the Scroll's listeners so the indicator can be
 // released once it is removed from the canvas (see ScrollIndicator.detach).
 func (r *scrollIndicatorRenderer) Destroy() {
 	r.si.detach()

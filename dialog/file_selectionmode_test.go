@@ -33,7 +33,7 @@ func visibleFileItems(t *testing.T, fd *fileDialog) map[int]*fileDialogItem {
 	t.Helper()
 	items := map[int]*fileDialogItem{}
 	scroll := test.WidgetRenderer(fd.files).Objects()[0].(*intWidget.Scroll)
-	for _, cell := range scroll.Content.(*bellui.Container).Objects() {
+	for _, cell := range scroll.Content().(*bellui.Container).Objects() {
 		w, ok := cell.(core.Widget)
 		if !ok {
 			continue

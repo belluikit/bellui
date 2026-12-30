@@ -456,8 +456,7 @@ func (p *probe) webIn(img image.Image, r geo.Rectangle) float64 {
 
 func (p *probe) scrollTo(y float32) {
 	bellui.DoAndWait(func() {
-		p.scroll.Offset = geo.NewPos(0, y)
-		p.scroll.Refresh()
+		p.scroll.ScrollToOffset(geo.NewPos(0, y))
 	})
 	time.Sleep(1200 * time.Millisecond)
 }
@@ -647,8 +646,7 @@ func (p *probe) measureResize() {
 func (p *probe) measureFocus() {
 	fmt.Printf("\n[FOCUS]     bellui Entry vs. the web engine\n")
 	bellui.DoAndWait(func() {
-		p.scroll.Offset = geo.NewPos(0, 0)
-		p.scroll.Refresh()
+		p.scroll.ScrollToOffset(geo.NewPos(0, 0))
 		p.w.Canvas().Focus(p.entry)
 	})
 	time.Sleep(500 * time.Millisecond)

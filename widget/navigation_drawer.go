@@ -485,7 +485,7 @@ func (d *NavigationDrawer) show(c core.Canvas, slide bool) {
 	x, top, size := d.place(c)
 	// Scroll so destination lists taller than the canvas remain reachable.
 	scroll := internalWidget.NewScroll(d.inset)
-	scroll.Inert = d.Disabled // a disabled drawer's list does not scroll
+	scroll.SetInert(d.Disabled) // a disabled drawer's list does not scroll
 
 	d.popUp = NewPopUp(scroll, c)
 	d.popUp.modal = d.modal

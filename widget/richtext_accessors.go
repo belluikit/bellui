@@ -275,7 +275,7 @@ func (t *RichText) syncScroll() {
 		t.scr = widget.NewScroll(bellui.NewContainer(richTextScrollLayout{t},
 			t.prop, &bellui.Container{},
 		))
-		t.scr.OnScrolled = func(geo.Position) { t.updateVirtualViewport() }
+		t.scr.SetOnScrolled(func(geo.Position) { t.updateVirtualViewport() })
 		t.rowBoundsVersion++
 	} else if !scrolls && t.scr != nil {
 		t.scr = nil

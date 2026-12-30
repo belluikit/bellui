@@ -116,7 +116,7 @@ func zero(f *types.Var) string {
 // addImport imports the root package, for bellui.With, where a file uses it and
 // has not imported it.
 func addImport(src, pkg string) string {
-	root := `"` + path.Dir(pkg) + `"`
+	root := `"` + strings.TrimSuffix(path.Dir(pkg), "/internal") + `"`
 	if !strings.Contains(src, "bellui.With(") || strings.Contains(src, root) {
 		return src
 	}

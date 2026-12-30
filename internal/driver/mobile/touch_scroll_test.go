@@ -66,7 +66,7 @@ func panPage(t *testing.T) (*canvas, *container.Scroll, *chartLike) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(page)
 	c.Resize(geo.NewSize(120, 200))
-	require.Zero(t, page.Offset.Y)
+	require.Zero(t, page.Offset().Y)
 	return c, page, chart
 }
 
@@ -83,7 +83,7 @@ func Test_canvas_TwoFingerPanScrollsThePage(t *testing.T) {
 		c.TapMove(geo.NewPos(60, y), 1, drag)
 	}
 
-	assert.Greater(t, page.Offset.Y, float32(0), "the page scrolled down as the fingers moved up")
+	assert.Greater(t, page.Offset().Y, float32(0), "the page scrolled down as the fingers moved up")
 	assert.NotEmpty(t, chart.scrolls, "the chart under the fingers was offered the scroll first")
 	for _, src := range chart.scrolls {
 		assert.Equal(t, event.ScrollSourceTouch, src)
@@ -112,7 +112,7 @@ func Test_canvas_OneFingerStillDragsTheChart(t *testing.T) {
 	c.TapMove(geo.NewPos(30, 30), 0, drag)
 
 	assert.Equal(t, 2, chart.dragged)
-	assert.Zero(t, page.Offset.Y)
+	assert.Zero(t, page.Offset().Y)
 	assert.Empty(t, chart.scrolls)
 }
 
@@ -147,7 +147,7 @@ func Test_canvas_TwoFingerFlickMomentumStopsOnTouch(t *testing.T) {
 // momentum writes it.
 func offsetOnMain(s *container.Scroll) float32 {
 	var y float32
-	bellui.DoAndWait(func() { y = s.Offset.Y })
+	bellui.DoAndWait(func() { y = s.Offset().Y })
 	return y
 }
 

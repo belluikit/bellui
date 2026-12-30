@@ -69,9 +69,9 @@ func main() {
 		rows[i] = widget.NewLabel(fmt.Sprintf("row %d", i))
 	}
 	list := container.NewVScroll(container.NewVBox(rows...))
-	list.OnScrolled = func(o geo.Position) {
+	list.SetOnScrolled(func(o geo.Position) {
 		fmt.Printf("scrollprobe list y=%.0f\n", o.Y)
-	}
+	})
 
 	w.SetContent(container.NewGridWithRows(2, p, container.NewBorder(label, nil, nil, nil, list)))
 	w.Resize(geo.NewSize(412, 800))

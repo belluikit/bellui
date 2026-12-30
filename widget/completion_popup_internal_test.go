@@ -491,14 +491,14 @@ func TestCompletionPopup_PageKeysScrollDocPanel(t *testing.T) {
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Refresh()
-	require.Positive(t, p.docScroll.Content.Size().Height-p.docScroll.Size().Height,
+	require.Positive(t, p.docScroll.Content().Size().Height-p.docScroll.Size().Height,
 		"the long documentation must overflow the panel for this test")
 
 	p.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
-	assert.Positive(t, p.docScroll.Offset.Y, "PageDown scrolls the doc panel")
+	assert.Positive(t, p.docScroll.Offset().Y, "PageDown scrolls the doc panel")
 
 	p.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
-	assert.Zero(t, p.docScroll.Offset.Y, "PageUp scrolls back to the top")
+	assert.Zero(t, p.docScroll.Offset().Y, "PageUp scrolls back to the top")
 
 	// Without a panel the key is not consumed by the popup.
 	_, bare := newTestCompletionPopup(t, sampleItems())

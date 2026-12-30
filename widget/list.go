@@ -260,7 +260,7 @@ func (l *List) dropItems() {
 	if l.scroller == nil {
 		return
 	}
-	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	for _, shown := range lo.visible {
 		unfocusInside(l.super(), shown.item)
 	}
@@ -300,7 +300,7 @@ func (l *List) CreateRenderer() core.WidgetRenderer {
 
 	layout := bellui.NewContainer(newListLayout(l))
 	l.scroller = widget.NewVScroll(layout)
-	l.scroller.Inert = l.Disabled // a disabled list does not scroll (#1215)
+	l.scroller.SetInert(l.Disabled) // a disabled list does not scroll (#1215)
 	layout.Resize(layout.MinSize())
 	objects := []core.CanvasObject{l.scroller}
 	return newListRenderer(objects, l, l.scroller, layout)
@@ -341,7 +341,7 @@ func (l *List) RefreshItem(id ListItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout().(*listLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupListItem(item, id, l.showsFocus(id))
@@ -355,7 +355,7 @@ func (l *List) focusedItemObject() core.CanvasObject {
 	if l.scroller == nil {
 		return nil
 	}
-	cont, ok := l.scroller.Content.(*bellui.Container)
+	cont, ok := l.scroller.Content().(*bellui.Container)
 	if !ok {
 		return nil
 	}
@@ -413,12 +413,12 @@ func (l *List) scrollTo(id ListItemID) {
 			lastItemHeight = h
 		}
 	}
-	if y < l.scroller.Offset.Y {
-		l.scroller.Offset.Y = y
-	} else if y+l.itemMin.Height > l.scroller.Offset.Y+l.scroller.Size().Height {
-		l.scroller.Offset.Y = y + lastItemHeight - l.scroller.Size().Height
+	if y < l.scroller.Offset().Y {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y))
+	} else if y+l.itemMin.Height > l.scroller.Offset().Y+l.scroller.Size().Height {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y+lastItemHeight-l.scroller.Size().Height))
 	}
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // Resize is called when this list should change size. We refresh to ensure invisible items are drawn.
@@ -428,8 +428,8 @@ func (l *List) Resize(s geo.Size) {
 		return
 	}
 
-	l.offsetUpdated(l.scroller.Offset)
-	l.scroller.Content.(*bellui.Container).Layout().(*listLayout).updateList(true)
+	l.offsetUpdated(l.scroller.Offset())
+	l.scroller.Content().(*bellui.Container).Layout().(*listLayout).updateList(true)
 }
 
 // Select add the item identified by the given ID to the selection.
@@ -476,7 +476,7 @@ func (l *List) ScrollTo(id ListItemID) {
 // Since: 1.0
 func (l *List) ScrollToBottom() {
 	l.scroller.ScrollToBottom()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the start of the list
@@ -484,7 +484,7 @@ func (l *List) ScrollToBottom() {
 // Since: 1.0
 func (l *List) ScrollToTop() {
 	l.scroller.ScrollToTop()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the list to the given offset position.
@@ -505,7 +505,7 @@ func (l *List) ScrollToOffset(offset float32) {
 		offset = contentHeight
 	}
 	l.scroller.ScrollToOffset(geo.NewPos(0, offset))
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // GetScrollOffset returns the current scroll offset position
@@ -723,7 +723,7 @@ type listRenderer struct {
 
 func newListRenderer(objects []core.CanvasObject, l *List, scroller *widget.Scroll, layout *bellui.Container) *listRenderer {
 	lr := &listRenderer{BaseRenderer: widget.NewBaseRenderer(objects), list: l, scroller: scroller, layout: layout}
-	lr.scroller.OnScrolled = l.offsetUpdated
+	lr.scroller.SetOnScrolled(l.offsetUpdated)
 	return lr
 }
 
@@ -1003,7 +1003,7 @@ func (l *listLayout) Layout([]core.CanvasObject, geo.Size) {
 // across the content's width and reach under it there.
 func (l *listLayout) mirrorRow(o core.CanvasObject) {
 	if l.rtl {
-		layout.MirrorChildren([]core.CanvasObject{o}, l.list.scroller.Content.Size().Width)
+		layout.MirrorChildren([]core.CanvasObject{o}, l.list.scroller.Content().Size().Width)
 	}
 }
 
@@ -1128,7 +1128,7 @@ func (l *listLayout) updateList(newOnly bool) {
 
 	l.updateSeparators()
 
-	c := l.list.scroller.Content.(*bellui.Container)
+	c := l.list.scroller.Content().(*bellui.Container)
 	oldObjLen := len(kids.Of(c))
 	replaced := !objectsAre(kids.Of(c), l.children, l.separators)
 	kids.Set(c, kids.Of(c)[:0])

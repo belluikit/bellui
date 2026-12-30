@@ -36,48 +36,48 @@ func TestScrollContainer_RTL_StartsAtRightEdge(t *testing.T) {
 	scroll := newWideScroll()
 	// 1000 (content) - 100 (viewport) = 900: the content's right edge, which is
 	// the reading start under RTL.
-	assert.Equal(t, float32(900), scroll.Offset.X)
+	assert.Equal(t, float32(900), scroll.offset.X)
 }
 
 func TestScrollContainer_LTR_StartsAtLeftEdge(t *testing.T) {
 	rtlScroll(t, bellui.DirectionLTR)
 
 	scroll := newWideScroll()
-	assert.Equal(t, float32(0), scroll.Offset.X, "LTR scrolling is unchanged")
+	assert.Equal(t, float32(0), scroll.offset.X, "LTR scrolling is unchanged")
 }
 
 func TestScrollContainer_RTL_FlipsWheel(t *testing.T) {
 	rtlScroll(t, bellui.DirectionRTL)
 
 	scroll := newWideScroll()
-	require.Equal(t, float32(900), scroll.Offset.X)
+	require.Equal(t, float32(900), scroll.offset.X)
 
 	// The same wheel delta that advances rightward (+10) under LTR advances
 	// leftward under RTL, moving toward the content's far (left) end.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, 0)})
-	assert.Equal(t, float32(890), scroll.Offset.X)
+	assert.Equal(t, float32(890), scroll.offset.X)
 }
 
 func TestScrollContainer_RTL_FlipsVerticalWheelMappedToHorizontal(t *testing.T) {
 	rtlScroll(t, bellui.DirectionRTL)
 
 	scroll := newWideScroll()
-	require.Equal(t, float32(900), scroll.Offset.X)
+	require.Equal(t, float32(900), scroll.offset.X)
 
 	// A vertical wheel over narrow horizontal content is redirected to the
 	// horizontal axis, then reversed for RTL.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)})
-	assert.Equal(t, float32(890), scroll.Offset.X)
+	assert.Equal(t, float32(890), scroll.offset.X)
 }
 
 func TestScrollContainer_LTR_WheelUnchanged(t *testing.T) {
 	rtlScroll(t, bellui.DirectionLTR)
 
 	scroll := newWideScroll()
-	require.Equal(t, float32(0), scroll.Offset.X)
+	require.Equal(t, float32(0), scroll.offset.X)
 
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, 0)})
-	assert.Equal(t, float32(10), scroll.Offset.X)
+	assert.Equal(t, float32(10), scroll.offset.X)
 }
 
 func TestScrollContainer_RTL_UserScrollSupersedesPin(t *testing.T) {
@@ -85,30 +85,30 @@ func TestScrollContainer_RTL_UserScrollSupersedesPin(t *testing.T) {
 
 	scroll := newWideScroll()
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, 0)}) // user scrolls to 890
-	require.Equal(t, float32(890), scroll.Offset.X)
+	require.Equal(t, float32(890), scroll.offset.X)
 
 	// A relayout must preserve the user's position, not re-pin to the right edge
 	// (which after this resize would be 1000-80 = 920).
 	scroll.Resize(geo.NewSize(80, 100))
-	assert.Equal(t, float32(890), scroll.Offset.X)
+	assert.Equal(t, float32(890), scroll.offset.X)
 }
 
 func TestScrollContainer_RTL_TouchScrollDirectionAbsolute(t *testing.T) {
 	rtlScroll(t, bellui.DirectionRTL)
 
 	scroll := newWideScroll()
-	require.Equal(t, float32(900), scroll.Offset.X)
+	require.Equal(t, float32(900), scroll.offset.X)
 
 	// A wheel scroll is RTL-resolved: positive DX flips, staying clamped at
 	// the right-edge reading start.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(30, 0), Source: event.ScrollSourceMouseWheel})
-	assert.Equal(t, float32(900), scroll.Offset.X)
+	assert.Equal(t, float32(900), scroll.offset.X)
 
 	// A direct-touch scroll (#291) is direction-absolute: the content tracks
 	// the finger — a rightwards drag reveals content to the left, RTL or not —
 	// exactly as the mobile driver's drag path behaves.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(30, 0), Source: event.ScrollSourceTouch})
-	assert.Equal(t, float32(870), scroll.Offset.X)
+	assert.Equal(t, float32(870), scroll.offset.X)
 }
 
 // A ScrollToBottom issued before the first layout — a log view appending rows
@@ -124,7 +124,7 @@ func TestScrollContainer_RTL_EarlyScrollToBottomKeepsPin(t *testing.T) {
 	scroll := NewScroll(rect)
 	scroll.ScrollToBottom()
 	scroll.Resize(geo.NewSize(100, 100))
-	assert.Equal(t, float32(900), scroll.Offset.X, "the RTL start pin was lost")
+	assert.Equal(t, float32(900), scroll.offset.X, "the RTL start pin was lost")
 }
 
 // scrollParts is where a Scroll draws its content, its vertical bar's area,
@@ -133,7 +133,7 @@ func TestScrollContainer_RTL_EarlyScrollToBottomKeepsPin(t *testing.T) {
 func scrollParts(s *Scroll) map[string][2]float32 {
 	r := cache.Renderer(s).(*scrollContainerRenderer)
 	got := map[string][2]float32{
-		"content": {s.Content.Position().X, s.Content.Size().Width},
+		"content": {s.content.Position().X, s.content.Size().Width},
 	}
 	if !r.vertArea.Visible() {
 		return got
@@ -182,14 +182,14 @@ func TestScrollContainer_RTL_VerticalBarAtLeft(t *testing.T) {
 				rect := canvas.NewRectangle(color.Black)
 				rect.SetMinSize(c.content)
 				s := c.make(rect)
-				s.ReserveBarSpace = c.reserve
+				s.reserveBarSpace = c.reserve
 				s.Resize(geo.NewSize(size, size))
 				layouts[dir] = append(layouts[dir], scrollParts(s))
 				s.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -30)})
-				require.Equal(t, float32(30), s.Offset.Y, "the content scrolled down")
+				require.Equal(t, float32(30), s.offset.Y, "the content scrolled down")
 				layouts[dir] = append(layouts[dir], scrollParts(s))
 
-				strip := size - s.Content.Size().Width
+				strip := size - s.content.Size().Width
 				if mobile || c.content.Width > size {
 					strip = 0 // no strip, or not one that is the bar's
 				}
@@ -244,7 +244,7 @@ func TestScrollContainer_RTL_UnreservedNarrowContentStays(t *testing.T) {
 		rtlScroll(t, bellui.DirectionRTL)
 		rect := canvas.NewRectangle(color.Black)
 		rect.SetMinSize(geo.NewSize(10, 10))
-		s := &Scroll{Direction: dir, Content: rect}
+		s := &Scroll{direction: dir, content: rect}
 		s.Resize(geo.NewSize(100, 100))
 		_, made := cache.CachedRenderer(s)
 		require.False(t, made, "direction %d: no renderer before the walk", dir)

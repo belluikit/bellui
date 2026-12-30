@@ -113,7 +113,7 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	w := test.NewTempWindow(t, tabs)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*docTabsRenderer)
-	buttons := r.scroller.Content.(*bellui.Container)
+	buttons := r.scroller.Content().(*bellui.Container)
 	objects := append([]core.CanvasObject(nil), buttons.Objects()...)
 	button := buttons.Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon

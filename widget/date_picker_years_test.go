@@ -65,7 +65,7 @@ func TestDatePicker_YearPickByTap(t *testing.T) {
 
 	// The year list opens at the year shown: it is inside the list's view.
 	cell := yearCellFor(t, r, 2026)
-	y := cell.Position().Y - r.yearScroll.Offset.Y
+	y := cell.Position().Y - r.yearScroll.Offset().Y
 	assert.True(t, y >= 0 && y+cell.Size().Height <= r.yearScroll.Size().Height,
 		"2026 at %v is outside the list's view of height %v", y, r.yearScroll.Size().Height)
 
@@ -433,30 +433,30 @@ func TestDatePicker_YearListKeepsTheUsersScroll(t *testing.T) {
 	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
 	dp.showYears()
 	tree.CatchUpAll()
-	opened := r.yearScroll.Offset
+	opened := r.yearScroll.Offset()
 	require.Greater(t, opened.Y, float32(0), "the list did not open at the year shown")
 
 	// The user scrolls up, and the picker is redrawn, as a touch's focus
 	// change redraws it: the list stays where the user put it.
 	r.yearScroll.ScrollToOffset(geo.NewPos(0, opened.Y/2))
 	dp.Refresh()
-	assert.Equal(t, opened.Y/2, r.yearScroll.Offset.Y, "a redraw scrolled the list back to the year cursor")
+	assert.Equal(t, opened.Y/2, r.yearScroll.Offset().Y, "a redraw scrolled the list back to the year cursor")
 
 	// A key that moves the cursor still brings it into view.
 	dp.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 	cell := yearCellFor(t, r, 2029)
-	y := cell.Position().Y - r.yearScroll.Offset.Y
+	y := cell.Position().Y - r.yearScroll.Offset().Y
 	assert.True(t, y >= 0 && y+cell.Size().Height <= r.yearScroll.Size().Height, "the cursor's year is outside the view")
 }
 
 func TestDatePicker_YearListReopensAtTheYearShown(t *testing.T) {
 	dp, r, _ := yearPicker(t, day(2026, time.June, 15))
 	dp.showYears()
-	opened := r.yearScroll.Offset
+	opened := r.yearScroll.Offset()
 	r.yearScroll.ScrollToOffset(geo.NewPos(0, 0))
 	dp.hideYears()
 	dp.showYears()
-	assert.Equal(t, opened, r.yearScroll.Offset, "the list reopened where it was scrolled, not at the year shown")
+	assert.Equal(t, opened, r.yearScroll.Offset(), "the list reopened where it was scrolled, not at the year shown")
 }
 
 func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
@@ -478,11 +478,11 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	// Scroll to half way through a row, so that the top row is cut off by
 	// the list's edge whatever the layout's own scroll left there.
 	rowH := r.yearCells[0].Size().Height
-	rows := float32(int(r.yearScroll.Offset.Y / rowH))
+	rows := float32(int(r.yearScroll.Offset().Y / rowH))
 	r.yearScroll.ScrollToOffset(geo.NewPos(0, rows*rowH+rowH/2))
 
 	// The first row the list shows, cut off by its top edge.
-	off := r.yearScroll.Offset.Y
+	off := r.yearScroll.Offset().Y
 	var top *dateYearCell
 	for _, c := range r.yearCells {
 		if c.Position().Y+c.Size().Height > off {

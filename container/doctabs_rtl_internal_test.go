@@ -33,7 +33,7 @@ func TestDocTabs_IndicatorCoversSelectedTab(t *testing.T) {
 					// Scrolled so half the selected tab is cut off at either
 					// end of the strip: the indicator covers only the half
 					// that shows.
-					b := r.scroller.Content.(*bellui.Container).Objects()[5]
+					b := r.scroller.Content().(*bellui.Container).Objects()[5]
 					x, w, view := b.Position().X, b.Size().Width, r.scroller.Size().Width
 					r.scroller.ScrollToOffset(geo.NewPos(x+w/2, 0))
 					assertDocIndicator(t, tabs, r, "cut at the start of the strip")
@@ -78,7 +78,7 @@ func assertDocIndicator(t *testing.T, tabs *DocTabs, r *docTabsRenderer, what st
 	t.Helper()
 	d := bellui.CurrentApp().Driver()
 	origin := d.AbsolutePositionForObject(tabs).X
-	b := r.scroller.Content.(*bellui.Container).Objects()[tabs.SelectedIndex()]
+	b := r.scroller.Content().(*bellui.Container).Objects()[tabs.SelectedIndex()]
 	tabStart := d.AbsolutePositionForObject(b).X - origin
 	viewStart := d.AbsolutePositionForObject(r.scroller).X - origin
 	start := geo.Max(tabStart, viewStart)

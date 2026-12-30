@@ -173,7 +173,7 @@ func (p *probe) read() counters {
 		fmt.Println("webdisableprobe: counters:", err)
 	}
 	bellui.DoAndWait(func() {
-		c.under, c.scroll = p.under.taps, p.scroll.Offset.Y
+		c.under, c.scroll = p.under.taps, p.scroll.Offset().Y
 		switch {
 		case p.host.NativeViewFocused() || p.view.HasFocus():
 			c.focus = "page"

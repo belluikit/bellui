@@ -218,7 +218,7 @@ func (l *GridWrap) dropItems() {
 	if l.scroller == nil {
 		return
 	}
-	lo := l.scroller.Content.(*bellui.Container).Layout().(*gridWrapLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout)
 	for _, shown := range lo.visible {
 		unfocusInside(l.super(), shown.item)
 	}
@@ -303,12 +303,12 @@ func (l *GridWrap) scrollTo(id GridWrapItemID) {
 	pad := l.Theme().Size(theme.SizeNamePadding)
 	row := math.Floor(float64(id) / float64(l.ColumnCount()))
 	y := float32(row)*l.itemMin.Height + float32(row)*pad
-	if y < l.scroller.Offset.Y {
-		l.scroller.Offset.Y = y
-	} else if size := l.scroller.Size(); y+l.itemMin.Height > l.scroller.Offset.Y+size.Height {
-		l.scroller.Offset.Y = y + l.itemMin.Height - size.Height
+	if y < l.scroller.Offset().Y {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y))
+	} else if size := l.scroller.Size(); y+l.itemMin.Height > l.scroller.Offset().Y+size.Height {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y+l.itemMin.Height-size.Height))
 	}
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // RefreshItem refreshes a single item, specified by the item ID passed in.
@@ -320,7 +320,7 @@ func (l *GridWrap) RefreshItem(id GridWrapItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout().(*gridWrapLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupGridItem(item, id, l.focused && l.currentFocus == id)
@@ -334,7 +334,7 @@ func (l *GridWrap) focusedItemObject() core.CanvasObject {
 	if l.scroller == nil {
 		return nil
 	}
-	cont, ok := l.scroller.Content.(*bellui.Container)
+	cont, ok := l.scroller.Content().(*bellui.Container)
 	if !ok {
 		return nil
 	}
@@ -373,8 +373,8 @@ func (l *GridWrap) resize(s geo.Size) {
 	}
 
 	if l.scroller != nil {
-		l.offsetUpdated(l.scroller.Offset)
-		l.scroller.Content.(*bellui.Container).Layout().(*gridWrapLayout).updateGrid(true)
+		l.offsetUpdated(l.scroller.Offset())
+		l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout).updateGrid(true)
 	}
 }
 
@@ -418,13 +418,13 @@ func (l *GridWrap) ScrollTo(id GridWrapItemID) {
 // ScrollToBottom scrolls to the end of the list
 func (l *GridWrap) ScrollToBottom() {
 	l.scroller.ScrollToBottom()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the start of the list
 func (l *GridWrap) ScrollToTop() {
 	l.scroller.ScrollToTop()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the list to the given offset position
@@ -443,7 +443,7 @@ func (l *GridWrap) ScrollToOffset(offset float32) {
 		offset = contentHeight
 	}
 	l.scroller.ScrollToOffset(geo.NewPos(0, offset))
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // TypedKey is called if a key event happens while this GridWrap is focused.
@@ -604,7 +604,7 @@ type gridWrapRenderer struct {
 
 func newGridWrapRenderer(objects []core.CanvasObject, l *GridWrap, scroller *widget.Scroll, layout *bellui.Container) *gridWrapRenderer {
 	lr := &gridWrapRenderer{objects: objects, list: l, scroller: scroller, layout: layout}
-	lr.scroller.OnScrolled = l.offsetUpdated
+	lr.scroller.SetOnScrolled(l.offsetUpdated)
 	return lr
 }
 
@@ -940,7 +940,7 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	l.wasVisible = append(l.wasVisible, l.visible...)
 	l.visible = l.visible[:0]
 
-	c := l.gw.scroller.Content.(*bellui.Container)
+	c := l.gw.scroller.Content().(*bellui.Container)
 	oldObjLen := len(kids.Of(c))
 	before := kids.Of(c) // read before each append overwrites it, for replaced
 	replaced := false

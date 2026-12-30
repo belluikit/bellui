@@ -79,8 +79,9 @@ func TestColorPicker_DirectionKeptWhenRebuilt(t *testing.T) {
 	p.Show()
 	before := p.body
 
-	p.Advanced = true
-	p.Refresh()
+	p.Hide()
+	p.SetAdvanced(true)
+	p.Show()
 	require.NotSame(t, before, p.body, "the body was built again")
 	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(p.body.Objects()[4]), "the rebuilt title")
 }

@@ -42,16 +42,16 @@ func TestShowFolderOpen(t *testing.T) {
 
 	footer := border.Objects()[2].(*bellui.Container)        // Border bottom = footerBarLayout(bg, divider, content)
 	footerContent := footer.Objects()[2].(*bellui.Container) // footerContent = Border(nil, nil, nil, buttons, HScroll)
-	nameLabel := footerContent.Objects()[0].(*container.Scroll).Content.(*widget.Label)
+	nameLabel := footerContent.Objects()[0].(*container.Scroll).Content().(*widget.Label)
 	buttons := footerContent.Objects()[1].(*bellui.Container)
 	open := buttons.Objects()[1].(*widget.Button)
 
 	body := border.Objects()[0].(*bellui.Container)      // Border center = Border(nil, nil, sidebar, nil, contentArea)
 	contentArea := body.Objects()[0].(*bellui.Container) // contentArea = Stack(contentBg, filesScroll)
-	files := contentArea.Objects()[1].(*container.Scroll).Content.(*bellui.Container).Objects()[0].(*widget.GridWrap)
+	files := contentArea.Objects()[1].(*container.Scroll).Content().(*bellui.Container).Objects()[0].(*widget.GridWrap)
 	assert.NotEmpty(t, d.dialog.data)
 
-	item := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content.(*bellui.Container).Objects()[0]
+	item := test.TempWidgetRenderer(t, files).Objects()[0].(*container.Scroll).Content().(*bellui.Container).Objects()[0]
 	fileName := test.TempWidgetRenderer(t, item.(core.Widget)).Objects()[2].(*fileDialogItem).name
 	assert.Equal(t, lang.L("(Parent)"), fileName)
 	assert.False(t, open.Disabled())

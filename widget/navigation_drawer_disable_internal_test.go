@@ -123,16 +123,16 @@ func TestNavigationDrawer_DisabledListDoesNotScroll(t *testing.T) {
 	d := NewNavigationDrawer(items, nil)
 	d.ShowOn(w.Canvas())
 	scroll := d.popUp.content.(*internalWidget.Scroll)
-	require.Greater(t, scroll.Content.MinSize().Height, w.Canvas().Size().Height, "the list must overflow for the test to mean anything")
+	require.Greater(t, scroll.Content().MinSize().Height, w.Canvas().Size().Height, "the list must overflow for the test to mean anything")
 
 	wheel := &event.ScrollEvent{Scrolled: geo.NewDelta(0, -50)}
 	d.Disable()
 	scroll.Scrolled(wheel)
-	assert.Zero(t, scroll.Offset.Y, "a disabled drawer's list scrolled")
+	assert.Zero(t, scroll.Offset().Y, "a disabled drawer's list scrolled")
 
 	d.Enable()
 	scroll.Scrolled(wheel)
-	assert.Greater(t, scroll.Offset.Y, float32(0), "an enabled drawer's list must scroll")
+	assert.Greater(t, scroll.Offset().Y, float32(0), "an enabled drawer's list must scroll")
 }
 
 // The Header is the app's content: the drawer disables its disableable

@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2/driver/mobile"
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
 	"github.com/belluikit/bellui/v2/test"
 )
 
@@ -28,7 +29,7 @@ func TestEntry_TouchDown_ScrolledCaretPlacement(t *testing.T) {
 
 	stride := e.CaretRect(1, 0).Pos.Y - e.CaretRect(0, 0).Pos.Y
 	require.Positive(t, stride)
-	e.scroller.Offset = geo.NewPos(0, 3*stride)
+	widget.StoreScrollOffset(e.scroller, geo.NewPos(0, 3*stride))
 	e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: pos}})
 
 	assert.Equal(t, unscrolledRow+3, e.cursorRow, "touch in a scrolled entry maps through the scroll offset")

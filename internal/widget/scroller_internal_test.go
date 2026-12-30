@@ -22,7 +22,7 @@ func TestNewScroll(t *testing.T) {
 	scroll.Resize(geo.NewSize(100, 100))
 	barArea := cache.Renderer(scroll).(*scrollContainerRenderer).vertArea
 	bar := cache.Renderer(barArea).(*scrollBarAreaRenderer).bar
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	// The hit area (and the bar widget inside it) is permanently the full bar
 	// width on every device (pre-rebrand tracker #449); the idle visual is a thin strip drawn by
 	// the bar's renderer, asserted in TestScrollBar_ThinVisualWideHit.
@@ -81,8 +81,8 @@ func TestScrollContainer_MinSize(t *testing.T) {
 
 	assert.Equal(t, scrollMin, scroll.MinSize())
 	assert.Equal(t, geo.NewSize(500, 100), rect.Size())
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 }
 
 func TestScrollContainer_ScrollToTop(t *testing.T) {
@@ -93,10 +93,10 @@ func TestScrollContainer_ScrollToTop(t *testing.T) {
 
 	tmpOffset := geo.NewPos(25, 50)
 	scroll.ScrollToOffset(tmpOffset)
-	assert.Equal(t, tmpOffset, scroll.Offset)
+	assert.Equal(t, tmpOffset, scroll.offset)
 
 	scroll.ScrollToTop()
-	Y := scroll.Offset.Y
+	Y := scroll.offset.Y
 	assert.Equal(t, float32(0), Y)
 }
 
@@ -105,9 +105,13 @@ func TestScrollContainer_ScrollToBottom(t *testing.T) {
 	rect.SetMinSize(geo.NewSize(500, 50))
 	scroll := NewScroll(rect)
 	scroll.ScrollToBottom()
-	ExpectedY := float32(50)
-	Y := scroll.Content.Size().Height - scroll.Size().Height
-	assert.Equal(t, ExpectedY, Y)
+	scroll.Resize(geo.NewSize(100, 20))
+	assert.Equal(t, float32(30), scroll.Offset().Y, "asked for before it had a size")
+
+	scroll.ScrollToTop()
+	assert.Zero(t, scroll.Offset().Y)
+	scroll.ScrollToBottom()
+	assert.Equal(t, float32(30), scroll.Offset().Y)
 }
 
 func TestScrollContainer_MinSize_Direction(t *testing.T) {
@@ -144,7 +148,7 @@ func TestScrollContainer_OnScrolled(t *testing.T) {
 	scroll.Resize(geo.NewSize(100, 100))
 
 	scrolled := false
-	scroll.OnScrolled = func(geo.Position) {
+	scroll.onScrolled = func(geo.Position) {
 		scrolled = true
 	}
 
@@ -164,25 +168,25 @@ func TestScrollContainer_TouchScrollSkipsAxisRedirect(t *testing.T) {
 
 	// A pointer scroll redirects vertical input to horizontal-only content.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -30), Source: event.ScrollSourceMouseWheel})
-	assert.Equal(t, float32(30), scroll.Offset.X)
+	assert.Equal(t, float32(30), scroll.offset.X)
 
 	// A direct-touch scroll (#291) never redirects: the content tracks the
 	// finger, and a vertical drag over horizontal-only content moves nothing.
-	prev := scroll.Offset
+	prev := scroll.offset
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -30), Source: event.ScrollSourceTouch})
-	assert.Equal(t, prev, scroll.Offset)
+	assert.Equal(t, prev, scroll.offset)
 }
 
-func TestScrollContainer_AddScrollListener(t *testing.T) {
+func TestScrollContainer_AddScrolledListener(t *testing.T) {
 	rect := canvas.NewRectangle(color.Black)
 	rect.SetMinSize(geo.NewSize(1000, 1000))
 	scroll := NewScroll(rect)
 	scroll.Resize(geo.NewSize(100, 100))
 
 	var onScrolled, a, b int
-	scroll.OnScrolled = func(geo.Position) { onScrolled++ }
-	removeA := scroll.AddScrollListener(func(geo.Position) { a++ })
-	removeB := scroll.AddScrollListener(func(geo.Position) { b++ })
+	scroll.onScrolled = func(geo.Position) { onScrolled++ }
+	removeA := scroll.AddScrolledListener(func(geo.Position) { a++ })
+	removeB := scroll.AddScrolledListener(func(geo.Position) { b++ })
 
 	// OnScrolled and every listener fire on a move.
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, -10)})
@@ -211,7 +215,7 @@ func TestScrollContainer_AddScrollListener(t *testing.T) {
 	assert.Equal(t, 3, onScrolled)
 
 	// A nil listener is a no-op that still returns a usable remove func.
-	assert.NotPanics(t, func() { scroll.AddScrollListener(nil)() })
+	assert.NotPanics(t, func() { scroll.AddScrolledListener(nil)() })
 }
 
 func TestScrollContainer_SetMinSize_Direction(t *testing.T) {
@@ -281,16 +285,16 @@ func TestScrollContainer_Refresh(t *testing.T) {
 	scroll.Resize(geo.NewSize(100, 100))
 	assert.Equal(t, geo.NewSize(1000, 1000), rect.Size())
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-1000, -1000)})
-	assert.Equal(t, float32(900), scroll.Offset.X)
-	assert.Equal(t, float32(900), scroll.Offset.Y)
+	assert.Equal(t, float32(900), scroll.offset.X)
+	assert.Equal(t, float32(900), scroll.offset.Y)
 	assert.Equal(t, geo.NewSize(1000, 1000), rect.Size())
 	rect.SetMinSize(geo.NewSize(500, 500))
 	scroll.Refresh()
-	assert.Equal(t, float32(400), scroll.Offset.X)
+	assert.Equal(t, float32(400), scroll.offset.X)
 	assert.Equal(t, geo.NewSize(500, 500), rect.Size())
 
 	rect2 := canvas.NewRectangle(color.White)
-	scroll.Content = rect2
+	scroll.content = rect2
 	scroll.Refresh()
 	assert.Equal(t, rect2, cache.Renderer(scroll).Objects()[0])
 }
@@ -300,11 +304,11 @@ func TestScrollContainer_Scrolled(t *testing.T) {
 	rect.SetMinSize(geo.NewSize(1000, 1000))
 	scroll := NewScroll(rect)
 	scroll.Resize(geo.NewSize(100, 100))
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, -10)})
-	assert.Equal(t, float32(10), scroll.Offset.X)
-	assert.Equal(t, float32(10), scroll.Offset.Y)
+	assert.Equal(t, float32(10), scroll.offset.X)
+	assert.Equal(t, float32(10), scroll.offset.Y)
 }
 
 func TestScrollContainer_Scrolled_Limit(t *testing.T) {
@@ -313,7 +317,7 @@ func TestScrollContainer_Scrolled_Limit(t *testing.T) {
 	scroll := NewScroll(rect)
 	scroll.Resize(geo.NewSize(80, 80))
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-25, -25)})
-	assert.Equal(t, float32(20), scroll.Offset.X)
+	assert.Equal(t, float32(20), scroll.offset.X)
 }
 
 func TestScrollContainer_Scrolled_Back(t *testing.T) {
@@ -321,24 +325,24 @@ func TestScrollContainer_Scrolled_Back(t *testing.T) {
 	rect.SetMinSize(geo.NewSize(1000, 1000))
 	scroll := NewScroll(rect)
 	scroll.Resize(geo.NewSize(100, 100))
-	scroll.Offset.X = 10
-	scroll.Offset.Y = 10
+	scroll.offset.X = 10
+	scroll.offset.Y = 10
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(10, 10)})
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 }
 
 func TestScrollContainer_Scrolled_ScrollNone(t *testing.T) {
 	rect := canvas.NewRectangle(color.Black)
 	rect.SetMinSize(geo.NewSize(1000, 1000))
 	scroll := NewScroll(rect)
-	scroll.Direction = ScrollNone
+	scroll.direction = ScrollNone
 	scroll.Resize(geo.NewSize(100, 100))
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, -10)})
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 }
 
 func TestScrollContainer_Scrolled_BackLimit(t *testing.T) {
@@ -346,11 +350,11 @@ func TestScrollContainer_Scrolled_BackLimit(t *testing.T) {
 	scroll := NewScroll(rect)
 	rect.SetMinSize(geo.NewSize(1000, 1000))
 	scroll.Resize(geo.NewSize(100, 100))
-	scroll.Offset.X = 10
-	scroll.Offset.Y = 10
+	scroll.offset.X = 10
+	scroll.offset.Y = 10
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(20, 20)})
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 }
 
 func TestScrollContainer_Resize(t *testing.T) {
@@ -360,8 +364,8 @@ func TestScrollContainer_Resize(t *testing.T) {
 	scroll.Resize(geo.NewSize(80, 80))
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-20, -20)})
 	scroll.Resize(geo.NewSize(100, 100))
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 }
 
 func TestScrollContainer_ResizeOffset(t *testing.T) {
@@ -371,8 +375,8 @@ func TestScrollContainer_ResizeOffset(t *testing.T) {
 	scroll.Resize(geo.NewSize(80, 80))
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-20, -20)})
 	scroll.Resize(geo.NewSize(90, 90))
-	assert.Equal(t, float32(10), scroll.Offset.X)
-	assert.Equal(t, float32(10), scroll.Offset.Y)
+	assert.Equal(t, float32(10), scroll.offset.X)
+	assert.Equal(t, float32(10), scroll.offset.Y)
 }
 
 func TestScrollContainer_ResizeExpand(t *testing.T) {
@@ -527,7 +531,7 @@ func TestScrollContainer_HideShadowsSuppressesEdgeShadows(t *testing.T) {
 	rect := canvas.NewRectangle(color.Black)
 	rect.SetMinSize(geo.NewSize(500, 500))
 	scroll := NewScroll(rect)
-	scroll.HideShadows = true
+	scroll.hideShadows = true
 	scroll.Resize(geo.NewSize(100, 100))
 	r := cache.Renderer(scroll).(*scrollContainerRenderer)
 
@@ -579,22 +583,22 @@ func TestScrollContainer_ScrollHorizontallyWithVerticalMouseScroll(t *testing.T)
 	rect.SetMinSize(geo.NewSize(1000, 50))
 	scroll := NewScroll(rect)
 	scroll.Resize(geo.NewSize(100, 100))
-	assert.Equal(t, float32(0), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)})
-	assert.Equal(t, float32(10), scroll.Offset.X)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(10), scroll.offset.X)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 
 	t.Run("not if scroll event includes horizontal offset", func(t *testing.T) {
 		rect := canvas.NewRectangle(color.Black)
 		rect.SetMinSize(geo.NewSize(1000, 50))
 		scroll := NewScroll(rect)
 		scroll.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, float32(0), scroll.Offset.X)
-		assert.Equal(t, float32(0), scroll.Offset.Y)
+		assert.Equal(t, float32(0), scroll.offset.X)
+		assert.Equal(t, float32(0), scroll.offset.Y)
 		scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-20, -40)})
-		assert.Equal(t, float32(20), scroll.Offset.X)
-		assert.Equal(t, float32(0), scroll.Offset.Y)
+		assert.Equal(t, float32(20), scroll.offset.X)
+		assert.Equal(t, float32(0), scroll.offset.Y)
 	})
 
 	t.Run("not if content is vertically scrollable", func(t *testing.T) {
@@ -602,11 +606,11 @@ func TestScrollContainer_ScrollHorizontallyWithVerticalMouseScroll(t *testing.T)
 		rect.SetMinSize(geo.NewSize(1000, 1000))
 		scroll := NewScroll(rect)
 		scroll.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, float32(0), scroll.Offset.X)
-		assert.Equal(t, float32(0), scroll.Offset.Y)
+		assert.Equal(t, float32(0), scroll.offset.X)
+		assert.Equal(t, float32(0), scroll.offset.Y)
 		scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -10)})
-		assert.Equal(t, float32(0), scroll.Offset.X)
-		assert.Equal(t, float32(10), scroll.Offset.Y)
+		assert.Equal(t, float32(0), scroll.offset.X)
+		assert.Equal(t, float32(10), scroll.offset.Y)
 	})
 }
 
@@ -645,7 +649,7 @@ func TestScrollBarRenderer_MinimumThumbLength(t *testing.T) {
 	// of the track reaches the end of the content.
 	bar := areaVert.bar
 	bar.Dragged(&event.DragEvent{Dragged: geo.Delta{DY: 100}})
-	assert.Equal(t, float32(100000-100), scroll.Offset.Y)
+	assert.Equal(t, float32(100000-100), scroll.offset.Y)
 
 	// A short scroll area caps the floor at half the track, so there is
 	// always room left to drag the thumb.
@@ -781,14 +785,14 @@ func TestScrollBar_Dragged_ClickedInside(t *testing.T) {
 
 	// Create drag event with starting position inside scroll rectangle area
 	dragEvent := event.DragEvent{Dragged: geo.Delta{DX: 20}}
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(50), scroll.Offset.X)
+	assert.Equal(t, float32(50), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 20}}
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(50), scroll.Offset.Y)
+	assert.Equal(t, float32(50), scroll.offset.Y)
 }
 
 func TestScrollBar_DraggedBack_ClickedInside(t *testing.T) {
@@ -807,14 +811,14 @@ func TestScrollBar_DraggedBack_ClickedInside(t *testing.T) {
 
 	// Drag back
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: -10}}
-	assert.Equal(t, float32(50), scroll.Offset.X)
+	assert.Equal(t, float32(50), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(25), scroll.Offset.X)
+	assert.Equal(t, float32(25), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: -10}}
-	assert.Equal(t, float32(50), scroll.Offset.Y)
+	assert.Equal(t, float32(50), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(25), scroll.Offset.Y)
+	assert.Equal(t, float32(25), scroll.offset.Y)
 }
 
 func TestScrollBar_Dragged_Limit(t *testing.T) {
@@ -827,45 +831,45 @@ func TestScrollBar_Dragged_Limit(t *testing.T) {
 
 	// Drag over limit
 	dragEvent := event.DragEvent{Dragged: geo.Delta{DX: 2000}}
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.X)
+	assert.Equal(t, float32(300), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 2000}}
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.Y)
+	assert.Equal(t, float32(300), scroll.offset.Y)
 
 	// Drag again
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: 100}}
 	// Offset doesn't go over limit
-	assert.Equal(t, float32(300), scroll.Offset.X)
+	assert.Equal(t, float32(300), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.X)
+	assert.Equal(t, float32(300), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 100}}
 	// Offset doesn't go over limit
-	assert.Equal(t, float32(300), scroll.Offset.Y)
+	assert.Equal(t, float32(300), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.Y)
+	assert.Equal(t, float32(300), scroll.offset.Y)
 
 	// Drag back (still outside limit: accumulated 2000+100-1000 > track)
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: -1000}}
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.X)
+	assert.Equal(t, float32(300), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: -1000}}
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(300), scroll.Offset.Y)
+	assert.Equal(t, float32(300), scroll.offset.Y)
 
 	// Drag back (inside limit: accumulated 60 on the 120 track → offset 150)
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: -1040}}
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(150), scroll.Offset.X)
+	assert.Equal(t, float32(150), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: -1040}}
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(150), scroll.Offset.Y)
+	assert.Equal(t, float32(150), scroll.offset.Y)
 }
 
 func TestScrollBar_Dragged_BackLimit(t *testing.T) {
@@ -879,33 +883,33 @@ func TestScrollBar_Dragged_BackLimit(t *testing.T) {
 	// Drag over back limit
 	dragEvent := event.DragEvent{Dragged: geo.Delta{DX: -1000}}
 	// Offset doesn't go over limit
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: -1000}}
 	// Offset doesn't go over limit
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 
 	// Drag (still outside limit)
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: 500}}
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 500}}
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 
 	// Drag (inside limit: accumulated 20 on the 120 track → offset 50)
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: 520}}
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(50), scroll.Offset.X)
+	assert.Equal(t, float32(50), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 520}}
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(50), scroll.Offset.Y)
+	assert.Equal(t, float32(50), scroll.offset.Y)
 }
 
 func TestScrollBar_DraggedWithNonZeroStartPosition(t *testing.T) {
@@ -917,23 +921,23 @@ func TestScrollBar_DraggedWithNonZeroStartPosition(t *testing.T) {
 	scrollBarVert := cache.Renderer(cache.Renderer(scroll).(*scrollContainerRenderer).vertArea).(*scrollBarAreaRenderer).bar
 
 	dragEvent := event.DragEvent{Dragged: geo.Delta{DX: 50}}
-	assert.Equal(t, float32(0), scroll.Offset.X)
+	assert.Equal(t, float32(0), scroll.offset.X)
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(125), scroll.Offset.X)
+	assert.Equal(t, float32(125), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 50}}
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.offset.Y)
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(125), scroll.Offset.Y)
+	assert.Equal(t, float32(125), scroll.offset.Y)
 
 	// Drag again (after releasing mouse button)
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DX: 20}}
 	scrollBarHoriz.Dragged(&dragEvent)
-	assert.Equal(t, float32(175), scroll.Offset.X)
+	assert.Equal(t, float32(175), scroll.offset.X)
 
 	dragEvent = event.DragEvent{Dragged: geo.Delta{DY: 20}}
 	scrollBarVert.Dragged(&dragEvent)
-	assert.Equal(t, float32(175), scroll.Offset.Y)
+	assert.Equal(t, float32(175), scroll.offset.Y)
 }
 
 func TestScrollBar_LargeHandleWhileInDrag(t *testing.T) {
@@ -978,7 +982,7 @@ func TestScrollContainer_TapToScroll(t *testing.T) {
 	r.vertArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(2, 2),
 	})
-	assert.Equal(t, geo.NewPos(0, 0), s.Offset)
+	assert.Equal(t, geo.NewPos(0, 0), s.offset)
 
 	// tapping below the bar jumps so the bar centers on the tap point:
 	// bar length = 100 * (100/250) = 40, tap at 50 → bar offset 30 of a
@@ -986,18 +990,18 @@ func TestScrollContainer_TapToScroll(t *testing.T) {
 	r.vertArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(2, 50),
 	})
-	assert.Equal(t, float32(75), s.Offset.Y)
-	oldY := s.Offset.Y
+	assert.Equal(t, float32(75), s.offset.Y)
+	oldY := s.offset.Y
 
 	// tapping above the bar scrolls up
 	r.Refresh() // updates bar location
 	r.vertArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(2, 2),
 	})
-	assert.Less(t, s.Offset.Y, oldY)
+	assert.Less(t, s.offset.Y, oldY)
 
 	// Testing the horizontal scroll bar...
-	s.Offset = geo.NewPos(0, 0)
+	s.offset = geo.NewPos(0, 0)
 	s.Refresh()
 	r.horizArea.HoverIn(nil)
 
@@ -1005,21 +1009,21 @@ func TestScrollContainer_TapToScroll(t *testing.T) {
 	r.horizArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(2, 2),
 	})
-	assert.Equal(t, geo.NewPos(0, 0), s.Offset)
+	assert.Equal(t, geo.NewPos(0, 0), s.offset)
 
 	// tapping right of bar scrolls right
 	r.horizArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(50, 2),
 	})
-	assert.Greater(t, s.Offset.X, float32(0))
-	oldX := s.Offset.X
+	assert.Greater(t, s.offset.X, float32(0))
+	oldX := s.offset.X
 
 	// tapping left of the bar scrolls left
 	r.Refresh() // updates bar location
 	r.horizArea.Tapped(&event.PointEvent{
 		Position: geo.NewPos(2, 2),
 	})
-	assert.Less(t, s.Offset.X, oldX)
+	assert.Less(t, s.offset.X, oldX)
 }
 
 func TestScrollContainer_DragTrackToScroll(t *testing.T) {
@@ -1034,14 +1038,14 @@ func TestScrollContainer_DragTrackToScroll(t *testing.T) {
 	r.vertArea.Dragged(&event.DragEvent{
 		PointEvent: event.PointEvent{Position: geo.NewPos(2, 50)},
 	})
-	assert.Equal(t, float32(75), s.Offset.Y)
+	assert.Equal(t, float32(75), s.offset.Y)
 	assert.True(t, r.vertArea.isDragging)
 
 	// further drag events keep the bar tracking the pointer, clamped at the end
 	r.vertArea.Dragged(&event.DragEvent{
 		PointEvent: event.PointEvent{Position: geo.NewPos(2, 95)},
 	})
-	assert.Equal(t, float32(150), s.Offset.Y)
+	assert.Equal(t, float32(150), s.offset.Y)
 
 	r.vertArea.DragEnd()
 	assert.False(t, r.vertArea.isDragging)
@@ -1050,6 +1054,6 @@ func TestScrollContainer_DragTrackToScroll(t *testing.T) {
 	r.horizArea.Dragged(&event.DragEvent{
 		PointEvent: event.PointEvent{Position: geo.NewPos(50, 2)},
 	})
-	assert.Equal(t, float32(75), s.Offset.X)
+	assert.Equal(t, float32(75), s.offset.X)
 	r.horizArea.DragEnd()
 }

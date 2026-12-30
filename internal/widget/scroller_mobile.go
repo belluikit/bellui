@@ -17,7 +17,7 @@ func (s *Scroll) DragEnd() {
 // the finger's speed at release (event.MomentumDraggable, #751). A Scroll that
 // scrolls in no direction has nothing to coast.
 func (s *Scroll) DragMomentum() bool {
-	return s.Direction != ScrollNone && !s.inert()
+	return s.direction != ScrollNone && !s.refuses()
 }
 
 // Dragged will scroll on any drag - bar or otherwise - for mobile. A Scroll
@@ -25,7 +25,7 @@ func (s *Scroll) DragMomentum() bool {
 // asks ClaimsDrag first never sends it one, but a caller that delivers the
 // drag directly (a test, a driver without the claim) did move its content.
 func (s *Scroll) Dragged(e *event.DragEvent) {
-	if s.Direction == ScrollNone || s.inert() {
+	if s.direction == ScrollNone || s.refuses() {
 		return
 	}
 	if s.updateOffset(e.Dragged.DX, e.Dragged.DY) {
@@ -41,24 +41,24 @@ func (s *Scroll) Dragged(e *event.DragEvent) {
 // drag and then ignores it, so nothing scrolls over a disabled collection
 // (#1251).
 func (s *Scroll) ClaimsDrag(d geo.Delta) bool {
-	if s.inert() {
+	if s.refuses() {
 		return true
 	}
-	if s.Content == nil || s.Direction == ScrollNone {
+	if s.content == nil || s.direction == ScrollNone {
 		return false
 	}
 	if math.Abs(float64(d.DX)) > math.Abs(float64(d.DY)) {
-		if s.Direction == ScrollVerticalOnly {
+		if s.direction == ScrollVerticalOnly {
 			return false
 		}
 		d.DY = 0
 	} else {
-		if s.Direction == ScrollHorizontalOnly {
+		if s.direction == ScrollHorizontalOnly {
 			return false
 		}
 		d.DX = 0
 	}
-	size, min := s.Size(), s.Content.MinSize()
-	return computeOffset(s.Offset.X, -d.DX, size.Width, min.Width) != s.Offset.X ||
-		computeOffset(s.Offset.Y, -d.DY, size.Height, min.Height) != s.Offset.Y
+	size, min := s.Size(), s.content.MinSize()
+	return computeOffset(s.offset.X, -d.DX, size.Width, min.Width) != s.offset.X ||
+		computeOffset(s.offset.Y, -d.DY, size.Height, min.Height) != s.offset.Y
 }

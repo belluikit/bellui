@@ -53,7 +53,7 @@ func drawnCellPos(t *testing.T, g *TextGrid, row, cell int) geo.Position {
 	require.Less(t, cell*3, len(r.objects), "row %d has no cell %d", row, cell)
 	pos := r.Position().Add(r.objects[cell*3].Position())
 	if g.scroller != nil && g.scroller.Visible() {
-		pos = pos.Subtract(g.scroller.Offset)
+		pos = pos.Subtract(g.scroller.Offset())
 	}
 	return pos
 }
@@ -106,8 +106,8 @@ func TestTextGrid_CursorLocationRoundTrip(t *testing.T) {
 				if scrolled {
 					g.scroller.ScrollToOffset(geo.NewPos(5*cell.Width+3, 2*cell.Height+4))
 					g.Refresh()
-					require.NotEqual(t, float32(0), g.scroller.Offset.X, "scrolled across")
-					require.NotEqual(t, float32(0), g.scroller.Offset.Y, "scrolled down")
+					require.NotEqual(t, float32(0), g.scroller.Offset().X, "scrolled across")
+					require.NotEqual(t, float32(0), g.scroller.Offset().Y, "scrolled down")
 				}
 				half := geo.NewPos(cell.Width/2, cell.Height/2)
 				for r := 2; r < 5; r++ {
@@ -159,10 +159,10 @@ func TestTextGrid_SetTextScrollsToLineStart(t *testing.T) {
 				cell := g.content.cellSize
 				g.scroller.ScrollToOffset(geo.NewPos(cellsAcross*cell.Width, 2*cell.Height))
 				g.Refresh()
-				require.Equal(t, cellsAcross*cell.Width, g.scroller.Offset.X)
+				require.Equal(t, cellsAcross*cell.Width, g.scroller.Offset().X)
 
 				g.SetText(strings.TrimSuffix(strings.Repeat(strings.Repeat("y", 80)+"\n", lines-1), "\n"))
-				assert.Equal(t, float32(0), g.scroller.Offset.X, "scrolled back to the drawn left edge")
+				assert.Equal(t, float32(0), g.scroller.Offset().X, "scrolled back to the drawn left edge")
 			})
 		}
 	}

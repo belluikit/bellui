@@ -533,7 +533,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 		rtl:        func() bool { return isRTLAt(d) },
 	})
 	yearScroll := internalWidget.NewVScroll(yearGrid)
-	yearScroll.HideShadows = true // drawn as bars across the picker's surface
+	yearScroll.SetHideShadows(true) // drawn as bars across the picker's surface
 	yearScroll.Hide()
 
 	// Day of week headers.
@@ -1119,7 +1119,7 @@ func (r *datePickerRenderer) cursorCell() core.CanvasObject {
 		}
 		return nil
 	}
-	top := r.yearScroll.Offset.Y
+	top := r.yearScroll.Offset().Y
 	for _, c := range r.yearCells {
 		if c.focused && c.Position().Y+c.Size().Height > top && c.Position().Y < top+r.yearScroll.Size().Height {
 			return c

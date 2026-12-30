@@ -126,7 +126,7 @@ func main() {
 			}
 			ps[id] = map[string]any{
 				"focus": focus, "at": at, "text": p.entry.Text(), "pass": p.pass.Text(), "taps": p.taps, "beats": p.beats,
-				"popups": len(c.Overlays().List()), "scroll": p.list.Offset.Y, "width": c.Size().Width, "height": c.Size().Height,
+				"popups": len(c.Overlays().List()), "scroll": p.list.Offset().Y, "width": c.Size().Width, "height": c.Size().Height,
 			}
 		}
 		os := map[string]any{}

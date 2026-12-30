@@ -1108,7 +1108,7 @@ func (tv *TreeView) ScrollToOffset(offset float32) {
 // to offsetUpdated. Setting Offset.Y and refreshing did neither, so tv.offset,
 // which the drop row and GetScrollOffset read, kept the old value (#1229).
 func (tv *TreeView) scrollToY(y float32) {
-	tv.scroller.ScrollToOffset(geo.NewPos(tv.scroller.Offset.X, y))
+	tv.scroller.ScrollToOffset(geo.NewPos(tv.scroller.Offset().X, y))
 }
 
 // GetScrollOffset returns the current Y scroll offset.
@@ -1208,14 +1208,14 @@ func (tv *TreeView) CreateRenderer() core.WidgetRenderer {
 	c := newTreeViewContent(tv)
 	s := widget.NewScroll(c)
 	tv.scroller = s
-	s.Inert = tv.Disabled // a disabled tree does not scroll (#1215)
+	s.SetInert(tv.Disabled) // a disabled tree does not scroll (#1215)
 	r := &treeViewRenderer{
 		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{s}),
 		tree:         tv,
 		content:      c,
 		scroller:     s,
 	}
-	s.OnScrolled = tv.offsetUpdated
+	s.SetOnScrolled(tv.offsetUpdated)
 	r.updateMinSizes()
 	r.content.viewport = r.MinSize()
 	return r

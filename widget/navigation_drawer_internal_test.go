@@ -25,7 +25,7 @@ func drawerRows(t *testing.T, d *NavigationDrawer) []*drawerItemWidget {
 	t.Helper()
 	scroll, ok := d.popUp.content.(*internalWidget.Scroll)
 	require.True(t, ok, "drawer popup content should be a scroll")
-	inset, ok := scroll.Content.(*bellui.Container)
+	inset, ok := scroll.Content().(*bellui.Container)
 	require.True(t, ok)
 	padded, ok := inset.Objects()[0].(*bellui.Container)
 	require.True(t, ok)
@@ -139,7 +139,7 @@ func TestNavigationDrawer_ScrollsLongLists(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected drawer popup content to be a scroll container, got %T", drawer.popUp.content)
 	}
-	if scroll.Content.MinSize().Height <= w.Canvas().Size().Height {
+	if scroll.Content().MinSize().Height <= w.Canvas().Size().Height {
 		t.Fatal("expected the 30-item list to exceed the canvas height")
 	}
 }

@@ -263,7 +263,7 @@ func TestDocTabs_DisabledRefusesInput(t *testing.T) {
 	test.Tap(cache.Renderer(items[0].button).(*tabButtonRenderer).close)
 	test.Tap(r.create)
 	test.Tap(r.action)
-	offset := r.scroller.Offset
+	offset := r.scroller.Offset()
 	r.scroller.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DX: -100}})
 
 	assert.Len(t, tabs.items, 12, "a tab was closed")
@@ -272,7 +272,7 @@ func TestDocTabs_DisabledRefusesInput(t *testing.T) {
 	assert.Zero(t, created, "CreateTab")
 	assert.Zero(t, selected, "OnSelected")
 	assert.Nil(t, win.Canvas().Overlays().Top(), "the all-tabs menu opened")
-	assert.Equal(t, offset, r.scroller.Offset, "the tab bar scrolled")
+	assert.Equal(t, offset, r.scroller.Offset(), "the tab bar scrolled")
 
 	tabs.Enable()
 	test.Tap(cache.Renderer(items[0].button).(*tabButtonRenderer).close)

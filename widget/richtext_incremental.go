@@ -135,7 +135,7 @@ func (t *RichText) newDenseBuild(th bellui.Theme, width float32) *denseBuildCtx 
 	innerPadding := th.Size(theme.SizeNameInnerPadding)
 	fitSize := t.Size()
 	if t.scr != nil {
-		fitSize = t.scr.Content.MinSize()
+		fitSize = t.scr.Content().MinSize()
 	}
 	fitSize.Height -= (innerPadding + t.inset.Height) * 2
 

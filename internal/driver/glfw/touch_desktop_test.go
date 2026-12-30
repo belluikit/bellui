@@ -213,18 +213,18 @@ func TestWindow_TouchScrollContent(t *testing.T) {
 		// becomes a scroll gesture, and the content follows the finger.
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 40)
-		assert.Equal(t, float32(20), scroll.Offset.Y, "content follows the finger")
-		assert.Equal(t, float32(0), scroll.Offset.X)
+		assert.Equal(t, float32(20), scroll.Offset().Y, "content follows the finger")
+		assert.Equal(t, float32(0), scroll.Offset().X)
 
 		// Once latched, moves below the tap slop still scroll — a slow finger
 		// must not stutter.
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 39)
-		assert.Equal(t, float32(21), scroll.Offset.Y, "small moves keep scrolling once latched")
+		assert.Equal(t, float32(21), scroll.Offset().Y, "small moves keep scrolling once latched")
 
 		// The settling release (last delta under the momentum threshold) ends
 		// the gesture in place, and is not a tap on the content.
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 39)
-		assert.Equal(t, float32(21), scroll.Offset.Y)
+		assert.Equal(t, float32(21), scroll.Offset().Y)
 		assert.Nil(t, tapObj.popTapEvent(), "a scroll gesture's release is not a tap")
 	})
 }
@@ -249,7 +249,7 @@ func TestWindow_TouchScrollDraggablePriority(t *testing.T) {
 
 		assert.Len(t, drag.events, 1, "the Draggable latches the gesture")
 		assert.Len(t, drag.endEvents, 1)
-		assert.Equal(t, float32(0), scroll.Offset.Y, "no content scroll under a latched drag")
+		assert.Equal(t, float32(0), scroll.Offset().Y, "no content scroll under a latched drag")
 	})
 }
 
@@ -272,8 +272,8 @@ func TestWindow_TouchScrollNestedPropagation(t *testing.T) {
 		// outer one scrolls.
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 60)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 40)
-		assert.Equal(t, float32(0), inner.Offset.Y, "fitting inner content does not consume")
-		assert.Equal(t, float32(20), outer.Offset.Y, "the outer scroller consumes the propagated scroll")
+		assert.Equal(t, float32(0), inner.Offset().Y, "fitting inner content does not consume")
+		assert.Equal(t, float32(20), outer.Offset().Y, "the outer scroller consumes the propagated scroll")
 
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 39)
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 39)
@@ -293,7 +293,7 @@ func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
 	runOnMain(func() {
 		w.touchEvent(w.viewport, 1, glfw.TouchBegin, 50, 70)
 		w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, 40) // a 30px flick
-		assert.Equal(t, float32(30), scroll.Offset.Y)
+		assert.Equal(t, float32(30), scroll.Offset().Y)
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 40)
 	})
 
@@ -303,7 +303,7 @@ func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
 	continued := false
 	for time.Now().Before(deadline) {
 		var off float32
-		runOnMain(func() { off = scroll.Offset.Y })
+		runOnMain(func() { off = scroll.Offset().Y })
 		if off > 100 {
 			continued = true
 			break
@@ -316,11 +316,11 @@ func TestWindow_TouchScrollFlickMomentum(t *testing.T) {
 	var stopAt float32
 	runOnMain(func() {
 		w.touchEvent(w.viewport, 2, glfw.TouchBegin, 50, 50)
-		stopAt = scroll.Offset.Y
+		stopAt = scroll.Offset().Y
 	})
 	time.Sleep(150 * time.Millisecond)
 	runOnMain(func() {
-		assert.Equal(t, stopAt, scroll.Offset.Y, "a new contact halts flick momentum")
+		assert.Equal(t, stopAt, scroll.Offset().Y, "a new contact halts flick momentum")
 		w.touchEvent(w.viewport, 2, glfw.TouchEnd, 50, 50)
 	})
 }
@@ -365,7 +365,7 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 		for y := 80; y >= 10; y -= 10 { // the taker slides up under (50, 90)
 			w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, float64(y))
 		}
-		assert.Equal(t, float32(80), scroll.Offset.Y, "the page follows the finger the whole way")
+		assert.Equal(t, float32(80), scroll.Offset().Y, "the page follows the finger the whole way")
 		assert.Zero(t, taker.taken, "the widget that slid under the origin took nothing")
 		w.touchEvent(w.viewport, 1, glfw.TouchEnd, 50, 10)
 	})
@@ -375,7 +375,7 @@ func TestWindow_TouchScrollKeepsItsTargetForTheGesture(t *testing.T) {
 	coasted := false
 	for time.Now().Before(deadline) {
 		var off float32
-		runOnMain(func() { off = scroll.Offset.Y })
+		runOnMain(func() { off = scroll.Offset().Y })
 		if off > 100 {
 			coasted = true
 			break
@@ -417,7 +417,7 @@ func TestWindow_TouchScrollSurvivesATapBesideIt(t *testing.T) {
 		for y := 50; y >= 20; y -= 10 {
 			w.touchEvent(w.viewport, 1, glfw.TouchMove, 50, float64(y))
 		}
-		assert.Equal(t, float32(70), scroll.Offset.Y, "the page follows the scrolling finger past the tap")
+		assert.Equal(t, float32(70), scroll.Offset().Y, "the page follows the scrolling finger past the tap")
 		assert.Zero(t, taker.taken, "the widget that slid under the finger took nothing")
 		w.touchEvent(w.viewport, 1, glfw.TouchCancel, 50, 20) // no momentum
 	})

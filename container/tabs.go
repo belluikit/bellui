@@ -420,7 +420,7 @@ func (r *baseTabsRenderer) minSize(t baseTabs) geo.Size {
 	tabsMin := kids.Of(r.bar)[0].MinSize()
 	accessory := kids.Of(r.bar)[1]
 	accessoryMin := accessory.MinSize()
-	if scroll, ok := kids.Of(r.bar)[0].(*Scroll); ok && len(kids.Of(scroll.Content.(*bellui.Container))) == 0 {
+	if scroll, ok := kids.Of(r.bar)[0].(*Scroll); ok && len(kids.Of(scroll.Content().(*bellui.Container))) == 0 {
 		tabsMin = geo.Size{} // scroller forces 32 where we don't need any space
 		buttonPad = 0
 	} else if group, ok := kids.Of(r.bar)[0].(*bellui.Container); ok && len(kids.Of(group)) > 0 {

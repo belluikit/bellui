@@ -635,8 +635,7 @@ func (f *fileDialog) refreshDir(dir bellui.ListableURI) {
 	f.updateFilter()
 
 	f.files.Refresh()
-	f.filesScroll.Offset = geo.NewPos(0, 0)
-	f.filesScroll.Refresh()
+	f.filesScroll.ScrollToTop()
 }
 
 func (f *fileDialog) setLocation(dir bellui.URI) error {
@@ -702,8 +701,7 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	}
 
 	f.breadcrumbScroll.Refresh()
-	f.breadcrumbScroll.Offset.X = f.breadcrumbScroll.Content.Size().Width - f.breadcrumbScroll.Size().Width
-	f.breadcrumbScroll.Refresh()
+	f.breadcrumbScroll.ScrollToOffset(geo.NewPos(f.breadcrumbScroll.Content().Size().Width-f.breadcrumbScroll.Size().Width, 0))
 
 	if f.file.isDirectory() {
 		f.fileName.SetText(dir.Name())
@@ -955,8 +953,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 	if f.dir != nil {
 		f.refreshDir(f.dir)
 	}
-	f.filesScroll.Content = container.NewPadded(f.files)
-	f.filesScroll.Refresh()
+	f.filesScroll.SetContent(container.NewPadded(f.files))
 }
 
 func (f *fileDialog) getDataItem(id int) (bellui.URI, bool) {

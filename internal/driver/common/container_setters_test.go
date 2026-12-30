@@ -14,6 +14,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/bellui/v2/widget"
@@ -70,6 +71,47 @@ var (
 				obj: d, set: func() { d.SetCreateTab(func() *container.TabItem { return nil }) },
 				got: func() any { return d.CreateTab() != nil }, want: func() any { return true },
 			}
+		},
+		"Scroll.SetContent": func() containerSetter {
+			return setterCase[*container.Scroll, core.CanvasObject](someScroll(), (*container.Scroll).SetContent, (*container.Scroll).Content,
+				colourBlock(green, 400, 90))
+		},
+		"Scroll.SetContent of the same size": func() containerSetter {
+			// The renderer gets no Resize then, and has to place it itself.
+			return setterCase[*container.Scroll, core.CanvasObject](someScroll(), (*container.Scroll).SetContent, (*container.Scroll).Content,
+				colourBlock(green, 400, 400))
+		},
+		"Scroll.SetContent smaller": func() containerSetter {
+			return setterCase[*container.Scroll, core.CanvasObject](someScroll(), (*container.Scroll).SetContent, (*container.Scroll).Content,
+				colourBlock(green, 5, 5))
+		},
+		"Scroll.SetContent nil": func() containerSetter {
+			return setterCase[*container.Scroll, core.CanvasObject](someScroll(), (*container.Scroll).SetContent, (*container.Scroll).Content, nil)
+		},
+		"Scroll.SetContent from nil": func() containerSetter {
+			return setterCase[*container.Scroll, core.CanvasObject](container.NewScroll(nil), (*container.Scroll).SetContent, (*container.Scroll).Content,
+				colourBlock(green, 400, 400))
+		},
+		"Scroll.SetDirection": func() containerSetter {
+			return setterCase(someScroll(), (*container.Scroll).SetDirection, (*container.Scroll).Direction, container.ScrollVerticalOnly)
+		},
+		"Scroll.SetDirection sideways": func() containerSetter {
+			// It then gives its content all the width it likes at the height.
+			s := container.NewVScroll(container.NewWithoutLayout())
+			s.SetContent(bellui.NewContainer(widerWhenTall{}, colourBlock(red, 5, 5)))
+			return setterCase(s, (*container.Scroll).SetDirection, (*container.Scroll).Direction, container.ScrollHorizontalOnly)
+		},
+		"Scroll.SetReserveBarSpace": func() containerSetter {
+			// Narrow enough for the bar to take room beside it.
+			return setterCase(container.NewVScroll(colourBlock(red, 20, 400)),
+				(*container.Scroll).SetReserveBarSpace, (*container.Scroll).ReserveBarSpace, false)
+		},
+		"Scroll.SetHideShadows": func() containerSetter {
+			return setterCase(someScroll(), (*container.Scroll).SetHideShadows, (*container.Scroll).HideShadows, true)
+		},
+		"Scroll.ScrollToOffset": func() containerSetter {
+			lines := container.NewVBox(colourBlock(red, 400, 100), colourBlock(green, 400, 300))
+			return setterCase(container.NewScroll(lines), (*container.Scroll).ScrollToOffset, (*container.Scroll).Offset, geo.NewPos(10, 50))
 		},
 		"Split.SetOffset": func() containerSetter {
 			return setterCase(someSplit(), (*container.Split).SetOffset, (*container.Split).Offset, 0.7)
@@ -212,6 +254,23 @@ func someItems() []*container.TabItem {
 func someAppTabs() *container.AppTabs { return container.NewAppTabs(someItems()...) }
 func someDocTabs() *container.DocTabs { return container.NewDocTabs(someItems()...) }
 
+func someScroll() *container.Scroll { return container.NewScroll(colourBlock(red, 400, 400)) }
+
+// widerWhenTall is a layout that likes a width of twice the height.
+type widerWhenTall struct{}
+
+func (widerWhenTall) MinSize([]core.CanvasObject) geo.Size { return geo.NewSize(5, 5) }
+
+func (widerWhenTall) HeightForWidth([]core.CanvasObject, float32) float32 { return 5 }
+
+func (widerWhenTall) WidthForHeight(_ []core.CanvasObject, height float32) float32 { return 2 * height }
+
+func (widerWhenTall) Layout(objects []core.CanvasObject, size geo.Size) {
+	for _, o := range objects {
+		o.Resize(size)
+	}
+}
+
 func someSplit() *container.Split {
 	return container.NewHSplit(colourBlock(red, 5, 5), colourBlock(color.Black, 5, 5))
 }
@@ -337,4 +396,62 @@ type undrawnTabs struct {
 func (u *undrawnTabs) CreateRenderer() core.WidgetRenderer {
 	u.made++
 	return u.AppTabs.CreateRenderer()
+}
+
+// What is around a scroller or a spacer moves with it, on a driver's canvas.
+func TestScrollAndSpacerSetters_MoveWhatIsBeside(t *testing.T) {
+	tall := colourBlock(red, 10, 60)
+	for name, make := range map[string]func() (holder *bellui.Container, beside core.CanvasObject, set func(), want geo.Position){
+		"Scroll.SetContent": func() (*bellui.Container, core.CanvasObject, func(), geo.Position) {
+			s, beside := container.NewHScroll(colourBlock(red, 10, 40)), colourBlock(green, 10, 10)
+			return container.New(layout.NewCustomPaddedVBoxLayout(0), s, beside), beside, func() { s.SetContent(tall) }, geo.NewPos(0, 60)
+		},
+		"Scroll.SetDirection": func() (*bellui.Container, core.CanvasObject, func(), geo.Position) {
+			s, beside := container.NewVScroll(tall), colourBlock(green, 10, 10)
+			return container.New(layout.NewCustomPaddedVBoxLayout(0), s, beside), beside, func() { s.SetDirection(container.ScrollNone) }, geo.NewPos(0, 60)
+		},
+		"Scroll.SetMinSize": func() (*bellui.Container, core.CanvasObject, func(), geo.Position) {
+			s, beside := container.NewVScroll(tall), colourBlock(green, 10, 10)
+			return container.New(layout.NewCustomPaddedVBoxLayout(0), s, beside), beside, func() { s.SetMinSize(geo.NewSize(10, 70)) }, geo.NewPos(0, 70)
+		},
+		"Spacer.SetFixHorizontal": func() (*bellui.Container, core.CanvasObject, func(), geo.Position) {
+			s, beside := &layout.Spacer{}, colourBlock(green, 10, 10)
+			return container.NewStack(colourBlock(red, 90, 90), container.New(layout.NewCustomPaddedHBoxLayout(0), s, beside)), beside, func() {
+				s.SetFixHorizontal(true)
+				assert.True(t, s.FixHorizontal())
+				assert.False(t, s.FixVertical())
+			}, geo.Position{}
+		},
+		"Spacer.SetFixVertical": func() (*bellui.Container, core.CanvasObject, func(), geo.Position) {
+			s, beside := &layout.Spacer{}, colourBlock(green, 10, 10)
+			return container.NewStack(colourBlock(red, 90, 90), container.New(layout.NewCustomPaddedVBoxLayout(0), s, beside)), beside, func() {
+				s.SetFixVertical(true)
+				assert.True(t, s.FixVertical())
+				assert.False(t, s.FixHorizontal())
+			}, geo.Position{}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			holder, beside, set, want := make()
+			c := drawnCanvas(holder)
+			frames := func() (asked bool) {
+				asked = c.CheckDirtyAndClear()
+				for range 4 {
+					c.EnsureMinSize()
+					c.CheckDirtyAndClear()
+				}
+				return asked
+			}
+			frames()
+			require.NotEqual(t, want, beside.Position(), "the case proves nothing")
+
+			set()
+			assert.True(t, frames(), "the change asks for no frame")
+			assert.Equal(t, want, beside.Position())
+
+			set()
+			assert.False(t, frames(), "the same value again asks for a frame")
+		})
+	}
 }

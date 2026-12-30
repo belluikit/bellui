@@ -149,10 +149,10 @@ func walkPage(w bellui.Window, slot *bellui.Container, page pages.PageDef, dir, 
 			if scroll == nil {
 				return
 			}
-			end := scroll.Content.Size().Height - scroll.Size().Height
-			if scroll.Offset.Y < end-0.5 {
+			end := scroll.Content().Size().Height - scroll.Size().Height
+			if scroll.Offset().Y < end-0.5 {
 				more = true
-				scroll.ScrollToOffset(geo.NewPos(scroll.Offset.X, min(end, scroll.Offset.Y+scroll.Size().Height)))
+				scroll.ScrollToOffset(geo.NewPos(scroll.Offset().X, min(end, scroll.Offset().Y+scroll.Size().Height)))
 			}
 		})
 		if !more {

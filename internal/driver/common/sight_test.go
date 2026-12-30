@@ -112,7 +112,7 @@ func TestAppeared_ScrolledOutOfView(t *testing.T) {
 		return scroll
 	})
 	scroll.ScrollToBottom()
-	require.Positive(t, scroll.Offset.Y)
+	require.Positive(t, scroll.Offset().Y)
 	assert.Empty(t, r.told())
 	assert.True(t, bellui.IsOnScreen(r.s))
 }

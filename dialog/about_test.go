@@ -28,7 +28,7 @@ func collectAboutObjects(obj core.CanvasObject) []core.CanvasObject {
 			out = append(out, collectAboutObjects(child)...)
 		}
 	case *container.Scroll:
-		out = append(out, collectAboutObjects(c.Content)...)
+		out = append(out, collectAboutObjects(c.Content())...)
 	}
 	return out
 }
@@ -118,7 +118,7 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	assert.True(t, isBorder)
 	var clips int
 	for _, o := range collectAboutObjects(plain) {
-		if s, ok := o.(*container.Scroll); ok && s.Direction == container.ScrollNone {
+		if s, ok := o.(*container.Scroll); ok && s.Direction() == container.ScrollNone {
 			clips++
 		}
 	}
@@ -139,7 +139,7 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 				underlay = v.Objects()[0].(*canvas.Image)
 			}
 		case *container.Scroll:
-			if v.Direction != container.ScrollNone {
+			if v.Direction() != container.ScrollNone {
 				contentScroll = v
 			}
 		}
@@ -154,5 +154,5 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	contentScroll.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DY: -90}})
 	after := underlay.Position().Y
 	assert.Less(t, after, before, "underlay drifts up as the content scrolls down")
-	assert.InDelta(t, before-contentScroll.Offset.Y/aboutParallaxFactor, after, 0.001)
+	assert.InDelta(t, before-contentScroll.Offset().Y/aboutParallaxFactor, after, 0.001)
 }

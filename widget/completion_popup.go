@@ -562,7 +562,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 		return false
 	}
 	viewport := p.docScroll.Size().Height
-	maxOff := p.docScroll.Content.Size().Height - viewport
+	maxOff := p.docScroll.Content().Size().Height - viewport
 	if maxOff < 0 {
 		maxOff = 0
 	}
@@ -570,7 +570,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 	if !down {
 		step = -step
 	}
-	off := p.docScroll.Offset
+	off := p.docScroll.Offset()
 	off.Y += step
 	if off.Y > maxOff {
 		off.Y = maxOff
@@ -578,8 +578,7 @@ func (p *CompletionPopup) scrollDocPage(down bool) bool {
 	if off.Y < 0 {
 		off.Y = 0
 	}
-	p.docScroll.Offset = off
-	p.docScroll.Refresh()
+	p.docScroll.ScrollToOffset(off)
 	return true
 }
 
@@ -1166,7 +1165,7 @@ func (r *completionPopupRenderer) refreshDoc() {
 	}
 	p.docRich.segments = segments
 	p.docRich.Refresh()
-	p.docScroll.Offset = geo.Position{}
+	intWidget.StoreScrollOffset(p.docScroll, geo.Position{})
 	p.docScroll.Refresh()
 }
 
