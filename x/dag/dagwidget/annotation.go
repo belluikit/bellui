@@ -209,7 +209,9 @@ func (a *AnnotationWidget) TappedSecondary(ev *event.PointEvent) {
 
 func (a *AnnotationWidget) CreateRenderer() core.WidgetRenderer {
 	a.rendered = true
-	return newAnnotationRenderer(a)
+	r := newAnnotationRenderer(a)
+	r.Refresh() // it draws nothing before
+	return r
 }
 
 // --- resizable interface ---

@@ -92,8 +92,7 @@ func TestTimelineControls_StepAndFollow(t *testing.T) {
 		t.Errorf("steps applied: %s, want each once", got)
 	}
 
-	c.labels[2] = "now"
-	c.Refresh()
+	c.SetLabels([]string{"2019", "2020", "now"})
 	test.Frame(w.Canvas())
 	wantControls(t, c, `"now" 2/2 Play no-next`)
 }
@@ -261,5 +260,41 @@ func TestTimelineControls_SliderStaysPut(t *testing.T) {
 	}
 	if c.label.MinSize().Width > c.label.Size().Width {
 		t.Errorf("the name needs %v and has %v", c.label.MinSize(), c.label.Size())
+	}
+}
+
+func TestTimelineControls_SetLabels(t *testing.T) {
+	first := []string{"a", "b", "c"}
+	_, c, _ := timelineOf(t, 3, TimelineConfig{}, first...)
+	first[0] = "changed"
+	if got := c.Labels(); got[0] != "a" {
+		t.Errorf("the labels follow the slice given to the constructor: %q", got)
+	}
+	labels := []string{"x", "y", "z"}
+	c.SetLabels(labels) // not drawn yet
+	w := shown(t, c)
+	if got := c.label.Text(); got != "x" {
+		t.Errorf("the first drawing shows %q, want x", got)
+	}
+	labels[0] = "changed"
+	c.Labels()[0] = "changed"
+	if got := c.Labels(); got[0] != "x" {
+		t.Errorf("the labels follow the app's slice: %q", got)
+	}
+	c.SetLabels([]string{"1", "2", "3"})
+	test.Frame(w.Canvas())
+	if got := c.label.Text(); got != "1" {
+		t.Errorf("after SetLabels it shows %q, want 1", got)
+	}
+	c.label.SetText("odd") // a redraw would put it right
+	c.SetLabels([]string{"1", "2", "3"})
+	test.Frame(w.Canvas())
+	if got := c.label.Text(); got != "odd" {
+		t.Errorf("the same labels draw again: %q", got)
+	}
+	c.SetLabels(nil)
+	test.Frame(w.Canvas())
+	if got := c.label.Text(); got == "odd" || got == "1" {
+		t.Errorf("without labels it still shows %q", got)
 	}
 }

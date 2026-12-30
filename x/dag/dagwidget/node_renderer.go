@@ -51,7 +51,18 @@ func newNodeRenderer(n *NodeWidget) *nodeRenderer {
 	// first paint (pre-rebrand tracker #36); the framework's initial Layout places the parts.
 	r.syncStyle()
 	r.applyTheme()
+	r.syncHandles()
 	return r
+}
+
+// syncHandles shows the handles that go with the node's state.
+func (r *nodeRenderer) syncHandles() {
+	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
+		r.node.connector.Show()
+	} else {
+		r.node.connector.Hide()
+	}
+	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 }
 
 func (r *nodeRenderer) Layout(size geo.Size) {
@@ -200,13 +211,8 @@ func (r *nodeRenderer) Refresh() {
 	for _, pw := range r.node.outputs {
 		pw.Refresh()
 	}
-	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
-		r.node.connector.Show()
-	} else {
-		r.node.connector.Hide()
-	}
+	r.syncHandles()
 	r.node.connector.Refresh()
-	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 	for _, hw := range r.node.handles {
 		hw.Refresh()
 	}

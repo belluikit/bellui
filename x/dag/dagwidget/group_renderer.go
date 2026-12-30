@@ -48,7 +48,19 @@ func newGroupRenderer(g *GroupWidget) *groupRenderer {
 		body:  &canvas.Rectangle{},
 	}
 	r.applyTheme()
+	r.syncHandles()
 	return r
+}
+
+// syncHandles shows the handles that go with the group's state.
+func (r *groupRenderer) syncHandles() {
+	c := r.group.dagCanvas
+	if c == nil || c.caps().GroupEdges {
+		r.group.connector.Show()
+	} else {
+		r.group.connector.Hide()
+	}
+	setHandlesVisible(r.group.handles, r.group.handlesVisible())
 }
 
 func (r *groupRenderer) Layout(size geo.Size) {
@@ -101,14 +113,8 @@ func (r *groupRenderer) Refresh() {
 	r.body.Refresh()
 	r.group.titleBar.Refresh()
 	r.group.collapse.Refresh()
-	c := r.group.dagCanvas
-	if c == nil || c.caps().GroupEdges {
-		r.group.connector.Show()
-	} else {
-		r.group.connector.Hide()
-	}
+	r.syncHandles()
 	r.group.connector.Refresh()
-	setHandlesVisible(r.group.handles, r.group.handlesVisible())
 	for _, hw := range r.group.handles {
 		hw.Refresh()
 	}

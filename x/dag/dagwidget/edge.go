@@ -106,6 +106,7 @@ func (e *EdgeWidget) CreateRenderer() core.WidgetRenderer {
 	r := &edgeRenderer{
 		edge: e,
 	}
+	r.Refresh() // it draws nothing before
 	return r
 }
 

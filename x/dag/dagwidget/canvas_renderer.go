@@ -14,6 +14,10 @@ type dagCanvasRenderer struct {
 	dc *DAGCanvas
 	bg *canvas.Rectangle
 
+	// zoom is that of the last layout. Another one changes the width of every
+	// line, which the parts set when they are redrawn and not when they are placed.
+	zoom float32
+
 	// Cached object list — rebuilt only when dirty
 	cachedObjects []core.CanvasObject
 	dirty         bool
@@ -44,6 +48,8 @@ func onScreen(pos geo.Position, size geo.Size, viewport geo.Size) bool {
 func (r *dagCanvasRenderer) Layout(size geo.Size) {
 	r.bg.Resize(size)
 	c := r.dc
+	zoomed := r.zoom != c.zoom
+	r.zoom = c.zoom
 
 	// Nodes hidden inside collapsed groups, mapped to the hiding group ID.
 	hiddenNode := make(map[string]string)
@@ -93,6 +99,9 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 			gw.Show()
 			gw.Move(rect.Pos)
 			gw.Resize(rect.Size)
+			if zoomed {
+				gw.Refresh()
+			}
 		} else {
 			gw.Hide()
 		}
@@ -117,6 +126,9 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 			nw.Show()
 			nw.Move(screenPos)
 			nw.Resize(nodeSize)
+			if zoomed {
+				nw.Refresh()
+			}
 		} else {
 			nw.Hide()
 		}

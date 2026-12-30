@@ -3,8 +3,8 @@ package dagwidget
 import "github.com/belluikit/bellui/v2/event"
 
 // The canvas's events. Each has a handler, which SetOn replaces, and listeners,
-// which Add adds: the handler is called first, then the listeners in the order
-// they were added.
+// which Add adds: the handler is called first, then the listeners in the order they
+// were added.
 //
 // The SecondaryTapped events fire on a right-click or long-tap of an element, for
 // example to show a context menu at ev.AbsolutePosition. The tap selects the
@@ -52,7 +52,8 @@ func (c *DAGCanvas) fireEdgeSelected(id string) {
 // OnGroupSelected returns the handler of SetOnGroupSelected.
 func (c *DAGCanvas) OnGroupSelected() func(groupID string) { return c.groupSelected.handler }
 
-// SetOnGroupSelected sets the handler that fires when a group becomes the selection.
+// SetOnGroupSelected sets the handler that fires when a group becomes the
+// selection.
 func (c *DAGCanvas) SetOnGroupSelected(f func(groupID string)) {
 	c.groupSelected.set(f, f != nil)
 }
@@ -70,7 +71,8 @@ func (c *DAGCanvas) fireGroupSelected(id string) {
 // OnLinkEdgeSelected returns the handler of SetOnLinkEdgeSelected.
 func (c *DAGCanvas) OnLinkEdgeSelected() func(linkEdgeID string) { return c.linkEdgeSelected.handler }
 
-// SetOnLinkEdgeSelected sets the handler that fires when a link edge becomes the selection.
+// SetOnLinkEdgeSelected sets the handler that fires when a link edge becomes the
+// selection.
 func (c *DAGCanvas) SetOnLinkEdgeSelected(f func(linkEdgeID string)) {
 	c.linkEdgeSelected.set(f, f != nil)
 }
@@ -90,7 +92,8 @@ func (c *DAGCanvas) OnAnnotationSelected() func(annotationID string) {
 	return c.annotationSelected.handler
 }
 
-// SetOnAnnotationSelected sets the handler that fires when an annotation becomes the selection.
+// SetOnAnnotationSelected sets the handler that fires when an annotation becomes
+// the selection.
 func (c *DAGCanvas) SetOnAnnotationSelected(f func(annotationID string)) {
 	c.annotationSelected.set(f, f != nil)
 }
@@ -108,9 +111,9 @@ func (c *DAGCanvas) fireAnnotationSelected(id string) {
 // OnNodeActivated returns the handler of SetOnNodeActivated.
 func (c *DAGCanvas) OnNodeActivated() func(nodeID string) { return c.nodeActivated.handler }
 
-// SetOnNodeActivated sets the handler that fires on a double-tap of a node, and on Enter while one is
-// selected, for example to open its source. Activation selects first, so
-// OnNodeSelected fires before it.
+// SetOnNodeActivated sets the handler that fires on a double-tap of a node, and on
+// Enter while one is selected, for example to open its source. Activation selects
+// first, so OnNodeSelected fires before it.
 func (c *DAGCanvas) SetOnNodeActivated(f func(nodeID string)) {
 	c.nodeActivated.set(f, f != nil)
 }
@@ -128,9 +131,9 @@ func (c *DAGCanvas) fireNodeActivated(id string) {
 // OnGroupActivated returns the handler of SetOnGroupActivated.
 func (c *DAGCanvas) OnGroupActivated() func(groupID string) { return c.groupActivated.handler }
 
-// SetOnGroupActivated sets the handler that fires on a double-tap of a group, and on Enter while one is
-// selected, for example to open its blueprint. Activation selects first, so
-// OnGroupSelected fires before it.
+// SetOnGroupActivated sets the handler that fires on a double-tap of a group, and
+// on Enter while one is selected, for example to open its blueprint. Activation
+// selects first, so OnGroupSelected fires before it.
 func (c *DAGCanvas) SetOnGroupActivated(f func(groupID string)) {
 	c.groupActivated.set(f, f != nil)
 }
@@ -150,14 +153,14 @@ func (c *DAGCanvas) OnNodeSecondaryTapped() func(nodeID string, ev *event.PointE
 	return c.nodeSecondaryTapped.handler
 }
 
-// SetOnNodeSecondaryTapped sets the handler that fires on a right-click or long-tap of a node, and on the Menu
-// key while one is selected.
+// SetOnNodeSecondaryTapped sets the handler that fires on a right-click or long-tap
+// of a node, and on the Menu key while one is selected.
 func (c *DAGCanvas) SetOnNodeSecondaryTapped(f func(nodeID string, ev *event.PointEvent)) {
 	c.nodeSecondaryTapped.set(f, f != nil)
 }
 
-// AddNodeSecondaryTappedListener adds a function that is called after the handler of
-// SetOnNodeSecondaryTapped, and returns what removes it.
+// AddNodeSecondaryTappedListener adds a function that is called after the handler
+// of SetOnNodeSecondaryTapped, and returns what removes it.
 func (c *DAGCanvas) AddNodeSecondaryTappedListener(f func(nodeID string, ev *event.PointEvent)) (remove func()) {
 	return c.nodeSecondaryTapped.add(f)
 }
@@ -171,14 +174,14 @@ func (c *DAGCanvas) OnEdgeSecondaryTapped() func(edgeID string, ev *event.PointE
 	return c.edgeSecondaryTapped.handler
 }
 
-// SetOnEdgeSecondaryTapped sets the handler that fires on a right-click or long-tap of an edge, and on the Menu
-// key while one is selected.
+// SetOnEdgeSecondaryTapped sets the handler that fires on a right-click or long-tap
+// of an edge, and on the Menu key while one is selected.
 func (c *DAGCanvas) SetOnEdgeSecondaryTapped(f func(edgeID string, ev *event.PointEvent)) {
 	c.edgeSecondaryTapped.set(f, f != nil)
 }
 
-// AddEdgeSecondaryTappedListener adds a function that is called after the handler of
-// SetOnEdgeSecondaryTapped, and returns what removes it.
+// AddEdgeSecondaryTappedListener adds a function that is called after the handler
+// of SetOnEdgeSecondaryTapped, and returns what removes it.
 func (c *DAGCanvas) AddEdgeSecondaryTappedListener(f func(edgeID string, ev *event.PointEvent)) (remove func()) {
 	return c.edgeSecondaryTapped.add(f)
 }
@@ -192,14 +195,14 @@ func (c *DAGCanvas) OnGroupSecondaryTapped() func(groupID string, ev *event.Poin
 	return c.groupSecondaryTapped.handler
 }
 
-// SetOnGroupSecondaryTapped sets the handler that fires on a right-click or long-tap of a group, and on the Menu
-// key while one is selected.
+// SetOnGroupSecondaryTapped sets the handler that fires on a right-click or
+// long-tap of a group, and on the Menu key while one is selected.
 func (c *DAGCanvas) SetOnGroupSecondaryTapped(f func(groupID string, ev *event.PointEvent)) {
 	c.groupSecondaryTapped.set(f, f != nil)
 }
 
-// AddGroupSecondaryTappedListener adds a function that is called after the handler of
-// SetOnGroupSecondaryTapped, and returns what removes it.
+// AddGroupSecondaryTappedListener adds a function that is called after the handler
+// of SetOnGroupSecondaryTapped, and returns what removes it.
 func (c *DAGCanvas) AddGroupSecondaryTappedListener(f func(groupID string, ev *event.PointEvent)) (remove func()) {
 	return c.groupSecondaryTapped.add(f)
 }
@@ -213,14 +216,14 @@ func (c *DAGCanvas) OnLinkEdgeSecondaryTapped() func(linkEdgeID string, ev *even
 	return c.linkEdgeSecondaryTapped.handler
 }
 
-// SetOnLinkEdgeSecondaryTapped sets the handler that fires on a right-click or long-tap of a link edge, and on the Menu
-// key while one is selected.
+// SetOnLinkEdgeSecondaryTapped sets the handler that fires on a right-click or
+// long-tap of a link edge, and on the Menu key while one is selected.
 func (c *DAGCanvas) SetOnLinkEdgeSecondaryTapped(f func(linkEdgeID string, ev *event.PointEvent)) {
 	c.linkEdgeSecondaryTapped.set(f, f != nil)
 }
 
-// AddLinkEdgeSecondaryTappedListener adds a function that is called after the handler of
-// SetOnLinkEdgeSecondaryTapped, and returns what removes it.
+// AddLinkEdgeSecondaryTappedListener adds a function that is called after the
+// handler of SetOnLinkEdgeSecondaryTapped, and returns what removes it.
 func (c *DAGCanvas) AddLinkEdgeSecondaryTappedListener(f func(linkEdgeID string, ev *event.PointEvent)) (remove func()) {
 	return c.linkEdgeSecondaryTapped.add(f)
 }
@@ -229,19 +232,20 @@ func (c *DAGCanvas) fireLinkEdgeSecondaryTapped(id string, ev *event.PointEvent)
 	c.linkEdgeSecondaryTapped.fire(func(f func(string, *event.PointEvent)) { f(id, ev) })
 }
 
-// OnAnnotationSecondaryTapped returns the handler of SetOnAnnotationSecondaryTapped.
+// OnAnnotationSecondaryTapped returns the handler of
+// SetOnAnnotationSecondaryTapped.
 func (c *DAGCanvas) OnAnnotationSecondaryTapped() func(annotationID string, ev *event.PointEvent) {
 	return c.annotationSecondaryTapped.handler
 }
 
-// SetOnAnnotationSecondaryTapped sets the handler that fires on a right-click or long-tap of an annotation, and on the Menu
-// key while one is selected.
+// SetOnAnnotationSecondaryTapped sets the handler that fires on a right-click or
+// long-tap of an annotation, and on the Menu key while one is selected.
 func (c *DAGCanvas) SetOnAnnotationSecondaryTapped(f func(annotationID string, ev *event.PointEvent)) {
 	c.annotationSecondaryTapped.set(f, f != nil)
 }
 
-// AddAnnotationSecondaryTappedListener adds a function that is called after the handler of
-// SetOnAnnotationSecondaryTapped, and returns what removes it.
+// AddAnnotationSecondaryTappedListener adds a function that is called after the
+// handler of SetOnAnnotationSecondaryTapped, and returns what removes it.
 func (c *DAGCanvas) AddAnnotationSecondaryTappedListener(f func(annotationID string, ev *event.PointEvent)) (remove func()) {
 	return c.annotationSecondaryTapped.add(f)
 }
@@ -253,8 +257,8 @@ func (c *DAGCanvas) fireAnnotationSecondaryTapped(id string, ev *event.PointEven
 // OnSelectionCleared returns the handler of SetOnSelectionCleared.
 func (c *DAGCanvas) OnSelectionCleared() func() { return c.selectionCleared.handler }
 
-// SetOnSelectionCleared sets the handler that fires when a click on empty space or a deletion leaves
-// nothing selected.
+// SetOnSelectionCleared sets the handler that fires when a click on empty space or
+// a deletion leaves nothing selected.
 func (c *DAGCanvas) SetOnSelectionCleared(f func()) {
 	c.selectionCleared.set(f, f != nil)
 }
@@ -272,9 +276,9 @@ func (c *DAGCanvas) fireSelectionCleared() {
 // OnGraphChanged returns the handler of SetOnGraphChanged.
 func (c *DAGCanvas) OnGraphChanged() func() { return c.graphChanged.handler }
 
-// SetOnGraphChanged sets the handler that fires once after each change to the graph: by the user, by the
-// canvas's Add and Remove methods, and by the command stack, undo and redo
-// included.
+// SetOnGraphChanged sets the handler that fires once after each change to the
+// graph: by the user, by the canvas's Add and Remove methods, and by the command
+// stack, undo and redo included.
 func (c *DAGCanvas) SetOnGraphChanged(f func()) {
 	c.graphChanged.set(f, f != nil)
 }

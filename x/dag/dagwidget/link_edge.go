@@ -185,11 +185,13 @@ func (e *LinkEdgeWidget) MinSize() geo.Size {
 
 func (e *LinkEdgeWidget) CreateRenderer() core.WidgetRenderer {
 	e.rendered = true
-	return &linkEdgeRenderer{
+	r := &linkEdgeRenderer{
 		edge:  e,
 		line:  &canvas.Path{},
 		arrow: [2]*canvas.Line{canvas.NewLine(color.Transparent), canvas.NewLine(color.Transparent)},
 	}
+	r.Refresh() // it draws nothing before
+	return r
 }
 
 type linkEdgeRenderer struct {
