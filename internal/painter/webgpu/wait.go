@@ -32,13 +32,26 @@ func waitFor(done func() bool, limit time.Duration) bool {
 	return true
 }
 
-// waitIdle waits until the GPU has finished everything submitted to it, and
-// until the callbacks of that work have run. It reports false when the GPU
-// didn't finish.
+// waitUntil polls until done reports true, such as when a callback of the GPU's
+// work has run. It reports false when that took too long.
 //
-// It polls, and never asks wgpu to wait. On a Pixel 10 (PowerVR) that wait
-// soon fails with a timeout it didn't wait for, and wgpu-native turns the error
-// into a panic that ends the app (#2271).
+// It never asks wgpu to wait. On a Pixel 10 (PowerVR) that wait soon fails with
+// a timeout it didn't wait for, and wgpu-native turns the error into a panic
+// that ends the app (#2271).
+func (d *Device) waitUntil(done func() bool) bool {
+	return waitFor(func() bool {
+		pollGPU(d.device)
+		return done()
+	}, gpuWaitLimit)
+}
+
+// waitIdle waits until the GPU has finished everything submitted to it. The
+// callbacks of that work may still have to run: use waitUntil for those.
 func (d *Device) waitIdle() bool {
-	return waitFor(func() bool { return pollGPU(d.device) }, gpuWaitLimit)
+	idle := waitFor(func() bool { return pollGPU(d.device) }, gpuWaitLimit)
+	// The GPU may have finished after that poll had looked at its work and
+	// before it looked for more. This one runs the callbacks and frees what the
+	// work used.
+	pollGPU(d.device)
+	return idle
 }

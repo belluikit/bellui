@@ -2386,7 +2386,7 @@ func (d *Device) captureTextureToImage(srcTex *wgpu.Texture, w, h int) *image.RG
 	if err := buf.TryMapAsync(wgpu.MapModeRead, 0, uint64(bytesPerRow*h), mapped); err != nil {
 		return nil
 	}
-	if !d.waitIdle() || status != wgpu.MapAsyncStatusSuccess {
+	if !d.waitUntil(func() bool { return !mapping }) || status != wgpu.MapAsyncStatusSuccess {
 		return nil
 	}
 	data := buf.GetMappedRange(0, uint(bytesPerRow*h))

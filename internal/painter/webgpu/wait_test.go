@@ -66,3 +66,25 @@ func TestCapture_GPUThatNeverFinishes(t *testing.T) {
 	runtime.GC() // releases the buffer that was left alone
 	b.frame(t, true, b.drawShapes)
 }
+
+// On some machines a poll says that the GPU is idle before the callback of the
+// capture has run, which a later poll does. The capture has to wait for its own
+// callback.
+func TestCapture_IdleBeforeItsCallback(t *testing.T) {
+	b := newBatchPainter(t)
+	want := b.frame(t, true, b.drawShapes)
+
+	poll, early := pollGPU, 3
+	pollGPU = func(d *wgpu.Device) bool {
+		if early > 0 {
+			early--
+			return true
+		}
+		return poll(d)
+	}
+	defer func() { pollGPU = poll }()
+	img := b.dev.CaptureTexture(b.target.tex, batchDim, batchDim)
+	require.NotNil(t, img)
+	assert.Equal(t, want.Pix, img.Pix)
+	assert.Zero(t, early)
+}
