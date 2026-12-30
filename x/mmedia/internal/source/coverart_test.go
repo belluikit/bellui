@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 const coverMedia = "testdata/cover.mp3" // 3 s of tone with cover art; see mkcover.sh

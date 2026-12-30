@@ -20,7 +20,7 @@ import (
 
 	"github.com/belluikit/goffmpeg"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 const reconnectMedia = "testdata/sample_stream.mp4" // index at the front

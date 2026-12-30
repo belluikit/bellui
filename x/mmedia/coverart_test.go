@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
 )
 
 // forwardOnly hides a reader's Seek, as a file picked on Android does.

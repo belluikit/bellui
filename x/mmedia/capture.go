@@ -9,8 +9,8 @@ import (
 
 	"github.com/belluikit/goffmpeg"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // captureBinding is what a capture player remembers about the device it opened,

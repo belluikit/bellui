@@ -8,14 +8,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // MediaPlayer is a Bellui widget that combines video display with audio playback
@@ -26,7 +26,6 @@ type MediaPlayer struct {
 	mu       sync.Mutex
 	pipe     *pipeline.Pipeline
 	surface  *videoSurface
-	aspect   *aspectLayout
 	controls *TransportControls
 	opts     *options
 	// loop is read by the end-of-playback callback on the pipeline's display
@@ -132,7 +131,15 @@ func NewMediaPlayerURL(url string, opts ...Option) (*MediaPlayer, error) {
 //
 // previewURL is what a scrub preview would open a second time, or "" when this
 // source has nothing to reopen.
-func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL string) (*MediaPlayer, error) {
+//
+// The constructors can be called on any goroutine, as opening a file over the
+// network takes time. The widget is made on the main one.
+func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL string) (mp *MediaPlayer, err error) {
+	bellui.RunOnMain(func() { mp, err = buildMediaPlayer(pipe, o, previewURL) })
+	return mp, err
+}
+
+func buildMediaPlayer(pipe *pipeline.Pipeline, o *options, previewURL string) (*MediaPlayer, error) {
 	mp := &MediaPlayer{
 		pipe:     pipe,
 		opts:     o,
@@ -144,31 +151,17 @@ func newMediaPlayerFromPipeline(pipe *pipeline.Pipeline, o *options, previewURL 
 	// in place rather than rebuilding it every frame.
 	vw, vh := pipe.VideoSize()
 	mp.surface = newVideoSurface(vw, vh)
-	// Held as a field rather than built inside CreateRenderer: a capture device
-	// switch can change the video geometry, and the letterboxing has to follow
-	// it without rebuilding the widget tree.
-	mp.aspect = &aspectLayout{width: vw, height: vh}
-	// Frames of another size than declared — a device that declared 0x0 —
-	// resize the surface as they arrive; the letterboxing follows here. Not
-	// applyVideoGeometry: that wants mp.mu, and this runs on the pipeline's
-	// display goroutine, which SetCaptureDevice waits for holding mp.mu.
-	mp.surface.onResize = func(w, h int) {
-		bellui.Do(func() {
-			mp.aspect.width, mp.aspect.height = w, h
-			mp.Refresh()
-		})
-	}
 
 	// Create transport controls.
 	mp.controls = NewTransportControls()
-	mp.controls.OnPlay = func() { mp.Play() }
-	mp.controls.OnPause = func() { mp.Pause() }
-	mp.controls.OnStop = func() { mp.Stop() }
-	mp.controls.OnSeek = func(pos time.Duration) { mp.Seek(pos) }
-	mp.controls.OnVolume = func(v float64) { mp.SetVolume(v) }
+	mp.controls.SetOnPlay(mp.Play)
+	mp.controls.SetOnPause(mp.Pause)
+	mp.controls.SetOnStop(mp.Stop)
+	mp.controls.SetOnSeek(mp.Seek)
+	mp.controls.SetOnVolume(mp.SetVolume)
 	// Tell the transport the duration up front. It otherwise learns it from the
 	// first playback time tick, which leaves the seek bar enabled but inert
-	// before anything has played: both OnChangeEnded and the scrub preview
+	// before anything has played: both the seek and the scrub preview
 	// convert a fraction through tc.duration and do nothing while it is zero.
 	// Scrubbing a file that has not been started yet is exactly what a preview
 	// is for, so it cannot wait for the first tick.
@@ -279,7 +272,7 @@ func (mp *MediaPlayer) Seek(pos time.Duration) {
 // SetVolume sets audio volume (0.0 to 1.0).
 func (mp *MediaPlayer) SetVolume(v float64) {
 	mp.pipe.SetVolume(v)
-	mp.controls.SetVolume(v)
+	bellui.Do(func() { mp.controls.SetVolume(v) })
 }
 
 // Volume returns the current audio volume.
@@ -374,10 +367,10 @@ func (mp *MediaPlayer) enableScrubPreview(url string) error {
 		mp.controls.SetScrubPreview(mp.preview.object(), size)
 	}
 	mp.controls.SetScrubPreview(mp.preview.object(), mp.preview.size())
-	mp.controls.OnScrub = func(at time.Duration) {
+	mp.controls.SetOnScrub(func(at time.Duration) {
 		mp.preview.setTime(at)
 		mp.preview.request(at)
-	}
+	})
 	return nil
 }
 
@@ -431,7 +424,6 @@ func (mp *MediaPlayer) SetCaptureDevice(device string) error {
 	}
 
 	mp.capture.url = url
-	mp.applyVideoGeometry()
 	return nil
 }
 
@@ -444,34 +436,6 @@ func (mp *MediaPlayer) CaptureDevice() string {
 		return ""
 	}
 	return mp.capture.url
-}
-
-// applyVideoGeometry resizes the video surface and the letterboxing to whatever
-// the pipeline is now producing.
-//
-// A new camera is under no obligation to match the old one's resolution, and
-// two things downstream are sized from it: the surface's pixel buffers, which
-// would otherwise truncate or leave a stale tail of the previous frame, and the
-// aspect layout, which would otherwise letterbox to the wrong ratio. Both are
-// mutated in place — rebuilding them would mean rebuilding the widget tree,
-// which is the flicker this whole path exists to avoid.
-//
-// Called with mp.mu held, from whichever goroutine drove the switch; the widget
-// work inside hops to the main goroutine on its own.
-func (mp *MediaPlayer) applyVideoGeometry() {
-	if !mp.hasVideo {
-		return
-	}
-	w, h := mp.pipe.VideoSize()
-	if w <= 0 || h <= 0 {
-		return
-	}
-	mp.surface.resize(w, h)
-
-	bellui.Do(func() {
-		mp.aspect.width, mp.aspect.height = w, h
-		mp.Refresh()
-	})
 }
 
 // PlaybackStats holds real-time performance metrics.
@@ -495,21 +459,18 @@ func (mp *MediaPlayer) Close() {
 func (mp *MediaPlayer) CreateRenderer() core.WidgetRenderer {
 	var content *bellui.Container
 	if mp.hasVideo {
-		// Raster always stretches, so the aspect ratio is preserved by the
-		// layout instead of by a fill mode.
-		video := container.New(mp.aspect, mp.surface.Object())
 		// Controls last, so they paint over the video. BorderLayout does not care
 		// about the order, but the painter does — and the scrub preview is drawn
 		// above the controls' own bounds, over the video, so it would be hidden
 		// underneath if the video came second.
 		content = container.New(
 			layout.NewBorderLayout(nil, mp.controls, nil, nil),
-			video,
+			mp.surface,
 			mp.controls,
 		)
 	} else {
 		label := widget.NewLabel("Audio Only")
-		label.Alignment = bellui.TextAlignCenter
+		label.SetAlignment(bellui.TextAlignCenter)
 		content = container.New(
 			layout.NewBorderLayout(nil, mp.controls, nil, nil),
 			mp.controls,

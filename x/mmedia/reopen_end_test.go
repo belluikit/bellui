@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // TestExpiredLinkSeekBackIsAnError: a song over a signed https link, read

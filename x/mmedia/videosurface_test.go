@@ -5,14 +5,19 @@ import (
 	"image"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // TestMain starts a test app so bellui.Do has a driver to queue onto. Without
@@ -50,7 +55,7 @@ var reportNoDevice sync.Once
 
 func TestAspectLayoutLetterboxes(t *testing.T) {
 	// 16:9 video in a 4:3 area — bars top and bottom, full width.
-	l := &aspectLayout{width: 1920, height: 1080}
+	l := aspectLayout{width: 1920, height: 1080}
 	obj := canvas.NewRaster(nil)
 	l.Layout([]core.CanvasObject{obj}, geo.NewSize(800, 600))
 
@@ -64,7 +69,7 @@ func TestAspectLayoutLetterboxes(t *testing.T) {
 
 func TestAspectLayoutPillarboxes(t *testing.T) {
 	// 4:3 video in a 16:9 area — bars left and right, full height.
-	l := &aspectLayout{width: 640, height: 480}
+	l := aspectLayout{width: 640, height: 480}
 	obj := canvas.NewRaster(nil)
 	l.Layout([]core.CanvasObject{obj}, geo.NewSize(1600, 900))
 
@@ -77,7 +82,7 @@ func TestAspectLayoutPillarboxes(t *testing.T) {
 }
 
 func TestAspectLayoutExactMatchFills(t *testing.T) {
-	l := &aspectLayout{width: 1920, height: 1080}
+	l := aspectLayout{width: 1920, height: 1080}
 	obj := canvas.NewRaster(nil)
 	l.Layout([]core.CanvasObject{obj}, geo.NewSize(1280, 720))
 
@@ -91,260 +96,282 @@ func TestAspectLayoutDegenerate(t *testing.T) {
 	obj := canvas.NewRaster(nil)
 	for _, tc := range []struct {
 		name string
-		l    *aspectLayout
+		l    aspectLayout
 		size geo.Size
 	}{
-		{"zero video size", &aspectLayout{0, 0}, geo.NewSize(800, 600)},
-		{"zero area", &aspectLayout{1920, 1080}, geo.NewSize(0, 0)},
+		{"zero video size", aspectLayout{0, 0}, geo.NewSize(800, 600)},
+		{"zero area", aspectLayout{1920, 1080}, geo.NewSize(0, 0)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.l.Layout([]core.CanvasObject{obj}, tc.size) // must not panic
 		})
 	}
 	// No objects at all.
-	(&aspectLayout{1920, 1080}).Layout(nil, geo.NewSize(800, 600))
+	aspectLayout{1920, 1080}.Layout(nil, geo.NewSize(800, 600))
 }
 
-// TestVideoSurfaceAlternatesBuffers is the core invariant: SetPixels stores the
-// slice by reference and the painter reads it later on the GL thread, so two
-// consecutive frames must never land in the same backing array.
-func TestVideoSurfaceAlternatesBuffers(t *testing.T) {
-	s := newVideoSurface(4, 4)
-	frame := image.NewRGBA(image.Rect(0, 0, 4, 4))
+// plain returns a frame of one gray.
+func plain(width, height int, gray byte) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	for i := range img.Pix {
+		img.Pix[i] = gray
+	}
+	return img
+}
 
-	seen := make([]*byte, 0, 4)
-	for i := 0; i < 4; i++ {
-		for j := range frame.Pix {
-			frame.Pix[j] = byte(i + 1)
+// drawn is the gray and the size of the frame that s draws. It fails the test
+// when the frame is not all one gray.
+func drawn(t *testing.T, s *videoSurface) (gray byte, size image.Point) {
+	t.Helper()
+	img, ok := s.raster.PixelImage(1, 1).(*image.RGBA)
+	if !ok || len(img.Pix) == 0 {
+		return 0, image.Point{}
+	}
+	for i, p := range img.Pix {
+		if p != img.Pix[0] {
+			t.Fatalf("the frame drawn is torn: %d at 0 and %d at %d", img.Pix[0], p, i)
 		}
+	}
+	return img.Pix[0], img.Rect.Size()
+}
+
+func TestVideoSurface_ShowsEachFrame(t *testing.T) {
+	s := newVideoSurface(4, 2)
+	if _, size := drawn(t, s); size != (image.Point{}) {
+		t.Errorf("a surface with no frame yet draws one of %v", size)
+	}
+	if !s.raster.Streaming() {
+		t.Error("the raster makes a texture for each frame (#100)")
+	}
+	frame := plain(4, 2, 0)
+	for gray := byte(1); gray < 9; gray++ {
+		// The pipeline reuses its frame at once, so the surface has to copy it.
+		copy(frame.Pix, plain(4, 2, gray).Pix)
 		s.WriteFrame(frame)
-		seen = append(seen, &s.raster.StreamPix[0])
-	}
-
-	for i := 1; i < len(seen); i++ {
-		if seen[i] == seen[i-1] {
-			t.Fatalf("frames %d and %d share a backing buffer — the painter "+
-				"could still be uploading the one being overwritten", i-1, i)
+		copy(frame.Pix, plain(4, 2, 0xEE).Pix)
+		if got, size := drawn(t, s); got != gray || size != image.Pt(4, 2) {
+			t.Fatalf("after frame %d the surface draws %d of %v", gray, got, size)
 		}
 	}
-	// Only two buffers, so it must alternate rather than keep allocating.
-	if seen[0] != seen[2] || seen[1] != seen[3] {
-		t.Error("expected the two buffers to alternate")
+	s.WriteFrame(nil)
+	s.WriteFrame(&image.RGBA{})
+	if got, size := drawn(t, s); got != 8 || size != image.Pt(4, 2) {
+		t.Errorf("after an empty frame the surface draws %d of %v, want the one before", got, size)
 	}
 }
 
-func TestVideoSurfaceCopiesPixels(t *testing.T) {
-	s := newVideoSurface(2, 2)
-	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	for i := range frame.Pix {
-		frame.Pix[i] = 0xAB
-	}
-	s.WriteFrame(frame)
-
-	if got := s.raster.StreamPix; got[0] != 0xAB || got[len(got)-1] != 0xAB {
-		t.Errorf("pixels not copied into the stream buffer: %v", got[:4])
-	}
-	// Mutating the source afterwards must not affect what was handed over —
-	// the pipeline recycles that frame immediately.
-	for i := range frame.Pix {
-		frame.Pix[i] = 0
-	}
-	if s.raster.StreamPix[0] != 0xAB {
-		t.Error("stream buffer aliases the caller's frame instead of copying it")
-	}
-}
-
-func TestVideoSurfaceStreamingAlwaysOn(t *testing.T) {
-	s := newVideoSurface(320, 240)
-	// Both GPU painters implement the in-place streaming update (GL:
-	// TexSubImage2D; WebGPU since #34: WriteTexturePixels), and the software
-	// painter treats Streaming as a no-op — so it is set unconditionally
-	// (#100). The old per-painter constant guarded against a WebGPU freeze
-	// that #34 fixed.
-	if !s.raster.Streaming {
-		t.Error("Streaming = false, want true under every painter (#100)")
-	}
-	if s.raster.StreamPixW != 320 || s.raster.StreamPixH != 240 {
-		t.Errorf("stream dims = %dx%d, want 320x240", s.raster.StreamPixW, s.raster.StreamPixH)
-	}
-}
-
-func TestVideoSurfaceHandlesNilAndZeroSize(t *testing.T) {
-	s := newVideoSurface(0, 0) // falls back to a default rather than a 0-byte buffer
-	if len(s.raster.StreamPix) == 0 {
-		t.Error("expected a non-empty default buffer")
-	}
-	s.WriteFrame(nil) // must not panic
-}
-
-// TestVideoSurfaceGeneratorNotNil is a regression test for a crash that unit
-// tests could not previously see. Both GPU painters implement the
-// Streaming/SetPixels fast path, but the WebGPU painter still calls Generator
-// unconditionally in rasterizeRaster, so a nil Generator segfaults on the
-// first paint. The gallery runs WebGPU, and it crashed there.
-func TestVideoSurfaceGeneratorNotNil(t *testing.T) {
-	s := newVideoSurface(320, 240)
-	if s.raster.Generator == nil {
-		t.Fatal("Generator is nil — the WebGPU painter dereferences it unconditionally")
-	}
-}
-
-// TestVideoSurfaceGeneratorReturnsFrame drives the exact call the WebGPU
-// painter makes and checks it yields the current frame.
-func TestVideoSurfaceGeneratorReturnsFrame(t *testing.T) {
-	s := newVideoSurface(4, 4)
-	frame := image.NewRGBA(image.Rect(0, 0, 4, 4))
-	for i := range frame.Pix {
-		frame.Pix[i] = 0x7F
-	}
-	s.WriteFrame(frame)
-
-	// Mirrors painter.rasterizeRaster: Generator(scaledW, scaledH).
-	img := s.raster.Generator(8, 8)
-	if img == nil {
-		t.Fatal("Generator returned nil")
-	}
-	if b := img.Bounds(); b.Dx() != 4 || b.Dy() != 4 {
-		t.Errorf("bounds = %v, want 4x4 (native frame size)", b)
-	}
-	rgba, ok := img.(*image.RGBA)
-	if !ok {
-		t.Fatalf("got %T, want *image.RGBA", img)
-	}
-	if rgba.Pix[0] != 0x7F {
-		t.Errorf("generator returned stale pixels: %#x", rgba.Pix[0])
-	}
-}
-
-// TestVideoSurfaceGeneratorSeesLatestFrame checks the generator follows the
-// buffer that was most recently written rather than a fixed one.
-func TestVideoSurfaceGeneratorSeesLatestFrame(t *testing.T) {
-	s := newVideoSurface(2, 2)
-	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	for gen := byte(1); gen <= 4; gen++ {
-		for i := range frame.Pix {
-			frame.Pix[i] = gen
-		}
-		s.WriteFrame(frame)
-		got := s.raster.Generator(2, 2).(*image.RGBA).Pix[0]
-		if got != gen {
-			t.Fatalf("after writing frame %d the generator returned %d", gen, got)
+// whileMainIsBusy runs f on another goroutine while this one does nothing but
+// look whether f is done, and reports whether it was within a second. The test
+// driver makes a call that waits for the main goroutine as soon as a test waits
+// for a channel or sleeps, which a real window's busy main goroutine doesn't.
+func whileMainIsBusy(f func()) bool {
+	var done atomic.Bool
+	go func() {
+		f()
+		done.Store(true)
+	}()
+	for start := time.Now(); time.Since(start) < time.Second; {
+		if done.Load() {
+			return true
 		}
 	}
+	return false
 }
 
-// TestVideoSurfaceResizeTakesTheNewGeometry covers a capture device switch to a
-// camera of a different resolution (#96). Buffers left at the old size would
-// truncate a larger frame in the copy, and the generator would keep describing
-// the old rectangle over the new pixels.
-func TestVideoSurfaceResizeTakesTheNewGeometry(t *testing.T) {
-	s := newVideoSurface(2, 2)
-	small := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	for i := range small.Pix {
-		small.Pix[i] = 0xAA
-	}
-	s.WriteFrame(small)
+// waitRecorder is an app whose driver notes the calls that wait for the main
+// goroutine. The test driver makes every caller wait, so what a real window
+// would do can only be told by what the driver is asked for.
+type waitRecorder struct {
+	bellui.App
+	calls, waits int
+}
 
-	s.resize(4, 3)
+func (r *waitRecorder) Driver() bellui.Driver { return waitDriver{r.App.Driver(), r} }
 
-	if len(s.buf[0]) != 4*3*4 || len(s.buf[1]) != 4*3*4 {
-		t.Fatalf("buffer sizes = %d/%d, want %d for 4x3 RGBA",
-			len(s.buf[0]), len(s.buf[1]), 4*3*4)
+type waitDriver struct {
+	bellui.Driver
+	rec *waitRecorder
+}
+
+func (d waitDriver) DoFromGoroutine(f func(), wait bool) {
+	d.rec.calls++
+	if wait {
+		d.rec.waits++
 	}
-	// Both buffers are replaced, so nothing of the previous camera survives into
-	// a frame from the new one.
-	for i, b := range s.buf {
-		for _, px := range b {
-			if px != 0 {
-				t.Fatalf("buffer %d still holds pixels from the previous geometry", i)
+	d.Driver.DoFromGoroutine(f, wait)
+}
+
+// Seek, Stop and Close on the main goroutine wait for the pipeline's, so a frame
+// that waited for the main goroutine would hang the app.
+func TestVideoSurface_WritingDoesNotWaitForTheMainGoroutine(t *testing.T) {
+	app := test.NewTempApp(t)
+	s := newVideoSurface(4, 2)
+	rec := &waitRecorder{App: app}
+	bellui.SetCurrentApp(rec)
+	defer bellui.SetCurrentApp(app)
+	s.WriteFrame(plain(4, 2, 1))
+	if rec.calls != 1 || rec.waits != 0 {
+		t.Errorf("a frame made %d calls to the main goroutine and waited for %d, want 1 and 0", rec.calls, rec.waits)
+	}
+}
+
+// While an update waits for the main goroutine, the raster goes on drawing the
+// frame it has. The frames written meanwhile must not land in that one's buffer,
+// however many they are, and only the newest of them is shown.
+func TestVideoSurface_FramesWrittenWhileTheMainGoroutineIsBusy(t *testing.T) {
+	s := newVideoSurface(4, 2)
+	s.WriteFrame(plain(4, 2, 1))
+
+	buffers := map[*byte]bool{&s.shown.pix[0]: true}
+	for round := byte(1); round < 4; round++ {
+		s.asked = true // the update is on its way
+		before, _ := drawn(t, s)
+		for i := range byte(5) {
+			s.WriteFrame(plain(4, 2, round*10+i))
+			buffers[&s.ready.pix[0]] = true
+			if got, _ := drawn(t, s); got != before {
+				t.Fatalf("the frame being drawn was written to: %d, want %d", got, before)
 			}
 		}
+		s.showReady()
+		if got, _ := drawn(t, s); got != round*10+4 {
+			t.Errorf("round %d shows %d, want the newest, %d", round, got, round*10+4)
+		}
 	}
-
-	large := image.NewRGBA(image.Rect(0, 0, 4, 3))
-	for i := range large.Pix {
-		large.Pix[i] = 0x5C
+	if len(buffers) != 3 {
+		t.Errorf("%d buffers used, want 3", len(buffers))
 	}
-	s.WriteFrame(large)
-
-	img := s.raster.Generator(4, 3)
-	rgba, ok := img.(*image.RGBA)
-	if !ok {
-		t.Fatalf("got %T, want *image.RGBA", img)
-	}
-	if got := rgba.Bounds(); got.Dx() != 4 || got.Dy() != 3 {
-		t.Errorf("generator bounds = %v, want 4x3", got)
-	}
-	if rgba.Stride != 4*4 {
-		t.Errorf("stride = %d, want %d — a stale stride shears the image", rgba.Stride, 4*4)
-	}
-	// The last row proves the whole frame arrived rather than being truncated
-	// against a buffer sized for 2x2.
-	if last := rgba.Pix[len(rgba.Pix)-1]; last != 0x5C {
-		t.Errorf("last pixel = %#x, want the new frame throughout", last)
+	s.showReady() // nothing new: keeps the picture
+	if got, _ := drawn(t, s); got != 34 {
+		t.Errorf("an update with nothing new shows %d, want 34", got)
 	}
 }
 
-// TestVideoSurfaceResizeIsANoOpAtTheSameSize: two cameras of the same
-// resolution are the common switch, and it should cost nothing.
-func TestVideoSurfaceResizeIsANoOpAtTheSameSize(t *testing.T) {
-	s := newVideoSurface(2, 2)
-	frame := image.NewRGBA(image.Rect(0, 0, 2, 2))
-	for i := range frame.Pix {
-		frame.Pix[i] = 0x3B
+// A goroutine writes as fast as it can while the main one shows and reads. Run
+// with -race it also checks the handover.
+func TestVideoSurface_NoTornFrame(t *testing.T) {
+	test.NewTempApp(t)
+	s := newVideoSurface(64, 64)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := range 2000 {
+			s.WriteFrame(plain(64, 64, byte(i%250+1)))
+		}
+	}()
+	seen := map[byte]bool{}
+	for running := true; running; {
+		select {
+		case <-done:
+			running = false
+		default:
+		}
+		bellui.DoAndWait(func() {
+			gray, _ := drawn(t, s)
+			seen[gray] = true
+		})
 	}
-	s.WriteFrame(frame)
-
-	s.resize(2, 2)
-
-	if got := s.raster.Generator(2, 2).(*image.RGBA).Pix[0]; got != 0x3B {
-		t.Errorf("pixel = %#x after a same-size resize, want the frame kept", got)
+	if len(seen) < 3 {
+		t.Errorf("only %d different frames were seen: the test checked nothing", len(seen))
 	}
 }
 
-// TestVideoSurfaceResizeRejectsDegenerateSizes: a decoder that has not settled
-// its geometry reports zeroes, and honouring that would leave a surface with no
-// buffers at all.
-func TestVideoSurfaceResizeRejectsDegenerateSizes(t *testing.T) {
-	s := newVideoSurface(2, 2)
-	for _, wh := range [][2]int{{0, 4}, {4, 0}, {-1, 4}} {
-		s.resize(wh[0], wh[1])
-		if s.width != 2 || s.height != 2 {
-			t.Fatalf("resize(%d, %d) changed the geometry to %dx%d",
-				wh[0], wh[1], s.width, s.height)
+// Frames of another size than declared change the letterboxing. A device may
+// declare no size at all (#431, #712), and a switch to another camera brings
+// another one (#96).
+func TestVideoSurface_FollowsTheSizeOfItsFrames(t *testing.T) {
+	s := newVideoSurface(0, 0)
+	w := test.NewTempWindow(t, s)
+	w.SetPadded(false)
+	w.Resize(geo.NewSize(400, 400))
+
+	for _, tc := range []struct {
+		width, height int
+		want          geo.Size
+	}{
+		{8, 4, geo.NewSize(400, 200)},
+		{4, 8, geo.NewSize(200, 400)},
+		{16, 16, geo.NewSize(400, 400)},
+		{2, 1, geo.NewSize(400, 200)},
+	} {
+		s.WriteFrame(plain(tc.width, tc.height, 7))
+		test.Frame(w.Canvas())
+		if gray, size := drawn(t, s); gray != 7 || size != image.Pt(tc.width, tc.height) {
+			t.Errorf("a %dx%d frame is drawn as %v, gray %d", tc.width, tc.height, size, gray)
+		}
+		if got := s.raster.Size(); got != tc.want {
+			t.Errorf("a %dx%d frame takes %v of 400x400, want %v", tc.width, tc.height, got, tc.want)
 		}
 	}
 }
 
-// A source that declared no size (0x0) gets the default surface; its frames
-// then arrive at their real size, and the first one resizes the buffers rather
-// than being truncated into them (#431, #712). The player is told, so the
-// letterboxing follows.
-func TestVideoSurfaceTakesTheFramesOwnSize(t *testing.T) {
-	s := newVideoSurface(0, 0)
-	var told [2]int
-	s.onResize = func(w, h int) { told = [2]int{w, h} }
+// Off screen the frames are kept and the main goroutine is left alone. Back on
+// screen the newest shows, with no new frame needed: playback may have been
+// paused meanwhile (#2165).
+func TestVideoSurface_OffScreen(t *testing.T) {
+	s := newVideoSurface(4, 4)
+	holder := container.NewStack(s)
+	w := test.NewTempWindow(t, holder)
+	w.Resize(geo.NewSize(100, 100))
+	s.WriteFrame(plain(4, 4, 1))
 
-	frame := image.NewRGBA(image.Rect(0, 0, 1280, 720))
-	for i := range frame.Pix {
-		frame.Pix[i] = 0x5C
+	for name, move := range map[string]struct{ away, back func() }{
+		"hidden":        {s.Hide, s.Show},
+		"parent hidden": {holder.Hide, holder.Show},
+		"taken out": {
+			func() { w.SetContent(widget.NewLabel("elsewhere")) },
+			func() { w.SetContent(holder) },
+		},
+		"window hidden": {w.Hide, w.Show},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s.WriteFrame(plain(4, 4, 1))
+			move.away()
+			test.Frame(w.Canvas())
+			written := whileMainIsBusy(func() {
+				for gray := byte(2); gray < 6; gray++ {
+					s.WriteFrame(plain(4, 4, gray))
+				}
+			})
+			if !written {
+				t.Fatal("a frame off screen waited for the main goroutine")
+			}
+			if s.asked {
+				t.Error("a frame off screen asked for the main goroutine")
+			}
+			if got, _ := drawn(t, s); got != 1 {
+				t.Errorf("a frame written off screen was shown: %d", got)
+			}
+			move.back()
+			test.Frame(w.Canvas())
+			if got, _ := drawn(t, s); got != 5 {
+				t.Errorf("back on screen it draws %d, want the newest, 5", got)
+			}
+			s.WriteFrame(plain(4, 4, 6))
+			if got, _ := drawn(t, s); got != 6 {
+				t.Errorf("the next frame is not shown: %d, want 6", got)
+			}
+		})
 	}
-	s.WriteFrame(frame)
+}
 
-	rgba := s.raster.Generator(0, 0).(*image.RGBA)
-	if got := rgba.Bounds(); got.Dx() != 1280 || got.Dy() != 720 {
-		t.Fatalf("surface is %v, want the frame's 1280x720", got)
+// An update that was on its way when the surface went off screen shows nothing,
+// and doesn't stop the later ones.
+func TestVideoSurface_GoesOffScreenBeforeAnUpdate(t *testing.T) {
+	s := newVideoSurface(4, 4)
+	s.asked = true
+	s.WriteFrame(plain(4, 4, 1))
+	s.Disappeared()
+	s.showReady()
+	if _, size := drawn(t, s); size != (image.Point{}) {
+		t.Error("the update was shown off screen")
 	}
-	if last := rgba.Pix[len(rgba.Pix)-1]; last != 0x5C {
-		t.Errorf("last pixel = %#x, want the frame's: it was truncated", last)
+	s.Appeared()
+	if got, _ := drawn(t, s); got != 1 {
+		t.Errorf("back on screen it draws %d, want 1", got)
 	}
-	if told != [2]int{1280, 720} {
-		t.Errorf("onResize told %v, want [1280 720]", told)
-	}
-
-	told = [2]int{}
-	s.WriteFrame(frame)
-	if told != [2]int{} {
-		t.Errorf("onResize told %v for a frame of the same size", told)
+	s.WriteFrame(plain(4, 4, 2))
+	if got, _ := drawn(t, s); got != 2 {
+		t.Errorf("the next frame is not shown: %d, want 2", got)
 	}
 }

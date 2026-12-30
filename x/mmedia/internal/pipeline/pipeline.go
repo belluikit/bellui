@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // OnFrameFunc is called when a new video frame is ready for display.

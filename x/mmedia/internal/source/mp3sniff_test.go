@@ -16,7 +16,7 @@ import (
 
 	"github.com/belluikit/goffmpeg"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // cbrMedia is CBR with an Info tag (testdata/mklong.sh), 60 s, behind an ID3

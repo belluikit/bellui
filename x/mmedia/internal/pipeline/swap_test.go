@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // shapedSource is a stubSource whose media shape and geometry can be varied, so

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // fragmentedVideo is long_av.mp4 fragmented at each keyframe; see mkvideo.sh.

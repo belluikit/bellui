@@ -148,7 +148,8 @@ func WithVolume(v float64) Option {
 	}
 }
 
-// WithOnEnd sets a callback for when playback reaches the end of the media.
+// WithOnEnd sets a callback for when playback reaches the end of the media. It
+// runs on a goroutine of the pipeline, so change widgets inside bellui.Do.
 // A stream that stops on an error instead, such as a dropped network
 // connection, goes to the WithOnError callback and does not call this one.
 func WithOnEnd(f func()) Option {
@@ -162,6 +163,8 @@ func WithOnEnd(f func()) Option {
 // dropped network connection reads as an I/O error), or a seek that failed,
 // such as one back into a stream the server cannot rewind. Playback stops, and
 // the position stays where it stopped, not where a failed seek asked to go.
+// The callback runs on a goroutine of the pipeline, so change widgets inside
+// bellui.Do.
 func WithOnError(f func(error)) Option {
 	return func(o *options) {
 		o.onError = f
@@ -173,6 +176,9 @@ func WithOnError(f func(error)) Option {
 // with the position playback rests at; on Seek, in any state; and at the end,
 // with the full duration. Nothing arrives while paused or after the end, so an
 // update is a sign that the position moved or playback is running.
+//
+// It runs on a goroutine of the pipeline or on the one that called Pause or
+// Seek, so change widgets inside bellui.Do.
 func WithOnTimeUpdate(f func(current, total time.Duration)) Option {
 	return func(o *options) {
 		o.onTime = f

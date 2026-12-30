@@ -567,6 +567,25 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
 - The sample providers, such as `WordListCompletionProvider`, keep their fields.
 
 
+## Media players
+
+The module is `github.com/belluikit/bellui/x/mmedia/v2`. The players, their options
+and `AudioPlayback` work as before.
+
+- **`TransportControls` has no fields any more** (#2256). `controls.OnPlay = f` is
+  `controls.SetOnPlay(f)`, and the same for `OnPause`, `OnStop`, `OnSeek`, `OnVolume`,
+  `OnScrub` and `OnScrubEnd`. `AddPlayListener` and the like watch without taking the
+  handler.
+- **Neither has `CaptureSelect`**: `SetOnChosen`, `AddChosenListener` and
+  `SetProbeDepth`.
+- **Change widgets with `bellui.Do` in `WithOnEnd`, `WithOnError` and
+  `WithOnTimeUpdate`.** Their functions are called on a goroutine of the player, as
+  they were in v1. A build with `-race` or `-tags debug` now panics without it.
+- **A player can still be opened on any goroutine.**
+- **The controls take the height they need**: one row where everything fits, two
+  where it doesn't. In a `VBox` or a `Border`, v1 kept room for two rows in a wide
+  window.
+
 ## Tests
 
 - **A `bellui.Do` from another goroutine waits for the test.** The test driver used

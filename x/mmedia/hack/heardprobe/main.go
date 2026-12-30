@@ -52,14 +52,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia"
+	"github.com/belluikit/bellui/x/mmedia/v2"
 )
 
 const (
@@ -153,8 +153,8 @@ func main() {
 	w := a.NewWindow("heardprobe")
 	flash := canvas.NewRectangle(color.Black)
 	label := canvas.NewText("", color.Gray{Y: 160})
-	label.TextSize = 96
-	label.Alignment = bellui.TextAlignCenter
+	label.SetTextSize(96)
+	label.SetAlignment(bellui.TextAlignCenter)
 
 	p, err := mmedia.NewAudioPlayer(
 		bytes.NewReader(clip()),
@@ -199,15 +199,15 @@ func main() {
 				lastBeep = k
 				offAt = time.Now().Add(flashOn)
 				logf("flash beep=%d block=%s pos=%v delay=%v extra=%v", k, kl, pos.Round(time.Millisecond), delay.Round(time.Millisecond), time.Duration(extra.Load()))
-				bellui.Do(func() { flash.FillColor = color.White; flash.Refresh() })
+				bellui.Do(func() { flash.SetFillColor(color.White) })
 			}
 			if !offAt.IsZero() && time.Now().After(offAt) {
 				offAt = time.Time{}
-				bellui.Do(func() { flash.FillColor = color.Black; flash.Refresh() })
+				bellui.Do(func() { flash.SetFillColor(color.Black) })
 			}
 			if l != shown {
 				shown = l
-				bellui.Do(func() { label.Text = l; label.Refresh() })
+				bellui.Do(func() { label.SetText(l) })
 			}
 			if now-lastLog >= logStep {
 				lastLog = now
@@ -221,12 +221,12 @@ func main() {
 	// platform under-reports the delay.
 	extraLabel := widget.NewLabel("flash delay: 0 ms")
 	slider := widget.NewSlider(0, 600)
-	slider.Step = 5
-	slider.OnChanged = func(v float64) {
+	slider.SetStep(5)
+	slider.SetOnChanged(func(v float64) {
 		extra.Store(int64(time.Duration(v) * time.Millisecond))
 		extraLabel.SetText(fmt.Sprintf("flash delay: %.0f ms", v))
-	}
-	slider.OnChangeEnded = func(v float64) { logf("extra=%.0fms set", v) }
+	})
+	slider.SetOnChangeEnded(func(v float64) { logf("extra=%.0fms set", v) })
 	modes := widget.NewRadioGroup([]string{"ab", "heard", "raw"}, func(m string) {
 		if m == "" {
 			return
@@ -234,7 +234,7 @@ func main() {
 		mode.Store(m)
 		logf("mode=%s set", m)
 	})
-	modes.Horizontal = true
+	modes.SetHorizontal(true)
 	modes.SetSelected(*modeFlag)
 	controls := container.NewVBox(extraLabel, slider, modes, p)
 	w.SetContent(container.NewStack(flash, container.NewBorder(label, controls, nil, nil)))

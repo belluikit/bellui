@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // timeLog records the time updates a pipeline sends.

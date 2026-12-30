@@ -18,6 +18,13 @@
 // guard against believing is still there).
 //
 //	go run . -auto /tmp/testsrc.mp4
+//
+// Without a file it plays a clip of its own in a MediaPlayer with sound, pauses
+// it, seeks it, and goes to another tab and back, with a PASS or FAIL line for
+// each step (session.go). That runs on a phone as well:
+//
+//	go run . -auto                  # quits when it is done
+//	bellui package --target android --tags debug
 package main
 
 import (
@@ -27,19 +34,23 @@ import (
 	"os"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/mmedia"
+	"github.com/belluikit/bellui/x/mmedia/v2"
 )
 
 func main() {
 	auto := flag.Bool("auto", false, "capture twice and fail on a frozen frame instead of needing a human")
 	flag.Parse()
-	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: playprobe [-auto] <file-or-url>")
+	if flag.NArg() > 1 {
+		fmt.Fprintln(os.Stderr, "usage: playprobe [-auto] [file-or-url]")
 		os.Exit(2)
+	}
+	if flag.NArg() == 0 {
+		runSession(app.New(), *auto)
+		return
 	}
 	src := flag.Arg(0)
 

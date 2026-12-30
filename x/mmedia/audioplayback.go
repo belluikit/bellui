@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // AudioPlayback plays audio with no user interface. It needs no widget, window

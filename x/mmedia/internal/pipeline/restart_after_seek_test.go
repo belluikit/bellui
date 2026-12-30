@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // A restart plays from the start, whatever was seeked to before it. The audio

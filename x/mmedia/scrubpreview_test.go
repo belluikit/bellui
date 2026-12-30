@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // hoverSeekBar drives a real hover across the seek bar rather than calling the
@@ -39,8 +39,8 @@ func TestSeekBarHoverReportsAScrubPosition(t *testing.T) {
 	tc := NewTransportControls()
 	var scrubs []time.Duration
 	var seeks []time.Duration
-	tc.OnScrub = func(at time.Duration) { scrubs = append(scrubs, at) }
-	tc.OnSeek = func(at time.Duration) { seeks = append(seeks, at) }
+	tc.SetOnScrub(func(at time.Duration) { scrubs = append(scrubs, at) })
+	tc.SetOnSeek(func(at time.Duration) { seeks = append(seeks, at) })
 	tc.SetTime(0, time.Minute)
 
 	hoverSeekBar(tc, 1000) // past the right-hand end: clamps to 1.0
@@ -60,7 +60,7 @@ func TestSeekBarHoverReportsAScrubPosition(t *testing.T) {
 func TestSeekBarHoverEndReportsScrubEnd(t *testing.T) {
 	tc := NewTransportControls()
 	ended := 0
-	tc.OnScrubEnd = func() { ended++ }
+	tc.SetOnScrubEnd(func() { ended++ })
 	tc.SetTime(0, time.Minute)
 
 	hoverSeekBar(tc, 100)
@@ -78,7 +78,7 @@ func TestSeekBarHoverEndReportsScrubEnd(t *testing.T) {
 func TestSeekBarHoverIsInertForALiveSource(t *testing.T) {
 	tc := NewTransportControls()
 	scrubs := 0
-	tc.OnScrub = func(time.Duration) { scrubs++ }
+	tc.SetOnScrub(func(time.Duration) { scrubs++ })
 	tc.SetSeekable(false)
 	tc.SetTime(30*time.Second, 0)
 
@@ -234,8 +234,7 @@ func TestScrubPreviewPaintsOverTheVideo(t *testing.T) {
 // showPreview puts the preview on screen with a known frame, without going
 // through a hover and the decode it would start.
 func showPreview(p *MediaPlayer, frame image.Image, at float64) {
-	p.preview.img.Image = frame
-	p.preview.img.Refresh()
+	p.preview.img.SetImage(frame)
 	p.controls.previewAt = at
 	p.controls.previewShown = true
 	p.preview.object().Show()
@@ -289,7 +288,7 @@ func TestControlsKnowTheDurationBeforePlayback(t *testing.T) {
 
 	// The behaviour that depended on it: a seek gesture before anything played.
 	var seeks []time.Duration
-	p.controls.OnSeek = func(at time.Duration) { seeks = append(seeks, at) }
+	p.controls.SetOnSeek(func(at time.Duration) { seeks = append(seeks, at) })
 	p.controls.seekBar.Resize(geo.NewSize(200, p.controls.seekBar.MinSize().Height))
 	p.controls.seekBar.Tapped(&event.PointEvent{Position: geo.NewPos(1000, 0)})
 

@@ -3,8 +3,8 @@ package mmedia
 import (
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // SetAudioDeviceChannels opts in to surround output: it sets the channel count

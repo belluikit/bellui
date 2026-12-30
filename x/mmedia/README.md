@@ -4,7 +4,7 @@ Media playback widgets for Bellui: video, audio and timed subtitles, decoded by
 FFmpeg through [`belluikit/goffmpeg`](https://github.com/belluikit/goffmpeg).
 
 ```
-go get github.com/belluikit/bellui/x/mmedia
+go get github.com/belluikit/bellui/x/mmedia/v2
 ```
 
 ## Widgets
@@ -32,6 +32,17 @@ Every constructor takes the same functional options: `WithAutoPlay`, `WithLoop`,
 `WithVolume`, `WithOnEnd`, `WithOnError`, `WithOnTimeUpdate`. The URL forms also
 take `WithNetworkBuffer`. (`WithDownmix` is
 deprecated and does nothing: surround is downmixed to stereo by default.)
+
+A player can be opened on any goroutine, which keeps a slow network from holding
+up the window. The functions of `WithOnEnd`, `WithOnError` and `WithOnTimeUpdate`
+are called on a goroutine of the player, so change widgets in them with
+`bellui.Do`:
+
+```go
+mmedia.WithOnEnd(func() { bellui.Do(func() { status.SetText("Done") }) })
+```
+
+A player that nobody can see, such as one in another tab, plays on without drawing.
 
 For a song that keeps playing while screens come and go, open an
 `AudioPlayback`, which needs no widget, window or app, and give each screen a
@@ -183,12 +194,12 @@ updates it in place: **WebGPU** (the default on desktop) writes each frame into
 the existing texture ([#34](https://github.com/belluikit/bellui/issues/34),
 [#100](https://github.com/belluikit/bellui/issues/100)), **GL** (`-tags gl`)
 uses `TexSubImage2D`, and the software painter redraws the current pixels on
-each paint. The raster still carries a generator, because the WebGPU painter
-calls it unconditionally and a nil one crashes on the first paint.
+each paint.
 
 The two GPU painters are separate code paths, so a change to `videosurface.go`
 is still worth testing both ways: `go test` and `go test -tags gl`, and on a
-GPU, `hack/playprobe -auto` under each.
+GPU, `hack/playprobe -auto` under each. It plays a clip of its own, pauses, seeks
+and changes tabs, and says whether the time and the picture followed.
 
 ## Platform support
 

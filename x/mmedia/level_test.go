@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
 )
 
 // TestLevelWhilePlayingAndPaused pins AudioPlayback.Level (player#258): above

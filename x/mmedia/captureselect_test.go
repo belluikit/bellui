@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // None of these open a device. That is the point: the picker's whole job is to

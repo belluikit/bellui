@@ -3,7 +3,7 @@ package audio
 import (
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // suspender is what idleSuspend needs of the device: *oto.Context's Suspend,

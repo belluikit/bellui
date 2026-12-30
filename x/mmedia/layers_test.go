@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
 )
 
 // The layers of the layered-source tests: 6 s each, two unrelated noises

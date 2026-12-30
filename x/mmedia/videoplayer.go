@@ -5,11 +5,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
 )
 
 // VideoPlayer is a Bellui widget that displays video frames.
@@ -96,7 +97,15 @@ func NewVideoPlayerURL(url string, opts ...Option) (*VideoPlayer, error) {
 
 // newVideoPlayerFromPipeline wires a widget around an already-built pipeline,
 // shared by the reader and URL constructors.
-func newVideoPlayerFromPipeline(pipe *pipeline.Pipeline, o *options) (*VideoPlayer, error) {
+//
+// The constructors can be called on any goroutine, as opening a file over the
+// network takes time. The widget is made on the main one.
+func newVideoPlayerFromPipeline(pipe *pipeline.Pipeline, o *options) (vp *VideoPlayer, err error) {
+	bellui.RunOnMain(func() { vp, err = buildVideoPlayer(pipe, o) })
+	return vp, err
+}
+
+func buildVideoPlayer(pipe *pipeline.Pipeline, o *options) (*VideoPlayer, error) {
 	vp := &VideoPlayer{
 		pipe:    pipe,
 		opts:    o,
@@ -247,8 +256,7 @@ type videoRenderer struct {
 }
 
 func (r *videoRenderer) Layout(size geo.Size) {
-	w, h := r.player.pipe.VideoSize()
-	(&aspectLayout{width: w, height: h}).Layout(r.Objects(), size)
+	r.player.surface.Resize(size)
 }
 
 func (r *videoRenderer) MinSize() geo.Size {
@@ -260,7 +268,7 @@ func (r *videoRenderer) Refresh() {
 }
 
 func (r *videoRenderer) Objects() []core.CanvasObject {
-	return []core.CanvasObject{r.player.surface.Object()}
+	return []core.CanvasObject{r.player.surface}
 }
 
 // Destroy does not close the player: bellui destroys and rebuilds the renderer

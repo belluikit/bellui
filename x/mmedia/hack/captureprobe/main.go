@@ -72,13 +72,13 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia"
+	"github.com/belluikit/bellui/x/mmedia/v2"
 	"github.com/belluikit/goffmpeg"
 )
 
@@ -213,7 +213,7 @@ func pickerRun(device string, index int, options string) {
 	status.SetText(describe())
 
 	sel := mmedia.NewCaptureSelect(nil)
-	sel.OnChosen = func(d mmedia.CaptureDevice) {
+	sel.SetOnChosen(func(d mmedia.CaptureDevice) {
 		// SetCaptureDevice blocks on a device open and on the pipeline coming to
 		// rest, so it must not run on the main goroutine — which is exactly the
 		// discipline an application has to follow, so the probe follows it too.
@@ -231,7 +231,7 @@ func pickerRun(device string, index int, options string) {
 				status.SetText(fmt.Sprintf("switched in %v — %s", took, describe()))
 			})
 		}()
-	}
+	})
 	// Keep the camera already in use listed: a probe cannot reopen it, so
 	// without this it would vanish from its own picker on the first scan.
 	sel.SetCurrent(mmedia.CaptureDevice{

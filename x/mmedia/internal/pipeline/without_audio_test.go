@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/audio"
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/audio"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 // A video opened without its sound plays its picture to the end and never

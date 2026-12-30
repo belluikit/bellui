@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/mmedia/internal/pipeline"
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/pipeline"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // shortClip is a finite 30 fps video-only stream of a few frames.

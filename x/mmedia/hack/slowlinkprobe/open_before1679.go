@@ -5,7 +5,7 @@ package main
 import (
 	"net/http"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 func bound(t *http.Transport) *http.Transport { return t }

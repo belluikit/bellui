@@ -5,15 +5,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/source"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/source"
 )
 
 // scrubPreviewWidth is the on-screen width of the preview thumbnail. The height
@@ -64,12 +64,12 @@ func newScrubPreview(url string) *scrubPreview {
 	// first hover, before any frame can possibly have been decoded, and a
 	// zero-sized image there would make it flash into place a moment later.
 	p.img = canvas.NewImageFromImage(image.NewRGBA(image.Rect(0, 0, 16, 9)))
-	p.img.FillMode = canvas.ImageFillStretch
-	p.img.ScaleMode = canvas.ImageScaleFastest
+	p.img.SetFillMode(canvas.ImageFillStretch)
+	p.img.SetScaleMode(canvas.ImageScaleFastest)
 
 	p.label = canvas.NewText("00:00", theme.Color(theme.ColorNameForeground))
-	p.label.Alignment = bellui.TextAlignCenter
-	p.label.TextSize = theme.Size(theme.SizeNameCaptionText)
+	p.label.SetAlignment(bellui.TextAlignCenter)
+	p.label.SetTextSize(theme.Size(theme.SizeNameCaptionText))
 
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameOverlayBackground))
 	p.obj = container.NewStack(
@@ -112,14 +112,7 @@ func (p *scrubPreview) request(pos time.Duration) {
 // frame so the label tracks the pointer exactly while the image lags a decode
 // behind it — the reverse would look like the pointer was sticking.
 func (p *scrubPreview) setTime(pos time.Duration) {
-	text := formatDuration(pos)
-	bellui.Do(func() {
-		if p.label.Text == text {
-			return
-		}
-		p.label.Text = text
-		p.label.Refresh()
-	})
+	p.label.SetText(formatDuration(pos))
 }
 
 // decodeLoop drains the pending position until there is none left, then stops.
@@ -167,8 +160,7 @@ func (p *scrubPreview) show(frame *image.RGBA) {
 	p.mu.Unlock()
 
 	bellui.Do(func() {
-		p.img.Image = frame
-		p.img.Refresh()
+		p.img.SetImage(frame)
 		if imgHeight > 0 && onResize != nil {
 			// The label is measured here, on the main goroutine, which is
 			// where its text is set: measuring it from this decode goroutine

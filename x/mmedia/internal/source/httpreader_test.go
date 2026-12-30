@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/codecset"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/codecset"
 )
 
 const indexAtEnd = "testdata/sample.mp4" // moov after mdat: the open seeks to the end

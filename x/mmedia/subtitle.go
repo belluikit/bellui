@@ -6,16 +6,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/mmedia/internal/subtitle"
+	"github.com/belluikit/bellui/x/mmedia/v2/internal/subtitle"
 )
 
 // SubtitleTrack is a list of timed subtitle cues, as LoadSRT and LoadWebVTT
@@ -44,9 +44,9 @@ type SubtitleOverlay struct {
 func NewSubtitleOverlay() *SubtitleOverlay {
 	so := &SubtitleOverlay{}
 	so.label = canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	so.label.TextSize = 20
-	so.label.Alignment = bellui.TextAlignCenter
-	so.label.TextStyle = bellui.TextStyle{Bold: true}
+	so.label.SetTextSize(20)
+	so.label.SetAlignment(bellui.TextAlignCenter)
+	so.label.SetTextStyle(bellui.TextStyle{Bold: true})
 	so.ExtendBaseWidget(so)
 	return so
 }
@@ -114,10 +114,7 @@ func (so *SubtitleOverlay) SetPosition(pos time.Duration) {
 }
 
 func (so *SubtitleOverlay) updateText(text string) {
-	if so.label.Text != text {
-		so.label.Text = text
-		so.label.Refresh()
-	}
+	so.label.SetText(text)
 }
 
 // CreateRenderer returns the Bellui widget renderer.
@@ -146,12 +143,8 @@ func MediaPlayerWithSubtitles(player *MediaPlayer, subtitleOverlay *SubtitleOver
 	player.subtitles.Store(subtitleOverlay)
 
 	// Stack the subtitle overlay on top of the video, controls at the bottom.
-	// The video sits in an aspect-preserving container because a streaming
-	// raster is always drawn stretched.
-	vw, vh := player.pipe.VideoSize()
-	video := container.New(&aspectLayout{width: vw, height: vh}, player.surface.Object())
 	videoWithSubs := container.NewStack(
-		video,
+		player.surface,
 		container.NewVBox(
 			layout.NewSpacer(),
 			subtitleOverlay,
