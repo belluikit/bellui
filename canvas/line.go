@@ -183,11 +183,11 @@ func (l *Line) StrokeColor() color.Color {
 // Since: 2.0
 func (l *Line) SetStrokeColor(strokeColor color.Color) {
 	own.Check()
-	if sameColor(l.strokeColor, strokeColor) {
-		return
-	}
+	was := l.strokeColor
 	l.strokeColor = strokeColor
-	changed(&l.node, l)
+	if !sameColor(was, strokeColor) {
+		changed(&l.node, l)
+	}
 }
 
 // StrokeWidth is how wide the line is drawn.

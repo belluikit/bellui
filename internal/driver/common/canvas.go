@@ -843,7 +843,7 @@ func (c *Canvas) Refresh(obj core.CanvasObject) {
 		// refresh made stale.
 		return
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // MarkMinSizeDirty records that obj may report a different min size, so the
@@ -1038,7 +1038,7 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 			}()
 		}
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // SetContentTreeAndFocusMgr sets content tree and focus manager.

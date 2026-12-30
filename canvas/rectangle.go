@@ -84,11 +84,11 @@ func (r *Rectangle) FillColor() color.Color {
 // Since: 2.0
 func (r *Rectangle) SetFillColor(fillColor color.Color) {
 	own.Check()
-	if sameColor(r.fillColor, fillColor) {
-		return
-	}
+	was := r.fillColor
 	r.fillColor = fillColor
-	changed(&r.node, r)
+	if !sameColor(was, fillColor) {
+		changed(&r.node, r)
+	}
 }
 
 // StrokeColor is the colour of the line around the rectangle.
@@ -104,11 +104,11 @@ func (r *Rectangle) StrokeColor() color.Color {
 // Since: 2.0
 func (r *Rectangle) SetStrokeColor(strokeColor color.Color) {
 	own.Check()
-	if sameColor(r.strokeColor, strokeColor) {
-		return
-	}
+	was := r.strokeColor
 	r.strokeColor = strokeColor
-	changed(&r.node, r)
+	if !sameColor(was, strokeColor) {
+		changed(&r.node, r)
+	}
 }
 
 // StrokeWidth is how wide the line around the rectangle is.

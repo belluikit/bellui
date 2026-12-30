@@ -199,6 +199,23 @@ func TestShapeSetters_DrawOnce(t *testing.T) {
 	}
 }
 
+// A theme may return a pointer to a new colour at each call. A setter that drew
+// for each would redraw a widget at every refresh.
+func TestShapeSetters_ANewPointerToTheSameColor(t *testing.T) {
+	test.NewTempApp(t)
+	r := canvas.NewRectangle(&color.NRGBA{R: 1, A: 0xff})
+	c := drawnCanvas(container.NewStack(r))
+	c.EnsureMinSize()
+	c.CheckDirtyAndClear()
+
+	next := &color.NRGBA{R: 1, A: 0xff}
+	r.SetFillColor(next)
+	assert.False(t, c.IsDirty())
+	assert.Same(t, next, r.FillColor(), "it is the one a later change shows in")
+	r.SetFillColor(&color.NRGBA{R: 2, A: 0xff})
+	assert.True(t, c.IsDirty())
+}
+
 // A colour of a type that holds a slice can't be compared with ==, which panics.
 type sliceColor []uint8
 

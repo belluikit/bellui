@@ -166,11 +166,11 @@ func (c *Circle) FillColor() color.Color {
 // Since: 2.0
 func (c *Circle) SetFillColor(fillColor color.Color) {
 	own.Check()
-	if sameColor(c.fillColor, fillColor) {
-		return
-	}
+	was := c.fillColor
 	c.fillColor = fillColor
-	changed(&c.node, c)
+	if !sameColor(was, fillColor) {
+		changed(&c.node, c)
+	}
 }
 
 // StrokeColor is the colour of the line around the circle.
@@ -186,11 +186,11 @@ func (c *Circle) StrokeColor() color.Color {
 // Since: 2.0
 func (c *Circle) SetStrokeColor(strokeColor color.Color) {
 	own.Check()
-	if sameColor(c.strokeColor, strokeColor) {
-		return
-	}
+	was := c.strokeColor
 	c.strokeColor = strokeColor
-	changed(&c.node, c)
+	if !sameColor(was, strokeColor) {
+		changed(&c.node, c)
+	}
 }
 
 // StrokeWidth is how wide the line around the circle is.

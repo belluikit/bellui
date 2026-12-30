@@ -161,7 +161,9 @@ func changed(n *tree.Node, shape core.CanvasObject) {
 	Refresh(shape)
 }
 
-// sameColor is [same.Value] for colours, and quicker for the usual ones.
+// sameColor reports whether a and b are the same colour. Two pointers are when
+// they point at the same one, as a theme may make a new one at each call. So a
+// setter keeps the value it got also when this is true.
 func sameColor(a, b color.Color) bool {
 	switch a := a.(type) {
 	case nil:
@@ -172,6 +174,12 @@ func sameColor(a, b color.Color) bool {
 	case color.RGBA:
 		b, ok := b.(color.RGBA)
 		return ok && a == b
+	case *color.NRGBA:
+		b, ok := b.(*color.NRGBA)
+		return ok && (a == b || a != nil && b != nil && *a == *b)
+	case *color.RGBA:
+		b, ok := b.(*color.RGBA)
+		return ok && (a == b || a != nil && b != nil && *a == *b)
 	}
 	return same.Value(a, b)
 }
