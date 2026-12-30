@@ -4,6 +4,7 @@ import (
 	"bytes"
 	_ "embed" // the clip
 	"image"
+	"image/draw"
 	"log"
 	"os"
 	"time"
@@ -62,20 +63,19 @@ func (s *session) check(ok bool, format string, args ...any) {
 }
 
 // picture is the part of the window above the controls, where the video is.
-func (s *session) picture() (img image.Image) {
+func (s *session) picture() (img *image.RGBA) {
 	bellui.DoAndWait(func() {
-		all, ok := s.w.Canvas().Capture().(interface {
-			SubImage(image.Rectangle) image.Image
-		})
-		if !ok {
+		all := s.w.Canvas().Capture()
+		if all == nil {
 			return
 		}
 		scale := s.w.Canvas().Scale()
 		at := bellui.CurrentApp().Driver().AbsolutePositionForObject(s.player)
 		size := s.player.Size()
-		img = all.SubImage(image.Rect(
+		img = image.NewRGBA(image.Rect(
 			int(at.X*scale), int(at.Y*scale),
 			int((at.X+size.Width)*scale), int((at.Y+size.Height-controlsHeight)*scale)))
+		draw.Draw(img, img.Bounds(), all, img.Bounds().Min, draw.Src)
 	})
 	return img
 }
@@ -83,14 +83,14 @@ func (s *session) picture() (img image.Image) {
 // controlsHeight is more than two rows of controls take.
 const controlsHeight = 120
 
-func changed(a, b image.Image) (n int) {
+func changed(a, b *image.RGBA) (n int) {
 	if a == nil || b == nil {
 		return -1
 	}
 	r := a.Bounds().Intersect(b.Bounds())
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			if a.At(x, y) != b.At(x, y) {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
 				n++
 			}
 		}
@@ -104,7 +104,11 @@ func (s *session) run() {
 
 	time.Sleep(time.Second) // the window is up
 	do(s.player.Play)
-	time.Sleep(time.Second)
+	pressed := time.Now()
+	for s.player.CurrentTime() < 300*time.Millisecond && time.Since(pressed) < 10*time.Second {
+		time.Sleep(20 * time.Millisecond) // a phone takes a while to start its sound
+	}
+	log.Printf("playprobe: 300ms of the clip had played %v after Play", time.Since(pressed).Round(time.Millisecond))
 	at, first := s.player.CurrentTime(), s.picture()
 	time.Sleep(time.Second)
 	now, second := s.player.CurrentTime(), s.picture()

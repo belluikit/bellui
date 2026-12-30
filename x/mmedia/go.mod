@@ -6,6 +6,7 @@ require (
 	github.com/belluikit/bellui/v2 v2.0.0-20261230113754-680c62a38548
 	github.com/belluikit/goffmpeg v0.15.0
 	github.com/belluikit/oto/v3 v3.6.0-bellui.1
+	github.com/stretchr/testify v1.12.1
 )
 
 require (
@@ -31,7 +32,6 @@ require (
 	github.com/jeandeaual/go-locale v0.0.0-20250612000132-0ef82f21eade // indirect
 	github.com/jfreymuth/pulse v0.1.3 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.5.1 // indirect
-	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/trendvidia/protowire-go v1.19.0 // indirect
 	github.com/yuin/goldmark v1.8.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect

@@ -5,7 +5,9 @@ import (
 	"image"
 	"os"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -141,9 +143,6 @@ func TestVideoSurface_ShowsEachFrame(t *testing.T) {
 	if !s.raster.Streaming() {
 		t.Error("the raster makes a texture for each frame (#100)")
 	}
-	s.WriteFrame(nil)
-	s.WriteFrame(&image.RGBA{})
-
 	frame := plain(4, 2, 0)
 	for gray := byte(1); gray < 9; gray++ {
 		// The pipeline reuses its frame at once, so the surface has to copy it.
@@ -153,6 +152,66 @@ func TestVideoSurface_ShowsEachFrame(t *testing.T) {
 		if got, size := drawn(t, s); got != gray || size != image.Pt(4, 2) {
 			t.Fatalf("after frame %d the surface draws %d of %v", gray, got, size)
 		}
+	}
+	s.WriteFrame(nil)
+	s.WriteFrame(&image.RGBA{})
+	if got, size := drawn(t, s); got != 8 || size != image.Pt(4, 2) {
+		t.Errorf("after an empty frame the surface draws %d of %v, want the one before", got, size)
+	}
+}
+
+// whileMainIsBusy runs f on another goroutine while this one does nothing but
+// look whether f is done, and reports whether it was within a second. The test
+// driver makes a call that waits for the main goroutine as soon as a test waits
+// for a channel or sleeps, which a real window's busy main goroutine doesn't.
+func whileMainIsBusy(f func()) bool {
+	var done atomic.Bool
+	go func() {
+		f()
+		done.Store(true)
+	}()
+	for start := time.Now(); time.Since(start) < time.Second; {
+		if done.Load() {
+			return true
+		}
+	}
+	return false
+}
+
+// waitRecorder is an app whose driver notes the calls that wait for the main
+// goroutine. The test driver makes every caller wait, so what a real window
+// would do can only be told by what the driver is asked for.
+type waitRecorder struct {
+	bellui.App
+	calls, waits int
+}
+
+func (r *waitRecorder) Driver() bellui.Driver { return waitDriver{r.App.Driver(), r} }
+
+type waitDriver struct {
+	bellui.Driver
+	rec *waitRecorder
+}
+
+func (d waitDriver) DoFromGoroutine(f func(), wait bool) {
+	d.rec.calls++
+	if wait {
+		d.rec.waits++
+	}
+	d.Driver.DoFromGoroutine(f, wait)
+}
+
+// Seek, Stop and Close on the main goroutine wait for the pipeline's, so a frame
+// that waited for the main goroutine would hang the app.
+func TestVideoSurface_WritingDoesNotWaitForTheMainGoroutine(t *testing.T) {
+	app := test.NewTempApp(t)
+	s := newVideoSurface(4, 2)
+	rec := &waitRecorder{App: app}
+	bellui.SetCurrentApp(rec)
+	defer bellui.SetCurrentApp(app)
+	s.WriteFrame(plain(4, 2, 1))
+	if rec.calls != 1 || rec.waits != 0 {
+		t.Errorf("a frame made %d calls to the main goroutine and waited for %d, want 1 and 0", rec.calls, rec.waits)
 	}
 }
 
@@ -269,8 +328,13 @@ func TestVideoSurface_OffScreen(t *testing.T) {
 			s.WriteFrame(plain(4, 4, 1))
 			move.away()
 			test.Frame(w.Canvas())
-			for gray := byte(2); gray < 6; gray++ {
-				s.WriteFrame(plain(4, 4, gray))
+			written := whileMainIsBusy(func() {
+				for gray := byte(2); gray < 6; gray++ {
+					s.WriteFrame(plain(4, 4, gray))
+				}
+			})
+			if !written {
+				t.Fatal("a frame off screen waited for the main goroutine")
 			}
 			if s.asked {
 				t.Error("a frame off screen asked for the main goroutine")

@@ -17,7 +17,7 @@ import (
 // instead of a new texture, which is what a canvas.Image would get.
 //
 // The pipeline's goroutine writes frames and the main goroutine shows them, and
-// neither waits for the other. A Pause or Stop on the main goroutine waits for
+// neither waits for the other. A Seek, Stop or Close on the main goroutine waits for
 // the pipeline's, so a frame that waited for the main goroutine would hang the
 // app. WriteFrame copies the frame into a buffer, leaves it in ready and asks
 // for one call of showReady, which takes whatever is ready by then. A frame
