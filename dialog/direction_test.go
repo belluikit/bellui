@@ -84,6 +84,12 @@ func TestColorPicker_DirectionKeptWhenRebuilt(t *testing.T) {
 	p.Show()
 	require.NotSame(t, before, p.body, "the body was built again")
 	assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(p.body.Objects()[4]), "the rebuilt title")
+
+	p.SetAdvanced(false) // changes the open one
+	test.Frame(w.Canvas())
+	for i, part := range map[int]string{2: "the content", 3: "the buttons"} {
+		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(p.body.Objects()[i]), part)
+	}
 }
 
 // titleText is the text object a title label draws, and its position in the

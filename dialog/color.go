@@ -13,7 +13,6 @@ import (
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	col "github.com/belluikit/bellui/v2/internal/color"
-	"github.com/belluikit/bellui/v2/internal/driver"
 	"github.com/belluikit/bellui/v2/internal/kids"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/lang"
@@ -71,9 +70,6 @@ func (p *ColorPickerDialog) Refresh() {
 	content, buttons := p.build()
 	p.dialog.content = content
 	kids.SetAt(p.body, 2, content)
-	if p.direction != bellui.DirectionAuto {
-		driver.ApplyDirection(p.body, p.direction)
-	}
 	p.setButtons(buttons)
 }
 

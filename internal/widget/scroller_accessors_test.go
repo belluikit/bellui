@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/test"
 	pubWidget "github.com/belluikit/bellui/v2/widget"
 )
@@ -129,4 +130,40 @@ func TestScroll_ScrolledHandlerAndListeners(t *testing.T) {
 	got = nil
 	s.ScrollToBottom()
 	assert.Empty(t, got, "it is there already")
+}
+
+// wide is a layout that likes a width of twice the height.
+type wide struct{}
+
+func (wide) MinSize([]core.CanvasObject) geo.Size                         { return geo.NewSize(300, 300) }
+func (wide) HeightForWidth([]core.CanvasObject, float32) float32          { return 300 }
+func (wide) WidthForHeight(_ []core.CanvasObject, height float32) float32 { return 2 * height }
+func (wide) Layout([]core.CanvasObject, geo.Size)                         {}
+
+// A refresh places only the bars when the content has the size it needs. Another
+// direction gives the same content another size all the same.
+func TestScroll_SetDirectionAfterARefresh(t *testing.T) {
+	test.NewTempApp(t)
+	content := bellui.NewContainer(wide{})
+	s := widget.NewVScroll(content)
+	w := test.NewTempWindow(t, s)
+	w.SetPadded(false)
+	w.Resize(geo.NewSize(250, 200))
+	s.Refresh()
+	test.Frame(w.Canvas())
+	assert.Equal(t, geo.NewSize(300, 300), content.Size())
+
+	s.SetDirection(widget.ScrollHorizontalOnly)
+	test.Frame(w.Canvas())
+	assert.Greater(t, s.Size().Height, float32(150), "the case proves nothing")
+	assert.Equal(t, 2*s.Size().Height, content.Size().Width)
+}
+
+func TestScroll_SetContentOutsideAWindowIsMeasuredAgain(t *testing.T) {
+	test.NewTempApp(t)
+	s := widget.NewHScroll(block(10, 40))
+	box := bellui.NewContainer(layout.NewCustomPaddedVBoxLayout(0), s)
+	assert.Equal(t, float32(40), box.HeightForWidth(60))
+	s.SetContent(block(10, 70))
+	assert.Equal(t, float32(70), box.HeightForWidth(60))
 }
