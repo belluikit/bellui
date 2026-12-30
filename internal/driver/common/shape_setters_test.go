@@ -8,6 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/widget"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -469,6 +473,8 @@ func TestShapes_DrawWhatIsAdded(t *testing.T) {
 	draws := func(what string, change func()) {
 		c.EnsureMinSize()
 		c.CheckDirtyAndClear()
+		path.Elements() // as a painter does
+		text.Elements()
 		require.False(t, c.IsDirty())
 		change()
 		assert.True(t, c.IsDirty(), what)
@@ -485,6 +491,12 @@ func TestShapes_DrawWhatIsAdded(t *testing.T) {
 		p.Reset()
 		assert.False(t, c.IsDirty(), "nothing was there to take away")
 	}
+	// Thousands of elements ask once.
+	c.CheckDirtyAndClear()
+	path.LineTo(1, 1)
+	assert.True(t, c.CheckDirtyAndClear())
+	path.LineTo(2, 1)
+	assert.False(t, c.CheckDirtyAndClear())
 	draws("Scene3D.AddMesh", func() { scene.AddMesh(triangle(red, 0, 1, 2)) })
 }
 
@@ -674,6 +686,67 @@ func TestRaster_StreamingTextureForAnotherScaleMode(t *testing.T) {
 	assert.NotZero(t, freed())
 	assert.Zero(t, freed(), "once is enough")
 }
+
+// countingCanvas notes what is refreshed.
+type countingCanvas struct {
+	drawingCanvas
+	refreshed []core.CanvasObject
+}
+
+func (c *countingCanvas) Refresh(o core.CanvasObject) {
+	c.refreshed = append(c.refreshed, o)
+	c.drawingCanvas.Refresh(o)
+}
+
+// A label draws its texts with itself, so they don't ask for it too: that made a
+// frame that changes 2000 labels 9% dearer.
+func TestShapeSetters_ALabelIsDrawnOnce(t *testing.T) {
+	test.NewTempApp(t)
+	label := widget.NewLabel("one two three four")
+	label.SetWrapping(bellui.TextWrapWord)
+	w := test.NewTempWindow(t, label)
+	w.Resize(geo.NewSize(60, 180))
+	test.Frame(w.Canvas())
+	counting := &countingCanvas{drawingCanvas: drawingCanvas{markingCanvas{sizedCanvas: sizedCanvas{Canvas: w.Canvas()}, c: &Canvas{}}}}
+	counting.c.Initialize(counting, func() {})
+	counting.c.SetContentTreeAndFocusMgr(label)
+
+	label.SetImportance(widget.DangerImportance) // another size makes a text ask in Resize
+	tree.Settle()
+	require.NotEmpty(t, counting.refreshed)
+	for _, o := range counting.refreshed {
+		_, isText := o.(*canvas.Text)
+		assert.False(t, isText, "a text asks by itself")
+	}
+	assert.False(t, shapes.Held())
+}
+
+func BenchmarkPath_BuildOnCanvas(b *testing.B) {
+	test.NewTempApp(b)
+	for name, on := range map[string]bool{"on a canvas": true, "on none": false} {
+		b.Run(name, func(b *testing.B) {
+			p := canvas.NewPath(nil)
+			if on {
+				c := &Canvas{}
+				impl := &queueingCanvas{drawingCanvas{markingCanvas{sizedCanvas: sizedCanvas{Canvas: test.NewCanvas()}, c: c}}}
+				impl.SetContent(p)
+				c.Initialize(impl, func() {})
+				c.SetContentTreeAndFocusMgr(p)
+				c.EnsureMinSize()
+			}
+			for b.Loop() {
+				p.Reset()
+				for i := range 1000 {
+					p.LineTo(float32(i), 1)
+				}
+			}
+		})
+	}
+}
+
+type queueingCanvas struct{ drawingCanvas }
+
+func (q *queueingCanvas) Refresh(o core.CanvasObject) { q.c.Refresh(o) }
 
 // A theme may return a pointer to a new colour at each call. A setter that drew
 // for each would redraw a widget at every refresh.

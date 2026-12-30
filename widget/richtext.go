@@ -10,6 +10,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/typesetting/di"
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
@@ -3235,29 +3237,20 @@ func (r *textRenderer) Refresh() {
 			obj := r.obj.cachedSegmentVisual(seg, reuse)
 			txt := obj.(*canvas.Text)
 			textSeg := seg.(*TextSegment)
-			textSeg.apply(txt) // refreshed with the whole RichText below
+			shapes.Hold() // the whole RichText is refreshed below
+			textSeg.apply(txt)
 			txt.SetTextStyle(bound.textStyle(textSeg))
-
-			if r.lazyWindowRowText(txt, bound, textSeg) {
-				objs = append(objs, txt)
-				continue
-			}
-
-			if showsWholeSegment(bound, textSeg) {
+			switch {
+			case r.lazyWindowRowText(txt, bound, textSeg):
+			case showsWholeSegment(bound, textSeg):
 				txt.SetText(textSeg.Text)
-				objs = append(objs, txt)
-				continue
+			default:
+				if textSeg != lastSeg {
+					lastSeg, lastRunes = textSeg, []rune(textSeg.Text)
+				}
+				txt.SetText(bound.text(i, textSeg, lastRunes))
 			}
-
-			var runes []rune
-			if textSeg == lastSeg {
-				runes = lastRunes
-			} else {
-				runes = []rune(textSeg.Text)
-				lastSeg, lastRunes = textSeg, runes
-			}
-
-			txt.SetText(bound.text(i, textSeg, runes))
+			shapes.Release()
 			objs = append(objs, txt)
 		}
 	}

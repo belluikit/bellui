@@ -92,6 +92,7 @@ type Path struct {
 	dashOffset  float32
 
 	elements []PathElement
+	asked    bool       // to be drawn, and nobody has read the elements since
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
 }
 
@@ -103,7 +104,7 @@ func (p *Path) MoveTo(x, y float32) {
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	p.updateBoundsForPoint(x, y)
-	changed(&p.node, p)
+	p.built()
 }
 
 // LineTo adds a straight line segment from the current point to (x, y).
@@ -114,7 +115,7 @@ func (p *Path) LineTo(x, y float32) {
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	p.updateBoundsForPoint(x, y)
-	changed(&p.node, p)
+	p.built()
 }
 
 // QuadTo adds a quadratic Bezier curve from the current point,
@@ -127,7 +128,7 @@ func (p *Path) QuadTo(cx, cy, x, y float32) {
 	})
 	p.updateBoundsForPoint(cx, cy)
 	p.updateBoundsForPoint(x, y)
-	changed(&p.node, p)
+	p.built()
 }
 
 // CubicTo adds a cubic Bezier curve from the current point,
@@ -141,7 +142,7 @@ func (p *Path) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 	p.updateBoundsForPoint(cx1, cy1)
 	p.updateBoundsForPoint(cx2, cy2)
 	p.updateBoundsForPoint(x, y)
-	changed(&p.node, p)
+	p.built()
 }
 
 // Close closes the current subpath by drawing a straight line back to the
@@ -149,7 +150,7 @@ func (p *Path) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 func (p *Path) Close() {
 	own.Check()
 	p.elements = append(p.elements, PathElement{cmd: PathClose})
-	changed(&p.node, p)
+	p.built()
 }
 
 // Reset clears all path commands, restoring the path to an empty state.
@@ -159,12 +160,22 @@ func (p *Path) Reset() {
 	p.elements = p.elements[:0]
 	p.bounds = [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
 	if drawn {
-		changed(&p.node, p)
+		p.built()
+	}
+}
+
+// built draws the shape again after a change of its elements. It asks once for all
+// that comes before somebody reads them, as a path can have thousands.
+func (p *Path) built() {
+	if !p.asked {
+		p.asked = changed(&p.node, p)
 	}
 }
 
 // Elements returns the path elements. The returned slice must not be modified.
 func (p *Path) Elements() []PathElement {
+	own.Check()
+	p.asked = false
 	return p.elements
 }
 

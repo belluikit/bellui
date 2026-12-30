@@ -31,6 +31,7 @@ type TextOnPath struct {
 	baselineShift float32
 
 	elements []PathElement
+	asked    bool       // to be drawn, and nobody has read the elements since
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
 }
 
@@ -42,7 +43,7 @@ func (t *TextOnPath) MoveTo(x, y float32) {
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	t.updateBoundsForPoint(x, y)
-	changed(&t.node, t)
+	t.built()
 }
 
 // LineTo adds a straight line segment from the current point to (x, y).
@@ -53,7 +54,7 @@ func (t *TextOnPath) LineTo(x, y float32) {
 		points: [3]geo.Position{geo.NewPos(x, y)},
 	})
 	t.updateBoundsForPoint(x, y)
-	changed(&t.node, t)
+	t.built()
 }
 
 // QuadTo adds a quadratic Bezier curve from the current point,
@@ -66,7 +67,7 @@ func (t *TextOnPath) QuadTo(cx, cy, x, y float32) {
 	})
 	t.updateBoundsForPoint(cx, cy)
 	t.updateBoundsForPoint(x, y)
-	changed(&t.node, t)
+	t.built()
 }
 
 // CubicTo adds a cubic Bezier curve from the current point,
@@ -80,7 +81,7 @@ func (t *TextOnPath) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 	t.updateBoundsForPoint(cx1, cy1)
 	t.updateBoundsForPoint(cx2, cy2)
 	t.updateBoundsForPoint(x, y)
-	changed(&t.node, t)
+	t.built()
 }
 
 // Close closes the current subpath by drawing a straight line back to the
@@ -88,7 +89,7 @@ func (t *TextOnPath) CubicTo(cx1, cy1, cx2, cy2, x, y float32) {
 func (t *TextOnPath) Close() {
 	own.Check()
 	t.elements = append(t.elements, PathElement{cmd: PathClose})
-	changed(&t.node, t)
+	t.built()
 }
 
 // Reset clears all path commands.
@@ -98,12 +99,22 @@ func (t *TextOnPath) Reset() {
 	t.elements = t.elements[:0]
 	t.bounds = [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32}
 	if drawn {
-		changed(&t.node, t)
+		t.built()
+	}
+}
+
+// built draws the shape again after a change of its elements. It asks once for all
+// that comes before somebody reads them, as a path can have thousands.
+func (t *TextOnPath) built() {
+	if !t.asked {
+		t.asked = changed(&t.node, t)
 	}
 }
 
 // Elements returns the path elements. The returned slice must not be modified.
 func (t *TextOnPath) Elements() []PathElement {
+	own.Check()
+	t.asked = false
 	return t.elements
 }
 
@@ -116,6 +127,7 @@ func (t *TextOnPath) Hide() {
 // MinSize returns the minimum size based on the path bounds expanded by
 // the text height (glyphs can extend beyond the path due to rotation).
 func (t *TextOnPath) MinSize() geo.Size {
+	t.asked = false
 	if len(t.elements) == 0 || t.text == "" {
 		return geo.Size{}
 	}

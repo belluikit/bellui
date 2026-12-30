@@ -149,17 +149,19 @@ func (o *baseObject) TreeNode() *tree.Node { return &o.node }
 
 func (o *baseObject) noteDrawn(obj core.CanvasObject) { o.node.Drawn(obj) }
 
-// changed draws a shape again after a setter changed it. n is its node. The
-// canvas knows a type that embeds a shape, and not the shape in it.
-func changed(n *tree.Node, shape core.CanvasObject) {
+// changed draws a shape again after a setter changed it, and reports whether it
+// had to. n is its node. The canvas knows a type that embeds a shape, and not the
+// shape in it.
+func changed(n *tree.Node, shape core.CanvasObject) bool {
 	obj := n.Object()
-	if obj == nil {
-		return // it was never put anywhere, so nothing has drawn or measured it
+	if obj == nil || shapes.Held() {
+		return false // nothing has drawn or measured it, or its widget draws it
 	}
 	if obj != shape {
 		shape = obj
 	}
 	Refresh(shape)
+	return true
 }
 
 // sameColor reports whether a and b are the same colour. Two pointers are when

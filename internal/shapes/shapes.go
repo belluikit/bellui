@@ -44,3 +44,16 @@ func List[T any](shape core.CanvasObject) []T {
 	}
 	return nil
 }
+
+var held bool
+
+// Hold lets the setters of shapes only store, until Release. It is for a renderer
+// that is about to draw the whole widget again: a shape that asks for it by itself
+// too costs as much once more. Call no other widget in between.
+func Hold() { held = true }
+
+// Release ends Hold.
+func Release() { held = false }
+
+// Held reports whether a setter only stores.
+func Held() bool { return held }
