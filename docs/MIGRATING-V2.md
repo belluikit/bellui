@@ -586,6 +586,17 @@ and `AudioPlayback` work as before.
   where it doesn't. In a `VBox` or a `Border`, v1 kept room for two rows in a wide
   window.
 
+## Web views
+
+- **`WebView` has no fields any more** (#2252). `view.OnMessage = f` is
+  `view.SetOnMessage(f)`, `view.OnLoadChanged = f` is `view.SetOnLoadChanged(f)`, and
+  `view.OnNavigate = f` is `view.SetOnNavigate(f)`.
+- `AddMessageListener` and `AddLoadChangedListener` watch without taking the handler.
+- **`OnNavigate` has no listeners**, as it answers whether a page may load. To add a
+  rule, set a function that also asks the one `view.OnNavigate()` returned.
+- **Set them on the main goroutine.** A build with `-race` or `-tags debug` panics
+  otherwise, as for a widget.
+
 ## Tests
 
 - **A `bellui.Do` from another goroutine waits for the test.** The test driver used

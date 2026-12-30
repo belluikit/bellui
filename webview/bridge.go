@@ -51,7 +51,7 @@ type OriginPolicy func(origin string) bool
 // reach the open web — because it loads a remote URL, follows a link, or hosts
 // a third-party frame — must not be given this policy: it would hand any page
 // that turns up the same access to the app's [WebView.Handle] functions as the
-// app's own content. Constrain what may be loaded with [WebView.OnNavigate] as
+// app's own content. Constrain what may be loaded with [WebView.SetOnNavigate] as
 // well if the answer is not obviously "nothing else can be".
 //
 // Since: 1.0
@@ -180,12 +180,12 @@ func (w *WebView) Handle(name string, fn Handler) {
 // page assigned to window.bellui.onMessage. payload is marshalled to JSON, so
 // it crosses as data and can never become executable source in the page.
 //
-// It is the counterpart of [WebView.OnMessage]. Use [WebView.Call] when an
+// It is the counterpart of [WebView.SetOnMessage]. Use [WebView.Call] when an
 // answer is wanted.
 //
 // The payload goes to whatever page the view shows when it arrives. The
 // [OriginPolicy] gates what the page sends, not what it receives, so a view
-// that [WebView.OnNavigate] lets reach another site gives that site the
+// that [WebView.SetOnNavigate] lets reach another site gives that site the
 // payload too (#1830).
 //
 // Since: 1.0
@@ -271,9 +271,7 @@ func (w *WebView) deliverMessage(origin, body string) {
 	}
 	switch env.Kind {
 	case kindPost:
-		if w.OnMessage != nil {
-			w.OnMessage(Message{Payload: payloadOrNull(env.Payload), Origin: origin})
-		}
+		w.fireMessage(Message{Payload: payloadOrNull(env.Payload), Origin: origin})
 	case kindCall:
 		w.answerPageCall(env, origin)
 	case kindReply:

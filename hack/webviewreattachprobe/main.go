@@ -60,22 +60,22 @@ func main() {
 	view.EnableBridge(webview.TrustAllOrigins())
 
 	var cur *round
-	view.OnMessage = func(webview.Message) { cur.message = true }
-	view.OnLoadChanged = func(e webview.LoadEvent) {
+	view.SetOnMessage(func(webview.Message) { cur.message = true })
+	view.SetOnLoadChanged(func(e webview.LoadEvent) {
 		if e.State == webview.LoadStateComplete {
 			cur.load = true
 		}
 		if strings.HasPrefix(e.URL, blocked) && e.State != webview.LoadStateFailed {
 			cur.away = true
 		}
-	}
-	view.OnNavigate = func(r webview.NavigationRequest) bool {
+	})
+	view.SetOnNavigate(func(r webview.NavigationRequest) bool {
 		if strings.HasPrefix(r.URL, blocked) {
 			cur.asked = true
 			return false
 		}
 		return true
-	}
+	})
 
 	report := func(n int, r *round) bool {
 		ok := r.message && r.load && r.asked && !r.away

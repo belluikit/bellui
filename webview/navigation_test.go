@@ -12,7 +12,7 @@ func TestLoadState_ReportsTransitions(t *testing.T) {
 	assert.Equal(t, LoadStateIdle, w.LoadState())
 
 	var events []LoadEvent
-	w.OnLoadChanged = func(ev LoadEvent) { events = append(events, ev) }
+	w.SetOnLoadChanged(func(ev LoadEvent) { events = append(events, ev) })
 
 	w.deliverLoad(LoadStateLoading, "https://example.com", "")
 	w.deliverLoad(LoadStateComplete, "https://example.com/landed", "")
@@ -30,7 +30,7 @@ func TestLoadState_FailureCarriesTheReason(t *testing.T) {
 	w := New("")
 
 	var got LoadEvent
-	w.OnLoadChanged = func(ev LoadEvent) { got = ev }
+	w.SetOnLoadChanged(func(ev LoadEvent) { got = ev })
 	w.deliverLoad(LoadStateFailed, "https://example.com", "A server with the specified hostname could not be found.")
 
 	assert.Equal(t, LoadStateFailed, got.State)
@@ -62,16 +62,16 @@ func TestOnNavigate_AllowsEverythingWhenUnset(t *testing.T) {
 
 func TestOnNavigate_CanVetoAndReportsItAsCancelled(t *testing.T) {
 	w := New("")
-	w.OnLoadChanged = func(LoadEvent) {}
+	w.SetOnLoadChanged(func(LoadEvent) {})
 
 	var seen []NavigationRequest
-	w.OnNavigate = func(req NavigationRequest) bool {
+	w.SetOnNavigate(func(req NavigationRequest) bool {
 		seen = append(seen, req)
 		return req.URL == "https://allowed.example/"
-	}
+	})
 
 	var events []LoadEvent
-	w.OnLoadChanged = func(ev LoadEvent) { events = append(events, ev) }
+	w.SetOnLoadChanged(func(ev LoadEvent) { events = append(events, ev) })
 
 	assert.True(t, w.decideNavigation(NavigationRequest{
 		URL: "https://allowed.example/", Kind: NavigationLinkClicked, MainFrame: true,
@@ -95,7 +95,7 @@ func TestOnNavigate_RefusalLeavesURLWhereTheViewActuallyIs(t *testing.T) {
 	w := New("")
 	w.deliverLoad(LoadStateComplete, "https://home.example/", "")
 
-	w.OnNavigate = func(NavigationRequest) bool { return false }
+	w.SetOnNavigate(func(NavigationRequest) bool { return false })
 	assert.False(t, w.decideNavigation(NavigationRequest{URL: "https://blocked.example/", MainFrame: true}))
 
 	// A refused navigation never happened, so URL() must not name the page the
@@ -117,8 +117,8 @@ func TestOnNavigate_SubFrameRefusalIsNotALoadFailure(t *testing.T) {
 	w := New("")
 	w.deliverLoad(LoadStateComplete, "https://example.com", "")
 
-	w.OnNavigate = func(NavigationRequest) bool { return false }
-	w.OnLoadChanged = func(LoadEvent) { t.Fatal("a blocked frame must not fail the page's own load") }
+	w.SetOnNavigate(func(NavigationRequest) bool { return false })
+	w.SetOnLoadChanged(func(LoadEvent) { t.Fatal("a blocked frame must not fail the page's own load") })
 
 	assert.False(t, w.decideNavigation(NavigationRequest{URL: "https://ads.example", MainFrame: false}))
 	assert.Equal(t, LoadStateComplete, w.LoadState())

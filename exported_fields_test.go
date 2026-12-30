@@ -33,11 +33,6 @@ var plainData = map[string]bool{
 	"widget.ListSegment": true, // as all segments of a RichText
 }
 
-// notConverted are types that still have fields they shouldn't have.
-var notConverted = map[string]bool{
-	"webview.WebView": true, // #2252
-}
-
 // State is read and changed through methods (#2126): a field that anyone can write
 // changes without the object knowing. This finds the types itself, so a new one can't be
 // left out: every canvas object, and what else can be shown, refreshed or set, as the
@@ -74,7 +69,7 @@ func TestNoExportedFields(t *testing.T) {
 				if len(fields) > 0 {
 					withFields[full] = true
 				}
-				if plainData[full] || notConverted[full] {
+				if plainData[full] {
 					continue
 				}
 				for _, f := range fields {
@@ -87,14 +82,13 @@ func TestNoExportedFields(t *testing.T) {
 	for _, name := range []string{
 		"bellui.Container", "canvas.Path", "container.Scroll", "container.Split", "dialog.ColorPickerDialog",
 		"dialog.FileDialog", "layout.Spacer", "widget.BaseWidget", "widget.Entry", "widget.ListEditor", "widget.ToolbarAction",
+		"webview.WebView",
 	} {
 		assert.True(t, seen[name], "%s was not looked at", name)
 	}
 	assert.Greater(t, len(seen), 110)
-	for _, exceptions := range []map[string]bool{plainData, notConverted} {
-		for name := range exceptions {
-			assert.True(t, withFields[name], "%s is no exception any more", name)
-		}
+	for name := range plainData {
+		assert.True(t, withFields[name], "%s is no exception any more", name)
 	}
 }
 

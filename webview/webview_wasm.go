@@ -75,9 +75,9 @@ type webView struct {
 	clip   js.Value // wrapper div with overflow:hidden, the native clip
 	canvas js.Value // bellui's canvas, the origin geometry is relative to
 
-	onLoad    js.Func
-	onMessage js.Func
-	onInput   js.Func // swallows the events an inert frame leaves to the clip
+	onLoad          js.Func
+	onWindowMessage js.Func
+	onInput         js.Func // swallows the events an inert frame leaves to the clip
 
 	// shim is the page-side bridge script, empty when the bridge is disabled.
 	// It is captured at attach because that is when the bridge is installed.
@@ -244,13 +244,13 @@ func (w *WebView) attachRaw(win bellui.Window) error {
 	js.Global().Call("addEventListener", "message", w.onReply)
 
 	if w.shim != "" {
-		w.onMessage = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		w.onWindowMessage = js.FuncOf(func(_ js.Value, args []js.Value) any {
 			if len(args) > 0 {
 				w.pageMessage(args[0])
 			}
 			return nil
 		})
-		js.Global().Call("addEventListener", "message", w.onMessage)
+		js.Global().Call("addEventListener", "message", w.onWindowMessage)
 	}
 	return nil
 }
@@ -271,9 +271,9 @@ func (w *WebView) destroyRaw() {
 	w.onReply.Release()
 	w.sandboxDrop(ErrNotAttached)
 	w.sandbox = sandboxState{}
-	if w.onMessage.Truthy() {
-		js.Global().Call("removeEventListener", "message", w.onMessage)
-		w.onMessage.Release()
+	if w.onWindowMessage.Truthy() {
+		js.Global().Call("removeEventListener", "message", w.onWindowMessage)
+		w.onWindowMessage.Release()
 	}
 	if parent := w.clip.Get("parentNode"); parent.Truthy() {
 		parent.Call("removeChild", w.clip)

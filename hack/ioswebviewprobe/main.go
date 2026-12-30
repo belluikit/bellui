@@ -65,11 +65,11 @@ func main() {
 	view.EnableBridge(webview.TrustOrigins(webview.OriginOpaque))
 
 	var loads []webview.LoadEvent
-	view.OnLoadChanged = func(ev webview.LoadEvent) { loads = append(loads, ev) }
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) { loads = append(loads, ev) })
 	blocked := ""
-	view.OnNavigate = func(req webview.NavigationRequest) bool {
+	view.SetOnNavigate(func(req webview.NavigationRequest) bool {
 		return blocked == "" || !strings.Contains(req.URL, blocked)
-	}
+	})
 
 	host.SetMinSize(geo.NewSize(300, 380))
 	tall := container.NewVBox(host, widget.NewLabel("below the web view — only this strip scrolls by touch; the web area above owns its own touches (hole punch)"))

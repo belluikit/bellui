@@ -168,13 +168,13 @@ func main() {
 	view.EnableBridge(webview.TrustOrigins(webview.OriginOpaque))
 
 	var loads []webview.LoadEvent
-	view.OnLoadChanged = func(ev webview.LoadEvent) { loads = append(loads, ev) }
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) { loads = append(loads, ev) })
 	var messages []json.RawMessage
-	view.OnMessage = func(m webview.Message) { messages = append(messages, m.Payload) }
+	view.SetOnMessage(func(m webview.Message) { messages = append(messages, m.Payload) })
 	blocked := ""
-	view.OnNavigate = func(req webview.NavigationRequest) bool {
+	view.SetOnNavigate(func(req webview.NavigationRequest) bool {
 		return blocked == "" || !strings.Contains(req.URL, blocked)
-	}
+	})
 
 	badge := canvas.NewRectangle(overlayColor)
 	badge.Resize(geo.NewSize(160, 60))
@@ -337,11 +337,11 @@ func runProfileStep() {
 
 	host, view := webview.NewHost(fmt.Sprintf("http://127.0.0.1:%d/", *profilePort))
 	loaded := false
-	view.OnLoadChanged = func(ev webview.LoadEvent) {
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) {
 		if ev.State == webview.LoadStateComplete {
 			loaded = true
 		}
-	}
+	})
 
 	win := test.NewApp().NewWindow("cefhostprobe-profile")
 	win.SetContent(container.NewWithoutLayout(host))

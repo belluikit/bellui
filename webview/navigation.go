@@ -36,7 +36,7 @@ func (s LoadState) String() string {
 }
 
 // LoadEvent reports a change of [WebView.LoadState], delivered to
-// [WebView.OnLoadChanged] on the main goroutine.
+// [WebView.SetOnLoadChanged] on the main goroutine.
 //
 // Since: 1.0
 type LoadEvent struct {
@@ -48,14 +48,14 @@ type LoadEvent struct {
 	URL string
 
 	// Err says why a load failed, and is nil for every other state. A
-	// navigation the app itself cancelled from [WebView.OnNavigate] is
+	// navigation the app itself cancelled from [WebView.SetOnNavigate] is
 	// reported as a failure with [ErrNavigationCancelled], so a cancel is
 	// never mistaken for a network problem.
 	Err error
 }
 
 // ErrNavigationCancelled is the [LoadEvent.Err] of a navigation that
-// [WebView.OnNavigate] refused, and of one stopped with
+// [WebView.SetOnNavigate] refused, and of one stopped with
 // [WebView.StopLoading].
 //
 // Since: 1.0
@@ -99,7 +99,7 @@ func (k NavigationKind) String() string {
 }
 
 // NavigationRequest is a navigation the engine is about to start, offered to
-// [WebView.OnNavigate] before it does.
+// [WebView.SetOnNavigate] before it does.
 //
 // Since: 1.0
 type NavigationRequest struct {
@@ -144,7 +144,7 @@ func (w *WebView) LoadURL(url string) {
 // own, which the bridge reports as [OriginOpaque].
 //
 // It is a no-op until the view is attached — unlike [WebView.LoadURL], there
-// is no pending-content slot; load the content from [WebView.OnLoadChanged]
+// is no pending-content slot; load the content from [WebView.SetOnLoadChanged]
 // or after [WebView.Attach] returns.
 //
 // Content loaded this way may not become a session history entry, so
@@ -170,7 +170,7 @@ func (w *WebView) Reload() {
 }
 
 // StopLoading stops a navigation in progress. A load stopped this way is
-// reported to [WebView.OnLoadChanged] as failed with
+// reported to [WebView.SetOnLoadChanged] as failed with
 // [ErrNavigationCancelled].
 //
 // Since: 1.0
@@ -239,20 +239,17 @@ func (w *WebView) reportLoad(state LoadState, url string, err error) {
 	if url != "" && state != LoadStateFailed {
 		w.url = url
 	}
-	if w.OnLoadChanged == nil {
-		return
-	}
-	w.OnLoadChanged(LoadEvent{State: state, URL: url, Err: err})
+	w.fireLoadChanged(LoadEvent{State: state, URL: url, Err: err})
 }
 
 // decideNavigation is the backend entry point for the navigation policy hook.
 // The engine is blocked on the answer, so the hook has to be quick — which is
 // why it is a plain predicate rather than anything asynchronous.
 func (w *WebView) decideNavigation(req NavigationRequest) bool {
-	if w.OnNavigate == nil {
+	if w.onNavigate == nil {
 		return true
 	}
-	if w.OnNavigate(req) {
+	if w.onNavigate(req) {
 		return true
 	}
 	if req.MainFrame {

@@ -23,10 +23,10 @@ func TestRegistry_ReattachKeepsCallbacks(t *testing.T) {
 
 	w := New("")
 	var seen []string
-	w.OnNavigate = func(r NavigationRequest) bool {
+	w.SetOnNavigate(func(r NavigationRequest) bool {
 		seen = append(seen, r.URL)
 		return r.URL == "https://app.example/"
-	}
+	})
 
 	w.Destroy()
 	old := w.token
@@ -51,7 +51,7 @@ func TestRegistry_ReattachKeepsCallbacks(t *testing.T) {
 // (GHSA-mx4f-rc9h-xhcg).
 func TestRegistry_UnknownTokenRefusesNavigation(t *testing.T) {
 	w := New("")
-	w.OnNavigate = func(NavigationRequest) bool { return true }
+	w.SetOnNavigate(func(NavigationRequest) bool { return true })
 	tok := w.token
 	w.Destroy()
 

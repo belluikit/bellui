@@ -62,18 +62,15 @@ func loadBaseAndWait(t *testing.T, w *WebView, html, baseURL string) {
 	t.Helper()
 
 	loaded := make(chan struct{}, 1)
-	prev := w.OnLoadChanged
-	w.OnLoadChanged = func(e LoadEvent) {
-		if prev != nil {
-			prev(e)
-		}
+	remove := w.AddLoadChangedListener(func(e LoadEvent) {
 		if e.State == LoadStateComplete {
 			select {
 			case loaded <- struct{}{}:
 			default:
 			}
 		}
-	}
+	})
+	defer remove()
 	w.LoadHTML(html, baseURL)
 
 	select {
@@ -223,7 +220,7 @@ func TestWasm_PageToBelluiMessage(t *testing.T) {
 	require.NotEmpty(t, w.shim, "the bridge prepares a shim when enabled")
 
 	msgs := make(chan Message, 1)
-	w.OnMessage = func(m Message) { msgs <- m }
+	w.SetOnMessage(func(m Message) { msgs <- m })
 
 	loadAndWait(t, w, `<html><body><script>
 		window.bellui.post({hello: "world"});
@@ -248,7 +245,7 @@ func TestWasm_ForeignFrameCannotImpersonateThePage(t *testing.T) {
 	w := newDOMView(t, true)
 
 	got := make(chan Message, 1)
-	w.OnMessage = func(m Message) { got <- m }
+	w.SetOnMessage(func(m Message) { got <- m })
 
 	loadAndWait(t, w, "<html><body></body></html>")
 
@@ -348,14 +345,14 @@ func TestWasm_CanGoBackIsHonestlyFalse(t *testing.T) {
 func TestWasm_OnNavigateVetoesAProgrammaticLoad(t *testing.T) {
 	w := newDOMView(t, false)
 
-	w.OnNavigate = func(NavigationRequest) bool { return false }
+	w.SetOnNavigate(func(NavigationRequest) bool { return false })
 
 	failed := make(chan LoadEvent, 1)
-	w.OnLoadChanged = func(e LoadEvent) {
+	w.SetOnLoadChanged(func(e LoadEvent) {
 		if e.State == LoadStateFailed {
 			failed <- e
 		}
-	}
+	})
 	w.LoadURL("https://example.com/blocked")
 
 	select {
@@ -386,7 +383,7 @@ func appOrigin() string {
 func TestWasm_LoadHTMLContentHasAnOpaqueOrigin(t *testing.T) {
 	w := newDOMView(t, true)
 	msgs := make(chan Message, 1)
-	w.OnMessage = func(m Message) { msgs <- m }
+	w.SetOnMessage(func(m Message) { msgs <- m })
 
 	loadAndWait(t, w, `<html><body><script>
 		var r;
@@ -415,7 +412,7 @@ func TestWasm_LoadHTMLContentHasAnOpaqueOrigin(t *testing.T) {
 func TestWasm_LoadHTMLWithTheAppsBaseURLIsStillSandboxed(t *testing.T) {
 	w := newDOMView(t, true)
 	msgs := make(chan Message, 1)
-	w.OnMessage = func(m Message) { msgs <- m }
+	w.SetOnMessage(func(m Message) { msgs <- m })
 
 	base := appOrigin() + "/assets/"
 	loadBaseAndWait(t, w, `<html><body><script>
@@ -456,7 +453,7 @@ func TestWasm_OpaqueContentFailsAnAppOriginPolicy(t *testing.T) {
 	})
 
 	got := make(chan Message, 1)
-	w.OnMessage = func(m Message) { got <- m }
+	w.SetOnMessage(func(m Message) { got <- m })
 	loadAndWait(t, w, `<script>window.bellui.post("hi")</script>`)
 
 	select {
@@ -504,11 +501,11 @@ func TestWasm_EvalResultsAreJSON(t *testing.T) {
 func TestWasm_EvalAfterThePageLeavesFails(t *testing.T) {
 	w := newDOMView(t, false)
 	loads := make(chan struct{}, 4)
-	w.OnLoadChanged = func(e LoadEvent) {
+	w.SetOnLoadChanged(func(e LoadEvent) {
 		if e.State == LoadStateComplete {
 			loads <- struct{}{}
 		}
-	}
+	})
 	w.LoadHTML(`<html><body></body></html>`, "")
 	<-loads
 
@@ -578,11 +575,11 @@ func TestWasm_ForeignWindowCannotAnswerAnEval(t *testing.T) {
 func TestWasm_CrossOriginLoadIsReported(t *testing.T) {
 	w := newDOMView(t, false)
 	done := make(chan LoadEvent, 1)
-	w.OnLoadChanged = func(e LoadEvent) {
+	w.SetOnLoadChanged(func(e LoadEvent) {
 		if e.State == LoadStateComplete {
 			done <- e
 		}
-	}
+	})
 	w.LoadURL("data:text/html,another origin")
 
 	select {
