@@ -534,3 +534,23 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
 - `Color()` of a `CurrentLineDecorator` or `SearchHighlightDecorator` is nil until you set
   one. It is drawn in the same default color as before.
 - The sample providers, such as `WordListCompletionProvider`, keep their fields.
+
+
+## Tests
+
+- **A `bellui.Do` from another goroutine waits for the test.** The test driver used
+  to run it at once, beside whatever the test did. Now it runs, in the order the calls
+  were made:
+  - on the test's goroutine, when the test calls `bellui.Do`, `bellui.DoAndWait` or
+    `test.Frame`, or calls `SetContent`, `Resize` or `Close` on a window;
+  - at once, while the test waits: for a channel, a `sync.WaitGroup` or a lock, in
+    `time.Sleep` or in `assert.Eventually`.
+- **With `-race`, call `test.Frame` or `bellui.DoAndWait(func() {})` last before the
+  test waits.** The race detector can't see that the test had stopped, so it reports a
+  widget changed right before the wait as a race with the call. Either of the two
+  tells it. `SetContent` and `Resize` on a window do so too.
+- **A test must not wait in a busy loop.** `for !done.Load() {}` never ends when `done`
+  is set inside such a call. Wait for a channel, or use `assert.Eventually`.
+- **A test that waits inside a call to Bellui gets the call after two seconds.** An
+  `OnTapped` that waits for a goroutine which itself uses `bellui.DoAndWait` is an
+  example. In a real window that hangs the app.

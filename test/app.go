@@ -188,6 +188,7 @@ func (a *app) transitionCloud(p bellui.CloudProvider) {
 // It sets [github.com/belluikit/bellui/v2.LastUserActivity] back to the zero time,
 // so one test's input does not show in the next.
 func NewApp() bellui.App {
+	syncPoint()
 	activity.Reset()
 	settings := &testSettings{scale: 1.0, theme: Theme()}
 	prefs := internal.NewInMemoryPreferences()
