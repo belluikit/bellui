@@ -79,11 +79,11 @@ func (t *TimelineControls) SetLabels(labels []string) {
 // togglePlay pauses, or plays on. At the last step it starts over.
 func (t *TimelineControls) togglePlay() {
 	ts := t.state
-	if ts.Playing {
+	if ts.playing {
 		ts.Stop()
 		return
 	}
-	if !ts.Config.Loop && ts.Current >= ts.Total-1 {
+	if !ts.config.Loop && ts.current >= ts.total-1 {
 		ts.GoTo(0)
 	}
 	t.start()
@@ -91,7 +91,7 @@ func (t *TimelineControls) togglePlay() {
 
 func (t *TimelineControls) start() {
 	t.state.Play()
-	t.ours = t.state.Playing
+	t.ours = t.state.playing
 }
 
 // stepName is what the label says at step i.
@@ -99,37 +99,37 @@ func (t *TimelineControls) stepName(i int) string {
 	if i >= 0 && i < len(t.labels) && t.labels[i] != "" {
 		return t.labels[i]
 	}
-	if t.state.Total <= 0 {
+	if t.state.total <= 0 {
 		return ""
 	}
-	return fmt.Sprintf("%d / %d", i+1, t.state.Total)
+	return fmt.Sprintf("%d / %d", i+1, t.state.total)
 }
 
 // sync shows the state in the controls.
 func (t *TimelineControls) sync() {
 	ts := t.state
-	if !ts.Playing {
+	if !ts.playing {
 		t.ours = false
 	}
 	icon, name := theme.MediaPlayIcon(), "Play"
-	if ts.Playing {
+	if ts.playing {
 		icon, name = theme.MediaPauseIcon(), "Pause"
 	}
 	if t.play.AccessibilityLabel() != name {
 		t.play.SetAccessibilityLabel(name)
 		t.play.SetIcon(icon)
 	}
-	many := ts.Total > 1
-	enable(t.prev, many && ts.Current > 0)
+	many := ts.total > 1
+	enable(t.prev, many && ts.current > 0)
 	enable(t.play, many)
-	enable(t.next, many && (ts.Config.Loop || ts.Current < ts.Total-1))
+	enable(t.next, many && (ts.config.Loop || ts.current < ts.total-1))
 	enable(t.slider, many)
-	name = t.stepName(ts.Current)
+	name = t.stepName(ts.current)
 	t.slider.step = name
-	if last := float64(max(1, ts.Total-1)); t.slider.Max() != last {
+	if last := float64(max(1, ts.total-1)); t.slider.Max() != last {
 		t.slider.SetMax(last)
 	}
-	t.slider.SetValueSilently(float64(ts.Current))
+	t.slider.SetValueSilently(float64(ts.current))
 	if t.label.Text() != name {
 		t.label.SetText(name)
 	}
@@ -152,7 +152,7 @@ func enable(w interface {
 // measure makes room for the widest name.
 func (t *TimelineControls) measure() {
 	var widest geo.Size
-	for i := range max(1, t.state.Total) {
+	for i := range max(1, t.state.total) {
 		widest = widest.Max(bellui.MeasureText(t.stepName(i), t.Theme().Size(theme.SizeNameText), t.label.TextStyle()))
 	}
 	widest.Width += 2 * t.Theme().Size(theme.SizeNameInnerPadding)
@@ -165,7 +165,7 @@ func (t *TimelineControls) CreateRenderer() core.WidgetRenderer {
 	t.measure()
 	t.sync()
 	t.stopWatch = t.state.watch(t.sync)
-	if t.resume || t.state.Config.AutoPlay && !t.state.autoPlayed {
+	if t.resume || t.state.config.AutoPlay && !t.state.autoPlayed {
 		t.stopAt = whenOnScreen(t, func() {
 			t.resume, t.state.autoPlayed = false, true
 			t.start()
@@ -198,7 +198,7 @@ func (r *timelineRenderer) Destroy() {
 		t.stopAt()
 		t.stopAt = nil
 	}
-	if t.ours && t.state.Playing {
+	if t.ours && t.state.playing {
 		t.state.Stop()
 		t.ours, t.resume = false, true
 	}

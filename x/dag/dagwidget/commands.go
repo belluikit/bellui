@@ -30,13 +30,8 @@ type CommandStack struct {
 	undoStack []Command
 	redoStack []Command
 
-	// OnChange fires after every stack operation that mutated the graph: a
-	// recorded Do, PushDone, and each successful Undo/Redo. It is the app's:
-	// the canvas doesn't use it for its own OnGraphChanged, which fires first.
-	OnChange func()
-
-	// changed is for the canvases that use the stack.
-	changed callback[func()]
+	canvases callback[func()] // the canvases that use the stack
+	change   callback[func()]
 }
 
 // NewCommandStack creates an empty command stack.
@@ -44,11 +39,22 @@ func NewCommandStack() *CommandStack {
 	return &CommandStack{}
 }
 
+// OnChange returns the handler of SetOnChange.
+func (s *CommandStack) OnChange() func() { return s.change.handler }
+
+// SetOnChange sets the handler that is called after every operation that changed the
+// graph: a Do that was recorded, PushDone, Undo and Redo. A canvas that uses the stack
+// reports its OnGraphChanged before that.
+func (s *CommandStack) SetOnChange(f func()) { s.change.set(f, f != nil) }
+
+// AddChangeListener adds a function that is called after the handler of SetOnChange,
+// and returns what removes it.
+func (s *CommandStack) AddChangeListener(f func()) (remove func()) { return s.change.add(f) }
+
 func (s *CommandStack) notify() {
-	s.changed.fire(func(f func()) { f() })
-	if s.OnChange != nil {
-		s.OnChange()
-	}
+	call := func(f func()) { f() }
+	s.canvases.fire(call)
+	s.change.fire(call)
 }
 
 // Do executes a command and pushes it onto the undo stack. A command that
