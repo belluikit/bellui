@@ -409,6 +409,10 @@ for (const name of parts.length ? parts : Object.keys(suites).filter(x => !optio
       try { await suites[name](p) } finally {
         const bad = p.logs.filter(l => /panic|EXCEPTION|fatal|deadlock/.test(l))
         check('the app logged no crash', bad.length === 0, bad)
+        // Such a call waits for the main loop, which hangs the app if the browser
+        // waits for the caller (#2242).
+        const off = p.logs.filter(l => /Error in GUI call thread/.test(l))
+        check('and no GUI call from the wrong goroutine', off.length === 0, off)
         if (p.logs.length) console.log('INFO  the page logged:\n      ' + p.logs.slice(0, 8).map(l => l.slice(0, 400)).join('\n      '))
       }
     }, {page: pages[name], ...options})
