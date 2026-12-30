@@ -122,8 +122,7 @@ func (g *DataGrid) MoveColumn(fromIndex, toIndex int) {
 	g.resolvedCols[insertAt] = col
 	g.noteColumnOrder()
 
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // restoreColumnOrder puts the columns in the order a saved GridState gives
@@ -174,8 +173,7 @@ func (g *DataGrid) SetColumnVisible(colID string, visible bool) {
 			break
 		}
 	}
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // SetColumnPinned pins or unpins a column.
@@ -186,8 +184,7 @@ func (g *DataGrid) SetColumnPinned(colID string, side PinSide) {
 			break
 		}
 	}
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // VisibleColumns returns the column layout with pinned/main/right separation.
@@ -232,8 +229,7 @@ func (g *DataGrid) ToggleColumnGroup(groupID string) {
 	}
 	g.collapsedGroups[groupID] = !g.collapsedGroups[groupID]
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // IsGroupCollapsed returns true if the given group is collapsed.
@@ -248,8 +244,7 @@ func (g *DataGrid) IsGroupCollapsed(groupID string) bool {
 func (g *DataGrid) ExpandAllGroups() {
 	g.collapsedGroups = nil
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // CollapseAllGroups collapses all column groups.
@@ -259,8 +254,7 @@ func (g *DataGrid) CollapseAllGroups() {
 	}
 	g.collapseGroupsRecursive(g.ColumnDefs)
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 func (g *DataGrid) collapseGroupsRecursive(defs []*ColumnDef) {

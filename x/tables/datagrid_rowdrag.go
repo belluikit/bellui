@@ -121,6 +121,7 @@ func (g *DataGrid) remapMovedSource(from, to int) {
 	}
 	g.selCellRow = remap(g.selCellRow)
 	g.focusSrcRow = remap(g.focusSrcRow)
+	g.editKey.src = remap(g.editKey.src)
 	for i := range g.undoStack {
 		g.undoStack[i].Cell.src = remap(g.undoStack[i].Cell.src)
 	}

@@ -65,6 +65,7 @@ func (g *DataGrid) StartEditing(id CellID) {
 	}
 
 	g.editingCell = &id
+	g.editKey = g.keyOf(id)
 	g.editOldValue = value
 
 	factory := rc.def.Editor
@@ -216,6 +217,7 @@ func (g *DataGrid) commitEdit(text string) {
 
 // commitEditValue applies the edited value produced by the active editor.
 func (g *DataGrid) commitEditValue(newValue any) {
+	g.followEditedCell()
 	if g.editingCell == nil {
 		return
 	}
@@ -306,6 +308,26 @@ func (g *DataGrid) shownAt(key cellKey) (id CellID, ok bool) {
 	row := g.displayRowForSource(key.src)
 	col := slices.IndexFunc(g.visibleLayout().all, func(rc *resolvedColumn) bool { return rc.def.ID() == key.colID })
 	return CellID{Row: row, Col: col}, row >= 0 && col >= 0
+}
+
+// followEditedCell keeps an open editor on the cell it was opened on when that
+// cell is shown elsewhere now, so that what is typed is never written to the one
+// that took its place. A cell that is no longer shown ends the edit without a
+// write.
+func (g *DataGrid) followEditedCell() {
+	if g.editingCell == nil || g.editKey.src < 0 {
+		return
+	}
+	// Asked first, as two columns can have the same ID.
+	if g.visibleCol(g.editingCell.Col) == nil || g.keyOf(*g.editingCell) != g.editKey {
+		id, ok := g.shownAt(g.editKey)
+		if !ok {
+			g.StopEditing()
+			return
+		}
+		g.editingCell = &id
+	}
+	g.layoutEditOverlay(g.Size())
 }
 
 // layoutEditOverlay positions the active inline editor over its cell,
