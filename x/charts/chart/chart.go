@@ -77,6 +77,13 @@ type Chart struct {
 	rangeCache *cachedRanges
 	rangeDirty bool // true when cache needs rebuild
 
+	// ownData has the series whose data is a slice that UpdateData made and
+	// that no renderer has seen, so it can be written to.
+	ownData map[series.Series]bool
+	// dataUpdated is set by an update and cleared by the redraw after it, which
+	// gives a tooltip that is showing the new values.
+	dataUpdated bool
+
 	// 3D orbit state
 	orbitCam *fynecanvas.OrbitCamera
 	scene3D  *fynecanvas.Scene3D // current 3D scene for camera updates
@@ -151,6 +158,7 @@ func (c *Chart) SetOption(opt Option) {
 	c.mu.Lock()
 	doTransition := c.option.Animation && opt.Animation && c.animStarted
 	c.option = opt
+	clear(c.ownData) // the app may have given a series new data
 	c.rangeDirty = true
 	if opt.DataZoom != nil && c.zoomState == nil {
 		c.zoomState = interact.NewZoomState(*opt.DataZoom)
@@ -164,73 +172,10 @@ func (c *Chart) SetOption(opt Option) {
 	}
 }
 
-// AppendData appends float64 values to the series at the given index.
-// This is more efficient than SetOption for incremental data updates because
-// it modifies the series data in-place, preserves legend toggles, and avoids
-// copying the entire Option. The series must implement series.DataAppender
-// (LineSeries, BarSeries, ScatterSeries all do).
-// Safe to call from any goroutine.
-func (c *Chart) AppendData(seriesIndex int, values ...float64) {
-	c.mu.Lock()
-	if seriesIndex < 0 || seriesIndex >= len(c.option.Series) {
-		c.mu.Unlock()
-		return
-	}
-	s := c.option.Series[seriesIndex]
-	appender, ok := s.(series.DataAppender)
-	if !ok {
-		c.mu.Unlock()
-		return
-	}
-
-	appender.AppendValues(values...)
-
-	// When the user has zoomed away from the live edge (FollowLatest off),
-	// preserve the current axis range so the view stays exactly where the
-	// user put it. New data beyond the old range is clipped until the user
-	// zooms/pans. This matches TradingView behavior.
-	if c.zoomState == nil || !c.zoomState.IsZoomed() || c.zoomState.FollowLatest {
-		c.rangeDirty = true
-	}
-	if c.zoomState != nil && c.zoomState.FollowLatest {
-		c.zoomState.SnapToLatest()
-	}
-	c.pendingDirty |= dirtyFull
-	c.mu.Unlock()
-	// Schedule refresh on the Fyne main thread to avoid thread safety violations.
-	bellui.Do(func() {
-		c.Refresh()
-	})
-}
-
-// AppendCandlestick appends candlestick data to the CandlestickSeries at the given index.
-// Safe to call from any goroutine.
-func (c *Chart) AppendCandlestick(seriesIndex int, candles ...series.CandlestickData) {
-	c.mu.Lock()
-	if seriesIndex < 0 || seriesIndex >= len(c.option.Series) {
-		c.mu.Unlock()
-		return
-	}
-	if cs, ok := c.option.Series[seriesIndex].(*series.CandlestickSeries); ok {
-		cs.AppendCandles(candles...)
-	}
-	if c.zoomState == nil || !c.zoomState.IsZoomed() || c.zoomState.FollowLatest {
-		c.rangeDirty = true
-	}
-	if c.zoomState != nil && c.zoomState.FollowLatest {
-		c.zoomState.SnapToLatest()
-	}
-	c.pendingDirty |= dirtyFull
-	c.mu.Unlock()
-	bellui.Do(func() {
-		c.Refresh()
-	})
-}
-
 // Option returns a copy of the current chart option. The series the chart
 // changes itself after SetOption are copied with their data: those
-// AppendData and AppendCandlestick append to (bar, line, scatter and
-// candlestick) and the map series that panning and zooming move. Reading
+// AppendData, UpdateData and their candlestick forms change (bar, line, scatter
+// and candlestick) and the map series that panning and zooming move. Reading
 // them from the result races with none of those changes, from any goroutine
 // (#1825). Every other series is the one passed to SetOption.
 func (c *Chart) Option() Option {
@@ -803,9 +748,6 @@ func (c *Chart) doZoom(delta float64) {
 
 // resetZoom resets zoom to show all data.
 func (c *Chart) resetZoom() {
-	c.mu.Lock()
-	c.rangeDirty = true // catch up with any data appended while zoomed away
-	c.mu.Unlock()
 	w, changed := c.applyZoom(func(zs *interact.ZoomState) bool {
 		zs.SetWindow(0, 1)
 		return true
@@ -813,6 +755,9 @@ func (c *Chart) resetZoom() {
 	if !changed {
 		return
 	}
+	c.mu.Lock()
+	c.rangeDirty = true // catch up with any data changed while zoomed away; applyZoom clears it
+	c.mu.Unlock()
 	c.emitZoomChange(w)
 }
 
