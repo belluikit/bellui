@@ -379,7 +379,7 @@ func TestMobileA11yGather_ReadOnlyEntryKeepsDocumentNotEditable(t *testing.T) {
 
 	entry := widget.NewEntry()
 	entry.SetText("fixed")
-	entry.ReadOnly = true
+	entry.SetReadOnly(true)
 	w.SetContent(container.NewVBox(entry))
 	w.Resize(geo.NewSize(200, 200))
 
@@ -426,13 +426,13 @@ func TestMobileA11yTextDispatch_EditsThroughSeam(t *testing.T) {
 	assert.Equal(t, 5, end)
 
 	mobileA11yTextDispatchOnMain(h, mobileA11yTextActInsert, 0, 0, "goodbye")
-	assert.Equal(t, "goodbye world", entry.Text, "insert replaces the live selection")
+	assert.Equal(t, "goodbye world", entry.Text(), "insert replaces the live selection")
 
 	mobileA11yTextDispatchOnMain(h, mobileA11yTextActReplace, 8, 13, "moon")
-	assert.Equal(t, "goodbye moon", entry.Text)
+	assert.Equal(t, "goodbye moon", entry.Text())
 
 	mobileA11yTextDispatchOnMain(h, mobileA11yTextActSetText, 0, 0, "reset")
-	assert.Equal(t, "reset", entry.Text)
+	assert.Equal(t, "reset", entry.Text())
 
 	// Unknown handles and non-texter targets are ignored, never a panic.
 	mobileA11yTextDispatchOnMain(99999, mobileA11yTextActSetText, 0, 0, "x")
@@ -465,7 +465,7 @@ func TestMobileA11yGather_CustomActionsUndoRedo(t *testing.T) {
 
 	// Dispatching the custom kind performs the widget's own undo.
 	mobileA11yDispatchOnMain(nodes[0].handle, mobileA11yActionCustom+undoAct.id)
-	assert.Equal(t, "", entry.Text)
+	assert.Equal(t, "", entry.Text())
 
 	// The registry id is stable and the declaration now flips to redo.
 	nodes, _ = w.mobileA11yGather()
@@ -475,12 +475,12 @@ func TestMobileA11yGather_CustomActionsUndoRedo(t *testing.T) {
 	assert.Equal(t, core.ActionRedo, name)
 
 	mobileA11yDispatchOnMain(nodes[0].handle, mobileA11yActionCustom+nodes[0].customActs[0].id)
-	assert.Equal(t, "hello", entry.Text)
+	assert.Equal(t, "hello", entry.Text())
 
 	// A custom kind with no registered name — or one the node no longer
 	// declares — is a no-op, never a panic or a misfire.
 	mobileA11yDispatchOnMain(nodes[0].handle, mobileA11yActionCustom+9999)
-	assert.Equal(t, "hello", entry.Text)
+	assert.Equal(t, "hello", entry.Text())
 }
 
 // The iOS bridge's per-frame diff must see every wire-node field, including

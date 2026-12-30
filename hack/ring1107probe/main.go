@@ -37,7 +37,7 @@ func main() {
 	// Distinct, short lines: each is one visual line (no wrap needed), so
 	// "navigate by line" maps 1:1 to these and a mis-placed ring is obvious.
 	multi.SetText("Line one alpha\nLine two bravo\nLine three charlie\nLine four delta\nLine five echo\nLine six foxtrot")
-	multi.Wrapping = bellui.TextWrapOff
+	multi.SetWrapping(bellui.TextWrapOff)
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("#1107 — VoiceOver line ring", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

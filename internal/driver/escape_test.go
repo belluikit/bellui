@@ -141,12 +141,12 @@ func TestHandleEscape_FieldInsideThePopUpCanClaimIt(t *testing.T) {
 	require.Same(t, entry, w.Canvas().Focused(), "the field inside the pop-up should hold focus")
 
 	// A host that gave the field its own meaning for Escape keeps the key.
-	entry.OnEscape = func() {}
+	entry.SetOnEscape(func() {})
 	assert.False(t, driver.HandleEscape(w.Canvas()))
 	assert.True(t, pop.Visible(), "the pop-up stays open while the field is using Escape")
 
 	// A plain field does not trap the user: Escape closes the pop-up around it.
-	entry.OnEscape = nil
+	entry.SetOnEscape(nil)
 	assert.True(t, driver.HandleEscape(w.Canvas()))
 	assert.False(t, pop.Visible())
 }
@@ -219,9 +219,9 @@ func TestEscapeWouldDismiss_FocusedFieldClaimsIt(t *testing.T) {
 	w.Canvas().Focus(entry)
 	require.Same(t, entry, w.Canvas().Focused())
 
-	entry.OnEscape = func() {}
+	entry.SetOnEscape(func() {})
 	assert.False(t, driver.EscapeWouldDismiss(w.Canvas()), "the focused field's own state comes first")
-	entry.OnEscape = nil
+	entry.SetOnEscape(nil)
 	assert.True(t, driver.EscapeWouldDismiss(w.Canvas()))
 	assert.True(t, pop.Visible(), "asking must not close the pop-up")
 }

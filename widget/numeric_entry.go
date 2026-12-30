@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/listen"
 	"github.com/belluikit/bellui/v2/lang"
 )
 
@@ -20,69 +21,42 @@ import (
 type NumericEntry struct {
 	Entry
 
-	// AllowFloat permits decimal point input. Default true.
-	AllowFloat bool
-	// AllowNegative permits minus sign input. Default true.
-	AllowNegative bool
+	allowFloat, allowNegative, localeFormat bool
 
-	// LocaleFormat enables locale-aware decimal and grouping separators.
-	// When false (default), '.' is always the decimal separator.
-	// When true, the locale's decimal separator is used for display and input.
-	LocaleFormat bool
+	min, max *float64 // nil is no limit
 
-	// Min is the minimum allowed value. Nil means no lower bound.
-	Min *float64
-	// Max is the maximum allowed value. Nil means no upper bound.
-	Max *float64
-
-	// OnValueChanged is called when the text changes to a valid number.
-	//
-	// It fires from the text-change path (not from validation), so it runs only
-	// on an actual edit, never speculatively from a [NumericEntry.Validate] call.
-	// NumericEntry installs an internal [Entry.OnChanged] handler to drive this;
-	// assigning OnChanged directly will disable OnValueChanged.
-	OnValueChanged func(float64) `json:"-"`
-
-	// OnTypedKey is an optional callback for key events before default handling.
-	// Return true to consume the event and prevent default processing.
-	OnTypedKey func(*event.KeyEvent) bool `json:"-"`
+	onValueChanged        func(float64)
+	valueChangedListeners listen.List[func(float64)]
+	onTypedKey            func(*event.KeyEvent) bool
 }
 
 // NewNumericEntry creates a new right-aligned entry that accepts floating point numbers.
 //
 // Since: 1.0
 func NewNumericEntry() *NumericEntry {
-	e := &NumericEntry{
-		AllowFloat:    true,
-		AllowNegative: true,
-	}
-	e.Alignment = bellui.TextAlignTrailing
-	e.ValidateWithBorder = true
-	e.Validator = e.validate
-	e.OnChanged = e.handleChanged
-	e.ExtendBaseWidget(e)
-	return e
+	return newNumericEntry(true)
 }
 
 // NewIntegerEntry creates a new right-aligned entry that accepts integers only.
 //
 // Since: 1.0
 func NewIntegerEntry() *NumericEntry {
-	e := &NumericEntry{
-		AllowFloat:    false,
-		AllowNegative: true,
-	}
-	e.Alignment = bellui.TextAlignTrailing
-	e.ValidateWithBorder = true
-	e.Validator = e.validate
-	e.OnChanged = e.handleChanged
+	return newNumericEntry(false)
+}
+
+func newNumericEntry(allowFloat bool) *NumericEntry {
+	e := &NumericEntry{allowFloat: allowFloat, allowNegative: true}
+	e.alignment = bellui.TextAlignTrailing
+	e.validateWithBorder = true
+	e.validatorOwn = e.checkNumber
+	e.textHook = e.textChanged
 	e.ExtendBaseWidget(e)
 	return e
 }
 
 // Value returns the current numeric value, or 0 and an error if the text is not a valid number.
 func (e *NumericEntry) Value() (float64, error) {
-	return e.parse(e.Text)
+	return e.parse(e.Text())
 }
 
 // parse converts a string to a number honouring LocaleFormat, treating empty and
@@ -92,55 +66,59 @@ func (e *NumericEntry) parse(s string) (float64, error) {
 	if s == "" || s == "-" || s == dec || s == "-"+dec {
 		return 0, fmt.Errorf("empty or incomplete")
 	}
-	if e.LocaleFormat {
+	if e.localeFormat {
 		return lang.ParseLocaleFloat(s)
 	}
 	return strconv.ParseFloat(s, 64)
 }
 
-// handleChanged is the internal OnChanged handler that drives OnValueChanged.
-// Firing here (rather than from validate) means the callback runs only on an
-// actual text edit, never speculatively when Validate is called.
-func (e *NumericEntry) handleChanged(s string) {
-	if e.OnValueChanged == nil {
+// textChanged reports the value after a change of the text. A check of the text
+// (Validate) doesn't come here, so it reports nothing.
+func (e *NumericEntry) textChanged(silent bool) {
+	if silent {
 		return
 	}
-	if v, err := e.parse(s); err == nil {
-		e.OnValueChanged(v)
+	if v, err := e.parse(e.text); err == nil {
+		e.fireValueChanged(v)
 	}
 }
 
 // SetValue sets the entry text to the string representation of the given value.
-func (e *NumericEntry) SetValue(v float64) {
-	if e.LocaleFormat {
-		e.SetText(lang.FormatDecimal(v, -1))
-		return
-	}
-	if e.AllowFloat {
-		e.SetText(strconv.FormatFloat(v, 'f', -1, 64))
-	} else {
-		e.SetText(strconv.FormatInt(int64(v), 10))
+func (e *NumericEntry) SetValue(v float64) { e.SetText(e.format(v)) }
+
+// format is v as the entry writes it.
+func (e *NumericEntry) format(v float64) string {
+	switch {
+	case e.localeFormat:
+		return lang.FormatDecimal(v, -1)
+	case e.allowFloat:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	default:
+		return strconv.FormatInt(int64(v), 10)
 	}
 }
 
 // SetBounds sets both Min and Max. Pass math.Inf(-1) or math.Inf(1) to clear a bound.
 func (e *NumericEntry) SetBounds(min, max float64) {
+	if min == e.Min() && max == e.Max() {
+		return
+	}
 	if math.IsInf(min, -1) {
-		e.Min = nil
+		e.min = nil
 	} else {
-		e.Min = &min
+		e.min = &min
 	}
 	if math.IsInf(max, 1) {
-		e.Max = nil
+		e.max = nil
 	} else {
-		e.Max = &max
+		e.max = &max
 	}
 	e.Validate()
 }
 
 // TypedKey forwards key events to OnTypedKey if set, then to the Entry.
 func (e *NumericEntry) TypedKey(key *event.KeyEvent) {
-	if e.OnTypedKey != nil && e.OnTypedKey(key) {
+	if e.onTypedKey != nil && e.onTypedKey(key) {
 		return
 	}
 	e.Entry.TypedKey(key)
@@ -153,23 +131,23 @@ func (e *NumericEntry) TypedRune(r rune) {
 		return
 	}
 	dec := e.decimalSep()
-	if decRune, ok := decimalSepRune(dec); ok && r == decRune && e.AllowFloat {
+	if decRune, ok := decimalSepRune(dec); ok && r == decRune && e.allowFloat {
 		// Only allow one decimal separator.
-		if !strings.Contains(e.Text, dec) {
+		if !strings.Contains(e.text, dec) {
 			e.Entry.TypedRune(r)
 		}
 		return
 	}
-	if e.LocaleFormat {
+	if e.localeFormat {
 		grp := lang.GroupSeparator()
 		if grp != "" && r == []rune(grp)[0] {
 			e.Entry.TypedRune(r)
 			return
 		}
 	}
-	if r == '-' && e.AllowNegative {
+	if r == '-' && e.allowNegative {
 		// Only allow minus at the beginning.
-		if e.CursorColumn == 0 && !strings.Contains(e.Text, "-") {
+		if e.cursorColumn == 0 && !strings.Contains(e.text, "-") {
 			e.Entry.TypedRune(r)
 		}
 		return
@@ -178,7 +156,7 @@ func (e *NumericEntry) TypedRune(r rune) {
 }
 
 func (e *NumericEntry) decimalSep() string {
-	if e.LocaleFormat {
+	if e.localeFormat {
 		return lang.DecimalSeparator()
 	}
 	return "."
@@ -241,11 +219,11 @@ func (e *NumericEntry) filterPasteContent(s string) string {
 	var b strings.Builder
 	dec := e.decimalSep()
 	decRune, hasDecSep := decimalSepRune(dec)
-	hasDec := strings.Contains(e.Text, dec)
-	hasMinus := strings.Contains(e.Text, "-")
+	hasDec := strings.Contains(e.text, dec)
+	hasMinus := strings.Contains(e.text, "-")
 
 	var grpRune rune
-	if e.LocaleFormat {
+	if e.localeFormat {
 		grp := lang.GroupSeparator()
 		if grp != "" {
 			grpRune = []rune(grp)[0]
@@ -257,7 +235,7 @@ func (e *NumericEntry) filterPasteContent(s string) string {
 			b.WriteRune(r)
 			continue
 		}
-		if hasDecSep && r == decRune && e.AllowFloat && !hasDec {
+		if hasDecSep && r == decRune && e.allowFloat && !hasDec {
 			hasDec = true
 			b.WriteRune(r)
 			continue
@@ -266,7 +244,7 @@ func (e *NumericEntry) filterPasteContent(s string) string {
 			b.WriteRune(r)
 			continue
 		}
-		if r == '-' && e.AllowNegative && !hasMinus && i == 0 && e.CursorColumn == 0 {
+		if r == '-' && e.allowNegative && !hasMinus && i == 0 && e.cursorColumn == 0 {
 			hasMinus = true
 			b.WriteRune(r)
 			continue
@@ -275,14 +253,16 @@ func (e *NumericEntry) filterPasteContent(s string) string {
 	return b.String()
 }
 
-func (e *NumericEntry) validate(s string) error {
+// checkNumber says what is wrong with a text. Nothing is, with one that can still
+// become a number.
+func (e *NumericEntry) checkNumber(s string) error {
 	dec := e.decimalSep()
 	if s == "" || s == "-" || s == dec || s == "-"+dec {
 		return nil // allow intermediate states while typing
 	}
 	var v float64
 	var err error
-	if e.LocaleFormat {
+	if e.localeFormat {
 		v, err = lang.ParseLocaleFloat(s)
 	} else {
 		v, err = strconv.ParseFloat(s, 64)
@@ -290,15 +270,15 @@ func (e *NumericEntry) validate(s string) error {
 	if err != nil {
 		return fmt.Errorf("invalid number")
 	}
-	if !e.AllowFloat && s != strconv.FormatInt(int64(v), 10) {
+	if !e.allowFloat && s != strconv.FormatInt(int64(v), 10) {
 		// Has decimal in integer-only mode (could happen via SetText).
 		return fmt.Errorf("integer required")
 	}
-	if e.Min != nil && v < *e.Min {
-		return fmt.Errorf("minimum is %g", *e.Min)
+	if e.min != nil && v < *e.min {
+		return fmt.Errorf("minimum is %g", *e.min)
 	}
-	if e.Max != nil && v > *e.Max {
-		return fmt.Errorf("maximum is %g", *e.Max)
+	if e.max != nil && v > *e.max {
+		return fmt.Errorf("maximum is %g", *e.max)
 	}
 	return nil
 }

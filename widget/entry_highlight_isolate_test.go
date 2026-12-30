@@ -22,7 +22,7 @@ func isolateEntry(t *testing.T, line string, dir bellui.TextDirection) (*Entry, 
 	t.Helper()
 	test.NewTempApp(t).Settings().SetTheme(theme.DefaultTheme())
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(text string, _ int) ([]StyleRun, int) {
+	e.lineHighlighter = func(text string, _ int) ([]StyleRun, int) {
 		r := []rune(text)
 		if len(r) != 14 {
 			return []StyleRun{{Text: text}}, 0
@@ -33,7 +33,7 @@ func isolateEntry(t *testing.T, line string, dir bellui.TextDirection) (*Entry, 
 			{Text: string(r[10:])},
 		}, 0
 	}
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: `f("مر`}, {Text: `حبا`, Bold: true}}
 	}
 	e.SetText(line)
@@ -137,7 +137,7 @@ func TestEntry_HighlightDirectionWholeRow(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(theme.DefaultTheme())
 	const line = "# تحية المستخدم بالاسم!"
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(text string, _ int) ([]StyleRun, int) {
+	e.lineHighlighter = func(text string, _ int) ([]StyleRun, int) {
 		return []StyleRun{{Text: text, Italic: true, Direction: bellui.TextDirectionFirstStrong}}, 0
 	}
 	e.SetText(line)

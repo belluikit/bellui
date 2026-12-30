@@ -127,7 +127,7 @@ func TestEntry_TypingClosesThePlatformEditMenu(t *testing.T) {
 	entry, _ := entryWithMenuOpen(t)
 
 	entry.TypedRune('J')
-	assert.Equal(t, "J World", entry.Text)
+	assert.Equal(t, "J World", entry.text)
 	assert.Equal(t, 1, d.hides)
 
 	entry.TypedRune('o')
@@ -167,7 +167,7 @@ func TestEntry_PlatformEditMenuCut(t *testing.T) {
 	entry, _ := entryWithMenuOpen(t)
 
 	d.pick(t, "Cut")
-	assert.Equal(t, " World", entry.Text)
+	assert.Equal(t, " World", entry.text)
 	assert.Equal(t, "Hello", bellui.CurrentApp().Clipboard().Content())
 }
 

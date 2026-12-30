@@ -88,19 +88,19 @@ func TestEntry_SelectionHandles_DragExtendsSelection(t *testing.T) {
 	// Drag the end handle one word to the right ("hello world").
 	end := e.selHandles.end
 	target := e.caretRect(0, 11, true) // content coords of the target edge
-	fingerOverlay := target.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay := target.Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position())).
 		AddXY(0, target.Size.Height+end.Size().Height/2) // finger on the handle dot below the line
 	end.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(end.Position())}})
 	end.DragEnd()
 
 	assert.Equal(t, "hello world", e.SelectedText(), "dragging the end handle extends the selection")
-	assert.Equal(t, 11, e.CursorColumn, "the caret follows the dragged edge")
+	assert.Equal(t, 11, e.cursorColumn, "the caret follows the dragged edge")
 
 	// The handles can never cross: dragging the end handle before the start
 	// clamps to keep at least one rune selected.
 	before := e.caretRect(0, 0, true)
-	fingerOverlay = before.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay = before.Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position())).
 		AddXY(0, before.Size.Height+end.Size().Height/2)
 	end.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(end.Position())}})
@@ -117,7 +117,7 @@ func TestEntry_SelectionHandles_DragStartHandle(t *testing.T) {
 
 	start := e.selHandles.start
 	target := e.caretRect(0, 0, true)
-	fingerOverlay := target.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay := target.Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position())).
 		AddXY(0, target.Size.Height+start.Size().Height/2)
 	start.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(start.Position())}})
@@ -129,7 +129,7 @@ func TestEntry_SelectionHandles_DragStartHandle(t *testing.T) {
 func TestEntry_LongPressed_SelectsWordAndShowsHandles(t *testing.T) {
 	e, c := showHandlesEntry(t)
 
-	pos := e.caretRect(0, 2, true).Pos.Subtract(e.scroll.Offset) // inside "hello"
+	pos := e.caretRect(0, 2, true).Pos.Subtract(e.scroller.Offset) // inside "hello"
 	e.LongPressed(&event.PointEvent{Position: pos})
 
 	assert.Equal(t, "hello", e.SelectedText(), "long-press selects the word under the finger")
@@ -147,12 +147,12 @@ func TestEntry_LongPressed_WhitespaceSnapsToNearestWord(t *testing.T) {
 
 	// Long-press inside the space run, nearer its right edge: the following
 	// word is selected — never the sliver-thin space run itself (pre-rebrand tracker #958).
-	pos := e.caretRect(0, 7, true).Pos.Subtract(e.scroll.Offset)
+	pos := e.caretRect(0, 7, true).Pos.Subtract(e.scroller.Offset)
 	e.LongPressed(&event.PointEvent{Position: pos})
 	assert.Equal(t, "countryside", e.SelectedText(), "whitespace long-press snaps to the nearest word")
 
 	// Nearer the left edge of the run the preceding word wins.
-	pos = e.caretRect(0, 3, true).Pos.Subtract(e.scroll.Offset)
+	pos = e.caretRect(0, 3, true).Pos.Subtract(e.scroller.Offset)
 	e.LongPressed(&event.PointEvent{Position: pos})
 	assert.Equal(t, "hi", e.SelectedText())
 }
@@ -167,7 +167,7 @@ func TestEntry_SelectionHandles_MenuReshownAfterAdjust(t *testing.T) {
 	// host's context menu so the new selection can be acted on.
 	end := e.selHandles.end
 	target := e.caretRect(0, 11, true)
-	fingerOverlay := target.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay := target.Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position())).
 		AddXY(0, target.Size.Height+end.Size().Height/2)
 	end.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(end.Position())}})
@@ -191,8 +191,8 @@ func TestEntry_TouchDragSelect_OffersMenu(t *testing.T) {
 	require.Nil(t, e.popUp)
 
 	// A touch drag-select across "hello" (touch down, drag, release).
-	e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: e.caretRect(0, 0, true).Pos.Subtract(e.scroll.Offset)}})
-	end := e.caretRect(0, 5, true).Pos.Subtract(e.scroll.Offset)
+	e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: e.caretRect(0, 0, true).Pos.Subtract(e.scroller.Offset)}})
+	end := e.caretRect(0, 5, true).Pos.Subtract(e.scroller.Offset)
 	e.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: end}, Dragged: geo.Delta{DX: end.X}})
 	e.DragEnd()
 

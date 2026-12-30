@@ -98,7 +98,7 @@ func TestSearchSelect_KeysFollowTheFilter(t *testing.T) {
 	assert.NotNil(t, c.Overlays().Top(), "without a match there is nothing to choose")
 
 	pressKeys(c, event.KeyBackspace)
-	assert.Equal(t, "r", s.entry.Text, "the other keys still edit the search")
+	assert.Equal(t, "r", s.entry.text, "the other keys still edit the search")
 	assert.Equal(t, []string{"Cherry"}, litRows(s))
 	pressKeys(c, event.KeyReturn)
 	assert.Equal(t, "Cherry", s.selected)

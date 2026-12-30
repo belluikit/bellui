@@ -40,7 +40,7 @@ func main() {
 	}
 	multi := widget.NewMultiLineEntry()
 	multi.SetText(strings.Join(long, "\n"))
-	multi.Wrapping = bellui.TextWrapOff // horizontal auto-scroll is part of pre-rebrand tracker #945
+	multi.SetWrapping(bellui.TextWrapOff) // horizontal auto-scroll is part of pre-rebrand tracker #945
 
 	single := widget.NewEntry()
 	single.SetText("single line entry with plenty of words to select")

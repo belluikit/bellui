@@ -24,8 +24,8 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	defer w.Close()
 	entry := &extendEntry{}
 	entry.ExtendBaseWidget(entry)
-	entry.Password = true
-	entry.Wrapping = bellui.TextWrap(bellui.TextTruncateClip)
+	entry.password = true
+	entry.wrapping = bellui.TextWrap(bellui.TextTruncateClip)
 	assert.NotNil(t, test.TempWidgetRenderer(t, entry))
 	r := test.TempWidgetRenderer(t, entry).(*entryRenderer).scroll.Content.(*entryContent)
 	p := test.TempWidgetRenderer(t, r).(*entryContentRenderer).provider
@@ -36,8 +36,8 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	tree.CatchUpAll()
 	texts := test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
 	assert.Equal(t, passwordChar+passwordChar+passwordChar+passwordChar, texts[0].(*canvas.Text).Text())
-	assert.NotNil(t, entry.ActionItem)
-	test.Tap(entry.ActionItem.(*passwordRevealer))
+	assert.NotNil(t, entry.actionItem)
+	test.Tap(entry.actionItem.(*passwordRevealer))
 
 	texts = test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
 	assert.Equal(t, "Pass", texts[0].(*canvas.Text).Text())
@@ -50,16 +50,16 @@ func TestEntry_Password_KeepsItsKeyboardWhileShown(t *testing.T) {
 	test.NewTempApp(t)
 	extended := &extendEntry{}
 	extended.ExtendBaseWidget(extended)
-	extended.Password = true
+	extended.password = true
 
 	for name, e := range map[string]interface {
 		core.Widget
 		Keyboard() mobile.KeyboardType
 	}{
 		"NewPasswordEntry": NewPasswordEntry(),
-		"Password set":     &Entry{Password: true},
+		"Password set":     &Entry{password: true},
 		"extended":         extended,
-		"multi-line":       &Entry{Password: true, MultiLine: true},
+		"multi-line":       &Entry{password: true, multiLine: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			test.NewTempWindow(t, e)
@@ -69,12 +69,12 @@ func TestEntry_Password_KeepsItsKeyboardWhileShown(t *testing.T) {
 			}
 			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
 
-			test.Tap(entry.ActionItem.(*passwordRevealer))
-			assert.False(t, entry.Password, "the password is shown")
+			test.Tap(entry.actionItem.(*passwordRevealer))
+			assert.False(t, entry.password, "the password is shown")
 			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
 
-			test.Tap(entry.ActionItem.(*passwordRevealer))
-			assert.True(t, entry.Password)
+			test.Tap(entry.actionItem.(*passwordRevealer))
+			assert.True(t, entry.password)
 			assert.Equal(t, mobile.PasswordKeyboard, e.Keyboard())
 		})
 	}

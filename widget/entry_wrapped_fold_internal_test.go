@@ -19,7 +19,7 @@ func newWrappedEntry(t *testing.T) *Entry {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(120, 200))
@@ -35,8 +35,8 @@ func newWrappedEntry(t *testing.T) *Entry {
 // analytic firstRowOfLine so it works for both the dense rowToLine map and the lazy
 // model (pre-rebrand tracker #157), which carries no per-row map.
 func rowsOfLine(e *Entry, line int) []int {
-	start := e.text.firstRowOfLine(line)
-	end := e.text.firstRowOfLine(line + 1)
+	start := e.textView.firstRowOfLine(line)
+	end := e.textView.firstRowOfLine(line + 1)
 	var rows []int
 	for r := start; r < end; r++ {
 		rows = append(rows, r)
@@ -46,11 +46,11 @@ func rowsOfLine(e *Entry, line int) []int {
 
 // lineOfRowForTest returns the logical line of a visual row for both row models.
 func lineOfRowForTest(e *Entry, row int) int {
-	if e.text.lazy {
-		line, _ := e.text.lineOfVisualRow(row)
+	if e.textView.lazy {
+		line, _ := e.textView.lineOfVisualRow(row)
 		return line
 	}
-	return e.text.rowToLine[row]
+	return e.textView.rowToLine[row]
 }
 
 // TestEntry_WrappedFold_HidesAllWrappedRows is the core pre-rebrand tracker #145 acceptance: folding
@@ -58,34 +58,34 @@ func lineOfRowForTest(e *Entry, row int) int {
 func TestEntry_WrappedFold_HidesAllWrappedRows(t *testing.T) {
 	e := newWrappedEntry(t)
 
-	require.True(t, e.text.canVirtualize(), "wrap-on entry now virtualises (#139)")
+	require.True(t, e.textView.canVirtualize(), "wrap-on entry now virtualises (#139)")
 	line0 := rowsOfLine(e, 0)
 	require.GreaterOrEqual(t, len(line0), 2, "first logical line must wrap to multiple rows")
-	require.Greater(t, e.text.rows(), 3, "document has more visual rows than logical lines")
+	require.Greater(t, e.textView.rows(), 3, "document has more visual rows than logical lines")
 
-	visBefore := e.text.visibleRowCount()
+	visBefore := e.textView.visibleRowCount()
 
 	// Fold logical line 0 — a single logical-line range.
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}}
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}}
 	e.Refresh()
 
 	// Every visual row of line 0 is hidden; no other row is.
-	for r := 0; r < e.text.rows(); r++ {
+	for r := 0; r < e.textView.rows(); r++ {
 		l := lineOfRowForTest(e, r)
 		if l == 0 {
-			assert.True(t, e.text.rowHidden(r), "wrapped row %d of folded line 0 must be hidden", r)
+			assert.True(t, e.textView.rowHidden(r), "wrapped row %d of folded line 0 must be hidden", r)
 		} else {
-			assert.False(t, e.text.rowHidden(r), "row %d (line %d) must stay visible", r, l)
+			assert.False(t, e.textView.rowHidden(r), "row %d (line %d) must stay visible", r, l)
 		}
 	}
 
 	// Visible-row count drops by exactly the folded line's wrapped-row span.
-	assert.Equal(t, visBefore-len(line0), e.text.visibleRowCount(),
+	assert.Equal(t, visBefore-len(line0), e.textView.visibleRowCount(),
 		"folding a wrapped line removes all of its visual rows from the visible count")
 
 	// Geometry: each folded row collapses to zero height (scroll extent shrinks).
 	_, heights := e.RowPositions()
-	require.Equal(t, e.text.rows(), len(heights))
+	require.Equal(t, e.textView.rows(), len(heights))
 	for _, r := range line0 {
 		assert.Equal(t, float32(0), heights[r], "folded wrapped row %d keeps zero height", r)
 	}
@@ -100,14 +100,14 @@ func TestEntry_WrappedFold_CaretNavSkips(t *testing.T) {
 	require.GreaterOrEqual(t, len(line0), 2)
 
 	// Fold the wrapped first line, then put the caret on its first row.
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}}
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}}
 	e.Refresh()
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 
-	assert.False(t, e.text.rowHidden(e.CursorRow), "caret must not land on a folded row")
-	assert.Equal(t, len(line0), e.CursorRow,
+	assert.False(t, e.textView.rowHidden(e.cursorRow), "caret must not land on a folded row")
+	assert.Equal(t, len(line0), e.cursorRow,
 		"caret skips all wrapped rows of the folded line to the first visible row")
 }
 
@@ -117,7 +117,7 @@ func TestEntry_WrappedFold_CaretNavSkips(t *testing.T) {
 func TestEntry_WrappedFold_WrapOffIdentity(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
+	e.wrapping = bellui.TextWrapOff
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
@@ -126,17 +126,17 @@ func TestEntry_WrappedFold_WrapOffIdentity(t *testing.T) {
 
 	// Wrap-off: one logical line is one visual row, so the row<->line map is the
 	// identity (served analytically in the lazy model pre-rebrand tracker #157).
-	require.Equal(t, 4, e.text.rows())
+	require.Equal(t, 4, e.textView.rows())
 	for i := 0; i < 4; i++ {
-		require.Equal(t, i, e.text.firstRowOfLine(i))
+		require.Equal(t, i, e.textView.firstRowOfLine(i))
 		require.Equal(t, i, lineOfRowForTest(e, i))
 	}
 
-	e.HiddenRanges = []LineRange{{Start: 1, End: 2}}
+	e.hiddenRanges = []LineRange{{Start: 1, End: 2}}
 	e.Refresh()
 
-	assert.False(t, e.text.rowHidden(0))
-	assert.True(t, e.text.rowHidden(1), "wrap-off: logical line 1 is exactly visual row 1")
-	assert.False(t, e.text.rowHidden(2))
-	assert.Equal(t, 3, e.text.visibleRowCount())
+	assert.False(t, e.textView.rowHidden(0))
+	assert.True(t, e.textView.rowHidden(1), "wrap-off: logical line 1 is exactly visual row 1")
+	assert.False(t, e.textView.rowHidden(2))
+	assert.Equal(t, 3, e.textView.visibleRowCount())
 }

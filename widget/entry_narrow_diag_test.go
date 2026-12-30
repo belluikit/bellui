@@ -21,20 +21,20 @@ func TestEntryRowBoundary(t *testing.T) {
 	// Just directly type runes
 	entry.TypedRune('a')
 	t.Logf("after 'a': Text=%q, CursorRow=%d, CursorCol=%d",
-		entry.Text, entry.CursorRow, entry.CursorColumn)
+		entry.Text(), entry.CursorRow(), entry.CursorColumn())
 
 	pos := entry.CursorTextOffset()
 	t.Logf("CursorTextOffset = %d (should be 1)", pos)
 
 	entry.TypedRune('b')
 	t.Logf("after 'b': Text=%q, CursorRow=%d, CursorCol=%d",
-		entry.Text, entry.CursorRow, entry.CursorColumn)
+		entry.Text(), entry.CursorRow(), entry.CursorColumn())
 
 	pos = entry.CursorTextOffset()
 	t.Logf("CursorTextOffset = %d (should be 2)", pos)
 
-	if entry.Text != "ab" {
-		t.Errorf("BUG: expected 'ab', got %q", entry.Text)
+	if entry.Text() != "ab" {
+		t.Errorf("BUG: expected 'ab', got %q", entry.Text())
 	}
 }
 
@@ -46,12 +46,12 @@ func TestEntryWithoutWindow(t *testing.T) {
 	entry := widget.NewEntry()
 
 	entry.TypedRune('a')
-	t.Logf("no window - after 'a': Text=%q, CursorCol=%d", entry.Text, entry.CursorColumn)
+	t.Logf("no window - after 'a': Text=%q, CursorCol=%d", entry.Text(), entry.CursorColumn())
 
 	entry.TypedRune('b')
-	t.Logf("no window - after 'b': Text=%q, CursorCol=%d", entry.Text, entry.CursorColumn)
+	t.Logf("no window - after 'b': Text=%q, CursorCol=%d", entry.Text(), entry.CursorColumn())
 
-	if entry.Text != "ab" {
-		t.Errorf("BUG even without window: expected 'ab', got %q", entry.Text)
+	if entry.Text() != "ab" {
+		t.Errorf("BUG even without window: expected 'ab', got %q", entry.Text())
 	}
 }

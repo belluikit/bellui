@@ -46,16 +46,16 @@ func main() {
 
 	report := func(which string, e *widget.Entry) func(string) {
 		return func(string) {
-			msg := fmt.Sprintf("[%s] text=%q caret=(row%d,col%d)", which, e.Text, e.CursorRow, e.CursorColumn)
+			msg := fmt.Sprintf("[%s] text=%q caret=(row%d,col%d)", which, e.Text(), e.CursorRow(), e.CursorColumn())
 			log.Print("Bellui966 ", msg)
 			bellui.Do(func() {
-				status.SetText(fmt.Sprintf("A=%q P=%q B=%q", entryA.Text, entryP.Text, entryB.Text))
+				status.SetText(fmt.Sprintf("A=%q P=%q B=%q", entryA.Text(), entryP.Text(), entryB.Text()))
 			})
 		}
 	}
-	entryA.OnChanged = report("A", entryA)
-	entryP.OnChanged = report("P", entryP)
-	entryB.OnChanged = report("B", entryB)
+	entryA.SetOnChanged(report("A", entryA))
+	entryP.SetOnChanged(report("P", entryP))
+	entryB.SetOnChanged(report("B", entryB))
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("#966: hw-key double insertion + mask leak", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

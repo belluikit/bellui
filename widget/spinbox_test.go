@@ -26,7 +26,7 @@ func TestSpinBox_SetValue(t *testing.T) {
 
 	s.SetValue(50)
 	assert.Equal(t, 50.0, s.value)
-	assert.Equal(t, "50", s.entry.Text)
+	assert.Equal(t, "50", s.entry.text)
 }
 
 func TestSpinBox_SetValueClamps(t *testing.T) {
@@ -92,7 +92,7 @@ func TestSpinBox_FloatStep(t *testing.T) {
 	_ = w
 
 	s.SetValue(0.5)
-	assert.Equal(t, "0.5", s.entry.Text)
+	assert.Equal(t, "0.5", s.entry.text)
 }
 
 func TestSpinBox_KeyboardIncrement(t *testing.T) {
@@ -158,7 +158,7 @@ func TestSpinBox_IntegerFormat(t *testing.T) {
 	_ = w
 
 	s.SetValue(25)
-	assert.Equal(t, "25", s.entry.Text)
+	assert.Equal(t, "25", s.entry.text)
 }
 
 func TestSpinBox_ParseAndUpdate_ClampsTypedValue(t *testing.T) {
@@ -208,7 +208,7 @@ func TestSpinBox_FormatValue_FractionalStep(t *testing.T) {
 		s := NewSpinBox(0, 1, tt.step)
 		test.NewTempWindow(t, s)
 		s.SetValue(tt.value)
-		assert.Equal(t, tt.want, s.entry.Text, "step %v value %v", tt.step, tt.value)
+		assert.Equal(t, tt.want, s.entry.text, "step %v value %v", tt.step, tt.value)
 	}
 }
 
@@ -231,7 +231,7 @@ func assertSpinBoxFieldFits(t *testing.T, s *SpinBox, values ...float64) {
 		viewport := s.entry.Size().Width - border*2
 		need := s.entry.textProvider().MinSize().Width
 		assert.LessOrEqualf(t, need, viewport,
-			"%q needs %.1f but the field shows %.1f (box min width %.1f)", s.entry.Text, need, viewport, size.Width)
+			"%q needs %.1f but the field shows %.1f (box min width %.1f)", s.entry.text, need, viewport, size.Width)
 	}
 }
 
@@ -274,10 +274,10 @@ func newReportingSpinBox(t *testing.T) (*SpinBox, *int) {
 
 func TestSpinBox_SetStepReformats(t *testing.T) {
 	s, calls := newReportingSpinBox(t)
-	assert.Equal(t, "3", s.entry.Text)
+	assert.Equal(t, "3", s.entry.text)
 
 	s.SetStep(0.25)
-	assert.Equal(t, "3.00", s.entry.Text, "the field shows the value formatted for the new step")
+	assert.Equal(t, "3.00", s.entry.text, "the field shows the value formatted for the new step")
 	assert.Equal(t, 3.0, s.value)
 	assert.Zero(t, *calls, "a new step is not reported")
 }
@@ -287,7 +287,7 @@ func TestSpinBox_SetMaxClampsSilently(t *testing.T) {
 
 	s.SetMax(2)
 	assert.Equal(t, 2.0, s.value, "Value is clamped into the new range")
-	assert.Equal(t, "2", s.entry.Text)
+	assert.Equal(t, "2", s.entry.text)
 	assert.True(t, s.incBtn.Disabled(), "+ is disabled at the new Max")
 	assert.False(t, s.decBtn.Disabled())
 	assert.Zero(t, *calls, "a clamp is not reported")
@@ -303,12 +303,12 @@ func TestSpinBox_SetValueSilentlyShows(t *testing.T) {
 	s, calls := newReportingSpinBox(t)
 
 	s.SetValueSilently(7)
-	assert.Equal(t, "7", s.entry.Text)
+	assert.Equal(t, "7", s.entry.text)
 	assert.False(t, s.incBtn.Disabled())
 	assert.False(t, s.decBtn.Disabled())
 
 	s.SetValueSilently(10)
-	assert.Equal(t, "10", s.entry.Text)
+	assert.Equal(t, "10", s.entry.text)
 	assert.True(t, s.incBtn.Disabled(), "+ is disabled at Max")
 	assert.Zero(t, *calls)
 }
@@ -326,24 +326,24 @@ func TestSpinBox_RefreshKeepsHalfTypedValue(t *testing.T) {
 	s.entry.SetText("")
 	s.entry.TypedRune('2')
 	s.entry.TypedRune('.')
-	assert.Equal(t, "2.", s.entry.Text)
+	assert.Equal(t, "2.", s.entry.text)
 	assert.Equal(t, 2.0, s.value)
 	typed := calls
 
 	// The app refreshes the box, say from an unrelated update, mid-typing.
 	s.Refresh()
-	assert.Equal(t, "2.", s.entry.Text, "a Refresh keeps text that still stands for Value")
+	assert.Equal(t, "2.", s.entry.text, "a Refresh keeps text that still stands for Value")
 	assert.Equal(t, typed, calls)
 
 	s.entry.TypedRune('5')
-	assert.Equal(t, "2.5", s.entry.Text)
+	assert.Equal(t, "2.5", s.entry.text)
 	assert.Equal(t, 2.5, s.value)
 
 	// Typed text that no longer stands for Value is replaced: here the app
 	// lowers Max below what was typed.
 	s.SetMax(1)
 	assert.Equal(t, 1.0, s.value)
-	assert.Equal(t, "1.0", s.entry.Text)
+	assert.Equal(t, "1.0", s.entry.text)
 }
 
 func TestSpinBox_RefreshKeepsFirstDigitBelowMin(t *testing.T) {
@@ -358,15 +358,15 @@ func TestSpinBox_RefreshKeepsFirstDigitBelowMin(t *testing.T) {
 	assert.Equal(t, 5.0, s.value)
 
 	s.Refresh()
-	assert.Equal(t, "1", s.entry.Text, "a Refresh does not replace the first digit with Min")
+	assert.Equal(t, "1", s.entry.text, "a Refresh does not replace the first digit with Min")
 
 	s.entry.TypedRune('5')
-	assert.Equal(t, "15", s.entry.Text)
+	assert.Equal(t, "15", s.entry.text)
 	assert.Equal(t, 15.0, s.value)
 
 	// A value set while the user's text is in the field shows.
 	s.SetValueSilently(8)
-	assert.Equal(t, "8", s.entry.Text)
+	assert.Equal(t, "8", s.entry.text)
 }
 
 func TestSpinBox_RefreshBeforeRender(t *testing.T) {
@@ -375,6 +375,6 @@ func TestSpinBox_RefreshBeforeRender(t *testing.T) {
 
 	test.NewTempWindow(t, s)
 	assert.Equal(t, 10.0, s.value, "the first render clamps a literal's Value")
-	assert.Equal(t, "10", s.entry.Text)
+	assert.Equal(t, "10", s.entry.text)
 	assert.True(t, s.incBtn.Disabled())
 }

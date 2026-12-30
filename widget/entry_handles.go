@@ -35,7 +35,7 @@ func (e *Entry) updateSelectionHandles() {
 	if e.sel == nil || !e.sel.selecting {
 		e.touchSelection = false // the touch-initiated selection is gone
 	}
-	show := e.touchSelection && e.focused && e.Visible() && !e.Disabled() && !e.Password
+	show := e.touchSelection && e.focused && e.Visible() && !e.Disabled() && !e.password
 	if show {
 		_, show = e.SelectionRange()
 	}

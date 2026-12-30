@@ -1,9 +1,13 @@
 package widget
 
 import (
+	"slices"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/theme"
 )
@@ -17,15 +21,8 @@ var (
 type SelectEntry struct {
 	Entry
 
-	// OnOptionSelected is called when the user picks an option from the
-	// drop-down menu, after the entry's text has been set to it (so it fires
-	// after OnChanged). It lets a consumer treat a pick as a complete edit —
-	// e.g. an inline table cell editor committing on pick — which a plain
-	// OnChanged cannot distinguish from free-text typing. Typing never
-	// triggers it, even when the typed text equals an option (pre-rebrand tracker #1047).
-	//
-	// Since: 1.0
-	OnOptionSelected func(string)
+	onOptionSelected        func(string)
+	optionSelectedListeners listen.List[func(string)]
 
 	dropDown *bellui.Menu
 	popUp    *PopUpMenu
@@ -34,33 +31,18 @@ type SelectEntry struct {
 
 // NewSelectEntry creates a SelectEntry.
 func NewSelectEntry(options []string) *SelectEntry {
-	e := &SelectEntry{options: options}
+	e := &SelectEntry{}
 	e.ExtendBaseWidget(e)
-	e.Wrapping = bellui.TextWrap(bellui.TextTruncateClip)
+	e.wrapping = bellui.TextWrap(bellui.TextTruncateClip)
+	e.SetOptions(options)
 	return e
 }
 
 // CreateRenderer returns a new renderer for this select entry.
 func (e *SelectEntry) CreateRenderer() core.WidgetRenderer {
 	e.ExtendBaseWidget(e)
-	e.SetOptions(e.options)
+	e.makeAction = func() core.CanvasObject { return e.setupDropDown() }
 	return e.Entry.CreateRenderer()
-}
-
-// Enable this widget, updating any style or features appropriately.
-func (e *SelectEntry) Enable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Enable()
-	}
-	e.Entry.Enable()
-}
-
-// Disable this widget so that it cannot be interacted with, updating any style appropriately.
-func (e *SelectEntry) Disable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Disable()
-	}
-	e.Entry.Disable()
 }
 
 // MinSize returns the minimal size of the select entry.
@@ -93,30 +75,25 @@ func (e *SelectEntry) Resize(size geo.Size) {
 	}
 }
 
-// SetOptions sets the options the user might select from.
+// SetOptions sets the options of the menu. The entry keeps a copy of the list. A menu
+// that is open keeps the options it has.
 func (e *SelectEntry) SetOptions(options []string) {
-	e.options = options
-	items := make([]*bellui.MenuItem, len(options))
-	for i, option := range options {
-		option := option // capture
+	own.Check()
+	if e.dropDown != nil && slices.Equal(e.options, options) {
+		return
+	}
+	e.options = slices.Clone(options)
+	items := make([]*bellui.MenuItem, len(e.options))
+	for i, option := range e.options {
 		items[i] = bellui.NewMenuItem(option, func() {
 			if e.isReadOnly() { // it may have become read-only under the open menu
 				return
 			}
 			e.SetText(option)
-			if f := e.OnOptionSelected; f != nil {
-				f(option)
-			}
+			e.fireOptionSelected(option)
 		})
 	}
 	e.dropDown = bellui.NewMenu("", items...)
-
-	if e.ActionItem == nil {
-		e.ActionItem = e.setupDropDown()
-		if e.Disabled() {
-			e.ActionItem.(core.Disableable).Disable()
-		}
-	}
 }
 
 func (e *SelectEntry) popUpPos() geo.Position {
@@ -131,6 +108,9 @@ func (e *SelectEntry) setupDropDown() *entryActionButton {
 		c := bellui.CurrentApp().Driver().CanvasForObject(e.super())
 		if c == nil {
 			return
+		}
+		if e.dropDown == nil {
+			e.SetOptions(e.options)
 		}
 		e.popUp = NewPopUpMenu(e.dropDown, c)
 		InheritDirection(e.popUp, e.super()) // #749

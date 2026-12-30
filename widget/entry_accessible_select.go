@@ -22,7 +22,7 @@ const (
 // a selection, nil otherwise. A password field offers none: its text
 // cannot be copied, so there is nothing to select it for.
 func (e *Entry) selectionAdjustActions() []core.AccessibleAction {
-	if e.Password || e.Disabled() {
+	if e.password || e.Disabled() {
 		return nil
 	}
 	if _, ok := e.SelectionRange(); !ok {

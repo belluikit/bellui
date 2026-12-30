@@ -220,18 +220,18 @@ func (f *fileDialog) makeUI() *bellui.Container {
 
 	if f.file.save {
 		saveName := widget.NewEntry()
-		saveName.Style = widget.EntryStyleOutlined
-		saveName.OnChanged = func(s string) {
+		saveName.SetStyle(widget.EntryStyleOutlined)
+		saveName.SetOnChanged(func(s string) {
 			if s == "" {
 				f.open.Disable()
 			} else {
 				f.open.Enable()
 			}
-		}
+		})
 		saveName.SetPlaceHolder(lang.L("Enter filename"))
-		saveName.OnSubmitted = func(s string) {
+		saveName.SetOnSubmitted(func(s string) {
 			f.open.OnTapped()()
-		}
+		})
 		f.fileName = saveName
 	} else {
 		f.fileName = widget.NewLabel("")
@@ -345,11 +345,11 @@ func (f *fileDialog) makeUI() *bellui.Container {
 				Widget: newFolderEntry,
 			},
 		}, func(s bool) {
-			if !s || newFolderEntry.Text == "" {
+			if !s || newFolderEntry.Text() == "" {
 				return
 			}
 
-			newFolderPath := filepath.Join(f.dir.Path(), newFolderEntry.Text)
+			newFolderPath := filepath.Join(f.dir.Path(), newFolderEntry.Text())
 			createFolderErr := os.MkdirAll(newFolderPath, 0o750)
 			if createFolderErr != nil {
 				bellui.LogError(
@@ -409,7 +409,7 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 
 		if f.file.save {
 			callback := f.file.callback.(func(bellui.URIWriteCloser, error))
-			name := f.fileName.(*widget.Entry).Text
+			name := f.fileName.(*widget.Entry).Text()
 			location, _ := storage.Child(f.dir, name)
 
 			exists, _ := storage.Exists(location)

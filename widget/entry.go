@@ -3,8 +3,8 @@ package widget
 import (
 	"image/color"
 	"runtime"
+	"slices"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -17,6 +17,8 @@ import (
 	"github.com/belluikit/bellui/v2/event"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/textbuf"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 	"github.com/belluikit/bellui/v2/internal/tree"
@@ -62,230 +64,96 @@ const (
 	EntryStyleOutlined
 )
 
+// Entry is a field the user types text into, on one line or on several.
+//
+// Its state is reached through methods. [Entry.SetText] changes the text and
+// reports it, [Entry.SetTextSilently] doesn't.
 type Entry struct {
 	DisableableWidget
 	shortcut bellui.ShortcutHandler
-	Text     string
-	// Since: 1.0
-	TextStyle bellui.TextStyle
-	// Alignment sets the horizontal alignment of the entry text.
-	// Defaults to bellui.TextAlignLeading (left).
-	Alignment bellui.TextAlign
-	// Style sets the MD3 visual variant (Filled or Outlined).
-	Style       EntryStyle
-	PlaceHolder string
-	OnChanged   func(string) `json:"-"`
 
-	// OnSubmitted will be called when the user presses Enter/Return (for a single line entry).
-	// MultiLine entries will be submitted when Shift+Enter (or Return) are pressed.
-	//
-	// Since: 1.0
-	OnSubmitted func(string) `json:"-"`
+	text        string
+	placeHolder string
+	textStyle   bellui.TextStyle
+	alignment   bellui.TextAlign
+	style       EntryStyle
+	icon        bellui.Resource
+	password    bool // the text is masked now; see Password
+	multiLine   bool
+	wrapping    bellui.TextWrap // see effectiveWrapping
+	scroll      bellui.ScrollDirection
+	readOnly    bool
 
-	// OnEscape will be called when the user presses Escape while the entry is
-	// focused — the cancel counterpart of OnSubmitted, letting a host dismiss
-	// an inline editor (pre-rebrand tracker #1052). An in-progress IME composition keeps
-	// precedence: Escape discards the composition (pre-rebrand tracker #354) and reaches this
-	// hook only once no composition is pending. Nil ignores the key.
-	//
-	// Since: 1.0
-	OnEscape  func() `json:"-"`
-	Password  bool
-	MultiLine bool
-	Wrapping  bellui.TextWrap
+	// deferTextSync leaves edits in textView's buffer until a sync point. text is
+	// as of the last one then.
+	deferTextSync bool
 
-	// ReadOnly prevents text editing while keeping full visual styling
-	// (no dimming) and allowing text selection, copy, and navigation.
-	// Unlike Disable(), read-only entries are focusable and selectable.
-	// It stops the user's edits, including those of a widget that embeds Entry
-	// (a clear button, a drop-down, a picker popup); SetText still sets the
-	// text.
-	//
-	// Since: 1.0
-	ReadOnly bool
+	onChanged                   func(string)
+	changedListeners            listen.List[func(string)]
+	onSubmitted                 func(string)
+	submittedListeners          listen.List[func(string)]
+	onEscape                    func()
+	escapeListeners             listen.List[func()]
+	onCursorChanged             func()
+	cursorChangedListeners      listen.List[func()]
+	onSelectChanged             func(string)
+	selectChangedListeners      listen.List[func(string)]
+	onScrolled                  func(geo.Position)
+	scrolledListeners           listen.List[func(geo.Position)]
+	onGutterTap                 func(line int)
+	gutterTapListeners          listen.List[func(line int)]
+	onCompletionSelected        func(CompletionItem)
+	completionSelectedListeners listen.List[func(CompletionItem)]
 
-	// DeferTextSync, when true, defers synchronising the exported Text field
-	// after each edit. By default every keystroke materializes the whole
-	// document into Text and hands it to OnChanged, the Validator and any
-	// bound value — one allocation and copy of the full document per edit,
-	// the dominant per-keystroke cost once documents reach tens of megabytes.
-	// With this mode on, edits update only the internal buffer (rendering,
-	// caret, selection and SelectedText always reflect the live content) and
-	// Text is refreshed at sync points instead: [Entry.SyncText], focus loss,
-	// and Enter/Return submission (before OnSubmitted fires). OnChanged, the
-	// Validator and binding writes run once per sync point — with the full
-	// current text — rather than per keystroke.
-	//
-	// Between sync points a direct read of the Text field returns the text as
-	// of the last sync (Go cannot intercept field reads); call SyncText to
-	// obtain the current text. Writing Text directly while edits are pending
-	// discards those edits. The mode only takes effect on the multi-line
-	// single-style fast path (no folds); elsewhere edits keep the default
-	// per-keystroke behavior. Off by default — the default behavior is
-	// unchanged.
-	//
-	// Since: 1.0
-	DeferTextSync bool
+	// unreported is set when text changed and reportText has not told of it yet.
+	unreported bool
 
-	// Scroll can be used to turn off the scrolling of our entry when Wrapping is WrapNone.
-	//
-	// Since: 1.0
-	Scroll bellui.ScrollDirection
+	// bound are the write-backs of BindEntry. They are not the app's handler,
+	// which a binding must not replace, and run before it.
+	bound listen.List[func(string)]
+	// textHook is for a widget built on Entry (SearchField, NumericEntry,
+	// DateEntry), which must not claim the app's handler or validator to hear of
+	// a change (#1411). It runs after each change of the text, before the
+	// handlers. silent is set when the change is not to be reported.
+	textHook func(silent bool)
 
-	// Set a validator that this entry will check against
-	// Since: 1.0
-	Validator bellui.StringValidator `json:"-"`
-	// validatorInternal is the data-binding conversion check. It is deliberately
-	// not the public Validator field: Bind used to claim that field, silently
-	// dropping the app's validation rule, and Unbind then left the widget with
-	// no validator at all. See [Entry.validate] for how the two compose.
+	validator bellui.StringValidator
+	// validatorInternal is the data-binding conversion check, and validatorOwn that
+	// of a widget built on Entry, such as a number's range. Neither is the app's
+	// validator, which each of them used to replace. See runValidator for how the
+	// three compose.
 	validatorInternal   bellui.StringValidator
+	validatorOwn        bellui.StringValidator
 	validationStatus    *validationStatus
 	onValidationChanged func(error)
 	validationError     error
-	// onTextChecked runs wherever the Validator would, after each text change,
-	// whether or not a validator is set: a hook for a widget built on Entry
-	// (SearchField), which must not claim the app's Validator to hear about
-	// changes (#1411). It can also run when the text did not change.
-	onTextChecked func()
 
-	// If true, the Validator runs automatically on render without user interaction.
-	// It will reflect any validation errors found or those explicitly set via SetValidationError().
-	// Since: 1.0
-	AlwaysShowValidationError bool
+	alwaysShowValidationError bool
+	validateWithBorder        bool
 
-	// ValidateWithBorder, when true, shows validation errors via a thicker red
-	// border instead of the check/error icon. The icon is hidden and no extra
-	// space is reserved for it. Useful for compact widgets like SpinBox.
-	ValidateWithBorder bool
-
-	CursorRow, CursorColumn int
+	cursorRow, cursorColumn int
+	// reportedRow and reportedColumn are where cursorMoved last told of.
+	reportedRow, reportedColumn int
 	// cursorUpstream tracks the caret's affinity at an LTR↔RTL direction boundary,
-	// where CursorColumn alone maps to two visual x positions. false (the default)
+	// where cursorColumn alone maps to two visual x positions. false (the default)
 	// renders the forward/downstream edge; true the upstream edge of the preceding
 	// rune, so the caret sticks to a just-typed character or a click's near side
 	// instead of jumping across the boundary. Only the rendered x is affected.
 	cursorUpstream bool
-	// cursorMu protects CursorRow and CursorColumn from render/event races.
-	// Other mutable fields (Text, selection state, etc.) are serialized by
-	// the Bellui threading model: mutations must go through bellui.Do() so they
-	// execute on the main goroutine. External callers must use bellui.Do() for
-	// any write to exported Entry fields.
-	cursorMu        sync.Mutex
-	OnCursorChanged func() `json:"-"`
 
-	// LineHighlighter, when set, provides per-line syntax highlighting.
-	// It receives a line of text and a state value (0 = initial/clear).
-	// It returns styled runs for the line and the state at the end of
-	// the line (to feed into the next line). The Entry caches the output
-	// and only re-highlights lines affected by edits. It must be a pure
-	// function of (line, state): the cache replays recorded states to skip
-	// unchanged stretches of the document.
-	//
-	// Cost model for large documents: highlighting is computed for the
-	// visible window on demand, and state chains strictly forward — the one
-	// full chain is the first jump deep into freshly-set content (e.g.
-	// restoring a scroll position after SetText), which must run the
-	// highlighter from line 0 up to the viewport once. After SetText that
-	// chain is prefilled in the background in per-frame time slices (pre-rebrand tracker #417),
-	// so a deep jump only pays synchronously for the gap the prefill has not
-	// reached yet. Edits stay cheap even far above the viewport: re-chaining
-	// stops as soon as the state converges back into the already-highlighted
-	// stretch (pre-rebrand tracker #412).
-	//
-	// Since: 1.0
-	LineHighlighter func(line string, state int) ([]StyleRun, int) `json:"-"`
-
-	// StyleOverlayForRow, when set, supplies additional per-row style runs
-	// composited over the LineHighlighter output for that display row — e.g.
-	// foreground for LSP semantic tokens computed from a whole-document
-	// analysis, which the line-at-a-time LineHighlighter cannot express. It is
-	// called at render time for the rows the renderer materialises (the
-	// visible window on large documents); return nil for rows with no overlay.
-	//
-	// The returned runs tile the row from its first rune: each run covers
-	// len([]rune(run.Text)) runes of the row and only that length is used —
-	// the overlay never changes the text. A zero-valued run is a spacer
-	// leaving its range unstyled, so a sparse overlay is spacer/token/spacer/
-	// token, and the tiling may stop short of the row end (anything past it is
-	// ignored). Over a covered range, a non-nil ForegroundColor or non-empty
-	// ColorName replaces the base run's foreground as a unit; Bold/Italic only
-	// ever switch on; a non-nil BackgroundColor replaces the base background;
-	// Underline true carries UnderlineStyle and UnderlineColor with it. Unset
-	// overlay fields keep the base run's values, so a semantic foreground
-	// overrides lexical color without clobbering bold or an existing squiggle.
-	//
-	// The overlay is pure composition: it never feeds the LineHighlighter
-	// state chain and never invalidates the highlight cache, so Refresh() on
-	// new overlay data repaints without re-lexing. While an IME composition is
-	// active the preedit is spliced into its display row — overlay offsets on
-	// that one row are shifted until commit — and the preedit underline is
-	// drawn over the overlay.
-	//
-	// Since: 1.0
-	StyleOverlayForRow func(row int) []StyleRun `json:"-"`
-
-	// Icon is displayed at the outer left of the entry.
-	// It is not clickable, but can be used to indicate the purpose of the entry.
-	// Since: 1.0
-	Icon bellui.Resource `json:"-"`
-
-	// OnGutterTap is called when the user clicks in the line number gutter.
-	// The callback receives the 1-based line number that was clicked.
-	// Only fires when ShowLineNumbers is active (i.e., LineHighlighter is set).
-	OnGutterTap func(line int) `json:"-"`
-
-	// BreakpointLines is the set of 1-based line numbers where breakpoint
-	// markers (red dots) should be rendered in the gutter.
-	BreakpointLines map[int]bool `json:"-"`
-
-	// HighlightedRow is the 1-based line number to highlight with a
-	// background color (e.g., current execution line in a debugger).
-	// Set to 0 to disable.
-	HighlightedRow int `json:"-"`
-
-	// KeepSelectionVisible, when true, keeps the text selection highlight
-	// visible even when the entry loses focus.
-	KeepSelectionVisible bool `json:"-"`
-
-	// OnScrolled is called when the Entry's internal scroll offset changes.
-	// The position reports the current scroll offset (X and Y in pixels).
-	// Useful for synchronising external widgets (e.g. a pinned gutter)
-	// with the Entry's vertical scroll position.
-	//
-	// Since: 1.0
-	OnScrolled func(geo.Position) `json:"-"`
-
-	// SuppressGutter disables the built-in line number gutter and breakpoint
-	// rendering even when LineHighlighter is set. Syntax highlighting still
-	// works; only the gutter is suppressed. Use this when an external gutter
-	// widget is managing line numbers and breakpoints.
-	//
-	// Since: 1.0
-	SuppressGutter bool `json:"-"`
-
-	// HiddenRanges are logical-line ranges (0-based, inclusive Start, exclusive
-	// End) the Entry lays out and paints as if absent — code folding. Text(),
-	// the cursor model and search positions are unaffected; only rendering and
-	// vertical geometry skip them, so a folded region collapses to zero height.
-	// RowPositions/RowMetrics report visible-row geometry, the scroll extent
-	// shrinks by the folded height, and caret navigation skips folded rows.
-	// Ranges past the end of the document are clamped/ignored. Empty == today's
-	// behavior. Composes with row virtualisation (pre-rebrand tracker #119).
-	//
-	// Ranges are in logical lines (newline-delimited), not visual rows. When a
-	// logical line wraps to several visual rows, folding that line hides all of
-	// its wrapped rows (pre-rebrand tracker #145). For wrap-off content a line is a single row, so
-	// the two coincide.
-	//
-	// Since: 1.0
-	HiddenRanges []LineRange `json:"-"`
+	lineHighlighter      func(line string, state int) ([]StyleRun, int)
+	styleOverlayForRow   func(row int) []StyleRun
+	breakpointLines      map[int]bool
+	highlightedRow       int
+	keepSelectionVisible bool
+	suppressGutter       bool
+	hiddenRanges         []LineRange
 
 	cursorAnim *entryCursorAnimation
 
-	dirty   bool
-	focused bool
-	text    RichText
+	dirty    bool
+	focused  bool
+	textView RichText
 	// textSynced records that SyncState just synced the segments and refreshed
 	// the text, so the renderer's Refresh that BaseWidget.Refresh runs next
 	// need not do it again (#488).
@@ -332,13 +200,13 @@ type Entry struct {
 	// slice inside the latency-sensitive call that armed the prefill.
 	hlPrefill       *bellui.Animation
 	hlPrefillArming bool
-	placeholder     RichText
+	placeholderView RichText
 
 	// actionDisabledByEntry is the ActionItem the entry disabled because it
 	// was disabled itself, for Enable to switch back on (#1404).
 	actionDisabledByEntry core.Disableable
 	content               *entryContent
-	scroll                *widget.Scroll
+	scroller              *widget.Scroll
 
 	// useful for Form validation (as the error text should only be shown when
 	// the entry is unfocused)
@@ -373,44 +241,16 @@ type Entry struct {
 	touchDownAt          geo.Position
 	touchDownInSelection bool
 
-	// OnSelectChanged is called whenever the text selection changes.
-	// The callback receives the currently selected text (empty string when
-	// the selection is cleared).
-	OnSelectChanged func(string) `json:"-"`
+	beforeChange    func(sel TextRange, next string) bool
+	protectedRanges []ProtectedRange
 
-	// BeforeChange, when set, is consulted before every text mutation. It
-	// receives sel, the range being replaced (rune offsets into Text), and
-	// next, the proposed replacement text for that range. Returning false
-	// vetoes the change, leaving Text, the cursor and the undo stack untouched.
-	// It fires for every interactive edit path: typing, IME commit, paste, cut,
-	// delete, backspace, word-delete, newline and programmatic
-	// select-and-overwrite. A nil hook imposes no restriction. The
-	// whole-document resets SetText and Append are not gated.
-	//
-	// Since: 1.0
-	BeforeChange func(sel TextRange, next string) bool `json:"-"`
+	actionItem core.CanvasObject
+	ownAction  bool // the entry made actionItem itself, see syncAction
+	// makeAction makes the action item of a widget built on Entry, and
+	// defaultIcon finds its icon, where the app sets none.
+	makeAction  func() core.CanvasObject
+	defaultIcon func() bellui.Resource
 
-	// ProtectedRanges are spans the Entry refuses to mutate. An edit overlapping
-	// any range is rejected across every edit path, so a vetoed edit never
-	// reaches the undo stack and cannot be re-introduced by undo/redo. A range
-	// with CaretOpaque set additionally bars the caret from entering it (arrow
-	// navigation, clicks and mobile taps skip over it). Offsets are rune indices
-	// into Text; the caller owns reconciliation when Text changes.
-	// An empty (nil) slice is exactly today's behavior.
-	//
-	// Protection gates new interactive edits only. Undo and Redo replay the
-	// recorded document history verbatim and are not re-gated against
-	// ProtectedRanges, so undoing an older legitimate edit can reconstruct text
-	// that overlaps a range protected after that edit was recorded. Treat
-	// ProtectedRanges as caller-managed view state reconciled alongside history.
-	//
-	// Since: 1.0
-	ProtectedRanges []ProtectedRange `json:"-"`
-
-	// ActionItem is a small item which is displayed at the outer right of the entry (like a password revealer).
-	// While the entry is disabled, an ActionItem that can be disabled is disabled with it, and enabled again
-	// with it unless the app had disabled it itself (#1404).
-	ActionItem      core.CanvasObject `json:"-"`
 	binder          basicBinder
 	conversionError error
 	multiLineRows   int // override global default number of visible lines
@@ -423,9 +263,10 @@ type Entry struct {
 	// Updated by entryContent's Hoverable implementation.
 	lastMouseX float32
 
-	// skipScrollOnRefresh suppresses ensureCursorVisible during the next refresh.
-	// Used by FocusGained on multi-line entries to avoid scroll jumps.
-	skipScrollOnRefresh bool
+	// showCursor makes the next redraw scroll to the cursor. Refresh sets it. Most
+	// setters and a change of the focus leave the scroll where the user put it:
+	// holdScroll is set while such a redraw runs.
+	showCursor, holdScroll bool
 
 	// IME composition (preedit) state. While composing, preeditText is shown
 	// inline at preeditAnchor without mutating Text, OnChanged, undo or bindings;
@@ -439,10 +280,7 @@ type Entry struct {
 	preeditApplied int
 	composing      bool
 
-	// OnCompletionSelected is called when the user accepts an item from a
-	// completion popup shown via ShowCompletion.
-	OnCompletionSelected func(CompletionItem)
-	completion           *CompletionPopup
+	completion *CompletionPopup
 }
 
 // StyleRun represents a run of text with a single color.
@@ -528,7 +366,7 @@ const hlMaxTrustedStretches = 8
 
 // NewEntry creates a new single line entry widget.
 func NewEntry() *Entry {
-	e := &Entry{Wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
+	e := &Entry{wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
 	e.ExtendBaseWidget(e)
 	return e
 }
@@ -545,7 +383,7 @@ func NewEntryWithData(data binding.String) *Entry {
 
 // NewMultiLineEntry creates a new entry that allows multiple lines
 func NewMultiLineEntry() *Entry {
-	e := &Entry{MultiLine: true, Wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
+	e := &Entry{multiLine: true, wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
 	e.ExtendBaseWidget(e)
 	return e
 }
@@ -553,9 +391,9 @@ func NewMultiLineEntry() *Entry {
 // NewPasswordEntry creates a new entry password widget. Its button shows the
 // password until the entry loses the focus or the app goes to the background.
 func NewPasswordEntry() *Entry {
-	e := &Entry{Password: true, Wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
+	e := &Entry{password: true, wrapping: bellui.TextWrap(bellui.TextTruncateClip)}
 	e.ExtendBaseWidget(e)
-	e.ActionItem = newPasswordRevealer(e)
+	e.syncAction()
 	return e
 }
 
@@ -563,31 +401,31 @@ func NewPasswordEntry() *Entry {
 //
 // Since: 1.0
 func (e *Entry) AcceptsTab() bool {
-	return e.MultiLine
+	return e.multiLine
 }
 
 // AccessibleRole returns the appropriate text input role based on the entry's
 // configuration (password, multi-line, or standard text box).
 func (e *Entry) AccessibleRole() core.AccessibleRole {
-	if e.Password {
+	if e.password {
 		return core.RolePasswordField
 	}
-	if e.MultiLine {
+	if e.multiLine {
 		return core.RoleMultiLineTextBox
 	}
 	return core.RoleTextBox
 }
 
 // AccessibleLabel returns the placeholder text as the accessible name.
-func (e *Entry) AccessibleLabel() string { return e.PlaceHolder }
+func (e *Entry) AccessibleLabel() string { return e.placeHolder }
 
 // AccessibleValue returns the current text. For password entries it returns
 // an empty string to avoid exposing sensitive input.
 func (e *Entry) AccessibleValue() string {
-	if e.Password {
+	if e.password {
 		return ""
 	}
-	return e.Text
+	return e.text
 }
 
 // AccessibleRange is not applicable to text entries; it returns zeros.
@@ -596,7 +434,7 @@ func (e *Entry) AccessibleRange() (min, max, current float64) { return 0, 0, 0 }
 // AccessibleConcealed reports whether this entry conceals its content, i.e. it
 // is a password field. Semantic auto-capture (see [core.AccessibleConcealed])
 // excludes concealed entries wholesale.
-func (e *Entry) AccessibleConcealed() bool { return e.Password }
+func (e *Entry) AccessibleConcealed() bool { return e.password }
 
 // AccessibleState returns the disabled and read-only state.
 func (e *Entry) AccessibleState() core.AccessibleState {
@@ -604,7 +442,7 @@ func (e *Entry) AccessibleState() core.AccessibleState {
 	if e.Disabled() {
 		s |= core.StateDisabled
 	}
-	if e.ReadOnly {
+	if e.readOnly {
 		s |= core.StateReadOnly
 	}
 	return s
@@ -622,7 +460,7 @@ func (e *Entry) AccessibleState() core.AccessibleState {
 // entry_accessible_select.go).
 func (e *Entry) AccessibleActions() []core.AccessibleAction {
 	var acts []core.AccessibleAction
-	if !e.isReadOnly() && !e.Password {
+	if !e.isReadOnly() && !e.password {
 		if e.undoStack.CanUndo() {
 			acts = append(acts, core.AccessibleAction{Name: core.ActionUndo, Description: lang.L("Undo")})
 		}
@@ -657,13 +495,12 @@ func (e *Entry) PerformAccessibleAction(name string) {
 }
 
 // AccessibleText returns the text assistive technology reads and navigates
-// (see [core.AccessibleTexter]). It reflects the live content — ahead of the
-// Text field under [Entry.DeferTextSync] — so offsets agree with the caret
-// and selection. Password entries return the mask characters, never the
+// (see [core.AccessibleTexter]). It is the content as it shows, also under
+// [Entry.SetDeferTextSync], so offsets agree with the caret and selection. Password entries return the mask characters, never the
 // secret; the rune length still matches.
 func (e *Entry) AccessibleText() string {
 	provider := e.textProvider()
-	if e.Password {
+	if e.password {
 		return strings.Repeat(passwordChar, provider.len())
 	}
 	return provider.String()
@@ -724,10 +561,10 @@ func (e *Entry) SetAccessibleSelection(start, end int) {
 		if start == end {
 			had := false
 			e.setFieldsAndRefresh(func() {
-				e.CursorRow, e.CursorColumn = e.rowColFromTextPos(start)
+				e.cursorRow, e.cursorColumn = e.rowColFromTextPos(start)
 				e.cursorUpstream = true
 				had = e.clearSelection()
-				e.sel.selectRow, e.sel.selectColumn = e.CursorRow, e.CursorColumn
+				e.sel.selectRow, e.sel.selectColumn = e.cursorRow, e.cursorColumn
 			})
 			if had {
 				e.sel.notifySelectChanged()
@@ -791,8 +628,8 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	// already-materialized rows without consulting the highlighter, so a
 	// render-path arm could not be relied on either. Idempotent when the
 	// prefill is already running; a completed chain does not re-arm.
-	if e.LineHighlighter != nil && e.text.lazy && e.text.buf != nil &&
-		e.hlComputedThrough < e.text.buf.LineCount() {
+	if e.lineHighlighter != nil && e.textView.lazy && e.textView.buf != nil &&
+		e.hlComputedThrough < e.textView.buf.LineCount() {
 		e.startHlPrefill()
 	}
 
@@ -809,54 +646,51 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	e.content = &entryContent{entry: e}
 	e.content.ExtendBaseWidget(e.content)
 	e.sel.holder = e.content
-	e.scroll = widget.NewScroll(nil)
+	e.scroller = widget.NewScroll(nil)
 	// A single-line text field clips its overflowing text at the edge rather
 	// than fading it; suppress the scroll's edge fade-shadows so they don't dim
 	// the text (or the border) at the scrolled edge (pre-rebrand tracker #357). Multi-line entries
 	// keep their vertical fade-shadow as a genuine "more content" affordance.
-	e.scroll.HideShadows = !e.MultiLine
+	e.scroller.HideShadows = !e.multiLine
 	// The border is drawn after the content/scroll so its stroke always
 	// composites crisply on top. The scroll viewport spans the full width and
 	// shows edge fade-shadows when text overflows; drawing it under the border
 	// stops those shadows from dimming the rounded border stroke/corners as the
 	// scroll offset flips between edges (pre-rebrand tracker #353).
 	objects := []core.CanvasObject{box}
-	if e.Wrapping != bellui.TextWrapOff || e.Scroll != widget.ScrollNone {
-		e.scroll.Content = e.content
-		objects = append(objects, e.scroll)
+	if !e.contentUnscrolled() {
+		e.scroller.Content = e.content
+		objects = append(objects, e.scroller)
 	} else {
-		e.scroll.Hide()
+		e.scroller.Hide()
 		objects = append(objects, e.content)
 	}
 	objects = append(objects, border)
-	e.content.scroll = e.scroll
-	e.scroll.OnScrolled = func(pos geo.Position) {
+	e.content.scroll = e.scroller
+	e.scroller.OnScrolled = func(pos geo.Position) {
 		e.updateTextViewport()
-		if e.OnScrolled != nil {
-			e.OnScrolled(pos)
-		}
+		e.fireScrolled(pos)
 	}
 
-	if e.Password && e.ActionItem == nil {
-		// An entry widget has been created via struct setting manually
-		// the Password field to true. Going to enable the password revealer.
-		e.ActionItem = newPasswordRevealer(e)
+	e.syncAction()
+	e.validationStatus = nil // the last renderer's, if there was one
+	e.showCursor = false
+
+	if e.actionItem != nil {
+		objects = append(objects, e.actionItem)
 	}
 
-	if e.ActionItem != nil {
-		objects = append(objects, e.ActionItem)
-	}
-
-	icon := canvas.NewImageFromResource(e.Icon)
+	icon := canvas.NewImageFromResource(e.shownIcon())
 	icon.SetFillMode(canvas.ImageFillContain)
 	objects = append(objects, icon)
-	if e.Icon == nil {
+	if e.shownIcon() == nil {
 		icon.Hide()
 	}
 
 	e.syncSegments()
-	r := &entryRenderer{box: box, border: border, scroll: e.scroll, icon: icon, objects: objects, entry: e}
-	r.indicator = shapeEntryChrome(box, border, e.Style != EntryStyleOutlined, false,
+	r := &entryRenderer{box: box, border: border, scroll: e.scroller, icon: icon, objects: objects, entry: e, action: e.actionItem, direction: e.scroller.Direction}
+	r.refreshBoxAndBorder(th, v, e.focused && !e.Disabled())
+	r.indicator = shapeEntryChrome(box, border, e.style != EntryStyleOutlined, false,
 		th.Size(theme.SizeNameInputRadius), th.Size(theme.SizeNameInputBorder))
 	return r
 }
@@ -865,10 +699,8 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 //
 // Since: 1.0
 func (e *Entry) CursorPosition() geo.Position {
-	e.cursorMu.Lock()
-	cursorRow, cursorCol := e.CursorRow, e.CursorColumn
+	cursorRow, cursorCol := e.cursorRow, e.cursorColumn
 	upstream := e.cursorUpstream
-	e.cursorMu.Unlock()
 
 	return e.caretRect(cursorRow, cursorCol, !upstream).Pos
 }
@@ -905,14 +737,11 @@ func (e *Entry) CaretRect(row, col int) geo.Rectangle {
 //
 // Since: 1.0
 func (e *Entry) PreeditCursorRectangle() geo.Rectangle {
-	e.cursorMu.Lock()
-	row, col := e.CursorRow, e.CursorColumn
-	e.cursorMu.Unlock()
+	tree.CatchUp(e.super()) // a redraw still to come may scroll to the cursor
+	row, col := e.cursorRow, e.cursorColumn
 
 	r := e.caretRect(row, col, true)
-	if e.scroll != nil {
-		r.Pos = r.Pos.Subtract(e.scroll.Offset)
-	}
+	r.Pos = r.Pos.Subtract(e.scrollOffset())
 	return r
 }
 
@@ -950,16 +779,16 @@ func (e *Entry) caretRect(row, col int, downstream bool) geo.Rectangle {
 	// measurement does not advance, so fall back to the monospace char width.
 	width := provider.lineSizeToColumn(col+1, row, textSize, innerPad, downstream).Width - size.Width
 	if width <= 0 {
-		width = provider.charMinSize(false, e.TextStyle, textSize).Width
+		width = provider.charMinSize(false, e.textStyle, textSize).Width
 	}
 
 	// Account for text alignment offset, resolved against the row's direction
 	// so the caret tracks the text edge under RTL (no-op for LTR): the UI's,
 	// or its paragraph's for text that takes it from its letters.
-	align := provider.rowResolveAlign(row, e.Alignment)
+	align := provider.rowResolveAlign(row, e.alignment)
 	if align != bellui.TextAlignLeading && e.content != nil {
 		rowText := provider.row(row)
-		textWidth := bellui.MeasureText(string(rowText), textSize, e.TextStyle).Width + 2*innerPad
+		textWidth := bellui.MeasureText(string(rowText), textSize, e.textStyle).Width + 2*innerPad
 		containerWidth := e.content.Size().Width
 		if containerWidth > textWidth {
 			switch align {
@@ -978,16 +807,14 @@ func (e *Entry) caretRect(row, col int, downstream bool) geo.Rectangle {
 //
 // Since: 1.0
 func (e *Entry) CursorTextOffset() (pos int) {
-	e.cursorMu.Lock()
-	row, col := e.CursorRow, e.CursorColumn
-	e.cursorMu.Unlock()
+	row, col := e.cursorRow, e.cursorColumn
 	return textPosFromRowCol(row, col, e.textProvider())
 }
 
 // Cursor returns the cursor type of this widget.
 // Returns the default pointer over the gutter, I-beam over text.
 func (e *Entry) Cursor() desktop.Cursor {
-	if e.text.gutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.text.gutterWidth {
+	if e.textView.gutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.textView.gutterWidth {
 		return desktop.DefaultCursor
 	}
 	return desktop.TextCursor
@@ -996,20 +823,20 @@ func (e *Entry) Cursor() desktop.Cursor {
 // gutterRowAt returns the 0-based row index at the given Y coordinate,
 // using the same cached row geometry as text selection hit-testing.
 func (e *Entry) gutterRowAt(y float32) int {
-	numRows := e.text.rows()
+	numRows := e.textView.rows()
 	// O(1) analytic inverse for the lazy model (pre-rebrand tracker #160); cached-geometry scan otherwise.
-	if row := e.text.rowAtY(y); row >= 0 {
+	if row := e.textView.rowAtY(y); row >= 0 {
 		return row
 	}
 	// Fallback: uniform row height.
 	th := e.Theme()
 	textSize := th.Size(theme.SizeNameText)
-	rowH := e.text.charMinSize(false, e.TextStyle, textSize).Height
+	rowH := e.textView.charMinSize(false, e.textStyle, textSize).Height
 	if rowH <= 0 {
 		return -1
 	}
 	innerPad := th.Size(theme.SizeNameInnerPadding)
-	row := int((y - innerPad + e.text.inset.Height) / rowH)
+	row := int((y - innerPad + e.textView.inset.Height) / rowH)
 	if row < 0 {
 		return 0
 	}
@@ -1033,22 +860,22 @@ func (e *Entry) DoubleTapped(_ *event.PointEvent) {
 // selectWordAtCursor selects the word (or whitespace run) under the caret,
 // anchoring the selection at its start. Shared by DoubleTapped and LongPressed.
 func (e *Entry) selectWordAtCursor() {
-	row := e.textProvider().row(e.CursorRow)
-	start, end := getTextWhitespaceRegion(row, e.CursorColumn, false)
+	row := e.textProvider().row(e.cursorRow)
+	start, end := getTextWhitespaceRegion(row, e.cursorColumn, false)
 	if start == -1 || end == -1 {
 		return
 	}
 
 	e.setFieldsAndRefresh(func() {
 		if !e.selectKeyDown {
-			e.sel.selectRow = e.CursorRow
+			e.sel.selectRow = e.cursorRow
 			e.sel.selectColumn = start
 		}
 		// Always aim to maximise the selected region
-		if e.sel.selectRow > e.CursorRow || (e.sel.selectRow == e.CursorRow && e.sel.selectColumn > e.CursorColumn) {
-			e.CursorColumn = start
+		if e.sel.selectRow > e.cursorRow || (e.sel.selectRow == e.cursorRow && e.sel.selectColumn > e.cursorColumn) {
+			e.cursorColumn = start
 		} else {
-			e.CursorColumn = end
+			e.cursorColumn = end
 		}
 
 		e.syncSelectable()
@@ -1067,8 +894,8 @@ func (e *Entry) LongPressed(ev *event.PointEvent) {
 
 	e.requestFocus()
 	e.syncSelectable()
-	e.updateMousePointer(ev.Position.Add(e.scroll.Offset), false)
-	if e.Password {
+	e.updateMousePointer(ev.Position.Add(e.scrollOffset()), false)
+	if e.password {
 		// A concealed field must not reveal word boundaries; the release
 		// still opens the context menu (Paste / Select all).
 		return
@@ -1082,8 +909,8 @@ func (e *Entry) LongPressed(ev *event.PointEvent) {
 // word instead of the run itself, matching the native mobile gesture (pre-rebrand tracker #958).
 // Double-tap keeps the run selection (desktop double-click convention).
 func (e *Entry) selectNearestWordAtCursor() {
-	row := e.textProvider().row(e.CursorRow)
-	start, end := getTextWordRegionNearest(row, e.CursorColumn)
+	row := e.textProvider().row(e.cursorRow)
+	start, end := getTextWordRegionNearest(row, e.cursorColumn)
 	if start == -1 || end == -1 {
 		return
 	}
@@ -1093,12 +920,12 @@ func (e *Entry) selectNearestWordAtCursor() {
 		// Shift), so anchor at the region start and put the caret at its
 		// end. The snapped region may not contain the pressed column, so
 		// selectWordAtCursor's anchor-relative maximise logic cannot apply.
-		e.sel.selectRow = e.CursorRow
+		e.sel.selectRow = e.cursorRow
 		e.sel.selectColumn = start
-		e.CursorColumn = end
+		e.cursorColumn = end
 		e.syncSelectable()
 		e.sel.selecting = true
-		e.pressedWord.set(e.CursorRow, start, end)
+		e.pressedWord.set(e.cursorRow, start, end)
 	})
 }
 
@@ -1114,7 +941,7 @@ func (e *Entry) DragEnd() {
 	e.pressedWord.clear()
 	e.syncSelectable()
 
-	if e.CursorColumn == e.sel.selectColumn && e.CursorRow == e.sel.selectRow {
+	if e.cursorColumn == e.sel.selectColumn && e.cursorRow == e.sel.selectRow {
 		e.sel.selecting = false
 	}
 
@@ -1125,8 +952,8 @@ func (e *Entry) DragEnd() {
 	// never fires for it. Touch-gated: desktop mouse selection is unchanged.
 	if e.touchPointer && e.touchSelection && e.sel.selecting && bellui.CurrentDevice().IsMobile() {
 		if _, ok := e.SelectionRange(); ok {
-			rect := e.caretRect(e.CursorRow, e.CursorColumn, true)
-			pos := rect.Pos.Subtract(e.scroll.Offset).AddXY(0, rect.Size.Height)
+			rect := e.caretRect(e.cursorRow, e.cursorColumn, true)
+			pos := rect.Pos.Subtract(e.scrollOffset()).AddXY(0, rect.Size.Height)
 			abs := bellui.AbsolutePositionForPoint(e.super(), pos)
 			e.TappedSecondary(&event.PointEvent{AbsolutePosition: abs, Position: pos})
 		}
@@ -1161,13 +988,12 @@ func (e *Entry) dragPressedWord(p geo.Position) {
 	aRow, aCol, cRow, cCol := e.pressedWord.extend(row, col, e.textProvider().row)
 	e.setFieldsAndRefresh(func() {
 		e.sel.selectRow, e.sel.selectColumn = aRow, aCol
-		e.CursorRow, e.CursorColumn = cRow, cCol
+		e.cursorRow, e.cursorColumn = cRow, cCol
 		e.syncSelectable()
 		e.sel.selecting = true
 	})
-	if r := cache.Renderer(e.content); r != nil {
-		r.(*entryContentRenderer).moveCursor()
-	}
+	e.placeCursor()
+	e.cursorMoved()
 	e.markTouchSelection()
 }
 
@@ -1177,19 +1003,17 @@ func (e *Entry) ExtendBaseWidget(wid core.Widget) {
 	e.registerShortcut()
 }
 
-// refreshInPlace redraws e and leaves its scroll where it is, though the cursor
-// may be out of sight. It does not wait for the frame: another refresh that
-// comes before it does scroll to the cursor.
-func (e *Entry) refreshInPlace() {
-	e.skipScrollOnRefresh = true
-	e.Refresh()
-	tree.CatchUp(e.super())
-	e.skipScrollOnRefresh = false
+// Refresh redraws the entry in its current state, and scrolls to the cursor. The
+// setters do what they need of this themselves.
+func (e *Entry) Refresh() {
+	e.showCursor = true
+	e.BaseWidget.Refresh()
+	e.cursorMoved()
 }
 
 // FocusGained is called when the Entry has been given focus.
 func (e *Entry) FocusGained() {
-	if e.MultiLine {
+	if e.multiLine {
 		// Multi-line: skip selectAll and scroll-to-cursor on focus gain.
 		// Just update focused state and refresh visuals in place.
 		e.dirty = true
@@ -1197,7 +1021,7 @@ func (e *Entry) FocusGained() {
 		if e.onFocusChanged != nil {
 			e.onFocusChanged(true)
 		}
-		e.refreshInPlace()
+		e.stateChanged(tree.Paint)
 		return
 	}
 	e.setFieldsAndRefresh(func() {
@@ -1222,11 +1046,17 @@ func (e *Entry) FocusLost() {
 	e.selectKeyDown = false
 	e.hidePassword()
 	e.hideNativeEditMenu()
+	// Now, not at the next frame: an entry taken off the canvas gets none, and its
+	// handles are drawn above the page.
+	if e.selHandles != nil {
+		e.selHandles.hide()
+	}
+	e.hideCaretHandle()
 
 	// Focus loss is a deferred-mode sync point (pre-rebrand tracker #410): the composition was
 	// cancelled above, so pending edits materialize into Text here and the
 	// deferred OnChanged/Validator/binding write observe the final text.
-	if e.text.deferredDirty {
+	if e.textView.deferredDirty {
 		e.syncDeferredTextNotify()
 	}
 
@@ -1241,7 +1071,7 @@ func (e *Entry) FocusLost() {
 	if e.onFocusChanged != nil {
 		e.onFocusChanged(false)
 	}
-	e.refreshInPlace()
+	e.stateChanged(tree.Paint)
 }
 
 // Hide hides the entry.
@@ -1261,14 +1091,14 @@ func (e *Entry) Hide() {
 
 // Keyboard implements the Keyboardable interface
 func (e *Entry) Keyboard() mobile.KeyboardType {
-	// Showing the password clears Password, but what is typed is still secret:
+	// Showing the password clears e.password, but what is typed is still secret:
 	// the normal keyboard may be a third party's, and learns words. That goes
 	// before a multi-line field's Enter key, which Android's password keyboard
 	// doesn't have.
-	if _, shown := e.ActionItem.(*passwordRevealer); shown || e.Password {
+	if _, shown := e.actionItem.(*passwordRevealer); shown || e.password {
 		return mobile.PasswordKeyboard
 	}
-	if e.MultiLine {
+	if e.multiLine {
 		return mobile.DefaultKeyboard
 	}
 
@@ -1285,8 +1115,8 @@ func (e *Entry) KeyDown(key *event.KeyEvent) {
 	// the selectRow/Column will not match SelectionStart)
 	if key.Name == desktop.KeyShiftLeft || key.Name == desktop.KeyShiftRight {
 		if !e.sel.selecting {
-			e.sel.selectRow = e.CursorRow
-			e.sel.selectColumn = e.CursorColumn
+			e.sel.selectRow = e.cursorRow
+			e.sel.selectColumn = e.cursorColumn
 		}
 		e.selectKeyDown = true
 	}
@@ -1339,19 +1169,12 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 	e.pressedWord.clear()
 
 	// Detect clicks in the gutter area BEFORE focus/selection to avoid side effects.
-	if e.OnGutterTap != nil && e.text.gutterWidth > 0 {
-		clickX := m.Position.X
-		if e.scroll != nil {
-			clickX += e.scroll.Offset.X
-		}
-		if clickX < e.text.gutterWidth {
-			clickY := m.Position.Y
-			if e.scroll != nil {
-				clickY += e.scroll.Offset.Y
-			}
-			row := e.gutterRowAt(clickY)
+	if e.hearsGutterTap() && e.textView.gutterWidth > 0 {
+		click := m.Position.Add(e.scrollOffset())
+		if click.X < e.textView.gutterWidth {
+			row := e.gutterRowAt(click.Y)
 			if row >= 0 {
-				e.OnGutterTap(row + 1) // 1-based
+				e.fireGutterTap(row + 1) // 1-based
 			}
 			return
 		}
@@ -1361,13 +1184,13 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 
 	// Update cursor position BEFORE requesting focus so that FocusGained's
 	// refresh scrolls to the clicked location, not the old cursor position.
-	e.updateMousePointer(m.Position.Add(e.scroll.Offset), m.Button == desktop.MouseButtonSecondary)
+	e.updateMousePointer(m.Position.Add(e.scrollOffset()), m.Button == desktop.MouseButtonSecondary)
 
 	e.requestFocus()
 
 	if isTripleTap(e.sel.doubleTappedAtUnixMillis, time.Now().UnixMilli()) {
 		e.sel.selectCurrentRow(false)
-		e.CursorColumn = e.sel.cursorColumn
+		e.cursorColumn = e.sel.cursorColumn
 		e.Refresh()
 		return
 	}
@@ -1417,35 +1240,34 @@ func (e *Entry) applyUndoAction(action entryUndoAction, redo bool) {
 	pos := action.Apply(provider, redo)
 	// Deferred text sync (pre-rebrand tracker #410): history replay defers like any other edit.
 	if e.editDeferred() {
-		e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos)
+		e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos)
 		e.syncSelectable()
 		e.Refresh()
 		return
 	}
-	content := provider.String()
-	e.updateText(content, false)
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos)
+	e.updateText(provider.String(), false)
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos)
 	e.syncSelectable()
-	if e.OnChanged != nil {
-		e.OnChanged(content)
-	}
+	e.reportText(false)
 	e.Refresh()
 }
 
-// SyncState syncs Entry's public fields to internal rendering state.
-// Called automatically by BaseWidget.Refresh() before the renderer refreshes.
+// SyncState brings what the entry is made of in line with its state. A refresh
+// calls it before the renderer refreshes.
 func (e *Entry) SyncState() {
-	if len(e.text.segments) > 0 {
+	e.holdScroll, e.showCursor = !e.showCursor, false
+	e.syncAction()
+	if len(e.textView.segments) > 0 {
 		e.syncSegments()
-		e.text.Refresh()
+		e.textView.Refresh()
 		e.textSynced = true
 	}
 
 	if e.sel != nil {
-		e.sel.style = e.TextStyle
+		e.sel.style = e.textStyle
 		e.sel.theme = e.Theme()
 		e.sel.focussed = e.focused
-		e.sel.keepSelection = e.KeepSelectionVisible
+		e.sel.keepSelection = e.keepSelectionVisible
 		e.sel.Refresh()
 	}
 }
@@ -1455,7 +1277,7 @@ func (e *Entry) SyncState() {
 // when only gutter visuals have changed.
 func (e *Entry) RefreshGutter() {
 	e.textProvider() // sync BreakpointLines / HighlightedRow to RichText
-	e.text.Refresh()
+	e.textView.Refresh()
 }
 
 // SelectableWhenDisabled reports that a disabled Entry keeps its text
@@ -1476,7 +1298,7 @@ func (e *Entry) SelectedText() string {
 	// the text from per-row boundaries would be both lossy and measurement-heavy.
 	provider := e.textProvider()
 	a := textPosFromRowCol(e.sel.selectRow, e.sel.selectColumn, provider)
-	b := textPosFromRowCol(e.CursorRow, e.CursorColumn, provider)
+	b := textPosFromRowCol(e.cursorRow, e.cursorColumn, provider)
 	if a == b {
 		return ""
 	}
@@ -1484,13 +1306,13 @@ func (e *Entry) SelectedText() string {
 	// when it reflects the committed Text — the O(1) steady-state compare. During
 	// IME composition seg.Text carries the preedit while Text does not, so fall
 	// back to slicing Text directly to keep preedit out of the selection.
-	if provider.String() == e.Text {
+	if provider.String() == e.text {
 		return provider.textRange(a, b)
 	}
 	if a > b {
 		a, b = b, a
 	}
-	runes := []rune(e.Text)
+	runes := []rune(e.text)
 	if a < 0 {
 		a = 0
 	}
@@ -1518,8 +1340,8 @@ func (e *Entry) Select(startRow, startCol, endRow, endCol int) {
 
 		e.sel.selectRow = startRow
 		e.sel.selectColumn = startCol
-		e.CursorRow = endRow
-		e.CursorColumn = endCol
+		e.cursorRow = endRow
+		e.cursorColumn = endCol
 		e.syncSelectable()
 		e.sel.selecting = true
 	})
@@ -1551,31 +1373,6 @@ func (e *Entry) clearSelection() bool {
 	return had
 }
 
-// SetIcon sets the leading icon resource for the entry.
-// The icon will be displayed at the outer left of the entry, but is not clickable.
-// This can be used to indicate the purpose of the entry, such as an email or password field.
-//
-// Since: 1.0
-func (e *Entry) SetIcon(res bellui.Resource) {
-	onMain(func() {
-		e.Icon = res
-		e.Refresh()
-	})
-}
-
-// SetMinRowsVisible forces a multi-line entry to show `count` number of rows without scrolling.
-// This is not a validation or requirement, it just impacts the minimum visible size.
-// Use this carefully as Bellui apps can run on small screens so you may wish to add a scroll container if
-// this number is high. Default is 3.
-//
-// Since: 1.0
-func (e *Entry) SetMinRowsVisible(count int) {
-	onMain(func() {
-		e.multiLineRows = count
-		e.Refresh()
-	})
-}
-
 // RowMetrics returns the Y offset of the first text row and the vertical
 // stride between consecutive rows. External widgets (such as a pinned
 // gutter or row decorator overlay) use these values to align with the
@@ -1586,15 +1383,15 @@ func (e *Entry) SetMinRowsVisible(count int) {
 //
 // Since: 1.0
 func (e *Entry) RowMetrics() (topOffset, stride float32) {
-	e.text.node.Place() // a change not drawn yet may move the rows
+	e.textView.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): uniform stride, analytic Y — serve from RowGeometry of the
 	// first visible row instead of the (absent) dense rowYPos array.
-	if e.text.lazy {
-		stride = e.text.stride()
-		topOffset, _ = e.text.RowGeometry(e.text.firstVisibleAtOrAfter(0))
+	if e.textView.lazy {
+		stride = e.textView.stride()
+		topOffset, _ = e.textView.RowGeometry(e.textView.firstVisibleAtOrAfter(0))
 		if stride <= 0 {
 			th := e.Theme()
-			stride = e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+			stride = e.textView.charMinSize(false, e.textStyle, th.Size(theme.SizeNameText)).Height
 		}
 		return
 	}
@@ -1602,15 +1399,15 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 	// rows (pre-rebrand tracker #141) the stride is the uniform visible-row advance and the offset is
 	// the first non-folded row's top, so a stale fold on row 0 does not yield a
 	// zero stride. Without folds this matches rowYPos[1]-rowYPos[0] exactly.
-	if len(e.text.rowYPos) >= 2 {
-		first := e.text.firstVisibleAtOrAfter(0)
-		if first >= len(e.text.rowYPos) {
+	if len(e.textView.rowYPos) >= 2 {
+		first := e.textView.firstVisibleAtOrAfter(0)
+		if first >= len(e.textView.rowYPos) {
 			first = 0
 		}
-		topOffset = e.text.rowYPos[first]
-		stride = e.text.stride()
+		topOffset = e.textView.rowYPos[first]
+		stride = e.textView.stride()
 		if stride <= 0 {
-			stride = e.text.rowYPos[1] - e.text.rowYPos[0]
+			stride = e.textView.rowYPos[1] - e.textView.rowYPos[0]
 		}
 		return
 	}
@@ -1618,7 +1415,7 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 	th := e.Theme()
 	textSize := th.Size(theme.SizeNameText)
 	topOffset = th.Size(theme.SizeNameInnerPadding) - th.Size(theme.SizeNameInputBorder)
-	stride = e.text.charMinSize(false, e.TextStyle, textSize).Height
+	stride = e.textView.charMinSize(false, e.textStyle, textSize).Height
 	return
 }
 
@@ -1631,32 +1428,32 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 //
 // Since: 1.0
 func (e *Entry) RowPositions() (yPositions []float32, heights []float32) {
-	e.text.node.Place() // a change not drawn yet may move the rows
+	e.textView.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): no dense geometry array — synthesise positions analytically
 	// (uniform stride, fold-aware). O(rows); external gutters on very large documents
 	// should prefer the O(1) RowMetrics. Matches the dense rowYPos/rowHeight values.
-	if e.text.lazy {
-		n := e.text.rows()
+	if e.textView.lazy {
+		n := e.textView.rows()
 		if n == 0 {
 			return nil, nil
 		}
 		yPositions = make([]float32, n)
 		heights = make([]float32, n)
 		for i := 0; i < n; i++ {
-			yPositions[i], heights[i] = e.text.RowGeometry(i)
+			yPositions[i], heights[i] = e.textView.RowGeometry(i)
 		}
 		return
 	}
-	if len(e.text.rowYPos) == 0 {
+	if len(e.textView.rowYPos) == 0 {
 		return nil, nil
 	}
 	// Return positions relative to the scroll viewport (RichText internal
 	// coordinates). Callers that render outside the Entry should pad
 	// themselves to match the Entry's inputBorder offset.
-	yPositions = make([]float32, len(e.text.rowYPos))
-	copy(yPositions, e.text.rowYPos)
-	heights = make([]float32, len(e.text.rowHeight))
-	copy(heights, e.text.rowHeight)
+	yPositions = make([]float32, len(e.textView.rowYPos))
+	copy(yPositions, e.textView.rowYPos)
+	heights = make([]float32, len(e.textView.rowHeight))
+	copy(heights, e.textView.rowHeight)
 	return
 }
 
@@ -1665,11 +1462,11 @@ func (e *Entry) RowPositions() (yPositions []float32, heights []float32) {
 // window-sized re-render. No-op unless row virtualisation is active (pre-rebrand tracker #119). It
 // must not recompute row bounds, scroll, or re-enter Entry.Refresh.
 func (e *Entry) updateTextViewport() {
-	if e.scroll == nil || !e.text.canVirtualize() {
+	if e.scroller == nil || !e.textView.canVirtualize() {
 		return
 	}
-	if e.text.SetVisibleRange(e.scroll.Offset.Y, e.scroll.Size().Height) {
-		cache.Renderer(&e.text).Refresh()
+	if e.textView.SetVisibleRange(e.scroller.Offset.Y, e.scroller.Size().Height) {
+		cache.Renderer(&e.textView).Refresh()
 		// The selection overlay is windowed to the same band, so rebuild it for
 		// the new window as we scroll.
 		if e.sel != nil && e.sel.selecting {
@@ -1678,73 +1475,23 @@ func (e *Entry) updateTextViewport() {
 	}
 }
 
-// SetPlaceHolder sets the text that will be displayed if the entry is otherwise empty.
-// It is safe to call from any goroutine.
-func (e *Entry) SetPlaceHolder(text string) {
-	onMain(func() {
-		e.Theme() // setup theme cache before locking
-		e.PlaceHolder = text
-		seg := e.placeholderProvider().segments[0].(*TextSegment)
-		oldText := seg.Text
-		seg.Text = text
-		e.placeholder.segmentEdited(seg, oldText, seg.Style)
-		e.placeholder.updateRowBounds()
-		e.placeholderProvider().Refresh()
-	})
-}
-
-// SetText manually sets the text of the Entry to the given text value.
-// Calling SetText resets all undo history.
-// It is safe to call from any goroutine.
-func (e *Entry) SetText(text string) {
-	onMain(func() {
-		e.hlCache = nil // force full re-highlight for the new content
-		e.hlComputedThrough = 0
-		e.setText(text, false)
-	})
-}
-
-func (e *Entry) setText(text string, fromBinding bool) {
-	e.Theme() // setup theme cache before locking
-	// A wholesale text replacement invalidates any selection's offsets, so drop
-	// it before re-laying-out — otherwise a stale anchor survives and the next
-	// edit replaces a phantom range (pre-rebrand tracker #154).
-	cleared := e.clearSelection()
-	e.updateTextAndRefresh(text, fromBinding)
-	e.updateCursorAndSelection()
-	if cleared {
-		e.sel.notifySelectChanged()
-	}
-
-	e.undoStack.Clear()
-}
-
 // Append appends the text to the end of the entry.
 //
 // Since: 1.0
 func (e *Entry) Append(text string) {
-	onMain(func() {
-		provider := e.textProvider()
-		provider.insertAt(provider.len(), []rune(text))
-		e.undoStack.Clear()
-		// Deferred text sync (pre-rebrand tracker #410): programmatic appends defer too, so bulk
-		// appends to a huge document stay O(edit) per call.
-		if e.editDeferred() {
-			e.Refresh()
-			return
-		}
-		content := provider.String()
-		changed := e.updateText(content, false)
-		cb := e.OnChanged
-
-		if changed {
-			e.validate()
-			if cb != nil {
-				cb(content)
-			}
-		}
+	own.Check()
+	provider := e.textProvider()
+	provider.insertAt(provider.len(), []rune(text))
+	e.undoStack.Clear()
+	// Deferred text sync (pre-rebrand tracker #410): programmatic appends defer too, so bulk
+	// appends to a huge document stay O(edit) per call.
+	if e.editDeferred() {
 		e.Refresh()
-	})
+		return
+	}
+	e.updateText(provider.String(), false)
+	e.reportText(false)
+	e.Refresh()
 }
 
 // Tapped is called when this entry has been tapped. We update the cursor position in
@@ -1770,7 +1517,7 @@ func (e *Entry) Tapped(ev *event.PointEvent) {
 //
 // Opens the PopUpMenu with `Paste` item to paste text from the clipboard.
 func (e *Entry) TappedSecondary(pe *event.PointEvent) {
-	if e.Disabled() && e.Password {
+	if e.Disabled() && e.password {
 		return // no popup options for a disabled concealed field
 	}
 
@@ -1811,7 +1558,7 @@ func (e *Entry) showContextMenu(pos geo.Position) {
 	menuItems := make([]*bellui.MenuItem, 0, 6)
 	if e.isReadOnly() {
 		menuItems = append(menuItems, copyItem, selectAllItem)
-	} else if e.Password {
+	} else if e.password {
 		menuItems = append(menuItems, pasteItem, selectAllItem)
 	} else {
 		canUndo, canRedo := e.undoStack.CanUndo(), e.undoStack.CanRedo()
@@ -1860,14 +1607,14 @@ func (e *Entry) TouchDown(ev *mobile.TouchEvent) {
 	}
 	if isTripleTap(e.sel.doubleTappedAtUnixMillis, now) {
 		e.sel.selectCurrentRow(false)
-		e.CursorColumn = e.sel.cursorColumn
+		e.cursorColumn = e.sel.cursorColumn
 		e.Refresh()
 		return
 	}
 
 	// Like MouseDown, translate the entry-relative touch position into content
 	// coordinates so the caret lands correctly in a scrolled entry.
-	at := ev.Position.Add(e.scroll.Offset)
+	at := ev.Position.Add(e.scrollOffset())
 	e.touchDownAt = at
 	e.touchDownInSelection = e.sel.selecting
 	if e.touchDownInSelection {
@@ -1931,7 +1678,7 @@ func (e *Entry) HandlesEscape() bool {
 	if e.Disabled() {
 		return false
 	}
-	return e.composing || e.OnEscape != nil
+	return e.composing || e.onEscape != nil
 }
 
 func (e *Entry) TypedKey(key *event.KeyEvent) {
@@ -1950,10 +1697,10 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 			// Esc discards an in-progress IME composition without committing,
 			// giving the user a way to reject the suggested composition (pre-rebrand tracker #354).
 			e.ComposeCancel()
-		} else if e.OnEscape != nil {
+		} else {
 			// The cancel counterpart of OnSubmitted — lets a host dismiss an
 			// inline editor (pre-rebrand tracker #1052).
-			e.OnEscape()
+			e.fireEscape()
 		}
 		return
 	}
@@ -1970,7 +1717,7 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 		return
 	}
 	// ReadOnly: allow navigation and selection keys, block text mutation.
-	if e.ReadOnly {
+	if e.readOnly {
 		switch key.Name {
 		case event.KeyBackspace, event.KeyDelete, event.KeyReturn, event.KeyEnter, event.KeyTab:
 			return
@@ -1980,7 +1727,8 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 		e.cursorAnim.interrupt()
 	}
 	provider := e.textProvider()
-	multiLine := e.MultiLine
+	multiLine := e.multiLine
+	e.syncSelectable() // nobody may have drawn the entry yet
 
 	// Check shift state via driver modifiers (more reliable than KeyDown events).
 	// Assert the narrower KeyModifierDriver (not desktop.Driver) so the mobile
@@ -1989,8 +1737,8 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 	if dd, ok := bellui.CurrentApp().Driver().(desktop.KeyModifierDriver); ok {
 		e.selectKeyDown = dd.CurrentKeyModifiers()&event.KeyModifierShift != 0
 		if e.selectKeyDown && !e.sel.selecting {
-			e.sel.selectRow = e.CursorRow
-			e.sel.selectColumn = e.CursorColumn
+			e.sel.selectRow = e.cursorRow
+			e.sel.selectColumn = e.cursorColumn
 		}
 	}
 	if e.selectKeyDown || e.sel.selecting {
@@ -2025,24 +1773,17 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 	// (for a pure navigation key this simply skips a no-op materialization
 	// while a sync is pending); notifications wait for the next sync point.
 	if e.editDeferred() {
-		if e.CursorRow == e.sel.selectRow && e.CursorColumn == e.sel.selectColumn {
+		if e.cursorRow == e.sel.selectRow && e.cursorColumn == e.sel.selectColumn {
 			e.sel.selecting = false
 		}
 		e.Refresh()
 		return
 	}
-	content := provider.String()
-	changed := e.updateText(content, false)
-	if e.CursorRow == e.sel.selectRow && e.CursorColumn == e.sel.selectColumn {
+	e.updateText(provider.String(), false)
+	if e.cursorRow == e.sel.selectRow && e.cursorColumn == e.sel.selectColumn {
 		e.sel.selecting = false
 	}
-	cb := e.OnChanged
-	if changed {
-		e.validate()
-		if cb != nil {
-			cb(content)
-		}
-	}
+	e.reportText(false)
 	e.Refresh()
 }
 
@@ -2067,31 +1808,31 @@ func (e *Entry) Undo() {
 }
 
 func (e *Entry) typedKeyUp(provider *RichText) {
-	if e.CursorRow > 0 {
-		e.CursorRow--
+	if e.cursorRow > 0 {
+		e.cursorRow--
 	} else {
-		e.CursorColumn = 0
+		e.cursorColumn = 0
 	}
 
-	rowLength := provider.rowLength(e.CursorRow)
-	if e.CursorColumn > rowLength {
-		e.CursorColumn = rowLength
+	rowLength := provider.rowLength(e.cursorRow)
+	if e.cursorColumn > rowLength {
+		e.cursorColumn = rowLength
 	}
 	e.syncSelectable()
 }
 
 func (e *Entry) typedKeyDown(provider *RichText) {
-	rowLength := provider.rowLength(e.CursorRow)
+	rowLength := provider.rowLength(e.cursorRow)
 
-	if e.CursorRow < provider.rows()-1 {
-		e.CursorRow++
-		rowLength = provider.rowLength(e.CursorRow)
+	if e.cursorRow < provider.rows()-1 {
+		e.cursorRow++
+		rowLength = provider.rowLength(e.cursorRow)
 	} else {
-		e.CursorColumn = rowLength
+		e.cursorColumn = rowLength
 	}
 
-	if e.CursorColumn > rowLength {
-		e.CursorColumn = rowLength
+	if e.cursorColumn > rowLength {
+		e.cursorColumn = rowLength
 	}
 	e.syncSelectable()
 }
@@ -2099,72 +1840,72 @@ func (e *Entry) typedKeyDown(provider *RichText) {
 func (e *Entry) typedKeyLeft(provider *RichText) {
 	// Visual movement: in RTL/mixed rows the Left arrow follows the visual order,
 	// not the logical column. Non-RTL rows fall through to the logical step.
-	if col, moved, atEdge := provider.visualColNeighbor(e.CursorRow, e.CursorColumn, -1); moved {
-		e.CursorColumn = col
+	if col, moved, atEdge := provider.visualColNeighbor(e.cursorRow, e.cursorColumn, -1); moved {
+		e.cursorColumn = col
 		e.syncSelectable()
 		return
 	} else if atEdge {
-		if e.MultiLine && e.CursorRow > 0 {
-			e.CursorRow--
-			e.CursorColumn = provider.rowLength(e.CursorRow)
+		if e.multiLine && e.cursorRow > 0 {
+			e.cursorRow--
+			e.cursorColumn = provider.rowLength(e.cursorRow)
 		}
 		e.syncSelectable()
 		return
 	}
 
-	if e.CursorColumn > 0 {
-		e.CursorColumn--
-	} else if e.MultiLine && e.CursorRow > 0 {
-		e.CursorRow--
-		e.CursorColumn = provider.rowLength(e.CursorRow)
+	if e.cursorColumn > 0 {
+		e.cursorColumn--
+	} else if e.multiLine && e.cursorRow > 0 {
+		e.cursorRow--
+		e.cursorColumn = provider.rowLength(e.cursorRow)
 	}
 	e.syncSelectable()
 }
 
 func (e *Entry) typedKeyRight(provider *RichText) {
-	if col, moved, atEdge := provider.visualColNeighbor(e.CursorRow, e.CursorColumn, +1); moved {
-		e.CursorColumn = col
+	if col, moved, atEdge := provider.visualColNeighbor(e.cursorRow, e.cursorColumn, +1); moved {
+		e.cursorColumn = col
 		e.syncSelectable()
 		return
 	} else if atEdge {
-		if e.MultiLine && e.CursorRow < provider.rows()-1 {
-			e.CursorRow++
-			e.CursorColumn = 0
+		if e.multiLine && e.cursorRow < provider.rows()-1 {
+			e.cursorRow++
+			e.cursorColumn = 0
 		}
 		e.syncSelectable()
 		return
 	}
 
-	if e.MultiLine {
-		rowLength := provider.rowLength(e.CursorRow)
-		if e.CursorColumn < rowLength {
-			e.CursorColumn++
-		} else if e.CursorRow < provider.rows()-1 {
-			e.CursorRow++
-			e.CursorColumn = 0
+	if e.multiLine {
+		rowLength := provider.rowLength(e.cursorRow)
+		if e.cursorColumn < rowLength {
+			e.cursorColumn++
+		} else if e.cursorRow < provider.rows()-1 {
+			e.cursorRow++
+			e.cursorColumn = 0
 		}
-	} else if e.CursorColumn < provider.len() {
-		e.CursorColumn++
+	} else if e.cursorColumn < provider.len() {
+		e.cursorColumn++
 	}
 	e.syncSelectable()
 }
 
 func (e *Entry) typedKeyHome() {
-	e.CursorColumn = 0
+	e.cursorColumn = 0
 }
 
 func (e *Entry) typedKeyEnd(provider *RichText) {
-	if e.MultiLine {
-		e.CursorColumn = provider.rowLength(e.CursorRow)
+	if e.multiLine {
+		e.cursorColumn = provider.rowLength(e.cursorRow)
 	} else {
-		e.CursorColumn = provider.len()
+		e.cursorColumn = provider.len()
 	}
 }
 
 // typedKeyBackspace deletes the character before the cursor. It returns false
 // when there is nothing to delete, signalling the caller to return early.
 func (e *Entry) typedKeyBackspace(provider *RichText) bool {
-	isEmpty := provider.len() == 0 || (e.CursorColumn == 0 && e.CursorRow == 0)
+	isEmpty := provider.len() == 0 || (e.cursorColumn == 0 && e.cursorRow == 0)
 	if isEmpty {
 		return false
 	}
@@ -2174,7 +1915,7 @@ func (e *Entry) typedKeyBackspace(provider *RichText) bool {
 		return false
 	}
 	deletedText := provider.deleteFromTo(pos-1, pos)
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos - 1)
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos - 1)
 	e.syncSelectable()
 	e.undoStack.MergeOrAdd(&entryModifyAction{
 		Delete:   true,
@@ -2209,11 +1950,14 @@ func (e *Entry) typedKeyDelete(provider *RichText) bool {
 // back to a single row before the scroll viewport has a measured height (e.g.
 // before the first layout), so paging still advances.
 func (e *Entry) pageRowCount() int {
-	if e.scroll == nil {
+	if e.scroller == nil {
 		return 1
 	}
 	_, stride := e.RowMetrics()
-	viewH := e.scroll.Size().Height
+	viewH := float32(0)
+	if e.scroller != nil {
+		viewH = e.scroller.Size().Height
+	}
 	if stride <= 0 || viewH <= 0 {
 		return 1
 	}
@@ -2225,41 +1969,41 @@ func (e *Entry) pageRowCount() int {
 }
 
 func (e *Entry) typedKeyPageUp(provider *RichText) {
-	if e.MultiLine {
-		e.CursorRow = max(0, e.CursorRow-e.pageRowCount())
-		e.CursorColumn = min(e.CursorColumn, provider.rowLength(e.CursorRow))
+	if e.multiLine {
+		e.cursorRow = max(0, e.cursorRow-e.pageRowCount())
+		e.cursorColumn = min(e.cursorColumn, provider.rowLength(e.cursorRow))
 	} else {
-		e.CursorColumn = 0
+		e.cursorColumn = 0
 	}
 	e.syncSelectable()
 }
 
 func (e *Entry) typedKeyPageDown(provider *RichText) {
-	if e.MultiLine {
+	if e.multiLine {
 		last := provider.rows() - 1
-		e.CursorRow = min(last, e.CursorRow+e.pageRowCount())
-		e.CursorColumn = min(e.CursorColumn, provider.rowLength(e.CursorRow))
+		e.cursorRow = min(last, e.cursorRow+e.pageRowCount())
+		e.cursorColumn = min(e.cursorColumn, provider.rowLength(e.cursorRow))
 	} else {
-		e.CursorColumn = provider.len()
+		e.cursorColumn = provider.len()
 	}
 	e.syncSelectable()
 }
 
 // typedKeyDocStart jumps the caret to the very beginning of the document.
 func (e *Entry) typedKeyDocStart() {
-	e.CursorRow = 0
-	e.CursorColumn = 0
+	e.cursorRow = 0
+	e.cursorColumn = 0
 	e.syncSelectable()
 }
 
 // typedKeyDocEnd jumps the caret to the very end of the document.
 func (e *Entry) typedKeyDocEnd(provider *RichText) {
-	if e.MultiLine {
+	if e.multiLine {
 		last := provider.rows() - 1
-		e.CursorRow = last
-		e.CursorColumn = provider.rowLength(last)
+		e.cursorRow = last
+		e.cursorColumn = provider.rowLength(last)
 	} else {
-		e.CursorColumn = provider.len()
+		e.cursorColumn = provider.len()
 	}
 	e.syncSelectable()
 }
@@ -2271,7 +2015,7 @@ func (e *Entry) deleteWord(right bool) {
 		return
 	}
 	provider := e.textProvider()
-	cursorRow, cursorCol := e.CursorRow, e.CursorColumn
+	cursorRow, cursorCol := e.cursorRow, e.cursorColumn
 
 	// start, end relative to text row
 	start, end := getTextWhitespaceRegion(provider.row(cursorRow), cursorCol, true)
@@ -2303,14 +2047,16 @@ func (e *Entry) deleteWord(right bool) {
 	})
 
 	if !right {
-		e.CursorColumn = cursorCol - (end - start)
+		e.cursorColumn = cursorCol - (end - start)
 	}
 	// Deferred text sync (pre-rebrand tracker #410): the word-delete splice stayed in the buffer.
 	if e.editDeferred() {
 		e.Refresh()
 		return
 	}
-	e.updateTextAndRefresh(provider.String(), false)
+	e.updateText(provider.String(), false)
+	e.reportText(false)
+	e.Refresh()
 }
 
 func (e *Entry) typedKeyTab() {
@@ -2327,7 +2073,7 @@ func (e *Entry) typedKeyTab() {
 // This covers both Disabled (dimmed + non-editable) and ReadOnly (full
 // styling + non-editable).
 func (e *Entry) isReadOnly() bool {
-	return e.Disabled() || e.ReadOnly
+	return e.Disabled() || e.readOnly
 }
 
 func (e *Entry) TypedRune(r rune) {
@@ -2368,7 +2114,6 @@ func (e *Entry) insertRunesAtCursor(runes []rune) {
 	}
 
 	// if we've typed a character and we're selecting then replace the selection with the character
-	cb := e.OnChanged
 	if e.sel.selecting {
 		e.eraseSelection()
 	}
@@ -2380,13 +2125,10 @@ func (e *Entry) insertRunesAtCursor(runes []rune) {
 
 	// Deferred text sync (pre-rebrand tracker #410): the splice stayed in the buffer, so skip the
 	// document materialization and its notifications until the next sync point.
-	deferred := e.editDeferred()
-	var content string
-	if !deferred {
-		content = provider.String()
-		e.updateText(content, false)
+	if !e.editDeferred() {
+		e.updateText(provider.String(), false)
 	}
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos + len(runes))
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos + len(runes))
 	// Stick the caret to the character just typed (upstream), so at a direction
 	// boundary it stays beside the new glyph instead of jumping to the far side.
 	e.cursorUpstream = true
@@ -2397,12 +2139,7 @@ func (e *Entry) insertRunesAtCursor(runes []rune) {
 		Text:     runes,
 	})
 
-	if !deferred {
-		e.validate()
-		if cb != nil {
-			cb(content)
-		}
-	}
+	e.reportText(false)
 	e.Refresh()
 }
 
@@ -2417,12 +2154,12 @@ func (e *Entry) insertRunesAtCursor(runes []rune) {
 // concatenation below is the fallback for non-lazy providers.
 func (e *Entry) composedDisplay() string {
 	if !e.composing || e.preeditText == "" {
-		return e.Text
+		return e.text
 	}
 	if e.preeditApplied > 0 {
-		return e.text.String()
+		return e.textView.String()
 	}
-	r := []rune(e.Text)
+	r := []rune(e.text)
 	if e.preeditAnchor < 0 {
 		e.preeditAnchor = 0
 	}
@@ -2511,7 +2248,7 @@ func (e *Entry) Compose(ev *event.PreeditEvent) {
 		if e.sel != nil {
 			e.sel.selecting = false
 		}
-		e.CursorRow, e.CursorColumn = e.rowColFromTextPos(e.preeditAnchor + e.preeditCursor)
+		e.cursorRow, e.cursorColumn = e.rowColFromTextPos(e.preeditAnchor + e.preeditCursor)
 		e.cursorUpstream = true
 		e.syncSelectable()
 		e.Refresh()
@@ -2562,7 +2299,7 @@ func (e *Entry) ComposeCommit(text string) {
 		span := len([]rune(e.preeditText))
 		curPos := -1
 		if composing && selStart < 0 {
-			cur := textPosFromRowCol(e.CursorRow, e.CursorColumn, e.textProvider())
+			cur := textPosFromRowCol(e.cursorRow, e.cursorColumn, e.textProvider())
 			if cur < anchor || cur > anchor+span {
 				curPos = cur
 			}
@@ -2575,7 +2312,7 @@ func (e *Entry) ComposeCommit(text string) {
 			// the anchor so the committed text lands where the preedit was shown.
 			e.syncSegments()
 			e.textProvider().updateRowBounds()
-			e.CursorRow, e.CursorColumn = e.rowColFromTextPos(anchor)
+			e.cursorRow, e.cursorColumn = e.rowColFromTextPos(anchor)
 			e.syncSelectable()
 		}
 		if text != "" {
@@ -2583,6 +2320,7 @@ func (e *Entry) ComposeCommit(text string) {
 		} else if composing {
 			e.Refresh()
 		}
+		e.reportText(false) // the selection the composition replaced, if nothing else
 
 		// Remap a preserved selection or caret from the preedit-including display
 		// space it was captured in: `removed` preedit runes came out at the
@@ -2605,14 +2343,14 @@ func (e *Entry) ComposeCommit(text string) {
 			selStart, selEnd = adjustBy(selStart, applied), adjustBy(selEnd, applied)
 			if selEnd > selStart {
 				e.sel.selectRow, e.sel.selectColumn = e.rowColFromTextPos(selStart)
-				e.CursorRow, e.CursorColumn = e.rowColFromTextPos(selEnd)
+				e.cursorRow, e.cursorColumn = e.rowColFromTextPos(selEnd)
 				e.sel.selecting = true
 				e.syncSelectable()
 				e.sel.notifySelectChanged()
 			}
 			e.Refresh()
 		} else if curPos >= 0 {
-			e.CursorRow, e.CursorColumn = e.rowColFromTextPos(adjustBy(curPos, span))
+			e.cursorRow, e.cursorColumn = e.rowColFromTextPos(adjustBy(curPos, span))
 			e.syncSelectable()
 			e.Refresh()
 		}
@@ -2631,6 +2369,7 @@ func (e *Entry) ComposeCancel() {
 			return
 		}
 		e.cancelComposition()
+		e.reportText(false) // the selection the composition replaced
 		e.Refresh()
 	})
 }
@@ -2659,7 +2398,7 @@ func (e *Entry) cancelComposition() {
 	e.clearPreedit()
 	e.syncSegments()
 	e.textProvider().updateRowBounds()
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(anchor)
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(anchor)
 	e.syncSelectable()
 
 	if selStart >= 0 {
@@ -2675,7 +2414,7 @@ func (e *Entry) cancelComposition() {
 		selStart, selEnd = adjust(selStart), adjust(selEnd)
 		if selEnd > selStart {
 			e.sel.selectRow, e.sel.selectColumn = e.rowColFromTextPos(selStart)
-			e.CursorRow, e.CursorColumn = e.rowColFromTextPos(selEnd)
+			e.cursorRow, e.cursorColumn = e.rowColFromTextPos(selEnd)
 			e.sel.selecting = true
 			e.syncSelectable()
 			e.sel.notifySelectChanged()
@@ -2739,10 +2478,10 @@ func (e *Entry) styleRunsForRow(row int) []StyleRun {
 // (no LineHighlighter) a base run covering the row is synthesized, since the
 // renderer requires runs to tile the whole row.
 func (e *Entry) overlayRunsForRow(row int, base []StyleRun) []StyleRun {
-	if e.StyleOverlayForRow == nil {
+	if e.styleOverlayForRow == nil {
 		return base
 	}
-	overlay := e.StyleOverlayForRow(row)
+	overlay := e.styleOverlayForRow(row)
 	if len(overlay) == 0 {
 		return base
 	}
@@ -2878,7 +2617,7 @@ func (e *Entry) Unbind() {
 // copyToClipboard copies the current selection to a given clipboard.
 // This does nothing if it is a concealed entry.
 func (e *Entry) copyToClipboard(clipboard bellui.Clipboard) {
-	if !e.sel.selecting || e.Password {
+	if !e.sel.selecting || e.password {
 		return
 	}
 
@@ -2889,7 +2628,7 @@ func (e *Entry) copyToClipboard(clipboard bellui.Clipboard) {
 // This does nothing if it is a concealed entry. A read-only or disabled entry
 // only copies: nothing is removed, so nothing is reported as changed.
 func (e *Entry) cutToClipboard(clipboard bellui.Clipboard) {
-	if !e.sel.selecting || e.Password {
+	if !e.sel.selecting || e.password {
 		return
 	}
 
@@ -2899,17 +2638,11 @@ func (e *Entry) cutToClipboard(clipboard bellui.Clipboard) {
 	}
 	e.eraseSelectionAndUpdate()
 	// Deferred text sync (pre-rebrand tracker #410): notifications wait for the sync point.
-	if e.text.deferredDirty {
+	if e.textView.deferredDirty {
 		e.Refresh()
 		return
 	}
-	content := e.Text
-	cb := e.OnChanged
-
-	e.validate()
-	if cb != nil {
-		cb(content)
-	}
+	e.reportText(false)
 	e.Refresh()
 }
 
@@ -2927,9 +2660,9 @@ func (e *Entry) eraseSelection() bool {
 	}
 
 	erasedText := provider.deleteFromTo(posA, posB)
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(posA)
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(posA)
 	e.syncSelectable()
-	e.sel.selectRow, e.sel.selectColumn = e.CursorRow, e.CursorColumn
+	e.sel.selectRow, e.sel.selectColumn = e.cursorRow, e.cursorColumn
 	e.sel.selecting = false
 
 	e.undoStack.MergeOrAdd(&entryModifyAction{
@@ -3017,18 +2750,13 @@ func (e *Entry) pasteFromClipboard(clipboard bellui.Clipboard) {
 			e.Refresh()
 			return
 		}
-		content := e.textProvider().String()
-		e.updateText(content, false)
-		cb := e.OnChanged
-		e.validate()
-		if cb != nil {
-			cb(content)
-		}
+		e.updateText(e.textProvider().String(), false)
+		e.reportText(false)
 		e.Refresh()
 		return
 	}
 
-	if !e.MultiLine {
+	if !e.multiLine {
 		// format clipboard content to be compatible with single line entry
 		text = strings.Replace(text, "\n", " ", -1)
 	}
@@ -3054,51 +2782,41 @@ func (e *Entry) pasteFromClipboard(clipboard bellui.Clipboard) {
 	})
 	e.undoStack.EndRun()
 	// Deferred text sync (pre-rebrand tracker #410): the paste splice stayed in the buffer.
-	deferred := e.editDeferred()
-	var content string
-	if !deferred {
-		content = provider.String()
-		e.updateText(content, false)
+	if !e.editDeferred() {
+		e.updateText(provider.String(), false)
 	}
-	e.CursorRow, e.CursorColumn = e.rowColFromTextPos(pos + len(runes))
+	e.cursorRow, e.cursorColumn = e.rowColFromTextPos(pos + len(runes))
 	// Stick the caret to the end of the pasted text (upstream affinity).
 	e.cursorUpstream = true
 	e.syncSelectable()
 
-	if !deferred {
-		cb := e.OnChanged
-		e.validate()
-		if cb != nil {
-			cb(content) // We know that the text has changed.
-		}
-	}
-
+	e.reportText(false)
 	e.Refresh() // placing the cursor (and refreshing) happens last
 }
 
 // placeholderProvider returns the placeholder text handler for this entry
 func (e *Entry) placeholderProvider() *RichText {
-	e.placeholder.ExtendBaseWidget(&e.placeholder)
-	e.placeholder.drawnDisabled = true // the entry colours it (#1393)
-	if len(e.placeholder.segments) > 0 {
-		return &e.placeholder
+	e.placeholderView.ExtendBaseWidget(&e.placeholderView)
+	e.placeholderView.drawnDisabled = true // the entry colours it (#1393)
+	if len(e.placeholderView.segments) > 0 {
+		return &e.placeholderView
 	}
 
-	e.placeholder.scroll = widget.ScrollNone
-	e.placeholder.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
+	e.placeholderView.scroll = widget.ScrollNone
+	e.placeholderView.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
 
 	style := RichTextStyleInline
 	style.ColorName = theme.ColorNamePlaceHolder
-	style.TextStyle = e.TextStyle
+	style.TextStyle = e.textStyle
 
-	e.placeholder.segments = []RichTextSegment{
+	e.placeholderView.segments = []RichTextSegment{
 		&TextSegment{
 			Style: style,
-			Text:  e.PlaceHolder,
+			Text:  e.placeHolder,
 		},
 	}
 
-	return &e.placeholder
+	return &e.placeholderView
 }
 
 func (e *Entry) registerShortcut() {
@@ -3125,30 +2843,30 @@ func (e *Entry) registerShortcut() {
 	})
 
 	moveWord := func(s core.Shortcut) {
-		row := e.textProvider().row(e.CursorRow)
-		start, end := getTextWhitespaceRegion(row, e.CursorColumn, true)
+		row := e.textProvider().row(e.cursorRow)
+		start, end := getTextWhitespaceRegion(row, e.cursorColumn, true)
 		if start == -1 || end == -1 {
 			return
 		}
 
 		e.setFieldsAndRefresh(func() {
 			if s.(*desktop.CustomShortcut).KeyName == event.KeyLeft {
-				if e.CursorColumn == 0 {
-					if e.CursorRow > 0 {
-						e.CursorRow--
-						e.CursorColumn = len(e.textProvider().row(e.CursorRow))
+				if e.cursorColumn == 0 {
+					if e.cursorRow > 0 {
+						e.cursorRow--
+						e.cursorColumn = len(e.textProvider().row(e.cursorRow))
 					}
 				} else {
-					e.CursorColumn = start
+					e.cursorColumn = start
 				}
 			} else {
-				if e.CursorColumn == len(e.textProvider().row(e.CursorRow)) {
-					if e.CursorRow < e.textProvider().rows()-1 {
-						e.CursorRow++
-						e.CursorColumn = 0
+				if e.cursorColumn == len(e.textProvider().row(e.cursorRow)) {
+					if e.cursorRow < e.textProvider().rows()-1 {
+						e.cursorRow++
+						e.cursorColumn = 0
 					}
 				} else {
-					e.CursorColumn = end
+					e.cursorColumn = end
 				}
 			}
 			e.syncSelectable()
@@ -3156,8 +2874,8 @@ func (e *Entry) registerShortcut() {
 	}
 	selectMoveWord := func(se core.Shortcut) {
 		if !e.sel.selecting {
-			e.sel.selectColumn = e.CursorColumn
-			e.sel.selectRow = e.CursorRow
+			e.sel.selectColumn = e.cursorColumn
+			e.sel.selectRow = e.cursorRow
 			e.sel.selecting = true
 		}
 		moveWord(se)
@@ -3203,8 +2921,8 @@ func (e *Entry) registerShortcut() {
 		return func(core.Shortcut) {
 			if selecting {
 				if !e.sel.selecting {
-					e.sel.selectColumn = e.CursorColumn
-					e.sel.selectRow = e.CursorRow
+					e.sel.selectColumn = e.cursorColumn
+					e.sel.selectRow = e.cursorRow
 					e.sel.selecting = true
 				}
 			} else {
@@ -3238,7 +2956,7 @@ func (e *Entry) requestFocus() {
 // Obtains row,col from a given textual position
 // expects a read or write lock to be held by the caller
 func (e *Entry) rowColFromTextPos(pos int) (row int, col int) {
-	return rowColFromTextPos(pos, e.textProvider(), e.Wrapping)
+	return rowColFromTextPos(pos, e.textProvider(), e.effectiveWrapping())
 }
 
 // selectAll selects all text in entry
@@ -3251,8 +2969,8 @@ func (e *Entry) selectAll() {
 		e.sel.selectColumn = 0
 
 		lastRow := e.textProvider().rows() - 1
-		e.CursorColumn = e.textProvider().rowLength(lastRow)
-		e.CursorRow = lastRow
+		e.cursorColumn = e.textProvider().rowLength(lastRow)
+		e.cursorRow = lastRow
 		e.syncSelectable()
 		e.sel.selecting = true
 	})
@@ -3282,21 +3000,15 @@ func (e *Entry) selectingKeyHandler(key *event.KeyEvent) bool {
 		// clears the selection -- return handled
 		e.eraseSelectionAndUpdate()
 		// Deferred text sync (pre-rebrand tracker #410): notifications wait for the sync point.
-		if e.text.deferredDirty {
+		if e.textView.deferredDirty {
 			e.Refresh()
 			return true
 		}
-		content := e.Text
-		cb := e.OnChanged
-
-		e.validate()
-		if cb != nil {
-			cb(content)
-		}
+		e.reportText(false)
 		e.Refresh()
 		return true
 	case event.KeyReturn, event.KeyEnter:
-		if e.MultiLine {
+		if e.multiLine {
 			// clear the selection -- return unhandled to add the newline
 			e.setFieldsAndRefresh(e.eraseSelectionAndUpdate)
 		}
@@ -3308,14 +3020,14 @@ func (e *Entry) selectingKeyHandler(key *event.KeyEvent) bool {
 		case event.KeyLeft:
 			// seek to the start of the selection -- return handled
 			selectStart, _ := e.sel.selection()
-			e.CursorRow, e.CursorColumn = e.rowColFromTextPos(selectStart)
+			e.cursorRow, e.cursorColumn = e.rowColFromTextPos(selectStart)
 			e.syncSelectable()
 			e.sel.selecting = false
 			return true
 		case event.KeyRight:
 			// seek to the end of the selection -- return handled
 			_, selectEnd := e.sel.selection()
-			e.CursorRow, e.CursorColumn = e.rowColFromTextPos(selectEnd)
+			e.cursorRow, e.cursorColumn = e.rowColFromTextPos(selectEnd)
 			e.syncSelectable()
 			e.sel.selecting = false
 			return true
@@ -3337,18 +3049,18 @@ func (e *Entry) selectingKeyHandler(key *event.KeyEvent) bool {
 // actually shows, so a SetText of a huge document highlights one screenful, not
 // every line (pre-rebrand tracker #401). Edits keep the cache aligned via noteLazyLinesEdited.
 func (e *Entry) updateHighlightCache() {
-	if e.LineHighlighter == nil {
+	if e.lineHighlighter == nil {
 		e.hlCache = nil
 		e.hlComputedThrough = 0
 		e.hlTrusted = nil
 		e.stopHlPrefill()
 		return
 	}
-	if e.text.lazy && e.text.buf != nil {
+	if e.textView.lazy && e.textView.buf != nil {
 		return // windowed: built and verified on demand in ensureHighlightedThrough
 	}
 
-	lines := strings.Split(e.Text, "\n")
+	lines := strings.Split(e.text, "\n")
 	// Grow or shrink cache to match line count.
 	for len(e.hlCache) < len(lines) {
 		e.hlCache = append(e.hlCache, hlCacheLine{stateIn: -1})
@@ -3364,7 +3076,7 @@ func (e *Entry) updateHighlightCache() {
 			continue
 		}
 		// Cache miss — re-highlight from here.
-		runs, newState := e.LineHighlighter(line, state)
+		runs, newState := e.lineHighlighter(line, state)
 		e.hlCache[i] = hlCacheLine{text: line, stateIn: state, stateOut: newState, runs: runs}
 		state = newState
 		// If next line's cached state and text match, we can stop (convergence).
@@ -3385,7 +3097,7 @@ func (e *Entry) updateHighlightCache() {
 // and lowers the computed watermark so ensureHighlightedThrough re-chains from
 // the edit. Wired to RichText.onLazyLinesEdited (pre-rebrand tracker #401).
 func (e *Entry) noteLazyLinesEdited(a, z, newCount int) {
-	if e.LineHighlighter == nil || len(e.hlCache) == 0 {
+	if e.lineHighlighter == nil || len(e.hlCache) == 0 {
 		return
 	}
 	end := z + 1
@@ -3480,10 +3192,10 @@ func (e *Entry) noteLazyLinesEdited(a, z, newCount int) {
 // and the background prefill (pre-rebrand tracker #417) usually gets there first, leaving only
 // the gap above its watermark to chain synchronously.
 func (e *Entry) ensureHighlightedThrough(target int) {
-	if e.LineHighlighter == nil || !e.text.lazy || e.text.buf == nil {
+	if e.lineHighlighter == nil || !e.textView.lazy || e.textView.buf == nil {
 		return
 	}
-	p := &e.text
+	p := &e.textView
 	// A content replacement rebuilds the provider's buffer object (SetText,
 	// external write); restart the chain — cached entries still shortcut
 	// unchanged prefixes via the per-line compare below, but the trusted
@@ -3559,7 +3271,7 @@ func (e *Entry) ensureHighlightedThrough(target int) {
 			i++
 			continue
 		}
-		runs, newState := e.LineHighlighter(text, state)
+		runs, newState := e.lineHighlighter(text, state)
 		e.hlCache[i] = hlCacheLine{text: text, stateIn: state, stateOut: newState, runs: runs}
 		state = newState
 		i++
@@ -3663,8 +3375,8 @@ func (e *Entry) hlPrefillTick() {
 
 	deadline := time.Now().Add(hlPrefillFrameBudget)
 	for {
-		p := &e.text
-		if e.LineHighlighter == nil || !p.lazy || p.buf == nil {
+		p := &e.textView
+		if e.lineHighlighter == nil || !p.lazy || p.buf == nil {
 			e.stopHlPrefill()
 			return
 		}
@@ -3700,13 +3412,13 @@ func (e *Entry) repaintIfPrefillReachedViewport(before int) {
 	if now <= before {
 		return
 	}
-	visStart, visEnd := e.text.visibleRowRange()
+	visStart, visEnd := e.textView.visibleRowRange()
 	if visEnd <= visStart {
 		return
 	}
 	if before < visEnd && now > visStart {
 		e.hlPrefillRepaints++
-		e.text.Refresh()
+		e.textView.Refresh()
 	}
 }
 
@@ -3753,17 +3465,17 @@ func (e *Entry) syncSegments() {
 	// now covers word/break wrapping too: wrapped rows share the same uniform
 	// stride, so only the visible window is materialised while rowBounds still
 	// holds every wrapped fragment for caret/selection geometry.
-	scrollActive := e.Wrapping != bellui.TextWrapOff || e.Scroll != widget.ScrollNone
-	text.windowed = e.MultiLine && scrollActive
+	scrollActive := !e.contentUnscrolled()
+	text.windowed = e.multiLine && scrollActive
 
 	// Deferred text sync (pre-rebrand tracker #410): pushed to the provider like windowed, so the
 	// lazy splice path knows whether to skip the per-edit materialization.
-	text.deferText = e.DeferTextSync
+	text.deferText = e.deferTextSync
 
 	// Push folded ranges (pre-rebrand tracker #141) to the provider; it normalises and clamps them to
 	// the current row count, so ranges left dangling by a shrunken document are
 	// reconciled here on every text change.
-	text.setHiddenRanges(e.HiddenRanges)
+	text.setHiddenRanges(e.hiddenRanges)
 
 	// Always use a single segment for editing (cursor, selection, row bounds).
 	// Syntax highlighting is stored in hlCache and applied at render time.
@@ -3780,15 +3492,15 @@ func (e *Entry) syncSegments() {
 	}
 	textSegment := text.segments[0].(*TextSegment)
 	if textSegment.Text != display || textSegment.Style.ColorName != colName ||
-		textSegment.Style.concealed != e.Password || textSegment.Style.TextStyle != e.TextStyle ||
-		textSegment.Style.Alignment != e.Alignment {
+		textSegment.Style.concealed != e.password || textSegment.Style.TextStyle != e.textStyle ||
+		textSegment.Style.Alignment != e.alignment {
 		text.rowBoundsVersion++ // content or style changed — invalidate row bounds
 	}
 	textSegment.Text = display
 	textSegment.Style.ColorName = colName
-	textSegment.Style.concealed = e.Password
-	textSegment.Style.TextStyle = e.TextStyle
-	textSegment.Style.Alignment = e.Alignment
+	textSegment.Style.concealed = e.password
+	textSegment.Style.TextStyle = e.textStyle
+	textSegment.Style.Alignment = e.alignment
 
 	colName = theme.ColorNamePlaceHolder
 	if disabled {
@@ -3802,9 +3514,9 @@ func (e *Entry) syncSegments() {
 		textSegment := placeholder.segments[0].(*TextSegment)
 		oldText, oldStyle := textSegment.Text, textSegment.Style
 		textSegment.Style.ColorName = colName
-		textSegment.Style.TextStyle = e.TextStyle
-		textSegment.Style.Alignment = e.Alignment
-		textSegment.Text = e.PlaceHolder
+		textSegment.Style.TextStyle = e.textStyle
+		textSegment.Style.Alignment = e.alignment
+		textSegment.Text = e.placeHolder
 		// An in-place edit keeps the segment's identity, and a same-length one its
 		// length too, so the row model would keep the old breaks (#1305).
 		placeholder.segmentEdited(textSegment, oldText, oldStyle)
@@ -3814,80 +3526,87 @@ func (e *Entry) syncSegments() {
 // contentUnscrolled reports whether the Entry lays its content out directly,
 // with no scroll around it: unwrapped text that does not scroll.
 func (e *Entry) contentUnscrolled() bool {
-	return e.Wrapping == bellui.TextWrapOff && e.Scroll == widget.ScrollNone
+	return e.wrapping == bellui.TextWrapOff && e.scroll == widget.ScrollNone
 }
 
 func (e *Entry) syncSelectable() {
 	if e.sel == nil {
-		e.sel = &selectable{theme: e.Theme(), provider: e.textProvider(), focus: e, password: e.Password, style: e.TextStyle}
+		e.sel = &selectable{theme: e.Theme(), provider: e.textProvider(), focus: e}
 		e.sel.host = entrySelectionHost{e: e} // pointer input over the text is the Entry's (#1564)
 		e.sel.ExtendBaseWidget(e.sel)
 		keptBy(e.sel, e.super())
 	}
 
-	e.sel.cursorRow, e.sel.cursorColumn = e.CursorRow, e.CursorColumn
-	e.sel.keepSelection = e.KeepSelectionVisible
-	e.sel.onSelectChanged = e.OnSelectChanged
+	e.sel.cursorRow, e.sel.cursorColumn = e.cursorRow, e.cursorColumn
+	e.sel.keepSelection = e.keepSelectionVisible
+	e.sel.password, e.sel.style, e.sel.theme = e.password, e.textStyle, e.Theme()
+	e.syncSelectHook()
 	// Keep the selection's alignment in step with the Entry so the highlight
 	// rectangles (and drag hit-testing, via alignOffsetX) track the text edge
 	// under center/trailing alignment — e.g. a right-aligned NumericEntry. Without
 	// this the selectable defaults to leading and draws the highlight on the left
 	// while the text sits on the right (pre-rebrand tracker #781).
-	e.sel.alignment = e.Alignment
+	e.sel.alignment = e.alignment
 }
 
 // textProvider returns the text handler for this entry
 func (e *Entry) textProvider() *RichText {
-	e.text.ExtendBaseWidget(&e.text)
-	e.text.drawnDisabled = true // the entry colours it (#1393)
+	e.textView.ExtendBaseWidget(&e.textView)
+	e.textView.drawnDisabled = true // the entry colours it (#1393)
 	// Always keep RowHighlighter and ShowLineNumbers in sync.
-	if e.LineHighlighter != nil {
-		e.text.rowHighlighter = e.styleRunsForRow
-		e.text.showLineNumbers = !e.SuppressGutter
-		if e.text.onLazyLinesEdited == nil {
-			e.text.onLazyLinesEdited = e.noteLazyLinesEdited
+	if e.lineHighlighter != nil {
+		e.textView.rowHighlighter = e.styleRunsForRow
+		e.textView.showLineNumbers = !e.suppressGutter
+		if e.textView.onLazyLinesEdited == nil {
+			e.textView.onLazyLinesEdited = e.noteLazyLinesEdited
 		}
+	} else {
+		e.textView.showLineNumbers = false
 	}
 	// Sync debugger fields to the underlying RichText (suppressed with gutter).
-	if e.SuppressGutter {
-		e.text.breakpointLines = nil
-		e.text.highlightedRow = 0
+	if e.suppressGutter {
+		e.textView.breakpointLines = nil
+		e.textView.highlightedRow = 0
 	} else {
-		e.text.breakpointLines = e.BreakpointLines
-		e.text.highlightedRow = e.HighlightedRow
+		e.textView.breakpointLines = e.breakpointLines
+		e.textView.highlightedRow = e.highlightedRow
 	}
-	if len(e.text.segments) > 0 {
-		return &e.text
+	if len(e.textView.segments) > 0 {
+		return &e.textView
 	}
 
-	if e.Text != "" {
+	if e.text != "" {
 		e.dirty = true
 	}
 
-	e.text.scroll = widget.ScrollNone
-	e.text.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
-	e.text.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
+	e.textView.scroll = widget.ScrollNone
+	e.textView.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
+	e.textView.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
 	// Wire the highlight cache (and preedit underline) to the RichText renderer.
-	e.text.rowHighlighter = e.styleRunsForRow
-	return &e.text
+	e.textView.rowHighlighter = e.styleRunsForRow
+	return &e.textView
 }
 
-// textWrap calculates the wrapping that we should apply.
+// textWrap is the wrapping of the text itself. Cut-off text, the default, is whole
+// in a view that scrolls.
 func (e *Entry) textWrap() bellui.TextWrap {
-	if e.Wrapping == bellui.TextWrap(bellui.TextTruncateClip) { // this is now the default - but we scroll around this large content
-		return bellui.TextWrapOff
+	if w := e.effectiveWrapping(); w != bellui.TextWrap(bellui.TextTruncateClip) {
+		return w
 	}
+	return bellui.TextWrapOff
+}
 
-	if !e.MultiLine && (e.Wrapping == bellui.TextWrapBreak || e.Wrapping == bellui.TextWrapWord) {
-		bellui.LogError("Entry cannot wrap single line", nil)
-		e.Wrapping = bellui.TextWrap(bellui.TextTruncateClip)
-		return bellui.TextWrapOff
+// effectiveWrapping is wrapping, but for one that breaks lines in an entry of one
+// line. That one counts again once the entry has several.
+func (e *Entry) effectiveWrapping() bellui.TextWrap {
+	if !e.multiLine && (e.wrapping == bellui.TextWrapBreak || e.wrapping == bellui.TextWrapWord) {
+		return bellui.TextWrap(bellui.TextTruncateClip)
 	}
-	return e.Wrapping
+	return e.wrapping
 }
 
 func (e *Entry) updateCursorAndSelection() {
-	e.CursorRow, e.CursorColumn = e.truncatePosition(e.CursorRow, e.CursorColumn)
+	e.cursorRow, e.cursorColumn = e.truncatePosition(e.cursorRow, e.cursorColumn)
 
 	e.syncSelectable()
 	e.sel.selectRow, e.sel.selectColumn = e.truncatePosition(e.sel.selectRow, e.sel.selectColumn)
@@ -3908,7 +3627,7 @@ func (e *Entry) updateFromData(data binding.DataItem) {
 	if err != nil {
 		return
 	}
-	e.setText(val, true)
+	e.setText(val, true, false)
 }
 
 func (e *Entry) truncatePosition(row, col int) (int, int) {
@@ -3929,19 +3648,38 @@ func (e *Entry) truncatePosition(row, col int) (int, int) {
 	return newRow, newCol
 }
 
+// placeCursor draws the cursor and the selection where they are now, without a
+// refresh of the entry, and scrolls to it. An entry nobody has drawn has neither yet.
+func (e *Entry) placeCursor() {
+	if e.content == nil {
+		return
+	}
+	if r, ok := cache.Renderer(e.content).(*entryContentRenderer); ok {
+		r.moveCursor()
+	}
+}
+
+// scrollOffset is how far the text is scrolled.
+func (e *Entry) scrollOffset() geo.Position {
+	if e.scroller == nil {
+		return geo.Position{} // not drawn yet
+	}
+	return e.scroller.Offset
+}
+
 func (e *Entry) updateMousePointer(p geo.Position, rightClick bool) {
 	row, col, downstream := e.sel.getRowCol(p)
 
 	if !rightClick || !e.sel.selecting {
-		e.CursorRow = row
-		e.CursorColumn = col
+		e.cursorRow = row
+		e.cursorColumn = col
 		// Land the caret on the side of the direction boundary that was clicked.
 		e.cursorUpstream = !downstream
 
 		e.syncSelectable()
 		// A click inside a caret-opaque span snaps to the nearer boundary.
 		e.clampCaretFromOpaque(0)
-		row, col = e.CursorRow, e.CursorColumn
+		row, col = e.cursorRow, e.cursorColumn
 	}
 
 	if !e.sel.selecting {
@@ -3949,19 +3687,18 @@ func (e *Entry) updateMousePointer(p geo.Position, rightClick bool) {
 		e.sel.selectColumn = col
 	}
 
-	r := cache.Renderer(e.content)
-	if r != nil {
-		r.(*entryContentRenderer).moveCursor()
-	}
+	e.placeCursor()
+	e.cursorMoved()
 }
 
 // updateText updates the internal text to the given value.
 // It assumes that a lock exists on the widget.
 func (e *Entry) updateText(text string, fromBinding bool) bool {
-	changed := e.Text != text
-	e.Text = text
+	changed := e.text != text
+	e.unreported = e.unreported || changed
+	e.text = text
 	e.syncSegments()
-	e.text.updateRowBounds()
+	e.textView.updateRowBounds()
 
 	// A wholesale replacement voids the highlight chain: Entry.SetText resets
 	// the cache before reaching here (the buffer object may survive when the
@@ -3971,12 +3708,12 @@ func (e *Entry) updateText(text string, fromBinding bool) bool {
 	// rows without consulting the highlighter, so a render-side hook is not
 	// guaranteed to run. Ordinary edits keep their cache (noteLazyLinesEdited)
 	// and don't arm.
-	if e.LineHighlighter != nil && e.text.lazy && e.text.buf != nil &&
-		(e.hlBuf != e.text.buf || (e.hlComputedThrough == 0 && e.hlCache == nil)) {
+	if e.lineHighlighter != nil && e.textView.lazy && e.textView.buf != nil &&
+		(e.hlBuf != e.textView.buf || (e.hlComputedThrough == 0 && e.hlCache == nil)) {
 		e.startHlPrefill()
 	}
 
-	if e.Text != "" {
+	if e.text != "" {
 		e.dirty = true
 	}
 
@@ -3990,24 +3727,6 @@ func (e *Entry) updateText(text string, fromBinding bool) bool {
 	return changed
 }
 
-// updateTextAndRefresh updates the internal text to the given value then refreshes it.
-// This should not be called under a property lock
-func (e *Entry) updateTextAndRefresh(text string, fromBinding bool) {
-	var callback func(string)
-
-	changed := e.updateText(text, fromBinding)
-
-	if changed {
-		callback = e.OnChanged
-	}
-
-	e.validate()
-	if callback != nil {
-		callback(text)
-	}
-	e.Refresh()
-}
-
 // editDeferred finishes an interactive edit whose provider splice was deferred
 // (DeferTextSync, pre-rebrand tracker #410): it reports true when the buffer is ahead of Text so
 // the caller skips the materializing tail (updateText, Validator, OnChanged,
@@ -4015,7 +3734,7 @@ func (e *Entry) updateTextAndRefresh(text string, fromBinding bool) {
 // took the normal path (mode off, or the fast path did not apply) and the
 // caller must run the default tail.
 func (e *Entry) editDeferred() bool {
-	if !e.text.deferredDirty {
+	if !e.textView.deferredDirty {
 		return false
 	}
 	e.dirty = true
@@ -4032,7 +3751,7 @@ func (e *Entry) editDeferred() bool {
 func (e *Entry) syncDeferredText() (string, bool) {
 	provider := e.textProvider()
 	if !provider.deferredDirty {
-		return e.Text, false
+		return e.text, false
 	}
 	if e.preeditApplied > 0 {
 		n := provider.buf.Len()
@@ -4049,30 +3768,9 @@ func (e *Entry) syncDeferredText() (string, bool) {
 // pending text and, when it changed, run the Validator and fire OnChanged once
 // with the full current text (the binding write happens inside updateText).
 func (e *Entry) syncDeferredTextNotify() string {
-	content, changed := e.syncDeferredText()
-	if changed {
-		e.validate()
-		if cb := e.OnChanged; cb != nil {
-			cb(content)
-		}
-	}
+	content, _ := e.syncDeferredText()
+	e.reportText(false)
 	return content
-}
-
-// SyncText returns the entry's current text, first synchronising any edits the
-// [Entry.DeferTextSync] mode left pending: the Text field is refreshed and, if
-// the text changed since the last sync point, the Validator, OnChanged and any
-// bound value observe it now. When the mode is off (the default) Text is always
-// current and SyncText simply returns it.
-// It is safe to call from any goroutine.
-//
-// Since: 1.0
-func (e *Entry) SyncText() string {
-	var text string
-	onMain(func() {
-		text = e.syncDeferredTextNotify()
-	})
-	return text
 }
 
 func (e *Entry) writeData(data binding.DataItem) {
@@ -4084,33 +3782,19 @@ func (e *Entry) writeData(data binding.DataItem) {
 		return
 	}
 	curValue, err := textTarget.Get()
-	if err == nil && curValue == e.Text {
+	if err == nil && curValue == e.text {
 		e.conversionError = nil
 		return
 	}
-	e.conversionError = textTarget.Set(e.Text)
+	e.conversionError = textTarget.Set(e.text)
 }
 
 func (e *Entry) typedKeyReturn(provider *RichText, multiLine bool) {
-	onSubmitted := e.OnSubmitted
-	selectDown := e.selectKeyDown
-	text := e.Text
-	// Submission is a deferred-mode sync point (pre-rebrand tracker #410): OnSubmitted must see
-	// the current text, and the pending OnChanged/Validator run first.
-	if onSubmitted != nil && (!multiLine || selectDown) && e.text.deferredDirty {
-		text = e.syncDeferredTextNotify()
-	}
-
-	if !multiLine {
-		// Single line doesn't support newline.
-		// Call submitted callback, if any.
-		if onSubmitted != nil {
-			onSubmitted(text)
-		}
-		return
-	} else if selectDown && onSubmitted != nil {
-		// Multiline supports newline, unless shift is held and OnSubmitted is set.
-		onSubmitted(text)
+	// Multiline supports newline, unless shift is held and there is a handler.
+	if !multiLine || (e.selectKeyDown && e.onSubmitted != nil) {
+		// Submission is a deferred-mode sync point (pre-rebrand tracker #410): OnSubmitted must see
+		// the current text, and the pending OnChanged/Validator run first.
+		e.fireSubmitted(e.syncDeferredTextNotify())
 		return
 	}
 	s := []rune("\n")
@@ -4123,8 +3807,8 @@ func (e *Entry) typedKeyReturn(provider *RichText, multiLine bool) {
 		Position: pos,
 		Text:     s,
 	})
-	e.CursorColumn = 0
-	e.CursorRow++
+	e.cursorColumn = 0
+	e.cursorRow++
 	e.syncSelectable()
 }
 
@@ -4146,14 +3830,13 @@ var _ core.WidgetRenderer = (*entryRenderer)(nil)
 // off, so one the app disabled itself stays disabled, as a container's
 // cascade does.
 func (e *Entry) syncActionItemDisabled() {
-	d, ok := e.ActionItem.(core.Disableable)
-	if !ok {
+	d, ok := e.actionItem.(core.Disableable)
+	if last := e.actionDisabledByEntry; last != nil && (!ok || last != d) {
+		last.Enable() // the item was replaced: release the old one
 		e.actionDisabledByEntry = nil
-		return
 	}
-	if e.actionDisabledByEntry != nil && e.actionDisabledByEntry != d {
-		e.actionDisabledByEntry.Enable() // the item was replaced: release the old one
-		e.actionDisabledByEntry = nil
+	if !ok {
+		return
 	}
 	switch {
 	case e.Disabled() && !d.Disabled():
@@ -4173,6 +3856,62 @@ type entryRenderer struct {
 
 	objects []core.CanvasObject
 	entry   *Entry
+
+	action    core.CanvasObject      // the action item in objects
+	direction widget.ScrollDirection // what scroll was last drawn with
+	arranged  entryArrangement       // what the last Layout went by
+	content   geo.Size               // the smallest size of the text, as the scroll knows it
+}
+
+// entryArrangement is what an entry's parts are placed by, beside its size. When
+// it changes they are placed again, as an entry that keeps its size gets no Resize.
+type entryArrangement struct {
+	leading, trailing, action     float32
+	style                         EntryStyle
+	multiLine, unscrolled, status bool
+	done                          bool
+}
+
+func (r *entryRenderer) arrangement() entryArrangement {
+	e := r.entry
+	a := entryArrangement{
+		leading: r.leadingInset(), trailing: r.trailingInset(), style: e.style,
+		multiLine: e.multiLine, unscrolled: e.contentUnscrolled(),
+		status: e.hasValidator() || e.alwaysShowValidationError, done: true,
+	}
+	if e.actionItem != nil {
+		a.action = e.actionItem.MinSize().Width
+	}
+	return a
+}
+
+// syncParts takes a new action item over, in the place of the old one, and the
+// way the text scrolls. It places the parts again if that or a setting moved them.
+func (r *entryRenderer) syncParts() {
+	e := r.entry
+	if item := e.actionItem; !sameObject(item, r.action) {
+		objects := slices.Clone(r.objects)
+		if r.action != nil {
+			objects = slices.DeleteFunc(objects, func(o core.CanvasObject) bool { return sameObject(o, r.action) })
+		}
+		if item != nil {
+			objects = slices.Insert(objects, slices.Index(objects, core.CanvasObject(r.icon)), item)
+		}
+		r.objects, r.action = objects, item
+		r.arranged.action = -1
+	}
+	if c, ok := cache.Renderer(e.content).(*entryContentRenderer); ok {
+		c.updateScrollDirections()
+	}
+	if hide := !e.multiLine; r.scroll.HideShadows != hide || r.scroll.Direction != r.direction {
+		r.scroll.HideShadows, r.direction = hide, r.scroll.Direction
+		if r.scroll.Content != nil {
+			r.scroll.Refresh()
+		}
+	}
+	if r.arranged.done && r.arranged != r.arrangement() {
+		r.Layout(e.Size())
+	}
 }
 
 func (r *entryRenderer) Destroy() {
@@ -4214,13 +3953,13 @@ func (r *entryRenderer) trailingInset() float32 {
 	th := r.entry.Theme()
 	xInset := float32(0)
 
-	if r.entry.ActionItem != nil {
-		xInset = r.entry.ActionItem.MinSize().Width
+	if r.entry.actionItem != nil {
+		xInset = r.entry.actionItem.MinSize().Width
 	}
 
-	if r.entry.hasValidator() && !r.entry.ValidateWithBorder {
+	if r.entry.hasValidator() && !r.entry.validateWithBorder {
 		iconSpace := th.Size(theme.SizeNameInlineIcon) + th.Size(theme.SizeNameLineSpacing)
-		if r.entry.ActionItem == nil {
+		if r.entry.actionItem == nil {
 			xInset = iconSpace + th.Size(theme.SizeNameInnerPadding)
 		} else {
 			xInset += iconSpace
@@ -4234,7 +3973,7 @@ func (r *entryRenderer) leadingInset() float32 {
 	th := r.entry.Theme()
 	xInset := float32(0)
 
-	if r.entry.Icon != nil {
+	if r.entry.shownIcon() != nil {
 		xInset = th.Size(theme.SizeNameInlineIcon) + th.Size(theme.SizeNameLineSpacing)
 	}
 
@@ -4242,6 +3981,7 @@ func (r *entryRenderer) leadingInset() float32 {
 }
 
 func (r *entryRenderer) Layout(size geo.Size) {
+	r.arranged = r.arrangement()
 	th := r.entry.Theme()
 	borderSize := th.Size(theme.SizeNameInputBorder)
 	iconSize := th.Size(theme.SizeNameInlineIcon)
@@ -4252,34 +3992,34 @@ func (r *entryRenderer) Layout(size geo.Size) {
 
 	pad := theme.InputBorderSize()
 	actionIconSize := geo.NewSize(0, size.Height-pad*2)
-	if r.entry.Style != EntryStyleOutlined {
+	if r.entry.style != EntryStyleOutlined {
 		// The filled style's underline runs along the bottom, two input
 		// borders thick at most (focused). The action item stops above its
 		// thickest, so nothing it draws covers the line, and it does not
 		// move when the focus thickens the line (#2024).
 		actionIconSize.Height -= borderSize * 2
 	}
-	if r.entry.ActionItem != nil {
-		actionIconSize.Width = r.entry.ActionItem.MinSize().Width
-		r.entry.ActionItem.Resize(actionIconSize)
-		r.entry.ActionItem.Move(geo.NewPos(size.Width-actionIconSize.Width-pad, pad))
+	if r.entry.actionItem != nil {
+		actionIconSize.Width = r.entry.actionItem.MinSize().Width
+		r.entry.actionItem.Resize(actionIconSize)
+		r.entry.actionItem.Move(geo.NewPos(size.Width-actionIconSize.Width-pad, pad))
 	}
 
 	validatorIconSize := geo.NewSize(0, 0)
-	if r.entry.hasValidator() || r.entry.AlwaysShowValidationError {
+	if r.entry.hasValidator() || r.entry.alwaysShowValidationError {
 		validatorIconSize = geo.NewSquareSize(iconSize)
 
 		r.ensureValidationSetup()
 		r.entry.validationStatus.Resize(validatorIconSize)
 
-		if r.entry.ActionItem == nil {
+		if r.entry.actionItem == nil {
 			r.entry.validationStatus.Move(geo.NewPos(size.Width-validatorIconSize.Width-innerPad, innerPad))
 		} else {
 			r.entry.validationStatus.Move(geo.NewPos(size.Width-validatorIconSize.Width-actionIconSize.Width, innerPad))
 		}
 	}
 
-	if r.entry.Icon != nil {
+	if r.entry.shownIcon() != nil {
 		r.icon.Resize(geo.NewSquareSize(iconSize))
 		r.icon.Move(geo.NewPos(innerPad, innerPad))
 	}
@@ -4293,7 +4033,7 @@ func (r *entryRenderer) Layout(size geo.Size) {
 	entrySize := size.Subtract(geo.NewSize(r.trailingInset()+r.leadingInset()+inputBorder*2, inputBorder*2))
 	entryYOffset := inputBorder
 	// Vertically center text content for single-line entries that are taller than min height.
-	if !r.entry.MultiLine {
+	if !r.entry.multiLine {
 		contentH := r.entry.textProvider().MinSize().Height
 		available := size.Height - inputBorder*2
 		if contentH < available {
@@ -4303,9 +4043,7 @@ func (r *entryRenderer) Layout(size geo.Size) {
 	entryPos := geo.NewPos(r.leadingInset()+inputBorder, entryYOffset)
 
 	prov := r.entry.textProvider()
-	r.entry.cursorMu.Lock()
-	curRow, curCol := r.entry.CursorRow, r.entry.CursorColumn
-	r.entry.cursorMu.Unlock()
+	curRow, curCol := r.entry.cursorRow, r.entry.cursorColumn
 	textPos := textPosFromRowCol(curRow, curCol, prov)
 	selectPos := textPosFromRowCol(r.entry.sel.selectRow, r.entry.sel.selectColumn, prov)
 	if r.entry.contentUnscrolled() {
@@ -4316,16 +4054,12 @@ func (r *entryRenderer) Layout(size geo.Size) {
 		r.scroll.Move(entryPos)
 	}
 
-	r.entry.cursorMu.Lock()
-	curRow, curCol = r.entry.CursorRow, r.entry.CursorColumn
-	r.entry.cursorMu.Unlock()
+	curRow, curCol = r.entry.cursorRow, r.entry.cursorColumn
 	resizedTextPos := textPosFromRowCol(curRow, curCol, prov)
 	if textPos != resizedTextPos {
 		r.entry.setFieldsAndRefresh(func() {
-			r.entry.cursorMu.Lock()
-			r.entry.CursorRow, r.entry.CursorColumn = r.entry.rowColFromTextPos(textPos)
-			r.entry.sel.cursorRow, r.entry.sel.cursorColumn = r.entry.CursorRow, r.entry.CursorColumn
-			r.entry.cursorMu.Unlock()
+			r.entry.cursorRow, r.entry.cursorColumn = r.entry.rowColFromTextPos(textPos)
+			r.entry.sel.cursorRow, r.entry.sel.cursorColumn = r.entry.cursorRow, r.entry.cursorColumn
 
 			if r.entry.sel.selecting {
 				r.entry.sel.selectRow, r.entry.sel.selectColumn = r.entry.rowColFromTextPos(selectPos)
@@ -4354,10 +4088,10 @@ func (r *entryRenderer) MinSize() geo.Size {
 	} else {
 		innerPadding := th.Size(theme.SizeNameInnerPadding)
 		textSize := th.Size(theme.SizeNameText)
-		charMin := r.entry.placeholderProvider().charMinSize(r.entry.Password, r.entry.TextStyle, textSize)
+		charMin := r.entry.placeholderProvider().charMinSize(r.entry.password, r.entry.textStyle, textSize)
 		minSize = charMin.Add(geo.NewSquareSize(innerPadding))
 
-		if r.entry.MultiLine {
+		if r.entry.multiLine {
 			count := r.entry.multiLineRows
 			if count <= 0 {
 				count = multiLineRows
@@ -4370,13 +4104,13 @@ func (r *entryRenderer) MinSize() geo.Size {
 	}
 
 	iconSpace := th.Size(theme.SizeNameInlineIcon) + th.Size(theme.SizeNameLineSpacing)
-	if r.entry.ActionItem != nil {
+	if r.entry.actionItem != nil {
 		minSize.Width += iconSpace
 	}
-	if r.entry.hasValidator() && !r.entry.ValidateWithBorder {
+	if r.entry.hasValidator() && !r.entry.validateWithBorder {
 		minSize.Width += iconSpace
 	}
-	if r.entry.Icon != nil {
+	if r.entry.shownIcon() != nil {
 		minSize.Width += iconSpace
 	}
 
@@ -4388,10 +4122,11 @@ func (r *entryRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *entryRenderer) Refresh() {
+	defer func() { r.entry.holdScroll = false }()
 	content := r.entry.content
 	focusedAppearance := r.entry.focused && !r.entry.Disabled()
-	scroll := r.entry.Scroll
-	wrapping := r.entry.Wrapping
+	scroll := r.entry.scroll
+	wrapping := r.entry.effectiveWrapping()
 
 	// BaseWidget.Refresh runs SyncState first, which has just synced and
 	// refreshed the text (its Refresh updates the row bounds too). A renderer
@@ -4400,43 +4135,52 @@ func (r *entryRenderer) Refresh() {
 		r.entry.textSynced = false
 	} else {
 		r.entry.syncSegments()
-		r.entry.text.updateRowBounds()
-		r.entry.text.Refresh()
+		r.entry.textView.updateRowBounds()
+		r.entry.textView.Refresh()
 	}
-	r.entry.placeholder.updateRowBounds()
+	r.entry.placeholderView.updateRowBounds()
 	// Syntax highlighting is applied in textRenderer.Refresh() via
 	// applySyntaxColors() using the RowHighlighter callback.
-	r.entry.placeholder.Refresh()
+	r.entry.placeholderView.Refresh()
 
 	th := r.entry.Theme()
 	inputBorder := th.Size(theme.SizeNameInputBorder)
 
 	r.refreshScrollWrapping(content, wrapping, scroll, inputBorder)
+	r.syncParts()
+	// The scroll is told of a text that got smaller or larger, also when lines were
+	// folded away: its bar and shadows go by that.
+	if r.scroll.Content != nil {
+		if size := content.MinSize(); size != r.content {
+			r.content = size
+			r.scroll.Refresh()
+		}
+	}
 	r.entry.updateCursorAndSelection()
 
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	r.refreshBoxAndBorder(th, v, focusedAppearance)
 
 	r.entry.syncActionItemDisabled()
-	if r.entry.ActionItem != nil {
-		r.entry.ActionItem.Refresh()
+	if r.entry.actionItem != nil {
+		r.entry.actionItem.Refresh()
 	}
 
 	r.refreshValidationStyle(th, v)
-	r.indicator = shapeEntryChrome(r.box, r.border, r.entry.Style != EntryStyleOutlined,
+	r.indicator = shapeEntryChrome(r.box, r.border, r.entry.style != EntryStyleOutlined,
 		focusedAppearance || r.entry.showsValidationError(),
 		th.Size(theme.SizeNameInputRadius), inputBorder)
 	layoutEntryChrome(r.box, r.border, r.entry.Size(), inputBorder, r.indicator)
 
-	if r.entry.Icon != nil {
-		r.icon.SetResource(r.entry.Icon)
+	if icon := r.entry.shownIcon(); icon != nil {
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 		r.icon.Show()
 	} else {
 		r.icon.Hide()
 	}
 
-	r.entry.sel.hidden = !r.entry.focused && !r.entry.KeepSelectionVisible
+	r.entry.sel.hidden = !r.entry.focused && !r.entry.keepSelectionVisible
 	r.entry.updateSelectionHandles()
 	r.entry.updateCaretHandle()
 
@@ -4481,7 +4225,7 @@ func (r *entryRenderer) refreshScrollWrapping(content core.CanvasObject, wrappin
 // refreshBoxAndBorder applies the background fill and border styling.
 func (r *entryRenderer) refreshBoxAndBorder(th bellui.Theme, v bellui.ThemeVariant, focusedAppearance bool) {
 	style := internaltheme.RenderStyleForWidget(r.entry)
-	isOutlined := r.entry.Style == EntryStyleOutlined
+	isOutlined := r.entry.style == EntryStyleOutlined
 
 	if isOutlined {
 		r.box.SetFillColor(color.Transparent)
@@ -4513,13 +4257,13 @@ func (r *entryRenderer) refreshBoxAndBorder(th bellui.Theme, v bellui.ThemeVaria
 
 // showsValidationError reports whether the entry shows its validation error.
 func (e *Entry) showsValidationError() bool {
-	return (e.hasValidator() || e.AlwaysShowValidationError) && !e.Disabled() &&
-		(e.dirty || e.AlwaysShowValidationError) && e.validationError != nil
+	return (e.hasValidator() || e.alwaysShowValidationError) && !e.Disabled() &&
+		(e.dirty || e.alwaysShowValidationError) && e.validationError != nil
 }
 
 // refreshValidationStyle applies validation-driven border or status styling.
 func (r *entryRenderer) refreshValidationStyle(th bellui.Theme, v bellui.ThemeVariant) {
-	if !r.entry.hasValidator() && !r.entry.AlwaysShowValidationError {
+	if !r.entry.hasValidator() && !r.entry.alwaysShowValidationError {
 		if r.entry.validationStatus != nil {
 			r.entry.validationStatus.Hide()
 		}
@@ -4527,7 +4271,7 @@ func (r *entryRenderer) refreshValidationStyle(th bellui.Theme, v bellui.ThemeVa
 	}
 
 	hasError := r.entry.showsValidationError()
-	if r.entry.ValidateWithBorder {
+	if r.entry.validateWithBorder {
 		// Show validation via border styling: thicker + red on error
 		if hasError {
 			r.border.SetStrokeColor(th.Color(theme.ColorNameError, v))
@@ -4555,7 +4299,9 @@ func (r *entryRenderer) ensureValidationSetup() {
 		r.Layout(r.entry.Size())
 
 		r.entry.validate()
+		hold := r.entry.holdScroll
 		r.Refresh()
+		r.entry.holdScroll = hold
 	}
 }
 
@@ -4656,7 +4402,7 @@ func (r *entryContentRenderer) MinSize() geo.Size {
 	minSize := r.content.entry.placeholderProvider().MinSize()
 
 	if r.content.entry.textProvider().len() > 0 {
-		minSize = r.content.entry.text.MinSize()
+		minSize = r.content.entry.textView.MinSize()
 	}
 
 	return minSize
@@ -4702,13 +4448,13 @@ func (r *entryContentRenderer) Refresh() {
 }
 
 func (r *entryContentRenderer) ensureCursorVisible() {
-	if r.content.entry.skipScrollOnRefresh {
+	if r.content.entry.holdScroll {
 		return
 	}
 	th := r.content.entry.Theme()
 	lineSpace := th.Size(theme.SizeNameLineSpacing)
 
-	letter := bellui.MeasureText("e", th.Size(theme.SizeNameText), r.content.entry.TextStyle)
+	letter := bellui.MeasureText("e", th.Size(theme.SizeNameText), r.content.entry.textStyle)
 	padX := letter.Width*2 + lineSpace
 	padY := letter.Height - lineSpace
 	cx := r.cursor.Position().X
@@ -4753,16 +4499,11 @@ func (r *entryContentRenderer) moveCursor() {
 	textSize := th.Size(theme.SizeNameText)
 	inputBorder := th.Size(theme.SizeNameInputBorder)
 
-	lineHeight := r.content.entry.text.charMinSize(r.content.entry.Password, r.content.entry.TextStyle, textSize).Height
+	lineHeight := r.content.entry.textView.charMinSize(r.content.entry.password, r.content.entry.textStyle, textSize).Height
 	r.cursor.Resize(geo.NewSize(inputBorder, lineHeight))
 	r.cursor.Move(r.content.entry.CursorPosition())
 
-	callback := r.content.entry.OnCursorChanged
 	r.ensureCursorVisible()
-
-	if callback != nil {
-		callback()
-	}
 }
 
 func (r *entryContentRenderer) updateScrollDirections() {
@@ -4770,11 +4511,11 @@ func (r *entryContentRenderer) updateScrollDirections() {
 		return
 	}
 
-	switch r.content.entry.Wrapping {
+	switch r.content.entry.effectiveWrapping() {
 	case bellui.TextWrapOff:
-		r.content.scroll.Direction = r.content.entry.Scroll
+		r.content.scroll.Direction = r.content.entry.scroll
 	case bellui.TextWrap(bellui.TextTruncateClip): // this is now the default - but we scroll
-		if r.content.entry.MultiLine {
+		if r.content.entry.multiLine {
 			r.content.scroll.Direction = widget.ScrollBoth
 		} else {
 			// One line scrolls sideways only: a line taller than the entry

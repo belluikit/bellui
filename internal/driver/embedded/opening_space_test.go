@@ -44,7 +44,7 @@ func TestNoOSDriver_SpaceThatMovesTheFocus(t *testing.T) {
 			close(queue)
 			d.Run()
 			assert.Equal(t, event.Focusable(entry), w.Canvas().Focused())
-			assert.Equal(t, tt.want, entry.Text)
+			assert.Equal(t, tt.want, entry.Text())
 		})
 	}
 }

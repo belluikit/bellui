@@ -74,7 +74,7 @@ func TestHandleTextEdit_NewlineInBoundEditorIsText(t *testing.T) {
 	require.True(t, d.textInput.Bind(c.Focused()))
 
 	d.handleTextEdit(c, textedit.Event{Start: 1, End: 1, Text: "\n"})
-	assert.Equal(t, "a\nb", entry.Text)
+	assert.Equal(t, "a\nb", entry.Text())
 }
 
 // iOS's keyboard deletes by selecting the character before the caret and

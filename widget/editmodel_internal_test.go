@@ -56,7 +56,7 @@ func TestBindListEditing_ActivateEditCommit(t *testing.T) {
 	assert.True(t, ok)
 	assert.True(t, entry.Visible(), "editor shown for the editing row")
 	assert.True(t, display.Visible() == false, "display hidden while editing")
-	assert.Equal(t, "b", entry.Text, "editor seeded from the item")
+	assert.Equal(t, "b", entry.text, "editor seeded from the item")
 
 	// User edits, then commits.
 	entry.SetText("B")
@@ -157,7 +157,7 @@ func TestBindListEditing_WritesThroughSortProxy(t *testing.T) {
 	ed.Edit(0) // displayed row 0 is "apple"
 	list.updateItem(0, tmpl)
 	_, entry, _ := templateParts(tmpl)
-	assert.Equal(t, "apple", entry.Text)
+	assert.Equal(t, "apple", entry.text)
 	entry.SetText("apricot")
 	assert.NoError(t, ed.Commit())
 
@@ -207,7 +207,7 @@ func TestBindTableEditing_ActivateEditCommit(t *testing.T) {
 	}
 	table.updateCell(TableCellID{Row: 1, Col: 1}, tmpl)
 	_, entry, _ := templateParts(tmpl)
-	assert.Equal(t, "b1", entry.Text)
+	assert.Equal(t, "b1", entry.text)
 	entry.SetText("edited")
 	assert.NoError(t, ed.Commit())
 

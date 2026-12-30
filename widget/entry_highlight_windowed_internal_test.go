@@ -37,8 +37,8 @@ func newHighlightedBigEntry(t *testing.T, lines int) (*Entry, *int) {
 	test.NewTempApp(t)
 	calls := new(int)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = countingHighlighter(calls)
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = countingHighlighter(calls)
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(400, 300))
@@ -72,7 +72,7 @@ func TestHighlight_KeystrokeIsBounded(t *testing.T) {
 		e.HighlightRunsForRow(row)
 	}
 
-	e.CursorRow, e.CursorColumn = 5, 4
+	e.cursorRow, e.cursorColumn = 5, 4
 	before := *calls
 	e.TypedRune('x')
 	for row := 0; row < 40; row++ {
@@ -90,8 +90,8 @@ func TestHighlight_ChainedStateAcrossEdit(t *testing.T) {
 	test.NewTempApp(t)
 	calls := new(int)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		(*calls)++
 		out := state
 		if strings.Contains(line, "OPEN") {
@@ -115,7 +115,7 @@ func TestHighlight_ChainedStateAcrossEdit(t *testing.T) {
 	require.False(t, e.HighlightRunsForRow(10)[0].Bold, "state 0 before the edit")
 
 	// Type OPEN into line 5: lines 6+ must now see state 1.
-	e.CursorRow, e.CursorColumn = 5, 0
+	e.cursorRow, e.cursorColumn = 5, 0
 	for _, r := range "OPEN " {
 		e.TypedRune(r)
 	}
@@ -141,7 +141,7 @@ func TestHighlight_DeepEditAboveViewportIsBounded(t *testing.T) {
 	require.GreaterOrEqual(t, e.hlWalkSteps, 4960, "first deep jump chains from line 0")
 
 	// Edit near the top, then re-request the deep band.
-	e.CursorRow, e.CursorColumn = 5, 4
+	e.cursorRow, e.cursorColumn = 5, 4
 	e.TypedRune('x')
 	before := e.hlWalkSteps
 	for row := 4960; row < 5000; row++ {
@@ -161,8 +161,8 @@ func TestHighlight_DeepEditAboveViewportIsBounded(t *testing.T) {
 func TestHighlight_DeepJumpNeverServesStaleState(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		out := state
 		if strings.Contains(line, "OPEN") {
 			out = 1
@@ -190,7 +190,7 @@ func TestHighlight_DeepJumpNeverServesStaleState(t *testing.T) {
 
 	// Type OPEN into line 5: lines 6..100 must re-chain to state 1, the walk
 	// converges at the CLOSE line and jumps the rest.
-	e.CursorRow, e.CursorColumn = 5, 0
+	e.cursorRow, e.cursorColumn = 5, 0
 	before := e.hlWalkSteps
 	for _, r := range "OPEN " {
 		e.TypedRune(r)
@@ -217,7 +217,7 @@ func TestHighlight_DeepJumpSurvivesNewlineSplices(t *testing.T) {
 	}
 
 	// Split line 2, then re-request the deep band (now one row further down).
-	e.CursorRow, e.CursorColumn = 2, 4
+	e.cursorRow, e.cursorColumn = 2, 4
 	e.TypedKey(&event.KeyEvent{Name: event.KeyEnter})
 	before := e.hlWalkSteps
 	for row := 4961; row < 5001; row++ {
@@ -230,7 +230,7 @@ func TestHighlight_DeepJumpSurvivesNewlineSplices(t *testing.T) {
 	assert.Equal(t, "some code line with tokens", e.hlCache[4990].text)
 
 	// Merge back; the deep band shifts up again.
-	e.CursorRow, e.CursorColumn = 3, 0
+	e.cursorRow, e.cursorColumn = 3, 0
 	e.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
 	before = e.hlWalkSteps
 	for row := 4960; row < 5000; row++ {
@@ -292,8 +292,8 @@ func TestHighlight_ScatteredBatchEditsStayBounded(t *testing.T) {
 func TestHighlight_ScatteredEditsNeverServeStaleState(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		out := state
 		if strings.Contains(line, "OPEN") {
 			out = 1
@@ -401,7 +401,7 @@ func TestHighlight_PrefillCompletesAfterSetText(t *testing.T) {
 	require.NotNil(t, e.hlPrefill, "prefill armed on fresh content")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough,
 		"prefill chained the whole document")
 	assert.LessOrEqual(t, *calls, 5001+1, "prefill highlights each line exactly once")
 
@@ -453,29 +453,31 @@ func TestHighlight_PrefillRestartsOnSetText(t *testing.T) {
 	e.textProvider().updateRowBounds()
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 	assert.Equal(t, "fresh content line", e.hlCache[1500].text,
 		"prefill chained the new content, not the old")
 }
 
-// TestHighlight_PrefillRestartsOnIdenticalSetText pins the subtle probe-found
-// case: SetText with value-identical text keeps the provider's buffer object
-// (updateRowBoundsLazy reuses it on a value-equal compare), so a buffer-swap
-// check alone never fires — yet the cache and watermark were voided, and the
-// next deep jump would stall without a re-armed prefill.
-func TestHighlight_PrefillRestartsOnIdenticalSetText(t *testing.T) {
+// A new highlighter voids the cache and the watermark while the provider keeps its
+// buffer, so a check for another buffer never fires: the next deep jump would stall
+// without a re-armed prefill. SetText with the text it has changes neither.
+func TestHighlight_PrefillRestartsOnTheSameBuffer(t *testing.T) {
 	zeroPrefillBudget(t)
 	e, _ := newHighlightedBigEntry(t, 3000)
 	drainHlPrefill(t, e)
 	require.Nil(t, e.hlPrefill)
-	buf := e.text.buf
+	buf := e.textView.buf
 
 	e.SetText(strings.Repeat("some code line with tokens\n", 3000))
-	require.Same(t, buf, e.text.buf, "identical text must reuse the buffer object")
+	require.Nil(t, e.hlPrefill, "the text is the same, and so are its colours")
+	require.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
+
+	e.SetLineHighlighter(e.lineHighlighter)
+	require.Same(t, buf, e.textView.buf, "the text keeps its buffer")
 	require.NotNil(t, e.hlPrefill, "prefill re-armed despite the surviving buffer")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 }
 
 // TestHighlight_PrefillSurvivesEditBelowWatermark pins mid-prefill edits: an
@@ -491,12 +493,12 @@ func TestHighlight_PrefillSurvivesEditBelowWatermark(t *testing.T) {
 	}
 	require.NotNil(t, e.hlPrefill, "prefill still running partway through")
 
-	e.CursorRow, e.CursorColumn = 5, 4
+	e.cursorRow, e.cursorColumn = 5, 4
 	e.TypedRune('x')
 	require.Less(t, e.hlComputedThrough, 4000, "edit must not chain ahead of the prefill")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 	assert.Equal(t, "somex code line with tokens", e.hlCache[5].text)
 	assert.Equal(t, "some code line with tokens", e.hlCache[4990].text)
 }
@@ -507,7 +509,7 @@ func TestHighlight_PrefillSurvivesEditBelowWatermark(t *testing.T) {
 func TestHighlight_PrefillStopsWithoutHighlighter(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
+	e.wrapping = bellui.TextWrapOff
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(400, 300))
@@ -517,12 +519,12 @@ func TestHighlight_PrefillStopsWithoutHighlighter(t *testing.T) {
 	require.Nil(t, e.hlPrefill, "no prefill when LineHighlighter is nil")
 
 	// Arm it, then clear the highlighter: the next tick self-stops.
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		return []StyleRun{{Text: line}}, state
 	}
 	e.HighlightRunsForRow(0)
 	require.NotNil(t, e.hlPrefill)
-	e.LineHighlighter = nil
+	e.lineHighlighter = nil
 	e.hlPrefillTick()
 	assert.Nil(t, e.hlPrefill, "tick stops when the highlighter is gone")
 }
@@ -563,8 +565,8 @@ func TestHighlight_PrefillReArmsOnReShow(t *testing.T) {
 	e.CreateRenderer()
 	require.NotNil(t, e.hlPrefill, "unfinished chain re-arms on re-show")
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
-	assert.LessOrEqual(t, *calls-before, e.text.buf.LineCount()-watermark,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
+	assert.LessOrEqual(t, *calls-before, e.textView.buf.LineCount()-watermark,
 		"resumed chain highlights only the lines above the watermark")
 
 	// A finished chain must not re-arm on the next re-show.
@@ -579,8 +581,8 @@ func TestHighlight_PrefillReArmsOnReShow(t *testing.T) {
 func TestHighlight_NewlineEditKeepsAlignment(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		return []StyleRun{{Text: line}}, state
 	}
 	w := test.NewWindow(e)
@@ -593,7 +595,7 @@ func TestHighlight_NewlineEditKeepsAlignment(t *testing.T) {
 	}
 
 	// Split "bravo" -> "bra" / "vo": every line's cached text must re-align.
-	e.CursorRow, e.CursorColumn = 1, 3
+	e.cursorRow, e.cursorColumn = 1, 3
 	e.TypedKey(&event.KeyEvent{Name: event.KeyEnter})
 	for row := 0; row < 5; row++ {
 		e.HighlightRunsForRow(row)
@@ -604,7 +606,7 @@ func TestHighlight_NewlineEditKeepsAlignment(t *testing.T) {
 	}
 
 	// Merge back with backspace at the split point.
-	e.CursorRow, e.CursorColumn = 2, 0
+	e.cursorRow, e.cursorColumn = 2, 0
 	e.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
 	for row := 0; row < 4; row++ {
 		e.HighlightRunsForRow(row)
@@ -638,7 +640,7 @@ func TestHighlight_DeepJumpChainIsCapped(t *testing.T) {
 	// The background prefill still converges the whole document, so the deep row
 	// picks up its highlight once the watermark reaches it.
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough,
 		"prefill converges the whole document after a capped deep jump")
 	require.NotNil(t, e.HighlightRunsForRow(deep),
 		"the deep row is highlighted once the prefill has converged")
@@ -658,8 +660,8 @@ func TestHighlight_CappedDeepRowIsNotStale(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.wrapping = bellui.TextWrapOff
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		out := state
 		if strings.Contains(line, "OPEN") {
 			out = 1
@@ -683,7 +685,7 @@ func TestHighlight_CappedDeepRowIsNotStale(t *testing.T) {
 	// An in-place edit at line 0 opens the state for the whole rest of the
 	// document, lowering the watermark and stranding the downstream cache as a
 	// trusted stretch whose entering state is now wrong.
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	for _, r := range "OPEN " {
 		e.TypedRune(r)
 	}
@@ -712,7 +714,7 @@ func TestHighlight_PrefillRepaintsWhenCrossingViewport(t *testing.T) {
 	e, _ := newHighlightedBigEntry(t, 5000)
 
 	// Place the viewport deep in the document, well above the top-of-file band.
-	rowH := e.textProvider().charMinSize(false, e.TextStyle, e.Theme().Size(theme.SizeNameText)).Height
+	rowH := e.textProvider().charMinSize(false, e.textStyle, e.Theme().Size(theme.SizeNameText)).Height
 	require.Positive(t, rowH)
 	e.textProvider().SetVisibleRange(rowH*2000, 300)
 	vs, ve := e.textProvider().visibleRowRange()
@@ -738,7 +740,7 @@ func TestHighlight_PrefillNoRepaintBelowViewport(t *testing.T) {
 	zeroPrefillBudget(t)
 	e, _ := newHighlightedBigEntry(t, 5000)
 
-	rowH := e.textProvider().charMinSize(false, e.TextStyle, e.Theme().Size(theme.SizeNameText)).Height
+	rowH := e.textProvider().charMinSize(false, e.textStyle, e.Theme().Size(theme.SizeNameText)).Height
 	e.textProvider().SetVisibleRange(rowH*4000, 300) // viewport near the very bottom
 	vs, _ := e.textProvider().visibleRowRange()
 	require.Greater(t, vs, 3000)

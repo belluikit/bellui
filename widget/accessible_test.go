@@ -85,17 +85,17 @@ func TestEntry_AccessibleRole(t *testing.T) {
 	e := NewEntry()
 	assert.Equal(t, core.RoleTextBox, e.AccessibleRole())
 
-	e.Password = true
+	e.password = true
 	assert.Equal(t, core.RolePasswordField, e.AccessibleRole())
 
-	e.Password = false
-	e.MultiLine = true
+	e.password = false
+	e.multiLine = true
 	assert.Equal(t, core.RoleMultiLineTextBox, e.AccessibleRole())
 }
 
 func TestEntry_AccessibleLabel(t *testing.T) {
 	e := NewEntry()
-	e.PlaceHolder = "Enter name"
+	e.placeHolder = "Enter name"
 	assert.Equal(t, "Enter name", e.AccessibleLabel())
 }
 
@@ -119,11 +119,11 @@ func TestEntry_AccessibleActions_UndoRedo(t *testing.T) {
 	assert.Equal(t, []string{core.ActionUndo}, a11yActionNames(e.AccessibleActions()))
 
 	e.PerformAccessibleAction(core.ActionUndo)
-	assert.Equal(t, "", e.Text)
+	assert.Equal(t, "", e.text)
 	assert.Equal(t, []string{core.ActionRedo}, a11yActionNames(e.AccessibleActions()))
 
 	e.PerformAccessibleAction(core.ActionRedo)
-	assert.Equal(t, "hello", e.Text)
+	assert.Equal(t, "hello", e.text)
 	assert.Equal(t, []string{core.ActionUndo}, a11yActionNames(e.AccessibleActions()))
 }
 
@@ -132,9 +132,9 @@ func TestEntry_AccessibleActions_Gated(t *testing.T) {
 	e.InsertText("hello")
 	assert.NotEmpty(t, e.AccessibleActions())
 
-	e.ReadOnly = true
+	e.readOnly = true
 	assert.Empty(t, e.AccessibleActions(), "read-only entries offer no undo/redo")
-	e.ReadOnly = false
+	e.readOnly = false
 
 	e.Disable()
 	assert.Empty(t, e.AccessibleActions(), "disabled entries offer no undo/redo")
@@ -154,11 +154,11 @@ func TestEntry_PerformAccessibleAction_UndoCancelsComposition(t *testing.T) {
 	e.Compose(&event.PreeditEvent{Text: "x", CursorPos: 1})
 
 	e.PerformAccessibleAction(core.ActionUndo)
-	assert.Equal(t, "", e.Text, "undo applied to the document")
+	assert.Equal(t, "", e.text, "undo applied to the document")
 	assert.NotContains(t, e.textProvider().String(), "x", "the preedit was cancelled, not committed")
 
 	e.PerformAccessibleAction(core.ActionRedo)
-	assert.Equal(t, "hello", e.Text, "no orphaned preedit leaked into history replay")
+	assert.Equal(t, "hello", e.text, "no orphaned preedit leaked into history replay")
 }
 
 func TestRichEntry_PerformAccessibleAction_UndoCancelsComposition(t *testing.T) {
@@ -177,7 +177,7 @@ func TestEntry_PerformAccessibleAction_UnknownIsNoOp(t *testing.T) {
 	e := NewEntry()
 	e.InsertText("hello")
 	e.PerformAccessibleAction("sparkle")
-	assert.Equal(t, "hello", e.Text)
+	assert.Equal(t, "hello", e.text)
 }
 
 func TestRichEntry_AccessibleActions_UndoRedo(t *testing.T) {
@@ -204,7 +204,7 @@ func TestEntry_AccessibleState(t *testing.T) {
 	assert.True(t, e.AccessibleState().Has(core.StateDisabled))
 
 	e.Enable()
-	e.ReadOnly = true
+	e.readOnly = true
 	assert.True(t, e.AccessibleState().Has(core.StateReadOnly))
 }
 
@@ -918,19 +918,19 @@ func TestPasswordRevealer_Accessible(t *testing.T) {
 	test.NewTempApp(t)
 	entry := NewPasswordEntry()
 	entry.SetText("secret")
-	pr := entry.ActionItem.(*passwordRevealer)
+	pr := entry.actionItem.(*passwordRevealer)
 
 	assert.Equal(t, core.RoleButton, pr.AccessibleRole())
 	assert.Equal(t, "Show password", pr.AccessibleLabel())
 
 	pr.PerformAccessibleAction(core.ActionPress)
-	assert.False(t, entry.Password, "press must reveal the password")
+	assert.False(t, entry.password, "press must reveal the password")
 	assert.Equal(t, "Hide password", pr.AccessibleLabel())
 
 	entry.Disable()
 	assert.True(t, pr.AccessibleState().Has(core.StateDisabled))
 	pr.PerformAccessibleAction(core.ActionPress)
-	assert.False(t, entry.Password, "press must stay inert while disabled")
+	assert.False(t, entry.password, "press must stay inert while disabled")
 }
 
 // --- TreeView rows (pre-rebrand tracker #532) ---

@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -21,41 +22,28 @@ import (
 type DateTimeEntry struct {
 	Entry
 
-	// Selected is the currently selected date and time.
-	Selected time.Time
-	// OnChanged is called when the selected datetime changes.
-	OnChanged func(time.Time) `json:"-"`
-	// Use24Hour controls 12h/24h mode for the time picker popup.
-	// Set automatically from the locale by NewDateTimeEntry.
-	Use24Hour bool
-
-	// Min is the earliest date the user can pick, and Max the latest, as
-	// [DateEntry.Min] describes them. Only the date counts, not the time of
-	// day.
-	//
-	// Since: 1.18
-	Min time.Time
-	// Max is the latest date the user can pick; see Min.
-	//
-	// Since: 1.18
-	Max time.Time
+	selected         time.Time // zero for none
+	onChanged        func(time.Time)
+	changedListeners listen.List[func(time.Time)]
+	use24Hour        bool
+	min, max         time.Time // zero for no limit
 
 	popUp   *PopUp
 	popUpAt geo.Position // where the entry last placed it; see placePopUp
 }
 
 // NewDateTimeEntry creates a new DateTimeEntry with a picker action button.
-// The 12h/24h mode is auto-detected from the current locale. Use the
-// DateTimeEntry.OnChanged field (not Entry.OnChanged) to receive parsed values.
+// The 12h/24h mode is auto-detected from the current locale.
+// [DateTimeEntry.SetOnChanged] gets the moments, and SetOnChanged of the Entry in it the text.
 //
 // Since: 1.0
 func NewDateTimeEntry() *DateTimeEntry {
 	e := &DateTimeEntry{
-		Use24Hour: lang.Prefers24HourClock(),
+		use24Hour: lang.Prefers24HourClock(),
 	}
-	e.PlaceHolder = lang.DateTimePatternHint()
-	e.ValidateWithBorder = true
-	e.Validator = e.validate
+	e.placeHolder = lang.DateTimePatternHint()
+	e.validateWithBorder = true
+	e.setUp()
 	e.ExtendBaseWidget(e)
 	return e
 }
@@ -63,26 +51,15 @@ func NewDateTimeEntry() *DateTimeEntry {
 // CreateRenderer returns a new renderer for this datetime entry.
 func (e *DateTimeEntry) CreateRenderer() core.WidgetRenderer {
 	e.ExtendBaseWidget(e)
-	if e.ActionItem == nil {
-		e.ActionItem = e.setupPickerButton()
-	}
+	e.setUp()
 	return e.Entry.CreateRenderer()
 }
 
-// Enable enables the entry and its action button.
-func (e *DateTimeEntry) Enable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Enable()
-	}
-	e.Entry.Enable()
-}
-
-// Disable disables the entry and its action button.
-func (e *DateTimeEntry) Disable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Disable()
-	}
-	e.Entry.Disable()
+// setUp hooks into the Entry, leaving its handlers and its validator to the app.
+func (e *DateTimeEntry) setUp() {
+	e.validatorOwn = e.checkText
+	e.textHook = e.textChanged
+	e.makeAction = func() core.CanvasObject { return e.setupPickerButton() }
 }
 
 // Move repositions the entry, and any open popup with it.
@@ -97,32 +74,13 @@ func (e *DateTimeEntry) Resize(size geo.Size) {
 	e.placePopUp()
 }
 
-// SetDateTime selects t and shows it in the locale's date and time format.
-// When t is not the moment already selected, it calls OnChanged with t. The
-// pop-up's OK uses it too.
-func (e *DateTimeEntry) SetDateTime(t time.Time) {
-	old := e.Selected
-	e.SetDateTimeSilently(t)
-	if !t.Equal(old) && e.OnChanged != nil {
-		e.OnChanged(t)
-	}
-}
-
-// SetDateTimeSilently selects t and shows it, as SetDateTime does, without
-// calling OnChanged.
-//
-// Since: 1.18
-func (e *DateTimeEntry) SetDateTimeSilently(t time.Time) {
-	e.Selected = t
-	e.SetText(lang.FormatDateTime(t))
-}
-
 // DateTime parses the current text and returns the datetime, or an error.
 func (e *DateTimeEntry) DateTime() (time.Time, error) {
-	if e.Text == "" {
+	text := e.Text()
+	if text == "" {
 		return time.Time{}, fmt.Errorf("empty")
 	}
-	return lang.ParseDateTime(e.Text)
+	return lang.ParseDateTime(text)
 }
 
 // MinSize returns the minimum size.
@@ -161,36 +119,53 @@ func (e *DateTimeEntry) TypedShortcut(s core.Shortcut) {
 		if filtered == "" {
 			return
 		}
-		paste.Clipboard.SetContent(filtered)
-		e.Entry.TypedShortcut(paste)
-		paste.Clipboard.SetContent(content)
+		// Not through the system clipboard, which other apps read.
+		e.Entry.TypedShortcut(&bellui.ShortcutPaste{Clipboard: &memoryClipboard{content: filtered}})
 		return
 	}
 	e.Entry.TypedShortcut(s)
 }
 
-func (e *DateTimeEntry) validate(s string) error {
+// read reads a text as a moment within the limits.
+func (e *DateTimeEntry) read(s string) (time.Time, error) {
+	t, err := lang.ParseDateTime(s)
+	if err != nil {
+		return t, fmt.Errorf("invalid date/time")
+	}
+	t = inEntryZone(t, e.selected)
+	if outsideLimits(t, e.min, e.max) {
+		return t, fmt.Errorf("date out of range")
+	}
+	return t, nil
+}
+
+// checkText says what is wrong with a text. Nothing is, with none.
+func (e *DateTimeEntry) checkText(s string) error {
 	if s == "" {
 		return nil
 	}
-	t, err := lang.ParseDateTime(s)
-	if err != nil {
-		return fmt.Errorf("invalid date/time")
+	_, err := e.read(s)
+	return err
+}
+
+// textChanged selects the moment the text says. One that is selected already keeps
+// what the text leaves out, such as its seconds (#2000).
+func (e *DateTimeEntry) textChanged(silent bool) {
+	t, err := e.read(e.text)
+	if err != nil || lang.FormatDateTime(t) == lang.FormatDateTime(e.selected) {
+		return
 	}
-	t = inEntryZone(t, e.Selected)
-	if outsideLimits(t, e.Min, e.Max) {
-		return fmt.Errorf("date out of range")
+	e.selected = t
+	if !silent {
+		e.fireChanged()
 	}
-	if lang.FormatDateTime(t) == lang.FormatDateTime(e.Selected) {
-		// The text shows the moment already selected, which keeps the
-		// seconds the text leaves out (#2000).
-		return nil
-	}
-	e.Selected = t
-	if e.OnChanged != nil {
-		e.OnChanged(t)
-	}
-	return nil
+}
+
+// limitsChanged checks the text against new limits. A typed moment they let in is
+// selected now, and like every effect of a setting not reported.
+func (e *DateTimeEntry) limitsChanged() {
+	e.Validate()
+	e.textChanged(true)
 }
 
 func (e *DateTimeEntry) setupPickerButton() *entryActionButton {
@@ -216,20 +191,20 @@ func (e *DateTimeEntry) showPickerPopup(c core.Canvas) {
 		e.popUp = nil
 	}
 
-	sel := e.Selected
+	sel := e.selected
 	if sel.IsZero() {
 		sel = time.Now()
 	}
 
-	picker := NewDateTimePicker(sel, e.Use24Hour, nil)
-	picker.SetMin(e.Min)
-	picker.SetMax(e.Max)
+	picker := NewDateTimePicker(sel, e.use24Hour, nil)
+	picker.SetMin(e.min)
+	picker.SetMax(e.max)
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
-			e.SetDateTime(picker.selected)
+			e.SetSelected(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()

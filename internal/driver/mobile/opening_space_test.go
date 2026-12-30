@@ -29,15 +29,15 @@ func Test_driver_SpaceThatMovesTheFocus(t *testing.T) {
 	c.Focus(button)
 	d.typeDownCanvas(c, ' ', key.CodeSpacebar, 0)
 	assert.Equal(t, event.Focusable(entry), c.Focused())
-	assert.Empty(t, entry.Text)
+	assert.Empty(t, entry.Text())
 	d.typeDownCanvas(c, ' ', key.CodeSpacebar, 0)
-	assert.Equal(t, " ", entry.Text, "the next Space is typed")
+	assert.Equal(t, " ", entry.Text(), "the next Space is typed")
 
 	entry.SetText("")
 	c.Focus(opener)
 	d.typeDownCanvas(c, 'k', key.CodeK, 0)
 	assert.Equal(t, event.Focusable(entry), c.Focused())
-	assert.Equal(t, "k", entry.Text)
+	assert.Equal(t, "k", entry.Text())
 
 	c.Focus(closer)
 	assert.NotPanics(t, func() { d.typeDownCanvas(c, 'k', key.CodeK, 0) }, "a key that leaves nothing focused")

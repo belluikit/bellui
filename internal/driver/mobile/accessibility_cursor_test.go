@@ -73,7 +73,7 @@ func TestMobileA11yCursor_Calendar(t *testing.T) {
 func TestMobileA11yCursor_OrdinaryFocus(t *testing.T) {
 	w := newA11yTestWindow(t)
 	entry, button := widget.NewEntry(), widget.NewButton("Send", nil)
-	entry.PlaceHolder = "Name"
+	entry.SetPlaceHolder("Name")
 	w.SetContent(container.NewVBox(entry, button))
 	w.canvas.Resize(geo.NewSize(400, 300))
 

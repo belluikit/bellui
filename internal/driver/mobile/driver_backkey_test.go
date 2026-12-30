@@ -53,7 +53,7 @@ func Test_driver_BackReachesEscapeHandlerAsEscape(t *testing.T) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	entry := widget.NewEntry()
 	escaped := 0
-	entry.OnEscape = func() { escaped++ }
+	entry.SetOnEscape(func() { escaped++ })
 	c.SetContent(entry)
 	c.Resize(geo.NewSize(200, 200))
 	c.Focus(entry)

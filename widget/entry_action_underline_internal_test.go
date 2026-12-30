@@ -78,8 +78,8 @@ func TestEntryActionButton_LeavesTheUnderline(t *testing.T) {
 				w.SetPadded(false)
 				// A whole height puts the line on whole pixel rows.
 				w.Resize(geo.NewSize(240, float32(math.Ceil(float64(field.MinSize().Height)))))
-				b, ok := entry.ActionItem.(*entryActionButton)
-				require.True(t, ok, "the trailing button is an entryActionButton, not %T", entry.ActionItem)
+				b, ok := entry.actionItem.(*entryActionButton)
+				require.True(t, ok, "the trailing button is an entryActionButton, not %T", entry.actionItem)
 				apply(w.Canvas(), field, b)
 
 				rows := 1
@@ -131,10 +131,10 @@ func TestEntry_ActionItemStopsAboveTheUnderline(t *testing.T) {
 	for _, style := range []EntryStyle{EntryStyleFilled, EntryStyleOutlined} {
 		test.NewTempApp(t)
 		e := NewEntry()
-		e.Style = style
+		e.style = style
 		item := canvas.NewRectangle(color.NRGBA{R: 0xff, A: 0xff})
 		item.SetMinSize(geo.NewSquareSize(30))
-		e.ActionItem = item
+		e.actionItem = item
 		w := test.NewTempWindow(t, e)
 		w.SetPadded(false)
 		w.Resize(geo.NewSize(240, float32(math.Ceil(float64(e.MinSize().Height)))))
@@ -162,7 +162,7 @@ func TestEntryActionButton_Keyboard(t *testing.T) {
 	c := w.Canvas()
 	c.Focus(e)
 	c.FocusNext()
-	require.Equal(t, e.ActionItem, c.Focused(), "Tab moves from the field to its button")
+	require.Equal(t, e.actionItem, c.Focused(), "Tab moves from the field to its button")
 
 	c.Focused().TypedKey(&event.KeyEvent{Name: event.KeySpace})
 	_, open := c.Overlays().Top().(*PopUp)

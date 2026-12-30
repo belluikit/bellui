@@ -9,6 +9,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/listen"
 	"github.com/belluikit/bellui/v2/lang"
 	"github.com/belluikit/bellui/v2/layout"
 	"github.com/belluikit/bellui/v2/theme"
@@ -21,38 +22,26 @@ import (
 type DateEntry struct {
 	Entry
 
-	// Selected is the currently selected date. Updated when a valid date is
-	// typed or chosen from the popup.
-	Selected time.Time
-	// OnChanged is called when the selected date changes.
-	OnChanged func(time.Time) `json:"-"`
+	selected         time.Time // zero for none
+	onChanged        func(time.Time)
+	changedListeners listen.List[func(time.Time)]
 
-	// Min is the earliest date the user can pick, and Max the latest. The
-	// calendar treats them as [DatePicker.SetMin] describes, and a typed date
-	// outside them fails validation. A zero Min or Max sets no limit on a
-	// typed date; the calendar then offers 1900 to 2100.
-	//
-	// Since: 1.18
-	Min time.Time
-	// Max is the latest date the user can pick; see Min.
-	//
-	// Since: 1.18
-	Max time.Time
+	min, max time.Time // zero for no limit
 
 	popUp   *PopUp
 	popUpAt geo.Position // where the entry last placed it; see placePopUp
 }
 
 // NewDateEntry creates a new DateEntry with a calendar action button and
-// locale-aware date validation. Use the DateEntry.OnChanged field (not
-// Entry.OnChanged) to receive parsed date values.
+// locale-aware date validation. [DateEntry.SetOnChanged]
+// gets the dates, and SetOnChanged of the Entry in it the text.
 //
 // Since: 1.0
 func NewDateEntry() *DateEntry {
 	e := &DateEntry{}
-	e.PlaceHolder = lang.DatePatternHint()
-	e.ValidateWithBorder = true
-	e.Validator = e.validate
+	e.placeHolder = lang.DatePatternHint()
+	e.validateWithBorder = true
+	e.setUp()
 	e.ExtendBaseWidget(e)
 	return e
 }
@@ -60,26 +49,15 @@ func NewDateEntry() *DateEntry {
 // CreateRenderer returns a new renderer for this date entry.
 func (e *DateEntry) CreateRenderer() core.WidgetRenderer {
 	e.ExtendBaseWidget(e)
-	if e.ActionItem == nil {
-		e.ActionItem = e.setupCalendarButton()
-	}
+	e.setUp()
 	return e.Entry.CreateRenderer()
 }
 
-// Enable enables the entry and its action button.
-func (e *DateEntry) Enable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Enable()
-	}
-	e.Entry.Enable()
-}
-
-// Disable disables the entry and its action button.
-func (e *DateEntry) Disable() {
-	if e.ActionItem != nil {
-		e.ActionItem.(core.Disableable).Disable()
-	}
-	e.Entry.Disable()
+// setUp hooks into the Entry, leaving its handlers and its validator to the app.
+func (e *DateEntry) setUp() {
+	e.validatorOwn = e.checkText
+	e.textHook = e.textChanged
+	e.makeAction = func() core.CanvasObject { return e.setupCalendarButton() }
 }
 
 // Move repositions the entry, and any open popup with it.
@@ -94,32 +72,13 @@ func (e *DateEntry) Resize(size geo.Size) {
 	e.placePopUp()
 }
 
-// SetDate selects t and shows it in the locale's date format. When t is not
-// the date already selected, it calls OnChanged with t. The pop-up's OK uses
-// it too.
-func (e *DateEntry) SetDate(t time.Time) {
-	old := e.Selected
-	e.SetDateSilently(t)
-	if !t.Equal(old) && e.OnChanged != nil {
-		e.OnChanged(t)
-	}
-}
-
-// SetDateSilently selects t and shows it, as SetDate does, without calling
-// OnChanged.
-//
-// Since: 1.18
-func (e *DateEntry) SetDateSilently(t time.Time) {
-	e.Selected = t
-	e.SetText(lang.FormatDate(t))
-}
-
 // Date parses the current text and returns the date, or an error if invalid.
 func (e *DateEntry) Date() (time.Time, error) {
-	if e.Text == "" {
+	text := e.Text()
+	if text == "" {
 		return time.Time{}, fmt.Errorf("empty")
 	}
-	return lang.ParseDate(e.Text)
+	return lang.ParseDate(text)
 }
 
 // MinSize returns the minimum size.
@@ -153,34 +112,53 @@ func (e *DateEntry) TypedShortcut(s core.Shortcut) {
 		if filtered == "" {
 			return
 		}
-		paste.Clipboard.SetContent(filtered)
-		e.Entry.TypedShortcut(paste)
-		paste.Clipboard.SetContent(content)
+		// Not through the system clipboard, which other apps read.
+		e.Entry.TypedShortcut(&bellui.ShortcutPaste{Clipboard: &memoryClipboard{content: filtered}})
 		return
 	}
 	e.Entry.TypedShortcut(s)
 }
 
-func (e *DateEntry) validate(s string) error {
+// read reads a text as a date within the limits.
+func (e *DateEntry) read(s string) (time.Time, error) {
+	t, err := lang.ParseDate(s)
+	if err != nil {
+		return t, fmt.Errorf("invalid date")
+	}
+	t = inEntryZone(t, e.selected)
+	if outsideLimits(t, e.min, e.max) {
+		return t, fmt.Errorf("date out of range")
+	}
+	return t, nil
+}
+
+// checkText says what is wrong with a text. Nothing is, with none.
+func (e *DateEntry) checkText(s string) error {
 	if s == "" {
 		return nil
 	}
-	t, err := lang.ParseDate(s)
-	if err != nil {
-		return fmt.Errorf("invalid date")
+	_, err := e.read(s)
+	return err
+}
+
+// textChanged selects the date the text says. One that is selected already keeps
+// what the text leaves out, such as its seconds (#2000).
+func (e *DateEntry) textChanged(silent bool) {
+	t, err := e.read(e.text)
+	if err != nil || lang.FormatDate(t) == lang.FormatDate(e.selected) {
+		return
 	}
-	t = inEntryZone(t, e.Selected)
-	if outsideLimits(t, e.Min, e.Max) {
-		return fmt.Errorf("date out of range")
+	e.selected = t
+	if !silent {
+		e.fireChanged()
 	}
-	if lang.FormatDate(t) == lang.FormatDate(e.Selected) {
-		return nil // the text shows the date already selected (#2000)
-	}
-	e.Selected = t
-	if e.OnChanged != nil {
-		e.OnChanged(t)
-	}
-	return nil
+}
+
+// limitsChanged checks the text against new limits. A typed date they let in is
+// selected now, and like every effect of a setting not reported.
+func (e *DateEntry) limitsChanged() {
+	e.Validate()
+	e.textChanged(true)
 }
 
 // inEntryZone reads the clock time of t, a value lang's parsers returned in
@@ -217,19 +195,19 @@ func (e *DateEntry) showCalendarPopup(c core.Canvas) {
 		e.popUp = nil
 	}
 
-	sel := e.Selected
+	sel := e.selected
 	if sel.IsZero() {
 		sel = time.Now()
 	}
 
 	picker := NewDatePicker(sel, nil)
-	picker.min, picker.max = e.Min, e.Max
+	picker.min, picker.max = e.min, e.max
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
 	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if !e.isReadOnly() { // it may have become read-only under the open popup
-			e.SetDate(picker.selected)
+			e.SetSelected(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()

@@ -128,7 +128,7 @@ func TestBuildTree_TextInputKeepsInteractiveChildren(t *testing.T) {
 	entry := widget.NewEntry()
 	action := widget.NewIconButton(nil, func() {})
 	action.SetAccessibilityLabel("Choose date")
-	entry.ActionItem = action // before first render, like DateEntry's constructor
+	entry.SetActionItem(action) // before first render, like DateEntry's constructor
 	entry.SetText("hello")
 	entry.Resize(geo.NewSize(200, 40))
 	entry.Refresh()

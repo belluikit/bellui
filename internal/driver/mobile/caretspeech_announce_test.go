@@ -26,7 +26,7 @@ func TestHandleTextEdit_AnnouncesArrowMoves(t *testing.T) {
 	d := &driver{textInput: textinput.NewSession(keyboardStateBackend{})}
 	entry := widget.NewEntry()
 	entry.SetText("abc")
-	entry.ReadOnly = true
+	entry.SetReadOnly(true)
 	d.textInput.Bind(entry)
 
 	d.handleTextEdit(nil, textedit.Event{Start: 3, End: 3, Selection: true})

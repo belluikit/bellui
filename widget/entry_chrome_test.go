@@ -34,7 +34,7 @@ func TestEntry_FilledIndicator(t *testing.T) {
 	assert.Equal(t, border*2, r.border.Size().Height, "focused: twice as thick")
 	assert.Equal(t, 40-border*3, r.border.Position().Y)
 
-	e.Style = EntryStyleOutlined
+	e.style = EntryStyleOutlined
 	e.Refresh()
 	tree.CatchUpAll()
 	assert.Equal(t, border, r.border.StrokeWidth()*0.5, "focused outline")

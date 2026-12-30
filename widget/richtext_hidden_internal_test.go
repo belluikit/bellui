@@ -102,38 +102,38 @@ func TestRichTextRowToLineTranslation(t *testing.T) {
 // those rows to materialise when the window sits at the fold boundary.
 func TestVirtualWindow_SkipsHugeFold(t *testing.T) {
 	e, _ := newVirtualEntry(t, repeatLines(virtTestRows))
-	require.True(t, e.text.canVirtualize())
+	require.True(t, e.textView.canVirtualize())
 
 	// Fold an enormous middle block, leaving rows 0..49 and the tail visible.
-	e.HiddenRanges = []LineRange{{Start: 50, End: virtTestRows - 50}}
+	e.hiddenRanges = []LineRange{{Start: 50, End: virtTestRows - 50}}
 	e.Refresh()
 
 	// Scroll to the seam: just past the visible head, where the fold collapses.
 	_, stride := e.RowMetrics()
-	e.scroll.ScrollToOffset(geo.NewPos(0, 45*stride))
+	e.scroller.ScrollToOffset(geo.NewPos(0, 45*stride))
 	e.updateTextViewport()
-	cache.Renderer(&e.text).Refresh()
+	cache.Renderer(&e.textView).Refresh()
 
 	r := textRendererOf(e)
 	assert.Less(t, len(r.origObjs), 200,
 		"a collapsed fold must not materialise its hidden rows, got %d objects", len(r.origObjs))
 
 	// No materialised row is inside the fold.
-	for _, row := range e.text.winRows {
-		assert.False(t, e.text.rowHidden(row), "materialised row %d is inside the fold", row)
+	for _, row := range e.textView.winRows {
+		assert.False(t, e.textView.rowHidden(row), "materialised row %d is inside the fold", row)
 	}
 
 	// The visible-row extent shrank by exactly the folded block's height.
 	hidden := (virtTestRows - 50) - 50
-	assert.Equal(t, e.text.rows()-hidden, e.text.visibleRowCount())
+	assert.Equal(t, e.textView.rows()-hidden, e.textView.visibleRowCount())
 }
 
 func TestVirtualWindow_NoFoldUnchanged(t *testing.T) {
 	e, _ := newVirtualEntry(t, repeatLines(200))
-	require.True(t, e.text.canVirtualize())
+	require.True(t, e.textView.canVirtualize())
 
 	// With no folds the window is a contiguous run, matching pre-folding behaviour.
-	rows := e.text.computeWindowRows()
+	rows := e.textView.computeWindowRows()
 	require.NotEmpty(t, rows)
 	for i := 1; i < len(rows); i++ {
 		assert.Equal(t, rows[i-1]+1, rows[i], "window rows are contiguous without folds")

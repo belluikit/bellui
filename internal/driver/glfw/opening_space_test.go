@@ -44,17 +44,17 @@ func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
 			w.canvas.Focus(opener.(event.Focusable))
 			send(press)
 			assert.Equal(t, event.Focusable(entry), w.canvas.Focused())
-			assert.Equal(t, tt.want, entry.Text)
+			assert.Equal(t, tt.want, entry.Text())
 			if tt.want != "" {
 				return
 			}
 			send(repeat)
-			assert.Empty(t, entry.Text, "nor while the key is held")
+			assert.Empty(t, entry.Text(), "nor while the key is held")
 			send(release)
 			w.processCharInput(' ')
-			assert.Equal(t, " ", entry.Text, "a space that comes without its key is typed")
+			assert.Equal(t, " ", entry.Text(), "a space that comes without its key is typed")
 			send(press)
-			assert.Equal(t, "  ", entry.Text, "and so is the next Space")
+			assert.Equal(t, "  ", entry.Text(), "and so is the next Space")
 
 			entry.SetText("")
 			w.canvas.Focus(opener.(event.Focusable))
@@ -66,7 +66,7 @@ func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
 			w.processFocused(true)
 			w.canvas.Focus(entry)
 			w.processCharInput(' ')
-			assert.Equal(t, " ", entry.Text)
+			assert.Equal(t, " ", entry.Text())
 		})
 	}
 
@@ -77,7 +77,7 @@ func TestWindow_SpaceThatMovesTheFocus(t *testing.T) {
 	w.processKeyPressed(event.KeySpace, event.KeySpace, 0, press, 0)
 	w.processCharInput(' ')
 	assert.Equal(t, event.Focusable(entry), w.canvas.Focused())
-	assert.Empty(t, entry.Text)
+	assert.Empty(t, entry.Text())
 }
 
 type spaceOpener struct {

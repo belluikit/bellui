@@ -197,16 +197,16 @@ func TestTreeViewItem_RenameSurvivesRelayout(t *testing.T) {
 	require.True(t, item.renaming)
 
 	entry := renameEntryOf(t, item)
-	require.Equal(t, "One", entry.Text, "the editor starts out holding the node's text")
+	require.Equal(t, "One", entry.text, "the editor starts out holding the node's text")
 	test.Type(entry, "half-typed")
-	require.Equal(t, "half-typed", entry.Text)
+	require.Equal(t, "half-typed", entry.text)
 
 	// Anything that re-lays the content — a resize, a scroll, a refresh — must
 	// not silently drop the user out of the editor they are typing in, nor
 	// rewrite what they have typed with the model's text.
 	w.Resize(geo.NewSize(320, 220))
 	assert.True(t, item.renaming, "a re-layout cancelled an inline rename in progress")
-	assert.Equal(t, "half-typed", entry.Text, "a re-layout rewrote the text the user had typed")
+	assert.Equal(t, "half-typed", entry.text, "a re-layout rewrote the text the user had typed")
 }
 
 func TestTreeViewItem_FocusLossCancelsRename(t *testing.T) {

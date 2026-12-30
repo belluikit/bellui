@@ -78,8 +78,8 @@ func (e *Entry) AccessibleRangeBounds(start, end int) []geo.Rectangle {
 	}
 
 	var scrollOff geo.Position
-	if e.scroll != nil {
-		scrollOff = e.scroll.Offset
+	if e.scroller != nil {
+		scrollOff = e.scroller.Offset
 	}
 	view := e.Size()
 

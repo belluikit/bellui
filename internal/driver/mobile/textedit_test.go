@@ -25,7 +25,7 @@ func TestHandleTextEdit_SelectionEvent(t *testing.T) {
 	start, end := entry.AccessibleSelection()
 	assert.Equal(t, 2, start)
 	assert.Equal(t, 7, end)
-	assert.Equal(t, "hello world", entry.Text, "a selection event never edits text")
+	assert.Equal(t, "hello world", entry.Text(), "a selection event never edits text")
 
 	// Equal offsets place a bare caret.
 	d.handleTextEdit(nil, textedit.Event{Start: 4, End: 4, Selection: true})
@@ -35,5 +35,5 @@ func TestHandleTextEdit_SelectionEvent(t *testing.T) {
 
 	// A plain event still replaces the range.
 	d.handleTextEdit(nil, textedit.Event{Start: 0, End: 5, Text: "bye"})
-	assert.Equal(t, "bye world", entry.Text)
+	assert.Equal(t, "bye world", entry.Text())
 }

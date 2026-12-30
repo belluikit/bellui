@@ -139,8 +139,8 @@ func TestEntry_FirstStrongLinesResolveInTheLazyModel(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	mk := func(dir bellui.TextDirection, align bellui.TextAlign) (*Entry, bellui.Window) {
 		e := NewMultiLineEntry()
-		e.TextStyle.Direction = dir
-		e.Alignment = align
+		e.textStyle.Direction = dir
+		e.alignment = align
 		e.SetText("Hello!\nهذا يومي!")
 		w := test.NewWindow(e)
 		w.Resize(geo.NewSize(300, 200))

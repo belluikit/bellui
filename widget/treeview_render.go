@@ -1055,7 +1055,7 @@ func (ti *treeViewItem) CreateRenderer() core.WidgetRenderer {
 
 	// Rename entry (created once, shown/hidden as needed)
 	renameEntry := NewEntry()
-	renameEntry.OnSubmitted = func(text string) {
+	renameEntry.onSubmitted = func(text string) {
 		ti.commitRename(text)
 	}
 	// Clicking or tabbing away ends the rename. Layout used to end it as a side

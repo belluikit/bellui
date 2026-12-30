@@ -32,7 +32,7 @@ func dateTimePopUp(t *testing.T, height float32) (*DateTimeEntry, *DateTimePicke
 	e := NewDateTimeEntry()
 	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewBorderLayout(nil, e, nil, nil), e))
 	w.Resize(geo.NewSize(500, height))
-	e.Selected = time.Date(2026, time.December, 15, 9, 30, 0, 0, time.Local)
+	e.selected = time.Date(2026, time.December, 15, 9, 30, 0, 0, time.Local)
 	e.showPickerPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
@@ -212,7 +212,7 @@ func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
 	t.Run("DateTimeEntry", func(t *testing.T) {
 		e, _ := dateTimePopUp(t, 1200)
 		e.popUp.Hide()
-		e.Selected = jan2027
+		e.selected = jan2027
 		e.showPickerPopup(e.popUp.canvas)
 		dt := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
 		dr := test.TempWidgetRenderer(t, dt.datePicker).(*datePickerRenderer)
@@ -230,7 +230,7 @@ func TestDatePopUps_ButtonsSit8dpBelowWhatIsShown(t *testing.T) {
 	t.Run("DateEntry", func(t *testing.T) {
 		test.NewTempApp(t)
 		e := NewDateEntry()
-		e.Selected = jan2027
+		e.selected = jan2027
 		w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), e))
 		w.Resize(geo.NewSize(500, 1000))
 		e.showCalendarPopup(w.Canvas())

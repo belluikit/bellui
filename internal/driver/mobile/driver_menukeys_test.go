@@ -79,7 +79,7 @@ func Test_driver_HardwareKeysReachAnOpenMenu(t *testing.T) {
 		d.typeDownCanvas(c, '\r', key.CodeReturnEnter, 0)
 		assert.Equal(t, "One", picked)
 		assert.False(t, m.Visible())
-		assert.Empty(t, entry.Text)
+		assert.Empty(t, entry.Text())
 		assert.Equal(t, entry, c.Focused(), "the field has the focus back")
 	})
 	t.Run("a closed menu leaves the keys to the app", func(t *testing.T) {

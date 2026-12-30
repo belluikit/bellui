@@ -77,11 +77,11 @@ func textScreen() *bellui.Container {
 	long := widget.NewMultiLineEntry()
 	long.SetText(strings.Join(lines, "\n"))
 	long.SetMinRowsVisible(5)
-	long.OnChanged = func(string) { log.Print("voswipe: long text changed") }
+	long.SetOnChanged(func(string) { log.Print("voswipe: long text changed") })
 
 	short := widget.NewEntry()
 	short.SetText("The quick brown fox jumps over the lazy dog")
-	short.OnChanged = func(t string) { log.Printf("voswipe: short text now %q", t) }
+	short.SetOnChanged(func(t string) { log.Printf("voswipe: short text now %q", t) })
 
 	return container.NewVBox(
 		widget.NewLabel("Long text, five lines shown"), long,

@@ -180,13 +180,13 @@ func (p *colorAdvancedPicker) CreateRenderer() core.WidgetRenderer {
 	hex := newUserChangeEntry("")
 	// A Validator surfaces unparseable input through the Entry's built-in
 	// invalid-state UI (error icon / border) instead of silently logging.
-	hex.Validator = func(text string) error {
+	hex.SetValidator(func(text string) error {
 		if text == "" {
 			return nil
 		}
 		_, err := stringToColor(text)
 		return err
-	}
+	})
 	hex.setOnChanged(func(text string) {
 		if c, err := stringToColor(text); err == nil {
 			p.SetColor(c)

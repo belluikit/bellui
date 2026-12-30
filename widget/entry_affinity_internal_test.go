@@ -25,7 +25,7 @@ func TestEntry_AffinityChangesCaretX(t *testing.T) {
 
 	e := NewEntry()
 	e.SetText(affinityText)
-	e.CursorColumn = 4 // the LTR→RTL boundary
+	e.cursorColumn = 4 // the LTR→RTL boundary
 
 	e.cursorUpstream = false
 	down := e.CursorPosition().X
@@ -36,7 +36,7 @@ func TestEntry_AffinityChangesCaretX(t *testing.T) {
 	assert.Less(t, up, down, "upstream caret should sit left of downstream at this boundary")
 
 	// A non-boundary column is unaffected by affinity.
-	e.CursorColumn = 2
+	e.cursorColumn = 2
 	e.cursorUpstream = false
 	a := e.CursorPosition().X
 	e.cursorUpstream = true
@@ -52,7 +52,7 @@ func TestEntry_TypingSetsUpstreamAffinity(t *testing.T) {
 
 	e := NewEntry()
 	e.SetText("abc")
-	e.CursorColumn = 3
+	e.cursorColumn = 3
 	e.cursorUpstream = false
 
 	e.TypedRune('d')
@@ -67,7 +67,7 @@ func TestEntry_ArrowResetsAffinity(t *testing.T) {
 
 	e := NewEntry()
 	e.SetText(affinityText)
-	e.CursorColumn = 0
+	e.cursorColumn = 0
 	e.cursorUpstream = true // simulate a leftover upstream affinity
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyRight})
@@ -85,7 +85,7 @@ func TestEntry_ClickAffinityFromSide(t *testing.T) {
 	t.Cleanup(func() { test.NewApp() })
 
 	e := NewEntry()
-	e.Wrapping = bellui.TextWrapOff
+	e.wrapping = bellui.TextWrapOff
 	e.SetText(affinityText)
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(420, 80))
@@ -95,7 +95,7 @@ func TestEntry_ClickAffinityFromSide(t *testing.T) {
 	sawUpstream, sawDownstream := false, false
 	for x := float32(10); x < 360; x += 2 {
 		e.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: geo.NewPos(x, 12)}})
-		if e.CursorColumn == 4 {
+		if e.cursorColumn == 4 {
 			if e.cursorUpstream {
 				sawUpstream = true
 			} else {

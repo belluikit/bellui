@@ -901,12 +901,12 @@ func TestForm_ButtonsShowForAHandler(t *testing.T) {
 func TestForm_SetItemsChecksTheNewOnes(t *testing.T) {
 	test.NewTempApp(t)
 	good, bad := widget.NewEntry(), widget.NewEntry()
-	bad.Validator = func(s string) error {
+	bad.SetValidator(func(s string) error {
 		if s == "" {
 			return assert.AnError
 		}
 		return nil
-	}
+	})
 	f := widget.NewForm(widget.NewFormItem("Good", good), widget.NewFormItem("Bad", bad))
 	f.SetOnSubmit(func() {})
 	w := test.NewTempWindow(t, f)

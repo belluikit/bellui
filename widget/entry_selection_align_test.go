@@ -26,7 +26,7 @@ func TestEntry_SelectionAdoptsAlignment(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewEntry()
-	e.Alignment = bellui.TextAlignTrailing
+	e.alignment = bellui.TextAlignTrailing
 	e.SetText("hi")
 	w := test.NewTempWindow(t, bellui.NewContainer(nil, e))
 	w.Resize(geo.NewSize(400, 100))
@@ -38,7 +38,7 @@ func TestEntry_SelectionAdoptsAlignment(t *testing.T) {
 		"trailing alignment must offset the selection highlight")
 
 	// Leading alignment stays at 0 (no regression).
-	e.Alignment = bellui.TextAlignLeading
+	e.alignment = bellui.TextAlignLeading
 	e.syncSelectable()
 	assert.Equal(t, bellui.TextAlignLeading, e.sel.alignment)
 	assert.Equal(t, float32(0), e.sel.alignOffsetX(0))
@@ -102,7 +102,7 @@ func TestEntry_SelectionHighlightCoversText(t *testing.T) {
 		t.Run(fmt.Sprintf("dir%d/align%d", c.dir, c.align), func(t *testing.T) {
 			test.NewTempApp(t)
 			e := NewEntry()
-			e.Alignment = c.align
+			e.alignment = c.align
 			e.SetText("Person 3")
 			w := inDirection(t, e, c.dir)
 			w.Resize(geo.NewSize(400, 100))
@@ -139,8 +139,8 @@ func TestEntry_PartialSelectionHighlightRTL(t *testing.T) {
 	texts, highlights := entryDrawing(e)
 	require.Len(t, texts, 1)
 	require.Len(t, highlights, 1)
-	per := bellui.MeasureText("Per", e.Theme().Size("text"), e.TextStyle).Width
-	son := bellui.MeasureText("son", e.Theme().Size("text"), e.TextStyle).Width
+	per := bellui.MeasureText("Per", e.Theme().Size("text"), e.textStyle).Width
+	son := bellui.MeasureText("son", e.Theme().Size("text"), e.textStyle).Width
 	assert.InDelta(t, texts[0].x+per, highlights[0].x, 1.5, "the highlight starts after \"Per\"")
 	assert.InDelta(t, son, highlights[0].w, 1.5, "and is as wide as \"son\"")
 }

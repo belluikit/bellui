@@ -85,7 +85,7 @@ func main() {
 		})
 	}
 	search := widget.NewSearchField(applyFilter)
-	search.OnChanged = applyFilter // live filter as the user types
+	search.SetOnChanged(applyFilter) // live filter as the user types
 
 	ascending := false
 	sortBtn := widget.NewButton("Sort: off", nil)

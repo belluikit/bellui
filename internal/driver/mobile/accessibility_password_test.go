@@ -25,9 +25,9 @@ func TestMobileA11yActivate_PasswordButtonShowsAndHides(t *testing.T) {
 			t.Errorf("no %q button", label)
 		}
 		activate("Show password")
-		assert.False(t, password.Password, "shown")
+		assert.False(t, password.Password(), "shown")
 		activate("Hide password")
-		assert.True(t, password.Password, "hidden")
+		assert.True(t, password.Password(), "hidden")
 	})
 	mobileA11yForgetWindow(w)
 }

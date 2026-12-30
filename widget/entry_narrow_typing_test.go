@@ -24,16 +24,16 @@ func TestNarrowEntryCharacterOrder(t *testing.T) {
 	// Type "hello" character by character
 	test.Type(entry, "hello")
 
-	if entry.Text != "hello" {
-		t.Errorf("expected 'hello', got %q", entry.Text)
+	if entry.Text() != "hello" {
+		t.Errorf("expected 'hello', got %q", entry.Text())
 	}
 
 	// Clear and try again with a longer string
 	entry.SetText("")
 	test.Type(entry, "abcdefghij")
 
-	if entry.Text != "abcdefghij" {
-		t.Errorf("expected 'abcdefghij', got %q", entry.Text)
+	if entry.Text() != "abcdefghij" {
+		t.Errorf("expected 'abcdefghij', got %q", entry.Text())
 	}
 }
 
@@ -56,15 +56,15 @@ func TestNarrowEntryClickThenType(t *testing.T) {
 	test.Type(entry, "X")
 
 	// Expected: "X" (selection was replaced)
-	if entry.Text != "X" {
-		t.Errorf("expected 'X' (replaced selection), got %q", entry.Text)
+	if entry.Text() != "X" {
+		t.Errorf("expected 'X' (replaced selection), got %q", entry.Text())
 	}
 
 	// Now type more — should append correctly
 	entry.TypedRune('Y')
 	entry.TypedRune('Z')
-	if entry.Text != "XYZ" {
-		t.Errorf("expected 'XYZ', got %q", entry.Text)
+	if entry.Text() != "XYZ" {
+		t.Errorf("expected 'XYZ', got %q", entry.Text())
 	}
 }
 
@@ -86,7 +86,7 @@ func TestNarrowEntryRapidTyping(t *testing.T) {
 		entry.TypedRune(c)
 	}
 
-	if entry.Text != chars {
-		t.Errorf("expected %q, got %q", chars, entry.Text)
+	if entry.Text() != chars {
+		t.Errorf("expected %q, got %q", chars, entry.Text())
 	}
 }

@@ -42,10 +42,8 @@ func (e *Entry) ShowCompletion(title string, items []CompletionItem) {
 		e.completion.SetItems(items)
 	}
 	e.completion.SetTitle(title)
-	e.completion.OnSelected = func(_ int, item CompletionItem) {
-		if e.OnCompletionSelected != nil {
-			e.OnCompletionSelected(item)
-		}
+	e.completion.onSelected = func(_ int, item CompletionItem) {
+		e.fireCompletionSelected(item)
 	}
 
 	// PreeditCursorRectangle reports the caret in content coordinates (already

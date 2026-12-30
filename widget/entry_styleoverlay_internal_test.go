@@ -99,10 +99,10 @@ func overlayEntry(t *testing.T, text string, overlay func(row int) []StyleRun) *
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		return []StyleRun{{Text: line, ColorName: "primary"}}, state
 	}
-	e.StyleOverlayForRow = overlay
+	e.styleOverlayForRow = overlay
 	e.SetText(text)
 	return e
 }
@@ -161,7 +161,7 @@ func TestEntry_StyleOverlay_NoHighlighter(t *testing.T) {
 	test.NewTempApp(t)
 	blue := color.NRGBA{B: 255, A: 255}
 	e := NewMultiLineEntry()
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: "he"}, {Text: "ll", ForegroundColor: blue}}
 	}
 	e.SetText("hello")
@@ -181,7 +181,7 @@ func TestEntry_StyleOverlay_NoHighlighter(t *testing.T) {
 func TestEntry_StyleOverlay_SpacersOnly(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: "hello"}}
 	}
 	e.SetText("hello")
@@ -194,7 +194,7 @@ func TestEntry_StyleOverlay_SpacersOnly(t *testing.T) {
 func TestEntry_StyleOverlay_OutOfRangeRow(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: "x", Bold: true}}
 	}
 	e.SetText("hello")
@@ -222,12 +222,12 @@ func TestEntry_StyleOverlay_PreeditOverOverlay(t *testing.T) {
 	test.NewTempApp(t)
 	blue := color.NRGBA{B: 255, A: 255}
 	e := NewMultiLineEntry()
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: "hello", ForegroundColor: blue}}
 	}
 	e.SetText("hello")
 	e.FocusGained()
-	e.CursorRow, e.CursorColumn = 0, 5
+	e.cursorRow, e.cursorColumn = 0, 5
 	e.Compose(&event.PreeditEvent{Text: "ni", CursorPos: 2})
 
 	// Display row "helloni" — runs must tile it, the preedit range gains the
@@ -249,7 +249,7 @@ func TestEntry_StyleOverlay_DoesNotRelex(t *testing.T) {
 	test.NewTempApp(t)
 	calls := 0
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+	e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 		calls++
 		return []StyleRun{{Text: line, ColorName: "primary"}}, state
 	}
@@ -261,7 +261,7 @@ func TestEntry_StyleOverlay_DoesNotRelex(t *testing.T) {
 
 	// Installing an overlay and re-reading rows (a host Refresh on new tokens)
 	// must serve the cached highlight — pure composition, no re-lex.
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: "o", Bold: true}}
 	}
 	e.styleRunsForRow(0)

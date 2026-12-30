@@ -139,7 +139,7 @@ func (h *entryCaretHandle) loupeTarget() (row, col int, ok bool) {
 	if !h.dragging {
 		return 0, 0, false
 	}
-	return h.entry.CursorRow, h.entry.CursorColumn, true
+	return h.entry.cursorRow, h.entry.cursorColumn, true
 }
 
 // loupeSelection implements loupeOwner: a caret drag has no selection.
@@ -185,11 +185,11 @@ func (h *entryCaretHandle) hide() {
 func (h *entryCaretHandle) sync() {
 	e := h.entry
 
-	rect := e.caretRect(e.CursorRow, e.CursorColumn, true)
+	rect := e.caretRect(e.cursorRow, e.cursorColumn, true)
 
 	entrySize := e.Size()
 
-	anchor := rect.Pos.Subtract(e.scroll.Offset) // entry-relative caret top
+	anchor := rect.Pos.Subtract(e.scrollOffset()) // entry-relative caret top
 	if anchor.Y+rect.Size.Height <= 0 || anchor.Y >= entrySize.Height ||
 		anchor.X < -rect.Size.Width || anchor.X > entrySize.Width {
 		h.grab.Hide()
@@ -263,18 +263,18 @@ func (h *entryCaretHandle) drag(d *event.DragEvent) {
 	// the point it hangs from, where the finger actually grabbed it when
 	// known, into the entry's coordinates (#1008), then lift it into that line.
 	th := e.Theme()
-	lineHeight := e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+	lineHeight := e.textView.charMinSize(false, e.textStyle, th.Size(theme.SizeNameText)).Height
 	grab := h.grab.Size().Height / 2
 	if h.grab.grabY >= 0 {
 		grab = h.grab.grabY
 	}
-	content := hostPointAt(e.super(), finger.AddXY(0, -grab)).Add(e.scroll.Offset)
+	content := hostPointAt(e.super(), finger.AddXY(0, -grab)).Add(e.scrollOffset())
 	content.Y -= lineHeight / 2
 
-	prevRow, prevCol := e.CursorRow, e.CursorColumn
+	prevRow, prevCol := e.cursorRow, e.cursorColumn
 	e.updateMousePointer(content, false)
 	h.shownAt = time.Now() // interacting: reset the inactivity timeout
-	if e.CursorRow != prevRow || e.CursorColumn != prevCol {
+	if e.cursorRow != prevRow || e.cursorColumn != prevCol {
 		e.Refresh() // moves the caret visual, auto-scrolls, re-syncs the handle
 	}
 }

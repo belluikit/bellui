@@ -58,7 +58,7 @@ func (r *passwordRevealer) AccessibleRole() core.AccessibleRole { return core.Ro
 // AccessibleLabel returns a localized "Show password" / "Hide password"
 // depending on which action a press would perform.
 func (r *passwordRevealer) AccessibleLabel() string {
-	if r.entry.Password {
+	if r.entry.password {
 		return lang.L("Show password")
 	}
 	return lang.L("Hide password")
@@ -91,9 +91,9 @@ func (r *passwordRevealer) Tapped(ev *event.PointEvent) {
 	internalwidget.TapPress(&r.pressTarget, ev)
 
 	r.entry.setFieldsAndRefresh(func() {
-		r.entry.Password = !r.entry.Password
+		r.entry.password = !r.entry.password
 	})
-	r.setShown(!r.entry.Password)
+	r.setShown(!r.entry.password)
 	if c := bellui.CurrentApp().Driver().CanvasForObject(r); c != nil {
 		c.Focus(r.entry.super().(event.Focusable))
 	}
@@ -115,8 +115,8 @@ func (r *passwordRevealer) setShown(shown bool) {
 // hidePassword hides the password again if the button showed it. The caller
 // refreshes.
 func (e *Entry) hidePassword() {
-	if r, ok := e.ActionItem.(*passwordRevealer); ok && r.shown {
-		e.Password = true
+	if r, ok := e.actionItem.(*passwordRevealer); ok && r.shown {
+		e.password = true
 		r.setShown(false)
 	}
 }
@@ -172,7 +172,7 @@ func (r *passwordRevealerRenderer) MinSize() geo.Size {
 
 func (r *passwordRevealerRenderer) Refresh() {
 	th := r.entry.Theme()
-	if !r.entry.Password {
+	if !r.entry.password {
 		r.icon.SetResource(th.Icon(theme.IconNameVisibility))
 	} else {
 		r.icon.SetResource(th.Icon(theme.IconNameVisibilityOff))

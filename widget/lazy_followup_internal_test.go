@@ -17,7 +17,7 @@ import (
 // any additional lines (the click/gutter-tap hot path on a huge document).
 func TestRichText_rowAtY_LazyAnalytic(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 50000)
-	p := &e.text
+	p := &e.textView
 	require.True(t, p.lazy)
 
 	s := p.stride()
@@ -45,10 +45,10 @@ func TestRichText_rowAtY_SkipsFolds(t *testing.T) {
 	line0 := rowsOfLine(e, 0)
 	require.GreaterOrEqual(t, len(line0), 2)
 
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
 	e.Refresh()
 
-	p := &e.text
+	p := &e.textView
 	s := p.stride()
 	top0 := p.contentTopOffset()
 

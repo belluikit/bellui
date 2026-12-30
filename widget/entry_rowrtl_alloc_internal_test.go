@@ -47,11 +47,11 @@ func TestEntry_RowDirectionReadsTheRowOnly(t *testing.T) {
 			p := e.textProvider()
 			p.updateRowBounds()
 			require.True(t, p.lazyCanEdit(), "the lazy path is in use, or this tests nothing")
-			e.CursorRow, e.CursorColumn = 100, 3
+			e.cursorRow, e.cursorColumn = 100, 3
 			e.TypedRune('x')
 
 			moved := heapAllocated(func() {
-				e.CursorRow = 200
+				e.cursorRow = 200
 				e.CursorPosition()
 				e.Refresh()
 			})
@@ -76,7 +76,7 @@ func TestEntry_RowHasRTLFromTheBuffer(t *testing.T) {
 	}
 	lines[150] = "abc مرحبا def"
 	e := NewMultiLineEntry()
-	e.DeferTextSync = true
+	e.deferTextSync = true
 	e.SetText(strings.Join(lines, "\n"))
 	w := test.NewWindow(e)
 	defer w.Close()
@@ -89,7 +89,7 @@ func TestEntry_RowHasRTLFromTheBuffer(t *testing.T) {
 	assert.False(t, p.rowHasRTL(p.rowBoundary(149)))
 	assert.False(t, p.rowHasRTL(p.rowBoundary(151)))
 
-	e.CursorRow, e.CursorColumn = 300, 0
+	e.cursorRow, e.cursorColumn = 300, 0
 	e.TypedRune('ש')
 	require.True(t, p.deferredDirty, "typed into the buffer, not yet the text")
 	assert.True(t, p.rowHasRTL(p.rowBoundary(300)), "the deferred edit is seen")

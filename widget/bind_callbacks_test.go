@@ -186,7 +186,7 @@ func TestEntry_Bind_KeepsValidatorAssignedBefore(t *testing.T) {
 
 	errNotB := errors.New("must be b")
 	e := NewEntry()
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s != "b" {
 			return errNotB
 		}
@@ -212,7 +212,7 @@ func TestEntry_Bind_KeepsValidatorAssignedAfter(t *testing.T) {
 	waitForBinding()
 
 	errOdd := errors.New("must be even")
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s == "43" {
 			return errOdd
 		}
@@ -236,7 +236,7 @@ func TestEntry_Unbind_KeepsValidator(t *testing.T) {
 
 	errNotB := errors.New("must be b")
 	e := NewEntry()
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s != "b" {
 			return errNotB
 		}
@@ -259,7 +259,7 @@ func TestEntry_Bind_ConversionErrorWinsOverValidator(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewEntry()
-	e.Validator = func(string) error { return nil } // accepts everything
+	e.validator = func(string) error { return nil } // accepts everything
 
 	data := binding.IntToString(binding.NewInt())
 	e.Bind(data)

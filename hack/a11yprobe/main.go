@@ -58,8 +58,8 @@ func main() {
 
 	entry := widget.NewMultiLineEntry()
 	entry.SetText("hello\nworld wide\nrows")
-	entry.OnChanged = func(s string) { fmt.Println("PROBE entry changed:", len(s), "bytes") }
-	entry.OnSelectChanged = func(s string) { fmt.Printf("PROBE entry selection: %q\n", s) }
+	entry.SetOnChanged(func(s string) { fmt.Println("PROBE entry changed:", len(s), "bytes") })
+	entry.SetOnSelectChanged(func(s string) { fmt.Printf("PROBE entry selection: %q\n", s) })
 
 	pw := widget.NewPasswordEntry()
 	pw.SetText("secret")

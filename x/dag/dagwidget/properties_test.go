@@ -151,8 +151,8 @@ func typeKeepingFocus(t *testing.T, f *panelFixture, label, s string) {
 			t.Fatalf("%q: the entry was replaced after typing %q", label, s[:i+1])
 		}
 	}
-	if e.Text != s {
-		t.Fatalf("%q: entry reads %q, want %q", label, e.Text, s)
+	if e.Text() != s {
+		t.Fatalf("%q: entry reads %q, want %q", label, e.Text(), s)
 	}
 }
 
@@ -186,14 +186,14 @@ func TestPropertiesPanelUndoUpdatesTheFields(t *testing.T) {
 	formEntry(t, f.p, "Name").SetText("Merge")
 
 	f.c.Commands.Undo()
-	if got := formEntry(t, f.p, "Name").Text; got != "Orders" {
+	if got := formEntry(t, f.p, "Name").Text(); got != "Orders" {
 		t.Errorf("Name after undo reads %q, want Orders", got)
 	}
 	if f.p.header.Text() != "Orders" {
 		t.Errorf("header after undo reads %q, want Orders", f.p.header.Text())
 	}
 	f.c.Commands.Undo()
-	if got := formEntry(t, f.p, "Connection").Text; got != "a" {
+	if got := formEntry(t, f.p, "Connection").Text(); got != "a" {
 		t.Errorf("Connection after undo reads %q, want a", got)
 	}
 	if !isRendered(f.p, formEntry(t, f.p, "Connection")) {
@@ -247,28 +247,28 @@ func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 	label.SetText("Stage")
 	color.SetText("#ff0000")
 	c.Commands.Undo()
-	if color.Text != "" {
-		t.Errorf("group color after undo reads %q, want empty", color.Text)
+	if color.Text() != "" {
+		t.Errorf("group color after undo reads %q, want empty", color.Text())
 	}
 	c.Commands.Undo()
-	if label.Text != "g1" || p.header.Text() != "g1" {
-		t.Errorf("group label after undo: entry %q, header %q, want g1", label.Text, p.header.Text())
+	if label.Text() != "g1" || p.header.Text() != "g1" {
+		t.Errorf("group label after undo: entry %q, header %q, want g1", label.Text(), p.header.Text())
 	}
 
 	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
 	link := renderedEntries(p)[0]
 	link.SetText("feeds")
 	c.Commands.Undo()
-	if link.Text != "" {
-		t.Errorf("link label after undo reads %q, want empty", link.Text)
+	if link.Text() != "" {
+		t.Errorf("link label after undo reads %q, want empty", link.Text())
 	}
 
 	p.SetAnnotation(c.Graph.Annotations["an1"])
 	text := renderedEntries(p)[0]
 	text.SetText("note, edited")
 	c.Commands.Undo()
-	if text.Text != "note" {
-		t.Errorf("annotation text after undo reads %q, want note", text.Text)
+	if text.Text() != "note" {
+		t.Errorf("annotation text after undo reads %q, want note", text.Text())
 	}
 
 	selects := rendered[*widget.Select](p)
@@ -341,7 +341,7 @@ func TestPropertiesPanelAnchorUndoKeepsTheShownElement(t *testing.T) {
 	if p.annotation.ID != "an1" {
 		t.Fatalf("undo switched the panel to %q", p.annotation.ID)
 	}
-	if got := renderedEntries(p)[0].Text; got != "note" {
+	if got := renderedEntries(p)[0].Text(); got != "note" {
 		t.Fatalf("text entry reads %q, want an1's note", got)
 	}
 
@@ -397,21 +397,21 @@ func TestPropertiesPanelKeepsAnUnfinishedNumber(t *testing.T) {
 	batch.SetText("5")
 	batch.SetText("")
 	formEntry(t, f.p, "Connection").SetText("x")
-	if batch.Text != "" {
-		t.Fatalf("an edit elsewhere refilled the cleared number with %q", batch.Text)
+	if batch.Text() != "" {
+		t.Fatalf("an edit elsewhere refilled the cleared number with %q", batch.Text())
 	}
 	batch.SetText("1e")
 	f.c.Commands.Undo() // the Connection edit
-	if batch.Text != "1e" {
-		t.Fatalf("an undo elsewhere rewrote the unfinished number to %q", batch.Text)
+	if batch.Text() != "1e" {
+		t.Fatalf("an undo elsewhere rewrote the unfinished number to %q", batch.Text())
 	}
 	f.c.Commands.Undo() // Batch size 5 -> unset
-	if batch.Text != "" {
-		t.Fatalf("undoing the number left %q, want empty", batch.Text)
+	if batch.Text() != "" {
+		t.Fatalf("undoing the number left %q, want empty", batch.Text())
 	}
 	f.c.Commands.Redo()
-	if batch.Text != "5" {
-		t.Fatalf("redoing the number shows %q, want 5", batch.Text)
+	if batch.Text() != "5" {
+		t.Fatalf("redoing the number shows %q, want 5", batch.Text())
 	}
 }
 
@@ -554,7 +554,7 @@ func tryEveryField(t *testing.T, f *panelFixture, view string, wantDisabled bool
 		var shown string
 		switch w := it.Widget.(type) {
 		case *widget.Entry:
-			shown = w.Text
+			shown = w.Text()
 		case *widget.Check:
 			shown = fmt.Sprint(w.Checked())
 		case *widget.Select:

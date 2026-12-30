@@ -21,15 +21,15 @@ func TestNarrowEntryCursorPosition(t *testing.T) {
 	entry.FocusGained()
 
 	for i, c := range "abcde" {
-		before := entry.CursorColumn
+		before := entry.CursorColumn()
 		entry.TypedRune(c)
-		after := entry.CursorColumn
+		after := entry.CursorColumn()
 		t.Logf("step %d: typed '%c', cursor before=%d after=%d, text=%q",
-			i, c, before, after, entry.Text)
+			i, c, before, after, entry.Text())
 	}
 
-	if entry.Text != "abcde" {
-		t.Errorf("CURSOR BUG: expected 'abcde', got %q", entry.Text)
+	if entry.Text() != "abcde" {
+		t.Errorf("CURSOR BUG: expected 'abcde', got %q", entry.Text())
 	}
 }
 
@@ -45,17 +45,17 @@ func TestNarrowEntryCursorAfterRefresh(t *testing.T) {
 	entry.FocusGained()
 
 	entry.TypedRune('a')
-	t.Logf("after 'a': cursor row=%d col=%d, text=%q", entry.CursorRow, entry.CursorColumn, entry.Text)
+	t.Logf("after 'a': cursor row=%d col=%d, text=%q", entry.CursorRow(), entry.CursorColumn(), entry.Text())
 
 	// Manually trigger refresh (simulates what happens in rendering)
 	entry.Refresh()
-	t.Logf("after refresh: cursor row=%d col=%d, text=%q", entry.CursorRow, entry.CursorColumn, entry.Text)
+	t.Logf("after refresh: cursor row=%d col=%d, text=%q", entry.CursorRow(), entry.CursorColumn(), entry.Text())
 
 	entry.TypedRune('b')
-	t.Logf("after 'b': cursor row=%d col=%d, text=%q", entry.CursorRow, entry.CursorColumn, entry.Text)
+	t.Logf("after 'b': cursor row=%d col=%d, text=%q", entry.CursorRow(), entry.CursorColumn(), entry.Text())
 
-	if entry.Text != "ab" {
-		t.Errorf("CURSOR BUG: expected 'ab', got %q", entry.Text)
+	if entry.Text() != "ab" {
+		t.Errorf("CURSOR BUG: expected 'ab', got %q", entry.Text())
 	}
 }
 
@@ -74,7 +74,7 @@ func TestWideEntryNoIssue(t *testing.T) {
 		entry.TypedRune(c)
 	}
 
-	if entry.Text != "abcde" {
-		t.Errorf("wide entry also broken: expected 'abcde', got %q", entry.Text)
+	if entry.Text() != "abcde" {
+		t.Errorf("wide entry also broken: expected 'abcde', got %q", entry.Text())
 	}
 }

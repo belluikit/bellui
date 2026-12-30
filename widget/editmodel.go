@@ -163,13 +163,13 @@ func BindListEditing[T any](list *List, m model.MutableModel[T],
 			display.Hide()
 			entry.Show()
 			if ed.active != entry {
-				entry.Validator = editor.Validator
+				entry.validator = editor.Validator
 				if editor.Text != nil {
 					entry.SetText(editor.Text(item))
 				} else {
 					entry.SetText("")
 				}
-				entry.OnSubmitted = func(string) { _ = ed.Commit() }
+				entry.onSubmitted = func(string) { _ = ed.Commit() }
 				entry.onCommit = func() { _ = ed.Commit() }
 				entry.onCancel = ed.Cancel
 				ed.active = entry
@@ -220,7 +220,7 @@ func (ed *ListEditor[T]) Commit() error {
 		return nil
 	}
 	row := ed.editing
-	newItem, err := ed.editor.Commit(ed.item, ed.active.Text)
+	newItem, err := ed.editor.Commit(ed.item, ed.active.text)
 	if err != nil {
 		return err // rejected: keep editing
 	}
@@ -333,13 +333,13 @@ func BindTableEditing[T any](t *Table, m model.MutableModel[T], cols int,
 			display.Hide()
 			entry.Show()
 			if ed.entry != entry {
-				entry.Validator = editor.Validator
+				entry.validator = editor.Validator
 				if editor.Text != nil {
 					entry.SetText(editor.Text(item))
 				} else {
 					entry.SetText("")
 				}
-				entry.OnSubmitted = func(string) { _ = ed.Commit() }
+				entry.onSubmitted = func(string) { _ = ed.Commit() }
 				entry.onCommit = func() { _ = ed.Commit() }
 				entry.onCancel = ed.Cancel
 				ed.entry = entry
@@ -399,7 +399,7 @@ func (ed *TableEditor[T]) Commit() error {
 		return nil
 	}
 	row := ed.editing.Row
-	newItem, err := editor.Commit(ed.item, ed.entry.Text)
+	newItem, err := editor.Commit(ed.item, ed.entry.text)
 	if err != nil {
 		return err
 	}

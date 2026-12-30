@@ -24,10 +24,10 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	test.NewTempApp(t)
 
 	entry := &Entry{
-		MultiLine: true,
-		Wrapping:  bellui.TextWrapOff,
-		Scroll:    bellui.ScrollNone, // forces the non-virtual full-layout path
-		LineHighlighter: func(line string, state int) ([]StyleRun, int) {
+		multiLine: true,
+		wrapping:  bellui.TextWrapOff,
+		scroll:    bellui.ScrollNone, // forces the non-virtual full-layout path
+		lineHighlighter: func(line string, state int) ([]StyleRun, int) {
 			return []StyleRun{{Text: line}}, 0
 		},
 	}
@@ -39,11 +39,11 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	entry.SetText("aaa\nbbb\nccc\nddd\neee")
 
 	// Fold the 2nd logical row (index 1, "bbb").
-	entry.HiddenRanges = []LineRange{{Start: 1, End: 2}}
+	entry.hiddenRanges = []LineRange{{Start: 1, End: 2}}
 	entry.Refresh()
 	tree.CatchUpAll()
 
-	require.False(t, entry.text.canVirtualize(), "scroll-none entry must use the non-virtual path")
+	require.False(t, entry.textView.canVirtualize(), "scroll-none entry must use the non-virtual path")
 
 	// Collect gutter line-number fragments (monospace, numeric) and the visible
 	// content text fragments (non-transparent) from the provider renderer.
