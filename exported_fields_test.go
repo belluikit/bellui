@@ -1,3 +1,8 @@
+//go:build !js
+
+// It reads the source of all platforms itself, so a browser would find the same, only
+// a minute later.
+
 package bellui_test
 
 import (
