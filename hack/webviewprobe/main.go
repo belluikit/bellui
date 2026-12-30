@@ -508,8 +508,8 @@ func (p *probe) measureHole() {
 func (p *probe) measureOcclusion() {
 	fmt.Printf("\n[OCCLUSION] a bellui popup overlapping the host\n")
 
-	var pop *widget.PopUp
-	bellui.DoAndWait(func() { pop = showOverlapPopup(p.w.Canvas(), p.host) })
+	var body core.CanvasObject
+	bellui.DoAndWait(func() { body = showOverlapPopup(p.w.Canvas(), p.host).Content() })
 	time.Sleep(1500 * time.Millisecond)
 	defer bellui.DoAndWait(func() {
 		p.w.Canvas().Overlays().Remove(p.w.Canvas().Overlays().Top())
@@ -518,7 +518,7 @@ func (p *probe) measureOcclusion() {
 	// A shown PopUp's own rectangle is the full-canvas overlay container; the
 	// visible body is its Content. Read it only after the popup has been laid
 	// out — ShowAtPosition records a position, it does not place the content.
-	popRect := p.rectOf(pop.Content())
+	popRect := p.rectOf(body)
 
 	shot2 := p.shot("b.png")
 	cap2 := belluiCapture(p.w)
