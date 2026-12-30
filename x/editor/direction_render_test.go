@@ -8,14 +8,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/x/editor"
-	"github.com/belluikit/bellui/x/editor/highlight/starlark"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/x/editor/v2"
+	"github.com/belluikit/bellui/x/editor/v2/highlight/starlark"
 )
 
 type drawnText struct {
@@ -32,11 +32,11 @@ func drawnTexts(t *testing.T, o core.CanvasObject, at geo.Position, out *[]drawn
 	at = at.Add(o.Position())
 	switch v := o.(type) {
 	case *canvas.Text:
-		if _, _, _, a := v.Color.RGBA(); a > 0 && v.Text != "" {
+		if _, _, _, a := v.Color().RGBA(); a > 0 && v.Text() != "" {
 			*out = append(*out, drawnText{v, at})
 		}
 	case *bellui.Container:
-		for _, k := range v.Objects {
+		for _, k := range v.Objects() {
 			drawnTexts(t, k, at, out)
 		}
 	case core.Widget:
@@ -56,8 +56,8 @@ func drawnLine(t *testing.T, w bellui.Window) string {
 	sort.SliceStable(texts, func(a, b int) bool { return texts[a].at.X < texts[b].at.X })
 	got := ""
 	for _, d := range texts {
-		r := []rune(d.txt.Text)
-		if d.txt.TextStyle.Direction == bellui.TextDirectionRTL {
+		r := []rune(d.txt.Text())
+		if d.txt.TextStyle().Direction == bellui.TextDirectionRTL {
 			slices.Reverse(r)
 		}
 		got += string(r)

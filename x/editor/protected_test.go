@@ -4,11 +4,11 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // "Hello World!" rune indices:
@@ -47,7 +47,7 @@ func TestProtected_Type(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	hits := protectWorld(e)
 
-	e.entry.CursorColumn = 8 // inside "World"
+	e.entry.SetCursorColumn(8) // inside "World"
 	e.entry.TypedRune('X')
 
 	if e.Text() != protSample {
@@ -62,7 +62,7 @@ func TestProtected_BoundaryInsertAllowed(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	hits := protectWorld(e)
 
-	e.entry.CursorColumn = 6 // exactly at the leading boundary
+	e.entry.SetCursorColumn(6) // exactly at the leading boundary
 	e.entry.TypedRune('X')
 	if e.Text() != "Hello XWorld!" {
 		t.Errorf("insertion at the leading boundary should be allowed, got %q", e.Text())
@@ -77,7 +77,7 @@ func TestProtected_BoundaryInsertAllowed(t *testing.T) {
 	// for the restored document (the pre-rebrand tracker #130 contract).
 	e.SetText(protSample)
 	e.SetProtectedRanges([]TextRange{worldRange})
-	e.entry.CursorColumn = 11 // exactly at the trailing boundary
+	e.entry.SetCursorColumn(11) // exactly at the trailing boundary
 	e.entry.TypedRune('Y')
 	if e.Text() != "Hello WorldY!" {
 		t.Errorf("insertion at the trailing boundary should be allowed, got %q", e.Text())
@@ -91,14 +91,14 @@ func TestProtected_Backspace(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	protectWorld(e)
 
-	e.entry.CursorColumn = 7 // backspace would delete 'W' at [6,7)
+	e.entry.SetCursorColumn(7) // backspace would delete 'W' at [6,7)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
 	if e.Text() != protSample {
 		t.Errorf("backspace into a protected span must be rejected, got %q", e.Text())
 	}
 
 	// Backspace just before the span deletes the space and is allowed.
-	e.entry.CursorColumn = 6
+	e.entry.SetCursorColumn(6)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
 	if e.Text() != "HelloWorld!" {
 		t.Errorf("backspace before the span should be allowed, got %q", e.Text())
@@ -109,7 +109,7 @@ func TestProtected_Delete(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	protectWorld(e)
 
-	e.entry.CursorColumn = 6 // delete would remove 'W' at [6,7)
+	e.entry.SetCursorColumn(6) // delete would remove 'W' at [6,7)
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
 	if e.Text() != protSample {
 		t.Errorf("delete into a protected span must be rejected, got %q", e.Text())
@@ -124,7 +124,7 @@ func TestProtected_DeleteWord(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		mod = event.KeyModifierAlt
 	}
-	e.entry.CursorColumn = 11 // word-delete would erase "World"
+	e.entry.SetCursorColumn(11) // word-delete would erase "World"
 	e.entry.TypedShortcut(&desktop.CustomShortcut{Modifier: mod, KeyName: event.KeyBackspace})
 	if e.Text() != protSample {
 		t.Errorf("word-delete overlapping a protected span must be rejected, got %q", e.Text())
@@ -135,7 +135,7 @@ func TestProtected_Newline(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	protectWorld(e)
 
-	e.entry.CursorColumn = 8 // newline strictly inside the span
+	e.entry.SetCursorColumn(8) // newline strictly inside the span
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyReturn})
 	if e.Text() != protSample {
 		t.Errorf("newline inside a protected span must be rejected, got %q", e.Text())
@@ -149,7 +149,7 @@ func TestProtected_Paste(t *testing.T) {
 	clip := test.NewClipboard()
 	clip.SetContent("INJECT")
 
-	e.entry.CursorColumn = 8 // caret inside the span
+	e.entry.SetCursorColumn(8) // caret inside the span
 	e.entry.TypedShortcut(&bellui.ShortcutPaste{Clipboard: clip})
 	if e.Text() != protSample {
 		t.Errorf("paste into a protected span must be rejected, got %q", e.Text())
@@ -202,7 +202,7 @@ func TestProtected_IMECommit(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	hits := protectWorld(e)
 
-	e.entry.CursorColumn = 8 // caret inside the span
+	e.entry.SetCursorColumn(8) // caret inside the span
 	e.entry.ComposeCommit("文")
 	if e.Text() != protSample {
 		t.Errorf("IME commit inside a protected span must be rejected, got %q", e.Text())
@@ -218,7 +218,7 @@ func TestProtected_UnaffectedElsewhere(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	hits := protectWorld(e)
 
-	e.entry.CursorColumn = 2 // well outside the span
+	e.entry.SetCursorColumn(2) // well outside the span
 	e.entry.TypedRune('X')
 	if e.Text() != "HeXllo World!" {
 		t.Errorf("an edit outside any protected span must proceed, got %q", e.Text())
@@ -232,7 +232,7 @@ func TestProtected_NoRangesBehaviorUnchanged(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	// No SetProtectedRanges call at all.
 
-	e.entry.CursorColumn = 8
+	e.entry.SetCursorColumn(8)
 	e.entry.TypedRune('X')
 	if e.Text() != "Hello WoXrld!" {
 		t.Errorf("with no protected ranges, editing must be unrestricted, got %q", e.Text())
@@ -244,7 +244,7 @@ func TestProtected_ClearingRestoresEditing(t *testing.T) {
 	protectWorld(e)
 	e.SetProtectedRanges(nil) // clear
 
-	e.entry.CursorColumn = 8
+	e.entry.SetCursorColumn(8)
 	e.entry.TypedRune('X')
 	if e.Text() != "Hello WoXrld!" {
 		t.Errorf("clearing protected ranges must restore editing, got %q", e.Text())
@@ -260,7 +260,7 @@ func TestProtected_UndoDoesNotResurrect(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 
 	// A legitimate edit first (no protection yet).
-	e.entry.CursorColumn = 0
+	e.entry.SetCursorColumn(0)
 	e.entry.TypedRune('A') // "AHello World!"
 	if e.Text() != "AHello World!" {
 		t.Fatalf("setup edit failed, got %q", e.Text())
@@ -268,7 +268,7 @@ func TestProtected_UndoDoesNotResurrect(t *testing.T) {
 
 	// Protect "World" (now shifted one rune right) and attempt a vetoed edit.
 	e.SetProtectedRanges([]TextRange{{StartRow: 0, StartCol: 7, EndRow: 0, EndCol: 12}})
-	e.entry.CursorColumn = 9
+	e.entry.SetCursorColumn(9)
 	e.entry.TypedRune('X') // rejected, never recorded
 	if e.Text() != "AHello World!" {
 		t.Fatalf("vetoed edit must not apply, got %q", e.Text())
@@ -403,15 +403,15 @@ func TestProtected_MultiLineRange(t *testing.T) {
 	// Protect "two" on row 1 (cols 7..10) through into nothing — just that word.
 	e.SetProtectedRanges([]TextRange{{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 10}})
 
-	e.entry.CursorRow = 1
-	e.entry.CursorColumn = 3 // inside the protected row
+	e.entry.SetCursorRow(1)
+	e.entry.SetCursorColumn(3) // inside the protected row
 	e.entry.TypedRune('X')
 	if e.Text() != "line one\nsecret two\nline three" {
 		t.Errorf("edit inside a protected multi-row span must be rejected, got %q", e.Text())
 	}
 
-	e.entry.CursorRow = 0
-	e.entry.CursorColumn = 0 // unprotected row
+	e.entry.SetCursorRow(0)
+	e.entry.SetCursorColumn(0) // unprotected row
 	e.entry.TypedRune('Z')
 	if e.Text() != "Zline one\nsecret two\nline three" {
 		t.Errorf("edit on an unprotected row must proceed, got %q", e.Text())

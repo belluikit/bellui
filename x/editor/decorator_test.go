@@ -3,7 +3,7 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestCurrentLineDecoratorSkipsOtherRows(t *testing.T) {

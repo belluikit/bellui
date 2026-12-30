@@ -4,10 +4,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Tab / Shift-Tab block indent & dedent (pre-rebrand tracker #135), the block-editing companion to
@@ -52,7 +52,7 @@ func (e *Editor) handleTabIndent(shift bool) bool {
 
 	unit := e.indentUnit()
 	width := e.tabWidthOrDefault()
-	origCol := e.entry.CursorColumn
+	origCol := e.entry.CursorColumn()
 
 	// One splice per touched line, all at line-start offsets in the pre-edit
 	// content (ApplyEdits applies them without observing each other's shift).
@@ -89,7 +89,7 @@ func (e *Editor) handleTabIndent(shift bool) bool {
 	// Restore the selection (block op) or place the caret (single-line dedent);
 	// ApplyEdits leaves the caret after the last splice with no selection.
 	if hasSel {
-		newLines := strings.Split(e.entry.Text, "\n")
+		newLines := strings.Split(e.entry.Text(), "\n")
 		e.entry.Select(firstRow, 0, lastRow, runeLen(newLines[lastRow]))
 	} else {
 		newCol := origCol - firstRemoved
@@ -106,7 +106,7 @@ func (e *Editor) handleTabIndent(shift bool) bool {
 // ends at column 0 of a line does not "touch" that line, so it is excluded.
 func (e *Editor) touchedRows(sel widget.TextRange, hasSel bool) (firstRow, lastRow int) {
 	if !hasSel {
-		r := e.entry.CursorRow
+		r := e.entry.CursorRow()
 		return r, r
 	}
 	runes := []rune(e.docText())

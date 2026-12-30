@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // FoldKind classifies a foldable region so a host (or a gutter styling hook) can
@@ -449,7 +449,7 @@ func (c *foldController) placeholders() []foldPlaceholder {
 	// Raw Text read (pre-rebrand tracker #129-safe): placeholders render only while regions are
 	// collapsed, and active folds disable the fork's deferred edit path, so
 	// Text is always current here.
-	lines := strings.Split(c.e.entry.Text, "\n")
+	lines := strings.Split(c.e.entry.Text(), "\n")
 	var out []foldPlaceholder
 	for _, rg := range c.regions {
 		if !rg.Collapsed || !foldable(rg.Range) {
@@ -472,7 +472,7 @@ func (c *foldController) placeholders() []foldPlaceholder {
 // folded geometry takes effect, and repaints the external gutter, decorators and
 // placeholders. It performs no document mutation and fires no OnChanged.
 func (c *foldController) apply() {
-	c.e.entry.HiddenRanges = c.hiddenRanges()
+	c.e.entry.SetHiddenRanges(c.hiddenRanges())
 	// A relayout is needed for the fork to re-resolve HiddenRanges into visual-row
 	// geometry (syncSegments → setHiddenRanges) and reflow the collapsed height.
 	c.e.entry.Refresh()

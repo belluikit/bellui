@@ -3,9 +3,9 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // redactWorld masks "World" in protSample and returns the editor's caret-opaque
@@ -59,7 +59,7 @@ func TestRedactions_ReadsBackTrackedSpans(t *testing.T) {
 	// An insert before the span shifts it via anchor-tracking (#130); the
 	// getter reports the span the editor is actually drawing, not the one the
 	// host published — the exact staleness #158's reveal-toggle hits.
-	e.entry.CursorColumn = 0
+	e.entry.SetCursorColumn(0)
 	e.entry.TypedRune('Z')
 	want := TextRange{StartRow: 0, StartCol: 7, EndRow: 0, EndCol: 12}
 	if shifted := e.Redactions(); len(shifted) != 1 || shifted[0] != want {
@@ -87,7 +87,7 @@ func TestRedaction_MaskedSetsCaretOpaqueRanges(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	redactWorld(e)
 
-	prs := e.entry.ProtectedRanges
+	prs := e.entry.ProtectedRanges()
 	if len(prs) != 1 {
 		t.Fatalf("masked redaction should set one ProtectedRange, got %d", len(prs))
 	}
@@ -100,10 +100,10 @@ func TestRedaction_MaskedBarsCaretEntry(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	redactWorld(e)
 
-	e.entry.CursorColumn = 6 // leading boundary
+	e.entry.SetCursorColumn(6) // leading boundary
 	e.entry.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	if e.entry.CursorColumn != 11 {
-		t.Errorf("right arrow into a masked span should jump to 11, got %d", e.entry.CursorColumn)
+	if e.entry.CursorColumn() != 11 {
+		t.Errorf("right arrow into a masked span should jump to 11, got %d", e.entry.CursorColumn())
 	}
 }
 
@@ -113,7 +113,7 @@ func TestRedaction_MaskedEditVetoedSilently(t *testing.T) {
 	e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 	redactWorld(e) // masked, NOT added to SetProtectedRanges
 
-	e.entry.CursorColumn = 8 // inside the masked span
+	e.entry.SetCursorColumn(8) // inside the masked span
 	e.entry.TypedRune('X')
 	if e.Text() != protSample {
 		t.Errorf("editing a masked span must be rejected, got %q", e.Text())
@@ -146,7 +146,7 @@ func TestRedaction_MaskedBoundaryInsertVetoed(t *testing.T) {
 			e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 			redactWorld(e) // masked, NOT added to SetProtectedRanges
 
-			e.entry.CursorColumn = tc.col
+			e.entry.SetCursorColumn(tc.col)
 			e.entry.TypedRune('Z')
 
 			if e.Text() != protSample {
@@ -167,7 +167,7 @@ func TestRedaction_MaskedBoundaryPasteVetoed(t *testing.T) {
 
 	clip := test.NewClipboard()
 	clip.SetContent("INJECT")
-	e.entry.CursorColumn = 6 // start edge of the masked span
+	e.entry.SetCursorColumn(6) // start edge of the masked span
 	e.entry.TypedShortcut(&bellui.ShortcutPaste{Clipboard: clip})
 
 	if e.Text() != protSample {
@@ -181,7 +181,7 @@ func TestRedaction_MaskedAllowsEditsOutsideSpan(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	redactWorld(e)
 
-	e.entry.CursorColumn = 12 // after the trailing '!', clear of "World"
+	e.entry.SetCursorColumn(12) // after the trailing '!', clear of "World"
 	e.entry.TypedRune('Z')
 
 	if e.Text() != "Hello World!Z" {
@@ -219,12 +219,12 @@ func TestRedaction_RevealedDrawsNoBarAndLiftsCaretBar(t *testing.T) {
 	if spans := e.redaction.Spans(); spans != nil {
 		t.Errorf("revealed redaction should draw no bars, got %v", spans)
 	}
-	if prs := e.entry.ProtectedRanges; len(prs) != 0 {
+	if prs := e.entry.ProtectedRanges(); len(prs) != 0 {
 		t.Errorf("revealing must lift the caret-bar, got %v", prs)
 	}
 
 	// Caret may now travel into the span and (absent separate protection) edit it.
-	e.entry.CursorColumn = 8
+	e.entry.SetCursorColumn(8)
 	e.entry.TypedRune('X')
 	if e.Text() != "Hello WoXrld!" {
 		t.Errorf("a revealed, unprotected span should be editable, got %q", e.Text())
@@ -245,7 +245,7 @@ func TestRedaction_RevealKeepsProtectionWhenAlsoProtected(t *testing.T) {
 
 	// Caret-bar lifted (revealed), but the BeforeChange protection still vetoes
 	// edits and fires the callback.
-	e.entry.CursorColumn = 8
+	e.entry.SetCursorColumn(8)
 	e.entry.TypedRune('X')
 	if e.Text() != protSample {
 		t.Errorf("a revealed-but-protected span must still reject edits, got %q", e.Text())
@@ -263,7 +263,7 @@ func TestRedaction_ClearRemovesBarsAndCaretBar(t *testing.T) {
 	if spans := e.redaction.Spans(); spans != nil {
 		t.Errorf("cleared redactions should draw no bars, got %v", spans)
 	}
-	if prs := e.entry.ProtectedRanges; len(prs) != 0 {
+	if prs := e.entry.ProtectedRanges(); len(prs) != 0 {
 		t.Errorf("cleared redactions should lift the caret-bar, got %v", prs)
 	}
 }
@@ -276,14 +276,14 @@ func TestRedaction_CaretBarTracksOffsetOnEdit(t *testing.T) {
 	e := newProtectedEditor(t, "abc\nWorld\nxyz")
 	e.SetRedactions([]TextRange{{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 5}})
 
-	if prs := e.entry.ProtectedRanges; len(prs) != 1 || prs[0].Start != 4 || prs[0].End != 9 {
-		t.Fatalf("initial caret-bar = %+v, want {4,9}", e.entry.ProtectedRanges)
+	if prs := e.entry.ProtectedRanges(); len(prs) != 1 || prs[0].Start != 4 || prs[0].End != 9 {
+		t.Fatalf("initial caret-bar = %+v, want {4,9}", e.entry.ProtectedRanges())
 	}
 
-	e.entry.CursorRow, e.entry.CursorColumn = 0, 0
+	e.entry.SetCursorRowColumn(0, 0)
 	e.entry.TypedRune('X') // "Xabc\nWorld\nxyz" — row 1 begin shifts +1
 
-	if prs := e.entry.ProtectedRanges; len(prs) != 1 || prs[0].Start != 5 || prs[0].End != 10 {
-		t.Errorf("caret-bar after edit = %+v, want {5,10}", e.entry.ProtectedRanges)
+	if prs := e.entry.ProtectedRanges(); len(prs) != 1 || prs[0].Start != 5 || prs[0].End != 10 {
+		t.Errorf("caret-bar after edit = %+v, want {5,10}", e.entry.ProtectedRanges())
 	}
 }

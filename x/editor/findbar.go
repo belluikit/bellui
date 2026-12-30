@@ -5,14 +5,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // matchPos records the location and length of a single find match. It is fully
@@ -62,23 +62,23 @@ func newFindBar(getText func() string, onSelect func(int, int, int, int), onHide
 	f.selection = model.NewSelectionModel[matchPos, matchPos](f.matches, func(m matchPos) matchPos { return m })
 
 	f.entry = newFindEntry()
-	f.entry.OnChanged = func(_ string) { f.updateMatches() }
-	f.entry.OnSubmitted = func(_ string) { f.FindNext() }
+	f.entry.SetOnChanged(func(_ string) { f.updateMatches() })
+	f.entry.SetOnSubmitted(func(_ string) { f.FindNext() })
 	f.entry.onEscape = func() { f.hide() }
 
 	f.caseSwitch = widget.NewSwitch(func(_ bool) { f.updateMatches() })
 	f.matchLabel = widget.NewLabel("")
-	f.matchLabel.TextStyle = bellui.TextStyle{Monospace: true}
+	f.matchLabel.SetTextStyle(bellui.TextStyle{Monospace: true})
 
 	prevBtn := widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { f.FindPrev() })
-	prevBtn.Style = widget.ButtonStyleFilledTonal
+	prevBtn.SetStyle(widget.ButtonStyleFilledTonal)
 	nextBtn := widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { f.FindNext() })
-	nextBtn.Style = widget.ButtonStyleFilledTonal
+	nextBtn.SetStyle(widget.ButtonStyleFilledTonal)
 	closeBtn := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { f.hide() })
-	closeBtn.Style = widget.ButtonStyleOutlined
+	closeBtn.SetStyle(widget.ButtonStyleOutlined)
 
 	caseLabel := widget.NewLabel("Aa")
-	caseLabel.TextStyle = bellui.TextStyle{Monospace: true}
+	caseLabel.SetTextStyle(bellui.TextStyle{Monospace: true})
 
 	left := container.NewHBox(widget.NewIcon(theme.SearchIcon()))
 	right := container.NewHBox(
@@ -152,7 +152,7 @@ func (f *findBar) currentIndex() int {
 
 // updateMatches scans the editor text for all occurrences of the search term.
 func (f *findBar) updateMatches() {
-	query := f.entry.Text
+	query := f.entry.Text()
 	if query == "" {
 		f.matches.Set(nil)
 		f.selection.Clear()
@@ -161,7 +161,7 @@ func (f *findBar) updateMatches() {
 		return
 	}
 
-	matches := findMatches(f.getText(), query, f.caseSwitch.On)
+	matches := findMatches(f.getText(), query, f.caseSwitch.On())
 
 	// Swap in the new set. The selection is keyed by matchPos value, so an
 	// active match that survives the re-search stays selected (and reports its
@@ -255,7 +255,7 @@ func (f *findBar) reportMatches() {
 
 // FindNext moves to the next match.
 func (f *findBar) FindNext() {
-	if f.matches.Len() == 0 && f.entry.Text != "" {
+	if f.matches.Len() == 0 && f.entry.Text() != "" {
 		f.updateMatches()
 	}
 	n := f.matches.Len()
@@ -269,7 +269,7 @@ func (f *findBar) FindNext() {
 
 // FindPrev moves to the previous match.
 func (f *findBar) FindPrev() {
-	if f.matches.Len() == 0 && f.entry.Text != "" {
+	if f.matches.Len() == 0 && f.entry.Text() != "" {
 		f.updateMatches()
 	}
 	n := f.matches.Len()
@@ -289,7 +289,7 @@ func (f *findBar) FindPrev() {
 
 // HasQuery returns true if the find bar has a non-empty search term.
 func (f *findBar) HasQuery() bool {
-	return f.entry.Text != ""
+	return f.entry.Text() != ""
 }
 
 // findEntry is a single-line entry with Escape and find shortcut support.

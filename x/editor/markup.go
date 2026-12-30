@@ -1,8 +1,8 @@
 package editor
 
 import (
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // naturalRichSize returns a RichText's natural (unwrapped) size — the extent it
@@ -44,7 +44,7 @@ func boolMarkupKind(markdown bool) MarkupKind {
 // segments (e.g. beneath a signature label).
 func markupSegments(value string, kind MarkupKind) []widget.RichTextSegment {
 	if kind == MarkupMarkdown {
-		return widget.NewRichTextFromMarkdown(value).Segments
+		return widget.NewRichTextFromMarkdown(value).Segments()
 	}
 	return []widget.RichTextSegment{&widget.TextSegment{Text: value}}
 }

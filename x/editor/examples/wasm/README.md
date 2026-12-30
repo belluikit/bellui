@@ -13,8 +13,8 @@ both the **WebGPU** default and the **`-tags gl`** WebGL fallback.
 This is a **separate Go module** (its own `go.mod`), so pulling the full Bellui
 app stack does not add those dependencies to x/editor's `go.mod`. `go build ./...`
 in x/editor does not descend into it. Its `go.mod` replaces
-`github.com/belluikit/bellui/x/editor` with `../..`, so the harness always runs
-the editor in this checkout. The toolkit itself, `github.com/belluikit/bellui`,
+`github.com/belluikit/bellui/x/editor/v2` with `../..`, so the harness always runs
+the editor in this checkout. The toolkit itself, `github.com/belluikit/bellui/v2`,
 comes from the release that `go.mod` pins, unless you build with `LOCAL=1`.
 
 ## Run
@@ -46,7 +46,7 @@ with `open …/wasm/index.html: not a directory`. Its output goes to a
 gitignored `wasm/` folder.
 
 `LOCAL=1` writes a gitignored `go.local.mod`: `go.mod` plus a `replace` of
-`github.com/belluikit/bellui` onto the repository root. This is the same
+`github.com/belluikit/bellui/v2` onto the repository root. This is the same
 ephemeral replace that CI's `x_tests.yml` uses. Use it to test toolkit changes
 that are not released yet. Never commit a `replace` into `go.mod`.
 
@@ -121,7 +121,7 @@ Run each check on **both** backends: `make serve` (WebGPU) and
   batched-quad shader, so nothing draws. It is fixed after v1.2.0. Until
   `go.mod` pins a release with the fix, use `make serve LOCAL=1` or
   `make serve TAGS=gl`.
-- **`main module (github.com/belluikit/bellui/x/editor) does not contain package
+- **`main module (github.com/belluikit/bellui/x/editor/v2) does not contain package
   .../examples/wasm`.** A `go.work` somewhere up the directory tree has put Go
   in workspace mode with x/editor as the main module, which excludes this
   nested module. The Makefile sets `GOWORK=off` to prevent this. If you build

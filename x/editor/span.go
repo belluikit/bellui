@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // SpanKind selects how a [DecoratedSpan] is rendered.
@@ -128,8 +128,8 @@ func spanObjects(span DecoratedSpan, rect geo.Rectangle) []core.CanvasObject {
 
 	case SpanBox:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = col
-		r.StrokeWidth = 1
+		r.SetStrokeColor(col)
+		r.SetStrokeWidth(1)
 		r.Move(rect.Pos)
 		r.Resize(rect.Size)
 		return []core.CanvasObject{r}
@@ -137,9 +137,9 @@ func spanObjects(span DecoratedSpan, rect geo.Rectangle) []core.CanvasObject {
 	case SpanStrikeThrough:
 		y := rect.Pos.Y + rect.Size.Height/2
 		ln := canvas.NewLine(col)
-		ln.StrokeWidth = max(float32(1), rect.Size.Height/14)
-		ln.Position1 = geo.NewPos(rect.Pos.X, y)
-		ln.Position2 = geo.NewPos(rect.Pos.X+rect.Size.Width, y)
+		ln.SetStrokeWidth(max(float32(1), rect.Size.Height/14))
+		ln.SetPosition1(geo.NewPos(rect.Pos.X, y))
+		ln.SetPosition2(geo.NewPos(rect.Pos.X+rect.Size.Width, y))
 		return []core.CanvasObject{ln}
 
 	default: // SpanUnderline
@@ -173,9 +173,9 @@ func underlineObjects(x0, x1, bottomY, rowHeight float32, style UnderlineStyle, 
 			y := center + amp*float32(math.Sin(float64(2*math.Pi*(x-x0)/wavelen)))
 			cur := geo.NewPos(x, y)
 			seg := canvas.NewLine(col)
-			seg.StrokeWidth = thickness
-			seg.Position1 = prev
-			seg.Position2 = cur
+			seg.SetStrokeWidth(thickness)
+			seg.SetPosition1(prev)
+			seg.SetPosition2(cur)
 			objs = append(objs, seg)
 			prev = cur
 			if x >= x1 {
@@ -203,9 +203,9 @@ func underlineObjects(x0, x1, bottomY, rowHeight float32, style UnderlineStyle, 
 	default: // UnderlineSolid
 		y := bottomY - thickness
 		ln := canvas.NewLine(col)
-		ln.StrokeWidth = thickness
-		ln.Position1 = geo.NewPos(x0, y)
-		ln.Position2 = geo.NewPos(x1, y)
+		ln.SetStrokeWidth(thickness)
+		ln.SetPosition1(geo.NewPos(x0, y))
+		ln.SetPosition2(geo.NewPos(x1, y))
 		return []core.CanvasObject{ln}
 	}
 }

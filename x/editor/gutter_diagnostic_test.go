@@ -3,10 +3,10 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestDiagnosticGutter_LineSeverityMap(t *testing.T) {
@@ -103,11 +103,11 @@ func shapeOf(t *testing.T, obj core.CanvasObject) string {
 		return "circle"
 	case *canvas.Polygon:
 		switch {
-		case o.Sides == 3:
+		case o.Sides() == 3:
 			return "triangle"
-		case o.Sides == 4 && o.Angle == 45:
+		case o.Sides() == 4 && o.Angle() == 45:
 			return "square"
-		case o.Sides == 4:
+		case o.Sides() == 4:
 			return "diamond"
 		}
 	}

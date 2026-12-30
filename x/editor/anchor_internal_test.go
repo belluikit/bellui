@@ -3,8 +3,8 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestSpliceBounds(t *testing.T) {
@@ -194,7 +194,7 @@ func TestAnchor_RedactionFollowsInsertedLineAbove(t *testing.T) {
 
 	// The caret-bar offsets re-derive from the shifted span: "HUSH" now starts
 	// at rune offset 8 ("new\naaa\n").
-	pr := e.entry.ProtectedRanges
+	pr := e.entry.ProtectedRanges()
 	if len(pr) != 1 || pr[0].Start != 8 || pr[0].End != 12 {
 		t.Fatalf("caret-bar ranges after insert-above = %v, want [{8 12 ...}]", pr)
 	}

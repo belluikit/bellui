@@ -3,11 +3,11 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestCompositeGutterWidth(t *testing.T) {
@@ -318,7 +318,7 @@ func TestGutterWidget_PhantomRowsFollowFoldedContent(t *testing.T) {
 	got := map[string]float32{}
 	for _, o := range r.Objects() {
 		if txt, ok := o.(*canvas.Text); ok {
-			got[txt.Text] = txt.Position().Y
+			got[txt.Text()] = txt.Position().Y
 		}
 	}
 	// Visible content rows: 1, 8, 9, 10, 11, 12 — six rows from top.
