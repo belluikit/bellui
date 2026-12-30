@@ -164,7 +164,8 @@ are needed.
   what changed and calls the widget's `Refresh()`, which redraws it before the next
   frame. A build with `-race` or `-tags debug` panics on children nobody announced.
 - **A widget whose `MinSize` changed calls `Refresh()`**, so that what holds it is laid
-  out again.
+  out again. If it looks the same as before, `Remeasure()` does that without redrawing
+  it.
 - **`Refresh` and `Layout` run in the direction the widget sits in.** To lay something
   out at another time, wrap that in `bellui.InDirectionOf(widget, func() { ... })`.
 - **A test that looks at the renderer after a change draws a frame first**, with
