@@ -41,20 +41,26 @@ package editor
 // edit). Active folds disable the fork's deferred path entirely (Text stays
 // current), so fold rendering needs no special handling.
 
-// SetDeferTextSync toggles deferred text sync (see [Editor.DeferTextSync]) at
-// runtime — e.g. after loading a large document into an already-shown editor.
-// Disabling flushes any pending edits first, so Entry.Text and OnChanged
-// observers are current before per-keystroke behavior resumes.
+// SetDeferTextSync sets whether the editor reports a change of its text at sync
+// points and not at each key, which keeps typing fast in a document of several
+// megabytes. Those are a new or deleted line, the caret going to another row, undo
+// and redo, the loss of focus, and [Editor.Text]. The handler of
+// [Editor.SetOnChanged] then gets the whole current text. Completion, signature
+// help, protected ranges and masked redactions need each edit, so with one of them
+// each edit is reported as without this. The same goes for folds. It is off in a
+// new editor. Turning it off reports what is pending first.
 func (e *Editor) SetDeferTextSync(on bool) {
-	e.DeferTextSync = on
+	if e.deferTextSync == on {
+		return
+	}
+	e.deferTextSync = on
 	if !on {
 		e.entry.SyncText()
 	}
 	e.entry.SetDeferTextSync(on)
-	e.entry.Refresh()
 }
 
-// docText returns the current document text. Under [Editor.DeferTextSync] it
+// docText returns the current document text. Under [Editor.SetDeferTextSync] it
 // synchronises pending edits first: the deferred OnChanged/Validator/binding
 // notifications run, so the anchored ranges fit the text it returns. With the mode
 // off it is exactly Entry.Text.
@@ -70,7 +76,7 @@ func (e *Editor) docText() string {
 // classification conservatively synced on every deletion because the gate
 // could not tell whether a newline was dying.
 func (e *Editor) noteDeferredEdit() {
-	if !e.DeferTextSync || e.deferredSyncPending {
+	if !e.deferTextSync || e.deferredSyncPending {
 		return
 	}
 	if e.deferredPerEditSync() {
@@ -115,7 +121,7 @@ func (e *Editor) deferredPerEditSync() bool {
 // bookkeeping is updated before syncing, so the OnChanged pipeline re-entering this
 // function cannot loop.
 func (e *Editor) consumeDeferredSync() {
-	if !e.DeferTextSync {
+	if !e.deferTextSync {
 		return
 	}
 	row, lines := e.entry.CursorRow(), e.entry.LineCount()

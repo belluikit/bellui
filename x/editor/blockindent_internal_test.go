@@ -25,7 +25,7 @@ func TestTabIndent_NoSelectionInsertsUnitAtCaret(t *testing.T) {
 func TestTabIndent_NoSelectionUsesTabWhenNotSpaces(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "foo")
-	e.UseSpaces = false
+	e.SetUseSpaces(false)
 	e.SetCursorPos(0, 3)
 
 	e.handleTabIndent(false)
@@ -129,7 +129,7 @@ func TestTabIndent_OnChangedFiresOnce(t *testing.T) {
 	e.entry.Select(0, 0, 2, 1)
 
 	calls := 0
-	e.OnChanged = func(string) { calls++ }
+	e.SetOnChanged(func(string) { calls++ })
 
 	e.handleTabIndent(false)
 
@@ -148,7 +148,7 @@ func TestTabDedent_ProtectedRangeVetoesWholeBatch(t *testing.T) {
 	e.entry.Select(0, 0, 2, 7)
 
 	calls := 0
-	e.OnChanged = func(string) { calls++ }
+	e.SetOnChanged(func(string) { calls++ })
 
 	e.handleTabIndent(true)
 
@@ -217,7 +217,7 @@ func TestTabDedent_MultiLineSingleUndo(t *testing.T) {
 func TestTabIndent_DisabledFallsThroughToLiteralTab(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "foo")
-	e.AutoIndent = false
+	e.SetAutoIndent(false)
 	e.SetCursorPos(0, 3)
 
 	// Drive the real key path: with AutoIndent off, onKey declines and the Entry

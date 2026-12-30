@@ -171,23 +171,23 @@ func main() {
 	status.SetTextStyle(bellui.TextStyle{Monospace: true})
 
 	ed := editor.NewEditor()
-	ed.Highlighter = starlark.New()
+	ed.SetHighlighter(starlark.New())
 	// Composite gutter: line numbers + Phase 5 fold chevrons.
-	ed.Gutter = editor.NewCompositeGutter(
+	ed.SetGutter(editor.NewCompositeGutter(
 		editor.NewLineNumberGutter(),
 		ed.FoldGutter(),
-	)
+	))
 
-	ed.OnCursorChanged = func(row, col int) {
+	ed.SetOnCursorChanged(func(row, col int) {
 		status.SetText(fmt.Sprintf("cursor %d,%d", row+1, col+1))
-	}
+	})
 
 	ed.SetText(sample)
 
 	// Phase 4 protected range: make the api_key line read-only. Any edit that
 	// touches it is vetoed and reported.
 	ed.SetProtectedRanges(protectedFromSample())
-	ed.OnProtectedEditAttempt(func(r editor.TextRange) {
+	ed.SetOnProtectedEditAttempt(func(r editor.TextRange) {
 		status.SetText(fmt.Sprintf("VETOED: line %d is protected (read-only)", r.StartRow+1))
 	})
 

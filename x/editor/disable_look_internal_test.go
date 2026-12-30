@@ -77,20 +77,20 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 	test.NewTempApp(t)
 
 	ed := NewEditor()
-	ed.MinRows = 10
+	ed.SetMinRows(10)
 	ed.SetText(strings.Repeat("hello world\n", 9) + "last")
 	bp := NewBreakpointGutter(nil)
-	bp.Lines = map[int]bool{1: true}
-	ed.Gutter = NewCompositeGutter(NewLineNumberGutter(), bp, ed.DiagnosticGutter(), ed.FoldGutter(), appGutter{})
-	ed.Decorators = []RowDecorator{&CurrentLineDecorator{Row: 1, Color: appRowColor}}
-	ed.SpanDecorators = []SpanDecorator{&StaticSpanDecorator{SpansList: []DecoratedSpan{
+	bp.SetLines(map[int]bool{1: true})
+	ed.SetGutter(NewCompositeGutter(NewLineNumberGutter(), bp, ed.DiagnosticGutter(), ed.FoldGutter(), appGutter{}))
+	ed.SetDecorators([]RowDecorator{&CurrentLineDecorator{row: 1, color: appRowColor}})
+	ed.SetSpanDecorators([]SpanDecorator{&StaticSpanDecorator{spans: []DecoratedSpan{
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5}, Kind: SpanBox, Color: appSpanColor},
-	}}}
+	}}})
 	w := test.NewTempWindow(t, ed)
 	w.Resize(geo.NewSize(500, 400))
 
 	ed.SetDiagnostics([]Diagnostic{{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5}, Severity: SeverityError}})
-	ed.searchSpans.Matches = []TextRange{{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 5}}
+	ed.searchSpans.matches = []TextRange{{StartRow: 1, StartCol: 0, EndRow: 1, EndCol: 5}}
 	ed.SetRedactions([]TextRange{{StartRow: 2, StartCol: 6, EndRow: 2, EndCol: 11}})
 	ed.SetRedactionMode(Masked)
 	ed.SetFoldRegions([]FoldRegion{{Range: TextRange{StartRow: 4, EndRow: 6}, Collapsed: true}})
@@ -105,7 +105,7 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 	redaction := nrgba(toOpaque(themeColor(ColorNameRedaction)))
 	// The editor's find-match decorator leaves Active at -1 until the find bar
 	// navigates, so the match is drawn in the default non-active wash.
-	ed.searchSpans.Active = -1
+	ed.searchSpans.active = -1
 	wash := color.NRGBA{R: 255, G: 180, B: 50, A: 70}
 
 	assertLook := func(t *testing.T, disabled bool) {
@@ -204,8 +204,8 @@ func TestEditor_DisableDimsGutterAndDecorations(t *testing.T) {
 
 	// A gutter and an overlay rebuilt while disabled come up dimmed.
 	ed.Disable()
-	ed.ApplyGutter()
-	ed.ApplyDecorators()
+	ed.applyGutter()
+	ed.applyDecorators()
 	ed.RefreshGutter()
 	ed.RefreshDecorators()
 	assertLook(t, true)

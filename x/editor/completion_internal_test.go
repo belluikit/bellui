@@ -105,7 +105,7 @@ func TestCompletion_AcceptFiresOnChanged(t *testing.T) {
 	test.NewTempApp(t)
 	e := editorWithWords(t, "println")
 	var last string
-	e.OnChanged = func(s string) { last = s }
+	e.SetOnChanged(func(s string) { last = s })
 
 	typeRunes(e, "pr")
 	e.completion.handleKey(&event.KeyEvent{Name: event.KeyEnter})
@@ -699,7 +699,7 @@ func TestCompletion_FlipsAboveAtEditorBottom(t *testing.T) {
 func TestCompletion_OverflowsCompactEditor(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
-	e.MinRows = 3
+	e.SetMinRows(3)
 	e.SetText("word\nword\nword\n")
 	e.SetCompletionProvider(&WordListCompletionProvider{
 		Words: []string{"alpha", "alpine", "amber", "anchor", "ankle", "answer", "antler", "anvil"},

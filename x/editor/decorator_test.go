@@ -22,7 +22,7 @@ func TestCurrentLineDecoratorSkipsOtherRows(t *testing.T) {
 	}
 
 	// Disabled (0 = no highlight).
-	d.Row = 0
+	d.SetRow(0)
 	if objs := d.Decorate(3, pos, size); objs != nil {
 		t.Errorf("disabled: expected nil, got %d objects", len(objs))
 	}
@@ -30,8 +30,7 @@ func TestCurrentLineDecoratorSkipsOtherRows(t *testing.T) {
 
 func TestSearchHighlightDecorator(t *testing.T) {
 	d := NewSearchHighlightDecorator()
-	d.Rows[1] = true // 1-based: line 1
-	d.Rows[5] = true // 1-based: line 5
+	d.SetRows(map[int]bool{1: true, 5: true}) // 1-based
 
 	pos := geo.NewPos(0, 0)
 	size := geo.NewSize(100, 14)

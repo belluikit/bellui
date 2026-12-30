@@ -32,7 +32,7 @@ type Diagnostic struct {
 }
 
 // SetDiagnostics replaces the editor's diagnostic set, refreshing the squiggle
-// overlay and firing the [Editor.OnDiagnosticsChanged] callback. It is
+// overlay and calling the handler of [Editor.SetOnDiagnosticsChanged]. It is
 // idempotent and cheap to call on every publish-diagnostics notification;
 // passing nil (or an empty slice) clears all diagnostics. When the diagnostic
 // picture changes it is also announced to a running screen reader (see
@@ -43,16 +43,14 @@ func (e *Editor) SetDiagnostics(diags []Diagnostic) {
 	e.RefreshDecorators()
 	e.RefreshGutter()
 	e.announceDiagnostics(diags)
-	if e.onDiagnosticsChanged != nil {
-		e.onDiagnosticsChanged(diags)
-	}
+	e.diagnosticsChanged.fire(func(f func([]Diagnostic)) { f(diags) })
 }
 
 // DiagnosticGutter returns the editor's internal [DiagnosticGutter], kept in
 // sync with the diagnostic set on every [Editor.SetDiagnostics]. Compose it into
 // the gutter to show severity markers, e.g.:
 //
-//	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.DiagnosticGutter())
+//	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.DiagnosticGutter()))
 func (e *Editor) DiagnosticGutter() *DiagnosticGutter {
 	return e.diagGutter
 }
@@ -64,9 +62,9 @@ func (e *Editor) DiagnosticGutter() *DiagnosticGutter {
 // non-interactive so it composes alongside an interactive [BreakpointGutter].
 func (e *Editor) SetDiagnosticClickToReveal(enabled bool) {
 	if enabled {
-		e.diagGutter.RevealOnTap = e.RevealRange
+		e.diagGutter.SetRevealOnTap(e.RevealRange)
 	} else {
-		e.diagGutter.RevealOnTap = nil
+		e.diagGutter.SetRevealOnTap(nil)
 	}
 }
 
@@ -74,13 +72,6 @@ func (e *Editor) SetDiagnosticClickToReveal(enabled bool) {
 // [Editor.SetDiagnostics]).
 func (e *Editor) Diagnostics() []Diagnostic {
 	return e.diagnostics.diags
-}
-
-// OnDiagnosticsChanged installs a callback fired whenever the diagnostic set is
-// replaced via [Editor.SetDiagnostics] — the hook a host's problems panel uses
-// to stay in sync. Pass nil to clear it.
-func (e *Editor) OnDiagnosticsChanged(fn func([]Diagnostic)) {
-	e.onDiagnosticsChanged = fn
 }
 
 // diagnosticSpanDecorator is the internal [SpanDecorator] that draws one

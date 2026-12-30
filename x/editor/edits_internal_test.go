@@ -17,7 +17,7 @@ func TestApplyEdit_UserEditSemantics(t *testing.T) {
 
 	changed := 0
 	var last string
-	e.OnChanged = func(s string) { changed++; last = s }
+	e.SetOnChanged(func(s string) { changed++; last = s })
 
 	if !e.ApplyEdit(TextRange{StartRow: 0, StartCol: 6, EndRow: 0, EndCol: 11}, "editor") {
 		t.Fatal("ApplyEdit should apply")
@@ -42,7 +42,7 @@ func TestApplyEdits_BatchIsAtomicSingleUndo(t *testing.T) {
 	e := renderedPopoverEditor(t, "aaa\nbbb\nccc")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	ok := e.ApplyEdits([]TextEdit{
 		{Range: TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 3}, Text: "AAA"},
@@ -95,7 +95,7 @@ func TestApplyEdits_EmptyAndNoop(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "abc")
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	if e.ApplyEdits(nil) {
 		t.Error("an empty batch must report false")
@@ -130,7 +130,7 @@ func TestApplyEdit_DeferredModeSyncs(t *testing.T) {
 	e := newDeferredEditor(t, "hello")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	if !e.ApplyEdit(TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5}, "bye") {
 		t.Fatal("edit should apply")

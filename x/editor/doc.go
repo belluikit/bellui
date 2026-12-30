@@ -21,11 +21,11 @@
 //
 // # Quick Start
 //
-//	editor := editor.NewEditor()
-//	editor.Highlighter = myHighlighter
-//	editor.Gutter = editor.NewCompositeGutter(
+//	ed := editor.NewEditor()
+//	ed.SetHighlighter(myHighlighter)
+//	ed.SetGutter(editor.NewCompositeGutter(
 //	    editor.NewLineNumberGutter(),
 //	    editor.NewBreakpointGutter(onToggle),
-//	)
-//	window.SetContent(editor)
+//	))
+//	window.SetContent(ed)
 package editor

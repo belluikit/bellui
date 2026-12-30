@@ -23,7 +23,7 @@ func TestEditor_CodeStaysLeftToRight(t *testing.T) {
 
 	capture := func(dir bellui.Direction) (image.Image, *Editor) {
 		e := NewEditor()
-		e.Gutter = NewLineNumberGutter()
+		e.SetGutter(NewLineNumberGutter())
 		e.SetText(src)
 		w := test.NewTempWindow(t, container.NewDirectionScope(e, dir))
 		w.Resize(geo.NewSize(420, 160))
@@ -59,7 +59,7 @@ func (h dirHighlighter) Highlight(line string, state int) ([]StyleRun, int) {
 func TestEditor_PassesRunDirection(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEditor()
-	e.Highlighter = dirHighlighter{bellui.TextDirectionFirstStrong}
+	e.SetHighlighter(dirHighlighter{bellui.TextDirectionFirstStrong})
 	e.SetText(`"مرحبا"`)
 	test.NewTempWindow(t, e) // the highlighter is wired when the editor first renders
 	runs, _ := e.entry.LineHighlighter()(`"مرحبا"`, 0)

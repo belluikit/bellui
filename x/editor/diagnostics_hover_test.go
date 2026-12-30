@@ -96,8 +96,8 @@ func TestHover_DiagnosticAndProviderCombine(t *testing.T) {
 		t.Errorf("card should combine diagnostic and provider content, got %q", md)
 	}
 	// Diagnostics own the squiggle, so no extra outline box is drawn.
-	if e.hoverOutline.SpansList != nil {
-		t.Errorf("diagnostic hover should not add an outline (squiggle suffices), got %v", e.hoverOutline.SpansList)
+	if e.hoverOutline.spans != nil {
+		t.Errorf("diagnostic hover should not add an outline (squiggle suffices), got %v", e.hoverOutline.spans)
 	}
 }
 

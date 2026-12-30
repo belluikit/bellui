@@ -110,7 +110,7 @@ func TestRedaction_MaskedBarsCaretEntry(t *testing.T) {
 func TestRedaction_MaskedEditVetoedSilently(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	var hits []TextRange
-	e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
+	e.SetOnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 	redactWorld(e) // masked, NOT added to SetProtectedRanges
 
 	e.entry.SetCursorColumn(8) // inside the masked span
@@ -143,7 +143,7 @@ func TestRedaction_MaskedBoundaryInsertVetoed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newProtectedEditor(t, protSample)
 			var hits []TextRange
-			e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
+			e.SetOnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 			redactWorld(e) // masked, NOT added to SetProtectedRanges
 
 			e.entry.SetCursorColumn(tc.col)
@@ -196,7 +196,7 @@ func TestRedaction_ToggleNoDocumentChangeNoOnChanged(t *testing.T) {
 	redactWorld(e)
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.SetOnChanged(func(string) { changed++ })
 
 	e.SetRedactionMode(Revealed)
 	e.SetRedactionMode(Masked)
@@ -236,7 +236,7 @@ func TestRedaction_RevealedDrawsNoBarAndLiftsCaretBar(t *testing.T) {
 func TestRedaction_RevealKeepsProtectionWhenAlsoProtected(t *testing.T) {
 	e := newProtectedEditor(t, protSample)
 	var hits []TextRange
-	e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
+	e.SetOnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 
 	// Mask AND protect the same span, then reveal it.
 	redactWorld(e)

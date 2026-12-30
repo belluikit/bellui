@@ -540,6 +540,32 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
   call. In v1 the editor reported it when something next refreshed it.
 - **`OnCursorChanged` is called when the caret moves**, and no longer after every edit
   or refresh that leaves it in place. Use `OnChanged` to hear of edits.
+- **`Editor` has no fields any more.** `ed.Highlighter = h` is `ed.SetHighlighter(h)`,
+  `ed.OnChanged = f` is `ed.SetOnChanged(f)`, and `ed.TabWidth` is `ed.TabWidth()`. The
+  same goes for the others. `AddChangedListener` and the like watch an event without
+  taking the handler.
+- **A setter takes effect at once, also on an editor on screen.** `ApplyGutter` and
+  `ApplyDecorators` are gone, as `SetGutter`, `SetDecorators` and `SetSpanDecorators` do
+  what they did. `SetKeyMap` and `SetMinRows` work after the editor was shown. An
+  editor with `SetAutoGrow(true)` fits its text before the first edit, and `SetMinRows`
+  doesn't matter to it.
+- **`OnDiagnosticsChanged(f)`, `OnRequestNavigation(f)` and `OnProtectedEditAttempt(f)`**
+  are `SetOnDiagnosticsChanged(f)` and so on. The old names return the handler.
+- **The gutters have no fields either**: `BreakpointGutter`, `DiagnosticGutter`,
+  `FoldGutter` and `LineNumberGutter`. Their setters redraw the editor they are in, with
+  no `RefreshGutter` after them. `breakpoints.Lines[3] = true` is
+  `breakpoints.SetLines(lines)`, and `Lines()` returns a copy.
+- **Nor do the decorators**: `CurrentLineDecorator`, `SearchHighlightDecorator`,
+  `StaticSpanDecorator` and `SearchMatchSpanDecorator`. `current.Row = 3` with
+  `ed.RefreshDecorators()` after it is `current.SetRow(3)`. `marked.Rows[3] = true` is
+  `marked.SetRows(rows)`, and `Rows()` returns a copy. `StaticSpanDecorator.SpansList` is
+  `Spans()` and `SetSpans`. `NewStaticSpanDecorator(spans)` and
+  `NewSearchMatchSpanDecorator(matches)` make the two that had no constructor.
+  `RefreshDecorators` is for decorators of your own.
+- `Color()` of a `CurrentLineDecorator` or `SearchHighlightDecorator` is nil until you set
+  one. It is drawn in the same default color as before.
+- The sample providers, such as `WordListCompletionProvider`, keep their fields.
+
 
 ## Tests
 

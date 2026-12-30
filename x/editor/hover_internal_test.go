@@ -72,7 +72,7 @@ func TestHover_TriggerShowsCardAndOutline(t *testing.T) {
 	if p.calls != 1 {
 		t.Errorf("provider should have been queried once, got %d", p.calls)
 	}
-	if got := e.hoverOutline.SpansList; len(got) != 1 ||
+	if got := e.hoverOutline.spans; len(got) != 1 ||
 		got[0].Range != (TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 6}) {
 		t.Errorf("hovered range should be outlined, got %v", got)
 	}
@@ -138,7 +138,7 @@ func TestHover_DismissesOnMoveAway(t *testing.T) {
 	if e.hover.visible() {
 		t.Error("the card should dismiss when grace fires off the card")
 	}
-	if e.hoverOutline.SpansList != nil {
+	if e.hoverOutline.spans != nil {
 		t.Error("outline should be cleared on dismiss")
 	}
 }
@@ -217,7 +217,7 @@ func TestHover_ClearingProviderDismisses(t *testing.T) {
 	if e.hover.visible() {
 		t.Error("clearing the provider should dismiss the card")
 	}
-	if e.hoverOutline.SpansList != nil {
+	if e.hoverOutline.spans != nil {
 		t.Error("outline should be cleared when the provider is removed")
 	}
 }

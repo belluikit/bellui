@@ -77,15 +77,15 @@ func TestEditor_Disable(t *testing.T) {
 	cb := bellui.CurrentApp().Clipboard()
 
 	ed := NewEditor()
-	ed.MinRows = 5
-	ed.Highlighter = redHighlighter{}
+	ed.SetMinRows(5)
+	ed.SetHighlighter(redHighlighter{})
 	hover := &countingHover{}
 	ed.SetHoverProvider(hover)
 	ed.SetText(strings.Repeat("hello world\n", 60) + "last")
 	changes, saves, runs := 0, 0, 0
-	ed.OnChanged = func(string) { changes++ }
-	ed.OnSave = func() { saves++ }
-	ed.OnRun = func() { runs++ }
+	ed.SetOnChanged(func(string) { changes++ })
+	ed.SetOnSave(func() { saves++ })
+	ed.SetOnRun(func() { runs++ })
 
 	// Disable before the first draw: no window, no renderer.
 	ed.Disable()

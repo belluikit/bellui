@@ -33,7 +33,7 @@ type IndentContext struct {
 // "\n"+indent as a single edit); a provider only decides the whitespace.
 //
 // With no provider installed the editor inherits the current line's indentation
-// (see [Editor.AutoIndent]). Install one with [Editor.IndentProvider]; the
+// (see [Editor.AutoIndent]). Install one with [Editor.SetIndentProvider]; the
 // `starlark` sub-package ships [starlark.IndentProvider] as a template.
 //
 // IndentForNewLine is called on the UI goroutine during Enter handling and must
@@ -47,11 +47,11 @@ type IndentProvider interface {
 // indentUnit returns one indentation level for the editor: TabWidth spaces when
 // UseSpaces is set, otherwise a single tab. TabWidth defaults to 4 when unset.
 func (e *Editor) indentUnit() string {
-	w := e.TabWidth
+	w := e.tabWidth
 	if w <= 0 {
 		w = defaultTabWidth
 	}
-	if e.UseSpaces {
+	if e.useSpaces {
 		return strings.Repeat(" ", w)
 	}
 	return "\t"
@@ -76,7 +76,7 @@ func leadingWhitespace(s string) string {
 // it composes with the rest of the editor for free: protected/masked ranges veto
 // it through BeforeChange, undo removes it in one step, and OnChanged fires once.
 func (e *Editor) handleEnterAutoIndent() bool {
-	if !e.AutoIndent {
+	if !e.autoIndent {
 		return false
 	}
 	// A selection makes the post-erase insertion point ambiguous (it can span
@@ -91,8 +91,8 @@ func (e *Editor) handleEnterAutoIndent() bool {
 	}
 	line := lines[row]
 	newIndent := leadingWhitespace(line)
-	if e.IndentProvider != nil {
-		newIndent = e.IndentProvider.IndentForNewLine(IndentContext{
+	if e.indentProvider != nil {
+		newIndent = e.indentProvider.IndentForNewLine(IndentContext{
 			Line:       line,
 			Col:        col,
 			PrevIndent: newIndent,

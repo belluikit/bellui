@@ -13,19 +13,19 @@ import (
 )
 
 editor := editor.NewEditor()
-editor.Highlighter = starlark.New()
-editor.Gutter = editor.NewCompositeGutter(
+editor.SetHighlighter(starlark.New())
+editor.SetGutter(editor.NewCompositeGutter(
     editor.NewLineNumberGutter(),
     editor.NewBreakpointGutter(func(lines map[int]bool) {
         fmt.Println("breakpoints:", lines)
     }),
-)
-editor.Decorators = []editor.RowDecorator{
+))
+editor.SetDecorators([]editor.RowDecorator{
     editor.NewCurrentLineDecorator(0),
-}
+})
 
-editor.OnChanged = func(text string) { /* user edited */ }
-editor.OnSave = func() { /* Cmd+S (macOS) or Ctrl+S pressed */ }
+editor.SetOnChanged(func(text string) { /* user edited */ })
+editor.SetOnSave(func() { /* Cmd+S (macOS) or Ctrl+S pressed */ })
 
 window.SetContent(editor)
 editor.Focus() // enable keyboard shortcuts immediately

@@ -124,7 +124,7 @@ func (e *Editor) applyLook() {
 		e.entry.SetStyleOverlayForRow(e.semantic.runsForRow)
 	}
 	e.applyHighlighter()
-	e.entry.Refresh()
+	e.redrawText()
 	if e.gutterW != nil {
 		e.gutterW.disabled = e.disabled
 		e.gutterW.Refresh()
@@ -224,7 +224,7 @@ func ownsGutterLook(p GutterProvider) bool {
 	case *LineNumberGutter, *FoldGutter, *BreakpointGutter:
 		return true
 	case *DiagnosticGutter:
-		return g.MarkerFunc == nil // a MarkerFunc draws the app's marker
+		return g.markerFunc == nil // a MarkerFunc draws the app's marker
 	}
 	return false
 }

@@ -30,7 +30,7 @@ func (sameIndenter) ReindentOnType(ctx IndentContext, _ rune) (string, bool) {
 func TestElectric_ReindentsOnTrigger(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x") // two 4-space levels
-	e.IndentProvider = colonDedenter{}
+	e.SetIndentProvider(colonDedenter{})
 	e.SetCursorPos(0, 9)
 
 	e.entry.TypedRune(':') // completes "x:" → dedent one level
@@ -47,7 +47,7 @@ func TestElectric_ReindentsOnTrigger(t *testing.T) {
 func TestElectric_NonTriggerRuneUntouched(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
-	e.IndentProvider = colonDedenter{}
+	e.SetIndentProvider(colonDedenter{})
 	e.SetCursorPos(0, 9)
 
 	e.entry.TypedRune('y') // not electric
@@ -61,7 +61,7 @@ func TestElectric_InertWithoutReindentProvider(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
 	// A plain IndentProvider without the optional extension: never electric.
-	e.IndentProvider = fixedIndentProvider{indent: "  "}
+	e.SetIndentProvider(fixedIndentProvider{indent: "  "})
 	e.SetCursorPos(0, 9)
 
 	e.entry.TypedRune(':')
@@ -74,8 +74,8 @@ func TestElectric_InertWithoutReindentProvider(t *testing.T) {
 func TestElectric_InertWhenAutoIndentOff(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
-	e.IndentProvider = colonDedenter{}
-	e.AutoIndent = false
+	e.SetIndentProvider(colonDedenter{})
+	e.SetAutoIndent(false)
 	e.SetCursorPos(0, 9)
 
 	e.entry.TypedRune(':')
@@ -88,7 +88,7 @@ func TestElectric_InertWhenAutoIndentOff(t *testing.T) {
 func TestElectric_InertWhilePopoverOpen(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
-	e.IndentProvider = colonDedenter{}
+	e.SetIndentProvider(colonDedenter{})
 	e.SetCursorPos(0, 9)
 	e.activePopovers = []*popover{newTestPopover()} // a popover owns input
 
@@ -102,7 +102,7 @@ func TestElectric_InertWhilePopoverOpen(t *testing.T) {
 func TestElectric_SameIndentIsNoOp(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "    x")
-	e.IndentProvider = sameIndenter{}
+	e.SetIndentProvider(sameIndenter{})
 	e.SetCursorPos(0, 5)
 
 	e.entry.TypedRune(':')
@@ -120,7 +120,7 @@ func TestElectric_SameIndentIsNoOp(t *testing.T) {
 func TestElectric_UndoIsDistinctStep(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
-	e.IndentProvider = colonDedenter{}
+	e.SetIndentProvider(colonDedenter{})
 	e.SetCursorPos(0, 9)
 
 	e.entry.TypedRune(':')
@@ -141,7 +141,7 @@ func TestElectric_UndoIsDistinctStep(t *testing.T) {
 func TestElectric_ProtectedIndentVetoes(t *testing.T) {
 	test.NewTempApp(t)
 	e := renderedPopoverEditor(t, "        x")
-	e.IndentProvider = colonDedenter{}
+	e.SetIndentProvider(colonDedenter{})
 	// Protect the leading whitespace: the reindent's deletion overlaps it and is
 	// vetoed silently; the typed character stays.
 	e.SetProtectedRanges([]TextRange{{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 8}})

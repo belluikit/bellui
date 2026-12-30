@@ -36,7 +36,7 @@ func newProtectedEditor(t *testing.T, text string) *Editor {
 // protectWorld protects "World" and records every rejected range.
 func protectWorld(e *Editor) *[]TextRange {
 	var hits []TextRange
-	e.OnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
+	e.SetOnProtectedEditAttempt(func(r TextRange) { hits = append(hits, r) })
 	e.SetProtectedRanges([]TextRange{worldRange})
 	return &hits
 }

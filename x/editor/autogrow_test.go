@@ -16,8 +16,8 @@ func TestAutoGrow_ZeroMaxMeansFifty(t *testing.T) {
 
 	height := func(maxRows int) float32 {
 		e := NewEditor()
-		e.AutoGrow = true
-		e.MaxAutoGrowRows = maxRows
+		e.SetAutoGrow(true)
+		e.SetMaxAutoGrowRows(maxRows)
 		e.SetText(text)
 		return e.entry.MinSize().Height
 	}

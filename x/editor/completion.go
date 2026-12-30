@@ -335,11 +335,7 @@ func (c *completionController) show() {
 		c.dismiss()
 		return
 	}
-	limit := maxVisibleCompletions
-	if c.e.MaxCompletionRows > 0 {
-		limit = c.e.MaxCompletionRows
-	}
-	c.popup.SetMaxVisibleRows(limit)
+	c.limitRows()
 
 	// SetItems keeps an in-range selection; an empty set first forces the
 	// selection back to the top for the refreshed list, matching a fresh show.
@@ -418,6 +414,18 @@ func (c *completionController) reposition() {
 		return
 	}
 	c.popup.Move(pos)
+}
+
+// limitRows tells the popup, once there is one, how many rows it may show.
+func (c *completionController) limitRows() {
+	if c.popup == nil {
+		return
+	}
+	limit := maxVisibleCompletions
+	if c.e.maxCompletionRows > 0 {
+		limit = c.e.maxCompletionRows
+	}
+	c.popup.SetMaxVisibleRows(limit)
 }
 
 // ensureUI lazily builds the fork completion popup on the editor's canvas. It

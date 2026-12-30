@@ -41,7 +41,7 @@ func (e *Editor) SetRedactions(ranges []TextRange) {
 
 // SetRedactionMode flips between [Masked] and [Revealed]. It is a pure
 // re-render plus a caret-bar recompute — it never mutates the document and never
-// fires [Editor.OnChanged].
+// calls the handler of [Editor.SetOnChanged].
 func (e *Editor) SetRedactionMode(m RedactionMode) {
 	e.redaction.setMode(m)
 }

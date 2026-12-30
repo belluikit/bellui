@@ -137,7 +137,7 @@ func (e *Editor) trackAnchors(newText string) {
 	// Semantic-token overlay (#179): shift the published tokens so the foreground
 	// follows the text until the host republishes on the next analyze pass.
 	if tokens && e.semantic.shift(oldIdx, newIdx, sp) {
-		e.entry.Refresh()
+		e.redrawText()
 	}
 }
 

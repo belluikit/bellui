@@ -71,7 +71,7 @@ const largeDocRowThreshold = 4000
 
 // lineCount returns the document's logical-line count via the fork's O(1)
 // [widget.Entry.LineCount] (pre-rebrand tracker #149, pre-rebrand tracker #459) — read from the buffer's line
-// index, so it is live even between [Editor.DeferTextSync] sync points and
+// index, so it is live even between [Editor.SetDeferTextSync] sync points and
 // never scans the document.
 func (e *Editor) lineCount() int {
 	return e.entry.LineCount()

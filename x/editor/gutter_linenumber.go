@@ -13,9 +13,8 @@ import (
 // LineNumberGutter renders line numbers in the gutter area.
 // It implements [GutterProvider].
 type LineNumberGutter struct {
-	// MinDigits is the minimum number of digit columns to reserve.
-	// Defaults to 3 when zero.
-	MinDigits int
+	gutterOwner
+	minDigits int // 0 = the default, 3
 }
 
 // NewLineNumberGutter creates a line number gutter with default settings.
@@ -23,11 +22,18 @@ func NewLineNumberGutter() *LineNumberGutter {
 	return &LineNumberGutter{}
 }
 
-func (g *LineNumberGutter) minDigits() int {
-	if g.MinDigits > 0 {
-		return g.MinDigits
+// MinDigits returns the least number of digits there is room for. 0 is the
+// default, 3.
+func (g *LineNumberGutter) MinDigits() int { return g.minDigits }
+
+// SetMinDigits sets the least number of digits there is room for. 0 is the
+// default, 3.
+func (g *LineNumberGutter) SetMinDigits(digits int) {
+	if g.minDigits == digits {
+		return
 	}
-	return 3
+	g.minDigits = digits
+	g.redraw()
 }
 
 // GutterColumn implements [GutterColumnProvider]: line numbers sit between the
@@ -36,10 +42,11 @@ func (g *LineNumberGutter) GutterColumn() GutterColumn { return GutterColumnLine
 
 // Width implements [GutterProvider].
 func (g *LineNumberGutter) Width(totalRows int, textSize float32) float32 {
-	digits := len(fmt.Sprint(totalRows))
-	if digits < g.minDigits() {
-		digits = g.minDigits()
+	least := g.minDigits
+	if least <= 0 {
+		least = 3
 	}
+	digits := max(least, len(fmt.Sprint(totalRows)))
 	// Measure digit string plus trailing space for padding.
 	measured := bellui.MeasureText(
 		strings.Repeat("0", digits)+" ",

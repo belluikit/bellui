@@ -43,10 +43,10 @@ type ReindentProvider interface {
 // removes the typed character. It is inert while a popover owns input, so it
 // cannot fight the completion popup's anchoring.
 func (e *Editor) handleElectricRune(r rune) {
-	if !e.AutoIndent || len(e.activePopovers) > 0 {
+	if !e.autoIndent || len(e.activePopovers) > 0 {
 		return
 	}
-	rp, ok := e.IndentProvider.(ReindentProvider)
+	rp, ok := e.indentProvider.(ReindentProvider)
 	if !ok {
 		return
 	}

@@ -18,7 +18,7 @@ func TestSetCursorPos_ReportsOnePlace(t *testing.T) {
 	e.SetCursorPos(0, 12)
 
 	var got [][2]int
-	e.OnCursorChanged = func(row, col int) { got = append(got, [2]int{row, col}) }
+	e.SetOnCursorChanged(func(row, col int) { got = append(got, [2]int{row, col}) })
 	e.SetCursorPos(1, 1)
 	e.SetCursorPos(2, 9)
 	assert.Equal(t, [][2]int{{1, 1}, {2, 9}}, got)

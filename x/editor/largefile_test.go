@@ -26,8 +26,8 @@ func buildLargeEditor(t testing.TB, n int) *Editor {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewEditor()
-	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
-	e.Decorators = []RowDecorator{NewCurrentLineDecorator(1)}
+	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
+	e.SetDecorators([]RowDecorator{NewCurrentLineDecorator(1)})
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(800, 600))
@@ -168,11 +168,11 @@ func TestLargeFile_HighlighterIsWindowed(t *testing.T) {
 
 	var calls int64
 	e := NewEditor()
-	e.Highlighter = HighlighterFunc(func(line string, state int) ([]StyleRun, int) {
+	e.SetHighlighter(HighlighterFunc(func(line string, state int) ([]StyleRun, int) {
 		atomic.AddInt64(&calls, 1)
 		return []StyleRun{{Text: line}}, 0
-	})
-	e.Gutter = NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter())
+	}))
+	e.SetGutter(NewCompositeGutter(NewLineNumberGutter(), e.FoldGutter()))
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(800, 600))
