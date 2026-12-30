@@ -5,15 +5,15 @@ package mobile
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -45,11 +45,11 @@ func TestMobileCanvas_DismissMenu(t *testing.T) {
 	c.Resize(geo.NewSize(100, 100))
 
 	assert.NotNil(t, c.menu)
-	menuObj := c.menu.(*bellui.Container).Objects[1].(*bellui.Container).Objects[1].(*menuLabel)
+	menuObj := c.menu.(*bellui.Container).Objects()[1].(*bellui.Container).Objects()[1].(*menuLabel)
 	point := &event.PointEvent{Position: geo.NewPos(10, 10)}
 	menuObj.Tapped(point)
 
-	tapMeItem := c.Overlays().Top().(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items[0].(event.Tappable)
+	tapMeItem := c.Overlays().Top().(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items()[0].(event.Tappable)
 	tapMeItem.Tapped(point)
 	assert.Nil(t, c.menu)
 }
@@ -63,16 +63,16 @@ func TestMobileCanvas_Menu(t *testing.T) {
 	)
 
 	c.showMenu(menu)
-	menuObjects := c.menu.(*bellui.Container).Objects[1].(*bellui.Container)
-	assert.Equal(t, 3, len(menuObjects.Objects))
-	header, ok := menuObjects.Objects[0].(*bellui.Container)
+	menuObjects := c.menu.(*bellui.Container).Objects()[1].(*bellui.Container)
+	assert.Equal(t, 3, len(menuObjects.Objects()))
+	header, ok := menuObjects.Objects()[0].(*bellui.Container)
 	assert.True(t, ok)
-	closed, ok := header.Objects[0].(*widget.Button)
+	closed, ok := header.Objects()[0].(*widget.Button)
 	assert.True(t, ok)
-	assert.Equal(t, theme.CancelIcon().Name(), closed.Icon.Name())
+	assert.Equal(t, theme.CancelIcon().Name(), closed.Icon().Name())
 
 	for i := 1; i < 3; i++ {
-		item, ok := menuObjects.Objects[i].(*menuLabel)
+		item, ok := menuObjects.Objects()[i].(*menuLabel)
 		assert.True(t, ok)
 		assert.Equal(t, labels[i-1], item.menu.Label)
 	}
@@ -91,16 +91,16 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 	)
 
 	c.showMenu(menu)
-	topObj := c.menu.(*bellui.Container).Objects[1].(*bellui.Container).Objects[1].(*menuLabel)
+	topObj := c.menu.(*bellui.Container).Objects()[1].(*bellui.Container).Objects()[1].(*menuLabel)
 	assert.Equal(t, "Top", topObj.menu.Label)
 
 	test.Tap(topObj)
 	assert.Equal(t, 1, len(c.Overlays().List()))
 	rootOverlay := c.Overlays().Top()
-	parentItem := rootOverlay.(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items[0]
+	parentItem := rootOverlay.(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items()[0]
 	parentDetails := test.WidgetRenderer(parentItem.(core.Widget))
 	text := parentDetails.Objects()[2].(*belluicanvas.Text)
-	assert.Equal(t, "Parent", text.Text)
+	assert.Equal(t, "Parent", text.Text())
 
 	test.Tap(parentItem.(event.Tappable))
 	assert.NotNil(t, c.menu) // still visible
@@ -108,11 +108,11 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 	childMenu := parentItem.(interface{ Child() *widget.Menu }).Child()
 	assert.NotNil(t, childMenu)
 	assert.True(t, childMenu.Visible())
-	assert.Equal(t, 1, len(childMenu.Items))
+	assert.Equal(t, 1, len(childMenu.Items()))
 
-	childDetails := test.WidgetRenderer(childMenu.Items[0].(core.Widget))
+	childDetails := test.WidgetRenderer(childMenu.Items()[0].(core.Widget))
 	text = childDetails.Objects()[2].(*belluicanvas.Text)
-	assert.Equal(t, "One", text.Text)
+	assert.Equal(t, "One", text.Text())
 }
 
 func dummyWin(d *driver, title string) *window {

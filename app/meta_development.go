@@ -4,9 +4,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/metadata"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/metadata"
 )
 
 func checkLocalMetadata() {

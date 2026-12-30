@@ -5,14 +5,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -34,37 +36,16 @@ type selectableCanvas interface {
 // Label widget is a label component with appropriate padding and layout.
 type Label struct {
 	BaseWidget
-	Text      string
-	Alignment bellui.TextAlign // The alignment of the text
-	Wrapping  bellui.TextWrap  // The wrapping of the text
-	TextStyle bellui.TextStyle // The style of the label text
+	text       string
+	alignment  bellui.TextAlign
+	wrapping   bellui.TextWrap
+	textStyle  bellui.TextStyle
+	truncation bellui.TextTruncation
+	importance Importance
+	sizeName   bellui.ThemeSizeName
+	selectable bool
 
-	// The truncation mode of the text
-	//
-	// Since: 1.0
-	Truncation bellui.TextTruncation
-	// Importance informs how the label should be styled, i.e. warning or disabled
-	//
-	// Since: 1.0
-	Importance Importance
-
-	// The theme size name for the text size of the label
-	//
-	// Since: 1.0
-	SizeName bellui.ThemeSizeName
-
-	// If set to true, Selectable indicates that this label should support select interaction
-	// to allow the text to be copied.
-	//
-	//Since: 1.0
-	Selectable bool
-
-	// ShowTooltipWhenTruncated, when true, shows a hover tooltip with the full
-	// text when the label is truncated. Only effective when Truncation is set to
-	// a non-off mode (e.g. TextTruncateEllipsis or TextTruncateClip).
-	//
-	// Since: 1.0
-	ShowTooltipWhenTruncated bool
+	showTooltipWhenTruncated bool
 
 	provider *RichText
 	// synced records that SyncState just synced the segments and refreshed
@@ -98,27 +79,212 @@ func NewLabelWithData(data binding.String) *Label {
 // NewLabelWithStyle creates a new label widget with the set text content
 func NewLabelWithStyle(text string, alignment bellui.TextAlign, style bellui.TextStyle) *Label {
 	l := &Label{
-		Text:      text,
-		Alignment: alignment,
-		TextStyle: style,
+		text:      text,
+		alignment: alignment,
+		textStyle: style,
 	}
 
 	l.ExtendBaseWidget(l)
 	return l
 }
 
+// Text is the text of the label.
+//
+// Since: 2.0
+func (l *Label) Text() string {
+	own.Check()
+	return l.text
+}
+
+// SetText sets the text of the label.
+func (l *Label) SetText(text string) {
+	own.Check()
+	if l.text == text {
+		return
+	}
+	l.text = text
+	l.stateChanged(tree.Layout)
+}
+
+// Alignment is the alignment of the text.
+//
+// Since: 2.0
+func (l *Label) Alignment() bellui.TextAlign {
+	own.Check()
+	return l.alignment
+}
+
+// SetAlignment sets the alignment of the text.
+//
+// Since: 2.0
+func (l *Label) SetAlignment(alignment bellui.TextAlign) {
+	own.Check()
+	if l.alignment == alignment {
+		return
+	}
+	l.alignment = alignment
+	l.stateChanged(tree.Paint)
+}
+
+// Wrapping is how the text wraps.
+//
+// Since: 2.0
+func (l *Label) Wrapping() bellui.TextWrap {
+	own.Check()
+	return l.wrapping
+}
+
+// SetWrapping sets how the text wraps.
+//
+// Since: 2.0
+func (l *Label) SetWrapping(wrapping bellui.TextWrap) {
+	own.Check()
+	if l.wrapping == wrapping {
+		return
+	}
+	l.wrapping = wrapping
+	l.stateChanged(tree.Layout)
+}
+
+// TextStyle is the style of the text.
+//
+// Since: 2.0
+func (l *Label) TextStyle() bellui.TextStyle {
+	own.Check()
+	return l.textStyle
+}
+
+// SetTextStyle sets the style of the text.
+//
+// Since: 2.0
+func (l *Label) SetTextStyle(style bellui.TextStyle) {
+	own.Check()
+	if l.textStyle == style {
+		return
+	}
+	l.textStyle = style
+	l.stateChanged(tree.Layout)
+}
+
+// Truncation is how text that does not fit is cut.
+//
+// Since: 2.0
+func (l *Label) Truncation() bellui.TextTruncation {
+	own.Check()
+	return l.truncation
+}
+
+// SetTruncation sets how text that does not fit is cut.
+//
+// Since: 2.0
+func (l *Label) SetTruncation(truncation bellui.TextTruncation) {
+	own.Check()
+	if l.truncation == truncation {
+		return
+	}
+	l.truncation = truncation
+	l.stateChanged(tree.Layout)
+}
+
+// Importance is how the label is styled, such as a warning or disabled.
+//
+// Since: 2.0
+func (l *Label) Importance() Importance {
+	own.Check()
+	return l.importance
+}
+
+// SetImportance sets how the label is styled, such as a warning or disabled.
+// Only the colour changes.
+//
+// Since: 2.0
+func (l *Label) SetImportance(importance Importance) {
+	own.Check()
+	if l.importance == importance {
+		return
+	}
+	l.importance = importance
+	l.stateChanged(tree.Paint)
+}
+
+// SizeName is the theme size of the text, or empty for
+// [theme.SizeNameText].
+//
+// Since: 2.0
+func (l *Label) SizeName() bellui.ThemeSizeName {
+	own.Check()
+	return l.sizeName
+}
+
+// SetSizeName sets the theme size of the text. An empty name is
+// [theme.SizeNameText].
+//
+// Since: 2.0
+func (l *Label) SetSizeName(name bellui.ThemeSizeName) {
+	own.Check()
+	if l.sizeName == name {
+		return
+	}
+	l.sizeName = name
+	l.stateChanged(tree.Layout)
+}
+
+// Selectable reports whether the text can be selected and copied.
+// The window can decide it instead, see [bellui.SelectableMode].
+//
+// Since: 2.0
+func (l *Label) Selectable() bool {
+	own.Check()
+	return l.selectable
+}
+
+// SetSelectable sets whether the text can be selected and copied.
+//
+// Since: 2.0
+func (l *Label) SetSelectable(selectable bool) {
+	own.Check()
+	if l.selectable == selectable {
+		return
+	}
+	l.selectable = selectable
+	l.stateChanged(tree.Layout)
+}
+
+// ShowTooltipWhenTruncated reports whether a hover shows the full text of a
+// label that is truncated.
+//
+// Since: 2.0
+func (l *Label) ShowTooltipWhenTruncated() bool {
+	own.Check()
+	return l.showTooltipWhenTruncated
+}
+
+// SetShowTooltipWhenTruncated sets whether a hover shows the full text in a
+// tooltip when the label is truncated. It needs a truncation other than
+// [bellui.TextTruncateOff].
+//
+// Since: 2.0
+func (l *Label) SetShowTooltipWhenTruncated(show bool) {
+	own.Check()
+	if l.showTooltipWhenTruncated == show {
+		return
+	}
+	l.showTooltipWhenTruncated = show
+	l.stateChanged(tree.Layout)
+}
+
 // AccessibleRole returns [core.RoleLabel].
 func (l *Label) AccessibleRole() core.AccessibleRole { return core.RoleLabel }
 
 // AccessibleLabel returns the label text.
-func (l *Label) AccessibleLabel() string { return l.Text }
+func (l *Label) AccessibleLabel() string { return l.text }
 
 var _ core.AccessibleTexter = (*Label)(nil)
 
 // AccessibleText returns the label text for assistive technologies (pre-rebrand tracker #556):
 // together with the selection offsets below it lets a screen reader read a
 // selectable label's content, selection and caret, not just its static value.
-func (l *Label) AccessibleText() string { return l.Text }
+func (l *Label) AccessibleText() string { return l.text }
 
 // AccessibleSelection returns the user selection as a half-open rune range;
 // when nothing is selected both offsets are the cursor position. Always
@@ -146,7 +312,7 @@ func (l *Label) SetAccessibleSelection(start, end int) {
 		return
 	}
 	onMain(func() {
-		l.selection.setAccessibleSelection(start, end, l.Wrapping)
+		l.selection.setAccessibleSelection(start, end, l.wrapping)
 	})
 }
 
@@ -164,22 +330,22 @@ func (l *Label) Bind(data binding.String) {
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (l *Label) CreateRenderer() core.WidgetRenderer {
-	l.provider = NewRichTextWithText(l.Text)
+	l.provider = NewRichTextWithText(l.text)
 	l.ExtendBaseWidget(l)
 	l.syncSegments()
 
 	l.selection = &focusSelectable{}
 	l.selection.ExtendBaseWidget(l.selection)
+	keptBy(l.selection, l.super())
 	l.selection.focus = l.selection
-	l.selection.style = l.TextStyle
-	l.selection.sizeName = l.SizeName
-	l.selection.alignment = l.Alignment
+	l.selection.style = l.textStyle
+	l.selection.sizeName = l.sizeName
+	l.selection.alignment = l.alignment
 	l.selection.theme = l.Theme()
 	l.selection.provider = l.provider
 
-	if l.ShowTooltipWhenTruncated {
-		l.tooltipOverlay = newLabelHoverOverlay(l)
-	}
+	l.tooltipOverlay = nil
+	l.syncTooltip()
 
 	return &labelRenderer{l: l}
 }
@@ -188,6 +354,14 @@ func (l *Label) CreateRenderer() core.WidgetRenderer {
 func (l *Label) MinSize() geo.Size {
 	l.ExtendBaseWidget(l)
 	return l.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *Label) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
 }
 
 // IntrinsicSize reports the size the label wants at unlimited width: its natural
@@ -219,7 +393,7 @@ func (l *Label) FitWidth() float32 {
 	return l.IntrinsicSize().Width
 }
 
-// SyncState syncs Label's public fields to internal rendering state.
+// SyncState syncs Label's state to internal rendering state.
 // Called automatically by BaseWidget.Refresh() before the renderer refreshes.
 func (l *Label) SyncState() {
 	if l.provider == nil { // not created until visible
@@ -245,10 +419,10 @@ func (l *Label) SelectedText() string {
 }
 
 // isSelectable returns whether this label should currently be selectable,
-// considering both the widget's own Selectable property and the window-level SelectableMode.
+// considering both the widget's own Selectable state and the window-level SelectableMode.
 func (l *Label) isSelectable() bool {
 	if !cache.SelectableModeSet() {
-		return l.Selectable // every canvas is in the default, per-widget mode
+		return l.selectable // every canvas is in the default, per-widget mode
 	}
 	c := bellui.CurrentApp().Driver().CanvasForObject(l)
 	if sc, ok := c.(selectableCanvas); ok {
@@ -259,16 +433,7 @@ func (l *Label) isSelectable() bool {
 			return false
 		}
 	}
-	return l.Selectable
-}
-
-// SetText sets the text of the label.
-// It is safe to call from any goroutine.
-func (l *Label) SetText(text string) {
-	onMain(func() {
-		l.Text = text
-		l.Refresh()
-	})
+	return l.selectable
 }
 
 // Unbind disconnects any configured data source from this Label.
@@ -281,7 +446,7 @@ func (l *Label) Unbind() {
 
 func (l *Label) syncSegments() {
 	var color bellui.ThemeColorName
-	switch l.Importance {
+	switch l.importance {
 	case LowImportance:
 		color = theme.ColorNameDisabled
 	case MediumImportance:
@@ -298,25 +463,25 @@ func (l *Label) syncSegments() {
 		color = theme.ColorNameForeground
 	}
 
-	sizeName := l.SizeName
+	sizeName := l.sizeName
 	if sizeName == "" {
 		sizeName = theme.SizeNameText
 	}
-	l.provider.Wrapping = l.Wrapping
-	l.provider.Truncation = l.Truncation
-	seg := l.provider.Segments[0].(*TextSegment)
+	l.provider.wrapping = l.wrapping
+	l.provider.truncation = l.truncation
+	seg := l.provider.segments[0].(*TextSegment)
 	newStyle := RichTextStyle{
-		Alignment: l.Alignment,
+		Alignment: l.alignment,
 		ColorName: color,
 		Inline:    true,
-		TextStyle: l.TextStyle,
+		TextStyle: l.textStyle,
 		SizeName:  sizeName,
 	}
-	if seg.Text != l.Text || seg.Style != newStyle {
+	if seg.Text != l.text || seg.Style != newStyle {
 		l.provider.rowBoundsVersion++ // invalidate row bounds cache after content change
 	}
 	seg.Style = newStyle
-	seg.Text = l.Text
+	seg.Text = l.text
 }
 
 func (l *Label) updateFromData(data binding.DataItem) {
@@ -351,7 +516,7 @@ const labelTooltipDelay = 500 * time.Millisecond
 // the tooltip feature is disabled. The overlay is only added to the render
 // tree when ShowTooltipWhenTruncated is set.
 func (l *Label) hoverIn(_ *event.HoverEvent) {
-	if !l.ShowTooltipWhenTruncated || l.Truncation == bellui.TextTruncateOff || l.Text == "" {
+	if !l.showTooltipWhenTruncated || l.truncation == bellui.TextTruncateOff || l.text == "" {
 		return
 	}
 	if !l.isTruncated() {
@@ -369,17 +534,33 @@ func (l *Label) hoverOut() {
 // isTruncated returns true if the label's full text is wider than the
 // current widget size, meaning the text is being truncated.
 func (l *Label) isTruncated() bool {
-	if l.Text == "" {
+	if l.text == "" {
 		return false
 	}
 	th := l.Theme()
-	sizeName := l.SizeName
+	sizeName := l.sizeName
 	if sizeName == "" {
 		sizeName = theme.SizeNameText
 	}
-	textSize := bellui.MeasureText(l.Text, th.Size(sizeName), l.TextStyle)
+	textSize := bellui.MeasureText(l.text, th.Size(sizeName), l.textStyle)
 	innerPad := th.Size(theme.SizeNameInnerPadding)
 	return textSize.Width+innerPad*2 > l.Size().Width
+}
+
+// syncTooltip adds or takes away the overlay that watches for a hover, as
+// showTooltipWhenTruncated says.
+func (l *Label) syncTooltip() {
+	if l.showTooltipWhenTruncated == (l.tooltipOverlay != nil) {
+		return
+	}
+	if l.showTooltipWhenTruncated {
+		l.tooltipOverlay = newLabelHoverOverlay(l)
+		l.tooltipOverlay.Resize(l.Size())
+		return
+	}
+	l.cancelTooltipTimer()
+	l.hideTooltip()
+	l.tooltipOverlay = nil
 }
 
 func (l *Label) startTooltipTimer() {
@@ -411,16 +592,13 @@ func (l *Label) showTooltip() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameForeground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
-	fg := canvas.NewText(l.Text, th.Color(theme.ColorNameBackground, v))
-	fg.TextSize = th.Size(theme.SizeNameCaptionText)
-	fg.TextStyle = l.TextStyle
+	bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
+	fg := canvas.NewText(l.text, th.Color(theme.ColorNameBackground, v))
+	fg.SetTextSize(th.Size(theme.SizeNameCaptionText))
+	fg.SetTextStyle(l.textStyle)
 
 	pad := th.Size(theme.SizeNamePadding)
-	content := &bellui.Container{
-		Objects: []core.CanvasObject{bg, fg},
-		Layout:  &tooltipContentLayout{padding: pad},
-	}
+	content := bellui.NewContainer(&tooltipContentLayout{padding: pad}, bg, fg)
 
 	l.tooltipMu.Lock()
 	l.tooltipPopUp = newPopUpWithBgColor(content, c, th.Color(theme.ColorNameForeground, v))
@@ -483,7 +661,7 @@ func (r *labelRenderer) Destroy() {
 	// destroyed while the truncation-tooltip timer is pending, cancel it so it
 	// doesn't fire on a removed widget, and hide any tooltip already shown so
 	// it doesn't orphan an overlay (the overlay's hoverOut would never run).
-	if !r.l.ShowTooltipWhenTruncated {
+	if !r.l.showTooltipWhenTruncated {
 		return
 	}
 	r.l.cancelTooltipTimer()
@@ -506,6 +684,10 @@ func (r *labelRenderer) MinSize() geo.Size {
 // Objects returns the slice it returned last time while the objects are the
 // same, so the tree walks that call it every frame do not allocate (#554). A
 // change builds a new slice: a caller holding the old one never sees it change.
+func (r *labelRenderer) HeightForWidth(width float32) float32 {
+	return r.l.provider.HeightForWidth(width)
+}
+
 func (r *labelRenderer) Objects() []core.CanvasObject {
 	var want [3]core.CanvasObject
 	n := 0
@@ -526,6 +708,8 @@ func (r *labelRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *labelRenderer) Refresh() {
+	r.l.syncTooltip()
+
 	// BaseWidget.Refresh runs SyncState first, which has just done this. A
 	// renderer refreshed directly has not: sync and refresh the provider then.
 	if r.l.synced {
@@ -540,9 +724,9 @@ func (r *labelRenderer) Refresh() {
 		return
 	}
 
-	sel.sizeName = r.l.SizeName
-	sel.style = r.l.TextStyle
-	sel.alignment = r.l.Alignment
+	sel.sizeName = r.l.sizeName
+	sel.style = r.l.textStyle
+	sel.alignment = r.l.alignment
 	sel.theme = r.l.Theme()
 	sel.Refresh()
 }

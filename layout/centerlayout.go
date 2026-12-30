@@ -1,8 +1,8 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface
@@ -21,15 +21,24 @@ func NewCenterLayout() core.Layout {
 // container's width, and the height it needs at that width (#1198).
 func (c *centerLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	for _, child := range objects {
-		childSize := child.MinSize()
-		if give := fitGive(child, childSize.Width, size.Width); size.Width > 0 && give > 0 {
-			childSize.Width += give
-			child.Resize(childSize)
-			childSize.Height = child.MinSize().Height
-		}
+		childSize := fitSize(child, size.Width)
 		child.Resize(childSize)
 		child.Move(geo.NewPos((size.Width-childSize.Width)/2, (size.Height-childSize.Height)/2))
 	}
+}
+
+// HeightForWidth returns the height of the tallest child, each at the width
+// Layout gives it.
+//
+// Since: 2.0
+func (c *centerLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	height := float32(0)
+	for _, child := range objects {
+		if child.Visible() {
+			height = geo.Max(height, fitSize(child, width).Height)
+		}
+	}
+	return height
 }
 
 // MinSize finds the smallest size that satisfies all the child objects.

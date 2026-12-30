@@ -6,10 +6,10 @@ package rtl
 import (
 	"golang.org/x/text/unicode/bidi"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Mirror moves each of objs to where its mirror image across the band
@@ -20,7 +20,9 @@ func Mirror(objs []core.CanvasObject, x0, width float32) {
 	axis := 2*x0 + width
 	for _, o := range objs {
 		if l, ok := o.(*canvas.Line); ok {
-			l.Position1.X, l.Position2.X = axis-l.Position1.X, axis-l.Position2.X
+			p1, p2 := l.Position1(), l.Position2()
+			l.SetPosition1(geo.NewPos(axis-p1.X, p1.Y))
+			l.SetPosition2(geo.NewPos(axis-p2.X, p2.Y))
 			continue
 		}
 		p := o.Position()
@@ -36,8 +38,13 @@ func Mirror(objs []core.CanvasObject, x0, width float32) {
 // follows the UI, as for any text with an explicit direction.
 func Orient(objs []core.CanvasObject) {
 	for _, o := range objs {
-		if t, ok := o.(*canvas.Text); ok && t.TextStyle.Direction == bellui.TextDirectionAuto {
-			t.TextStyle.Direction = FirstStrong(t.Text)
+		t, ok := o.(*canvas.Text)
+		if !ok {
+			continue
+		}
+		if style := t.TextStyle(); style.Direction == bellui.TextDirectionAuto {
+			style.Direction = FirstStrong(t.Text())
+			t.SetTextStyle(style)
 		}
 	}
 }

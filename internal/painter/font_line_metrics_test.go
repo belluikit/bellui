@@ -9,9 +9,9 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A symbol drawn from a bundled symbol font leaves a line as tall as the text

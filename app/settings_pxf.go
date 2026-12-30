@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/belluikit/bellui/internal/settings/settingspb"
+	"github.com/belluikit/bellui/v2/internal/settings/settingspb"
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 )
 

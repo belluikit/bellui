@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var timeNow = time.Now // used in tests
@@ -30,7 +30,7 @@ func newEntryCursorAnimation(cursor *canvas.Rectangle) *entryCursorAnimation {
 
 // creates bellui animation
 func (a *entryCursorAnimation) createAnim(inverted bool) *bellui.Animation {
-	cursorOpaque := theme.Color(theme.ColorNamePrimary)
+	cursorOpaque := theme.CurrentForWidget(a.cursor).Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
 	ri, gi, bi, ai := col.ToNRGBA(cursorOpaque)
 	r := uint8(ri >> 8)
 	g := uint8(gi >> 8)
@@ -39,10 +39,10 @@ func (a *entryCursorAnimation) createAnim(inverted bool) *bellui.Animation {
 	startA := cursorFadeAlpha
 	cursorDim := color.NRGBA{R: r, G: g, B: b, A: cursorFadeAlpha}
 	if inverted {
-		a.cursor.FillColor = cursorOpaque
+		a.cursor.SetFillColor(cursorOpaque)
 		startA, endA = endA, startA
 	} else {
-		a.cursor.FillColor = cursorDim
+		a.cursor.SetFillColor(cursorDim)
 	}
 
 	deltaA := endA - startA
@@ -54,7 +54,7 @@ func (a *entryCursorAnimation) createAnim(inverted bool) *bellui.Animation {
 		shouldInterrupt := timeNow().Sub(a.lastInterruptTime) <= cursorInterruptTime
 		if shouldInterrupt {
 			if !interrupted {
-				a.cursor.FillColor = cursorOpaque
+				a.cursor.SetFillColor(cursorOpaque)
 				a.cursor.Refresh()
 				interrupted = true
 			}
@@ -75,21 +75,21 @@ func (a *entryCursorAnimation) createAnim(inverted bool) *bellui.Animation {
 
 		alpha := uint8(0)
 		if f < fadeStart {
-			if _, _, _, al := a.cursor.FillColor.RGBA(); uint8(al>>8) == cursorFadeAlpha {
+			if _, _, _, al := a.cursor.FillColor().RGBA(); uint8(al>>8) == cursorFadeAlpha {
 				return
 			}
 
-			a.cursor.FillColor = cursorDim
+			a.cursor.SetFillColor(cursorDim)
 		} else if f >= fadeStop {
-			if _, _, _, al := a.cursor.FillColor.RGBA(); al == 0xffff {
+			if _, _, _, al := a.cursor.FillColor().RGBA(); al == 0xffff {
 				return
 			}
 
-			a.cursor.FillColor = cursorOpaque
+			a.cursor.SetFillColor(cursorOpaque)
 		} else {
 			fade := (f + cursorFadeRatio - 0.5) * (1 / (cursorFadeRatio * 2))
 			alpha = uint8(float32(deltaA) * fade)
-			a.cursor.FillColor = color.NRGBA{R: r, G: g, B: b, A: alpha}
+			a.cursor.SetFillColor(color.NRGBA{R: r, G: g, B: b, A: alpha})
 		}
 
 		a.cursor.Refresh()

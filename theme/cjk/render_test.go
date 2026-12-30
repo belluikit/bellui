@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme/cjk"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme/cjk"
 )
 
 // TestRendersCJK rasterises CJK text with the bundled face through the software
@@ -17,8 +17,8 @@ func TestRendersCJK(t *testing.T) {
 	test.NewTempApp(t)
 
 	txt := canvas.NewText("世界 你好 こんにちは 안녕하세요", color.NRGBA{R: 240, G: 240, B: 240, A: 255})
-	txt.TextSize = 28
-	txt.FontSource = cjk.Font
+	txt.SetTextSize(28)
+	txt.SetFontSource(cjk.Font)
 
 	test.AssertObjectRendersToImage(t, "cjk_render.png", txt)
 }

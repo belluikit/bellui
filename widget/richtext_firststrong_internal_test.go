@@ -5,13 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // oracleAlign is the alignment that puts text with explicit direction rtl at
@@ -56,8 +58,8 @@ func TestRichText_FirstStrongParagraphTakesItsLettersDirection(t *testing.T) {
 					segs = append(segs, &TextSegment{Style: st, Text: p})
 				}
 				rt := NewRichText(segs...)
-				rt.Wrapping = bellui.TextWrapWord
-				rt.Selectable = true
+				rt.wrapping = bellui.TextWrapWord
+				rt.selectable = true
 				w := test.NewWindow(rt)
 				w.Resize(geo.NewSize(c.width, 100))
 				return rt, w
@@ -101,7 +103,7 @@ func TestRichText_FirstStrongParagraphsResolveApart(t *testing.T) {
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	l := NewLabel("Hello!\nهذا يومي!\n123\nשלום")
-	l.TextStyle.Direction = bellui.TextDirectionFirstStrong
+	l.textStyle.Direction = bellui.TextDirectionFirstStrong
 	w := test.NewWindow(l)
 	defer w.Close()
 	w.Resize(geo.NewSize(300, 200))
@@ -120,8 +122,9 @@ func TestRichText_FirstStrongParagraphsResolveApart(t *testing.T) {
 	assert.Equal(t, bellui.TextAlignLeading, rt.rowResolveAlign(2, bellui.TextAlignLeading))
 
 	// Text left at Auto keeps the UI's direction.
-	l.TextStyle.Direction = bellui.TextDirectionAuto
+	l.textStyle.Direction = bellui.TextDirectionAuto
 	l.Refresh()
+	tree.CatchUpAll()
 	for r := range rt.rowBounds {
 		assert.Equal(t, bellui.TextDirectionAuto, rt.rowBounds[r].dir, "row %d", r)
 		assert.Equal(t, bellui.TextAlignLeading, rt.rowResolveAlign(r, bellui.TextAlignLeading), "row %d", r)
@@ -136,8 +139,8 @@ func TestEntry_FirstStrongLinesResolveInTheLazyModel(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	mk := func(dir bellui.TextDirection, align bellui.TextAlign) (*Entry, bellui.Window) {
 		e := NewMultiLineEntry()
-		e.TextStyle.Direction = dir
-		e.Alignment = align
+		e.textStyle.Direction = dir
+		e.alignment = align
 		e.SetText("Hello!\nهذا يومي!")
 		w := test.NewWindow(e)
 		w.Resize(geo.NewSize(300, 200))
@@ -165,8 +168,8 @@ func TestHyperlink_FirstStrongFocusBoxFollowsTheText(t *testing.T) {
 	bellui.SetLayoutDirection(bellui.DirectionLTR)
 	mk := func(dir bellui.TextDirection, align bellui.TextAlign) (*Hyperlink, bellui.Window) {
 		hl := NewHyperlink("هذا رابط", nil)
-		hl.TextStyle.Direction = dir
-		hl.Alignment = align
+		hl.textStyle.Direction = dir
+		hl.alignment = align
 		hl.Refresh()
 		w := test.NewWindow(hl)
 		w.Resize(geo.NewSize(300, 60))

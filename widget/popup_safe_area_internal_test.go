@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // popUpBox is where the pop-up's background is drawn: its top, its bottom
@@ -84,7 +84,7 @@ func TestPopUp_EdgeToEdgeKeepsToTheCanvas(t *testing.T) {
 	c := &insetCanvas{Canvas: w.Canvas(), top: 24, bottom: 48}
 
 	sheet := NewBottomSheet(NewLabel("sheet"))
-	sheet.Show(c)
+	sheet.ShowOn(c)
 	defer sheet.Hide()
 	_, bottom, _ := popUpBox(t, sheet.popUp)
 	assert.Equal(t, float32(800), bottom, "the sheet rests on the canvas's bottom edge")
@@ -110,9 +110,9 @@ func TestPopUp_EdgeToEdgeSlidesFromBeyondTheEdge(t *testing.T) {
 	}
 	for _, side := range []DrawerSide{DrawerSideStart, DrawerSideEnd} {
 		d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-		d.Side = side
-		d.Modal = false
-		d.Show(c)
+		d.side = side
+		d.modal = false
+		d.ShowOn(c)
 		require.NotNil(t, d.slide, "side %v slides in", side)
 		d.slide.Tick(0)
 		pos, size := bg(d.popUp)
@@ -130,7 +130,7 @@ func TestPopUp_EdgeToEdgeSlidesFromBeyondTheEdge(t *testing.T) {
 	}
 
 	sheet := NewBottomSheet(NewLabel("sheet"))
-	sheet.Show(c)
+	sheet.ShowOn(c)
 	defer sheet.Hide()
 	require.NotEmpty(t, drv.started)
 	slide := drv.started[len(drv.started)-1]

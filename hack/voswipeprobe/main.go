@@ -31,13 +31,13 @@ import (
 	"log"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var words = []string{"one", "two", "three", "four", "five", "six"}
@@ -77,11 +77,11 @@ func textScreen() *bellui.Container {
 	long := widget.NewMultiLineEntry()
 	long.SetText(strings.Join(lines, "\n"))
 	long.SetMinRowsVisible(5)
-	long.OnChanged = func(string) { log.Print("voswipe: long text changed") }
+	long.SetOnChanged(func(string) { log.Print("voswipe: long text changed") })
 
 	short := widget.NewEntry()
 	short.SetText("The quick brown fox jumps over the lazy dog")
-	short.OnChanged = func(t string) { log.Printf("voswipe: short text now %q", t) }
+	short.SetOnChanged(func(t string) { log.Printf("voswipe: short text now %q", t) })
 
 	return container.NewVBox(
 		widget.NewLabel("Long text, five lines shown"), long,
@@ -99,9 +99,9 @@ func tableScreen() *bellui.Container {
 			o.(*widget.Label).SetText(fmt.Sprintf("row %d col %d", id.Row+1, id.Col+1))
 		},
 	)
-	t.OnSelected = func(id widget.TableCellID) {
+	t.SetOnSelected(func(id widget.TableCellID) {
 		log.Printf("voswipe: table cell row %d col %d selected", id.Row+1, id.Col+1)
-	}
+	})
 	return container.NewStack(t)
 }
 
@@ -113,7 +113,7 @@ func main() {
 	body := container.NewStack()
 	show := func(mode string, c *bellui.Container) {
 		title.SetText("Layout: " + mode)
-		body.Objects = []core.CanvasObject{c}
+		body.SetObjects(c)
 		body.Refresh()
 		log.Printf("voswipe: showing %s", mode)
 	}

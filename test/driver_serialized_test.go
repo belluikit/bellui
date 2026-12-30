@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -42,7 +42,7 @@ func TestDriver_DoFromGoroutineSerialized(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for got != final && time.Now().Before(deadline) {
 		bellui.DoAndWait(func() {
-			got = label.Text
+			got = label.Text()
 		})
 	}
 	<-done

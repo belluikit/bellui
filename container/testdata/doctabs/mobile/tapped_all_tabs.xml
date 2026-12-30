@@ -60,11 +60,11 @@
 	</content>
 	<overlay>
 		<widget size="380x100" type="*widget.OverlayContainer">
-			<widget pos="284,3" size="93x98" type="*widget.PopUpMenu">
-				<widget size="93x98" type="*widget.Shadow">
-					<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="93x98"/>
+			<widget pos="284,3" size="93x95" type="*widget.PopUpMenu">
+				<widget size="93x95" type="*widget.Shadow">
+					<boxShadow blurRadius="6" color="shadow" cornerRadius="4" offsetY="2" size="93x95"/>
 				</widget>
-				<widget size="93x98" type="*widget.Scroll">
+				<widget size="93x95" type="*widget.Scroll">
 					<widget size="93x141" type="*widget.menuBox">
 						<rectangle fillColor="rgba(42,42,42,255)" radius="4" size="93x141"/>
 						<container size="93x141">
@@ -83,12 +83,12 @@
 							</widget>
 						</container>
 					</widget>
-					<widget pos="0,98" size="93x0" type="*widget.Shadow">
+					<widget pos="0,95" size="93x0" type="*widget.Shadow">
 						<linearGradient endColor="shadow" pos="0,-8" size="93x8"/>
 					</widget>
-					<widget pos="77,0" size="16x98" type="*widget.scrollBarArea">
-						<widget size="16x67" type="*widget.scrollBar">
-							<rectangle fillColor="scrollbar" pos="13,0" radius="3" size="3x67"/>
+					<widget pos="77,0" size="16x95" type="*widget.scrollBarArea">
+						<widget size="16x63" type="*widget.scrollBar">
+							<rectangle fillColor="scrollbar" pos="13,0" radius="3" size="3x63"/>
 						</widget>
 					</widget>
 				</widget>

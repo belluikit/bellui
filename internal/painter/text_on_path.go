@@ -4,25 +4,25 @@ import (
 	"image"
 	"math"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // DrawTextOnPath renders text along a path into an NRGBA image.
 // Each glyph is positioned at the correct distance along the path and
 // rotated to follow the path tangent. Returns nil if there is nothing to draw.
 func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return nil
 	}
 
-	clr := top.Color
+	clr := top.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -35,8 +35,8 @@ func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
 	}
 	sampler := NewPathSampler(points)
 
-	fontSize := top.TextSize
-	face := CachedFontFace(top.TextStyle, top.FontSource, nil)
+	fontSize := top.TextSize()
+	face := CachedFontFace(top.TextStyle(), top.FontSource(), nil)
 
 	// Collect per-glyph data: advance and glyph output for rendering.
 	type glyphInfo struct {
@@ -47,7 +47,7 @@ func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
 
 	var glyphs []glyphInfo
 	advance := float32(0)
-	walkString(face.Fonts, top.Text, float32ToFixed266(fontSize), top.TextStyle, &advance, scale,
+	walkString(face.Fonts, top.Text(), float32ToFixed266(fontSize), top.TextStyle(), &advance, scale,
 		func(run shaping.Output, x float32) {
 			ascent := fixed266ToFloat32(run.LineBounds.Ascent) * scale
 			for i := range run.Glyphs {
@@ -73,8 +73,8 @@ func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
 		info        glyphInfo
 	}
 
-	offset := top.Offset * scale
-	baselineShift := top.BaselineShift * scale
+	offset := top.Offset() * scale
+	baselineShift := top.BaselineShift() * scale
 
 	placements := make([]glyphPlacement, 0, len(glyphs))
 	cumDist := offset
@@ -212,7 +212,7 @@ func DrawTextOnPath(top *canvas.TextOnPath, scale float32) *image.NRGBA {
 // TextOnPathBounds returns the bounding box size of text on path rendering.
 // This is used by MinSize calculations.
 func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return geo.Size{}
 	}
 
@@ -223,11 +223,11 @@ func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
 	}
 
 	sampler := NewPathSampler(points)
-	face := CachedFontFace(top.TextStyle, top.FontSource, nil)
+	face := CachedFontFace(top.TextStyle(), top.FontSource(), nil)
 
 	advance := float32(0)
 	totalAdvance := float32(0)
-	walkString(face.Fonts, top.Text, float32ToFixed266(top.TextSize), top.TextStyle, &advance, 1,
+	walkString(face.Fonts, top.Text(), float32ToFixed266(top.TextSize()), top.TextStyle(), &advance, 1,
 		func(run shaping.Output, x float32) {
 			for _, g := range run.Glyphs {
 				totalAdvance += fixed266ToFloat32(g.Advance)
@@ -240,7 +240,7 @@ func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
 			Text:     []rune{' '},
 			RunStart: 0, RunEnd: 1,
 			Face: face.Fonts.ResolveFace(' '),
-			Size: float32ToFixed266(top.TextSize),
+			Size: float32ToFixed266(top.TextSize()),
 		}
 		shaper := AcquireShaper()
 		defer shaper.Release()
@@ -252,7 +252,7 @@ func TextOnPathBounds(top *canvas.TextOnPath) geo.Size {
 
 	// Use path control-point bounds + text height padding.
 	minX, minY, maxX, maxY := pathBoundsFromPoints(points)
-	pad := textHeight + top.BaselineShift
+	pad := textHeight + top.BaselineShift()
 	return geo.NewSize(maxX-minX+pad*2, maxY-minY+pad*2)
 }
 

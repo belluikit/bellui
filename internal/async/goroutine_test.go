@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/thread"
 )
 
 var mainRoutineID uint64
@@ -42,10 +42,10 @@ func TestGoroutineID(t *testing.T) {
 }
 
 func TestCallerOutsideBellui(t *testing.T) {
-	const cache = "/pkg/mod/github.com/belluikit/bellui@v1.3.0/"
+	const cache = "/pkg/mod/github.com/belluikit/bellui/v2@v2.0.0/"
 	frame := func(fn, file string) runtime.Frame { return runtime.Frame{Function: fn, File: file} }
-	ensure := frame("github.com/belluikit/bellui/internal/async.EnsureMain", cache+"internal/async/goroutine.go")
-	refresh := frame("github.com/belluikit/bellui/widget.(*Label).SetText", cache+"widget/label.go")
+	ensure := frame("github.com/belluikit/bellui/v2/internal/async.EnsureMain", cache+"internal/async/goroutine.go")
+	refresh := frame("github.com/belluikit/bellui/v2/widget.(*Label).SetText", cache+"widget/label.go")
 	app := frame("github.com/belluikit/player/registry.(*AudioPlayer).applyStatus", "/src/player/registry/audio_player.go")
 	// A file called runtime.go is ordinary code.
 	appRuntime := frame("github.com/belluikit/player/compiled/ctx.Call", "/src/player/compiled/ctx/runtime.go")

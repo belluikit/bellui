@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Escape then Tab leaves a multi-line Entry with a hardware keyboard too (#357).
@@ -51,5 +51,5 @@ func Test_driver_TextAfterEscapeKeepsTabInMultiLineEntry(t *testing.T) {
 	d.typeDownCanvas(c, 'ä', key.CodeUnknown, 0)
 	d.typeDownCanvas(c, 0, key.CodeTab, 0)
 	assert.Equal(t, entry, c.Focused(), "the Tab after the typed text stays in the entry")
-	assert.Equal(t, "ä\t", entry.Text)
+	assert.Equal(t, "ä\t", entry.Text())
 }

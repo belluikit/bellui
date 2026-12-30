@@ -8,14 +8,14 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/math/f64"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
 // Painter is a simple software painter that can paint a canvas in memory.
@@ -183,9 +183,6 @@ func drawObject(c core.Canvas, obj core.CanvasObject, pos geo.Position, wt geo.M
 		drawStyledText(c, o, pos, base, clip)
 	case *canvas.TextOnPath:
 		drawTextOnPath(c, o, pos, base, clip)
-	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-	case *canvas.GLView:
-		// GLView requires a GL context; no-op in software painter.
 	}
 }
 

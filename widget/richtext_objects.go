@@ -3,18 +3,18 @@ package widget
 import (
 	"image"
 	"image/color"
-	"math"
 	"net/url"
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -155,36 +155,36 @@ func (h *HyperlinkSegment) Textual() string {
 // Visual returns a new instance of a hyperlink widget required to render this segment.
 func (h *HyperlinkSegment) Visual() core.CanvasObject {
 	link := NewHyperlink(h.Text, h.URL)
-	link.Alignment = h.Alignment
-	link.OnTapped = h.OnTapped
+	link.alignment = h.Alignment
+	link.onTapped = h.OnTapped
 	h.applyStyle(link)
-	return &bellui.Container{Layout: &unpadTextWidgetLayout{parent: link}, Objects: []core.CanvasObject{link}}
+	return bellui.NewContainer(&unpadTextWidgetLayout{parent: link}, link)
 }
 
 // applyStyle threads the segment's per-segment style onto the backing Hyperlink
 // widget. Zero-value fields leave the widget at its defaults (theme font/size,
 // primary color), keeping unstyled links byte-identical.
 func (h *HyperlinkSegment) applyStyle(link *Hyperlink) {
-	link.TextStyle = h.Style.TextStyle
-	link.SizeName = h.Style.SizeName
-	link.ColorName = h.Style.ColorName
-	link.FontSource = h.Style.FontSource
+	link.textStyle = h.Style.TextStyle
+	link.sizeName = h.Style.SizeName
+	link.colorName = h.Style.ColorName
+	link.fontSource = h.Style.FontSource
 }
 
 // Update applies the current state of this hyperlink segment to an existing visual.
 func (h *HyperlinkSegment) Update(o core.CanvasObject) {
 	c, ok := o.(*bellui.Container)
-	if !ok || len(c.Objects) == 0 {
+	if !ok || len(kids.Of(c)) == 0 {
 		return
 	}
-	link, ok := c.Objects[0].(*Hyperlink)
+	link, ok := kids.Of(c)[0].(*Hyperlink)
 	if !ok {
 		return
 	}
-	link.Text = h.Text
-	link.URL = h.URL
-	link.Alignment = h.Alignment
-	link.OnTapped = h.OnTapped
+	link.text = h.Text
+	link.url = h.URL
+	link.alignment = h.Alignment
+	link.onTapped = h.OnTapped
 	h.applyStyle(link)
 	link.Refresh()
 }
@@ -289,7 +289,7 @@ func (i *ImageSegment) Textual() string {
 // Visual returns a new instance of an image widget required to render this segment.
 func (i *ImageSegment) Visual() core.CanvasObject {
 	img := newRichImage(i.Source, i.Image, i.Resource, i.Alignment, i.allowRemote)
-	img.img.Translucency = i.translucency()
+	img.img.SetTranslucency(i.translucency())
 	return img
 }
 
@@ -317,10 +317,10 @@ func (i *ImageSegment) Update(o core.CanvasObject) {
 	newer := img.loadImage()
 
 	// one of the following will be used
-	img.img.File = newer.File
-	img.img.Resource = newer.Resource
-	img.img.Image = newer.Image
-	img.img.Translucency = i.translucency()
+	img.img.SetFile(newer.File())
+	img.img.SetResource(newer.Resource())
+	img.img.SetImage(newer.Image())
+	img.img.SetTranslucency(i.translucency())
 	img.setAlign(i.Alignment)
 
 	img.Refresh()
@@ -531,22 +531,17 @@ type richTable struct {
 
 	// Measurements populated by renderer during buildObjects
 	naturalColWidths []float32
-	cellNatWidths    []float32
 	headerWidths     []float32 // per-column header text width (headers don't wrap)
 	refLineHeight    float32
-
-	// Cached actual height from last Layout (more accurate than formula)
-	lastLayoutWidth  float32
-	lastLayoutHeight float32
 	minColWidth      float32
 	sepHeight        float32
 }
 
-// computeLayout computes column widths and row heights for a given available width.
-func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32, rowHeights []float32, totalHeight float32) {
+// columnWidths computes the column widths for a given available width.
+func (rt *richTable) columnWidths(availableWidth float32) []float32 {
 	numCols := len(rt.header)
 	if numCols == 0 || len(rt.naturalColWidths) == 0 {
-		return
+		return nil
 	}
 
 	totalNatural := float32(0)
@@ -554,7 +549,7 @@ func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32,
 		totalNatural += w
 	}
 
-	colWidths = make([]float32, numCols)
+	colWidths := make([]float32, numCols)
 	if totalNatural > 0 {
 		for i := range colWidths {
 			colWidths[i] = availableWidth * (rt.naturalColWidths[i] / totalNatural)
@@ -586,44 +581,7 @@ func (rt *richTable) computeLayout(availableWidth float32) (colWidths []float32,
 		}
 	}
 
-	// Estimate row heights (used by HeightForWidth; Layout uses actual Label heights)
-	numRows := 1 + len(rt.rows)
-	rowHeights = make([]float32, numRows)
-	for row := 0; row < numRows; row++ {
-		rowHeights[row] = rt.refLineHeight
-		for col := 0; col < numCols; col++ {
-			idx := row*numCols + col
-			if idx < len(rt.cellNatWidths) {
-				cellW := rt.cellNatWidths[idx]
-				h := rt.refLineHeight
-				if colWidths[col] > 0 && cellW > colWidths[col] {
-					lines := float32(math.Ceil(float64(cellW / colWidths[col])))
-					h = rt.refLineHeight * lines
-				}
-				if h > rowHeights[row] {
-					rowHeights[row] = h
-				}
-			}
-		}
-	}
-
-	for _, h := range rowHeights {
-		totalHeight += h
-	}
-	totalHeight += rt.sepHeight
-
-	return
-}
-
-// HeightForWidth returns the table height when laid out at the given width.
-// Uses the actual measured height from the last Layout when available (more
-// accurate than the formula estimate, which doesn't account for word wrapping).
-func (rt *richTable) HeightForWidth(width float32) float32 {
-	if rt.lastLayoutHeight > 0 && rt.lastLayoutWidth == width {
-		return rt.lastLayoutHeight
-	}
-	_, _, h := rt.computeLayout(width)
-	return h
+	return colWidths
 }
 
 func newRichTable(seg *TableSegment) *richTable {
@@ -667,9 +625,9 @@ func (r *richTableRenderer) buildObjects() {
 		r.objects = make([]core.CanvasObject, 0, total+1)
 		for i, h := range r.table.header {
 			l := NewLabel(h)
-			l.TextStyle.Bold = true
+			l.textStyle.Bold = true
 			if i < len(r.table.alignments) {
-				l.Alignment = r.table.alignments[i]
+				l.alignment = r.table.alignments[i]
 			}
 			r.objects = append(r.objects, l)
 		}
@@ -682,7 +640,7 @@ func (r *richTableRenderer) buildObjects() {
 				}
 				l := NewLabel(text)
 				if i < len(r.table.alignments) {
-					l.Alignment = r.table.alignments[i]
+					l.alignment = r.table.alignments[i]
 				}
 				r.objects = append(r.objects, l)
 			}
@@ -692,9 +650,9 @@ func (r *richTableRenderer) buildObjects() {
 		for i, h := range r.table.header {
 			l := r.objects[idx].(*Label)
 			l.SetText(h)
-			l.TextStyle.Bold = true
+			l.textStyle.Bold = true
 			if i < len(r.table.alignments) {
-				l.Alignment = r.table.alignments[i]
+				l.alignment = r.table.alignments[i]
 			}
 			idx++
 		}
@@ -708,7 +666,7 @@ func (r *richTableRenderer) buildObjects() {
 				}
 				l.SetText(text)
 				if i < len(r.table.alignments) {
-					l.Alignment = r.table.alignments[i]
+					l.alignment = r.table.alignments[i]
 				}
 				idx++
 			}
@@ -717,16 +675,14 @@ func (r *richTableRenderer) buildObjects() {
 
 	// Measure natural widths using Label MinSize for accuracy.
 	r.table.naturalColWidths = make([]float32, numCols)
-	r.table.cellNatWidths = make([]float32, 0, total)
 
 	r.table.headerWidths = make([]float32, numCols)
 	// Use Label MinSize for accurate measurement — this includes internal
 	// padding and matches the actual rendering exactly.
 	for i, h := range r.table.header {
 		ref := NewLabel(h)
-		ref.TextStyle.Bold = true
+		ref.textStyle.Bold = true
 		w := measureTemplate(ref).Width
-		r.table.cellNatWidths = append(r.table.cellNatWidths, w)
 		r.table.headerWidths[i] = w
 		if w > r.table.naturalColWidths[i] {
 			r.table.naturalColWidths[i] = w
@@ -739,7 +695,6 @@ func (r *richTableRenderer) buildObjects() {
 				text = row[i]
 			}
 			w := measureTemplate(NewLabel(text)).Width
-			r.table.cellNatWidths = append(r.table.cellNatWidths, w)
 			if w > r.table.naturalColWidths[i] {
 				r.table.naturalColWidths[i] = w
 			}
@@ -767,7 +722,7 @@ func (r *richTableRenderer) buildObjects() {
 			continue
 		}
 		if l, ok := obj.(*Label); ok && pastSep {
-			l.Wrapping = bellui.TextWrapWord
+			l.wrapping = bellui.TextWrapWord
 		}
 	}
 }
@@ -778,42 +733,18 @@ func (r *richTableRenderer) Layout(size geo.Size) {
 		return
 	}
 
-	var cells []core.CanvasObject
-	var sep *Separator
-	for _, obj := range r.objects {
-		if s, ok := obj.(*Separator); ok {
-			sep = s
-		} else {
-			cells = append(cells, obj)
-		}
-	}
-
+	cells, sep := r.cells()
 	if len(cells) == 0 || len(cells)%numCols != 0 {
 		return
 	}
 
-	colWidths, _, _ := r.table.computeLayout(size.Width)
+	colWidths := r.table.columnWidths(size.Width)
 	if len(colWidths) == 0 {
 		return
 	}
 
-	// Compute actual row heights by resizing each cell to its column width
-	// and measuring the Label's MinSize height. This is more accurate than
-	// the formula-based estimation in computeLayout because it accounts for
-	// word-boundary wrapping and font metrics.
 	numRows := len(cells) / numCols
-	rowHeights := make([]float32, numRows)
-	for row := 0; row < numRows; row++ {
-		rowHeights[row] = r.table.refLineHeight
-		for col := 0; col < numCols; col++ {
-			cell := cells[row*numCols+col]
-			cell.Resize(geo.NewSize(colWidths[col], cell.MinSize().Height))
-			h := cell.MinSize().Height
-			if h > rowHeights[row] {
-				rowHeights[row] = h
-			}
-		}
-	}
+	rowHeights := r.rowHeights(cells, colWidths)
 
 	y := float32(0)
 	for row := 0; row < numRows; row++ {
@@ -833,10 +764,49 @@ func (r *richTableRenderer) Layout(size geo.Size) {
 		}
 		y += rh
 	}
+}
 
-	// Cache actual height so HeightForWidth returns accurate values.
-	r.table.lastLayoutWidth = size.Width
-	r.table.lastLayoutHeight = y
+// rowHeights is the height of each row with columns of the given widths: that
+// of its tallest cell, wrapped to its column.
+func (r *richTableRenderer) rowHeights(cells []core.CanvasObject, colWidths []float32) []float32 {
+	heights := make([]float32, len(cells)/len(colWidths))
+	for row := range heights {
+		heights[row] = r.table.refLineHeight
+		for col, width := range colWidths {
+			heights[row] = geo.Max(heights[row], cells[row*len(colWidths)+col].HeightForWidth(width))
+		}
+	}
+	return heights
+}
+
+// HeightForWidth is the height of the rows at width, and of the separator.
+func (r *richTableRenderer) HeightForWidth(width float32) float32 {
+	cells, _ := r.cells()
+	colWidths := r.table.columnWidths(width)
+	if len(colWidths) == 0 || len(cells)%len(colWidths) != 0 {
+		return 0
+	}
+	rows := r.rowHeights(cells, colWidths)
+	height := float32(0)
+	for _, h := range rows {
+		height += h
+	}
+	if len(rows) > 1 {
+		height += r.table.sepHeight // between the header and the first row
+	}
+	return height
+}
+
+// cells returns the labels of the table, row by row, and the separator.
+func (r *richTableRenderer) cells() (cells []core.CanvasObject, sep *Separator) {
+	for _, obj := range r.Objects() {
+		if s, ok := obj.(*Separator); ok {
+			sep = s
+		} else {
+			cells = append(cells, obj)
+		}
+	}
+	return cells, sep
 }
 
 func (r *richTableRenderer) MinSize() geo.Size {
@@ -855,7 +825,7 @@ func (r *richTableRenderer) MinSize() geo.Size {
 	if w <= 0 {
 		w = totalWidth
 	}
-	totalHeight := r.table.HeightForWidth(w)
+	totalHeight := r.HeightForWidth(w)
 
 	return geo.NewSize(totalWidth, totalHeight)
 }
@@ -1065,12 +1035,12 @@ func (t *TextSegment) Update(o core.CanvasObject) {
 // frees the textures of every object below it and re-measures them, so a
 // refresh per text object only repeated that work (#492).
 func (t *TextSegment) apply(obj *canvas.Text) {
-	obj.Text = t.Text
-	obj.Color = t.color()
-	obj.Alignment = t.Style.Alignment
-	obj.TextStyle = t.Style.TextStyle
-	obj.FontSource = t.Style.FontSource
-	obj.TextSize = t.size()
+	obj.SetText(t.Text)
+	obj.SetColor(t.color())
+	obj.SetAlignment(t.Style.Alignment)
+	obj.SetTextStyle(t.Style.TextStyle)
+	obj.SetFontSource(t.Style.FontSource)
+	obj.SetTextSize(t.size())
 }
 
 // Select tells the segment that the user is selecting the content between the two positions.
@@ -1123,7 +1093,7 @@ type richImage struct {
 func newRichImage(u bellui.URI, img image.Image, res bellui.Resource, align bellui.TextAlign, allowRemote bool) *richImage {
 	i := &richImage{source: u, image: img, resource: res, align: align, allowRemote: allowRemote}
 	i.img = i.loadImage()
-	i.img.FillMode = canvas.ImageFillOriginal
+	i.img.SetFillMode(canvas.ImageFillOriginal)
 	i.ExtendBaseWidget(i)
 	return i
 }
@@ -1146,7 +1116,7 @@ func (r *richImage) loadImage() *canvas.Image {
 }
 
 func (r *richImage) CreateRenderer() core.WidgetRenderer {
-	r.layout = &bellui.Container{Layout: &richImageLayout{r}, Objects: []core.CanvasObject{r.img}}
+	r.layout = bellui.NewContainer(&richImageLayout{r}, r.img)
 	return NewSimpleRenderer(r.layout)
 }
 
@@ -1163,6 +1133,10 @@ func (r *richImage) MinSize() geo.Size {
 	// we return size / 2 as this assumes a HiDPI / 2x image scaling
 	r.min = geo.NewSize(float32(w)/2, float32(h)/2)
 	return r.min
+}
+
+func (r *richImage) HeightForWidth(float32) float32 {
+	return r.MinSize().Height
 }
 
 func (r *richImage) setAlign(a bellui.TextAlign) {
@@ -1194,6 +1168,8 @@ func (r *richImageLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return r.r.min
 }
 
+func (r *richImageLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return r.r.min.Height }
+
 type unpadTextWidgetLayout struct {
 	parent core.Widget
 }
@@ -1211,4 +1187,9 @@ func (u *unpadTextWidgetLayout) MinSize(o []core.CanvasObject) geo.Size {
 	innerPad := theme.SizeForWidget(theme.SizeNameInnerPadding, u.parent)
 	pad := innerPad * 2
 	return o[0].MinSize().Subtract(geo.NewSize(pad, pad))
+}
+
+func (u *unpadTextWidgetLayout) HeightForWidth(o []core.CanvasObject, width float32) float32 {
+	pad2 := theme.SizeForWidget(theme.SizeNameInnerPadding, u.parent) * 2
+	return o[0].HeightForWidth(width+pad2) - pad2
 }

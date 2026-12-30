@@ -1,6 +1,6 @@
 package theme
 
-import internaltheme "github.com/belluikit/bellui/internal/theme"
+import internaltheme "github.com/belluikit/bellui/v2/internal/theme"
 
 // RenderStyle identifies a visual rendering style that widget renderers can switch on.
 type RenderStyle = internaltheme.RenderStyle

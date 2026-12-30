@@ -4,7 +4,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 )
 
 // TreeSource is the read side of a hierarchical, string-keyed tree — the shape a

@@ -1,21 +1,22 @@
 // Package dialog defines standard dialog windows for application GUIs.
-package dialog // import "github.com/belluikit/bellui/dialog"
+package dialog // import "github.com/belluikit/bellui/v2/dialog"
 
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -252,7 +253,7 @@ func (d *dialog) create(buttons core.CanvasObject) {
 
 	var image core.CanvasObject
 	if d.icon != nil {
-		image = &canvas.Image{Resource: d.icon}
+		image = canvas.NewImageFromResource(d.icon)
 	} else {
 		image = &layout.Spacer{}
 	}
@@ -287,24 +288,24 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		pop := widget.NewModalPopUp(body, cv)
 		// Escape dismisses the pop-up, and a dialog has a result to report when
 		// it closes — so route it through the dialog rather than a bare Hide.
-		pop.OnDismissed = onClose
+		pop.SetOnDismissed(onClose)
 		return pop
 	}
 
 	win := container.NewInnerWindow("", body)
 	// Pin the frame buttons to one side: InnerWindow's default placement
 	// is OS-dependent, which would make dialog rendering differ per platform.
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, cv)
 	// The InnerWindow draws its own frame; popup padding would offset the
 	// drag/resize math and draw a second chrome ring around it.
 	pop.SetPadded(false)
 
-	win.CloseIntercept = onClose
-	pop.OnDismissed = onClose
-	win.OnDragged = func(ev *event.DragEvent) {
+	win.SetCloseIntercept(onClose)
+	pop.SetOnDismissed(onClose)
+	win.SetOnDragged(func(ev *event.DragEvent) {
 		pop.Move(win.Position().Add(ev.Dragged))
-	}
+	})
 	// The user's own size replaces the app's share and cap (#1697). It is
 	// set first: lifting the share before would lay the frame out at the
 	// size from Resize, and the drag would start from there.
@@ -313,9 +314,9 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		pop.SetSizeShare(geo.Size{})
 		pop.SetMaxSize(geo.Size{})
 	}
-	win.OnResized = func(ev *event.DragEvent) {
+	win.SetOnResized(func(ev *event.DragEvent) {
 		userSized(win.Size().Add(geo.NewSize(ev.Dragged.DX, ev.Dragged.DY)).Max(win.MinSize()))
-	}
+	})
 
 	// On a phone or tablet a dialog shows only its close button: there is
 	// nothing to minimise to, and a dialog already spans the width (#654).
@@ -325,7 +326,7 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 	var restoreSize geo.Size
 	var restorePos geo.Position
 	maximized := false
-	win.OnMaximized = func() {
+	win.SetOnMaximized(func() {
 		if maximized {
 			pop.Resize(restoreSize)
 			pop.Move(restorePos)
@@ -337,23 +338,23 @@ func wrapModal(body core.CanvasObject, cv core.Canvas, windowed bool, onClose fu
 		}
 		maximized = !maximized
 		win.SetMaximized(maximized)
-	}
+	})
 
 	return pop
 }
 
 func (d *dialog) setButtons(buttons core.CanvasObject) {
-	d.body.Objects[3] = buttons
+	kids.SetAt(d.body, 3, buttons)
 	d.refreshHost()
 }
 
 func (d *dialog) setIcon(icon bellui.Resource) {
 	if icon == nil {
-		d.body.Objects[0] = &layout.Spacer{}
+		kids.SetAt(d.body, 0, &layout.Spacer{})
 		d.refreshHost()
 		return
 	}
-	d.body.Objects[0] = &canvas.Image{Resource: icon}
+	kids.SetAt(d.body, 0, canvas.NewImageFromResource(icon))
 	d.refreshHost()
 }
 
@@ -381,11 +382,16 @@ func newThemedBackground() *themedBackground {
 
 func (t *themedBackground) CreateRenderer() core.WidgetRenderer {
 	t.ExtendBaseWidget(t)
-	rect := canvas.NewRectangle(theme.Color(theme.ColorNameOverlayBackground))
-	return &themedBackgroundRenderer{rect, []core.CanvasObject{rect}}
+	rect := canvas.NewRectangle(t.color())
+	return &themedBackgroundRenderer{t, rect, []core.CanvasObject{rect}}
+}
+
+func (t *themedBackground) color() color.Color {
+	return t.Theme().Color(theme.ColorNameOverlayBackground, bellui.CurrentApp().Settings().ThemeVariant())
 }
 
 type themedBackgroundRenderer struct {
+	of      *themedBackground
 	rect    *canvas.Rectangle
 	objects []core.CanvasObject
 }
@@ -406,9 +412,9 @@ func (renderer *themedBackgroundRenderer) Objects() []core.CanvasObject {
 }
 
 func (renderer *themedBackgroundRenderer) Refresh() {
-	r, g, b, _ := col.ToNRGBA(theme.Color(theme.ColorNameOverlayBackground))
+	r, g, b, _ := col.ToNRGBA(renderer.of.color())
 	bg := &color.NRGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 230}
-	renderer.rect.FillColor = bg
+	renderer.rect.SetFillColor(bg)
 }
 
 // ===============================================================
@@ -478,11 +484,16 @@ func (l *dialogLayout) MinSize(obj []core.CanvasObject) geo.Size {
 	return geo.NewSize(width, height)
 }
 
+func (l *dialogLayout) HeightForWidth(obj []core.CanvasObject, width float32) float32 {
+	return obj[2].HeightForWidth(width-padWidth) + buttonsSize(obj[3], width-padWidth).Height +
+		l.titleMin(obj[4]).Height + theme.Padding() + padHeight*2
+}
+
 // popUpBody returns the dialog layout container hosted in pop, unwrapping
 // the window frame when the dialog is windowed.
 func popUpBody(pop *widget.PopUp) *bellui.Container {
-	if win, ok := pop.Content.(*container.InnerWindow); ok {
+	if win, ok := pop.Content().(*container.InnerWindow); ok {
 		return win.Content().(*bellui.Container)
 	}
-	return pop.Content.(*bellui.Container)
+	return pop.Content().(*bellui.Container)
 }

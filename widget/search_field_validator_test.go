@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // statusShown reports whether the entry's validation status (the ✓ or the
@@ -29,7 +29,7 @@ func TestSearchField_NoValidationStatus(t *testing.T) {
 	sf.SetText("query")
 	test.Type(sf, "x")
 	sf.Refresh()
-	assert.Nil(t, sf.Validator, "the Validator stays the app's")
+	assert.Nil(t, sf.validator, "the Validator stays the app's")
 	assert.False(t, statusShown(&sf.Entry), "no ✓ beside the ✕")
 
 	// No room is kept for a status icon between the text and the ✕: with a
@@ -40,7 +40,7 @@ func TestSearchField_NoValidationStatus(t *testing.T) {
 			scroll = s
 		}
 	}
-	gap := sf.ActionItem.Position().X - (scroll.Position().X + scroll.Size().Width)
+	gap := sf.actionItem.Position().X - (scroll.Position().X + scroll.Size().Width)
 	assert.Less(t, gap, sf.Theme().Size(theme.SizeNameInlineIcon), "the text area reaches the ✕")
 }
 
@@ -51,7 +51,7 @@ func TestSearchField_AppValidator(t *testing.T) {
 	var changed []string
 	sf := NewSearchField(func(s string) { changed = append(changed, s) })
 	bad := errors.New("no digits")
-	sf.Validator = func(s string) error {
+	sf.validator = func(s string) error {
 		for _, r := range s {
 			if r >= '0' && r <= '9' {
 				return bad
@@ -63,7 +63,7 @@ func TestSearchField_AppValidator(t *testing.T) {
 	w.Resize(geo.NewSize(320, 44))
 
 	sf.SetText("a1")
-	assert.NotNil(t, sf.Validator, "CreateRenderer kept the app's Validator")
+	assert.NotNil(t, sf.validator, "CreateRenderer kept the app's Validator")
 	assert.ErrorIs(t, sf.validationError, bad, "the app's Validator ran")
 	assert.True(t, statusShown(&sf.Entry), "its error shows")
 	assert.Equal(t, []string{"a1"}, changed, "OnChanged fires with an app Validator too")

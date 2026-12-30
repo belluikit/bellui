@@ -8,9 +8,14 @@ name: CLI Tests
 # against the toolkit code in THIS PR — always current, no version-pin
 # coupling. The committed go.mod keeps its version pin, so
 # `go install .../bellui/cmd/bellui@…` still works for consumers.
+#
+# On the v2 branch the CLI itself is still written against v1 (#2127), so there
+# it builds with the release it pins. The apps its tests generate and package
+# do build against the checkout, which is v2.
 
 on:
   push:
+    branches: [main, v2]
     paths:
       - "cmd/bellui/**"
       - "internal/driver/mobile/app/*.java"
@@ -18,6 +23,7 @@ on:
       - "lang/translations/**"
       - ".github/workflows/cli_tests.yml"
   pull_request:
+    branches: [main, v2]
     paths:
       - "cmd/bellui/**"
       - "internal/driver/mobile/app/*.java"
@@ -67,8 +73,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgl1-mesa-dev libwayland-dev libx11-dev libxkbcommon-dev xorg-dev
       - name: Resolve the toolkit from this checkout
-        working-directory: cmd/bellui
-        run: go mod edit -replace github.com/belluikit/bellui=../..
+        run: .github/scripts/on-toolkit --replace cmd/bellui
+        shell: bash
       - name: Build
         working-directory: cmd/bellui
         run: go build ./...
@@ -206,8 +212,8 @@ jobs:
           go-version: stable
 
       - name: Resolve the toolkit from this checkout
-        working-directory: cmd/bellui
-        run: go mod edit -replace github.com/belluikit/bellui=../..
+        run: .github/scripts/on-toolkit --replace cmd/bellui
+        shell: bash
       - name: Install analysis tools
         run: |
           go install mvdan.cc/gofumpt@latest
@@ -252,11 +258,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Java change requires a dex regen
-        # The change is everything since the branch left main: a pull
-        # request's merge commit, a pushed branch, or a branch started by
-        # hand. On main itself that is nothing, so the check passes.
+        # The change is everything since the branch left main, or v2 for a
+        # branch of v2: a pull request's merge commit, a pushed branch, or a
+        # branch started by hand. On main or v2 itself that is nothing, so
+        # the check passes.
         run: |
-          BASE=$(git merge-base origin/main HEAD)
+          from=origin/main
+          if grep -q '^module .*/v2$' go.mod && git rev-parse -q --verify origin/v2 >/dev/null; then from=origin/v2; fi
+          BASE=$(git merge-base "$from" HEAD)
+          echo "changes since $from ($BASE)"
           HEAD=$(git rev-parse HEAD)
           changed=$(git diff --name-only "$BASE" "$HEAD")
           java=$(echo "$changed" | grep -c '^internal/driver/mobile/app/GoNativeActivity\.java$' || true)

@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui/internal/apphook"
+	"github.com/belluikit/bellui/v2/internal/apphook"
 )
 
 // An App is the definition of a graphical application.

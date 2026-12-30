@@ -4,11 +4,11 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // A context with no viewport, as a caller drawing a series on its own may
@@ -27,15 +27,18 @@ func TestClipXNoViewport(t *testing.T) {
 // slope, whichever end it was drawn from.
 func TestClipXCutsSlopingLines(t *testing.T) {
 	vp := coord.Rect{X: 100, Y: 0, W: 200, H: 100}
-	for _, l := range []*canvas.Line{
-		{Position1: geo.NewPos(0, 0), Position2: geo.NewPos(400, 40)},
-		{Position1: geo.NewPos(400, 40), Position2: geo.NewPos(0, 0)},
-	} {
+	line := func(x1, y1, x2, y2 float32) *canvas.Line {
+		l := canvas.NewLine(nil)
+		l.SetPosition1(geo.NewPos(x1, y1))
+		l.SetPosition2(geo.NewPos(x2, y2))
+		return l
+	}
+	for _, l := range []*canvas.Line{line(0, 0, 400, 40), line(400, 40, 0, 0)} {
 		got := clipX([]core.CanvasObject{l}, vp)
 		if len(got) != 1 {
 			t.Fatalf("line dropped")
 		}
-		lo, hi := l.Position1, l.Position2
+		lo, hi := l.Position1(), l.Position2()
 		if lo.X > hi.X {
 			lo, hi = hi, lo
 		}
@@ -43,7 +46,7 @@ func TestClipXCutsSlopingLines(t *testing.T) {
 			t.Errorf("cut to %v..%v, want (100,10)..(300,30)", lo, hi)
 		}
 	}
-	gone := &canvas.Line{Position1: geo.NewPos(320, 0), Position2: geo.NewPos(500, 9)}
+	gone := line(320, 0, 500, 9)
 	if got := clipX([]core.CanvasObject{gone}, vp); len(got) != 0 {
 		t.Errorf("a line wholly right of the plot was kept")
 	}

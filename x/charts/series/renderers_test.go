@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // makeNoneCoord creates a None coordinate system with a standard viewport.

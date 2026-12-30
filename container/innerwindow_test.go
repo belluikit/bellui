@@ -6,27 +6,27 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestInnerWindow_Alignment(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 	w.Resize(geo.NewSize(150, 100))
-	assert.Equal(t, widget.ButtonAlignCenter, w.Alignment)
+	assert.Equal(t, widget.ButtonAlignCenter, w.alignment)
 	assert.NotEqual(t, widget.ButtonAlignCenter, w.buttonPosition())
 
 	buttons := test.WidgetRenderer(w).(*innerWindowRenderer).buttonBox
-	w.Alignment = widget.ButtonAlignLeading
+	w.alignment = widget.ButtonAlignLeading
 	w.Refresh()
 	assert.Zero(t, buttons.Position().X)
 
-	w.Alignment = widget.ButtonAlignTrailing
+	w.alignment = widget.ButtonAlignTrailing
 	w.Refresh()
 	// The bar is inset by one padding each side; trailing buttons sit at its
 	// right edge. Derived rather than a literal so it holds for the larger
@@ -54,7 +54,7 @@ func TestInnerWindow_Close(t *testing.T) {
 	assert.True(t, w.Visible())
 
 	closing := true
-	w.CloseIntercept = func() {
+	w.closeIntercept = func() {
 		closing = true
 	}
 
@@ -92,20 +92,20 @@ func TestInnerWindow_SetContent(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 	r := cache.Renderer(w).(*innerWindowRenderer)
 	title := r.Objects()[4].(*bellui.Container)
-	assert.Equal(t, "Content", title.Objects[0].(*widget.Label).Text)
+	assert.Equal(t, "Content", title.Objects()[0].(*widget.Label).Text())
 
 	w.SetContent(widget.NewLabel("Content2"))
-	assert.Equal(t, "Content2", title.Objects[0].(*widget.Label).Text)
+	assert.Equal(t, "Content2", title.Objects()[0].(*widget.Label).Text())
 }
 
 func TestInnerWindow_SetMaximized(t *testing.T) {
 	w := NewInnerWindow("Title", widget.NewLabel("Content"))
 
 	icon := test.WidgetRenderer(w).(*innerWindowRenderer).buttons[2]
-	assert.Equal(t, "foreground_maximize.svg", icon.b.Icon.Name())
+	assert.Equal(t, "foreground_maximize.svg", icon.b.Icon().Name())
 
 	w.SetMaximized(true)
-	assert.Equal(t, "foreground_fullscreen-exit.svg", icon.b.Icon.Name())
+	assert.Equal(t, "foreground_fullscreen-exit.svg", icon.b.Icon().Name())
 }
 
 func TestInnerWindow_SetPadded(t *testing.T) {
@@ -122,9 +122,9 @@ func TestInnerWindow_SetPadded(t *testing.T) {
 func TestInnerWindow_SetTitle(t *testing.T) {
 	w := NewInnerWindow("Title1", widget.NewLabel("Content"))
 	r := cache.Renderer(w).(*innerWindowRenderer)
-	title := r.bar.Objects[2].(*bellui.Container).Objects[0].(*draggableLabel)
-	assert.Equal(t, "Title1", title.Text)
+	title := r.bar.Objects()[2].(*bellui.Container).Objects()[0].(*draggableLabel)
+	assert.Equal(t, "Title1", title.Text())
 
 	w.SetTitle("Title2")
-	assert.Equal(t, "Title2", title.Text)
+	assert.Equal(t, "Title2", title.Text())
 }

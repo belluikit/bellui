@@ -4,7 +4,7 @@ package storage
 import (
 	"errors"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // ListerForURI will attempt to use the application's driver to convert a

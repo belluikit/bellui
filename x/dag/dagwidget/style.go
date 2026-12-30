@@ -3,9 +3,9 @@ package dagwidget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // NodeStyle is per-node presentation computed by a NodeStyler. Every field
@@ -25,10 +25,10 @@ type NodeStyle struct {
 // renderer at construction and on every Refresh; keep it cheap.
 type NodeStyler func(*dag.Node) NodeStyle
 
-// RefreshNodeStyles re-renders every node so a changed NodeStyler (or
-// changed node metadata a styler keys on) takes effect.
+// RefreshNodeStyles draws every node again, for when what the NodeStyler goes by
+// has changed, such as a node's metadata.
 func (c *DAGCanvas) RefreshNodeStyles() {
 	for _, nw := range c.nodes {
-		nw.Refresh()
+		redraw(nw.rendered, nw)
 	}
 }

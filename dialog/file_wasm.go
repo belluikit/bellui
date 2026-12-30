@@ -9,10 +9,10 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // pickerDismissGrace is how long after the window regains focus (the picker

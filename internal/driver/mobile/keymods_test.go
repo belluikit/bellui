@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // The mobile driver exposes hardware-keyboard modifiers via

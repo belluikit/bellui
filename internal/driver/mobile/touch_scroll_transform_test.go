@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // positionTaker takes touch scrolls and records where each one landed in its
@@ -33,7 +33,7 @@ func (t *positionTaker) TryScrolled(ev *event.ScrollEvent) bool {
 func Test_canvas_TouchScrollPositionUnderTransform(t *testing.T) {
 	taker := &positionTaker{}
 	taker.SetMinSize(geo.NewSize(100, 100))
-	taker.SetTransform(geo.NewTranslation(30, 40))
+	onMain(func() { taker.SetTransform(geo.NewTranslation(30, 40)) })
 	c := claimCanvas(container.NewWithoutLayout(taker), geo.NewSize(300, 300))
 	taker.Resize(geo.NewSize(100, 100))
 	taker.Move(geo.NewPos(10, 20))

@@ -5,11 +5,11 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // pathPoints are a path's points where it is drawn.
@@ -25,7 +25,7 @@ func pathPoints(p *canvas.Path) (pts []geo.Position) {
 func pathsIn(objs []core.CanvasObject) (filled, stroked []*canvas.Path) {
 	for _, o := range objs {
 		if p, ok := o.(*canvas.Path); ok {
-			if p.StrokeWidth > 0 {
+			if p.StrokeWidth() > 0 {
 				stroked = append(stroked, p)
 			} else {
 				filled = append(filled, p)
@@ -163,7 +163,7 @@ func TestLine_Smooth(t *testing.T) {
 	dashes := 0
 	for _, o := range renderLine(&LineSeries{Data: data, Smooth: true, LineStyle: LineStyle{Dash: []float32{6, 4}}}, nil) {
 		l := o.(*canvas.Line)
-		longest = max(longest, math.Hypot(float64(l.Position2.X-l.Position1.X), float64(l.Position2.Y-l.Position1.Y)))
+		longest = max(longest, math.Hypot(float64(l.Position2().X-l.Position1().X), float64(l.Position2().Y-l.Position1().Y)))
 		dashes++
 	}
 	if dashes < 50 || longest > 6.01 {

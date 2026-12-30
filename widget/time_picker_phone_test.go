@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -41,7 +41,7 @@ func TestTimePicker_FitsAPhone(t *testing.T) {
 			c := w.Canvas()
 			tc.show(c)
 			top := c.Overlays().Top().(*PopUp)
-			content := top.Content
+			content := top.content
 			assert.GreaterOrEqual(t, content.Size().Width, content.MinSize().Width, "the dialog squeezes its picker")
 			assert.GreaterOrEqual(t, content.Position().X, float32(0))
 			assert.LessOrEqual(t, content.Position().X+content.Size().Width, c.Size().Width)
@@ -80,7 +80,7 @@ func TestTimePicker_12HourHeaderInsideMinSize(t *testing.T) {
 			for _, o := range r.Objects() {
 				if b, ok := o.(*timePickerButton); ok && b.Visible() {
 					assert.LessOrEqual(t, b.Position().X+b.Size().Width, sz.Width-margin,
-						"the %q box overruns the picker's padding", b.label.Text)
+						"the %q box overruns the picker's padding", b.label.Text())
 				}
 			}
 		})

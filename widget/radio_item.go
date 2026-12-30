@@ -3,14 +3,14 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -74,8 +74,9 @@ func (i *radioItem) PerformAccessibleAction(name string) {
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (i *radioItem) CreateRenderer() core.WidgetRenderer {
-	txt := canvas.Text{Alignment: bellui.TextAlignLeading}
-	txt.TextSize = i.Theme().Size(theme.SizeNameText)
+	txt := canvas.Text{}
+	txt.SetAlignment(bellui.TextAlignLeading)
+	txt.SetTextSize(i.Theme().Size(theme.SizeNameText))
 	r := &radioItemRenderer{item: i, label: &txt}
 	ripple := widget.AttachPress(&i.pressTarget, i.pressShape)
 	r.SetObjects([]core.CanvasObject{&r.focusIndicator, ripple, &r.icon, &r.over, &txt})
@@ -228,12 +229,12 @@ func (r *radioItemRenderer) update() {
 	th := r.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.label.Text = r.item.Label
-	r.label.TextSize = th.Size(theme.SizeNameText)
+	r.label.SetText(r.item.Label)
+	r.label.SetTextSize(th.Size(theme.SizeNameText))
 	if r.item.Disabled() {
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	} else {
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 	}
 
 	// MD3: an unselected radio is an empty ring; a selected one is a Primary
@@ -249,23 +250,23 @@ func (r *radioItemRenderer) update() {
 		in.ColorName = theme.ColorNameDisabled
 		out.ColorName = theme.ColorNameDisabled
 	}
-	r.icon.Resource = in
+	r.icon.SetResource(in)
 	if r.item.Selected {
 		r.icon.Show()
 	} else {
 		r.icon.Hide()
 	}
 	r.icon.Refresh()
-	r.over.Resource = out
+	r.over.SetResource(out)
 	r.over.Refresh()
 
 	if r.item.Disabled() {
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	} else if r.item.focused {
-		r.focusIndicator.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v))
+		r.focusIndicator.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v)))
 	} else if r.item.hovered {
-		r.focusIndicator.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		r.focusIndicator.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	}
 }

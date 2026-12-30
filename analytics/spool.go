@@ -8,8 +8,8 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/belluikit/bellui/internal/analytics/spoolpb"
-	"github.com/belluikit/bellui/internal/pxfmigrate"
+	"github.com/belluikit/bellui/v2/internal/analytics/spoolpb"
+	"github.com/belluikit/bellui/v2/internal/pxfmigrate"
 )
 
 // marshalSpool encodes queued events for the disk spool, as PXF (#523). Strings

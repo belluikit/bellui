@@ -4,7 +4,7 @@
 // These types have no dependencies on the rest of the Bellui framework, making
 // them safe to import from any package without circular dependency concerns.
 //
-//	import "github.com/belluikit/bellui/geo"
+//	import "github.com/belluikit/bellui/v2/geo"
 //
 //	size := geo.NewSize(200, 100)
 //	pos := geo.NewPos(10, 20)

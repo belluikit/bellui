@@ -1,8 +1,8 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Declare conformity with Layout interface
@@ -44,6 +44,25 @@ func (c CustomPaddedLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 		child.Resize(siz)
 		child.Move(pos)
 	}
+}
+
+// HeightForWidth returns the height the tallest child needs in width less the
+// paddings, plus the paddings.
+//
+// Since: 2.0
+func (c CustomPaddedLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return tallest(objects, width-c.LeftPadding-c.RightPadding) + c.TopPadding + c.BottomPadding
+}
+
+// WidthForHeight is the most width any child would like at height less the
+// paddings, plus the paddings: see [core.WidthForHeighter].
+//
+// Since: 2.0
+func (c CustomPaddedLayout) WidthForHeight(objects []core.CanvasObject, height float32) float32 {
+	if w := widestAt(objects, height-c.TopPadding-c.BottomPadding); w > 0 {
+		return w + c.LeftPadding + c.RightPadding
+	}
+	return 0
 }
 
 // MinSize finds the smallest size that satisfies all the child objects.

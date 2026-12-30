@@ -13,7 +13,7 @@ import (
 	scale "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff" // load image formats for users of the API
 
-	"github.com/belluikit/bellui/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
 )
 
 func (r *Renderer) drawBitmap(g shaping.Glyph, bitmap font.GlyphBitmap, img draw.Image, x, y float32) error {

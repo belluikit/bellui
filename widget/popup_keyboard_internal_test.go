@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A dialog moves up above an on-screen keyboard, which a phone canvas reports
@@ -26,7 +26,7 @@ func TestModalPopUp_StaysAboveTheKeyboard(t *testing.T) {
 		r := test.TempWidgetRenderer(t, pop).(*modalPopUpRenderer)
 		return r.background.Position().Y, r.background.Position().Y + r.background.Size().Height
 	}
-	centred := pop.Content.Position()
+	centred := pop.content.Position()
 	if top, bottom := bg(); top != 200 || bottom != 400 {
 		t.Fatalf("without a keyboard the dialog spans %v-%v, want it centred at 200-400", top, bottom)
 	}
@@ -40,5 +40,5 @@ func TestModalPopUp_StaysAboveTheKeyboard(t *testing.T) {
 
 	c.bottom = 16 // the keyboard closes
 	pop.Refresh()
-	assert.Equal(t, centred, pop.Content.Position(), "the dialog did not return to the centre")
+	assert.Equal(t, centred, pop.content.Position(), "the dialog did not return to the centre")
 }

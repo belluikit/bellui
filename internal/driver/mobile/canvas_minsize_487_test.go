@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // gridOfSized builds a VBox of rows, each an HBox of sized widgets.
@@ -69,7 +69,7 @@ func TestEnsureMinSizeForgetsRemovedObjects(t *testing.T) {
 	c.Resize(geo.NewSize(400, 400))
 	settle(c)
 
-	row := content.(*bellui.Container).Objects[1].(*bellui.Container)
+	row := content.(*bellui.Container).Objects()[1].(*bellui.Container)
 	gone := cells[1][2]
 	_, ok := c.NodeFor(gone)
 	assert.True(t, ok, "the cell should have a node before it is removed")

@@ -555,7 +555,7 @@ func TestBuildAPKRefusesDuplicateOpenAL(t *testing.T) {
 	openal := filepath.Join(gomobilepath, "lib", "arm64-v8a", "libopenal.so")
 	require.NoError(t, os.MkdirAll(filepath.Dir(openal), 0o755))
 	require.NoError(t, os.WriteFile(openal, []byte("al"), 0o644))
-	nm := map[string]map[string]bool{"arm64": {"github.com/belluikit/bellui/internal/driver/mobile/exp/audio/al": true}}
+	nm := map[string]map[string]bool{"arm64": {openALPkg: true}}
 
 	_, err := buildAPK(nil, nm, []string{"lib/arm64-v8a/libapp.so"}, []string{"arm64"}, nil)
 	require.NoError(t, err)

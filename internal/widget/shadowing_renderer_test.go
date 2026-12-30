@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
-	w "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	w "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestShadowingRenderer_Objects(t *testing.T) {

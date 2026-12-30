@@ -4,13 +4,13 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/polyfill"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/polyfill"
 )
 
 // RadarIndicator defines one axis of a radar chart.
@@ -95,12 +95,11 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			y1 := centerY + float32(math.Sin(a1))*maxR*frac
 			x2 := centerX + float32(math.Cos(a2))*maxR*frac
 			y2 := centerY + float32(math.Sin(a2))*maxR*frac
-			ring := &canvas.Line{
-				Position1:   geo.NewPos(x1, y1),
-				Position2:   geo.NewPos(x2, y2),
-				StrokeColor: gridColor,
-				StrokeWidth: 0.5,
-			}
+			ring := bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(x1, y1))
+				l.SetPosition2(geo.NewPos(x2, y2))
+				l.SetStrokeWidth(0.5)
+			})
 			objects = append(objects, ring)
 		}
 	}
@@ -111,25 +110,24 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		ex := centerX + float32(math.Cos(angle))*maxR
 		ey := centerY + float32(math.Sin(angle))*maxR
 
-		spoke := &canvas.Line{
-			Position1:   geo.NewPos(centerX, centerY),
-			Position2:   geo.NewPos(ex, ey),
-			StrokeColor: gridColor,
-			StrokeWidth: 0.5,
-		}
+		spoke := bellui.With(canvas.NewLine(gridColor), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(centerX, centerY))
+			l.SetPosition2(geo.NewPos(ex, ey))
+			l.SetStrokeWidth(0.5)
+		})
 		objects = append(objects, spoke)
 
 		// Label
 		lx := centerX + float32(math.Cos(angle))*maxR*1.08
 		ly := centerY + float32(math.Sin(angle))*maxR*1.08
 		label := canvas.NewText(ind.Name, labelColor)
-		label.TextSize = 10
+		label.SetTextSize(10)
 		labelW := float32(len(ind.Name))*6 + 4
 		if lx < centerX {
-			label.Alignment = bellui.TextAlignTrailing
+			label.SetAlignment(bellui.TextAlignTrailing)
 			label.Move(geo.NewPos(lx-labelW, ly-6))
 		} else {
-			label.Alignment = bellui.TextAlignLeading
+			label.SetAlignment(bellui.TextAlignLeading)
 			label.Move(geo.NewPos(lx, ly-6))
 		}
 		label.Resize(geo.NewSize(labelW, 12))
@@ -177,20 +175,19 @@ func (r *radarRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		// Outline
 		for i := 0; i < nAxes; i++ {
 			next := (i + 1) % nAxes
-			line := &canvas.Line{
-				Position1:   pts[i],
-				Position2:   pts[next],
-				StrokeColor: c,
-				StrokeWidth: 2,
-			}
+			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(pts[i])
+				l.SetPosition2(pts[next])
+				l.SetStrokeWidth(2)
+			})
 			objects = append(objects, line)
 		}
 
 		// Dots at vertices
 		for _, pt := range pts {
 			dot := canvas.NewCircle(c)
-			dot.Position1 = geo.NewPos(pt.X-3, pt.Y-3)
-			dot.Position2 = geo.NewPos(pt.X+3, pt.Y+3)
+			dot.SetPosition1(geo.NewPos(pt.X-3, pt.Y-3))
+			dot.SetPosition2(geo.NewPos(pt.X+3, pt.Y+3))
 			objects = append(objects, dot)
 		}
 	}

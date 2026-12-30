@@ -4,9 +4,11 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/svg"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 const (
@@ -18,15 +20,35 @@ const (
 
 // Refresh instructs the containing canvas to refresh the specified obj.
 func Refresh(obj core.CanvasObject) {
+	own.Check()
+	noteDrawn(obj)
+	redraw(obj)
+}
+
+// redraw is Refresh for a change that can't change obj's smallest size, such as
+// a new size.
+func redraw(obj core.CanvasObject) {
 	app := bellui.CurrentApp()
 	if app == nil || app.Driver() == nil {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		c.Refresh(obj)
+		return
 	}
+	tree.Refreshed(obj)
+}
+
+// noteDrawn tells the object tree that obj asks to be drawn again, for the
+// heights kept there. A primitive knows whether that can change its height.
+func noteDrawn(obj core.CanvasObject) {
+	if o, ok := obj.(interface{ noteDrawn(core.CanvasObject) }); ok {
+		o.noteDrawn(obj)
+		return
+	}
+	tree.Repainted(obj)
 }
 
 // RecolorSVG takes a []byte containing SVG content, and returns
@@ -51,7 +73,7 @@ func repaint(obj core.CanvasObject) {
 		return
 	}
 
-	c := app.Driver().CanvasForObject(obj)
+	c := tree.Canvas(obj)
 	if c != nil {
 		if m, ok := c.(interface{ MarkPlacementDirty(core.CanvasObject) }); ok {
 			m.MarkPlacementDirty(obj)

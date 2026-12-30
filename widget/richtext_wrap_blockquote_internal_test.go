@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // wideIndentTheme draws a blockquote further in (line spacing 6, so an indent
@@ -33,7 +33,7 @@ func TestRichText_ShapeBlockBlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 		app := test.NewTempApp(t)
 		app.Settings().SetTheme(th)
 		rt := NewRichText()
-		rt.Wrapping = bellui.TextWrapWord
+		rt.wrapping = bellui.TextWrapWord
 		seg := &TextSegment{Style: RichTextStyleBlockquote, Text: text}
 		indent := blockquoteIndent(rt.Theme())
 		innerPad := rt.Theme().Size(theme.SizeNameInnerPadding)
@@ -61,7 +61,7 @@ func TestRichText_BlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 		app.Settings().SetTheme(th)
 		for _, style := range []RichTextStyle{RichTextStyleBlockquote, RichTextStyleParagraph} {
 			rt := NewRichText(&TextSegment{Style: style, Text: text})
-			rt.Wrapping = bellui.TextWrapWord
+			rt.wrapping = bellui.TextWrapWord
 			w := test.NewWindow(rt)
 			pad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			for width := float32(120); width <= 500; width++ {
@@ -70,12 +70,12 @@ func TestRichText_BlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 				rows := 0
 				for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
 					tx, ok := o.(*canvas.Text)
-					if !ok || !tx.Visible() || strings.TrimSpace(tx.Text) == "" {
+					if !ok || !tx.Visible() || strings.TrimSpace(tx.Text()) == "" {
 						continue
 					}
 					rows++
-					end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text, " "), tx.TextSize, tx.TextStyle).Width
-					require.LessOrEqual(t, end, width-pad+0.5, "blockquote %v, width %v: row %q ends past the right edge", style.isBlockquote(), width, tx.Text)
+					end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text(), " "), tx.TextSize(), tx.TextStyle()).Width
+					require.LessOrEqual(t, end, width-pad+0.5, "blockquote %v, width %v: row %q ends past the right edge", style.isBlockquote(), width, tx.Text())
 				}
 				require.Greater(t, rows, 1, "the text must wrap")
 			}

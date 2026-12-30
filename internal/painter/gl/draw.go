@@ -6,11 +6,13 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 )
 
 const edgeSoftness = 1.0
@@ -56,7 +58,7 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	x1Scaled, x2Scaled, y1Scaled, y2Scaled := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 	p.SetUniform4f(program, "rect_coords", x1Scaled, x2Scaled, y1Scaled, y2Scaled)
 
-	strokeWidthScaled := roundToPixel(circle.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(circle.StrokeWidth()*p.pixScale, 1.0)
 	p.SetUniform1f(program, "stroke_width_half", strokeWidthScaled*0.5)
 
 	rectSizeWidthScaled := x2Scaled - x1Scaled - strokeWidthScaled
@@ -66,10 +68,10 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	radiusScaled := roundToPixel(radius*p.pixScale, 1.0)
 	p.SetUniform4f(program, "radius", radiusScaled, radiusScaled, radiusScaled, radiusScaled)
 
-	r, g, b, a := getFragmentColor(circle.FillColor)
+	r, g, b, a := getFragmentColor(circle.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, a)
 
-	strokeColor := circle.StrokeColor
+	strokeColor := circle.StrokeColor()
 	if strokeColor == nil {
 		strokeColor = color.Transparent
 	}
@@ -90,14 +92,14 @@ func (p *painter) drawGradient(o core.CanvasObject, texCreator func(core.CanvasO
 }
 
 func (p *painter) drawImage(img *canvas.Image, pos geo.Position, frame geo.Size) {
-	p.drawTextureWithDetails(img, p.newGlImageTexture, pos, img.Size(), frame, img.FillMode, float32(img.Alpha()), 0)
+	p.drawTextureWithDetails(img, p.newGlImageTexture, pos, img.Size(), frame, img.FillMode(), float32(img.Alpha()), 0)
 }
 
 func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) {
-	if line.StrokeColor == color.Transparent || line.StrokeColor == nil || line.StrokeWidth == 0 {
+	if line.StrokeColor() == color.Transparent || line.StrokeColor() == nil || line.StrokeWidth() == 0 {
 		return
 	}
-	points, halfWidth, feather := p.lineCoords(pos, line.Position1, line.Position2, line.StrokeWidth, 0.5, frame)
+	points, halfWidth, feather := p.lineCoords(pos, line.Position1(), line.Position2(), line.StrokeWidth(), 0.5, frame)
 	p.ctx.UseProgram(p.lineProgram.ref)
 	p.updateBuffer(p.lineProgram.buff, points)
 	p.UpdateVertexArray(p.lineProgram, "vert", 2, 4, 0)
@@ -106,7 +108,7 @@ func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) 
 	p.blendFunc(srcAlpha, oneMinusSrcAlpha)
 	p.logError()
 
-	r, g, b, a := getFragmentColor(line.StrokeColor)
+	r, g, b, a := getFragmentColor(line.StrokeColor())
 	p.SetUniform4f(p.lineProgram, "color", r, g, b, a)
 
 	p.SetUniform1f(p.lineProgram, "lineWidth", halfWidth)
@@ -151,9 +153,6 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 		p.drawBackdropBlur(obj, pos, frame)
 	case *canvas.Scene3D:
 		p.drawScene3D(obj, pos, frame)
-	//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-	case *canvas.GLView:
-		p.drawGLView(obj, pos, frame)
 	case *canvas.Path:
 		p.drawPath(obj, pos, frame)
 	case *canvas.StyledText:
@@ -163,46 +162,15 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 	}
 }
 
-//lint:ignore SA1019 deprecated, but the GL painter draws it and the others must handle it (#1625)
-func (p *painter) drawGLView(view *canvas.GLView, pos geo.Position, frame geo.Size) {
-	if view.Render == nil {
-		return
-	}
-	size := view.Size()
-	if size.Width <= 0 || size.Height <= 0 {
-		return
-	}
-
-	// Calculate pixel coordinates with Y-flip (OpenGL origin is bottom-left).
-	pixX := int(p.textureScale(pos.X))
-	pixY := int(p.textureScale(frame.Height - pos.Y - size.Height))
-	pixW := int(p.textureScale(size.Width))
-	pixH := int(p.textureScale(size.Height))
-
-	// Set viewport to the view's screen area.
-	p.ctx.Viewport(pixX, pixY, pixW, pixH)
-
-	adapter := &glContextAdapter{ctx: p.ctx}
-	view.Render(adapter, pixW, pixH, p.pixScale)
-
-	// Restore painter state.
-	fullW := int(p.textureScale(frame.Width))
-	fullH := int(p.textureScale(frame.Height))
-	p.ctx.Viewport(0, 0, fullW, fullH)
-	p.ctx.UseProgram(p.program.ref)
-	p.blendFunc(one, oneMinusSrcAlpha)
-	p.logError()
-}
-
 func (p *painter) drawRaster(img *canvas.Raster, pos geo.Position, frame geo.Size) {
-	if img.Streaming {
+	if img.Streaming() {
 		p.updateStreamingTexture(img)
 	}
 	p.drawTextureWithDetails(img, p.newGlRasterTexture, pos, img.Size(), frame, canvas.ImageFillStretch, float32(img.Alpha()), 0)
 }
 
 func (p *painter) drawBackdropBlur(blur *canvas.BackdropBlur, pos geo.Position, frame geo.Size) {
-	if blur.BlurRadius <= 0 {
+	if blur.BlurRadius() <= 0 {
 		return
 	}
 
@@ -242,7 +210,7 @@ func (p *painter) drawBackdropBlur(blur *canvas.BackdropBlur, pos geo.Position, 
 	p.ctx.CopyTexSubImage2D(texture2D, 0, 0, 0, x, y, w, h)
 	p.logError()
 
-	blurredTex := p.blurTexture(captureTex, w, h, paint.BlurSigma(blur.BlurRadius)*p.pixScale)
+	blurredTex := p.blurTexture(captureTex, w, h, paint.BlurSigma(blur.BlurRadius())*p.pixScale)
 	defer p.ctx.DeleteTexture(blurredTex)
 
 	// Restore viewport after blur.
@@ -266,7 +234,7 @@ func (p *painter) drawBackdropBlur(blur *canvas.BackdropBlur, pos geo.Position, 
 }
 
 func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.Size) {
-	if ripple.Opacity <= 0 || ripple.Radius <= 0 {
+	if ripple.Opacity() <= 0 || ripple.Radius() <= 0 {
 		return
 	}
 
@@ -309,26 +277,26 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 	p.SetUniform1f(program, "edge_softness", edgeSoftnessScaled)
 
 	// Ripple center in screen pixels (convert from logical pos to framebuffer pos).
-	centerX := p.textureScale(pos.X + ripple.Center.X)
-	centerY := frameHeightScaled - p.textureScale(pos.Y+ripple.Center.Y)
+	centerX := p.textureScale(pos.X + ripple.Center().X)
+	centerY := frameHeightScaled - p.textureScale(pos.Y+ripple.Center().Y)
 	p.SetUniform2f(program, "ripple_center", centerX, centerY)
 
-	rippleRadiusScaled := ripple.Radius * p.pixScale
+	rippleRadiusScaled := ripple.Radius() * p.pixScale
 	p.SetUniform1f(program, "ripple_radius", rippleRadiusScaled)
 
-	r, g, b, _ := getFragmentColor(ripple.Color)
-	p.SetUniform4f(program, "ripple_color", r, g, b, p.effectiveAlpha(ripple.Opacity))
+	r, g, b, _ := getFragmentColor(ripple.Color())
+	p.SetUniform4f(program, "ripple_color", r, g, b, p.effectiveAlpha(ripple.Opacity()))
 
 	p.ctx.DrawArrays(triangleStrip, 0, 4)
 	p.logError()
 }
 
 func (p *painter) drawRectangle(rect *canvas.Rectangle, pos geo.Position, frame geo.Size) {
-	topRightRadius := paint.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := paint.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := paint.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := paint.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	p.drawOblong(rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect, pos, frame)
+	topRightRadius := paint.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := paint.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := paint.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := paint.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	p.drawOblong(rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect(), pos, frame)
 }
 
 func (p *painter) drawOblong(obj core.CanvasObject, fill, stroke color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, aspect float32, pos geo.Position, frame geo.Size) {
@@ -424,7 +392,7 @@ func (p *painter) drawOblong(obj core.CanvasObject, fill, stroke color.Color, st
 }
 
 func (p *painter) drawPolygon(polygon *canvas.Polygon, pos geo.Position, frame geo.Size) {
-	if ((polygon.FillColor == color.Transparent || polygon.FillColor == nil) && (polygon.StrokeColor == color.Transparent || polygon.StrokeColor == nil || polygon.StrokeWidth == 0)) || polygon.Sides < 3 {
+	if ((polygon.FillColor() == color.Transparent || polygon.FillColor() == nil) && (polygon.StrokeColor() == color.Transparent || polygon.StrokeColor() == nil || polygon.StrokeWidth() == 0)) || polygon.Sides() < 3 {
 		return
 	}
 	size := polygon.Size()
@@ -464,20 +432,20 @@ func (p *painter) drawPolygon(polygon *canvas.Polygon, pos geo.Position, frame g
 	outerRadiusScaled := roundToPixel(outerRadius*p.pixScale, 1.0)
 	p.SetUniform1f(program, "outer_radius", outerRadiusScaled)
 
-	p.SetUniform1f(program, "angle", polygon.Angle)
-	p.SetUniform1f(program, "sides", float32(polygon.Sides))
+	p.SetUniform1f(program, "angle", polygon.Angle())
+	p.SetUniform1f(program, "sides", float32(polygon.Sides()))
 
-	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius)
+	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius())
 	cornerRadiusScaled := roundToPixel(cornerRadius*p.pixScale, 1.0)
 	p.SetUniform1f(program, "corner_radius", cornerRadiusScaled)
 
-	strokeWidthScaled := roundToPixel(polygon.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(polygon.StrokeWidth()*p.pixScale, 1.0)
 	p.SetUniform1f(program, "stroke_width", strokeWidthScaled)
 
-	r, g, b, a := getFragmentColor(polygon.FillColor)
+	r, g, b, a := getFragmentColor(polygon.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, a)
 
-	strokeColor := polygon.StrokeColor
+	strokeColor := polygon.StrokeColor()
 	if strokeColor == nil {
 		strokeColor = color.Transparent
 	}
@@ -492,7 +460,7 @@ func (p *painter) drawPolygon(polygon *canvas.Polygon, pos geo.Position, frame g
 }
 
 func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
-	if ((arc.FillColor == color.Transparent || arc.FillColor == nil) && (arc.StrokeColor == color.Transparent || arc.StrokeColor == nil || arc.StrokeWidth == 0)) || arc.StartAngle == arc.EndAngle {
+	if ((arc.FillColor() == color.Transparent || arc.FillColor() == nil) && (arc.StrokeColor() == color.Transparent || arc.StrokeColor() == nil || arc.StrokeWidth() == 0)) || arc.StartAngle() == arc.EndAngle() {
 		return
 	}
 
@@ -531,25 +499,25 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 	outerRadiusScaled := roundToPixel(outerRadius*p.pixScale, 1.0)
 	p.SetUniform1f(program, "outer_radius", outerRadiusScaled)
 
-	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio))))
+	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio()))))
 	innerRadiusScaled := roundToPixel(innerRadius*p.pixScale, 1.0)
 	p.SetUniform1f(program, "inner_radius", innerRadiusScaled)
 
-	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle, arc.EndAngle)
+	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle(), arc.EndAngle())
 	p.SetUniform1f(program, "start_angle", startAngle)
 	p.SetUniform1f(program, "end_angle", endAngle)
 
-	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle-arc.StartAngle), arc.CornerRadius)
+	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle()-arc.StartAngle()), arc.CornerRadius())
 	cornerRadiusScaled := roundToPixel(cornerRadius*p.pixScale, 1.0)
 	p.SetUniform1f(program, "corner_radius", cornerRadiusScaled)
 
-	strokeWidthScaled := roundToPixel(arc.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(arc.StrokeWidth()*p.pixScale, 1.0)
 	p.SetUniform1f(program, "stroke_width", strokeWidthScaled)
 
-	r, g, b, a := getFragmentColor(arc.FillColor)
+	r, g, b, a := getFragmentColor(arc.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, a)
 
-	strokeColor := arc.StrokeColor
+	strokeColor := arc.StrokeColor()
 	if strokeColor == nil {
 		strokeColor = color.Transparent
 	}
@@ -594,14 +562,14 @@ func (p *painter) alignedTextPos(pos geo.Position, align bellui.TextAlign, size,
 }
 
 func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) {
-	if text.Text == "" || text.Text == " " {
+	if text.Text() == "" || text.Text() == " " {
 		return
 	}
 
 	size := text.MinSize()
 	pos = p.alignedTextPos(pos, paint.TextAlign(text), size, text.Size())
 
-	if text.SubPixel {
+	if text.SubPixel() {
 		size.Width += paint.VectorPad(text)
 	} else {
 		// Snap texture quad to pixel grid for crisp rendering.
@@ -613,7 +581,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 }
 
 func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame geo.Size) {
-	if len(st.Runs) == 0 {
+	if len(shapes.List[canvas.TextRun](st)) == 0 {
 		return
 	}
 
@@ -627,7 +595,7 @@ func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame 
 }
 
 func (p *painter) drawTextOnPath(top *canvas.TextOnPath, pos geo.Position, frame geo.Size) {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return
 	}
 
@@ -653,8 +621,8 @@ func (p *painter) drawTextureWithDetails(o core.CanvasObject, creator func(canva
 		if aspect == 0 {
 			aspect = 1 // fallback, should not occur - normally an image load error
 		}
-		if img.CornerRadius > 0 {
-			cornerRadius = img.CornerRadius
+		if img.CornerRadius() > 0 {
+			cornerRadius = img.CornerRadius()
 		}
 	}
 	var points []float32
@@ -878,8 +846,8 @@ func (p *painter) vecSquareCoords(pos geo.Position, rect core.CanvasObject, fram
 }
 
 func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) {
-	hasFill := path.FillColor != nil && path.FillColor != color.Transparent
-	hasStroke := path.StrokeColor != nil && path.StrokeColor != color.Transparent && path.StrokeWidth > 0
+	hasFill := path.FillColor() != nil && path.FillColor() != color.Transparent
+	hasStroke := path.StrokeColor() != nil && path.StrokeColor() != color.Transparent && path.StrokeWidth() > 0
 	if !hasFill && !hasStroke {
 		return
 	}
@@ -914,8 +882,8 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 
 	// Draw stroke with anti-aliased edges.
 	if hasStroke {
-		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth, path.LineCap, path.LineJoin,
-			path.MiterLimit, path.DashPattern, path.DashOffset, fringeWidth)
+		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth(), path.LineCap(), path.LineJoin(),
+			path.MiterLimit(), shapes.List[float32](path), path.DashOffset(), fringeWidth)
 		if len(strokeTris) >= 9 {
 			ndcVerts := p.pathVertsToNDCWithAlpha(strokeTris, pos, frame)
 			p.ctx.BindBuffer(arrayBuffer, program.buff)
@@ -923,7 +891,7 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 			p.UpdateVertexArray(program, "vert", 2, 3, 0)
 			p.UpdateVertexArray(program, "alpha", 1, 3, 2)
 
-			r, g, b, a := getFragmentColor(path.StrokeColor)
+			r, g, b, a := getFragmentColor(path.StrokeColor())
 			p.SetUniform4f(program, "fill_color", r, g, b, p.effectiveAlpha(a))
 			p.logError()
 
@@ -945,7 +913,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	// Pass 1: Render fan triangles to the stencil's winding bits only.
 	p.startWinding()
 
-	if path.FillRule == canvas.FillRuleEvenOdd {
+	if path.FillRule() == canvas.FillRuleEvenOdd {
 		p.ctx.StencilOp(glKeep, glKeep, glInvert)
 	} else {
 		p.ctx.StencilOpSeparate(glFront, glKeep, glKeep, glIncrWrap)
@@ -978,7 +946,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	p.UpdateVertexArray(program, "vert", 2, 3, 0)
 	p.UpdateVertexArray(program, "alpha", 1, 3, 2)
 
-	r, g, b, a := getFragmentColor(path.FillColor)
+	r, g, b, a := getFragmentColor(path.FillColor())
 	p.SetUniform4f(program, "fill_color", r, g, b, p.effectiveAlpha(a))
 	p.logError()
 

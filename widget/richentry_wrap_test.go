@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // wrappedRichEntry lays out a word-wrapping RichEntry narrow enough to force the
@@ -18,7 +18,7 @@ import (
 func wrappedRichEntry(t *testing.T, segs []RichTextSegment) (*RichEntry, bellui.Window) {
 	t.Helper()
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments(segs)
 	w := test.NewWindow(e)
 	w.Resize(geo.NewSize(120, 200))
@@ -212,7 +212,7 @@ func TestRichEntry_RowModelMemoInvalidatesOnEdit(t *testing.T) {
 func TestRichEntry_IMECaretOnWrappedRow(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: normalStyle(), Text: "the quick brown fox jumps over the lazy dog"},
 	})

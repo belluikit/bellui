@@ -7,14 +7,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // visibleCounter is a rectangle that counts the walks that ask whether it is
@@ -39,7 +39,7 @@ func newVisibleCounter(pos geo.Position) *visibleCounter {
 // clipOwner is a ClipToBounds container at pos holding child.
 func clipOwner(pos geo.Position, child core.CanvasObject) *bellui.Container {
 	c := container.NewWithoutLayout(child)
-	c.ClipToBounds = true
+	c.SetClipToBounds(true)
 	c.Resize(geo.NewSize(100, 50))
 	c.Move(pos)
 	return c
@@ -60,7 +60,7 @@ func TestSpatialIndexSkipsCulledOffGrid(t *testing.T) {
 		clipOwner(geo.NewPos(0, 2000), offChild),
 		clipOwner(geo.NewPos(0, -150), onChild),
 	)
-	region.ClipToBounds = true
+	region.SetClipToBounds(true)
 	region.Resize(geo.NewSize(400, 100))
 	region.Move(geo.NewPos(0, 200))
 	content := container.NewWithoutLayout(region)
@@ -135,7 +135,7 @@ func TestSpatialIndexSkipsCulledOnGrid(t *testing.T) {
 	child := newVisibleCounter(geo.NewPos(5, 5))
 	owner := clipOwner(geo.NewPos(0, 10), child)
 	region := container.NewWithoutLayout(owner)
-	region.ClipToBounds = true
+	region.SetClipToBounds(true)
 	region.Resize(geo.NewSize(400, 100))
 	region.Move(geo.NewPos(0, 200))
 	content := container.NewWithoutLayout(region)

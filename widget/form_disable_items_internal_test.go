@@ -5,15 +5,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // formLabelColor is the colour item i's label is drawn in.
 func formLabelColor(f *Form, i int) any {
-	return f.itemGrid.Objects[i*2].(*bellui.Container).Objects[0].(*canvas.Text).Color
+	return f.itemGrid.Objects()[i*2].(*bellui.Container).Objects()[0].(*canvas.Text).Color()
 }
 
 // Disable disables the form's items too, as a disabled container does its
@@ -26,9 +26,8 @@ func TestForm_DisableDisablesItems(t *testing.T) {
 	name, email, own := NewEntry(), NewEntry(), NewEntry()
 	own.Disable() // the app's own
 	f := NewForm(NewFormItem("Name", name), NewFormItem("Email", email), NewFormItem("Own", own))
-	f.OnSubmit = func() {}
+	f.onSubmit = func() {}
 	w := test.NewTempWindow(t, f)
-	_ = w
 	onSurface := theme.Color(theme.ColorNameOnSurface)
 	disabled := theme.Color(theme.ColorNameDisabled)
 	assert.Equal(t, onSurface, formLabelColor(f, 0))
@@ -37,7 +36,8 @@ func TestForm_DisableDisablesItems(t *testing.T) {
 	f.Disable()
 	assert.True(t, name.Disabled())
 	assert.True(t, email.Disabled())
-	for i := range f.Items {
+	test.Frame(w.Canvas())
+	for i := range f.items {
 		assert.Equal(t, disabled, formLabelColor(f, i), "label %d", i)
 	}
 
@@ -50,6 +50,7 @@ func TestForm_DisableDisablesItems(t *testing.T) {
 	assert.False(t, email.Disabled())
 	assert.False(t, extra.Disabled())
 	assert.True(t, own.Disabled(), "the app disabled it, so it stays disabled")
+	test.Frame(w.Canvas())
 	assert.Equal(t, onSurface, formLabelColor(f, 0))
 	assert.Equal(t, disabled, formLabelColor(f, 2))
 }
@@ -70,10 +71,12 @@ func TestForm_DisableBeforeDrawn(t *testing.T) {
 func TestForm_DisableLabelsItemsThatCannotBeDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	f := NewForm(NewFormItem("Plain", NewLabel("read-only value")))
-	test.NewTempWindow(t, f)
+	w := test.NewTempWindow(t, f)
 	assert.Equal(t, theme.Color(theme.ColorNameOnSurface), formLabelColor(f, 0))
 	f.Disable()
+	test.Frame(w.Canvas())
 	assert.Equal(t, theme.Color(theme.ColorNameDisabled), formLabelColor(f, 0))
 	f.Enable()
+	test.Frame(w.Canvas())
 	assert.Equal(t, theme.Color(theme.ColorNameOnSurface), formLabelColor(f, 0))
 }

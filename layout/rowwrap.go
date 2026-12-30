@@ -1,9 +1,9 @@
 package layout
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 type rowWrapLayout struct {
@@ -70,6 +70,44 @@ func (l *rowWrapLayout) minHeight(rowHeight float32, rowCount int) float32 {
 	return rowHeight*float32(rowCount) + l.verticalPadding*float32(rowCount-1)
 }
 
+// arrange returns the size of each object in rows of width, the row it is in,
+// and the height of each row. Hidden objects are left out.
+func (l *rowWrapLayout) arrange(objects []core.CanvasObject, width float32) (sizes []geo.Size, row []int, rowHeights []float32) {
+	sizes = make([]geo.Size, len(objects))
+	row = make([]int, len(objects))
+	x := float32(0)
+	for i, o := range objects {
+		if !o.Visible() {
+			continue
+		}
+		sizes[i] = fitSize(o, width)
+		if len(rowHeights) == 0 {
+			rowHeights = append(rowHeights, 0)
+		} else if x+sizes[i].Width+l.horizontalPadding >= width {
+			rowHeights = append(rowHeights, 0)
+			x = 0
+		}
+		r := len(rowHeights) - 1
+		row[i] = r
+		rowHeights[r] = geo.Max(rowHeights[r], sizes[i].Height)
+		x += sizes[i].Width + l.horizontalPadding
+	}
+	return sizes, row, rowHeights
+}
+
+// HeightForWidth returns the height of the rows the objects take in width, with
+// padding between them.
+//
+// Since: 2.0
+func (l *rowWrapLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	_, _, rowHeights := l.arrange(objects, width)
+	height := l.verticalPadding * float32(max(len(rowHeights)-1, 0))
+	for _, h := range rowHeights {
+		height += h
+	}
+	return height
+}
+
 // Layout is called to pack all child objects into a specified size.
 // For RowWrapLayout this will arrange all objects into rows, each as tall as
 // its tallest object, and wrap objects into additional rows as needed.
@@ -80,43 +118,11 @@ func (l *rowWrapLayout) Layout(objects []core.CanvasObject, containerSize geo.Si
 	if len(objects) == 0 {
 		return
 	}
-	sizes := make([]geo.Size, len(objects))
-	for i, o := range objects {
-		if !o.Visible() {
-			continue
-		}
-		size := o.MinSize()
-		if give := fitGive(o, size.Width, containerSize.Width); containerSize.Width > 0 && give > 0 {
-			size.Width += give
-			o.Resize(size)
-			size.Height = o.MinSize().Height
-		}
-		sizes[i] = size
-	}
-
-	// Break the objects into rows, then stack the rows.
-	row := make([]int, len(objects))
-	var rowHeights []float32
-	x := float32(0)
-	for i, o := range objects {
-		if !o.Visible() {
-			continue
-		}
-		if len(rowHeights) == 0 {
-			rowHeights = append(rowHeights, 0)
-		} else if x+sizes[i].Width+l.horizontalPadding >= containerSize.Width {
-			rowHeights = append(rowHeights, 0)
-			x = 0
-		}
-		r := len(rowHeights) - 1
-		row[i] = r
-		rowHeights[r] = geo.Max(rowHeights[r], sizes[i].Height)
-		x += sizes[i].Width + l.horizontalPadding
-	}
+	sizes, row, rowHeights := l.arrange(objects, containerSize.Width)
 
 	var minSize geo.Size
 	y := float32(0)
-	x = 0
+	x := float32(0)
 	current := 0
 	for i, o := range objects {
 		if !o.Visible() {

@@ -9,15 +9,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // framesApp counts the frames handlePaint publishes.
@@ -74,7 +74,7 @@ func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
 		})
 	}
 	for i := range 3 {
-		rect.FillColor = color.White
+		rect.SetFillColor(color.White)
 		refresh(1)
 		assert.Equal(t, 1, paintFrames(5), "refresh %d: one refresh, one frame", i)
 	}
@@ -96,10 +96,8 @@ func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
 	t.Logf("%d frames published", a.frames)
 }
 
-// A widget shown gets a frame although no walk has placed it, and a widget in
-// no window gets none (#1703). The mobile canvas drops refreshes of objects no
-// walk registered; a widget hidden before any walk is one, so its Show reaches
-// handlePaint through paintgen instead. Player shows widgets so from bindings
+// A widget shown gets a frame although it was hidden at every walk so far, and
+// a widget in no window gets none (#1703). Player shows widgets so from bindings
 // (visible = "${...}") as data arrives, with nothing else refreshing.
 func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	a := &framesApp{}
@@ -112,6 +110,7 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	c := w.canvas
 	c.SetPainter(&clipRecordingPainter{})
 	c.initialized = true
+	d.currentSize = size.Event{WidthPx: 400, HeightPx: 400, PixelsPerPt: 1}
 	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
 	paintFrames := func(n int) int {
 		before := a.frames
@@ -122,14 +121,13 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 	}
 	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
 	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
-	require.Nil(t, cache.GetCanvasForObject(later), "precondition: no walk placed the hidden label")
 
 	// a widget kept up to date in no window: its refreshes reach this canvas
-	// as canvas.Refresh does on mobile, through the current window
-	detached := widget.NewSlider(0, 1)
-	for range 3 {
+	// as one from an app that has the canvas at hand
+	detached := widget.NewSlider(0, 3)
+	for i := range 3 {
 		bellui.DoAndWait(func() {
-			detached.Value += 0.1
+			detached.SetValueSilently(float64(i + 1))
 			c.Refresh(detached)
 		})
 		assert.Zero(t, paintFrames(5), "a refresh of a widget in no window painted a frame")
@@ -137,10 +135,15 @@ func Test_mobileDriver_ShownWidgetGetsAFrame(t *testing.T) {
 
 	bellui.DoAndWait(func() {
 		later.Show()
-		c.Refresh(later) // what Show's refresh does here: dropped, as later is unplaced
+		c.Refresh(later)
 	})
-	assert.Equal(t, 1, paintFrames(5), "a widget shown before any walk placed it, one frame")
-	assert.NotNil(t, cache.GetCanvasForObject(later), "that frame's walk placed it")
+	// The frame that shows it lays it out for the first time, which refreshes
+	// it: its text may want another height at that width. One more measures it.
+	assert.Equal(t, 2, paintFrames(5), "a widget shown for the first time: its frame, and one to measure it at its size")
+	bellui.DoAndWait(later.Hide)
+	require.Positive(t, paintFrames(5))
+	bellui.DoAndWait(later.Show)
+	assert.Equal(t, 1, paintFrames(5), "shown again at the size it has, one frame")
 	t.Logf("%d frames published", a.frames)
 }
 
@@ -159,4 +162,36 @@ func (g *clearingGL) Clear(gl.Enum) {
 		g.onClear = nil
 		f()
 	}
+}
+
+// A widget's setter waits for the frame, and is drawn in that one: what brings
+// it up to date marks the canvas dirty, and must not ask for a second (#2162).
+func Test_mobileDriver_OneSetterPaintsOneFrame(t *testing.T) {
+	a := &framesApp{}
+	d := &driver{app: a}
+	w := d.CreateWindow("main").(*window)
+	label := widget.NewLabel("a")
+	w.SetContent(container.NewVBox(label))
+	w.Show()
+	c := w.canvas
+	c.SetPainter(&clipRecordingPainter{})
+	c.initialized = true
+	d.currentSize = size.Event{WidthPx: 400, HeightPx: 400, PixelsPerPt: 1}
+	d.handleLifecycle(lifecycle.Event{From: lifecycle.StageAlive, To: lifecycle.StageVisible, DrawContext: &clearingGL{}}, w)
+	paintFrames := func(n int) int {
+		before := a.frames
+		for range n {
+			d.handlePaint(paint.Event{}, w)
+		}
+		return a.frames - before
+	}
+	require.Positive(t, paintFrames(5), "the first frames paint the new window (the test's own control)")
+	require.Zero(t, paintFrames(5), "an unchanged canvas paints nothing")
+
+	bellui.DoAndWait(func() {
+		for _, text := range []string{"b", "c", "d"} {
+			label.SetText(text)
+		}
+	})
+	assert.Equal(t, 1, paintFrames(5), "three setters, one frame")
 }

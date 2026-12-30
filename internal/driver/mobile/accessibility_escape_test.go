@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func escapeFlags(nodes []mobileA11yNode) (with, without []string) {
@@ -68,10 +68,10 @@ func TestMobileA11yEscape_ClosesADialog(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		closed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	nodes, _ := w.mobileA11yGather()
@@ -89,7 +89,7 @@ func TestMobileA11yEscape_MenuOverDialogClosesTheMenu(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewButton("OK", nil), w.Canvas())
-	pop.OnDismissed = func() { closed++ }
+	pop.SetOnDismissed(func() { closed++ })
 	pop.Show()
 	menu := widget.NewPopUpMenu(bellui.NewMenu("", bellui.NewMenuItem("Copy", func() {})), w.Canvas())
 	menu.ShowAtPosition(geo.NewPos(10, 10))

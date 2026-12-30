@@ -3,14 +3,16 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A disabled entry disables its action item with it: a SearchField's clear
@@ -25,14 +27,16 @@ func TestEntry_DisableDisablesActionItem(t *testing.T) {
 	require.True(t, sf.clearBtn.Visible())
 
 	sf.Disable()
+	tree.CatchUpAll()
 	assert.True(t, sf.clearBtn.Disabled(), "the clear button is disabled with the field")
 	test.Tap(sf.clearBtn)
-	assert.Equal(t, "query", sf.Text, "and takes no tap")
+	assert.Equal(t, "query", sf.text, "and takes no tap")
 
 	sf.Enable()
+	tree.CatchUpAll()
 	assert.False(t, sf.clearBtn.Disabled())
 	test.Tap(sf.clearBtn)
-	assert.Empty(t, sf.Text, "enabled again, it clears")
+	assert.Empty(t, sf.text, "enabled again, it clears")
 }
 
 // A DateEntry's calendar button goes with its entry too.
@@ -40,11 +44,13 @@ func TestDateEntry_DisableDisablesCalendarButton(t *testing.T) {
 	test.NewTempApp(t)
 	de := NewDateEntry()
 	test.NewTempWindow(t, de)
-	btn, ok := de.ActionItem.(core.Disableable)
+	btn, ok := de.actionItem.(core.Disableable)
 	require.True(t, ok, "the calendar button can be disabled")
 	de.Disable()
+	tree.CatchUpAll()
 	assert.True(t, btn.Disabled())
 	de.Enable()
+	tree.CatchUpAll()
 	assert.False(t, btn.Disabled())
 }
 
@@ -55,23 +61,26 @@ func TestEntry_ActionItemKeepsTheAppsState(t *testing.T) {
 	e := NewEntry()
 	own := NewButtonWithIcon("", theme.SearchIcon(), nil)
 	own.Disable()
-	e.ActionItem = own
+	e.actionItem = own
 	test.NewTempWindow(t, e)
 	e.Disable()
 	e.Enable()
 	assert.True(t, own.Disabled(), "the app's own disabled item stays disabled")
 
 	first := NewButtonWithIcon("", theme.SearchIcon(), nil)
-	e.ActionItem = first
+	e.actionItem = first
 	e.Refresh()
 	e.Disable()
+	tree.CatchUpAll()
 	require.True(t, first.Disabled())
 	second := NewButtonWithIcon("", theme.SearchIcon(), nil)
-	e.ActionItem = second
+	e.actionItem = second
 	e.Refresh()
+	tree.CatchUpAll()
 	assert.False(t, first.Disabled(), "the replaced item is released")
 	assert.True(t, second.Disabled(), "the new item is disabled with the entry")
 	e.Enable()
+	tree.CatchUpAll()
 	assert.False(t, second.Disabled())
 }
 
@@ -88,5 +97,5 @@ func TestSearchField_DisabledClearIgnoresCanvasTap(t *testing.T) {
 	pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(sf.clearBtn).
 		Add(geo.NewPos(sf.clearBtn.Size().Width/2, sf.clearBtn.Size().Height/2))
 	test.TapCanvas(w.Canvas(), pos)
-	assert.Equal(t, "query", sf.Text)
+	assert.Equal(t, "query", sf.text)
 }

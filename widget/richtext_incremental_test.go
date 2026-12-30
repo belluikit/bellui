@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Tests for the edit-incremental dense build + render (pre-rebrand tracker #921). The core safety
@@ -70,8 +70,8 @@ type incrSnapshot struct {
 
 func snapshotRichText(t *testing.T, rt *RichText) incrSnapshot {
 	t.Helper()
-	segIdx := make(map[RichTextSegment]int, len(rt.Segments))
-	for i, seg := range rt.Segments {
+	segIdx := make(map[RichTextSegment]int, len(rt.segments))
+	for i, seg := range rt.segments {
 		segIdx[seg] = i
 	}
 	r, ok := test.TempWidgetRenderer(t, rt).(*textRenderer)
@@ -94,7 +94,7 @@ func snapshotRichText(t *testing.T, rt *RichText) incrSnapshot {
 	}
 	for _, obj := range objs {
 		if txt, isText := obj.(*canvas.Text); isText {
-			snap.objs = append(snap.objs, fmt.Sprintf("%q pos=%v size=%v bold=%v", txt.Text, txt.Position(), txt.Size(), txt.TextStyle.Bold))
+			snap.objs = append(snap.objs, fmt.Sprintf("%q pos=%v size=%v bold=%v", txt.Text(), txt.Position(), txt.Size(), txt.TextStyle().Bold))
 		} else {
 			snap.objs = append(snap.objs, fmt.Sprintf("obj pos=%v size=%v", obj.Position(), obj.Size()))
 		}
@@ -110,7 +110,7 @@ func snapshotRichText(t *testing.T, rt *RichText) incrSnapshot {
 func runIncrOracle(t *testing.T, wrap bellui.TextWrap, width float32, segs []RichTextSegment, wantIncremental bool, edit func(rt *RichText)) {
 	t.Helper()
 	rt := NewRichText(segs...)
-	rt.Wrapping = wrap
+	rt.wrapping = wrap
 	test.TempWidgetRenderer(t, rt) // realise the renderer
 	rt.Resize(geo.NewSize(width, 600))
 	rt.Refresh()
@@ -125,12 +125,12 @@ func runIncrOracle(t *testing.T, wrap bellui.TextWrap, width float32, segs []Ric
 	}
 
 	// Fresh widget with cloned content — the from-scratch reference.
-	clones := make([]RichTextSegment, 0, len(rt.Segments))
-	for _, seg := range rt.Segments {
+	clones := make([]RichTextSegment, 0, len(rt.segments))
+	for _, seg := range rt.segments {
 		clones = append(clones, cloneSegment(seg))
 	}
 	ref := NewRichText(clones...)
-	ref.Wrapping = wrap
+	ref.wrapping = wrap
 	test.TempWidgetRenderer(t, ref)
 	ref.Resize(geo.NewSize(width, 600))
 	ref.Refresh()
@@ -143,16 +143,16 @@ func runIncrOracle(t *testing.T, wrap bellui.TextWrap, width float32, segs []Ric
 	assert.Equal(t, want.minSize, got.minSize, "MinSize must match")
 
 	// A second edit must also work against the spliced bookkeeping.
-	if ts, ok := rt.Segments[len(rt.Segments)/2].(*TextSegment); ok {
+	if ts, ok := rt.segments[len(rt.segments)/2].(*TextSegment); ok {
 		ts.Text = "changed again " + ts.Text
 		rt.Refresh()
 
 		clones = clones[:0]
-		for _, seg := range rt.Segments {
+		for _, seg := range rt.segments {
 			clones = append(clones, cloneSegment(seg))
 		}
 		ref2 := NewRichText(clones...)
-		ref2.Wrapping = wrap
+		ref2.wrapping = wrap
 		test.TempWidgetRenderer(t, ref2)
 		ref2.Resize(geo.NewSize(width, 600))
 		ref2.Refresh()
@@ -177,7 +177,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[8].(*TextSegment)
+				ts := rt.segments[8].(*TextSegment)
 				ts.Text = ts.Text[:4] + "XY" + ts.Text[4:]
 			},
 		},
@@ -185,7 +185,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[0].(*TextSegment)
+				ts := rt.segments[0].(*TextSegment)
 				ts.Text = "PRE " + ts.Text
 			},
 		},
@@ -193,7 +193,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[len(rt.Segments)-1].(*TextSegment)
+				ts := rt.segments[len(rt.segments)-1].(*TextSegment)
 				ts.Text = strings.TrimSuffix(ts.Text, "\n") + " END\n"
 			},
 		},
@@ -201,7 +201,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[6].(*TextSegment)
+				ts := rt.segments[6].(*TextSegment)
 				ts.Text = ts.Text[:5] + "\n" + ts.Text[5:]
 			},
 		},
@@ -209,7 +209,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[7].(*TextSegment) // bold run ending in \n
+				ts := rt.segments[7].(*TextSegment) // bold run ending in \n
 				ts.Text = strings.Replace(ts.Text, "\n", " ", 1)
 				// Same-length content leaves the fingerprint unchanged (as for
 				// any raw in-place mutation today); bump like the edit methods.
@@ -220,26 +220,26 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				mid := len(rt.Segments) / 2
+				mid := len(rt.segments) / 2
 				ins := &TextSegment{Style: RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Italic: true}}, Text: "inserted run "}
-				rt.Segments = append(rt.Segments[:mid], append([]RichTextSegment{ins}, rt.Segments[mid:]...)...)
+				rt.segments = append(rt.segments[:mid], append([]RichTextSegment{ins}, rt.segments[mid:]...)...)
 			},
 		},
 		"remove segment": {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				mid := len(rt.Segments) / 2
-				rt.Segments = append(rt.Segments[:mid], rt.Segments[mid+1:]...)
+				mid := len(rt.segments) / 2
+				rt.segments = append(rt.segments[:mid], rt.segments[mid+1:]...)
 			},
 		},
 		"replace segment new pointer same length": {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				old := rt.Segments[4].(*TextSegment)
+				old := rt.segments[4].(*TextSegment)
 				repl := &TextSegment{Style: old.Style, Text: "same width here "}
-				rt.Segments[4] = repl
+				rt.segments[4] = repl
 				// Same-length content leaves the fingerprint unchanged; bump the
 				// version the way the mutation methods do.
 				rt.rowBoundsVersion++
@@ -249,8 +249,8 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				rt.Segments[2].(*TextSegment).Style.TextStyle.Italic = true
-				ts := rt.Segments[12].(*TextSegment)
+				rt.segments[2].(*TextSegment).Style.TextStyle.Italic = true
+				ts := rt.segments[12].(*TextSegment)
 				ts.Text += "tail"
 			},
 		},
@@ -258,15 +258,15 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(12) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				rt.Segments[2].(*TextSegment).Text += "AA"
-				rt.Segments[20].(*TextSegment).Text += "BB"
+				rt.segments[2].(*TextSegment).Text += "AA"
+				rt.segments[20].(*TextSegment).Text += "BB"
 			},
 		},
 		"append segments at end": {
 			wrap: bellui.TextWrapOff, width: 400, segs: func() []RichTextSegment { return incrTestSegments(10) },
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				rt.Segments = append(rt.Segments,
+				rt.segments = append(rt.segments,
 					&TextSegment{Style: RichTextStyle{Inline: true}, Text: "appended tail"})
 			},
 		},
@@ -279,7 +279,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			},
 			wantIncremental: true,
 			edit: func(rt *RichText) {
-				rt.Segments[6].(*TextSegment).Text += "near the block"
+				rt.segments[6].(*TextSegment).Text += "near the block"
 			},
 		},
 		"wrapped word edit": {
@@ -288,7 +288,7 @@ func TestRichTextIncremental_Equivalence(t *testing.T) {
 			// widths — equivalence must hold either way.
 			wantIncremental: false,
 			edit: func(rt *RichText) {
-				ts := rt.Segments[8].(*TextSegment)
+				ts := rt.segments[8].(*TextSegment)
 				ts.Text = ts.Text + "wrapping tail growth here "
 			},
 		},
@@ -326,13 +326,13 @@ func TestRichEntryIncremental_TypingEquivalence(t *testing.T) {
 
 	check := func(step string) {
 		t.Helper()
-		clones := make([]RichTextSegment, 0, len(e.provider.Segments))
-		for _, seg := range e.provider.Segments {
+		clones := make([]RichTextSegment, 0, len(e.provider.segments))
+		for _, seg := range e.provider.segments {
 			clones = append(clones, cloneSegment(seg))
 		}
 		ref := NewRichText(clones...)
-		ref.Wrapping = e.provider.Wrapping
-		ref.Scroll = e.provider.Scroll
+		ref.wrapping = e.provider.wrapping
+		ref.scroll = e.provider.scroll
 		test.TempWidgetRenderer(t, ref)
 		ref.Resize(e.provider.Size())
 		ref.Refresh()

@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestTabButton_Accessible(t *testing.T) {
@@ -20,8 +20,8 @@ func TestTabButton_Accessible(t *testing.T) {
 	test.TempWidgetRenderer(t, tabs) // realize the renderer
 	tabs.Refresh()                   // build the tab buttons
 
-	first := tabs.Items[0].button
-	second := tabs.Items[1].button
+	first := tabs.items[0].button
+	second := tabs.items[1].button
 	assert.NotNil(t, first)
 	assert.NotNil(t, second)
 

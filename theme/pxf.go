@@ -6,8 +6,8 @@ import (
 
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/theme/themepb"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/theme/themepb"
 )
 
 // FromPXF returns a Theme created from the given PXF data.

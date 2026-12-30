@@ -32,13 +32,13 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -52,14 +52,14 @@ func main() {
 
 	wA := a.NewWindow("Probe A")
 	slider := widget.NewSlider(0, 100)
-	slider.Step = 5
+	slider.SetStep(5)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { fmt.Println("PROBE slider:", v) }
+	slider.SetOnChanged(func(v float64) { fmt.Println("PROBE slider:", v) })
 
 	entry := widget.NewMultiLineEntry()
 	entry.SetText("hello\nworld wide\nrows")
-	entry.OnChanged = func(s string) { fmt.Println("PROBE entry changed:", len(s), "bytes") }
-	entry.OnSelectChanged = func(s string) { fmt.Printf("PROBE entry selection: %q\n", s) }
+	entry.SetOnChanged(func(s string) { fmt.Println("PROBE entry changed:", len(s), "bytes") })
+	entry.SetOnSelectChanged(func(s string) { fmt.Printf("PROBE entry selection: %q\n", s) })
 
 	pw := widget.NewPasswordEntry()
 	pw.SetText("secret")
@@ -67,11 +67,11 @@ func main() {
 	rich := widget.NewRichTextFromMarkdown("# Top Title\n\nSome body text.\n\n## Second Section\n\nMore body.")
 
 	selLabel := widget.NewLabel("selectme grabme copyme")
-	selLabel.Selectable = true
+	selLabel.SetSelectable(true)
 
 	tree := widget.NewTreeView()
-	tree.AllowRename = true
-	tree.AllowDelete = true
+	tree.SetAllowRename(true)
+	tree.SetAllowDelete(true)
 	_ = tree.AddNode("", widget.TreeViewNode{ID: "branch", Text: "branch"})
 	_ = tree.AddNode("branch", widget.TreeViewNode{ID: "leaf-1", Text: "leaf-1"})
 	_ = tree.AddNode("branch", widget.TreeViewNode{ID: "leaf-2", Text: "leaf-2"})
@@ -115,7 +115,7 @@ func main() {
 			o.(*widget.Label).SetText(fmt.Sprintf("r%dc%d", id.Row, id.Col))
 		},
 	)
-	table.OnSelected = func(id widget.TableCellID) { fmt.Println("PROBE table selected:", id.Row, id.Col) }
+	table.SetOnSelected(func(id widget.TableCellID) { fmt.Println("PROBE table selected:", id.Row, id.Col) })
 	wB.SetContent(container.NewBorder(container.NewVBox(
 		widget.NewLabel("window B"),
 		widget.NewButton("B Button", func() { fmt.Println("PROBE B tapped") }),
@@ -145,12 +145,12 @@ func drawerWindow(a bellui.App) {
 		{Label: "Drawer home", Icon: theme.HomeIcon()},
 		{Label: "Drawer settings", Icon: theme.SettingsIcon()},
 	}, func(i int) { fmt.Println("PROBE drawer item", i) })
-	d.Modal = true
+	d.SetModal(true)
 	w.Show()
 	bellui.Do(func() {
-		d.Top = header.Position().Y + header.Size().Height
-		d.Show(w.Canvas())
-		fmt.Println("PROBE drawer open, top", d.Top)
+		d.SetTop(header.Position().Y + header.Size().Height)
+		d.ShowOn(w.Canvas())
+		fmt.Println("PROBE drawer open, top", d.Top())
 	})
 	a.Run()
 }

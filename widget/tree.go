@@ -3,17 +3,20 @@ package widget
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TreeNodeID represents the unique id of a tree node.
@@ -45,21 +48,25 @@ var (
 // Since: 1.0
 type Tree struct {
 	DisableableWidget
-	Root TreeNodeID
+	root           TreeNodeID
+	hideSeparators bool
 
-	// HideSeparators hides the separators between tree nodes
-	//
-	// Since: 1.0
-	HideSeparators bool
+	childUIDs  func(uid TreeNodeID) []TreeNodeID
+	isBranch   func(uid TreeNodeID) bool
+	createNode func(branch bool) core.CanvasObject
+	updateNode func(uid TreeNodeID, branch bool, node core.CanvasObject)
 
-	ChildUIDs      func(uid TreeNodeID) (c []TreeNodeID)                     `json:"-"` // Return a sorted slice of Children TreeNodeIDs for the given Node TreeNodeID
-	CreateNode     func(branch bool) (o core.CanvasObject)                   `json:"-"` // Return a CanvasObject that can represent a Branch (if branch is true), or a Leaf (if branch is false)
-	IsBranch       func(uid TreeNodeID) (ok bool)                            `json:"-"` // Return true if the given TreeNodeID represents a Branch
-	OnBranchClosed func(uid TreeNodeID)                                      `json:"-"` // Called when a Branch is closed
-	OnBranchOpened func(uid TreeNodeID)                                      `json:"-"` // Called when a Branch is opened
-	OnSelected     func(uid TreeNodeID)                                      `json:"-"` // Called when the Node with the given TreeNodeID is selected.
-	OnUnselected   func(uid TreeNodeID)                                      `json:"-"` // Called when the Node with the given TreeNodeID is unselected.
-	UpdateNode     func(uid TreeNodeID, branch bool, node core.CanvasObject) `json:"-"` // Called to update the given CanvasObject to represent the data at the given TreeNodeID
+	onBranchClosed        func(uid TreeNodeID)
+	branchClosedListeners listen.List[func(uid TreeNodeID)]
+	onBranchOpened        func(uid TreeNodeID)
+	branchOpenedListeners listen.List[func(uid TreeNodeID)]
+	onSelected            func(uid TreeNodeID)
+	selectedListeners     listen.List[func(uid TreeNodeID)]
+	onUnselected          func(uid TreeNodeID)
+	unselectedListeners   listen.List[func(uid TreeNodeID)]
+	// branchClosedHook and branchOpenedHook are what a FileTree does then,
+	// before the handlers.
+	branchClosedHook, branchOpenedHook func(uid TreeNodeID)
 
 	branchMinSize  geo.Size
 	currentFocus   TreeNodeID
@@ -87,7 +94,7 @@ func (t *Tree) AccessibleLabel() string { return "" }
 //
 // Since: 1.0
 func NewTree(childUIDs func(TreeNodeID) []TreeNodeID, isBranch func(TreeNodeID) bool, create func(bool) core.CanvasObject, update func(TreeNodeID, bool, core.CanvasObject)) *Tree {
-	t := &Tree{ChildUIDs: childUIDs, IsBranch: isBranch, CreateNode: create, UpdateNode: update}
+	t := &Tree{childUIDs: childUIDs, isBranch: isBranch, createNode: create, updateNode: update}
 	t.ExtendBaseWidget(t)
 	return t
 }
@@ -123,23 +130,335 @@ func NewTreeWithData(data binding.DataTree, createItem func(bool) core.CanvasObj
 // Since: 1.0
 func NewTreeWithStrings(data map[string][]string) (t *Tree) {
 	t = &Tree{
-		ChildUIDs: func(uid string) (c []string) {
+		childUIDs: func(uid string) (c []string) {
 			c = data[uid]
 			return c
 		},
-		IsBranch: func(uid string) (b bool) {
+		isBranch: func(uid string) (b bool) {
 			_, b = data[uid]
 			return b
 		},
-		CreateNode: func(branch bool) core.CanvasObject {
+		createNode: func(branch bool) core.CanvasObject {
 			return NewLabel("Template Object")
 		},
-		UpdateNode: func(uid string, branch bool, node core.CanvasObject) {
+		updateNode: func(uid string, branch bool, node core.CanvasObject) {
 			node.(*Label).SetText(uid)
 		},
 	}
 	t.ExtendBaseWidget(t)
 	return t
+}
+
+// Root is the node at the top of the tree, an empty id at first.
+//
+// Since: 2.0
+func (t *Tree) Root() TreeNodeID {
+	own.Check()
+	return t.root
+}
+
+// SetRoot sets the node at the top of the tree. One with an empty id is not shown
+// itself, only what is in it.
+//
+// Since: 2.0
+func (t *Tree) SetRoot(root TreeNodeID) {
+	own.Check()
+	if t.root == root {
+		return
+	}
+	t.root = root
+	t.flatNodesDirty = true
+	t.stateChanged(tree.Layout)
+}
+
+// ChildUIDs is the function that lists the nodes in a branch, or nil.
+//
+// Since: 2.0
+func (t *Tree) ChildUIDs() func(uid TreeNodeID) []TreeNodeID {
+	own.Check()
+	return t.childUIDs
+}
+
+// SetChildUIDs sets the function that lists the nodes in a branch, in the order
+// to show them. Call Refresh when it would answer something else than before.
+//
+// Since: 2.0
+func (t *Tree) SetChildUIDs(children func(uid TreeNodeID) []TreeNodeID) {
+	own.Check()
+	if t.childUIDs == nil && children == nil {
+		return
+	}
+	t.childUIDs = children
+	t.flatNodesDirty = true
+	t.stateChanged(tree.Layout)
+}
+
+// IsBranch is the function that says whether a node is a branch, or nil. For the
+// answer, call it: t.IsBranch()(uid).
+//
+// Since: 2.0
+func (t *Tree) IsBranch() func(uid TreeNodeID) bool {
+	own.Check()
+	return t.isBranch
+}
+
+// SetIsBranch sets the function that says whether a node is a branch, which can
+// have nodes in it, or a leaf. Call Refresh when it would answer something else
+// than before.
+//
+// Since: 2.0
+func (t *Tree) SetIsBranch(isBranch func(uid TreeNodeID) bool) {
+	own.Check()
+	if t.isBranch == nil && isBranch == nil {
+		return
+	}
+	t.isBranch = isBranch
+	t.flatNodesDirty = true
+	t.stateChanged(tree.Layout)
+}
+
+// CreateNode is the function that makes the object a node is shown with, or nil.
+//
+// Since: 2.0
+func (t *Tree) CreateNode() func(branch bool) core.CanvasObject {
+	own.Check()
+	return t.createNode
+}
+
+// SetCreateNode sets the function that makes the object a branch or a leaf is
+// shown with. The Tree makes only as many as it shows, and uses them again for
+// other nodes. Setting it lets go of those made before. When UpdateNode has to
+// change with it, set both one after the other: the new objects are made for the
+// next frame.
+//
+// Since: 2.0
+func (t *Tree) SetCreateNode(create func(branch bool) core.CanvasObject) {
+	own.Check()
+	if t.createNode == nil && create == nil {
+		return
+	}
+	t.createNode = create
+	t.dropNodes()
+	t.stateChanged(tree.Layout)
+}
+
+// UpdateNode is the function that fills in an object of CreateNode, or nil.
+//
+// Since: 2.0
+func (t *Tree) UpdateNode() func(uid TreeNodeID, branch bool, node core.CanvasObject) {
+	own.Check()
+	return t.updateNode
+}
+
+// SetUpdateNode sets the function that fills in an object of CreateNode for the
+// node it is to show.
+//
+// Since: 2.0
+func (t *Tree) SetUpdateNode(update func(uid TreeNodeID, branch bool, node core.CanvasObject)) {
+	own.Check()
+	if t.updateNode == nil && update == nil {
+		return
+	}
+	t.updateNode = update
+	t.stateChanged(tree.Paint)
+}
+
+// HideSeparators is whether there are no lines between the nodes.
+//
+// Since: 2.0
+func (t *Tree) HideSeparators() bool {
+	own.Check()
+	return t.hideSeparators
+}
+
+// SetHideSeparators hides the lines between the nodes, or shows them, as they are
+// at first.
+//
+// Since: 2.0
+func (t *Tree) SetHideSeparators(hide bool) {
+	own.Check()
+	if t.hideSeparators == hide {
+		return
+	}
+	t.hideSeparators = hide
+	t.stateChanged(tree.Paint)
+}
+
+// OnBranchOpened is the handler [Tree.SetOnBranchOpened] set, or nil.
+//
+// Since: 2.0
+func (t *Tree) OnBranchOpened() func(uid TreeNodeID) {
+	own.Check()
+	return t.onBranchOpened
+}
+
+// SetOnBranchOpened sets the one function to call with a branch that was opened,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Tree.AddBranchOpenedListener].
+//
+// Since: 2.0
+func (t *Tree) SetOnBranchOpened(branchOpened func(uid TreeNodeID)) {
+	own.Check()
+	t.onBranchOpened = branchOpened
+}
+
+// AddBranchOpenedListener adds a function to call with a branch that was opened,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Tree) AddBranchOpenedListener(branchOpened func(uid TreeNodeID)) (remove func()) {
+	own.Check()
+	return t.branchOpenedListeners.Add(branchOpened)
+}
+
+// OnBranchClosed is the handler [Tree.SetOnBranchClosed] set, or nil.
+//
+// Since: 2.0
+func (t *Tree) OnBranchClosed() func(uid TreeNodeID) {
+	own.Check()
+	return t.onBranchClosed
+}
+
+// SetOnBranchClosed sets the one function to call with a branch that was closed,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Tree.AddBranchClosedListener].
+//
+// Since: 2.0
+func (t *Tree) SetOnBranchClosed(branchClosed func(uid TreeNodeID)) {
+	own.Check()
+	t.onBranchClosed = branchClosed
+}
+
+// AddBranchClosedListener adds a function to call with a branch that was closed,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Tree) AddBranchClosedListener(branchClosed func(uid TreeNodeID)) (remove func()) {
+	own.Check()
+	return t.branchClosedListeners.Add(branchClosed)
+}
+
+// OnSelected is the handler [Tree.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (t *Tree) OnSelected() func(uid TreeNodeID) {
+	own.Check()
+	return t.onSelected
+}
+
+// SetOnSelected sets the one function to call with a node that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Tree.AddSelectedListener].
+//
+// Since: 2.0
+func (t *Tree) SetOnSelected(selected func(uid TreeNodeID)) {
+	own.Check()
+	t.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with a node that was selected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Tree) AddSelectedListener(selected func(uid TreeNodeID)) (remove func()) {
+	own.Check()
+	return t.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [Tree.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (t *Tree) OnUnselected() func(uid TreeNodeID) {
+	own.Check()
+	return t.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with a node that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [Tree.AddUnselectedListener].
+//
+// Since: 2.0
+func (t *Tree) SetOnUnselected(unselected func(uid TreeNodeID)) {
+	own.Check()
+	t.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with a node that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (t *Tree) AddUnselectedListener(unselected func(uid TreeNodeID)) (remove func()) {
+	own.Check()
+	return t.unselectedListeners.Add(unselected)
+}
+
+// fireBranchOpened tells the handler and then the listeners.
+func (t *Tree) fireBranchOpened(uid TreeNodeID) {
+	if t.branchOpenedHook != nil {
+		t.branchOpenedHook(uid)
+	}
+	if f := t.onBranchOpened; f != nil {
+		f(uid)
+	}
+	t.branchOpenedListeners.Each(func(branchOpened func(uid TreeNodeID)) { branchOpened(uid) })
+}
+
+// fireBranchClosed tells the handler and then the listeners.
+func (t *Tree) fireBranchClosed(uid TreeNodeID) {
+	if t.branchClosedHook != nil {
+		t.branchClosedHook(uid)
+	}
+	if f := t.onBranchClosed; f != nil {
+		f(uid)
+	}
+	t.branchClosedListeners.Each(func(branchClosed func(uid TreeNodeID)) { branchClosed(uid) })
+}
+
+// fireSelected tells the handler and then the listeners.
+func (t *Tree) fireSelected(uid TreeNodeID) {
+	if f := t.onSelected; f != nil {
+		f(uid)
+	}
+	t.selectedListeners.Each(func(selected func(uid TreeNodeID)) { selected(uid) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (t *Tree) fireUnselected(uid TreeNodeID) {
+	if f := t.onUnselected; f != nil {
+		f(uid)
+	}
+	t.unselectedListeners.Each(func(unselected func(uid TreeNodeID)) { unselected(uid) })
+}
+
+// knowsBranch reports whether IsBranch says that uid is a branch.
+func (t *Tree) knowsBranch(uid TreeNodeID) bool {
+	return t.isBranch != nil && t.isBranch(uid)
+}
+
+// dropNodes lets go of the objects CreateNode made, shown or kept for later.
+func (t *Tree) dropNodes() {
+	if t.scroller == nil {
+		return
+	}
+	cached, _ := cache.CachedRenderer(t.scroller.Content().(*treeContent))
+	r, ok := cached.(*treeContentRenderer)
+	if !ok {
+		return
+	}
+	for _, b := range r.branches {
+		unfocusInside(t.super(), b)
+	}
+	for _, l := range r.leaves {
+		unfocusInside(t.super(), l)
+	}
+	clear(r.branches)
+	clear(r.leaves)
+	r.branchPool.drain()
+	r.leafPool.drain()
 }
 
 // CloseAllBranches closes all branches in the tree.
@@ -154,9 +473,7 @@ func (t *Tree) CloseBranch(uid TreeNodeID) {
 	t.ensureOpenMap()
 	t.open[uid] = false
 	t.flatNodesDirty = true
-	if f := t.OnBranchClosed; f != nil {
-		f(uid)
-	}
+	t.fireBranchClosed(uid)
 	t.Refresh()
 }
 
@@ -166,14 +483,14 @@ func (t *Tree) CreateRenderer() core.WidgetRenderer {
 	c := newTreeContent(t)
 	s := widget.NewScroll(c)
 	t.scroller = s
-	s.Inert = t.Disabled // a disabled tree does not scroll (#1215)
+	s.SetInert(t.Disabled) // a disabled tree does not scroll (#1215)
 	r := &treeRenderer{
 		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{s}),
 		tree:         t,
 		content:      c,
 		scroller:     s,
 	}
-	s.OnScrolled = t.offsetUpdated
+	s.SetOnScrolled(t.offsetUpdated)
 	r.updateMinSizes()
 	r.content.viewport = r.MinSize()
 	return r
@@ -181,7 +498,7 @@ func (t *Tree) CreateRenderer() core.WidgetRenderer {
 
 // IsBranchOpen returns true if the branch with the given TreeNodeID is expanded.
 func (t *Tree) IsBranchOpen(uid TreeNodeID) bool {
-	if uid == t.Root {
+	if uid == t.root {
 		return true // Root is always open
 	}
 	t.ensureOpenMap()
@@ -191,7 +508,7 @@ func (t *Tree) IsBranchOpen(uid TreeNodeID) bool {
 // FocusGained is called after this Tree has gained focus.
 func (t *Tree) FocusGained() {
 	if t.currentFocus == "" {
-		if childUIDs := t.ChildUIDs; childUIDs != nil {
+		if childUIDs := t.childUIDs; childUIDs != nil {
 			if ids := childUIDs(""); len(ids) > 0 {
 				t.setItemFocus(ids[0])
 			}
@@ -214,6 +531,14 @@ func (t *Tree) MinSize() geo.Size {
 	return t.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (t *Tree) HeightForWidth(width float32) float32 {
+	t.ExtendBaseWidget(t)
+	return t.BaseWidget.HeightForWidth(width)
+}
+
 // RefreshItem refreshes a single item, specified by the item ID passed in.
 //
 // Since: 1.0
@@ -222,7 +547,7 @@ func (t *Tree) RefreshItem(id TreeNodeID) {
 	if t.scroller == nil {
 		return
 	}
-	t.scroller.Content.(*treeContent).refreshForID(id)
+	t.scroller.Content().(*treeContent).refreshForID(id)
 }
 
 // focusedItemObject returns the realized tree node (branch or leaf) for the
@@ -233,7 +558,7 @@ func (t *Tree) focusedItemObject() core.CanvasObject {
 	if t.scroller == nil {
 		return nil
 	}
-	tc, ok := t.scroller.Content.(*treeContent)
+	tc, ok := t.scroller.Content().(*treeContent)
 	if !ok {
 		return nil
 	}
@@ -267,9 +592,7 @@ func (t *Tree) OpenBranch(uid TreeNodeID) {
 	t.ensureOpenMap()
 	t.open[uid] = true
 	t.flatNodesDirty = true
-	if f := t.OnBranchOpened; f != nil {
-		f(uid)
-	}
+	t.fireBranchOpened(uid)
 	t.Refresh()
 }
 
@@ -282,7 +605,7 @@ func (t *Tree) Resize(size geo.Size) {
 	if t.scroller == nil {
 		return
 	}
-	t.scroller.Content.(*treeContent).refreshForID(onlyNewTreeNodesID)
+	t.scroller.Content().(*treeContent).refreshForID(onlyNewTreeNodesID)
 }
 
 // ScrollToBottom scrolls to the bottom of the tree.
@@ -294,7 +617,7 @@ func (t *Tree) ScrollToBottom() {
 	}
 
 	t.scroller.ScrollToBottom()
-	t.offsetUpdated(t.scroller.Offset)
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollTo scrolls to the node with the given id.
@@ -313,15 +636,15 @@ func (t *Tree) ScrollTo(uid TreeNodeID) {
 		return
 	}
 
-	newY := t.scroller.Offset.Y
-	if y < t.scroller.Offset.Y {
+	newY := t.scroller.Offset().Y
+	if y < t.scroller.Offset().Y {
 		newY = y
-	} else if y+size.Height > t.scroller.Offset.Y+t.scroller.Size().Height {
+	} else if y+size.Height > t.scroller.Offset().Y+t.scroller.Size().Height {
 		newY = y + size.Height - t.scroller.Size().Height
 	}
 
-	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset.X, newY))
-	t.offsetUpdated(t.scroller.Offset)
+	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset().X, newY))
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the tree to the given offset position.
@@ -335,8 +658,8 @@ func (t *Tree) ScrollToOffset(offset float32) {
 		offset = 0
 	}
 
-	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset.X, offset))
-	t.offsetUpdated(t.scroller.Offset)
+	t.scroller.ScrollToOffset(geo.NewPos(t.scroller.Offset().X, offset))
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the top of the tree.
@@ -348,7 +671,7 @@ func (t *Tree) ScrollToTop() {
 	}
 
 	t.scroller.ScrollToTop()
-	t.offsetUpdated(t.scroller.Offset)
+	t.offsetUpdated(t.scroller.Offset())
 }
 
 // Select marks the specified node to be selected.
@@ -358,16 +681,12 @@ func (t *Tree) Select(uid TreeNodeID) {
 		if uid == t.selected[0] {
 			return // no change
 		}
-		if f := t.OnUnselected; f != nil {
-			f(t.selected[0])
-		}
+		t.fireUnselected(t.selected[0])
 	}
 	t.selected = []TreeNodeID{uid}
 	t.Refresh()
 	t.ScrollTo(uid)
-	if f := t.OnSelected; f != nil {
-		f(uid)
-	}
+	t.fireSelected(uid)
 }
 
 func (t *Tree) setItemFocus(uid TreeNodeID) {
@@ -430,22 +749,22 @@ func (t *Tree) TypedKey(ev *event.KeyEvent) {
 		}
 	case towardParent(t):
 		// If the current focus is on a branch which is open, just close it
-		if t.IsBranch(t.currentFocus) && t.IsBranchOpen(t.currentFocus) {
+		if t.knowsBranch(t.currentFocus) && t.IsBranchOpen(t.currentFocus) {
 			t.CloseBranch(t.currentFocus)
 		} else {
 			// Every other case should move the focus to the current parent node
-			t.walk(t.Root, "", 0, func(id, p TreeNodeID, _ bool, _ int) {
+			t.walk(t.root, "", 0, func(id, p TreeNodeID, _ bool, _ int) {
 				if id == t.currentFocus && p != "" {
 					t.setItemFocus(p)
 				}
 			})
 		}
 	case towardChild(t):
-		if t.IsBranch(t.currentFocus) {
+		if t.knowsBranch(t.currentFocus) {
 			t.OpenBranch(t.currentFocus)
 		}
 		children := []TreeNodeID{}
-		if childUIDs := t.ChildUIDs; childUIDs != nil {
+		if childUIDs := t.childUIDs; childUIDs != nil {
 			children = childUIDs(t.currentFocus)
 		}
 
@@ -473,9 +792,7 @@ func (t *Tree) Unselect(uid TreeNodeID) {
 
 	t.selected = nil
 	t.Refresh()
-	if f := t.OnUnselected; f != nil {
-		f(uid)
-	}
+	t.fireUnselected(uid)
 }
 
 // UnselectAll sets all nodes to be not selected.
@@ -489,21 +806,19 @@ func (t *Tree) UnselectAll() {
 	selected := t.selected
 	t.selected = nil
 	t.Refresh()
-	if f := t.OnUnselected; f != nil {
-		for _, uid := range selected {
-			f(uid)
-		}
+	for _, uid := range selected {
+		t.fireUnselected(uid)
 	}
 }
 
 // findPath returns the list of ancestor IDs from root to uid (exclusive of uid).
 // Returns nil if uid is not found in the tree.
 func (t *Tree) findPath(uid TreeNodeID) []TreeNodeID {
-	if t.ChildUIDs == nil || t.IsBranch == nil {
+	if t.childUIDs == nil || t.isBranch == nil {
 		return nil
 	}
 	var path []TreeNodeID
-	if t.findPathRecursive(t.Root, uid, &path) {
+	if t.findPathRecursive(t.root, uid, &path) {
 		return path
 	}
 	return nil
@@ -513,14 +828,14 @@ func (t *Tree) findPathRecursive(current, target TreeNodeID, path *[]TreeNodeID)
 	if current == target {
 		return true
 	}
-	if t.IsBranch == nil || !t.IsBranch(current) {
+	if !t.knowsBranch(current) {
 		return false
 	}
-	if t.ChildUIDs == nil {
+	if t.childUIDs == nil {
 		return false
 	}
 	*path = append(*path, current)
-	for _, child := range t.ChildUIDs(current) {
+	for _, child := range t.childUIDs(current) {
 		if t.findPathRecursive(child, target, path) {
 			return true
 		}
@@ -540,9 +855,7 @@ func (t *Tree) openAncestors(uid TreeNodeID) {
 	for _, ancestor := range path {
 		if !t.open[ancestor] {
 			t.open[ancestor] = true
-			if f := t.OnBranchOpened; f != nil {
-				f(ancestor)
-			}
+			t.fireBranchOpened(ancestor)
 			opened = true
 		}
 	}
@@ -570,7 +883,7 @@ func (t *Tree) offsetAndSize(uid TreeNodeID) (y float32, size geo.Size, found bo
 			size = m
 		} else if !found {
 			// Root node is not rendered unless it has been customized
-			if t.Root == "" && id == "" {
+			if t.root == "" && id == "" {
 				// This is root node, skip
 				return
 			}
@@ -590,7 +903,7 @@ func (t *Tree) offsetUpdated(pos geo.Position) {
 		return
 	}
 	t.offset = pos
-	t.scroller.Content.(*treeContent).refreshForID(onlyNewTreeNodesID)
+	t.scroller.Content().(*treeContent).refreshForID(onlyNewTreeNodesID)
 }
 
 // ensureFlatNodes rebuilds the cached flat node list if it is dirty.
@@ -616,11 +929,11 @@ func (t *Tree) flatIndex(id TreeNodeID) int {
 }
 
 func (t *Tree) walk(uid, parent TreeNodeID, depth int, onNode func(TreeNodeID, TreeNodeID, bool, int)) {
-	if isBranch := t.IsBranch; isBranch != nil {
+	if isBranch := t.isBranch; isBranch != nil {
 		if isBranch(uid) {
 			onNode(uid, parent, true, depth)
 			if t.IsBranchOpen(uid) {
-				if childUIDs := t.ChildUIDs; childUIDs != nil {
+				if childUIDs := t.childUIDs; childUIDs != nil {
 					for _, c := range childUIDs(uid) {
 						t.walk(c, uid, depth+1, onNode)
 					}
@@ -634,7 +947,7 @@ func (t *Tree) walk(uid, parent TreeNodeID, depth int, onNode func(TreeNodeID, T
 
 // walkAll visits every open node of the tree and calls the given callback with TreeNodeID, whether node is branch, and the depth of node.
 func (t *Tree) walkAll(onNode func(TreeNodeID, TreeNodeID, bool, int)) {
-	t.walk(t.Root, "", 0, onNode)
+	t.walk(t.root, "", 0, onNode)
 }
 
 var _ core.WidgetRenderer = (*treeRenderer)(nil)
@@ -656,10 +969,11 @@ func (r *treeRenderer) MinSize() (min geo.Size) {
 func (r *treeRenderer) Layout(size geo.Size) {
 	r.content.viewport = size
 	r.scroller.Resize(size)
-	r.tree.offsetUpdated(r.scroller.Offset)
+	r.tree.offsetUpdated(r.scroller.Offset())
 }
 
 func (r *treeRenderer) Refresh() {
+	r.tree.flatNodesDirty = true
 	r.updateMinSizes()
 	s := r.tree.Size()
 	if s.IsZero() {
@@ -673,13 +987,13 @@ func (r *treeRenderer) Refresh() {
 }
 
 func (r *treeRenderer) updateMinSizes() {
-	if f := r.tree.CreateNode; f != nil {
-		branch := createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.tree)
-		r.tree.branchMinSize = measureTemplate(newBranch(r.tree, branch))
-
-		leaf := createItemAndApplyThemeScope(func() core.CanvasObject { return f(false) }, r.tree)
-		r.tree.leafMinSize = measureTemplate(newLeaf(r.tree, leaf))
+	var branch, leaf core.CanvasObject // none is a row with its icon only
+	if f := r.tree.createNode; f != nil {
+		branch = createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.tree)
+		leaf = createItemAndApplyThemeScope(func() core.CanvasObject { return f(false) }, r.tree)
 	}
+	r.tree.branchMinSize = measureTemplate(newBranch(r.tree, branch))
+	r.tree.leafMinSize = measureTemplate(newLeaf(r.tree, leaf))
 }
 
 var _ core.Widget = (*treeContent)(nil)
@@ -738,8 +1052,8 @@ type treeContentRenderer struct {
 	objects     []core.CanvasObject
 	branches    map[string]*branch
 	leaves      map[string]*leaf
-	branchPool  async.Pool[core.CanvasObject]
-	leafPool    async.Pool[core.CanvasObject]
+	branchPool  rowPool[*branch]
+	leafPool    rowPool[*leaf]
 
 	wasVisible   []TreeNodeID
 	visible      []TreeNodeID
@@ -760,7 +1074,7 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 	separatorThickness := th.Size(theme.SizeNameSeparatorThickness)
 	separatorSize := geo.NewSize(width, separatorThickness)
 	separatorOff := (pad + separatorThickness) / 2
-	hideSeparators := r.treeContent.tree.HideSeparators
+	hideSeparators := r.treeContent.tree.hideSeparators
 	y := float32(0)
 
 	r.wasVisible, r.visible = r.visible, r.wasVisible
@@ -769,7 +1083,7 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 	// walkAll open branches and obtain nodes to render in scroller's viewport
 	r.treeContent.tree.walkAll(func(uid, _ string, isBranch bool, depth int) {
 		// Root node is not rendered unless it has been customized
-		if r.treeContent.tree.Root == "" {
+		if r.treeContent.tree.root == "" {
 			depth = depth - 1
 			if uid == "" {
 				// This is root node, skip
@@ -804,7 +1118,7 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 					separator = matchThemeScope(r.separators[separatorCount], r.treeContent.tree)
 					separator.Show() // it may previously have been hidden
 				} else {
-					separator = matchThemeScope(NewSeparator(), r.treeContent.tree)
+					separator = keptBy(matchThemeScope(NewSeparator(), r.treeContent.tree), r.treeContent)
 					r.separators = append(r.separators, separator)
 				}
 				separator.Move(geo.NewPos(0, y-separatorOff))
@@ -819,10 +1133,12 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 				b, ok := r.branches[uid]
 				if !ok {
 					b = r.getBranch()
-					if f := r.treeContent.tree.UpdateNode; f != nil {
+					if f := r.treeContent.tree.updateNode; f != nil {
 						f(uid, true, b.Content())
 					}
 					b.update(uid, depth)
+				} else if b.depth != depth {
+					b.update(uid, depth) // it moved, or the root did
 				}
 				branches[uid] = b
 				n = b
@@ -831,10 +1147,12 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 				l, ok := r.leaves[uid]
 				if !ok {
 					l = r.getLeaf()
-					if f := r.treeContent.tree.UpdateNode; f != nil {
+					if f := r.treeContent.tree.updateNode; f != nil {
 						f(uid, false, l.Content())
 					}
 					l.update(uid, depth)
+				} else if l.depth != depth {
+					l.update(uid, depth) // it moved, or the root did
 				}
 				leaves[uid] = l
 				n = l
@@ -866,14 +1184,14 @@ func (r *treeContentRenderer) Layout(size geo.Size) {
 	// Release any nodes that haven't been reused
 	for uid, b := range r.branches {
 		if _, ok := branches[uid]; !ok {
-			unfocusInside(b)
-			r.branchPool.Put(b)
+			unfocusInside(r.treeContent.tree.super(), b)
+			r.branchPool.put(b, r.treeContent)
 		}
 	}
 	for uid, l := range r.leaves {
 		if _, ok := leaves[uid]; !ok {
-			unfocusInside(l)
-			r.leafPool.Put(l)
+			unfocusInside(r.treeContent.tree.super(), l)
+			r.leafPool.put(l, r.treeContent)
 		}
 	}
 
@@ -891,7 +1209,7 @@ func (r *treeContentRenderer) MinSize() (min geo.Size) {
 
 	r.treeContent.tree.walkAll(func(uid, _ string, isBranch bool, depth int) {
 		// Root node is not rendered unless it has been customized
-		if r.treeContent.tree.Root == "" {
+		if r.treeContent.tree.root == "" {
 			depth = depth - 1
 			if uid == "" {
 				// This is root node, skip
@@ -972,13 +1290,11 @@ func (r *treeContentRenderer) refreshForID(toDraw TreeNodeID) {
 	canvas.Refresh(r.treeContent.super())
 }
 
-func (r *treeContentRenderer) getBranch() (b *branch) {
-	o := r.branchPool.Get()
-	if o != nil {
-		b = o.(*branch)
-	} else {
+func (r *treeContentRenderer) getBranch() *branch {
+	b, ok := r.branchPool.get()
+	if !ok {
 		var content core.CanvasObject
-		if f := r.treeContent.tree.CreateNode; f != nil {
+		if f := r.treeContent.tree.createNode; f != nil {
 			content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(true) }, r.treeContent.tree)
 		}
 		b = newBranch(r.treeContent.tree, content)
@@ -986,13 +1302,11 @@ func (r *treeContentRenderer) getBranch() (b *branch) {
 	return matchThemeScope(b, r.treeContent.tree)
 }
 
-func (r *treeContentRenderer) getLeaf() (l *leaf) {
-	o := r.leafPool.Get()
-	if o != nil {
-		l = o.(*leaf)
-	} else {
+func (r *treeContentRenderer) getLeaf() *leaf {
+	l, ok := r.leafPool.get()
+	if !ok {
 		var content core.CanvasObject
-		if f := r.treeContent.tree.CreateNode; f != nil {
+		if f := r.treeContent.tree.createNode; f != nil {
 			content = createItemAndApplyThemeScope(func() core.CanvasObject { return f(false) }, r.treeContent.tree)
 		}
 		l = newLeaf(r.treeContent.tree, content)
@@ -1027,7 +1341,7 @@ func (n *treeNode) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	r := &treeNodeRenderer{
 		BaseRenderer: widget.BaseRenderer{},
@@ -1190,7 +1504,7 @@ func (n *treeNode) partialRefresh() {
 func (n *treeNode) update(uid string, depth int) {
 	n.uid = uid
 	n.depth = depth
-	n.Hidden = false
+	n.hidden = false
 	n.partialRefresh()
 }
 
@@ -1261,7 +1575,7 @@ func (r *treeNodeRenderer) Objects() (objects []core.CanvasObject) {
 
 func (r *treeNodeRenderer) Refresh() {
 	if c := r.treeNode.content; c != nil {
-		if f := r.treeNode.tree.UpdateNode; f != nil {
+		if f := r.treeNode.tree.updateNode; f != nil {
 			f(r.treeNode.uid, r.treeNode.isBranch, c)
 		}
 	}
@@ -1279,15 +1593,15 @@ func (r *treeNodeRenderer) partialRefresh() {
 	if disabled {
 		r.treeNode.hovered = false
 	}
-	r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if len(r.treeNode.tree.selected) > 0 && r.treeNode.uid == r.treeNode.tree.selected[0] {
-		r.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		if disabled {
-			r.background.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+			r.background.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}
 		r.background.Show()
 	} else if !disabled && (r.treeNode.hovered || (r.treeNode.tree.focused && r.treeNode.tree.currentFocus == r.treeNode.uid)) {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
 		r.background.Show()
 	} else {
 		r.background.Hide()
@@ -1344,12 +1658,12 @@ func newBranchIcon(tree *Tree) (i *branchIcon) {
 
 func (i *branchIcon) Refresh() {
 	if i.tree.IsBranchOpen(i.uid) {
-		i.Resource = theme.MoveDownIcon()
+		i.resource = theme.MoveDownIcon()
 	} else {
-		i.Resource = theme.NavigateNextIcon()
+		i.resource = theme.NavigateNextIcon()
 	}
 	if i.tree.Disabled() {
-		i.Resource = theme.NewDisabledResource(i.Resource)
+		i.resource = theme.NewDisabledResource(i.resource)
 	}
 	i.Icon.Refresh()
 }

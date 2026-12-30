@@ -4,11 +4,11 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Widget = (*Activity)(nil)
@@ -35,6 +35,14 @@ func NewActivity() *Activity {
 func (a *Activity) MinSize() geo.Size {
 	a.ExtendBaseWidget(a)
 	return a.BaseWidget.MinSize()
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (a *Activity) HeightForWidth(width float32) float32 {
+	a.ExtendBaseWidget(a)
+	return a.BaseWidget.HeightForWidth(width)
 }
 
 // Start the activity indicator animation
@@ -94,8 +102,7 @@ type activityRenderer struct {
 }
 
 func (a *activityRenderer) Destroy() {
-	a.parent.started = false
-	a.stop()
+	a.stop() // but not the widget: its next renderer goes on
 }
 
 func (a *activityRenderer) Layout(size geo.Size) {
@@ -161,7 +168,7 @@ func (a *activityRenderer) scaleDot(dot *canvas.Circle, off float32) {
 	dot.Resize(geo.NewSquareSize(rad * 2))
 
 	alpha := uint8(0 + int(float32(a.maxCol.A)*off))
-	dot.FillColor = color.NRGBA{R: a.maxCol.R, G: a.maxCol.G, B: a.maxCol.B, A: alpha}
+	dot.SetFillColor(color.NRGBA{R: a.maxCol.R, G: a.maxCol.G, B: a.maxCol.B, A: alpha})
 	dot.Refresh()
 }
 

@@ -9,12 +9,14 @@ import (
 	"image/draw"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const floatEqualityThreshold = 1e-9
@@ -38,10 +40,10 @@ func (p *painter) freeTexture(obj core.CanvasObject) {
 func (p *painter) getTexture(object core.CanvasObject, creator func(canvasObject core.CanvasObject) Texture) (Texture, error) {
 	if t, ok := object.(*canvas.Text); ok {
 		custom := ""
-		if t.FontSource != nil {
-			custom = t.FontSource.Name()
+		if t.FontSource() != nil {
+			custom = t.FontSource().Name()
 		}
-		ent := cache.NewFontCacheEntry(t.Text, t.TextSize, t.TextStyle, custom, p.canvas, t.Color)
+		ent := cache.NewFontCacheEntry(t.Text(), t.TextSize(), t.TextStyle(), custom, p.canvas, t.Color())
 
 		texture, ok := cache.GetTextTexture(ent)
 
@@ -121,7 +123,7 @@ func (p *painter) newGlImageTexture(obj core.CanvasObject) Texture {
 		return noTexture
 	}
 
-	return p.imgToTexture(tex, img.ScaleMode)
+	return p.imgToTexture(tex, img.ScaleMode())
 }
 
 func (p *painter) newGlLinearGradientTexture(obj core.CanvasObject) Texture {
@@ -129,7 +131,7 @@ func (p *painter) newGlLinearGradientTexture(obj core.CanvasObject) Texture {
 
 	w := gradient.Size().Width
 	h := gradient.Size().Height
-	switch a := gradient.Angle; {
+	switch a := gradient.Angle(); {
 	case almostEqual(a, 90), almostEqual(a, 270):
 		h = 1
 	case almostEqual(a, 0), almostEqual(a, 180):
@@ -162,17 +164,16 @@ func (p *painter) newGlRasterTexture(obj core.CanvasObject) Texture {
 	if img == nil {
 		return noTexture
 	}
-	tex := p.imgToTexture(img, rast.ScaleMode)
-	if rast.Streaming {
+	tex := p.imgToTexture(img, rast.ScaleMode())
+	if rast.Streaming() {
 		// Record the dimensions actually uploaded, not the widget's: streamed
 		// video frames are commonly a different size from the widget, and
 		// updateStreamingTexture compares against these to decide whether an
 		// in-place upload is still valid.
+		stream := shapes.StreamOf(rast)
 		bounds := img.Bounds()
-		rast.StreamMu.Lock()
-		rast.StreamTexW = bounds.Dx()
-		rast.StreamTexH = bounds.Dy()
-		rast.StreamMu.Unlock()
+		stream.TexW = bounds.Dx()
+		stream.TexH = bounds.Dy()
 	}
 	return tex
 }
@@ -186,33 +187,27 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	width := int(p.textureScale(obj.Size().Width))
 	height := int(p.textureScale(obj.Size().Height))
 
-	obj.StreamMu.Lock()
+	stream := shapes.StreamOf(obj)
 	var pix []uint8
-	if obj.StreamPix != nil {
-		pix = obj.StreamPix
-		width = obj.StreamPixW
-		height = obj.StreamPixH
+	if stream.Pix != nil {
+		pix = stream.Pix
+		width = stream.W
+		height = stream.H
 	}
-	if obj.StreamYCbCr != nil {
+	if stream.YCbCr != nil {
 		// A Y'CbCr frame (#1107) is converted on the processor here: the GL
-		// painter is being removed, so it gets no shader for it. PixelImage
-		// takes the lock itself and converts into a fresh image, so there is
-		// no race with SetYCbCr.
-		obj.StreamMu.Unlock()
+		// painter is being removed, so it gets no shader for it.
 		if img, ok := obj.PixelImage(width, height).(*image.RGBA); ok {
 			pix = img.Pix
 			width, height = img.Rect.Dx(), img.Rect.Dy()
 		}
-		obj.StreamMu.Lock()
 	}
 
 	if pix == nil {
-		obj.StreamMu.Unlock()
-		// Generator path: produces a fresh image, no race with SetPixels.
-		if obj.Generator == nil {
+		if obj.Generator() == nil {
 			return
 		}
-		img := obj.Generator(width, height)
+		img := obj.Generator()(width, height)
 		switch i := img.(type) {
 		case *image.RGBA:
 			pix = i.Pix
@@ -224,22 +219,19 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 		if len(pix) == 0 {
 			return
 		}
-		// Re-lock for size check and texture upload.
-		obj.StreamMu.Lock()
 	}
-	defer obj.StreamMu.Unlock()
 
 	if len(pix) == 0 {
 		return
 	}
 
 	// Size changed — delete old texture and let getTexture create a new one
-	if obj.StreamTexW != width || obj.StreamTexH != height {
+	if stream.TexW != width || stream.TexH != height {
 		p.ctx.DeleteTexture(Texture(texture))
 		p.logError()
 		cache.DeleteTexture(obj)
-		obj.StreamTexW = width
-		obj.StreamTexH = height
+		stream.TexW = width
+		stream.TexH = height
 		return
 	}
 
@@ -257,7 +249,7 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 
 func (p *painter) newGlTextTexture(obj core.CanvasObject) Texture {
 	text := obj.(*canvas.Text)
-	color := text.Color
+	color := text.Color()
 	if color == nil {
 		color = theme.Color(theme.ColorNameForeground)
 	}
@@ -267,14 +259,14 @@ func (p *painter) newGlTextTexture(obj core.CanvasObject) Texture {
 	height := int(math.Ceil(float64(p.textureScale(bounds.Height))))
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
-	paint.DrawString(img, text.Text, color, face.Fonts, text.TextSize, p.pixScale, text.TextStyle)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	paint.DrawString(img, text.Text(), color, face.Fonts, text.TextSize(), p.pixScale, text.TextStyle())
 	return p.imgToTexture(img, canvas.ImageScaleSmooth)
 }
 
 func (p *painter) newGlStyledTextTexture(obj core.CanvasObject) Texture {
 	st := obj.(*canvas.StyledText)
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -287,7 +279,7 @@ func (p *painter) newGlStyledTextTexture(obj core.CanvasObject) Texture {
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	paint.DrawStyledRuns(img, st.Runs, clr, st.TextSize, p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
 	return p.imgToTexture(img, canvas.ImageScaleSmooth)
 }
 

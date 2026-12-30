@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/async"
-	_ "github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/async"
+	_ "github.com/belluikit/bellui/v2/test"
 )
 
 // This file is deliberately free of build tags: it owns TestMain, which

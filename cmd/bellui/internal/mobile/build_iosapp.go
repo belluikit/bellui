@@ -243,7 +243,7 @@ func dropUnlinkedSceneManifest(appDir string, data infoplistTmplData, bin string
 		return err
 	}
 	log.Printf("The app's bellui has no %s, so the Info.plist declares no scene life cycle; "+
-		"apps built with the iOS 27 SDK then do not launch on iOS 27. Update github.com/belluikit/bellui.",
+		"apps built with the iOS 27 SDK then do not launch on iOS 27. Update the bellui in the app's go.mod.",
 		iosSceneDelegateClass)
 	data.SceneDelegate = false
 	info, err := iosInfoPlist(appDir, data)

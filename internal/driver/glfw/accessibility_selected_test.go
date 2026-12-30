@@ -8,12 +8,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // a11yNodeNamed finds the node a screen reader would read as label among the
@@ -78,9 +78,10 @@ func TestA11ySelected_AnyRole(t *testing.T) {
 	t.Run("filter chip", func(t *testing.T) {
 		test.NewTempApp(t)
 		on := widget.NewChip("Rock", nil)
-		on.Style, on.Selected = widget.ChipStyleFilter, true
+		on.SetStyle(widget.ChipStyleFilter)
+		on.SetSelectedSilently(true)
 		off := widget.NewChip("Jazz", nil)
-		off.Style = widget.ChipStyleFilter
+		off.SetStyle(widget.ChipStyleFilter)
 		w := test.NewTempWindow(t, container.NewVBox(on, off))
 
 		assert.Equal(t, 1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleButton, "Rock")))
@@ -94,7 +95,7 @@ func TestA11ySelected_AnyRole(t *testing.T) {
 		d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{
 			{Label: "Inbox"}, {Label: "Sent"},
 		}, nil)
-		d.Show(w.Canvas())
+		d.ShowOn(w.Canvas())
 
 		assert.Equal(t, 1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleMenuItem, "Inbox")))
 		assert.Equal(t, -1, a11ySelected(a11yNodeNamed(t, w.Canvas(), core.RoleMenuItem, "Sent")))

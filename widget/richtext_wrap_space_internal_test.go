@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // richRowStrings returns the text of each laid-out row of rt, joining the
@@ -87,7 +87,7 @@ func TestRichText_WrapNeverStartsRowWithBreakSpace(t *testing.T) {
 				segs = append(segs, &TextSegment{Style: RichTextStyleInline, Text: s})
 			}
 			rt := NewRichText(segs...)
-			rt.Wrapping = bellui.TextWrapWord
+			rt.wrapping = bellui.TextWrapWord
 			w := test.NewWindow(rt)
 			defer w.Close()
 			text := strings.Join(c.segs, "")
@@ -113,7 +113,7 @@ func TestRichText_WrapSplitAtSpaceMatchesOneSegment(t *testing.T) {
 	test.NewTempApp(t)
 	const text = "Select a word and make it bold, italic or code."
 	whole := NewRichText(&TextSegment{Style: RichTextStyleInline, Text: text})
-	whole.Wrapping = bellui.TextWrapWord
+	whole.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(whole)
 	defer w.Close()
 	w.Resize(geo.NewSize(500, 400))
@@ -129,7 +129,7 @@ func TestRichText_WrapSplitAtSpaceMatchesOneSegment(t *testing.T) {
 					&TextSegment{Style: RichTextStyleInline, Text: text[:cut]},
 					&TextSegment{Style: RichTextStyleInline, Text: text[cut:]},
 				)
-				split.Wrapping = bellui.TextWrapWord
+				split.wrapping = bellui.TextWrapWord
 				split.Resize(geo.NewSize(width, 300))
 				got := richRowStrings(split)
 				for j := range got {
@@ -183,7 +183,7 @@ func TestRichEntry_WrapAtSegmentSpace(t *testing.T) {
 	test.NewTempApp(t)
 	first := "Select a word and make it bold, italic"
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	// The second run is italic: RichEntry merges runs of one style, so a
 	// same-style split would be a single segment.
 	italic := RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Italic: true}}
@@ -193,7 +193,7 @@ func TestRichEntry_WrapAtSegmentSpace(t *testing.T) {
 	})
 	w := test.NewWindow(e)
 	defer w.Close()
-	require.Len(t, e.provider.Segments, 2, "the runs stay two segments")
+	require.Len(t, e.provider.segments, 2, "the runs stay two segments")
 
 	found := false
 	for width := float32(200); width <= 360 && !found; width += 2 {

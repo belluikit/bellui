@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // twoBoxGeoJSON is a minimal two-feature collection, enough to exercise the
@@ -70,18 +70,18 @@ func TestChoropleth_RasterCachedAcrossRepaints(t *testing.T) {
 	}
 
 	rast := rasterOf(t, renderChoropleth(t, cs, nil))
-	first := rast.Generator(200, 150)
+	first := rast.Generator()(200, 150)
 	if first == nil {
 		t.Fatal("no image produced")
 	}
 	for i := 0; i < 5; i++ {
-		if got := rast.Generator(200, 150); got != first {
+		if got := rast.Generator()(200, 150); got != first {
 			t.Fatalf("repaint %d re-rasterised instead of serving the cache", i)
 		}
 	}
 
 	// A different pixel size is a genuinely different image.
-	if got := rast.Generator(100, 75); got == first {
+	if got := rast.Generator()(100, 75); got == first {
 		t.Error("a size change must re-rasterise")
 	}
 }
@@ -95,8 +95,8 @@ func TestChoropleth_RasterCachedAcrossRenders(t *testing.T) {
 		MapZoom:    2,
 	}
 
-	first := rasterOf(t, renderChoropleth(t, cs, nil)).Generator(200, 150)
-	second := rasterOf(t, renderChoropleth(t, cs, nil)).Generator(200, 150)
+	first := rasterOf(t, renderChoropleth(t, cs, nil)).Generator()(200, 150)
+	second := rasterOf(t, renderChoropleth(t, cs, nil)).Generator()(200, 150)
 	if first != second {
 		t.Error("a re-render of an unchanged series must reuse the cached image")
 	}
@@ -132,10 +132,10 @@ func TestChoropleth_CacheInvalidatedByChanges(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cs := newSeries()
-			before := rasterOf(t, renderChoropleth(t, cs, nil)).Generator(200, 150)
+			before := rasterOf(t, renderChoropleth(t, cs, nil)).Generator()(200, 150)
 
 			tc.mutate(cs)
-			after := rasterOf(t, renderChoropleth(t, cs, nil)).Generator(200, 150)
+			after := rasterOf(t, renderChoropleth(t, cs, nil)).Generator()(200, 150)
 			if before == after {
 				t.Error("cache served a stale image after the series changed")
 			}
@@ -292,7 +292,7 @@ func TestChoropleth_RendersNothingWhileLoading(t *testing.T) {
 	if len(objs) != 1 {
 		t.Fatalf("expected the choropleth to draw once loaded, got %d objects", len(objs))
 	}
-	if img := rasterOf(t, objs).Generator(200, 150); img == nil || img.Bounds() != image.Rect(0, 0, 200, 150) {
+	if img := rasterOf(t, objs).Generator()(200, 150); img == nil || img.Bounds() != image.Rect(0, 0, 200, 150) {
 		t.Error("expected a rasterised image once the data arrived")
 	}
 }
@@ -366,11 +366,11 @@ func BenchmarkChoroplethRepaint(b *testing.B) {
 		return objs[0].(*canvas.Raster)
 	}
 	rast := render()
-	rast.Generator(900, 600) // warm
+	rast.Generator()(900, 600) // warm
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		render().Generator(900, 600)
+		render().Generator()(900, 600)
 	}
 }
 
@@ -391,6 +391,6 @@ func BenchmarkChoroplethFirstRasterize(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		cs := &ChoroplethSeries{GeoJSON: src, RegionData: data, MapZoom: 2}
 		objs := NewRenderer(TypeChoropleth).Render(RenderContext{Series: cs, Coord: gc, Viewport: vp, Color: color.White})
-		objs[0].(*canvas.Raster).Generator(900, 600)
+		objs[0].(*canvas.Raster).Generator()(900, 600)
 	}
 }

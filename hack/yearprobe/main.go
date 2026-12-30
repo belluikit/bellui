@@ -40,13 +40,13 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -70,11 +70,13 @@ func main() {
 
 	picker := widget.NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.Local), logPick("picker"))
 	entry := widget.NewDateEntry()
-	entry.Min, entry.Max = minDate, maxDate
-	entry.OnChanged = logPick("entry")
+	entry.SetMin(minDate)
+	entry.SetMax(maxDate)
+	entry.SetOnChanged(logPick("entry"))
 	dtEntry := widget.NewDateTimeEntry()
-	dtEntry.Min, dtEntry.Max = minDate, maxDate
-	dtEntry.OnChanged = logPick("datetime-entry")
+	dtEntry.SetMin(minDate)
+	dtEntry.SetMax(maxDate)
+	dtEntry.SetOnChanged(logPick("datetime-entry"))
 	var dialogPicked time.Time
 	show := widget.NewButton("ShowDatePickerWithLimits", func() {
 		widget.ShowDatePickerWithLimits(time.Now(), minDate, maxDate, func(t time.Time) {
@@ -107,8 +109,8 @@ func main() {
 			}
 			if *popups {
 				drivePopups(w.Canvas(), []popupTarget{
-					{"entry", entry.ActionItem, func() time.Time { return entry.Selected }},
-					{"datetime-entry", dtEntry.ActionItem, func() time.Time { return dtEntry.Selected }},
+					{"entry", entry.ActionItem(), func() time.Time { return entry.Selected() }},
+					{"datetime-entry", dtEntry.ActionItem(), func() time.Time { return dtEntry.Selected() }},
 					{"dialog", show, func() time.Time { return dialogPicked }},
 				}, check)
 			} else {
@@ -168,7 +170,7 @@ func drive(w bellui.Window, picker *widget.DatePicker, out string, check func(st
 	key(event.KeyReturn)
 	key(event.KeyReturn)
 	want := time.Date(1986, time.June, 15, 0, 0, 0, 0, time.Local)
-	check("forty-years-back", picker.Selected.Equal(want), "selected "+picker.Selected.Format(time.DateOnly))
+	check("forty-years-back", picker.Selected().Equal(want), "selected "+picker.Selected().Format(time.DateOnly))
 
 	bellui.SetLayoutDirection(bellui.DirectionRTL)
 	picker.Refresh()
@@ -183,7 +185,7 @@ func drive(w bellui.Window, picker *widget.DatePicker, out string, check func(st
 	bellui.SetLayoutDirection(bellui.DirectionAuto)
 
 	// The days, with an earliest day in the month shown.
-	picker.Min = time.Date(1986, time.June, 10, 0, 0, 0, 0, time.Local)
+	picker.SetMin(time.Date(1986, time.June, 10, 0, 0, 0, 0, time.Local))
 	picker.Refresh()
 	c.Focus(nil)
 	capture(c, filepath.Join(out, "yearprobe-limits.png"), check)

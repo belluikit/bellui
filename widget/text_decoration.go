@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // newUnderlineDecoration builds the canvas objects that draw a StyleRun
@@ -43,9 +43,9 @@ func newUnderlineDecoration(x0, x1, bottomY, textSize float32, style UnderlineSt
 			y := center + amp*float32(math.Sin(float64(2*math.Pi*(x-x0)/wavelen)))
 			cur := geo.NewPos(x, y)
 			seg := canvas.NewLine(col)
-			seg.StrokeWidth = thickness
-			seg.Position1 = prev
-			seg.Position2 = cur
+			seg.SetStrokeWidth(thickness)
+			seg.SetPosition1(prev)
+			seg.SetPosition2(cur)
 			objs = append(objs, seg)
 			prev = cur
 			if x >= x1 {
@@ -73,9 +73,9 @@ func newUnderlineDecoration(x0, x1, bottomY, textSize float32, style UnderlineSt
 	default: // UnderlineSolid
 		y := bottomY - thickness
 		ln := canvas.NewLine(col)
-		ln.StrokeWidth = thickness
-		ln.Position1 = geo.NewPos(x0, y)
-		ln.Position2 = geo.NewPos(x1, y)
+		ln.SetStrokeWidth(thickness)
+		ln.SetPosition1(geo.NewPos(x0, y))
+		ln.SetPosition2(geo.NewPos(x1, y))
 		return []core.CanvasObject{ln}
 	}
 }
@@ -90,8 +90,8 @@ func newStrikeDecoration(x0, x1, midY, textSize float32, col color.Color) []core
 	}
 	thickness := max(float32(1), textSize/12)
 	ln := canvas.NewLine(col)
-	ln.StrokeWidth = thickness
-	ln.Position1 = geo.NewPos(x0, midY)
-	ln.Position2 = geo.NewPos(x1, midY)
+	ln.SetStrokeWidth(thickness)
+	ln.SetPosition1(geo.NewPos(x0, midY))
+	ln.SetPosition2(geo.NewPos(x1, midY))
 	return []core.CanvasObject{ln}
 }

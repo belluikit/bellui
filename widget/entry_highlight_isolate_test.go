@@ -8,11 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // isolateEntry is a one-row Entry showing line, coloured by a highlighter
@@ -22,7 +22,7 @@ func isolateEntry(t *testing.T, line string, dir bellui.TextDirection) (*Entry, 
 	t.Helper()
 	test.NewTempApp(t).Settings().SetTheme(theme.DefaultTheme())
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(text string, _ int) ([]StyleRun, int) {
+	e.lineHighlighter = func(text string, _ int) ([]StyleRun, int) {
 		r := []rune(text)
 		if len(r) != 14 {
 			return []StyleRun{{Text: text}}, 0
@@ -33,7 +33,7 @@ func isolateEntry(t *testing.T, line string, dir bellui.TextDirection) (*Entry, 
 			{Text: string(r[10:])},
 		}, 0
 	}
-	e.StyleOverlayForRow = func(row int) []StyleRun {
+	e.styleOverlayForRow = func(row int) []StyleRun {
 		return []StyleRun{{Text: `f("مر`}, {Text: `حبا`, Bold: true}}
 	}
 	e.SetText(line)
@@ -53,14 +53,14 @@ func drawnRow(t *testing.T, r *textRenderer) string {
 	var frags []frag
 	for _, o := range r.Objects() {
 		txt, ok := o.(*canvas.Text)
-		if !ok || txt.Text == "1" {
+		if !ok || txt.Text() == "1" {
 			continue // the line number
 		}
-		if _, _, _, a := txt.Color.RGBA(); a == 0 {
+		if _, _, _, a := txt.Color().RGBA(); a == 0 {
 			continue // the row's own text, made transparent under the fragments
 		}
-		runes := []rune(txt.Text)
-		if txt.TextStyle.Direction == bellui.TextDirectionRTL {
+		runes := []rune(txt.Text())
+		if txt.TextStyle().Direction == bellui.TextDirectionRTL {
 			slices.Reverse(runes)
 		}
 		frags = append(frags, frag{txt.Position().X, string(runes)})
@@ -137,7 +137,7 @@ func TestEntry_HighlightDirectionWholeRow(t *testing.T) {
 	test.NewTempApp(t).Settings().SetTheme(theme.DefaultTheme())
 	const line = "# تحية المستخدم بالاسم!"
 	e := NewMultiLineEntry()
-	e.LineHighlighter = func(text string, _ int) ([]StyleRun, int) {
+	e.lineHighlighter = func(text string, _ int) ([]StyleRun, int) {
 		return []StyleRun{{Text: text, Italic: true, Direction: bellui.TextDirectionFirstStrong}}, 0
 	}
 	e.SetText(line)

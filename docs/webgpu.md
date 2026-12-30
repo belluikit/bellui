@@ -39,9 +39,10 @@ is deprecated but stays: it is maintained and tested alongside WebGPU, and its
 removal isn't planned
 ([#1625](https://github.com/belluikit/bellui/issues/1625)).
 
-- The GL-only API is deprecated with it: `canvas.GLView`, `canvas.GLContext` and
-  their types and constants. `canvas.Scene3D` and a streaming `canvas.Raster`
-  draw under every backend.
+- There is no GL-only API. v2 removed `canvas.GLView`, `canvas.GLContext` and
+  their types and constants
+  ([#2145](https://github.com/belluikit/bellui/issues/2145)). `canvas.Scene3D`
+  and a streaming `canvas.Raster` draw under every backend.
 - **The BSDs** have no WebGPU backend, so they build the GL one with no tag.
 - **Targets with no usable WebGPU** (an old driver, a VM, a browser without it)
   can keep using `-tags gl`.

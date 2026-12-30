@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/internal/svg"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/internal/svg"
 )
 
 const (

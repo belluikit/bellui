@@ -12,13 +12,19 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	objtree "github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // fileTreeLoadingIDPrefix marks the synthetic placeholder child shown under a
@@ -32,44 +38,18 @@ var errNotListable = errors.New("URI is not listable")
 // slow lister (network mount, custom repository) does not stall a frame; a
 // "Loading..." placeholder row is shown until the listing lands.
 //
-// Configuration fields must be set before the tree is shown and, like all
-// widget state, be mutated only on the main goroutine (call Refresh after
-// changing them). Filter and Sorter are invoked on a background goroutine and
-// must not touch widget state.
+// The filter and the sorter are called on a background goroutine and must not
+// touch widget state.
 //
 // Since: 1.0
 type FileTree struct {
 	Tree
 
-	// Filter limits the files shown, in the manner of the file dialog.
-	// Directories are always shown.
-	Filter storage.FileFilter
-	// ShowHidden shows items the platform considers hidden
-	// (storage.IsHidden), mirroring the file dialog's hidden-files toggle.
-	ShowHidden bool
-	// ShowRootPath labels the root node with its full URI string instead of
-	// its name.
-	ShowRootPath bool
-	// Sorter orders the children of each branch; when nil the lister's
-	// order is kept. For locale-correct name ordering (rather than raw
-	// code-point order, which mis-sorts accented and non-English names), set:
-	//
-	//	tree.Sorter = func(a, b bellui.URI) bool { return lang.Compare(a.Name(), b.Name()) < 0 }
-	//
-	// lang.Compare is goroutine-safe, so it is fine to call from here (Sorter
-	// runs on a background goroutine).
-	Sorter func(bellui.URI, bellui.URI) bool
-	// Watch, when set before the tree is shown, watches the file system and
-	// automatically re-lists a branch whose directory contents change
-	// externally — the root and every open branch are watched while the tree
-	// is shown (watches stop when the renderer is destroyed and re-arm on
-	// re-show). Requires the URIs' repository to implement
-	// [repository.WatchableRepository]; the built-in file repository does on
-	// desktop and mobile, while platforms or schemes without change
-	// notification degrade silently to manual Refresh.
-	//
-	// Since: 1.0
-	Watch bool
+	filter       storage.FileFilter
+	showHidden   bool
+	showRootPath bool
+	sorter       func(bellui.URI, bellui.URI) bool
+	watch        bool
 
 	listCache     map[TreeNodeID][]TreeNodeID
 	listableCache map[TreeNodeID]bellui.ListableURI
@@ -78,6 +58,9 @@ type FileTree struct {
 	mapped        map[TreeNodeID]bellui.URI
 	pending       map[TreeNodeID]bool
 	stale         map[TreeNodeID]bool
+	// listing counts the changes of what a listing keeps and how it sorts. One
+	// that began before the last change is thrown away.
+	listing int
 
 	// watchCancels holds the release function of every live branch watch,
 	// keyed by node; non-nil exactly while watching is armed. Main goroutine
@@ -102,18 +85,15 @@ type FileTree struct {
 func NewFileTree(root bellui.URI) *FileTree {
 	tree := &FileTree{
 		Tree: Tree{
-			Root: root.String(),
-			CreateNode: func(branch bool) core.CanvasObject {
+			root: root.String(),
+			createNode: func(branch bool) core.CanvasObject {
 				var icon core.CanvasObject
 				if branch {
 					icon = NewIcon(nil)
 				} else {
 					icon = NewFileIcon(nil)
 				}
-				return &bellui.Container{
-					Layout:  layout.NewBorderLayout(nil, nil, icon, nil),
-					Objects: []core.CanvasObject{icon, NewLabel("Template Object")},
-				}
+				return bellui.NewContainer(layout.NewBorderLayout(nil, nil, icon, nil), icon, NewLabel("Template Object"))
 			},
 		},
 		listCache:     make(map[TreeNodeID][]TreeNodeID),
@@ -124,17 +104,17 @@ func NewFileTree(root bellui.URI) *FileTree {
 		pending:       make(map[TreeNodeID]bool),
 		stale:         make(map[TreeNodeID]bool),
 	}
-	tree.IsBranch = func(id TreeNodeID) bool {
+	tree.isBranch = func(id TreeNodeID) bool {
 		if isFileTreeLoadingID(id) {
 			return false
 		}
 		_, err := tree.toListable(id)
 		return err == nil
 	}
-	tree.ChildUIDs = tree.childUIDs
-	tree.UpdateNode = func(id TreeNodeID, branch bool, node core.CanvasObject) {
+	tree.childUIDs = tree.listed
+	tree.updateNode = func(id TreeNodeID, branch bool, node core.CanvasObject) {
 		c := node.(*bellui.Container)
-		icon, label := c.Objects[0], c.Objects[1].(*Label)
+		icon, label := kids.Of(c)[0], kids.Of(c)[1].(*Label)
 		if isFileTreeLoadingID(id) {
 			if f, ok := icon.(*FileIcon); ok {
 				f.SetURI(nil)
@@ -163,7 +143,7 @@ func NewFileTree(root bellui.URI) *FileTree {
 		}
 
 		var l string
-		if tree.Root == id && tree.ShowRootPath {
+		if tree.root == id && tree.showRootPath {
 			l = id
 		} else {
 			l = uri.Name()
@@ -173,8 +153,8 @@ func NewFileTree(root bellui.URI) *FileTree {
 
 	// Watch newly opened branches (when enabled); re-list closed ones on the
 	// next open so a stale cache never survives a close/open cycle.
-	tree.OnBranchOpened = tree.watchBranch
-	tree.OnBranchClosed = func(id TreeNodeID) {
+	tree.branchOpenedHook = tree.watchBranch
+	tree.branchClosedHook = func(id TreeNodeID) {
 		if _, ok := tree.listCache[id]; ok {
 			tree.stale[id] = true
 		}
@@ -183,6 +163,141 @@ func NewFileTree(root bellui.URI) *FileTree {
 
 	tree.ExtendBaseWidget(tree)
 	return tree
+}
+
+// Filter is what limits the files shown, or nil.
+//
+// Since: 2.0
+func (t *FileTree) Filter() storage.FileFilter {
+	own.Check()
+	return t.filter
+}
+
+// SetFilter limits the files shown to those that match, in the manner of the
+// file dialog, or shows all with nil. Directories are always shown. The
+// filter is called on a background goroutine.
+//
+// Since: 2.0
+func (t *FileTree) SetFilter(filter storage.FileFilter) {
+	own.Check()
+	if same.Value(t.filter, filter) {
+		return
+	}
+	t.filter = filter
+	t.listAgain()
+}
+
+// ShowHidden is whether hidden files are shown too.
+//
+// Since: 2.0
+func (t *FileTree) ShowHidden() bool {
+	own.Check()
+	return t.showHidden
+}
+
+// SetShowHidden shows the files the platform considers hidden too, as
+// [storage.IsHidden] tells, or leaves them out, as they are at first.
+//
+// Since: 2.0
+func (t *FileTree) SetShowHidden(show bool) {
+	own.Check()
+	if t.showHidden == show {
+		return
+	}
+	t.showHidden = show
+	t.listAgain()
+}
+
+// Sorter is the function that orders the files in a directory, or nil.
+//
+// Since: 2.0
+func (t *FileTree) Sorter() func(a, b bellui.URI) bool {
+	own.Check()
+	return t.sorter
+}
+
+// SetSorter sets the function that orders the files in a directory: it reports
+// whether a comes before b. With nil they are in the order the directory lists
+// them. For the order of the names in the app's language, and not that of their
+// code points, use:
+//
+//	tree.SetSorter(func(a, b bellui.URI) bool { return lang.Compare(a.Name(), b.Name()) < 0 })
+//
+// The sorter is called on a background goroutine, which lang.Compare is safe
+// for.
+//
+// Since: 2.0
+func (t *FileTree) SetSorter(sorter func(a, b bellui.URI) bool) {
+	own.Check()
+	if t.sorter == nil && sorter == nil {
+		return
+	}
+	t.sorter = sorter
+	t.listAgain()
+}
+
+// ShowRootPath is whether the root is named by its whole URI.
+//
+// Since: 2.0
+func (t *FileTree) ShowRootPath() bool {
+	own.Check()
+	return t.showRootPath
+}
+
+// SetShowRootPath names the root by its whole URI, or by its name only, as it is
+// at first.
+//
+// Since: 2.0
+func (t *FileTree) SetShowRootPath(show bool) {
+	own.Check()
+	if t.showRootPath == show {
+		return
+	}
+	t.showRootPath = show
+	t.stateChanged(objtree.Paint)
+}
+
+// Watch is whether the tree follows changes of the file system.
+//
+// Since: 2.0
+func (t *FileTree) Watch() bool {
+	own.Check()
+	return t.watch
+}
+
+// SetWatch sets whether the tree follows changes of the file system: while it is
+// shown, it lists the root or an open branch again when something changes in that
+// directory. It needs a repository that is a [repository.WatchableRepository]. The
+// one for files is, on desktop and mobile. With another, Refresh lists again.
+//
+// Since: 2.0
+func (t *FileTree) SetWatch(watch bool) {
+	own.Check()
+	if t.watch == watch {
+		return
+	}
+	t.watch = watch
+	if !watch {
+		t.stopWatching()
+	} else if _, shown := cache.CachedRenderer(t.super()); shown {
+		t.startWatching()
+	}
+}
+
+// listAgain lists every branch again, after a change of what is listed.
+func (t *FileTree) listAgain() {
+	t.listing++
+	t.markStale()
+	t.flatNodesDirty = true
+	t.stateChanged(objtree.Layout)
+}
+
+// markStale has every branch listed again when it is next asked for. What it
+// has stays until then.
+func (t *FileTree) markStale() {
+	for id := range t.listCache {
+		t.stale[id] = true
+	}
 }
 
 // CreateRenderer is an internal requirement for Bellui; it also (re-)arms the
@@ -205,13 +320,13 @@ func (r *fileTreeRenderer) Destroy() {
 }
 
 // startWatching arms the file-system watches for the root and every open
-// branch; a no-op when Watch is unset or watching is already armed.
+// branch; a no-op when Watch is off or watching is already armed.
 func (t *FileTree) startWatching() {
-	if !t.Watch || t.watchCancels != nil {
+	if !t.watch || t.watchCancels != nil {
 		return
 	}
 	t.watchCancels = make(map[TreeNodeID]func())
-	t.watchBranch(t.Root)
+	t.watchBranch(t.root)
 	for id, open := range t.open {
 		if open {
 			t.watchBranch(id)
@@ -291,7 +406,7 @@ func (t *FileTree) Disable() {
 			return
 		}
 		t.disabled = true
-		unfocusInside(t.super())
+		unfocusInside(t.super(), t.super())
 		t.Tree.Refresh()
 	})
 }
@@ -311,9 +426,7 @@ func (t *FileTree) Enable() {
 // stay visible until each fresh listing lands, so an open tree does not
 // flash back to placeholders.
 func (t *FileTree) Refresh() {
-	for id := range t.listCache {
-		t.stale[id] = true
-	}
+	t.markStale()
 	t.listableCache = make(map[TreeNodeID]bellui.ListableURI)
 	t.notListable = make(map[TreeNodeID]bool)
 	t.uriCache = make(map[TreeNodeID]bellui.URI)
@@ -333,7 +446,8 @@ func (t *FileTree) MapURI(uid TreeNodeID, target bellui.URI) {
 	t.Refresh()
 }
 
-func (t *FileTree) childUIDs(id TreeNodeID) []TreeNodeID {
+// listed is the ChildUIDs of the tree.
+func (t *FileTree) listed(id TreeNodeID) []TreeNodeID {
 	if isFileTreeLoadingID(id) {
 		return nil
 	}
@@ -373,9 +487,10 @@ func (t *FileTree) startList(id TreeNodeID) ([]TreeNodeID, bool) {
 	}
 	t.pending[id] = true
 
-	filter := t.Filter
-	showHidden := t.ShowHidden
-	sorter := t.Sorter
+	listing := t.listing
+	filter := t.filter
+	showHidden := t.showHidden
+	sorter := t.sorter
 	list := func() []TreeNodeID {
 		uris, err := listable.List()
 		if err != nil {
@@ -408,8 +523,10 @@ func (t *FileTree) startList(id TreeNodeID) ([]TreeNodeID, bool) {
 	}
 	finish := func(c []TreeNodeID, refresh bool) {
 		delete(t.pending, id)
-		delete(t.stale, id)
-		t.listCache[id] = c
+		if listing == t.listing {
+			delete(t.stale, id)
+			t.listCache[id] = c
+		} // else the redraw lists it again
 		if refresh {
 			t.Tree.Refresh()
 		}

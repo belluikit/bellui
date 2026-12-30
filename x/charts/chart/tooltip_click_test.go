@@ -3,14 +3,14 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // newTooltipBarChart is a bar chart with an item tooltip, shown in a window,
@@ -91,9 +91,9 @@ func TestChart_ClickWithTooltipOnALeafPins(t *testing.T) {
 func TestChart_ClickWithTooltipCallsOnClick(t *testing.T) {
 	c, bar := newTooltipBarChart(t, Option{})
 	var clicks []interact.HitResult
-	c.OnClick = func(hit interact.HitResult) { clicks = append(clicks, hit) }
+	c.SetOnClick(func(hit interact.HitResult) { clicks = append(clicks, hit) })
 	var events []interact.DataPointEvent
-	c.Events.On(interact.EventClick, func(e interface{}) { events = append(events, e.(interact.DataPointEvent)) })
+	c.events.On(interact.EventClick, func(e interface{}) { events = append(events, e.(interact.DataPointEvent)) })
 
 	hoverAndClick(t, c, bar)
 	if len(clicks) != 1 || clicks[0].DataIndex != 1 {

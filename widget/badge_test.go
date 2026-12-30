@@ -3,9 +3,9 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -15,14 +15,14 @@ func TestBadge_New(t *testing.T) {
 	icon := widget.NewIconButton(theme.MailComposeIcon(), nil)
 	b := widget.NewBadge(icon)
 	assert.NotNil(t, b)
-	assert.Equal(t, 0, b.Count)
+	assert.Equal(t, 0, b.Count())
 }
 
 func TestBadge_WithCount(t *testing.T) {
 	test.NewTempApp(t)
 	icon := widget.NewIconButton(theme.MailComposeIcon(), nil)
 	b := widget.NewBadgeWithCount(icon, 42)
-	assert.Equal(t, 42, b.Count)
+	assert.Equal(t, 42, b.Count())
 }
 
 func TestBadge_MinSize(t *testing.T) {

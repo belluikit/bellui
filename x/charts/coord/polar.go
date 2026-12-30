@@ -3,8 +3,8 @@ package coord
 import (
 	"math"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/axis"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
 )
 
 // Polar maps (radius, angle) data to pixel positions in a circular area.

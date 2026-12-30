@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // benchNativeView is an inert backend: the benchmarks below measure the
@@ -94,7 +94,7 @@ func benchHost(b *testing.B, depth int, view NativeView) (*NativeViewHost, func(
 
 	var content core.CanvasObject = h
 	for i := 0; i < depth; i++ {
-		c := &bellui.Container{Objects: []core.CanvasObject{content}}
+		c := bellui.NewContainer(nil, content)
 		c.Resize(geo.NewSize(200, 200))
 		content = c
 	}

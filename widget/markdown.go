@@ -12,8 +12,8 @@ import (
 	"github.com/yuin/goldmark/renderer"
 	xhtml "golang.org/x/net/html"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // NewRichTextFromMarkdown configures a RichText widget by parsing the provided markdown content.
@@ -30,7 +30,7 @@ func (t *RichText) ParseMarkdown(content string) {
 		return // identical content — skip expensive rebuild
 	}
 	t.markdownCache = content
-	t.Segments = parseMarkdown(content, t.namedFonts)
+	t.segments = parseMarkdown(content, t.namedFonts)
 	t.rowBoundsVersion++           // invalidate row bounds cache
 	dropped := t.takeVisualCache() // new segments — old cache keys are stale
 	t.Refresh()
@@ -45,7 +45,7 @@ func (t *RichText) ParseMarkdown(content string) {
 //
 // Since: 1.0
 func (t *RichText) AppendMarkdown(content string) {
-	t.Segments = append(t.Segments, parseMarkdown(content, t.namedFonts)...)
+	t.segments = append(t.segments, parseMarkdown(content, t.namedFonts)...)
 	t.markdownCache = "" // invalidate — content no longer matches a single source
 	t.rowBoundsVersion++
 	t.Refresh()

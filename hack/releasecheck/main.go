@@ -178,6 +178,10 @@ func setup(platform, gallery string, run bool) {
 		gallery = filepath.Join(filepath.Dir(repo), "gallery")
 	}
 	app := filepath.Join(repo, "hack", "releasecheck", "app")
+	flags, err := replaces(repo)
+	if err != nil {
+		fatalf("read this checkout's modules: %v", err)
+	}
 
 	type step struct {
 		what, dir, cmd string
@@ -189,7 +193,7 @@ func setup(platform, gallery string, run bool) {
 		// setup builds whatever the gallery checkout holds, so a stale one tests
 		// an old gallery without saying so.
 		{"Check the gallery is current: setup builds what is checked out, so pull first if this says \"behind\"", gallery, "git fetch -q origin && git status -sb | head -1", true},
-		{"Point the gallery at this checkout instead of a published release", gallery, "go mod edit " + strings.Join(replaces(repo), " ") + " && go mod tidy", true},
+		{"Point the gallery at this checkout instead of a published release", gallery, "go mod edit " + strings.Join(flags, " ") + " && go mod tidy", true},
 	}
 	switch platform {
 	case "desktop":
@@ -259,7 +263,7 @@ func setup(platform, gallery string, run bool) {
 // repoRoot is the checkout this command runs from: the directory holding the
 // main module's go.mod above the working directory.
 func repoRoot() string {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/belluikit/bellui").Output()
+	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/belluikit/bellui/v2").Output()
 	if err != nil {
 		fatalf("run this from the bellui checkout: %v", err)
 	}

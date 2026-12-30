@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Every standard cursor must resolve to a real shape: the table is indexed by

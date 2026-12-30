@@ -6,13 +6,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestShowCustom_ApplyTheme(t *testing.T) {
@@ -21,7 +21,7 @@ func TestShowCustom_ApplyTheme(t *testing.T) {
 	w := test.NewTempWindow(t, canvas.NewRectangle(color.Transparent))
 
 	label := widget.NewLabel("Content")
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 
 	d := NewCustom("Title", "OK", label, w)
 	shadowPad := float32(50)
@@ -41,14 +41,14 @@ func TestShowCustom_Resize(t *testing.T) {
 	w.Resize(geo.NewSize(300, 300))
 
 	label := widget.NewLabel("Content")
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	d := NewCustom("Title", "OK", label, w)
 	d.SetWindowed(false) // assertions below measure the bare popup geometry
 
 	size := geo.NewSize(200, 200)
 	d.Resize(size)
 	d.Show()
-	assert.Equal(t, size, d.dialog.win.Content.Size().Add(geo.NewSize(theme.Padding()*2, theme.Padding()*2)))
+	assert.Equal(t, size, d.dialog.win.Content().Size().Add(geo.NewSize(theme.Padding()*2, theme.Padding()*2)))
 }
 
 func TestCustom_ApplyThemeOnShow(t *testing.T) {
@@ -57,7 +57,7 @@ func TestCustom_ApplyThemeOnShow(t *testing.T) {
 	w.Resize(geo.NewSize(200, 300))
 
 	label := widget.NewLabel("Content")
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	d := NewCustom("Title", "OK", label, w)
 
 	test.ApplyTheme(t, test.Theme())
@@ -83,7 +83,7 @@ func TestCustom_ResizeOnShow(t *testing.T) {
 	w.Resize(size)
 
 	label := widget.NewLabel("Content")
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	d := NewCustom("Title", "OK", label, w).dialog
 
 	d.Show()
@@ -107,7 +107,7 @@ func TestConfirm_SetButtons(t *testing.T) {
 	d := NewCustom("Test", "Initial", label, w)
 	test.ApplyTheme(t, test.Theme())
 
-	d.SetButtons([]core.CanvasObject{&widget.Button{Text: "1"}, &widget.Button{Text: "2"}, &widget.Button{Text: "3"}})
+	d.SetButtons([]core.CanvasObject{widget.NewButton("1", nil), widget.NewButton("2", nil), widget.NewButton("3", nil)})
 	d.Show()
 	test.AssertRendersToMarkup(t, "dialog-custom-custom-buttons.xml", w.Canvas())
 	assert.Nil(t, d.dialog.dismiss)

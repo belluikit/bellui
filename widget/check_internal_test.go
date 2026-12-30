@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestCheckSize(t *testing.T) {
@@ -37,7 +37,7 @@ func TestCheckUnChecked(t *testing.T) {
 	check := NewCheck("Hi", func(on bool) {
 		checked = on
 	})
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 
 	assert.False(t, checked)
@@ -48,19 +48,19 @@ func TestCheck_DisabledWhenChecked(t *testing.T) {
 	check.SetChecked(true)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "primary_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "primary_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheck_DisabledWhenUnchecked(t *testing.T) {
 	check := NewCheck("Hi", nil)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "onSurfaceVariant_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "onSurfaceVariant_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheckIsDisabledByDefault(t *testing.T) {
@@ -105,7 +105,7 @@ func TestCheck_Disable(t *testing.T) {
 	})
 
 	check.Disable()
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 	assert.False(t, checked, "Check box should have been disabled.")
 }
@@ -117,7 +117,7 @@ func TestCheck_Enable(t *testing.T) {
 	})
 
 	check.Disable()
-	check.Checked = checked
+	check.checked = checked
 	test.Tap(check)
 	assert.False(t, checked, "Check box should have been disabled.")
 
@@ -131,25 +131,26 @@ func TestCheck_Focused(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor() }
 
 	assert.False(t, check.focused)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	check.SetChecked(true)
 	assert.False(t, check.focused)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	test.Tap(check)
 	if bellui.CurrentDevice().IsMobile() {
 		assert.False(t, check.focused)
 	} else {
 		assert.True(t, check.focused)
-		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), render.focusIndicator.FillColor)
+		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), indicator())
 	}
 
 	check.Disable()
 	assert.True(t, check.Disabled())
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	// A disabled widget gives up its focus, so enabling it does not bring the
 	// focus back (#1221).
@@ -168,35 +169,36 @@ func TestCheck_Hovered(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor() }
 
 	check.SetChecked(true)
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	check.HoverIn(&event.HoverEvent{})
 	assert.True(t, check.hovered)
-	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render.focusIndicator.FillColor)
+	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), indicator())
 
 	test.Tap(check)
 	assert.True(t, check.hovered)
 	if !bellui.CurrentDevice().IsMobile() {
-		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), render.focusIndicator.FillColor)
+		assert.Equal(t, theme.StateLayerFocus(theme.Color(theme.ColorNamePrimary)), indicator())
 	}
 
 	check.Disable()
 	assert.True(t, check.Disabled())
 	assert.True(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 
 	// Disabling dropped the focus (#1221), so enabled again it shows only the
 	// hover.
 	check.Enable()
 	assert.True(t, check.hovered)
-	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render.focusIndicator.FillColor)
+	assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), indicator())
 
 	check.HoverOut()
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, indicator())
 }
 
 func TestCheck_HoveredOutsideActiveArea(t *testing.T) {
@@ -207,14 +209,14 @@ func TestCheck_HoveredOutsideActiveArea(t *testing.T) {
 
 	check.SetChecked(true)
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor())
 
 	ms := check.MinSize()
 	check.HoverIn(&event.HoverEvent{PointEvent: event.PointEvent{
 		Position: geo.NewPos(ms.Width+2, 1),
 	}})
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor())
 }
 
 func TestCheck_TappedOutsideActiveArea(t *testing.T) {
@@ -228,27 +230,27 @@ func TestCheck_TappedOutsideActiveArea(t *testing.T) {
 	check.Tapped(&event.PointEvent{
 		Position: geo.NewPos(ms.Width+2, 1),
 	})
-	assert.True(t, check.Checked)
+	assert.True(t, check.checked)
 }
 
 func TestCheck_TypedRune(t *testing.T) {
 	check := NewCheck("Test", func(on bool) {})
 	w := test.NewWindow(check)
 	defer w.Close()
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 
 	test.Tap(check)
 	if !bellui.CurrentDevice().IsMobile() {
 		assert.True(t, check.focused)
 	}
-	assert.True(t, check.Checked)
+	assert.True(t, check.checked)
 
 	test.Type(check, " ")
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 
 	check.Disable()
 	test.Type(check, " ")
-	assert.False(t, check.Checked)
+	assert.False(t, check.checked)
 }
 
 func TestCheck_Disabled(t *testing.T) {
@@ -265,12 +267,12 @@ func TestCheckRenderer_ApplyTheme(t *testing.T) {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	textSize := render.label.TextSize
+	textSize := render.label.TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		th := test.NewTheme()
 		render.applyTheme(th, v)
-		customTextSize = render.label.TextSize
+		customTextSize = render.label.TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)

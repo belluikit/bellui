@@ -3,9 +3,9 @@ package series
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Scatter3DSeries configures a 3D scatter chart series.
@@ -65,16 +65,16 @@ func (r *scatter3DRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	scene := canvas.NewScene3D()
 	if ss.Camera != nil {
-		scene.Camera = *ss.Camera
+		scene.SetCamera(*ss.Camera)
 	} else {
-		scene.Camera = canvas.Camera3D{
+		scene.SetCamera(canvas.Camera3D{
 			Position: canvas.Vec3{X: 4, Y: 3, Z: 5},
 			Target:   canvas.Vec3{X: 0, Y: 0, Z: 0},
 			Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
 			FOV:      45,
 			Near:     0.1,
 			Far:      100,
-		}
+		})
 	}
 
 	ptSize := ResolveFloat32(ss.PointSize, DefaultScatter3DSize)

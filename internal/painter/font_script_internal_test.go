@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/belluikit/typesetting/font"
 	"github.com/belluikit/typesetting/fontscan"
 	"github.com/belluikit/typesetting/language"

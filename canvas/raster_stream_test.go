@@ -5,7 +5,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/canvas"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,7 +24,7 @@ func solidPixels(w, h int, c color.RGBA) []byte {
 // it for its content must yield the streamed pixels, not a nil dereference.
 func TestRaster_PixelImage_StreamedPixelsWithoutGenerator(t *testing.T) {
 	r := canvas.NewRaster(nil)
-	r.Streaming = true
+	r.SetStreaming(true)
 
 	assert.Nil(t, r.PixelImage(10, 10), "no generator and no pixels yet: no content")
 

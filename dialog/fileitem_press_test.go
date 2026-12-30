@@ -5,16 +5,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestFileDialogItem_PressFeedback is #1091: a file or folder in the dialog
@@ -30,9 +30,9 @@ func TestFileDialogItem_PressFeedback(t *testing.T) {
 	item.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(10, 20)}})
 	assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 	assert.Equal(t, item.Size(), press.Ripple.Size())
-	assert.Equal(t, test.Theme().Size(theme.SizeNameShapeSmall), press.Ripple.CornerRadius)
+	assert.Equal(t, test.Theme().Size(theme.SizeNameShapeSmall), press.Ripple.CornerRadius())
 	wr, wg, wb, _ := test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()).RGBA()
-	r, g, b, _ := press.Ripple.Color.RGBA()
+	r, g, b, _ := press.Ripple.Color().RGBA()
 	assert.Equal(t, [3]uint32{wr >> 8, wg >> 8, wb >> 8}, [3]uint32{r >> 8, g >> 8, b >> 8})
 	item.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())

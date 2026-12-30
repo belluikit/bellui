@@ -3,14 +3,16 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // newDeferSyncEntry builds a shown multi-line entry with DeferTextSync on and
@@ -18,7 +20,7 @@ import (
 func newDeferSyncEntry(t *testing.T, text string) (*Entry, bellui.Window) {
 	t.Helper()
 	e := NewMultiLineEntry()
-	e.DeferTextSync = true
+	e.deferTextSync = true
 	e.SetText(text)
 	w := test.NewWindow(e)
 	w.Resize(geo.NewSize(400, 300))
@@ -40,23 +42,24 @@ func TestEntryDeferTextSync_TypingDefersAndSyncs(t *testing.T) {
 	changed := 0
 	validated := 0
 	var lastChanged string
-	e.OnChanged = func(s string) { changed++; lastChanged = s }
-	e.Validator = func(string) error { validated++; return nil }
+	e.onChanged = func(s string) { changed++; lastChanged = s }
+	e.validator = func(string) error { validated++; return nil }
 	// The first render after a Validator is set runs a one-time setup
 	// validation (ensureValidationSetup); flush it so the assertions below
 	// measure per-edit behavior only.
 	e.Refresh()
+	tree.CatchUpAll()
 	validated = 0
 
 	p := e.textProvider()
 	builds := p.lazyFullBuilds
 
-	e.CursorRow, e.CursorColumn = 0, 5
+	e.cursorRow, e.cursorColumn = 0, 5
 	e.TypedRune('!')
 	e.TypedRune('?')
 
 	// Text and the notification chain are untouched between sync points…
-	assert.Equal(t, "hello\nworld", e.Text)
+	assert.Equal(t, "hello\nworld", e.text)
 	assert.Zero(t, changed)
 	assert.Zero(t, validated)
 	assert.True(t, p.deferredDirty)
@@ -67,15 +70,15 @@ func TestEntryDeferTextSync_TypingDefersAndSyncs(t *testing.T) {
 
 	got := e.SyncText()
 	assert.Equal(t, "hello!?\nworld", got)
-	assert.Equal(t, "hello!?\nworld", e.Text)
+	assert.Equal(t, "hello!?\nworld", e.text)
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, "hello!?\nworld", lastChanged)
 	assert.Equal(t, 1, validated)
 	assert.False(t, p.deferredDirty)
 
 	// The identity chain is re-anchored: more typing stays on the fast path.
-	seg := p.Segments[0].(*TextSegment)
-	assert.Equal(t, e.Text, seg.Text)
+	seg := p.segments[0].(*TextSegment)
+	assert.Equal(t, e.text, seg.Text)
 	assert.True(t, p.lazyCanEdit())
 	e.TypedRune('x')
 	assert.Equal(t, builds, p.lazyFullBuilds, "deferred edits must not degrade to full rebuilds")
@@ -93,16 +96,16 @@ func TestEntryDeferTextSync_FocusLostSyncs(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
-	e.CursorRow, e.CursorColumn = 0, 3
+	e.onChanged = func(string) { changed++ }
+	e.cursorRow, e.cursorColumn = 0, 3
 	e.TypedRune('d')
-	assert.Equal(t, "abc", e.Text)
+	assert.Equal(t, "abc", e.text)
 	assert.Zero(t, changed)
 
 	e.FocusLost()
-	assert.Equal(t, "abcd", e.Text)
+	assert.Equal(t, "abcd", e.text)
 	assert.Equal(t, 1, changed)
-	assert.False(t, e.text.deferredDirty)
+	assert.False(t, e.textView.deferredDirty)
 }
 
 // TestEntryDeferTextSync_SubmitSyncs pins submission as a sync point: the
@@ -112,17 +115,17 @@ func TestEntryDeferTextSync_SubmitSyncs(t *testing.T) {
 	defer w.Close()
 
 	var order []string
-	e.OnChanged = func(s string) { order = append(order, "changed:"+s) }
+	e.onChanged = func(s string) { order = append(order, "changed:"+s) }
 	var submitted string
-	e.OnSubmitted = func(s string) { submitted = s; order = append(order, "submitted") }
+	e.onSubmitted = func(s string) { submitted = s; order = append(order, "submitted") }
 
-	e.CursorRow, e.CursorColumn = 0, 3
+	e.cursorRow, e.cursorColumn = 0, 3
 	e.TypedRune('d')
 	e.selectKeyDown = true // Shift+Return submits a multi-line entry
 	e.typedKeyReturn(e.textProvider(), true)
 
 	assert.Equal(t, "abcd", submitted)
-	assert.Equal(t, "abcd", e.Text)
+	assert.Equal(t, "abcd", e.text)
 	assert.Equal(t, []string{"changed:abcd", "submitted"}, order)
 }
 
@@ -133,15 +136,15 @@ func TestEntryDeferTextSync_UndoRedo(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
-	e.CursorRow, e.CursorColumn = 0, 4
+	e.cursorRow, e.cursorColumn = 0, 4
 	e.TypedRune('X')
 	assert.Equal(t, "baseX", e.SyncText())
 	assert.Equal(t, 1, changed)
 
 	e.Undo()
-	assert.Equal(t, "baseX", e.Text, "undo must defer the Text sync")
+	assert.Equal(t, "baseX", e.text, "undo must defer the Text sync")
 	assert.Equal(t, 1, changed)
 	assert.Equal(t, "base", e.textProvider().buf.String())
 	assert.Equal(t, "base", e.SyncText())
@@ -159,11 +162,11 @@ func TestEntryDeferTextSync_SelectionEraseAndCut(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	e.Select(0, 0, 0, 6) // "hello "
 	e.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
-	assert.Equal(t, "hello world", e.Text)
+	assert.Equal(t, "hello world", e.text)
 	assert.Zero(t, changed)
 	assert.Equal(t, "world", e.textProvider().buf.String())
 
@@ -171,7 +174,7 @@ func TestEntryDeferTextSync_SelectionEraseAndCut(t *testing.T) {
 	cb := bellui.CurrentApp().Clipboard()
 	e.cutToClipboard(cb)
 	assert.Equal(t, "wo", cb.Content())
-	assert.Equal(t, "hello world", e.Text)
+	assert.Equal(t, "hello world", e.text)
 	assert.Zero(t, changed)
 	assert.Equal(t, "rld", e.textProvider().buf.String())
 
@@ -186,19 +189,19 @@ func TestEntryDeferTextSync_PasteAndDeleteWord(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("pasted ")
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.pasteFromClipboard(cb)
-	assert.Equal(t, "one two", e.Text)
+	assert.Equal(t, "one two", e.text)
 	assert.Zero(t, changed)
 	assert.Equal(t, "pasted one two", e.textProvider().buf.String())
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.deleteWord(true)
-	assert.Equal(t, "one two", e.Text)
+	assert.Equal(t, "one two", e.text)
 	assert.Zero(t, changed)
 	assert.Equal(t, " one two", e.textProvider().buf.String())
 
@@ -216,12 +219,12 @@ func TestEntryDeferTextSync_Binding(t *testing.T) {
 	require.NoError(t, data.Set("bound"))
 	e.Bind(data)
 	waitForBinding()
-	require.Equal(t, "bound", e.Text)
+	require.Equal(t, "bound", e.text)
 	p := e.textProvider()
 	p.updateRowBounds()
 	require.True(t, p.lazyCanEdit())
 
-	e.CursorRow, e.CursorColumn = 0, 5
+	e.cursorRow, e.cursorColumn = 0, 5
 	e.TypedRune('!')
 	waitForBinding()
 	v, err := data.Get()
@@ -242,7 +245,7 @@ func TestEntryDeferTextSync_ComposeSyncExcludesPreedit(t *testing.T) {
 	e, w := newDeferSyncEntry(t, "ab")
 	defer w.Close()
 
-	e.CursorRow, e.CursorColumn = 0, 2
+	e.cursorRow, e.cursorColumn = 0, 2
 	e.TypedRune('c')
 
 	e.Compose(&event.PreeditEvent{Text: "にほ", CursorPos: 2})
@@ -251,8 +254,8 @@ func TestEntryDeferTextSync_ComposeSyncExcludesPreedit(t *testing.T) {
 
 	got := e.SyncText()
 	assert.Equal(t, "abc", got, "sync must exclude in-progress preedit")
-	assert.Equal(t, "abc", e.Text)
-	assert.True(t, e.text.deferredDirty, "identity stays deferred while composing")
+	assert.Equal(t, "abc", e.text)
+	assert.True(t, e.textView.deferredDirty, "identity stays deferred while composing")
 
 	e.ComposeCommit("日本")
 	assert.Equal(t, "abc日本", e.SyncText())
@@ -263,8 +266,8 @@ func TestEntryDeferTextSync_ComposeSyncExcludesPreedit(t *testing.T) {
 // wrapping on (the lazy wrapped row model) as a smoke test.
 func TestEntryDeferTextSync_WrappedTyping(t *testing.T) {
 	e := NewMultiLineEntry()
-	e.DeferTextSync = true
-	e.Wrapping = bellui.TextWrapWord
+	e.deferTextSync = true
+	e.wrapping = bellui.TextWrapWord
 	e.SetText("some words that wrap around the narrow view\nsecond line")
 	w := test.NewWindow(e)
 	defer w.Close()
@@ -273,9 +276,9 @@ func TestEntryDeferTextSync_WrappedTyping(t *testing.T) {
 	p.updateRowBounds()
 	require.True(t, p.lazyCanEdit())
 
-	e.CursorRow, e.CursorColumn = 0, 4
+	e.cursorRow, e.cursorColumn = 0, 4
 	e.TypedRune('X')
-	assert.Equal(t, "some words that wrap around the narrow view\nsecond line", e.Text)
+	assert.Equal(t, "some words that wrap around the narrow view\nsecond line", e.text)
 	assert.Equal(t, "someX words that wrap around the narrow view\nsecond line", e.SyncText())
 }
 
@@ -287,14 +290,14 @@ func TestEntryDeferTextSync_PasteEmptyClipboardDefers(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	e.Select(0, 0, 0, 6) // "hello "
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("")
 	e.pasteFromClipboard(cb)
 
-	assert.Equal(t, "hello world", e.Text)
+	assert.Equal(t, "hello world", e.text)
 	assert.Zero(t, changed)
 	assert.Equal(t, "world", e.textProvider().buf.String())
 
@@ -313,11 +316,11 @@ func TestEntryDeferTextSync_ExternalTextWriteWins(t *testing.T) {
 	defer w.Close()
 
 	e.TypedRune('d')
-	assert.True(t, e.text.deferredDirty)
+	assert.True(t, e.textView.deferredDirty)
 
 	e.SetText("replaced")
-	assert.Equal(t, "replaced", e.Text)
-	assert.False(t, e.text.deferredDirty)
+	assert.Equal(t, "replaced", e.text)
+	assert.False(t, e.textView.deferredDirty)
 	assert.Equal(t, "replaced", e.textProvider().buf.String())
 	assert.Equal(t, "replaced", e.SyncText())
 }

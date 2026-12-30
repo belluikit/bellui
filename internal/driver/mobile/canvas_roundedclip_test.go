@@ -11,12 +11,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // The mobile paint walk must honor the RoundedClipCornerRadius renderer seam
@@ -127,14 +127,13 @@ func Test_mobileTreeWalker_RoundedClip(t *testing.T) {
 // A ClipToBounds container with ClipCornerRadius clips its children to rounded
 // corners in the mobile walk, as a widget's RoundedClipCornerRadius does (#992).
 func Test_mobileTreeWalker_ContainerCornerClip(t *testing.T) {
-	cont := &bellui.Container{
-		Objects:      []core.CanvasObject{belluicanvas.NewRectangle(color.Black)},
-		ClipToBounds: true, ClipCornerRadius: 12,
-	}
+	cont := bellui.NewContainer(nil, belluicanvas.NewRectangle(color.Black))
+	cont.SetClipToBounds(true)
+	cont.SetClipCornerRadius(12)
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(cont)
 	c.Resize(geo.NewSize(100, 100))
-	cont.Objects[0].Resize(geo.NewSize(100, 100))
+	cont.Objects()[0].Resize(geo.NewSize(100, 100))
 
 	painter := &clipRecordingPainter{}
 	c.SetPainter(painter)
@@ -159,7 +158,7 @@ func Test_mobileTreeWalker_ContainerCornerClip(t *testing.T) {
 	assert.Greater(t, stop, paint, "the clip drops only after the child painted")
 
 	// without ClipToBounds the radius means nothing
-	cont.ClipToBounds = false
+	cont.SetClipToBounds(false)
 	painter.calls = nil
 	c.WalkTrees(walk.draw, walk.afterDraw)
 	for _, call := range painter.calls {

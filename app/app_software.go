@@ -3,9 +3,9 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // NewWithID returns a new app instance using the test (headless) driver.

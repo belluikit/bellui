@@ -12,42 +12,42 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/animation"
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/composition"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/config"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/paint"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/size"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/undoredo"
-	"github.com/belluikit/bellui/internal/driver/mobile/gl"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/paintgen"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/internal/uidir"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/animation"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/composition"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/config"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/paint"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/size"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/undoredo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/gl"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ bellui.PositionMappingDriver = (*driver)(nil)
@@ -184,6 +184,11 @@ type driver struct {
 	// other signal for it gate painting on it (iOS WebGPU, #673): iOS may
 	// kill an app that submits GPU work while backgrounded.
 	surfaceVisible bool
+
+	// background is whether the app went off screen, until it is back. Unlike
+	// surfaceVisible it is false before the platform first shows the app.
+	background bool
+	wasShown   *canvas // what checkSight last saw
 }
 
 // Declare conformity with Driver
@@ -266,10 +271,11 @@ func (d *driver) closeQueue() {
 
 func (d *driver) CreateWindow(title string) bellui.Window {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas) // silence lint
+	c.shown = func() bool { return d.shownCanvas() == c }
 	ret := &window{title: title, driver: d, canvas: c, isChild: len(d.AllWindows()) > 0}
 	// Set up before it is listed, and without the lock: setting content may
 	// refresh, and a Refresh can look up the window list (AllWindows).
-	c.setContent(&belluicanvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.setContent(belluicanvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 	c.SetPainter(newCanvasPainter(c, ret))
 	c.AfterQueuedInput = d.afterQueuedInput
 	d.windowsMu.Lock()
@@ -298,15 +304,30 @@ func (d *driver) removeWindow(w *window) {
 	}
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is in sight on the canvas
-// of the window shown, the only one a phone shows.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *driver) IsOnScreen(obj core.CanvasObject) bool {
+	return tree.InSight(obj)
+}
+
+// shownCanvas is the canvas that can be seen, the only one a phone shows, or
+// nil: no window is shown, or the app is in the background.
+func (d *driver) shownCanvas() *canvas {
 	w := d.currentWindow()
-	if w == nil {
-		return false
+	if w == nil || !w.visible || d.background {
+		return nil
 	}
-	c, ok := w.Canvas().(*canvas)
-	return ok && c.InSight(obj)
+	return w.canvas
+}
+
+// checkSight has the objects told whose window was hidden, covered or shown
+// since the last check, or that went to the background with the app or came
+// back. No frame may follow that, and the frame's tree.Settle would tell them
+// otherwise.
+func (d *driver) checkSight() {
+	if now := d.shownCanvas(); now != d.wasShown {
+		d.wasShown = now
+		tree.TellSight()
+	}
 }
 
 // Release implements bellui.ReleasingDriver: the next frame of the canvas obj
@@ -355,11 +376,7 @@ func (d *driver) RenderedTextSize(text string, textSize float32, style bellui.Te
 }
 
 func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
-	// TODO figure out how we handle multiple windows...
-	if w := d.currentWindow(); w != nil {
-		return w.Canvas()
-	}
-	return nil
+	return common.CanvasForObject(obj)
 }
 
 func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {
@@ -478,6 +495,7 @@ func (d *driver) runLoop(a app.App) {
 	ticks := newPaintTicker(time.Now())
 	defer ticks.stop()
 	for {
+		d.checkSight()
 		ticks.arm(d.needsFrame(d.currentWindow()))
 		select {
 		case <-ticks.c():
@@ -523,7 +541,10 @@ func (d *driver) runLoop(a app.App) {
 					continue
 				}
 				d.currentSize = e
-				currentOrientation = e.Orientation
+				if currentOrientation != e.Orientation {
+					currentOrientation = e.Orientation
+					tree.ResetHeights() // an adaptive layout follows it
+				}
 				currentDPI = e.PixelsPerPt * 72
 				d.setTheme(e.DarkMode)
 
@@ -959,7 +980,7 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 	switch e.Crosses(lifecycle.StageVisible) {
 	case lifecycle.CrossOn:
 		d.glctx, _ = e.DrawContext.(gl.Context)
-		d.surfaceVisible = true
+		d.surfaceVisible, d.background = true, false
 		d.surfaceShown(c)
 		// this is a fix for some android phone to prevent the app from being drawn as a blank screen after being pushed in the background
 		c.Content().Refresh()
@@ -967,7 +988,7 @@ func (d *driver) handleLifecycle(e lifecycle.Event, w *window) {
 		d.sendPaintEvent()
 	case lifecycle.CrossOff:
 		d.glctx = nil
-		d.surfaceVisible = false
+		d.surfaceVisible, d.background = false, true
 		d.surfaceWasHidden = true
 		d.releaseWhileHidden()
 	}
@@ -1055,6 +1076,9 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	}
 
 	d.animation.TickAnimations()
+	// What changed since the last frame, for an animation too, is brought up to
+	// date before the canvas is asked whether it is dirty: that marks it so.
+	tree.Settle()
 	// Both run every frame. With FreeDirtyTextures first in an ||, a refresh
 	// (which queues its object and marks the canvas dirty) skipped the clear,
 	// and the next tick painted the same picture again: every change cost two
@@ -1062,13 +1086,7 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 	// while painting still asks for the frame after.
 	freed := c.FreeDirtyTextures() > 0
 	dirty := c.CheckDirtyAndClear()
-	// An object shown since the last frame gets one, placed or not. A widget
-	// hidden before any walk is in no canvas's registrations, so its refresh
-	// from Show asks for nothing (#1703); Show records itself in paintgen.
-	epoch := paintgen.Epoch()
-	shown := epoch != w.shownEpoch
-	w.shownEpoch = epoch
-	canvasNeedRefresh := freed || dirty || shown
+	canvasNeedRefresh := freed || dirty
 	if canvasNeedRefresh {
 		newSize := d.prepareFrame(w)
 		d.paintWindow(w, newSize)
@@ -1086,7 +1104,7 @@ func (d *driver) handlePaint(e paint.Event, w *window) {
 		// nothing changed, and it is skipped during composition.
 		d.syncKeyboardState()
 	}
-	cache.Clean(canvasNeedRefresh)
+	cache.Clean()
 }
 
 // prepareFrame sizes the window's content to the screen before a paint, and
@@ -1571,17 +1589,17 @@ func (d *driver) paintA11yFocusRing(c *canvas, ring geo.Rectangle, size geo.Size
 	radius := theme.Size(theme.SizeNameShapeSmall)
 
 	halo := d.a11yRing
-	halo.FillColor = color.Transparent
-	halo.StrokeColor = a11yFocusRingHaloColor
-	halo.StrokeWidth = a11yFocusRingHalo
-	halo.CornerRadius = radius
+	halo.SetFillColor(color.Transparent)
+	halo.SetStrokeColor(a11yFocusRingHaloColor)
+	halo.SetStrokeWidth(a11yFocusRingHalo)
+	halo.SetCornerRadius(radius)
 	halo.Resize(ring.Size)
 
 	core := d.a11yRingCore
-	core.FillColor = color.Transparent
-	core.StrokeColor = a11yFocusRingCoreColor
-	core.StrokeWidth = a11yFocusRingCore
-	core.CornerRadius = radius
+	core.SetFillColor(color.Transparent)
+	core.SetStrokeColor(a11yFocusRingCoreColor)
+	core.SetStrokeWidth(a11yFocusRingCore)
+	core.SetCornerRadius(radius)
 	core.Resize(ring.Size)
 
 	// Reset the transform the content walk left set, then paint the halo and the

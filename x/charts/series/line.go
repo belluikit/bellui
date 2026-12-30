@@ -5,15 +5,17 @@ import (
 	"math"
 	"slices"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/barlayout"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
-	"github.com/belluikit/bellui/x/charts/internal/polyfill"
-	"github.com/belluikit/bellui/x/charts/internal/pool"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/barlayout"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/polyfill"
+	"github.com/belluikit/bellui/x/charts/v2/internal/pool"
 )
 
 // LineSeries configures a line chart series.
@@ -345,12 +347,11 @@ func newClippedLine(p1, p2 geo.Position, c color.Color, width, clipMinX, clipMin
 	if !visible {
 		return nil
 	}
-	return &canvas.Line{
-		Position1:   geo.NewPos(cx1, cy1),
-		Position2:   geo.NewPos(cx2, cy2),
-		StrokeColor: c,
-		StrokeWidth: width,
-	}
+	return bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(geo.NewPos(cx1, cy1))
+		l.SetPosition2(geo.NewPos(cx2, cy2))
+		l.SetStrokeWidth(width)
+	})
 }
 
 // newPooledClippedLine is like newClippedLine but uses the pool when available.
@@ -365,12 +366,11 @@ func newPooledClippedLine(p *pool.ObjectPool, p1, p2 geo.Position, c color.Color
 	if p != nil {
 		return p.Line(geo.NewPos(cx1, cy1), geo.NewPos(cx2, cy2), c, width)
 	}
-	return &canvas.Line{
-		Position1:   geo.NewPos(cx1, cy1),
-		Position2:   geo.NewPos(cx2, cy2),
-		StrokeColor: c,
-		StrokeWidth: width,
-	}
+	return bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(geo.NewPos(cx1, cy1))
+		l.SetPosition2(geo.NewPos(cx2, cy2))
+		l.SetStrokeWidth(width)
+	})
 }
 
 // resolveDash returns the dash and gap lengths from a Dash pattern.

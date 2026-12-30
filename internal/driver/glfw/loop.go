@@ -6,16 +6,15 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/scale"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 type funcData struct {
@@ -117,8 +116,11 @@ func nextFrameAfter(due, now time.Time, frame time.Duration) time.Time {
 }
 
 func (d *gLDriver) drawSingleFrame() {
-	refreshed := false
 	now := time.Now()
+	// What changed since the last frame is brought up to date first: it marks
+	// its canvas dirty as it refreshes. Later, that would ask for a second
+	// frame (#1699).
+	tree.Settle()
 	for _, win := range d.windowList() {
 		w := win.(*window)
 		if w.closing {
@@ -132,33 +134,15 @@ func (d *gLDriver) drawSingleFrame() {
 		// A window waiting to retry a frame that could not begin keeps its
 		// dirty flag until the retry is due.
 		if !w.visible || w.waitingToRetryPaint(now) || !w.canvas.CheckDirtyAndClear() {
-			// Window hidden or not being redrawn, mark canvasForObject
-			// cache alive if it hasn't been done recently
-			// n.b. we need to make sure threshold is a bit *after*
-			// time.Now() - CacheDuration()
-			threshold := time.Now().Add(10*time.Second - cache.ValidDuration)
-			if w.lastWalkedTime.Before(threshold) {
-				w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-					// marks canvas for object cache entry alive
-					_ = cache.GetCanvasForObject(node.Obj())
-					// marks renderer cache entry alive
-					if wid, ok := node.Obj().(core.Widget); ok {
-						_, _ = cache.CachedRenderer(wid)
-					}
-				})
-				w.lastWalkedTime = time.Now()
-			}
-			continue
+			continue // hidden, or nothing new to draw
 		}
 
 		w.RunWithContext(func() {
-			if w.driver.repaintWindow(w) {
-				refreshed = true
-			}
+			w.driver.repaintWindow(w)
 		})
 		w.updateAccessibility()
 	}
-	cache.Clean(refreshed)
+	cache.Clean()
 }
 
 func (d *gLDriver) runGL() {
@@ -270,6 +254,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	releaseCanvasPainter(w) // before the native window its surface presents to (#1621)
 	w.viewport.Destroy()
 	w.destroy(d)
+	inPage := w.inPage()
 
 	if index < len(d.windows)-1 {
 		copy(d.windows[index:], d.windows[index+1:])
@@ -277,7 +262,7 @@ func (d *gLDriver) destroyWindow(w *window, index int) {
 	d.windows[len(d.windows)-1] = nil
 	d.windows = d.windows[:len(d.windows)-1]
 
-	if len(d.windows) == 0 {
+	if len(d.windows) == 0 && !inPage { // a page may mount another widget later
 		d.Quit()
 	}
 }
@@ -288,6 +273,15 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 	var before uint64
 	if counts {
 		before = counter.FramesBegun()
+	}
+	defer w.useOwnTheme()()
+	if w.inPage() {
+		if !w.shownByPage() {
+			w.dropPopUpCanvas()
+			return false // painted once the page shows it (pageChanged)
+		}
+		prepareFrame(w) // its height is asked of content that is up to date
+		w.fitPage()
 	}
 	freed := prepareFrame(w)
 
@@ -307,6 +301,8 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 
 	if view != nil && visible {
 		presentWindow(w) // GL SwapBuffers, or WebGPU surface present
+		w.paintPopUps()
+		w.presented()
 	}
 	if profiler.enabled {
 		now := time.Now()
@@ -319,10 +315,7 @@ func (d *gLDriver) repaintWindow(w *window) bool {
 		profiler.record(paintEnd.Sub(frameStart), now.Sub(frameStart), gpu)
 	}
 
-	// mark that we have walked the window and don't
-	// need to walk it again to mark caches alive
-	w.lastWalkedTime = time.Now()
-	w.noteFrameBegan(!counts || counter.FramesBegun() != before, w.lastWalkedTime)
+	w.noteFrameBegan(!counts || counter.FramesBegun() != before, time.Now())
 	verifier.afterFrame(w)
 	return freed
 }

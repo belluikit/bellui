@@ -3,14 +3,14 @@ package dialog
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var (
@@ -41,9 +41,7 @@ func newColorButton(color color.Color, onTap func(color.Color)) *colorButton {
 func (b *colorButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	background := newCheckeredBackground(false)
-	rectangle := &canvas.Rectangle{
-		FillColor: b.color,
-	}
+	rectangle := canvas.NewRectangle(b.color)
 	return &colorButtonRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{background, rectangle, internalwidget.AttachPress(&b.PressTarget, b.pressShape)}),
 		button:       b,
@@ -72,6 +70,10 @@ func (b *colorButton) HoverMoved(*event.HoverEvent) {
 // MinSize returns the size that this widget should not shrink below
 func (b *colorButton) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
+}
+
+func (b *colorButton) HeightForWidth(float32) float32 {
+	return b.MinSize().Height
 }
 
 // SetColor updates the color selected in this color widget
@@ -124,12 +126,12 @@ func (r *colorButtonRenderer) MinSize() geo.Size {
 
 func (r *colorButtonRenderer) Refresh() {
 	if r.button.hovered {
-		r.rectangle.StrokeColor = theme.Color(theme.ColorNameHover)
-		r.rectangle.StrokeWidth = theme.Padding()
+		r.rectangle.SetStrokeColor(r.button.Theme().Color(theme.ColorNameHover, bellui.CurrentApp().Settings().ThemeVariant()))
+		r.rectangle.SetStrokeWidth(theme.Padding())
 	} else {
-		r.rectangle.StrokeWidth = 0
+		r.rectangle.SetStrokeWidth(0)
 	}
-	r.rectangle.FillColor = r.button.color
+	r.rectangle.SetFillColor(r.button.color)
 	r.background.Refresh()
 	canvas.Refresh(r.button)
 }

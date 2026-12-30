@@ -9,12 +9,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 //go:embed testdata/bellui.png
@@ -28,7 +28,7 @@ func TestMenuItem_Disabled(t *testing.T) {
 		w := newMenuItem(i, NewMenu(m))
 		r := cache.Renderer(w)
 
-		assert.Equal(t, theme.Color(theme.ColorNameDisabled), r.(*menuItemRenderer).text.Color)
+		assert.Equal(t, theme.Color(theme.ColorNameDisabled), r.(*menuItemRenderer).text.Color())
 	})
 
 	t.Run("should apply themeing to disabled item SVG icon", func(t *testing.T) {
@@ -39,7 +39,7 @@ func TestMenuItem_Disabled(t *testing.T) {
 		w := newMenuItem(i, NewMenu(m))
 		r := cache.Renderer(w)
 
-		assert.Equal(t, theme.NewDisabledResource(theme.AccountIcon()), r.(*menuItemRenderer).icon.Resource)
+		assert.Equal(t, theme.NewDisabledResource(theme.AccountIcon()), r.(*menuItemRenderer).icon.Resource())
 	})
 
 	t.Run("should not apply themeing to disabled item with PNG icon", func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestMenuItem_Disabled(t *testing.T) {
 		w := newMenuItem(i, NewMenu(m))
 		r := cache.Renderer(w)
 
-		assert.Equal(t, i.Icon, r.(*menuItemRenderer).icon.Resource)
+		assert.Equal(t, i.Icon, r.(*menuItemRenderer).icon.Resource())
 	})
 
 	t.Run("should not log error when rendering disabled menu item with PNG icon", func(t *testing.T) {

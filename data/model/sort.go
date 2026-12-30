@@ -4,7 +4,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/belluikit/bellui/data/binding"
+	"github.com/belluikit/bellui/v2/data/binding"
 )
 
 // SortProxy wraps a source [Model] and presents its items in a sorted order,

@@ -2,8 +2,8 @@
 package desktop
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // Driver represents the extended capabilities of a desktop driver

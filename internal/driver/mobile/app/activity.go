@@ -4,7 +4,7 @@
 
 package app
 
-import "github.com/belluikit/bellui/internal/driver/mobile/event/lifecycle"
+import "github.com/belluikit/bellui/v2/internal/driver/mobile/event/lifecycle"
 
 // activityEvent is an Activity callback that moves the lifecycle without
 // touching the native window (#673).

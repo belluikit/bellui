@@ -3,7 +3,7 @@ package series
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
+	"github.com/belluikit/bellui/x/charts/v2/internal/itemstyle"
 )
 
 func init() { itemstyle.DrawnColor = drawnColor }

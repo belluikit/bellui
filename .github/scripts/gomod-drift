@@ -7,7 +7,8 @@
 #                       pin a released toolkit, so they are tidied against the
 #                       checkout through a replace, as x_tests.yml and
 #                       cli_tests.yml build them. Against the pin they would
-#                       always differ between releases.
+#                       always differ between releases. One still on another
+#                       major version is tidied against its pin.
 #   x/<name>/hack/...   and examples build their x/ module through a committed
 #                       replace ../.., and are checked as they are.
 #
@@ -33,6 +34,7 @@ check() {
 	fi
 }
 
+repo=$PWD
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -49,9 +51,15 @@ top=$(find x -mindepth 2 -maxdepth 2 -name go.mod -exec dirname {} \; | sort)
 for m in $nested; do
 	check "$m" '^$'
 done
+root=$(awk '$1 == "module" {print $2; exit}' go.mod)
+on=" $(cd "$repo" && .github/scripts/on-toolkit $top cmd/bellui | xargs) "
 for m in $top cmd/bellui; do
-	(cd "$m" && go mod edit -replace github.com/belluikit/bellui="$tmp/src")
+	if [[ $on != *" $m "* ]]; then
+		check "$m" '^$'
+		continue
+	fi
+	(cd "$m" && go mod edit -replace "$root=$tmp/src")
 	# The replaced toolkit needs no checksum of its own.
-	check "$m" '^-github\.com/belluikit/bellui v[^ ]+ h1:'
+	check "$m" "^-${root//./\\.} v[^ ]+ h1:"
 done
 exit $bad

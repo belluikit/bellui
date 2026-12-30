@@ -5,15 +5,17 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Mobile touch selection for the read-only selectable surfaces (pre-rebrand tracker #944, the
@@ -26,8 +28,8 @@ func showHandlesLabel(t *testing.T) (*Label, core.Canvas) {
 	t.Helper()
 	test.NewTempApp(t)
 	l := NewLabel("hello world this is a test\nsecond line of text here")
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(250, 100))
 	return l, w.Canvas()
@@ -54,8 +56,8 @@ func TestSelectableLabel_LongPressed_SelectsWordAndShowsHandles(t *testing.T) {
 func TestSelectableLabel_LongPressed_WhitespaceSnapsToNearestWord(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLabel("hi      countryside")
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(300, 60))
 
@@ -76,12 +78,14 @@ func TestSelectableLabel_SelectionHandles_HideOnClearAndUnfocus(t *testing.T) {
 
 	// A plain mobile tap clears the selection, which hides the handles.
 	sel.Tapped(&event.PointEvent{Position: geo.NewPos(5, 5)})
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), sel.selHandles, "handles hidden when the selection clears")
 	assert.False(t, sel.touchSelection, "the touch-initiated flag resets with the selection")
 
 	l.selection.LongPressed(&event.PointEvent{Position: sel.selectionHandleCaretRect(0, 2).Pos})
 	require.Contains(t, c.Overlays().List(), sel.selHandles)
 	c.Unfocus()
+	tree.CatchUpAll()
 	assert.NotContains(t, c.Overlays().List(), sel.selHandles, "handles hidden on focus loss")
 }
 
@@ -170,7 +174,7 @@ func TestSelectableLabel_TouchDragSelection_ShowsHandles(t *testing.T) {
 func TestSelectableRichText_LongPressed_SelectsWordAndShowsHandles(t *testing.T) {
 	test.NewTempApp(t)
 	rt := NewRichTextWithText("alpha beta gamma")
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(250, 100))
 

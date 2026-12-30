@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Each part of the canvas claims a touch drag exactly when its gesture is on
@@ -17,7 +17,7 @@ import (
 func TestDAGCanvas_ClaimsDragFollowsCapabilities(t *testing.T) {
 	c := fullCanvas(t)
 	nw := c.nodes["a"]
-	require.NotEmpty(t, nw.Outputs)
+	require.NotEmpty(t, nw.outputs)
 	require.NotEmpty(t, nw.handles)
 	gw := c.groups["g1"]
 	require.NotNil(t, gw)
@@ -25,7 +25,7 @@ func TestDAGCanvas_ClaimsDragFollowsCapabilities(t *testing.T) {
 	parts := map[string]event.DragClaimer{
 		"node":            nw,
 		"node connector":  nw.connector,
-		"output port":     nw.Outputs[0],
+		"output port":     nw.outputs[0],
 		"resize handle":   nw.handles[0],
 		"group title":     gw.titleBar,
 		"group connector": gw.connector,
@@ -33,19 +33,19 @@ func TestDAGCanvas_ClaimsDragFollowsCapabilities(t *testing.T) {
 	}
 	up := geo.Delta{DY: -20}
 
-	c.Capabilities = AllCapabilities()
+	c.capabilities = AllCapabilities()
 	assert.True(t, c.ClaimsDrag(up), "canvas")
 	for name, p := range parts {
 		assert.True(t, p.ClaimsDrag(up), "%s, every capability on", name)
 	}
 
-	c.Capabilities = Capabilities{}
+	c.capabilities = Capabilities{}
 	assert.True(t, c.ClaimsDrag(up), "the canvas still pans")
 	for name, p := range parts {
 		assert.False(t, p.ClaimsDrag(up), "%s, no capability on, should leave the drag to the canvas", name)
 	}
 
-	c.Capabilities = AllCapabilities()
+	c.capabilities = AllCapabilities()
 	c.Disable()
 	assert.False(t, c.ClaimsDrag(up), "a disabled canvas should leave the drag to the scroll around it")
 	for name, p := range parts {
@@ -58,8 +58,8 @@ func TestDAGCanvas_ClaimsDragFollowsCapabilities(t *testing.T) {
 // picks it up. palette_touch_test.go runs both through the touch handler.
 func TestPaletteItem_ClaimsNoPlainDrag(t *testing.T) {
 	c := fullCanvas(t)
-	c.Capabilities = AllCapabilities()
-	item := newPaletteItem(nil, &Palette{DAGCanvas: c})
+	c.capabilities = AllCapabilities()
+	item := newPaletteItem(nil, &Palette{dagCanvas: c})
 	for _, d := range []geo.Delta{{DY: -20}, {DY: 20}, {DX: 20}, {DX: -20}} {
 		assert.False(t, item.ClaimsDrag(d), "%v", d)
 	}
@@ -69,10 +69,10 @@ func TestPaletteItem_ClaimsNoPlainDrag(t *testing.T) {
 // canvas, while a connected one reroutes its edge.
 func TestPortWidget_ClaimsDragOnlyWithSomethingToDrag(t *testing.T) {
 	c := fullCanvas(t)
-	c.Capabilities = AllCapabilities()
-	in := c.nodes["b"].Inputs[0]
-	require.True(t, in.Connected, "e1 ends at b's input")
+	c.capabilities = AllCapabilities()
+	in := c.nodes["b"].inputs[0]
+	require.True(t, in.connected, "e1 ends at b's input")
 	assert.True(t, in.ClaimsDrag(geo.Delta{DX: 5}))
-	in.Connected = false
+	in.connected = false
 	assert.False(t, in.ClaimsDrag(geo.Delta{DX: 5}))
 }

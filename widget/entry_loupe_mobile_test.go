@@ -8,11 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The drag magnifier (pre-rebrand tracker #942): while a finger drags a selection handle, a
@@ -24,7 +23,7 @@ import (
 func dragEndHandleTo(e *Entry, row, col int) {
 	hd := e.selHandles.end
 	target := e.caretRect(row, col, true)
-	fingerOverlay := target.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay := target.Pos.Subtract(e.scroller.Offset()).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position())).
 		AddXY(0, target.Size.Height+hd.Size().Height/2)
 	hd.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(hd.Position())}})
@@ -32,7 +31,7 @@ func dragEndHandleTo(e *Entry, row, col int) {
 
 // caretOverlayPos is the caret's top corner in overlay coordinates.
 func caretOverlayPos(e *Entry, row, col int) geo.Position {
-	return e.caretRect(row, col, true).Pos.Subtract(e.scroll.Offset).
+	return e.caretRect(row, col, true).Pos.Subtract(e.scroller.Offset()).
 		Add(hostAbsolutePosition(e).Subtract(e.selHandles.Position()))
 }
 
@@ -46,7 +45,7 @@ func TestEntry_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 
 	dragEndHandleTo(e, 0, 11)
 	assert.True(t, l.Visible(), "loupe shown while the handle drag is active")
-	assert.Equal(t, "hello world this is a test", l.text.Text,
+	assert.Equal(t, "hello world this is a test", l.text.Text(),
 		"loupe magnifies the dragged row's text")
 
 	// The caret marker sits over the drag target's true canvas x.
@@ -77,7 +76,7 @@ func TestEntry_Loupe_FlipsBelowNearCanvasTop(t *testing.T) {
 func TestEntry_Loupe_PlacedAboveWhenRoomAllows(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	cont := &bellui.Container{Objects: []core.CanvasObject{e}}
+	cont := bellui.NewContainer(nil, e)
 	w := test.NewTempWindow(t, cont)
 	w.Resize(geo.NewSize(220, 320))
 	e.Resize(geo.NewSize(200, 80))
@@ -127,7 +126,7 @@ func TestEntry_Loupe_HiddenWithOverlay(t *testing.T) {
 func TestEntry_Loupe_ShownDuringCaretHandleDrag(t *testing.T) {
 	e, _ := showHandlesEntry(t)
 
-	touchTap(e, e.caretRect(0, 2, true).Pos.Subtract(e.scroll.Offset))
+	touchTap(e, e.caretRect(0, 2, true).Pos.Subtract(e.scroller.Offset()))
 	require.NotNil(t, e.caretHandle)
 	l := e.caretHandle.loupe
 	require.NotNil(t, l)
@@ -135,7 +134,7 @@ func TestEntry_Loupe_ShownDuringCaretHandleDrag(t *testing.T) {
 
 	// Drag the grab dot so the caret lands on column 11.
 	target := e.caretRect(0, 11, true)
-	fingerOverlay := target.Pos.Subtract(e.scroll.Offset).
+	fingerOverlay := target.Pos.Subtract(e.scroller.Offset()).
 		Add(hostAbsolutePosition(e).Subtract(e.caretHandle.Position())).
 		AddXY(0, target.Size.Height+e.caretHandle.grab.Size().Height/2)
 	e.caretHandle.grab.Dragged(&event.DragEvent{PointEvent: event.PointEvent{
@@ -143,11 +142,11 @@ func TestEntry_Loupe_ShownDuringCaretHandleDrag(t *testing.T) {
 	}})
 
 	assert.True(t, l.Visible(), "loupe shown while the caret drag is active")
-	assert.Equal(t, "hello world this is a test", l.text.Text)
+	assert.Equal(t, "hello world this is a test", l.text.Text())
 	assert.False(t, l.highlight.Visible(), "a caret drag highlights nothing")
 
 	// The caret marker sits over the dragged caret's true canvas x.
-	caret := e.caretRect(e.CursorRow, e.CursorColumn, true).Pos.Subtract(e.scroll.Offset).
+	caret := e.caretRect(e.cursorRow, e.cursorColumn, true).Pos.Subtract(e.scroller.Offset()).
 		Add(hostAbsolutePosition(e).Subtract(e.caretHandle.Position()))
 	markerCenter := l.Position().X + l.caret.Position().X + l.caret.Size().Width/2
 	assert.InDelta(t, caret.X, markerCenter, 0.01)

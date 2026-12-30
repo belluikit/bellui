@@ -1,8 +1,8 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // EditMenuItem is one action of a text edit menu: its label, and what it does

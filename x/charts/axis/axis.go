@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // Type identifies the axis scale type.

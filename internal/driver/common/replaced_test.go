@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // idleFrame does what a driver's frame does with c that a test can: drain the
@@ -45,12 +45,12 @@ func replacedScreen(s *screenState) (core.CanvasObject, *widget.List, *widget.En
 		func() int { return 100 },
 		func() core.CanvasObject { return widget.NewButton("row", nil) },
 		func(_ widget.ListItemID, o core.CanvasObject) {
-			o.(*widget.Button).OnTapped = func() { s.events++ }
+			o.(*widget.Button).SetOnTapped(func() { s.events++ })
 		},
 	)
-	list.OnSelected = func(widget.ListItemID) { s.events++ }
+	list.SetOnSelected(func(widget.ListItemID) { s.events++ })
 	entry := widget.NewEntry()
-	entry.OnChanged = func(string) { s.events++ }
+	entry.SetOnChanged(func(string) { s.events++ })
 	hidden := widget.NewButton("hidden", func() { s.events++ })
 	hidden.Hide()
 	tabs := container.NewAppTabs(
@@ -155,7 +155,8 @@ type gpuPainter struct {
 	stubPainter
 	canFree    bool
 	freed      []core.CanvasObject
-	boundaries []core.CanvasObject
+	held       []core.CanvasObject // the boundaries it has a target for
+	boundaries []core.CanvasObject // those it freed
 }
 
 func (p *gpuPainter) Free(obj core.CanvasObject) {
@@ -177,10 +178,15 @@ func (*gpuPainter) MarkBoundaryDirty(core.CanvasObject)                         
 func (*gpuPainter) IsBoundaryClean(core.CanvasObject) bool                      { return false }
 func (*gpuPainter) InvalidateAllBoundaries()                                    {}
 
-func (p *gpuPainter) FreeBoundaryFBO(obj core.CanvasObject) {
-	if _, ok := obj.(*container.RepaintBoundary); ok {
-		p.boundaries = append(p.boundaries, obj)
+func (*gpuPainter) FreeBoundaryFBO(core.CanvasObject) {}
+
+func (p *gpuPainter) KeepBoundaryFBOs(keep func(core.CanvasObject) bool) {
+	for _, obj := range p.held {
+		if !keep(obj) {
+			p.boundaries = append(p.boundaries, obj)
+		}
 	}
+	p.held = nil
 }
 
 var (
@@ -237,6 +243,7 @@ func TestReplacedContentFreesTextures(t *testing.T) {
 	c.SetPainter(p)
 	kept := canvas.NewImageFromImage(image.NewNRGBA(image.Rect(0, 0, 8, 8)))
 	img, b := texturedScreen(c, kept)
+	p.held = []core.CanvasObject{b}
 
 	next := container.NewVBox(kept)
 	c.impl.(*markingCanvas).SetContent(next)

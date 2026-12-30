@@ -3,10 +3,10 @@ package component
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
 )
 
 // DecalPattern defines a pattern type for accessibility overlays.

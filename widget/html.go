@@ -9,8 +9,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // NewRichTextFromHTML configures a RichText widget by parsing the provided HTML content.
@@ -27,7 +27,7 @@ func NewRichTextFromHTML(content string) *RichText {
 // ParseHTML allows setting the content of this RichText widget from an HTML string.
 // It will replace the content of this widget similarly to SetText, but with the appropriate formatting.
 func (t *RichText) ParseHTML(content string) {
-	t.Segments = parseHTML(content, t.namedFonts)
+	t.segments = parseHTML(content, t.namedFonts)
 	t.rowBoundsVersion++           // invalidate row bounds cache
 	dropped := t.takeVisualCache() // new segments — old cache keys are stale
 	t.Refresh()
@@ -37,7 +37,7 @@ func (t *RichText) ParseHTML(content string) {
 // AppendHTML parses the given HTML string and appends the content to the widget,
 // with the appropriate formatting.
 func (t *RichText) AppendHTML(content string) {
-	t.Segments = append(t.Segments, parseHTML(content, t.namedFonts)...)
+	t.segments = append(t.segments, parseHTML(content, t.namedFonts)...)
 	t.rowBoundsVersion++ // invalidate row bounds cache
 	t.Refresh()
 }

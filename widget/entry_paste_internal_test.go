@@ -6,9 +6,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestEntryPasteEmptyClipboardErasesSelection is the pre-rebrand tracker #427 regression test:
@@ -28,14 +28,14 @@ func TestEntryPasteEmptyClipboardErasesSelection(t *testing.T) {
 
 	changed := 0
 	var lastChanged string
-	e.OnChanged = func(s string) { changed++; lastChanged = s }
+	e.onChanged = func(s string) { changed++; lastChanged = s }
 
 	e.Select(0, 0, 0, 6) // "hello "
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("")
 	e.pasteFromClipboard(cb)
 
-	assert.Equal(t, "world", e.Text)
+	assert.Equal(t, "world", e.text)
 	assert.Equal(t, "world", e.textProvider().String())
 	assert.Equal(t, "world", string(e.textProvider().row(0)))
 	assert.Equal(t, 1, changed)
@@ -43,15 +43,15 @@ func TestEntryPasteEmptyClipboardErasesSelection(t *testing.T) {
 
 	// The erase survives a refresh (it used to be reverted here).
 	e.Refresh()
-	assert.Equal(t, "world", e.Text)
+	assert.Equal(t, "world", e.text)
 	assert.Equal(t, "world", e.textProvider().String())
 
 	// Undo restores exactly the erased text — no duplication.
 	require.True(t, e.undoStack.CanUndo())
 	e.Undo()
-	assert.Equal(t, "hello world", e.Text)
+	assert.Equal(t, "hello world", e.text)
 	e.Redo()
-	assert.Equal(t, "world", e.Text)
+	assert.Equal(t, "world", e.text)
 }
 
 // TestEntryPasteEmptyClipboardNoSelection pins that an empty-clipboard paste
@@ -64,13 +64,13 @@ func TestEntryPasteEmptyClipboardNoSelection(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("")
 	e.pasteFromClipboard(cb)
 
-	assert.Equal(t, "hello world", e.Text)
+	assert.Equal(t, "hello world", e.text)
 	assert.Zero(t, changed)
 	assert.False(t, e.undoStack.CanUndo())
 }

@@ -1,6 +1,6 @@
 package model
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // MutableModel is a [Model] whose items can be written back in place — the write
 // counterpart to the read-only [Model]. It is the seam the editing delegates

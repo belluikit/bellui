@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Warning is amber and success green in both variants, at MD3's

@@ -5,14 +5,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestSearchSelect_Creation(t *testing.T) {
 	s := NewSearchSelect([]string{"A", "B", "C"}, nil)
 	assert.NotNil(t, s)
-	assert.Equal(t, 3, len(s.Options))
-	assert.Equal(t, "", s.Selected)
+	assert.Equal(t, 3, len(s.options))
+	assert.Equal(t, "", s.selected)
 }
 
 func TestSearchSelect_SetSelected(t *testing.T) {
@@ -21,20 +21,20 @@ func TestSearchSelect_SetSelected(t *testing.T) {
 	_ = w
 
 	s.SetSelected("Banana")
-	assert.Equal(t, "Banana", s.Selected)
+	assert.Equal(t, "Banana", s.selected)
 }
 
 func TestSearchSelect_SetSelectedNotInOptions(t *testing.T) {
 	s := NewSearchSelect([]string{"Apple", "Banana"}, nil)
 	s.SetSelected("Mango")
-	assert.Equal(t, "Mango", s.Selected, "SetSelected should accept values not yet in options (e.g. async loading)")
+	assert.Equal(t, "Mango", s.selected, "SetSelected should accept values not yet in options (e.g. async loading)")
 }
 
 func TestSearchSelect_SetSelectedPreferred(t *testing.T) {
 	s := NewSearchSelect([]string{"Apple", "Banana"}, nil)
-	s.Preferred = []string{"Cherry"}
+	s.preferred = []string{"Cherry"}
 	s.SetSelected("Cherry")
-	assert.Equal(t, "Cherry", s.Selected)
+	assert.Equal(t, "Cherry", s.selected)
 }
 
 func TestSearchSelect_OnChanged(t *testing.T) {
@@ -52,8 +52,8 @@ func TestSearchSelect_OnChanged(t *testing.T) {
 func TestSearchSelect_SetOptions(t *testing.T) {
 	s := NewSearchSelect([]string{"A"}, nil)
 	s.SetOptions([]string{"X", "Y", "Z"})
-	assert.Equal(t, 3, len(s.Options))
-	assert.Equal(t, "X", s.Options[0])
+	assert.Equal(t, 3, len(s.options))
+	assert.Equal(t, "X", s.options[0])
 }
 
 func TestSearchSelect_FilteredItems_NoFilter(t *testing.T) {
@@ -80,7 +80,7 @@ func TestSearchSelect_FilteredItems_CaseInsensitive(t *testing.T) {
 
 func TestSearchSelect_FilteredItems_WithPreferred(t *testing.T) {
 	s := NewSearchSelect([]string{"Apple", "Banana", "Cherry"}, nil)
-	s.Preferred = []string{"Cherry", "Apple"}
+	s.preferred = []string{"Cherry", "Apple"}
 
 	items := s.filteredItems()
 	// Preferred first, then divider, then remaining options.
@@ -93,7 +93,7 @@ func TestSearchSelect_FilteredItems_WithPreferred(t *testing.T) {
 
 func TestSearchSelect_FilteredItems_PreferredFiltered(t *testing.T) {
 	s := NewSearchSelect([]string{"Apple", "Banana", "Cherry"}, nil)
-	s.Preferred = []string{"Cherry", "Apple"}
+	s.preferred = []string{"Cherry", "Apple"}
 	s.filter = "ch"
 
 	items := s.filteredItems()
@@ -104,7 +104,7 @@ func TestSearchSelect_FilteredItems_PreferredFiltered(t *testing.T) {
 
 func TestSearchSelect_FilteredItems_PreferredAndOthersFiltered(t *testing.T) {
 	s := NewSearchSelect([]string{"Apple", "Banana", "Cherry", "Blueberry"}, nil)
-	s.Preferred = []string{"Banana"}
+	s.preferred = []string{"Banana"}
 	s.filter = "b"
 
 	items := s.filteredItems()
@@ -118,9 +118,9 @@ func TestSearchSelect_FilteredItems_PreferredAndOthersFiltered(t *testing.T) {
 func TestSearchSelect_ClearSelected(t *testing.T) {
 	s := NewSearchSelect([]string{"A", "B"}, nil)
 	s.SetSelected("A")
-	assert.Equal(t, "A", s.Selected)
+	assert.Equal(t, "A", s.selected)
 	s.ClearSelected()
-	assert.Equal(t, "", s.Selected)
+	assert.Equal(t, "", s.selected)
 }
 
 func TestSearchSelect_Disable(t *testing.T) {

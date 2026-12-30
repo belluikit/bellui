@@ -6,8 +6,8 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	intTest "github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2"
+	intTest "github.com/belluikit/bellui/v2/internal/test"
 )
 
 // A missing glyph advances the line once. shapeCallback moved x past it and

@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -105,7 +105,7 @@ func TestHandleKeyboard_ReadOnly(t *testing.T) {
 	d := &glDevice{}
 	for _, e := range []*widget.Entry{widget.NewEntry(), widget.NewPasswordEntry()} {
 		for _, readOnly := range []bool{true, false} {
-			e.ReadOnly = readOnly
+			e.SetReadOnly(readOnly)
 			d.handleKeyboard(e)
 			mode := ""
 			if readOnly {
@@ -124,8 +124,8 @@ func TestHandleKeyboard_Password(t *testing.T) {
 	d := &glDevice{}
 	text, password, multi := widget.NewEntry(), widget.NewPasswordEntry(), widget.NewMultiLineEntry()
 	shown := widget.NewPasswordEntry()
-	shown.Password = false
-	multi.Password = true
+	shown.SetPassword(false)
+	multi.SetPassword(true)
 
 	for _, tt := range []struct {
 		name  string
@@ -196,15 +196,15 @@ func TestInputEvent(t *testing.T) {
 		d.handleKeyboard(e)
 		input("insertText", "a")
 		input("insertText", "é😀")
-		assert.Equal(t, "aé😀", e.Text)
+		assert.Equal(t, "aé😀", e.Text())
 		input("deleteContentBackward", "")
-		assert.Equal(t, "aé😀", e.Text, "Backspace is a key press")
+		assert.Equal(t, "aé😀", e.Text(), "Backspace is a key press")
 		input("insertFromPaste", "b")
-		assert.Equal(t, "aé😀b", e.Text)
+		assert.Equal(t, "aé😀b", e.Text())
 	}
 
 	input("", "saved") // as Chrome fills in a saved password
-	assert.Equal(t, "saved", password.Text, "in place of what was typed")
+	assert.Equal(t, "saved", password.Text(), "in place of what was typed")
 	dummyEntry.Set("value", "user")
 	dummyEntry.Call("dispatchEvent", js.Global().Get("Event").New("input"))
 	assert.Empty(t, dummyEntry.Get("value").String())
@@ -215,7 +215,7 @@ func TestInputEvent(t *testing.T) {
 	text.SetText("")
 	input("insertText", "ab")
 	input("", "c")
-	assert.Equal(t, "abc", text.Text, "only a password takes the place of what is there")
+	assert.Equal(t, "abc", text.Text(), "only a password takes the place of what is there")
 
 	// A word being composed comes from the composition events alone.
 	imeComposing = true
@@ -233,7 +233,7 @@ func TestComposition_FocusMoves(t *testing.T) {
 	usePageInput(t)
 	first, second, password := widget.NewEntry(), widget.NewEntry(), widget.NewPasswordEntry()
 	deferred := widget.NewMultiLineEntry()
-	deferred.DeferTextSync = true
+	deferred.SetDeferTextSync(true)
 	w := keyWindow(first, second, password, deferred)
 	oldWindow := curWindow
 	curWindow = w
@@ -263,43 +263,43 @@ func TestComposition_FocusMoves(t *testing.T) {
 	d.handleKeyboard(first) // a tap on the field the word is typed in
 	assert.True(t, activeInput().Equal(typedIn), "the word goes on")
 	send(typedIn, "compositionupdate", "Sd")
-	assert.Empty(t, first.Text, "not finished yet")
+	assert.Empty(t, first.Text(), "not finished yet")
 	focus(second)
-	assert.Equal(t, "Sd", first.Text, "the word stays where it was typed")
+	assert.Equal(t, "Sd", first.Text(), "the word stays where it was typed")
 	assert.False(t, activeInput().Equal(typedIn), "the keyboard ends its word when its input loses the focus")
 	assert.Equal(t, "text", activeInput().Get("type").String())
 	assert.Equal(t, 0, activeInput().Get("tabIndex").Int())
 	assert.Equal(t, -1, typedIn.Get("tabIndex").Int(), "the phone's Enter key can't move back to it")
 	send(typedIn, "compositionupdate", "Sd") // the browser ends it late
 	send(typedIn, "compositionend", "Sd")
-	assert.Equal(t, "Sd", first.Text)
-	assert.Empty(t, second.Text, "the late end is not for this field")
+	assert.Equal(t, "Sd", first.Text())
+	assert.Empty(t, second.Text(), "the late end is not for this field")
 	assert.Nil(t, composeOwner, "nor is the late update")
 
 	typedIn = compose("D", "Ds")
 	focus(first)
-	assert.Equal(t, "Ds", second.Text)
+	assert.Equal(t, "Ds", second.Text())
 	assert.False(t, activeInput().Equal(typedIn), "back to the first input")
 	send(compose("x"), "compositionend", "x")
-	assert.Equal(t, "Sdx", first.Text, "a word finished in place is typed once")
+	assert.Equal(t, "Sdx", first.Text(), "a word finished in place is typed once")
 
 	finished := compose("y")
 	send(finished, "compositionend", "y")
 	focus(second)
 	assert.True(t, activeInput().Equal(finished), "a finished word needs no other input")
-	assert.Equal(t, "Sdxy", first.Text)
-	assert.Equal(t, "Ds", second.Text)
+	assert.Equal(t, "Sdxy", first.Text())
+	assert.Equal(t, "Ds", second.Text())
 
 	compose("z")
 	focus(password)
-	assert.Equal(t, "Dsz", second.Text, "also when a password field comes next")
+	assert.Equal(t, "Dsz", second.Text(), "also when a password field comes next")
 	assert.Equal(t, "password", activeInput().Get("type").String())
 
 	focus(deferred)
 	compose("w")
 	w.canvas.Unfocus()
 	hideVirtualKeyboard()
-	assert.Equal(t, "w", deferred.Text, "nothing focused next, and a field that syncs on focus loss is synced")
+	assert.Equal(t, "w", deferred.Text(), "nothing focused next, and a field that syncs on focus loss is synced")
 	assert.Equal(t, 3, js.Global().Get("document").Call("querySelectorAll", "input").Length(), "two text inputs and a password one")
 }
 

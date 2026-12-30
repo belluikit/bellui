@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestContainerClipCornerRadiusDraws pins #991 (player#268) in a real window: the
@@ -36,7 +36,9 @@ func TestContainerClipCornerRadiusDraws(t *testing.T) {
 		clip func(radius float32, fill core.CanvasObject) (clip, content core.CanvasObject)
 	}{
 		{"container", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
-			c := &bellui.Container{ClipToBounds: true, ClipCornerRadius: radius, Objects: []core.CanvasObject{fill}}
+			c := bellui.NewContainer(nil, fill)
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(radius)
 			return c, c
 		}},
 		{"widget", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
@@ -44,7 +46,9 @@ func TestContainerClipCornerRadiusDraws(t *testing.T) {
 			return w, w
 		}},
 		{"container in a RepaintBoundary", func(radius float32, fill core.CanvasObject) (core.CanvasObject, core.CanvasObject) {
-			c := &bellui.Container{ClipToBounds: true, ClipCornerRadius: radius, Objects: []core.CanvasObject{fill}}
+			c := bellui.NewContainer(nil, fill)
+			c.SetClipToBounds(true)
+			c.SetClipCornerRadius(radius)
 			return c, container.NewRepaintBoundary(c)
 		}},
 	} {
@@ -62,14 +66,16 @@ func testClipCornerRadiusDraws(t *testing.T, build func(float32, core.CanvasObje
 	// shoot returns the window's capture, its pixel scale, and where the clip
 	// sits in the canvas (the window insets its content).
 	shoot := func(radius float32) (image.Image, float32, geo.Position) {
-		fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
-		fill.Move(geo.NewPos(-60, -60))
-		fill.Resize(geo.NewSize(320, 320))
-		clip, content := build(radius, fill)
-		content.Move(geo.NewPos(50, 50))
-		content.Resize(geo.NewSize(200, 200))
+		var clip core.CanvasObject
 		var w bellui.Window
 		bellui.DoAndWait(func() {
+			fill := canvas.NewRectangle(color.NRGBA{R: 255, A: 255})
+			fill.Move(geo.NewPos(-60, -60))
+			fill.Resize(geo.NewSize(320, 320))
+			var content core.CanvasObject
+			clip, content = build(radius, fill)
+			content.Move(geo.NewPos(50, 50))
+			content.Resize(geo.NewSize(200, 200))
 			w = testApp.NewWindow("clip corners")
 			w.SetContent(container.NewWithoutLayout(content))
 			w.Resize(geo.NewSize(300, 300))

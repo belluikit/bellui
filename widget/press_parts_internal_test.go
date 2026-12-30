@@ -6,15 +6,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // partShape is where a press shows and how each corner is rounded: top-left,
@@ -33,10 +33,10 @@ func pressedPart(t *testing.T, target pressEvents, t0 *widget.PressTarget, at ge
 	defer target.TouchCancel(nil)
 	require.True(t, widget.PressFeedbackOf(t0).Pressed(), "no pressed state")
 	r := widget.PressFeedbackOf(t0).Ripple
-	assert.Zero(t, r.CornerRadius, "a part's shape is set per corner")
+	assert.Zero(t, r.CornerRadius(), "a part's shape is set per corner")
 	return partShape{r.Position(), r.Size(), [4]float32{
-		r.TopLeftCornerRadius, r.TopRightCornerRadius,
-		r.BottomRightCornerRadius, r.BottomLeftCornerRadius,
+		r.TopLeftCornerRadius(), r.TopRightCornerRadius(),
+		r.BottomRightCornerRadius(), r.BottomLeftCornerRadius(),
 	}}
 }
 

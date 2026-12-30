@@ -3,13 +3,13 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -52,7 +52,7 @@ func labelBoxes(w bellui.Window) map[string][2]float32 {
 	boxes := map[string][2]float32{}
 	driver.WalkVisibleObjectTree(w.Canvas().Content(), func(o core.CanvasObject, pos, _ geo.Position, _ geo.Size) bool {
 		if l, ok := o.(*Label); ok {
-			boxes[l.Text] = [2]float32{pos.X, pos.X + l.Size().Width}
+			boxes[l.text] = [2]float32{pos.X, pos.X + l.Size().Width}
 		}
 		return false
 	}, nil)
@@ -153,7 +153,7 @@ func TestTreeView_RTL(t *testing.T) {
 	treeDirections(t, func(t *testing.T, rtl bool, show func(core.CanvasObject) bellui.Window) {
 		tv := NewTreeViewWithNodes([]TreeViewNode{{ID: "a", Text: "a"}, {ID: "b", Text: "b"}})
 		require.NoError(t, tv.AddNode("a", TreeViewNode{ID: "a1", Text: "a1"}))
-		tv.AllowRename, tv.AllowDelete, tv.ShowGuideLines = true, true, true
+		tv.allowRename, tv.allowDelete, tv.showGuideLines = true, true, true
 		tv.SetHasMore("a", true)
 		tv.OpenBranch("a")
 		w := show(tv)

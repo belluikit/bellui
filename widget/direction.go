@@ -1,8 +1,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/driver"
 )
 
 // InheritDirection makes overlay, which is about to be shown, take the

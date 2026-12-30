@@ -3,9 +3,9 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/driver/mobile"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile"
 )
 
 // NewWithID returns a new app instance using the appropriate runtime driver.

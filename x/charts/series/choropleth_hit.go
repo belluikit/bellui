@@ -4,11 +4,11 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/geojson"
-	"github.com/belluikit/bellui/x/charts/internal/polyfill"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/geojson"
+	"github.com/belluikit/bellui/x/charts/v2/internal/polyfill"
 )
 
 // RegisterHitAreas registers one hit point per region that has data and is in

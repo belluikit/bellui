@@ -15,13 +15,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -29,20 +29,20 @@ func main() {
 	w := a.NewWindow("A11y adjust probe (#796)")
 
 	status := widget.NewLabel("last change: (none)")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	set := func(s string) { bellui.Do(func() { status.SetText("last change: " + s) }) }
 
 	// Reference: a plain Slider (already adjustable).
 	slider := widget.NewSlider(0, 100)
-	slider.Step = 5
+	slider.SetStep(5)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) }
+	slider.SetOnChanged(func(v float64) { set(fmt.Sprintf("slider = %.0f", v)) })
 
 	// pre-rebrand tracker #796 subject: a two-thumb RangeSlider.
 	rs := widget.NewRangeSlider(0, 100)
-	rs.Step = 5
+	rs.SetStep(5)
 	rs.SetValues(20, 80)
-	rs.OnChanged = func(lo, hi float64) { set(fmt.Sprintf("range = %.0f..%.0f", lo, hi)) }
+	rs.SetOnChanged(func(lo, hi float64) { set(fmt.Sprintf("range = %.0f..%.0f", lo, hi)) })
 
 	// pre-rebrand tracker #796 subject: a TimePicker (hour/minute header fields are adjustable).
 	tp := widget.NewTimePicker(10, 30, true, func(h, m int) { set(fmt.Sprintf("time = %02d:%02d", h, m)) })

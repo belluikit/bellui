@@ -1,6 +1,6 @@
 package bellui
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // TextAlign represents the horizontal alignment of text within a widget or
 // canvas object.
@@ -174,7 +174,7 @@ type TextStyle struct {
 	// Strikethrough draws a line through the middle of the text. Like
 	// [TextStyle.Underline] it renders as a decoration over general text
 	// (Label, RichText, canvas.Text) as well as in
-	// [github.com/belluikit/bellui/widget.TextGrid].
+	// [github.com/belluikit/bellui/v2/widget.TextGrid].
 	//
 	// Since: 1.0
 	Strikethrough bool // Should text be struck through.

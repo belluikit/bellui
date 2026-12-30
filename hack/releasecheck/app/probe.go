@@ -13,17 +13,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/hack/releasecheck/settle"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/hack/releasecheck/settle"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // The probe moves the real mouse pointer while it runs (see probeMouse), so
@@ -230,7 +230,7 @@ func (p *probe) shot(name, note string) {
 
 func (p *probe) selectTab(name string) {
 	bellui.DoAndWait(func() {
-		for i, it := range p.tabs.Items {
+		for i, it := range p.tabs.Items() {
 			if it.Text == name {
 				p.tabs.SelectIndex(i)
 			}
@@ -298,7 +298,7 @@ func (p *probe) reveal(what string, match func(core.CanvasObject) bool) found {
 	size := f.obj.Size()
 	if f.scroll != nil && (f.pos.Y < 0 || f.pos.Y+size.Height > h) {
 		bellui.DoAndWait(func() {
-			off := f.scroll.Offset
+			off := f.scroll.Offset()
 			off.Y += f.pos.Y - h/3
 			f.scroll.ScrollToOffset(off)
 		})
@@ -396,21 +396,21 @@ func (p *probe) press(k probeKey) {
 // Matchers.
 
 func button(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { b, ok := o.(*widget.Button); return ok && b.Text == text }
+	return func(o core.CanvasObject) bool { b, ok := o.(*widget.Button); return ok && b.Text() == text }
 }
 
 func check(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Check); return ok && c.Text == text }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Check); return ok && c.Text() == text }
 }
 
 func chip(text string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Chip); return ok && c.Text == text }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Chip); return ok && c.Text() == text }
 }
 
 func labelPrefix(prefix string) func(core.CanvasObject) bool {
 	return func(o core.CanvasObject) bool {
 		l, ok := o.(*widget.Label)
-		return ok && strings.HasPrefix(l.Text, prefix)
+		return ok && strings.HasPrefix(l.Text(), prefix)
 	}
 }
 
@@ -423,7 +423,7 @@ func tab(text string) func(core.CanvasObject) bool {
 }
 
 func card(title string) func(core.CanvasObject) bool {
-	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Card); return ok && c.Title == title }
+	return func(o core.CanvasObject) bool { c, ok := o.(*widget.Card); return ok && c.Title() == title }
 }
 
 func ofType[T any]() func(core.CanvasObject) bool {
@@ -433,7 +433,7 @@ func ofType[T any]() func(core.CanvasObject) bool {
 func (p *probe) text(what string, match func(core.CanvasObject) bool) string {
 	f := p.must(what, match)
 	var s string
-	bellui.DoAndWait(func() { s = f.obj.(*widget.Label).Text })
+	bellui.DoAndWait(func() { s = f.obj.(*widget.Label).Text() })
 	return s
 }
 
@@ -453,7 +453,7 @@ func (p *probe) control() {
 	p.click("Button", button("Button"))
 	got := p.text("status", func(o core.CanvasObject) bool {
 		l, ok := o.(*widget.Label)
-		return ok && (strings.HasPrefix(l.Text, "Everything below") || strings.Contains(l.Text, "tapped at"))
+		return ok && (strings.HasPrefix(l.Text(), "Everything below") || strings.Contains(l.Text(), "tapped at"))
 	})
 	p.expect(strings.HasPrefix(got, "Button tapped"), "a posted click on an enabled Button runs its tap", got)
 	if !strings.HasPrefix(got, "Button tapped") {
@@ -464,8 +464,8 @@ func (p *probe) control() {
 
 func statusLabel(o core.CanvasObject) bool {
 	l, ok := o.(*widget.Label)
-	return ok && (strings.HasPrefix(l.Text, "Everything below") || strings.Contains(l.Text, "tapped at") ||
-		strings.HasPrefix(l.Text, "Disabling in"))
+	return ok && (strings.HasPrefix(l.Text(), "Everything below") || strings.Contains(l.Text(), "tapped at") ||
+		strings.HasPrefix(l.Text(), "Disabling in"))
 }
 
 func (p *probe) disabled() {
@@ -500,9 +500,9 @@ func (p *probe) disabled() {
 	p.expect(got == "Everything below is disabled.", "WG-02 (#1378): a click on a link inside a disabled container reaches nothing", got)
 
 	// WG-01 / #1404: the disabled search field's clear button.
-	searchText := func() (t string) { bellui.DoAndWait(func() { t = disabledSearch.Text }); return t }
+	searchText := func() (t string) { bellui.DoAndWait(func() { t = disabledSearch.Text() }); return t }
 	var clear core.CanvasObject // read once: find runs its matcher on the main goroutine
-	bellui.DoAndWait(func() { clear = disabledSearch.ActionItem })
+	bellui.DoAndWait(func() { clear = disabledSearch.ActionItem() })
 	clearButton := func(o core.CanvasObject) bool { return clear != nil && o == clear }
 	p.reveal("the form", func(o core.CanvasObject) bool { _, ok := o.(*widget.Form); return ok })
 	p.shot("wg01-form-disabled", "WG-01 (#1403): the form's labels, hint, error, fields and buttons all disabled; the search field and date entry too")
@@ -568,11 +568,11 @@ func (p *probe) tabWalk(n int) []string {
 			switch o := p.w.Canvas().Focused().(type) {
 			case nil:
 			case *widget.Check:
-				d = "Check:" + o.Text
+				d = "Check:" + o.Text()
 			case *widget.Button:
-				d = "Button:" + o.Text
+				d = "Button:" + o.Text()
 			case *widget.Hyperlink:
-				d = "Hyperlink:" + o.Text
+				d = "Hyperlink:" + o.Text()
 			default:
 				d = fmt.Sprintf("%T", o)
 			}
@@ -629,9 +629,9 @@ func (p *probe) chips() {
 	var sel []string
 	g := p.must("the single group", func(o core.CanvasObject) bool {
 		c, ok := o.(*widget.ChipGroup)
-		return ok && len(c.Options) > 0 && c.Options[0] == "Small"
+		return ok && len(c.Options()) > 0 && c.Options()[0] == "Small"
 	})
-	bellui.DoAndWait(func() { sel = g.obj.(*widget.ChipGroup).Selected })
+	bellui.DoAndWait(func() { sel = g.obj.(*widget.ChipGroup).Selected() })
 	p.expect(len(sel) == 0, "WG-07: in the one-at-a-time group a second tap deselects, never excludes", fmt.Sprint(sel))
 }
 
@@ -639,11 +639,11 @@ func (p *probe) layouts() {
 	p.selectTab("Chips & layout")
 	group := func(o core.CanvasObject) bool {
 		c, ok := o.(*widget.ChipGroup)
-		return ok && len(c.Options) > 0 && c.Options[0] == "Ocean"
+		return ok && len(c.Options()) > 0 && c.Options()[0] == "Ocean"
 	}
 	radio := p.must("the alignment choice", func(o core.CanvasObject) bool {
 		r, ok := o.(*widget.RadioGroup)
-		return ok && len(r.Options) == 3 && r.Options[0] == "Start"
+		return ok && len(r.Options()) == 3 && r.Options()[0] == "Start"
 	})
 	for _, rtl := range []bool{false, true} {
 		if rtl {
@@ -662,7 +662,7 @@ func (p *probe) layouts() {
 		// The alignment choice is a horizontal RadioGroup: its options run
 		// right-to-left too (#1392).
 		text := func(t string) func(core.CanvasObject) bool {
-			return func(o core.CanvasObject) bool { c, ok := o.(*canvas.Text); return ok && c.Text == t }
+			return func(o core.CanvasObject) bool { c, ok := o.(*canvas.Text); return ok && c.Text() == t }
 		}
 		st := p.must("the Start option", text("Start"))
 		en := p.must("the End option", text("End"))
@@ -696,11 +696,11 @@ func (p *probe) scopeSlider() {
 	p.selectTab("Direction")
 	f := p.reveal("the scope's slider", func(o core.CanvasObject) bool {
 		s, ok := o.(*widget.Slider)
-		return ok && s.Max == 10
+		return ok && s.Max() == 10
 	})
 	slider := f.obj.(*widget.Slider)
 	value := func() (v float64) {
-		bellui.DoAndWait(func() { v = slider.Value })
+		bellui.DoAndWait(func() { v = slider.Value() })
 		return v
 	}
 	size := f.obj.Size()
@@ -735,7 +735,7 @@ func (p *probe) strokes() {
 		sz := size
 		img2, ok := p.find(func(o core.CanvasObject) bool {
 			i, isImg := o.(*canvas.Image)
-			return isImg && i.Resource != nil && i.Resource.Name() == "stroke.svg" && i.Size().Width == sz
+			return isImg && i.Resource() != nil && i.Resource().Name() == "stroke.svg" && i.Size().Width == sz
 		})
 		if !ok {
 			p.expect(false, fmt.Sprintf("SM-08: the %v dp ring is on screen", size), "not found")
@@ -776,8 +776,8 @@ func (p *probe) swipes() {
 		if !ok {
 			return false
 		}
-		c, isCard := s.Content.(*widget.Card)
-		return ok && isCard && c.Title == "Swipe card"
+		c, isCard := s.Content().(*widget.Card)
+		return ok && isCard && c.Title() == "Swipe card"
 	}
 	f := p.reveal("the swipe card", cardMatch)
 	x, y := centre(f)
@@ -785,18 +785,18 @@ func (p *probe) swipes() {
 	got := p.text("card status", labelPrefix("Card:"))
 	p.expect(got == "Card: swiped left", "TK-13: a long drag left throws the card", got)
 
-	modes := func(o core.CanvasObject) bool { s, ok := o.(*widget.SwipeArea); return ok && s.Directions != nil }
+	modes := func(o core.CanvasObject) bool { s, ok := o.(*widget.SwipeArea); return ok && s.Directions() != nil }
 	f = p.reveal("the directions card", modes)
 	x, y = centre(f)
 	var before core.CanvasObject
-	bellui.DoAndWait(func() { before = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { before = f.obj.(*widget.SwipeArea).Content() })
 	const pull = 260
 	furthest := p.furthest(before, func() { p.drag(x, y, pull, 0) })
 	got = p.text("directions status", labelPrefix("Directions card:"))
 	p.expect(furthest > pull/2 && furthest <= pull+1, "TK-13 (#1103): let go to the right, the card goes no further that way",
 		fmt.Sprintf("pulled %d, went %.0f", pull, furthest))
 	var after core.CanvasObject
-	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content() })
 	p.expect(got == "Directions card: swiped right (1 so far)" && after == before,
 		"TK-13 (#1103): right springs the card back, reported once, no new card", got)
 	p.drag(x, y, 0, -120)
@@ -805,7 +805,7 @@ func (p *probe) swipes() {
 	p.expect(got == "Directions card: swiped right (1 so far)", "TK-13 (#1103): up and down report nothing", got)
 	p.drag(x, y, -260, 0)
 	got = p.text("directions status", labelPrefix("Directions card:"))
-	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content })
+	bellui.DoAndWait(func() { after = f.obj.(*widget.SwipeArea).Content() })
 	p.expect(got == "Directions card: swiped left (2 so far)" && after != before, "TK-13 (#1103): left throws it and a new card comes", got)
 }
 
@@ -859,11 +859,11 @@ func (p *probe) carousel() {
 // leaveTab checks the ways out of an entry that types a tab (#340, #357).
 func (p *probe) leaveTab() {
 	p.selectTab("Swipes")
-	multi := func(o core.CanvasObject) bool { e, ok := o.(*widget.Entry); return ok && e.MultiLine }
+	multi := func(o core.CanvasObject) bool { e, ok := o.(*widget.Entry); return ok && e.MultiLine() }
 	entry := p.reveal("the multi-line entry", multi).obj.(*widget.Entry)
 	tabs := func() (n int, focused bool) {
 		bellui.DoAndWait(func() {
-			n = strings.Count(entry.Text, "\t")
+			n = strings.Count(entry.Text(), "\t")
 			focused = p.w.Canvas().Focused() == event.Focusable(entry)
 		})
 		return n, focused
@@ -965,7 +965,7 @@ func (p *probe) drawer() {
 
 	side := p.must("the edge choice", func(o core.CanvasObject) bool {
 		r, ok := o.(*widget.RadioGroup)
-		return ok && len(r.Options) == 2 && r.Options[0] == "Start edge"
+		return ok && len(r.Options()) == 2 && r.Options()[0] == "Start edge"
 	})
 	bellui.DoAndWait(func() { side.obj.(*widget.RadioGroup).SetSelected("End edge") })
 	p.click("Show", button("Show"))
@@ -1028,7 +1028,7 @@ func (p *probe) sheet() {
 	p.expect(bottom <= height, "WG-09 (#2055): the sheet is tall enough for its wrapped text, so its last button is in the window",
 		fmt.Sprintf("the button ends at %.1f of %.1f", bottom, height))
 	p.shot("wg09-sheet", "WG-09: the text on several lines, the whole button under it")
-	bellui.DoAndWait(func() { f.obj.(*widget.Button).OnTapped() })
+	bellui.DoAndWait(func() { f.obj.(*widget.Button).OnTapped()() })
 	p.settle(500 * time.Millisecond)
 }
 
@@ -1083,7 +1083,7 @@ func (p *probe) fastRecord(scroll *container.Scroll, offStart float32) {
 	bellui.DoAndWait(func() {
 		presses = append(presses, localePresses...)
 		if scroll != nil {
-			offEnd = scroll.Offset.Y
+			offEnd = scroll.Offset().Y
 		}
 		rtl = lang.IsRTL()
 		overlays = len(p.w.Canvas().Overlays().List())
@@ -1107,7 +1107,7 @@ func (p *probe) fast() {
 	bellui.DoAndWait(func() {
 		localePresses = nil
 		if scroll != nil {
-			offStart = scroll.Offset.Y
+			offStart = scroll.Offset().Y
 		}
 	})
 	var at [][2]float32

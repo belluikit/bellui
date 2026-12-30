@@ -5,18 +5,20 @@ import (
 	"image/color"
 	"testing"
 
+	uitree "github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestDroppedFocusedPageLosesFocus is #1089: a focused entry on a page the app
@@ -47,7 +49,7 @@ func TestDroppedFocusedPageLosesFocusOnFullWalk(t *testing.T) {
 	test.NewTempApp(t)
 	c, slot, _ := pagedCanvas(t, &screenState{})
 
-	slot.Objects = []core.CanvasObject{widget.NewLabel("next")} // with no refresh
+	kids.Set(slot, []core.CanvasObject{widget.NewLabel("next")}) // with no refresh
 	c.minSizeFull.Store(true)
 	idleFrame(c)
 
@@ -92,7 +94,7 @@ func TestObjectFocusedBeforeAWalkKeepsFocus(t *testing.T) {
 	idleFrame(c)
 
 	full := c.lastFullMinSize
-	other.Objects = append(other.Objects, field) // not refreshed: no walk visits it yet
+	kids.Set(other, append(other.Objects(), field)) // not refreshed: no walk visits it yet
 	c.Focus(field)
 	box.Remove(gone)
 	c.Refresh(box)
@@ -221,10 +223,9 @@ func walkName(partial bool) string {
 // depends on the pool.
 func scrollFrame(t *testing.T, c *Canvas, partial bool) {
 	t.Helper()
+	uitree.CatchUpAll()
 	full := c.lastFullMinSize
-	if partial {
-		c.measuredEpoch = layoutgen.Epoch() // as if the rows shown came from the pool
-	} else {
+	if !partial {
 		c.minSizeFull.Store(true)
 	}
 	idleFrame(c)
@@ -328,4 +329,17 @@ func TestTreeNodeScrolledAwayLosesFocus(t *testing.T) {
 			assertPlacedAsShown(t, c, tree, made)
 		})
 	}
+}
+
+// FocusChain is what Tab visits: with a pop-up open, that is the pop-up's.
+func TestFocusChain(t *testing.T) {
+	test.NewTempApp(t)
+	first, second, popped := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
+	off := widget.NewEntry()
+	off.Disable()
+	c := walkedCanvas(container.NewVBox(first, off, second))
+	assert.Equal(t, []event.Focusable{first, second}, c.FocusChain())
+
+	c.Overlays().Add(popped)
+	assert.Equal(t, []event.Focusable{popped}, c.FocusChain())
 }

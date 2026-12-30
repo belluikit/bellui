@@ -8,7 +8,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 	"github.com/stretchr/testify/assert"
 )
 

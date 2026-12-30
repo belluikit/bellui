@@ -4,7 +4,7 @@ import (
 	"html"
 	"strings"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // segsToHTML serializes a document fragment to HTML for the clipboard (pre-rebrand tracker #666).

@@ -7,22 +7,22 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/scale"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 )
 
 const (
@@ -245,13 +245,10 @@ func (w *window) Close() {
 		// widgets this close is about to tear down (#310).
 		w.cancelPendingTap()
 		w.viewport.SetShouldClose(true)
+		w.leavePage()
 
 		w.releaseGPUResources()
-		w.canvas.WalkTrees(nil, func(node *common.RenderCacheNode, _ geo.Position) {
-			if wid, ok := node.Obj().(core.Widget); ok {
-				cache.DestroyRenderer(wid)
-			}
-		})
+		cache.CleanCanvas(w.canvas)
 	})
 }
 
@@ -1035,15 +1032,18 @@ func (w *window) endClickWait(click *waitingClick) {
 
 func (w *window) processMouseScrolled(xoff float64, yoff float64) {
 	activity.Stamp()
+	w.dispatchScroll(w.mousePos, wheelDelta(xoff, yoff), event.ScrollSourceMouseWheel)
+}
+
+// wheelDelta is how far a turn of the wheel scrolls.
+func wheelDelta(xoff, yoff float64) geo.Delta {
 	if math.Abs(xoff) >= scrollAccelerateCutoff {
 		xoff *= scrollAccelerateRate
 	}
 	if math.Abs(yoff) >= scrollAccelerateCutoff {
 		yoff *= scrollAccelerateRate
 	}
-
-	delta := geo.NewDelta(float32(xoff)*scrollSpeed, float32(yoff)*scrollSpeed)
-	w.dispatchScroll(w.mousePos, delta, event.ScrollSourceMouseWheel)
+	return geo.NewDelta(float32(xoff)*scrollSpeed, float32(yoff)*scrollSpeed)
 }
 
 // dispatchScroll delivers a scroll of delta to the scrollables under pos,
@@ -1275,7 +1275,7 @@ func (w *window) processFocused(focus bool) {
 	defer w.updateAccessibility()
 
 	if focus {
-		if curWindow == nil {
+		if curWindow == nil && !w.inPage() { // there the foreground is the page's
 			if f := bellui.CurrentApp().Lifecycle().(*app.Lifecycle).OnEnteredForeground(); f != nil {
 				f()
 			}
@@ -1300,6 +1300,9 @@ func (w *window) processFocused(focus bool) {
 		}
 
 		curWindow = nil
+		if w.inPage() {
+			return
+		}
 		if f := bellui.CurrentApp().Lifecycle().(*app.Lifecycle).OnExitedForeground(); f != nil {
 			f()
 		}
@@ -1437,7 +1440,8 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 		return win
 	}
 
-	// handling multiple windows by overlaying on the root for web
+	// handling multiple windows by overlaying on the root for web: the window
+	// in use, where a page has several
 	var root bellui.Window
 	hasVisible := false
 	for _, w := range d.windows {
@@ -1451,13 +1455,16 @@ func (d *gLDriver) CreateWindow(title string) (win bellui.Window) {
 	if !hasVisible {
 		return d.createWindow(title, true)
 	}
+	if curWindow != nil && curWindow.visible {
+		root = curWindow
+	}
 
 	c := root.Canvas().(*glCanvas)
 	multi := c.webExtraWindows
 	if multi == nil {
 		multi = container.NewMultipleWindows()
-		multi.Resize(c.Size())
 		c.webExtraWindows = multi
+		c.placeExtraWindows()
 	}
 	inner := container.NewInnerWindow(title, canvas.NewRectangle(color.Transparent))
 	multi.Add(inner)

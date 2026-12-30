@@ -3,11 +3,11 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -19,8 +19,8 @@ func TestSplitButton_New(t *testing.T) {
 	}
 	sb := widget.NewSplitButton("Save", nil, items)
 	assert.NotNil(t, sb)
-	assert.Equal(t, "Save", sb.Text)
-	assert.Len(t, sb.MenuItems, 1)
+	assert.Equal(t, "Save", sb.Text())
+	assert.Len(t, sb.MenuItems(), 1)
 }
 
 func TestSplitButton_MinSize(t *testing.T) {

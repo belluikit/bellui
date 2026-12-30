@@ -3,40 +3,41 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 	"github.com/stretchr/testify/assert"
 )
 
 func TestSelect_SetOptions(t *testing.T) {
 	sel := NewSelect([]string{"10", "11", "12"}, func(s string) {})
+	test.NewTempWindow(t, sel)
 	test.Tap(sel)
 
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 3)
-	assert.Equal(t, "10", sel.popUp.Items[0].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 3)
+	assert.Equal(t, "10", sel.popUp.items[0].(*menuItem).Item.Label)
 
 	sel.popUp.Hide()
 	sel.SetOptions([]string{"15", "16", "17"})
 
 	test.Tap(sel)
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 3)
-	assert.Equal(t, "16", sel.popUp.Items[1].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 3)
+	assert.Equal(t, "16", sel.popUp.items[1].(*menuItem).Item.Label)
 
 	sel.popUp.Hide()
-	sel.Options = []string{"20", "21"}
+	sel.options = []string{"20", "21"}
 	sel.Refresh()
 
 	test.Tap(sel)
 	assert.NotNil(t, sel.popUp)
-	assert.Len(t, sel.popUp.Items, 2)
-	assert.Equal(t, "20", sel.popUp.Items[0].(*menuItem).Item.Label)
+	assert.Len(t, sel.popUp.items, 2)
+	assert.Equal(t, "20", sel.popUp.items[0].(*menuItem).Item.Label)
 }
 
 // TestSelect_PressFeedback is #1091: a select shows its pressed state from the

@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // distinctFont returns a font resource whose metrics differ from the theme's
@@ -35,16 +35,16 @@ func TestRichText_FontSource_UpdatePropagates(t *testing.T) {
 	seg := &TextSegment{Text: "Hello", Style: RichTextStyle{FontSource: src}}
 
 	obj := seg.Visual().(*canvas.Text)
-	assert.Equal(t, src, obj.FontSource)
+	assert.Equal(t, src, obj.FontSource())
 
 	// Update must also apply it to an existing visual (the reuse path).
 	existing := canvas.NewText("", nil)
 	seg.Update(existing)
-	assert.Equal(t, src, existing.FontSource)
+	assert.Equal(t, src, existing.FontSource())
 
 	// A nil-source segment leaves FontSource nil (zero value, unchanged behaviour).
 	plain := &TextSegment{Text: "Hello", Style: RichTextStyleInline}
-	assert.Nil(t, plain.Visual().(*canvas.Text).FontSource)
+	assert.Nil(t, plain.Visual().(*canvas.Text).FontSource())
 }
 
 // TestRichText_FontSource_AffectsMeasurement proves the measurement/layout path
@@ -66,8 +66,8 @@ func TestRichText_FontSource_AffectsMeasurement(t *testing.T) {
 	// rowWidth (the alignment/selection width) must also reflect the source.
 	plain.Resize(plain.MinSize())
 	custom.Resize(custom.MinSize())
-	assert.NotEqual(t, plain.rowWidth(0, plain.Segments[0].(*TextSegment).size()),
-		custom.rowWidth(0, custom.Segments[0].(*TextSegment).size()))
+	assert.NotEqual(t, plain.rowWidth(0, plain.segments[0].(*TextSegment).size()),
+		custom.rowWidth(0, custom.segments[0].(*TextSegment).size()))
 }
 
 // TestRichText_FontSource_NilIsByteIdentical guards the zero-value contract:
@@ -124,8 +124,8 @@ func TestRichText_FontSource_MixedInlineLine(t *testing.T) {
 
 	objs := richTextRenderTexts(rich)
 	require.Len(t, objs, 2)
-	assert.Nil(t, objs[0].FontSource)
-	assert.Equal(t, distinctFont(), objs[1].FontSource)
+	assert.Nil(t, objs[0].FontSource())
+	assert.Equal(t, distinctFont(), objs[1].FontSource())
 	// One visual line: the two segments are baseline-aligned (so their top Y may
 	// differ slightly with different font ascents) but never a full row apart.
 	assert.Less(t, absF(objs[1].Position().Y-objs[0].Position().Y), objs[0].MinSize().Height,
@@ -144,7 +144,7 @@ func TestRichText_FontSource_Wraps(t *testing.T) {
 		Text:  "one two three four five six seven eight nine ten",
 		Style: RichTextStyle{Inline: true, FontSource: distinctFont()},
 	})
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.Resize(geo.NewSize(80, 200))
 	assert.NotPanics(t, func() { rich.Refresh() })
 	assert.Greater(t, len(rich.rowBounds), 1, "content should wrap into multiple rows")
@@ -159,7 +159,7 @@ func TestRichText_FontSource_Truncates(t *testing.T) {
 		Text:  "a long single line that will not fit and must be truncated",
 		Style: RichTextStyle{Inline: true, FontSource: distinctFont()},
 	})
-	rich.Truncation = bellui.TextTruncateEllipsis
+	rich.truncation = bellui.TextTruncateEllipsis
 	rich.Resize(geo.NewSize(80, 40))
 	assert.NotPanics(t, func() { rich.Refresh() })
 }

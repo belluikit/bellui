@@ -3,10 +3,10 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -60,7 +60,7 @@ func gridFirstItemX(t *testing.T, dir bellui.Direction) float32 {
 	t.Cleanup(window.Close)
 	window.Resize(list.MinSize().Max(geo.NewSize(400, 200)))
 
-	children := list.scroller.Content.(*bellui.Container).Objects
+	children := list.scroller.Content().(*bellui.Container).Objects()
 	assert.NotEmpty(t, children)
 	return children[0].Position().X
 }

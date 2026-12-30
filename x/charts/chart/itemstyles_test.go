@@ -7,15 +7,15 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/internal/decal"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/internal/decal"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 var (
@@ -46,11 +46,11 @@ func drawn(t *testing.T, opt Option) (*Chart, []core.CanvasObject) {
 func fill(o core.CanvasObject) color.Color {
 	switch v := o.(type) {
 	case *canvas.Rectangle:
-		return v.FillColor
+		return v.FillColor()
 	case *canvas.Circle:
-		return v.FillColor
+		return v.FillColor()
 	case *canvas.Polygon:
-		return v.FillColor
+		return v.FillColor()
 	}
 	return nil
 }
@@ -148,8 +148,8 @@ func TestVisualMap_EffectScatterRing(t *testing.T) {
 	})
 	var rings []string
 	for _, o := range objs {
-		if c, ok := o.(*canvas.Circle); ok && c.StrokeWidth > 0 {
-			rings = append(rings, fmt.Sprintf("%v %.0f", c.StrokeColor, c.Size().Width))
+		if c, ok := o.(*canvas.Circle); ok && c.StrokeWidth() > 0 {
+			rings = append(rings, fmt.Sprintf("%v %.0f", c.StrokeColor(), c.Size().Width))
 		}
 	}
 	if got := fmt.Sprint(rings); got != "[{0 0 200 60} 25 {200 0 0 60} 75]" {
@@ -162,7 +162,7 @@ func heatCells(t *testing.T, objs []core.CanvasObject, cols int) []color.NRGBA {
 	t.Helper()
 	for _, o := range objs {
 		if r, ok := o.(*canvas.Raster); ok {
-			img := r.Generator(10*cols, 10)
+			img := r.Generator()(10*cols, 10)
 			var out []color.NRGBA
 			for i := range cols {
 				out = append(out, color.NRGBAModel.Convert(img.At(10*i+5, 5)).(color.NRGBA))
@@ -232,7 +232,7 @@ func TestVisualMap_Selection(t *testing.T) {
 			var seen []core.CanvasObject
 			for _, o := range objs {
 				if r, ok := o.(*canvas.Rectangle); ok && len(got) < 4 && r.Size().Width > 50 && r.Size().Width < 400 {
-					got, seen = append(got, r.FillColor), append(seen, o)
+					got, seen = append(got, r.FillColor()), append(seen, o)
 				}
 			}
 			if fmt.Sprint(got) != fmt.Sprint(tc.want) {
@@ -292,7 +292,7 @@ func decals(p ...component.DecalPattern) *component.DecalConfig {
 // samePixels reports whether two rasters draw the same.
 func samePixels(a, b *canvas.Raster) bool {
 	w, h := int(a.Size().Width)+1, int(a.Size().Height)+1
-	return a.Size() == b.Size() && fmt.Sprint(a.Generator(w, h).(*image.NRGBA).Pix) == fmt.Sprint(b.Generator(w, h).(*image.NRGBA).Pix)
+	return a.Size() == b.Size() && fmt.Sprint(a.Generator()(w, h).(*image.NRGBA).Pix) == fmt.Sprint(b.Generator()(w, h).(*image.NRGBA).Pix)
 }
 
 // Each bar, and its series' swatch in the legend, has the series' pattern over
@@ -321,11 +321,11 @@ func TestDecal_BarsAndLegend(t *testing.T) {
 			t.Fatalf("the pattern at %v is not over a bar or swatch", r.Position())
 		}
 		pattern, ink := decal.Stripe, color.Color(color.Black)
-		if under.FillColor == navy {
+		if under.FillColor() == navy {
 			pattern, ink = decal.Dot, color.White
 		}
-		if !samePixels(r, decal.Rect(pattern, r.Position(), r.Size(), under.CornerRadius, ink)) {
-			t.Errorf("the pattern over %v is not the series' own", under.FillColor)
+		if !samePixels(r, decal.Rect(pattern, r.Position(), r.Size(), under.CornerRadius(), ink)) {
+			t.Errorf("the pattern over %v is not the series' own", under.FillColor())
 		}
 	}
 	if overlaid != 6 {
@@ -392,7 +392,7 @@ func TestDecal_Pie(t *testing.T) {
 		case *canvas.Raster:
 			raster = i
 		case *canvas.Text:
-			if v.Text == "x" {
+			if v.Text() == "x" {
 				text = i
 			}
 		}

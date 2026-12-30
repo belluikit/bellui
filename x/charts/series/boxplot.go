@@ -4,8 +4,10 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // BoxplotData holds the five-number summary for one box.
@@ -91,51 +93,46 @@ func (r *boxplotRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		// IQR box (Q1 to Q3)
 		lo, hi := min(q1At, q3At), max(q1At, q3At)
 		box := canvas.NewRectangle(fillColor)
-		box.StrokeColor = borderColor
-		box.StrokeWidth = 1
+		box.SetStrokeColor(borderColor)
+		box.SetStrokeWidth(1)
 		box.Move(place.pos(cx-bw/2, lo))
 		box.Resize(place.size(bw, hi-lo))
 		objects = append(objects, box)
 
 		// Median line
-		median := &canvas.Line{
-			Position1:   place.pos(cx-bw/2, medAt),
-			Position2:   place.pos(cx+bw/2, medAt),
-			StrokeColor: color.NRGBA{R: 255, G: 255, B: 255, A: 255},
-			StrokeWidth: 2,
-		}
+		median := bellui.With(canvas.NewLine(color.NRGBA{R: 255, G: 255, B: 255, A: 255}), func(l *canvas.Line) {
+			l.SetPosition1(place.pos(cx-bw/2, medAt))
+			l.SetPosition2(place.pos(cx+bw/2, medAt))
+			l.SetStrokeWidth(2)
+		})
 		objects = append(objects, median)
 
 		// Upper whisker (Q3 to Max)
-		upperWhisker := &canvas.Line{
-			Position1:   place.pos(cx, q3At),
-			Position2:   place.pos(cx, maxAt),
-			StrokeColor: whiskerColor,
-			StrokeWidth: 1,
-		}
+		upperWhisker := bellui.With(canvas.NewLine(whiskerColor), func(l *canvas.Line) {
+			l.SetPosition1(place.pos(cx, q3At))
+			l.SetPosition2(place.pos(cx, maxAt))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, upperWhisker)
-		upperCap := &canvas.Line{
-			Position1:   place.pos(cx-bw/4, maxAt),
-			Position2:   place.pos(cx+bw/4, maxAt),
-			StrokeColor: whiskerColor,
-			StrokeWidth: 1,
-		}
+		upperCap := bellui.With(canvas.NewLine(whiskerColor), func(l *canvas.Line) {
+			l.SetPosition1(place.pos(cx-bw/4, maxAt))
+			l.SetPosition2(place.pos(cx+bw/4, maxAt))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, upperCap)
 
 		// Lower whisker (Q1 to Min)
-		lowerWhisker := &canvas.Line{
-			Position1:   place.pos(cx, q1At),
-			Position2:   place.pos(cx, minAt),
-			StrokeColor: whiskerColor,
-			StrokeWidth: 1,
-		}
+		lowerWhisker := bellui.With(canvas.NewLine(whiskerColor), func(l *canvas.Line) {
+			l.SetPosition1(place.pos(cx, q1At))
+			l.SetPosition2(place.pos(cx, minAt))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, lowerWhisker)
-		lowerCap := &canvas.Line{
-			Position1:   place.pos(cx-bw/4, minAt),
-			Position2:   place.pos(cx+bw/4, minAt),
-			StrokeColor: whiskerColor,
-			StrokeWidth: 1,
-		}
+		lowerCap := bellui.With(canvas.NewLine(whiskerColor), func(l *canvas.Line) {
+			l.SetPosition1(place.pos(cx-bw/4, minAt))
+			l.SetPosition2(place.pos(cx+bw/4, minAt))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, lowerCap)
 	}
 

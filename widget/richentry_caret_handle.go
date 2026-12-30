@@ -3,13 +3,13 @@ package widget
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Mobile caret drag-handle for RichEntry (pre-rebrand tracker #999, parity with Entry's pre-rebrand tracker #943): right
@@ -173,7 +173,7 @@ func (h *richEntryCaretHandle) hide() {
 	h.dragging = false
 	h.loupe.dismiss()
 	if h.cnv != nil {
-		h.cnv.Overlays().Remove(h)
+		removeOverlayOnly(h.cnv, h)
 		h.cnv = nil
 	}
 }
@@ -302,7 +302,7 @@ func (g *richEntryCaretGrab) desiredSize() geo.Size {
 }
 
 func (g *richEntryCaretGrab) CreateRenderer() core.WidgetRenderer {
-	dot := canvas.NewCircle(theme.Color(theme.ColorNamePrimary))
+	dot := canvas.NewCircle(g.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	return &richEntryCaretGrabRenderer{grab: g, dot: dot}
 }
 
@@ -403,6 +403,6 @@ func (r *richEntryCaretGrabRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *richEntryCaretGrabRenderer) Refresh() {
-	r.dot.FillColor = theme.Color(theme.ColorNamePrimary)
+	r.dot.SetFillColor(r.grab.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	r.dot.Refresh()
 }

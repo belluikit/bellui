@@ -3,6 +3,8 @@ package commands
 import "github.com/belluikit/bellui/cmd/bellui/internal/metadata"
 
 type appData struct {
+	// Toolkit is the module path of the bellui the app builds against.
+	Toolkit           string
 	icon, Name        string
 	AppID, AppVersion string
 	AppBuild          int

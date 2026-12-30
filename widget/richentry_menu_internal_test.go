@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // RichEntry's context menu (pre-rebrand tracker #888): a secondary tap — dispatched by the driver
@@ -27,7 +27,7 @@ func popupMenuLabels(t *testing.T, c core.Canvas) []string {
 	pm, ok := oc.Content.(*PopUpMenu)
 	require.True(t, ok)
 	var labels []string
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok {
 			labels = append(labels, mi.Item.Label)
 		}
@@ -76,7 +76,7 @@ func TestRichEntry_MenuSelectAll_DrivesEditorModel(t *testing.T) {
 	oc, ok := c.Overlays().Top().(*internalwidget.OverlayContainer)
 	require.True(t, ok)
 	pm := oc.Content.(*PopUpMenu)
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok && mi.Item.Label == "Select all" {
 			mi.Item.Action()
 		}
@@ -107,7 +107,7 @@ func TestRichEntry_MenuSelectAll_ReShowsOnTouch(t *testing.T) {
 	require.True(t, ok)
 	pm := oc.Content.(*PopUpMenu)
 	c.Overlays().Remove(c.Overlays().Top()) // the menu dismisses on item tap
-	for _, it := range pm.Items {
+	for _, it := range pm.items {
 		if mi, ok := it.(*menuItem); ok && mi.Item.Label == "Select all" {
 			mi.Item.Action()
 		}

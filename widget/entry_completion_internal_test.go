@@ -6,9 +6,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // These exercise the Entry integration by driving the popup directly rather than
@@ -19,13 +19,13 @@ func TestEntry_ShowCompletion_AcceptViaKeyboard(t *testing.T) {
 	test.NewTempApp(t)
 	entry := NewEntry()
 	entry.SetText("fmt.")
-	entry.CursorColumn = 4
+	entry.cursorColumn = 4
 	w := test.NewTempWindow(t, entry)
 	w.Resize(geo.NewSize(320, 200))
 	c := w.Canvas()
 
 	var got CompletionItem
-	entry.OnCompletionSelected = func(it CompletionItem) { got = it }
+	entry.onCompletionSelected = func(it CompletionItem) { got = it }
 
 	entry.ShowCompletion("Completions", []CompletionItem{
 		{Text: "fmt.Println", Detail: "func(a ...any)"},
@@ -45,12 +45,12 @@ func TestEntry_Completion_PopupForwardsEditingToEntry(t *testing.T) {
 	test.NewTempApp(t)
 	entry := NewMultiLineEntry()
 	entry.SetText("fmt")
-	entry.CursorRow, entry.CursorColumn = 0, 3
+	entry.cursorRow, entry.cursorColumn = 0, 3
 	w := test.NewTempWindow(t, entry)
 	w.Resize(geo.NewSize(320, 200))
 
 	var got CompletionItem
-	entry.OnCompletionSelected = func(it CompletionItem) { got = it }
+	entry.onCompletionSelected = func(it CompletionItem) { got = it }
 	entry.ShowCompletion("", []CompletionItem{{Text: "fmt.Println"}, {Text: "fmt.Printf"}})
 	require.NotNil(t, entry.completion)
 	require.True(t, entry.completion.Visible())
@@ -60,9 +60,9 @@ func TestEntry_Completion_PopupForwardsEditingToEntry(t *testing.T) {
 	// editing keys back to the host Entry. Drive it directly here — the headless
 	// test driver does not route focus to overlay widgets reliably.
 	entry.completion.TypedRune('.')
-	assert.Equal(t, "fmt.", entry.Text, "typed rune is forwarded to the Entry")
+	assert.Equal(t, "fmt.", entry.text, "typed rune is forwarded to the Entry")
 	entry.completion.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
-	assert.Equal(t, "fmt", entry.Text, "editing keys are forwarded to the Entry")
+	assert.Equal(t, "fmt", entry.text, "editing keys are forwarded to the Entry")
 
 	// Navigation/accept are handled by the popup itself, not forwarded.
 	entry.completion.TypedKey(&event.KeyEvent{Name: event.KeyDown})

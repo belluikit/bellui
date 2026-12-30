@@ -3,9 +3,9 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -16,7 +16,7 @@ func spinBoxIn(t *testing.T, min, max, step float64) (*SpinBox, bellui.Window, *
 	s := NewSpinBox(min, max, step)
 	w := test.NewTempWindow(t, s)
 	calls := 0
-	s.OnChanged = func(float64) { calls++ }
+	s.onChanged = func(float64) { calls++ }
 	return s, w, &calls
 }
 
@@ -46,12 +46,12 @@ func TestSpinBox_CommitOutOfRangeText(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, w, calls := spinBoxIn(t, 0, 10, 1)
 			typeInto(w, s, "12")
-			assert.Equal(t, 10.0, s.Value, "typing already clamps Value")
-			assert.Equal(t, "12", s.entry.Text, "not corrected while typing")
+			assert.Equal(t, 10.0, s.value, "typing already clamps Value")
+			assert.Equal(t, "12", s.entry.text, "not corrected while typing")
 			before := *calls
 			tc.done(s, w)
-			assert.Equal(t, "10", s.entry.Text)
-			assert.Equal(t, 10.0, s.Value)
+			assert.Equal(t, "10", s.entry.text)
+			assert.Equal(t, 10.0, s.value)
 			assert.Equal(t, before, *calls, "the correction does not report: Value did not change")
 		})
 	}
@@ -65,9 +65,9 @@ func TestSpinBox_CommitWhenTheBoxHoldsFocus(t *testing.T) {
 	s.entry.SetText("")
 	s.TypedRune('1')
 	s.TypedRune('2')
-	assert.Equal(t, "12", s.entry.Text)
+	assert.Equal(t, "12", s.entry.text)
 	w.Canvas().Unfocus()
-	assert.Equal(t, "10", s.entry.Text)
+	assert.Equal(t, "10", s.entry.text)
 }
 
 // Correcting on every keystroke would fight typing: in 10–20 the "1" of
@@ -75,12 +75,12 @@ func TestSpinBox_CommitWhenTheBoxHoldsFocus(t *testing.T) {
 func TestSpinBox_NoCorrectionMidTyping(t *testing.T) {
 	s, w, _ := spinBoxIn(t, 10, 20, 1)
 	typeInto(w, s, "1")
-	assert.Equal(t, "1", s.entry.Text)
+	assert.Equal(t, "1", s.entry.text)
 	typeInto(w, s, "5")
-	assert.Equal(t, "15", s.entry.Text)
+	assert.Equal(t, "15", s.entry.text)
 	w.Canvas().Unfocus()
-	assert.Equal(t, "15", s.entry.Text)
-	assert.Equal(t, 15.0, s.Value)
+	assert.Equal(t, "15", s.entry.text)
+	assert.Equal(t, 15.0, s.value)
 }
 
 // Loose or empty text is shown as Value formatted for Step; text that is
@@ -90,7 +90,7 @@ func TestSpinBox_CommitNormalizes(t *testing.T) {
 		s, w, _ := spinBoxIn(t, 0, 10, 1)
 		typeInto(w, s, "3.")
 		w.Canvas().Unfocus()
-		assert.Equal(t, "3", s.entry.Text)
+		assert.Equal(t, "3", s.entry.text)
 	})
 	t.Run("empty", func(t *testing.T) {
 		s, w, _ := spinBoxIn(t, 0, 10, 1)
@@ -98,15 +98,15 @@ func TestSpinBox_CommitNormalizes(t *testing.T) {
 		w.Canvas().Focus(s.entry)
 		s.entry.SetText("")
 		w.Canvas().Unfocus()
-		assert.Equal(t, "4", s.entry.Text)
-		assert.Equal(t, 4.0, s.Value)
+		assert.Equal(t, "4", s.entry.text)
+		assert.Equal(t, 4.0, s.value)
 	})
 	t.Run("kept when the format would round it", func(t *testing.T) {
 		s, w, _ := spinBoxIn(t, 0, 10, 1)
 		typeInto(w, s, "2.5")
 		w.Canvas().Unfocus()
-		assert.Equal(t, 2.5, s.Value)
-		assert.Equal(t, "2.5", s.entry.Text, "not shown as 2 while Value is 2.5")
+		assert.Equal(t, 2.5, s.value)
+		assert.Equal(t, "2.5", s.entry.text, "not shown as 2 while Value is 2.5")
 	})
 }
 
@@ -122,7 +122,7 @@ func TestSpinBox_AccessibleValueMatchesField(t *testing.T) {
 	} {
 		s, _, _ := spinBoxIn(t, tc.min, tc.max, tc.step)
 		s.SetValue(tc.value)
-		assert.Equal(t, s.entry.Text, s.AccessibleValue(), "step %v", tc.step)
+		assert.Equal(t, s.entry.text, s.AccessibleValue(), "step %v", tc.step)
 		assert.Equal(t, tc.want, s.AccessibleValue(), "step %v", tc.step)
 	}
 	t.Run("reads the field where the format would round", func(t *testing.T) {

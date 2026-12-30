@@ -7,15 +7,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	intwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	intwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var cullClipPos, cullClipSize = geo.NewPos(0, 0), geo.NewSize(800, 600)
@@ -131,7 +131,7 @@ type shadowedClip struct {
 
 func (s *shadowedClip) CreateRenderer() core.WidgetRenderer {
 	shadow := canvas.NewBoxShadow(color.Black, s.reach)
-	shadow.OffsetY = 3
+	shadow.SetOffsetY(3)
 	return &shadowedClipRenderer{objects: []core.CanvasObject{shadow}}
 }
 

@@ -7,13 +7,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func newTestCompletionPopup(t *testing.T, items []CompletionItem) (bellui.Window, *CompletionPopup) {
@@ -56,7 +56,7 @@ func TestCompletionPopup_KeyboardNavigation(t *testing.T) {
 
 	var got CompletionItem
 	gotIndex := -1
-	p.OnSelected = func(i int, item CompletionItem) { gotIndex, got = i, item }
+	p.onSelected = func(i int, item CompletionItem) { gotIndex, got = i, item }
 
 	assert.Equal(t, 0, p.selected)
 	p.TypedKey(&event.KeyEvent{Name: event.KeyDown})
@@ -87,7 +87,7 @@ func TestCompletionPopup_TappedSelectsRow(t *testing.T) {
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 
 	gotIndex := -1
-	p.OnSelected = func(i int, _ CompletionItem) { gotIndex = i }
+	p.onSelected = func(i int, _ CompletionItem) { gotIndex = i }
 
 	m := p.metrics()
 	// Tap within the second row.
@@ -250,7 +250,7 @@ func TestCompletionPopup_CapsVisibleRows(t *testing.T) {
 	wantH := m.contentTop + float32(defaultMaxVisibleRows)*m.rowHeight + m.pad
 	assert.Equal(t, wantH, p.MinSize().Height, "height is capped, not sized to all 20 rows")
 
-	p.MaxVisibleRows = 3
+	p.maxVisibleRows = 3
 	assert.Equal(t, 3, p.visibleRows())
 	wantH = m.contentTop + 3*m.rowHeight + m.pad
 	assert.Equal(t, wantH, p.MinSize().Height)
@@ -334,7 +334,7 @@ func TestCompletionPopup_HitTestingAccountsForScroll(t *testing.T) {
 	assert.Equal(t, -1, p.rowAt(belowWindow))
 
 	var got int
-	p.OnSelected = func(i int, _ CompletionItem) { got = i }
+	p.onSelected = func(i int, _ CompletionItem) { got = i }
 	p.Tapped(&event.PointEvent{Position: firstRow})
 	assert.Equal(t, 5, got, "tapping accepts the item behind the scrolled window")
 
@@ -351,18 +351,18 @@ func TestCompletionPopup_RendererWindowsRows(t *testing.T) {
 
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Layout(p.Size())
-	assert.False(t, r.rows[0].text.Hidden)
-	assert.False(t, r.rows[7].text.Hidden)
-	assert.True(t, r.rows[8].text.Hidden, "rows past the window are not drawn")
-	assert.False(t, r.bar.Hidden, "overflow shows the scroll indicator")
-	assert.False(t, r.sel.Hidden)
+	assert.True(t, r.rows[0].text.Visible())
+	assert.True(t, r.rows[7].text.Visible())
+	assert.False(t, r.rows[8].text.Visible(), "rows past the window are not drawn")
+	assert.True(t, r.bar.Visible(), "overflow shows the scroll indicator")
+	assert.True(t, r.sel.Visible())
 
 	// Scroll the selection out of the window: its highlight hides with it.
 	p.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -5*m.rowHeight)})
 	r.Layout(p.Size())
-	assert.True(t, r.rows[0].text.Hidden, "rows before the window are not drawn")
-	assert.False(t, r.rows[5].text.Hidden)
-	assert.True(t, r.sel.Hidden, "selected row 0 is scrolled away")
+	assert.False(t, r.rows[0].text.Visible(), "rows before the window are not drawn")
+	assert.True(t, r.rows[5].text.Visible())
+	assert.False(t, r.sel.Visible(), "selected row 0 is scrolled away")
 
 	// The indicator tracks the window position proportionally.
 	trackH := p.Size().Height - m.contentTop - m.pad
@@ -372,8 +372,8 @@ func TestCompletionPopup_RendererWindowsRows(t *testing.T) {
 	// A fitting list hides the indicator and draws every row.
 	p.SetItems(manyItems(3))
 	r.Refresh()
-	assert.True(t, r.bar.Hidden)
-	assert.False(t, r.rows[2].text.Hidden)
+	assert.False(t, r.bar.Visible())
+	assert.True(t, r.rows[2].text.Visible())
 }
 
 func TestCompletionPopup_SetItemsResetsWindow(t *testing.T) {
@@ -417,7 +417,7 @@ func TestCompletionPopup_DocPanelWidensPopup(t *testing.T) {
 }
 
 func TestCompletionPopup_DocPanelFollowsSelection(t *testing.T) {
-	_, p := newTestCompletionPopup(t, docItems())
+	w, p := newTestCompletionPopup(t, docItems())
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Refresh()
@@ -426,10 +426,12 @@ func TestCompletionPopup_DocPanelFollowsSelection(t *testing.T) {
 	assert.Contains(t, p.docRich.String(), "verbatim help text")
 
 	p.moveSelection(1) // markdown item
+	test.Frame(w.Canvas())
 	assert.Contains(t, p.docRich.String(), "bold")
-	assert.Greater(t, len(p.docRich.Segments), 1, "markdown parsed into rich segments")
+	assert.Greater(t, len(p.docRich.segments), 1, "markdown parsed into rich segments")
 
 	p.moveSelection(1) // item without documentation: panel goes empty
+	test.Frame(w.Canvas())
 	assert.Empty(t, p.docRich.String())
 }
 
@@ -468,7 +470,7 @@ func TestCompletionPopup_DocPanelLayout(t *testing.T) {
 	m := p.metrics()
 	_, listW := m.listArea(p.Size().Width, false)
 	assert.True(t, p.docScroll.Visible())
-	assert.False(t, r.docDivider.Hidden)
+	assert.True(t, r.docDivider.Visible())
 	assert.Greater(t, p.docScroll.Position().X, listW, "panel sits on the trailing side of the list (LTR)")
 	assert.Equal(t, listW, r.docDivider.Position().X)
 
@@ -477,7 +479,7 @@ func TestCompletionPopup_DocPanelLayout(t *testing.T) {
 	p.SetItems(sampleItems())
 	r.Refresh()
 	assert.False(t, p.docScroll.Visible())
-	assert.True(t, r.docDivider.Hidden)
+	assert.False(t, r.docDivider.Visible())
 }
 
 func TestCompletionPopup_PageKeysScrollDocPanel(t *testing.T) {
@@ -489,14 +491,14 @@ func TestCompletionPopup_PageKeysScrollDocPanel(t *testing.T) {
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Refresh()
-	require.Positive(t, p.docScroll.Content.Size().Height-p.docScroll.Size().Height,
+	require.Positive(t, p.docScroll.Content().Size().Height-p.docScroll.Size().Height,
 		"the long documentation must overflow the panel for this test")
 
 	p.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
-	assert.Positive(t, p.docScroll.Offset.Y, "PageDown scrolls the doc panel")
+	assert.Positive(t, p.docScroll.Offset().Y, "PageDown scrolls the doc panel")
 
 	p.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
-	assert.Zero(t, p.docScroll.Offset.Y, "PageUp scrolls back to the top")
+	assert.Zero(t, p.docScroll.Offset().Y, "PageUp scrolls back to the top")
 
 	// Without a panel the key is not consumed by the popup.
 	_, bare := newTestCompletionPopup(t, sampleItems())
@@ -508,7 +510,7 @@ func TestCompletionPopup_PageKeysScrollDocPanel(t *testing.T) {
 func TestCompletionPopup_OnMovedReportsFinalPlacement(t *testing.T) {
 	_, p := newTestCompletionPopup(t, sampleItems())
 	var got []geo.Rectangle
-	p.OnMoved = func(r geo.Rectangle) { got = append(got, r) }
+	p.onMoved = func(r geo.Rectangle) { got = append(got, r) }
 
 	caret := geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)}
 	p.ShowAtCaret(caret)
@@ -538,7 +540,7 @@ func TestCompletionPopup_OnMovedReportsFinalPlacement(t *testing.T) {
 func TestCompletionPopup_OnMovedSeesFlipAndDismiss(t *testing.T) {
 	_, p := newTestCompletionPopup(t, sampleItems())
 	var last geo.Rectangle
-	p.OnMoved = func(r geo.Rectangle) { last = r }
+	p.onMoved = func(r geo.Rectangle) { last = r }
 
 	// Caret near the bottom: the popup flips above, and that final placement
 	// is what a companion gets to anchor against.
@@ -562,7 +564,7 @@ func TestCompletionPopup_KeepHostFocusLeavesFocus(t *testing.T) {
 
 	p := NewCompletionPopup(w.Canvas(), sampleItems())
 	t.Cleanup(p.hideDetail)
-	p.KeepHostFocus = true
+	p.keepHostFocus = true
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 
 	assert.Len(t, w.Canvas().Overlays().List(), 1)
@@ -572,7 +574,7 @@ func TestCompletionPopup_KeepHostFocusLeavesFocus(t *testing.T) {
 	// which is still the host while the popup overlay is up — typing edits
 	// the host through its own dispatch, no forwarding involved.
 	w.Canvas().Focused().TypedRune('a')
-	assert.Equal(t, "a", host.Text)
+	assert.Equal(t, "a", host.text)
 
 	p.Hide()
 	assert.Equal(t, host, w.Canvas().Focused(), "nothing to restore on hide")
@@ -586,7 +588,7 @@ func TestCompletionPopup_KeepHostFocusOverlayFlags(t *testing.T) {
 
 	p := NewCompletionPopup(w.Canvas(), sampleItems())
 	t.Cleanup(p.hideDetail)
-	p.KeepHostFocus = true
+	p.keepHostFocus = true
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	assert.True(t, p.overlay.FocusTransparent, "host keeps key routing (#442)")
 	assert.True(t, p.overlay.TapThrough, "outside tap passes through to the host (#472)")
@@ -617,7 +619,7 @@ func TestCompletionPopup_DefaultModeStillFocuses(t *testing.T) {
 
 func TestCompletionPopup_HandleKey(t *testing.T) {
 	w, p := newTestCompletionPopup(t, sampleItems())
-	p.KeepHostFocus = true
+	p.keepHostFocus = true
 
 	assert.False(t, p.HandleKey(&event.KeyEvent{Name: event.KeyDown}),
 		"hidden popup consumes nothing")
@@ -625,7 +627,7 @@ func TestCompletionPopup_HandleKey(t *testing.T) {
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 
 	gotIndex := -1
-	p.OnSelected = func(i int, _ CompletionItem) { gotIndex = i }
+	p.onSelected = func(i int, _ CompletionItem) { gotIndex = i }
 
 	assert.True(t, p.HandleKey(&event.KeyEvent{Name: event.KeyDown}))
 	assert.Equal(t, 1, p.selected)
@@ -649,7 +651,7 @@ func TestCompletionPopup_HandleKey(t *testing.T) {
 
 func TestCompletionPopup_HandleKeyPagesDocPanel(t *testing.T) {
 	_, p := newTestCompletionPopup(t, docItems())
-	p.KeepHostFocus = true
+	p.keepHostFocus = true
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	r := test.TempWidgetRenderer(t, p).(*completionPopupRenderer)
 	r.Refresh()
@@ -663,7 +665,7 @@ func TestCompletionPopup_Reposition(t *testing.T) {
 	_, p := newTestCompletionPopup(t, sampleItems())
 
 	var moved []geo.Rectangle
-	p.OnMoved = func(r geo.Rectangle) { moved = append(moved, r) }
+	p.onMoved = func(r geo.Rectangle) { moved = append(moved, r) }
 
 	p.Reposition(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 	assert.Empty(t, moved, "Reposition is a no-op while hidden")
@@ -721,7 +723,7 @@ func TestCompletionPopup_AccessibleVirtualNodes(t *testing.T) {
 
 func TestCompletionPopup_AccessibleVirtualNodesWindowed(t *testing.T) {
 	_, p := newTestCompletionPopup(t, manyItems(20))
-	p.MaxVisibleRows = 5
+	p.maxVisibleRows = 5
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 
 	// Only the visible window is emitted, not all 20 rows.
@@ -769,7 +771,7 @@ func TestCompletionPopup_AccessibleActiveDescendant(t *testing.T) {
 
 func TestCompletionPopup_ActiveDescendantNilWhenScrolledOut(t *testing.T) {
 	_, p := newTestCompletionPopup(t, manyItems(20))
-	p.MaxVisibleRows = 5
+	p.maxVisibleRows = 5
 	p.ShowAtCaret(geo.Rectangle{Pos: geo.NewPos(10, 20), Size: geo.NewSize(2, 14)})
 
 	// Selection stays at row 0; scroll the window far past it with the wheel.
@@ -778,4 +780,15 @@ func TestCompletionPopup_ActiveDescendantNilWhenScrolledOut(t *testing.T) {
 
 	assert.Nil(t, p.AccessibleActiveDescendant(),
 		"a designated descendant must be a node in the emitted window")
+}
+
+func TestCompletionPopup_TheSameSettingDrawsNothing(t *testing.T) {
+	test.NewTempApp(t)
+	p := NewCompletionPopup(test.NewCanvas(), []CompletionItem{{Text: "a"}, {Text: "b"}})
+	p.SetTitle("Words")
+	p.SetMaxVisibleRows(1)
+	was := p.version
+	p.SetTitle("Words")
+	p.SetMaxVisibleRows(1)
+	assert.Equal(t, was, p.version)
 }

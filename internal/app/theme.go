@@ -1,11 +1,13 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
 // ApplyThemeTo ensures that the specified canvasobject and all widgets and themeable objects will
@@ -22,6 +24,10 @@ func ApplyThemeTo(content core.CanvasObject, canv core.Canvas) {
 		defer uidir.Restore(uidir.Mark())
 		uidir.Push(d)
 		defer uidir.Pop(d)
+	}
+	if th := cache.CanvasTheme(canv); th != nil {
+		theme.PushRenderingTheme(th)
+		defer theme.PopRenderingTheme()
 	}
 	applyThemeTo(content, canv)
 }
@@ -41,11 +47,11 @@ func applyThemeTo(content core.CanvasObject, canv core.Canvas) {
 		}
 		renderer.Layout(content.Size()) // theme can cause sizing changes
 	case *bellui.Container:
-		for _, co := range o.Objects {
+		for _, co := range kids.Of(o) {
 			applyThemeTo(co, canv)
 		}
-		if l := o.Layout; l != nil {
-			l.Layout(o.Objects, o.Size()) // theme can cause sizing changes
+		if l := o.Layout(); l != nil {
+			l.Layout(kids.Of(o), o.Size()) // theme can cause sizing changes
 		}
 	}
 	content.Refresh()

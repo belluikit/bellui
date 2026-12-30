@@ -28,8 +28,8 @@ import (
 	"os"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 // secureReadCloser reads a picked document while its security scope is held.

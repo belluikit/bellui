@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // textColors maps each label text to the colour it is drawn in.
@@ -13,7 +13,7 @@ func textColors(objs []any) map[string]color.Color {
 	m := map[string]color.Color{}
 	for _, o := range objs {
 		if t, ok := o.(*canvas.Text); ok {
-			m[t.Text] = t.Color
+			m[t.Text()] = t.Color()
 		}
 	}
 	return m

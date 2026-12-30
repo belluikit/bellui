@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -113,8 +113,11 @@ func TestPendingTap_NotDispatchedAfterTargetLeavesTheTree(t *testing.T) {
 
 	tapOnce(h, geo.NewPos(50, 50))
 
-	// The widget is dismissed while the tap is still pending.
-	finder.canvas.(interface{ SetContent(core.CanvasObject) }).SetContent(canvas.NewRectangle(nil))
+	// The widget is dismissed while the tap is still pending. The tap's timer
+	// runs its check through Do, so this has to as well.
+	bellui.DoAndWait(func() {
+		finder.canvas.(interface{ SetContent(core.CanvasObject) }).SetContent(canvas.NewRectangle(nil))
+	})
 
 	time.Sleep(common.TapDoubleDelay + 250*time.Millisecond)
 	bellui.DoAndWait(func() {})

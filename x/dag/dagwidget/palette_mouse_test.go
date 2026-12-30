@@ -5,9 +5,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // The mouse on a palette entry is unchanged by the touch long-press
@@ -46,7 +46,7 @@ func TestPaletteItem_MouseClickAndDragUnchanged(t *testing.T) {
 		if tc.tap {
 			item.Tapped(&event.PointEvent{})
 		}
-		assert.Len(t, c.Graph.Nodes, 1, tc.name)
+		assert.Len(t, c.graph.Nodes, 1, tc.name)
 	}
 }
 
@@ -57,5 +57,5 @@ func TestPaletteItem_SecondaryMouseHoldAddsNothing(t *testing.T) {
 	secondary := &desktop.MouseEvent{Button: desktop.MouseButtonSecondary}
 	item.MouseDown(secondary)
 	item.MouseUp(secondary)
-	assert.Empty(t, c.Graph.Nodes)
+	assert.Empty(t, c.graph.Nodes)
 }

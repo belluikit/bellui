@@ -48,11 +48,11 @@ import (
 	"log"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -60,11 +60,11 @@ func main() {
 	w := a.NewWindow("A11y batch probe (#1015/#1009/#995)")
 
 	status := widget.NewLabel("ready")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	e := widget.NewMultiLineEntry()
 	e.SetPlaceHolder("Focus me, Select all, type — then Undo once")
-	e.Wrapping = bellui.TextWrapWord
+	e.SetWrapping(bellui.TextWrapWord)
 	e.SetText("The quick brown fox jumps over the lazy dog. " +
 		"Select all, type one character, then Undo once.")
 
@@ -73,22 +73,22 @@ func main() {
 		bellui.Do(func() { status.SetText(s) })
 	}
 
-	e.OnChanged = func(string) {
-		log.Printf("BelluiBatch: changed len=%d caret=row%d col%d", len(e.Text), e.CursorRow, e.CursorColumn)
-	}
+	e.SetOnChanged(func(string) {
+		log.Printf("BelluiBatch: changed len=%d caret=row%d col%d", len(e.Text()), e.CursorRow(), e.CursorColumn())
+	})
 
 	// A short, distinctive preview of the current text so "original vs empty"
 	// after a single undo is unmistakable on the small status line.
 	preview := func() string {
-		t := e.Text
+		t := e.Text()
 		if len(t) > 48 {
 			t = t[:48] + "…"
 		}
-		return fmt.Sprintf("len=%d text=%q", len(e.Text), t)
+		return fmt.Sprintf("len=%d text=%q", len(e.Text()), t)
 	}
 
 	undoOnce := widget.NewButton("Undo once", func() {
-		before := e.Text
+		before := e.Text()
 		e.Undo()
 		setStatus(fmt.Sprintf("after 1 undo: %s (was len=%d) — EMPTY⇒two-step bug, ORIGINAL⇒coalesced",
 			preview(), len(before)))
@@ -97,9 +97,9 @@ func main() {
 	countUndos := widget.NewButton("Count undos", func() {
 		steps := 0
 		for steps < 1000 {
-			prev := e.Text
+			prev := e.Text()
 			e.Undo()
-			if e.Text == prev {
+			if e.Text() == prev {
 				break
 			}
 			steps++

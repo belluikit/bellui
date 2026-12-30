@@ -4,15 +4,15 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // renderOpt renders opt at 400x300 through the chart's own renderer and
@@ -33,12 +33,12 @@ func renderOpt(t *testing.T, opt Option) (*Chart, *chartRenderer) {
 func axisLines(objs []core.CanvasObject, c color.Color) (horizontal, vertical int) {
 	for _, o := range objs {
 		l, ok := o.(*canvas.Line)
-		if !ok || !sameColor(l.StrokeColor, c) {
+		if !ok || !sameColor(l.StrokeColor(), c) {
 			continue
 		}
-		if l.Position1.Y == l.Position2.Y {
+		if l.Position1().Y == l.Position2().Y {
 			horizontal++
-		} else if l.Position1.X == l.Position2.X {
+		} else if l.Position1().X == l.Position2().X {
 			vertical++
 		}
 	}
@@ -50,12 +50,12 @@ func gridLines(r *chartRenderer, objs []core.CanvasObject) (horizontal, vertical
 	gc := style.NewResolver(r.chart.Theme(), bellui.CurrentApp().Settings().ThemeVariant()).GridLineColor()
 	for _, o := range objs {
 		l, ok := o.(*canvas.Line)
-		if !ok || l.StrokeWidth != 0.5 || !sameColor(l.StrokeColor, gc) {
+		if !ok || l.StrokeWidth() != 0.5 || !sameColor(l.StrokeColor(), gc) {
 			continue
 		}
-		if l.Position1.Y == l.Position2.Y {
+		if l.Position1().Y == l.Position2().Y {
 			horizontal++
-		} else if l.Position1.X == l.Position2.X {
+		} else if l.Position1().X == l.Position2().X {
 			vertical++
 		}
 	}
@@ -66,7 +66,7 @@ func gridLines(r *chartRenderer, objs []core.CanvasObject) (horizontal, vertical
 func textsIn(objs []core.CanvasObject, c color.Color) []*canvas.Text {
 	var out []*canvas.Text
 	for _, o := range objs {
-		if txt, ok := o.(*canvas.Text); ok && sameColor(txt.Color, c) {
+		if txt, ok := o.(*canvas.Text); ok && sameColor(txt.Color(), c) {
 			out = append(out, txt)
 		}
 	}
@@ -161,7 +161,7 @@ func TestAxisHide_Parts(t *testing.T) {
 		if n := len(textsIn(r.objects, xText)); n != 0 {
 			t.Errorf("%d X labels drawn, want none", n)
 		}
-		if got := textsIn(r.objects, yText); len(got) != 1 || got[0].Text != "Sales" {
+		if got := textsIn(r.objects, yText); len(got) != 1 || got[0].Text() != "Sales" {
 			t.Errorf("Y texts %v, want only the axis name Sales", got)
 		}
 		if n := len(textsIn(r.objects, y2Text)); n != 0 {
@@ -232,7 +232,7 @@ func TestAxisOffset_ThreeYAxes(t *testing.T) {
 		texts := textsIn(r.objects, a.c)
 		var ticks []*canvas.Text
 		for _, txt := range texts {
-			if txt.Text != "Third" {
+			if txt.Text() != "Third" {
 				ticks = append(ticks, txt)
 			}
 		}
@@ -258,8 +258,8 @@ func TestAxisOffset_ThreeYAxes(t *testing.T) {
 	// starts there and stays inside the chart.
 	var found bool
 	for _, o := range r.objects {
-		if l, ok := o.(*canvas.Line); ok && l.Position1.X == plot.X+plot.W+60 && l.Position2.X == l.Position1.X &&
-			l.Position1.Y == plot.Y && l.Position2.Y == plot.Y+plot.H {
+		if l, ok := o.(*canvas.Line); ok && l.Position1().X == plot.X+plot.W+60 && l.Position2().X == l.Position1().X &&
+			l.Position1().Y == plot.Y && l.Position2().Y == plot.Y+plot.H {
 			found = true
 		}
 	}
@@ -352,7 +352,7 @@ func TestAxisOffset_XAxis(t *testing.T) {
 		}
 		var line bool
 		for _, o := range r.objects {
-			if l, ok := o.(*canvas.Line); ok && sameColor(l.StrokeColor, xLine) && l.Position1.Y == wantY && l.Position2.Y == wantY {
+			if l, ok := o.(*canvas.Line); ok && sameColor(l.StrokeColor(), xLine) && l.Position1().Y == wantY && l.Position2().Y == wantY {
 				line = true
 			}
 		}
@@ -361,7 +361,7 @@ func TestAxisOffset_XAxis(t *testing.T) {
 		}
 		for _, txt := range textsIn(r.objects, xText) {
 			if b := txt.Position().Y + txt.Size().Height; txt.Position().Y < 0 || b > c.Size().Height {
-				t.Errorf("top=%v: %q at y %v..%v, want inside the chart's 0..%v", top, txt.Text, txt.Position().Y, b, c.Size().Height)
+				t.Errorf("top=%v: %q at y %v..%v, want inside the chart's 0..%v", top, txt.Text(), txt.Position().Y, b, c.Size().Height)
 			}
 		}
 	}

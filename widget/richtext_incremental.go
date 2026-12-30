@@ -4,12 +4,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/textdir"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Edit-incremental dense build + render (pre-rebrand tracker #921).
@@ -130,6 +130,24 @@ type denseBuildCtx struct {
 	flat      bool // no RichTextBlock encountered (checkpoint eligibility)
 }
 
+// newDenseBuild starts a build of t's rows at width.
+func (t *RichText) newDenseBuild(th bellui.Theme, width float32) *denseBuildCtx {
+	innerPadding := th.Size(theme.SizeNameInnerPadding)
+	fitSize := t.Size()
+	if t.scr != nil {
+		fitSize = t.scr.Content().MinSize()
+	}
+	fitSize.Height -= (innerPadding + t.inset.Height) * 2
+
+	maxWidth := width - 2*innerPadding + 2*t.inset.Width
+	return &denseBuildCtx{
+		t: t, th: th, innerPadding: innerPadding,
+		maxWidth: maxWidth, wrapWidth: maxWidth,
+		fitSize: fitSize,
+		flat:    true,
+	}
+}
+
 // iterate processes segList[from:to] exactly as the dense build always has,
 // appending rows to c.bounds. The segments after to are read, never laid out:
 // a segment's last row depends on the word the next one continues (#1536).
@@ -180,6 +198,7 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 			continue
 		}
 		textSeg := seg.(*TextSegment)
+		textSeg.parent = t // one inside a block: adoptSegments does the others
 		textStyle := textSeg.Style.TextStyle
 		textSize := textSeg.size()
 		textSource := textSeg.Style.FontSource
@@ -191,10 +210,10 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 		// Every row of a blockquote is drawn indented, so every row wraps at
 		// the indented width, not only the first (#1437).
 		var carry float32
-		if t.Wrapping == bellui.TextWrapWord {
+		if t.wrapping == bellui.TextWrapWord {
 			carry = wordCarry(segList, i)
 		}
-		retBounds, height := lineBoundsCarry(textSeg, t.Wrapping, t.Truncation, c.wrapWidth-leftPad, geo.NewSize(c.maxWidth-leftPad, c.fitSize.Height), func(text []rune) geo.Size {
+		retBounds, height := lineBoundsCarry(textSeg, t.wrapping, t.truncation, c.wrapWidth-leftPad, geo.NewSize(c.maxWidth-leftPad, c.fitSize.Height), func(text []rune) geo.Size {
 			m, _ := bellui.MeasureTextFull(string(text), textSize, textStyle, textSource)
 			return m
 		}, c.open, carry)
@@ -220,7 +239,7 @@ func (c *denseBuildCtx) iterate(segList []RichTextSegment, from, to int, cps []d
 			// measurement in that mode drops the last O(document) per-keystroke
 			// MeasureTextFull for a large wrap-off doc — the dominant residual after
 			// the render memo (pre-rebrand tracker #896). It stays exact for wrapping/truncating content.
-			if t.Wrapping != bellui.TextWrapOff || t.Truncation != bellui.TextTruncateOff {
+			if t.wrapping != bellui.TextWrapOff || t.truncation != bellui.TextTruncateOff {
 				last := c.bounds[len(c.bounds)-1]
 				begin := 0
 				if len(last.segments) == 1 {
@@ -296,8 +315,8 @@ func segUnchanged(snap *denseSegSnapshot, seg RichTextSegment) bool {
 // reproduce) and no folds. Flatness (no RichTextBlock) is confirmed by the
 // build itself via denseBuildCtx.flat.
 func (t *RichText) denseIncrEligible() bool {
-	return t.Truncation == bellui.TextTruncateOff &&
-		len(t.Segments) >= denseIncrMinSegments &&
+	return t.truncation == bellui.TextTruncateOff &&
+		len(t.segments) >= denseIncrMinSegments &&
 		len(t.hiddenRanges) == 0 && len(t.hiddenLogical) == 0
 }
 
@@ -312,18 +331,18 @@ func (t *RichText) denseIncrRecord(ctx *denseBuildCtx, cps []denseCheckpoint, wi
 		st = &denseIncrState{}
 		t.denseIncr = st
 	}
-	if cap(st.snaps) >= len(t.Segments) {
+	if cap(st.snaps) >= len(t.segments) {
 		st.snaps = st.snaps[:0]
 	} else {
-		st.snaps = make([]denseSegSnapshot, 0, len(t.Segments))
+		st.snaps = make([]denseSegSnapshot, 0, len(t.segments))
 	}
-	for _, seg := range t.Segments {
+	for _, seg := range t.segments {
 		st.snaps = append(st.snaps, snapshotSegment(seg))
 	}
 	st.cps = append(st.cps[:0], cps...)
 	st.endCp = ctx.checkpoint()
 	st.width = width
-	st.wrap = t.Wrapping
+	st.wrap = t.wrapping
 	st.innerPad = ctx.innerPadding
 	st.dirty = false
 	st.removedSegs = nil
@@ -362,7 +381,7 @@ func (t *RichText) denseIncrGate(width float32) (*denseIncrState, bool) {
 		t.denseIncr = nil
 		return nil, false
 	}
-	if t.Truncation != bellui.TextTruncateOff || t.Wrapping != st.wrap || width != st.width {
+	if t.truncation != bellui.TextTruncateOff || t.wrapping != st.wrap || width != st.width {
 		return nil, false
 	}
 	if len(t.hiddenRanges) > 0 || len(t.hiddenLogical) > 0 {
@@ -374,7 +393,7 @@ func (t *RichText) denseIncrGate(width float32) (*denseIncrState, bool) {
 	if t.Theme().Size(theme.SizeNameInnerPadding) != st.innerPad {
 		return nil, false
 	}
-	if len(t.Segments) < denseIncrMinSegments {
+	if len(t.segments) < denseIncrMinSegments {
 		return nil, false
 	}
 	return st, true
@@ -445,7 +464,7 @@ func (t *RichText) denseIncrPrepare(e *denseIncrEdit) bool {
 // with the old build's checkpoint (wrapping can shift the resync point).
 func (t *RichText) denseIncrConverge(e *denseIncrEdit) bool {
 	st := e.st
-	wrapping := t.Wrapping != bellui.TextWrapOff
+	wrapping := t.wrapping != bellui.TextWrapOff
 	if st.scratchCps == nil {
 		st.scratchCps = make([]denseCheckpoint, 0, 8)
 	}
@@ -651,12 +670,12 @@ func (t *RichText) denseIncrRebuild(width float32) bool {
 	if !ok {
 		return false
 	}
-	e := &denseIncrEdit{st: st, th: t.Theme(), width: width, segs: t.Segments}
+	e := &denseIncrEdit{st: st, th: t.Theme(), width: width, segs: t.segments}
 	e.i0, e.oi, e.ni, ok = denseIncrDiff(st.snaps, e.segs)
 	if !ok {
 		return false
 	}
-	if t.Wrapping == bellui.TextWrapWord {
+	if t.wrapping == bellui.TextWrapWord {
 		e.i0 = wordCarryStart(e.segs, e.i0)
 	}
 	if !t.denseIncrPrepare(e) {
@@ -698,8 +717,8 @@ func (t *RichText) rowBoundsCacheStamp(width float32) {
 	t.prefixHeightDirty = true
 	t.rowBoundsComputed = t.rowBoundsVersion
 	t.rowBoundsWidth = width
-	t.rowBoundsTruncation = t.Truncation
-	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTruncation = t.truncation
+	t.rowBoundsWrapping = t.wrapping
 	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 	t.buildRowToLine()
 	t.applyHiddenRanges()
@@ -720,7 +739,7 @@ func (r *textRenderer) refreshIncremental() bool {
 	removed := st.removedSegs
 	st.removedSegs = st.removedSegs[:0]
 
-	if t.canVirtualize() || t.scr != nil || t.RowHighlighter != nil {
+	if t.canVirtualize() || t.scr != nil || t.rowHighlighter != nil {
 		return false
 	}
 	if t.isSelectable() && t.selection != nil {
@@ -837,19 +856,19 @@ func (r *textRenderer) denseIncrRowObjects(bounds []rowBoundary, lo, hi int, buf
 
 			if i == 0 {
 				if len(bound.segments) == 1 {
-					txt.Text = string(runes[begin:end])
+					txt.SetText(string(runes[begin:end]))
 				} else {
-					txt.Text = string(runes[begin:])
+					txt.SetText(string(runes[begin:]))
 				}
 			} else if i == len(bound.segments)-1 && len(bound.segments) > 1 {
-				txt.Text = string(runes[:end])
+				txt.SetText(string(runes[:end]))
 			}
 			if concealed(seg) {
 				// One dot per character of this row's part only (#1950).
-				txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+				txt.SetText(strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text())))
 			}
 			if bound.ellipsis && i == len(bound.segments)-1 {
-				txt.Text = txt.Text + "…"
+				txt.SetText(txt.Text() + "…")
 			}
 			buf = append(buf, txt)
 		}

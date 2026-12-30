@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // inkIn reports how many pixels of r differ from the colour at r's top-left
@@ -42,7 +42,7 @@ func TestNavigationDrawer_CaptureDrawsItemIcons(t *testing.T) {
 	d := NewNavigationDrawer(items, nil)
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 
 	rows := drawerRows(t, d)
 	require.Len(t, rows, 2)

@@ -7,7 +7,7 @@ import (
 	"image"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Decode decodes an encoded image with image.Decode, so with the formats the

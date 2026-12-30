@@ -4,13 +4,13 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -36,19 +36,19 @@ func TestChipGroup_Multiple(t *testing.T) {
 	chips := chipsOf(t, g)
 	require.Len(t, chips, 3)
 	for _, c := range chips {
-		assert.Equal(t, widget.ChipStyleFilter, c.Style)
+		assert.Equal(t, widget.ChipStyleFilter, c.Style())
 	}
 
 	test.Tap(chips[1])
 	test.Tap(chips[0])
 	assert.Equal(t, []string{"Jazz", "Rock"}, got, "in the order selected")
-	assert.True(t, chips[0].Selected)
-	assert.True(t, chips[1].Selected)
-	assert.False(t, chips[2].Selected)
+	assert.True(t, chips[0].Selected())
+	assert.True(t, chips[1].Selected())
+	assert.False(t, chips[2].Selected())
 
 	test.Tap(chips[1])
 	assert.Equal(t, []string{"Rock"}, got)
-	assert.False(t, chips[1].Selected)
+	assert.False(t, chips[1].Selected())
 	assert.Equal(t, 3, fired)
 }
 
@@ -62,8 +62,8 @@ func TestChipGroup_Single(t *testing.T) {
 	assert.Equal(t, []string{"3-5"}, got)
 	test.Tap(chips[2])
 	assert.Equal(t, []string{"9-12"}, got, "another chip moves the selection")
-	assert.False(t, chips[0].Selected)
-	assert.True(t, chips[2].Selected)
+	assert.False(t, chips[0].Selected())
+	assert.True(t, chips[2].Selected())
 
 	test.Tap(chips[2])
 	assert.Empty(t, got, "the selected chip deselects")
@@ -74,14 +74,14 @@ func TestChipGroup_Required(t *testing.T) {
 	for _, multiple := range []bool{false, true} {
 		fired := 0
 		g := widget.NewChipGroup([]string{"a", "b"}, multiple, func([]string) { fired++ })
-		g.Required = true
-		g.Selected = []string{"a"}
+		g.SetRequired(true)
+		g.SetSelectedSilently([]string{"a"})
 		g.Refresh()
 		chips := chipsOf(t, g)
 
 		test.Tap(chips[0])
-		assert.Equal(t, []string{"a"}, g.Selected, "multiple=%v: the last one stays", multiple)
-		assert.True(t, chips[0].Selected)
+		assert.Equal(t, []string{"a"}, g.Selected(), "multiple=%v: the last one stays", multiple)
+		assert.True(t, chips[0].Selected())
 		assert.Zero(t, fired, "multiple=%v: nothing changed, nothing fired", multiple)
 	}
 }
@@ -98,7 +98,7 @@ func TestChipGroup_Disabled(t *testing.T) {
 	}
 	test.Tap(chips[0])
 	assert.Zero(t, fired)
-	assert.Empty(t, g.Selected)
+	assert.Empty(t, g.Selected())
 
 	g.Enable()
 	assert.False(t, chips[0].Disabled())
@@ -109,20 +109,20 @@ func TestChipGroup_Disabled(t *testing.T) {
 func TestChipGroup_OptionsChange(t *testing.T) {
 	test.NewTempApp(t)
 	g := widget.NewChipGroup([]string{"a", "b", "b", "c"}, true, nil)
-	g.Selected = []string{"c"}
+	g.SetSelectedSilently([]string{"c"})
 	g.Refresh()
 	chips := chipsOf(t, g)
 	require.Len(t, chips, 3, "duplicates dropped")
-	assert.True(t, chips[2].Selected)
+	assert.True(t, chips[2].Selected())
 
-	g.Options = []string{"c", "d"}
+	g.SetOptions([]string{"c", "d"})
 	g.Refresh()
 	chips = chipsOf(t, g)
 	require.Len(t, chips, 2)
-	assert.Equal(t, "c", chips[0].Text)
-	assert.True(t, chips[0].Selected)
-	assert.Equal(t, "d", chips[1].Text)
-	assert.False(t, chips[1].Selected)
+	assert.Equal(t, "c", chips[0].Text())
+	assert.True(t, chips[0].Selected())
+	assert.Equal(t, "d", chips[1].Text())
+	assert.False(t, chips[1].Selected())
 }
 
 // The chips keep their own widths and wrap; the group can get narrower
@@ -138,10 +138,10 @@ func TestChipGroup_Wraps(t *testing.T) {
 	var widest float32
 	rows := map[float32]bool{}
 	for _, c := range chips {
-		assert.Equal(t, c.MinSize().Width, c.Size().Width, "%q at its own width", c.Text)
+		assert.Equal(t, c.MinSize().Width, c.Size().Width, "%q at its own width", c.Text())
 		widest = max(widest, c.MinSize().Width)
 		rows[c.Position().Y] = true
-		assert.LessOrEqual(t, c.Position().X+c.Size().Width, g.Size().Width, "%q inside the group", c.Text)
+		assert.LessOrEqual(t, c.Position().X+c.Size().Width, g.Size().Width, "%q inside the group", c.Text())
 	}
 	assert.Greater(t, len(rows), 1, "the chips wrap")
 	assert.Equal(t, widest, g.MinSize().Width)
@@ -177,7 +177,7 @@ func TestChipGroup_Alignment(t *testing.T) {
 				defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 
 				g := widget.NewChipGroup(options, true, nil)
-				g.Alignment = align
+				g.SetAlignment(align)
 				chips := chipsOf(t, g)
 				gap := 2 * theme.Padding()
 				var widest float32
@@ -248,8 +248,8 @@ func newExcludable(t *testing.T, options ...string) (*widget.ChipGroup, *recorde
 	lang.SetLocaleForTests(t, "en-US") // the labels below are English
 	rec := &recorder{}
 	g := widget.NewChipGroup(options, true, func(s []string) { rec.sel = s; rec.selFired++ })
-	g.Excludable = true
-	g.OnStateChanged = func(o string, s widget.ChipState) { rec.events = append(rec.events, stateEvent{o, s}) }
+	g.SetExcludable(true)
+	g.SetOnStateChanged(func(o string, s widget.ChipState) { rec.events = append(rec.events, stateEvent{o, s}) })
 	return g, rec
 }
 
@@ -264,15 +264,15 @@ func TestChipGroup_ExcludableCycle(t *testing.T) {
 	assert.Equal(t, []stateEvent{{"Rock", widget.ChipStateSelected}}, rec.events)
 	assert.Equal(t, []string{"Rock"}, rec.sel)
 	assert.Equal(t, 1, rec.selFired)
-	assert.True(t, chips[0].Selected)
+	assert.True(t, chips[0].Selected())
 
 	// During the next tap both lists are already updated when the
 	// callbacks fire, so an app reading the group sees one state.
 	var seenExcluded, seenSelected []string
-	g.OnStateChanged = func(o string, s widget.ChipState) {
+	g.SetOnStateChanged(func(o string, s widget.ChipState) {
 		rec.events = append(rec.events, stateEvent{o, s})
-		seenExcluded, seenSelected = g.Excluded, g.Selected
-	}
+		seenExcluded, seenSelected = g.Excluded(), g.Selected()
+	})
 	test.Tap(chips[0]) // Rock: selected → excluded
 	assert.Equal(t, stateEvent{"Rock", widget.ChipStateExcluded}, rec.events[1])
 	assert.Len(t, rec.events, 2, "one event for one tap")
@@ -281,17 +281,17 @@ func TestChipGroup_ExcludableCycle(t *testing.T) {
 	assert.Empty(t, rec.sel, "OnChanged reports the selection that lost Rock")
 	assert.Equal(t, 2, rec.selFired)
 	assert.Equal(t, widget.ChipStateExcluded, g.State("Rock"))
-	assert.False(t, chips[0].Selected)
+	assert.False(t, chips[0].Selected())
 	assert.Equal(t, "Rock, excluded", chips[0].AccessibleLabel())
 
 	test.Tap(chips[1]) // Jazz: off → selected
 	test.Tap(chips[1]) // Jazz: selected → excluded
-	assert.Equal(t, []string{"Rock", "Jazz"}, g.Excluded, "in the order excluded")
+	assert.Equal(t, []string{"Rock", "Jazz"}, g.Excluded(), "in the order excluded")
 
 	test.Tap(chips[0]) // Rock: excluded → off
 	assert.Equal(t, stateEvent{"Rock", widget.ChipStateOff}, rec.events[len(rec.events)-1])
 	assert.Len(t, rec.events, 5)
-	assert.Equal(t, []string{"Jazz"}, g.Excluded)
+	assert.Equal(t, []string{"Jazz"}, g.Excluded())
 	assert.Equal(t, 4, rec.selFired, "the selection did not change on the last tap")
 	assert.Equal(t, widget.ChipStateOff, g.State("Rock"))
 	assert.Equal(t, "Rock", chips[0].AccessibleLabel())
@@ -317,25 +317,23 @@ func TestChipGroup_ExcludableSetSilently(t *testing.T) {
 
 	g.SetSelectedSilently([]string{"Rock", "Jazz"})
 	g.SetExcludedSilently([]string{"Jazz", "Pop"})
-	assert.Equal(t, []string{"Rock"}, g.Selected, "excluding Jazz took it out of the selection")
-	assert.Equal(t, []string{"Jazz", "Pop"}, g.Excluded)
-	assert.True(t, chips[0].Selected)
+	assert.Equal(t, []string{"Rock"}, g.Selected(), "excluding Jazz took it out of the selection")
+	assert.Equal(t, []string{"Jazz", "Pop"}, g.Excluded())
+	assert.True(t, chips[0].Selected())
 	assert.Equal(t, "Jazz, excluded", chips[1].AccessibleLabel())
 	assert.Equal(t, "Pop, excluded", chips[2].AccessibleLabel())
 
 	g.SetSelectedSilently([]string{"Pop"})
-	assert.Equal(t, []string{"Jazz"}, g.Excluded, "selecting Pop took it out of the exclusion")
-	assert.True(t, chips[2].Selected)
+	assert.Equal(t, []string{"Jazz"}, g.Excluded(), "selecting Pop took it out of the exclusion")
+	assert.True(t, chips[2].Selected())
 	assert.Equal(t, "Pop", chips[2].AccessibleLabel())
 
-	// Setting the fields and refreshing fires nothing either; an option in
-	// both lists is drawn selected and leaves Excluded.
-	g.Selected = []string{"Rock"}
-	g.Excluded = []string{"Rock", "Pop"}
-	g.Refresh()
-	assert.Equal(t, []string{"Pop"}, g.Excluded)
-	assert.True(t, chips[0].Selected)
-	assert.Equal(t, "Rock", chips[0].AccessibleLabel())
+	// An option is in the list it was put in last.
+	g.SetSelectedSilently([]string{"Rock"})
+	g.SetExcludedSilently([]string{"Rock", "Pop"})
+	assert.Equal(t, []string{"Rock", "Pop"}, g.Excluded())
+	assert.Empty(t, g.Selected())
+	assert.Equal(t, "Rock, excluded", chips[0].AccessibleLabel())
 
 	assert.Zero(t, rec.selFired)
 	assert.Empty(t, rec.events)
@@ -348,14 +346,14 @@ func TestChipGroup_ExcludableSettersBeforeDrawn(t *testing.T) {
 	g, _ := newExcludable(t, "Rock", "Jazz")
 	g.SetExcludedSilently([]string{"Jazz"})
 	g.SetSelectedSilently([]string{"Jazz"})
-	assert.Empty(t, g.Excluded)
+	assert.Empty(t, g.Excluded())
 	g.SetExcludedSilently([]string{"Jazz"})
-	assert.Empty(t, g.Selected)
+	assert.Empty(t, g.Selected())
 
 	g.SetSelected([]string{"Jazz"})
-	assert.Empty(t, g.Excluded)
+	assert.Empty(t, g.Excluded())
 	g.SetExcluded([]string{"Jazz"})
-	assert.Empty(t, g.Selected)
+	assert.Empty(t, g.Selected())
 }
 
 // SetExcluded and SetSelected report each option whose state they change,
@@ -373,7 +371,7 @@ func TestChipGroup_ExcludableSetReports(t *testing.T) {
 	rec.events = nil
 	g.SetSelected([]string{"Rock", "Jazz"})
 	assert.Equal(t, []stateEvent{{"Jazz", widget.ChipStateSelected}}, rec.events, "Rock was already selected; Pop stays excluded")
-	assert.Equal(t, []string{"Pop"}, g.Excluded)
+	assert.Equal(t, []string{"Pop"}, g.Excluded())
 	assert.Equal(t, 2, rec.selFired)
 }
 
@@ -386,32 +384,31 @@ func TestChipGroup_ExcludableRefuse(t *testing.T) {
 	g.SetExcludedSilently([]string{"Jazz"})
 	g.SetSelectedSilently([]string{"Rock"})
 	fired := 0
-	g.OnStateChanged = func(o string, s widget.ChipState) {
+	g.SetOnStateChanged(func(o string, s widget.ChipState) {
 		fired++
-		if s == widget.ChipStateExcluded && len(g.Excluded) == len(g.Options) {
-			g.SetExcludedSilently(slices.DeleteFunc(slices.Clone(g.Excluded), func(e string) bool { return e == o }))
+		if s == widget.ChipStateExcluded && len(g.Excluded()) == len(g.Options()) {
+			g.SetExcludedSilently(slices.DeleteFunc(slices.Clone(g.Excluded()), func(e string) bool { return e == o }))
 			g.SetSelectedSilently([]string{o})
 		}
-	}
+	})
 	chips := chipsOf(t, g)
 
 	test.Tap(chips[0]) // Rock: selected → excluded, refused
 	assert.Equal(t, 1, fired)
-	assert.Equal(t, []string{"Rock"}, g.Selected)
-	assert.Equal(t, []string{"Jazz"}, g.Excluded)
-	assert.True(t, chips[0].Selected)
+	assert.Equal(t, []string{"Rock"}, g.Selected())
+	assert.Equal(t, []string{"Jazz"}, g.Excluded())
+	assert.True(t, chips[0].Selected())
 	assert.Equal(t, "Rock", chips[0].AccessibleLabel())
 	assert.Equal(t, 1, rec.selFired, "OnChanged saw the tap's selection before the refusal")
 }
 
-// SetSelected fires OnChanged even when the selection is unchanged, as it
-// did before #1383, while OnStateChanged reports only real changes.
-func TestChipGroup_SetSelectedSameFires(t *testing.T) {
+// Selecting what is selected already is no change, so nothing is reported.
+func TestChipGroup_SetSelectedSameIsNoChange(t *testing.T) {
 	test.NewTempApp(t)
 	g, rec := newExcludable(t, "Rock", "Jazz")
 	g.SetSelectedSilently([]string{"Rock"})
 	g.SetSelected([]string{"Rock"})
-	assert.Equal(t, 1, rec.selFired)
+	assert.Zero(t, rec.selFired)
 	assert.Empty(t, rec.events)
 }
 
@@ -420,15 +417,15 @@ func TestChipGroup_SetSelectedSameFires(t *testing.T) {
 func TestChipGroup_StateChangedFromCallbackNotReported(t *testing.T) {
 	test.NewTempApp(t)
 	g, rec := newExcludable(t, "Rock", "Jazz")
-	g.OnStateChanged = func(o string, s widget.ChipState) {
+	g.SetOnStateChanged(func(o string, s widget.ChipState) {
 		rec.events = append(rec.events, stateEvent{o, s})
 		if o == "Rock" {
 			g.SetSelectedSilently([]string{"Rock", "Jazz"})
 		}
-	}
+	})
 	test.Tap(chipsOf(t, g)[0])
 	assert.Equal(t, []stateEvent{{"Rock", widget.ChipStateSelected}}, rec.events)
-	assert.Equal(t, []string{"Rock", "Jazz"}, g.Selected)
+	assert.Equal(t, []string{"Rock", "Jazz"}, g.Selected())
 }
 
 // A Required group's last selected chip stays selected rather than moving
@@ -436,13 +433,13 @@ func TestChipGroup_StateChangedFromCallbackNotReported(t *testing.T) {
 func TestChipGroup_ExcludableRequired(t *testing.T) {
 	test.NewTempApp(t)
 	g, rec := newExcludable(t, "Rock", "Jazz")
-	g.Required = true
+	g.SetRequired(true)
 	g.SetSelectedSilently([]string{"Rock"})
 	chips := chipsOf(t, g)
 
 	test.Tap(chips[0])
-	assert.Equal(t, []string{"Rock"}, g.Selected)
-	assert.Empty(t, g.Excluded)
+	assert.Equal(t, []string{"Rock"}, g.Selected())
+	assert.Empty(t, g.Excluded())
 	assert.Zero(t, rec.selFired)
 	assert.Empty(t, rec.events)
 }
@@ -463,19 +460,19 @@ func TestChipGroup_NotExcludableUnchanged(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var events []stateEvent
 			g := widget.NewChipGroup([]string{"Rock", "Jazz"}, tc.multiple, nil)
-			g.Excludable = tc.excludable
-			g.OnStateChanged = func(o string, s widget.ChipState) { events = append(events, stateEvent{o, s}) }
-			g.Excluded = []string{"Jazz"}
+			g.SetExcludable(tc.excludable)
+			g.SetOnStateChanged(func(o string, s widget.ChipState) { events = append(events, stateEvent{o, s}) })
+			g.SetExcludedSilently([]string{"Jazz"})
 			g.Refresh()
 			chips := chipsOf(t, g)
 			assert.Equal(t, "Jazz", chips[1].AccessibleLabel(), "not drawn excluded")
 			assert.Equal(t, widget.ChipStateOff, g.State("Jazz"))
 
 			test.Tap(chips[0])
-			assert.Equal(t, []string{"Rock"}, g.Selected)
+			assert.Equal(t, []string{"Rock"}, g.Selected())
 			test.Tap(chips[0])
-			assert.Empty(t, g.Selected, "a second tap deselects")
-			assert.Equal(t, []string{"Jazz"}, g.Excluded, "untouched")
+			assert.Empty(t, g.Selected(), "a second tap deselects")
+			assert.Equal(t, []string{"Jazz"}, g.Excluded(), "untouched")
 			assert.Equal(t, "Rock", chips[0].AccessibleLabel())
 			assert.Equal(t, []stateEvent{{"Rock", widget.ChipStateSelected}, {"Rock", widget.ChipStateOff}}, events)
 		})
@@ -488,7 +485,7 @@ func TestChipGroup_SingleStateChanged(t *testing.T) {
 	test.NewTempApp(t)
 	var events []stateEvent
 	g := widget.NewChipGroup([]string{"Rock", "Jazz"}, false, nil)
-	g.OnStateChanged = func(o string, s widget.ChipState) { events = append(events, stateEvent{o, s}) }
+	g.SetOnStateChanged(func(o string, s widget.ChipState) { events = append(events, stateEvent{o, s}) })
 	g.SetSelectedSilently([]string{"Jazz"})
 	chips := chipsOf(t, g)
 
@@ -508,9 +505,9 @@ func TestChipGroup_ExcludedRenders(t *testing.T) {
 			a.Settings().(interface{ SetThemeVariant(bellui.ThemeVariant) }).SetThemeVariant(v.variant)
 
 			g := widget.NewChipGroup([]string{"Rock", "Jazz", "Pop"}, true, nil)
-			g.Excludable = true
-			g.Selected = []string{"Rock"}
-			g.Excluded = []string{"Jazz"}
+			g.SetExcludable(true)
+			g.SetSelectedSilently([]string{"Rock"})
+			g.SetExcludedSilently([]string{"Jazz"})
 			w := test.NewTempWindow(t, g)
 			w.Resize(geo.NewSize(300, 60))
 			test.AssertRendersToImage(t, "chip_group/excluded_"+v.name+".png", w.Canvas())

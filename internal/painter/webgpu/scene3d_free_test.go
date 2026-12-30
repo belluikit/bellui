@@ -5,8 +5,8 @@ package webgpu
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // Free drops a 3D scene's cache entry, so the scene is rendered again on its

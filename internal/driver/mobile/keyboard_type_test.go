@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // numberKeys takes keys, is not an editor, and asks for the number keyboard.
@@ -54,19 +54,19 @@ func TestNativeKeyboard(t *testing.T) {
 		}},
 		"read-only single-line entry": {mobile.SingleLineKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			return nativeKeyboard(e)
 		}},
 		"read-only rich entry": {mobile.DefaultKeyboard, app.ReadOnlyKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewRichEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			return nativeKeyboard(e)
 		}},
 		"entry made editable again": {mobile.SingleLineKeyboard, app.SingleLineKeyboard, func() (mobile.KeyboardType, app.KeyboardType) {
 			e := widget.NewEntry()
-			e.ReadOnly = true
+			e.SetReadOnly(true)
 			nativeKeyboard(e)
-			e.ReadOnly = false
+			e.SetReadOnly(false)
 			return nativeKeyboard(e)
 		}},
 	} {
@@ -84,7 +84,7 @@ func TestNativeKeyboard(t *testing.T) {
 func TestTakesNativeInput(t *testing.T) {
 	calendar := widget.NewDatePicker(time.Time{}, nil)
 	readOnly := widget.NewEntry()
-	readOnly.ReadOnly = true
+	readOnly.SetReadOnly(true)
 	disabled := widget.NewEntry()
 	disabled.Disable()
 

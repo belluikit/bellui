@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func actionNames(acts []core.AccessibleAction) []string {
@@ -20,7 +20,7 @@ func actionNames(acts []core.AccessibleAction) []string {
 
 func selected(e *Entry) string {
 	start, end := e.AccessibleSelection()
-	return string([]rune(e.Text)[start:end])
+	return string([]rune(e.text)[start:end])
 }
 
 func TestEntry_SelectionActionsOnlyWhileSelecting(t *testing.T) {
@@ -35,7 +35,7 @@ func TestEntry_SelectionActionsOnlyWhileSelecting(t *testing.T) {
 		entryActionExtendChar, entryActionShrinkChar, entryActionExtendWord, entryActionShrinkWord,
 	})
 
-	e.Password = true
+	e.password = true
 	assert.Empty(t, actionNames(e.AccessibleActions()), "a password field offers none")
 }
 
@@ -43,7 +43,7 @@ func TestEntry_SelectionActionsOnReadOnly(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEntry()
 	e.SetText("the quick brown fox")
-	e.ReadOnly = true
+	e.readOnly = true
 	e.SetAccessibleSelection(4, 9)
 
 	assert.Contains(t, actionNames(e.AccessibleActions()), entryActionExtendWord, "a read-only field still selects, to copy")
@@ -111,7 +111,7 @@ func TestEntry_AdjustSelectionAcrossLines(t *testing.T) {
 
 	e.PerformAccessibleAction(entryActionExtendWord)
 	assert.Equal(t, "two\nthree", selected(e))
-	assert.Equal(t, 1, e.CursorRow)
+	assert.Equal(t, 1, e.cursorRow)
 }
 
 // The selection actions do not disturb undo and redo.
@@ -126,7 +126,7 @@ func TestEntry_SelectionActionsKeepUndo(t *testing.T) {
 	assert.Contains(t, names, core.ActionUndo)
 	assert.Contains(t, names, entryActionExtendChar)
 	e.PerformAccessibleAction(core.ActionUndo)
-	assert.Equal(t, "ab", e.Text)
+	assert.Equal(t, "ab", e.text)
 }
 
 // Shrinking by a word that reaches past the anchor stops at the anchor and

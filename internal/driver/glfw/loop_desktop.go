@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/build"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/build"
 
 	"github.com/belluikit/glfw"
 )
@@ -189,6 +189,7 @@ func (d *gLDriver) runEventLoop() {
 		}
 	drained:
 		d.checkAppHidden()
+		d.checkSight()
 
 		now := time.Now()
 		frame := d.frameInterval(now)
@@ -271,8 +272,7 @@ const pendingWait = time.Millisecond
 const drainBudget = 2 * time.Millisecond
 
 // idleTick is how far apart ticks are while the app is idle. Ticks then only
-// do housekeeping (cache expiry, keeping cached renderers alive), whose
-// deadlines are tens of seconds away.
+// do housekeeping (cache expiry), whose deadlines are tens of seconds away.
 const idleTick = time.Second
 
 // nextTickDue returns when the next tick is due: the frame grid's nextFrame,

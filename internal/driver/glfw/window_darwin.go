@@ -20,7 +20,7 @@ import (
 	"runtime"
 	"unsafe"
 
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 // assert we are implementing driver.NativeWindow

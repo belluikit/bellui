@@ -5,7 +5,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 var sankeyPlot = coord.Rect{X: 10, Y: 20, W: 600, H: 400}

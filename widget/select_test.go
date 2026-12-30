@@ -6,17 +6,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -25,29 +25,29 @@ import (
 func TestNewSelect(t *testing.T) {
 	combo := widget.NewSelect([]string{"1", "2"}, func(string) {})
 
-	assert.Len(t, combo.Options, 2)
-	assert.Equal(t, "", combo.Selected)
+	assert.Len(t, combo.Options(), 2)
+	assert.Equal(t, "", combo.Selected())
 }
 
 func TestNewSelectWithData(t *testing.T) {
 	data := binding.NewString()
 	combo := widget.NewSelectWithData([]string{"1", "2", "3"}, data)
 
-	assert.Len(t, combo.Options, 3)
-	assert.Equal(t, "", combo.Selected)
+	assert.Len(t, combo.Options(), 3)
+	assert.Equal(t, "", combo.Selected())
 
 	err := data.Set("2")
 	assert.NoError(t, err)
 	waitForBinding()
-	assert.Equal(t, "2", combo.Selected)
+	assert.Equal(t, "2", combo.Selected())
 }
 
 func TestSelect_Align(t *testing.T) {
 	test.NewTempApp(t)
 
 	sel := widget.NewSelect([]string{"Hi"}, func(string) {})
-	sel.Alignment = bellui.TextAlignCenter
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+	sel.SetAlignment(bellui.TextAlignCenter)
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 	c := bellui.CurrentApp().Driver().CanvasForObject(sel)
@@ -55,7 +55,7 @@ func TestSelect_Align(t *testing.T) {
 	test.Tap(sel)
 	assertRendersToPlatformMarkup(t, "select/%s/center.xml", c)
 
-	sel.Alignment = bellui.TextAlignTrailing
+	sel.SetAlignment(bellui.TextAlignTrailing)
 	sel.Refresh()
 	assertRendersToPlatformMarkup(t, "select/%s/trailing.xml", c)
 }
@@ -63,18 +63,18 @@ func TestSelect_Align(t *testing.T) {
 func TestSelect_Options(t *testing.T) {
 	s := widget.NewSelect([]string{"1", "2", "3"}, nil)
 	s.SetSelected("2")
-	assert.Equal(t, "2", s.Selected)
+	assert.Equal(t, "2", s.Selected())
 
 	s.SetOptions([]string{"4", "5"})
-	assert.Equal(t, "2", s.Selected)
-	s.Selected = ""
-	assert.Equal(t, "", s.Selected)
+	assert.Equal(t, "2", s.Selected())
+	s.SetSelectedSilently("")
+	assert.Equal(t, "", s.Selected())
 }
 
 func TestSelect_Binding(t *testing.T) {
 	s := widget.NewSelect([]string{"1", "2", "3"}, nil)
 	s.SetSelected("2")
-	assert.Equal(t, "2", s.Selected)
+	assert.Equal(t, "2", s.Selected())
 	waitForBinding() // this time it is the de-echo before binding
 
 	str := binding.NewString()
@@ -83,27 +83,27 @@ func TestSelect_Binding(t *testing.T) {
 	value, err := str.Get()
 	assert.NoError(t, err)
 	assert.Equal(t, "", value)
-	assert.Equal(t, "2", s.Selected) // no match to options, so keep previous value
+	assert.Equal(t, "2", s.Selected()) // no match to options, so keep previous value
 
 	err = str.Set("3")
 	assert.NoError(t, err)
 	waitForBinding()
-	assert.Equal(t, "3", s.Selected)
+	assert.Equal(t, "3", s.Selected())
 
 	s.Unbind()
-	assert.Nil(t, s.OnChanged)
+	assert.Nil(t, s.OnChanged())
 	err = str.Set("1")
 	assert.NoError(t, err)
 	val1, err := str.Get()
 	assert.NoError(t, err)
 	assert.Equal(t, "1", val1)
-	assert.Equal(t, "3", s.Selected)
+	assert.Equal(t, "3", s.Selected())
 
 	s.SetSelected("2")
 	val1, err = str.Get()
 	assert.NoError(t, err)
 	assert.Equal(t, "1", val1)
-	assert.Equal(t, "2", s.Selected)
+	assert.Equal(t, "2", s.Selected())
 }
 
 func TestSelect_ChangeTheme(t *testing.T) {
@@ -134,19 +134,19 @@ func TestSelect_ClearSelected(t *testing.T) {
 		optClear = ""
 	)
 	combo := widget.NewSelect([]string{opt1, opt2}, func(string) {})
-	assert.NotEmpty(t, combo.PlaceHolder)
+	assert.NotEmpty(t, combo.PlaceHolder())
 
 	combo.SetSelected(opt1)
-	assert.Equal(t, opt1, combo.Selected)
+	assert.Equal(t, opt1, combo.Selected())
 
 	var triggered bool
 	var triggeredValue string
-	combo.OnChanged = func(s string) {
+	combo.SetOnChanged(func(s string) {
 		triggered = true
 		triggeredValue = s
-	}
+	})
 	combo.ClearSelected()
-	assert.Equal(t, optClear, combo.Selected)
+	assert.Equal(t, optClear, combo.Selected())
 	assert.True(t, triggered)
 	assert.Equal(t, optClear, triggeredValue)
 }
@@ -158,19 +158,19 @@ func TestSelect_ClipValue(t *testing.T) {
 
 	r := cache.Renderer(combo)
 	text := r.Objects()[2].(*widget.RichText)
-	assert.Len(t, text.Segments, 1)
-	assert.Equal(t, "some text", text.Segments[0].(*widget.TextSegment).Text)
+	assert.Len(t, text.Segments(), 1)
+	assert.Equal(t, "some text", text.Segments()[0].(*widget.TextSegment).Text)
 
 	r2 := cache.Renderer(text)
 	assert.Len(t, r2.Objects(), 1)
-	assert.Equal(t, "some …", r2.Objects()[0].(*canvas.Text).Text)
+	assert.Equal(t, "some …", r2.Objects()[0].(*canvas.Text).Text())
 }
 
 func TestSelect_Disable(t *testing.T) {
 	test.NewTempApp(t)
 
 	sel := widget.NewSelect([]string{"Hi"}, func(string) {})
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 	c := bellui.CurrentApp().Driver().CanvasForObject(sel)
@@ -196,6 +196,7 @@ func TestSelect_Enable(t *testing.T) {
 	sel := widget.NewSelect([]string{"Hi"}, func(sel string) {
 		selected = sel
 	})
+	test.NewTempWindow(t, sel)
 	sel.Disable()
 	require.True(t, sel.Disabled())
 
@@ -214,7 +215,7 @@ func TestSelect_FocusRendering(t *testing.T) {
 
 	t.Run("gain/lose focus", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(200, 150))
 
@@ -226,7 +227,7 @@ func TestSelect_FocusRendering(t *testing.T) {
 		test.AssertRendersToMarkup(t, "select/focus_unfocused_none_selected.xml", c)
 
 		sel.SetSelected("Option B")
-		assert.Equal(t, "Option B", sel.Selected)
+		assert.Equal(t, "Option B", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/focus_unfocused_b_selected.xml", c)
 		c.Focus(sel)
 		test.AssertRendersToMarkup(t, "select/focus_focused_b_selected.xml", c)
@@ -235,7 +236,7 @@ func TestSelect_FocusRendering(t *testing.T) {
 	})
 	t.Run("disable/enable focused", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(200, 150))
 
@@ -257,7 +258,7 @@ func TestSelect_KeyboardControl(t *testing.T) {
 
 	t.Run("activate pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -286,7 +287,7 @@ func TestSelect_KeyboardControl(t *testing.T) {
 
 	t.Run("traverse options without pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{"Option A", "Option B", "Option C"}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -294,35 +295,35 @@ func TestSelect_KeyboardControl(t *testing.T) {
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "Option C", sel.Selected)
+		assert.Equal(t, "Option C", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_c_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "Option B", sel.Selected)
+		assert.Equal(t, "Option B", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_b_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "Option A", sel.Selected)
+		assert.Equal(t, "Option A", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_a_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "Option C", sel.Selected)
+		assert.Equal(t, "Option C", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_c_selected.xml", c)
 
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "Option A", sel.Selected)
+		assert.Equal(t, "Option A", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_a_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "Option B", sel.Selected)
+		assert.Equal(t, "Option B", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_b_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "Option C", sel.Selected)
+		assert.Equal(t, "Option C", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_c_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "Option A", sel.Selected)
+		assert.Equal(t, "Option A", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_a_selected.xml", c)
 	})
 
 	t.Run("trying to traverse empty options without pop-up", func(t *testing.T) {
 		sel := widget.NewSelect([]string{}, nil)
-		w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{sel}})
+		w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), sel))
 		defer w.Close()
 		w.Resize(geo.NewSize(150, 200))
 		c := w.Canvas()
@@ -330,17 +331,17 @@ func TestSelect_KeyboardControl(t *testing.T) {
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "", sel.Selected)
+		assert.Equal(t, "", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyLeft})
-		assert.Equal(t, "", sel.Selected)
+		assert.Equal(t, "", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "", sel.Selected)
+		assert.Equal(t, "", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 		sel.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-		assert.Equal(t, "", sel.Selected)
+		assert.Equal(t, "", sel.Selected())
 		test.AssertRendersToMarkup(t, "select/kbdctrl_none_selected.xml", c)
 	})
 }
@@ -366,10 +367,10 @@ func TestSelect_Move(t *testing.T) {
 
 func TestSelect_PlaceHolder(t *testing.T) {
 	combo := widget.NewSelect([]string{"1", "2"}, func(string) {})
-	assert.NotEmpty(t, combo.PlaceHolder)
+	assert.NotEmpty(t, combo.PlaceHolder())
 
-	combo.PlaceHolder = "changed!"
-	assert.Equal(t, "changed!", combo.PlaceHolder)
+	combo.SetPlaceHolder("changed!")
+	assert.Equal(t, "changed!", combo.PlaceHolder())
 }
 
 func TestSelect_SelectedIndex(t *testing.T) {
@@ -380,8 +381,12 @@ func TestSelect_SelectedIndex(t *testing.T) {
 	combo.SetSelected("2")
 	assert.Equal(t, 1, combo.SelectedIndex())
 
-	combo.Selected = "invalid"
-	assert.Equal(t, -1, combo.SelectedIndex())
+	combo.SetSelectedSilently("invalid")
+	assert.Equal(t, 1, combo.SelectedIndex(), "not one of the options")
+
+	combo.SetOptions([]string{"1", "3"})
+	assert.Equal(t, "2", combo.Selected())
+	assert.Equal(t, -1, combo.SelectedIndex(), "no option any more")
 }
 
 func TestSelect_SetSelected(t *testing.T) {
@@ -393,7 +398,7 @@ func TestSelect_SetSelected(t *testing.T) {
 		triggered = true
 		triggeredValue = s
 	})
-	w := test.NewWindow(&bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{combo}})
+	w := test.NewWindow(bellui.NewContainer(layout.NewCenterLayout(), combo))
 	defer w.Close()
 	w.Resize(geo.NewSize(200, 150))
 
@@ -401,7 +406,7 @@ func TestSelect_SetSelected(t *testing.T) {
 	test.AssertRendersToMarkup(t, "select/set_selected_none_selected.xml", c)
 	combo.SetSelected("2")
 	test.AssertRendersToMarkup(t, "select/set_selected_2nd_selected.xml", c)
-	assert.Equal(t, "2", combo.Selected)
+	assert.Equal(t, "2", combo.Selected())
 	assert.True(t, triggered)
 	assert.Equal(t, "2", triggeredValue)
 }
@@ -420,7 +425,7 @@ func TestSelect_SetSelected_Invalid(t *testing.T) {
 	combo := widget.NewSelect([]string{"1", "2"}, func(string) {})
 	combo.SetSelected("3")
 
-	assert.Equal(t, "", combo.Selected)
+	assert.Equal(t, "", combo.Selected())
 }
 
 func TestSelect_SetSelected_InvalidNoCallback(t *testing.T) {
@@ -438,7 +443,7 @@ func TestSelect_SetSelected_InvalidReplace(t *testing.T) {
 	combo.SetSelected("2")
 	combo.SetSelected("3")
 
-	assert.Equal(t, "2", combo.Selected)
+	assert.Equal(t, "2", combo.Selected())
 }
 
 func TestSelect_SetSelected_NoChangeOnEmpty(t *testing.T) {
@@ -458,7 +463,7 @@ func TestSelect_SetSelectedIndex(t *testing.T) {
 	})
 	combo.SetSelectedIndex(1)
 
-	assert.Equal(t, "2", combo.Selected)
+	assert.Equal(t, "2", combo.Selected())
 	assert.True(t, triggered)
 	assert.Equal(t, "2", triggeredValue)
 }
@@ -601,13 +606,12 @@ func TestSelect_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			combo := &widget.Select{
-				PlaceHolder: tt.placeholder,
-				Options:     tt.options,
-				Selected:    tt.selected,
-			}
+			combo := bellui.With(widget.NewSelect(tt.options, nil), func(s *widget.Select) {
+				s.SetPlaceHolder(tt.placeholder)
+				s.SetSelectedSilently(tt.selected)
+			})
 
-			window := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewCenterLayout(), Objects: []core.CanvasObject{combo}})
+			window := test.NewTempWindow(t, bellui.NewContainer(layout.NewCenterLayout(), combo))
 			if tt.expanded {
 				test.Tap(combo)
 			}

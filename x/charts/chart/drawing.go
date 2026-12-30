@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"slices"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
 )
 
 // Default drawing colors — cycled per new drawing.
@@ -78,7 +78,7 @@ func (c *Chart) RemoveDrawing(id interact.DrawingID) {
 	}
 	c.mu.Unlock()
 	if removed {
-		c.Events.Emit(interact.DrawingEvent{
+		c.events.Emit(interact.DrawingEvent{
 			Event:     interact.Event{Type: interact.EventDrawingDeleted},
 			DrawingID: id,
 		})
@@ -104,7 +104,7 @@ func (c *Chart) ClearDrawings() {
 	c.selectedID = ""
 	c.mu.Unlock()
 	for _, d := range removed {
-		c.Events.Emit(interact.DrawingEvent{
+		c.events.Emit(interact.DrawingEvent{
 			Event:     interact.Event{Type: interact.EventDrawingDeleted},
 			DrawingID: d.ID(),
 		})
@@ -464,7 +464,7 @@ func (c *Chart) handleDrawingDelete() bool {
 	c.pendingDirty |= dirtyFull
 	c.mu.Unlock()
 
-	c.Events.Emit(interact.DrawingEvent{
+	c.events.Emit(interact.DrawingEvent{
 		Event:     interact.Event{Type: interact.EventDrawingDeleted},
 		DrawingID: id,
 	})
@@ -601,7 +601,7 @@ func (c *Chart) flushEvents() {
 	}
 	bellui.RunOnMain(func() {
 		for _, evt := range events {
-			c.Events.Emit(evt)
+			c.events.Emit(evt)
 		}
 	})
 }

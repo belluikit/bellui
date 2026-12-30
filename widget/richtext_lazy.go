@@ -5,12 +5,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui/internal/textdir"
+	"github.com/belluikit/bellui/v2/internal/textdir"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/textbuf"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/textbuf"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // lazyMeasureAllMaxLines is the logical-line count below which a wrapped document
@@ -75,7 +75,7 @@ func (t *RichText) updateRowBoundsLazy(width float32) {
 	t.lineWrap = make([][]rowBoundary, L)
 	t.lineRowCount = make([]int, L)
 
-	wrapOff := t.Wrapping == bellui.TextWrapOff
+	wrapOff := t.wrapping == bellui.TextWrapOff
 	if wrapOff {
 		for i := range t.lineRowCount {
 			t.lineRowCount[i] = 1
@@ -108,8 +108,8 @@ func (t *RichText) updateRowBoundsLazy(width float32) {
 
 	t.rowBoundsComputed = t.rowBoundsVersion
 	t.rowBoundsWidth = t.Size().Width
-	t.rowBoundsTruncation = t.Truncation
-	t.rowBoundsWrapping = t.Wrapping
+	t.rowBoundsTruncation = t.truncation
+	t.rowBoundsWrapping = t.wrapping
 	t.rowBoundsTextDir = textdir.Effective(bellui.TextDirectionAuto)
 
 	// rowToLine is served analytically in the lazy path (firstRowOfLine branches on
@@ -281,7 +281,7 @@ func (t *RichText) ensureLineMeasured(line int) {
 	// absolute at the read points (pre-rebrand tracker #400). Materializing the line once into a
 	// reusable scratch makes the produced bounds line-relative by construction.
 	var subs []rowBoundary
-	if t.Wrapping == bellui.TextWrapOff {
+	if t.wrapping == bellui.TextWrapOff {
 		subs = []rowBoundary{{segments: []RichTextSegment{seg}, begin: 0, end: high - low}}
 	} else {
 		style := seg.Style.TextStyle
@@ -304,7 +304,7 @@ func (t *RichText) ensureLineMeasured(line int) {
 		// Truncation is off in the lazy path, so the height limit never fires; pass a
 		// large height so the height-guarded early return is inert.
 		max := geo.NewSize(wrapWidth, float32(math.MaxInt32))
-		lineBoundsForRange(seg, lineRunes, 0, high-low, t.Wrapping, bellui.TextTruncateOff, max, measurer, widthChecker, &st)
+		lineBoundsForRange(seg, lineRunes, 0, high-low, t.wrapping, bellui.TextTruncateOff, max, measurer, widthChecker, &st)
 		subs = st.bounds
 	}
 	if len(subs) == 0 { // empty line safety (lineBoundsForRange appends one row when low==high)
@@ -352,7 +352,7 @@ func (t *RichText) lazyRowBoundary(row int) *rowBoundary {
 	b := subs[sub]
 	ls := t.buf.LineStart(line) // lineWrap offsets are line-relative; return absolute
 	return &rowBoundary{
-		segments:          []RichTextSegment{t.Segments[0]},
+		segments:          []RichTextSegment{t.segments[0]},
 		firstSegmentReuse: row,
 		begin:             ls + b.begin,
 		end:               ls + b.end,
@@ -452,7 +452,7 @@ func (t *RichText) lazyRowColFromTextPos(pos int) (row, col int) {
 // arbitrarily wide, so it scans logical lines (cheap integer compare) for the
 // longest and measures only that one.
 func (t *RichText) lazyVirtualWidth() float32 {
-	if t.Wrapping != bellui.TextWrapOff {
+	if t.wrapping != bellui.TextWrapOff {
 		return t.lazyMaxWidth
 	}
 	seg, ok := t.singleSegment()
@@ -521,7 +521,7 @@ func (t *RichText) lazyCanEdit() bool {
 // incrementally maintained model. Returns a copy of the removed runes.
 // Preconditions per lazyCanEdit.
 func (t *RichText) lazySpliceText(low, high int, ins []rune) []rune {
-	seg := t.Segments[0].(*TextSegment)
+	seg := t.segments[0].(*TextSegment)
 	n := t.buf.Len()
 	if low < 0 {
 		low = 0
@@ -607,7 +607,7 @@ func (t *RichText) lazyMaterialize() {
 		return
 	}
 	newText := t.buf.String()
-	t.Segments[0].(*TextSegment).Text = newText
+	t.segments[0].(*TextSegment).Text = newText
 	t.lazyStr = newText
 	t.stampContent()
 }
@@ -625,7 +625,7 @@ func (t *RichText) repairLazyLineCaches(a, z int, ins []rune) {
 	}
 	oldCount := z - a + 1
 	newCount := insLines + 1
-	wrapOff := t.Wrapping == bellui.TextWrapOff
+	wrapOff := t.wrapping == bellui.TextWrapOff
 
 	if newCount == oldCount {
 		// No change in logical-line count (the common no-newline edit): only the

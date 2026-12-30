@@ -6,12 +6,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	uitree "github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -63,7 +65,7 @@ func TestTree(t *testing.T) {
 	})
 	t.Run("Initializer_Populated", func(t *testing.T) {
 		tree := &Tree{
-			ChildUIDs: func(uid string) (children []string) {
+			childUIDs: func(uid string) (children []string) {
 				if uid == "" {
 					children = append(children, "a", "b", "c")
 				} else if uid == "c" {
@@ -71,13 +73,13 @@ func TestTree(t *testing.T) {
 				}
 				return children
 			},
-			IsBranch: func(uid string) bool {
+			isBranch: func(uid string) bool {
 				return uid == "" || uid == "c"
 			},
-			CreateNode: func(branch bool) core.CanvasObject {
+			createNode: func(branch bool) core.CanvasObject {
 				return &Label{}
 			},
-			UpdateNode: func(uid string, branch bool, node core.CanvasObject) {
+			updateNode: func(uid string, branch bool, node core.CanvasObject) {
 				node.(*Label).SetText(uid)
 			},
 		}
@@ -410,7 +412,7 @@ func TestTree_MinSize(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				assert.Equal(t, tt.expectedMinSize, (&Tree{
-					CreateNode: func(isBranch bool) core.CanvasObject {
+					createNode: func(isBranch bool) core.CanvasObject {
 						r := canvas.NewRectangle(color.Black)
 						if isBranch {
 							r.SetMinSize(tt.branchSize)
@@ -513,7 +515,7 @@ func TestTree_Select(t *testing.T) {
 	tree.Refresh() // Force layout
 
 	selection := make(chan string, 1)
-	tree.OnSelected = func(uid TreeNodeID) {
+	tree.onSelected = func(uid TreeNodeID) {
 		selection <- uid
 	}
 
@@ -537,7 +539,7 @@ func TestTree_Select_Unselects(t *testing.T) {
 	tree.Select("A")
 
 	unselection := make(chan string, 1)
-	tree.OnUnselected = func(uid TreeNodeID) {
+	tree.onUnselected = func(uid TreeNodeID) {
 		unselection <- uid
 	}
 
@@ -595,14 +597,14 @@ func TestTree_ScrollTo(t *testing.T) {
 
 	want := 3*min.Height + 2*sep
 	assert.Equal(t, want, tree.offset.Y)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 
 	tree.scroller.ScrollToOffset(geo.NewPos(35, want))
-	assert.Equal(t, float32(35), tree.scroller.Offset.X)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, float32(35), tree.scroller.Offset().X)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 	tree.ScrollTo("A")
-	assert.Equal(t, float32(35), tree.scroller.Offset.X)
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(35), tree.scroller.Offset().X)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToBottom(t *testing.T) {
@@ -637,7 +639,7 @@ func TestTree_ScrollToBottom(t *testing.T) {
 
 	want := 4 * (min.Height + sep)
 	assert.Equal(t, want, tree.offset.Y)
-	assert.Equal(t, want, tree.scroller.Offset.Y)
+	assert.Equal(t, want, tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollOffset(t *testing.T) {
@@ -660,7 +662,7 @@ func TestTree_ScrollOffset(t *testing.T) {
 	tree.ScrollToOffset(20)
 
 	assert.Equal(t, float32(20), tree.offset.Y)
-	assert.Equal(t, float32(20), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(20), tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToSelection(t *testing.T) {
@@ -683,18 +685,18 @@ func TestTree_ScrollToSelection(t *testing.T) {
 	tree.Resize(geo.NewSize(m.Width, m.Height*2+separatorThickness))
 
 	// Above
-	tree.scroller.Offset.Y = m.Height*3 + separatorThickness*3 // Showing "D" & "E"
-	tree.Refresh()                                             // Force layout
+	tree.scroller.ScrollToOffset(geo.NewPos(0, m.Height*3+separatorThickness*3)) // Showing "D" & "E"
+	tree.Refresh()                                                               // Force layout
 	tree.Select("A")
 	// Tree should scroll to the top to show A
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 
 	// Below
-	tree.scroller.Offset.Y = 0 // Showing "A" & "B"
-	tree.Refresh()             // Force layout
+	tree.scroller.ScrollToOffset(geo.Position{}) // Showing "A" & "B"
+	tree.Refresh()                               // Force layout
 	tree.Select("F")
 	// Tree should scroll to the bottom to show F
-	assert.Equal(t, m.Height*4+separatorThickness*3, tree.scroller.Offset.Y)
+	assert.Equal(t, m.Height*4+separatorThickness*3, tree.scroller.Offset().Y)
 }
 
 func TestTree_ScrollToTop(t *testing.T) {
@@ -716,7 +718,7 @@ func TestTree_ScrollToTop(t *testing.T) {
 
 	tree.ScrollToTop()
 	assert.Equal(t, float32(0), tree.offset.Y)
-	assert.Equal(t, float32(0), tree.scroller.Offset.Y)
+	assert.Equal(t, float32(0), tree.scroller.Offset().Y)
 }
 
 func TestTree_Tap(t *testing.T) {
@@ -728,7 +730,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		selected := false
-		tree.OnSelected = func(uid string) {
+		tree.onSelected = func(uid string) {
 			selected = true
 		}
 
@@ -744,7 +746,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		tapped := false
-		tree.OnBranchOpened = func(uid TreeNodeID) {
+		tree.onBranchOpened = func(uid TreeNodeID) {
 			tapped = true
 		}
 		test.Tap(getBranch(t, tree, "A").icon.(*branchIcon))
@@ -758,7 +760,7 @@ func TestTree_Tap(t *testing.T) {
 		tree.Refresh() // Force layout
 
 		selected := false
-		tree.OnSelected = func(uid TreeNodeID) {
+		tree.onSelected = func(uid TreeNodeID) {
 			selected = true
 		}
 		test.Tap(getLeaf(t, tree, "A"))
@@ -776,7 +778,7 @@ func TestTree_Unselect(t *testing.T) {
 	tree.Select("A")
 
 	unselection := ""
-	tree.OnUnselected = func(uid TreeNodeID) {
+	tree.onUnselected = func(uid TreeNodeID) {
 		unselection = uid
 	}
 
@@ -886,7 +888,7 @@ func TestTree_RefreshItem(t *testing.T) {
 
 	value := "Leaf"
 	tree := NewTreeWithStrings(data)
-	tree.UpdateNode = func(uid TreeNodeID, branch bool, node core.CanvasObject) {
+	tree.updateNode = func(uid TreeNodeID, branch bool, node core.CanvasObject) {
 		if uid == "foobar1" || uid == "foobar2" || uid == "foobar3" {
 			node.(*Label).SetText(value)
 			assert.False(t, branch)
@@ -900,14 +902,15 @@ func TestTree_RefreshItem(t *testing.T) {
 	w := test.NewTempWindow(t, tree)
 	w.Resize(geo.NewSize(100, 100))
 
-	r := test.TempWidgetRenderer(t, tree.scroller.Content.(*treeContent)).(*treeContentRenderer)
+	r := test.TempWidgetRenderer(t, tree.scroller.Content().(*treeContent)).(*treeContentRenderer)
 
-	assert.Equal(t, "Leaf", r.leaves["foobar1"].content.(*Label).Text)
+	assert.Equal(t, "Leaf", r.leaves["foobar1"].content.(*Label).text)
 
 	value = "Replaced"
 	tree.RefreshItem("foobar1")
-	assert.Equal(t, "Replaced", r.leaves["foobar1"].content.(*Label).Text)
-	assert.Equal(t, "Leaf", r.leaves["foobar2"].content.(*Label).Text)
+	uitree.CatchUpAll()
+	assert.Equal(t, "Replaced", r.leaves["foobar1"].content.(*Label).text)
+	assert.Equal(t, "Leaf", r.leaves["foobar2"].content.(*Label).text)
 }
 
 func TestTreeNodeRenderer_BackgroundColor(t *testing.T) {
@@ -919,13 +922,13 @@ func TestTreeNodeRenderer_BackgroundColor(t *testing.T) {
 	t.Run("Branch", func(t *testing.T) {
 		a := getBranch(t, tree, "A")
 		ar := test.TempWidgetRenderer(t, a).(*treeNodeRenderer)
-		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor())
 		assert.False(t, ar.background.Visible())
 	})
 	t.Run("Leaf", func(t *testing.T) {
 		b := getLeaf(t, tree, "B")
 		br := test.TempWidgetRenderer(t, b).(*treeNodeRenderer)
-		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor())
 		assert.False(t, br.background.Visible())
 	})
 }
@@ -940,20 +943,20 @@ func TestTreeNodeRenderer_BackgroundColor_Hovered(t *testing.T) {
 		a := getBranch(t, tree, "A")
 		ar := test.TempWidgetRenderer(t, a).(*treeNodeRenderer)
 		a.HoverIn(&event.HoverEvent{})
-		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor())
 		assert.True(t, ar.background.Visible())
 		a.HoverOut()
-		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), ar.background.FillColor())
 		assert.False(t, ar.background.Visible())
 	})
 	t.Run("Leaf", func(t *testing.T) {
 		b := getLeaf(t, tree, "B")
 		br := test.TempWidgetRenderer(t, b).(*treeNodeRenderer)
 		b.HoverIn(&event.HoverEvent{})
-		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor())
 		assert.True(t, br.background.Visible())
 		b.HoverOut()
-		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor)
+		assert.Equal(t, theme.Color(theme.ColorNameHover), br.background.FillColor())
 		assert.False(t, br.background.Visible())
 	})
 }

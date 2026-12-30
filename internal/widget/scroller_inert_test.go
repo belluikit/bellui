@@ -7,10 +7,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 // An inert Scroll, the one inside a disabled List or tree (#1215), refuses
@@ -23,12 +23,12 @@ func TestScroll_Inert(t *testing.T) {
 	content.SetMinSize(geo.NewSize(100, 1000))
 	s := NewVScroll(content)
 	inert := true
-	s.Inert = func() bool { return inert }
+	s.inert = func() bool { return inert }
 	s.Resize(geo.NewSize(100, 100))
 	r := cache.Renderer(s).(*scrollContainerRenderer)
 	r.Layout(s.Size())
 	moved := 0
-	s.OnScrolled = func(geo.Position) { moved++ }
+	s.onScrolled = func(geo.Position) { moved++ }
 	bar := r.vertArea
 
 	s.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DY: -50}})
@@ -41,15 +41,15 @@ func TestScroll_Inert(t *testing.T) {
 	bar.bar.Dragged(&event.DragEvent{Dragged: geo.Delta{DY: 50}})
 	bar.HoverIn(nil)
 	assert.False(t, bar.isMouseIn, "an inert scroll's bar took a hover")
-	assert.Zero(t, s.Offset.Y, "an inert scroll moved")
+	assert.Zero(t, s.offset.Y, "an inert scroll moved")
 	assert.Zero(t, moved, "OnScrolled fired")
 
 	s.ScrollToOffset(geo.NewPos(0, 50))
-	assert.Equal(t, float32(50), s.Offset.Y, "a scroll from code did not move an inert scroll")
+	assert.Equal(t, float32(50), s.offset.Y, "a scroll from code did not move an inert scroll")
 
 	inert = false
 	s.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DY: -50}})
-	assert.Equal(t, float32(100), s.Offset.Y, "a live scroll did not take the wheel")
+	assert.Equal(t, float32(100), s.offset.Y, "a live scroll did not take the wheel")
 	bar.Tapped(&event.PointEvent{Position: geo.NewPos(5, 95)})
-	assert.Greater(t, s.Offset.Y, float32(100), "a live scroll's bar did not take a tap")
+	assert.Greater(t, s.offset.Y, float32(100), "a live scroll's bar did not take a tap")
 }

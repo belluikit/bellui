@@ -18,6 +18,7 @@ import (
 // bellui release has (#337).
 func TestMetadataInitTemplateCarriesAllFields(t *testing.T) {
 	data := &appData{
+		Toolkit:        "github.com/belluikit/bellui",
 		Name:           "Notes",
 		AppID:          "com.example.notes",
 		AppVersion:     "1.0.0",
@@ -46,6 +47,7 @@ func TestMetadataInitTemplateCarriesAllFields(t *testing.T) {
 // app stops compiling the moment its metadata is injected.
 func TestMetadataInitTemplateEscapesStrings(t *testing.T) {
 	data := &appData{
+		Toolkit:        "github.com/belluikit/bellui",
 		Name:           `My "Pro" App`,
 		AppID:          "com.example.notes",
 		AppVersion:     "1.0.0",

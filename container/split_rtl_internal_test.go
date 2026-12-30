@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -71,7 +71,7 @@ func TestSplit_RTL(t *testing.T) {
 			Dragged:    geo.NewDelta(10, 0),
 		})
 		divider.DragEnd()
-		assert.InDelta(t, 0.4, split.Offset, 1e-9, "dragging right takes from Leading")
+		assert.InDelta(t, 0.4, split.offset, 1e-9, "dragging right takes from Leading")
 
 		top, bottom := smallRect(), smallRect()
 		v := NewVSplit(top, bottom)

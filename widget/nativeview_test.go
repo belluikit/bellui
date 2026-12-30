@@ -5,13 +5,13 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -314,14 +314,12 @@ func TestNativeViewHost_ClipsToScrollAndHidesWhenScrolledOut(t *testing.T) {
 	assert.LessOrEqual(t, v.clip.Size.Height, float32(100))
 
 	// Scroll past the host: it leaves the viewport entirely.
-	scroll.Offset = geo.NewPos(0, 1000)
-	scroll.Refresh()
+	scroll.ScrollToOffset(geo.NewPos(0, 1000))
 	h.Refresh()
 	assert.False(t, v.visible, "a host scrolled out of its viewport hides the native view")
 
 	// ...and comes back.
-	scroll.Offset = geo.NewPos(0, 0)
-	scroll.Refresh()
+	scroll.ScrollToTop()
 	h.Refresh()
 	assert.True(t, v.visible, "scrolling back into view shows it again")
 }

@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A row dragged onto another row by that row's place on screen lands there,
@@ -23,10 +23,10 @@ func TestTreeView_DragDropsAtPointerBelowOtherWidget(t *testing.T) {
 
 	for _, scrolled := range []bool{false, true} {
 		tv := NewTreeViewWithNodes(nodes)
-		tv.AllowReorder = true
+		tv.allowReorder = true
 		// The tree sits 50 below the window's top, under an entry.
 		entry := NewEntry()
-		w := test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{entry, tv}})
+		w := test.NewTempWindow(t, bellui.NewContainer(nil, entry, tv))
 		w.SetPadded(false)
 		w.Resize(geo.NewSize(300, 300))
 		entry.Resize(geo.NewSize(300, 50))
@@ -105,7 +105,7 @@ func TestTreeView_LongPressFallsBackToTheTap(t *testing.T) {
 	test.NewTempApp(t)
 	tv := NewTreeViewWithNodes([]TreeViewNode{{ID: "a", Text: "a"}, {ID: "b", Text: "b"}})
 	require.NoError(t, tv.AddNode("b", TreeViewNode{ID: "c", Text: "c"}))
-	tv.AllowReorder = true
+	tv.allowReorder = true
 	w := test.NewTempWindow(t, tv)
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(300, 300))

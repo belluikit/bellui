@@ -4,12 +4,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -49,7 +49,7 @@ func TestDatePicker_WideCardIsCentredAtItsOwnSize(t *testing.T) {
 			inside("next month", r.nextBtn)
 			inside("month button", r.monthBtn)
 			for _, h := range r.dayHeaders {
-				inside("day header "+h.Text, h)
+				inside("day header "+h.Text(), h)
 			}
 			for _, c := range r.dayCells {
 				inside("day cell", c)

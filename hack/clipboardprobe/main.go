@@ -28,13 +28,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -279,9 +279,9 @@ func runUI(a bellui.App) {
 	cb := a.Clipboard()
 
 	status := widget.NewLabel("capabilities: " + capabilities(cb))
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	preview := canvas.NewImageFromImage(image.NewNRGBA(image.Rect(0, 0, 1, 1)))
-	preview.FillMode = canvas.ImageFillContain
+	preview.SetFillMode(canvas.ImageFillContain)
 	preview.SetMinSize(geo.NewSize(128, 128))
 
 	report := func(format string, args ...any) {
@@ -303,7 +303,7 @@ func runUI(a bellui.App) {
 				report("no image on clipboard")
 				return
 			}
-			preview.Image = img
+			preview.SetImage(img)
 			preview.Refresh()
 			report("read %dx%d image", img.Bounds().Dx(), img.Bounds().Dy())
 		}),

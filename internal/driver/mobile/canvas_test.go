@@ -10,17 +10,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	_ "github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	_ "github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -57,8 +57,8 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 	c.SetContent(container.NewGridWithRows(2, slider, widget.NewLabel("Outside")))
 	c.Resize(geo.NewSize(100, 200))
 
-	assert.Zero(t, slider.Value)
-	lastValue := slider.Value
+	assert.Zero(t, slider.Value())
+	lastValue := slider.Value()
 
 	dragged := false
 	c.TapDown(geo.NewPos(23, 13), 0)
@@ -68,8 +68,8 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 		dragged = true
 	})
 	assert.True(t, dragged)
-	assert.Greater(t, slider.Value, lastValue)
-	lastValue = slider.Value
+	assert.Greater(t, slider.Value(), lastValue)
+	lastValue = slider.Value()
 
 	dragged = false
 	c.TapMove(geo.NewPos(40, 120), 0, func(wid event.Draggable, ev *event.DragEvent) {
@@ -78,7 +78,7 @@ func Test_canvas_DraggingOutOfWidget(t *testing.T) {
 		dragged = true
 	})
 	assert.True(t, dragged)
-	assert.Greater(t, slider.Value, lastValue)
+	assert.Greater(t, slider.Value(), lastValue)
 }
 
 func Test_canvas_Focusable(t *testing.T) {
@@ -134,6 +134,7 @@ func Test_canvas_Focusable(t *testing.T) {
 		c.TapDown(geo.NewPos(10, 10), 2)
 		assert.Equal(t, 1, content.focusedTimes)
 		assert.Equal(t, 1, content.unfocusedTimes)
+		c.TapCancel(pos, 2) // or its long press runs in the next test
 	}, true)
 }
 
@@ -215,16 +216,16 @@ func Test_canvas_ResizeWithModalPopUpOverlay(t *testing.T) {
 	c.Resize(canvasSize)
 
 	// get popup content padding dynamically
-	popupContentPadding := popup.MinSize().Subtract(popup.Content.MinSize())
+	popupContentPadding := popup.MinSize().Subtract(popup.Content().MinSize())
 
-	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content.Size())
+	assert.Equal(t, popupBgSize.Subtract(popupContentPadding), popup.Content().Size())
 	assert.Equal(t, canvasSize, popup.Size())
 }
 
 func Test_canvas_Tappable(t *testing.T) {
 	// Not NewLabel: it extends the label with itself, and ExtendBaseWidget
 	// keeps the first widget it is given (#1146).
-	content := &touchableLabel{Label: &widget.Label{Text: "Hi\nHi\nHi"}}
+	content := &touchableLabel{Label: widget.NewLabel("Hi\nHi\nHi")}
 	content.ExtendBaseWidget(content)
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(content)
@@ -342,9 +343,9 @@ func Test_canvas_LongPressToolTip(t *testing.T) {
 func Test_canvas_TappedAndDoubleTapped(t *testing.T) {
 	tapped := 0
 	but := newDoubleTappableButton()
-	but.OnTapped = func() {
+	but.SetOnTapped(func() {
 		tapped = 1
-	}
+	})
 	but.onDoubleTap = func() {
 		tapped = 2
 	}
@@ -387,6 +388,7 @@ func Test_canvas_TappedMulti(t *testing.T) {
 	})
 
 	assert.False(t, buttonTap, "button should not be tapped")
+	d.DoFromGoroutine(func() { c.TapCancel(tapPos, 0) }, true) // or its long press runs in the next test
 }
 
 func Test_canvas_TappedSecondary(t *testing.T) {
@@ -400,22 +402,25 @@ func Test_canvas_TappedSecondary(t *testing.T) {
 	obj.Move(geo.NewPos(3, 3))
 
 	tapPos := geo.NewPos(6, 6)
-	c.TapDown(tapPos, 0)
+	// The long-press timer goes off on the driver's loop, so the touches do too.
+	d.DoFromGoroutine(func() { c.TapDown(tapPos, 0) }, true)
 	time.Sleep(310 * time.Millisecond)
-	c.TapUp(tapPos, 0, func(wid event.Tappable, ev *event.PointEvent) {
-		obj.tap = true
-		wid.Tapped(ev)
-	}, func(wid event.SecondaryTappable, ev *event.PointEvent) {
-		obj.altTap = true
-		altTappedObj = wid
-		pointEvent = ev
-		wid.TappedSecondary(ev)
-	}, func(wid event.LongPressable, ev *event.PointEvent) {
-		wid.LongPressed(ev)
-	}, func(wid event.DoubleTappable, ev *event.PointEvent) {
-		wid.DoubleTapped(ev)
-	}, func(wid event.Draggable, ev *event.DragEvent) {
-	})
+	d.DoFromGoroutine(func() {
+		c.TapUp(tapPos, 0, func(wid event.Tappable, ev *event.PointEvent) {
+			obj.tap = true
+			wid.Tapped(ev)
+		}, func(wid event.SecondaryTappable, ev *event.PointEvent) {
+			obj.altTap = true
+			altTappedObj = wid
+			pointEvent = ev
+			wid.TappedSecondary(ev)
+		}, func(wid event.LongPressable, ev *event.PointEvent) {
+			wid.LongPressed(ev)
+		}, func(wid event.DoubleTappable, ev *event.PointEvent) {
+			wid.DoubleTapped(ev)
+		}, func(wid event.Draggable, ev *event.DragEvent) {
+		})
+	}, true)
 
 	assert.False(t, obj.tap, "don't tap primary")
 	assert.True(t, obj.altTap, "tap secondary")

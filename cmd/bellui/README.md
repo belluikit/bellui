@@ -14,6 +14,10 @@ regenerated from the toolkit's own Java sources — no cross-repo drift.
 go install github.com/belluikit/bellui/cmd/bellui@latest
 ```
 
+One command builds apps of both major versions of bellui: the app's `go.mod`
+says which (`github.com/belluikit/bellui` or `github.com/belluikit/bellui/v2`),
+and the source the command writes into the app imports that one.
+
 Releases are tagged `cmd/bellui/vX.Y.Z` on this repo (nested-module tag prefix).
 
 ## Android dex

@@ -7,14 +7,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // escapeOverlay is a minimal overlay that records whether it was asked to
@@ -96,10 +96,10 @@ func TestHandleEscape_MenuOverDialogClosesTheMenu(t *testing.T) {
 
 	dialogClosed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("form"), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		dialogClosed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	menu := widget.NewPopUpMenu(bellui.NewMenu("", bellui.NewMenuItem("A", func() {})), w.Canvas())
@@ -141,12 +141,12 @@ func TestHandleEscape_FieldInsideThePopUpCanClaimIt(t *testing.T) {
 	require.Same(t, entry, w.Canvas().Focused(), "the field inside the pop-up should hold focus")
 
 	// A host that gave the field its own meaning for Escape keeps the key.
-	entry.OnEscape = func() {}
+	entry.SetOnEscape(func() {})
 	assert.False(t, driver.HandleEscape(w.Canvas()))
 	assert.True(t, pop.Visible(), "the pop-up stays open while the field is using Escape")
 
 	// A plain field does not trap the user: Escape closes the pop-up around it.
-	entry.OnEscape = nil
+	entry.SetOnEscape(nil)
 	assert.True(t, driver.HandleEscape(w.Canvas()))
 	assert.False(t, pop.Visible())
 }
@@ -160,10 +160,10 @@ func TestHandleEscape_PopUpRunsItsHostCloseHook(t *testing.T) {
 
 	closed := 0
 	pop := widget.NewModalPopUp(widget.NewLabel("body"), w.Canvas())
-	pop.OnDismissed = func() {
+	pop.SetOnDismissed(func() {
 		closed++
 		pop.Hide()
-	}
+	})
 	pop.Show()
 
 	require.True(t, driver.HandleEscape(w.Canvas()))
@@ -219,9 +219,9 @@ func TestEscapeWouldDismiss_FocusedFieldClaimsIt(t *testing.T) {
 	w.Canvas().Focus(entry)
 	require.Same(t, entry, w.Canvas().Focused())
 
-	entry.OnEscape = func() {}
+	entry.SetOnEscape(func() {})
 	assert.False(t, driver.EscapeWouldDismiss(w.Canvas()), "the focused field's own state comes first")
-	entry.OnEscape = nil
+	entry.SetOnEscape(nil)
 	assert.True(t, driver.EscapeWouldDismiss(w.Canvas()))
 	assert.True(t, pop.Visible(), "asking must not close the pop-up")
 }

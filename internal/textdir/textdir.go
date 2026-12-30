@@ -8,9 +8,9 @@ import (
 
 	"golang.org/x/text/unicode/bidi"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // scanner finds a paragraph's first strong letter, one rune at a time (UAX #9

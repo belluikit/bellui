@@ -3,12 +3,12 @@ package chart
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func makeTestChart(name string, data []float64) *Chart {
@@ -69,7 +69,7 @@ func TestChartGroup_ZoomSync(t *testing.T) {
 	g.Resize(geo.NewSize(800, 400))
 
 	// Simulate a zoom on the price chart.
-	price.Events.Emit(interact.ZoomChangeEvent{
+	price.events.Emit(interact.ZoomChangeEvent{
 		Event:    interact.Event{Type: interact.EventZoomChange},
 		Start:    0.2,
 		End:      0.8,
@@ -96,7 +96,7 @@ func TestChartGroup_ZoomSyncDisabled(t *testing.T) {
 	g.SetSyncEnabled(false)
 
 	// Simulate a zoom on the price chart.
-	price.Events.Emit(interact.ZoomChangeEvent{
+	price.events.Emit(interact.ZoomChangeEvent{
 		Event:    interact.Event{Type: interact.EventZoomChange},
 		Start:    0.3,
 		End:      0.7,
@@ -166,8 +166,8 @@ func TestChartGroup_HoverOutDoesNotRecurse(t *testing.T) {
 	volume := makeTestChart("volume", []float64{100, 200, 300})
 
 	var priceOuts, volumeOuts int
-	price.Events.On(interact.EventMouseOut, func(interface{}) { priceOuts++ })
-	volume.Events.On(interact.EventMouseOut, func(interface{}) { volumeOuts++ })
+	price.events.On(interact.EventMouseOut, func(interface{}) { priceOuts++ })
+	volume.events.On(interact.EventMouseOut, func(interface{}) { volumeOuts++ })
 
 	g := NewChartGroup(Pane{Chart: price, Height: 1}, Pane{Chart: volume, Height: 1})
 	g.Resize(geo.NewSize(800, 400))
@@ -198,7 +198,7 @@ func TestChart_HoverOutIdempotent(t *testing.T) {
 	c.Resize(geo.NewSize(400, 200))
 
 	var outs int
-	c.Events.On(interact.EventMouseOut, func(interface{}) { outs++ })
+	c.events.On(interact.EventMouseOut, func(interface{}) { outs++ })
 
 	c.HoverOut()
 	c.HoverOut()

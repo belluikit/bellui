@@ -11,13 +11,12 @@ import (
 	"image"
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // makePattern builds a distinctive 96x96 image so a paste is visually
@@ -45,11 +44,11 @@ func main() {
 	w := a.NewWindow("Image Clipboard Probe (#580)")
 
 	status := widget.NewLabel("Tap Copy, then Paste. Paste should show the pattern.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 
 	src := makePattern()
 	srcImg := canvas.NewImageFromImage(src)
-	srcImg.FillMode = canvas.ImageFillContain
+	srcImg.SetFillMode(canvas.ImageFillContain)
 	srcImg.SetMinSize(geo.NewSize(96, 96))
 
 	pasted := canvas.NewRectangle(color.Gray{Y: 40})
@@ -64,15 +63,15 @@ func main() {
 		img, ok := bellui.ClipboardImage()
 		if !ok || img == nil {
 			status.SetText("ClipboardImage: no image (ok=false)")
-			pastedBox.Objects = []core.CanvasObject{pasted}
+			pastedBox.SetObjects(pasted)
 			pastedBox.Refresh()
 			return
 		}
 		b := img.Bounds()
 		ci := canvas.NewImageFromImage(img)
-		ci.FillMode = canvas.ImageFillContain
+		ci.SetFillMode(canvas.ImageFillContain)
 		ci.SetMinSize(geo.NewSize(96, 96))
-		pastedBox.Objects = []core.CanvasObject{ci}
+		pastedBox.SetObjects(ci)
 		pastedBox.Refresh()
 		status.SetText(fmt.Sprintf("ClipboardImage OK — %dx%d", b.Dx(), b.Dy()))
 	})

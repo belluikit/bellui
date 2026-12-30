@@ -5,16 +5,21 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // DatePicker is an MD3-compliant date picker with a calendar grid.
@@ -33,23 +38,11 @@ import (
 // Since: 1.0
 type DatePicker struct {
 	DisableableWidget
-	Selected  time.Time
-	OnChanged func(time.Time) `json:"-"`
+	selected time.Time
+	min, max time.Time
 
-	// Min is the earliest date the user can pick, and Max the latest. Days
-	// outside them are drawn in the disabled colour and refuse a tap, a key
-	// and a screen reader's press; the month buttons stop at them, and the
-	// year list offers only the years between them. A zero Min is 1 January
-	// 1900 and a zero Max 31 December 2100. Only the date counts, not the
-	// time of day. A Selected date outside them is still shown. Call Refresh
-	// after changing them.
-	//
-	// Since: 1.18
-	Min time.Time
-	// Max is the latest date the user can pick; see Min.
-	//
-	// Since: 1.18
-	Max time.Time
+	onChanged        func(time.Time)
+	changedListeners listen.List[func(time.Time)]
 
 	viewing time.Time // month being displayed
 
@@ -83,7 +76,7 @@ func (d *DatePicker) limits() (lo, hi time.Time) {
 	if d.viewing.IsZero() {
 		loc = time.Local
 	}
-	return dateLimits(d.Min, d.Max, loc)
+	return dateLimits(d.min, d.max, loc)
 }
 
 // inLimits reports whether t's date is one the user can pick.
@@ -173,7 +166,7 @@ func (d *DatePicker) NoSoftKeyboard() bool { return true }
 func (d *DatePicker) FocusGained() {
 	d.focused = true
 	if d.cursor.IsZero() {
-		d.cursor = d.Selected
+		d.cursor = d.selected
 		if d.cursor.IsZero() {
 			d.cursor = time.Now()
 		}
@@ -244,10 +237,8 @@ func (d *DatePicker) TypedKey(ev *event.KeyEvent) {
 		if d.cursor.IsZero() || !d.inLimits(d.cursor) {
 			return
 		}
-		d.Selected = time.Date(d.cursor.Year(), d.cursor.Month(), d.cursor.Day(), 0, 0, 0, 0, d.viewing.Location())
-		if d.OnChanged != nil {
-			d.OnChanged(d.Selected)
-		}
+		d.selected = time.Date(d.cursor.Year(), d.cursor.Month(), d.cursor.Day(), 0, 0, 0, 0, d.viewing.Location())
+		d.fireChanged()
 		d.Refresh()
 	}
 }
@@ -296,12 +287,150 @@ func (d *DatePicker) moveCursor(to time.Time) {
 //
 // Since: 1.0
 func NewDatePicker(selected time.Time, changed func(time.Time)) *DatePicker {
-	d := &DatePicker{Selected: selected, OnChanged: changed, viewing: selected}
+	d := &DatePicker{selected: selected, onChanged: changed}
+	d.startViewing()
+	d.ExtendBaseWidget(d)
+	return d
+}
+
+// Selected is the date picked last, or the zero time.
+//
+// Since: 2.0
+func (d *DatePicker) Selected() time.Time {
+	own.Check()
+	return d.selected
+}
+
+// SetSelected picks a date, or none with the zero time, and shows its month. One
+// outside the limits is shown too. It reports the change as the user's own does.
+// [DatePicker.SetSelectedSilently] doesn't.
+//
+// Since: 2.0
+func (d *DatePicker) SetSelected(date time.Time) {
+	if d.setSelected(date) {
+		d.fireChanged()
+	}
+}
+
+// SetSelectedSilently is SetSelected without a report: no handler or listener is called.
+//
+// Since: 2.0
+func (d *DatePicker) SetSelectedSilently(date time.Time) {
+	d.setSelected(date)
+}
+
+func (d *DatePicker) setSelected(date time.Time) (changed bool) {
+	own.Check()
+	if sameTime(d.selected, date) {
+		return false
+	}
+	d.selected = date
+	c := tree.Paint
+	if !date.IsZero() {
+		d.viewing = date
+		// The keyboard cursor goes there too, now or when the focus comes.
+		d.cursor = time.Time{}
+		if d.focused {
+			d.cursor = date
+		}
+		if d.years {
+			d.years = false
+			c = tree.Layout
+		}
+	}
+	d.stateChanged(c)
+	return true
+}
+
+// startViewing shows the month of the selected date, or this month, at first.
+func (d *DatePicker) startViewing() {
+	if !d.viewing.IsZero() {
+		return
+	}
+	d.viewing = d.selected
 	if d.viewing.IsZero() {
 		d.viewing = time.Now()
 	}
-	d.ExtendBaseWidget(d)
-	return d
+}
+
+// Min is the earliest date the user can pick, zero for 1 January 1900.
+//
+// Since: 2.0
+func (d *DatePicker) Min() time.Time {
+	own.Check()
+	return d.min
+}
+
+// SetMin sets the earliest date the user can pick. Days before it are drawn in
+// the disabled colour and refuse a tap, a key and a screen reader's press. The
+// month buttons stop at it, and the list of years begins with its year. Zero is 1
+// January 1900. Only the date counts, not the time of day. A selected date
+// outside the limits is still shown.
+//
+// Since: 2.0
+func (d *DatePicker) SetMin(date time.Time) {
+	own.Check()
+	if sameTime(d.min, date) {
+		return
+	}
+	d.min = date
+	d.stateChanged(tree.Paint)
+}
+
+// Max is the latest date the user can pick, zero for 31 December 2100.
+//
+// Since: 2.0
+func (d *DatePicker) Max() time.Time {
+	own.Check()
+	return d.max
+}
+
+// SetMax sets the latest date the user can pick, as [DatePicker.SetMin] sets the
+// earliest. Zero is 31 December 2100.
+//
+// Since: 2.0
+func (d *DatePicker) SetMax(date time.Time) {
+	own.Check()
+	if sameTime(d.max, date) {
+		return
+	}
+	d.max = date
+	d.stateChanged(tree.Paint)
+}
+
+// OnChanged is the handler [DatePicker.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (d *DatePicker) OnChanged() func(time.Time) {
+	own.Check()
+	return d.onChanged
+}
+
+// SetOnChanged sets the one function to call with the date that is picked, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [DatePicker.AddChangedListener].
+//
+// Since: 2.0
+func (d *DatePicker) SetOnChanged(changed func(time.Time)) {
+	own.Check()
+	d.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the date that is picked, after
+// the handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (d *DatePicker) AddChangedListener(changed func(time.Time)) (remove func()) {
+	own.Check()
+	return d.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (d *DatePicker) fireChanged() {
+	if f := d.onChanged; f != nil {
+		f(d.selected)
+	}
+	d.changedListeners.Each(func(changed func(time.Time)) { changed(d.selected) })
 }
 
 // AccessibleRole returns [core.RoleGroup]; the month navigation buttons
@@ -313,10 +442,10 @@ func (d *DatePicker) AccessibleLabel() string { return lang.L("Select date") }
 
 // AccessibleValue returns the selected date in the locale's format.
 func (d *DatePicker) AccessibleValue() string {
-	if d.Selected.IsZero() {
+	if d.selected.IsZero() {
 		return ""
 	}
-	return lang.FormatDate(d.Selected)
+	return lang.FormatDate(d.selected)
 }
 
 // AccessibleActiveDescendant returns the day the keyboard cursor is on, or the
@@ -326,6 +455,7 @@ func (d *DatePicker) AccessibleActiveDescendant() any {
 	if d.cursorCell == nil {
 		return nil
 	}
+	tree.CatchUp(d.super()) // a key may have moved the cursor just now
 	if cell := d.cursorCell(); cell != nil {
 		return cell
 	}
@@ -341,16 +471,25 @@ func (d *DatePicker) MinSize() geo.Size {
 	return d.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (d *DatePicker) HeightForWidth(width float32) float32 {
+	d.ExtendBaseWidget(d)
+	return d.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer returns a new renderer for the date picker.
 func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	d.ExtendBaseWidget(d)
+	d.startViewing()
 
 	bg := canvas.NewRectangle(color.Transparent)
 
 	// The month and year shown, as a button that opens the year list (#1963).
 	monthBtn := &dateMonthButton{open: func() bool { return d.years }}
-	monthBtn.Icon, monthBtn.IconPlacement, monthBtn.Style = theme.MenuDropDownIcon(), ButtonIconTrailingText, ButtonStyleText
-	monthBtn.OnTapped = func() {
+	monthBtn.icon, monthBtn.iconPlacement, monthBtn.style = theme.MenuDropDownIcon(), ButtonIconTrailingText, ButtonStyleText
+	monthBtn.onTapped = func() {
 		if d.years {
 			d.hideYears()
 		} else {
@@ -389,12 +528,12 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	nextBtn.SetAccessibilityLabel(lang.L("Next month"))
 
 	// The year list, filled when it is first shown.
-	yearGrid := &bellui.Container{Layout: &yearGridLayout{
+	yearGrid := bellui.NewContainer(&yearGridLayout{
 		cellHeight: func() float32 { return d.Theme().Size(theme.SizeNameIconButtonSize) },
 		rtl:        func() bool { return isRTLAt(d) },
-	}}
+	})
 	yearScroll := internalWidget.NewVScroll(yearGrid)
-	yearScroll.HideShadows = true // drawn as bars across the picker's surface
+	yearScroll.SetHideShadows(true) // drawn as bars across the picker's surface
 	yearScroll.Hide()
 
 	// Day of week headers.
@@ -402,7 +541,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	days := lang.DayHeaders()
 	for i, dayName := range days {
 		t := canvas.NewText(dayName, color.White)
-		t.Alignment = bellui.TextAlignCenter
+		t.SetAlignment(bellui.TextAlignCenter)
 		dayHeaders[i] = t
 	}
 
@@ -450,8 +589,8 @@ func ShowDatePicker(selected time.Time, changed func(time.Time), c core.Canvas) 
 }
 
 // ShowDatePickerWithLimits is [ShowDatePicker] with the earliest and latest
-// date the user can pick, as [DatePicker.Min] and [DatePicker.Max] describe
-// them. A zero min or max is the default, 1900 or 2100.
+// date the user can pick, as [DatePicker.SetMin] and [DatePicker.SetMax]
+// describe them. A zero min or max is the default, 1900 or 2100.
 //
 // Since: 1.18
 func ShowDatePickerWithLimits(selected, min, max time.Time, changed func(time.Time), c core.Canvas) {
@@ -470,33 +609,27 @@ func ShowDatePickerWithDirection(selected time.Time, changed func(time.Time), di
 
 func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir bellui.Direction, c core.Canvas) {
 	picker := NewDatePicker(selected, nil)
-	picker.Min, picker.Max = min, max
+	picker.min, picker.max = min, max
 
 	var popUp *PopUp
 	picker.fitToShown(func() { popUp.refitKeepingTop() }) // #2008
-	okBtn := &Button{Text: lang.L("OK"), Style: ButtonStyleFilled, OnTapped: func() {
+	okBtn := &Button{text: lang.L("OK"), style: ButtonStyleFilled, onTapped: func() {
 		if changed != nil {
-			changed(picker.Selected)
+			changed(picker.selected)
 		}
 		if popUp != nil {
 			popUp.Hide()
 		}
 	}}
-	cancelBtn := &Button{Text: lang.L("Cancel"), Style: ButtonStyleText, OnTapped: func() {
+	cancelBtn := &Button{text: lang.L("Cancel"), style: ButtonStyleText, onTapped: func() {
 		if popUp != nil {
 			popUp.Hide()
 		}
 	}}
 
-	buttons := &bellui.Container{
-		Layout:  layout.NewHBoxLayout(),
-		Objects: []core.CanvasObject{layout.NewSpacer(), cancelBtn, okBtn},
-	}
+	buttons := bellui.NewContainer(layout.NewHBoxLayout(), layout.NewSpacer(), cancelBtn, okBtn)
 
-	content := &bellui.Container{
-		Layout:  layout.NewVBoxLayout(),
-		Objects: []core.CanvasObject{picker, buttons},
-	}
+	content := bellui.NewContainer(layout.NewVBoxLayout(), picker, buttons)
 
 	popUp = showPickerPopUp(content, dir, c)
 }
@@ -505,7 +638,7 @@ func showDatePicker(selected, min, max time.Time, changed func(time.Time), dir b
 // dir: shown on a canvas, a picker has no opener a direction scope could
 // reach it through (#1746). DirectionAuto leaves it in the canvas' direction.
 func showPickerPopUp(content core.CanvasObject, dir bellui.Direction, c core.Canvas) *PopUp {
-	th := theme.Current()
+	th := themeOn(c)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	popUp := NewModalPopUp(content, c)
@@ -537,7 +670,7 @@ func newDateDayCell(onTap func(*dateDayCell)) *dateDayCell {
 	c := &dateDayCell{onTap: onTap}
 	c.bg = &canvas.Circle{}
 	c.label = canvas.NewText("", color.White)
-	c.label.Alignment = bellui.TextAlignCenter
+	c.label.SetAlignment(bellui.TextAlignCenter)
 	c.ExtendBaseWidget(c)
 	return c
 }
@@ -587,7 +720,7 @@ func (c *dateDayCell) pressShape() (internalWidget.PressShape, bool) {
 		Pos:          c.bg.Position(),
 		Size:         size,
 		CornerRadius: size.Width / 2,
-		Content:      c.label.Color,
+		Content:      c.label.Color(),
 		FromCenter:   true,
 	}, true
 }
@@ -793,8 +926,8 @@ func (r *datePickerRenderer) Refresh() {
 	th := r.picker.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
-	r.bg.CornerRadius = 28
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHigh, v))
+	r.bg.SetCornerRadius(28)
 	r.bg.Refresh()
 
 	// A disabled picker draws its text in the disabled colour and its
@@ -816,25 +949,25 @@ func (r *datePickerRenderer) Refresh() {
 		return th.Color(name, v)
 	}
 
-	r.monthBtn.Text = lang.FormatMonthYear(viewing)
+	r.monthBtn.text = lang.FormatMonthYear(viewing)
 	r.monthBtn.Refresh()
 
 	years := r.picker.years
 	for _, o := range []core.CanvasObject{r.prevBtn, r.nextBtn} {
-		showIf(o, !years)
+		internalWidget.ShowIf(o, !years)
 	}
 	for _, h := range r.dayHeaders {
-		showIf(h, !years)
+		internalWidget.ShowIf(h, !years)
 	}
-	showIf(r.yearScroll, years)
+	internalWidget.ShowIf(r.yearScroll, years)
 
 	// Day headers (refresh text in case locale changed).
 	headerTextSize := th.Size(theme.SizeNameBodySmall)
 	days := lang.DayHeaders()
 	for i, h := range r.dayHeaders {
-		h.Text = days[i]
-		h.TextSize = headerTextSize
-		h.Color = textColor(theme.ColorNameOnSurfaceVariant)
+		h.SetText(days[i])
+		h.SetTextSize(headerTextSize)
+		h.SetColor(textColor(theme.ColorNameOnSurfaceVariant))
 		h.Refresh()
 	}
 
@@ -844,12 +977,12 @@ func (r *datePickerRenderer) Refresh() {
 	daysInMonth := daysIn(viewing.Month(), viewing.Year())
 
 	today := time.Now()
-	sel := r.picker.Selected
+	sel := r.picker.selected
 
 	cellTextSize := th.Size(theme.SizeNameBodyMedium)
 	for i := 0; i < 42; i++ {
 		cell := r.dayCells[i]
-		cell.label.TextSize = cellTextSize
+		cell.label.SetTextSize(cellTextSize)
 		dayNum := i - startDay + 1
 
 		if dayNum < 1 || dayNum > daysInMonth {
@@ -857,13 +990,13 @@ func (r *datePickerRenderer) Refresh() {
 			cell.selected = false
 			cell.focused = false
 			cell.Hide()
-			cell.label.Text = ""
-			cell.bg.FillColor = color.Transparent
-			cell.bg.StrokeWidth = 0
-			cell.bg.StrokeColor = color.Transparent
+			cell.label.SetText("")
+			cell.bg.SetFillColor(color.Transparent)
+			cell.bg.SetStrokeWidth(0)
+			cell.bg.SetStrokeColor(color.Transparent)
 		} else {
 			cell.Show()
-			cell.label.Text = fmt.Sprintf("%d", dayNum)
+			cell.label.SetText(fmt.Sprintf("%d", dayNum))
 			cell.day = dayNum
 			cell.month = int(viewing.Month())
 			cell.year = viewing.Year()
@@ -879,32 +1012,32 @@ func (r *datePickerRenderer) Refresh() {
 
 			switch {
 			case isSelected && (disabled || cell.outside):
-				cell.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
+				cell.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 			case isSelected:
-				cell.bg.FillColor = th.Color(theme.ColorNamePrimary, v)
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
+				cell.bg.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 			case cell.outside:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 			case isToday:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = textColor(theme.ColorNamePrimary)
-				cell.label.Color = textColor(theme.ColorNamePrimary)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(textColor(theme.ColorNamePrimary))
+				cell.label.SetColor(textColor(theme.ColorNamePrimary))
 			default:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = textColor(theme.ColorNameOnSurface)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(textColor(theme.ColorNameOnSurface))
 			}
 			// The keyboard cursor draws a focus ring on top of any of the
 			// three looks above (pre-rebrand tracker #534).
 			if isFocused {
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = th.Color(theme.ColorNameFocus, v)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(th.Color(theme.ColorNameFocus, v))
 			}
 		}
 		cell.bg.Refresh()
@@ -944,7 +1077,7 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 			objects[i] = c
 		}
 		r.yearFirst = first
-		r.yearGrid.Objects = objects
+		kids.Set(r.yearGrid, objects)
 	}
 
 	th := r.picker.Theme()
@@ -954,14 +1087,14 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 	for _, c := range r.yearCells {
 		c.selected = c.year == r.picker.viewing.Year()
 		c.focused = r.picker.focused && c.year == r.picker.yearCursor
-		c.label.TextSize = size
+		c.label.SetTextSize(size)
 		styleYearCell(c, th, v, c.year == thisYear)
 		c.Refresh()
 	}
 
 	gridH := r.yearGrid.MinSize().Height
 	r.yearGrid.Resize(geo.NewSize(r.yearScroll.Size().Width, gridH))
-	r.yearGrid.Layout.Layout(r.yearGrid.Objects, r.yearGrid.Size()) // the cells may be new
+	r.yearGrid.Layout().Layout(kids.Of(r.yearGrid), r.yearGrid.Size()) // the cells may be new
 	if r.yearsShown && !rebuilt && r.scrolledTo == r.picker.yearCursor {
 		return
 	}
@@ -986,7 +1119,7 @@ func (r *datePickerRenderer) cursorCell() core.CanvasObject {
 		}
 		return nil
 	}
-	top := r.yearScroll.Offset.Y
+	top := r.yearScroll.Offset().Y
 	for _, c := range r.yearCells {
 		if c.focused && c.Position().Y+c.Size().Height > top && c.Position().Y < top+r.yearScroll.Size().Height {
 			return c
@@ -1004,30 +1137,19 @@ func setEnabled(d core.Disableable, on bool) {
 	}
 }
 
-// showIf shows or hides o.
-func showIf(o core.CanvasObject, show bool) {
-	if show {
-		o.Show()
-	} else {
-		o.Hide()
-	}
-}
-
 // selectDay commits a tapped day cell as the picker's selection, and moves the
 // keyboard cursor to it.
 func (d *DatePicker) selectDay(c *dateDayCell) {
 	if d.Disabled() {
 		return
 	}
-	d.Selected = time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, d.viewing.Location())
+	d.selected = time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, d.viewing.Location())
 	// A click drops the focus. The picker takes it back, its cursor on the day,
 	// for a screen reader to say the day and the arrows to go on from it
 	// (#2036); before OnChanged, which may close the picker or move the focus.
-	d.cursor = d.Selected
+	d.cursor = d.selected
 	d.takeFocus()
-	if d.OnChanged != nil {
-		d.OnChanged(d.Selected)
-	}
+	d.fireChanged()
 	d.Refresh()
 }
 

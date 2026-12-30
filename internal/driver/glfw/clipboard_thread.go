@@ -3,7 +3,7 @@
 
 package glfw
 
-import "github.com/belluikit/bellui/internal/async"
+import "github.com/belluikit/bellui/v2/internal/async"
 
 // runOnClipboardThread runs f on the main thread and waits for it, running
 // inline when already there. The native clipboard bridges need this: the

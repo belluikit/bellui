@@ -7,8 +7,8 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 func TestResolveBaseDirection(t *testing.T) {

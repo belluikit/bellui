@@ -31,12 +31,12 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -63,8 +63,8 @@ func table() core.CanvasObject {
 		},
 		func(id widget.TableCellID, o core.CanvasObject) {
 			stack := o.(*bellui.Container)
-			label := stack.Objects[0].(*widget.Label)
-			controls := stack.Objects[1].(*bellui.Container)
+			label := stack.Objects()[0].(*widget.Label)
+			controls := stack.Objects()[1].(*bellui.Container)
 			if id.Col < 2 {
 				label.SetText(fmt.Sprintf("r%dc%d", id.Row, id.Col))
 				label.Show()
@@ -73,17 +73,18 @@ func table() core.CanvasObject {
 			}
 			label.Hide()
 			controls.Show()
-			open := controls.Objects[0].(*widget.Button)
-			open.OnTapped = func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) }
-			done := controls.Objects[1].(*widget.Check)
-			done.OnChanged = func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) }
-		})
+			open := controls.Objects()[0].(*widget.Button)
+			open.SetOnTapped(func() { log.Printf("cellnameprobe tapped=open row=%d", id.Row) })
+			done := controls.Objects()[1].(*widget.Check)
+			done.SetOnChanged(func(v bool) { log.Printf("cellnameprobe checked=done row=%d value=%v", id.Row, v) })
+		},
+	)
 	t.SetColumnWidth(0, 90)
 	t.SetColumnWidth(1, 90)
 	t.SetColumnWidth(2, 200)
-	t.OnSelected = func(id widget.TableCellID) {
+	t.SetOnSelected(func(id widget.TableCellID) {
 		log.Printf("cellnameprobe selected=table row=%d col=%d", id.Row, id.Col)
-	}
+	})
 	return t
 }
 
@@ -91,8 +92,9 @@ func list() core.CanvasObject {
 	l := widget.NewList(
 		func() int { return 5 },
 		func() core.CanvasObject { return widget.NewLabel("item") },
-		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("item %d", id)) })
-	l.OnSelected = func(id widget.ListItemID) { log.Printf("cellnameprobe selected=list row=%d", id) }
+		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("item %d", id)) },
+	)
+	l.SetOnSelected(func(id widget.ListItemID) { log.Printf("cellnameprobe selected=list row=%d", id) })
 	return l
 }
 
@@ -102,8 +104,9 @@ func grid() core.CanvasObject {
 		func() core.CanvasObject { return widget.NewLabel("tile") },
 		func(id widget.GridWrapItemID, o core.CanvasObject) {
 			o.(*widget.Label).SetText(fmt.Sprintf("tile %d", id))
-		})
-	g.OnSelected = func(id widget.GridWrapItemID) { log.Printf("cellnameprobe selected=grid item=%d", id) }
+		},
+	)
+	g.SetOnSelected(func(id widget.GridWrapItemID) { log.Printf("cellnameprobe selected=grid item=%d", id) })
 	return g
 }
 
@@ -113,6 +116,6 @@ func tree() core.CanvasObject {
 		"Fruit": {"Apple", "Pear"},
 	})
 	t.OpenBranch("Fruit")
-	t.OnSelected = func(id widget.TreeNodeID) { log.Printf("cellnameprobe selected=tree node=%s", id) }
+	t.SetOnSelected(func(id widget.TreeNodeID) { log.Printf("cellnameprobe selected=tree node=%s", id) })
 	return t
 }

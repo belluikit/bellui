@@ -9,13 +9,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // rowTexts returns the visible text objects rt draws, in row order, whichever
@@ -26,14 +26,14 @@ func rowTexts(t *testing.T, rt *RichText) []*canvas.Text {
 	r := test.TempWidgetRenderer(t, rt).(*textRenderer)
 	objs := r.origObjs
 	if len(objs) == 0 && rt.scr != nil {
-		objs = rt.scr.Content.(*bellui.Container).Objects[1].(*bellui.Container).Objects
+		objs = rt.scr.Content().(*bellui.Container).Objects()[1].(*bellui.Container).Objects()
 	}
 	if len(objs) == 0 {
 		objs = r.Objects()
 	}
 	var out []*canvas.Text
 	for _, o := range objs {
-		if tx, ok := o.(*canvas.Text); ok && tx.Visible() && strings.TrimSpace(tx.Text) != "" {
+		if tx, ok := o.(*canvas.Text); ok && tx.Visible() && strings.TrimSpace(tx.Text()) != "" {
 			out = append(out, tx)
 		}
 	}
@@ -64,9 +64,9 @@ func TestRichText_CaretsFollowRowAlignmentAndIndent(t *testing.T) {
 		for _, st := range styles {
 			where := fmt.Sprintf("%s, lazy path %v", st.name, virt)
 			rt := NewRichText(&TextSegment{Style: st.style, Text: "Hello"})
-			rt.Selectable = true
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.selectable = true
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(300, 120))
 			require.Equal(t, virt, rt.lazy, where)
@@ -77,7 +77,7 @@ func TestRichText_CaretsFollowRowAlignmentAndIndent(t *testing.T) {
 			size := rt.Theme().Size(theme.SizeNameText)
 			for _, col := range []int{0, 5} {
 				caret := rt.lineSizeToColumn(col, 0, size, pad, true).Width + rt.selection.alignOffsetX(0)
-				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 				assert.InDelta(t, want, caret, 0.05, "%s: caret at column %d", where, col)
 			}
 			w.Close()
@@ -106,7 +106,7 @@ func TestRichEntry_CaretFollowsRowAlignmentAndIndent(t *testing.T) {
 		border := e.Theme().Size(theme.SizeNameInputBorder)
 		for col := 0; col <= 5; col++ {
 			pos, _ := e.caretRectAt(0, col, false)
-			want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+			want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 			assert.InDelta(t, want, pos.X+border/2, 0.05, "%s: caret at column %d", st.name, col)
 
 			// A point just right of the caret resolves to the same column.
@@ -130,9 +130,9 @@ func TestRichText_LazyBlockquoteWrapsAndDrawsAtItsIndent(t *testing.T) {
 		app.Settings().SetTheme(th)
 		mk := func(virt bool) (*RichText, bellui.Window) {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: text})
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			return rt, test.NewWindow(rt)
 		}
 		lazy, lw := mk(true)
@@ -148,9 +148,9 @@ func TestRichText_LazyBlockquoteWrapsAndDrawsAtItsIndent(t *testing.T) {
 			require.Greater(t, len(lr), 1, "the text must wrap")
 			require.True(t, slices.Equal(dr, lr), "width %v: lazy rows %q, dense rows %q", width, lr, dr)
 			for _, tx := range rowTexts(t, lazy) {
-				require.InDelta(t, pad+indent, tx.Position().X, 0.01, "width %v: row %q", width, tx.Text)
-				end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text, " "), tx.TextSize, tx.TextStyle).Width
-				require.LessOrEqual(t, end, lazy.Size().Width-pad+0.5, "width %v: row %q ends past the right edge", width, tx.Text)
+				require.InDelta(t, pad+indent, tx.Position().X, 0.01, "width %v: row %q", width, tx.Text())
+				end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text(), " "), tx.TextSize(), tx.TextStyle()).Width
+				require.LessOrEqual(t, end, lazy.Size().Width-pad+0.5, "width %v: row %q ends past the right edge", width, tx.Text())
 			}
 		}
 		lw.Close()
@@ -189,17 +189,17 @@ func TestRichText_BlockquoteMinWidthCountsItsIndent(t *testing.T) {
 		}, func(rt *RichText) bool { return !rt.lazy && !rt.blockLazy && !rt.varHeight }},
 		{"lazy", func() *RichText {
 			rt := NewRichText(&TextSegment{Style: RichTextStyleBlockquote, Text: quote})
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.lazy }},
 		{"windowed blocks", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 		{"folded (variable height)", func() *RichText {
 			rt := NewRichText(many()...)
-			rt.virtualize = true
+			rt.windowed = true
 			rt.Resize(geo.NewSize(400, 600))
 			rt.CreateRenderer()
 			rt.updateRowBounds()
@@ -245,7 +245,7 @@ func TestRichText_BlockquoteScrolledInWidensByItsIndent(t *testing.T) {
 		segs = append(segs, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 	}
 	rt := NewRichText(segs...)
-	rt.virtualize = true
+	rt.windowed = true
 	rt.Resize(geo.NewSize(400, 600))
 	rt.CreateRenderer()
 	rt.updateRowBounds()

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // richStyleEqual compares two RichTextStyles by value. It exists because

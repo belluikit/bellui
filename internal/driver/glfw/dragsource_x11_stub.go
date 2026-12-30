@@ -5,7 +5,7 @@ package glfw
 import (
 	"image"
 
-	"github.com/belluikit/bellui/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/desktop"
 )
 
 // startDragX11 is the no-op stub for Linux builds that do not compile the X11

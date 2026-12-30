@@ -7,12 +7,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // headerTable shows a table with a header row and a header column, so the
@@ -36,11 +36,11 @@ func headerTableWith(t *testing.T, createHeader func() core.CanvasObject) *Table
 		},
 		func(TableCellID, core.CanvasObject) {},
 	)
-	table.ShowHeaderRow = true
-	table.ShowHeaderColumn = true
+	table.showHeaderRow = true
+	table.showHeaderColumn = true
 	if createHeader != nil {
-		table.CreateHeader = createHeader
-		table.UpdateHeader = func(TableCellID, core.CanvasObject) {}
+		table.createHeader = createHeader
+		table.updateHeader = func(TableCellID, core.CanvasObject) {}
 	}
 	w := test.NewTempWindow(t, table)
 	w.Resize(geo.NewSize(400, 400))

@@ -8,16 +8,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // countingRect is a non-text, non-volatile CanvasObject that counts MinSize
-// calls. It does NOT implement HeightForWidth and is not a *richImage, so rows
+// calls. It is no widget, so rows
 // backed by it are eligible for the per-row height cache (pre-rebrand tracker #158 Step 1).
 type countingRect struct {
 	*canvas.Rectangle
@@ -29,6 +29,8 @@ func (c *countingRect) MinSize() geo.Size {
 	*c.count++
 	return c.min
 }
+
+func (c *countingRect) HeightForWidth(float32) float32 { return c.MinSize().Height }
 
 // countingSegment is a block (non-inline) segment whose visual is a countingRect.
 type countingSegment struct {
@@ -46,7 +48,7 @@ func (s *countingSegment) Select(geo.Position, geo.Position) {}
 func (s *countingSegment) SelectedText() string              { return "" }
 func (s *countingSegment) Unselect()                         {}
 
-// countingHFWRect is a volatile CanvasObject (implements HeightForWidth), standing
+// countingHFWRect is a volatile CanvasObject (a widget), standing
 // in for a table/code block whose size can change after async content resolves.
 // Rows backed by it are intentionally excluded from the height cache.
 type countingHFWRect struct {
@@ -57,6 +59,9 @@ type countingHFWRect struct {
 
 func (c *countingHFWRect) MinSize() geo.Size              { *c.count++; return c.min }
 func (c *countingHFWRect) HeightForWidth(float32) float32 { *c.count++; return c.min.Height }
+func (c *countingHFWRect) CreateRenderer() core.WidgetRenderer {
+	return NewSimpleRenderer(c.Rectangle)
+}
 
 type countingHFWSegment struct {
 	count  *int
@@ -74,7 +79,7 @@ func (s *countingHFWSegment) SelectedText() string              { return "" }
 func (s *countingHFWSegment) Unselect()                         {}
 
 // rowHeightCacheFixture builds a multi-segment RichText interleaving text rows
-// with a non-volatile spy block and a volatile (HeightForWidth) spy block, lays
+// with a non-volatile spy block and a volatile (widget) spy block, lays
 // it out, and returns the widget, its renderer, and the two call counters.
 func rowHeightCacheFixture(t *testing.T) (rich *RichText, r *textRenderer, nonVolatile, volatile *int) {
 	t.Helper()
@@ -93,7 +98,7 @@ func rowHeightCacheFixture(t *testing.T) (rich *RichText, r *textRenderer, nonVo
 	// Word-wrap mirrors real mixed content (markdown/HTML). In this mode the
 	// width branch of calculateMin is skipped, so the per-row height cache is the
 	// only per-row measurement — exactly what Step 1 targets.
-	rich.Wrapping = bellui.TextWrapWord
+	rich.wrapping = bellui.TextWrapWord
 	rich.Resize(geo.NewSize(400, 600))
 	rich.CreateRenderer()
 	test.TempWidgetRenderer(t, rich) // force a layout pass so rowBounds + objects exist

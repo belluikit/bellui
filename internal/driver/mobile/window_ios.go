@@ -3,7 +3,7 @@
 package mobile
 
 import (
-	belluiDriver "github.com/belluikit/bellui/driver"
+	belluiDriver "github.com/belluikit/bellui/v2/driver"
 )
 
 // Assert we are satisfying the driver.NativeWindow interface

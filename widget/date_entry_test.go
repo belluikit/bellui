@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestDateEntry_SetDate(t *testing.T) {
@@ -20,10 +20,10 @@ func TestDateEntry_SetDate(t *testing.T) {
 	dt := time.Date(2025, time.March, 5, 0, 0, 0, 0, time.UTC)
 	e.SetDate(dt)
 
-	assert.Equal(t, "03/05/2025", e.Text)
-	assert.Equal(t, dt.Year(), e.Selected.Year())
-	assert.Equal(t, dt.Month(), e.Selected.Month())
-	assert.Equal(t, dt.Day(), e.Selected.Day())
+	assert.Equal(t, "03/05/2025", e.text)
+	assert.Equal(t, dt.Year(), e.selected.Year())
+	assert.Equal(t, dt.Month(), e.selected.Month())
+	assert.Equal(t, dt.Day(), e.selected.Day())
 }
 
 func TestDateEntry_Date(t *testing.T) {
@@ -73,7 +73,7 @@ func TestDateEntry_OnChanged(t *testing.T) {
 
 	var called time.Time
 	e := NewDateEntry()
-	e.OnChanged = func(t time.Time) {
+	e.onChanged = func(t time.Time) {
 		called = t
 	}
 
@@ -89,18 +89,18 @@ func TestDateEntry_ActionItem(t *testing.T) {
 
 	e := NewDateEntry()
 	_ = test.TempWidgetRenderer(t, e)
-	assert.NotNil(t, e.ActionItem, "calendar button should be set")
+	assert.NotNil(t, e.actionItem, "calendar button should be set")
 }
 
 func TestDateEntry_Placeholder(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	e := NewDateEntry()
-	assert.Equal(t, "MM/DD/YYYY", e.PlaceHolder)
+	assert.Equal(t, "MM/DD/YYYY", e.placeHolder)
 
 	lang.SetLocaleForTests(t, "de-DE")
 	e2 := NewDateEntry()
-	assert.Equal(t, "DD.MM.YYYY", e2.PlaceHolder)
+	assert.Equal(t, "DD.MM.YYYY", e2.placeHolder)
 }
 
 func TestDateEntry_GermanLocale(t *testing.T) {
@@ -110,7 +110,7 @@ func TestDateEntry_GermanLocale(t *testing.T) {
 	e := NewDateEntry()
 	dt := time.Date(2025, time.March, 5, 0, 0, 0, 0, time.UTC)
 	e.SetDate(dt)
-	assert.Equal(t, "05.03.2025", e.Text)
+	assert.Equal(t, "05.03.2025", e.text)
 
 	parsed, err := e.Date()
 	assert.NoError(t, err)
@@ -130,7 +130,7 @@ func TestDateEntry_TypedRune_Digits(t *testing.T) {
 	// Digits should be accepted.
 	e.TypedRune('1')
 	e.TypedRune('2')
-	assert.Equal(t, "12", e.Text)
+	assert.Equal(t, "12", e.text)
 }
 
 func TestDateEntry_TypedRune_Separators(t *testing.T) {
@@ -143,7 +143,7 @@ func TestDateEntry_TypedRune_Separators(t *testing.T) {
 	e.TypedRune('/')
 	e.TypedRune('.')
 	e.TypedRune('-')
-	assert.Equal(t, "/.-", e.Text)
+	assert.Equal(t, "/.-", e.text)
 }
 
 func TestDateEntry_TypedRune_RejectsLetters(t *testing.T) {
@@ -156,7 +156,7 @@ func TestDateEntry_TypedRune_RejectsLetters(t *testing.T) {
 	e.TypedRune('a')
 	e.TypedRune('Z')
 	e.TypedRune('!')
-	assert.Equal(t, "", e.Text, "letters and symbols should be rejected")
+	assert.Equal(t, "", e.text, "letters and symbols should be rejected")
 }
 
 func TestDateEntry_TypedShortcut_Paste(t *testing.T) {
@@ -169,7 +169,7 @@ func TestDateEntry_TypedShortcut_Paste(t *testing.T) {
 	clipboard := test.NewClipboard()
 	clipboard.SetContent("03/05/2025abc!")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: clipboard})
-	assert.Equal(t, "03/05/2025", e.Text, "non-date characters should be filtered from paste")
+	assert.Equal(t, "03/05/2025", e.text, "non-date characters should be filtered from paste")
 }
 
 func TestDateEntry_RoundTrip_MultiLocale(t *testing.T) {
@@ -196,15 +196,15 @@ func TestDateEntry_Disable(t *testing.T) {
 
 	e := NewDateEntry()
 	_ = test.TempWidgetRenderer(t, e)
-	assert.NotNil(t, e.ActionItem)
+	assert.NotNil(t, e.actionItem)
 
 	e.Disable()
 	assert.True(t, e.Disabled())
-	assert.True(t, e.ActionItem.(core.Disableable).Disabled(), "ActionItem should be disabled")
+	assert.True(t, e.actionItem.(core.Disableable).Disabled(), "ActionItem should be disabled")
 
 	e.Enable()
 	assert.False(t, e.Disabled())
-	assert.False(t, e.ActionItem.(core.Disableable).Disabled(), "ActionItem should be enabled")
+	assert.False(t, e.actionItem.(core.Disableable).Disabled(), "ActionItem should be enabled")
 }
 
 func TestDateEntry_EntryOnChanged_NotHijacked(t *testing.T) {
@@ -213,12 +213,12 @@ func TestDateEntry_EntryOnChanged_NotHijacked(t *testing.T) {
 
 	var rawText string
 	e := NewDateEntry()
-	e.Entry.OnChanged = func(s string) {
+	e.Entry.onChanged = func(s string) {
 		rawText = s
 	}
 
 	var parsedDate time.Time
-	e.OnChanged = func(t time.Time) {
+	e.onChanged = func(t time.Time) {
 		parsedDate = t
 	}
 
@@ -233,7 +233,7 @@ func TestDateEntry_OnChanged_NotCalledForInvalid(t *testing.T) {
 
 	called := false
 	e := NewDateEntry()
-	e.OnChanged = func(_ time.Time) {
+	e.onChanged = func(_ time.Time) {
 		called = true
 	}
 

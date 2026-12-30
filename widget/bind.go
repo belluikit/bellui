@@ -3,7 +3,7 @@ package widget
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/flow"
+	"github.com/belluikit/bellui/v2/flow"
 )
 
 // BindEntry creates a bidirectional binding between an Entry and a flow.Value[string].
@@ -18,23 +18,17 @@ func BindEntry(entry *Entry, value *flow.Value[string]) func() {
 	entry.SetText(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if entry.Text != v {
+		if entry.Text() != v {
 			entry.SetText(v)
 		}
 	})
 
 	// Entry → Value
-	prev := entry.OnChanged
-	entry.OnChanged = func(s string) {
-		value.Set(s)
-		if prev != nil {
-			prev(s)
-		}
-	}
+	unbind := entry.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		entry.OnChanged = prev
+		unbind()
 	}
 }
 
@@ -64,22 +58,16 @@ func BindCheck(check *Check, value *flow.Value[bool]) func() {
 	check.SetChecked(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if check.Checked != v {
+		if check.checked != v {
 			check.SetChecked(v)
 		}
 	})
 
-	prev := check.OnChanged
-	check.OnChanged = func(b bool) {
-		value.Set(b)
-		if prev != nil {
-			prev(b)
-		}
-	}
+	unbind := check.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		check.OnChanged = prev
+		unbind()
 	}
 }
 
@@ -89,22 +77,16 @@ func BindSlider(slider *Slider, value *flow.Value[float64]) func() {
 	slider.SetValue(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if slider.Value != v {
+		if slider.value != v {
 			slider.SetValue(v)
 		}
 	})
 
-	prev := slider.OnChanged
-	slider.OnChanged = func(f float64) {
-		value.Set(f)
-		if prev != nil {
-			prev(f)
-		}
-	}
+	unbind := slider.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		slider.OnChanged = prev
+		unbind()
 	}
 }
 

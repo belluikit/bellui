@@ -1,11 +1,12 @@
 package common
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // cullMargin is how far outside a clip-owner's bounds the paint of its
@@ -107,9 +108,9 @@ func shadowReach(obj core.CanvasObject) float32 {
 		return 0
 	}
 	reach := float32(0)
-	for _, o := range r.Objects() {
+	for _, o := range tree.Objects(w, r) {
 		if s, ok := o.(*canvas.BoxShadow); ok {
-			reach = max(reach, s.BlurRadius*2+max(abs32(s.OffsetX), abs32(s.OffsetY)))
+			reach = max(reach, s.BlurRadius()*2+max(abs32(s.OffsetX()), abs32(s.OffsetY())))
 		}
 	}
 	return reach

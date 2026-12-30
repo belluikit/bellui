@@ -21,13 +21,13 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -38,25 +38,25 @@ func main() {
 	list := widget.NewList(func() int { return 100 },
 		func() core.CanvasObject { return widget.NewLabel("row") },
 		func(id widget.ListItemID, o core.CanvasObject) { o.(*widget.Label).SetText(fmt.Sprintf("Row %d", id)) })
-	list.OnSelected = func(id widget.ListItemID) { log.Printf("TAP row %d", id) }
+	list.SetOnSelected(func(id widget.ListItemID) { log.Printf("TAP row %d", id) })
 
 	tabs := container.NewAppTabs(
 		container.NewTabItem("Rows", list),
 		container.NewTabItem("Second", widget.NewLabel("Second tab")),
 		container.NewTabItem("Third", widget.NewLabel("Third tab")),
 	)
-	tabs.OnSelected = func(t *container.TabItem) { log.Printf("TAP tab %s", t.Text) }
+	tabs.SetOnSelected(func(t *container.TabItem) { log.Printf("TAP tab %s", t.Text) })
 
 	nav := widget.NewNavigationBar([]*widget.NavigationBarItem{
 		{Label: "Home", Icon: theme.HomeIcon()},
 		{Label: "Mail", Icon: theme.MailComposeIcon()},
 		{Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
-	nav.OnChanged = func(i int) {
+	nav.SetOnChanged(func(i int) {
 		log.Printf("TAP nav %d", i)
-		nav.Selected = i
+		nav.SetSelectedSilently(i)
 		nav.Refresh()
-	}
+	})
 
 	w.SetContent(container.NewBorder(nil, nav, nil, nil, tabs))
 	w.Resize(geo.NewSize(400, 700))

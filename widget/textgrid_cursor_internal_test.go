@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -31,8 +31,8 @@ func newCursorGrid(t *testing.T, lineNumbers bool, lines int, scroll bellui.Scro
 	t.Helper()
 	test.NewTempApp(t)
 	g := NewTextGrid()
-	g.Scroll = scroll
-	g.ShowLineNumbers = lineNumbers
+	g.scroll = scroll
+	g.showLineNumbers = lineNumbers
 	g.SetText(strings.TrimSuffix(strings.Repeat(row+"\n", lines), "\n"))
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
@@ -52,8 +52,8 @@ func drawnCellPos(t *testing.T, g *TextGrid, row, cell int) geo.Position {
 	cache.Renderer(r).Layout(r.Size())
 	require.Less(t, cell*3, len(r.objects), "row %d has no cell %d", row, cell)
 	pos := r.Position().Add(r.objects[cell*3].Position())
-	if g.scroll != nil && g.scroll.Visible() {
-		pos = pos.Subtract(g.scroll.Offset)
+	if g.scroller != nil && g.scroller.Visible() {
+		pos = pos.Subtract(g.scroller.Offset())
 	}
 	return pos
 }
@@ -104,10 +104,10 @@ func TestTextGrid_CursorLocationRoundTrip(t *testing.T) {
 				require.Equal(t, tc.gutter, g.content.gutterCells())
 				cell := g.content.cellSize
 				if scrolled {
-					g.scroll.ScrollToOffset(geo.NewPos(5*cell.Width+3, 2*cell.Height+4))
+					g.scroller.ScrollToOffset(geo.NewPos(5*cell.Width+3, 2*cell.Height+4))
 					g.Refresh()
-					require.NotEqual(t, float32(0), g.scroll.Offset.X, "scrolled across")
-					require.NotEqual(t, float32(0), g.scroll.Offset.Y, "scrolled down")
+					require.NotEqual(t, float32(0), g.scroller.Offset().X, "scrolled across")
+					require.NotEqual(t, float32(0), g.scroller.Offset().Y, "scrolled down")
 				}
 				half := geo.NewPos(cell.Width/2, cell.Height/2)
 				for r := 2; r < 5; r++ {
@@ -157,12 +157,12 @@ func TestTextGrid_SetTextScrollsToLineStart(t *testing.T) {
 				}
 				g := newCursorGrid(t, tc.lineNumbers, lines, bellui.ScrollBoth, strings.Repeat("x", 80))
 				cell := g.content.cellSize
-				g.scroll.ScrollToOffset(geo.NewPos(cellsAcross*cell.Width, 2*cell.Height))
+				g.scroller.ScrollToOffset(geo.NewPos(cellsAcross*cell.Width, 2*cell.Height))
 				g.Refresh()
-				require.Equal(t, cellsAcross*cell.Width, g.scroll.Offset.X)
+				require.Equal(t, cellsAcross*cell.Width, g.scroller.Offset().X)
 
 				g.SetText(strings.TrimSuffix(strings.Repeat(strings.Repeat("y", 80)+"\n", lines-1), "\n"))
-				assert.Equal(t, float32(0), g.scroll.Offset.X, "scrolled back to the drawn left edge")
+				assert.Equal(t, float32(0), g.scroller.Offset().X, "scrolled back to the drawn left edge")
 			})
 		}
 	}

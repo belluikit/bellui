@@ -3,7 +3,7 @@ package cache
 import (
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // selectableModeSet is set the first time any canvas is given a selectable

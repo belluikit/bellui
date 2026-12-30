@@ -3,8 +3,8 @@ package coord
 import (
 	"math"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/axis"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
 )
 
 // GeoCoord implements a Web Mercator (EPSG:3857) coordinate system

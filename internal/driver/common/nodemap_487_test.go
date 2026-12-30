@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TestWalkConfirmsTheNodeMapOncePerGeneration pins the node map shortcut
@@ -23,7 +23,7 @@ func TestWalkConfirmsTheNodeMapOncePerGeneration(t *testing.T) {
 	tree := &renderCacheTree{root: &RenderCacheNode{obj: container.NewWithoutLayout(rect)}}
 	c := &Canvas{}
 	c.Initialize(nil, func() {})
-	c.SetContentTreeAndFocusMgr(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.SetContentTreeAndFocusMgr(canvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 
 	c.walkTree(tree, nil, nil, nil, nil)
 	node, ok := c.nodeMap.Load(rect)

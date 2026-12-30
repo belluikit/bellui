@@ -5,11 +5,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func rowsMap(rows []detailRow) map[string]string {
@@ -48,9 +49,11 @@ func TestDescribe_BasicAndAccessibility(t *testing.T) {
 func TestDescribe_ScrollOffset(t *testing.T) {
 	test.NewTempApp(t)
 
-	sc := container.NewScroll(widget.NewLabel("x"))
+	content := canvas.NewRectangle(nil)
+	content.SetMinSize(geo.NewSize(200, 200))
+	sc := container.NewScroll(content)
 	sc.Resize(geo.NewSize(50, 50))
-	sc.Offset = geo.NewPos(7, 9)
+	sc.ScrollToOffset(geo.NewPos(7, 9))
 
 	n := &node{obj: sc, typeName: "*container.Scroll", kind: kindWidget, size: geo.NewSize(50, 50), visible: true}
 	got := rowsMap(describe(n))

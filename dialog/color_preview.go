@@ -3,11 +3,11 @@ package dialog
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // colorPreview displays a 2 part rectangle showing the current and previous selected colours
@@ -48,6 +48,11 @@ func (p *colorPreview) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+func (p *colorPreview) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 type colorPreviewRenderer struct {
 	internalwidget.BaseRenderer
 	preview    *colorPreview
@@ -72,8 +77,8 @@ func (r *colorPreviewRenderer) MinSize() geo.Size {
 func (r *colorPreviewRenderer) Refresh() {
 	r.background.Refresh()
 
-	r.old.FillColor = r.preview.previous
+	r.old.SetFillColor(r.preview.previous)
 	r.old.Refresh()
-	r.new.FillColor = r.preview.current
+	r.new.SetFillColor(r.preview.current)
 	r.new.Refresh()
 }

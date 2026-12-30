@@ -1,7 +1,7 @@
 package theme
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // DefaultEmojiFont returns the font resource for the built-in emoji font.

@@ -1,7 +1,7 @@
 package app
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 var meta = bellui.AppMetadata{

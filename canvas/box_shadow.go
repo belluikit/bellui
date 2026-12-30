@@ -3,38 +3,30 @@ package canvas
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
 )
 
 // BoxShadow is a canvas object that renders a blurred shadow behind a widget:
-// its rounded rect, in Color, blurred by a Gaussian. The GPU painters
+// its rounded rect, in its colour, blurred by a Gaussian. The GPU painters
 // approximate the Gaussian with a 9-tap blur; the software painter, which
 // draws headless captures and test images, computes it exactly, within a few
 // levels of the GPU result (hack/shadowprobe). The GL painter draws nothing on
 // a target without framebuffers (wasm), and no painter draws a shadow whose
-// BlurRadius is 0.
+// blur radius is 0.
 type BoxShadow struct {
 	baseObject
 
-	// Color is the shadow base color (typically black with some alpha).
-	Color color.Color
-
-	// BlurRadius is the blur radius in logical pixels, as in CSS box-shadow:
-	// the shadow is blurred by a Gaussian of sigma BlurRadius/2, so its edge
-	// fades over about BlurRadius either side. Larger values produce softer,
-	// more spread-out shadows.
-	BlurRadius float32
-
-	// OffsetX and OffsetY shift the shadow relative to the widget.
-	OffsetX, OffsetY float32
-
-	// CornerRadius matches the parent widget's corner rounding.
-	CornerRadius float32
+	color        color.Color
+	blurRadius   float32
+	offsetX      float32
+	offsetY      float32
+	cornerRadius float32
 }
 
 // NewBoxShadow creates a new box shadow with the given color and blur radius.
 func NewBoxShadow(c color.Color, blurRadius float32) *BoxShadow {
-	return &BoxShadow{Color: c, BlurRadius: blurRadius}
+	return &BoxShadow{color: c, blurRadius: blurRadius}
 }
 
 // Refresh causes this shadow to be redrawn.
@@ -69,4 +61,107 @@ func (s *BoxShadow) Resize(size geo.Size) {
 	s.baseObject.Resize(size)
 
 	repaint(s)
+}
+
+// Color is the colour of the shadow, usually black that is partly clear.
+//
+// Since: 2.0
+func (s *BoxShadow) Color() color.Color {
+	own.Check()
+	return s.color
+}
+
+// SetColor changes [BoxShadow.Color] and draws the shape again.
+//
+// Since: 2.0
+func (s *BoxShadow) SetColor(clr color.Color) {
+	own.Check()
+	was := s.color
+	s.color = clr
+	if !sameColor(was, clr) {
+		changed(&s.node, s)
+	}
+}
+
+// BlurRadius is how far the edge of the shadow fades, as in the CSS box-shadow.
+// The blur is a Gaussian with a sigma of half of it, so the edge fades over about
+// this much on either side.
+//
+// Since: 2.0
+func (s *BoxShadow) BlurRadius() float32 {
+	own.Check()
+	return s.blurRadius
+}
+
+// SetBlurRadius changes [BoxShadow.BlurRadius] and draws the shape again.
+//
+// Since: 2.0
+func (s *BoxShadow) SetBlurRadius(radius float32) {
+	own.Check()
+	if s.blurRadius == radius {
+		return
+	}
+	s.blurRadius = radius
+	changed(&s.node, s)
+}
+
+// OffsetX is how far the shadow is moved to the right.
+//
+// Since: 2.0
+func (s *BoxShadow) OffsetX() float32 {
+	own.Check()
+	return s.offsetX
+}
+
+// SetOffsetX changes [BoxShadow.OffsetX] and draws the shape again.
+//
+// Since: 2.0
+func (s *BoxShadow) SetOffsetX(offsetX float32) {
+	own.Check()
+	if s.offsetX == offsetX {
+		return
+	}
+	s.offsetX = offsetX
+	changed(&s.node, s)
+}
+
+// OffsetY is how far the shadow is moved down.
+//
+// Since: 2.0
+func (s *BoxShadow) OffsetY() float32 {
+	own.Check()
+	return s.offsetY
+}
+
+// SetOffsetY changes [BoxShadow.OffsetY] and draws the shape again.
+//
+// Since: 2.0
+func (s *BoxShadow) SetOffsetY(offsetY float32) {
+	own.Check()
+	if s.offsetY == offsetY {
+		return
+	}
+	s.offsetY = offsetY
+	changed(&s.node, s)
+}
+
+// CornerRadius is the radius of the corners, which is that of the shape the
+// shadow is under.
+//
+// Since: 2.0
+func (s *BoxShadow) CornerRadius() float32 {
+	own.Check()
+	return s.cornerRadius
+}
+
+// SetCornerRadius changes [BoxShadow.CornerRadius] and draws the shape again.
+//
+// Since: 2.0
+func (s *BoxShadow) SetCornerRadius(radius float32) {
+	own.Check()
+	if s.cornerRadius == radius {
+		return
+	}
+	s.cornerRadius = radius
+	changed(&s.node, s)
 }

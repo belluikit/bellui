@@ -1,15 +1,15 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -58,7 +58,7 @@ func (r *passwordRevealer) AccessibleRole() core.AccessibleRole { return core.Ro
 // AccessibleLabel returns a localized "Show password" / "Hide password"
 // depending on which action a press would perform.
 func (r *passwordRevealer) AccessibleLabel() string {
-	if r.entry.Password {
+	if r.entry.password {
 		return lang.L("Show password")
 	}
 	return lang.L("Hide password")
@@ -91,9 +91,9 @@ func (r *passwordRevealer) Tapped(ev *event.PointEvent) {
 	internalwidget.TapPress(&r.pressTarget, ev)
 
 	r.entry.setFieldsAndRefresh(func() {
-		r.entry.Password = !r.entry.Password
+		r.entry.password = !r.entry.password
 	})
-	r.setShown(!r.entry.Password)
+	r.setShown(!r.entry.password)
 	if c := bellui.CurrentApp().Driver().CanvasForObject(r); c != nil {
 		c.Focus(r.entry.super().(event.Focusable))
 	}
@@ -115,8 +115,8 @@ func (r *passwordRevealer) setShown(shown bool) {
 // hidePassword hides the password again if the button showed it. The caller
 // refreshes.
 func (e *Entry) hidePassword() {
-	if r, ok := e.ActionItem.(*passwordRevealer); ok && r.shown {
-		e.Password = true
+	if r, ok := e.actionItem.(*passwordRevealer); ok && r.shown {
+		e.password = true
 		r.setShown(false)
 	}
 }
@@ -172,14 +172,14 @@ func (r *passwordRevealerRenderer) MinSize() geo.Size {
 
 func (r *passwordRevealerRenderer) Refresh() {
 	th := r.entry.Theme()
-	if !r.entry.Password {
-		r.icon.Resource = th.Icon(theme.IconNameVisibility)
+	if !r.entry.password {
+		r.icon.SetResource(th.Icon(theme.IconNameVisibility))
 	} else {
-		r.icon.Resource = th.Icon(theme.IconNameVisibilityOff)
+		r.icon.SetResource(th.Icon(theme.IconNameVisibilityOff))
 	}
 
 	if r.entry.Disabled() {
-		r.icon.Resource = theme.NewDisabledResource(r.icon.Resource)
+		r.icon.SetResource(theme.NewDisabledResource(r.icon.Resource()))
 	}
 	r.icon.Refresh()
 }

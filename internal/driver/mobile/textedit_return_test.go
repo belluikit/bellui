@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/textedit"
-	"github.com/belluikit/bellui/internal/textinput"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/textedit"
+	"github.com/belluikit/bellui/v2/internal/textinput"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // keyRecorder is a focusable widget that takes keys but is not a text editor,
@@ -74,7 +74,7 @@ func TestHandleTextEdit_NewlineInBoundEditorIsText(t *testing.T) {
 	require.True(t, d.textInput.Bind(c.Focused()))
 
 	d.handleTextEdit(c, textedit.Event{Start: 1, End: 1, Text: "\n"})
-	assert.Equal(t, "a\nb", entry.Text)
+	assert.Equal(t, "a\nb", entry.Text())
 }
 
 // iOS's keyboard deletes by selecting the character before the caret and

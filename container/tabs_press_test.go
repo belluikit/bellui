@@ -6,17 +6,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func assertSameRGB(t *testing.T, want, got color.Color) {
@@ -40,8 +40,8 @@ func TestTabButton_PressFeedback(t *testing.T) {
 		b.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(7, 8)}})
 		assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 		assert.Equal(t, b.Size(), press.Ripple.Size(), "the pressed state does not fill the tab")
-		assert.Equal(t, geo.NewPos(7, 8), press.Ripple.Center)
-		assertSameRGB(t, test.Theme().Color(want, v), press.Ripple.Color)
+		assert.Equal(t, geo.NewPos(7, 8), press.Ripple.Center())
+		assertSameRGB(t, test.Theme().Color(want, v), press.Ripple.Color())
 		b.TouchUp(&mobile.TouchEvent{})
 		assert.False(t, press.Pressed())
 
@@ -56,9 +56,9 @@ func TestTabButton_PressFeedback(t *testing.T) {
 
 	b := tabButtonAt(t, tabs, 1)
 	press := intwidget.PressFeedbackOf(&b.PressTarget)
-	press.Ripple.Radius = 0
+	press.Ripple.SetRadius(0)
 	b.PerformAccessibleAction("select")
-	assert.NotZero(t, press.Ripple.Radius, "selecting a tab from code showed no press")
+	assert.NotZero(t, press.Ripple.Radius(), "selecting a tab from code showed no press")
 
 	b.Disable()
 	b.TouchDown(&mobile.TouchEvent{})
@@ -79,9 +79,9 @@ func TestTabCloseButton_PressFeedback(t *testing.T) {
 	close.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(1, 2)}})
 	assert.True(t, press.Pressed())
 	assert.Equal(t, close.Size(), press.Ripple.Size())
-	assert.Equal(t, close.Size().Width/2, press.Ripple.CornerRadius, "the close button's pressed state is not a circle")
-	assert.Equal(t, geo.NewPos(close.Size().Width/2, close.Size().Height/2), press.Ripple.Center)
-	assertSameRGB(t, test.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()), press.Ripple.Color)
+	assert.Equal(t, close.Size().Width/2, press.Ripple.CornerRadius(), "the close button's pressed state is not a circle")
+	assert.Equal(t, geo.NewPos(close.Size().Width/2, close.Size().Height/2), press.Ripple.Center())
+	assertSameRGB(t, test.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()), press.Ripple.Color())
 	assert.False(t, intwidget.PressFeedbackOf(&b.PressTarget).Pressed(), "a press on the close button pressed the tab")
 	close.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())

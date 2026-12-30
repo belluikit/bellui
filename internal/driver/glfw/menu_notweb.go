@@ -3,8 +3,8 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 func addMissingQuitForMainMenu(menus *bellui.MainMenu, w *window) *bellui.MainMenu {

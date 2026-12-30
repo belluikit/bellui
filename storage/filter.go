@@ -3,8 +3,8 @@ package storage
 import (
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/repository/mime"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/repository/mime"
 )
 
 // FileFilter is an interface that can be implemented to provide a filter to a file dialog.

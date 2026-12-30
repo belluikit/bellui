@@ -5,9 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestSoftwareGolden renders the pre-rebrand tracker #1086 aligned scene through the software painter

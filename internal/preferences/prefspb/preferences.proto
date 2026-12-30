@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.preferences.v1;
 
-option go_package = "github.com/belluikit/bellui/internal/preferences/prefspb;prefspb";
+option go_package = "github.com/belluikit/bellui/v2/internal/preferences/prefspb;prefspb";
 
 // Preferences is the wire schema for the per-app preferences store, encoded in
 // the textual PXF format (replacing the legacy preferences.json). Each entry maps

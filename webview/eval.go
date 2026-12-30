@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Args are the named arguments of [WebView.EvalFunc], marshalled to JSON and

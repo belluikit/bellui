@@ -3,9 +3,11 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -37,7 +39,7 @@ func TestCheckGroup_FocusRendering(t *testing.T) {
 	})
 
 	t.Run("disable/enable focused", func(t *testing.T) {
-		check := &widget.CheckGroup{Options: []string{"Option A", "Option B", "Option C"}}
+		check := widget.NewCheckGroup([]string{"Option A", "Option B", "Option C"}, nil)
 		window := test.NewWindow(check)
 		defer window.Close()
 		window.Resize(check.MinSize().Max(geo.NewSize(150, 200)))
@@ -54,7 +56,7 @@ func TestCheckGroup_FocusRendering(t *testing.T) {
 	})
 
 	t.Run("append disabled", func(t *testing.T) {
-		check := &widget.CheckGroup{Options: []string{"Option A", "Option B"}}
+		check := widget.NewCheckGroup([]string{"Option A", "Option B"}, nil)
 		window := test.NewWindow(check)
 		defer window.Close()
 		window.Resize(check.MinSize().Max(geo.NewSize(150, 200)))
@@ -148,11 +150,10 @@ func TestCheckGroup_Layout(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			check := &widget.CheckGroup{
-				Horizontal: tt.horizontal,
-				Options:    tt.options,
-				Selected:   tt.selected,
-			}
+			check := bellui.With(widget.NewCheckGroup(tt.options, nil), func(c *widget.CheckGroup) {
+				c.SetHorizontal(tt.horizontal)
+				c.SetSelectedSilently(tt.selected)
+			})
 			if tt.disabled {
 				check.Disable()
 			}
@@ -166,57 +167,57 @@ func TestCheckGroup_Layout(t *testing.T) {
 }
 
 func TestCheckGroup_ToggleSelectionWithSpaceKey(t *testing.T) {
-	check := &widget.CheckGroup{Options: []string{"Option A", "Option B", "Option C"}}
+	check := widget.NewCheckGroup([]string{"Option A", "Option B", "Option C"}, nil)
 	window := test.NewWindow(check)
 	defer window.Close()
 
 	var empty []string
-	assert.Equal(t, empty, check.Selected)
+	assert.Equal(t, empty, check.Selected())
 
 	canvas := window.Canvas().(test.WindowlessCanvas)
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, []string{"Option B"}, check.Selected)
+	assert.Equal(t, []string{"Option B"}, check.Selected())
 
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, []string{"Option B", "Option A"}, check.Selected)
+	assert.Equal(t, []string{"Option B", "Option A"}, check.Selected())
 
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, []string{"Option B"}, check.Selected)
+	assert.Equal(t, []string{"Option B"}, check.Selected())
 
 	canvas.FocusNext()
 	canvas.FocusNext()
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, []string{"Option B", "Option C"}, check.Selected)
+	assert.Equal(t, []string{"Option B", "Option C"}, check.Selected())
 
 	test.Type(canvas.Focused(), " ")
 	canvas.FocusPrevious()
-	check.Required = true
+	check.SetRequired(true)
 	test.Type(canvas.Focused(), " ")
-	assert.Equal(t, []string{"Option B"}, check.Selected, "cannot unselect required check")
+	assert.Equal(t, []string{"Option B"}, check.Selected(), "cannot unselect required check")
 }
 
 func TestCheckGroup_ManipulateOptions(t *testing.T) {
-	check := &widget.CheckGroup{Options: []string{}}
-	assert.Empty(t, check.Options)
+	check := widget.NewCheckGroup([]string{}, nil)
+	assert.Empty(t, check.Options())
 
 	check.Append("test1")
-	assert.Len(t, check.Options, 1)
+	assert.Len(t, check.Options(), 1)
 	check.SetSelected([]string{"test1"})
-	assert.Len(t, check.Selected, 1)
+	assert.Len(t, check.Selected(), 1)
 
 	check.Append("test2")
-	assert.Len(t, check.Options, 2)
+	assert.Len(t, check.Options(), 2)
 
 	removed := check.Remove("nope")
 	assert.False(t, removed)
-	assert.Len(t, check.Options, 2)
+	assert.Len(t, check.Options(), 2)
 
 	removed = check.Remove("test1")
 	assert.True(t, removed)
-	assert.Len(t, check.Options, 1)
-	assert.Empty(t, check.Selected)
+	assert.Len(t, check.Options(), 1)
+	assert.Empty(t, check.Selected())
 }

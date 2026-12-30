@@ -5,14 +5,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Every tab builds and lays out in both variants, so the checklist never
@@ -55,13 +55,13 @@ func TestTabsFitTheirText(t *testing.T) {
 			text := ""
 			switch v := o.(type) {
 			case *widget.Card:
-				text = v.Title + " / " + v.Subtitle
+				text = v.Title() + " / " + v.Subtitle()
 			case *widget.Label:
-				text = v.Text
+				text = v.Text()
 			case *widget.Check:
-				text = v.Text
+				text = v.Text()
 			case *widget.Button:
-				text = v.Text
+				text = v.Text()
 			}
 			if text != "" && o.Size().Width+0.5 < o.MinSize().Width {
 				t.Errorf("%s tab: %T %q is %.0f pt wide and needs %.0f", name, o, text, o.Size().Width, o.MinSize().Width)
@@ -94,31 +94,31 @@ func TestPersianGetsEnglishGreeting(t *testing.T) {
 func TestExcludableCardRefusesTheLastStyle(t *testing.T) {
 	test.NewTempApp(t)
 	card := excludableCard().(*widget.Card)
-	box := card.Content.(*bellui.Container)
-	g := box.Objects[0].(*widget.ChipGroup)
+	box := card.Content().(*bellui.Container)
+	g := box.Objects()[0].(*widget.ChipGroup)
 	tapChip := func(opt string) {
 		for _, o := range test.TempWidgetRenderer(t, g).Objects() {
-			if c := o.(*widget.Chip); c.Text == opt {
+			if c := o.(*widget.Chip); c.Text() == opt {
 				test.Tap(c)
 				return
 			}
 		}
 		t.Fatalf("no chip %q", opt)
 	}
-	for _, opt := range g.Options[:len(g.Options)-1] {
+	for _, opt := range g.Options()[:len(g.Options())-1] {
 		tapChip(opt)
 		tapChip(opt)
 	}
-	if want := g.Options[:len(g.Options)-1]; !slices.Equal(g.Excluded, want) {
-		t.Fatalf("excluded %v, want %v", g.Excluded, want)
+	if want := g.Options()[:len(g.Options())-1]; !slices.Equal(g.Excluded(), want) {
+		t.Fatalf("excluded %v, want %v", g.Excluded(), want)
 	}
-	last := g.Options[len(g.Options)-1]
+	last := g.Options()[len(g.Options())-1]
 	tapChip(last)
 	tapChip(last)
-	if !slices.Equal(g.Selected, []string{last}) || slices.Contains(g.Excluded, last) {
-		t.Errorf("the last style was excluded: selected %v, excluded %v", g.Selected, g.Excluded)
+	if !slices.Equal(g.Selected(), []string{last}) || slices.Contains(g.Excluded(), last) {
+		t.Errorf("the last style was excluded: selected %v, excluded %v", g.Selected(), g.Excluded())
 	}
-	status := box.Objects[1].(*widget.Label).Text
+	status := box.Objects()[1].(*widget.Label).Text()
 	if !strings.Contains(status, "cannot be excluded") {
 		t.Errorf("status does not say the change was refused: %q", status)
 	}

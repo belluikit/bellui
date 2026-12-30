@@ -10,21 +10,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/scale"
-	internalTest "github.com/belluikit/bellui/internal/test"
-	intwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	internalTest "github.com/belluikit/bellui/v2/internal/test"
+	intwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/belluikit/glfw"
 	"github.com/stretchr/testify/assert"
@@ -1411,7 +1411,7 @@ func TestWindow_TappedIgnoresScrollerClip(t *testing.T) {
 	rect2.SetMinSize(geo.NewSize(100, 100))
 	child := container.NewGridWithColumns(1, button, rect2)
 	scroll := container.NewScroll(child)
-	scroll.Offset = geo.NewPos(0, 50)
+	scroll.ScrollToOffset(geo.NewPos(0, 50))
 
 	base := container.New(layout.NewGridLayout(1), rect, scroll)
 	w.SetContent(base)
@@ -1441,9 +1441,9 @@ func TestWindow_TappedAndDoubleTapped(t *testing.T) {
 	waitSingleTapped := make(chan struct{}, 1)
 	waitDoubleTapped := make(chan struct{}, 1)
 	but := newDoubleTappableButton()
-	but.OnTapped = func() {
+	but.SetOnTapped(func() {
 		waitSingleTapped <- struct{}{}
-	}
+	})
 	but.onDoubleTap = func() {
 		waitDoubleTapped <- struct{}{}
 	}
@@ -1726,8 +1726,8 @@ func TestWindow_Focus(t *testing.T) {
 	w.charInput(w.viewport, 'e')
 	w.charInput(w.viewport, 'f')
 
-	assert.Equal(t, "abcd", e1.Text)
-	assert.Equal(t, "ef", e2.Text)
+	assert.Equal(t, "abcd", e1.Text())
+	assert.Equal(t, "ef", e2.Text())
 }
 
 // composeRecorderEntry counts the Composable calls the driver forwards to the
@@ -2076,13 +2076,13 @@ func TestWindow_ClipboardCopy_DisabledEntry(t *testing.T) {
 	// any other shortcut should be forbidden (Cut)
 	w.keyPressed(nil, glfw.KeyX, 0, glfw.Repeat, ctrlMod)
 
-	assert.Equal(t, "Testing2", e.Text)
+	assert.Equal(t, "Testing2", e.Text())
 	assert.Equal(t, "Testing", NewClipboard().Content())
 
 	// any other shortcut should be forbidden (Paste)
 	w.keyPressed(nil, glfw.KeyV, 0, glfw.Repeat, ctrlMod)
 
-	assert.Equal(t, "Testing2", e.Text)
+	assert.Equal(t, "Testing2", e.Text())
 	assert.Equal(t, "Testing", NewClipboard().Content())
 }
 

@@ -8,13 +8,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A border is read top, leading side, centre, trailing side, bottom, though
@@ -31,7 +31,7 @@ func TestBuildTree_BorderReadsInReadingOrder(t *testing.T) {
 
 	flat := accessibility.Flatten(accessibility.BuildTree(b))
 	assert.Equal(t, []string{"Top", "Left", "Centre 1", "Centre 2", "Right", "Bottom"}, labels(flat))
-	require.Equal(t, "Centre 1", b.Objects[0].(*widget.Button).Text, "Objects order (painting order) must not change")
+	require.Equal(t, "Centre 1", b.Objects()[0].(*widget.Button).Text(), "Objects order (painting order) must not change")
 }
 
 // Each side keeps all the nodes it holds together, in their own order, and

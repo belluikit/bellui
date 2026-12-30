@@ -3,8 +3,8 @@
 package glfw
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // pressLog records what a press on it came to, in order. Main goroutine only.

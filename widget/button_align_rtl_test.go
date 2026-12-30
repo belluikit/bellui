@@ -3,13 +3,13 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -19,7 +19,7 @@ import (
 func alignedButtons() (lead, centre, trail *widget.Button, acc *widget.Accordion, all core.CanvasObject) {
 	mk := func(text string, a widget.ButtonAlign) *widget.Button {
 		b := widget.NewButtonWithIcon(text, theme.HomeIcon(), nil)
-		b.Alignment = a
+		b.SetAlignment(a)
 		return b
 	}
 	lead = mk("Leading", widget.ButtonAlignLeading)

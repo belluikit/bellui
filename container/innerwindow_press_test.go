@@ -5,16 +5,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestBorderButton_PressFeedback is #1091: a press on an inner window's frame
@@ -37,7 +37,7 @@ func TestBorderButton_PressFeedback(t *testing.T) {
 		want = want.SubtractXY(pad, pad)
 	}
 	t.Logf("mobile=%v", bellui.CurrentDevice().IsMobile())
-	assert.Equal(t, want, buttonRipple(b.b).Center, "the press is not placed in the button's coordinates")
+	assert.Equal(t, want, buttonRipple(b.b).Center(), "the press is not placed in the button's coordinates")
 	b.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, pressed())
 

@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // statusCases are the status importances and their roles: colour, contrast
@@ -48,15 +48,15 @@ func TestButton_DangerInEveryStyle(t *testing.T) {
 		} {
 			t.Run(st.name+"/"+tc.name, func(t *testing.T) {
 				b := NewButtonWithIcon("Delete", theme.DeleteIcon(), nil)
-				b.Style = tc.style
-				b.Importance = st.imp
+				b.style = tc.style
+				b.importance = st.imp
 				r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-				assert.Equal(t, tc.fg, r.label.Segments[0].(*TextSegment).Style.ColorName, "label")
+				assert.Equal(t, tc.fg, r.label.segments[0].(*TextSegment).Style.ColorName, "label")
 				assert.Equal(t, tc.fg, themeColorOf(t, r.icon), "icon")
-				assert.Equal(t, colorOf(tc.bg), r.background.FillColor, "background")
+				assert.Equal(t, colorOf(tc.bg), r.background.FillColor(), "background")
 				if tc.outline != "" {
-					assert.Equal(t, colorOf(tc.outline), r.background.StrokeColor, "outline")
+					assert.Equal(t, colorOf(tc.outline), r.background.StrokeColor(), "outline")
 				}
 			})
 		}
@@ -68,13 +68,13 @@ func TestButton_DangerInEveryStyle(t *testing.T) {
 func TestButton_DangerDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	b := NewButton("Delete", nil)
-	b.Style = ButtonStyleOutlined
-	b.Importance = DangerImportance
+	b.style = ButtonStyleOutlined
+	b.importance = DangerImportance
 	b.Disable()
 	r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-	assert.Equal(t, theme.ColorNameDisabled, r.label.Segments[0].(*TextSegment).Style.ColorName)
-	assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor)
+	assert.Equal(t, theme.ColorNameDisabled, r.label.segments[0].(*TextSegment).Style.ColorName)
+	assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor())
 }
 
 // High and Low still apply to ButtonStyleDefault only.
@@ -82,12 +82,12 @@ func TestButton_PlainImportanceIgnoredOutsideDefault(t *testing.T) {
 	test.NewTempApp(t)
 	for _, imp := range []Importance{HighImportance, LowImportance} {
 		b := NewButton("Save", nil)
-		b.Style = ButtonStyleOutlined
-		b.Importance = imp
+		b.style = ButtonStyleOutlined
+		b.importance = imp
 		r := test.TempWidgetRenderer(t, b).(*buttonRenderer)
 
-		assert.Equal(t, theme.ColorNamePrimary, r.label.Segments[0].(*TextSegment).Style.ColorName)
-		assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor)
+		assert.Equal(t, theme.ColorNamePrimary, r.label.segments[0].(*TextSegment).Style.ColorName)
+		assert.Equal(t, colorOf(theme.ColorNameOutline), r.background.StrokeColor())
 	}
 }
 
@@ -109,15 +109,15 @@ func TestIconButton_Danger(t *testing.T) {
 		} {
 			t.Run(st.name+"/"+tc.name, func(t *testing.T) {
 				b := NewIconButton(theme.DeleteIcon(), nil)
-				b.Style = tc.style
-				b.Importance = st.imp
+				b.style = tc.style
+				b.importance = st.imp
 				r := cache.Renderer(b).(*iconButtonRenderer)
 
 				assert.Equal(t, tc.fg, themeColorOf(t, r.icon), "icon")
 				assert.Equal(t, colorOf(tc.fg), r.contentColor(), "press colour")
-				assert.Equal(t, colorOf(tc.bg), r.bg.FillColor, "background")
+				assert.Equal(t, colorOf(tc.bg), r.bg.FillColor(), "background")
 				if tc.outline != "" {
-					assert.Equal(t, colorOf(tc.outline), r.bg.StrokeColor, "outline")
+					assert.Equal(t, colorOf(tc.outline), r.bg.StrokeColor(), "outline")
 				}
 			})
 		}
@@ -129,13 +129,13 @@ func TestIconButton_Danger(t *testing.T) {
 func TestIconButton_DangerDisabled(t *testing.T) {
 	test.NewTempApp(t)
 	b := NewIconButton(theme.DeleteIcon(), nil)
-	b.Style = IconButtonStyleOutlined
-	b.Importance = DangerImportance
+	b.style = IconButtonStyleOutlined
+	b.importance = DangerImportance
 	b.Disable()
 	r := cache.Renderer(b).(*iconButtonRenderer)
 
 	assert.Equal(t, theme.ColorNameDisabled, themeColorOf(t, r.icon))
-	assert.Equal(t, colorOf(theme.ColorNameOutlineVariant), r.bg.StrokeColor)
+	assert.Equal(t, colorOf(theme.ColorNameOutlineVariant), r.bg.StrokeColor())
 }
 
 // Medium, High and Low keep the style's colours.
@@ -143,11 +143,11 @@ func TestIconButton_PlainImportanceKeepsStyleColours(t *testing.T) {
 	test.NewTempApp(t)
 	for _, imp := range []Importance{MediumImportance, HighImportance, LowImportance} {
 		b := NewIconButton(theme.DeleteIcon(), nil)
-		b.Style = IconButtonStyleOutlined
-		b.Importance = imp
+		b.style = IconButtonStyleOutlined
+		b.importance = imp
 		r := cache.Renderer(b).(*iconButtonRenderer)
 		assert.Equal(t, theme.ColorNameOnSurfaceVariant, themeColorOf(t, r.icon))
-		assert.Equal(t, colorOf(theme.ColorNameOutlineVariant), r.bg.StrokeColor)
+		assert.Equal(t, colorOf(theme.ColorNameOutlineVariant), r.bg.StrokeColor())
 	}
 }
 
@@ -155,8 +155,8 @@ func TestIconButton_PlainImportanceKeepsStyleColours(t *testing.T) {
 func themeColorOf(t *testing.T, img *canvas.Image) bellui.ThemeColorName {
 	t.Helper()
 	require.NotNil(t, img)
-	res, ok := img.Resource.(bellui.ThemedResource)
-	require.True(t, ok, "icon resource %T is not themed", img.Resource)
+	res, ok := img.Resource().(bellui.ThemedResource)
+	require.True(t, ok, "icon resource %T is not themed", img.Resource())
 	return res.ThemeColorName()
 }
 

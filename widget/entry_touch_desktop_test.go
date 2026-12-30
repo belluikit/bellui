@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // On a desktop touchscreen, a tap in an Entry's selection collapses it and
@@ -28,7 +28,7 @@ func TestEntry_DesktopTouchTapInASelectionPutsTheCaretThere(t *testing.T) {
 	e.sel.Tapped(&event.PointEvent{Position: at})
 	e.sel.TouchUp(&mobile.TouchEvent{})
 	assert.Equal(t, "", e.SelectedText(), "the tap did not collapse the selection")
-	assert.Equal(t, 2, e.CursorRow, "the caret went to the tapped row")
+	assert.Equal(t, 2, e.cursorRow, "the caret went to the tapped row")
 }
 
 // A touch that landed in the selection and never became a tap (it dragged,
@@ -41,5 +41,5 @@ func TestEntry_DesktopClickAfterAnUntappedTouch(t *testing.T) {
 	e.sel.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: click}, Button: desktop.MouseButtonPrimary})
 	e.sel.MouseUp(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: click}, Button: desktop.MouseButtonPrimary})
 	e.sel.Tapped(&event.PointEvent{Position: click})
-	assert.Equal(t, 0, e.CursorRow, "the caret went to the old touch, not the click")
+	assert.Equal(t, 0, e.cursorRow, "the caret went to the old touch, not the click")
 }

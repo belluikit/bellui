@@ -1,6 +1,6 @@
 package theme
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // legacyIconNames are icon names before they took Player's vocabulary
 // (#1307): a theme file (JSON or PXF) that overrides an icon under its old

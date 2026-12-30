@@ -3,12 +3,12 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 func menuKey() *event.KeyEvent { return &event.KeyEvent{Name: desktop.KeyMenu} }
@@ -26,17 +26,17 @@ func canvasAbs(c *DAGCanvas) geo.Position {
 func TestMenuKeyFiresNodeSecondaryHook(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.nodes["a"].Selected = true
+	c.nodes["a"].selected = true
 	// The selection is already the menu's target: unlike the pointer path,
 	// the keyboard path must not re-select, so On*Selected must not re-fire.
-	c.OnNodeSelected = func(string) { t.Fatal("keyboard menu re-fired OnNodeSelected") }
-	c.OnNodeActivated = func(string) { t.Fatal("keyboard menu activated") }
+	c.SetOnNodeSelected(func(string) { t.Fatal("keyboard menu re-fired OnNodeSelected") })
+	c.SetOnNodeActivated(func(string) { t.Fatal("keyboard menu activated") })
 	var fired []string
 	var gotEv *event.PointEvent
-	c.OnNodeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnNodeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		fired = append(fired, id)
 		gotEv = ev
-	}
+	})
 
 	c.TypedKey(menuKey())
 
@@ -57,9 +57,9 @@ func TestMenuKeyFiresNodeSecondaryHook(t *testing.T) {
 func TestShiftF10FiresNodeSecondaryHook(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.nodes["a"].Selected = true
+	c.nodes["a"].selected = true
 	var fired []string
-	c.OnNodeSecondaryTapped = func(id string, ev *event.PointEvent) { fired = append(fired, id) }
+	c.SetOnNodeSecondaryTapped(func(id string, ev *event.PointEvent) { fired = append(fired, id) })
 
 	c.TypedKey(shiftF10())
 	if len(fired) != 1 || fired[0] != "a" {
@@ -70,8 +70,8 @@ func TestShiftF10FiresNodeSecondaryHook(t *testing.T) {
 func TestPlainF10DoesNotFireSecondaryHook(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.nodes["a"].Selected = true
-	c.OnNodeSecondaryTapped = func(string, *event.PointEvent) { t.Fatal("plain F10 fired the hook") }
+	c.nodes["a"].selected = true
+	c.SetOnNodeSecondaryTapped(func(string, *event.PointEvent) { t.Fatal("plain F10 fired the hook") })
 
 	c.TypedKey(&event.KeyEvent{Name: event.KeyF10})
 }
@@ -83,20 +83,20 @@ func TestMenuKeyFiresEdgeSecondaryHook(t *testing.T) {
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
 	}
-	c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
+	c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
 	// Pin the bezier to a known straight segment, as in the pointer test.
 	ew := c.edges["e1"]
 	ew.p0, ew.p1 = geo.NewPos(160, 40), geo.NewPos(200, 40)
 	ew.p2, ew.p3 = geo.NewPos(360, 40), geo.NewPos(400, 40)
 	c.deselectAll()
-	ew.Selected = true
-	c.OnEdgeSelected = func(string) { t.Fatal("keyboard menu re-fired OnEdgeSelected") }
+	ew.selected = true
+	c.SetOnEdgeSelected(func(string) { t.Fatal("keyboard menu re-fired OnEdgeSelected") })
 	var gotEv *event.PointEvent
 	var fired []string
-	c.OnEdgeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnEdgeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		fired = append(fired, id)
 		gotEv = ev
-	}
+	})
 
 	c.TypedKey(menuKey())
 
@@ -119,15 +119,15 @@ func TestMenuKeyFiresGroupSecondaryHook(t *testing.T) {
 	if err := c.AddGroup(g); err != nil {
 		t.Fatal(err)
 	}
-	c.groups["g1"].Selected = true
-	c.OnGroupSelected = func(string) { t.Fatal("keyboard menu re-fired OnGroupSelected") }
-	c.OnGroupActivated = func(string) { t.Fatal("keyboard menu activated") }
+	c.groups["g1"].selected = true
+	c.SetOnGroupSelected(func(string) { t.Fatal("keyboard menu re-fired OnGroupSelected") })
+	c.SetOnGroupActivated(func(string) { t.Fatal("keyboard menu activated") })
 	var gotEv *event.PointEvent
 	var fired []string
-	c.OnGroupSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnGroupSecondaryTapped(func(id string, ev *event.PointEvent) {
 		fired = append(fired, id)
 		gotEv = ev
-	}
+	})
 
 	c.TypedKey(menuKey())
 
@@ -149,14 +149,14 @@ func TestMenuKeyFiresLinkEdgeSecondaryHook(t *testing.T) {
 	}
 	e := c.linkEdges["l1"]
 	e.updateEndpoints()
-	e.Selected = true
-	c.OnLinkEdgeSelected = func(string) { t.Fatal("keyboard menu re-fired OnLinkEdgeSelected") }
+	e.selected = true
+	c.SetOnLinkEdgeSelected(func(string) { t.Fatal("keyboard menu re-fired OnLinkEdgeSelected") })
 	var gotEv *event.PointEvent
 	var fired []string
-	c.OnLinkEdgeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnLinkEdgeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		fired = append(fired, id)
 		gotEv = ev
-	}
+	})
 
 	c.TypedKey(menuKey())
 
@@ -180,14 +180,14 @@ func TestMenuKeyFiresAnnotationSecondaryHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	aw := c.annotations["an1"]
-	aw.Selected = true
-	c.OnAnnotationSelected = func(string) { t.Fatal("keyboard menu re-fired OnAnnotationSelected") }
+	aw.selected = true
+	c.SetOnAnnotationSelected(func(string) { t.Fatal("keyboard menu re-fired OnAnnotationSelected") })
 	var gotEv *event.PointEvent
 	var fired []string
-	c.OnAnnotationSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnAnnotationSecondaryTapped(func(id string, ev *event.PointEvent) {
 		fired = append(fired, id)
 		gotEv = ev
-	}
+	})
 
 	c.TypedKey(menuKey())
 
@@ -209,8 +209,8 @@ func TestMenuKeyFiresAnnotationSecondaryHook(t *testing.T) {
 func TestMenuKeyNoSelectionNoOps(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.OnNodeSecondaryTapped = func(string, *event.PointEvent) { t.Fatal("no selection fired node hook") }
-	c.OnGroupSecondaryTapped = func(string, *event.PointEvent) { t.Fatal("no selection fired group hook") }
+	c.SetOnNodeSecondaryTapped(func(string, *event.PointEvent) { t.Fatal("no selection fired node hook") })
+	c.SetOnGroupSecondaryTapped(func(string, *event.PointEvent) { t.Fatal("no selection fired group hook") })
 
 	c.TypedKey(menuKey())
 	c.TypedKey(shiftF10())
@@ -228,8 +228,8 @@ func TestMenuKeyGroupEdgeSelectionNoOps(t *testing.T) {
 	if err := c.AddGroupEdge(&dag.GroupEdge{ID: "ge1", Source: "g1", Target: "g2"}); err != nil {
 		t.Fatal(err)
 	}
-	c.groupEdges["ge1"].Selected = true
-	c.OnGroupSecondaryTapped = func(string, *event.PointEvent) { t.Fatal("group edge fired group hook") }
+	c.groupEdges["ge1"].selected = true
+	c.SetOnGroupSecondaryTapped(func(string, *event.PointEvent) { t.Fatal("group edge fired group hook") })
 
 	c.TypedKey(menuKey())
 }
@@ -248,10 +248,10 @@ func TestMenuKeyNilCallbacksDoNotPanic(t *testing.T) {
 	c.linkEdges["l1"].updateEndpoints()
 
 	for _, sel := range []func(){
-		func() { c.nodes["a"].Selected = true },
-		func() { c.groups["g1"].Selected = true },
-		func() { c.linkEdges["l1"].Selected = true },
-		func() { c.annotations["an1"].Selected = true },
+		func() { c.nodes["a"].selected = true },
+		func() { c.groups["g1"].selected = true },
+		func() { c.linkEdges["l1"].selected = true },
+		func() { c.annotations["an1"].selected = true },
 	} {
 		c.deselectAll()
 		sel()

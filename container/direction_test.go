@@ -6,18 +6,19 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // minRect returns a rectangle with a fixed minimum size, so an HBox lays it out
@@ -187,10 +188,10 @@ func TestDirectionScope_ScrollWheelFlipsInRTLScope(t *testing.T) {
 	w := test.NewTempWindow(t, container.NewDirectionScope(scroll, bellui.DirectionRTL))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(100, 100))
-	require.Equal(t, float32(900), scroll.Offset.X, "pinned to the RTL start (right edge)")
+	require.Equal(t, float32(900), scroll.Offset().X, "pinned to the RTL start (right edge)")
 
 	scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-10, 0)})
-	assert.Equal(t, float32(890), scroll.Offset.X, "the wheel moves toward the content's far (left) end")
+	assert.Equal(t, float32(890), scroll.Offset().X, "the wheel moves toward the content's far (left) end")
 }
 
 // Tab order follows a window's own direction (Canvas.SetDirection): focus
@@ -285,7 +286,7 @@ func TestDirectionScope_ContainerAddRemoveInScope(t *testing.T) {
 }
 
 // An object moved out of a scope gets the app's direction from the lookup
-// at once: Remove invalidates the direction cache (#749).
+// at once (#749).
 func TestDirectionOf_ObjectMovedOutOfScope(t *testing.T) {
 	moved := minRect(10, 10)
 	scoped := container.NewVBox(moved)
@@ -349,7 +350,7 @@ func TestDirectionScope_TabGoesRightFirst(t *testing.T) {
 }
 
 // An object moved into a scope gets the scope's direction from the lookup at
-// once: Add invalidates the direction cache, as Remove does (#749).
+// once (#749).
 func TestDirectionOf_ObjectMovedIntoScope(t *testing.T) {
 	moved := minRect(10, 10)
 	scoped := container.NewVBox()
@@ -392,15 +393,14 @@ func TestDirectionScope_DirectionFieldThenRefresh(t *testing.T) {
 	w.Resize(geo.NewSize(200, 200))
 	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(inner))
 
-	scope.Direction = bellui.DirectionLTR
+	scope.SetDirection(bellui.DirectionLTR)
 	scope.Refresh()
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(inner))
 }
 
-// Add and Remove take the object's subtree into or out of the direction cache
-// where it stands, so a loop of them does not rebuild the cache each time; a
+// Add and Remove take the object's subtree into or out of a scope at once; a
 // nested scope moved with them keeps its own direction inside (#749).
-func TestDirectionOf_AddRemoveUpdateTheCacheInPlace(t *testing.T) {
+func TestDirectionOf_AddRemoveMoveASubtree(t *testing.T) {
 	scoped, outside := container.NewVBox(), container.NewVBox()
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
@@ -411,10 +411,9 @@ func TestDirectionOf_AddRemoveUpdateTheCacheInPlace(t *testing.T) {
 	nestedRTL := container.NewDirectionScope(container.NewVBox(innerRTL), bellui.DirectionRTL)
 	outside.Add(nested)
 	scoped.Add(nestedRTL)
-	w.Resize(geo.NewSize(200, 300)) // a frame: the renderers exist and the cache is rebuilt
+	w.Resize(geo.NewSize(200, 300)) // a frame: the renderers exist
 	require.Equal(t, bellui.DirectionLTR, container.DirectionOf(nested))
 	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(innerRTL))
-	builds, lookups := driver.DirectionIndexStats()
 
 	rows := make([]*canvas.Rectangle, 20)
 	for i := range rows {
@@ -435,17 +434,13 @@ func TestDirectionOf_AddRemoveUpdateTheCacheInPlace(t *testing.T) {
 	scoped.RemoveAll()
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(nested), "RemoveAll takes the nested scope out")
 	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(inner))
-
-	after, afterLookups := driver.DirectionIndexStats()
-	assert.Greater(t, afterLookups, lookups, "the lookups reached the cache")
-	assert.Equal(t, builds, after, "no Add or Remove rebuilt it")
 }
 
-// The cache of objects on windows with a direction of their own follows an
+// The direction of a window that has its own follows an
 // object a Container takes in or gives up between frames: added to a box on
 // a right-to-left window it is right to left, and moved from there to a box on
 // a window in the global direction it is not (#772).
-func TestDirectionOf_DirectedWindowCacheFollowsAddRemove(t *testing.T) {
+func TestDirectionOf_DirectedWindowFollowsAddRemove(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	rtlBox, ltrBox := container.NewVBox(minRect(10, 10)), container.NewVBox(minRect(10, 10))
@@ -454,7 +449,7 @@ func TestDirectionOf_DirectedWindowCacheFollowsAddRemove(t *testing.T) {
 	rtl := test.NewTempWindow(t, rtlBox)
 	rtl.Canvas().(interface{ SetDirection(bellui.Direction) }).SetDirection(bellui.DirectionRTL)
 	rtl.Resize(geo.NewSize(200, 200))
-	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(rtlBox.Objects[0]), "the lookup builds the cache")
+	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(rtlBox.Objects()[0]))
 
 	moved := minRect(10, 10)
 	rtlBox.Add(moved)
@@ -466,7 +461,7 @@ func TestDirectionOf_DirectedWindowCacheFollowsAddRemove(t *testing.T) {
 }
 
 // swapper is a widget whose renderer replaces its objects with next on each
-// Refresh, without a Container: the move no dirhook.Added reports (#773).
+// Refresh, without a Container (#773).
 type swapper struct {
 	widget.BaseWidget
 	next []core.CanvasObject
@@ -493,16 +488,14 @@ func (r *swapperRenderer) Refresh()                     { r.objs = r.s.next }
 
 // An object a widget's renderer takes into a scope on its own, or one placed
 // by assigning a Container's Objects, is in the scope's direction as soon as
-// its new parent refreshes, before any frame, and without a rebuild of the
-// cache (#773).
+// its new parent refreshes, before any frame (#773).
 func TestDirectionOf_RefreshTakesInNewChildren(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	sw, box := newSwapper(), container.NewVBox()
 	w := test.NewTempWindow(t, container.NewDirectionScope(container.NewVBox(sw, box), bellui.DirectionRTL))
 	w.Resize(geo.NewSize(200, 200))
-	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(sw), "the lookup builds the cache")
-	builds, lookups := driver.DirectionIndexStats()
+	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(sw))
 
 	label := widget.NewLabel("taken in by a renderer")
 	sw.next = []core.CanvasObject{label}
@@ -510,19 +503,14 @@ func TestDirectionOf_RefreshTakesInNewChildren(t *testing.T) {
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "a renderer's new child")
 
 	rect := minRect(10, 10)
-	box.Objects = []core.CanvasObject{rect}
+	kids.Set(box, []core.CanvasObject{rect})
 	box.Refresh()
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(rect), "a child placed by assigning Objects")
-
-	after, afterLookups := driver.DirectionIndexStats()
-	assert.Greater(t, afterLookups, lookups, "the lookups reached the cache")
-	assert.Equal(t, builds, after, "no refresh rebuilt it")
 }
 
-// What a refresh does not undo, as DirectionOf documents: an object a
-// renderer dropped keeps its old scope's direction until the next frame
-// rebuilds the cache (#773). This pins that gap; it fails if it closes.
-func TestDirectionOf_RendererDropIsSeenAtTheNextFrame(t *testing.T) {
+// An object a renderer dropped leaves its scope with the refresh that drops
+// it. v1 answered with the old scope's direction until the next frame (#773).
+func TestDirectionOf_RendererDropIsSeenAtOnce(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	label := widget.NewLabel("dropped")
@@ -534,16 +522,12 @@ func TestDirectionOf_RendererDropIsSeenAtTheNextFrame(t *testing.T) {
 
 	sw.next = nil
 	sw.Refresh()
-	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "before a frame, the old scope's direction")
-	w.Resize(geo.NewSize(200, 300)) // a frame
-	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(label), "after it, the global direction")
+	assert.Equal(t, bellui.DirectionLTR, container.DirectionOf(label), "the global direction, before any frame")
 }
 
-// An overlay that inherited a direction is not itself in the cache, which
-// holds what sits inside a scope. Its content is found once it refreshes,
-// as a scope's is, though the cache was built before the overlay had a
-// renderer: PopUp.Show refreshes the popup, and the lookup that refresh makes
-// builds the cache before the renderer exists (#1744).
+// The content of an overlay that inherited a direction is found once it
+// refreshes, as a scope's is, though a lookup came before the overlay had a
+// renderer (#1744).
 func TestDirectionOf_InheritedOverlayRefreshTakesInContent(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
@@ -555,15 +539,12 @@ func TestDirectionOf_InheritedOverlayRefreshTakesInContent(t *testing.T) {
 	driver.InheritDirection(sw, opener)
 	w.Canvas().Overlays().Add(sw)
 	defer w.Canvas().Overlays().Remove(sw)
-	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(opener), "the lookup builds the cache")
-	_, made := cache.PeekRenderer(sw)
+	require.Equal(t, bellui.DirectionRTL, container.DirectionOf(opener))
+	_, made := cache.CachedRenderer(sw)
 	require.False(t, made, "the overlay has no renderer yet")
-	builds, _ := driver.DirectionIndexStats()
 
 	label := widget.NewLabel("the overlay's content")
 	sw.next = []core.CanvasObject{label}
 	sw.Refresh()
 	assert.Equal(t, bellui.DirectionRTL, container.DirectionOf(label), "the overlay's content takes the opener's direction")
-	after, _ := driver.DirectionIndexStats()
-	assert.Equal(t, builds, after, "no refresh rebuilt the cache")
 }

@@ -5,11 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func TestTreeView_AddNode(t *testing.T) {
@@ -111,8 +111,8 @@ func TestTreeView_OpenCloseBranch(t *testing.T) {
 	assert.False(t, tv.IsBranchOpen("a"))
 
 	var opened, closed string
-	tv.OnBranchOpened = func(id string) { opened = id }
-	tv.OnBranchClosed = func(id string) { closed = id }
+	tv.SetOnBranchOpened(func(id string) { opened = id })
+	tv.SetOnBranchClosed(func(id string) { closed = id })
 
 	tv.OpenBranch("a")
 	assert.True(t, tv.IsBranchOpen("a"))
@@ -155,8 +155,8 @@ func TestTreeView_Select(t *testing.T) {
 	_ = tv.AddNode("", widget.TreeViewNode{ID: "b", Text: "Beta"})
 
 	var selected, unselected string
-	tv.OnSelected = func(id string) { selected = id }
-	tv.OnUnselected = func(id string) { unselected = id }
+	tv.SetOnSelected(func(id string) { selected = id })
+	tv.SetOnUnselected(func(id string) { unselected = id })
 
 	tv.Select("a")
 	assert.Equal(t, "a", selected)
@@ -179,11 +179,11 @@ func TestTreeView_MoveNode(t *testing.T) {
 
 	var movedID, movedParent string
 	var movedIdx int
-	tv.OnMoved = func(id, newParent string, idx int) {
+	tv.SetOnMoved(func(id, newParent string, idx int) {
 		movedID = id
 		movedParent = newParent
 		movedIdx = idx
-	}
+	})
 
 	tv.MoveNode("c", "", 0) // Move c to beginning
 	assert.Equal(t, []string{"c", "a", "b"}, tv.ChildIDs(""))
@@ -208,7 +208,7 @@ func TestTreeView_RenameNode(t *testing.T) {
 	_ = tv.AddNode("", widget.TreeViewNode{ID: "a", Text: "Alpha"})
 
 	var renamedID, newName string
-	tv.OnRenamed = func(id, name string) { renamedID = id; newName = name }
+	tv.SetOnRenamed(func(id, name string) { renamedID = id; newName = name })
 
 	tv.RenameNode("a", "Alpha Renamed")
 	n, _ := tv.GetNode("a")
@@ -223,7 +223,7 @@ func TestTreeView_DeleteNode(t *testing.T) {
 	_ = tv.AddNode("", widget.TreeViewNode{ID: "b", Text: "Beta"})
 
 	var deletedID string
-	tv.OnDeleted = func(id string) { deletedID = id }
+	tv.SetOnDeleted(func(id string) { deletedID = id })
 
 	tv.DeleteNode("a")
 	assert.Equal(t, []string{"b"}, tv.ChildIDs(""))
@@ -275,7 +275,7 @@ func TestTreeView_HasMore(t *testing.T) {
 	assert.True(t, tv.IsBranch("a")) // hasMore makes it a branch
 
 	var loadedParent string
-	tv.OnLoadMore = func(parentID string) { loadedParent = parentID }
+	tv.SetOnLoadMore(func(parentID string) { loadedParent = parentID })
 
 	tv.OpenBranch("a")
 	assert.Equal(t, "a", loadedParent)

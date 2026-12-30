@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Click hit-testing on rows that mix text with inline image atoms must be
@@ -175,7 +175,7 @@ func TestSelectableRichText_InlineImageHitTest(t *testing.T) {
 		img,
 		&TextSegment{Style: RichTextStyle{Inline: true}, Text: "cd"},
 	)
-	rt.Selectable = true
+	rt.selectable = true
 	w := test.NewWindow(rt)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 80))

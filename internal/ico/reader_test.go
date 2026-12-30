@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/ico"
+	"github.com/belluikit/bellui/v2/internal/ico"
 	"github.com/stretchr/testify/assert"
 )
 

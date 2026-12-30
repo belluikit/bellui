@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestTwoStateToolbarAction(t *testing.T) {
@@ -23,17 +23,17 @@ func TestTwoStateToolbarAction(t *testing.T) {
 
 	button, ok := action.ToolbarObject().(*Button)
 	require.True(t, ok)
-	assert.Equal(t, theme.MediaPlayIcon(), button.Icon)
+	assert.Equal(t, theme.MediaPlayIcon(), button.icon)
 	assert.False(t, action.On())
 
 	test.Tap(button)
 	assert.True(t, action.On())
-	assert.Equal(t, theme.MediaPauseIcon(), button.Icon)
+	assert.Equal(t, theme.MediaPauseIcon(), button.icon)
 	assert.Equal(t, []bool{true}, got)
 
 	test.Tap(button)
 	assert.False(t, action.On())
-	assert.Equal(t, theme.MediaPlayIcon(), button.Icon)
+	assert.Equal(t, theme.MediaPlayIcon(), button.icon)
 	assert.Equal(t, []bool{true, false}, got)
 }
 
@@ -47,7 +47,7 @@ func TestTwoStateToolbarAction_SetOn(t *testing.T) {
 
 	action.SetOn(true)
 	assert.True(t, action.On())
-	assert.Equal(t, theme.MediaPauseIcon(), button.Icon)
+	assert.Equal(t, theme.MediaPauseIcon(), button.icon)
 	assert.Equal(t, []bool{true}, got)
 
 	action.SetOn(true)
@@ -64,11 +64,11 @@ func TestTwoStateToolbarAction_SetIcons(t *testing.T) {
 	button := action.ToolbarObject().(*Button)
 
 	action.SetOffIcon(theme.MediaRecordIcon())
-	assert.Equal(t, theme.MediaRecordIcon(), button.Icon)
+	assert.Equal(t, theme.MediaRecordIcon(), button.icon)
 
 	action.SetOn(true)
 	action.SetOnIcon(theme.MediaStopIcon())
-	assert.Equal(t, theme.MediaStopIcon(), button.Icon)
+	assert.Equal(t, theme.MediaStopIcon(), button.icon)
 
 	// In a Toolbar the item renders via ToolbarObject.
 	tb := NewToolbar(action)

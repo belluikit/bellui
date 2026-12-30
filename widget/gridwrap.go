@@ -5,18 +5,22 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/uidir"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/dirhook"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Declare conformity with interfaces.
@@ -38,26 +42,14 @@ type GridWrapItemID = int
 type GridWrap struct {
 	BaseWidget
 
-	// Length is a callback for returning the number of items in the GridWrap.
-	Length func() int `json:"-"`
+	length     func() int
+	createItem func() core.CanvasObject
+	updateItem func(id GridWrapItemID, item core.CanvasObject)
 
-	// CreateItem is a callback invoked to create a new widget to render
-	// an item in the GridWrap.
-	CreateItem func() core.CanvasObject `json:"-"`
-
-	// UpdateItem is a callback invoked to update a GridWrap item widget
-	// to display a new item in the list. The UpdateItem callback should
-	// only update the given item, it should not invoke APIs that would
-	// change other properties of the GridWrap itself.
-	UpdateItem func(id GridWrapItemID, item core.CanvasObject) `json:"-"`
-
-	// OnSelected is a callback to be notified when a given item
-	// in the GridWrap has been selected.
-	OnSelected func(id GridWrapItemID) `json:"-"`
-
-	// OnUnselected is a callback to be notified when a given item
-	// in the GridWrap has been unselected.
-	OnUnselected func(id GridWrapItemID) `json:"-"`
+	onSelected          func(id GridWrapItemID)
+	selectedListeners   listen.List[func(id GridWrapItemID)]
+	onUnselected        func(id GridWrapItemID)
+	unselectedListeners listen.List[func(id GridWrapItemID)]
 
 	currentFocus  ListItemID
 	focused       bool
@@ -75,9 +67,164 @@ type GridWrap struct {
 //
 // Since: 1.0
 func NewGridWrap(length func() int, createItem func() core.CanvasObject, updateItem func(GridWrapItemID, core.CanvasObject)) *GridWrap {
-	gwList := &GridWrap{Length: length, CreateItem: createItem, UpdateItem: updateItem}
+	gwList := &GridWrap{length: length, createItem: createItem, updateItem: updateItem}
 	gwList.ExtendBaseWidget(gwList)
 	return gwList
+}
+
+// Length is the function that says how many items there are, or nil.
+//
+// Since: 2.0
+func (l *GridWrap) Length() func() int {
+	own.Check()
+	return l.length
+}
+
+// SetLength sets the function that says how many items there are. Call Refresh
+// when it would answer something else than before.
+//
+// Since: 2.0
+func (l *GridWrap) SetLength(length func() int) {
+	own.Check()
+	if l.length == nil && length == nil {
+		return
+	}
+	l.length = length
+	l.minSizeCache = geo.Size{}
+	l.stateChanged(tree.Layout)
+}
+
+// CreateItem is the function that makes the object an item is shown with, or nil.
+//
+// Since: 2.0
+func (l *GridWrap) CreateItem() func() core.CanvasObject {
+	own.Check()
+	return l.createItem
+}
+
+// SetCreateItem sets the function that makes the object an item is shown with.
+// The GridWrap makes only as many as it shows, and uses them again for other
+// items. Setting it lets go of those made before. When UpdateItem has to change
+// with it, set both one after the other: the new objects are made for the next
+// frame.
+//
+// Since: 2.0
+func (l *GridWrap) SetCreateItem(createItem func() core.CanvasObject) {
+	own.Check()
+	if l.createItem == nil && createItem == nil {
+		return
+	}
+	l.createItem = createItem
+	l.dropItems()
+	l.stateChanged(tree.Layout)
+}
+
+// UpdateItem is the function that fills in an object of CreateItem, or nil.
+//
+// Since: 2.0
+func (l *GridWrap) UpdateItem() func(id GridWrapItemID, item core.CanvasObject) {
+	own.Check()
+	return l.updateItem
+}
+
+// SetUpdateItem sets the function that fills in an object of CreateItem for the
+// item it is to show. It should change that object only, and nothing else of the
+// GridWrap.
+//
+// Since: 2.0
+func (l *GridWrap) SetUpdateItem(updateItem func(id GridWrapItemID, item core.CanvasObject)) {
+	own.Check()
+	if l.updateItem == nil && updateItem == nil {
+		return
+	}
+	l.updateItem = updateItem
+	l.stateChanged(tree.Paint)
+}
+
+// OnSelected is the handler [GridWrap.SetOnSelected] set, or nil.
+//
+// Since: 2.0
+func (l *GridWrap) OnSelected() func(id GridWrapItemID) {
+	own.Check()
+	return l.onSelected
+}
+
+// SetOnSelected sets the one function to call with an item that was selected, in
+// place of the one it had. It belongs to whoever makes the widget; other code
+// uses [GridWrap.AddSelectedListener].
+//
+// Since: 2.0
+func (l *GridWrap) SetOnSelected(selected func(id GridWrapItemID)) {
+	own.Check()
+	l.onSelected = selected
+}
+
+// AddSelectedListener adds a function to call with an item that was selected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (l *GridWrap) AddSelectedListener(selected func(id GridWrapItemID)) (remove func()) {
+	own.Check()
+	return l.selectedListeners.Add(selected)
+}
+
+// OnUnselected is the handler [GridWrap.SetOnUnselected] set, or nil.
+//
+// Since: 2.0
+func (l *GridWrap) OnUnselected() func(id GridWrapItemID) {
+	own.Check()
+	return l.onUnselected
+}
+
+// SetOnUnselected sets the one function to call with an item that was unselected,
+// in place of the one it had. It belongs to whoever makes the widget; other code
+// uses [GridWrap.AddUnselectedListener].
+//
+// Since: 2.0
+func (l *GridWrap) SetOnUnselected(unselected func(id GridWrapItemID)) {
+	own.Check()
+	l.onUnselected = unselected
+}
+
+// AddUnselectedListener adds a function to call with an item that was unselected,
+// after the handler and the listeners added before. The function it returns
+// removes it.
+//
+// Since: 2.0
+func (l *GridWrap) AddUnselectedListener(unselected func(id GridWrapItemID)) (remove func()) {
+	own.Check()
+	return l.unselectedListeners.Add(unselected)
+}
+
+// fireSelected tells the handler and then the listeners.
+func (l *GridWrap) fireSelected(id GridWrapItemID) {
+	if f := l.onSelected; f != nil {
+		f(id)
+	}
+	l.selectedListeners.Each(func(selected func(id GridWrapItemID)) { selected(id) })
+}
+
+// fireUnselected tells the handler and then the listeners.
+func (l *GridWrap) fireUnselected(id GridWrapItemID) {
+	if f := l.onUnselected; f != nil {
+		f(id)
+	}
+	l.unselectedListeners.Each(func(unselected func(id GridWrapItemID)) { unselected(id) })
+}
+
+// dropItems lets go of the objects CreateItem made, shown or kept for later.
+func (l *GridWrap) dropItems() {
+	if l.scroller == nil {
+		return
+	}
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout)
+	for _, shown := range lo.visible {
+		unfocusInside(l.super(), shown.item)
+	}
+	clear(lo.visible)
+	lo.visible = lo.visible[:0]
+	lo.itemPool.drain()
 }
 
 // AccessibleRole returns [core.RoleList].
@@ -111,11 +258,11 @@ func NewGridWrapWithData(data binding.DataList, createItem func() core.CanvasObj
 func (l *GridWrap) CreateRenderer() core.WidgetRenderer {
 	l.ExtendBaseWidget(l)
 
-	if f := l.CreateItem; f != nil && l.itemMin.IsZero() {
+	if f := l.createItem; f != nil && l.itemMin.IsZero() {
 		l.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l))
 	}
 
-	layout := &bellui.Container{Layout: newGridWrapLayout(l)}
+	layout := bellui.NewContainer(newGridWrapLayout(l))
 	l.scroller = widget.NewVScroll(layout)
 	layout.Resize(layout.MinSize())
 
@@ -140,6 +287,14 @@ func (l *GridWrap) MinSize() geo.Size {
 	return l.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (l *GridWrap) HeightForWidth(width float32) float32 {
+	l.ExtendBaseWidget(l)
+	return l.BaseWidget.HeightForWidth(width)
+}
+
 func (l *GridWrap) scrollTo(id GridWrapItemID) {
 	if l.scroller == nil {
 		return
@@ -148,12 +303,12 @@ func (l *GridWrap) scrollTo(id GridWrapItemID) {
 	pad := l.Theme().Size(theme.SizeNamePadding)
 	row := math.Floor(float64(id) / float64(l.ColumnCount()))
 	y := float32(row)*l.itemMin.Height + float32(row)*pad
-	if y < l.scroller.Offset.Y {
-		l.scroller.Offset.Y = y
-	} else if size := l.scroller.Size(); y+l.itemMin.Height > l.scroller.Offset.Y+size.Height {
-		l.scroller.Offset.Y = y + l.itemMin.Height - size.Height
+	if y < l.scroller.Offset().Y {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y))
+	} else if size := l.scroller.Size(); y+l.itemMin.Height > l.scroller.Offset().Y+size.Height {
+		widget.StoreScrollOffset(l.scroller, geo.NewPos(l.scroller.Offset().X, y+l.itemMin.Height-size.Height))
 	}
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // RefreshItem refreshes a single item, specified by the item ID passed in.
@@ -165,7 +320,7 @@ func (l *GridWrap) RefreshItem(id GridWrapItemID) {
 		return
 	}
 	l.BaseWidget.Refresh()
-	lo := l.scroller.Content.(*bellui.Container).Layout.(*gridWrapLayout)
+	lo := l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout)
 	item, ok := lo.searchVisible(lo.visible, id)
 	if ok {
 		lo.setupGridItem(item, id, l.focused && l.currentFocus == id)
@@ -179,11 +334,11 @@ func (l *GridWrap) focusedItemObject() core.CanvasObject {
 	if l.scroller == nil {
 		return nil
 	}
-	cont, ok := l.scroller.Content.(*bellui.Container)
+	cont, ok := l.scroller.Content().(*bellui.Container)
 	if !ok {
 		return nil
 	}
-	lo, ok := cont.Layout.(*gridWrapLayout)
+	lo, ok := cont.Layout().(*gridWrapLayout)
 	if !ok {
 		return nil
 	}
@@ -218,8 +373,8 @@ func (l *GridWrap) resize(s geo.Size) {
 	}
 
 	if l.scroller != nil {
-		l.offsetUpdated(l.scroller.Offset)
-		l.scroller.Content.(*bellui.Container).Layout.(*gridWrapLayout).updateGrid(true)
+		l.offsetUpdated(l.scroller.Offset())
+		l.scroller.Content().(*bellui.Container).Layout().(*gridWrapLayout).updateGrid(true)
 	}
 }
 
@@ -229,7 +384,7 @@ func (l *GridWrap) Select(id GridWrapItemID) {
 		return
 	}
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -238,12 +393,10 @@ func (l *GridWrap) Select(id GridWrapItemID) {
 	old := l.selected
 	l.selected = []GridWrapItemID{id}
 	defer func() {
-		if f := l.OnUnselected; f != nil && len(old) > 0 {
-			f(old[0])
+		if len(old) > 0 {
+			l.fireUnselected(old[0])
 		}
-		if f := l.OnSelected; f != nil {
-			f(id)
-		}
+		l.fireSelected(id)
 	}()
 	l.scrollTo(id)
 	l.Refresh()
@@ -252,7 +405,7 @@ func (l *GridWrap) Select(id GridWrapItemID) {
 // ScrollTo scrolls to the item represented by id
 func (l *GridWrap) ScrollTo(id GridWrapItemID) {
 	length := 0
-	if f := l.Length; f != nil {
+	if f := l.length; f != nil {
 		length = f()
 	}
 	if id < 0 || id >= length {
@@ -265,13 +418,13 @@ func (l *GridWrap) ScrollTo(id GridWrapItemID) {
 // ScrollToBottom scrolls to the end of the list
 func (l *GridWrap) ScrollToBottom() {
 	l.scroller.ScrollToBottom()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToTop scrolls to the start of the list
 func (l *GridWrap) ScrollToTop() {
 	l.scroller.ScrollToTop()
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // ScrollToOffset scrolls the list to the given offset position
@@ -290,7 +443,7 @@ func (l *GridWrap) ScrollToOffset(offset float32) {
 		offset = contentHeight
 	}
 	l.scroller.ScrollToOffset(geo.NewPos(0, offset))
-	l.offsetUpdated(l.scroller.Offset)
+	l.offsetUpdated(l.scroller.Offset())
 }
 
 // TypedKey is called if a key event happens while this GridWrap is focused.
@@ -305,7 +458,7 @@ func (l *GridWrap) TypedKey(ev *event.KeyEvent) {
 		}
 	case event.KeyDown:
 		count := 0
-		if f := l.Length; f != nil {
+		if f := l.length; f != nil {
 			count = f()
 		}
 		l.RefreshItem(l.currentFocus)
@@ -358,7 +511,7 @@ func (l *GridWrap) focusPrevItem() {
 // focusNextItem moves keyboard focus to the following item (the visual right
 // neighbour under LTR), clamped at the last item.
 func (l *GridWrap) focusNextItem() {
-	if f := l.Length; f != nil && l.currentFocus >= f()-1 {
+	if f := l.length; f != nil && l.currentFocus >= f()-1 {
 		return
 	}
 	l.RefreshItem(l.currentFocus)
@@ -385,9 +538,7 @@ func (l *GridWrap) Unselect(id GridWrapItemID) {
 
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		f(id)
-	}
+	l.fireUnselected(id)
 }
 
 // UnselectAll removes all items from the selection.
@@ -399,10 +550,8 @@ func (l *GridWrap) UnselectAll() {
 	selected := l.selected
 	l.selected = nil
 	l.Refresh()
-	if f := l.OnUnselected; f != nil {
-		for _, id := range selected {
-			f(id)
-		}
+	for _, id := range selected {
+		l.fireUnselected(id)
 	}
 }
 
@@ -417,16 +566,29 @@ func (l *GridWrap) contentMinSize() geo.Size {
 		return l.minSizeCache
 	}
 
-	padding := l.Theme().Size(theme.SizeNamePadding)
-	if l.Length == nil {
+	if l.length == nil {
 		return geo.NewSize(0, 0)
 	}
 
-	cols := l.ColumnCount()
-	rows := float32(math.Ceil(float64(l.Length()) / float64(cols)))
-	size := geo.NewSize(l.itemMin.Width, (l.itemMin.Height+padding)*rows-padding)
+	size := geo.NewSize(l.itemMin.Width, l.rowsHeight(l.ColumnCount()))
 	l.minSizeCache = size
 	return size
+}
+
+// rowsHeight is the height of all rows when they have cols columns.
+func (l *GridWrap) rowsHeight(cols int) float32 {
+	padding := l.Theme().Size(theme.SizeNamePadding)
+	rows := float32(math.Ceil(float64(l.length()) / float64(cols)))
+	return (l.itemMin.Height+padding)*rows - padding
+}
+
+// columnsIn is how many columns fit in width, at least one.
+func (l *GridWrap) columnsIn(width float32) int {
+	if width <= l.itemMin.Width {
+		return 1
+	}
+	padding := l.Theme().Size(theme.SizeNamePadding)
+	return int(math.Floor(float64(width+padding) / float64(l.itemMin.Width+padding)))
 }
 
 // Declare conformity with WidgetRenderer interface.
@@ -442,7 +604,7 @@ type gridWrapRenderer struct {
 
 func newGridWrapRenderer(objects []core.CanvasObject, l *GridWrap, scroller *widget.Scroll, layout *bellui.Container) *gridWrapRenderer {
 	lr := &gridWrapRenderer{objects: objects, list: l, scroller: scroller, layout: layout}
-	lr.scroller.OnScrolled = l.offsetUpdated
+	lr.scroller.SetOnScrolled(l.offsetUpdated)
 	return lr
 }
 
@@ -455,15 +617,21 @@ func (l *gridWrapRenderer) MinSize() geo.Size {
 }
 
 func (l *gridWrapRenderer) Refresh() {
-	if f := l.list.CreateItem; f != nil {
-		l.list.itemMin = measureTemplate(createItemAndApplyThemeScope(f, l.list))
+	itemMin := geo.Size{}
+	if f := l.list.createItem; f != nil {
+		itemMin = measureTemplate(createItemAndApplyThemeScope(f, l.list))
 	}
+	if itemMin != l.list.itemMin {
+		l.list.itemMin = itemMin
+		l.list.colCountCache = 0
+	}
+	l.list.minSizeCache = geo.Size{}
 	// Outside a layout walk (a data change, an arrow key), so lay out in the
 	// grid's own direction (#696).
 	inDirectionOf(l.list.super(), func() {
 		l.Layout(l.list.Size())
 		l.scroller.Refresh()
-		l.layout.Layout.(*gridWrapLayout).updateGrid(false)
+		l.layout.Layout().(*gridWrapLayout).updateGrid(false)
 	})
 	canvas.Refresh(l.list)
 }
@@ -509,7 +677,7 @@ func (gw *gridWrapItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	gw.background = canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	gw.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	gw.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	gw.background.Hide()
 
 	ripple := widget.AttachPress(&gw.pressTarget, gw.pressShape)
@@ -522,6 +690,11 @@ func (gw *gridWrapItem) CreateRenderer() core.WidgetRenderer {
 func (gw *gridWrapItem) MinSize() geo.Size {
 	gw.ExtendBaseWidget(gw)
 	return gw.BaseWidget.MinSize()
+}
+
+func (gw *gridWrapItem) HeightForWidth(width float32) float32 {
+	gw.ExtendBaseWidget(gw)
+	return gw.BaseWidget.HeightForWidth(width)
 }
 
 // HoverIn is called when a desktop pointer enters the widget.
@@ -611,12 +784,12 @@ func (gw *gridWrapItemRenderer) Refresh() {
 	th := gw.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	gw.item.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	gw.item.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if gw.item.selected {
-		gw.item.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		gw.item.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		gw.item.background.Show()
 	} else if gw.item.hovered {
-		gw.item.background.FillColor = th.Color(theme.ColorNameHover, v)
+		gw.item.background.SetFillColor(th.Color(theme.ColorNameHover, v))
 		gw.item.background.Show()
 	} else {
 		gw.item.background.Hide()
@@ -636,7 +809,7 @@ type gridItemAndID struct {
 type gridWrapLayout struct {
 	gw *GridWrap
 
-	itemPool   async.Pool[core.CanvasObject]
+	itemPool   rowPool[*gridWrapItem]
 	visible    []gridItemAndID
 	wasVisible []gridItemAndID
 
@@ -660,16 +833,23 @@ func (l *gridWrapLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return l.gw.contentMinSize()
 }
 
-func (l *gridWrapLayout) getItem() *gridWrapItem {
-	item := l.itemPool.Get()
-	if item == nil {
-		if f := l.gw.CreateItem; f != nil {
-			child := createItemAndApplyThemeScope(f, l.gw)
-
-			item = newGridWrapItem(child, nil)
-		}
+func (l *gridWrapLayout) HeightForWidth(_ []core.CanvasObject, width float32) float32 {
+	if l.gw.length == nil {
+		return 0
 	}
-	return matchThemeScope(item.(*gridWrapItem), l.gw)
+	return l.gw.rowsHeight(l.gw.columnsIn(width))
+}
+
+func (l *gridWrapLayout) getItem() *gridWrapItem {
+	item, ok := l.itemPool.get()
+	if !ok {
+		f := l.gw.createItem
+		if f == nil {
+			return nil
+		}
+		item = newGridWrapItem(createItemAndApplyThemeScope(f, l.gw), nil)
+	}
+	return matchThemeScope(item, l.gw)
 }
 
 func (l *gridWrapLayout) offsetUpdated(pos geo.Position) {
@@ -704,7 +884,7 @@ func (l *gridWrapLayout) setupGridItem(li *gridWrapItem, id GridWrapItemID, focu
 		li.hovered = false
 		li.Refresh()
 	}
-	if f := l.gw.UpdateItem; f != nil {
+	if f := l.gw.updateItem; f != nil {
 		f(id, li.child)
 	}
 	li.onTapped = func() {
@@ -728,12 +908,7 @@ func (l *gridWrapLayout) setupGridItem(li *gridWrapItem, id GridWrapItemID, focu
 // Since: 1.0
 func (l *GridWrap) ColumnCount() int {
 	if l.colCountCache < 1 {
-		padding := l.Theme().Size(theme.SizeNamePadding)
-		l.colCountCache = 1
-		width := l.Size().Width
-		if width > l.itemMin.Width {
-			l.colCountCache = int(math.Floor(float64(width+padding) / float64(l.itemMin.Width+padding)))
-		}
+		l.colCountCache = l.columnsIn(l.Size().Width)
 	}
 	return l.colCountCache
 }
@@ -743,7 +918,7 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	padding := l.gw.Theme().Size(theme.SizeNamePadding)
 
 	length := 0
-	if f := l.gw.Length; f != nil {
+	if f := l.gw.length; f != nil {
 		length = f()
 	}
 
@@ -756,7 +931,7 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	maxRow := int(math.Min(float64(minRow+visibleRowsCount), math.Ceil(float64(length)/float64(colCount))))
 	maxItem := GridWrapItemID(math.Min(float64(maxRow*colCount), float64(length-1)))
 
-	if l.gw.UpdateItem == nil {
+	if l.gw.updateItem == nil {
 		bellui.LogError("Missing UpdateCell callback required for GridWrap", nil)
 	}
 
@@ -765,11 +940,11 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 	l.wasVisible = append(l.wasVisible, l.visible...)
 	l.visible = l.visible[:0]
 
-	c := l.gw.scroller.Content.(*bellui.Container)
-	oldObjLen := len(c.Objects)
-	before := c.Objects // read before each append overwrites it, for replaced
+	c := l.gw.scroller.Content().(*bellui.Container)
+	oldObjLen := len(kids.Of(c))
+	before := kids.Of(c) // read before each append overwrites it, for replaced
 	replaced := false
-	c.Objects = c.Objects[:0]
+	kids.Set(c, kids.Of(c)[:0])
 	y := offY
 	curItemID := minItem
 	stride := l.gw.itemMin.Width + padding
@@ -799,23 +974,23 @@ func (l *gridWrapLayout) updateGrid(newOnly bool) {
 			item.Resize(l.gw.itemMin)
 
 			l.visible = append(l.visible, gridItemAndID{item: item, id: curItemID})
-			if n := len(c.Objects); n >= oldObjLen || before[n] != item {
+			if n := len(kids.Of(c)); n >= oldObjLen || before[n] != item {
 				replaced = true
 			}
-			c.Objects = append(c.Objects, item)
+			kids.Set(c, append(kids.Of(c), item))
 			curItemID++
 		}
 		y += l.gw.itemMin.Height + padding
 	}
-	l.nilOldSliceData(c.Objects, len(c.Objects), oldObjLen)
-	if replaced || len(c.Objects) != oldObjLen {
+	l.nilOldSliceData(kids.Of(c), len(kids.Of(c)), oldObjLen)
+	if replaced || len(kids.Of(c)) != oldObjLen {
 		childrenReplaced(c)
 	}
 
 	for _, old := range l.wasVisible {
 		if _, ok := l.searchVisible(l.visible, old.id); !ok {
-			unfocusInside(old.item)
-			l.itemPool.Put(old.item)
+			unfocusInside(l.gw.super(), old.item)
+			l.itemPool.put(old.item, l.gw.super())
 		}
 	}
 

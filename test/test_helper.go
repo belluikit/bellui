@@ -14,13 +14,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/internal/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/internal/test"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // resolveMasterFilename, on mobile, prefers a platform-specific master under
@@ -218,11 +219,15 @@ func ApplyTheme(t *testing.T, theme bellui.Theme) {
 
 // TempWidgetRenderer allows test scripts to gain access to the current renderer for a widget.
 // This can be used for verifying correctness of rendered components for a widget in unit tests.
-// The widget renderer is automatically destroyed when the test ends.
+// The widget keeps the renderer, in a window or not, until the test ends, when it is destroyed.
 //
 // Since: 1.0
 func TempWidgetRenderer(t *testing.T, wid core.Widget) core.WidgetRenderer {
-	t.Cleanup(func() { cache.DestroyRenderer(wid) })
+	tree.Pin(wid, true)
+	t.Cleanup(func() {
+		tree.Pin(wid, false)
+		cache.DestroyRenderer(wid)
+	})
 	return cache.Renderer(wid)
 }
 
@@ -241,12 +246,13 @@ func TempWidgetRenderer(t *testing.T, wid core.Widget) core.WidgetRenderer {
 // a cleanup would hold every tree until the benchmark returned. To release a
 // tree when a test ends, call it from tb.Cleanup yourself.
 //
-// The walk reaches the children of each [github.com/belluikit/bellui.Container]
+// The walk reaches the children of each [github.com/belluikit/bellui/v2.Container]
 // and the objects of each widget's cached renderer, hidden ones included. It
 // never creates a renderer: a widget without one is skipped, and so are
 // objects only that widget's renderer would have held. Popups and overlays
 // are not under o and are not released, and neither are the items a
-// collection widget keeps in its pool of unused items (#740). A widget used
+// collection widget keeps in its pool of unused items: those go with the next
+// frame of a window, or a Capture, once the collection is in none. A widget used
 // again afterwards gets a new renderer, as it would after its window closed.
 //
 // Since: 1.3

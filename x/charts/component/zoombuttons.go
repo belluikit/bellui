@@ -1,12 +1,12 @@
 package component
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/style"
+	"github.com/belluikit/bellui/x/charts/v2/style"
 )
 
 // ZoomButtonsLayout holds the positions of zoom control buttons for hit testing.
@@ -65,23 +65,23 @@ func RenderZoomButtons(rightX, y float32, resolver *style.Resolver) ([]core.Canv
 	resetX := rightX - btnW
 	resetPos := geo.NewPos(resetX, y)
 	resetBg := canvas.NewRectangle(bgColor)
-	resetBg.CornerRadius = 3
-	resetBg.StrokeColor = hoverColor
-	resetBg.StrokeWidth = 0.5
+	resetBg.SetCornerRadius(3)
+	resetBg.SetStrokeColor(hoverColor)
+	resetBg.SetStrokeWidth(0.5)
 	resetBg.Move(resetPos)
 	resetBg.Resize(btnSize)
 	resetLabel := canvas.NewText("Reset", textColor)
-	resetLabel.TextSize = 10
-	resetLabel.Alignment = bellui.TextAlignCenter
+	resetLabel.SetTextSize(10)
+	resetLabel.SetAlignment(bellui.TextAlignCenter)
 	// Wider hit area for reset
 	resetBtnW := btnW + 12
 	resetX2 := rightX - resetBtnW
 	resetPos2 := geo.NewPos(resetX2, y)
 	resetBg.Move(resetPos2)
 	resetBg.Resize(geo.NewSize(resetBtnW, btnH))
-	resetLabelY := y + (btnH-resetLabel.TextSize)/2
+	resetLabelY := y + (btnH-resetLabel.TextSize())/2
 	resetLabel.Move(geo.NewPos(resetX2, resetLabelY))
-	resetLabel.Resize(geo.NewSize(resetBtnW, resetLabel.TextSize+2))
+	resetLabel.Resize(geo.NewSize(resetBtnW, resetLabel.TextSize()+2))
 	objects = append(objects, resetBg, resetLabel)
 	layout.ResetRect = buttonRect{Pos: resetPos2, Size: geo.NewSize(resetBtnW, btnH)}
 
@@ -89,16 +89,16 @@ func RenderZoomButtons(rightX, y float32, resolver *style.Resolver) ([]core.Canv
 	outX := resetX2 - gap - btnW
 	outPos := geo.NewPos(outX, y)
 	outBg := canvas.NewRectangle(bgColor)
-	outBg.CornerRadius = 3
-	outBg.StrokeColor = hoverColor
-	outBg.StrokeWidth = 0.5
+	outBg.SetCornerRadius(3)
+	outBg.SetStrokeColor(hoverColor)
+	outBg.SetStrokeWidth(0.5)
 	outBg.Move(outPos)
 	outBg.Resize(btnSize)
 	outLabel := canvas.NewText("−", textColor)
-	outLabel.TextSize = 16
-	outLabel.TextStyle = bellui.TextStyle{Bold: true}
-	outLabel.Alignment = bellui.TextAlignCenter
-	outLabelY := y + (btnH-outLabel.TextSize)/2
+	outLabel.SetTextSize(16)
+	outLabel.SetTextStyle(bellui.TextStyle{Bold: true})
+	outLabel.SetAlignment(bellui.TextAlignCenter)
+	outLabelY := y + (btnH-outLabel.TextSize())/2
 	outLabel.Move(geo.NewPos(outX, outLabelY))
 	outLabel.Resize(btnSize)
 	objects = append(objects, outBg, outLabel)
@@ -108,16 +108,16 @@ func RenderZoomButtons(rightX, y float32, resolver *style.Resolver) ([]core.Canv
 	inX := outX - gap - btnW
 	inPos := geo.NewPos(inX, y)
 	inBg := canvas.NewRectangle(bgColor)
-	inBg.CornerRadius = 3
-	inBg.StrokeColor = hoverColor
-	inBg.StrokeWidth = 0.5
+	inBg.SetCornerRadius(3)
+	inBg.SetStrokeColor(hoverColor)
+	inBg.SetStrokeWidth(0.5)
 	inBg.Move(inPos)
 	inBg.Resize(btnSize)
 	inLabel := canvas.NewText("+", textColor)
-	inLabel.TextSize = 16
-	inLabel.TextStyle = bellui.TextStyle{Bold: true}
-	inLabel.Alignment = bellui.TextAlignCenter
-	inLabelY := y + (btnH-inLabel.TextSize)/2
+	inLabel.SetTextSize(16)
+	inLabel.SetTextStyle(bellui.TextStyle{Bold: true})
+	inLabel.SetAlignment(bellui.TextAlignCenter)
+	inLabelY := y + (btnH-inLabel.TextSize())/2
 	inLabel.Move(geo.NewPos(inX, inLabelY))
 	inLabel.Resize(btnSize)
 	objects = append(objects, inBg, inLabel)

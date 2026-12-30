@@ -20,10 +20,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/auth"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/auth"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // server is fakeapple as the device reaches it, through adb reverse.

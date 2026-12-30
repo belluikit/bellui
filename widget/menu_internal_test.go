@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestMenu_ItemTapped(t *testing.T) {
@@ -20,11 +20,11 @@ func TestMenu_ItemTapped(t *testing.T) {
 	size := m.MinSize()
 	m.Resize(size)
 	dismissed := false
-	m.OnDismiss = func() { dismissed = true }
+	m.onDismiss = func() { dismissed = true }
 
-	mi1 := m.Items[0].(*menuItem)
-	mi2 := m.Items[1].(*menuItem)
-	mi3 := m.Items[2].(*menuItem)
+	mi1 := m.items[0].(*menuItem)
+	mi2 := m.items[1].(*menuItem)
+	mi3 := m.items[2].(*menuItem)
 	assert.Equal(t, item1, mi1.Item)
 	assert.Equal(t, item2, mi2.Item)
 	assert.Equal(t, item3, mi3.Item)
@@ -43,7 +43,7 @@ func TestMenu_ItemTapped(t *testing.T) {
 	dismissed = false // reset
 	mi3.HoverIn(nil)
 	sm := mi3.child
-	smi := sm.Items[0].(*menuItem)
+	smi := sm.items[0].(*menuItem)
 	assert.Equal(t, subItem, smi.Item)
 	assert.True(t, sm.Visible(), "submenu is visible")
 

@@ -3,8 +3,8 @@ package widget
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // objectReplacementRune stands in for a non-text atom (e.g. an image) in the
@@ -55,7 +55,7 @@ func (e *RichEntry) AccessibleState() core.AccessibleState {
 	if e.Disabled() {
 		s |= core.StateDisabled
 	}
-	if e.ReadOnly {
+	if e.readOnly {
 		s |= core.StateReadOnly
 	}
 	return s
@@ -68,7 +68,7 @@ func (e *RichEntry) AccessibleState() core.AccessibleState {
 // actions menu, AT-SPI Action) now that the editor carries its semantic role.
 func (e *RichEntry) AccessibleActions() []core.AccessibleAction {
 	var acts []core.AccessibleAction
-	if e.Disabled() || e.ReadOnly {
+	if e.Disabled() || e.readOnly {
 		return acts // a disabled or read-only editor offers no edits (#1216, #1274)
 	}
 	if e.undo.canUndo() {

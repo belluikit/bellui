@@ -9,15 +9,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/gpu"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestCanvas_walkTree(t *testing.T) {
@@ -41,7 +42,7 @@ func TestCanvas_walkTree(t *testing.T) {
 	tree := &renderCacheTree{root: &RenderCacheNode{obj: content}}
 	c := &Canvas{}
 	c.Initialize(nil, func() {})
-	c.SetContentTreeAndFocusMgr(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.SetContentTreeAndFocusMgr(canvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 
 	type nodeInfo struct {
 		obj                                     core.CanvasObject
@@ -379,22 +380,22 @@ func TestCanvas_OverlayStack(t *testing.T) {
 }
 
 func deleteAt(c *bellui.Container, index int) {
-	if index < len(c.Objects)-1 {
-		c.Objects = append(c.Objects[:index], c.Objects[index+1:]...)
+	if index < len(c.Objects())-1 {
+		kids.Set(c, append(c.Objects()[:index], c.Objects()[index+1:]...))
 	} else {
-		c.Objects = c.Objects[:index]
+		kids.Set(c, c.Objects()[:index])
 	}
 	c.Refresh()
 }
 
 func insert(c *bellui.Container, object core.CanvasObject, index int) {
-	tail := append([]core.CanvasObject{object}, c.Objects[index:]...)
-	c.Objects = append(c.Objects[:index], tail...)
+	tail := append([]core.CanvasObject{object}, c.Objects()[index:]...)
+	kids.Set(c, append(c.Objects()[:index], tail...))
 	c.Refresh()
 }
 
 func Prepend(c *bellui.Container, object core.CanvasObject) {
-	c.Objects = append([]core.CanvasObject{object}, c.Objects...)
+	kids.Set(c, append([]core.CanvasObject{object}, c.Objects()...))
 	c.Refresh()
 }
 

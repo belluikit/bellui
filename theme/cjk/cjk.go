@@ -5,7 +5,7 @@
 //
 // Import it for its side effect to enable CJK everywhere:
 //
-//	import _ "github.com/belluikit/bellui/theme/cjk"
+//	import _ "github.com/belluikit/bellui/v2/theme/cjk"
 //
 // or call [Register] explicitly. The bundled face is a ~6.5 MB subset of Noto
 // Sans CJK SC covering common Han (GB2312 / Shift-JIS / EUC-KR), Hiragana,
@@ -20,7 +20,7 @@ import (
 	_ "embed"
 	"sync"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 //go:embed NotoSansCJKsc-bellui.otf

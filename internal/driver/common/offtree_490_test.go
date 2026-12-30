@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // markingCanvas is the window's canvas as the drivers have it: one whose
@@ -22,6 +22,7 @@ type markingCanvas struct {
 }
 
 func (m *markingCanvas) MarkMinSizeDirty(obj core.CanvasObject) { m.c.MarkMinSizeDirty(obj) }
+func (m *markingCanvas) Remeasure(obj core.CanvasObject)        { m.c.Remeasure(obj) }
 
 // TestShownObjectJoinsTreeThroughRefreshedWidget pins the assumption behind
 // MarkMinSizeDirty's early return (#487, #490): an object refreshed while no

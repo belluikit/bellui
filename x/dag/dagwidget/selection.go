@@ -3,8 +3,8 @@ package dagwidget
 import (
 	"sort"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // This file is the canvas's selection API: the public Select*/ClearSelection
@@ -23,11 +23,9 @@ func (c *DAGCanvas) SelectNode(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	nw.Selected = true
+	nw.selected = true
 	nw.Refresh()
-	if f := c.OnNodeSelected; f != nil {
-		f(id)
-	}
+	c.fireNodeSelected(id)
 	return true
 }
 
@@ -39,11 +37,9 @@ func (c *DAGCanvas) SelectEdge(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	ew.Selected = true
+	ew.selected = true
 	ew.Refresh()
-	if f := c.OnEdgeSelected; f != nil {
-		f(id)
-	}
+	c.fireEdgeSelected(id)
 	return true
 }
 
@@ -55,11 +51,9 @@ func (c *DAGCanvas) SelectGroup(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	gw.Selected = true
+	gw.selected = true
 	gw.Refresh()
-	if f := c.OnGroupSelected; f != nil {
-		f(id)
-	}
+	c.fireGroupSelected(id)
 	return true
 }
 
@@ -72,7 +66,7 @@ func (c *DAGCanvas) SelectGroupEdge(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	ew.Selected = true
+	ew.selected = true
 	ew.Refresh()
 	return true
 }
@@ -85,11 +79,9 @@ func (c *DAGCanvas) SelectLinkEdge(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	ew.Selected = true
+	ew.selected = true
 	ew.Refresh()
-	if f := c.OnLinkEdgeSelected; f != nil {
-		f(id)
-	}
+	c.fireLinkEdgeSelected(id)
 	return true
 }
 
@@ -101,11 +93,9 @@ func (c *DAGCanvas) SelectAnnotation(id string) bool {
 		return false
 	}
 	c.deselectAll()
-	aw.Selected = true
+	aw.selected = true
 	aw.Refresh()
-	if f := c.OnAnnotationSelected; f != nil {
-		f(id)
-	}
+	c.fireAnnotationSelected(id)
 	return true
 }
 
@@ -113,9 +103,7 @@ func (c *DAGCanvas) SelectAnnotation(id string) bool {
 // like a tap on empty canvas; keyboard focus is untouched.
 func (c *DAGCanvas) ClearSelection() {
 	c.deselectAll()
-	if f := c.OnSelectionCleared; f != nil {
-		f()
-	}
+	c.fireSelectionCleared()
 }
 
 // --- keyboard traversal (Tab / Shift+Tab) ---
@@ -182,7 +170,7 @@ func (c *DAGCanvas) traversalOrder() []selectableRef {
 
 	ids = ids[:0]
 	for id, ew := range c.edges {
-		if c.hiddenInOneCollapsedGroup(ew.Source.NodeID, ew.Target.NodeID) {
+		if c.hiddenInOneCollapsedGroup(ew.source.NodeID, ew.target.NodeID) {
 			continue
 		}
 		ids = append(ids, id)
@@ -203,7 +191,7 @@ func (c *DAGCanvas) traversalOrder() []selectableRef {
 
 	ids = ids[:0]
 	for id := range c.linkEdges {
-		le := c.Graph.LinkEdges[id]
+		le := c.graph.LinkEdges[id]
 		if le != nil && c.hiddenInOneCollapsedGroup(le.Source, le.Target) {
 			continue
 		}
@@ -233,32 +221,32 @@ func (c *DAGCanvas) hiddenInOneCollapsedGroup(src, tgt string) bool {
 // Selected flags in traversal order; ok is false when nothing is selected.
 func (c *DAGCanvas) currentSelection() (selectableRef, bool) {
 	for id, nw := range c.nodes {
-		if nw.Selected {
+		if nw.selected {
 			return selectableRef{kindNode, id}, true
 		}
 	}
 	for id, ew := range c.edges {
-		if ew.Selected {
+		if ew.selected {
 			return selectableRef{kindEdge, id}, true
 		}
 	}
 	for id, gw := range c.groups {
-		if gw.Selected {
+		if gw.selected {
 			return selectableRef{kindGroup, id}, true
 		}
 	}
 	for id, ew := range c.groupEdges {
-		if ew.Selected {
+		if ew.selected {
 			return selectableRef{kindGroupEdge, id}, true
 		}
 	}
 	for id, ew := range c.linkEdges {
-		if ew.Selected {
+		if ew.selected {
 			return selectableRef{kindLinkEdge, id}, true
 		}
 	}
 	for id, aw := range c.annotations {
-		if aw.Selected {
+		if aw.selected {
 			return selectableRef{kindAnnotation, id}, true
 		}
 	}
@@ -316,7 +304,7 @@ func (c *DAGCanvas) traverseSelection(dir int) {
 // laid out) is left alone.
 func (c *DAGCanvas) ensureRefVisible(ref selectableRef) {
 	size := c.Size()
-	if size.Width <= 0 || size.Height <= 0 || c.Zoom <= 0 {
+	if size.Width <= 0 || size.Height <= 0 || c.zoom <= 0 {
 		return
 	}
 	center, ok := c.refScreenCenter(ref)
@@ -328,7 +316,7 @@ func (c *DAGCanvas) ensureRefVisible(ref selectableRef) {
 	}
 	viewCenter := geo.NewPos(size.Width/2, size.Height/2)
 	delta := center.Subtract(viewCenter)
-	c.Offset = c.Offset.Add(geo.NewPos(delta.X/c.Zoom, delta.Y/c.Zoom))
+	c.offset = c.offset.Add(geo.NewPos(delta.X/c.zoom, delta.Y/c.zoom))
 	c.Refresh()
 }
 
@@ -346,7 +334,7 @@ func (c *DAGCanvas) refScreenCenter(ref selectableRef) (geo.Position, bool) {
 			return rectCenter(rect), true
 		}
 	case kindEdge:
-		e := c.Graph.Edges[ref.id]
+		e := c.graph.Edges[ref.id]
 		if e == nil {
 			break
 		}
@@ -356,20 +344,20 @@ func (c *DAGCanvas) refScreenCenter(ref selectableRef) (geo.Position, bool) {
 			return mid(src, tgt), true
 		}
 	case kindGroup:
-		if g := c.Graph.Groups[ref.id]; g != nil {
+		if g := c.graph.Groups[ref.id]; g != nil {
 			return rectCenter(c.groupScreenRect(g)), true
 		}
 	case kindGroupEdge:
-		ge := c.Graph.GroupEdges[ref.id]
+		ge := c.graph.GroupEdges[ref.id]
 		if ge == nil {
 			break
 		}
-		src, tgt := c.Graph.Groups[ge.Source], c.Graph.Groups[ge.Target]
+		src, tgt := c.graph.Groups[ge.Source], c.graph.Groups[ge.Target]
 		if src != nil && tgt != nil {
 			return mid(rectCenter(c.groupScreenRect(src)), rectCenter(c.groupScreenRect(tgt))), true
 		}
 	case kindLinkEdge:
-		le := c.Graph.LinkEdges[ref.id]
+		le := c.graph.LinkEdges[ref.id]
 		if le == nil {
 			break
 		}
@@ -379,7 +367,7 @@ func (c *DAGCanvas) refScreenCenter(ref selectableRef) (geo.Position, bool) {
 			return mid(rectCenter(src), rectCenter(tgt)), true
 		}
 	case kindAnnotation:
-		a := c.Graph.Annotations[ref.id]
+		a := c.graph.Annotations[ref.id]
 		aw := c.annotations[ref.id]
 		if a == nil || aw == nil {
 			break
@@ -387,7 +375,7 @@ func (c *DAGCanvas) refScreenCenter(ref selectableRef) (geo.Position, bool) {
 		eff := aw.effectiveSize()
 		rect := geo.Rectangle{
 			Pos:  c.graphToScreen(geo.NewPos(a.Position[0], a.Position[1])),
-			Size: geo.NewSize(eff.Width*c.Zoom, eff.Height*c.Zoom),
+			Size: geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom),
 		}
 		return rectCenter(rect), true
 	}

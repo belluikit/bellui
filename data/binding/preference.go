@@ -3,7 +3,7 @@ package binding
 import (
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 const keyTypeMismatchError = "A previous preference binding exists with different type for key: "

@@ -5,7 +5,7 @@ package glfw
 import (
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/internal/painter/webgpu"
+	"github.com/belluikit/bellui/v2/internal/painter/webgpu"
 )
 
 // webgpuSurfaceDescriptor builds a CAMetalLayer-backed surface descriptor for

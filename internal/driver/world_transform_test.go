@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // tiltBox is a widget with a transform, holding its objects where they are put.
@@ -132,12 +132,13 @@ func TestWalkVisibleObjectTreeCulled_NotByUntransformedPlace(t *testing.T) {
 func TestFindObjectAtPosition_ClipUnderTransform(t *testing.T) {
 	inner := canvas.NewRectangle(color.Black)
 	inner.Resize(geo.NewSize(80, 80)) // larger than the clip
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{inner}}
+	clip := bellui.NewContainer(nil, inner)
+	clip.SetClipToBounds(true)
 	clip.Move(geo.NewPos(10, 10))
 	clip.Resize(geo.NewSize(40, 40))
 	box := newTiltBox(geo.NewTranslation(100, 0), clip)
 	box.Resize(geo.NewSize(60, 60))
-	root := &bellui.Container{Objects: []core.CanvasObject{box}}
+	root := bellui.NewContainer(nil, box)
 	root.Resize(geo.NewSize(200, 200))
 	isInner := func(o core.CanvasObject) bool { return o == inner }
 
@@ -163,13 +164,14 @@ func TestFindObjectAtPosition_ClipUnderRotation(t *testing.T) {
 	inner := canvas.NewRectangle(color.Black)
 	inner.Move(geo.NewPos(-50, -50))
 	inner.Resize(geo.NewSize(160, 160)) // past the clip on every side
-	clip := &bellui.Container{ClipToBounds: true, Objects: []core.CanvasObject{inner}}
+	clip := bellui.NewContainer(nil, inner)
+	clip.SetClipToBounds(true)
 	clip.Move(geo.NewPos(20, 20))
 	clip.Resize(geo.NewSize(60, 60))
 	box := newTiltBox(geo.NewRotationAround(math.Pi/4, 50, 50), clip)
 	box.Move(geo.NewPos(40, 40))
 	box.Resize(geo.NewSize(100, 100))
-	root := &bellui.Container{Objects: []core.CanvasObject{box}}
+	root := bellui.NewContainer(nil, box)
 	root.Resize(geo.NewSize(200, 200))
 	isInner := func(o core.CanvasObject) bool { return o == inner }
 

@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"sort"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TreemapNode represents a node in a treemap hierarchy.
@@ -114,8 +114,8 @@ func (r *treemapRenderer) squarify(nodes []TreemapNode, x, y, w, h float32, pale
 		}
 
 		rect := canvas.NewRectangle(c)
-		rect.StrokeColor = color.NRGBA{R: 30, G: 30, B: 30, A: 200}
-		rect.StrokeWidth = 1
+		rect.SetStrokeColor(color.NRGBA{R: 30, G: 30, B: 30, A: 200})
+		rect.SetStrokeWidth(1)
 		rect.Move(geo.NewPos(rx, ry))
 		rect.Resize(geo.NewSize(rw, rh))
 		*objects = append(*objects, rect)
@@ -123,7 +123,7 @@ func (r *treemapRenderer) squarify(nodes []TreemapNode, x, y, w, h float32, pale
 		// Label if there's enough space
 		if rw > 30 && rh > 14 && node.Name != "" {
 			label := canvas.NewText(node.Name, labelColorOn(c))
-			label.TextSize = 10
+			label.SetTextSize(10)
 			label.Move(geo.NewPos(rx+3, ry+2))
 			label.Resize(geo.NewSize(rw-6, 12))
 			*objects = append(*objects, label)

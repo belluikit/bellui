@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 
 	"github.com/stretchr/testify/assert"
 )

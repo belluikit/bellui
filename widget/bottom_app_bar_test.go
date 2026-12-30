@@ -3,10 +3,12 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -18,8 +20,8 @@ func TestBottomAppBar_New(t *testing.T) {
 	}
 	bar := widget.NewBottomAppBar(actions, nil)
 	assert.NotNil(t, bar)
-	assert.Len(t, bar.Actions, 1)
-	assert.Nil(t, bar.FAB)
+	assert.Len(t, bar.Actions(), 1)
+	assert.Nil(t, bar.FAB())
 }
 
 func TestBottomAppBar_MinSize(t *testing.T) {
@@ -34,7 +36,7 @@ func TestBottomAppBar_WithFAB(t *testing.T) {
 	test.NewTempApp(t)
 	fab := widget.NewFAB(theme.ContentAddIcon(), nil)
 	bar := widget.NewBottomAppBar(nil, fab)
-	assert.Equal(t, fab, bar.FAB)
+	assert.Equal(t, fab, bar.FAB())
 	assert.NotPanics(t, func() { test.TempWidgetRenderer(t, bar) })
 }
 
@@ -62,10 +64,11 @@ func TestBottomAppBar_RefreshResyncsActionsAndFAB(t *testing.T) {
 	assert.Len(t, r.Objects(), 2) // bg + one action button
 
 	// Append an action: a new button must draw and fire the new handler.
-	bar.Actions = append(bar.Actions, &widget.BottomAppBarAction{
+	bar.SetActions(append(bar.Actions(), &widget.BottomAppBarAction{
 		Icon: theme.MoreVerticalIcon(), OnTapped: func() { tapped = "more" },
-	})
+	}))
 	bar.Refresh()
+	tree.CatchUpAll()
 	taps := tappableChildren(r.Objects())
 	assert.Len(t, taps, 2)
 	test.Tap(taps[1])
@@ -73,17 +76,20 @@ func TestBottomAppBar_RefreshResyncsActionsAndFAB(t *testing.T) {
 
 	// A FAB set after construction must draw too...
 	fab := widget.NewFAB(theme.ContentAddIcon(), nil)
-	bar.FAB = fab
+	bar.SetFAB(fab)
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.Contains(t, r.Objects(), core.CanvasObject(fab))
 
 	// ...and clearing it must remove it.
-	bar.FAB = nil
+	bar.SetFAB(nil)
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.NotContains(t, r.Objects(), core.CanvasObject(fab))
 
 	// Truncate — a removed action must not linger in the object list.
-	bar.Actions = bar.Actions[:1]
+	bar.SetActions(bar.Actions()[:1])
 	bar.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 2)
 }

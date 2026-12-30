@@ -3,12 +3,12 @@ package widget
 import (
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Mobile touch text selection for the read-only selectable surfaces —
@@ -151,7 +151,7 @@ func (s *selectable) selectionHandleCaretRect(row, col int) geo.Rectangle {
 	if ix, ok := prov.inlineColumnX(row, col, textSize, innerPad); ok {
 		x = ix
 	}
-	x += s.alignOffsetX(row) + prov.GutterWidth
+	x += s.alignOffsetX(row) + prov.gutterWidth
 
 	y, rh := prov.RowGeometry(row)
 	if rh <= 0 {

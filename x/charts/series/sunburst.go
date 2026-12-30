@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // SunburstNode represents a node in a sunburst hierarchy.
@@ -118,8 +118,8 @@ func (r *sunburstRenderer) renderRing(nodes []SunburstNode, startAngle, endAngle
 			lx := cx + float32(math.Cos(rad))*labelR
 			ly := cy + float32(math.Sin(rad))*labelR
 			label := canvas.NewText(n.Name, labelColorOn(c))
-			label.TextSize = 9
-			label.Alignment = bellui.TextAlignCenter
+			label.SetTextSize(9)
+			label.SetAlignment(bellui.TextAlignCenter)
 			labelW := float32(len(n.Name))*6 + 4
 			label.Move(geo.NewPos(lx-labelW/2, ly-5))
 			label.Resize(geo.NewSize(labelW, 10))

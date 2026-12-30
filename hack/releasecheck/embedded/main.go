@@ -23,19 +23,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/internal/driver"
-	intembedded "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	intembedded "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // deviceApp is a real app on the embedded driver. A device build sets the
@@ -141,7 +141,7 @@ func newPage(a bellui.App) *page {
 }
 
 func (d *device) walk(a bellui.App, p *page) {
-	status := func() (s string) { bellui.DoAndWait(func() { s = p.status.Text }); return s }
+	status := func() (s string) { bellui.DoAndWait(func() { s = p.status.Text() }); return s }
 
 	d.tap(p.w, "Tap")
 	d.expect(status() == "Tapped", "a tap reaches a button", status())
@@ -152,7 +152,7 @@ func (d *device) walk(a bellui.App, p *page) {
 	d.shot("2-select")
 	d.tapText(p.w, "Two")
 	var chosen string
-	bellui.DoAndWait(func() { chosen = p.choice.Selected })
+	bellui.DoAndWait(func() { chosen = p.choice.Selected() })
 	d.expect(chosen == "Two" && overlays(p.w) == 0, "a tap on an option picks it and closes the list (#2063)", chosen)
 
 	d.tap(p.w, "Ask")
@@ -167,7 +167,7 @@ func (d *device) walk(a bellui.App, p *page) {
 	}
 	d.send(&embedded.KeyEvent{Name: event.KeyBackspace, Direction: embedded.KeyPressed})
 	var typed string
-	bellui.DoAndWait(func() { typed = p.entry.Text })
+	bellui.DoAndWait(func() { typed = p.entry.Text() })
 	d.expect(typed == "o", "typed letters and Backspace reach the field", fmt.Sprintf("%q", typed))
 
 	bellui.DoAndWait(func() { a.Settings().SetThemeVariant(theme.VariantDark) })
@@ -205,7 +205,7 @@ func (d *device) send(e embedded.Event) {
 func (d *device) tap(w bellui.Window, button string) {
 	d.tapObject(w, "the "+button+" button", func(o core.CanvasObject) bool {
 		b, ok := o.(*widget.Button)
-		return ok && b.Text == button
+		return ok && b.Text() == button
 	})
 }
 

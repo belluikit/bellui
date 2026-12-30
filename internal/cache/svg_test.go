@@ -4,7 +4,7 @@ import (
 	"image"
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -3,8 +3,8 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -16,9 +16,9 @@ func TestNavigationDrawer_New(t *testing.T) {
 	}
 	d := widget.NewNavigationDrawer(items, nil)
 	assert.NotNil(t, d)
-	assert.Len(t, d.Items, 2)
-	assert.Equal(t, 0, d.Selected)
-	assert.True(t, d.Modal)
+	assert.Len(t, d.Items(), 2)
+	assert.Equal(t, 0, d.Selected())
+	assert.True(t, d.Modal())
 }
 
 func TestNavigationDrawer_HideWithoutShow(t *testing.T) {
@@ -39,6 +39,6 @@ func TestNavigationDrawer_WithDivider(t *testing.T) {
 		{Label: "Settings", Icon: theme.SettingsIcon()},
 	}
 	d := widget.NewNavigationDrawer(items, nil)
-	assert.Len(t, d.Items, 3)
-	assert.True(t, d.Items[1].IsDivider)
+	assert.Len(t, d.Items(), 3)
+	assert.True(t, d.Items()[1].IsDivider)
 }

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/axis"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
 )
 
 func TestCartesian2D_DataToPixel(t *testing.T) {

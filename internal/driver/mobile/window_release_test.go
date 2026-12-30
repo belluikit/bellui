@@ -7,8 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	bcanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	bcanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // releasePainter counts the releases of its GPU device.

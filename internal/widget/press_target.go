@@ -3,11 +3,11 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // PressShape is where a widget's pressed state shows, and in what colour.
@@ -137,6 +137,8 @@ func (t *PressTarget) pressShape() (PressShape, bool) {
 func (t *PressTarget) place(s PressShape) {
 	r := t.feedback.Ripple
 	r.Move(s.Pos)
-	r.TopLeftCornerRadius, r.TopRightCornerRadius = s.TopLeftCornerRadius, s.TopRightCornerRadius
-	r.BottomRightCornerRadius, r.BottomLeftCornerRadius = s.BottomRightCornerRadius, s.BottomLeftCornerRadius
+	r.SetTopLeftCornerRadius(s.TopLeftCornerRadius)
+	r.SetTopRightCornerRadius(s.TopRightCornerRadius)
+	r.SetBottomRightCornerRadius(s.BottomRightCornerRadius)
+	r.SetBottomLeftCornerRadius(s.BottomLeftCornerRadius)
 }

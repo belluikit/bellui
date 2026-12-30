@@ -8,23 +8,24 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/ico"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/ico"
+	"github.com/belluikit/bellui/v2/internal/tree"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/internal/animation"
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/internal/painter"
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/internal/animation"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 var _ bellui.PositionMappingDriver = (*gLDriver)(nil)
@@ -174,21 +175,13 @@ func (d *gLDriver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Positi
 	return driver.PositionForAbsolutePoint(co, abs, d.treesFor(co))
 }
 
-// treesFor returns the object trees to find co in: those of the canvas the
-// canvas map gives it, or every window's when the map has none. A frame's walk
-// fills the map, so an object put on a canvas since its last frame is found
-// only in the trees, and its position was {0 0} until a frame came (#1880).
+// treesFor returns the object trees to find co in: those of the canvas it is
+// on.
 func (d *gLDriver) treesFor(co core.CanvasObject) []core.CanvasObject {
-	if c := d.CanvasForObject(co); c != nil {
-		return c.(*glCanvas).ObjectTrees()
+	if c, ok := d.CanvasForObject(co).(*glCanvas); ok {
+		return c.ObjectTrees()
 	}
-	var trees []core.CanvasObject
-	for _, w := range d.windows {
-		if c, ok := w.Canvas().(*glCanvas); ok {
-			trees = append(trees, c.ObjectTrees()...)
-		}
-	}
-	return trees
+	return nil
 }
 
 func (d *gLDriver) Device() bellui.Device {
@@ -254,19 +247,32 @@ func (d *gLDriver) windowList() []bellui.Window {
 	return d.windows
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is in sight on the canvas
-// of a window that is shown.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *gLDriver) IsOnScreen(obj core.CanvasObject) bool {
-	c, ok := d.CanvasForObject(obj).(*glCanvas)
-	if !ok {
-		return false
-	}
-	for _, win := range d.windowList() {
-		if w := win.(*window); w.canvas == c {
-			return w.visible && c.InSight(obj)
+	return tree.InSight(obj)
+}
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *glCanvas) OnScreen() bool {
+	w, ok := c.context.(*window)
+	return ok && w.onScreen()
+}
+
+// checkSight has the objects told whose window was hidden, minimized or shown
+// since the last check. No frame is drawn for a window that went, and the
+// frame's tree.Settle would tell them otherwise.
+func (d *gLDriver) checkSight() {
+	changed := false
+	for _, win := range d.windows {
+		if w, ok := win.(*window); ok {
+			now := w.onScreen()
+			changed = changed || now != w.wasOnScreen
+			w.wasOnScreen = now
 		}
 	}
-	return false
+	if changed {
+		tree.TellSight()
+	}
 }
 
 // Release implements bellui.ReleasingDriver: the next frame of the canvas obj

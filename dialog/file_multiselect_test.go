@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // fileItemIDs returns the display ids (and names) of the selectable files in
@@ -84,7 +84,7 @@ func TestFileDialog_MultiSelect_ToggleAndReturn(t *testing.T) {
 	fd.applyMultiTap(ids[0], event.KeyModifierControl)
 	require.Len(t, fd.multiSelected, 2)
 
-	fd.open.OnTapped()
+	fd.open.OnTapped()()
 	require.True(t, called)
 	require.NoError(t, gotErr)
 	require.Len(t, got, 2)

@@ -7,19 +7,21 @@ import (
 	_ "image/jpeg" // avoid users having to import when using image widget
 	_ "image/png"  // avoid the same for PNG images
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
-	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/colorprofile"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/svg"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/svg"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // ImageFill defines the different type of ways an image can stretch to fill its space.
@@ -65,15 +67,14 @@ var _ core.CanvasObject = (*Image)(nil)
 
 // Image describes a drawable image area that can render in a Bellui canvas
 // The image may be a vector or a bitmap representation, it will fill the area.
-// The fill mode can be changed by setting FillMode to a different ImageFill.
+// The fill mode can be changed with [Image.SetFillMode].
 type Image struct {
 	baseObject
 
-	propMu sync.RWMutex // protects aspect, icon, isSVG, previousRender, and snapshots of File/Resource/Image
 	aspect float32
 	icon   *svg.Decoder
-	// iconFile and iconRes are the source icon was parsed from: while File
-	// and Resource still name it, a resize draws from icon without reading
+	// iconFile and iconRes are the source icon was parsed from: while file
+	// and resource still name it, a resize draws from icon without reading
 	// and parsing the source again (#1183).
 	iconFile       string
 	iconRes        bellui.Resource
@@ -82,51 +83,42 @@ type Image struct {
 	// svgDeferred is set when Refresh put off rasterizing the SVG because the
 	// image was not on screen: it is rasterized when first drawn (#1137).
 	svgDeferred bool
-	// sawSource is set once Refresh has run with a File or Resource. A source
-	// set without a Refresh after it, as on an image sized before it had one,
+	// sawSource is set once Refresh has run with a file or resource. A source
+	// set without a Refresh after it, as the setters do,
 	// is loaded when the image is first drawn instead (#1298).
 	sawSource bool
 
-	// one of the following sources will provide our image data
-	File     string          // Load the image from a file
-	Resource bellui.Resource // Load the image from an in-memory resource
-	// Image is the image to draw. Set it to draw a loaded image. For a File
-	// or Resource it holds the pixels drawn from them, filled by Refresh; an
-	// SVG out of sight is filled only once it is first drawn (#1137), and so
-	// is a File or Resource no Refresh has run with yet (#1298).
-	Image image.Image
+	// The picture comes from one of these three. With a file or a resource, image
+	// holds the pixels read from it once they are, see Image.
+	file     string
+	resource bellui.Resource
+	image    image.Image
 
-	Translucency float64    // Set a translucency value > 0.0 to fade the image
-	FillMode     ImageFill  // Specify how the image should expand to fill or fit the available space
-	ScaleMode    ImageScale // Specify the type of scaling interpolation applied to the image
+	pixels image.Point // the size of the picture itself, once aspect is known
+	// original is the minimum size ImageFillOriginal set, so that it goes with it.
+	original geo.Size
 
-	// CornerRadius specifies a radius to apply to round corners of the image.
-	//
-	// Since: 1.0
-	CornerRadius float32
+	translucency float64
+	fillMode     ImageFill
+	scaleMode    ImageScale
+	cornerRadius float32
 }
 
 // Alpha is a convenience function that returns the alpha value for an image
-// based on its Translucency value. The result is 1.0 - Translucency.
+// based on its translucency. The result is 1.0 - [Image.Translucency].
 func (i *Image) Alpha() float64 {
-	return 1.0 - i.Translucency
+	return 1.0 - i.translucency
 }
 
 // Aspect will return the original content aspect after it was last refreshed.
-// Aspect is safe for concurrent use.
 //
 // Since: 1.0
 func (i *Image) Aspect() float32 {
-	i.propMu.RLock()
-	a := i.aspect
-	i.propMu.RUnlock()
-	if a == 0 {
+	own.Check()
+	if i.aspect == 0 {
 		i.Refresh()
-		i.propMu.RLock()
-		a = i.aspect
-		i.propMu.RUnlock()
 	}
-	return a
+	return i.aspect
 }
 
 // Hide will set this image to not be visible
@@ -138,16 +130,49 @@ func (i *Image) Hide() {
 
 // MinSize returns the specified minimum size, if set, or {1, 1} otherwise.
 func (i *Image) MinSize() geo.Size {
-	i.propMu.RLock()
-	a := i.aspect
-	i.propMu.RUnlock()
+	own.Check()
 	// Only while the aspect is unknown: a file or resource image is decoded
 	// only once it has a size, so a hidden one keeps a nil Image, and
 	// refreshing it here would reopen its file on every call (#1062).
-	if a == 0 && (i.File != "" || i.Resource != nil) {
-		i.Refresh()
+	if i.hasSource() {
+		if i.aspect == 0 {
+			i.Refresh()
+		}
+	} else if i.image != nil && i.fillMode == ImageFillOriginal && i.min == i.original {
+		i.pixels = i.image.Bounds().Size()
+		i.fitOriginal()
 	}
 	return i.baseObject.MinSize()
+}
+
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (i *Image) HeightForWidth(float32) float32 { return i.MinSize().Height }
+
+// WidthForHeight is the width at which the image fills height in its own shape,
+// for one that keeps the shape ([ImageFillContain]) and was given no size with
+// SetMinSize: see [core.WidthForHeighter]. Any other image asks for no width.
+//
+// Since: 2.0
+func (i *Image) WidthForHeight(height float32) float32 {
+	own.Check()
+	sized := !i.min.IsZero()
+	if sized || i.fillMode != ImageFillContain {
+		return 0
+	}
+	if img := i.image; img != nil && i.file == "" && i.resource == nil {
+		if s := img.Bounds().Size(); s.Y > 0 {
+			return height * float32(s.X) / float32(s.Y)
+		}
+		return 0
+	}
+	i.MinSize() // reads the source, if that was not done yet
+	a := i.aspect
+	if !(a > 0) || math.IsInf(float64(a), 0) {
+		return 0
+	}
+	return height * a
 }
 
 // Move the image object to a new position, relative to its parent top, left corner.
@@ -163,6 +188,7 @@ func (i *Image) Move(pos geo.Position) {
 
 // Refresh causes this image to be redrawn with its configured state.
 func (i *Image) Refresh() {
+	own.Check()
 	if i.load() {
 		Refresh(i)
 	}
@@ -171,15 +197,12 @@ func (i *Image) Refresh() {
 // load reads the image's source into Image at its current size, and reports
 // whether the canvas should be told to draw it again.
 func (i *Image) load() bool {
-	// Snapshot source fields to avoid TOCTOU races with concurrent writers.
-	i.propMu.Lock()
-	file := i.File
-	res := i.Resource
-	img := i.Image
+	file := i.file
+	res := i.resource
+	img := i.image
 	if file != "" || res != nil {
 		i.sawSource = true
 	}
-	i.propMu.Unlock()
 
 	rc, err := i.updateReader(file, res)
 	if err != nil {
@@ -204,21 +227,14 @@ func (i *Image) load() bool {
 		if r != nil {
 			rc = io.NopCloser(r)
 		}
-		i.propMu.Lock()
 		if i.isSVG {
 			i.iconFile, i.iconRes = file, res
 		} else {
 			i.icon, i.iconFile, i.iconRes = nil, "", nil
 		}
-		i.propMu.Unlock()
 	} else {
-		i.propMu.RLock()
-		prev := i.previousRender
-		i.propMu.RUnlock()
-		if prev {
-			i.propMu.Lock()
+		if i.previousRender {
 			i.previousRender = false
-			i.propMu.Unlock()
 			return true
 		}
 		return false
@@ -233,10 +249,7 @@ func (i *Image) load() bool {
 			return false
 		}
 
-		i.propMu.RLock()
-		isSVG := i.isSVG
-		i.propMu.RUnlock()
-		if isSVG {
+		if i.isSVG {
 			if !i.drawSVG(width, height) {
 				return false
 			}
@@ -250,13 +263,11 @@ func (i *Image) load() bool {
 				bellui.LogError("Failed to render image", err)
 				return false
 			}
-			i.Image = decoded
+			i.image = decoded
 		}
 	}
 
-	i.propMu.Lock()
 	i.previousRender = true
-	i.propMu.Unlock()
 	return true
 }
 
@@ -272,37 +283,34 @@ func (i *Image) Resize(s geo.Size) {
 	defer repaint(i)
 	// An undecoded image falls through to decode at its new size: MinSize
 	// no longer refreshes one once its aspect is known (#1062).
-	if i.FillMode == ImageFillOriginal && i.Size().Height > 2 && i.Image != nil { // we can just ask for a GPU redraw to align
-		Refresh(i)
+	if i.fillMode == ImageFillOriginal && i.Size().Height > 2 && i.image != nil { // we can just ask for a GPU redraw to align
+		redraw(i)
 		return
 	}
 
-	i.propMu.RLock()
-	isSVG := i.isSVG
-	i.propMu.RUnlock()
-	if isSVG && i.parsedSVGCurrent() {
+	if i.isSVG && i.parsedSVGCurrent() {
 		i.redrawSVG() // rasterise the parsed SVG at the new size (#1183)
-	} else if isSVG || i.Image == nil {
+	} else if i.isSVG || i.image == nil {
 		i.Refresh() // we need to rasterise at the new size
 	} else {
 		// The decoded pixels stay, but this frees the texture: the painter
 		// builds a new one at the new size, scaling the pixels on the CPU.
-		Refresh(i)
+		redraw(i)
 	}
 }
 
 // NewImageFromFile creates a new image from a local file.
 // Images returned from this method will scale to fit the canvas object.
-// The method for scaling can be set using the Fill field.
+// The method for scaling can be set with [Image.SetFillMode].
 func NewImageFromFile(file string) *Image {
-	return &Image{File: file}
+	return &Image{file: file}
 }
 
 // NewImageFromURI creates a new image from named resource.
 // File URIs will read the file path and other schemes will download the data into a resource.
 // HTTP and HTTPs URIs will use the GET method by default to request the resource.
 // Images returned from this method will scale to fit the canvas object.
-// The method for scaling can be set using the Fill field.
+// The method for scaling can be set with [Image.SetFillMode].
 //
 // Since: 1.0
 func NewImageFromURI(uri bellui.URI) *Image {
@@ -326,7 +334,7 @@ func NewImageFromURI(uri bellui.URI) *Image {
 // The name parameter is required to uniquely identify this image (for caching etc.).
 // If the image in this io.Reader is an SVG, the name should end ".svg".
 // Images returned from this method will scale to fit the canvas object.
-// The method for scaling can be set using the Fill field.
+// The method for scaling can be set with [Image.SetFillMode].
 //
 // Since: 1.0
 func NewImageFromReader(read io.Reader, name string) *Image {
@@ -346,37 +354,33 @@ func NewImageFromReader(read io.Reader, name string) *Image {
 
 // NewImageFromResource creates a new image by loading the specified resource.
 // Images returned from this method will scale to fit the canvas object.
-// The method for scaling can be set using the Fill field.
+// The method for scaling can be set with [Image.SetFillMode].
 func NewImageFromResource(res bellui.Resource) *Image {
-	return &Image{Resource: res}
+	return &Image{resource: res}
 }
 
 // NewImageFromImage returns a new Image instance that is rendered from the Go
 // image.Image passed in.
 // Images returned from this method will scale to fit the canvas object.
-// The method for scaling can be set using the Fill field.
+// The method for scaling can be set with [Image.SetFillMode].
 func NewImageFromImage(img image.Image) *Image {
-	return &Image{Image: img}
+	return &Image{image: img}
 }
 
 func (i *Image) name() string {
-	if i.Resource != nil {
-		return i.Resource.Name()
-	} else if i.File != "" {
-		return i.File
+	if i.resource != nil {
+		return i.resource.Name()
+	} else if i.file != "" {
+		return i.file
 	}
 	return ""
 }
 
 func (i *Image) updateReader(file string, res bellui.Resource) (io.ReadCloser, error) {
-	i.propMu.Lock()
 	i.isSVG = false
-	i.propMu.Unlock()
 	if res != nil {
 		resSVG := svg.IsResourceSVG(res)
-		i.propMu.Lock()
 		i.isSVG = resSVG
-		i.propMu.Unlock()
 
 		// For non-SVG streaming resources, use Open() to avoid loading
 		// all bytes into memory. SVGs need Content() for colorization.
@@ -402,9 +406,7 @@ func (i *Image) updateReader(file string, res bellui.Resource) (io.ReadCloser, e
 		if err != nil {
 			return nil, err
 		}
-		i.propMu.Lock()
 		i.isSVG = svg.IsFileSVG(file)
-		i.propMu.Unlock()
 		return fd, nil
 	}
 	return nil, nil
@@ -419,22 +421,19 @@ func (i *Image) updateAspectAndMinSize(reader io.Reader) (io.Reader, error) {
 			return nil, err
 		}
 		reader = r
-		i.propMu.Lock()
 		i.aspect = aspect
-		i.propMu.Unlock()
 		pixWidth, pixHeight = width, height
-	} else if i.Image != nil {
-		original := i.Image.Bounds().Size()
-		i.propMu.Lock()
+	} else if i.image != nil {
+		original := i.image.Bounds().Size()
 		i.aspect = float32(original.X) / float32(original.Y)
-		i.propMu.Unlock()
 		pixWidth, pixHeight = original.X, original.Y
 	} else {
 		return nil, errors.New("no matching image source")
 	}
 
-	if i.FillMode == ImageFillOriginal {
-		i.SetMinSize(scale.ToBelluiSize(i, pixWidth, pixHeight))
+	i.pixels = image.Pt(pixWidth, pixHeight)
+	if i.fillMode == ImageFillOriginal {
+		i.fitOriginal()
 	}
 	return reader, nil
 }
@@ -444,19 +443,12 @@ func (i *Image) imageDetailsFromReader(source io.Reader) (reader io.Reader, widt
 		return nil, 0, 0, 0, errors.New("no matching reading reader")
 	}
 
-	i.propMu.RLock()
-	isSVG := i.isSVG
-	i.propMu.RUnlock()
-	if isSVG {
-		var err error
-
+	if i.isSVG {
 		icon, err := svg.NewDecoder(source)
 		if err != nil {
 			return nil, 0, 0, 0, err
 		}
-		i.propMu.Lock()
 		i.icon = icon
-		i.propMu.Unlock()
 		config := icon.Config()
 		width, height = config.Width, config.Height
 		aspect = config.Aspect
@@ -482,21 +474,17 @@ func (i *Image) imageDetailsFromReader(source io.Reader) (reader io.Reader, widt
 // every size it is laid out at (#1137).
 func (i *Image) drawSVG(width, height float32) bool {
 	if !bellui.IsOnScreen(i) {
-		i.propMu.Lock()
 		i.svgDeferred = true
-		i.propMu.Unlock()
 		Refresh(i)
 		return false
 	}
-	i.propMu.Lock()
 	i.svgDeferred = false
-	i.propMu.Unlock()
 	tex, err := i.renderSVG(width, height)
 	if err != nil {
 		bellui.LogError("Failed to render SVG", err)
 		return false
 	}
-	i.Image = tex
+	i.image = tex
 	return true
 }
 
@@ -504,18 +492,16 @@ func (i *Image) drawSVG(width, height float32) bool {
 // File and Resource still name. Only a Resource of a comparable type can be
 // matched; any other is read again.
 func (i *Image) parsedSVGCurrent() bool {
-	i.propMu.RLock()
-	defer i.propMu.RUnlock()
-	if i.icon == nil || i.File != i.iconFile {
+	if i.icon == nil || i.file != i.iconFile {
 		return false
 	}
-	if i.Resource == nil || i.iconRes == nil {
-		return i.Resource == nil && i.iconRes == nil
+	if i.resource == nil || i.iconRes == nil {
+		return i.resource == nil && i.iconRes == nil
 	}
-	if !reflect.TypeOf(i.Resource).Comparable() || !reflect.TypeOf(i.iconRes).Comparable() {
+	if !reflect.TypeOf(i.resource).Comparable() || !reflect.TypeOf(i.iconRes).Comparable() {
 		return false
 	}
-	return i.Resource == i.iconRes
+	return i.resource == i.iconRes
 }
 
 // redrawSVG rasterizes the parsed SVG at the image's size, as Refresh does
@@ -529,9 +515,7 @@ func (i *Image) redrawSVG() {
 	if !i.drawSVG(size.Width, size.Height) {
 		return
 	}
-	i.propMu.Lock()
 	i.previousRender = true
-	i.propMu.Unlock()
 	Refresh(i)
 }
 
@@ -551,11 +535,7 @@ func (i *Image) renderSVG(width, height float32) (image.Image, error) {
 		return tex, nil
 	}
 
-	i.propMu.RLock()
-	icon := i.icon
-	i.propMu.RUnlock()
-	var err error
-	tex, err = icon.Draw(screenWidth, screenHeight)
+	tex, err := i.icon.Draw(screenWidth, screenHeight)
 	if err != nil {
 		return nil, err
 	}
@@ -578,19 +558,15 @@ func renderDeferredImage(o core.CanvasObject) {
 	if !ok {
 		return
 	}
-	i.propMu.RLock()
-	unseen := !i.sawSource && (i.File != "" || i.Resource != nil)
-	i.propMu.RUnlock()
+	unseen := !i.sawSource && (i.file != "" || i.resource != nil)
 	if unseen {
 		// An SVG the painter is asked to draw while bellui reckons it out of
 		// sight, as a capture of an object off any canvas, is deferred by
 		// load and rasterized just below.
 		i.load()
 	}
-	i.propMu.Lock()
 	deferred := i.svgDeferred
 	i.svgDeferred = false
-	i.propMu.Unlock()
 	size := i.Size()
 	if !deferred || size.Width == 0 || size.Height == 0 {
 		return
@@ -600,10 +576,8 @@ func renderDeferredImage(o core.CanvasObject) {
 		bellui.LogError("Failed to render SVG", err)
 		return
 	}
-	i.Image = tex
-	i.propMu.Lock()
+	i.image = tex
 	i.previousRender = true
-	i.propMu.Unlock()
 }
 
 // decodeImage decodes an encoded image and converts it to sRGB from the colour
@@ -616,4 +590,182 @@ func decodeImage(r io.Reader) (image.Image, error) {
 		return nil, err
 	}
 	return colorprofile.Decode(data)
+}
+
+// File is the file the picture is read from, or "".
+//
+// Since: 2.0
+func (i *Image) File() string {
+	own.Check()
+	return i.file
+}
+
+// SetFile makes the picture that of a file, in place of the one there was from
+// any source. It is read when the image is next measured or drawn. "" takes the
+// picture away if it came from a file.
+//
+// For a file with other contents than before call [Image.Refresh].
+//
+// Since: 2.0
+func (i *Image) SetFile(file string) {
+	own.Check()
+	if i.file != file {
+		i.setSource(file, nil, nil)
+	}
+}
+
+// Resource is the resource the picture is read from, or nil.
+//
+// Since: 2.0
+func (i *Image) Resource() bellui.Resource {
+	own.Check()
+	return i.resource
+}
+
+// SetResource makes the picture that of a resource, in place of the one there was
+// from any source. It is read when the image is next measured or drawn. Nil takes
+// the picture away if it came from a resource.
+//
+// Since: 2.0
+func (i *Image) SetResource(resource bellui.Resource) {
+	own.Check()
+	if !same.Value(i.resource, resource) {
+		i.setSource("", resource, nil)
+	}
+}
+
+// Image is the picture that is drawn. For a file or a resource it is what was
+// read from it, and nil until then: an SVG is made into pixels only once it is
+// on the screen.
+//
+// Since: 2.0
+func (i *Image) Image() image.Image {
+	own.Check()
+	return i.image
+}
+
+// SetImage makes img the picture, in place of the one there was from any source.
+// Nil takes the picture away if it was set here, and not one from a file or a
+// resource.
+//
+// For an img whose pixels have changed call [Image.Refresh].
+//
+// Since: 2.0
+func (i *Image) SetImage(img image.Image) {
+	own.Check()
+	if img == nil && i.hasSource() || !i.hasSource() && same.Value(i.image, img) {
+		return
+	}
+	i.setSource("", nil, img)
+}
+
+func (i *Image) hasSource() bool { return i.file != "" || i.resource != nil }
+
+// setSource leaves nothing of the picture before. It reads nothing, since the
+// image may be out of sight, or get another picture before the next frame.
+func (i *Image) setSource(file string, resource bellui.Resource, img image.Image) {
+	i.file, i.resource, i.image = file, resource, img
+	i.icon, i.iconFile, i.iconRes, i.isSVG = nil, "", nil, false
+	i.aspect, i.sawSource, i.svgDeferred = 0, false, false
+	i.dropOriginal()
+	changed(&i.node, i)
+}
+
+// fitOriginal makes the minimum size that of the picture itself.
+func (i *Image) fitOriginal() {
+	i.original = scale.ToBelluiSize(i, i.pixels.X, i.pixels.Y)
+	i.SetMinSize(i.original)
+}
+
+// dropOriginal takes back the minimum size of fitOriginal, unless there has been
+// another one since.
+func (i *Image) dropOriginal() {
+	if i.min == i.original {
+		i.SetMinSize(geo.Size{})
+	}
+	i.original = geo.Size{}
+}
+
+// Translucency is how much of what is under the image shows through, from 0 to 1.
+//
+// Since: 2.0
+func (i *Image) Translucency() float64 {
+	own.Check()
+	return i.translucency
+}
+
+// SetTranslucency changes [Image.Translucency] and draws the shape again.
+//
+// Since: 2.0
+func (i *Image) SetTranslucency(translucency float64) {
+	own.Check()
+	if i.translucency == translucency {
+		return
+	}
+	i.translucency = translucency
+	changed(&i.node, i)
+}
+
+// FillMode is how the picture fills the image when their shapes differ.
+//
+// Since: 2.0
+func (i *Image) FillMode() ImageFill {
+	own.Check()
+	return i.fillMode
+}
+
+// SetFillMode changes [Image.FillMode] and draws the shape again.
+//
+// Since: 2.0
+func (i *Image) SetFillMode(mode ImageFill) {
+	own.Check()
+	if i.fillMode == mode {
+		return
+	}
+	i.fillMode = mode
+	i.dropOriginal()
+	if mode == ImageFillOriginal && i.aspect != 0 {
+		i.fitOriginal() // else MinSize does, once it has read the picture
+	}
+	changed(&i.node, i)
+}
+
+// ScaleMode is how a picture of another size than the image is scaled.
+//
+// Since: 2.0
+func (i *Image) ScaleMode() ImageScale {
+	own.Check()
+	return i.scaleMode
+}
+
+// SetScaleMode changes [Image.ScaleMode] and draws the shape again.
+//
+// Since: 2.0
+func (i *Image) SetScaleMode(mode ImageScale) {
+	own.Check()
+	if i.scaleMode == mode {
+		return
+	}
+	i.scaleMode = mode
+	changed(&i.node, i)
+}
+
+// CornerRadius is the radius of the corners of the picture.
+//
+// Since: 2.0
+func (i *Image) CornerRadius() float32 {
+	own.Check()
+	return i.cornerRadius
+}
+
+// SetCornerRadius changes [Image.CornerRadius] and draws the shape again.
+//
+// Since: 2.0
+func (i *Image) SetCornerRadius(radius float32) {
+	own.Check()
+	if i.cornerRadius == radius {
+		return
+	}
+	i.cornerRadius = radius
+	changed(&i.node, i)
 }

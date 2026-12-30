@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 func nodeRendererOf(t *testing.T, c *DAGCanvas, id string) *nodeRenderer {
@@ -28,7 +28,7 @@ func TestNodeStylerAppliesStyle(t *testing.T) {
 	n.TypeTag = "screen"
 
 	accent := color.NRGBA{R: 0x33, G: 0x66, B: 0xff, A: 0xff}
-	c.NodeStyler = func(node *dag.Node) NodeStyle {
+	c.nodeStyler = func(node *dag.Node) NodeStyle {
 		if node.TypeTag != "screen" {
 			return NodeStyle{}
 		}
@@ -38,13 +38,13 @@ func TestNodeStylerAppliesStyle(t *testing.T) {
 	r := nodeRendererOf(t, c, "a")
 	r.Refresh()
 
-	if !r.icon.Visible() || r.icon.Resource == nil {
+	if !r.icon.Visible() || r.icon.Resource() == nil {
 		t.Fatal("icon not shown")
 	}
-	if !r.subtitle.Visible() || r.subtitle.Text != "route: /home" {
-		t.Fatalf("subtitle not shown: %q", r.subtitle.Text)
+	if !r.subtitle.Visible() || r.subtitle.Text() != "route: /home" {
+		t.Fatalf("subtitle not shown: %q", r.subtitle.Text())
 	}
-	if !r.accent.Visible() || r.accent.FillColor != accent {
+	if !r.accent.Visible() || r.accent.FillColor() != accent {
 		t.Fatal("accent not shown")
 	}
 }
@@ -56,19 +56,19 @@ func TestNodeStylerAppliedAtConstruction(t *testing.T) {
 	addTestNode(t, c, "a")
 
 	accent := color.NRGBA{R: 0x33, G: 0x66, B: 0xff, A: 0xff}
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Icon: theme.HomeIcon(), Subtitle: "fresh", Accent: accent}
 	}
 
 	// No Refresh: assert directly on the renderer as constructed.
 	r := nodeRendererOf(t, c, "a")
-	if !r.icon.Visible() || r.icon.Resource == nil {
+	if !r.icon.Visible() || r.icon.Resource() == nil {
 		t.Fatal("icon not shown on freshly built renderer")
 	}
-	if !r.subtitle.Visible() || r.subtitle.Text != "fresh" {
-		t.Fatalf("subtitle not shown on freshly built renderer: %q", r.subtitle.Text)
+	if !r.subtitle.Visible() || r.subtitle.Text() != "fresh" {
+		t.Fatalf("subtitle not shown on freshly built renderer: %q", r.subtitle.Text())
 	}
-	if !r.accent.Visible() || r.accent.FillColor != accent {
+	if !r.accent.Visible() || r.accent.FillColor() != accent {
 		t.Fatal("accent not shown on freshly built renderer")
 	}
 }
@@ -76,7 +76,7 @@ func TestNodeStylerAppliedAtConstruction(t *testing.T) {
 func TestNodeStylerZeroFieldsStayHidden(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Subtitle: "only a subtitle"}
 	}
 
@@ -108,7 +108,7 @@ func TestNodeStylerDoesNotChangeMinSize(t *testing.T) {
 	addTestNode(t, c, "a")
 	before := c.nodes["a"].MinSize()
 
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Subtitle: "sub", Accent: color.Black, Icon: theme.HomeIcon()}
 	}
 	c.RefreshNodeStyles()
@@ -124,13 +124,13 @@ func TestRefreshNodeStylesAppliesStylerChange(t *testing.T) {
 
 	// The widget's live renderer is created by the test canvas render tree.
 	nw := c.nodes["a"]
-	c.NodeStyler = func(*dag.Node) NodeStyle { return NodeStyle{Subtitle: "v2"} }
+	c.nodeStyler = func(*dag.Node) NodeStyle { return NodeStyle{Subtitle: "v2"} }
 	c.RefreshNodeStyles()
 	_ = nw // state assertions happen through the fresh renderer below
 
 	r := nodeRendererOf(t, c, "a")
 	r.Refresh()
-	if r.subtitle.Text != "v2" {
-		t.Fatalf("styler change not applied: %q", r.subtitle.Text)
+	if r.subtitle.Text() != "v2" {
+		t.Fatalf("styler change not applied: %q", r.subtitle.Text())
 	}
 }

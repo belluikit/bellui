@@ -8,7 +8,7 @@ import (
 
 	uriParser "github.com/fredbi/uri"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewFileURI implements the back-end logic to storage.NewFileURI, which you

@@ -3,12 +3,12 @@ package dialog
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	col "github.com/belluikit/bellui/internal/color"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	col "github.com/belluikit/bellui/v2/internal/color"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // newColorBasicPicker returns a component for selecting basic colors.
@@ -122,6 +122,11 @@ func (p *colorAdvancedPicker) MinSize() geo.Size {
 	return p.BaseWidget.MinSize()
 }
 
+func (p *colorAdvancedPicker) HeightForWidth(width float32) float32 {
+	p.ExtendBaseWidget(p)
+	return p.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (p *colorAdvancedPicker) CreateRenderer() core.WidgetRenderer {
 	p.ExtendBaseWidget(p)
@@ -175,13 +180,13 @@ func (p *colorAdvancedPicker) CreateRenderer() core.WidgetRenderer {
 	hex := newUserChangeEntry("")
 	// A Validator surfaces unparseable input through the Entry's built-in
 	// invalid-state UI (error icon / border) instead of silently logging.
-	hex.Validator = func(text string) error {
+	hex.SetValidator(func(text string) error {
 		if text == "" {
 			return nil
 		}
 		_, err := stringToColor(text)
 		return err
-	}
+	})
 	hex.setOnChanged(func(text string) {
 		if c, err := stringToColor(text); err == nil {
 			p.SetColor(c)

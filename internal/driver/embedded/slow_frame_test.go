@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
 )
 
 // The driver draws after a touch goes down, before it reads the release. A

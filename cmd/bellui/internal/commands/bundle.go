@@ -137,6 +137,17 @@ func (b *Bundler) dirBundle(dirpath string, out *os.File) error {
 	return nil
 }
 
+// outputDir is the directory the bundle goes to, whose module decides which
+// bellui it imports. Standard output is taken to end up in the working
+// directory.
+func (b *Bundler) outputDir() string {
+	dir, err := filepath.Abs(filepath.Dir(b.out))
+	if err != nil {
+		return "."
+	}
+	return dir
+}
+
 // Bundle takes a file (at filepath) and serialises it into Go to be output into
 // a generated bundle file. The go file will be part of the specified package
 // (pkg) and the data will be assigned to variable named "name". If you are
@@ -144,7 +155,7 @@ func (b *Bundler) dirBundle(dirpath string, out *os.File) error {
 // should only be output once per file.
 func (b *Bundler) doBundle(path string, out *os.File) {
 	if !b.noheader {
-		writeHeader(b.pkg, out)
+		writeHeader(b.pkg, belluiIn(b.outputDir()), out)
 		b.noheader = true
 	}
 
@@ -186,13 +197,15 @@ func sanitiseName(file, prefix string) string {
 	return prefix + name
 }
 
-func writeHeader(pkg string, out *os.File) {
+// writeHeader starts a bundle file that imports the bellui at the module path
+// belluiPath.
+func writeHeader(pkg, belluiPath string, out *os.File) {
 	out.WriteString(fileHeader)
 	out.WriteString("\n\npackage ")
 	out.WriteString(pkg)
 	out.WriteString("\n\nimport (\n")
 	out.WriteString("\t_ \"embed\"\n\n")
-	out.WriteString("\t\"github.com/belluikit/bellui\"\n")
+	fmt.Fprintf(out, "\t%q\n", belluiPath)
 	out.WriteString(")\n")
 }
 

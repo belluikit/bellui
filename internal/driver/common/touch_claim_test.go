@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // A drag goes to the innermost Draggable at its origin that claims it
@@ -137,3 +137,15 @@ func (f *originlessFinder) FindEnabledObjectAtPositionMatching(pos geo.Position,
 }
 
 func (f *originlessFinder) CanvasForTouch() core.Canvas { return nil }
+
+// DragUsed answers what a drag would do, without starting one (#2129).
+func TestTouchHandler_DragUsed(t *testing.T) {
+	inner := &sidewaysDraggable{Rectangle: canvas.NewRectangle(color.Black)}
+	h, _, _ := newScrollTestHandler(inner)
+	h.TapDown(geo.NewPos(50, 50), 1)
+
+	assert.True(t, h.DragUsed(geo.NewPos(50, 50), geo.NewDelta(20, 2), 1))
+	assert.False(t, h.DragUsed(geo.NewPos(50, 50), geo.NewDelta(2, 20), 1), "nothing there drags up or down")
+	assert.Nil(t, h.Dragging, "asking started a drag")
+	assert.Zero(t, inner.drags)
+}

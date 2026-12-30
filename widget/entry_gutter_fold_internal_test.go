@@ -4,13 +4,15 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestEntry_NonVirtualGutterAlignsAcrossFold covers pre-rebrand tracker #144: in the non-virtualised
@@ -22,10 +24,10 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	test.NewTempApp(t)
 
 	entry := &Entry{
-		MultiLine: true,
-		Wrapping:  bellui.TextWrapOff,
-		Scroll:    bellui.ScrollNone, // forces the non-virtual full-layout path
-		LineHighlighter: func(line string, state int) ([]StyleRun, int) {
+		multiLine: true,
+		wrapping:  bellui.TextWrapOff,
+		scroll:    bellui.ScrollNone, // forces the non-virtual full-layout path
+		lineHighlighter: func(line string, state int) ([]StyleRun, int) {
 			return []StyleRun{{Text: line}}, 0
 		},
 	}
@@ -37,10 +39,11 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	entry.SetText("aaa\nbbb\nccc\nddd\neee")
 
 	// Fold the 2nd logical row (index 1, "bbb").
-	entry.HiddenRanges = []LineRange{{Start: 1, End: 2}}
+	entry.hiddenRanges = []LineRange{{Start: 1, End: 2}}
 	entry.Refresh()
+	tree.CatchUpAll()
 
-	require.False(t, entry.text.canVirtualize(), "scroll-none entry must use the non-virtual path")
+	require.False(t, entry.textView.canVirtualize(), "scroll-none entry must use the non-virtual path")
 
 	// Collect gutter line-number fragments (monospace, numeric) and the visible
 	// content text fragments (non-transparent) from the provider renderer.
@@ -52,16 +55,16 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if txt.TextStyle.Monospace {
-			if _, err := strconv.Atoi(txt.Text); err == nil {
-				gutterY[txt.Text] = txt.Position().Y
+		if txt.TextStyle().Monospace {
+			if _, err := strconv.Atoi(txt.Text()); err == nil {
+				gutterY[txt.Text()] = txt.Position().Y
 			}
 			continue
 		}
 		// Visible rows have their original made transparent and a colored
 		// fragment appended; pick up only the visible (alpha > 0) fragments.
-		if _, _, _, a := txt.Color.RGBA(); a > 0 && txt.Text != "" {
-			contentY[txt.Text] = txt.Position().Y
+		if _, _, _, a := txt.Color().RGBA(); a > 0 && txt.Text() != "" {
+			contentY[txt.Text()] = txt.Position().Y
 		}
 	}
 

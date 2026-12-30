@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestIsOnScreen pins the driver's answer to bellui.IsOnScreen with a real
@@ -62,7 +62,7 @@ func TestIsOnScreenTabReturnFirstFrame(t *testing.T) {
 		tabs.SelectIndex(0)
 		// The tick, which runs before the frame's walk (processEventTick).
 		if assert.True(t, d.IsOnScreen(glow), "not on screen on the tick before the first frame back") {
-			glow.FillColor = red
+			glow.SetFillColor(red)
 			glow.Refresh()
 		}
 	})

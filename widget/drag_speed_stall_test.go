@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // stallMs is the main-loop stall measured mid-flick on the pixel143 emulator
@@ -52,9 +52,9 @@ func TestWheelPicker_FlingThroughAStall(t *testing.T) {
 		wp, _, elapsed := newWheelBench(t, 20, Vertical, false)
 		stalledFlick(wp, elapsed, wheelNow(), geo.NewDelta(0, -20), stamped)
 		if stamped {
-			assert.Equal(t, 19, wp.Selected, "a stamped flick coasts to the end")
+			assert.Equal(t, 19, wp.selected, "a stamped flick coasts to the end")
 		} else {
-			assert.Equal(t, 1, wp.Selected, "unstamped, it settles where the finger left it")
+			assert.Equal(t, 1, wp.selected, "unstamped, it settles where the finger left it")
 		}
 	}
 }

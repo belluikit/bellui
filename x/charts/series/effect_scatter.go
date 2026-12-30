@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // EffectScatterSeries configures a scatter chart with a ring around each point,
@@ -126,10 +126,10 @@ func (r *effectScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		rippleR := half * rippleScale * ripplePhase
 		if rippleR > half {
 			ripple := canvas.NewCircle(color.Transparent)
-			ripple.StrokeColor = rippleColor
-			ripple.StrokeWidth = 1.5
-			ripple.Position1 = geo.NewPos(pos.X-rippleR, pos.Y-rippleR)
-			ripple.Position2 = geo.NewPos(pos.X+rippleR, pos.Y+rippleR)
+			ripple.SetStrokeColor(rippleColor)
+			ripple.SetStrokeWidth(1.5)
+			ripple.SetPosition1(geo.NewPos(pos.X-rippleR, pos.Y-rippleR))
+			ripple.SetPosition2(geo.NewPos(pos.X+rippleR, pos.Y+rippleR))
 			if es.AnimateRipple && ctx.Ripples != nil {
 				ctx.Ripples.Add(ripple, pos, half, half*rippleScale)
 			}
@@ -138,8 +138,8 @@ func (r *effectScatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Core point
 		circle := canvas.NewCircle(fillColor)
-		circle.Position1 = geo.NewPos(pos.X-half, pos.Y-half)
-		circle.Position2 = geo.NewPos(pos.X+half, pos.Y+half)
+		circle.SetPosition1(geo.NewPos(pos.X-half, pos.Y-half))
+		circle.SetPosition2(geo.NewPos(pos.X+half, pos.Y+half))
 		objects = append(objects, circle)
 	}
 

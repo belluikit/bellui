@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/hack/releasecheck/settle"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/hack/releasecheck/settle"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A window that gives no frame fails the capture and the run carries on.

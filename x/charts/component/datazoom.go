@@ -3,15 +3,15 @@ package component
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/charts/interact"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
 )
 
 // DataZoomSlider is a range-selection slider for controlling the visible data window.
@@ -213,7 +213,7 @@ func (r *dataZoomRenderer) rebuild(size geo.Size) {
 
 	// Track background
 	track := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
-	track.CornerRadius = 3
+	track.SetCornerRadius(3)
 	track.Move(geo.NewPos(0, 0))
 	track.Resize(size)
 	objects = append(objects, track)
@@ -241,22 +241,22 @@ func (r *dataZoomRenderer) rebuild(size geo.Size) {
 	selX := float32(w.Start) * size.Width
 	selW := float32(w.End-w.Start) * size.Width
 	sel := canvas.NewRectangle(color.NRGBA{R: 91, G: 143, B: 249, A: 40})
-	sel.StrokeColor = color.NRGBA{R: 91, G: 143, B: 249, A: 180}
-	sel.StrokeWidth = 1
+	sel.SetStrokeColor(color.NRGBA{R: 91, G: 143, B: 249, A: 180})
+	sel.SetStrokeWidth(1)
 	sel.Move(geo.NewPos(selX, 0))
 	sel.Resize(geo.NewSize(selW, size.Height))
 	objects = append(objects, sel)
 
 	// Left handle
 	lh := canvas.NewRectangle(color.NRGBA{R: 91, G: 143, B: 249, A: 255})
-	lh.CornerRadius = 2
+	lh.SetCornerRadius(2)
 	lh.Move(geo.NewPos(selX-handleWidth/2, 2))
 	lh.Resize(geo.NewSize(handleWidth, size.Height-4))
 	objects = append(objects, lh)
 
 	// Right handle
 	rh := canvas.NewRectangle(color.NRGBA{R: 91, G: 143, B: 249, A: 255})
-	rh.CornerRadius = 2
+	rh.SetCornerRadius(2)
 	rh.Move(geo.NewPos(selX+selW-handleWidth/2, 2))
 	rh.Resize(geo.NewSize(handleWidth, size.Height-4))
 	objects = append(objects, rh)

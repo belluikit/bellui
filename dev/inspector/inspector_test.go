@@ -7,12 +7,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // showInspector builds a target window with a single known rectangle and opens
@@ -58,7 +58,7 @@ func TestSelectNode_HighlightsAndDetails(t *testing.T) {
 	ins.selectNode(n.uid)
 
 	// detail pane populated with the node's properties.
-	assert.NotEmpty(t, ins.detail.Objects)
+	assert.NotEmpty(t, ins.detail.Objects())
 	// highlight now lives on the target and is visible over the leaf, placed at
 	// the node's absolute canvas bounds (which include the window content inset).
 	assert.True(t, ins.highlightLive)

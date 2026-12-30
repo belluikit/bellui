@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func richTextRenderTexts(rich core.Widget) []*canvas.Text {
@@ -54,7 +54,7 @@ func TestText_Alignment(t *testing.T) {
 	seg := trailingBoldErrorSegment()
 	seg.Text = "Test"
 	text := NewRichText(seg)
-	assert.Equal(t, bellui.TextAlignTrailing, test.TempWidgetRenderer(t, text).Objects()[0].(*canvas.Text).Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, test.TempWidgetRenderer(t, text).Objects()[0].(*canvas.Text).Alignment())
 }
 
 func TestText_AlignmentInline(t *testing.T) {
@@ -84,10 +84,10 @@ func TestText_AlignmentInline(t *testing.T) {
 	r := test.TempWidgetRenderer(t, text)
 	obj1 := r.Objects()[0].(*canvas.Text)
 	right1 := obj1.Position().X + obj1.Size().Width
-	assert.Equal(t, bellui.TextAlignTrailing, obj1.Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, obj1.Alignment())
 	obj3 := r.Objects()[2].(*canvas.Text)
 	right3 := obj3.Position().X + obj3.Size().Width
-	assert.Equal(t, bellui.TextAlignTrailing, obj3.Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, obj3.Alignment())
 
 	assert.Equal(t, right1, right3)
 }
@@ -126,17 +126,17 @@ func TestText_AlignmentInlineCenter(t *testing.T) {
 	r := test.TempWidgetRenderer(t, text)
 	obj1 := r.Objects()[0].(*canvas.Text)
 	left1 := obj1.Position().X
-	assert.Equal(t, bellui.TextAlignCenter, obj1.Alignment)
+	assert.Equal(t, bellui.TextAlignCenter, obj1.Alignment())
 	obj3 := r.Objects()[2].(*canvas.Text)
 	left3 := obj3.Position().X
-	assert.Equal(t, bellui.TextAlignCenter, obj3.Alignment)
+	assert.Equal(t, bellui.TextAlignCenter, obj3.Alignment())
 
 	assert.Equal(t, left1, left3)
 }
 
 func TestText_Row(t *testing.T) {
 	text := NewRichTextWithText("")
-	text.Segments[0].(*TextSegment).Text = "test"
+	text.segments[0].(*TextSegment).Text = "test"
 	text.Refresh()
 
 	assert.Nil(t, text.row(-1))
@@ -148,7 +148,7 @@ func TestText_Row(t *testing.T) {
 func TestText_Rows(t *testing.T) {
 	text := NewRichTextWithText("test")
 	assert.Equal(t, 1, text.rows())
-	textSeg := text.Segments[0].(*TextSegment)
+	textSeg := text.segments[0].(*TextSegment)
 
 	textSeg.Text = "test\ntest"
 	text.Refresh()
@@ -172,7 +172,7 @@ func TestText_RowLength(t *testing.T) {
 
 	rl := text.rowLength(0)
 	assert.Equal(t, 4, rl)
-	textSeg := text.Segments[0].(*TextSegment)
+	textSeg := text.segments[0].(*TextSegment)
 
 	textSeg.Text = "test\ntèsts"
 	text.Refresh()
@@ -199,27 +199,27 @@ func TestText_RowLength(t *testing.T) {
 func TestText_Scroll(t *testing.T) {
 	text1 := NewRichTextWithText("test1\ntest2")
 	text2 := NewRichTextWithText("test1\ntest2")
-	text2.Scroll = widget.ScrollBoth
+	text2.scroll = widget.ScrollBoth
 
 	assert.Less(t, text2.MinSize().Width, text1.MinSize().Width)
 	assert.Less(t, text2.MinSize().Height, text1.MinSize().Height)
 
 	text3 := NewRichTextWithText("test1\ntest2")
-	text3.Scroll = widget.ScrollVerticalOnly
+	text3.scroll = widget.ScrollVerticalOnly
 	assert.Equal(t, text3.MinSize().Width, text1.MinSize().Width)
 	assert.Less(t, text3.MinSize().Height, text1.MinSize().Height)
 
 	text4 := NewRichTextWithText("test1\ntest2")
-	text4.Scroll = widget.ScrollVerticalOnly
-	text4.Wrapping = bellui.TextWrapBreak
+	text4.scroll = widget.ScrollVerticalOnly
+	text4.wrapping = bellui.TextWrapBreak
 
 	text3.Resize(geo.NewSize(32, 32))
 	text4.Resize(geo.NewSize(32, 32))
 	assert.Less(t, text4.MinSize().Width, text3.MinSize().Width)
 	assert.Equal(t, text4.MinSize().Height, text3.MinSize().Height)
 
-	content3 := test.TempWidgetRenderer(t, text3).Objects()[0].(*widget.Scroll).Content
-	content4 := test.TempWidgetRenderer(t, text4).Objects()[0].(*widget.Scroll).Content
+	content3 := test.TempWidgetRenderer(t, text3).Objects()[0].(*widget.Scroll).Content()
+	content4 := test.TempWidgetRenderer(t, text4).Objects()[0].(*widget.Scroll).Content()
 	assert.Less(t, content4.MinSize().Width, content3.MinSize().Width)
 	assert.Greater(t, content4.MinSize().Height, content3.MinSize().Height)
 }
@@ -420,7 +420,7 @@ func TestText_DeleteFromTo_Segments(t *testing.T) {
 					txt.parent = text
 				}
 			}
-			assert.Equal(t, tt.wantSegments, text.Segments)
+			assert.Equal(t, tt.wantSegments, text.segments)
 		})
 	}
 }
@@ -439,7 +439,7 @@ func TestText_Multiline(t *testing.T) {
 func TestText_Color(t *testing.T) {
 	text := NewRichText(trailingBoldErrorSegment())
 
-	assert.Equal(t, theme.Color(theme.ColorNameError), richTextRenderTexts(text)[0].Color)
+	assert.Equal(t, theme.Color(theme.ColorNameError), richTextRenderTexts(text)[0].Color())
 }
 
 func TestTextRenderer_ApplyTheme(t *testing.T) {
@@ -448,16 +448,16 @@ func TestTextRenderer_ApplyTheme(t *testing.T) {
 
 	text1 := texts[0]
 	text2 := texts[1]
-	textSize1 := text1.TextSize
-	textSize2 := text2.TextSize
+	textSize1 := text1.TextSize()
+	textSize2 := text2.TextSize()
 	customTextSize1 := textSize1
 	customTextSize2 := textSize2
 	test.WithTestTheme(t, func() {
 		label.Refresh()
 		text1 := texts[0]
 		text2 := texts[1]
-		customTextSize1 = text1.TextSize
-		customTextSize2 = text2.TextSize
+		customTextSize1 = text1.TextSize()
+		customTextSize2 = text2.TextSize()
 	})
 
 	assert.NotEqual(t, textSize1, customTextSize1)
@@ -1327,7 +1327,7 @@ func TestRichText_WrapWordAfterInlineCode(t *testing.T) {
 		&TextSegment{Style: RichTextStyleCodeInline, Text: "since"},
 		trailing,
 	)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.wrapping = bellui.TextWrapWord
 	rt.Resize(geo.NewSize(400, 400))
 	test.TempWidgetRenderer(t, rt).Refresh()
 
@@ -1438,17 +1438,17 @@ func TestRichText_ReplacedSegmentsSameLength_DrawsNewText(t *testing.T) {
 	rt := NewRichText(&TextSegment{Style: RichTextStyleInline, Text: "Morning Light"})
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(300, 100))
-	require.Equal(t, "Morning Light", richTextRenderTexts(rt)[0].Text)
+	require.Equal(t, "Morning Light", richTextRenderTexts(rt)[0].Text())
 	// Settle the model first: the very first Refresh after construction always
 	// rebuilds, which hid the bug in a single-step test.
 	rt.Refresh()
 
-	rt.Segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "Evening Rain!"}}
+	rt.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: "Evening Rain!"}}
 	rt.Refresh()
 
 	texts := richTextRenderTexts(rt)
 	require.Len(t, texts, 1)
-	assert.Equal(t, "Evening Rain!", texts[0].Text)
+	assert.Equal(t, "Evening Rain!", texts[0].Text())
 }
 
 // With several segments the change can hide in their order or in all of them at
@@ -1471,15 +1471,15 @@ func TestRichText_ReplacedSegmentsMulti_DrawsNewText(t *testing.T) {
 			w.Resize(geo.NewSize(300, 100))
 			rt.Refresh()
 
-			rt.Segments = next(a, b)
+			rt.segments = next(a, b)
 			rt.Refresh()
 
 			var want, drawn string
-			for _, seg := range rt.Segments {
+			for _, seg := range rt.segments {
 				want += seg.Textual()
 			}
 			for _, txt := range richTextRenderTexts(rt) {
-				drawn += txt.Text
+				drawn += txt.Text()
 			}
 			assert.Equal(t, want, drawn)
 		})
@@ -1496,15 +1496,15 @@ func TestRichText_ReplacedHyperlinkSegment_DrawsNewLink(t *testing.T) {
 	w.Resize(geo.NewSize(300, 100))
 	rt.Refresh()
 
-	rt.Segments = []RichTextSegment{&HyperlinkSegment{Text: "Evening Rain!"}}
+	rt.segments = []RichTextSegment{&HyperlinkSegment{Text: "Evening Rain!"}}
 	rt.Refresh()
 
 	var drawn []string
 	for _, obj := range cache.Renderer(rt).Objects() {
 		if c, ok := obj.(*bellui.Container); ok {
-			for _, o := range c.Objects {
+			for _, o := range c.Objects() {
 				if link, ok := o.(*Hyperlink); ok {
-					drawn = append(drawn, link.Text)
+					drawn = append(drawn, link.text)
 				}
 			}
 		}
@@ -1528,7 +1528,7 @@ func TestRichText_CleanVisualCache_SameCount(t *testing.T) {
 	// Replace segments 1:1 — same count, different objects.
 	newSeg1 := &TextSegment{Style: RichTextStyleInline, Text: "foo"}
 	newSeg2 := &TextSegment{Style: RichTextStyleInline, Text: "bar"}
-	rt.Segments = []RichTextSegment{newSeg1, newSeg2}
+	rt.segments = []RichTextSegment{newSeg1, newSeg2}
 	r.Refresh()
 
 	// Stale entries for seg1/seg2 must be cleaned even though count == count.
@@ -1554,14 +1554,14 @@ func TestRichText_AccessibleVirtualNodes_InternalScroll(t *testing.T) {
 	// Fabricate the internal scroller state the virtualized path maintains.
 	rt.scr = widget.NewScroll(&bellui.Container{})
 	rt.scr.Resize(geo.NewSize(300, 200))
-	rt.scr.Offset = geo.NewPos(0, 10)
+	widget.StoreScrollOffset(rt.scr, geo.NewPos(0, 10))
 
 	nodes = rt.AccessibleVirtualNodes()
 	require.Len(t, nodes, 1)
 	assert.Equal(t, unscrolledY-10, nodes[0].Pos.Y, "scroll offset must be subtracted")
 
 	// Scrolled far past the heading: the node is culled.
-	rt.scr.Offset = geo.NewPos(0, 5000)
+	widget.StoreScrollOffset(rt.scr, geo.NewPos(0, 5000))
 	assert.Empty(t, rt.AccessibleVirtualNodes())
 }
 
@@ -1584,7 +1584,7 @@ func TestRichText_MixedHeightRowKeepsSegmentHeight(t *testing.T) {
 	var mono, normal *canvas.Text
 	for _, o := range r.Objects() {
 		if tx, ok := o.(*canvas.Text); ok {
-			switch tx.Text {
+			switch tx.Text() {
 			case "mono":
 				mono = tx
 			case " normal":
@@ -1600,7 +1600,7 @@ func TestRichText_MixedHeightRowKeepsSegmentHeight(t *testing.T) {
 	assert.Greater(t, mono.Size().Height, normal.Size().Height)
 
 	// The grown last run must keep its own text height, not the row's max height.
-	want, _ := bellui.CurrentApp().Driver().RenderedTextSize(normal.Text, normal.TextSize, normal.TextStyle, normal.FontSource)
+	want, _ := bellui.CurrentApp().Driver().RenderedTextSize(normal.Text(), normal.TextSize(), normal.TextStyle(), normal.FontSource())
 	assert.InDelta(t, want.Height, normal.Size().Height, 0.01,
 		"a grown-to-fill run must keep its own height, not the taller row height")
 }
@@ -1653,7 +1653,7 @@ func TestRichText_WrapWordKeepsNoBreakSpace(t *testing.T) {
 
 	seg := &TextSegment{Style: RichTextStyleInline, Text: "Glissez à droite quand une chanson va avec votre moment\u00A0: une note soleil apparaît, «\u202Fpasser\u202F» et «\u202Fça colle\u202F», en bas de la pochette."}
 	rt := NewRichText(seg)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.wrapping = bellui.TextWrapWord
 	r := test.TempWidgetRenderer(t, rt)
 
 	text := []rune(seg.Text)

@@ -5,15 +5,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // assertIndicatorShape checks that a press on a navigation item, anywhere on
@@ -29,9 +29,9 @@ func assertIndicatorShape(t *testing.T, item pressEvents, t0 *widget.PressTarget
 	r := widget.PressFeedbackOf(t0).Ripple
 	assert.Equal(t, indicator.Position(), r.Position(), "the pressed state is not on the indicator")
 	assert.Equal(t, indicator.Size(), r.Size())
-	assert.Equal(t, radius, r.CornerRadius)
-	assert.Equal(t, geo.NewPos(5, 6), r.Center, "the ripple does not start at the press")
-	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, radius, r.CornerRadius())
+	assert.Equal(t, geo.NewPos(5, 6), r.Center(), "the ripple does not start at the press")
+	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func TestNavigationBarItem_PressFeedback(t *testing.T) {
@@ -43,7 +43,7 @@ func TestNavigationBarItem_PressFeedback(t *testing.T) {
 		item := items[i]
 		assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 		ind := cache.Renderer(item).(*navBarItemRenderer).indicator
-		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius(), want)
 	}
 	assertTapFromCode(t, &items[1].pressTarget, func() { items[1].PerformAccessibleAction("select") })
 }
@@ -57,7 +57,7 @@ func TestNavigationRailItem_PressFeedback(t *testing.T) {
 		item := items[i]
 		assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 		ind := cache.Renderer(item).(*navRailItemRenderer).indicator
-		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius(), want)
 	}
 	assertTapFromCode(t, &items[1].pressTarget, func() { items[1].PerformAccessibleAction("select") })
 }
@@ -67,7 +67,7 @@ func TestNavigationDrawerItem_PressFeedback(t *testing.T) {
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Mail", Icon: theme.MailComposeIcon()}}, func(int) {})
 	w := test.NewTempWindow(t, NewLabel(""))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	var items []*drawerItemWidget
 	for _, o := range test.LaidOutObjects(d.popUp) {
 		if item, ok := o.(*drawerItemWidget); ok {
@@ -83,6 +83,6 @@ func TestNavigationDrawerItem_PressFeedback(t *testing.T) {
 		// The whole item is its indicator.
 		bounds := canvas.NewRectangle(nil)
 		bounds.Resize(item.Size())
-		assertIndicatorShape(t, item, &item.pressTarget, bounds, item.bg.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, bounds, item.bg.CornerRadius(), want)
 	}
 }

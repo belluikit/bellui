@@ -3,16 +3,19 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // IconButtonStyle determines the visual variant of an icon button.
@@ -94,35 +97,150 @@ func (b *IconButton) AccessibleActions() []core.AccessibleAction {
 
 // PerformAccessibleAction invokes the button's tap handler.
 func (b *IconButton) PerformAccessibleAction(name string) {
-	if name == core.ActionPress && !b.Disabled() && b.OnTapped != nil {
-		b.OnTapped()
+	if name == core.ActionPress && !b.Disabled() {
+		b.fireTapped()
 	}
 }
 
 // IconButton is an icon-only button with MD3 visual variants.
 type IconButton struct {
 	DisableableWidget
-	Icon  bellui.Resource
-	Style IconButtonStyle
-	// ButtonSize picks the button's size variant. It is not called Size
-	// because Size returns the widget's current size.
-	ButtonSize IconButtonSize
-	// Importance colours the button with a status, such as Danger for a
-	// destructive action (#1327): Standard and Outlined draw the icon (and
-	// Outlined its outline) in the status colour, Filled fills with it and
-	// FilledTonal with its container (Success and Warning have none, so the
-	// colour itself). Medium, High and Low draw the button as Style says.
-	Importance Importance
-	OnTapped   func() `json:"-"`
+	icon       bellui.Resource
+	style      IconButtonStyle
+	buttonSize IconButtonSize
+	importance Importance
+
+	onTapped        func()
+	tappedListeners listen.List[func()]
 
 	hovered bool
 }
 
 // NewIconButton creates a standard icon button.
 func NewIconButton(icon bellui.Resource, tapped func()) *IconButton {
-	b := &IconButton{Icon: icon, OnTapped: tapped}
+	b := &IconButton{icon: icon, onTapped: tapped}
 	b.ExtendBaseWidget(b)
 	return b
+}
+
+// Icon is the icon of the button, or nil if there is none.
+//
+// Since: 2.0
+func (b *IconButton) Icon() bellui.Resource {
+	own.Check()
+	return b.icon
+}
+
+// SetIcon sets the icon, or none with nil.
+//
+// Since: 2.0
+func (b *IconButton) SetIcon(icon bellui.Resource) {
+	own.Check()
+	if sameResource(b.icon, icon) {
+		return
+	}
+	b.icon = icon
+	b.stateChanged(tree.Paint)
+}
+
+// Style is the MD3 visual variant of the button.
+//
+// Since: 2.0
+func (b *IconButton) Style() IconButtonStyle {
+	own.Check()
+	return b.style
+}
+
+// SetStyle sets the MD3 visual variant.
+//
+// Since: 2.0
+func (b *IconButton) SetStyle(style IconButtonStyle) {
+	own.Check()
+	if b.style == style {
+		return
+	}
+	b.style = style
+	b.stateChanged(tree.Paint)
+}
+
+// ButtonSize is the size variant of the button. Size is its size now.
+//
+// Since: 2.0
+func (b *IconButton) ButtonSize() IconButtonSize {
+	own.Check()
+	return b.buttonSize
+}
+
+// SetButtonSize sets the size variant.
+//
+// Since: 2.0
+func (b *IconButton) SetButtonSize(size IconButtonSize) {
+	own.Check()
+	if b.buttonSize == size {
+		return
+	}
+	b.buttonSize = size
+	b.stateChanged(tree.Layout)
+}
+
+// Importance is the status the button is colored with. See
+// [IconButton.SetImportance].
+//
+// Since: 2.0
+func (b *IconButton) Importance() Importance {
+	own.Check()
+	return b.importance
+}
+
+// SetImportance colors the button with a status, such as Danger for a destructive
+// action (#1327): Standard and Outlined draw the icon (and Outlined its outline)
+// in the status color, Filled fills with it and FilledTonal with its container
+// (Success and Warning have none, so the color itself). Medium, High and Low draw
+// the button as its style says.
+//
+// Since: 2.0
+func (b *IconButton) SetImportance(importance Importance) {
+	own.Check()
+	if b.importance == importance {
+		return
+	}
+	b.importance = importance
+	b.stateChanged(tree.Paint)
+}
+
+// OnTapped is the handler [IconButton.SetOnTapped] set, or nil.
+//
+// Since: 2.0
+func (b *IconButton) OnTapped() func() {
+	own.Check()
+	return b.onTapped
+}
+
+// SetOnTapped sets the one function to call when the button is tapped, in place
+// of the one it had. It belongs to whoever makes the widget; other code uses
+// [IconButton.AddTappedListener].
+//
+// Since: 2.0
+func (b *IconButton) SetOnTapped(tapped func()) {
+	own.Check()
+	b.onTapped = tapped
+}
+
+// AddTappedListener adds a function to call when the button is tapped, after the
+// handler and the listeners added before. The function it returns removes it.
+//
+// Since: 2.0
+func (b *IconButton) AddTappedListener(tapped func()) (remove func()) {
+	own.Check()
+	return b.tappedListeners.Add(tapped)
+}
+
+// fireTapped tells the handler and then the listeners.
+func (b *IconButton) fireTapped() {
+	if f := b.onTapped; f != nil {
+		f()
+	}
+	b.tappedListeners.Each(func(tapped func()) { tapped() })
 }
 
 func (b *IconButton) Tapped(ev *event.PointEvent) {
@@ -135,11 +253,9 @@ func (b *IconButton) Tapped(ev *event.PointEvent) {
 		if ev != nil {
 			at = ev.Position
 		}
-		r.press.Tap(at, b.Size(), r.bg.CornerRadius, r.contentColor())
+		r.press.Tap(at, b.Size(), r.bg.CornerRadius(), r.contentColor())
 	}
-	if b.OnTapped != nil {
-		b.OnTapped()
-	}
+	b.fireTapped()
 }
 
 func (b *IconButton) HoverIn(*event.HoverEvent)    { b.hovered = true; b.Refresh() }
@@ -197,7 +313,7 @@ func (b *IconButton) press(at geo.Position) {
 		return
 	}
 	if r := b.renderer(); r != nil {
-		r.press.Press(at, b.Size(), r.bg.CornerRadius, r.contentColor())
+		r.press.Press(at, b.Size(), r.bg.CornerRadius(), r.contentColor())
 	}
 }
 
@@ -211,11 +327,19 @@ func (b *IconButton) MinSize() geo.Size {
 	return b.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (b *IconButton) HeightForWidth(width float32) float32 {
+	b.ExtendBaseWidget(b)
+	return b.BaseWidget.HeightForWidth(width)
+}
+
 func (b *IconButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	bg := canvas.NewRectangle(color.Transparent)
-	icon := canvas.NewImageFromResource(b.Icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon := canvas.NewImageFromResource(b.icon)
+	icon.SetFillMode(canvas.ImageFillContain)
 	press := internalWidget.NewPressFeedback()
 
 	r := &iconButtonRenderer{
@@ -246,14 +370,14 @@ func (r *iconButtonRenderer) contentColor() color.Color {
 }
 
 func (r *iconButtonRenderer) MinSize() geo.Size {
-	s, _ := r.btn.ButtonSize.dims(r.btn.Theme())
+	s, _ := r.btn.buttonSize.dims(r.btn.Theme())
 	return geo.NewSize(s, s)
 }
 
 func (r *iconButtonRenderer) Layout(size geo.Size) {
 	r.bg.Resize(size)
 	r.press.Resize(size)
-	_, iconSize := r.btn.ButtonSize.dims(r.btn.Theme())
+	_, iconSize := r.btn.buttonSize.dims(r.btn.Theme())
 	r.icon.Resize(geo.NewSize(iconSize, iconSize))
 	r.icon.Move(geo.NewPos((size.Width-iconSize)/2, (size.Height-iconSize)/2))
 }
@@ -262,14 +386,17 @@ func (r *iconButtonRenderer) Refresh() {
 	th := r.btn.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	container, _ := r.btn.ButtonSize.dims(th)
-	r.bg.CornerRadius = container / 2
+	container, _ := r.btn.buttonSize.dims(th)
+	r.bg.SetCornerRadius(container / 2)
 
 	bgColorName, fgColorName, outlineColorName := r.colorNames()
-	if r.btn.Style == IconButtonStyleOutlined {
-		r.bg.FillColor = color.Transparent
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = th.Color(outlineColorName, v)
+	if r.btn.style == IconButtonStyleOutlined {
+		r.bg.SetFillColor(color.Transparent)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(th.Color(outlineColorName, v))
+	} else {
+		r.bg.SetStrokeWidth(0)
+		r.bg.SetStrokeColor(nil)
 	}
 
 	if bgColorName != "" {
@@ -277,26 +404,23 @@ func (r *iconButtonRenderer) Refresh() {
 		if r.btn.hovered {
 			bg = blendColor(bg, theme.StateLayerHover(th.Color(fgColorName, v)))
 		}
-		r.bg.FillColor = bg
+		r.bg.SetFillColor(bg)
 	} else if r.btn.hovered {
-		r.bg.FillColor = theme.StateLayerHover(th.Color(fgColorName, v))
+		r.bg.SetFillColor(theme.StateLayerHover(th.Color(fgColorName, v)))
 	}
 
 	if r.btn.Disabled() {
 		fgColorName = theme.ColorNameDisabled
-		r.bg.FillColor = color.Transparent
-		if r.btn.Style == IconButtonStyleOutlined {
-			r.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
+		r.bg.SetFillColor(color.Transparent)
+		if r.btn.style == IconButtonStyleOutlined {
+			r.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
 		}
 	}
 
 	r.bg.Refresh()
 	r.fg = fgColorName
 
-	if r.btn.Icon != nil {
-		r.icon.Resource = theme.NewColoredResource(r.btn.Icon, fgColorName)
-		r.icon.Refresh()
-	}
+	setColoredIcon(r.icon, r.btn.icon, fgColorName)
 
 	r.Layout(r.btn.Size())
 	canvas.Refresh(r.btn.super())
@@ -306,8 +430,8 @@ func (r *iconButtonRenderer) Refresh() {
 // style and importance; the background is empty for an outlined button and
 // the outline for every other style.
 func (r *iconButtonRenderer) colorNames() (bg, fg, outline bellui.ThemeColorName) {
-	col, on, container, onContainer, status := statusRoles(r.btn.Importance)
-	switch r.btn.Style {
+	col, on, container, onContainer, status := statusRoles(r.btn.importance)
+	switch r.btn.style {
 	case IconButtonStyleFilled:
 		if status {
 			return col, on, ""

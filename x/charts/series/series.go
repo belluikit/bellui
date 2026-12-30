@@ -5,12 +5,12 @@ import (
 	"image/color"
 	"sync"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/itemstyle"
-	"github.com/belluikit/bellui/x/charts/internal/pool"
-	"github.com/belluikit/bellui/x/charts/internal/ripple"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/itemstyle"
+	"github.com/belluikit/bellui/x/charts/v2/internal/pool"
+	"github.com/belluikit/bellui/x/charts/v2/internal/ripple"
 )
 
 // Type identifies the chart series type.

@@ -3,7 +3,7 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/internal/lookcheck"
+	"github.com/belluikit/bellui/v2/internal/lookcheck"
 )
 
 // fallbackDimmed are the types here with a Disable method that the paint walk

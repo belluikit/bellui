@@ -5,7 +5,7 @@ package app
 import (
 	"os"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func (s *settings) load() {

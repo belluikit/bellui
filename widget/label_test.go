@@ -3,38 +3,38 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestLabel_Binding(t *testing.T) {
 	label := NewLabel("Init")
-	assert.Equal(t, "Init", label.Text)
+	assert.Equal(t, "Init", label.text)
 
 	str := binding.NewString()
 	label.Bind(str)
 	waitForBinding()
-	assert.Equal(t, "", label.Text)
+	assert.Equal(t, "", label.text)
 
 	str.Set("Updated")
 	waitForBinding()
-	assert.Equal(t, "Updated", label.Text)
+	assert.Equal(t, "Updated", label.text)
 
 	label.Unbind()
 	waitForBinding()
-	assert.Equal(t, "Updated", label.Text)
+	assert.Equal(t, "Updated", label.text)
 }
 
 // TestLabel_LocalizedBinding is the end-to-end scenario from pre-rebrand tracker #90: a Label whose
@@ -47,15 +47,15 @@ func TestLabel_LocalizedBinding(t *testing.T) {
 
 	label := NewLabelWithData(binding.NewLocalizedString("Cancel"))
 	waitForBinding()
-	assert.Equal(t, "Cancel", label.Text)
+	assert.Equal(t, "Cancel", label.text)
 
 	lang.SetLocale("fr-FR")
 	waitForBinding()
-	assert.Equal(t, "Annuler", label.Text)
+	assert.Equal(t, "Annuler", label.text)
 
 	lang.SetLocale("en")
 	waitForBinding()
-	assert.Equal(t, "Cancel", label.Text)
+	assert.Equal(t, "Cancel", label.text)
 }
 
 func TestLabel_Hide(t *testing.T) {
@@ -64,12 +64,12 @@ func TestLabel_Hide(t *testing.T) {
 	label.Hide()
 	label.Refresh()
 
-	assert.True(t, label.Hidden)
-	assert.False(t, label.provider.Hidden) // we don't propagate hide
+	assert.False(t, label.Visible())
+	assert.True(t, label.provider.Visible()) // we don't propagate hide
 
 	label.Show()
-	assert.False(t, label.Hidden)
-	assert.False(t, label.provider.Hidden)
+	assert.True(t, label.Visible())
+	assert.True(t, label.provider.Visible())
 }
 
 func TestLabel_MinSize(t *testing.T) {
@@ -82,7 +82,7 @@ func TestLabel_MinSize(t *testing.T) {
 	minB := label.MinSize()
 	assert.Less(t, minA.Width, minB.Width)
 
-	label.Text = "."
+	label.text = "."
 	label.Refresh()
 	minC := label.MinSize()
 	assert.Greater(t, minB.Width, minC.Width)
@@ -103,50 +103,50 @@ func TestLabel_Resize(t *testing.T) {
 }
 
 func TestLabel_Text(t *testing.T) {
-	label := &Label{Text: "Test"}
+	label := &Label{text: "Test"}
 	label.Refresh()
 
-	assert.Equal(t, "Test", label.Text)
-	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "Test", label.text)
+	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_Text_Refresh(t *testing.T) {
-	label := &Label{Text: ""}
+	label := &Label{text: ""}
 
-	assert.Equal(t, "", label.Text)
-	assert.Equal(t, "", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "", label.text)
+	assert.Equal(t, "", labelTextRenderTexts(label)[0].Text())
 
-	label.Text = "Test"
+	label.text = "Test"
 	label.Refresh()
-	assert.Equal(t, "Test", label.Text)
-	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "Test", label.text)
+	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_SetText(t *testing.T) {
-	label := &Label{Text: "Test"}
+	label := &Label{text: "Test"}
 	label.SetText("Crashy")
 	label.Refresh()
 	label.SetText("New")
 
-	assert.Equal(t, "New", label.Text)
-	assert.Equal(t, "New", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "New", label.text)
+	assert.Equal(t, "New", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_Alignment(t *testing.T) {
-	label := &Label{Text: "Test", Alignment: bellui.TextAlignTrailing}
+	label := &Label{text: "Test", alignment: bellui.TextAlignTrailing}
 	label.Refresh()
 
-	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment())
 }
 
 func TestLabel_Alignment_Later(t *testing.T) {
-	label := &Label{Text: "Test"}
+	label := &Label{text: "Test"}
 	label.Refresh()
-	assert.Equal(t, bellui.TextAlignLeading, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignLeading, labelTextRenderTexts(label)[0].Alignment())
 
-	label.Alignment = bellui.TextAlignTrailing
+	label.alignment = bellui.TextAlignTrailing
 	label.Refresh()
-	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment())
 }
 
 func TestText_MinSize_MultiLine(t *testing.T) {
@@ -186,9 +186,9 @@ func TestLabel_ApplyTheme(t *testing.T) {
 	rich := test.TempWidgetRenderer(t, text).Objects()[0].(*RichText)
 
 	render := test.TempWidgetRenderer(t, rich).(*textRenderer)
-	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color)
+	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color())
 	text.Show()
-	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color)
+	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color())
 }
 
 func TestLabel_CreateRendererDoesNotAffectSize(t *testing.T) {
@@ -219,14 +219,14 @@ func TestLabel_ChangeTruncate(t *testing.T) {
 
 	truncSize := text.MinSize().Subtract(geo.NewSize(10, 0))
 	text.Resize(truncSize)
-	text.Truncation = bellui.TextTruncateClip
+	text.truncation = bellui.TextTruncateClip
 	text.Refresh()
 	test.AssertRendersToMarkup(t, "label/truncate.xml", c)
 }
 
 func TestLabel_Select(t *testing.T) {
 	l := NewLabel("Hello")
-	l.Selectable = true
+	l.selectable = true
 
 	assert.Empty(t, l.SelectedText())
 	assert.Equal(t, 2, len(test.WidgetRenderer(l).Objects()))
@@ -250,7 +250,7 @@ func TestLabel_Select(t *testing.T) {
 	sel.TypedShortcut(&bellui.ShortcutCopy{})
 	assert.Equal(t, "el", bellui.CurrentApp().Clipboard().Content())
 
-	l.Selectable = false
+	l.selectable = false
 	l.Refresh()
 	assert.Equal(t, 1, len(test.WidgetRenderer(l).Objects()))
 	assert.Empty(t, l.SelectedText())
@@ -258,7 +258,7 @@ func TestLabel_Select(t *testing.T) {
 
 func TestLabel_SelectWord(t *testing.T) {
 	l := NewLabel("Hello")
-	l.Selectable = true
+	l.selectable = true
 
 	assert.Empty(t, l.SelectedText())
 
@@ -269,7 +269,7 @@ func TestLabel_SelectWord(t *testing.T) {
 
 func TestLabel_SelectLine(t *testing.T) {
 	l := NewLabel("Longer line")
-	l.Selectable = true
+	l.selectable = true
 
 	assert.Empty(t, l.SelectedText())
 
@@ -292,7 +292,7 @@ func TestNewLabelWithData(t *testing.T) {
 
 	label := NewLabelWithData(str)
 	waitForBinding()
-	assert.Equal(t, "Init", label.Text)
+	assert.Equal(t, "Init", label.text)
 }
 
 func TestLabelImportance(t *testing.T) {
@@ -305,27 +305,27 @@ func TestLabelImportance(t *testing.T) {
 
 	test.AssertImageMatches(t, "label/label_importance_medium.png", w.Canvas().Capture())
 
-	lbl.Importance = LowImportance
+	lbl.importance = LowImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_low.png", w.Canvas().Capture())
 
-	lbl.Importance = MediumImportance
+	lbl.importance = MediumImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_medium.png", w.Canvas().Capture())
 
-	lbl.Importance = HighImportance
+	lbl.importance = HighImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_high.png", w.Canvas().Capture())
 
-	lbl.Importance = DangerImportance
+	lbl.importance = DangerImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_danger.png", w.Canvas().Capture())
 
-	lbl.Importance = WarningImportance
+	lbl.importance = WarningImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_warning.png", w.Canvas().Capture())
 
-	lbl.Importance = SuccessImportance
+	lbl.importance = SuccessImportance
 	lbl.Refresh()
 	test.AssertImageMatches(t, "label/label_importance_success.png", w.Canvas().Capture())
 }
@@ -335,7 +335,7 @@ func TestLabelSizeNameWithSelection(t *testing.T) {
 		t.Skip("exercises desktop mouse-driven selection; mobile selects via long-press")
 	}
 	l := NewLabel("Hello")
-	l.Selectable = true
+	l.selectable = true
 
 	w := test.NewWindow(l)
 	defer w.Close()
@@ -361,7 +361,7 @@ func TestLabelSizeNameWithSelection(t *testing.T) {
 
 	test.AssertRendersToImage(t, "label/label_selection_defaultsize.png", w.Canvas())
 
-	l.SizeName = theme.SizeNameHeadingText
+	l.sizeName = theme.SizeNameHeadingText
 	l.Refresh()
 	w.SetContent(l) // updates window size
 
@@ -370,7 +370,7 @@ func TestLabelSizeNameWithSelection(t *testing.T) {
 
 func TestLabel_SelectableMode_All(t *testing.T) {
 	l := NewLabel("Hello")
-	l.Selectable = false
+	l.selectable = false
 
 	w := test.NewWindow(l)
 	defer w.Close()
@@ -398,7 +398,7 @@ func TestLabel_ObjectsReusedUntilChanged(t *testing.T) {
 	assert.Len(t, before, 1)
 	assert.Zero(t, testing.AllocsPerRun(100, func() { r.Objects() }))
 
-	l.Selectable = true
+	l.selectable = true
 	l.Refresh()
 	after := r.Objects()
 	assert.Len(t, after, 2)
@@ -409,7 +409,7 @@ func TestLabel_ObjectsReusedUntilChanged(t *testing.T) {
 
 func TestLabel_SelectableMode_None(t *testing.T) {
 	l := NewLabel("Hello")
-	l.Selectable = true
+	l.selectable = true
 
 	w := test.NewWindow(l)
 	defer w.Close()
@@ -426,7 +426,7 @@ func TestLabel_SelectableMode_None(t *testing.T) {
 
 func TestLabel_SelectableMode_PerWidget(t *testing.T) {
 	selectable := NewLabel("Selectable")
-	selectable.Selectable = true
+	selectable.selectable = true
 	nonSelectable := NewLabel("NonSelectable")
 
 	w := test.NewWindow(selectable)

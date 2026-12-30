@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // cursorLabels lists the elements the reader's cursor is sent to, and checks
@@ -73,7 +73,7 @@ func TestMobileA11yCursor_Calendar(t *testing.T) {
 func TestMobileA11yCursor_OrdinaryFocus(t *testing.T) {
 	w := newA11yTestWindow(t)
 	entry, button := widget.NewEntry(), widget.NewButton("Send", nil)
-	entry.PlaceHolder = "Name"
+	entry.SetPlaceHolder("Name")
 	w.SetContent(container.NewVBox(entry, button))
 	w.canvas.Resize(geo.NewSize(400, 300))
 

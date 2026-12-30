@@ -4,7 +4,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/key"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/key"
 )
 
 // keyHoldWindow is how long a raw hardware key is held while bellui waits to see

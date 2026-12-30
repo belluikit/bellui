@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func TestLineChartBuilder(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 // A series without values, every one missing or no data at all, leaves the axes

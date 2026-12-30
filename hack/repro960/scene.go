@@ -12,10 +12,10 @@ package main
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // scale factor used for every transformed object in the scene.
@@ -26,7 +26,7 @@ const reproText = "Ag960"
 
 func label(s string, pos geo.Position) *canvas.Text {
 	t := canvas.NewText(s, color.NRGBA{R: 0xE0, G: 0xE0, B: 0xE0, A: 0xFF})
-	t.TextSize = 14
+	t.SetTextSize(14)
 	t.Resize(t.MinSize())
 	t.Move(pos)
 	return t
@@ -36,7 +36,7 @@ func label(s string, pos geo.Position) *canvas.Text {
 // the exact construct the pre-rebrand tracker #942 loupe used and the primary suspect.
 func scaledText(s string, pos geo.Position, clr color.Color) *canvas.Text {
 	t := canvas.NewText(s, clr)
-	t.TextSize = 20
+	t.SetTextSize(20)
 	t.Resize(t.MinSize())
 	t.Move(pos)
 	t.SetTransform(geo.NewScale(reproScale, reproScale))

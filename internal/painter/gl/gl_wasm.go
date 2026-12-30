@@ -303,14 +303,6 @@ func (c *xjsContext) BindTexture(target uint32, texture Texture) {
 	gl.BindTexture(gl.Enum(target), gl.Texture(texture))
 }
 
-func (c *xjsContext) BlendColor(r, g, b, a float32) {
-	gl.BlendColor(r, g, b, a)
-}
-
-func (c *xjsContext) BlendFunc(srcFactor, destFactor uint32) {
-	gl.BlendFunc(gl.Enum(srcFactor), gl.Enum(destFactor))
-}
-
 func (c *xjsContext) BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha uint32) {
 	gl.BlendFuncSeparate(gl.Enum(srcRGB), gl.Enum(destRGB), gl.Enum(srcAlpha), gl.Enum(destAlpha))
 }
@@ -350,10 +342,6 @@ func (c *xjsContext) CreateShader(typ uint32) Shader {
 
 func (c *xjsContext) CreateTexture() (texture Texture) {
 	return Texture(gl.CreateTexture())
-}
-
-func (c *xjsContext) DeleteBuffer(buffer Buffer) {
-	gl.DeleteBuffer(gl.Buffer(buffer))
 }
 
 func (c *xjsContext) DeleteTexture(texture Texture) {

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/internal/build"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/internal/build"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/storage"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/rymdport/portal"

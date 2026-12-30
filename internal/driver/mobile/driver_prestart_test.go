@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 // TestDoBeforeLoopStarts_OffMainQueues: a goroutine that reaches main before the

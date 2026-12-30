@@ -3,14 +3,14 @@ package chart
 import (
 	"testing"
 
-	fynecanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	fynecanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func pinch(scale float32) *event.PinchEvent {
@@ -31,7 +31,7 @@ func TestChart_WheelAndPinchZoomModes(t *testing.T) {
 		c := New(Option{})
 		c.is3D = true
 		c.scene3D = fynecanvas.NewScene3D()
-		c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera)
+		c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera())
 		d := c.orbitCam.Distance
 
 		if !c.TryScrolled(wheel(1)) || !near(c.orbitCam.Distance, d*0.9) {
@@ -75,7 +75,7 @@ func TestChart_PinchWithoutScaleChangesNothing(t *testing.T) {
 	})
 	c.Resize(fyne800x600())
 	var notified int
-	c.OnZoomChange = func(interact.DataWindow) { notified++ }
+	c.SetOnZoomChange(func(interact.DataWindow) { notified++ })
 	c.Pinched(pinch(1))
 	if notified != 0 || c.ZoomWindow().Span() != 1 {
 		t.Errorf("scale 1 must not zoom, got span %v and %d notifications", c.ZoomWindow().Span(), notified)

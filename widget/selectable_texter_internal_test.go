@@ -5,11 +5,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The read-only core.AccessibleTexter seam on selectable Label / RichText
@@ -20,8 +20,8 @@ func newShownSelectableLabel(t *testing.T, text string) *Label {
 	lang.SetLocaleForTests(t, "en-US")
 	test.NewTempApp(t)
 	l := NewLabel(text)
-	l.Selectable = true
-	l.Wrapping = bellui.TextWrapOff
+	l.selectable = true
+	l.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, l)
 	w.Resize(geo.NewSize(320, 120))
 	return l
@@ -58,7 +58,7 @@ func TestLabelAccessibleTexter(t *testing.T) {
 	// Read-only: replacing is a no-op.
 	tx.SetAccessibleSelection(0, 5)
 	tx.ReplaceAccessibleSelection("nope")
-	assert.Equal(t, "héllo\nwörld", l.Text)
+	assert.Equal(t, "héllo\nwörld", l.text)
 }
 
 func TestLabelAccessibleTexter_NotSelectable(t *testing.T) {
@@ -83,8 +83,8 @@ func TestRichTextAccessibleTexter(t *testing.T) {
 	test.NewTempApp(t)
 
 	rt := NewRichTextWithText("first line\nsecond line")
-	rt.Selectable = true
-	rt.Wrapping = bellui.TextWrapOff
+	rt.selectable = true
+	rt.wrapping = bellui.TextWrapOff
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(320, 120))
 

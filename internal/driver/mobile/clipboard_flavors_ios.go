@@ -21,8 +21,8 @@ import (
 	"image/png"
 	"unsafe"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/colorprofile"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/colorprofile"
 )
 
 // mobileClipboard carries raster images on iOS via UIPasteboard (pre-rebrand tracker #580) and

@@ -7,12 +7,12 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	internaldriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/driver/mobile/app"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
-	"github.com/belluikit/bellui/internal/textinput"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	internaldriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/app"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/textinput"
 )
 
 // fakeEditMenuPlatform stands in for iOS's and Android's edit menu (#2034).

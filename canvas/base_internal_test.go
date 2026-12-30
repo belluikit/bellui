@@ -1,12 +1,11 @@
 package canvas
 
 import (
-	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/paintgen"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -97,38 +96,6 @@ func TestBase_Transform_SetIdentityClearsTransform(t *testing.T) {
 
 	m := base.Transform()
 	assert.True(t, m.IsIdentity())
-}
-
-func TestBase_Transform_ConcurrentAccess(t *testing.T) {
-	base := &baseObject{}
-	var wg sync.WaitGroup
-	const goroutines = 10
-	const iterations = 100
-
-	// Concurrent writers
-	for i := 0; i < goroutines; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < iterations; j++ {
-				base.SetTransform(geo.NewRotation(float32(j)))
-			}
-		}()
-	}
-
-	// Concurrent readers
-	for i := 0; i < goroutines; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < iterations; j++ {
-				_ = base.Transform()
-			}
-		}()
-	}
-
-	wg.Wait()
-	// No race detector failures = pass.
 }
 
 // TestSetTransform_ReportsOnlyAChange pins when SetTransform tells the

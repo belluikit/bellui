@@ -3,15 +3,17 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // overflowBar shows a 64 dp high bar with a navigation button and actions in
@@ -23,9 +25,9 @@ func overflowBar(t *testing.T, dir bellui.Direction, width float32, actions ...T
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	bar := NewTopAppBar("Communication", theme.NavigateBackIcon(), nil)
-	bar.Actions = actions
+	bar.actions = actions
 	// The bar at the top of a phone-high window, so its menu has room below.
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{bar}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), bar))
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(width, 640))
 	require.Equal(t, geo.NewSize(width, 64), bar.Size())
@@ -109,7 +111,7 @@ func TestTopAppBar_Overflow_UnfoldsAndFoldsOnResize(t *testing.T) {
 	bar.Resize(geo.NewSize(600, 64))
 	assert.Empty(t, r.folded, "every action fits at 600")
 	assert.Equal(t, r.actionBtns, onBar(r), "the bar shows every action and no overflow button")
-	assert.Equal(t, "Communication", r.title.Text)
+	assert.Equal(t, "Communication", r.title.Text())
 	assertNoOverlap(t, r, true)
 
 	bar.Resize(geo.NewSize(360, 64))
@@ -179,7 +181,7 @@ func menuItems(t *testing.T, r *topAppBarRenderer) []*menuItem {
 	t.Helper()
 	require.NotNil(t, r.menu, "the overflow menu opened")
 	var items []*menuItem
-	for _, o := range r.menu.Items {
+	for _, o := range r.menu.items {
 		if it, ok := o.(*menuItem); ok {
 			items = append(items, it)
 		}
@@ -227,6 +229,7 @@ func TestTopAppBar_Overflow_DisabledBar(t *testing.T) {
 	taps := make([]int, 5)
 	bar, r := overflowBar(t, bellui.DirectionLTR, 360, labelled(5, taps)...)
 	bar.Disable()
+	tree.CatchUpAll()
 
 	assert.False(t, r.overflowBtn.Disabled(), "the overflow button stays pressable")
 	assert.True(t, r.actionBtns[0].Disabled(), "the other buttons are disabled (#1251)")

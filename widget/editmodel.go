@@ -1,12 +1,14 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // CellEditor describes how an inline editor exchanges a string with a model item
@@ -72,22 +74,19 @@ func newEditTemplate(createDisplay func() core.CanvasObject) *bellui.Container {
 	display := createDisplay()
 	entry := newEditEntry()
 	entry.Hide()
-	return &bellui.Container{
-		Layout:  layout.NewStackLayout(),
-		Objects: []core.CanvasObject{display, entry},
-	}
+	return bellui.NewContainer(layout.NewStackLayout(), display, entry)
 }
 
 func templateParts(o core.CanvasObject) (display core.CanvasObject, entry *editEntry, ok bool) {
 	c, ok := o.(*bellui.Container)
-	if !ok || len(c.Objects) != 2 {
+	if !ok || len(kids.Of(c)) != 2 {
 		return nil, nil, false
 	}
-	entry, ok = c.Objects[1].(*editEntry)
+	entry, ok = kids.Of(c)[1].(*editEntry)
 	if !ok {
 		return nil, nil, false
 	}
-	return c.Objects[0], entry, true
+	return kids.Of(c)[0], entry, true
 }
 
 // focusEditor best-effort moves keyboard focus to the editor once it is on a
@@ -110,10 +109,7 @@ func focusEditor(e *editEntry) {
 //
 // Since: 1.0
 type ListEditor[T any] struct {
-	// EditOnActivate begins editing a row when it is selected (the default). Set
-	// it to false to drive editing yourself — for example from a
-	// [model.SelectionModel], by calling [ListEditor.Edit] with the selected row.
-	EditOnActivate bool
+	editOnActivate bool
 
 	list   *List
 	m      model.MutableModel[T]
@@ -147,16 +143,17 @@ func BindListEditing[T any](list *List, m model.MutableModel[T],
 	editor CellEditor[T],
 ) (*ListEditor[T], func()) {
 	ed := &ListEditor[T]{
-		EditOnActivate: true,
+		editOnActivate: true,
 		list:           list,
 		m:              m,
 		editor:         editor,
 		editing:        -1,
 	}
 
-	list.Length = m.Len
-	list.CreateItem = func() core.CanvasObject { return newEditTemplate(createDisplay) }
-	list.UpdateItem = func(id ListItemID, o core.CanvasObject) {
+	list.dropItems()
+	list.length = m.Len
+	list.createItem = func() core.CanvasObject { return newEditTemplate(createDisplay) }
+	list.updateItem = func(id ListItemID, o core.CanvasObject) {
 		display, entry, ok := templateParts(o)
 		if !ok || id < 0 || id >= m.Len() {
 			return
@@ -166,13 +163,13 @@ func BindListEditing[T any](list *List, m model.MutableModel[T],
 			display.Hide()
 			entry.Show()
 			if ed.active != entry {
-				entry.Validator = editor.Validator
+				entry.validator = editor.Validator
 				if editor.Text != nil {
 					entry.SetText(editor.Text(item))
 				} else {
 					entry.SetText("")
 				}
-				entry.OnSubmitted = func(string) { _ = ed.Commit() }
+				entry.onSubmitted = func(string) { _ = ed.Commit() }
 				entry.onCommit = func() { _ = ed.Commit() }
 				entry.onCancel = ed.Cancel
 				ed.active = entry
@@ -185,15 +182,11 @@ func BindListEditing[T any](list *List, m model.MutableModel[T],
 		updateDisplay(item, display)
 	}
 
-	prev := list.OnSelected
-	list.OnSelected = func(id ListItemID) {
-		if prev != nil {
-			prev(id)
-		}
-		if ed.EditOnActivate {
+	unbindSelected := list.boundSelected.Add(func(id ListItemID) {
+		if ed.editOnActivate {
 			ed.Edit(id)
 		}
-	}
+	})
 
 	l := binding.NewDataListener(list.Refresh)
 	m.AddListener(l) // fires immediately, rendering current contents
@@ -201,7 +194,7 @@ func BindListEditing[T any](list *List, m model.MutableModel[T],
 
 	return ed, func() {
 		ed.unbindL()
-		list.OnSelected = prev
+		unbindSelected()
 	}
 }
 
@@ -227,7 +220,7 @@ func (ed *ListEditor[T]) Commit() error {
 		return nil
 	}
 	row := ed.editing
-	newItem, err := ed.editor.Commit(ed.item, ed.active.Text)
+	newItem, err := ed.editor.Commit(ed.item, ed.active.text)
 	if err != nil {
 		return err // rejected: keep editing
 	}
@@ -255,6 +248,28 @@ func (ed *ListEditor[T]) Editing() (row int, ok bool) {
 	return ed.editing, ed.editing >= 0
 }
 
+// EditOnActivate is whether selecting a row begins editing it, as it does at
+// first.
+//
+// Since: 2.0
+func (ed *ListEditor[T]) EditOnActivate() bool {
+	own.Check()
+	return ed.editOnActivate
+}
+
+// SetEditOnActivate sets whether selecting a row begins editing it. Set it to
+// false to begin editing yourself — for example from a [model.SelectionModel], by
+// calling [ListEditor.Edit] with the selected row.
+//
+// Since: 2.0
+func (ed *ListEditor[T]) SetEditOnActivate(edit bool) {
+	own.Check()
+	if ed.editOnActivate == edit {
+		return
+	}
+	ed.editOnActivate = edit
+}
+
 // TableEditor is the controller returned by [BindTableEditing]. It drives an
 // inline editor over the cells of a [Table]. See [ListEditor] for the semantics;
 // the only difference is that a cell is addressed by [TableCellID] and each
@@ -264,9 +279,7 @@ func (ed *ListEditor[T]) Editing() (row int, ok bool) {
 //
 // Since: 1.0
 type TableEditor[T any] struct {
-	// EditOnActivate begins editing a cell when it is selected (the default). Set
-	// it to false to drive editing yourself via [TableEditor.Edit].
-	EditOnActivate bool
+	editOnActivate bool
 
 	table   *Table
 	m       model.MutableModel[T]
@@ -299,16 +312,17 @@ func BindTableEditing[T any](t *Table, m model.MutableModel[T], cols int,
 	editors []CellEditor[T],
 ) (*TableEditor[T], func()) {
 	ed := &TableEditor[T]{
-		EditOnActivate: true,
+		editOnActivate: true,
 		table:          t,
 		m:              m,
 		cols:           cols,
 		editors:        editors,
 	}
 
-	t.Length = func() (int, int) { return m.Len(), cols }
-	t.CreateCell = func() core.CanvasObject { return newEditTemplate(createDisplay) }
-	t.UpdateCell = func(id TableCellID, o core.CanvasObject) {
+	t.dropCells()
+	t.length = func() (int, int) { return m.Len(), cols }
+	t.createCell = func() core.CanvasObject { return newEditTemplate(createDisplay) }
+	t.updateCell = func(id TableCellID, o core.CanvasObject) {
 		display, entry, ok := templateParts(o)
 		if !ok || id.Row < 0 || id.Row >= m.Len() || id.Col < 0 || id.Col >= cols {
 			return
@@ -319,13 +333,13 @@ func BindTableEditing[T any](t *Table, m model.MutableModel[T], cols int,
 			display.Hide()
 			entry.Show()
 			if ed.entry != entry {
-				entry.Validator = editor.Validator
+				entry.validator = editor.Validator
 				if editor.Text != nil {
 					entry.SetText(editor.Text(item))
 				} else {
 					entry.SetText("")
 				}
-				entry.OnSubmitted = func(string) { _ = ed.Commit() }
+				entry.onSubmitted = func(string) { _ = ed.Commit() }
 				entry.onCommit = func() { _ = ed.Commit() }
 				entry.onCancel = ed.Cancel
 				ed.entry = entry
@@ -338,15 +352,11 @@ func BindTableEditing[T any](t *Table, m model.MutableModel[T], cols int,
 		updateDisplay(item, id.Col, display)
 	}
 
-	prev := t.OnSelected
-	t.OnSelected = func(id TableCellID) {
-		if prev != nil {
-			prev(id)
-		}
-		if ed.EditOnActivate {
+	unbindSelected := t.boundSelected.Add(func(id TableCellID) {
+		if ed.editOnActivate {
 			ed.Edit(id)
 		}
-	}
+	})
 
 	l := binding.NewDataListener(t.Refresh)
 	m.AddListener(l)
@@ -354,7 +364,7 @@ func BindTableEditing[T any](t *Table, m model.MutableModel[T], cols int,
 
 	return ed, func() {
 		ed.unbindL()
-		t.OnSelected = prev
+		unbindSelected()
 	}
 }
 
@@ -389,7 +399,7 @@ func (ed *TableEditor[T]) Commit() error {
 		return nil
 	}
 	row := ed.editing.Row
-	newItem, err := editor.Commit(ed.item, ed.entry.Text)
+	newItem, err := editor.Commit(ed.item, ed.entry.text)
 	if err != nil {
 		return err
 	}
@@ -415,4 +425,25 @@ func (ed *TableEditor[T]) Cancel() {
 // Editing reports the cell currently being edited, and whether an edit is active.
 func (ed *TableEditor[T]) Editing() (id TableCellID, ok bool) {
 	return ed.editing, ed.active2
+}
+
+// EditOnActivate is whether selecting a cell begins editing it, as it does at
+// first.
+//
+// Since: 2.0
+func (ed *TableEditor[T]) EditOnActivate() bool {
+	own.Check()
+	return ed.editOnActivate
+}
+
+// SetEditOnActivate sets whether selecting a cell begins editing it. Set it to
+// false to begin editing yourself with [TableEditor.Edit].
+//
+// Since: 2.0
+func (ed *TableEditor[T]) SetEditOnActivate(edit bool) {
+	own.Check()
+	if ed.editOnActivate == edit {
+		return
+	}
+	ed.editOnActivate = edit
 }

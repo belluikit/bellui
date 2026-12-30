@@ -12,15 +12,15 @@ package dialog
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // SetWindowHosted controls whether Show opens this dialog in its own native
@@ -108,8 +108,8 @@ func (d *dialog) refreshHost() {
 // it over the parent before it is shown.
 func (d *dialog) hostSize() geo.Size {
 	size := d.desiredSize
+	pad := theme.Padding() * 2
 	if size.IsZero() {
-		pad := theme.Padding() * 2
 		size = d.body.MinSize().Add(geo.NewSize(pad, pad))
 	}
 	// A share is of the parent window's usable area, worked out once (#1697).
@@ -124,6 +124,11 @@ func (d *dialog) hostSize() geo.Size {
 	}
 	if d.maxSize.Width > 0 {
 		size.Width = min(size.Width, d.maxSize.Width)
+	}
+	if d.desiredSize.Height <= 0 && d.sizeShare.Height <= 0 {
+		// At the width it ends up with: a window is no narrower than its content.
+		width := max(size.Width-pad, d.body.MinSize().Width)
+		size.Height = d.body.HeightForWidth(width) + pad
 	}
 	if d.maxSize.Height > 0 {
 		size.Height = min(size.Height, d.maxSize.Height)
@@ -270,6 +275,6 @@ func (r *modalScrimRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *modalScrimRenderer) Refresh() {
-	r.rect.FillColor = r.scrim.scrimColor()
+	r.rect.SetFillColor(r.scrim.scrimColor())
 	r.rect.Refresh()
 }

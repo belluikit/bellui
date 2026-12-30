@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/embedded"
-	"github.com/belluikit/bellui/geo"
-	intNoos "github.com/belluikit/bellui/internal/driver/embedded"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/embedded"
+	"github.com/belluikit/bellui/v2/geo"
+	intNoos "github.com/belluikit/bellui/v2/internal/driver/embedded"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func squareSize() geo.Size { return geo.NewSquareSize(100) }
@@ -68,12 +68,12 @@ func TestNoOSDriver_SetupCallsBeforeRun(t *testing.T) {
 	assert.True(t, did, "Do ran before it returned")
 	assert.True(t, waited, "DoAndWait ran before it returned")
 	assert.True(t, nested, "a DoAndWait inside such a call ran too")
-	assert.Equal(t, "set", label.Text)
+	assert.Equal(t, "set", label.Text())
 
 	// The loop still runs what is posted once it is up.
 	runUntilCleanup(t, d, events)
 	var text string
-	d.DoFromGoroutine(func() { text = label.Text }, true)
+	d.DoFromGoroutine(func() { text = label.Text() }, true)
 	assert.Equal(t, "set", text)
 }
 
@@ -131,7 +131,7 @@ func TestNoOSDriver_SetupCallFinishesBeforeLoopStarts(t *testing.T) {
 	events := make(chan embedded.Event)
 	label := widget.NewLabel("before")
 	var drawn []string // written on the loop, read once it has stopped
-	d := intNoos.NewNoOSDriver(func(image.Image) { drawn = append(drawn, label.Text) },
+	d := intNoos.NewNoOSDriver(func(image.Image) { drawn = append(drawn, label.Text()) },
 		func(f func()) { f() }, events, squareSize)
 	runOn(t, d)
 	d.CreateWindow("setup").SetContent(label)
@@ -144,7 +144,7 @@ func TestNoOSDriver_SetupCallFinishesBeforeLoopStarts(t *testing.T) {
 		}()
 		// Were the loop not held back, it would draw its first frame meanwhile.
 		time.Sleep(100 * time.Millisecond)
-		label.Text = "after"
+		label.SetText("after")
 	}, false)
 	waitForLoop(d)
 	close(events)

@@ -7,68 +7,22 @@ import (
 	"time"
 	"weak"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
+
+	"github.com/stretchr/testify/assert"
 )
-
-func TestDroppedOverrideScopesReleaseTheirObjects(t *testing.T) {
-	test.NewApp()
-	before := cache.OverriddenObjects()
-	for i := 0; i < 100; i++ {
-		label := widget.NewLabel("item")
-		cache.OverrideTheme(label, test.NewTheme())
-		test.DestroyRenderers(t, label)
-	}
-	if left := cache.OverriddenObjects() - before; left != 0 {
-		t.Fatalf("dropping 100 overridden subtrees left %d override entries behind", left)
-	}
-}
-
-func TestAnInnerWidgetKeepsItsScopeUntilItsOwnRendererGoes(t *testing.T) {
-	test.NewApp()
-	before := cache.OverriddenObjects()
-	oldDuration := cache.ValidDuration
-	cache.ValidDuration = -time.Nanosecond // entries are stamped already-expired against the current sample
-	defer func() { cache.ValidDuration = oldDuration }()
-
-	label := widget.NewLabel("kept")
-	cache.OverrideTheme(label, test.NewTheme())
-	cache.DestroyRenderer(label) // the label's own part of the walk is released
-	if got := cache.OverriddenObjects() - before; got == 0 {
-		t.Fatal("the label's inner widgets should still hold their renderers, and their entries with them")
-	}
-	cache.Clean(true) // expires the inner widgets' renderers
-	if left := cache.OverriddenObjects() - before; left != 0 {
-		t.Fatalf("every renderer in the subtree is gone but %d override entries are still held", left)
-	}
-}
-
-func TestADroppedContainerSubtreeReleasesEverythingButTheContainer(t *testing.T) {
-	test.NewApp()
-	before := cache.OverriddenObjects()
-	box := container.NewVBox(widget.NewLabel("item"), canvas.NewRectangle(color.White))
-	cache.OverrideTheme(box, test.NewTheme())
-	if got := cache.OverriddenObjects() - before; got == 0 {
-		t.Fatal("the overridden container stored no entries")
-	}
-	test.DestroyRenderers(t, box)
-	// A container has no renderer to destroy; its own entry remains until
-	// CleanCanvas releases it when the window it belongs to closes.
-	if left := cache.OverriddenObjects() - before; left != 1 {
-		t.Fatalf("the dropped container subtree left %d override entries behind, want only the container itself", left)
-	}
-}
 
 // A container has no renderer, so its part of a ThemeOverride's scope was
 // released only when its window closed: a phone app, with one window, kept
-// every screen it rebuilt under an override (#1065). The ThemeOverride owns
-// the scope now, and a dropped one frees its content with the window open.
+// every screen it rebuilt under an override (#1065). The scope is a value
+// in the object tree now, and a dropped one frees its content with the window open.
 // The plain VBox is the control: it shows the test sees an object freed.
 func TestADroppedThemeOverrideFreesItsContainer(t *testing.T) {
 	for _, c := range []struct {
@@ -132,10 +86,9 @@ func TestOverridingASubtreeResetsTheCachesOnce(t *testing.T) {
 	}
 }
 
-// Objects that DeleteOverride released from a scope are stored again when a
-// later walk reaches them. The scope's set of stored objects has to drop
-// them with the list, or the walk would skip them as already stored (#1831).
-func TestAReleasedObjectIsStoredAgainByTheNextWalk(t *testing.T) {
+// What leaves the part of a screen an override applies to leaves the theme,
+// and what comes into it takes it, both at once.
+func TestAnOverrideAppliesToWhatItHoldsNow(t *testing.T) {
 	test.NewApp()
 	label := widget.NewLabel("item")
 	box := container.NewVBox(label)
@@ -144,13 +97,46 @@ func TestAReleasedObjectIsStoredAgainByTheNextWalk(t *testing.T) {
 	if scope == "" || cache.WidgetScopeID(label) != scope {
 		t.Fatalf("the label is not in the box's scope (%q, %q)", cache.WidgetScopeID(label), scope)
 	}
-
-	cache.DeleteOverride(label)
+	box.Remove(label)
 	if got := cache.WidgetScopeID(label); got != "" {
-		t.Fatalf("DeleteOverride left the label in scope %q", got)
+		t.Errorf("the label left the box and is still in scope %q", got)
 	}
-	cache.OverrideThemeMatchingScope(label, box)
+	if label.Theme() != theme.Current() {
+		t.Error("the label left the box and still has its theme")
+	}
+	box.Add(label)
 	if got := cache.WidgetScopeID(label); got != scope {
-		t.Errorf("after the next walk the label's scope is %q, want the box's %q", got, scope)
+		t.Errorf("the label came back to the box and is in scope %q, want %q", got, scope)
+	}
+}
+
+// A canvas can have a theme of its own, for all that is on it now or later,
+// pop-ups included. An override inside it wins, and nil takes it back (#2129).
+func TestOverrideCanvasTheme(t *testing.T) {
+	test.NewTempApp(t)
+	app := bellui.CurrentApp().Settings().Theme()
+	own, inner := test.NewTheme(), theme.DefaultTheme()
+	label, in := widget.NewLabel("on it"), widget.NewLabel("in an override")
+	w := test.NewTempWindow(t, container.NewVBox(label, container.NewThemeOverride(in, inner)))
+	elsewhere := widget.NewLabel("on another")
+	test.NewTempWindow(t, elsewhere)
+
+	cache.OverrideCanvasTheme(w.Canvas(), own)
+	assert.Equal(t, own, cache.CanvasTheme(w.Canvas()))
+	assert.Equal(t, own, cache.WidgetTheme(label))
+	assert.NotEqual(t, own, cache.WidgetTheme(in), "an override inside lost to the canvas's")
+	assert.NotEqual(t, own, cache.WidgetTheme(elsewhere), "it reached another canvas")
+
+	popped := widget.NewLabel("popped up")
+	widget.NewPopUp(popped, w.Canvas()).Show()
+	assert.Equal(t, own, cache.WidgetTheme(popped), "a pop-up has the app's")
+	later := widget.NewLabel("later")
+	w.SetContent(later)
+	assert.Equal(t, own, cache.WidgetTheme(later), "new content has the app's")
+
+	cache.OverrideCanvasTheme(w.Canvas(), nil)
+	assert.Nil(t, cache.CanvasTheme(w.Canvas()))
+	if th := cache.WidgetTheme(later); th != nil {
+		assert.Equal(t, app, th)
 	}
 }

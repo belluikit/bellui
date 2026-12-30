@@ -9,13 +9,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // renderTree builds a tree of widgets and renders it on a test canvas, which
@@ -46,7 +46,7 @@ func renderedUnder(o core.CanvasObject) []core.Widget {
 	walk = func(o core.CanvasObject) {
 		switch t := o.(type) {
 		case *bellui.Container:
-			for _, c := range t.Objects {
+			for _, c := range t.Objects() {
 				walk(c)
 			}
 		case core.Widget:
@@ -76,7 +76,7 @@ func TestDestroyRenderers(t *testing.T) {
 	hidden := widget.NewLabel("hidden")
 	cache.Renderer(hidden)
 	hidden.Hide()
-	tree.(*widget.Card).Content.(*bellui.Container).Add(hidden)
+	tree.(*widget.Card).Content().(*bellui.Container).Add(hidden)
 	rendered = append(rendered, hidden)
 
 	// The card, its box's labels and entries, and widgets only a renderer
@@ -119,6 +119,7 @@ func typesOf(ws map[core.Widget]struct{}) []string {
 // started.
 func TestDestroyRenderers_LoopStaysFlat(t *testing.T) {
 	test.NewTempApp(t)
+	test.NewCanvas().Capture() // lets go of what other tests left
 	start := len(cache.RenderedWidgets())
 	for range 20 {
 		tree, _ := renderTree(5)

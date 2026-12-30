@@ -3,12 +3,14 @@ package driver
 import (
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/uidir"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/uidir"
 )
 
 // directionScoped is implemented by container.DirectionScope. The driver paint
@@ -398,6 +400,29 @@ type InputPassThrough interface {
 	PassesInputThrough() bool
 }
 
+// PlacedOnCanvas is implemented by overlay roots that may keep their place on
+// the canvas, as a dialog or a sheet does, rather than at something in the
+// content, as a menu does. A menu closes when its canvas moves on the page
+// around it (#2129); one that reports true is refreshed, to take its place
+// again.
+type PlacedOnCanvas interface {
+	PlacedOnCanvas() bool
+}
+
+// PopUpRoom is where pop-ups on c may show, in c's coordinates: the canvas,
+// except on a web page, where a pop-up of a mounted widget may use all of the
+// page in view (#2129). A sheet or a drawer opens at its edges. As with the
+// canvas, InteractiveArea is the part of it nothing covers.
+func PopUpRoom(c core.Canvas) geo.Rectangle {
+	if r, ok := c.(interface{ PopUpRoom() geo.Rectangle }); ok {
+		return r.PopUpRoom()
+	}
+	return geo.Rectangle{Size: c.Size()}
+}
+
+// OverlayPassesInput reports whether an overlay root is an InputPassThrough one.
+func OverlayPassesInput(overlay core.CanvasObject) bool { return overlayPassesInput(overlay) }
+
 func overlayPassesInput(overlay core.CanvasObject) bool {
 	pt, ok := overlay.(InputPassThrough)
 	return ok && pt.PassesInputThrough()
@@ -558,6 +583,14 @@ type ScrollConsumer interface {
 	TryScrolled(ev *event.ScrollEvent) bool
 }
 
+// ScrollAsker is an optional interface for a ScrollConsumer that can say what
+// TryScrolled would report, without scrolling. A web page asks it whether a
+// turn of the wheel is the page's (#2129). A Scrollable without it is taken to
+// use every turn.
+type ScrollAsker interface {
+	WouldScroll(ev *event.ScrollEvent) bool
+}
+
 // ReverseWalkVisibleObjectTree will walk an object tree in reverse order for all visible objects
 // executing the passed functions following the following rules:
 // - beforeChildren is called for the start obj before traversing its children
@@ -572,6 +605,7 @@ func ReverseWalkVisibleObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, true, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, true)
 }
@@ -590,6 +624,7 @@ func WalkCompleteObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, false, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, false)
 }
@@ -608,6 +643,7 @@ func WalkVisibleObjectTree(
 	beforeChildren func(core.CanvasObject, geo.Position, geo.Position, geo.Size) bool,
 	afterChildren func(core.CanvasObject, geo.Position, core.CanvasObject),
 ) bool {
+	tree.CatchUpAll()
 	clipSize := geo.NewSize(math.MaxInt32, math.MaxInt32)
 	return walkObjectTree(obj, false, nil, geo.NewPos(0, 0), geo.NewPos(0, 0), clipSize, geo.Identity(), nil, nil, beforeChildren, afterChildren, true)
 }
@@ -699,7 +735,7 @@ func walkObjectTree(
 	var r core.WidgetRenderer
 	switch co := obj.(type) {
 	case *bellui.Container:
-		children = co.Objects
+		children = kids.Of(co)
 	case core.Widget:
 		r, _ = cache.CachedRenderer(co)
 		if !culled {
@@ -707,7 +743,7 @@ func walkObjectTree(
 				r = cache.Renderer(co)
 			}
 			if r != nil {
-				children = r.Objects()
+				children = tree.Objects(co, r)
 			}
 		}
 	}
@@ -731,7 +767,12 @@ func walkObjectTree(
 	}
 
 	cancelled := false
+	var place *tree.Node
+	if len(children) > 0 {
+		place = tree.Of(obj)
+	}
 	followChild := func(child core.CanvasObject) bool {
+		place.Walked(child)
 		if walkObjectTree(child, reverse, obj, pos, clipPos, clipSize, xf, cull, hidden, beforeChildren, afterChildren, requireVisible) {
 			cancelled = true
 			return true
@@ -782,7 +823,7 @@ func isClip(o core.CanvasObject, r core.WidgetRenderer) bool {
 	if _, scroll := o.(event.Scrollable); scroll {
 		return true
 	}
-	if cont, ok := o.(*bellui.Container); ok && cont.ClipToBounds {
+	if cont, ok := o.(*bellui.Container); ok && cont.ClipToBounds() {
 		return true
 	}
 	_, clip := r.(interface{ IsClip() })
@@ -859,8 +900,8 @@ func RepaintBoundaryStatus(o core.CanvasObject) (boundary, settled bool) {
 // containerRoundedClip reports a container's rounded clip: its
 // ClipCornerRadius, when it clips to its bounds.
 func containerRoundedClip(c *bellui.Container) (bool, float32) {
-	if c.ClipToBounds && c.ClipCornerRadius > 0 {
-		return true, c.ClipCornerRadius
+	if c.ClipToBounds() && c.ClipCornerRadius() > 0 {
+		return true, c.ClipCornerRadius()
 	}
 	return false, 0
 }
@@ -914,8 +955,8 @@ func IsPathClip(o core.CanvasObject) (any, bool) {
 // everything only its renderer would have held.
 //
 // A widget calls it on objects it built and drops without showing, such as an
-// item template it only measures: no window holds them, so nothing else would
-// release their renderers before the cache expiry (#722).
+// item template it only measures. Their renderers would otherwise wait for the
+// next frame, and without a driver there is none (#722).
 func DestroyRenderers(o core.CanvasObject) {
 	if o == nil {
 		return

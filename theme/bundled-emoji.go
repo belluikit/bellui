@@ -5,7 +5,7 @@ package theme
 import (
 	_ "embed"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // The bundled emoji font (EmojiOne) is embedded only where it is asked for

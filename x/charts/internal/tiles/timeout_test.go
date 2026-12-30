@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 // A tile whose request hangs is asked for again once the request times out.

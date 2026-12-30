@@ -2,7 +2,7 @@
 
 package accessibility
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // RealizeCell asks a virtualized container to realize the cell at display
 // (row, col) that is not in the current viewport window, returning it as a wire

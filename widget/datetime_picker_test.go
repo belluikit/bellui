@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The combined picker merges date and time changes so that adjusting one
@@ -19,14 +19,14 @@ func TestDateTimePicker_DateChangePreservesTime(t *testing.T) {
 	dt := NewDateTimePicker(base, true, func(tm time.Time) { got = tm })
 
 	// The date child reports a new day; the time-of-day must be preserved.
-	dt.datePicker.OnChanged(time.Date(2025, time.July, 20, 0, 0, 0, 0, time.UTC))
+	dt.datePicker.onChanged(time.Date(2025, time.July, 20, 0, 0, 0, 0, time.UTC))
 
-	assert.Equal(t, 2025, dt.Selected.Year())
-	assert.Equal(t, time.July, dt.Selected.Month())
-	assert.Equal(t, 20, dt.Selected.Day())
-	assert.Equal(t, 9, dt.Selected.Hour(), "hour preserved across a date change")
-	assert.Equal(t, 30, dt.Selected.Minute(), "minute preserved across a date change")
-	assert.Equal(t, dt.Selected, got, "OnChanged receives the merged value")
+	assert.Equal(t, 2025, dt.selected.Year())
+	assert.Equal(t, time.July, dt.selected.Month())
+	assert.Equal(t, 20, dt.selected.Day())
+	assert.Equal(t, 9, dt.selected.Hour(), "hour preserved across a date change")
+	assert.Equal(t, 30, dt.selected.Minute(), "minute preserved across a date change")
+	assert.Equal(t, dt.selected, got, "OnChanged receives the merged value")
 }
 
 func TestDateTimePicker_TimeChangePreservesDate(t *testing.T) {
@@ -36,14 +36,14 @@ func TestDateTimePicker_TimeChangePreservesDate(t *testing.T) {
 	dt := NewDateTimePicker(base, true, func(tm time.Time) { got = tm })
 
 	// The time child reports a new H:M; the calendar date must be preserved.
-	dt.timePicker.OnChanged(14, 45)
+	dt.timePicker.onChanged(14, 45)
 
-	assert.Equal(t, 2024, dt.Selected.Year(), "year preserved across a time change")
-	assert.Equal(t, time.March, dt.Selected.Month(), "month preserved across a time change")
-	assert.Equal(t, 15, dt.Selected.Day(), "day preserved across a time change")
-	assert.Equal(t, 14, dt.Selected.Hour())
-	assert.Equal(t, 45, dt.Selected.Minute())
-	assert.Equal(t, dt.Selected, got)
+	assert.Equal(t, 2024, dt.selected.Year(), "year preserved across a time change")
+	assert.Equal(t, time.March, dt.selected.Month(), "month preserved across a time change")
+	assert.Equal(t, 15, dt.selected.Day(), "day preserved across a time change")
+	assert.Equal(t, 14, dt.selected.Hour())
+	assert.Equal(t, 45, dt.selected.Minute())
+	assert.Equal(t, dt.selected, got)
 }
 
 func TestDateTimePicker_RendererTabs(t *testing.T) {

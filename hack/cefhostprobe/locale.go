@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/webview"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/webview"
 )
 
 // runLocaleStep reads a string Chromium takes from its locale pack, to show

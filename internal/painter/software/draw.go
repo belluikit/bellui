@@ -6,14 +6,16 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"golang.org/x/image/draw"
 )
@@ -78,12 +80,12 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 	scaledX, scaledY := scale.ToScreenCoordinate(c, pos.X), scale.ToScreenCoordinate(c, pos.Y)
 
 	cache.RenderDeferredImage(img)
-	origImg := img.Image
-	if img.FillMode != canvas.ImageFillCover {
+	origImg := img.Image()
+	if img.FillMode() != canvas.ImageFillCover {
 		origImg = painter.PaintImage(img, c, width, height)
 	}
 
-	if img.FillMode == canvas.ImageFillContain {
+	if img.FillMode() == canvas.ImageFillContain {
 		imgAspect := img.Aspect()
 		objAspect := float32(width) / float32(height)
 
@@ -96,7 +98,7 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 			scaledY += (height - newHeight) / 2
 			height = newHeight
 		}
-	} else if img.FillMode == canvas.ImageFillCover {
+	} else if img.FillMode() == canvas.ImageFillCover {
 		inner := origImg.Bounds()
 		imgAspect := img.Aspect()
 		objAspect := float32(width) / float32(height)
@@ -120,8 +122,8 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 		origImg = subImg
 	}
 
-	cornerRadius := geo.Min(painter.GetMaximumRadius(bounds), img.CornerRadius)
-	drawPixels(scaledX, scaledY, width, height, img.ScaleMode, base, origImg, clip, img.Alpha(), cornerRadius*c.Scale())
+	cornerRadius := geo.Min(painter.GetMaximumRadius(bounds), img.CornerRadius())
+	drawPixels(scaledX, scaledY, width, height, img.ScaleMode(), base, origImg, clip, img.Alpha(), cornerRadius*c.Scale())
 }
 
 func drawPixels(x, y, width, height int, mode canvas.ImageScale, base *image.NRGBA, origImg image.Image, clip image.Rectangle, alpha float64, radius float32) {
@@ -184,13 +186,13 @@ func drawText(c core.Canvas, text *canvas.Text, pos geo.Position, base *image.NR
 	height := scale.ToScreenCoordinate(c, bounds.Height)
 	txtImg := image.NewRGBA(image.Rect(0, 0, width, height))
 
-	color := text.Color
+	color := text.Color()
 	if color == nil {
 		color = theme.Color(theme.ColorNameForeground)
 	}
 
-	face := painter.CachedFontFace(text.TextStyle, text.FontSource, text)
-	painter.DrawString(txtImg, text.Text, color, face.Fonts, text.TextSize, c.Scale(), text.TextStyle)
+	face := painter.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	painter.DrawString(txtImg, text.Text(), color, face.Fonts, text.TextSize(), c.Scale(), text.TextStyle())
 
 	size := text.Size()
 	offsetX := float32(0)
@@ -221,12 +223,12 @@ func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base
 	}
 	txtImg := image.NewRGBA(image.Rect(0, 0, width, height))
 
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
 
-	painter.DrawStyledRuns(txtImg, st.Runs, clr, st.TextSize, c.Scale())
+	painter.DrawStyledRuns(txtImg, shapes.List[canvas.TextRun](st), clr, st.TextSize(), c.Scale())
 
 	size := st.Size()
 	offsetX := float32(0)
@@ -279,7 +281,7 @@ func drawRaster(c core.Canvas, rast *canvas.Raster, pos geo.Position, base *imag
 	// Translucency fades the raster, exactly as it does a canvas.Image (#38).
 	alpha := rast.Alpha()
 	if pix.Bounds().Bounds().Dx() != width || pix.Bounds().Dy() != height {
-		drawPixels(scaledX, scaledY, width, height, rast.ScaleMode, base, pix, clip, alpha, 0.0)
+		drawPixels(scaledX, scaledY, width, height, rast.ScaleMode(), base, pix, clip, alpha, 0.0)
 	} else {
 		drawTex(scaledX, scaledY, width, height, base, pix, clip, alpha)
 	}
@@ -333,11 +335,11 @@ func drawPath(c core.Canvas, path *canvas.Path, pos geo.Position, base *image.NR
 }
 
 func drawRectangle(c core.Canvas, rect *canvas.Rectangle, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {
-	topRightRadius := painter.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := painter.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := painter.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := painter.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	drawOblong(c, rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect, pos, base, clip)
+	topRightRadius := painter.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := painter.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := painter.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := painter.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	drawOblong(c, rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rect.Aspect(), pos, base, clip)
 }
 
 func drawOblong(c core.Canvas, obj core.CanvasObject, fill, stroke color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, aspect float32, pos geo.Position, base *image.NRGBA, clip image.Rectangle) {

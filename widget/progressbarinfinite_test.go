@@ -4,11 +4,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -80,7 +82,7 @@ func TestProgressBarInfinite_Reshown(t *testing.T) {
 func TestInfiniteProgressRenderer_Layout(t *testing.T) {
 	bar := NewProgressBarInfinite()
 	width := float32(100.0)
-	test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{bar}}) // drawn: on screen
+	test.NewTempWindow(t, bellui.NewContainer(nil, bar)) // drawn: on screen
 	bar.Resize(geo.NewSize(width, 10))
 
 	render := test.TempWidgetRenderer(t, bar).(*infProgressRenderer)
@@ -120,6 +122,7 @@ func TestProgressBarInfinite_Animates(t *testing.T) {
 	assert.False(t, r.wasRunning, "a hidden bar stops")
 
 	bar.Show()
+	tree.CatchUpAll()
 	assert.True(t, r.wasRunning, "a re-shown bar animates again")
 }
 
@@ -129,7 +132,7 @@ func TestProgressBarInfinite_Animates(t *testing.T) {
 func TestInfiniteProgressRenderer_OutOfSightDrawsNothing(t *testing.T) {
 	bar := NewProgressBarInfinite()
 	width := float32(100.0)
-	box := &bellui.Container{Objects: []core.CanvasObject{bar}}
+	box := bellui.NewContainer(nil, bar)
 	test.NewTempWindow(t, box)
 	bar.Resize(geo.NewSize(width, 10))
 	render := test.TempWidgetRenderer(t, bar).(*infProgressRenderer)
@@ -160,7 +163,7 @@ func TestInfiniteProgressRenderer_RTL(t *testing.T) {
 	defer bellui.SetLayoutDirection(bellui.DirectionAuto)
 	bar := NewProgressBarInfinite()
 	width := float32(100.0)
-	test.NewTempWindow(t, &bellui.Container{Objects: []core.CanvasObject{bar}}) // drawn: on screen
+	test.NewTempWindow(t, bellui.NewContainer(nil, bar)) // drawn: on screen
 	bar.Resize(geo.NewSize(width, 10))
 	render := test.TempWidgetRenderer(t, bar).(*infProgressRenderer)
 	render.Layout(bar.Size())

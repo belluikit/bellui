@@ -3,7 +3,7 @@ package app
 import (
 	"os"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // notifyCallbacks holds the session-scoped callbacks for one rich notification,

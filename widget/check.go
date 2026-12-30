@@ -4,17 +4,21 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -27,24 +31,18 @@ var (
 type Check struct {
 	DisableableWidget
 	pressTarget
-	Text    string
-	Checked bool
+	text    string
+	checked bool
+	partial bool
 
-	// Partial check is when there is an indeterminate state (usually meaning that child items are some-what checked).
-	// Turning this on will override the checked state and show a dash icon (neither checked nor unchecked).
-	// The user interaction cannot turn this on, tapping a partial check state will set `Checked` to true.
-	//
-	// Since: 1.0
-	Partial bool
+	onChanged        func(bool)
+	changedListeners listen.List[func(bool)]
 
-	OnChanged func(bool) `json:"-"`
-
-	// onChangedInternal is the data-binding write-back. It is deliberately not
-	// the public OnChanged field: Bind used to claim that field, so binding and
-	// an app handler silently destroyed each other in both directions.
-	// It runs before OnChanged so a handler reading the bound source never
-	// sees a stale value.
+	// onChangedInternal and bound are the write-backs of Bind and BindCheck.
+	// They are not the app's handler, which a binding must not replace, and run
+	// before it, so that it never reads a stale value from the source.
 	onChangedInternal func(bool)
+	bound             listen.List[func(bool)]
 
 	focused bool
 	hovered bool
@@ -57,8 +55,8 @@ type Check struct {
 // NewCheck creates a new check widget with the set label and change handler
 func NewCheck(label string, changed func(bool)) *Check {
 	c := &Check{
-		Text:      label,
-		OnChanged: changed,
+		text:      label,
+		onChanged: changed,
 	}
 
 	c.ExtendBaseWidget(c)
@@ -75,12 +73,119 @@ func NewCheckWithData(label string, data binding.Bool) *Check {
 	return check
 }
 
+// Text is the label beside the box.
+//
+// Since: 2.0
+func (c *Check) Text() string {
+	own.Check()
+	return c.text
+}
+
+// Checked is whether the box is checked. While [Check.Partial] is set, that is
+// what shows.
+//
+// Since: 2.0
+func (c *Check) Checked() bool {
+	own.Check()
+	return c.checked
+}
+
+// SetChecked checks or unchecks the box, and reports it as a tap does. It ends
+// the partial state. [Check.SetCheckedSilently] doesn't report.
+func (c *Check) SetChecked(checked bool) {
+	if c.setChecked(checked) {
+		c.fireChanged()
+	}
+}
+
+// SetCheckedSilently is SetChecked without a report: no handler or listener is
+// called, and a bound data source is not written.
+//
+// Since: 2.0
+func (c *Check) SetCheckedSilently(checked bool) {
+	c.setChecked(checked)
+}
+
+func (c *Check) setChecked(checked bool) (changed bool) {
+	own.Check()
+	if checked == c.checked && !c.partial {
+		return false
+	}
+	c.partial = false
+	c.checked = checked
+	c.stateChanged(tree.Paint)
+	return true
+}
+
+// fireChanged tells the bound sources, the handler and then the listeners.
+func (c *Check) fireChanged() {
+	if c.onChangedInternal != nil {
+		c.onChangedInternal(c.checked)
+	}
+	c.bound.Each(func(changed func(bool)) { changed(c.checked) })
+	if c.onChanged != nil {
+		c.onChanged(c.checked)
+	}
+	c.changedListeners.Each(func(changed func(bool)) { changed(c.checked) })
+}
+
+// Partial is whether the box shows the indeterminate state, usually because only
+// some of what is under it is checked.
+//
+// Since: 2.0
+func (c *Check) Partial() bool {
+	own.Check()
+	return c.partial
+}
+
+// SetPartial shows a dash in the box, neither checked nor unchecked, or takes it
+// away. It is not reported. The user can't set this state: a tap on a partial box
+// ends it.
+//
+// Since: 2.0
+func (c *Check) SetPartial(partial bool) {
+	own.Check()
+	if c.partial == partial {
+		return
+	}
+	c.partial = partial
+	c.stateChanged(tree.Paint)
+}
+
+// OnChanged is the handler [Check.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (c *Check) OnChanged() func(bool) {
+	own.Check()
+	return c.onChanged
+}
+
+// SetOnChanged sets the one function to call when the box is checked or
+// unchecked, in place of the one it had. It belongs to whoever makes the widget;
+// other code uses [Check.AddChangedListener].
+//
+// Since: 2.0
+func (c *Check) SetOnChanged(changed func(bool)) {
+	own.Check()
+	c.onChanged = changed
+}
+
+// AddChangedListener adds a function to call when the box is checked or
+// unchecked, after the handler and the listeners added before. The function it
+// returns removes it.
+//
+// Since: 2.0
+func (c *Check) AddChangedListener(changed func(bool)) (remove func()) {
+	own.Check()
+	return c.changedListeners.Add(changed)
+}
+
 // Bind connects the specified data source to this Check.
 // The current value will be displayed and any changes in the data will cause the widget to update.
 // User interactions with this Check will set the value into the data source.
 //
-// The public [Check.OnChanged] field is left alone: binding and an app change
-// handler coexist, and OnChanged may be assigned before or after Bind.
+// It leaves the handler of [Check.SetOnChanged] alone: both are called, whichever
+// was set first.
 //
 // Since: 1.0
 func (c *Check) Bind(data binding.Bool) {
@@ -96,15 +201,15 @@ func (c *Check) Bind(data binding.Bool) {
 func (c *Check) AccessibleRole() core.AccessibleRole { return core.RoleCheckbox }
 
 // AccessibleLabel returns the check label text.
-func (c *Check) AccessibleLabel() string { return c.Text }
+func (c *Check) AccessibleLabel() string { return c.text }
 
 // AccessibleState returns the checked, partial, and disabled state.
 func (c *Check) AccessibleState() core.AccessibleState {
 	var s core.AccessibleState
-	if c.Checked {
+	if c.checked {
 		s |= core.StateChecked
 	}
-	if c.Partial {
+	if c.partial {
 		s |= core.StatePartial
 	}
 	if c.Disabled() {
@@ -121,29 +226,8 @@ func (c *Check) AccessibleActions() []core.AccessibleAction {
 // PerformAccessibleAction toggles the check state.
 func (c *Check) PerformAccessibleAction(name string) {
 	if name == core.ActionToggle && !c.Disabled() {
-		c.SetChecked(!c.Checked)
+		c.SetChecked(!c.checked)
 	}
-}
-
-// SetChecked sets the checked state and refreshes widget.
-// If the `Partial` state is set this will be turned off to respect the `checked` bool passed in here.
-// It is safe to call from any goroutine.
-func (c *Check) SetChecked(checked bool) {
-	onMain(func() {
-		if checked == c.Checked && !c.Partial {
-			return
-		}
-
-		c.Partial = false
-		c.Checked = checked
-		if c.onChangedInternal != nil {
-			c.onChangedInternal(checked)
-		}
-		if c.OnChanged != nil {
-			c.OnChanged(checked)
-		}
-		c.Refresh()
-	})
 }
 
 // Hide this widget, if it was previously visible
@@ -207,7 +291,7 @@ func (c *Check) Tapped(pe *event.PointEvent) {
 	if !c.focused {
 		focusIfNotMobile(c.super())
 	}
-	c.SetChecked(!c.Checked)
+	c.SetChecked(!c.checked)
 }
 
 // inActiveArea reports whether pos, in the check's coordinates, is on its
@@ -241,7 +325,7 @@ func (c *Check) pressShape() (widget.PressShape, bool) {
 	if !ok || c.Disabled() {
 		return widget.PressShape{}, false
 	}
-	return controlPressShape(c.Theme(), r.focusIndicator, c.Checked || c.Partial), true
+	return controlPressShape(c.Theme(), r.focusIndicator, c.checked || c.partial), true
 }
 
 // MinSize returns the size that this widget should not shrink below
@@ -249,6 +333,14 @@ func (c *Check) MinSize() geo.Size {
 	c.ExtendBaseWidget(c)
 	c.minSize = c.BaseWidget.MinSize()
 	return c.minSize
+}
+
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Check) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
 }
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
@@ -260,8 +352,8 @@ func (c *Check) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewImageFromResource(th.Icon(theme.IconNameCheckButtonFill))
 	icon := canvas.NewImageFromResource(th.Icon(theme.IconNameCheckButton))
 
-	text := canvas.NewText(c.Text, th.Color(theme.ColorNameForeground, v))
-	text.Alignment = bellui.TextAlignLeading
+	text := canvas.NewText(c.text, th.Color(theme.ColorNameForeground, v))
+	text.SetAlignment(bellui.TextAlignLeading)
 
 	focusIndicator := canvas.NewCircle(th.Color(theme.ColorNameBackground, v))
 	ripple := widget.AttachPress(&c.pressTarget, c.pressShape)
@@ -304,7 +396,7 @@ func (c *Check) TypedRune(r rune) {
 	}
 	if r == ' ' {
 		widget.TapPress(&c.pressTarget, nil)
-		c.SetChecked(!c.Checked)
+		c.SetChecked(!c.checked)
 		// Check activates via a rune (space), not TypedKey, so the driver's
 		// event.Activatable hook (on the key path) does not cover it — emit the
 		// central activation signal here so keyboard toggles reach autocapture,
@@ -320,15 +412,18 @@ func (c *Check) TypedKey(key *event.KeyEvent) {}
 //
 // Since: 1.0
 func (c *Check) SetText(text string) {
-	c.Text = text
-	c.Refresh()
+	own.Check()
+	if c.text == text {
+		return
+	}
+	c.text = text
+	c.stateChanged(tree.Layout)
 }
 
 // Unbind disconnects any configured data source from this Check.
 // The current value will remain at the last value of the data source.
 //
-// Any [Check.OnChanged] handler the app installed is left in place -- Unbind
-// only clears the write-back it installed itself.
+// It leaves the handler of [Check.SetOnChanged] alone.
 //
 // Since: 1.0
 func (c *Check) Unbind() {
@@ -349,7 +444,7 @@ func (c *Check) updateFromData(data binding.DataItem) {
 		bellui.LogError("Error getting current data value", err)
 		return
 	}
-	c.SetChecked(val) // if val != c.Checked, this will call updateFromData again, but only once
+	c.SetChecked(val) // if val != c.checked, this will call updateFromData again, but only once
 }
 
 func (c *Check) writeData(data binding.DataItem) {
@@ -364,10 +459,10 @@ func (c *Check) writeData(data binding.DataItem) {
 	if err != nil {
 		return
 	}
-	if currentValue != c.Checked {
-		err := boolTarget.Set(c.Checked)
+	if currentValue != c.checked {
+		err := boolTarget.Set(c.checked)
 		if err != nil {
-			bellui.LogError(fmt.Sprintf("Failed to set binding value to %t", c.Checked), err)
+			bellui.LogError(fmt.Sprintf("Failed to set binding value to %t", c.checked), err)
 		}
 	}
 }
@@ -388,7 +483,7 @@ func (c *checkRenderer) MinSize() geo.Size {
 	pad4 := th.Size(theme.SizeNameInnerPadding) * 2
 	min := c.label.MinSize().Add(geo.NewSize(th.Size(theme.SizeNameInlineIcon)+pad4, pad4))
 
-	if c.check.Text != "" {
+	if c.check.text != "" {
 		min.Add(geo.NewSize(th.Size(theme.SizeNamePadding), 0))
 	}
 
@@ -430,10 +525,10 @@ func (c *checkRenderer) Layout(size geo.Size) {
 
 // applyTheme updates this Check to the current theme
 func (c *checkRenderer) applyTheme(th bellui.Theme, v bellui.ThemeVariant) {
-	c.label.Color = th.Color(theme.ColorNameOnSurface, v)
-	c.label.TextSize = th.Size(theme.SizeNameText)
+	c.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
+	c.label.SetTextSize(th.Size(theme.SizeNameText))
 	if c.check.Disabled() {
-		c.label.Color = th.Color(theme.ColorNameDisabled, v)
+		c.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
 }
 
@@ -450,7 +545,7 @@ func (c *checkRenderer) Refresh() {
 
 // must be called while holding c.check.propertyLock for reading
 func (c *checkRenderer) updateLabel() {
-	c.label.Text = c.check.Text
+	c.label.SetText(c.check.text)
 }
 
 // must be called while holding c.check.propertyLock for reading
@@ -461,25 +556,25 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 	res.ColorName = theme.ColorNameOnSurfaceVariant
 	bgRes := theme.NewThemedResource(th.Icon(theme.IconNameCheckButtonFill))
 	bgRes.ColorName = theme.ColorNameForegroundOnPrimary
-	marked := c.check.Partial || c.check.Checked
+	marked := c.check.partial || c.check.checked
 
-	if c.check.Partial {
+	if c.check.partial {
 		res = theme.NewThemedResource(th.Icon(theme.IconNameCheckButtonPartial))
 		res.ColorName = theme.ColorNamePrimary
-	} else if c.check.Checked {
+	} else if c.check.checked {
 		res = theme.NewThemedResource(th.Icon(theme.IconNameCheckButtonChecked))
 		res.ColorName = theme.ColorNamePrimary
 	}
 	if c.check.Disabled() {
-		if c.check.Checked {
+		if c.check.checked {
 			res = theme.NewThemedResource(theme.CheckButtonCheckedIcon())
 		}
 		res.ColorName = theme.ColorNameDisabled
 		bgRes.ColorName = theme.ColorNameBackground
 	}
-	c.icon.Resource = res
+	c.icon.SetResource(res)
 	c.icon.Refresh()
-	c.bg.Resource = bgRes
+	c.bg.SetResource(bgRes)
 	if marked {
 		c.bg.Show()
 	} else {
@@ -491,13 +586,13 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 // must be called while holding c.check.propertyLock for reading
 func (c *checkRenderer) updateFocusIndicator(th bellui.Theme, v bellui.ThemeVariant) {
 	if c.check.Disabled() {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	} else if c.check.focused {
-		c.focusIndicator.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v)))
 	} else if c.check.hovered {
-		c.focusIndicator.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	}
 }
 

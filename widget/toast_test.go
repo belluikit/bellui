@@ -6,11 +6,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestToast_Show(t *testing.T) {
@@ -18,7 +18,7 @@ func TestToast_Show(t *testing.T) {
 	c := w.Canvas()
 
 	toast := newToast("Hello", MediumImportance, c)
-	toast.Duration = 50 * time.Millisecond
+	toast.duration = 50 * time.Millisecond
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 
@@ -78,11 +78,11 @@ func TestToast_UsesCanvasText(t *testing.T) {
 
 		if toast.popUp != nil {
 			found := false
-			content := toast.popUp.Content.(*bellui.Container)
-			for _, obj := range content.Objects {
+			content := toast.popUp.content.(*bellui.Container)
+			for _, obj := range content.Objects() {
 				if txt, ok := obj.(*canvas.Text); ok {
-					assert.Equal(t, "Test text", txt.Text)
-					assert.NotNil(t, txt.Color, "Text should have a color set")
+					assert.Equal(t, "Test text", txt.Text())
+					assert.NotNil(t, txt.Color(), "Text should have a color set")
 					found = true
 				}
 			}
@@ -124,7 +124,7 @@ func TestToast_DoesNotBlockContentBeneath(t *testing.T) {
 	c := w.Canvas()
 
 	toast := newToast("Transient", MediumImportance, c)
-	toast.Duration = time.Minute
+	toast.duration = time.Minute
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 
@@ -145,13 +145,13 @@ func TestToast_DoesNotStealFocus(t *testing.T) {
 
 	c.Focus(entry)
 	toast := newToast("Transient", MediumImportance, c)
-	toast.Duration = time.Minute
+	toast.duration = time.Minute
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 
 	// Typing while the toast is visible still reaches the focused entry:
 	// the pass-through pop-up never owns the canvas focus routing (pre-rebrand tracker #569).
 	test.Type(entry, "hi")
-	assert.Equal(t, "hi", entry.Text)
+	assert.Equal(t, "hi", entry.text)
 	assert.Equal(t, entry, c.Focused())
 }

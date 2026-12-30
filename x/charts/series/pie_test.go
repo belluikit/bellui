@@ -4,7 +4,7 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 func TestPieRenderer_BasicSlices(t *testing.T) {

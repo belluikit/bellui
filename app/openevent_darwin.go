@@ -14,8 +14,8 @@ import (
 	"net/url"
 	"os"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // platformLaunchOpen registers the macOS Apple Event handlers (odoc/GURL) that

@@ -1,9 +1,9 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 var (
@@ -47,7 +47,7 @@ func NewOverlayContainer(c core.CanvasObject, canvas core.Canvas, onDismiss func
 
 // CreateRenderer returns a new renderer for the overlay container.
 func (o *OverlayContainer) CreateRenderer() core.WidgetRenderer {
-	return &overlayRenderer{BaseRenderer{[]core.CanvasObject{o.Content}}, o}
+	return &overlayRenderer{NewBaseRenderer([]core.CanvasObject{o.Content}), o}
 }
 
 // Hide hides the overlay container.

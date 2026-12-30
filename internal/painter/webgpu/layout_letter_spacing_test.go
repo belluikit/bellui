@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The batched path places a letter-spaced text's glyphs where the caret
@@ -28,12 +28,14 @@ func TestLayoutTextLetterSpacing(t *testing.T) {
 			p := layoutPainter()
 			p.pixScale = scale
 			text := canvas.NewText(s, color.White)
-			text.TextSize = 16
-			text.TextStyle.LetterSpacing = bellui.Ptr(spacing)
+			text.SetTextSize(16)
+			style := text.TextStyle()
+			style.LetterSpacing = bellui.Ptr(spacing)
+			text.SetTextStyle(style)
 			l := p.layoutText(text)
 
-			face := paint.CachedFontFace(text.TextStyle, nil, text)
-			carets := paint.LineVisualLayout(face.Fonts, []rune(s), 16, text.TextStyle).Carets
+			face := paint.CachedFontFace(text.TextStyle(), nil, text)
+			carets := paint.LineVisualLayout(face.Fonts, []rune(s), 16, text.TextStyle()).Carets
 			require.Len(t, l.glyphs, len([]rune(s)), "one glyph per rune")
 			for i, g := range l.glyphs {
 				// A run starts on a whole pixel, so a glyph sits up to one

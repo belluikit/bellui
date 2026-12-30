@@ -6,7 +6,7 @@ import (
 	"syscall/js"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 
 	"github.com/belluikit/gl-js"
 	"github.com/belluikit/glfw-js"
@@ -18,6 +18,15 @@ func (d *gLDriver) initGLFW() {
 		bellui.LogError("failed to initialise GLFW", err)
 		return
 	}
+	// The browser slows the ticks of a page that is not shown down.
+	listenTo(js.Global().Get("document"), "visibilitychange", func(js.Value) {
+		runOnMainAsync(d.checkSight)
+	})
+}
+
+// onScreen reports whether the page can be seen, and shows the window.
+func (w *window) onScreen() bool {
+	return w.visible && w.shownByPage() && !js.Global().Get("document").Get("hidden").Truthy()
 }
 
 func (d *gLDriver) pollEvents() {
@@ -47,6 +56,8 @@ func (d *gLDriver) runEventLoop() {
 		case <-eventTick.C:
 			d.pollEvents()
 			d.processEventTick()
+			d.checkSight()
+			d.endFrame()
 		}
 	}
 }

@@ -3,8 +3,8 @@ package builder_test
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/x/charts/builder"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/builder"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 func ExampleChartBuilder() {

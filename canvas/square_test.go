@@ -4,10 +4,12 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/software"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/software"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -16,17 +18,16 @@ func TestSquare_FillColor(t *testing.T) {
 	c := color.White
 	rect := canvas.NewSquare(c)
 
-	assert.Equal(t, c, rect.FillColor)
+	assert.Equal(t, c, rect.FillColor())
 }
 
 func TestSquare_Radius(t *testing.T) {
-	rect := &canvas.Rectangle{
-		Aspect:       1,
-		FillColor:    color.NRGBA{R: 255, G: 200, B: 0, A: 180},
-		StrokeColor:  color.NRGBA{R: 255, G: 120, B: 0, A: 255},
-		StrokeWidth:  2.0,
-		CornerRadius: 12,
-	}
+	rect := bellui.With(canvas.NewRectangle(color.NRGBA{R: 255, G: 200, B: 0, A: 180}), func(r *canvas.Rectangle) {
+		r.SetAspect(1)
+		r.SetStrokeColor(color.NRGBA{R: 255, G: 120, B: 0, A: 255})
+		r.SetStrokeWidth(2.0)
+		r.SetCornerRadius(12)
+	})
 
 	rect.Resize(geo.NewSize(50, 50))
 	test.AssertObjectRendersToMarkup(t, "rounded_square.xml", rect)
@@ -36,31 +37,30 @@ func TestSquare_Radius(t *testing.T) {
 	c.Resize(geo.NewSize(60, 60))
 	test.AssertRendersToImage(t, "rounded_rect_stroke.png", c)
 
-	rect.StrokeWidth = 0
+	rect.SetStrokeWidth(0)
 	test.AssertRendersToImage(t, "rounded_rect.png", c)
 }
 
 func TestSquare_RadiusMaximum(t *testing.T) {
-	rect := &canvas.Rectangle{
-		Aspect:       1,
-		FillColor:    color.NRGBA{R: 255, G: 200, B: 0, A: 180},
-		StrokeColor:  color.NRGBA{R: 255, G: 120, B: 0, A: 255},
-		StrokeWidth:  2.0,
-		CornerRadius: canvas.RadiusMaximum,
-	}
+	rect := bellui.With(canvas.NewRectangle(color.NRGBA{R: 255, G: 200, B: 0, A: 180}), func(r *canvas.Rectangle) {
+		r.SetAspect(1)
+		r.SetStrokeColor(color.NRGBA{R: 255, G: 120, B: 0, A: 255})
+		r.SetStrokeWidth(2.0)
+		r.SetCornerRadius(canvas.RadiusMaximum)
+	})
 
 	c := software.NewCanvas()
 	c.SetContent(rect)
 	c.Resize(geo.NewSize(90, 60))
 	test.AssertRendersToImage(t, "maximum_rounded_square_stroke.png", c)
 
-	rect.StrokeWidth = 0
+	rect.SetStrokeWidth(0)
 	test.AssertRendersToImage(t, "maximum_rounded_square.png", c)
 
-	rect.CornerRadius = 0
-	rect.TopRightCornerRadius = 0
-	rect.TopLeftCornerRadius = 5
-	rect.BottomLeftCornerRadius = 0
-	rect.BottomRightCornerRadius = canvas.RadiusMaximum
+	rect.SetCornerRadius(0)
+	rect.SetTopRightCornerRadius(0)
+	rect.SetTopLeftCornerRadius(5)
+	rect.SetBottomLeftCornerRadius(0)
+	rect.SetBottomRightCornerRadius(canvas.RadiusMaximum)
 	test.AssertRendersToImage(t, "maximum_rounded_per_corner_square.png", c)
 }

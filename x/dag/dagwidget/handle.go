@@ -1,14 +1,14 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // handleSize is the resize-handle square's side in graph units (scaled by zoom).
@@ -125,7 +125,7 @@ func (h *HandleWidget) MinSize() geo.Size {
 
 func (h *HandleWidget) zoom() float32 {
 	if c := h.target.resizeCanvas(); c != nil {
-		return c.Zoom
+		return c.zoom
 	}
 	return 1.0
 }
@@ -147,8 +147,8 @@ func (h *HandleWidget) Dragged(ev *event.DragEvent) {
 		h.startSize = stored
 	}
 
-	dx := ev.Dragged.DX / c.Zoom
-	dy := ev.Dragged.DY / c.Zoom
+	dx := ev.Dragged.DX / c.zoom
+	dy := ev.Dragged.DY / c.zoom
 	ms := t.minGraphSize()
 	cur := t.effectiveGraphSize()
 
@@ -196,7 +196,9 @@ func (h *HandleWidget) DragEnd() {
 func (h *HandleWidget) CreateRenderer() core.WidgetRenderer {
 	r := &handleRenderer{
 		handle: h,
-		rect:   &canvas.Rectangle{StrokeWidth: 1},
+		rect: bellui.With(canvas.NewRectangle(nil), func(r *canvas.Rectangle) {
+			r.SetStrokeWidth(1)
+		}),
 	}
 	r.applyTheme()
 	return r
@@ -231,8 +233,8 @@ func (r *handleRenderer) applyTheme() {
 	th := partTheme(r.handle.Theme(), r.handle.target.resizeCanvas())
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := r.handle.zoom()
-	r.rect.FillColor = th.Color(theme.ColorNamePrimary, v)
-	r.rect.StrokeColor = th.Color(theme.ColorNameBackground, v)
-	r.rect.StrokeWidth = 1 * z
-	r.rect.CornerRadius = 2 * z
+	r.rect.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+	r.rect.SetStrokeColor(th.Color(theme.ColorNameBackground, v))
+	r.rect.SetStrokeWidth(1 * z)
+	r.rect.SetCornerRadius(2 * z)
 }

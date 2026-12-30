@@ -3,9 +3,9 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // A note's text must fit its box at every zoom. Text does not scale exactly
@@ -20,7 +20,7 @@ func TestAnnotationTextFitsAtEveryZoom(t *testing.T) {
 	}
 	aw := c.annotations["n"]
 	for _, z := range []float32{0.5, 0.6, 0.67, 0.75, 0.9, 1, 1.1, 1.33, 1.5, 2} {
-		c.Zoom = z
+		c.zoom = z
 		box := aw.effectiveSize()
 		area := (box.Width - 2*annotationPadding) * z // screen space, as the renderer lays it out
 		drawn := bellui.MeasureText(text, annotationTextSize*z, bellui.TextStyle{}).Width
@@ -40,7 +40,7 @@ func TestPaletteItemFitsItsText(t *testing.T) {
 		Inputs:  []dag.PortDef{{Name: "in", Direction: dag.PortInput, Stream: dag.StreamType{Name: "rows"}}},
 		Outputs: []dag.PortDef{{Name: "out", Direction: dag.PortOutput, Stream: dag.StreamType{Name: "rows"}}},
 	}
-	item := newPaletteItem(comp, &Palette{DAGCanvas: c})
+	item := newPaletteItem(comp, &Palette{dagCanvas: c})
 	r := item.CreateRenderer().(*paletteItemRenderer)
 	size := r.MinSize()
 	r.Layout(size)

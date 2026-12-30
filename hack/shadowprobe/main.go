@@ -29,13 +29,13 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
 )
 
 const maxDiff = 10
@@ -51,8 +51,8 @@ func main() {
 	var shadows []*canvas.BoxShadow
 	for i, blur := range []float32{4, 12, 24} {
 		s := canvas.NewBoxShadow(color.Black, blur)
-		s.CornerRadius = 12
-		s.OffsetY = 4
+		s.SetCornerRadius(12)
+		s.SetOffsetY(4)
 		s.Move(geo.NewPos(float32(60+i*180), 70))
 		s.Resize(geo.NewSize(120, 100))
 		shadows = append(shadows, s)
@@ -93,10 +93,10 @@ func compare(gpu, sw image.Image, shadows []*canvas.BoxShadow, scale float32) in
 	}
 	fail := 0
 	for _, s := range shadows {
-		spread := s.BlurRadius * 2
+		spread := s.BlurRadius() * 2
 		px := func(v float32) int { return int(v * scale) }
-		box := image.Rect(px(s.Position().X+s.OffsetX-spread), px(s.Position().Y+s.OffsetY-spread),
-			px(s.Position().X+s.OffsetX+s.Size().Width+spread), px(s.Position().Y+s.OffsetY+s.Size().Height+spread)).
+		box := image.Rect(px(s.Position().X+s.OffsetX()-spread), px(s.Position().Y+s.OffsetY()-spread),
+			px(s.Position().X+s.OffsetX()+s.Size().Width+spread), px(s.Position().Y+s.OffsetY()+s.Size().Height+spread)).
 			Intersect(gpu.Bounds())
 		worst, sum, n, over := 0, 0, 0, 0
 		var at image.Point
@@ -126,7 +126,7 @@ func compare(gpu, sw image.Image, shadows []*canvas.BoxShadow, scale float32) in
 			fail++
 		}
 		fmt.Printf("%s blur %.0f: max diff %d at %v, %d px over %d, mean %.2f over %d px; row %d gpu/software: %v\n",
-			verdict, s.BlurRadius, worst, at, over, maxDiff, float64(sum)/float64(n), n, y, prof)
+			verdict, s.BlurRadius(), worst, at, over, maxDiff, float64(sum)/float64(n), n, y, prof)
 	}
 	return fail
 }

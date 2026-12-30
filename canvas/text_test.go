@@ -10,11 +10,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -28,13 +28,13 @@ func TestText_FontSource(t *testing.T) {
 	text := canvas.NewText("Test", color.NRGBA{0, 0, 0, 0xff})
 	c := test.NewWindow(text).Canvas()
 
-	text.FontSource = test.Theme().Font(bellui.TextStyle{Bold: true})
+	text.SetFontSource(test.Theme().Font(bellui.TextStyle{Bold: true}))
 	img1 := c.Capture()
-	text.FontSource = test.Theme().Font(bellui.TextStyle{Italic: true})
+	text.SetFontSource(test.Theme().Font(bellui.TextStyle{Italic: true}))
 	img2 := c.Capture()
 	assert.NotEqual(t, img1.(*image.NRGBA).Pix, img2.(*image.NRGBA).Pix)
 
-	text.FontSource = bellui.NewStaticResource("corrupt", []byte{})
+	text.SetFontSource(bellui.NewStaticResource("corrupt", []byte{}))
 	assert.NotPanics(t, func() {
 		test.NewWindow(text).Canvas().Capture()
 	})
@@ -133,7 +133,7 @@ func TestText_Layout(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			text := canvas.NewText(tt.text, theme.Color(theme.ColorNameForeground))
-			text.Alignment = tt.align
+			text.SetAlignment(tt.align)
 			text.Resize(tt.size)
 
 			test.AssertObjectRendersToImage(t, "text/layout_"+name+".png", text)
@@ -203,7 +203,7 @@ func TestText_SetRotation_UpdatesOnTextChange(t *testing.T) {
 	cx1, cy1 := s1.Width/2, s1.Height/2
 
 	// Change text content — rotation center should update.
-	text.Text = "ABCDEFGHIJ"
+	text.SetText("ABCDEFGHIJ")
 	m2 := text.Transform()
 	s2 := text.MinSize()
 	cx2, cy2 := s2.Width/2, s2.Height/2
@@ -236,10 +236,10 @@ func TestText_MinSize_UnchangedByRotation(t *testing.T) {
 
 func TestText_SubPixel(t *testing.T) {
 	text := canvas.NewText("Test", color.NRGBA{0, 0, 0, 0xff})
-	assert.False(t, text.SubPixel)
+	assert.False(t, text.SubPixel())
 
-	text.SubPixel = true
-	assert.True(t, text.SubPixel)
+	text.SetSubPixel(true)
+	assert.True(t, text.SubPixel())
 }
 
 func TestText_RotationMatrix_Angles(t *testing.T) {
@@ -348,7 +348,7 @@ func TestText_CarriageReturn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			text := canvas.NewText(tt.text, theme.Color(theme.ColorNameForeground))
-			text.Alignment = tt.align
+			text.SetAlignment(tt.align)
 			text.Resize(tt.size)
 
 			test.AssertObjectRendersToImage(t, "text/layout_"+name+".png", text)

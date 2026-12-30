@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The marks #1300 names, checked against the tables on their own so a table
@@ -91,7 +91,7 @@ func TestLabel_WrapWordCJKPunctuation(t *testing.T) {
 	test.NewTempApp(t)
 
 	l := NewLabel(cjkWrapText)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	r := test.TempWidgetRenderer(t, l)
 	text := []rune(cjkWrapText)
 
@@ -191,7 +191,7 @@ func TestLabel_WrapWordCJKKeepsLatinWord(t *testing.T) {
 
 	const text = "昆比亚Choro昆比亚"
 	l := NewLabel(text)
-	l.Wrapping = bellui.TextWrapWord
+	l.wrapping = bellui.TextWrapWord
 	r := test.TempWidgetRenderer(t, l)
 	require.LessOrEqual(t, NewLabel("Choro").MinSize().Width, float32(55), "Choro must fit the row for this to prove anything")
 

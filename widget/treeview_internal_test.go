@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Hovering anywhere on a row — including directly over the item's label text —
@@ -29,8 +29,8 @@ func TestTreeViewItem_HoverOverLabel_ShowsActions(t *testing.T) {
 		{ID: "1", Text: "One"},
 		{ID: "2", Text: "Two"},
 	})
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 	w := test.NewTempWindow(t, tv)
 	w.Resize(geo.NewSize(300, 200))
 
@@ -105,8 +105,8 @@ func TestTreeViewItem_RenameDeleteAccessibleActions(t *testing.T) {
 	item.PerformAccessibleAction(core.ActionRename)
 	assert.False(t, item.renaming)
 
-	tv.AllowRename = true
-	tv.AllowDelete = true
+	tv.allowRename = true
+	tv.allowDelete = true
 	assert.Contains(t, names(), core.ActionRename)
 	assert.Contains(t, names(), core.ActionDelete)
 

@@ -4,15 +4,15 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Annotation geometry in graph units (scaled by zoom at render time).
@@ -32,8 +32,9 @@ const (
 type AnnotationWidget struct {
 	widget.BaseWidget
 
-	AnnotationID string
-	Selected     bool
+	annotationID string
+	selected     bool
+	rendered     bool // CreateRenderer has run
 
 	handles []*HandleWidget // corner resize handles, visible while selected
 
@@ -62,7 +63,7 @@ func (a *AnnotationWidget) DragImage() core.CanvasObject { return nil }
 // NewAnnotationWidget creates a widget for a dag.Annotation.
 func NewAnnotationWidget(a *dag.Annotation, dc *DAGCanvas) *AnnotationWidget {
 	aw := &AnnotationWidget{
-		AnnotationID: a.ID,
+		annotationID: a.ID,
 		dagCanvas:    dc,
 	}
 	aw.handles = newHandleSet(aw, annotationHandleDirs)
@@ -75,7 +76,7 @@ func (a *AnnotationWidget) annotation() *dag.Annotation {
 	if a.dagCanvas == nil {
 		return nil
 	}
-	return a.dagCanvas.Graph.Annotations[a.AnnotationID]
+	return a.dagCanvas.graph.Annotations[a.annotationID]
 }
 
 // contentMinSize returns the smallest box that fits the annotation text, in
@@ -125,7 +126,7 @@ func (a *AnnotationWidget) MinSize() geo.Size {
 
 func (a *AnnotationWidget) zoom() float32 {
 	if a.dagCanvas != nil {
-		return a.dagCanvas.Zoom
+		return a.dagCanvas.zoom
 	}
 	return 1.0
 }
@@ -164,7 +165,7 @@ func (a *AnnotationWidget) Dragged(ev *event.DragEvent) {
 		a.dragging = true
 		a.dragStartPos = ann.Position
 	}
-	zoom := a.dagCanvas.Zoom
+	zoom := a.dagCanvas.zoom
 	ann.Position[0] += ev.Dragged.DX / zoom
 	ann.Position[1] += ev.Dragged.DY / zoom
 	a.dagCanvas.Refresh()
@@ -182,7 +183,7 @@ func (a *AnnotationWidget) DragEnd() {
 	// Recorded without executing — the drag already moved the box.
 	a.dagCanvas.pushDone(&MoveAnnotationCommand{
 		Canvas:       a.dagCanvas,
-		AnnotationID: a.AnnotationID,
+		AnnotationID: a.annotationID,
 		OldPos:       a.dragStartPos,
 		NewPos:       ann.Position,
 	})
@@ -191,7 +192,7 @@ func (a *AnnotationWidget) DragEnd() {
 // Tapped selects this annotation.
 func (a *AnnotationWidget) Tapped(*event.PointEvent) {
 	if a.dagCanvas != nil && !a.dagCanvas.inert() {
-		a.dagCanvas.SelectAnnotation(a.AnnotationID)
+		a.dagCanvas.SelectAnnotation(a.annotationID)
 	}
 }
 
@@ -202,14 +203,15 @@ func (a *AnnotationWidget) TappedSecondary(ev *event.PointEvent) {
 	if a.dagCanvas == nil || a.dagCanvas.inert() {
 		return
 	}
-	a.dagCanvas.SelectAnnotation(a.AnnotationID)
-	if f := a.dagCanvas.OnAnnotationSecondaryTapped; f != nil {
-		f(a.AnnotationID, ev)
-	}
+	a.dagCanvas.SelectAnnotation(a.annotationID)
+	a.dagCanvas.fireAnnotationSecondaryTapped(a.annotationID, ev)
 }
 
 func (a *AnnotationWidget) CreateRenderer() core.WidgetRenderer {
-	return newAnnotationRenderer(a)
+	a.rendered = true
+	r := newAnnotationRenderer(a)
+	r.Refresh() // it draws nothing before
+	return r
 }
 
 // --- resizable interface ---
@@ -237,7 +239,7 @@ func (a *AnnotationWidget) effectiveGraphSize() geo.Size { return a.effectiveSiz
 // and the canvas allows move/resize. Shared by the renderer's Refresh and
 // the canvas-side affordance sync (see dagCanvasRenderer.Layout).
 func (a *AnnotationWidget) handlesVisible() bool {
-	return a.Selected && (a.dagCanvas == nil || a.dagCanvas.caps().MoveResize)
+	return a.selected && (a.dagCanvas == nil || a.dagCanvas.caps().MoveResize)
 }
 
 // minGraphSize includes the text extent so resize handles cannot shrink the
@@ -249,7 +251,7 @@ func (a *AnnotationWidget) minGraphSize() geo.Size {
 func (a *AnnotationWidget) pushResizeCommand(oldPos, oldSize, newPos, newSize [2]float32) {
 	a.dagCanvas.pushDone(&ResizeAnnotationCommand{
 		Canvas:       a.dagCanvas,
-		AnnotationID: a.AnnotationID,
+		AnnotationID: a.annotationID,
 		OldPos:       oldPos,
 		NewPos:       newPos,
 		OldSize:      oldSize,
@@ -274,7 +276,7 @@ func newAnnotationRenderer(a *AnnotationWidget) *annotationRenderer {
 		bg:     &canvas.Rectangle{},
 		leader: &canvas.Path{},
 	}
-	r.leader.FillColor = color.Transparent
+	r.leader.SetFillColor(color.Transparent)
 	return r
 }
 
@@ -284,12 +286,12 @@ func (r *annotationRenderer) Layout(size geo.Size) {
 
 	r.bg.Move(geo.NewPos(0, 0))
 	r.bg.Resize(size)
-	r.bg.CornerRadius = 6 * z
+	r.bg.SetCornerRadius(6 * z)
 
 	pad := annotationPadding * z
 	lineH := (annotationTextSize + 4) * z
 	for i, txt := range r.lines {
-		txt.TextSize = annotationTextSize * z
+		txt.SetTextSize(annotationTextSize * z)
 		txt.Move(geo.NewPos(pad, pad+float32(i)*lineH))
 		txt.Resize(geo.NewSize(size.Width-2*pad, lineH))
 	}
@@ -313,14 +315,14 @@ func (r *annotationRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := a.zoom()
 
-	if a.Selected {
-		r.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		r.bg.StrokeWidth = 2 * z
+	if a.selected {
+		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.bg.SetStrokeWidth(2 * z)
 	} else {
-		r.bg.StrokeColor = th.Color(theme.ColorNameSeparator, v)
-		r.bg.StrokeWidth = 1 * z
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameSeparator, v))
+		r.bg.SetStrokeWidth(1 * z)
 	}
-	r.bg.FillColor = withAlpha(th.Color(theme.ColorNameButton, v), 230)
+	r.bg.SetFillColor(withAlpha(th.Color(theme.ColorNameButton, v), 230))
 
 	// Rebuild text lines when the text changed.
 	text := ""
@@ -331,15 +333,17 @@ func (r *annotationRenderer) Refresh() {
 	if len(wanted) != len(r.lines) {
 		r.lines = r.lines[:0]
 		for range wanted {
-			r.lines = append(r.lines, &canvas.Text{TextSize: annotationTextSize})
+			r.lines = append(r.lines, bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+				t.SetTextSize(annotationTextSize)
+			}))
 		}
 		// New objects — recompute their placement immediately.
 		r.Layout(a.Size())
 	}
 	fg := th.Color(theme.ColorNameForeground, v)
 	for i, txt := range r.lines {
-		txt.Text = wanted[i]
-		txt.Color = fg
+		txt.SetText(wanted[i])
+		txt.SetColor(fg)
 		txt.Refresh()
 	}
 
@@ -350,9 +354,9 @@ func (r *annotationRenderer) Refresh() {
 		start := rectBorderPoint(boxRect, a.leaderTarget)
 		r.leader.MoveTo(start.X, start.Y)
 		r.leader.LineTo(a.leaderTarget.X, a.leaderTarget.Y)
-		r.leader.StrokeColor = withAlpha(th.Color(theme.ColorNameForeground, v), 130)
-		r.leader.StrokeWidth = 1 * z
-		r.leader.DashPattern = []float32{4 * z, 3 * z}
+		r.leader.SetStrokeColor(withAlpha(th.Color(theme.ColorNameForeground, v), 130))
+		r.leader.SetStrokeWidth(1 * z)
+		r.leader.SetDashPattern([]float32{4 * z, 3 * z})
 		r.leader.Show()
 	} else {
 		r.leader.Hide()

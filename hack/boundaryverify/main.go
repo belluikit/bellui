@@ -25,14 +25,14 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func labels(prefix string, n int) (*bellui.Container, []*widget.Label) {
@@ -81,9 +81,9 @@ func main() {
 		switch *variant {
 		case "plain", "plainnoboundary":
 			bg := canvas.NewRectangle(color.NRGBA{R: 40, G: 40, B: 60, A: 255})
-			bg.CornerRadius = 12
-			bg.StrokeColor = color.NRGBA{R: 200, G: 200, B: 220, A: 255}
-			bg.StrokeWidth = 1
+			bg.SetCornerRadius(12)
+			bg.SetStrokeColor(color.NRGBA{R: 200, G: 200, B: 220, A: 255})
+			bg.SetStrokeWidth(1)
 			var o core.CanvasObject = container.NewStack(bg, container.NewVBox(widget.NewLabel("Plain "+strconv.Itoa(i)), body))
 			if *variant == "plain" {
 				o = container.NewRepaintBoundary(o)
@@ -92,7 +92,7 @@ func main() {
 		case "shadow", "shadownoboundary":
 			// A shadow blurred past its owner's bounds: 2×BlurRadius = 16 pt.
 			sh := canvas.NewBoxShadow(color.NRGBA{A: 160}, 8)
-			sh.OffsetY = 4
+			sh.SetOffsetY(4)
 			box := canvas.NewRectangle(color.NRGBA{R: 230, G: 230, B: 240, A: 255})
 			var o core.CanvasObject = container.NewPadded(container.NewStack(sh, box, container.NewVBox(widget.NewLabel("Shadow "+strconv.Itoa(i)), body)))
 			if *variant == "shadow" {
@@ -147,7 +147,7 @@ func main() {
 			if *dump && f == *shotFrame {
 				bellui.DoAndWait(func() {
 					fmt.Printf("DUMP frame %d: scroll offset %v, scroll size %v, content size %v, content min %v\n",
-						f, s2.Offset, s2.Size(), s2.Content.Size(), s2.Content.MinSize())
+						f, s2.Offset(), s2.Size(), s2.Content().Size(), s2.Content().MinSize())
 					for i, c := range cards {
 						p := bellui.CurrentApp().Driver().AbsolutePositionForObject(c)
 						fmt.Printf("DUMP card %d: rel %v abs %v size %v visible %v\n", i, c.Position(), p, c.Size(), c.Visible())

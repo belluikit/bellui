@@ -14,13 +14,12 @@ import (
 	"io"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // AnimatedGif widget shows a Gif image with many frames.
@@ -82,7 +81,7 @@ func (g *AnimatedGif) CreateRenderer() core.WidgetRenderer {
 func (g *AnimatedGif) Load(u bellui.URI) error {
 	g.stopPlayback()
 	g.src = nil
-	g.dst.Image = nil
+	g.dst.SetImage(nil)
 	g.dst.Refresh()
 
 	if u == nil {
@@ -104,7 +103,7 @@ func (g *AnimatedGif) Load(u bellui.URI) error {
 func (g *AnimatedGif) LoadResource(r bellui.Resource) error {
 	g.stopPlayback()
 	g.src = nil
-	g.dst.Image = nil
+	g.dst.SetImage(nil)
 	g.dst.Refresh()
 
 	if r == nil || len(r.Content()) == 0 {
@@ -119,7 +118,7 @@ func (g *AnimatedGif) load(read io.Reader) error {
 		return err
 	}
 	g.src = pix
-	g.dst.Image = pix.Image[0]
+	g.dst.SetImage(pix.Image[0])
 	g.dst.Refresh()
 
 	return nil
@@ -132,11 +131,19 @@ func (g *AnimatedGif) MinSize() geo.Size {
 	return g.min
 }
 
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (g *AnimatedGif) HeightForWidth(width float32) float32 {
+	g.ExtendBaseWidget(g)
+	return g.BaseWidget.HeightForWidth(width)
+}
+
 // SetMinSize sets the smallest possible size that this AnimatedGif should be drawn at.
 // Be careful not to set this based on pixel sizes as that will vary based on output device.
 func (g *AnimatedGif) SetMinSize(min geo.Size) {
 	if g.min != min {
-		layoutgen.Changed()
+		g.node.Remeasure()
 	}
 	g.min = min
 }
@@ -148,9 +155,9 @@ func (g *AnimatedGif) Start() {
 	}
 	g.playing = true
 
-	buffer := image.NewNRGBA(g.dst.Image.Bounds())
+	buffer := image.NewNRGBA(g.dst.Image().Bounds())
 	g.buffer = buffer
-	g.dst.Image = buffer
+	g.dst.SetImage(buffer)
 	g.noDisposeIndex = -1
 	g.drawFrame(0, gif.DisposalNone)
 	g.frameIndex = 0
@@ -290,7 +297,7 @@ func newGif() *AnimatedGif {
 	ret := &AnimatedGif{}
 	ret.ExtendBaseWidget(ret)
 	ret.dst = &canvas.Image{}
-	ret.dst.FillMode = canvas.ImageFillContain
+	ret.dst.SetFillMode(canvas.ImageFillContain)
 	return ret
 }
 

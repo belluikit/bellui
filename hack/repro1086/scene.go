@@ -14,11 +14,11 @@ package main
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 const alignScale = 1.6
@@ -34,8 +34,8 @@ var boxOrigin = geo.NewPos(60, 0)
 // exactly what pre-rebrand tracker #1086 mis-anchored.
 func oversizedText(s string, y float32, align bellui.TextAlign, clr color.Color) *canvas.Text {
 	t := canvas.NewText(s, clr)
-	t.TextSize = 22
-	t.Alignment = align
+	t.SetTextSize(22)
+	t.SetAlignment(align)
 	// Container box: 240 wide, 120 tall — both well above the glyph's natural
 	// size, so there is real horizontal slack (center/trailing) and vertical
 	// slack (centering) for the alignment offset to move the glyphs.
@@ -47,7 +47,7 @@ func oversizedText(s string, y float32, align bellui.TextAlign, clr color.Color)
 
 func alignLabel(s string, pos geo.Position) *canvas.Text {
 	t := canvas.NewText(s, color.NRGBA{R: 0xC0, G: 0xC0, B: 0xC0, A: 0xFF})
-	t.TextSize = 12
+	t.SetTextSize(12)
 	t.Resize(t.MinSize())
 	t.Move(pos)
 	return t
@@ -100,8 +100,8 @@ func canvasRect(clr color.Color, pos geo.Position, size geo.Size) *canvas.Rectan
 
 func strokeRect(clr color.Color, pos geo.Position, size geo.Size) *canvas.Rectangle {
 	r := canvas.NewRectangle(color.Transparent)
-	r.StrokeColor = clr
-	r.StrokeWidth = 1
+	r.SetStrokeColor(clr)
+	r.SetStrokeWidth(1)
 	r.Resize(size)
 	r.Move(pos)
 	return r

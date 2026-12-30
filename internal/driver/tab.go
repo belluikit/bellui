@@ -1,8 +1,8 @@
 package driver
 
 import (
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // TabDirection reports how a Tab key press moves window focus: 1 to the next
@@ -92,6 +92,17 @@ func (e *TabEscape) MoveTabFocus(c TabFocuser, key event.KeyName, mods event.Key
 		return true
 	}
 	return MoveTabFocus(c, mods)
+}
+
+// TabMoves reports whether MoveTabFocus would move c's focus for a Tab press
+// with mods, and changes nothing. A web page asks it before the browser moves
+// the focus itself (#2129).
+func (e *TabEscape) TabMoves(c TabFocuser, mods event.KeyModifier) bool {
+	focused := c.Focused()
+	if e.armed != nil && e.armed == focused && mods&^event.KeyModifierShift == 0 {
+		mods |= event.KeyModifierControl
+	}
+	return TabDirection(focused, mods) != 0
 }
 
 // EscapeNotConsumed arms the way out after an Escape that HandleEscape did not

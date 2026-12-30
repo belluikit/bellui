@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/charts/coord"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
 )
 
 func mapViewport() coord.Rect { return coord.Rect{X: 0, Y: 0, W: 256, H: 256} }
@@ -76,7 +76,7 @@ func TestMapSeries_RepaintsWhenTileArrives(t *testing.T) {
 	objs := renderMap(t, ms, func() { repainted <- struct{}{} })
 
 	// The first render has no tiles yet — just the ocean background.
-	before := mapRasterOf(t, objs).Generator(256, 256)
+	before := mapRasterOf(t, objs).Generator()(256, 256)
 	if before == nil {
 		t.Fatal("no composite produced")
 	}
@@ -90,7 +90,7 @@ func TestMapSeries_RepaintsWhenTileArrives(t *testing.T) {
 	// Re-render now that tiles have landed: the composite must differ.
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		after := mapRasterOf(t, renderMap(t, ms, nil)).Generator(256, 256)
+		after := mapRasterOf(t, renderMap(t, ms, nil)).Generator()(256, 256)
 		if !imagesEqual(before, after) {
 			return
 		}
@@ -123,29 +123,29 @@ func TestMapSeries_CompositeCachedAcrossRepaints(t *testing.T) {
 	ms := &MapSeries{SeriesName: "base", Zoom: 1, TileURL: "http://127.0.0.1:1/{z}/{x}/{y}.png"}
 
 	rast := mapRasterOf(t, renderMap(t, ms, nil))
-	first := rast.Generator(256, 256)
+	first := rast.Generator()(256, 256)
 	for i := 0; i < 5; i++ {
-		if got := rast.Generator(256, 256); got != first {
+		if got := rast.Generator()(256, 256); got != first {
 			t.Fatalf("repaint %d recomposited instead of serving the cache", i)
 		}
 	}
 	// And across renders, since the renderer is recreated each time.
-	if second := mapRasterOf(t, renderMap(t, ms, nil)).Generator(256, 256); second != first {
+	if second := mapRasterOf(t, renderMap(t, ms, nil)).Generator()(256, 256); second != first {
 		t.Error("a re-render of an unchanged view must reuse the composite")
 	}
 
 	// The memo holds one entry, so a different pixel size replaces it.
-	if got := rast.Generator(128, 128); got == first {
+	if got := rast.Generator()(128, 128); got == first {
 		t.Error("a size change must recomposite")
 	}
 }
 
 func TestMapSeries_CompositeInvalidatedByViewChange(t *testing.T) {
 	ms := &MapSeries{SeriesName: "base", Zoom: 1, TileURL: "http://127.0.0.1:1/{z}/{x}/{y}.png"}
-	first := mapRasterOf(t, renderMap(t, ms, nil)).Generator(256, 256)
+	first := mapRasterOf(t, renderMap(t, ms, nil)).Generator()(256, 256)
 
 	ms.Center = [2]float64{40, 10}
-	if after := mapRasterOf(t, renderMap(t, ms, nil)).Generator(256, 256); after == first {
+	if after := mapRasterOf(t, renderMap(t, ms, nil)).Generator()(256, 256); after == first {
 		t.Error("a centre change must recomposite")
 	}
 }
@@ -292,11 +292,11 @@ func BenchmarkMapRepaint(b *testing.B) {
 		objs := NewRenderer(TypeMap).Render(RenderContext{Series: ms, Coord: gc, Viewport: vp, Color: color.White})
 		return objs[0].(*canvas.Raster)
 	}
-	render().Generator(900, 600) // warm
+	render().Generator()(900, 600) // warm
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		render().Generator(900, 600)
+		render().Generator()(900, 600)
 	}
 }
 
@@ -309,7 +309,7 @@ func BenchmarkMapComposite(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		fresh := &MapSeries{SeriesName: ms.SeriesName, Zoom: ms.Zoom, TileURL: ms.TileURL}
 		objs := NewRenderer(TypeMap).Render(RenderContext{Series: fresh, Coord: gc, Viewport: vp, Color: color.White})
-		objs[0].(*canvas.Raster).Generator(900, 600)
+		objs[0].(*canvas.Raster).Generator()(900, 600)
 	}
 }
 

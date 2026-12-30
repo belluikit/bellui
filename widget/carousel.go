@@ -2,17 +2,22 @@ package widget
 
 import (
 	"math"
+	"slices"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/listen"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var (
@@ -44,9 +49,11 @@ var (
 // as they are. Next and Previous, called from code, still page.
 type Carousel struct {
 	DisableableWidget
-	Items       []core.CanvasObject
-	CurrentItem int
-	OnChanged   func(int) `json:"-"`
+	items       []core.CanvasObject
+	currentItem int
+
+	onChanged        func(int)
+	changedListeners listen.List[func(int)]
 
 	dragging bool
 	axis     carouselAxis // the current gesture's locked axis
@@ -71,9 +78,114 @@ const (
 
 // NewCarousel creates a carousel with the given items.
 func NewCarousel(items ...core.CanvasObject) *Carousel {
-	c := &Carousel{Items: items}
+	c := &Carousel{items: slices.Clone(items)}
 	c.ExtendBaseWidget(c)
 	return c
+}
+
+// Items is the list of items the user pages through. It is a copy.
+//
+// Since: 2.0
+func (c *Carousel) Items() []core.CanvasObject {
+	own.Check()
+	return slices.Clone(c.items)
+}
+
+// SetItems replaces the items. When there are fewer than before and the current
+// one is gone, the last one becomes current, without a report.
+//
+// Since: 2.0
+func (c *Carousel) SetItems(items []core.CanvasObject) {
+	own.Check()
+	if slices.EqualFunc(c.items, items, sameObject) {
+		return
+	}
+	c.items = slices.Clone(items)
+	c.currentItem = c.inRange(c.currentItem)
+	c.stateChanged(tree.Layout)
+}
+
+// CurrentItem is the index of the item shown, or 0 without items.
+//
+// Since: 2.0
+func (c *Carousel) CurrentItem() int {
+	own.Check()
+	return c.currentItem
+}
+
+// SetCurrentItem shows the item at index, or the nearest one there is, without
+// an animation. So set the items first. It reports the change as the user's own
+// does. [Carousel.SetCurrentItemSilently] doesn't.
+//
+// Since: 2.0
+func (c *Carousel) SetCurrentItem(index int) {
+	if c.setCurrentItem(index) {
+		c.fireChanged()
+	}
+}
+
+// SetCurrentItemSilently is SetCurrentItem without a report: no handler or
+// listener is called.
+//
+// Since: 2.0
+func (c *Carousel) SetCurrentItemSilently(index int) {
+	c.setCurrentItem(index)
+}
+
+func (c *Carousel) setCurrentItem(index int) (changed bool) {
+	own.Check()
+	index = c.inRange(index)
+	if c.currentItem == index {
+		return false
+	}
+	c.currentItem = index
+	if !c.dragging { // else the finger goes on with the new item
+		c.stopSettle()
+		c.offset = 0
+	}
+	c.stateChanged(tree.Paint)
+	return true
+}
+
+// inRange is index, or the nearest one that has an item.
+func (c *Carousel) inRange(index int) int {
+	return max(0, min(index, len(c.items)-1))
+}
+
+// OnChanged is the handler [Carousel.SetOnChanged] set, or nil.
+//
+// Since: 2.0
+func (c *Carousel) OnChanged() func(int) {
+	own.Check()
+	return c.onChanged
+}
+
+// SetOnChanged sets the one function to call with the index of the item the
+// carousel went to, in place of the one it had. It belongs to whoever makes the
+// widget; other code uses [Carousel.AddChangedListener].
+//
+// Since: 2.0
+func (c *Carousel) SetOnChanged(changed func(int)) {
+	own.Check()
+	c.onChanged = changed
+}
+
+// AddChangedListener adds a function to call with the index of the item the
+// carousel went to, after the handler and the listeners added before. The
+// function it returns removes it.
+//
+// Since: 2.0
+func (c *Carousel) AddChangedListener(changed func(int)) (remove func()) {
+	own.Check()
+	return c.changedListeners.Add(changed)
+}
+
+// fireChanged tells the handler and then the listeners.
+func (c *Carousel) fireChanged() {
+	if f := c.onChanged; f != nil {
+		f(c.currentItem)
+	}
+	c.changedListeners.Each(func(changed func(int)) { changed(c.currentItem) })
 }
 
 // AccessibleRole returns [core.RoleGroup]; the navigation buttons and item
@@ -121,18 +233,16 @@ func (c *Carousel) page(by int) {
 	if c.dragging && c.axis == carouselAxisHorizontal {
 		return
 	}
-	to := c.CurrentItem + by
-	if to < 0 || to >= len(c.Items) {
+	to := c.currentItem + by
+	if to < 0 || to >= len(c.items) {
 		return
 	}
-	c.CurrentItem = to
+	c.currentItem = to
 	if c.offset != 0 {
 		c.offset += float32(by) * c.dirSign() * c.pitch()
 		c.settle()
 	}
-	if c.OnChanged != nil {
-		c.OnChanged(c.CurrentItem)
-	}
+	c.fireChanged()
 	c.Refresh()
 }
 
@@ -313,9 +423,9 @@ func (c *Carousel) hasItemRevealedBy(off float32) bool {
 		forward = !forward
 	}
 	if forward {
-		return c.CurrentItem < len(c.Items)-1
+		return c.currentItem < len(c.items)-1
 	}
-	return c.CurrentItem > 0
+	return c.currentItem > 0
 }
 
 // pitch is the distance between neighbouring items' origins.
@@ -361,8 +471,7 @@ func (c *Carousel) stopSettle() {
 // relayoutTrack repositions the items for the current offset without
 // refreshing the controls.
 func (c *Carousel) relayoutTrack() {
-	// A settle can outlive the renderer (the carousel removed or its renderer
-	// expired); do not build one for it.
+	// A settle can outlive the renderer (the carousel removed); do not build one for it.
 	cr, ok := cache.CachedRenderer(c.super())
 	if !ok {
 		return
@@ -382,6 +491,14 @@ func (c *Carousel) MinSize() geo.Size {
 	return c.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (c *Carousel) HeightForWidth(width float32) float32 {
+	c.ExtendBaseWidget(c)
+	return c.BaseWidget.HeightForWidth(width)
+}
+
 // carouselControlsWidth is the horizontal space the navigation buttons take,
 // split evenly between the two sides of the item track.
 const carouselControlsWidth = 80
@@ -390,20 +507,21 @@ func (c *Carousel) CreateRenderer() core.WidgetRenderer {
 	c.ExtendBaseWidget(c)
 	// The items sit on a clipped track so a neighbour sliding in during a
 	// drag is cut at the track's edge rather than drawn over the buttons.
-	track := &bellui.Container{Objects: c.Items, ClipToBounds: true}
+	track := bellui.NewContainer(nil, c.items...)
+	track.SetClipToBounds(true)
 	objects := []core.CanvasObject{track}
 
-	dots := newCarouselDots(len(c.Items))
+	dots := newCarouselDots(len(c.items))
 	for _, dot := range dots {
 		objects = append(objects, dot)
 	}
 
 	// Navigation buttons.
 	prevBtn := NewIconButton(theme.NavigateBackIcon(), func() { c.Previous() })
-	prevBtn.Style = IconButtonStyleFilledTonal
+	prevBtn.style = IconButtonStyleFilledTonal
 	prevBtn.SetAccessibilityLabel(lang.L("Previous"))
 	nextBtn := NewIconButton(theme.NavigateNextIcon(), func() { c.Next() })
-	nextBtn.Style = IconButtonStyleFilledTonal
+	nextBtn.style = IconButtonStyleFilledTonal
 	nextBtn.SetAccessibilityLabel(lang.L("Next"))
 	objects = append(objects, prevBtn, nextBtn)
 
@@ -429,11 +547,11 @@ type carouselRenderer struct {
 }
 
 func (r *carouselRenderer) MinSize() geo.Size {
-	if len(r.carousel.Items) == 0 {
+	if len(r.carousel.items) == 0 {
 		return geo.NewSize(200, 150)
 	}
-	max := r.carousel.Items[0].MinSize()
-	for _, item := range r.carousel.Items[1:] {
+	max := r.carousel.items[0].MinSize()
+	for _, item := range r.carousel.items[1:] {
 		min := item.MinSize()
 		if min.Width > max.Width {
 			max.Width = min.Width
@@ -443,6 +561,17 @@ func (r *carouselRenderer) MinSize() geo.Size {
 		}
 	}
 	return geo.NewSize(max.Width+carouselControlsWidth, max.Height+32) // nav buttons + dots
+}
+
+func (r *carouselRenderer) HeightForWidth(width float32) float32 {
+	if len(r.carousel.items) == 0 {
+		return r.MinSize().Height
+	}
+	height := float32(0)
+	for _, item := range r.carousel.items {
+		height = geo.Max(height, item.HeightForWidth(geo.Max(0, width-carouselControlsWidth)))
+	}
+	return height + 32 // dots
 }
 
 func (r *carouselRenderer) Layout(size geo.Size) {
@@ -486,9 +615,9 @@ func (r *carouselRenderer) layoutTrack() {
 	size := r.track.Size()
 	pitch := c.pitch()
 	sign := c.dirSign()
-	for i, item := range c.Items {
-		x := sign*float32(i-c.CurrentItem)*pitch + c.offset
-		visible := i == c.CurrentItem // before the first layout the track has no width
+	for i, item := range c.items {
+		x := sign*float32(i-c.currentItem)*pitch + c.offset
+		visible := i == c.currentItem // before the first layout the track has no width
 		if size.Width > 0 {
 			visible = x < size.Width && x+size.Width > 0
 		}
@@ -511,23 +640,15 @@ func newCarouselDots(n int) []*canvas.Circle {
 	return dots
 }
 
-// syncItems re-reads Carousel.Items, which the app may have replaced or
-// resized since the renderer was built (#761, the #234 class): the track gets
-// the live slice, the dots are rebuilt when the count changed, and CurrentItem
-// is clamped into range when the slice shrank below it.
+// syncItems puts the items the carousel has now on the track (#761), and makes
+// new dots when there are more or fewer.
 func (r *carouselRenderer) syncItems() {
 	c := r.carousel
-	if c.CurrentItem >= len(c.Items) {
-		c.CurrentItem = len(c.Items) - 1
-	}
-	if c.CurrentItem < 0 {
-		c.CurrentItem = 0
-	}
-	r.track.Objects = c.Items
-	if len(r.dots) == len(c.Items) {
+	kids.Set(r.track, c.items)
+	if len(r.dots) == len(c.items) {
 		return
 	}
-	r.dots = newCarouselDots(len(c.Items))
+	r.dots = newCarouselDots(len(c.items))
 	objects := []core.CanvasObject{r.track}
 	for _, dot := range r.dots {
 		objects = append(objects, dot)
@@ -546,10 +667,10 @@ func (r *carouselRenderer) Refresh() {
 		current, other = theme.ColorNameDisabled, theme.ColorNameDisabledButton
 	}
 	for i, dot := range r.dots {
-		if i == r.carousel.CurrentItem {
-			dot.FillColor = th.Color(current, v)
+		if i == r.carousel.currentItem {
+			dot.SetFillColor(th.Color(current, v))
 		} else {
-			dot.FillColor = th.Color(other, v)
+			dot.SetFillColor(th.Color(other, v))
 		}
 		dot.Refresh()
 	}
@@ -564,12 +685,12 @@ func (r *carouselRenderer) Refresh() {
 	}
 
 	// Hide prev/next at boundaries.
-	if r.carousel.CurrentItem == 0 {
+	if r.carousel.currentItem == 0 {
 		r.prevBtn.Hide()
 	} else {
 		r.prevBtn.Show()
 	}
-	if r.carousel.CurrentItem >= len(r.carousel.Items)-1 {
+	if r.carousel.currentItem >= len(r.carousel.items)-1 {
 		r.nextBtn.Hide()
 	} else {
 		r.nextBtn.Show()

@@ -5,17 +5,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -47,8 +47,8 @@ func TestNewTreeWithData(t *testing.T) {
 
 	template := widget.NewLabel("Template Object")
 
-	assert.Len(t, tree.ChildUIDs(""), 1000)
-	assert.Len(t, tree.ChildUIDs("1"), 10)
+	assert.Len(t, tree.ChildUIDs()(""), 1000)
+	assert.Len(t, tree.ChildUIDs()("1"), 10)
 	assert.GreaterOrEqual(t, tree.MinSize().Width, template.MinSize().Width)
 }
 
@@ -58,12 +58,12 @@ func TestTree_OpenClose(t *testing.T) {
 
 		closed := make(chan string, 1)
 		opened := make(chan string, 1)
-		tree.OnBranchClosed = func(uid widget.TreeNodeID) {
+		tree.SetOnBranchClosed(func(uid widget.TreeNodeID) {
 			closed <- uid
-		}
-		tree.OnBranchOpened = func(uid widget.TreeNodeID) {
+		})
+		tree.SetOnBranchOpened(func(uid widget.TreeNodeID) {
 			opened <- uid
-		}
+		})
 
 		assert.False(t, tree.IsBranchOpen("foo"))
 
@@ -328,10 +328,7 @@ func TestTree_OverrideTheme(t *testing.T) {
 
 	normal := test.Theme()
 	bg := canvas.NewRectangle(normal.Color(theme.ColorNameBackground, theme.VariantDark))
-	window.SetContent(&bellui.Container{
-		Layout:  layout.NewStackLayout(),
-		Objects: []core.CanvasObject{bg, container.NewThemeOverride(tree, normal)},
-	})
+	window.SetContent(bellui.NewContainer(layout.NewStackLayout(), bg, container.NewThemeOverride(tree, normal)))
 	test.AssertImageMatches(t, "tree/theme_initial.png", window.Canvas().Capture())
 }
 
@@ -359,7 +356,7 @@ func TestTree_Refresh(t *testing.T) {
 
 	value := "Foo Leaf"
 	tree := widget.NewTreeWithStrings(treeData)
-	tree.UpdateNode = func(uid widget.TreeNodeID, branch bool, node core.CanvasObject) {
+	tree.SetUpdateNode(func(uid widget.TreeNodeID, branch bool, node core.CanvasObject) {
 		if uid == "foobar" {
 			node.(*widget.Label).SetText(value)
 			assert.False(t, branch)
@@ -367,7 +364,7 @@ func TestTree_Refresh(t *testing.T) {
 			node.(*widget.Label).SetText(uid)
 			assert.True(t, branch)
 		}
-	}
+	})
 	tree.OpenBranch("foo")
 
 	window := test.NewWindow(tree)

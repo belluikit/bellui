@@ -3,13 +3,15 @@ package widget
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A disabled FAB draws MD3's disabled look, as Button does, with no hover
@@ -26,9 +28,9 @@ func TestFAB_DisabledLook(t *testing.T) {
 
 	look := func(bg, fg bellui.ThemeColorName) {
 		t.Helper()
-		assert.Equal(t, th.Color(bg, v), r.bg.FillColor, "container colour")
-		assert.Equal(t, fg, r.icon.Resource.(*theme.ThemedResource).ColorName, "icon colour")
-		assert.Equal(t, th.Color(fg, v), r.label.Color, "label colour")
+		assert.Equal(t, th.Color(bg, v), r.bg.FillColor(), "container colour")
+		assert.Equal(t, fg, r.icon.Resource().(*theme.ThemedResource).ColorName, "icon colour")
+		assert.Equal(t, th.Color(fg, v), r.label.Color(), "label colour")
 	}
 	look(theme.ColorNameDisabledButton, theme.ColorNameDisabled)
 	fab.HoverIn(&event.HoverEvent{})
@@ -36,7 +38,9 @@ func TestFAB_DisabledLook(t *testing.T) {
 	fab.HoverOut()
 
 	fab.Enable()
+	tree.CatchUpAll()
 	look(theme.ColorNamePrimaryContainer, theme.ColorNameOnPrimaryContainer)
 	fab.Disable()
+	tree.CatchUpAll()
 	look(theme.ColorNameDisabledButton, theme.ColorNameDisabled)
 }

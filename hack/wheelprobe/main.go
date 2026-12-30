@@ -31,14 +31,14 @@ import (
 	"os"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -66,7 +66,7 @@ func main() {
 			p := bellui.CurrentApp().Driver().AbsolutePositionForObject(wheel)
 			s := wheel.Size()
 			fmt.Printf("wheelprobe ready scale=%.3f wheel=%.0f,%.0f+%.0fx%.0fpt selected=%d\n",
-				w.Canvas().Scale(), p.X, p.Y, s.Width, s.Height, wheel.Selected)
+				w.Canvas().Scale(), p.X, p.Y, s.Width, s.Height, wheel.Selected())
 		})
 	}()
 	// App.Quit does nothing on a phone, whose guidelines forbid an app

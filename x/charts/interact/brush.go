@@ -1,6 +1,6 @@
 package interact
 
-import "github.com/belluikit/bellui/geo"
+import "github.com/belluikit/bellui/v2/geo"
 
 // BrushConfig configures brush selection behavior.
 type BrushConfig struct {

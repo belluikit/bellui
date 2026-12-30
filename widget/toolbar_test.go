@@ -3,20 +3,20 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
 
 func TestToolbarSize(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer(), NewToolbarAction(theme.HomeIcon(), func() {}))
-	assert.Len(t, toolbar.Items, 2)
+	assert.Len(t, toolbar.items, 2)
 	size := toolbar.MinSize()
 
-	toolbar.Items = append(toolbar.Items, &toolbarLabel{NewLabel("Hi")})
+	toolbar.items = append(toolbar.items, &toolbarLabel{NewLabel("Hi")})
 	toolbar.Refresh()
 	assert.Equal(t, size.Height, toolbar.MinSize().Height)
 	assert.Greater(t, toolbar.MinSize().Width, size.Width)
@@ -24,39 +24,39 @@ func TestToolbarSize(t *testing.T) {
 
 func TestToolbar_Apppend(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer())
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 
 	added := NewToolbarAction(theme.ContentCutIcon(), func() {})
 	toolbar.Append(added)
-	assert.Len(t, toolbar.Items, 2)
-	assert.Equal(t, added, toolbar.Items[1])
+	assert.Len(t, toolbar.items, 2)
+	assert.Equal(t, added, toolbar.items[1])
 }
 
 func TestToolbar_Prepend(t *testing.T) {
 	toolbar := NewToolbar(NewToolbarSpacer())
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 
 	prepend := NewToolbarAction(theme.ContentCutIcon(), func() {})
 	toolbar.Prepend(prepend)
-	assert.Len(t, toolbar.Items, 2)
-	assert.Equal(t, prepend, toolbar.Items[0])
+	assert.Len(t, toolbar.items, 2)
+	assert.Equal(t, prepend, toolbar.items[0])
 }
 
 func TestToolbar_Replace(t *testing.T) {
 	icon := theme.ContentCutIcon()
 	toolbar := NewToolbar(NewToolbarAction(icon, func() {}))
-	assert.Len(t, toolbar.Items, 1)
+	assert.Len(t, toolbar.items, 1)
 	render := test.TempWidgetRenderer(t, toolbar)
-	assert.Equal(t, icon.Name(), render.Objects()[0].(*Button).Icon.Name())
+	assert.Equal(t, icon.Name(), render.Objects()[0].(*Button).icon.Name())
 
-	toolbar.Items[0] = NewToolbarAction(theme.HelpIcon(), func() {})
+	toolbar.items[0] = NewToolbarAction(theme.HelpIcon(), func() {})
 	toolbar.Refresh()
-	assert.NotEqual(t, icon, render.Objects()[0].(*Button).Icon)
+	assert.NotEqual(t, icon, render.Objects()[0].(*Button).icon)
 }
 
 func TestToolbar_ItemPositioning(t *testing.T) {
 	toolbar := &Toolbar{
-		Items: []ToolbarItem{
+		items: []ToolbarItem{
 			NewToolbarAction(theme.ContentCopyIcon(), func() {}),
 			NewToolbarAction(theme.ContentPasteIcon(), func() {}),
 		},
@@ -80,8 +80,8 @@ func TestToolbar_SetIcon(t *testing.T) {
 	toolbarItem := NewToolbarAction(oldIcon, nil)
 	newIcon := theme.QuestionIcon()
 	toolbarItem.SetIcon(newIcon)
-	assert.NotEqual(t, oldIcon, toolbarItem.Icon)
-	assert.Equal(t, newIcon, toolbarItem.Icon)
+	assert.NotEqual(t, oldIcon, toolbarItem.icon)
+	assert.Equal(t, newIcon, toolbarItem.icon)
 }
 
 type toolbarLabel struct {
@@ -122,7 +122,7 @@ func TestToolbarAction_UpdateOnActivated(t *testing.T) {
 	activated = false
 
 	// verify that changes are synchronized as well
-	toolbarAction.OnActivated = func() {}
+	toolbarAction.onActivated = func() {}
 
 	test.Tap(toolbarAction.ToolbarObject().(*Button))
 
@@ -131,7 +131,7 @@ func TestToolbarAction_UpdateOnActivated(t *testing.T) {
 
 func TestToolbarAction_DefaultCreation(t *testing.T) {
 	testIcon := theme.InfoIcon()
-	toolbarAction := ToolbarAction{Icon: testIcon}
+	toolbarAction := ToolbarAction{icon: testIcon}
 	obj := toolbarAction.ToolbarObject()
-	assert.Equal(t, testIcon, obj.(*Button).Icon)
+	assert.Equal(t, testIcon, obj.(*Button).icon)
 }

@@ -4,10 +4,10 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -105,7 +105,7 @@ func TestStyledText_DefaultTextSize(t *testing.T) {
 
 	st := canvas.NewStyledText([]canvas.TextRun{{Text: "test"}}, color.Black)
 	// Should use theme text size by default.
-	assert.Positive(t, st.TextSize)
+	assert.Positive(t, st.TextSize())
 }
 
 func TestStyledText_RunColorFallback(t *testing.T) {
@@ -147,7 +147,7 @@ func TestStyledText_Alignment(t *testing.T) {
 		bellui.TextAlignCenter,
 		bellui.TextAlignTrailing,
 	} {
-		st.Alignment = align
+		st.SetAlignment(align)
 		w := test.NewWindow(st)
 		w.Resize(geo.NewSize(300, 50))
 		assert.NotNil(t, w.Canvas().Capture())

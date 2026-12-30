@@ -6,12 +6,13 @@ import (
 	"sort"
 	"unicode"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // bidiRowPlacement returns where each of a row's objects is drawn, as an x from
@@ -143,12 +144,14 @@ func (t *RichText) placeBidiFrags(bound *rowBoundary, objs []core.CanvasObject, 
 		for k, f := range fs {
 			txt := e.texts[k]
 			seg.apply(txt)
-			txt.Text = f.text
-			txt.Alignment = lang.ResolveAlign(bellui.TextAlignLeading)
-			txt.TextStyle.Direction = bellui.TextDirectionLTR
+			txt.SetText(f.text)
+			txt.SetAlignment(lang.ResolveAlign(bellui.TextAlignLeading))
+			style := txt.TextStyle()
+			style.Direction = bellui.TextDirectionLTR
 			if f.rtl {
-				txt.TextStyle.Direction = bellui.TextDirectionRTL
+				style.Direction = bellui.TextDirectionRTL
 			}
+			txt.SetTextStyle(style)
 			size, _ := t.measureText(txt)
 			txt.Resize(size)
 			txt.Move(geo.NewPos(left+f.x, orig.Position().Y))
@@ -336,11 +339,11 @@ func leftmostExtent(layout paint.LineLayout, lo, hi int) float32 {
 // of runes, when obj is the text object that draws exactly them.
 func drawnRuneLeft(obj core.CanvasObject, runes []rune, k int) (float32, bool) {
 	txt, ok := obj.(*canvas.Text)
-	if !ok || txt.Text != string(runes) {
+	if !ok || txt.Text() != string(runes) {
 		return 0, false
 	}
-	face := paint.CachedFontFace(txt.TextStyle, txt.FontSource, nil)
-	own := paint.LineVisualLayout(face.Fonts, runes, txt.TextSize, txt.TextStyle)
+	face := paint.CachedFontFace(txt.TextStyle(), txt.FontSource(), nil)
+	own := paint.LineVisualLayout(face.Fonts, runes, txt.TextSize(), txt.TextStyle())
 	l, _, ok := own.RuneExtent(k)
 	return l, ok
 }
@@ -378,18 +381,18 @@ func (r *textRenderer) syncBidiOverlay(sweep bool) {
 		}
 		return cmp.Compare(pa.X, pb.X)
 	})
-	t.bidiOverlay.Objects = pieces
+	kids.Set(t.bidiOverlay, pieces)
 	want := len(pieces) > 0
 	if t.scr != nil {
-		cont, ok := t.scr.Content.(*bellui.Container)
-		if !ok || len(cont.Objects) != 2 {
+		cont, ok := t.scr.Content().(*bellui.Container)
+		if !ok || len(kids.Of(cont)) != 2 {
 			return
 		}
-		box, ok := cont.Objects[1].(*bellui.Container)
+		box, ok := kids.Of(cont)[1].(*bellui.Container)
 		if !ok {
 			return
 		}
-		box.Objects = withOverlay(box.Objects, t.bidiOverlay, want)
+		kids.Set(box, withOverlay(kids.Of(box), t.bidiOverlay, want))
 		t.bidiOverlay.Resize(box.Size())
 		return
 	}

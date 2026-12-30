@@ -17,7 +17,9 @@ import (
 	"unicode"
 	"weak"
 
-	"github.com/belluikit/bellui/internal/render"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2/internal/render"
 	"github.com/belluikit/typesetting/bidi"
 	"github.com/belluikit/typesetting/di"
 	"github.com/belluikit/typesetting/font"
@@ -28,15 +30,15 @@ import (
 	"github.com/belluikit/typesetting/shaping"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/textdir"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/textdir"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func init() {
@@ -616,27 +618,27 @@ func resolveRunsFirstStrong(runs []canvas.TextRun) []canvas.TextRun {
 // with leading and trailing resolved for its direction. That is the UI's,
 // or, for TextDirectionFirstStrong, the one its own letters give (#1721).
 func TextAlign(text *canvas.Text) bellui.TextAlign {
-	return textdir.ResolveAlign(text.Alignment, text.TextStyle.Direction, text.Text)
+	return textdir.ResolveAlign(text.Alignment(), text.TextStyle().Direction, text.Text())
 }
 
 // StyledTextAlign is TextAlign for styled text, whose runs are one paragraph:
 // it takes its direction from its letters when its first run with text does.
 func StyledTextAlign(st *canvas.StyledText) bellui.TextAlign {
-	for _, r := range st.Runs {
+	for _, r := range shapes.List[canvas.TextRun](st) {
 		if r.Text == "" {
 			continue
 		}
 		if textdir.Effective(r.TextStyle.Direction) != bellui.TextDirectionFirstStrong {
 			break
 		}
-		resolved := resolveRunsFirstStrong(st.Runs)
+		resolved := resolveRunsFirstStrong(shapes.List[canvas.TextRun](st))
 		for _, rr := range resolved {
 			if rr.Text != "" {
-				return textdir.Align(st.Alignment, textdir.RTL(rr.TextStyle.Direction, ""))
+				return textdir.Align(st.Alignment(), textdir.RTL(rr.TextStyle.Direction, ""))
 			}
 		}
 	}
-	return lang.ResolveAlign(st.Alignment)
+	return lang.ResolveAlign(st.Alignment())
 }
 
 // DrawStyledRuns draws multiple styled text runs into a single image.

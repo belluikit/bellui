@@ -2,18 +2,19 @@ package widget
 
 import (
 	"image/color"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 type myWidget struct {
@@ -48,7 +49,7 @@ func TestApplyThemeCalled(t *testing.T) {
 
 func TestApplyThemeCalledChild(t *testing.T) {
 	child := &myWidget{refreshed: make(chan bool, 10)}
-	parent := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{child}}
+	parent := bellui.NewContainer(layout.NewVBoxLayout(), child)
 
 	test.NewTempWindow(t, parent)
 	bellui.CurrentApp().Settings().SetTheme(test.NewTheme())
@@ -63,56 +64,29 @@ func TestApplyThemeCalledChild(t *testing.T) {
 
 // themeRaceWidget is a minimal BaseWidget-backed widget used to exercise the
 // pre-rebrand tracker #604 theme-cache race in isolation.
-type themeRaceWidget struct {
-	BaseWidget
-}
-
-func (w *themeRaceWidget) CreateRenderer() core.WidgetRenderer {
-	w.ExtendBaseWidget(w)
-	return internalWidget.NewSimpleRenderer(&bellui.Container{})
-}
-
-// TestBaseWidgetThemeRefreshRace reproduces the pre-rebrand tracker #604 data race: a layout pass
-// reads BaseWidget.themeCache through Theme()/MinSize() on one goroutine while
-// Refresh() clears the same field on another. With the plain-interface field
-// this trips the race detector at widget.go:244; the atomic.Pointer field keeps
-// it clean. Meaningful only under `go test -race`.
-func TestBaseWidgetThemeRefreshRace(t *testing.T) {
+// A widget asked for its theme right after it left an override, or came into
+// one, answers for where it is now, and not for where it was last refreshed.
+func TestBaseWidget_ThemeRightAfterAMove(t *testing.T) {
 	test.NewTempApp(t)
 
-	w := &themeRaceWidget{}
-	w.ExtendBaseWidget(w)
-	// Warm the renderer on this goroutine so the concurrent loops below race on
-	// the theme cache, not on first-time renderer creation.
-	w.MinSize()
-	w.Refresh()
-
-	const iterations = 3000
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < iterations; i++ {
-			_ = w.Theme()
-			_ = w.MinSize()
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		for i := 0; i < iterations; i++ {
-			w.Refresh()
-		}
-	}()
-	wg.Wait()
+	w := newTestWidget(canvas.NewRectangle(color.Black)).(*testWidget)
+	box := bellui.NewContainer(layout.NewStackLayout())
+	over := test.NewTheme()
+	cache.OverrideTheme(box, over)
+	assert.Equal(t, theme.Current(), w.Theme())
+	box.Add(w)
+	assert.Equal(t, over, w.Theme())
+	box.Remove(w)
+	assert.Equal(t, theme.Current(), w.Theme())
 }
 
 func TestSimpleRenderer(t *testing.T) {
 	test.NewTempApp(t)
 
-	c := &bellui.Container{Layout: layout.NewStackLayout(), Objects: []core.CanvasObject{
+	c := bellui.NewContainer(layout.NewStackLayout(),
 		newTestWidget(canvas.NewRectangle(color.Gray{Y: 0x79})),
 		newTestWidget(canvas.NewText("Hi", color.Black)),
-	}}
+	)
 
 	window := test.NewWindow(c)
 	defer window.Close()

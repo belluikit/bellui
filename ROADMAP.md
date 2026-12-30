@@ -100,7 +100,6 @@ Issues found in `canvas/scene3d.go` during audit (2026-04-19).
 - ~~Painter MeasureStyledRuns/DrawStyledRuns/ClearFontCache~~ — 11 new tests: single/multi/empty/nil runs, size fallback, different sizes, pixel output verification, color fallback, cache clear safety.
 
 **Remaining zero coverage (pre-rebrand tracker #30):**
-- `canvas/glview.go` — GL context management, custom shader rendering
 - `internal/painter/gl/` (~1%) — GL painter almost entirely untested (requires live GL context)
 
 **Remaining thin coverage (<40%) (pre-rebrand tracker #31):**
@@ -999,7 +998,7 @@ analysis:
 - **Test coverage (partial)** — `canvas/scene3d_test.go` (35 tests: Vec3/Mat4 math, Scene3D object, software rasterizer), `layout/shrinklayout_test.go` (5 tests: full coverage), `internal/theme/render_test.go` expanded (4 new tests). 550 stale `testdata/failed/` files cleaned. Locale test isolation fixed (`SetLocaleForTests` auto-restores via `t.Cleanup`). Canvas primitives (Ripple, BoxShadow, BackdropBlur, TextOnPath, StyledText) expanded with Move/Resize/Hide/Show/property tests. Painter `MeasureStyledRuns`/`DrawStyledRuns`/`ClearFontCache` tests added (11 new).
 - **Resource system** — `LazyResource` for on-demand loading, `StreamingResource` interface for large assets, `AssetBundle` for external asset directories, `fyne bundle --lazy` for lazy code generation.
 - **Streaming texture path** — `canvas.Raster.Streaming` with `TexSubImage2D` for zero-churn video/real-time updates (commit `f03f66afc`).
-- **GLView canvas primitive** — `canvas.GLView` with `GLContext` interface for custom GL rendering integrated into the scene graph (commit `ad96ebfdc`).
+- **GLView canvas primitive** — `canvas.GLView` with `GLContext` interface for custom GL rendering integrated into the scene graph (commit `ad96ebfdc`). Removed in v2 (#2145).
 - **Animation API** — Composable groups (parallel/sequential/staggered), spring dynamics, keyframe support, value capture (commit `dd58bd69b`).
 - **Build tag unification** — Dropped `migrated_fynedo` and `no_glfw` tags. Single `-tags ci` works on all platforms (macOS, Linux, Windows).
 - **Data race fixes** — Thread-safe `async.Map` for `migrated_fynedo` path (sync.RWMutex + snapshot-based Range). Font cache races fixed in go-text/typesetting fork (go-text/typesetting#256).

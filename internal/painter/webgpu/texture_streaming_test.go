@@ -7,9 +7,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,7 +29,7 @@ func streamPixels(w, h int, c color.RGBA) []byte {
 func TestRasterizeRaster_NilGenerator(t *testing.T) {
 	p := &painter{pixScale: 1}
 	rast := canvas.NewRaster(nil)
-	rast.Streaming = true
+	rast.SetStreaming(true)
 	rast.Resize(geo.NewSize(8, 8))
 
 	var img image.Image
@@ -50,7 +50,7 @@ func TestRasterizeRaster_NilGenerator(t *testing.T) {
 func TestUpdateStreamingTexture_NoCachedTexture(t *testing.T) {
 	p := &painter{pixScale: 1}
 	rast := canvas.NewRaster(nil)
-	rast.Streaming = true
+	rast.SetStreaming(true)
 	rast.Resize(geo.NewSize(4, 4))
 	rast.SetPixels(streamPixels(4, 4, color.RGBA{G: 255, A: 255}), 4, 4)
 
@@ -65,15 +65,15 @@ func TestUpdateStreamingTexture_NoCachedTexture(t *testing.T) {
 func TestUpdateStreamingTexture_GeneratorOnlyRasterIsSafe(t *testing.T) {
 	p := &painter{pixScale: 1}
 	rast := canvas.NewRaster(nil) // streaming, but neither pixels nor generator
-	rast.Streaming = true
+	rast.SetStreaming(true)
 	rast.Resize(geo.NewSize(4, 4))
 
 	assert.Nil(t, p.streamingGeneratorPixels(rast))
 
-	rast.Generator = func(w, h int) image.Image { return nil }
+	rast.SetGenerator(func(w, h int) image.Image { return nil })
 	assert.Nil(t, p.streamingGeneratorPixels(rast), "a generator may legitimately return nil")
 
-	rast.Generator = func(w, h int) image.Image { return image.NewNRGBA(image.Rect(0, 0, w, h)) }
+	rast.SetGenerator(func(w, h int) image.Image { return image.NewNRGBA(image.Rect(0, 0, w, h)) })
 	rgba := p.streamingGeneratorPixels(rast)
 	require.NotNil(t, rgba)
 	assert.Equal(t, image.Rect(0, 0, 4, 4), rgba.Rect, "non-RGBA output is converted, not rejected")

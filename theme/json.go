@@ -8,8 +8,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 // FromJSON returns a Theme created from the given JSON metadata.

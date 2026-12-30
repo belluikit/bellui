@@ -25,8 +25,8 @@ package model
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // Model is a read-only, observable sequence of T. It reuses the binding

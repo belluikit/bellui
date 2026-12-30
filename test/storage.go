@@ -3,9 +3,9 @@ package test
 import (
 	"os"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 type testStorage struct {

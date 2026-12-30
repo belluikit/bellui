@@ -47,3 +47,18 @@ func TestLostDeviceIsDroppedBeforeAcquire(t *testing.T) {
 	o.Clear() // no surface descriptor: no new device, and nothing to draw on
 	assert.Nil(t, o.dev)
 }
+
+// TestLostDeviceTakesTheCanvasFBO: a frame that starts by binding the canvas
+// FBO, as the drivers' frames do, finds the loss there. The painter drops the
+// FBO with the device, and binding it crashed on what was dropped.
+func TestLostDeviceTakesTheCanvasFBO(t *testing.T) {
+	o := newOffscreenPainter(t)
+	o.EnsureCanvasFBO(8, 8)
+	require.NotNil(t, o.canvasFBO)
+	require.NotNil(t, o.canvasFBO.tex)
+
+	o.dev.device.Destroy()
+	o.BindCanvasFBO()
+	assert.Nil(t, o.dev, "the lost device is dropped")
+	assert.Nil(t, o.canvasFBO)
+}

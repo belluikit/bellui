@@ -10,21 +10,22 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/build"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/build"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ViewLayout can be passed to SetView() to set the view of
@@ -219,18 +220,18 @@ func (f *fileDialog) makeUI() *bellui.Container {
 
 	if f.file.save {
 		saveName := widget.NewEntry()
-		saveName.Style = widget.EntryStyleOutlined
-		saveName.OnChanged = func(s string) {
+		saveName.SetStyle(widget.EntryStyleOutlined)
+		saveName.SetOnChanged(func(s string) {
 			if s == "" {
 				f.open.Disable()
 			} else {
 				f.open.Enable()
 			}
-		}
+		})
 		saveName.SetPlaceHolder(lang.L("Enter filename"))
-		saveName.OnSubmitted = func(s string) {
-			f.open.OnTapped()
-		}
+		saveName.SetOnSubmitted(func(s string) {
+			f.open.OnTapped()()
+		})
 		f.fileName = saveName
 	} else {
 		f.fileName = widget.NewLabel("")
@@ -317,13 +318,13 @@ func (f *fileDialog) makeUI() *bellui.Container {
 			return container.NewHBox(container.New(&iconPaddingLayout{}, widget.NewIcon(theme.DocumentIcon())), widget.NewLabel("Template Object"))
 		},
 		func(id widget.ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[0].(*bellui.Container).Objects[0].(*widget.Icon).SetResource(f.favorites[id].locIcon)
-			item.(*bellui.Container).Objects[1].(*widget.Label).SetText(f.favorites[id].locName)
+			kids.Of(kids.Of(item.(*bellui.Container))[0].(*bellui.Container))[0].(*widget.Icon).SetResource(f.favorites[id].locIcon)
+			kids.Of(item.(*bellui.Container))[1].(*widget.Label).SetText(f.favorites[id].locName)
 		},
 	)
-	f.favoritesList.OnSelected = func(id widget.ListItemID) {
+	f.favoritesList.SetOnSelected(func(id widget.ListItemID) {
 		f.setLocation(f.favorites[id].loc)
-	}
+	})
 
 	// --- Action buttons ---
 	searchButton := widget.NewIconButton(theme.SearchIcon(), func() {
@@ -344,11 +345,11 @@ func (f *fileDialog) makeUI() *bellui.Container {
 				Widget: newFolderEntry,
 			},
 		}, func(s bool) {
-			if !s || newFolderEntry.Text == "" {
+			if !s || newFolderEntry.Text() == "" {
 				return
 			}
 
-			newFolderPath := filepath.Join(f.dir.Path(), newFolderEntry.Text)
+			newFolderPath := filepath.Join(f.dir.Path(), newFolderEntry.Text())
 			createFolderErr := os.MkdirAll(newFolderPath, 0o750)
 			if createFolderErr != nil {
 				bellui.LogError(
@@ -408,7 +409,7 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 
 		if f.file.save {
 			callback := f.file.callback.(func(bellui.URIWriteCloser, error))
-			name := f.fileName.(*widget.Entry).Text
+			name := f.fileName.(*widget.Entry).Text()
 			location, _ := storage.Child(f.dir, name)
 
 			exists, _ := storage.Exists(location)
@@ -477,7 +478,7 @@ func (f *fileDialog) makeOpenButton(label string) *widget.Button {
 		}
 	})
 
-	btn.Importance = widget.HighImportance
+	btn.SetImportance(widget.HighImportance)
 	btn.Disable()
 
 	return btn
@@ -518,7 +519,7 @@ func (f *fileDialog) optionsMenu(corner geo.Position) {
 		f.showHidden = changed
 		f.refreshDir(f.dir)
 	})
-	hiddenFiles.Checked = f.showHidden
+	hiddenFiles.SetCheckedSilently(f.showHidden)
 	hiddenFiles.Refresh()
 	content := container.NewVBox(hiddenFiles)
 
@@ -634,8 +635,7 @@ func (f *fileDialog) refreshDir(dir bellui.ListableURI) {
 	f.updateFilter()
 
 	f.files.Refresh()
-	f.filesScroll.Offset = geo.NewPos(0, 0)
-	f.filesScroll.Refresh()
+	f.filesScroll.ScrollToTop()
 }
 
 func (f *fileDialog) setLocation(dir bellui.URI) error {
@@ -678,7 +678,7 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 				bellui.LogError("Failed to set directory", err)
 			}
 		})
-		chip.Style = widget.ChipStyleSuggestion
+		chip.SetStyle(widget.ChipStyleSuggestion)
 		crumbs = append(crumbs, chip)
 	}
 
@@ -690,19 +690,18 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	// Interleave with chevron separators
 	th := bellui.CurrentApp().Settings().Theme()
 	variant := bellui.CurrentApp().Settings().ThemeVariant()
-	f.breadcrumb.Objects = nil
+	kids.Set(f.breadcrumb, nil)
 	for i, c := range crumbs {
 		if i > 0 {
 			sep := canvas.NewText("›", th.Color(theme.ColorNameOnSurfaceVariant, variant))
-			sep.TextSize = th.Size(theme.SizeNameSubHeadingText)
+			sep.SetTextSize(th.Size(theme.SizeNameSubHeadingText))
 			f.breadcrumb.Add(sep)
 		}
 		f.breadcrumb.Add(c)
 	}
 
 	f.breadcrumbScroll.Refresh()
-	f.breadcrumbScroll.Offset.X = f.breadcrumbScroll.Content.Size().Width - f.breadcrumbScroll.Size().Width
-	f.breadcrumbScroll.Refresh()
+	f.breadcrumbScroll.ScrollToOffset(geo.NewPos(f.breadcrumbScroll.Content().Size().Width-f.breadcrumbScroll.Size().Width, 0))
 
 	if f.file.isDirectory() {
 		f.fileName.SetText(dir.Name())
@@ -921,7 +920,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 			item.setLocation(dir, isDir || parent, parent)
 			item.choose = selectF
 			item.id = id
-			item.open = f.open.OnTapped
+			item.open = f.open.OnTapped()
 			item.selected = f.file.multiSelect && f.isSelected(dir)
 		}
 	}
@@ -931,19 +930,19 @@ func (f *fileDialog) setView(view ViewLayout) {
 	if f.view == GridView {
 		grid := widget.NewGridWrap(count, template, update)
 		if !f.file.multiSelect {
-			grid.OnSelected = choose
+			grid.SetOnSelected(choose)
 		}
 		f.files = grid
-		f.toggleViewButton.Icon = theme.ListIcon()
+		f.toggleViewButton.SetIcon(theme.ListIcon())
 		f.toggleViewButton.Refresh()
 		selectF = grid.Select
 	} else {
 		list := widget.NewList(count, template, update)
 		if !f.file.multiSelect {
-			list.OnSelected = choose
+			list.SetOnSelected(choose)
 		}
 		f.files = list
-		f.toggleViewButton.Icon = theme.GridIcon()
+		f.toggleViewButton.SetIcon(theme.GridIcon())
 		f.toggleViewButton.Refresh()
 		selectF = list.Select
 	}
@@ -954,8 +953,7 @@ func (f *fileDialog) setView(view ViewLayout) {
 	if f.dir != nil {
 		f.refreshDir(f.dir)
 	}
-	f.filesScroll.Content = container.NewPadded(f.files)
-	f.filesScroll.Refresh()
+	f.filesScroll.SetContent(container.NewPadded(f.files))
 }
 
 func (f *fileDialog) getDataItem(id int) (bellui.URI, bool) {
@@ -1058,18 +1056,18 @@ func showFile(file *FileDialog) *fileDialog {
 		d.body = ui
 	} else {
 		d.win = wrapModal(ui, file.parent.Canvas(), file.windowed, func() {
-			d.dismiss.OnTapped()
+			d.dismiss.OnTapped()()
 		})
 		// Escape backs out of touch selection mode before it cancels the
 		// dialog (#259). Only OnDismissed is wrapped: the windowed frame's
 		// close button (CloseIntercept) keeps closing outright.
-		dismissDialog := d.win.OnDismissed
-		d.win.OnDismissed = func() {
+		dismissDialog := d.win.OnDismissed()
+		d.win.SetOnDismissed(func() {
 			if d.exitSelectionMode() {
 				return
 			}
 			dismissDialog()
-		}
+		})
 		d.win.Resize(size)
 	}
 
@@ -1090,7 +1088,7 @@ func showFile(file *FileDialog) *fileDialog {
 //
 // Since: 1.0
 func (f *FileDialog) Dismiss() {
-	f.dialog.dismiss.OnTapped()
+	f.dialog.dismiss.OnTapped()()
 }
 
 // MinSize returns the size that this dialog should not shrink below
@@ -1469,6 +1467,10 @@ func (i *iconPaddingLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return objects[0].MinSize().AddWidthHeight(theme.Padding()*2, 0)
 }
 
+func (i *iconPaddingLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return objects[0].HeightForWidth(width - theme.Padding()*2)
+}
+
 // === Search filtering ===
 
 func (f *fileDialog) toggleSearch() {
@@ -1526,6 +1528,10 @@ func (l *headerBarLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(200, th.Size(theme.SizeNameTopBarHeight))
 }
 
+func (l *headerBarLayout) HeightForWidth(objects []core.CanvasObject, _ float32) float32 {
+	return l.MinSize(objects).Height
+}
+
 func (l *headerBarLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := theme.Padding() * 3
 	// bg
@@ -1552,6 +1558,11 @@ func (l *footerBarLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return geo.NewSize(contentMin.Width+pad*2, contentMin.Height+pad*2)
 }
 
+func (l *footerBarLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	pad := theme.Padding() * 3
+	return objects[2].HeightForWidth(width-pad*2) + pad*2
+}
+
 func (l *footerBarLayout) Layout(objects []core.CanvasObject, size geo.Size) {
 	pad := theme.Padding() * 3
 	// bg
@@ -1576,6 +1587,16 @@ func (l *fixedWidthLayout) MinSize(objects []core.CanvasObject) geo.Size {
 		}
 	}
 	return geo.NewSize(l.width, h)
+}
+
+func (l *fixedWidthLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	h := float32(0)
+	for _, o := range objects {
+		if o.Visible() {
+			h = geo.Max(h, o.HeightForWidth(width))
+		}
+	}
+	return h
 }
 
 func (l *fixedWidthLayout) Layout(objects []core.CanvasObject, size geo.Size) {

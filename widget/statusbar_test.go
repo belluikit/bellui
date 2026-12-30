@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 func TestStatusBar_Creation(t *testing.T) {
@@ -16,7 +16,7 @@ func TestStatusBar_Creation(t *testing.T) {
 		NewStatusBarLabel("Ready"),
 	)
 	assert.NotNil(t, sb)
-	assert.Len(t, sb.Items, 1)
+	assert.Len(t, sb.items, 1)
 }
 
 func TestStatusBar_MinSize(t *testing.T) {
@@ -38,7 +38,7 @@ func TestStatusBar_MultipleItems(t *testing.T) {
 	w := test.NewTempWindow(t, sb)
 	_ = w
 
-	assert.Len(t, sb.Items, 3)
+	assert.Len(t, sb.items, 3)
 	min := sb.MinSize()
 	assert.Greater(t, min.Width, float32(0))
 }
@@ -52,7 +52,7 @@ func TestStatusBar_WithSeparator(t *testing.T) {
 	w := test.NewTempWindow(t, sb)
 	_ = w
 
-	assert.Len(t, sb.Items, 3)
+	assert.Len(t, sb.items, 3)
 }
 
 func TestStatusBar_Append(t *testing.T) {
@@ -61,7 +61,7 @@ func TestStatusBar_Append(t *testing.T) {
 	_ = w
 
 	sb.Append(NewStatusBarLabel("Second"))
-	assert.Len(t, sb.Items, 2)
+	assert.Len(t, sb.items, 2)
 }
 
 func TestStatusBar_SetItems(t *testing.T) {
@@ -70,7 +70,7 @@ func TestStatusBar_SetItems(t *testing.T) {
 	_ = w
 
 	sb.SetItems(NewStatusBarLabel("New1"), NewStatusBarLabel("New2"))
-	assert.Len(t, sb.Items, 2)
+	assert.Len(t, sb.items, 2)
 }
 
 func TestStatusBarLabel_SetText(t *testing.T) {
@@ -80,13 +80,13 @@ func TestStatusBarLabel_SetText(t *testing.T) {
 	_ = w
 
 	label.SetText("Updated")
-	assert.Equal(t, "Updated", label.Text)
-	assert.Equal(t, "Updated", label.label.Text)
+	assert.Equal(t, "Updated", label.text)
+	assert.Equal(t, "Updated", label.label.text)
 }
 
 func TestStatusBarLabel_WithIcon(t *testing.T) {
 	label := NewStatusBarLabelWithIcon("Status", theme.InfoIcon())
-	assert.NotNil(t, label.Icon)
+	assert.NotNil(t, label.icon)
 
 	obj := label.StatusBarObject()
 	assert.NotNil(t, obj)
@@ -115,7 +115,7 @@ func TestStatusBar_LongTextDoesNotGrowMinSize(t *testing.T) {
 }
 
 func TestStatusBar_NoTruncateTracksText(t *testing.T) {
-	label := &StatusBarLabel{Text: "Ready", NoTruncate: true}
+	label := &StatusBarLabel{text: "Ready", noTruncate: true}
 	sb := NewStatusBar(label)
 	w := test.NewTempWindow(t, sb)
 	_ = w
@@ -179,7 +179,7 @@ func TestStatusBar_IconSectionFlexes(t *testing.T) {
 
 	sb.Resize(geo.NewSize(160, sb.MinSize().Height))
 	assert.Less(t, label.label.Size().Width, label.label.IntrinsicSize().Width)
-	assert.Greater(t, label.icon.Size().Width, float32(0))
+	assert.Greater(t, label.image.Size().Width, float32(0))
 }
 
 func TestStatusBar_SetTextRedistributesWithinBar(t *testing.T) {

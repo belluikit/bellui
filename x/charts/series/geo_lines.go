@@ -4,12 +4,14 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // GeoLine represents a directional line between two geographic points.
@@ -87,12 +89,11 @@ func (r *geoLinesRenderer) Render(ctx RenderContext) []core.CanvasObject {
 				clipMinX, clipMinY, clipMaxX, clipMaxY,
 			)
 			if vis {
-				line := &canvas.Line{
-					Position1:   geo.NewPos(cx1, cy1),
-					Position2:   geo.NewPos(cx2, cy2),
-					StrokeColor: c,
-					StrokeWidth: lineWidth,
-				}
+				line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+					l.SetPosition1(geo.NewPos(cx1, cy1))
+					l.SetPosition2(geo.NewPos(cx2, cy2))
+					l.SetStrokeWidth(lineWidth)
+				})
 				objects = append(objects, line)
 			}
 		}
@@ -134,12 +135,11 @@ func (r *geoLinesRenderer) curvedLine(p1, p2 geo.Position, c color.Color, w, cli
 			clipMinX, clipMinY, clipMaxX, clipMaxY,
 		)
 		if vis {
-			seg := &canvas.Line{
-				Position1:   geo.NewPos(cx1, cy1),
-				Position2:   geo.NewPos(cx2, cy2),
-				StrokeColor: c,
-				StrokeWidth: w,
-			}
+			seg := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(cx1, cy1))
+				l.SetPosition2(geo.NewPos(cx2, cy2))
+				l.SetStrokeWidth(w)
+			})
 			objects = append(objects, seg)
 		}
 		prev = cur
@@ -165,7 +165,15 @@ func (r *geoLinesRenderer) arrowHead(tip, from geo.Position, c color.Color, w fl
 	wing1 := geo.NewPos(tip.X-ux*arrowLen+uy*arrowLen/2, tip.Y-uy*arrowLen-ux*arrowLen/2)
 	wing2 := geo.NewPos(tip.X-ux*arrowLen-uy*arrowLen/2, tip.Y-uy*arrowLen+ux*arrowLen/2)
 
-	l1 := &canvas.Line{Position1: tip, Position2: wing1, StrokeColor: c, StrokeWidth: w}
-	l2 := &canvas.Line{Position1: tip, Position2: wing2, StrokeColor: c, StrokeWidth: w}
+	l1 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(tip)
+		l.SetPosition2(wing1)
+		l.SetStrokeWidth(w)
+	})
+	l2 := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+		l.SetPosition1(tip)
+		l.SetPosition2(wing2)
+		l.SetStrokeWidth(w)
+	})
 	return []core.CanvasObject{l1, l2}
 }

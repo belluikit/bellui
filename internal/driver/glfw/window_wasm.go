@@ -3,24 +3,25 @@
 package glfw
 
 import (
+	"slices"
 	"time"
 
 	_ "image/png" // for the icon
 
-	"github.com/belluikit/bellui/internal/driver/common"
+	"github.com/belluikit/bellui/v2/internal/driver/common"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/activity"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/scale"
-	internalWidget "github.com/belluikit/bellui/internal/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/activity"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	internalWidget "github.com/belluikit/bellui/v2/internal/widget"
 
 	"github.com/belluikit/glfw-js"
 )
@@ -51,6 +52,9 @@ const (
 var _ bellui.Window = (*window)(nil)
 
 type window struct {
+	// mount is set for a widget shown in an element of the page (mount_wasm.go).
+	mount *mounted
+
 	// tabEscape is the Escape-then-Tab way out of a widget that keeps Tab (#357).
 	tabEscape intdriver.TabEscape
 	// openingSpace keeps a Space out of the field it opened (#1924).
@@ -82,6 +86,7 @@ type window struct {
 	fullScreenSecondary bool
 	centered            bool
 	visible             bool
+	wasOnScreen         bool // what checkSight last saw
 
 	mousePos             geo.Position
 	mouseDragged         event.Draggable
@@ -123,8 +128,6 @@ type window struct {
 	shouldExpand                    bool
 
 	pending []func()
-
-	lastWalkedTime time.Time
 
 	// paintRetryAt is set while the canvas holds changes a frame could not
 	// show: when to try painting them again (see noteFrameBegan).
@@ -170,8 +173,12 @@ func (w *window) doCenterOnScreen() {
 	// FIXME: no meaning for defining center on screen in WebGL
 }
 
+// RequestFocus gives a widget mounted in a page the keyboard. A window that
+// fills the page always has it.
 func (w *window) RequestFocus() {
-	// FIXME: no meaning for defining focus in WebGL
+	if v := w.view(); v != nil && w.inPage() {
+		focusElement(v.GetCanvas())
+	}
 }
 
 func (w *window) SetIcon(icon bellui.Resource) {
@@ -223,6 +230,10 @@ func (w *window) moved(_ *glfw.Window, x, y int) {
 }
 
 func (w *window) resized(_ *glfw.Window, width, height int) {
+	if w.inPage() {
+		runOnMainAsync(w.pageChanged)
+		return
+	}
 	runOnMainAsync(func() {
 		w.canvas.scale = w.calculatedScale()
 		w.processResized(width, height)
@@ -278,6 +289,10 @@ func belluiToNativeCursor(cursor desktop.Cursor) (*Cursor, bool) {
 }
 
 func (w *window) SetCursor(cursor *Cursor) {
+	if w.inPage() {
+		w.mount.canvas.Get("style").Set("cursor", cursor.JSName)
+		return
+	}
 	setCursor(cursor.JSName)
 }
 
@@ -647,6 +662,11 @@ func (w *window) processTextInput(text string, replace bool) {
 }
 
 func (w *window) focused(_ *glfw.Window, focused bool) {
+	if w.inPage() {
+		from := glfw.TabDirection() // now: the next key may come before main gets to this
+		runOnMainAsync(func() { w.pageFocused(focused, from) })
+		return
+	}
 	runOnMainAsync(func() {
 		w.processFocused(focused)
 	})
@@ -688,7 +708,7 @@ func (w *window) create() {
 		pixHeight = 10
 	}
 
-	win, err := glfw.CreateWindow(pixWidth, pixHeight, w.title, nil, nil)
+	win, err := w.createViewport(pixWidth, pixHeight)
 	if err != nil {
 		w.driver.initFailed("window creation error", err)
 		return
@@ -726,7 +746,9 @@ func (w *window) create() {
 
 	w.canvas.detectedScale = w.detectScale()
 	w.canvas.scale = w.calculatedScale()
-	w.canvas.texScale = w.detectTextureScale()
+	if !w.inPage() { // a mounted one's canvas always has its size in screen pixels
+		w.canvas.texScale = w.detectTextureScale()
+	}
 	// update window size now we have scaled detected
 	w.fitContent()
 
@@ -778,7 +800,7 @@ type wrapInner struct {
 func wrapInnerWindow(w *container.InnerWindow, root bellui.Window, d *gLDriver) bellui.Window {
 	wrapped := &wrapInner{inner: w, d: d}
 	wrapped.Window = root
-	w.CloseIntercept = wrapped.doClose
+	w.SetCloseIntercept(wrapped.doClose)
 	return wrapped
 }
 
@@ -842,6 +864,7 @@ func (w *wrapInner) Show() {
 	w.inner.Show()
 
 	c.Overlays().Add(multi)
+	c.placeExtraWindows()
 
 	if w.centered {
 		w.doCenter()
@@ -865,19 +888,9 @@ func (w *wrapInner) doClose() {
 	c := w.Window.Canvas().(*glCanvas)
 	multi := c.webExtraWindows
 
-	pos := -1
-	for i, child := range multi.Windows {
-		if child == w.inner {
-			pos = i
-			w.inner.Hide()
-			break
-		}
-	}
-	if pos != -1 {
-		count := len(multi.Windows)
-		copy(multi.Windows[pos:], multi.Windows[pos+1:])
-		multi.Windows[count-1] = nil
-		multi.Windows = multi.Windows[:count-1]
+	if wins := multi.Windows(); slices.Contains(wins, w.inner) {
+		w.inner.Hide()
+		multi.SetWindows(slices.DeleteFunc(wins, func(o *container.InnerWindow) bool { return o == w.inner })...)
 	}
 
 	if w.onClosed != nil {
@@ -891,7 +904,7 @@ func (w *wrapInner) updateVisibility() {
 	multi := c.webExtraWindows
 
 	visible := 0
-	for _, win := range multi.Windows {
+	for _, win := range multi.Windows() {
 		if win.Visible() {
 			visible++
 		}

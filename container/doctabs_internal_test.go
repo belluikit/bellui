@@ -3,10 +3,10 @@ package container
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -15,21 +15,21 @@ func TestDocTabs_tabButtonRenderer_SetText(t *testing.T) {
 	item := &TabItem{Text: "Test", Content: widget.NewLabel("Content")}
 	tabs := NewDocTabs(item)
 	tabRenderer := cache.Renderer(tabs).(*docTabsRenderer)
-	buttons := tabRenderer.bar.Objects[0].(*Scroll).Content.(*bellui.Container).Objects
+	buttons := tabRenderer.bar.Objects()[0].(*Scroll).Content().(*bellui.Container).Objects()
 	button := buttons[0].(*tabButton)
 	renderer := cache.Renderer(button).(*tabButtonRenderer)
 
-	assert.Equal(t, "Test", renderer.label.Text)
+	assert.Equal(t, "Test", renderer.label.Text())
 
 	button.text = "Temp"
 	button.Refresh()
-	assert.Equal(t, "Temp", renderer.label.Text)
+	assert.Equal(t, "Temp", renderer.label.Text())
 
 	item.Text = "Replace"
 	tabs.Refresh()
 	button = buttons[0].(*tabButton)
 	renderer = cache.Renderer(button).(*tabButtonRenderer)
-	assert.Equal(t, "Replace", renderer.label.Text)
+	assert.Equal(t, "Replace", renderer.label.Text())
 }
 
 func TestDocTabs_tabButtonRenderer_Remove(t *testing.T) {

@@ -18,7 +18,7 @@ import (
 	"os"
 	"os/exec"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func (a *belluiApp) OpenURL(url *url.URL) error {

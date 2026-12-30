@@ -42,13 +42,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const page = `data:text/html,` +
@@ -118,7 +118,7 @@ func main() {
 	w := a.NewWindow("webview #143")
 
 	logLbl := widget.NewLabel("")
-	logLbl.Wrapping = bellui.TextWrapWord
+	logLbl.SetWrapping(bellui.TextWrapWord)
 	var lines []string
 	logf := func(format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
@@ -367,10 +367,10 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 	logf("4 nav veto: %s — refused load reported cancelled", pf(veto))
 
 	// --- clip: scroll the host half out, then fully out ----------------------
-	bellui.DoAndWait(func() { scroll.Offset = geo.NewPos(0, 190); scroll.Refresh() })
+	bellui.DoAndWait(func() { scroll.ScrollToOffset(geo.NewPos(0, 190)) })
 	logf("5 clip: LOOK — page must be CUT at the scroll edge, not overflow (7s)")
 	step(7 * time.Second)
-	bellui.DoAndWait(func() { scroll.Offset = geo.NewPos(0, 0); scroll.Refresh() })
+	bellui.DoAndWait(func() { scroll.ScrollToOffset(geo.NewPos(0, 0)) })
 
 	// --- threading churn: the pre-rebrand tracker #973 shape under load ---------------------------
 	// Scroll offsets, focus flips and shadow reads hammered together: every
@@ -382,8 +382,7 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 	for time.Now().Before(churnEnd) {
 		n++
 		bellui.DoAndWait(func() {
-			scroll.Offset = geo.NewPos(0, float32(10+(n%18)*10))
-			scroll.Refresh()
+			scroll.ScrollToOffset(geo.NewPos(0, float32(10+(n%18)*10)))
 			host.FocusNativeView()
 			view.CanGoBack()
 			w.Canvas().Unfocus()
@@ -391,7 +390,7 @@ func run(a bellui.App, w bellui.Window, host *webview.Host, view *webview.WebVie
 		time.Sleep(16 * time.Millisecond)
 	}
 	logf("5b threading churn: PASS — %d scroll+focus+shadow iterations, no deadlock", n)
-	bellui.DoAndWait(func() { scroll.Offset = geo.NewPos(0, 0); scroll.Refresh() })
+	bellui.DoAndWait(func() { scroll.ScrollToOffset(geo.NewPos(0, 0)) })
 
 	// Reset focus so step 6 measures a real transition, not churn residue:
 	// focusing the Entry makes the host's bridge resign the web view, then

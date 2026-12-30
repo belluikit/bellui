@@ -6,17 +6,17 @@ import (
 	"math"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/charts/axis"
-	"github.com/belluikit/bellui/x/charts/component"
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/interact"
-	"github.com/belluikit/bellui/x/charts/series"
+	"github.com/belluikit/bellui/x/charts/v2/axis"
+	"github.com/belluikit/bellui/x/charts/v2/component"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/interact"
+	"github.com/belluikit/bellui/x/charts/v2/series"
 )
 
 const hitItems = 20
@@ -144,7 +144,10 @@ func drawnShapes(s series.Series, cs coord.System, plot coord.Rect) []core.Canva
 		var dots []core.CanvasObject
 		for i, v := range ls.Data {
 			if p := cs.DataToPixel(float64(i), v); p.X >= plot.X-0.5 && p.X <= plot.X+plot.W+0.5 {
-				dots = append(dots, &canvas.Circle{Position1: p, Position2: p})
+				dots = append(dots, bellui.With(canvas.NewCircle(nil), func(c *canvas.Circle) {
+					c.SetPosition1(p)
+					c.SetPosition2(p)
+				}))
 			}
 		}
 		return dots
@@ -240,7 +243,7 @@ func TestZoomedHits_NothingOutsideThePlot(t *testing.T) {
 func nothingOutside(t *testing.T, c *Chart, margin float32) {
 	t.Helper()
 	var clicks []interact.HitResult
-	c.OnClick = func(h interact.HitResult) { clicks = append(clicks, h) }
+	c.SetOnClick(func(h interact.HitResult) { clicks = append(clicks, h) })
 	p := c.renderSnap.plotRect
 	hovers, tried := 0, 0
 	for x := float32(2); x < 800; x += 9 {

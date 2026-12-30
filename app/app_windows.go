@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/belluikit/bellui"
-	internalapp "github.com/belluikit/bellui/internal/app"
+	"github.com/belluikit/bellui/v2"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
 )
 
 // notificationTemplate reads its values from environment variables rather than

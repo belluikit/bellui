@@ -19,13 +19,13 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const prefRoot = "root"
@@ -44,7 +44,7 @@ func say(format string, args ...any) {
 	line := "safprobe: " + fmt.Sprintf(format, args...)
 	fmt.Println(line)
 	bellui.Do(func() {
-		log.SetText(strings.TrimPrefix(log.Text+"\n"+line, "\n"))
+		log.SetText(strings.TrimPrefix(log.Text()+"\n"+line, "\n"))
 	})
 }
 
@@ -95,7 +95,7 @@ func main() {
 				rerun(saved)
 				return
 			}
-			pick.OnTapped()
+			pick.OnTapped()()
 		})
 	})
 

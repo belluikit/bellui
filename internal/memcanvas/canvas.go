@@ -1,6 +1,6 @@
 // Package memcanvas holds the in-memory, windowless canvas that both the
-// software driver ([github.com/belluikit/bellui/driver/software]) and the test
-// harness ([github.com/belluikit/bellui/test]) hand out.
+// software driver ([github.com/belluikit/bellui/v2/driver/software]) and the test
+// harness ([github.com/belluikit/bellui/v2/test]) hand out.
 //
 // It lives here so neither has to import the other. driver/software is linked
 // into every desktop and web binary, and bellui/test pulls in testify and
@@ -14,19 +14,19 @@ import (
 	"image/draw"
 	"sync"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	intapp "github.com/belluikit/bellui/internal/app"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/dirhook"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/scale"
-	"github.com/belluikit/bellui/internal/uidir"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	intapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/scale"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/uidir"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Painter describes a simple type that can render canvases.
@@ -50,7 +50,7 @@ type WindowlessCanvas interface {
 
 // Canvas is the in-memory canvas. Use [WindowlessCanvas] to refer to it
 // through an interface; the exported struct methods beyond that interface
-// (SetPainter, Hovered, FocusManager, ObjectTrees) exist for the two packages
+// (SetPainter, Hovered, FocusManager, TabEscape, ObjectTrees) exist for the two packages
 // that wrap it.
 type Canvas struct {
 	size    geo.Size
@@ -64,10 +64,12 @@ type Canvas struct {
 	content        core.CanvasObject
 	overlays       internal.OverlayStack
 	focusMgr       *intapp.FocusManager
+	tabEscape      driver.TabEscape
 	hovered        event.Hoverable
 	padded         bool
 	selectableMode bellui.SelectableMode
 	transparent    bool
+	offScreen      bool
 	layoutDir      bellui.Direction
 
 	onTypedRune func(rune)
@@ -90,6 +92,10 @@ func New() *Canvas {
 	c.overlays.Canvas = c
 	return c
 }
+
+// WrappedBy makes outer, which wraps c, the canvas c's objects are on. Call it
+// before c is given any.
+func (c *Canvas) WrappedBy(outer core.Canvas) { c.overlays.Canvas = outer }
 
 // NewWithPainter creates an in-memory canvas with a specific painter.
 // The painter will be used to render in the Capture() call.
@@ -137,7 +143,8 @@ func (c *Canvas) SetHovered(h event.Hoverable) {
 }
 
 func (c *Canvas) Capture() image.Image {
-	cache.Clean(true)
+	cache.Clean()
+	tree.CatchUpAll()
 	size := c.Size()
 	bounds := image.Rect(0, 0, scale.ToScreenCoordinate(c, size.Width), scale.ToScreenCoordinate(c, size.Height))
 	img := image.NewNRGBA(bounds)
@@ -153,9 +160,19 @@ func (c *Canvas) Capture() image.Image {
 	if painter != nil {
 		draw.Draw(img, bounds, painter.Paint(c), image.Point{}, draw.Over)
 	}
+	tree.Settle()
 
 	return img
 }
+
+// SetOffScreen says whether the canvas's window is hidden: see tree.InSight.
+func (c *Canvas) SetOffScreen(off bool) {
+	c.offScreen = off
+	tree.TellSight()
+}
+
+// OnScreen reports whether the canvas's window can be seen: see tree.InSight.
+func (c *Canvas) OnScreen() bool { return !c.offScreen }
 
 func (c *Canvas) Content() core.CanvasObject {
 	c.propertyLock.RLock()
@@ -245,9 +262,6 @@ func (c *Canvas) doResize(size geo.Size) {
 	if content == nil {
 		return
 	}
-	// The test canvas' frame: the direction cache is rebuilt on its next
-	// use, as the real canvas' EnsureMinSize has it (#749).
-	dirhook.Changed()
 
 	// Ensure testcanvas mimics real canvas.Resize behavior.
 	// OverlayStack locks internally; copying it would copy its mutex.
@@ -283,8 +297,9 @@ func (c *Canvas) doResize(size geo.Size) {
 		content.Move(geo.NewPos(0, 0))
 	}
 
+	placedSize, placedPos := content.Size(), content.Position()
 	c.propertyLock.Lock()
-	c.placedSize, c.placedPos = content.Size(), content.Position()
+	c.placedSize, c.placedPos = placedSize, placedPos
 	c.propertyLock.Unlock()
 }
 
@@ -294,11 +309,11 @@ func (c *Canvas) doResize(size geo.Size) {
 // test put it.
 func (c *Canvas) RefitContent() {
 	c.propertyLock.RLock()
-	content, size := c.content, c.size
-	placed := content != nil && content.Size() == c.placedSize && content.Position() == c.placedPos
+	content, size, placedSize, placedPos := c.content, c.size, c.placedSize, c.placedPos
 	c.propertyLock.RUnlock()
 
-	if placed {
+	// Not under the lock: asking can refresh the content, which asks the canvas.
+	if content != nil && content.Size() == placedSize && content.Position() == placedPos {
 		c.doResize(size)
 	}
 }
@@ -333,7 +348,6 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 	if d != bellui.DirectionAuto {
 		uidir.NoteDirectedCanvas()
 	}
-	dirhook.Changed()
 
 	c.doResize(size)
 	// An unchanged size lays nothing out again, so refresh the content under
@@ -353,12 +367,18 @@ func (c *Canvas) Scale() float32 {
 }
 
 func (c *Canvas) SetContent(content core.CanvasObject) {
+	defer tree.Settle() // this canvas has no frame that would
 	c.propertyLock.Lock()
+	was := c.content
 	c.content = content
 	focused := c.focusMgr.Focused()
 	c.focusMgr = intapp.NewFocusManager(c.content)
 	resized := c.resized
 	c.propertyLock.Unlock()
+	if was != content {
+		tree.ClearRoot(was, c.overlays.Canvas)
+	}
+	tree.SetRoot(content, c.overlays.Canvas)
 	internalwidget.HideRevealedIn(focused) // it isn't told that it lost the focus (#1952)
 
 	if content == nil {
@@ -424,6 +444,10 @@ func (c *Canvas) Size() geo.Size {
 func (c *Canvas) Unfocus() {
 	c.FocusManager().Focus(nil)
 }
+
+// TabEscape returns the canvas's way out of a widget that keeps Tab, for a
+// driver synthesising key presses.
+func (c *Canvas) TabEscape() *driver.TabEscape { return &c.tabEscape }
 
 // FocusManager returns the focus manager governing the canvas: the topmost
 // overlay's when one is shown, otherwise the content's.

@@ -7,15 +7,15 @@ import (
 	"math"
 	"math/cmplx"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var (
@@ -64,9 +64,7 @@ func (a *colorWheel) Cursor() desktop.Cursor {
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (a *colorWheel) CreateRenderer() core.WidgetRenderer {
-	raster := &canvas.Raster{
-		Generator: a.generator,
-	}
+	raster := canvas.NewRaster(a.generator)
 	background := newCheckeredBackground(true)
 	x := canvas.NewLine(color.Black)
 	y := canvas.NewLine(color.Black)
@@ -84,6 +82,11 @@ func (a *colorWheel) CreateRenderer() core.WidgetRenderer {
 func (a *colorWheel) MinSize() geo.Size {
 	a.ExtendBaseWidget(a)
 	return a.BaseWidget.MinSize()
+}
+
+func (a *colorWheel) HeightForWidth(width float32) float32 {
+	a.ExtendBaseWidget(a)
+	return a.BaseWidget.HeightForWidth(width)
 }
 
 // SetHSLA updates the selected color in the wheel.
@@ -183,10 +186,10 @@ type colorWheelRenderer struct {
 
 func (r *colorWheelRenderer) Layout(size geo.Size) {
 	x, y := r.area.selection(size.Width, size.Height)
-	r.x.Position1 = geo.NewPos(0, y)
-	r.x.Position2 = geo.NewPos(size.Width, y)
-	r.y.Position1 = geo.NewPos(x, 0)
-	r.y.Position2 = geo.NewPos(x, size.Height)
+	r.x.SetPosition1(geo.NewPos(0, y))
+	r.x.SetPosition2(geo.NewPos(size.Width, y))
+	r.y.SetPosition1(geo.NewPos(x, 0))
+	r.y.SetPosition2(geo.NewPos(x, size.Height))
 	r.raster.Move(geo.NewPos(0, 0))
 	r.raster.Resize(size)
 	r.background.Resize(size)
@@ -203,9 +206,10 @@ func (r *colorWheelRenderer) Refresh() {
 	} else {
 		r.Layout(s)
 	}
-	r.x.StrokeColor = theme.Color(theme.ColorNameForeground)
+	line := r.area.Theme().Color(theme.ColorNameForeground, bellui.CurrentApp().Settings().ThemeVariant())
+	r.x.SetStrokeColor(line)
 	r.x.Refresh()
-	r.y.StrokeColor = theme.Color(theme.ColorNameForeground)
+	r.y.SetStrokeColor(line)
 	r.y.Refresh()
 	r.raster.Refresh()
 	r.background.Refresh()

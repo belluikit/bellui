@@ -1,7 +1,7 @@
 package validation
 
 import (
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // NewAllStrings creates a validator that requires all of the passed string validators to pass.

@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"syscall/js"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // platformLaunchOpen delivers the page URL as a launch "open with" URL event, so

@@ -3,7 +3,7 @@ package theme
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 func BenchmarkTheme_current(b *testing.B) {

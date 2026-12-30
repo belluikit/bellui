@@ -9,13 +9,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	belluicanvas "github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2"
+	belluicanvas "github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // boundaryClipPainter records the clip and boundary calls of a paint walk.
@@ -45,10 +45,11 @@ func (p *boundaryClipPainter) UnbindBoundaryFBO(int, int)      { p.calls = appen
 func (p *boundaryClipPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {
 	p.calls = append(p.calls, "blit")
 }
-func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)      {}
-func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)    {}
-func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool { return false }
-func (p *boundaryClipPainter) InvalidateAllBoundaries()               {}
+func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)             {}
+func (p *boundaryClipPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool) {}
+func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)           {}
+func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool        { return false }
+func (p *boundaryClipPainter) InvalidateAllBoundaries()                      {}
 
 // The mobile walk's half of the glfw TestPaint_BoundaryGetsItsOwnClips: a
 // dirty RepaintBoundary renders with a clip stack of its own, the scissor
@@ -173,20 +174,20 @@ func Test_mobileTreeWalker_BoundaryRendersContentOffClip(t *testing.T) {
 	nestedMarker := belluicanvas.NewRectangle(color.White)
 	nestedMarker.SetMinSize(geo.NewSize(50, 50))
 	nested := container.NewStack(nestedMarker) // a clip-owner in a clip-owner (#566)
-	nested.ClipToBounds = true
+	nested.SetClipToBounds(true)
 	tall := belluicanvas.NewRectangle(color.Black)
 	tall.SetMinSize(geo.NewSize(50, 100)) // past the cull margin of the boundary's top
 	clipped := container.NewVBox(marker, tall, nested)
-	clipped.ClipToBounds = true
+	clipped.SetClipToBounds(true)
 	boundary := container.NewRepaintBoundary(clipped)
 
 	hidden := belluicanvas.NewRectangle(color.Black)
 	hiddenOwner := container.NewStack(hidden)
-	hiddenOwner.ClipToBounds = true
+	hiddenOwner.SetClipToBounds(true)
 	hiddenOwner.Move(geo.NewPos(0, 400))
 	hiddenOwner.Resize(geo.NewSize(50, 50))
 	innerClip := container.NewWithoutLayout(hiddenOwner)
-	innerClip.ClipToBounds = true
+	innerClip.SetClipToBounds(true)
 	innerClip.Resize(geo.NewSize(50, 50))
 	inner := container.NewRepaintBoundary(innerClip)
 

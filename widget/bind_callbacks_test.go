@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // Bind must not claim the public callback fields an app owns. Before #49 (and
@@ -22,7 +22,7 @@ func TestCheck_Bind_KeepsOnChangedAssignedBefore(t *testing.T) {
 
 	c := NewCheck("go", nil)
 	changed := 0
-	c.OnChanged = func(bool) { changed++ }
+	c.onChanged = func(bool) { changed++ }
 
 	data := binding.NewBool()
 	c.Bind(data)
@@ -44,7 +44,7 @@ func TestCheck_Bind_KeepsOnChangedAssignedAfter(t *testing.T) {
 	waitForBinding()
 
 	changed := 0
-	c.OnChanged = func(bool) { changed++ }
+	c.onChanged = func(bool) { changed++ }
 
 	c.SetChecked(true)
 	assert.Equal(t, 1, changed)
@@ -65,7 +65,7 @@ func TestCheck_Bind_WriteBackRunsBeforeOnChanged(t *testing.T) {
 	waitForBinding()
 
 	var seen bool
-	c.OnChanged = func(bool) {
+	c.onChanged = func(bool) {
 		seen, _ = data.Get()
 	}
 
@@ -78,7 +78,7 @@ func TestCheck_Unbind_KeepsOnChanged(t *testing.T) {
 
 	c := NewCheck("go", nil)
 	changed := 0
-	c.OnChanged = func(bool) { changed++ }
+	c.onChanged = func(bool) { changed++ }
 
 	data := binding.NewBool()
 	c.Bind(data)
@@ -101,7 +101,7 @@ func TestSelect_Bind_KeepsOnChangedAssignedBefore(t *testing.T) {
 
 	s := NewSelect([]string{"a", "b"}, nil)
 	changed := 0
-	s.OnChanged = func(string) { changed++ }
+	s.onChanged = func(string) { changed++ }
 
 	data := binding.NewString()
 	s.Bind(data)
@@ -124,7 +124,7 @@ func TestSelect_Bind_KeepsOnChangedAssignedAfter(t *testing.T) {
 	waitForBinding()
 
 	changed := 0
-	s.OnChanged = func(string) { changed++ }
+	s.onChanged = func(string) { changed++ }
 
 	s.SetSelected("b")
 	assert.Equal(t, 1, changed)
@@ -146,7 +146,7 @@ func TestSelect_Bind_ReportsOneChangeOnce(t *testing.T) {
 	waitForBinding()
 
 	var seen []string
-	s.OnChanged = func(v string) { seen = append(seen, v) }
+	s.onChanged = func(v string) { seen = append(seen, v) }
 
 	s.SetSelected("b")
 	waitForBinding()
@@ -163,7 +163,7 @@ func TestSelect_Unbind_KeepsOnChanged(t *testing.T) {
 
 	s := NewSelect([]string{"a", "b"}, nil)
 	changed := 0
-	s.OnChanged = func(string) { changed++ }
+	s.onChanged = func(string) { changed++ }
 
 	data := binding.NewString()
 	s.Bind(data)
@@ -186,7 +186,7 @@ func TestEntry_Bind_KeepsValidatorAssignedBefore(t *testing.T) {
 
 	errNotB := errors.New("must be b")
 	e := NewEntry()
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s != "b" {
 			return errNotB
 		}
@@ -212,7 +212,7 @@ func TestEntry_Bind_KeepsValidatorAssignedAfter(t *testing.T) {
 	waitForBinding()
 
 	errOdd := errors.New("must be even")
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s == "43" {
 			return errOdd
 		}
@@ -236,7 +236,7 @@ func TestEntry_Unbind_KeepsValidator(t *testing.T) {
 
 	errNotB := errors.New("must be b")
 	e := NewEntry()
-	e.Validator = func(s string) error {
+	e.validator = func(s string) error {
 		if s != "b" {
 			return errNotB
 		}
@@ -259,7 +259,7 @@ func TestEntry_Bind_ConversionErrorWinsOverValidator(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewEntry()
-	e.Validator = func(string) error { return nil } // accepts everything
+	e.validator = func(string) error { return nil } // accepts everything
 
 	data := binding.IntToString(binding.NewInt())
 	e.Bind(data)

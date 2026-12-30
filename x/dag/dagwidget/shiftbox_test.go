@@ -1,10 +1,10 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // shiftBox is a widget with a transform, holding one object where it is put:
@@ -25,5 +25,5 @@ func (b *shiftBox) Transform() geo.Matrix     { return b.m }
 func (b *shiftBox) SetTransform(m geo.Matrix) { b.m = m }
 
 func (b *shiftBox) CreateRenderer() core.WidgetRenderer {
-	return widget.NewSimpleRenderer(&bellui.Container{Objects: []core.CanvasObject{b.obj}})
+	return widget.NewSimpleRenderer(bellui.NewContainer(nil, b.obj))
 }

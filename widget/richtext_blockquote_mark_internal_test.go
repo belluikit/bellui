@@ -10,12 +10,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // quoteDrawnRows groups the text objects rt draws into rows by their y, top to
@@ -57,9 +57,9 @@ var quoteSources = []struct {
 
 func parseQuote(html bool, src string) []RichTextSegment {
 	if html {
-		return NewRichTextFromHTML(src).Segments
+		return NewRichTextFromHTML(src).segments
 	}
-	return NewRichTextFromMarkdown(src).Segments
+	return NewRichTextFromMarkdown(src).segments
 }
 
 // A quote that starts with a link is drawn, wrapped and given its carets at
@@ -81,8 +81,8 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 		linkX := func(rt *RichText) (float32, bool) {
 			for _, o := range test.TempWidgetRenderer(t, rt).(*textRenderer).origObjs {
 				// A link is drawn as a container holding its Hyperlink.
-				if c, ok := o.(*bellui.Container); ok && len(c.Objects) == 1 {
-					if _, ok := c.Objects[0].(*Hyperlink); ok {
+				if c, ok := o.(*bellui.Container); ok && len(c.Objects()) == 1 {
+					if _, ok := c.Objects()[0].(*Hyperlink); ok {
 						return c.Position().X, true
 					}
 				}
@@ -91,13 +91,13 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 		}
 		mk := func(src string) (*RichText, bellui.Window) {
 			rt := NewRichText(parseQuote(tc.html, src)...)
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			return rt, test.NewWindow(rt)
 		}
 		quote, qw := mk(tc.quote)
 		plain, pw := mk(tc.plain)
-		_, isLink := quote.Segments[0].(*HyperlinkSegment)
+		_, isLink := quote.segments[0].(*HyperlinkSegment)
 		require.True(t, isLink, "%s: the quote starts with a link", tc.name)
 		pad := quote.Theme().Size(theme.SizeNameInnerPadding)
 		size := quote.Theme().Size(theme.SizeNameText)
@@ -118,7 +118,7 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 			assert.Greater(t, len(rows), 1, "%s: the quote must wrap", where)
 			for r, row := range rows {
 				last := row[len(row)-1]
-				end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text, " "), last.TextSize, last.TextStyle).Width
+				end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text(), " "), last.TextSize(), last.TextStyle()).Width
 				assert.LessOrEqual(t, end, quote.Size().Width-pad+0.5, "%s: row %d ends past the right edge", where, r)
 			}
 		}
@@ -167,15 +167,15 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndent(t *testing.T) {
 				all = append(all, &TextSegment{Style: RichTextStyleParagraph, Text: fmt.Sprintf("para %d", i)})
 			}
 			rt := NewRichText(all...)
-			rt.virtualize = true
+			rt.windowed = true
 			return rt
 		}, func(rt *RichText) bool { return rt.blockLazy }},
 	}
 	for _, q := range quoteSources {
 		for _, p := range paths {
 			rt := p.build(parseQuote(q.html, q.src))
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Selectable = true
+			rt.wrapping = bellui.TextWrapWord
+			rt.selectable = true
 			w := test.NewWindow(rt)
 			pad := rt.Theme().Size(theme.SizeNameInnerPadding)
 			size := rt.Theme().Size(theme.SizeNameText)
@@ -187,13 +187,13 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndent(t *testing.T) {
 				rows := quoteDrawnRows(t, rt)
 				quoteRows := 0
 				for r, row := range rows {
-					if strings.HasPrefix(row[0].Text, "para ") {
+					if strings.HasPrefix(row[0].Text(), "para ") {
 						break
 					}
 					quoteRows++
-					assert.InDelta(t, pad+indent, row[0].Position().X, 0.01, "%s: row %d %q starts at the indent", where, r, row[0].Text)
+					assert.InDelta(t, pad+indent, row[0].Position().X, 0.01, "%s: row %d %q starts at the indent", where, r, row[0].Text())
 					last := row[len(row)-1]
-					end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text, " "), last.TextSize, last.TextStyle).Width
+					end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text(), " "), last.TextSize(), last.TextStyle()).Width
 					assert.LessOrEqual(t, end, rt.Size().Width-pad+0.5, "%s: row %d ends past the right edge", where, r)
 					caret := rt.lineSizeToColumn(0, r, size, pad, true).Width + rt.selection.alignOffsetX(r)
 					assert.InDelta(t, row[0].Position().X, caret, 0.05, "%s: row %d's first caret", where, r)
@@ -213,14 +213,14 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndentOnTheLazyPath(t *testing.T) {
 		"> *a quote written in italics from its first word to its last, long enough to wrap over several rows*",
 		"> **a quote written in bold from its first word to its last, long enough to wrap over several rows**",
 	} {
-		segs := NewRichTextFromMarkdown(src).Segments
+		segs := NewRichTextFromMarkdown(src).segments
 		require.Len(t, segs, 1, src)
 		mk := func(virt bool) (*RichText, bellui.Window) {
 			rt := NewRichText(&TextSegment{Style: segs[0].(*TextSegment).Style, Text: segs[0].(*TextSegment).Text})
-			rt.Wrapping = bellui.TextWrapWord
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Selectable = true
-			rt.Virtualize = virt
+			rt.wrapping = bellui.TextWrapWord
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.selectable = true
+			rt.virtualize = virt
 			return rt, test.NewWindow(rt)
 		}
 		lazy, lw := mk(true)
@@ -237,7 +237,7 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndentOnTheLazyPath(t *testing.T) {
 			require.Greater(t, len(lr), 1, "%s: the quote must wrap", where)
 			assert.True(t, slices.Equal(dr, lr), "%s: lazy rows %q, dense rows %q", where, lr, dr)
 			for r, tx := range rowTexts(t, lazy) {
-				assert.InDelta(t, pad+indent, tx.Position().X, 0.01, "%s: row %q", where, tx.Text)
+				assert.InDelta(t, pad+indent, tx.Position().X, 0.01, "%s: row %q", where, tx.Text())
 				caret := lazy.lineSizeToColumn(0, r, size, pad, true).Width + lazy.selection.alignOffsetX(r)
 				assert.InDelta(t, tx.Position().X, caret, 0.05, "%s: row %d's first caret", where, r)
 			}
@@ -258,7 +258,7 @@ func TestRichText_QuoteRunsAreMarkedAndFlow(t *testing.T) {
 	test.NewTempApp(t)
 	rows := func(segs []RichTextSegment) []string {
 		rt := NewRichText(segs...)
-		rt.Wrapping = bellui.TextWrapWord
+		rt.wrapping = bellui.TextWrapWord
 		w := test.NewWindow(rt)
 		defer w.Close()
 		w.Resize(geo.NewSize(800, 400))
@@ -315,8 +315,8 @@ func TestRichText_QuoteRunsAreMarkedAndFlow(t *testing.T) {
 	r := NewRichText()
 	r.RegisterNamedFont("MyFont", src)
 	r.ParseHTML(`<blockquote>start <span style="font-family: MyFont">styled</span> end</blockquote>`)
-	require.Len(t, r.Segments, 3)
-	styled := r.Segments[1].(*TextSegment)
+	require.Len(t, r.segments, 3)
+	styled := r.segments[1].(*TextSegment)
 	assert.Equal(t, src, styled.Style.FontSource, "a named font in a quote is kept")
 	assert.True(t, styled.Style.isBlockquote(), "and the run is still a quote run")
 }
@@ -359,9 +359,9 @@ func TestRichText_AlignedBlockquoteCaretsSitOnItsText(t *testing.T) {
 			st.Alignment = align
 			require.True(t, st.isBlockquote(), where)
 			rt := NewRichText(&TextSegment{Style: st, Text: "Hello"})
-			rt.Selectable = true
-			rt.Scroll = widget.ScrollVerticalOnly
-			rt.Virtualize = virt
+			rt.selectable = true
+			rt.scroll = widget.ScrollVerticalOnly
+			rt.virtualize = virt
 			w := test.NewWindow(rt)
 			w.Resize(geo.NewSize(300, 120))
 			require.Equal(t, virt, rt.lazy, where)
@@ -376,7 +376,7 @@ func TestRichText_AlignedBlockquoteCaretsSitOnItsText(t *testing.T) {
 			size := rt.Theme().Size(theme.SizeNameText)
 			for _, col := range []int{0, 5} {
 				caret := rt.lineSizeToColumn(col, 0, size, pad, true).Width + rt.selection.alignOffsetX(0)
-				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 				assert.InDelta(t, want, caret, 0.05, "%s: caret at column %d", where, col)
 			}
 			w.Close()

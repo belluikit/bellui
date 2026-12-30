@@ -3,7 +3,7 @@ package bellui_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func BenchmarkPosition_Add(b *testing.B) {

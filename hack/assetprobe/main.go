@@ -31,16 +31,16 @@ import (
 	"log"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
 	a := app.New()
 	w := a.NewWindow("assetprobe")
 	label := widget.NewLabel("assetprobe: waiting…")
-	label.Wrapping = bellui.TextWrapWord
+	label.SetWrapping(bellui.TextWrapWord)
 	w.SetContent(label)
 
 	go func() {

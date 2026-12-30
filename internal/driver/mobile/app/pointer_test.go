@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/scroll"
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/scroll"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 // A mouse or touchpad on Android is not a finger (#1510): its hovers and

@@ -1,14 +1,17 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/repository/mime"
-	"github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/repository/mime"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 const (
@@ -22,7 +25,10 @@ const (
 type FileIcon struct {
 	BaseWidget
 
-	URI bellui.URI
+	uri bellui.URI
+	// listable is uri as a folder, once isDir found that it is one, so that
+	// storage isn't asked again.
+	listable bellui.ListableURI
 
 	resource  bellui.Resource
 	extension string
@@ -37,27 +43,39 @@ type FileIcon struct {
 //
 // Since: 1.0
 func NewFileIcon(uri bellui.URI) *FileIcon {
-	i := &FileIcon{URI: uri}
+	i := &FileIcon{uri: uri}
 	i.ExtendBaseWidget(i)
 	return i
 }
 
-// SetURI changes the URI and makes the icon reflect a different file
-func (i *FileIcon) SetURI(uri bellui.URI) {
-	i.URI = uri
-	i.Refresh()
+// URI is the file or folder the icon is for.
+//
+// Since: 2.0
+func (i *FileIcon) URI() bellui.URI {
+	own.Check()
+	return i.uri
 }
 
-// must be called with i.propertyLock RLocked
-func (i *FileIcon) setURI(uri bellui.URI) {
-	if uri == nil {
-		i.resource = i.Theme().Icon(theme.IconNameFile)
+// SetURI changes the URI and makes the icon reflect a different file. When the
+// file itself changed and the URI didn't, call Refresh.
+func (i *FileIcon) SetURI(uri bellui.URI) {
+	own.Check()
+	if same.Value(i.uri, uri) {
 		return
 	}
+	i.uri, i.listable = uri, nil
+	i.stateChanged(tree.Paint)
+}
 
-	i.URI = uri
-	i.resource = i.lookupIcon(i.URI)
-	i.extension = trimmedExtension(uri)
+// sync finds the icon and the extension for the URI.
+func (i *FileIcon) sync() {
+	if i.uri == nil {
+		i.resource = i.Theme().Icon(theme.IconNameFile)
+		i.extension = ""
+		return
+	}
+	i.resource = i.lookupIcon(i.uri)
+	i.extension = trimmedExtension(i.uri)
 }
 
 // MinSize returns the size that this widget should not shrink below
@@ -66,26 +84,32 @@ func (i *FileIcon) MinSize() geo.Size {
 	return i.BaseWidget.MinSize()
 }
 
+// HeightForWidth is the height the widget needs at width.
+//
+// Since: 2.0
+func (i *FileIcon) HeightForWidth(width float32) float32 {
+	i.ExtendBaseWidget(i)
+	return i.BaseWidget.HeightForWidth(width)
+}
+
 // CreateRenderer is a private method to Bellui which links this widget to its renderer
 func (i *FileIcon) CreateRenderer() core.WidgetRenderer {
+	i.ExtendBaseWidget(i)
 	th := i.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-
-	i.ExtendBaseWidget(i)
-	i.setURI(i.URI)
+	i.sync()
 
 	s := &fileIconRenderer{file: i}
 	s.img = canvas.NewImageFromResource(s.file.resource)
-	s.img.FillMode = canvas.ImageFillContain
+	s.img.SetFillMode(canvas.ImageFillContain)
 	s.ext = canvas.NewText(s.file.extension, th.Color(theme.ColorNameOnSurface, v))
-	s.ext.Alignment = bellui.TextAlignCenter
+	s.ext.SetAlignment(bellui.TextAlignCenter)
 
 	s.SetObjects([]core.CanvasObject{s.img, s.ext})
 
 	return s
 }
 
-// must be called with i.propertyLock RLocked
 func (i *FileIcon) lookupIcon(uri bellui.URI) bellui.Resource {
 	if icon, ok := uri.(bellui.URIWithIcon); ok {
 		return icon.Icon()
@@ -116,7 +140,7 @@ func (i *FileIcon) lookupIcon(uri bellui.URI) bellui.Resource {
 }
 
 func (i *FileIcon) isDir(uri bellui.URI) bool {
-	if _, ok := uri.(bellui.ListableURI); ok {
+	if _, ok := uri.(bellui.ListableURI); ok || i.listable != nil {
 		return true
 	}
 
@@ -125,7 +149,7 @@ func (i *FileIcon) isDir(uri bellui.URI) bool {
 		return false
 	}
 
-	i.URI = listable // Avoid having to call storage.ListerForURI(uri) the next time.
+	i.listable = listable
 	return true
 }
 
@@ -154,11 +178,11 @@ func (s *fileIconRenderer) Layout(size geo.Size) {
 	}
 	yoff += isize * ratioDown
 
-	oldSize := s.ext.TextSize
-	s.ext.TextSize = float32(int(isize * ratioTextSize))
+	oldSize := s.ext.TextSize()
+	s.ext.SetTextSize(float32(int(isize * ratioTextSize)))
 	s.ext.Resize(geo.NewSize(isize, s.ext.MinSize().Height))
 	s.ext.Move(geo.NewPos(xoff, yoff))
-	if oldSize != s.ext.TextSize {
+	if oldSize != s.ext.TextSize() {
 		s.ext.Refresh()
 	}
 
@@ -169,16 +193,16 @@ func (s *fileIconRenderer) Refresh() {
 	th := s.file.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	s.file.setURI(s.file.URI)
+	s.file.sync()
 
-	s.ext.Color = th.Color(theme.ColorNameOnSurface, v)
+	s.ext.SetColor(th.Color(theme.ColorNameOnSurface, v))
 
-	if s.img.Resource != s.file.resource {
-		s.img.Resource = s.file.resource
+	if !sameResource(s.img.Resource(), s.file.resource) {
+		s.img.SetResource(s.file.resource)
 		s.img.Refresh()
 	}
-	if s.ext.Text != s.file.extension {
-		s.ext.Text = s.file.extension
+	if s.ext.Text() != s.file.extension {
+		s.ext.SetText(s.file.extension)
 		s.ext.Refresh()
 	}
 

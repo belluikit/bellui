@@ -4,8 +4,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/belluikit/bellui/storage"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2/storage"
+	"github.com/belluikit/bellui/v2/storage/repository"
 
 	"github.com/stretchr/testify/assert"
 )

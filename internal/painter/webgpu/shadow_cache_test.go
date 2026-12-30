@@ -9,8 +9,8 @@ import (
 	"github.com/belluikit/webgpu/wgpu"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestShadowKeyIgnoresPlacement pins what the #434 shadow cache shares: shadows
@@ -20,7 +20,7 @@ func TestShadowKeyIgnoresPlacement(t *testing.T) {
 	p := &painter{pixScale: 2, groupOpacity: 1}
 	shadow := func(mod func(*canvas.BoxShadow)) *canvas.BoxShadow {
 		s := canvas.NewBoxShadow(color.NRGBA{A: 80}, 6)
-		s.CornerRadius = 12
+		s.SetCornerRadius(12)
 		s.Resize(geo.NewSize(180, 200))
 		if mod != nil {
 			mod(s)
@@ -31,14 +31,15 @@ func TestShadowKeyIgnoresPlacement(t *testing.T) {
 
 	moved := shadow(func(s *canvas.BoxShadow) {
 		s.Move(geo.NewPos(400, 300))
-		s.OffsetX, s.OffsetY = 3, 5
+		s.SetOffsetX(3)
+		s.SetOffsetY(5)
 	})
 	assert.Equal(t, base, p.shadowKeyFor(moved), "position and offset must not split the cache")
 
 	for name, mod := range map[string]func(*canvas.BoxShadow){
-		"color":  func(s *canvas.BoxShadow) { s.Color = color.NRGBA{A: 120} },
-		"blur":   func(s *canvas.BoxShadow) { s.BlurRadius = 8 },
-		"corner": func(s *canvas.BoxShadow) { s.CornerRadius = 4 },
+		"color":  func(s *canvas.BoxShadow) { s.SetColor(color.NRGBA{A: 120}) },
+		"blur":   func(s *canvas.BoxShadow) { s.SetBlurRadius(8) },
+		"corner": func(s *canvas.BoxShadow) { s.SetCornerRadius(4) },
 		"size":   func(s *canvas.BoxShadow) { s.Resize(geo.NewSize(180, 201)) },
 	} {
 		assert.NotEqual(t, base, p.shadowKeyFor(shadow(mod)), name)

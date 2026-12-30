@@ -3,33 +3,40 @@ package widget
 import (
 	"errors"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ bellui.Validatable = (*Entry)(nil)
 
-// hasValidator reports whether any validation rule applies -- the app's public
+// hasValidator reports whether any validation rule applies: the app's
 // [Entry.Validator], the data-binding conversion check installed by
-// [Entry.Bind], or both.
+// [Entry.Bind], or that of a widget built on Entry.
 func (e *Entry) hasValidator() bool {
-	return e.Validator != nil || e.validatorInternal != nil
+	return e.validator != nil || e.validatorInternal != nil || e.validatorOwn != nil
 }
 
-// runValidator composes the data-binding conversion check with the app's
-// Validator. A conversion error wins: text that cannot be written to the bound
-// source is invalid whatever the app's rule says about it.
+// runValidator composes the three checks. A conversion error wins: text that
+// cannot be written to the bound source is invalid whatever the app's rule says
+// about it. Then comes the widget's own check, so the app's rule for a number or a
+// date only gets text that is one.
 func (e *Entry) runValidator(text string) error {
 	if e.validatorInternal != nil {
 		if err := e.validatorInternal(text); err != nil {
 			return err
 		}
 	}
-	if e.Validator != nil {
-		return e.Validator(text)
+	if e.validatorOwn != nil {
+		if err := e.validatorOwn(text); err != nil {
+			return err
+		}
+	}
+	if e.validator != nil {
+		return e.validator(text)
 	}
 	return nil
 }
@@ -40,21 +47,18 @@ func (e *Entry) Validate() error {
 		return nil
 	}
 
-	err := e.runValidator(e.Text)
+	err := e.runValidator(e.text)
 	e.SetValidationError(err)
 	return err
 }
 
 // validate works like Validate but only updates the internal state and does not refresh.
 func (e *Entry) validate() {
-	if e.onTextChecked != nil {
-		e.onTextChecked()
-	}
 	if !e.hasValidator() {
 		return
 	}
 
-	err := e.runValidator(e.Text)
+	err := e.runValidator(e.text)
 	e.setValidationError(err)
 }
 
@@ -66,15 +70,13 @@ func (e *Entry) SetOnValidationChanged(callback func(error)) {
 
 // SetValidationError manually updates the validation status until the next input change.
 func (e *Entry) SetValidationError(err error) {
-	if !e.hasValidator() && !e.AlwaysShowValidationError {
+	if !e.hasValidator() && !e.alwaysShowValidationError {
 		return
 	}
 
-	if !e.setValidationError(err) {
-		return
+	if e.setValidationError(err) {
+		e.stateChanged(tree.Paint)
 	}
-
-	e.Refresh()
 }
 
 // setValidationError sets the validation error and returns a bool to indicate if it changes.
@@ -149,11 +151,11 @@ func (r *validationStatusRenderer) Refresh() {
 		return
 	}
 
-	if r.entry.validationError == nil && r.entry.Text != "" && r.entry.hasValidator() {
-		r.icon.Resource = th.Icon(theme.IconNameConfirm)
+	if r.entry.validationError == nil && r.entry.text != "" && r.entry.hasValidator() {
+		r.icon.SetResource(th.Icon(theme.IconNameConfirm))
 		r.icon.Show()
-	} else if r.entry.validationError != nil && !r.entry.focused && (r.entry.dirty || r.entry.AlwaysShowValidationError) {
-		r.icon.Resource = theme.NewErrorThemedResource(th.Icon(theme.IconNameError))
+	} else if r.entry.validationError != nil && !r.entry.focused && (r.entry.dirty || r.entry.alwaysShowValidationError) {
+		r.icon.SetResource(theme.NewErrorThemedResource(th.Icon(theme.IconNameError)))
 		r.icon.Show()
 	} else {
 		r.icon.Hide()

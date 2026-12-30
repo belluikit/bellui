@@ -3,9 +3,9 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -29,7 +29,7 @@ func TestRichEntry_ComposePreeditDoesNotTouchDocument(t *testing.T) {
 	e.FocusGained()
 
 	changed := 0
-	e.OnChanged = func() { changed++ }
+	e.onChanged = func() { changed++ }
 	e.caret, e.anchor = 1, 1
 
 	e.Compose(&event.PreeditEvent{Text: "ni", CursorPos: 2})

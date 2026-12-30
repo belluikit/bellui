@@ -106,14 +106,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // page is loaded as a data: URL so the probe needs no network. The bold
@@ -456,8 +456,7 @@ func (p *probe) webIn(img image.Image, r geo.Rectangle) float64 {
 
 func (p *probe) scrollTo(y float32) {
 	bellui.DoAndWait(func() {
-		p.scroll.Offset = geo.NewPos(0, y)
-		p.scroll.Refresh()
+		p.scroll.ScrollToOffset(geo.NewPos(0, y))
 	})
 	time.Sleep(1200 * time.Millisecond)
 }
@@ -519,7 +518,7 @@ func (p *probe) measureOcclusion() {
 	// A shown PopUp's own rectangle is the full-canvas overlay container; the
 	// visible body is its Content. Read it only after the popup has been laid
 	// out — ShowAtPosition records a position, it does not place the content.
-	popRect := p.rectOf(pop.Content)
+	popRect := p.rectOf(pop.Content())
 
 	shot2 := p.shot("b.png")
 	cap2 := belluiCapture(p.w)
@@ -647,8 +646,7 @@ func (p *probe) measureResize() {
 func (p *probe) measureFocus() {
 	fmt.Printf("\n[FOCUS]     bellui Entry vs. the web engine\n")
 	bellui.DoAndWait(func() {
-		p.scroll.Offset = geo.NewPos(0, 0)
-		p.scroll.Refresh()
+		p.scroll.ScrollToOffset(geo.NewPos(0, 0))
 		p.w.Canvas().Focus(p.entry)
 	})
 	time.Sleep(500 * time.Millisecond)

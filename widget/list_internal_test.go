@@ -6,15 +6,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/binding"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/binding"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -22,15 +24,14 @@ import (
 func TestNewList(t *testing.T) {
 	list := createList(1000)
 
-	content := &bellui.Container{
-		Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-			NewIcon(theme.DocumentIcon()),
-			NewLabel("Template Object"),
-		},
-	}
+	content := bellui.NewContainer(
+		layout.NewHBoxLayout(),
+		NewIcon(theme.DocumentIcon()),
+		NewLabel("Template Object"),
+	)
 	template := newListItem(content, nil)
 
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 	assert.GreaterOrEqual(t, list.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, list.MinSize(), template.MinSize().Max(test.TempWidgetRenderer(t, list).(*listRenderer).scroller.MinSize()))
 	assert.Equal(t, float32(0), list.offsetY)
@@ -54,7 +55,7 @@ func TestNewListWithData(t *testing.T) {
 
 	template := NewLabel("Template Object")
 
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 	assert.GreaterOrEqual(t, list.MinSize().Width, template.MinSize().Width)
 	assert.Equal(t, list.MinSize(), template.MinSize().Max(test.TempWidgetRenderer(t, list).(*listRenderer).scroller.MinSize()))
 	assert.Equal(t, float32(0), list.offsetY)
@@ -183,14 +184,14 @@ func TestList_OffsetChange(t *testing.T) {
 
 func TestList_Hover(t *testing.T) {
 	list := createList(1000)
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 
 	onSurface := theme.Color(theme.ColorNameOnSurface)
 	hoverColor := theme.StateLayerHover(onSurface)
 	for i := 0; i < 2; i++ {
 		assert.False(t, children[i].(*listItem).background.Visible())
 		children[i].(*listItem).HoverIn(&event.HoverEvent{})
-		assert.Equal(t, children[i].(*listItem).background.FillColor, hoverColor)
+		assert.Equal(t, children[i].(*listItem).background.FillColor(), hoverColor)
 		children[i].(*listItem).HoverOut()
 		assert.False(t, children[i].(*listItem).background.Visible())
 	}
@@ -219,35 +220,35 @@ func TestList_ScrollTo(t *testing.T) {
 
 	offset := 0
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	list.ScrollTo(20)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	offset = expectOffsetBelow(200)
 	list.ScrollTo(200)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	offset = expectOffsetBelow(999)
 	list.ScrollTo(999)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	offset = expectOffsetAbove(500)
 	list.ScrollTo(500)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	list.ScrollTo(1000)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	offset = expectOffsetAbove(1)
 	list.ScrollTo(1)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 }
 
 func TestList_ScrollToBottom(t *testing.T) {
@@ -262,7 +263,7 @@ func TestList_ScrollToBottom(t *testing.T) {
 
 	list.ScrollToBottom()
 	assert.Equal(t, expectedOffset, int(list.offsetY))
-	assert.Equal(t, expectedOffset, int(list.scroller.Offset.Y))
+	assert.Equal(t, expectedOffset, int(list.scroller.Offset().Y))
 }
 
 func TestList_ScrollToTop(t *testing.T) {
@@ -271,12 +272,12 @@ func TestList_ScrollToTop(t *testing.T) {
 	tmpOffset := float32(50)
 	list.ScrollToOffset(tmpOffset)
 	assert.Equal(t, tmpOffset, list.offsetY)
-	assert.Equal(t, tmpOffset, list.scroller.Offset.Y)
+	assert.Equal(t, tmpOffset, list.scroller.Offset().Y)
 
 	offset := float32(0)
 	list.ScrollToTop()
 	assert.Equal(t, offset, list.offsetY)
-	assert.Equal(t, offset, list.scroller.Offset.Y)
+	assert.Equal(t, offset, list.scroller.Offset().Y)
 }
 
 func TestList_ScrollOffset(t *testing.T) {
@@ -301,16 +302,16 @@ func TestList_ScrollOffset(t *testing.T) {
 
 func TestList_Selection(t *testing.T) {
 	list := createList(1000)
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 
 	assert.False(t, children[0].(*listItem).background.Visible())
 	children[0].(*listItem).Tapped(&event.PointEvent{})
-	assert.Equal(t, children[0].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, children[0].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[0].(*listItem).background.Visible())
 	assert.Len(t, list.selected, 1)
 	assert.Equal(t, 0, list.selected[0])
 	children[1].(*listItem).Tapped(&event.PointEvent{})
-	assert.Equal(t, children[1].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, children[1].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[1].(*listItem).background.Visible())
 	assert.Len(t, list.selected, 1)
 	assert.Equal(t, 1, list.selected[0])
@@ -320,7 +321,7 @@ func TestList_Selection(t *testing.T) {
 	list.SetItemHeight(2, 220)
 	list.SetItemHeight(3, 220)
 	assert.Equal(t, offset, int(list.offsetY))
-	assert.Equal(t, offset, int(list.scroller.Offset.Y))
+	assert.Equal(t, offset, int(list.scroller.Offset().Y))
 
 	list.Select(200)
 	// Compute expected offset dynamically: items 2 and 3 are 220px, rest are itemMin.Height.
@@ -331,7 +332,7 @@ func TestList_Selection(t *testing.T) {
 	y := float32(200)*itemH + float32(200)*sep + float32(2)*(220-itemH)
 	expectedOffset := int(y + itemH - scrollerH)
 	assert.Equal(t, expectedOffset, int(list.offsetY))
-	assert.Equal(t, expectedOffset, int(list.scroller.Offset.Y))
+	assert.Equal(t, expectedOffset, int(list.scroller.Offset().Y))
 }
 
 func TestList_Select(t *testing.T) {
@@ -350,9 +351,9 @@ func TestList_Select(t *testing.T) {
 	// Scrolling down to item 50 (below viewport).
 	expectedOffset50 := int(yForItem(50) + itemH - scrollerH)
 	assert.Equal(t, expectedOffset50, int(list.offsetY))
-	lo := list.scroller.Content.(*bellui.Container).Layout.(*listLayout)
+	lo := list.scroller.Content().(*bellui.Container).Layout().(*listLayout)
 	visible50, _ := lo.searchVisible(lo.visible, 50)
-	assert.Equal(t, visible50.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible50.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible50.background.Visible())
 
 	list.Select(5)
@@ -360,7 +361,7 @@ func TestList_Select(t *testing.T) {
 	expectedOffset5 := int(yForItem(5))
 	assert.Equal(t, expectedOffset5, int(list.offsetY))
 	visible5, _ := lo.searchVisible(lo.visible, 5)
-	assert.Equal(t, visible5.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible5.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible5.background.Visible())
 
 	list.Select(6)
@@ -369,24 +370,24 @@ func TestList_Select(t *testing.T) {
 	visible5, _ = lo.searchVisible(lo.visible, 5)
 	visible6, _ := lo.searchVisible(lo.visible, 6)
 	assert.False(t, visible5.background.Visible())
-	assert.Equal(t, visible6.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible6.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible6.background.Visible())
 }
 
 func TestList_Unselect(t *testing.T) {
 	list := createList(1000)
 	var unselected ListItemID
-	list.OnUnselected = func(id ListItemID) {
+	list.onUnselected = func(id ListItemID) {
 		unselected = id
 	}
 
 	list.Select(10)
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, children[10].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
+	assert.Equal(t, children[10].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[10].(*listItem).background.Visible())
 
 	list.Unselect(10)
-	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	children = list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 	assert.False(t, children[10].(*listItem).background.Visible())
 	assert.Nil(t, list.selected)
 	assert.Equal(t, 10, unselected)
@@ -406,13 +407,14 @@ func TestList_DataChange(t *testing.T) {
 	test.NewTempApp(t)
 
 	list, w := setupList(t)
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	changeData(list)
 	list.Refresh()
-	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	tree.CatchUpAll()
+	children = list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	test.AssertRendersToMarkup(t, "list/new_data.xml", w.Canvas())
 }
 
@@ -420,12 +422,12 @@ func TestList_ItemDataChange(t *testing.T) {
 	test.NewTempApp(t)
 
 	list, _ := setupList(t)
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
+	assert.Equal(t, "Test Item 0", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 	changeData(list)
 	list.RefreshItem(0)
-	children = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects[1].(*Label).Text)
+	children = list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
+	assert.Equal(t, "a", children[0].(*listItem).child.(*bellui.Container).Objects()[1].(*Label).text)
 }
 
 func TestList_SmallList(t *testing.T) {
@@ -439,27 +441,27 @@ func TestList_SmallList(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return &bellui.Container{
-				Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-					NewIcon(theme.DocumentIcon()),
-					NewLabel("Template Object"),
-				},
-			}
+			return bellui.NewContainer(
+				layout.NewHBoxLayout(),
+				NewIcon(theme.DocumentIcon()),
+				NewLabel("Template Object"),
+			)
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	w := test.NewTempWindow(t, list)
 	w.Resize(geo.NewSize(200, 400))
 
-	visibleCount := len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
+	visibleCount := len(list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children)
 	assert.Equal(t, 1, visibleCount)
 
 	data = append(data, "Test Item 1")
 	list.Refresh()
+	tree.CatchUpAll()
 
-	visibleCount = len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
+	visibleCount = len(list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children)
 	assert.Equal(t, 2, visibleCount)
 
 	test.AssertRendersToMarkup(t, "list/small.xml", w.Canvas())
@@ -468,14 +470,15 @@ func TestList_SmallList(t *testing.T) {
 func TestList_ClearList(t *testing.T) {
 	test.NewTempApp(t)
 	list, w := setupList(t)
-	assert.Equal(t, 1000, list.Length())
+	assert.Equal(t, 1000, list.length())
 
-	list.Length = func() int {
+	list.length = func() int {
 		return 0
 	}
 	list.Refresh()
+	tree.CatchUpAll()
 
-	visibleCount := len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
+	visibleCount := len(list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children)
 
 	assert.Equal(t, 0, visibleCount)
 	test.AssertRendersToMarkup(t, "list/cleared.xml", w.Canvas())
@@ -491,27 +494,27 @@ func TestList_RemoveItem(t *testing.T) {
 			return len(data)
 		},
 		func() core.CanvasObject {
-			return &bellui.Container{
-				Layout: layout.NewHBoxLayout(), Objects: []core.CanvasObject{
-					NewIcon(theme.DocumentIcon()),
-					NewLabel("Template Object"),
-				},
-			}
+			return bellui.NewContainer(
+				layout.NewHBoxLayout(),
+				NewIcon(theme.DocumentIcon()),
+				NewLabel("Template Object"),
+			)
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	w := test.NewTempWindow(t, list)
 	w.Resize(geo.NewSize(200, 400))
 
-	visibleCount := len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
+	visibleCount := len(list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children)
 	assert.Equal(t, 3, visibleCount)
 
 	data = data[:len(data)-1]
 	list.Refresh()
+	tree.CatchUpAll()
 
-	visibleCount = len(list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children)
+	visibleCount = len(list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children)
 	assert.Equal(t, 2, visibleCount)
 	test.AssertRendersToMarkup(t, "list/item_removed.xml", w.Canvas())
 }
@@ -538,21 +541,22 @@ func TestList_ScrollThenShrink(t *testing.T) {
 	w := test.NewTempWindow(t, list)
 	w.Resize(geo.NewSize(300, 300))
 
-	visibles := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	visibles := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 	visibleCount := len(visibles)
 	assert.Greater(t, visibleCount, 0)
 
 	list.scroller.ScrollToBottom()
-	visibles = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
-	assert.Equal(t, "Data 19", visibles[len(visibles)-1].(*listItem).child.(*Label).Text)
+	visibles = list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
+	assert.Equal(t, "Data 19", visibles[len(visibles)-1].(*listItem).child.(*Label).text)
 
 	data = data[:1]
-	assert.NotPanics(t, func() { list.Refresh() })
+	list.Refresh()
+	assert.NotPanics(t, tree.CatchUpAll)
 
-	visibles = list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	visibles = list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 	visibleCount = len(visibles)
 	assert.Equal(t, 1, visibleCount)
-	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).Text)
+	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).text)
 }
 
 func TestList_ScrollThenResizeWindow(t *testing.T) {
@@ -582,10 +586,10 @@ func TestList_ScrollThenResizeWindow(t *testing.T) {
 	// increase window size enough so that all elements are visible
 	w.Resize(geo.NewSize(300, 1000))
 
-	visibles := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	visibles := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 	visibleCount := len(visibles)
 	assert.Equal(t, 20, visibleCount)
-	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).Text)
+	assert.Equal(t, "Data 0", visibles[0].(*listItem).child.(*Label).text)
 }
 
 func TestList_NoFunctionsSet(t *testing.T) {
@@ -609,7 +613,7 @@ func TestList_Focus(t *testing.T) {
 	assert.NotNil(t, canvas.Focused())
 	assert.Equal(t, 0, canvas.Focused().(*List).currentFocus)
 
-	children := list.scroller.Content.(*bellui.Container).Layout.(*listLayout).children
+	children := list.scroller.Content().(*bellui.Container).Layout().(*listLayout).children
 	assert.True(t, children[0].(*listItem).hovered)
 	assert.False(t, children[1].(*listItem).hovered)
 	assert.False(t, children[2].(*listItem).hovered)
@@ -640,10 +644,10 @@ func createList(items int) *List {
 		},
 		func() core.CanvasObject {
 			icon := NewIcon(theme.DocumentIcon())
-			return &bellui.Container{Layout: layout.NewBorderLayout(nil, nil, icon, nil), Objects: []core.CanvasObject{icon, NewLabel("Template Object")}}
+			return bellui.NewContainer(layout.NewBorderLayout(nil, nil, icon, nil), icon, NewLabel("Template Object"))
 		},
 		func(id ListItemID, item core.CanvasObject) {
-			item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+			item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 		},
 	)
 	list.Resize(geo.NewSize(200, 1000))
@@ -652,11 +656,11 @@ func createList(items int) *List {
 
 func changeData(list *List) {
 	data := []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z"}
-	list.Length = func() int {
+	list.length = func() int {
 		return len(data)
 	}
-	list.UpdateItem = func(id ListItemID, item core.CanvasObject) {
-		item.(*bellui.Container).Objects[1].(*Label).SetText(data[id])
+	list.updateItem = func(id ListItemID, item core.CanvasObject) {
+		item.(*bellui.Container).Objects()[1].(*Label).SetText(data[id])
 	}
 }
 
@@ -715,6 +719,7 @@ func TestList_RefreshUpdatesAllItems(t *testing.T) {
 	assert.Equal(t, "0.", printOut)
 
 	list.Refresh()
+	tree.CatchUpAll()
 	assert.Equal(t, "0.0.", printOut)
 }
 
@@ -734,7 +739,7 @@ func TestList_ScrollToLargeItem(t *testing.T) {
 
 	w.SetContent(list)
 	list.scrollTo(9)
-	assert.Equal(t, list.scroller.Content.MinSize().Height-list.Size().Height, list.scroller.Offset.Y)
+	assert.Equal(t, list.scroller.Content().MinSize().Height-list.Size().Height, list.scroller.Offset().Y)
 }
 
 var minSize geo.Size

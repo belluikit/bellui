@@ -1,6 +1,6 @@
 package embedded
 
-import "github.com/belluikit/bellui/event"
+import "github.com/belluikit/bellui/v2/event"
 
 // KeyDirection specifies the press/release of a key event
 //

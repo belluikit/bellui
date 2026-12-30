@@ -1,6 +1,9 @@
 package canvas
 
-import "github.com/belluikit/bellui/geo"
+import (
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+)
 
 // BackdropBlur is a canvas object that captures the content behind it,
 // applies a Gaussian blur, and renders the blurred result as a background.
@@ -13,14 +16,12 @@ import "github.com/belluikit/bellui/geo"
 type BackdropBlur struct {
 	baseObject
 
-	// BlurRadius is the blur radius in logical pixels, as for BoxShadow: the
-	// content behind is blurred by a Gaussian of sigma BlurRadius/2.
-	BlurRadius float32
+	blurRadius float32
 }
 
 // NewBackdropBlur creates a backdrop blur canvas object.
 func NewBackdropBlur(radius float32) *BackdropBlur {
-	return &BackdropBlur{BlurRadius: radius}
+	return &BackdropBlur{blurRadius: radius}
 }
 
 // Refresh marks this backdrop blur for re-capture on the next frame.
@@ -60,4 +61,30 @@ func (b *BackdropBlur) Resize(s geo.Size) {
 // MinSize returns the minimum size — backdrop blur has no inherent size.
 func (b *BackdropBlur) MinSize() geo.Size {
 	return geo.NewSize(0, 0)
+}
+
+// HeightForWidth is the height of MinSize, at every width.
+//
+// Since: 2.0
+func (b *BackdropBlur) HeightForWidth(float32) float32 { return b.MinSize().Height }
+
+// BlurRadius is how strong the blur is, as for [BoxShadow.BlurRadius].
+//
+// Since: 2.0
+func (b *BackdropBlur) BlurRadius() float32 {
+	own.Check()
+	return b.blurRadius
+}
+
+// SetBlurRadius changes [BackdropBlur.BlurRadius], and captures and draws what is
+// behind again.
+//
+// Since: 2.0
+func (b *BackdropBlur) SetBlurRadius(radius float32) {
+	own.Check()
+	if b.blurRadius == radius {
+		return
+	}
+	b.blurRadius = radius
+	changed(&b.node, b)
 }

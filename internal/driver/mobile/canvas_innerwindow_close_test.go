@@ -5,14 +5,14 @@ package mobile
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	_ "github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	_ "github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -40,11 +40,11 @@ func tapAt(c *canvas, pos geo.Position) {
 func showWindowedDialogFrame(c *canvas, onClose func()) *widget.PopUp {
 	body := widget.NewLabel("dialog body")
 	win := container.NewInnerWindow("", body)
-	win.Alignment = widget.ButtonAlignTrailing
+	win.SetAlignment(widget.ButtonAlignTrailing)
 	pop := widget.NewModalPopUp(win, c)
 	pop.SetPadded(false)
-	win.CloseIntercept = onClose
-	win.OnMaximized = func() {}
+	win.SetCloseIntercept(onClose)
+	win.SetOnMaximized(func() {})
 	pop.Resize(geo.NewSize(300, 200))
 	pop.Show()
 	c.EnsureMinSize()

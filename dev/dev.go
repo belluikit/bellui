@@ -19,14 +19,15 @@ import (
 	"image/color"
 	"log"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Enable adds developer tools to the given window.
@@ -131,8 +132,8 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 
 		// Border rectangle.
 		border := canvas.NewRectangle(depthColors[ci])
-		border.StrokeColor = borderColors[ci]
-		border.StrokeWidth = 1
+		border.SetStrokeColor(borderColors[ci])
+		border.SetStrokeWidth(1)
 		border.Move(pos)
 		border.Resize(size)
 		*out = append(*out, border)
@@ -140,7 +141,7 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 		// Type label.
 		typeName := fmt.Sprintf("%T", obj)
 		label := canvas.NewText(typeName, borderColors[ci])
-		label.TextSize = 8
+		label.SetTextSize(8)
 		label.Move(pos.AddXY(2, 1))
 		*out = append(*out, label)
 	}
@@ -148,7 +149,7 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 	// Descend into children.
 	switch c := obj.(type) {
 	case *bellui.Container:
-		for _, child := range c.Objects {
+		for _, child := range kids.Of(c) {
 			li.walkObjects(child, pos, depth+1, out)
 		}
 	case core.Widget:

@@ -4,8 +4,8 @@ import (
 	"image"
 	"time"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 var svgs async.Map[string, *svgInfo]
@@ -59,12 +59,10 @@ func destroyExpiredSvgs(now time.Time) {
 	})
 }
 
+// overriddenName is name, told apart for each theme override o can be in.
 func overriddenName(name string, o core.CanvasObject) string {
-	if o != nil { // for overridden themes get the cache key right
-		if over, ok := overrides.Load(o); ok {
-			return over.cacheID + name
-		}
+	if o == nil {
+		return name
 	}
-
-	return name
+	return WidgetScopeID(o) + name
 }

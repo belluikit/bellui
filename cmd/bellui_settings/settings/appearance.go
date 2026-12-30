@@ -6,19 +6,20 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	internalapp "github.com/belluikit/bellui/internal/app"
-	internaltheme "github.com/belluikit/bellui/internal/theme"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	internalapp "github.com/belluikit/bellui/v2/internal/app"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const (
@@ -79,7 +80,7 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 	animations := widget.NewCheck("Animate widgets", func(on bool) {
 		s.belluiSettings.DisableAnimations = !on
 	})
-	animations.Checked = !s.belluiSettings.DisableAnimations
+	animations.SetCheckedSilently(!s.belluiSettings.DisableAnimations)
 	for _, c := range theme.PrimaryColorNames() {
 		b := newPrimaryColorButton(c, s)
 		s.colors = append(s.colors, b)
@@ -93,7 +94,7 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 
 	box.Add(widget.NewCard("Appearance", "", appearance))
 	bottom := container.NewHBox(layout.NewSpacer(),
-		&widget.Button{Text: "Apply", Importance: widget.HighImportance, OnTapped: func() {
+		bellui.With(widget.NewButton("Apply", func() {
 			if s.belluiSettings.Scale == 0.0 {
 				s.chooseScale(1.0)
 			}
@@ -103,7 +104,9 @@ func (s *Settings) LoadAppearanceScreen(w bellui.Window) core.CanvasObject {
 			}
 
 			s.appliedScale(s.belluiSettings.Scale)
-		}})
+		}), func(b *widget.Button) {
+			b.SetImportance(widget.HighImportance)
+		}))
 
 	return container.NewBorder(box, bottom, nil, nil,
 		container.NewCenter(s.preview))
@@ -150,7 +153,7 @@ func (s *Settings) loadFromFile(path string) error {
 }
 
 func (s *Settings) refreshPreview() {
-	s.preview.Objects[0].(*canvas.Rectangle).FillColor = s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark)
+	kids.Of(s.preview)[0].(*canvas.Rectangle).SetFillColor(s.userTheme.Color(theme.ColorNameBackground, theme.VariantDark))
 	s.preview.Refresh()
 }
 
@@ -201,11 +204,11 @@ func newPrimaryColorButton(name string, s *Settings) *primaryColorButton {
 
 func (c *primaryColorButton) CreateRenderer() core.WidgetRenderer {
 	r := canvas.NewRectangle(internaltheme.PrimaryColorNamed(c.name))
-	r.CornerRadius = theme.SelectionRadiusSize()
-	r.StrokeWidth = 5
+	r.SetCornerRadius(theme.SelectionRadiusSize())
+	r.SetStrokeWidth(5)
 
 	if c.name == c.s.belluiSettings.PrimaryColor {
-		r.StrokeColor = theme.Color(theme.ColorNamePrimary)
+		r.SetStrokeColor(theme.Color(theme.ColorNamePrimary))
 	}
 
 	return &primaryColorButtonRenderer{c: c, rect: r, objs: []core.CanvasObject{r}}
@@ -236,12 +239,12 @@ func (c *primaryColorButtonRenderer) MinSize() geo.Size {
 
 func (c *primaryColorButtonRenderer) Refresh() {
 	if c.c.name == c.c.s.belluiSettings.PrimaryColor {
-		c.rect.StrokeColor = theme.Color(theme.ColorNamePrimary)
+		c.rect.SetStrokeColor(theme.Color(theme.ColorNamePrimary))
 	} else {
-		c.rect.StrokeColor = color.Transparent
+		c.rect.SetStrokeColor(color.Transparent)
 	}
-	c.rect.FillColor = internaltheme.PrimaryColorNamed(c.c.name)
-	c.rect.CornerRadius = theme.SelectionRadiusSize()
+	c.rect.SetFillColor(internaltheme.PrimaryColorNamed(c.c.name))
+	c.rect.SetCornerRadius(theme.SelectionRadiusSize())
 
 	c.rect.Refresh()
 }
@@ -294,8 +297,8 @@ func createPreviewWidget() core.CanvasObject {
 	password := widget.NewPasswordEntry()
 	form := widget.NewForm(widget.NewFormItem("Username", username),
 		widget.NewFormItem("Password", password))
-	form.OnCancel = func() {}
-	form.OnSubmit = func() {}
+	form.SetOnCancel(func() {})
+	form.SetOnSubmit(func() {})
 	content := container.NewVBox(
 		widget.NewLabelWithStyle("Theme Preview", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}), form,
 	)

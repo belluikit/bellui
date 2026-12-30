@@ -3,9 +3,9 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // On a phone or tablet a tap selects without focusing the canvas: the mobile
@@ -44,7 +44,7 @@ func TestTapFocusesCanvasOnlyOffMobile(t *testing.T) {
 			}
 
 			c.nodes["a"].Tapped(&event.PointEvent{})
-			if !c.nodes["a"].Selected {
+			if !c.nodes["a"].selected {
 				t.Error("a node tap did not select the node")
 			}
 		})

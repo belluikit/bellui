@@ -4,12 +4,11 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -20,12 +19,10 @@ func TestCenterLayout(t *testing.T) {
 
 	obj := canvas.NewRectangle(color.NRGBA{0, 0, 0, 0})
 	obj.SetMinSize(min)
-	container := &bellui.Container{
-		Objects: []core.CanvasObject{obj},
-	}
+	container := bellui.NewContainer(nil, obj)
 	container.Resize(size)
 
-	layout.NewCenterLayout().Layout(container.Objects, size)
+	layout.NewCenterLayout().Layout(container.Objects(), size)
 
 	assert.Equal(t, obj.Size(), min)
 	assert.Equal(t, geo.NewPos(45, 45), obj.Position())
@@ -36,7 +33,7 @@ func TestCenterLayout_MinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	layoutMin := layout.NewCenterLayout().MinSize(container.Objects)
+	layoutMin := layout.NewCenterLayout().MinSize(container.Objects())
 
 	assert.Equal(t, minSize, layoutMin)
 }
@@ -47,7 +44,7 @@ func TestCenterLayout_MinSize_Hidden(t *testing.T) {
 	text2 := canvas.NewText("1\n2", color.NRGBA{0, 0xff, 0, 0})
 
 	container := container.NewWithoutLayout(text1, text2)
-	layoutMin := layout.NewCenterLayout().MinSize(container.Objects)
+	layoutMin := layout.NewCenterLayout().MinSize(container.Objects())
 
 	assert.Equal(t, text2.MinSize(), layoutMin)
 }
@@ -57,7 +54,7 @@ func TestContainerCenterLayoutMinSize(t *testing.T) {
 	minSize := text.MinSize()
 
 	container := container.NewWithoutLayout(text)
-	container.Layout = layout.NewCenterLayout()
+	container.SetLayout(layout.NewCenterLayout())
 	layoutMin := container.MinSize()
 
 	assert.Equal(t, minSize, layoutMin)

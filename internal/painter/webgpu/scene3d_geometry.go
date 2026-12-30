@@ -14,7 +14,9 @@ package webgpu
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
+	"github.com/belluikit/bellui/v2/canvas"
 )
 
 // buildScene3DVerts expands all scene meshes into a flat interleaved vertex
@@ -25,8 +27,9 @@ import (
 // Returns nil if there is no geometry. (Identical to the GL port — pure math.)
 func buildScene3DVerts(scene *canvas.Scene3D, camPos canvas.Vec3, backfaceCulling bool) []float32 {
 	totalFaces := 0
-	for i := range scene.Meshes {
-		totalFaces += len(scene.Meshes[i].Faces)
+	meshes := shapes.List[canvas.Mesh3D](scene)
+	for i := range meshes {
+		totalFaces += len(meshes[i].Faces)
 	}
 	if totalFaces == 0 {
 		return nil
@@ -34,8 +37,8 @@ func buildScene3DVerts(scene *canvas.Scene3D, camPos canvas.Vec3, backfaceCullin
 
 	verts := make([]float32, 0, totalFaces*30)
 
-	for mi := range scene.Meshes {
-		mesh := &scene.Meshes[mi]
+	for mi := range meshes {
+		mesh := &meshes[mi]
 		for fi, face := range mesh.Faces {
 			if face.A >= len(mesh.Vertices) || face.B >= len(mesh.Vertices) || face.C >= len(mesh.Vertices) {
 				continue
@@ -122,13 +125,13 @@ func computeScene3DMVP(cam canvas.Camera3D, pixW, pixH int) [16]float32 {
 // depth-remapped MVP plus the first (or default) directional light.
 func sceneUniforms(scene *canvas.Scene3D, pixW, pixH int) Scene3DUniforms {
 	light := canvas.DefaultLight()
-	if len(scene.Lights) > 0 {
-		light = scene.Lights[0]
+	if len(scene.Lights()) > 0 {
+		light = scene.Lights()[0]
 	}
 	dir := light.Direction.Normalize()
 	lr, lg, lb := lightColorToRGB(light.Color)
 	return Scene3DUniforms{
-		MVP:        computeScene3DMVP(scene.Camera, pixW, pixH),
+		MVP:        computeScene3DMVP(scene.Camera(), pixW, pixH),
 		LightDir:   [3]float32{dir.X, dir.Y, dir.Z},
 		LightColor: [3]float32{lr, lg, lb},
 		Ambient:    light.Ambient,

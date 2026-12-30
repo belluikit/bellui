@@ -4,8 +4,8 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -22,7 +22,7 @@ func TestCircle_FillColor(t *testing.T) {
 	c := color.White
 	circle := canvas.NewCircle(c)
 
-	assert.Equal(t, c, circle.FillColor)
+	assert.Equal(t, c, circle.FillColor())
 }
 
 func TestCircle_Resize(t *testing.T) {

@@ -5,10 +5,10 @@ package webgpu
 import (
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
 )
 
 // Scene3D for WebGPU (pre-rebrand tracker #224), porting internal/painter/gl/draw_scene3d.go. The GL
@@ -92,7 +92,7 @@ func (p *painter) sceneTexture(scene *canvas.Scene3D, size geo.Size) (*Texture, 
 // with hardware z-buffering and returns it. With no geometry it falls back to the
 // software renderer (background only), matching the GL path.
 func (p *painter) renderScene(scene *canvas.Scene3D, pixW, pixH int) *Texture {
-	verts := buildScene3DVerts(scene, scene.Camera.Position, scene.BackfaceCulling)
+	verts := buildScene3DVerts(scene, scene.Camera().Position, scene.BackfaceCulling())
 	if len(verts) == 0 {
 		tex, err := p.dev.CreateImageTexture(scene.Render(pixW, pixH))
 		if err != nil {
@@ -107,8 +107,8 @@ func (p *painter) renderScene(scene *canvas.Scene3D, pixW, pixH int) *Texture {
 	}
 
 	clear := wgpu.Color{}
-	if scene.Background != nil {
-		r, g, b, a := scene.Background.RGBA()
+	if scene.Background() != nil {
+		r, g, b, a := scene.Background().RGBA()
 		clear = wgpu.Color{R: float64(r) / 0xffff, G: float64(g) / 0xffff, B: float64(b) / 0xffff, A: float64(a) / 0xffff}
 	}
 

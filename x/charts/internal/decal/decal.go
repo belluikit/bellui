@@ -7,9 +7,9 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/x/charts/internal/contrast"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/x/charts/v2/internal/contrast"
 )
 
 // Pattern is a component.DecalPattern, value for value.
@@ -67,7 +67,7 @@ func raster(pos geo.Position, size geo.Size, at func(x, y float64) (color.NRGBA,
 	})
 	r.Move(pos)
 	r.Resize(size)
-	r.ScaleMode = canvas.ImageScalePixels
+	r.SetScaleMode(canvas.ImageScalePixels)
 	return r
 }
 

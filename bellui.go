@@ -7,9 +7,9 @@
 //
 //	package main
 //
-//	import "github.com/belluikit/bellui/app"
-//	import "github.com/belluikit/bellui/container"
-//	import "github.com/belluikit/bellui/widget"
+//	import "github.com/belluikit/bellui/v2/app"
+//	import "github.com/belluikit/bellui/v2/container"
+//	import "github.com/belluikit/bellui/v2/widget"
 //
 //	func main() {
 //		a := app.New()
@@ -31,19 +31,19 @@
 // The root bellui package defines application-level interfaces and types.
 // Fundamental types are in sub-packages:
 //
-//   - [github.com/belluikit/bellui/geo] — Geometry: Size, Position, Delta
-//   - [github.com/belluikit/bellui/event] — Input events and behavioral interfaces (Tappable, Draggable, Focusable)
-//   - [github.com/belluikit/bellui/core] — Core interfaces: CanvasObject, Widget, Canvas, Layout
-//   - [github.com/belluikit/bellui/app] — Application lifecycle and preferences
-//   - [github.com/belluikit/bellui/canvas] — Drawing primitives (text, shapes, images)
-//   - [github.com/belluikit/bellui/container] — Layout containers (VBox, HBox, Border, Split, Grid)
-//   - [github.com/belluikit/bellui/widget] — UI widgets (Button, Entry, Label, List, etc.)
-//   - [github.com/belluikit/bellui/dialog] — Modal dialogs
-//   - [github.com/belluikit/bellui/layout] — Layout managers
-//   - [github.com/belluikit/bellui/theme] — Theming system, colors, icons, typography
-//   - [github.com/belluikit/bellui/data/binding] — Type-safe data binding
-//   - [github.com/belluikit/bellui/storage] — URI handling and file system access
-//   - [github.com/belluikit/bellui/test] — Test utilities and assertions
+//   - [github.com/belluikit/bellui/v2/geo] — Geometry: Size, Position, Delta
+//   - [github.com/belluikit/bellui/v2/event] — Input events and behavioral interfaces (Tappable, Draggable, Focusable)
+//   - [github.com/belluikit/bellui/v2/core] — Core interfaces: CanvasObject, Widget, Canvas, Layout
+//   - [github.com/belluikit/bellui/v2/app] — Application lifecycle and preferences
+//   - [github.com/belluikit/bellui/v2/canvas] — Drawing primitives (text, shapes, images)
+//   - [github.com/belluikit/bellui/v2/container] — Layout containers (VBox, HBox, Border, Split, Grid)
+//   - [github.com/belluikit/bellui/v2/widget] — UI widgets (Button, Entry, Label, List, etc.)
+//   - [github.com/belluikit/bellui/v2/dialog] — Modal dialogs
+//   - [github.com/belluikit/bellui/v2/layout] — Layout managers
+//   - [github.com/belluikit/bellui/v2/theme] — Theming system, colors, icons, typography
+//   - [github.com/belluikit/bellui/v2/data/binding] — Type-safe data binding
+//   - [github.com/belluikit/bellui/v2/storage] — URI handling and file system access
+//   - [github.com/belluikit/bellui/v2/test] — Test utilities and assertions
 //
 // # This Package
 //

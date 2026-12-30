@@ -4,14 +4,16 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A collection widget that puts the row holding the focus back in its pool,
@@ -84,6 +86,7 @@ func TestCollectionsUnfocusRecycledRow(t *testing.T) {
 			require.Equal(t, event.Focusable(entry), w.Canvas().Focused())
 
 			b.scroll()
+			tree.CatchUpAll()
 			assert.Nil(t, w.Canvas().Focused(), "the recycled row kept the focus")
 		})
 	}
@@ -106,5 +109,6 @@ func TestTreeViewUnfocusRecycledRenamingRow(t *testing.T) {
 	require.True(t, editing, "precondition: the rename editor has the focus")
 
 	tv.ScrollToBottom()
+	tree.CatchUpAll()
 	assert.Nil(t, w.Canvas().Focused(), "the recycled row's editor kept the focus")
 }

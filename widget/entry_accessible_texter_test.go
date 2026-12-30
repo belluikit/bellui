@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // Entry's core.AccessibleTexter implementation (pre-rebrand tracker #501): the seam platform
@@ -30,7 +30,7 @@ func TestEntryAccessibleSelection(t *testing.T) {
 	e.SetText("héllo\nwörld")
 
 	// No selection: both offsets are the caret.
-	e.CursorRow, e.CursorColumn = 1, 2
+	e.cursorRow, e.cursorColumn = 1, 2
 	start, end := e.AccessibleSelection()
 	assert.Equal(t, 8, start)
 	assert.Equal(t, 8, end)
@@ -65,27 +65,27 @@ func TestEntryReplaceAccessibleSelection(t *testing.T) {
 	e := NewMultiLineEntry()
 	e.SetText("héllo\nwörld")
 	changes := 0
-	e.OnChanged = func(string) { changes++ }
+	e.onChanged = func(string) { changes++ }
 
 	// Replaces the selection as one edit with one OnChanged.
 	e.SetAccessibleSelection(2, 9)
 	e.ReplaceAccessibleSelection("y th")
-	assert.Equal(t, "héy thld", e.Text)
+	assert.Equal(t, "héy thld", e.text)
 	assert.Equal(t, 1, changes)
 
 	// One undo step restores the original content.
 	e.Undo()
-	assert.Equal(t, "héllo\nwörld", e.Text)
+	assert.Equal(t, "héllo\nwörld", e.text)
 
 	// No selection: inserts at the caret.
 	e.SetAccessibleSelection(5, 5)
 	e.ReplaceAccessibleSelection("!!")
-	assert.Equal(t, "héllo!!\nwörld", e.Text)
+	assert.Equal(t, "héllo!!\nwörld", e.text)
 
 	// Read-only entries reject the edit.
-	e.ReadOnly = true
+	e.readOnly = true
 	e.ReplaceAccessibleSelection("nope")
-	assert.Equal(t, "héllo!!\nwörld", e.Text)
+	assert.Equal(t, "héllo!!\nwörld", e.text)
 }
 
 func TestEntryAccessibleTexterInterface(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/internal/app/instancepb"
-	"github.com/belluikit/bellui/internal/pxfmigrate"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/app/instancepb"
+	"github.com/belluikit/bellui/v2/internal/pxfmigrate"
 )
 
 // siMaxPayload caps a single forwarded-argument message (defensive against a

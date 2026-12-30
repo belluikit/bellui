@@ -3,9 +3,9 @@ package widget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -58,7 +58,7 @@ func TestAccordionRenderer_Layout(t *testing.T) {
 		assert.Equal(t, aih2.MinSize().Height, aih2.Size().Height)
 	})
 	t.Run("One_Closed", func(t *testing.T) {
-		ac.MultiOpen = true
+		ac.multiOpen = true
 		ac.Close(0)
 		ac.Open(1)
 		ac.Open(2)
@@ -109,7 +109,7 @@ func TestAccordionRenderer_Layout(t *testing.T) {
 		assert.Equal(t, aid2.MinSize().Height, aid2.Size().Height)
 	})
 	t.Run("All_Opened", func(t *testing.T) {
-		ac.MultiOpen = true
+		ac.multiOpen = true
 		ac.OpenAll()
 		min := ac.MinSize()
 		ar.Layout(min)
@@ -203,7 +203,7 @@ func TestAccordionRenderer_MinSize(t *testing.T) {
 		})
 		t.Run("All_Open", func(t *testing.T) {
 			ac := &Accordion{
-				MultiOpen: true,
+				multiOpen: true,
 			}
 			ac.Append(ai0)
 			ac.Append(ai1)
@@ -234,7 +234,7 @@ func TestAccordionRenderer_MinSize(t *testing.T) {
 		})
 		t.Run("One_Closed", func(t *testing.T) {
 			ac := &Accordion{
-				MultiOpen: true,
+				multiOpen: true,
 			}
 			ac.Append(ai0)
 			ac.Append(ai1)
@@ -292,19 +292,19 @@ func TestAccordionRenderer_AddRemove(t *testing.T) {
 	ac.Append(NewAccordionItem("foo1", NewLabel("foobar1")))
 	ac.Append(NewAccordionItem("foo2", NewLabel("foobar2")))
 
-	assert.Len(t, ac.Items, 3)
+	assert.Len(t, ac.items, 3)
 	assert.Len(t, ar.headers, 3)
 	assert.Len(t, ar.dividers, 2)
 	assert.True(t, ar.headers[2].Visible())
 	assert.True(t, ar.dividers[1].Visible())
 
 	ac.RemoveIndex(2)
-	assert.Len(t, ac.Items, 2)
+	assert.Len(t, ac.items, 2)
 	assert.False(t, ar.headers[2].Visible())
 	assert.False(t, ar.dividers[1].Visible())
 
 	ac.Append(NewAccordionItem("foo3", NewLabel("foobar3")))
-	assert.Len(t, ac.Items, 3)
+	assert.Len(t, ac.items, 3)
 	assert.True(t, ar.headers[2].Visible())
 	assert.True(t, ar.dividers[1].Visible())
 }

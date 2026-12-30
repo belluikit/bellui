@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/belluikit/bellui/internal/metadata/belluiapppb"
+	"github.com/belluikit/bellui/v2/internal/metadata/belluiapppb"
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 )
 

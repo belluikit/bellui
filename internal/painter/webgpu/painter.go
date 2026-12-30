@@ -19,15 +19,15 @@ import (
 
 	"github.com/belluikit/webgpu/wgpu"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/gpu"
-	paint "github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/gpu"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Verify painter implements the backend-neutral painter interfaces.
@@ -47,6 +47,8 @@ type painter struct {
 
 	dev *Device
 	sd  *wgpu.SurfaceDescriptor // provided by the driver before Init
+
+	options deviceOptions // see ShareGPU and SeeThrough
 
 	texScale     float32
 	pixScale     float32
@@ -167,7 +169,7 @@ func (p *painter) Init() {
 	if p.dev != nil || p.sd == nil || p.outW == 0 || p.outH == 0 {
 		return
 	}
-	dev, err := NewDevice(p.sd, p.outW, p.outH)
+	dev, err := newDevice(p.sd, p.outW, p.outH, p.options)
 	if err != nil {
 		// Surfacing this to the driver's backend-select is a wiring follow-up;
 		// for now a failed Init leaves dev nil and paint calls are skipped — but
@@ -226,24 +228,32 @@ func (p *painter) Clear() {
 }
 
 // beginFrame opens the frame's root render pass on the surface, clearing it to
-// the theme background.
+// the theme background, or to nothing (SeeThrough).
 func (p *painter) beginFrame() {
-	bg := backgroundColor()
-	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
-	if err := p.dev.BeginFrame(clear); err != nil {
+	if err := p.openFrame(); err != nil {
 		if errors.Is(err, ErrDeviceLost) {
 			p.dropLostDevice(err)
 		}
 		return
 	}
-	p.framing = true
 	p.frame++
-	p.roundClips = p.roundClips[:0] // a frame never inherits an unpaired clip
-	p.clipBases = p.clipBases[:0]
 	p.evictShadows()
 	p.evictLayouts()
 	p.evictBoundaries()
 	p.resetFullAtlas()
+}
+
+// openFrame is beginFrame without what is done once for each frame.
+func (p *painter) openFrame() error {
+	bg := p.clearColor()
+	clear := wgpu.Color{R: float64(bg[0]), G: float64(bg[1]), B: float64(bg[2]), A: float64(bg[3])}
+	if err := p.dev.BeginFrame(clear); err != nil {
+		return err
+	}
+	p.framing = true
+	p.roundClips = p.roundClips[:0] // a frame never inherits an unpaired clip
+	p.clipBases = p.clipBases[:0]
+	return nil
 }
 
 // dropLostDevice lets go of a lost device and of everything made with it, so
@@ -253,6 +263,7 @@ func (p *painter) beginFrame() {
 // with the new device draws the whole canvas, as the canvas FBO starts empty.
 func (p *painter) dropLostDevice(err error) {
 	bellui.LogError("webgpu: making a new GPU device", err)
+	p.dev.abandonShare()
 	p.releaseDevice()
 }
 
@@ -270,6 +281,14 @@ func (p *painter) Release() {
 		return
 	}
 	p.releaseDevice()
+}
+
+// Suspend frees what Release does, for a canvas that nobody sees now and may
+// see again (#2129). The next frame makes all of it anew.
+func (p *painter) Suspend() {
+	if p.dev != nil {
+		p.releaseDevice()
+	}
 }
 
 // releaseDevice releases the device and every texture made with it, and

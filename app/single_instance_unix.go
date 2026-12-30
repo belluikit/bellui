@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // singleInstanceBind implements the Unix (Linux/BSD/macOS) transport.

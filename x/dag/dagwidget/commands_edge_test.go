@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // connectedPair builds a canvas with nodes a, b and an a→b edge added
@@ -18,8 +18,8 @@ func connectedPair(t *testing.T) (*DAGCanvas, *dag.Edge) {
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
 	}
-	c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
-	if len(c.Graph.Edges) != 1 || c.edges["e1"] == nil {
+	c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
+	if len(c.graph.Edges) != 1 || c.edges["e1"] == nil {
 		t.Fatal("setup edge not added")
 	}
 	return c, edge
@@ -35,38 +35,38 @@ func TestAddEdgeCommandRejectedIsNotRecorded(t *testing.T) {
 		Source: dag.PortID{NodeID: "b", Name: "out"},
 		Target: dag.PortID{NodeID: "a", Name: "in"},
 	}
-	c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: rejected})
+	c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: rejected})
 
-	if len(c.Graph.Edges) != 1 {
-		t.Fatalf("edge count = %d, want 1", len(c.Graph.Edges))
+	if len(c.graph.Edges) != 1 {
+		t.Fatalf("edge count = %d, want 1", len(c.graph.Edges))
 	}
 	if c.edges["e2"] != nil {
 		t.Fatal("widget created for a rejected edge")
 	}
 	// The only recorded command must still be the setup add — undoing once
 	// removes e1, proving the rejected command occupies no undo slot.
-	c.Commands.Undo()
-	if len(c.Graph.Edges) != 0 {
+	c.commands.Undo()
+	if len(c.graph.Edges) != 0 {
 		t.Fatal("undo did not pop the setup add: a rejected command was recorded")
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("undo stack not empty: the rejected command was recorded")
 	}
 }
 
 func TestEdgeCommandsSyncPortConnections(t *testing.T) {
 	c, edge := connectedPair(t)
-	out, in := c.nodes["a"].Outputs[0], c.nodes["b"].Inputs[0]
+	out, in := c.nodes["a"].outputs[0], c.nodes["b"].inputs[0]
 
-	if !out.Connected || !in.Connected {
+	if !out.connected || !in.connected {
 		t.Fatal("ports not marked connected after AddEdgeCommand")
 	}
-	c.Commands.Do(&RemoveEdgeCommand{Canvas: c, Edge: edge})
-	if out.Connected || in.Connected {
+	c.commands.Do(&RemoveEdgeCommand{Canvas: c, Edge: edge})
+	if out.connected || in.connected {
 		t.Fatal("ports still marked connected after RemoveEdgeCommand")
 	}
-	c.Commands.Undo()
-	if !out.Connected || !in.Connected {
+	c.commands.Undo()
+	if !out.connected || !in.connected {
 		t.Fatal("ports not re-marked connected after undoing the removal")
 	}
 }
@@ -74,7 +74,7 @@ func TestEdgeCommandsSyncPortConnections(t *testing.T) {
 func TestGraphChangeNotificationsFireExactlyOnce(t *testing.T) {
 	c := newTestCanvas(t)
 	count := 0
-	c.OnGraphChanged = func() { count++ }
+	c.SetOnGraphChanged(func() { count++ })
 	step := func(what string, want int, op func()) {
 		t.Helper()
 		count = 0
@@ -98,10 +98,10 @@ func TestGraphChangeNotificationsFireExactlyOnce(t *testing.T) {
 		}
 	})
 	step("Do(AddNodeCommand)", 1, func() {
-		c.Commands.Do(&AddNodeCommand{Canvas: c, Node: node("b")})
+		c.commands.Do(&AddNodeCommand{Canvas: c, Node: node("b")})
 	})
 	step("Do(AddEdgeCommand)", 1, func() {
-		c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: &dag.Edge{
+		c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: &dag.Edge{
 			ID:     "e1",
 			Source: dag.PortID{NodeID: "a", Name: "out"},
 			Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -110,23 +110,23 @@ func TestGraphChangeNotificationsFireExactlyOnce(t *testing.T) {
 	// RemoveNodeCommand cascades (edge widgets, port sync) through the
 	// silent internals — still exactly one notification.
 	step("Do(RemoveNodeCommand)", 1, func() {
-		c.Commands.Do(&RemoveNodeCommand{Canvas: c, Node: c.Graph.Nodes["b"]})
+		c.commands.Do(&RemoveNodeCommand{Canvas: c, Node: c.graph.Nodes["b"]})
 	})
-	step("Undo", 1, func() { c.Commands.Undo() })
-	step("Redo", 1, func() { c.Commands.Redo() })
+	step("Undo", 1, func() { c.commands.Undo() })
+	step("Redo", 1, func() { c.commands.Redo() })
 	step("rejected Do", 0, func() {
-		c.Commands.Do(&AddNodeCommand{Canvas: c, Node: node("a")}) // duplicate ID
+		c.commands.Do(&AddNodeCommand{Canvas: c, Node: node("a")}) // duplicate ID
 	})
-	for c.Commands.CanUndo() {
-		c.Commands.Undo()
+	for c.commands.CanUndo() {
+		c.commands.Undo()
 	}
-	step("Undo on empty stack", 0, func() { c.Commands.Undo() })
-	for c.Commands.CanRedo() {
-		c.Commands.Redo()
+	step("Undo on empty stack", 0, func() { c.commands.Undo() })
+	for c.commands.CanRedo() {
+		c.commands.Redo()
 	}
-	step("Redo on empty stack", 0, func() { c.Commands.Redo() })
+	step("Redo on empty stack", 0, func() { c.commands.Redo() })
 	step("PushDone", 1, func() {
-		c.Commands.PushDone(&MoveNodeCommand{Canvas: c, NodeID: "a", OldPos: [2]float32{0, 0}, NewPos: [2]float32{10, 10}})
+		c.commands.PushDone(&MoveNodeCommand{Canvas: c, NodeID: "a", OldPos: [2]float32{0, 0}, NewPos: [2]float32{10, 10}})
 	})
 }
 
@@ -142,12 +142,12 @@ func TestRejectedCommandsAreNotRecorded(t *testing.T) {
 		&RemoveNodeCommand{Canvas: c, Node: &dag.Node{ID: "ghost"}},
 		&RemoveGroupCommand{Canvas: c, Group: &dag.Group{ID: "ghost"}},
 	} {
-		c.Commands.Do(cmd)
-		if c.Commands.CanUndo() {
+		c.commands.Do(cmd)
+		if c.commands.CanUndo() {
 			t.Fatalf("%T recorded despite rejection", cmd)
 		}
 	}
-	if len(c.Graph.Nodes) != 1 || len(c.Graph.LinkEdges) != 0 || len(c.Graph.GroupEdges) != 0 {
+	if len(c.graph.Nodes) != 1 || len(c.graph.LinkEdges) != 0 || len(c.graph.GroupEdges) != 0 {
 		t.Fatal("a rejected command mutated the graph")
 	}
 }
@@ -174,7 +174,7 @@ func TestLoadGraphSyncsPortConnections(t *testing.T) {
 	}
 
 	c.LoadGraph(g)
-	if !c.nodes["x"].Outputs[0].Connected || !c.nodes["y"].Inputs[0].Connected {
+	if !c.nodes["x"].outputs[0].connected || !c.nodes["y"].inputs[0].connected {
 		t.Fatal("loaded graph's connected ports not marked connected")
 	}
 }

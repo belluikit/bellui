@@ -4,15 +4,15 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -279,7 +279,7 @@ func TestSplitContainer_swap_contents(t *testing.T) {
 		min := sc.MinSize()
 		assert.Equal(t, initialWidth, min.Width)
 		assert.Equal(t, initialHeight, min.Height)
-		sc.Leading = objC
+		sc.leading = objC
 		sc.Refresh()
 		min = sc.MinSize()
 		assert.Equal(t, expectedWidth, min.Width)
@@ -290,7 +290,7 @@ func TestSplitContainer_swap_contents(t *testing.T) {
 		min := sc.MinSize()
 		assert.Equal(t, initialWidth, min.Width)
 		assert.Equal(t, initialHeight, min.Height)
-		sc.Trailing = objC
+		sc.trailing = objC
 		sc.Refresh()
 		min = sc.MinSize()
 		assert.Equal(t, expectedWidth, min.Width)
@@ -300,11 +300,11 @@ func TestSplitContainer_swap_contents(t *testing.T) {
 
 func TestSplitContainer_divider_cursor(t *testing.T) {
 	t.Run("Horizontal", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: true})
+		divider := newDivider(&Split{horizontal: true})
 		assert.Equal(t, desktop.HResizeCursor, divider.Cursor())
 	})
 	t.Run("Vertical", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: false})
+		divider := newDivider(&Split{horizontal: false})
 		assert.Equal(t, desktop.VResizeCursor, divider.Cursor())
 	})
 }
@@ -319,16 +319,16 @@ func TestSplitContainer_divider_drag(t *testing.T) {
 		split := NewHSplit(objA, objB)
 		split.Resize(geo.NewSize(108, 108))
 		divider := test.TempWidgetRenderer(t, split).(*splitContainerRenderer).divider
-		assert.Equal(t, 0.5, split.Offset)
+		assert.Equal(t, 0.5, split.offset)
 
 		divider.Dragged(&event.DragEvent{
 			PointEvent: event.PointEvent{Position: geo.NewPos(13, 9)},
 			Dragged:    geo.NewDelta(10, 0),
 		})
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 
 		divider.DragEnd()
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 
 		// test max limit
 		divider.Dragged(&event.DragEvent{
@@ -339,7 +339,7 @@ func TestSplitContainer_divider_drag(t *testing.T) {
 			PointEvent: event.PointEvent{Position: geo.NewPos(53, 9)},
 			Dragged:    geo.NewDelta(54, 0),
 		})
-		assert.Equal(t, 0.9, split.Offset)
+		assert.Equal(t, 0.9, split.offset)
 
 		// test returns to position after over-drag
 		divider.Dragged(&event.DragEvent{
@@ -347,22 +347,22 @@ func TestSplitContainer_divider_drag(t *testing.T) {
 			Dragged:    geo.NewDelta(-108, 0),
 		})
 		divider.DragEnd()
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 	})
 	t.Run("Vertical", func(t *testing.T) {
 		split := NewVSplit(objA, objB)
 		split.Resize(geo.NewSize(108, 108))
 		divider := test.TempWidgetRenderer(t, split).(*splitContainerRenderer).divider
-		assert.Equal(t, 0.5, split.Offset)
+		assert.Equal(t, 0.5, split.offset)
 
 		divider.Dragged(&event.DragEvent{
 			PointEvent: event.PointEvent{Position: geo.NewPos(13, 9)},
 			Dragged:    geo.NewDelta(0, 10),
 		})
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 
 		divider.DragEnd()
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 
 		// test max limit
 		divider.Dragged(&event.DragEvent{
@@ -373,7 +373,7 @@ func TestSplitContainer_divider_drag(t *testing.T) {
 			PointEvent: event.PointEvent{Position: geo.NewPos(9, 53)},
 			Dragged:    geo.NewDelta(0, 54),
 		})
-		assert.Equal(t, 0.9, split.Offset)
+		assert.Equal(t, 0.9, split.offset)
 
 		// test returns to position after over-drag
 		divider.Dragged(&event.DragEvent{
@@ -381,7 +381,7 @@ func TestSplitContainer_divider_drag(t *testing.T) {
 			Dragged:    geo.NewDelta(0, -108),
 		})
 		divider.DragEnd()
-		assert.Equal(t, 0.6, split.Offset)
+		assert.Equal(t, 0.6, split.offset)
 	})
 }
 
@@ -403,7 +403,7 @@ func TestSplitContainer_divider_drag_StartOffsetLessThanMinSize(t *testing.T) {
 			})
 			divider.DragEnd()
 
-			assert.Equal(t, 0.4, split.Offset)
+			assert.Equal(t, 0.4, split.offset)
 		})
 		t.Run("Trailing", func(t *testing.T) {
 			split.SetOffset(0.9)
@@ -413,7 +413,7 @@ func TestSplitContainer_divider_drag_StartOffsetLessThanMinSize(t *testing.T) {
 			})
 			divider.DragEnd()
 
-			assert.Equal(t, 0.6, split.Offset)
+			assert.Equal(t, 0.6, split.offset)
 		})
 	})
 	t.Run("Vertical", func(t *testing.T) {
@@ -428,7 +428,7 @@ func TestSplitContainer_divider_drag_StartOffsetLessThanMinSize(t *testing.T) {
 			})
 			divider.DragEnd()
 
-			assert.Equal(t, 0.4, split.Offset)
+			assert.Equal(t, 0.4, split.offset)
 		})
 		t.Run("Trailing", func(t *testing.T) {
 			split.SetOffset(0.9)
@@ -438,14 +438,14 @@ func TestSplitContainer_divider_drag_StartOffsetLessThanMinSize(t *testing.T) {
 			})
 			divider.DragEnd()
 
-			assert.Equal(t, 0.6, split.Offset)
+			assert.Equal(t, 0.6, split.offset)
 		})
 	})
 }
 
 func TestSplitContainer_divider_hover(t *testing.T) {
 	t.Run("Horizontal", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: true})
+		divider := newDivider(&Split{horizontal: true})
 		assert.False(t, divider.hovered)
 
 		divider.HoverIn(&event.HoverEvent{})
@@ -455,7 +455,7 @@ func TestSplitContainer_divider_hover(t *testing.T) {
 		assert.False(t, divider.hovered)
 	})
 	t.Run("Vertical", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: false})
+		divider := newDivider(&Split{horizontal: false})
 		assert.False(t, divider.hovered)
 
 		divider.HoverIn(&event.HoverEvent{})
@@ -468,13 +468,13 @@ func TestSplitContainer_divider_hover(t *testing.T) {
 
 func TestSplitContainer_divider_MinSize(t *testing.T) {
 	t.Run("Horizontal", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: true})
+		divider := newDivider(&Split{horizontal: true})
 		min := divider.MinSize()
 		assert.Equal(t, dividerThickness(nil), min.Width)
 		assert.Equal(t, dividerLength(nil), min.Height)
 	})
 	t.Run("Vertical", func(t *testing.T) {
-		divider := newDivider(&Split{Horizontal: false})
+		divider := newDivider(&Split{horizontal: false})
 		min := divider.MinSize()
 		assert.Equal(t, dividerLength(nil), min.Width)
 		assert.Equal(t, dividerThickness(nil), min.Height)
@@ -491,43 +491,43 @@ func TestSplitContainer_Hidden(t *testing.T) {
 	t.Run("Horizontal_Leading", func(t *testing.T) {
 		sc := NewHSplit(objA, objB)
 		sc.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, 50-(dt/2), sc.Trailing.Size().Width)
+		assert.Equal(t, 50-(dt/2), sc.trailing.Size().Width)
 
 		objA.Hide()
 		sc.Refresh()
 		// sole visible object should take up all space
 		// (none reserved for other obj or divider)
-		assert.Equal(t, float32(100), sc.Trailing.Size().Width)
+		assert.Equal(t, float32(100), sc.trailing.Size().Width)
 	})
 	t.Run("Horizontal_Trailing", func(t *testing.T) {
 		objA.Show()
 		sc := NewHSplit(objA, objB)
 		sc.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, 50-(dt/2), sc.Leading.Size().Width)
+		assert.Equal(t, 50-(dt/2), sc.leading.Size().Width)
 
 		objB.Hide()
 		sc.Refresh()
-		assert.Equal(t, float32(100), sc.Leading.Size().Width)
+		assert.Equal(t, float32(100), sc.leading.Size().Width)
 	})
 	t.Run("Vertical_Leading", func(t *testing.T) {
 		objB.Show()
 		sc := NewVSplit(objA, objB)
 		sc.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, 50-(dt/2), sc.Trailing.Size().Height)
+		assert.Equal(t, 50-(dt/2), sc.trailing.Size().Height)
 
 		objA.Hide()
 		sc.Refresh()
-		assert.Equal(t, float32(100), sc.Trailing.Size().Height)
+		assert.Equal(t, float32(100), sc.trailing.Size().Height)
 	})
 	t.Run("Vertical_Trailing", func(t *testing.T) {
 		objA.Show()
 		sc := NewVSplit(objA, objB)
 		sc.Resize(geo.NewSize(100, 100))
-		assert.Equal(t, 50-(dt/2), sc.Leading.Size().Height)
+		assert.Equal(t, 50-(dt/2), sc.leading.Size().Height)
 
 		objB.Hide()
 		sc.Refresh()
-		assert.Equal(t, float32(100), sc.Leading.Size().Height)
+		assert.Equal(t, float32(100), sc.leading.Size().Height)
 	})
 	t.Run("MinSize", func(t *testing.T) {
 		objA.Show()
@@ -579,4 +579,21 @@ func (r *refreshCountingWidget) CreateRenderer() core.WidgetRenderer {
 func (r *refreshCountingWidget) Refresh() {
 	r.refreshCount += 1
 	r.BaseWidget.Refresh()
+}
+
+// The divider goes with either side, and comes back with it, with no Refresh.
+func TestSplit_DividerFollowsItsSides(t *testing.T) {
+	test.NewTempApp(t)
+	leading, trailing := widget.NewLabel("a"), widget.NewLabel("b")
+	split := NewHSplit(leading, trailing)
+	split.Resize(geo.NewSize(200, 100))
+	divider := test.TempWidgetRenderer(t, split).Objects()[1]
+	assert.True(t, divider.Visible())
+
+	trailing.Hide()
+	split.Refresh()
+	assert.False(t, divider.Visible())
+	trailing.Show()
+	split.Refresh()
+	assert.True(t, divider.Visible())
 }

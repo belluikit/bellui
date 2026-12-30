@@ -6,8 +6,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // PreeditCursorRectangle reports where an IME candidate window should sit. It
@@ -20,10 +21,10 @@ func TestEntry_PreeditCursorRectangle_TracksColumn(t *testing.T) {
 	w.Resize(geo.NewSize(200, 60))
 	e.SetText("hello world")
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	atStart := e.PreeditCursorRectangle()
 
-	e.CursorRow, e.CursorColumn = 0, 6
+	e.cursorRow, e.cursorColumn = 0, 6
 	atSix := e.PreeditCursorRectangle()
 
 	assert.Greater(t, atSix.Pos.X, atStart.Pos.X, "the caret rectangle advances with the cursor column")
@@ -35,13 +36,14 @@ func TestEntry_PreeditCursorRectangle_SubtractsScrollOffset(t *testing.T) {
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(120, 60))
 	e.SetText("a\nb\nc\nd\ne\nf\ng\nh")
-	e.CursorRow, e.CursorColumn = 4, 0
-	require.NotNil(t, e.scroll, "a multi-line entry has an internal scroll")
+	e.SetCursorRowColumn(4, 0)
+	test.Frame(w.Canvas())
+	require.NotNil(t, e.scroller, "a multi-line entry has an internal scroll")
 
-	e.scroll.Offset = geo.NewPos(0, 0)
+	widget.StoreScrollOffset(e.scroller, geo.Position{})
 	unscrolled := e.PreeditCursorRectangle()
 
-	e.scroll.Offset = geo.NewPos(7, 20)
+	widget.StoreScrollOffset(e.scroller, geo.NewPos(7, 20))
 	scrolled := e.PreeditCursorRectangle()
 
 	assert.InDelta(t, unscrolled.Pos.X-7, scrolled.Pos.X, 0.01, "scroll X is subtracted")

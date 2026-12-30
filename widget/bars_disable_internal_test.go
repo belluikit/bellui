@@ -7,16 +7,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // disableHarness shows bar between two entries, so a Tab from the first one
@@ -24,7 +24,7 @@ import (
 func disableHarness(t *testing.T, bar core.CanvasObject) (c core.Canvas, before, after *Entry) {
 	t.Helper()
 	before, after = NewEntry(), NewEntry()
-	box := &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{before, bar, after}}
+	box := bellui.NewContainer(layout.NewVBoxLayout(), before, bar, after)
 	w := test.NewTempWindow(t, box)
 	w.Resize(geo.NewSize(480, 400))
 	return w.Canvas(), before, after
@@ -80,18 +80,18 @@ func navItemLook(t *testing.T, indicator *canvas.Rectangle, icon *canvas.Image, 
 			fill = th.Color(theme.ColorNameDisabledButton, v)
 		}
 	}
-	res, ok := icon.Resource.(*theme.ThemedResource)
+	res, ok := icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok, "the icon is not a themed resource")
 	assert.Equal(t, iconName, res.ColorName, "icon colour (selected %v, disabled %v)", selected, disabled)
-	assert.Equal(t, th.Color(labelName, v), label.Color, "label colour (selected %v, disabled %v)", selected, disabled)
-	assert.Equal(t, fill, indicator.FillColor, "indicator fill (selected %v, disabled %v)", selected, disabled)
+	assert.Equal(t, th.Color(labelName, v), label.Color(), "label colour (selected %v, disabled %v)", selected, disabled)
+	assert.Equal(t, fill, indicator.FillColor(), "indicator fill (selected %v, disabled %v)", selected, disabled)
 }
 
 func TestNavigationBar_Disable(t *testing.T) {
 	test.NewTempApp(t)
 	changed := 0
 	bar := NewNavigationBar([]*NavigationBarItem{{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Mail", Icon: theme.MailComposeIcon()}}, func(int) { changed++ })
-	bar.Selected = 1
+	bar.selected = 1
 
 	// Before the first draw: no window, no renderer.
 	bar.Disable()
@@ -102,9 +102,10 @@ func TestNavigationBar_Disable(t *testing.T) {
 	require.Len(t, items, 2)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for i, item := range items {
 			r := cache.Renderer(item).(*navBarItemRenderer)
-			navItemLook(t, r.indicator, r.icon, r.label, i == bar.Selected, disabled)
+			navItemLook(t, r.indicator, r.icon, r.label, i == bar.selected, disabled)
 			assert.Equal(t, disabled, item.Disabled(), "item %d does not report the bar's state", i)
 		}
 	}
@@ -118,7 +119,7 @@ func TestNavigationBar_Disable(t *testing.T) {
 			assert.False(t, ok, "a disabled item shows a pressed state")
 		}
 		assert.Equal(t, 0, changed, "a disabled bar fired OnChanged")
-		assert.Equal(t, 1, bar.Selected, "a disabled bar changed its selection")
+		assert.Equal(t, 1, bar.selected, "a disabled bar changed its selection")
 		assertTabCrosses(t, c, before, after)
 	}
 	refused()
@@ -127,8 +128,8 @@ func TestNavigationBar_Disable(t *testing.T) {
 	look(false)
 	test.TapCanvas(c, centreOf(items[0]))
 	assert.Equal(t, 1, changed, "an enabled bar refused a tap")
-	assert.Equal(t, 0, bar.Selected)
-	bar.Selected = 1
+	assert.Equal(t, 0, bar.selected)
+	bar.selected = 1
 	bar.Refresh()
 	changed = 0
 
@@ -143,7 +144,7 @@ func TestNavigationRail_Disable(t *testing.T) {
 	test.NewTempApp(t)
 	changed := 0
 	rail := NewNavigationRail([]*NavigationRailItem{{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Mail", Icon: theme.MailComposeIcon()}}, func(int) { changed++ })
-	rail.Selected = 1
+	rail.selected = 1
 
 	rail.Disable()
 	assert.True(t, rail.Disabled())
@@ -153,9 +154,10 @@ func TestNavigationRail_Disable(t *testing.T) {
 	require.Len(t, items, 2)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for i, item := range items {
 			r := cache.Renderer(item).(*navRailItemRenderer)
-			navItemLook(t, r.indicator, r.icon, r.label, i == rail.Selected, disabled)
+			navItemLook(t, r.indicator, r.icon, r.label, i == rail.selected, disabled)
 			assert.Equal(t, disabled, item.Disabled(), "item %d does not report the rail's state", i)
 		}
 	}
@@ -169,7 +171,7 @@ func TestNavigationRail_Disable(t *testing.T) {
 			assert.False(t, ok, "a disabled item shows a pressed state")
 		}
 		assert.Equal(t, 0, changed, "a disabled rail fired OnChanged")
-		assert.Equal(t, 1, rail.Selected, "a disabled rail changed its selection")
+		assert.Equal(t, 1, rail.selected, "a disabled rail changed its selection")
 		assertTabCrosses(t, c, before, after)
 	}
 	refused()
@@ -178,8 +180,8 @@ func TestNavigationRail_Disable(t *testing.T) {
 	look(false)
 	test.TapCanvas(c, centreOf(items[0]))
 	assert.Equal(t, 1, changed, "an enabled rail refused a tap")
-	assert.Equal(t, 0, rail.Selected)
-	rail.Selected = 1
+	assert.Equal(t, 0, rail.selected)
+	rail.selected = 1
 	rail.Refresh()
 	changed = 0
 
@@ -194,11 +196,11 @@ func TestNavigationRail_Disable(t *testing.T) {
 func iconButtonLook(t *testing.T, btn *IconButton, disabled bool) {
 	t.Helper()
 	r := cache.Renderer(btn).(*iconButtonRenderer)
-	res, ok := r.icon.Resource.(*theme.ThemedResource)
+	res, ok := r.icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok)
 	if disabled {
 		assert.Equal(t, theme.ColorNameDisabled, res.ColorName, "a disabled bar's button keeps its colour")
-		assert.Equal(t, color.Transparent, r.bg.FillColor, "a disabled bar's button keeps a fill or hover layer")
+		assert.Equal(t, color.Transparent, r.bg.FillColor(), "a disabled bar's button keeps a fill or hover layer")
 		assert.True(t, btn.Disabled())
 	} else {
 		assert.Equal(t, theme.ColorNameOnSurfaceVariant, res.ColorName)
@@ -211,7 +213,7 @@ func TestTopAppBar_Disable(t *testing.T) {
 	taps := 0
 	tap := func() { taps++ }
 	bar := NewTopAppBar("Title", theme.MenuIcon(), tap)
-	bar.Actions = []TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tap}, {Icon: theme.SettingsIcon(), OnTapped: tap}}
+	bar.actions = []TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tap}, {Icon: theme.SettingsIcon(), OnTapped: tap}}
 
 	bar.Disable()
 	assert.True(t, bar.Disabled())
@@ -222,9 +224,10 @@ func TestTopAppBar_Disable(t *testing.T) {
 	require.Len(t, buttons(), 3)
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		// The title takes no input and keeps its colour while the bar is
 		// disabled; only the controls look disabled (#1251).
-		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color,
+		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color(),
 			"title colour (disabled %v)", disabled)
 		for _, btn := range buttons() {
 			iconButtonLook(t, btn, disabled)
@@ -256,8 +259,9 @@ func TestTopAppBar_Disable(t *testing.T) {
 	refused()
 
 	// Buttons the bar builds while disabled are disabled from the start.
-	bar.Actions = append(bar.Actions, TopAppBarAction{Icon: theme.DeleteIcon(), OnTapped: tap})
+	bar.actions = append(bar.actions, TopAppBarAction{Icon: theme.DeleteIcon(), OnTapped: tap})
 	bar.Refresh()
+	test.Frame(c)
 	require.Len(t, buttons(), 4)
 	refused()
 
@@ -282,19 +286,20 @@ func TestBottomAppBar_Disable(t *testing.T) {
 	fabLook := func(disabled bool) {
 		t.Helper()
 		fr := cache.Renderer(fab).(*fabRenderer)
-		res, ok := fr.icon.Resource.(*theme.ThemedResource)
+		res, ok := fr.icon.Resource().(*theme.ThemedResource)
 		require.True(t, ok)
 		v := bellui.CurrentApp().Settings().ThemeVariant()
 		if disabled {
 			assert.Equal(t, theme.ColorNameDisabled, res.ColorName, "FAB icon colour")
-			assert.Equal(t, test.Theme().Color(theme.ColorNameDisabledButton, v), fr.bg.FillColor, "FAB container colour")
+			assert.Equal(t, test.Theme().Color(theme.ColorNameDisabledButton, v), fr.bg.FillColor(), "FAB container colour")
 		} else {
 			assert.Equal(t, theme.ColorNameOnPrimaryContainer, res.ColorName, "FAB icon colour")
-			assert.Equal(t, test.Theme().Color(theme.ColorNamePrimaryContainer, v), fr.bg.FillColor, "FAB container colour")
+			assert.Equal(t, test.Theme().Color(theme.ColorNamePrimaryContainer, v), fr.bg.FillColor(), "FAB container colour")
 		}
 	}
 	look := func(disabled bool) {
 		t.Helper()
+		test.Frame(c)
 		for _, btn := range r.actionBtns {
 			iconButtonLook(t, btn, disabled)
 		}
@@ -343,7 +348,7 @@ func TestBottomAppBar_DisableKeepsAppFABState(t *testing.T) {
 	test.NewTempApp(t)
 	fab := NewFAB(theme.ContentAddIcon(), func() {})
 	bar := NewBottomAppBar(nil, fab)
-	test.NewTempWindow(t, bar)
+	c := test.NewTempWindow(t, bar).Canvas()
 
 	fab.Disable()
 	bar.Disable()
@@ -353,10 +358,12 @@ func TestBottomAppBar_DisableKeepsAppFABState(t *testing.T) {
 
 	bar.Disable()
 	other := NewFAB(theme.ContentAddIcon(), func() {})
-	bar.FAB = other
+	bar.fab = other
 	bar.Refresh()
+	test.Frame(c)
 	assert.False(t, fab.Disabled(), "a FAB replaced in a disabled bar stays disabled")
 	assert.True(t, other.Disabled(), "a FAB added to a disabled bar is enabled")
 	bar.Enable()
+	test.Frame(c)
 	assert.False(t, other.Disabled())
 }

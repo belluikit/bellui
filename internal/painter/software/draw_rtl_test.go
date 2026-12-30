@@ -7,13 +7,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/painter/software"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // darkColumnRange returns the first and last image columns that contain a
@@ -45,7 +45,7 @@ func TestDrawText_LeadingAlignmentRTL(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	c := test.NewCanvas()
 	c.SetContent(txt)
@@ -82,7 +82,7 @@ func TestDrawText_LeadingAlignmentContainerScope(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	// A per-container RTL scope around the slack-width text; the global stays LTR.
 	scope := container.NewDirectionScope(txt, bellui.DirectionRTL)
@@ -114,7 +114,7 @@ func TestDrawText_LeadingAlignmentCanvasScope(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	c := test.NewCanvas()
 	c.SetContent(txt)

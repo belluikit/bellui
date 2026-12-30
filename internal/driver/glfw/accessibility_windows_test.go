@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -84,9 +84,10 @@ func TestA11ySelectable_Widgets(t *testing.T) {
 	assert.Equal(t, 1, days, "the selected day")
 
 	on := widget.NewChip("Rock", nil)
-	on.Style, on.Selected = widget.ChipStyleFilter, true
+	on.SetStyle(widget.ChipStyleFilter)
+	on.SetSelectedSilently(true)
 	off := widget.NewChip("Jazz", nil)
-	off.Style = widget.ChipStyleFilter
+	off.SetStyle(widget.ChipStyleFilter)
 	chips := test.NewTempWindow(t, container.NewVBox(on, off))
 	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Rock")))
 	assert.Equal(t, -1, a11ySelectable(a11yNodeNamed(t, chips.Canvas(), core.RoleButton, "Jazz")))
@@ -94,7 +95,7 @@ func TestA11ySelectable_Widgets(t *testing.T) {
 	nav := test.NewTempWindow(t, widget.NewLabel("content"))
 	nav.Resize(geo.NewSize(400, 600))
 	d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "Inbox"}, {Label: "Sent"}}, nil)
-	d.Show(nav.Canvas())
+	d.ShowOn(nav.Canvas())
 	assert.Equal(t, 1, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Inbox")))
 	assert.Equal(t, 0, a11ySelectable(a11yNodeNamed(t, nav.Canvas(), core.RoleMenuItem, "Sent")))
 }

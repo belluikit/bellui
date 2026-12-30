@@ -7,12 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // row0GlyphsEnd returns where the glyphs of rt's first row end: the right edge
@@ -33,15 +32,15 @@ func row0GlyphsEnd(t *testing.T, rt *RichText) float32 {
 		if tx.Position().Y != y0 {
 			continue
 		}
-		trimmed := strings.TrimRight(tx.Text, " ")
+		trimmed := strings.TrimRight(tx.Text(), " ")
 		if trimmed == "" {
 			continue
 		}
-		full := bellui.MeasureText(tx.Text, tx.TextSize, tx.TextStyle).Width
-		glyphs := bellui.MeasureText(trimmed, tx.TextSize, tx.TextStyle).Width
+		full := bellui.MeasureText(tx.Text(), tx.TextSize(), tx.TextStyle()).Width
+		glyphs := bellui.MeasureText(trimmed, tx.TextSize(), tx.TextStyle()).Width
 		x := tx.Position().X
 		var e float32
-		switch tx.Alignment {
+		switch tx.Alignment() {
 		case bellui.TextAlignTrailing:
 			e = x + tx.Size().Width - (full - glyphs)
 		case bellui.TextAlignCenter:
@@ -67,8 +66,8 @@ func TestRichText_BreakSpaceAtSegmentEndNotAligned(t *testing.T) {
 		st.Alignment = align
 		split := NewRichText(&TextSegment{Style: st, Text: first}, &TextSegment{Style: st, Text: second})
 		whole := NewRichText(&TextSegment{Style: st, Text: first + second})
-		split.Wrapping, whole.Wrapping = bellui.TextWrapWord, bellui.TextWrapWord
-		w := test.NewWindow(&bellui.Container{Objects: []core.CanvasObject{split, whole}})
+		split.wrapping, whole.wrapping = bellui.TextWrapWord, bellui.TextWrapWord
+		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 
 		compared := 0
@@ -102,8 +101,8 @@ func TestRichText_SpaceBeforeHardBreakStaysInRowWidth(t *testing.T) {
 	for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
 		split := NewRichText(&TextSegment{Style: st, Text: "Trailing text "}, &TextSegment{Style: st, Text: "\nnext line"})
 		whole := NewRichText(&TextSegment{Style: st, Text: "Trailing text \nnext line"})
-		split.Wrapping, whole.Wrapping = wrap, wrap
-		w := test.NewWindow(&bellui.Container{Objects: []core.CanvasObject{split, whole}})
+		split.wrapping, whole.wrapping = wrap, wrap
+		w := test.NewWindow(bellui.NewContainer(nil, split, whole))
 		w.Resize(geo.NewSize(600, 600))
 		split.Resize(geo.NewSize(400, 200))
 		whole.Resize(geo.NewSize(400, 200))
@@ -121,7 +120,7 @@ func TestRichEntry_BreakSpaceAtSegmentEndKeepsOffsets(t *testing.T) {
 	test.NewTempApp(t)
 	const first = "Select a word and make it bold, italic "
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	italic := RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Italic: true}}
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: normalStyle(), Text: first},
@@ -129,7 +128,7 @@ func TestRichEntry_BreakSpaceAtSegmentEndKeepsOffsets(t *testing.T) {
 	})
 	w := test.NewWindow(e)
 	defer w.Close()
-	require.Len(t, e.provider.Segments, 2)
+	require.Len(t, e.provider.segments, 2)
 
 	n := len([]rune(first))
 	found := false

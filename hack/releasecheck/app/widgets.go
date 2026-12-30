@@ -9,12 +9,12 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // disabledTab holds one of each widget that can be disabled, and three
@@ -23,7 +23,7 @@ import (
 // look (#1212–#1218, #1221, #1223, #1232, #1251).
 func disabledTab() core.CanvasObject {
 	status := widget.NewLabel("Everything below is enabled.")
-	status.Wrapping = bellui.TextWrapWord
+	status.SetWrapping(bellui.TextWrapWord)
 	tapped := func(what string) func() {
 		return func() { status.SetText(fmt.Sprintf("%s tapped at %s", what, now().Format("15:04:05"))) }
 	}
@@ -35,7 +35,7 @@ func disabledTab() core.CanvasObject {
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(40)
 	sw := widget.NewSwitch(nil)
-	sw.On = true
+	sw.SetOnSilently(true)
 	radio := widget.NewRadioGroup([]string{"Left", "Right"}, nil)
 	radio.SetSelected("Left")
 	segments := widget.NewSegmentedButton([]string{"Day", "Week", "Month"}, nil)
@@ -43,7 +43,7 @@ func disabledTab() core.CanvasObject {
 	rich.SetSegments([]widget.RichTextSegment{&widget.TextSegment{Style: widget.RichTextStyleInline, Text: " a rich entry with an orange image"}})
 	rich.InsertImage(swatch(color.NRGBA{R: 255, G: 120, B: 0, A: 255}))
 	bar := widget.NewTopAppBar("App bar title", theme.MenuIcon(), tapped("App bar menu"))
-	bar.Actions = []widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tapped("App bar search")}}
+	bar.SetActions([]widget.TopAppBarAction{{Icon: theme.SearchIcon(), OnTapped: tapped("App bar search")}})
 	nav := widget.NewNavigationBar([]*widget.NavigationBarItem{
 		{Label: "Home", Icon: theme.HomeIcon()}, {Label: "Search", Icon: theme.SearchIcon()}, {Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
@@ -73,14 +73,14 @@ func disabledTab() core.CanvasObject {
 	link := func() *widget.Hyperlink {
 		u, _ := url.Parse("https://example.com/")
 		l := widget.NewHyperlink("A link to example.com", u)
-		l.OnTapped = func() {
+		l.SetOnTapped(func() {
 			tapped("Link")()
 			if !probing { // the probe checks the tap without opening a browser
 				if err := bellui.OpenURL(u); err != nil {
 					bellui.LogError("open the link", err)
 				}
 			}
-		}
+		})
 		return l
 	}
 	appDisabled := widget.NewCheck("Disabled by the app", nil)
@@ -115,27 +115,25 @@ func disabledTab() core.CanvasObject {
 	dateEntry := widget.NewDateEntry()
 	dateEntry.SetDate(time.Date(2026, 3, 9, 0, 0, 0, 0, time.Local))
 	code := widget.NewEntry()
-	code.Validator = func(s string) error {
+	code.SetValidator(func(s string) error {
 		if len(s) != 4 {
 			return errors.New("the code has four characters")
 		}
 		return nil
-	}
+	})
 	code.SetText("12345")
 	name := widget.NewEntry()
 	name.SetText("Ada")
 	formAppDisabled := widget.NewEntry()
 	formAppDisabled.SetText("disabled by the app")
 	formAppDisabled.Disable()
-	form := &widget.Form{
-		Items: []*widget.FormItem{
-			{Text: "Name", Widget: name, HintText: "A hint under the name"},
-			{Text: "Code", Widget: code, HintText: "Four characters"},
-			{Text: "App's own", Widget: formAppDisabled},
-		},
-		OnSubmit: tapped("Form submit"),
-		OnCancel: tapped("Form cancel"),
-	}
+	form := widget.NewForm(
+		&widget.FormItem{Text: "Name", Widget: name, HintText: "A hint under the name"},
+		&widget.FormItem{Text: "Code", Widget: code, HintText: "Four characters"},
+		&widget.FormItem{Text: "App's own", Widget: formAppDisabled},
+	)
+	form.SetOnSubmit(tapped("Form submit"))
+	form.SetOnCancel(tapped("Form cancel"))
 	code.Validate()
 
 	widgets := []core.Disableable{
@@ -205,7 +203,7 @@ func swatch(c color.Color) image.Image {
 // newTreeView is a small TreeView, its rows movable or not.
 func newTreeView(reorder bool) *widget.TreeView {
 	tv := widget.NewTreeView()
-	tv.AllowReorder = reorder
+	tv.SetAllowReorder(reorder)
 	for _, b := range []string{"Inbox", "Projects"} {
 		_ = tv.AddNode("", widget.TreeViewNode{ID: b, Text: b})
 		for i := 1; i <= 4; i++ {
@@ -229,46 +227,46 @@ func drawerTab(w bellui.Window) core.CanvasObject {
 		{IsDivider: true},
 		{Label: "Settings", Icon: theme.SettingsIcon()},
 	}, nil)
-	drawer.Header = widget.NewLabelWithStyle("Release check", bellui.TextAlignLeading, bellui.TextStyle{Bold: true})
+	drawer.SetHeader(widget.NewLabelWithStyle("Release check", bellui.TextAlignLeading, bellui.TextStyle{Bold: true}))
 	bar := widget.NewTopAppBar("Drawer", theme.MenuIcon(), func() {
 		if drawer.IsOpen() {
 			drawer.Hide()
 		} else {
-			drawer.Show(w.Canvas())
+			drawer.ShowOn(w.Canvas())
 		}
 	})
-	drawer.OnChanged = func(i int) { picked.SetText("Destination: " + drawer.Items[i].Label) }
+	drawer.SetOnChanged(func(i int) { picked.SetText("Destination: " + drawer.Items()[i].Label) })
 	fired := 0
-	drawer.OnOpenChanged = func(open bool) {
+	drawer.SetOnOpenChanged(func(open bool) {
 		fired++
 		word, icon := "closed", theme.MenuIcon()
 		if open {
 			word, icon = "open", theme.CancelIcon()
 		}
 		state.SetText(fmt.Sprintf("Drawer: %s. OnOpenChanged has fired %d times.", word, fired))
-		bar.NavigationIcon = icon
+		bar.SetNavigationIcon(icon)
 		bar.Refresh()
-	}
+	})
 
 	side := widget.NewRadioGroup([]string{"Start edge", "End edge"}, func(s string) {
-		drawer.Side = widget.DrawerSideStart
+		drawer.SetSide(widget.DrawerSideStart)
 		if s == "End edge" {
-			drawer.Side = widget.DrawerSideEnd
+			drawer.SetSide(widget.DrawerSideEnd)
 		}
 	})
-	side.Horizontal = true
+	side.SetHorizontal(true)
 	side.SetSelected("Start edge")
 	below := widget.NewCheck("Open below the app bar", func(on bool) {
-		drawer.Top = 0
+		drawer.SetTop(0)
 		if on {
 			d := bellui.CurrentApp().Driver()
-			drawer.Top = d.AbsolutePositionForObject(bar).Y + bar.Size().Height
+			drawer.SetTop(d.AbsolutePositionForObject(bar).Y + bar.Size().Height)
 		}
 	})
-	open := widget.NewButton("Show", func() { drawer.Show(w.Canvas()) })
+	open := widget.NewButton("Show", func() { drawer.ShowOn(w.Canvas()) })
 	hideLater := widget.NewButton("Show twice, then Hide after 2 seconds", func() {
-		drawer.Show(w.Canvas())
-		drawer.Show(w.Canvas()) // already open: OnOpenChanged must not fire again
+		drawer.ShowOn(w.Canvas())
+		drawer.ShowOn(w.Canvas()) // already open: OnOpenChanged must not fire again
 		time.AfterFunc(2*time.Second, func() { bellui.Do(drawer.Hide) })
 	})
 

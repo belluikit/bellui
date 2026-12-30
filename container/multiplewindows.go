@@ -1,12 +1,16 @@
 package container
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intWidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/widget"
+	"slices"
+
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/internal/own"
+	intWidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // MultipleWindows is a container that handles multiple `InnerWindow` containers.
@@ -16,25 +20,53 @@ import (
 type MultipleWindows struct {
 	widget.BaseWidget
 
-	Windows []*InnerWindow
+	windows []*InnerWindow // the last one is on top
 
 	content *bellui.Container
 }
 
 // NewMultipleWindows creates a new `MultipleWindows` container to manage many inner windows.
 // The initial window list is passed optionally to this constructor function.
-// You can add new more windows to this container by calling `Add` or updating the `Windows`
-// field and calling `Refresh`.
+// You can add more windows to this container by calling `Add`, or replace them all with `SetWindows`.
 //
 // Since: 1.0
 func NewMultipleWindows(wins ...*InnerWindow) *MultipleWindows {
-	m := &MultipleWindows{Windows: wins}
+	m := &MultipleWindows{windows: slices.Clone(wins)}
 	m.ExtendBaseWidget(m)
 	return m
 }
 
+// Windows returns the windows m holds, the topmost last. It is a copy: changing
+// it does not change m.
+//
+// Since: 2.0
+func (m *MultipleWindows) Windows() []*InnerWindow {
+	own.Check()
+	return slices.Clone(m.windows)
+}
+
+// SetWindows replaces the windows m holds, the topmost last. A window it held
+// already stays where it is.
+//
+// Since: 2.0
+func (m *MultipleWindows) SetWindows(wins ...*InnerWindow) {
+	own.Check()
+	if slices.Equal(m.windows, wins) {
+		return
+	}
+	for _, w := range m.windows {
+		if w.manager == m {
+			w.manager = nil
+		}
+	}
+	m.windows = slices.Clone(wins)
+	m.refreshChildren()
+}
+
+// Add puts a window on top of the others.
 func (m *MultipleWindows) Add(w *InnerWindow) {
-	m.Windows = append(m.Windows, w)
+	own.Check()
+	m.windows = append(m.windows, w)
 	m.refreshChildren()
 }
 
@@ -51,7 +83,7 @@ func (m *MultipleWindows) Refresh() {
 
 func (m *MultipleWindows) raise(w *InnerWindow) {
 	id := -1
-	for i, ww := range m.Windows {
+	for i, ww := range m.windows {
 		if ww == w {
 			id = i
 			break
@@ -61,37 +93,37 @@ func (m *MultipleWindows) raise(w *InnerWindow) {
 		return
 	}
 
-	windows := append(m.Windows[:id], m.Windows[id+1:]...)
-	m.Windows = append(windows, w)
+	windows := append(m.windows[:id], m.windows[id+1:]...)
+	m.windows = append(windows, w)
 	m.refreshChildren()
 }
 
 func (m *MultipleWindows) refreshChildren() {
+	for _, w := range m.windows {
+		w.manager = m
+	}
 	if m.content == nil {
 		return
 	}
 
-	objs := make([]core.CanvasObject, len(m.Windows))
-	for i, w := range m.Windows {
+	objs := make([]core.CanvasObject, len(m.windows))
+	for i, w := range m.windows {
 		objs[i] = w
-
-		m.setupChild(w)
 	}
-	m.content.Objects = objs
+	kids.Set(m.content, objs)
 	m.content.Refresh()
 }
 
-func (m *MultipleWindows) setupChild(w *InnerWindow) {
-	w.OnDragged = func(ev *event.DragEvent) {
-		w.Move(w.Position().Add(ev.Dragged))
-	}
-	w.OnResized = func(ev *event.DragEvent) {
-		size := w.Size().Add(ev.Dragged)
-		w.Resize(size.Max(w.MinSize()))
-	}
-	w.OnTappedBar = func() {
-		m.raise(w)
-	}
+// dragged moves w with a drag of its title bar.
+func (m *MultipleWindows) dragged(w *InnerWindow, ev *event.DragEvent) {
+	w.Move(w.Position().Add(ev.Dragged))
+}
+
+// resized resizes w with a drag of its corner.
+func (m *MultipleWindows) resized(w *InnerWindow, ev *event.DragEvent) {
+	size := w.Size().Add(ev.Dragged)
+	width := geo.Max(size.Width, w.MinSize().Width)
+	w.Resize(geo.NewSize(width, geo.Max(size.Height, w.HeightForWidth(width))))
 }
 
 type multiWinLayout struct{}
@@ -105,3 +137,5 @@ func (m *multiWinLayout) Layout(objects []core.CanvasObject, _ geo.Size) {
 func (m *multiWinLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return geo.Size{}
 }
+
+func (m *multiWinLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }

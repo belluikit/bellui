@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/belluikit/bellui/internal/async"
+	"github.com/belluikit/bellui/v2/internal/async"
 )
 
 func TestUnboundedChann(t *testing.T) {

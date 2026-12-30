@@ -9,11 +9,11 @@ package mobile
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -25,7 +25,7 @@ func Test_canvas_Dragged(t *testing.T) {
 	c := newCanvas(bellui.CurrentDevice()).(*canvas)
 	c.SetContent(scroll)
 	c.Resize(geo.NewSize(40, 24))
-	assert.Equal(t, float32(0), scroll.Offset.Y)
+	assert.Equal(t, float32(0), scroll.Offset().Y)
 
 	// Drag over the content column, not the right edge: on touch the scrollbar
 	// renders permanently at full width (~16px) and occupies the right of this
@@ -44,12 +44,12 @@ func Test_canvas_Dragged(t *testing.T) {
 
 	assert.True(t, dragged)
 	assert.Equal(t, scroll, draggedObj)
-	assert.Equal(t, geo.NewPos(0, 11), scroll.Offset)
+	assert.Equal(t, geo.NewPos(0, 11), scroll.Offset())
 	dragged = false
 	c.TapMove(geo.NewPos(10, 9), 0, func(wid event.Draggable, ev *event.DragEvent) {
 		wid.Dragged(ev)
 		dragged = true
 	})
 	assert.True(t, dragged)
-	assert.Equal(t, geo.NewPos(0, 5), scroll.Offset)
+	assert.Equal(t, geo.NewPos(0, 5), scroll.Offset())
 }

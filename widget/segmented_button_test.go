@@ -3,11 +3,13 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/internal/tree"
+
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -16,8 +18,8 @@ func TestSegmentedButton_New(t *testing.T) {
 	test.NewTempApp(t)
 	sb := widget.NewSegmentedButton([]string{"A", "B", "C"}, nil)
 	assert.NotNil(t, sb)
-	assert.Len(t, sb.Items, 3)
-	assert.Equal(t, 0, sb.Selected)
+	assert.Len(t, sb.Items(), 3)
+	assert.Equal(t, 0, sb.Selected())
 }
 
 func TestSegmentedButton_MinSize(t *testing.T) {
@@ -33,9 +35,9 @@ func TestSegmentedButton_SelectedChange(t *testing.T) {
 	var selected int
 	sb := widget.NewSegmentedButton([]string{"X", "Y", "Z"}, func(idx int) { selected = idx })
 
-	assert.Equal(t, 0, sb.Selected)
+	assert.Equal(t, 0, sb.Selected())
 
-	sb.OnChanged(2)
+	sb.OnChanged()(2)
 	assert.Equal(t, 2, selected)
 }
 
@@ -60,7 +62,7 @@ func TestSegmentedButton_SegmentTap(t *testing.T) {
 	segments := test.TempWidgetRenderer(t, sb).Objects()
 	test.Tap(segments[2].(event.Tappable))
 
-	assert.Equal(t, 2, sb.Selected)
+	assert.Equal(t, 2, sb.Selected())
 	assert.Equal(t, 2, got)
 	assert.Equal(t, 1, calls)
 }
@@ -80,32 +82,36 @@ func TestSegmentedButton_RefreshResyncsItems(t *testing.T) {
 
 	// Append, then arrow onto the new segment: it must be drawn and selectable
 	// by keyboard and tap alike.
-	sb.Items = append(sb.Items, "C")
+	sb.SetItems(append(sb.Items(), "C"))
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 3)
 
-	sb.Selected = 1
+	sb.SetSelectedSilently(1)
 	sb.TypedKey(&event.KeyEvent{Name: event.KeyRight})
-	assert.Equal(t, 2, sb.Selected)
+	assert.Equal(t, 2, sb.Selected())
 	assert.Equal(t, 2, got)
 	test.Tap(r.Objects()[2].(event.Tappable))
-	assert.Equal(t, 2, sb.Selected)
+	assert.Equal(t, 2, sb.Selected())
 
 	// Replacement re-syncs the surviving segments' text.
-	sb.Items = []string{"X", "Y"}
-	sb.Selected = 0
+	sb.SetItems([]string{"X", "Y"})
+	sb.SetSelectedSilently(0)
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 2)
 	assert.Equal(t, "X", r.Objects()[0].(core.Accessible).AccessibleLabel())
 	assert.Equal(t, "Y", r.Objects()[1].(core.Accessible).AccessibleLabel())
 
 	// Truncate — the removed segment must not linger, and emptying must not
 	// break layout.
-	sb.Items = sb.Items[:1]
+	sb.SetItems(sb.Items()[:1])
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Len(t, r.Objects(), 1)
 
-	sb.Items = nil
+	sb.SetItems(nil)
 	sb.Refresh()
+	tree.CatchUpAll()
 	assert.Empty(t, r.Objects())
 }

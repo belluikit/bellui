@@ -5,18 +5,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/async"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
-	"github.com/belluikit/bellui/internal/memcanvas"
-	"github.com/belluikit/bellui/internal/painter"
-	"github.com/belluikit/bellui/internal/painter/software"
-	intRepo "github.com/belluikit/bellui/internal/repository"
-	"github.com/belluikit/bellui/internal/thread"
-	"github.com/belluikit/bellui/storage/repository"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/async"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
+	"github.com/belluikit/bellui/v2/internal/memcanvas"
+	"github.com/belluikit/bellui/v2/internal/painter"
+	"github.com/belluikit/bellui/v2/internal/painter/software"
+	intRepo "github.com/belluikit/bellui/v2/internal/repository"
+	"github.com/belluikit/bellui/v2/internal/thread"
+	"github.com/belluikit/bellui/v2/internal/tree"
+	"github.com/belluikit/bellui/v2/storage/repository"
 )
 
 var (
@@ -74,12 +74,9 @@ func NewDriverWithPainter(painter SoftwarePainter) bellui.Driver {
 	return &driver{painter: painter}
 }
 
-// DoFromGoroutine on a test driver runs the function synchronously on the calling
-// goroutine, but serialized under a driver-level mutex so that concurrent callers
-// (a background worker using bellui.Do and a test reading via bellui.DoAndWait) are
-// mutually exclusive with a happens-before edge between them, as on real drivers.
-// The wait flag is ignored as execution is always synchronous; nested calls from
-// within a running callback execute inline.
+// DoFromGoroutine on a test driver runs the function and returns after it, whether
+// it is asked to wait or not. A call of the test's own goroutine runs at once. One of
+// another goroutine never runs while the test uses widgets: see hold.go.
 //
 // The called-from-main check only applies once a main goroutine has been
 // registered. Until then the mobile build reports every goroutine as main, and
@@ -88,14 +85,14 @@ func NewDriverWithPainter(painter SoftwarePainter) bellui.Driver {
 // (#639).
 func (d *driver) DoFromGoroutine(f func(), _ bool) {
 	if !thread.MainGoroutineRegistered() {
-		doSerialized(f)
+		runHeld(f)
 		return
 	}
-	async.EnsureNotMain(func() { doSerialized(f) })
+	async.EnsureNotMain(func() { runHeld(f) })
 }
 
-// DoRunsInline reports true: DoFromGoroutine runs the call at once, behind the
-// driver lock, and never posts it (bellui.DoRunsInline).
+// DoRunsInline reports true: a call of DoFromGoroutine was run when it returns, as
+// there is no loop to post it to (bellui.DoRunsInline).
 func (d *driver) DoRunsInline() bool { return true }
 
 func doSerialized(f func()) {
@@ -120,9 +117,13 @@ func (d *driver) AbsolutePositionForObject(co core.CanvasObject) geo.Position {
 		return geo.NewPos(0, 0)
 	}
 
-	tc := c.(*memcanvas.Canvas)
-	pos := intdriver.AbsolutePositionForObject(co, tc.ObjectTrees())
-	return pos
+	return intdriver.AbsolutePositionForObject(co, objectTrees(c))
+}
+
+// objectTrees returns c's content and overlays. In Bellui's own tests c can be
+// another driver's canvas.
+func objectTrees(c core.Canvas) []core.CanvasObject {
+	return c.(interface{ ObjectTrees() []core.CanvasObject }).ObjectTrees()
 }
 
 // AbsolutePositionForPoint implements bellui.PositionMappingDriver.
@@ -131,7 +132,7 @@ func (d *driver) AbsolutePositionForPoint(co core.CanvasObject, pos geo.Position
 	if c == nil {
 		return pos
 	}
-	return intdriver.AbsolutePositionForPoint(co, pos, c.(*memcanvas.Canvas).ObjectTrees())
+	return intdriver.AbsolutePositionForPoint(co, pos, objectTrees(c))
 }
 
 // PositionForAbsolutePoint implements bellui.PositionMappingDriver.
@@ -140,7 +141,7 @@ func (d *driver) PositionForAbsolutePoint(co core.CanvasObject, abs geo.Position
 	if c == nil {
 		return abs, false
 	}
-	return intdriver.PositionForAbsolutePoint(co, abs, c.(*memcanvas.Canvas).ObjectTrees())
+	return intdriver.PositionForAbsolutePoint(co, abs, objectTrees(c))
 }
 
 // AllWindows returns a copy, as the real drivers do: a caller that closes
@@ -152,59 +153,13 @@ func (d *driver) AllWindows() []bellui.Window {
 	return append([]bellui.Window(nil), d.windows...)
 }
 
-func (d *driver) CanvasForObject(core.CanvasObject) core.Canvas {
-	d.windowsMutex.RLock()
-	defer d.windowsMutex.RUnlock()
-	if len(d.windows) == 0 {
-		return nil // no window, so no canvas — as the mobile driver reports
-	}
-	// cheating: probably the last created window is meant
-	return d.windows[len(d.windows)-1].Canvas()
+func (d *driver) CanvasForObject(obj core.CanvasObject) core.Canvas {
+	return tree.CanvasNow(obj)
 }
 
-// IsOnScreen implements bellui.OnScreenDriver: obj is reached from a
-// window's content or overlays through visible objects and the renderers that
-// exist. The test canvas keeps no render tree to answer from, as the real
-// drivers do, so it walks. It builds no renderer: one that starts an animation
-// would ask again from inside the walk.
+// IsOnScreen implements bellui.OnScreenDriver.
 func (d *driver) IsOnScreen(obj core.CanvasObject) bool {
-	d.windowsMutex.RLock()
-	windows := append([]bellui.Window(nil), d.windows...)
-	d.windowsMutex.RUnlock()
-	for _, w := range windows {
-		c := w.Canvas()
-		for _, root := range append([]core.CanvasObject{c.Content()}, c.Overlays().List()...) {
-			if reachesVisible(root, obj) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// reachesVisible reports whether obj is o, or under it through visible objects.
-func reachesVisible(o, obj core.CanvasObject) bool {
-	if o == nil || !o.Visible() {
-		return false
-	}
-	if o == obj {
-		return true
-	}
-	var children []core.CanvasObject
-	switch t := o.(type) {
-	case *bellui.Container:
-		children = t.Objects
-	case core.Widget:
-		if r, _ := cache.CachedRenderer(t); r != nil {
-			children = r.Objects()
-		}
-	}
-	for _, child := range children {
-		if reachesVisible(child, obj) {
-			return true
-		}
-	}
-	return false
+	return tree.InSight(obj)
 }
 
 func (d *driver) CreateWindow(title string) bellui.Window {

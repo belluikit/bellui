@@ -7,11 +7,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // AppKit keeps Ctrl+Tab for itself, so the tests that call keyPressed pass
@@ -33,7 +33,7 @@ func TestWindow_CtrlTabArrivesThroughAppKit(t *testing.T) {
 	}
 	assert.Equal(t, after, send(false), "Ctrl+Tab leaves the entry")
 	assert.Equal(t, before, send(true), "Ctrl+Shift+Tab leaves it backwards")
-	assert.Empty(t, entry.Text, "neither types a tab")
+	assert.Empty(t, entry.Text(), "neither types a tab")
 }
 
 // A menu item with the shortcut gets it, except from a widget that keeps Tab,

@@ -89,7 +89,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/belluikit/bellui/driver"
+	"github.com/belluikit/bellui/v2/driver"
 )
 
 func runProbe() string {

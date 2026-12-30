@@ -1,8 +1,9 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
 // Renderer builds a WidgetRenderer using a fluent API, eliminating the need
@@ -32,14 +33,18 @@ import (
 // Defaults:
 //   - Layout: all objects resize to fill the widget
 //   - MinSize: largest child's MinSize
+//   - HeightForWidth: the MinSize height, or with neither Layout nor
+//     MinSizeFunc the largest child's height at the width
 //   - Refresh: no-op
 //   - Destroy: no-op
 type Renderer struct {
 	objects   []core.CanvasObject
 	layoutFn  func(geo.Size)
 	minSizeFn func() geo.Size
+	heightFn  func(float32) float32
 	refreshFn func()
 	destroyFn func()
+	owner     core.CanvasObject // the widget it draws, nil until SetOwner
 }
 
 // NewRenderer creates a renderer with the given canvas objects.
@@ -56,6 +61,15 @@ func (r *Renderer) Layout(fn func(geo.Size)) *Renderer {
 // MinSizeFunc sets a custom minimum size calculator.
 func (r *Renderer) MinSizeFunc(fn func() geo.Size) *Renderer {
 	r.minSizeFn = fn
+	return r
+}
+
+// HeightForWidthFunc sets the height the widget needs at a width, for one that
+// wraps text or lays out objects that may: see [core.WidthRenderer].
+//
+// Since: 2.0
+func (r *Renderer) HeightForWidthFunc(fn func(width float32) float32) *Renderer {
+	r.heightFn = fn
 	return r
 }
 
@@ -80,6 +94,9 @@ func (r *Renderer) Objects() []core.CanvasObject {
 
 func (r *Renderer) SetObjects(objects []core.CanvasObject) {
 	r.objects = objects
+	if r.owner != nil {
+		tree.Mark(r.owner)
+	}
 }
 
 func (r *Renderer) doLayout(size geo.Size) {
@@ -109,6 +126,39 @@ func (r *Renderer) doMinSize() geo.Size {
 	return min
 }
 
+func (r *Renderer) doHeightForWidth(width float32) float32 {
+	if r.heightFn != nil {
+		return r.heightFn(width)
+	}
+	if r.minSizeFn != nil || r.layoutFn != nil {
+		return r.doMinSize().Height
+	}
+	h := float32(0)
+	for _, obj := range r.objects {
+		h = max(h, obj.HeightForWidth(width)) // the default Layout gives each the full width
+	}
+	return h
+}
+
+func (r *Renderer) doWidthForHeight(height float32) float32 {
+	if r.layoutFn != nil {
+		return 0
+	}
+	return widestAt(r.objects, height)
+}
+
+// widestAt is the most width any of objects would like at height, for a widget
+// that gives each its full height.
+func widestAt(objects []core.CanvasObject, height float32) float32 {
+	w := float32(0)
+	for _, obj := range objects {
+		if f, ok := obj.(core.WidthForHeighter); ok && obj.Visible() {
+			w = max(w, f.WidthForHeight(height))
+		}
+	}
+	return w
+}
+
 func (r *Renderer) doRefresh() {
 	if r.refreshFn != nil {
 		r.refreshFn()
@@ -134,8 +184,18 @@ func (r *Renderer) Build() core.WidgetRenderer {
 
 type rendererAdapter struct{ r *Renderer }
 
+// SetOwner is called by package cache: see internal/widget.BaseRenderer.
+func (a *rendererAdapter) SetOwner(w core.CanvasObject) { a.r.owner = w }
+
 func (a *rendererAdapter) Destroy()                     { a.r.doDestroy() }
 func (a *rendererAdapter) Layout(size geo.Size)         { a.r.doLayout(size) }
 func (a *rendererAdapter) MinSize() geo.Size            { return a.r.doMinSize() }
 func (a *rendererAdapter) Objects() []core.CanvasObject { return a.r.objects }
-func (a *rendererAdapter) Refresh()                     { a.r.doRefresh() }
+func (a *rendererAdapter) HeightForWidth(width float32) float32 {
+	return a.r.doHeightForWidth(width)
+}
+
+func (a *rendererAdapter) WidthForHeight(height float32) float32 {
+	return a.r.doWidthForHeight(height)
+}
+func (a *rendererAdapter) Refresh() { a.r.doRefresh() }

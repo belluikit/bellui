@@ -11,9 +11,9 @@ import (
 	"github.com/lucor/goinfo/format"
 	"github.com/lucor/goinfo/report"
 	"github.com/urfave/cli/v2"
-)
 
-const belluiModule = "github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/cmd/bellui/internal/toolkit"
+)
 
 // Env returns the env command
 func Env() *cli.Command {
@@ -33,7 +33,7 @@ func Env() *cli.Command {
 			}
 
 			reporters := []goinfo.Reporter{
-				&belluiReport{GoMod: &report.GoMod{WorkDir: workDir, Module: belluiModule}},
+				&belluiReport{GoMod: &report.GoMod{WorkDir: workDir, Module: belluiIn(workDir)}},
 				&report.GoVersion{},
 				&report.GoEnv{Filter: []string{"GOOS", "GOARCH", "CGO_ENABLED", "GO111MODULE"}},
 				&report.OS{},
@@ -71,6 +71,20 @@ func (r *belluiReport) Info() (goinfo.Info, error) {
 	}
 
 	return info, nil
+}
+
+// belluiIn returns the module path of the bellui that the module at or above
+// dir uses, and this command's own when there is no such module.
+func belluiIn(dir string) string {
+	root, err := lookupDirWithGoMod(dir)
+	if err != nil {
+		return toolkit.Default
+	}
+	goMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		return toolkit.Default
+	}
+	return toolkit.UsedBy(goMod)
 }
 
 // lookupDirWithGoMod takes a directory and checks for a go.mod file, traverses back towards the root,

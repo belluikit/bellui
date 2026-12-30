@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // dragTabs shows AppTabs with three tabs of different widths, unpadded at the
@@ -24,21 +24,21 @@ func dragTabs(t *testing.T, location TabLocation) (*AppTabs, *appTabsRenderer, c
 		NewTabItem("Longer tab", widget.NewLabel("2")),
 		NewTabItem("Mid tab", widget.NewLabel("3")),
 	)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	tabs.SetTabLocation(location)
 	w := test.NewWindow(tabs)
 	t.Cleanup(w.Close)
 	w.SetPadded(false)
 	w.Resize(geo.NewSize(400, 300))
 	r := cache.Renderer(tabs).(*appTabsRenderer)
-	require.Len(t, r.bar.Objects[0].(*bellui.Container).Objects, 3, "every tab fits in the bar")
+	require.Len(t, r.bar.Objects()[0].(*bellui.Container).Objects(), 3, "every tab fits in the bar")
 	return tabs, r, w.Canvas()
 }
 
 // tabPoint returns the canvas point at the centre of tab button i.
 func tabPoint(r *appTabsRenderer, i int) geo.Position {
-	b := r.bar.Objects[0].(*bellui.Container).Objects[i]
-	return r.bar.Position().Add(r.bar.Objects[0].Position()).Add(b.Position()).
+	b := r.bar.Objects()[0].(*bellui.Container).Objects()[i]
+	return r.bar.Position().Add(r.bar.Objects()[0].Position()).Add(b.Position()).
 		AddXY(b.Size().Width/2, b.Size().Height/2)
 }
 
@@ -60,7 +60,7 @@ func along(r *appTabsRenderer, p geo.Position) float32 {
 // assertIndicatorOnTab checks the indicator covers exactly tab button i.
 func assertIndicatorOnTab(t *testing.T, r *appTabsRenderer, i int) {
 	t.Helper()
-	b := r.bar.Objects[0].(*bellui.Container).Objects[i]
+	b := r.bar.Objects()[0].(*bellui.Container).Objects()[i]
 	assert.InDelta(t, along(r, tabPoint(r, i)), indicatorCenter(r), 0.01, "indicator centred on tab %d", i)
 	length := r.indicator.Size().Width
 	want := b.Size().Width
@@ -78,7 +78,7 @@ func TestAppTabs_DragToSelect_IndicatorFollowsAndSnaps(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tabs, r, c := dragTabs(t, loc)
 			var selected []string
-			tabs.OnSelected = func(ti *TabItem) { selected = append(selected, ti.Text) }
+			tabs.onSelected = func(ti *TabItem) { selected = append(selected, ti.Text) }
 
 			from, to := tabPoint(r, 0), tabPoint(r, 2)
 			delta := to.Subtract(from)
@@ -100,8 +100,8 @@ func TestAppTabs_DragToSelect_IndicatorFollowsAndSnaps(t *testing.T) {
 func TestAppTabs_DragToSelect_LengthBlendsBetweenTabs(t *testing.T) {
 	_, r, c := dragTabs(t, TabLocationTop)
 	a, b := tabPoint(r, 0), tabPoint(r, 1)
-	wa := r.bar.Objects[0].(*bellui.Container).Objects[0].Size().Width
-	wb := r.bar.Objects[0].(*bellui.Container).Objects[1].Size().Width
+	wa := r.bar.Objects()[0].(*bellui.Container).Objects()[0].Size().Width
+	wb := r.bar.Objects()[0].(*bellui.Container).Objects()[1].Size().Width
 	if wa == wb {
 		t.Skip("the tabs are laid out in equal cells (mobile): no lengths to blend")
 	}
@@ -116,7 +116,7 @@ func TestAppTabs_DragToSelect_ReleaseNearSelectedReturns(t *testing.T) {
 	tabs, r, c := dragTabs(t, TabLocationTop)
 	tabs.SelectIndex(1)
 	called := false
-	tabs.OnSelected = func(*TabItem) { called = true }
+	tabs.onSelected = func(*TabItem) { called = true }
 
 	p := tabPoint(r, 1)
 	test.DragSteps(c, p, 6, 0, 2, nil)
@@ -146,7 +146,7 @@ func TestAppTabs_DragToSelect_SkipsDisabledTab(t *testing.T) {
 
 	// Released on the disabled middle tab, near its far edge: the last tab's
 	// centre is nearer than the first's.
-	mid := r.bar.Objects[0].(*bellui.Container).Objects[1]
+	mid := r.bar.Objects()[0].(*bellui.Container).Objects()[1]
 	from := tabPoint(r, 0)
 	to := tabPoint(r, 1).AddXY(mid.Size().Width/2-1, 0)
 	require.Less(t, tabPoint(r, 2).X-to.X, to.X-from.X)
@@ -165,15 +165,14 @@ func TestAppTabs_DragToSelect_TapStillSelects(t *testing.T) {
 
 func TestAppTabs_DragToSelect_OffByDefault(t *testing.T) {
 	tabs, r, c := dragTabs(t, TabLocationTop)
-	tabs.DragToSelect = false
-	tabs.Refresh()
+	tabs.SetDragToSelect(false)
 
 	assert.NotContains(t, r.Objects(), r.dragSurface)
 	from, to := tabPoint(r, 0), tabPoint(r, 2)
 	test.DragSteps(c, from, to.X-from.X, 0, 2, nil)
 	assert.Equal(t, 0, tabs.SelectedIndex(), "a drag does nothing")
 
-	assert.False(t, NewAppTabs().DragToSelect)
+	assert.False(t, NewAppTabs().dragToSelect)
 }
 
 func TestAppTabs_DragToSelect_ClaimsDragAlongTheBar(t *testing.T) {
@@ -193,7 +192,7 @@ func TestAppTabs_DragToSelect_SurfaceCoversOnlyTheButtons(t *testing.T) {
 		items[i] = NewTabItem("Tab with a long title", widget.NewLabel("x"))
 	}
 	tabs := NewAppTabs(items...)
-	tabs.DragToSelect = true
+	tabs.SetDragToSelect(true)
 	w := test.NewWindow(tabs)
 	defer w.Close()
 	w.SetPadded(false)
@@ -201,7 +200,7 @@ func TestAppTabs_DragToSelect_SurfaceCoversOnlyTheButtons(t *testing.T) {
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	require.True(t, r.action.Visible(), "tabs overflow")
 
-	buttons := r.bar.Objects[0]
+	buttons := r.bar.Objects()[0]
 	assert.Equal(t, buttons.Size(), r.dragSurface.Size())
 	assert.Equal(t, r.bar.Position().Add(buttons.Position()), r.dragSurface.Position())
 }

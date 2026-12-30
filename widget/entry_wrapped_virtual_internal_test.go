@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestEntry_WrappedVirtual_WindowFollowsScroll: a large word-wrapping entry
@@ -21,27 +21,27 @@ import (
 func TestEntry_WrappedVirtual_WindowFollowsScroll(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
 	e.SetText(strings.Repeat("the quick brown fox jumps over the lazy dog\n", 1000))
 
-	require.True(t, e.text.canVirtualize())
-	rows := e.text.rows()
+	require.True(t, e.textView.canVirtualize())
+	rows := e.textView.rows()
 	require.Greater(t, rows, 1000, "wrapping multiplies the visual row count")
 
-	topWin := append([]int(nil), e.text.winRows...)
+	topWin := append([]int(nil), e.textView.winRows...)
 	require.NotEmpty(t, topWin)
 	assert.Equal(t, 0, topWin[0], "window starts at row 0 before scrolling")
 
 	// Scroll near the end and re-window.
 	_, stride := e.RowMetrics()
-	e.scroll.ScrollToOffset(geo.NewPos(0, float32(rows-20)*stride))
+	e.scroller.ScrollToOffset(geo.NewPos(0, float32(rows-20)*stride))
 	e.updateTextViewport()
-	cache.Renderer(&e.text).Refresh()
+	cache.Renderer(&e.textView).Refresh()
 
-	botWin := e.text.winRows
+	botWin := e.textView.winRows
 	require.NotEmpty(t, botWin)
 	assert.NotEqual(t, topWin, botWin, "the materialised window moves with scroll")
 	assert.Greater(t, botWin[0], rows-80, "window tracks the scrolled position near the end")
@@ -51,7 +51,7 @@ func TestEntry_WrappedVirtual_WindowFollowsScroll(t *testing.T) {
 		"only a window of wrapped rows is materialised after a deep scroll, got %d", len(r.origObjs))
 
 	// Geometry for a deep, non-materialised row is exact (uniform stride).
-	top0 := e.text.contentTopOffset()
+	top0 := e.textView.contentTopOffset()
 	deep := rows - 10
 	yPos, _ := e.RowPositions()
 	require.Equal(t, rows, len(yPos))
@@ -65,7 +65,7 @@ func TestEntry_WrappedVirtual_WindowFollowsScroll(t *testing.T) {
 func TestEntry_WrappedVirtual_EditDeepRow(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
@@ -75,17 +75,17 @@ func TestEntry_WrappedVirtual_EditDeepRow(t *testing.T) {
 		fmt.Fprintf(&b, "line %d the quick brown fox jumps over\n", i)
 	}
 	e.SetText(b.String())
-	require.True(t, e.text.canVirtualize())
+	require.True(t, e.textView.canVirtualize())
 
 	// Map logical line 400 to its first visual row, place the caret there, type.
 	// The lazy model (pre-rebrand tracker #157) serves this analytically (no dense rowToLine slice).
-	row := e.text.firstRowOfLine(400)
+	row := e.textView.firstRowOfLine(400)
 	require.GreaterOrEqual(t, row, 0, "logical line 400 must have a visual row")
-	require.Less(t, row, e.text.rows())
-	e.CursorRow, e.CursorColumn = row, 0
+	require.Less(t, row, e.textView.rows())
+	e.cursorRow, e.cursorColumn = row, 0
 	e.TypedRune('X')
 
-	lines := strings.Split(e.Text, "\n")
+	lines := strings.Split(e.text, "\n")
 	require.Greater(t, len(lines), 400)
 	assert.True(t, strings.HasPrefix(lines[400], "Xline 400"),
 		"edit landed at the start of logical line 400, got %q", lines[400])

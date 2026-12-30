@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // laneCanvas builds a canvas with nodes a and b side by side on a horizontal
@@ -224,7 +224,7 @@ func TestLinkEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 			if got := c.pendingNodeLink.snapTarget; got != "b" {
 				t.Fatalf("snapTarget = %q over b, want b", got)
 			}
-			if !c.nodes["b"].DropHighlight {
+			if !c.nodes["b"].dropHighlight {
 				t.Fatal("target node not highlighted mid-drag")
 			}
 		}
@@ -233,14 +233,14 @@ func TestLinkEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 	if c.dragState != dragNone || c.pendingNodeLink != nil {
 		t.Fatal("drag state not reset after finish")
 	}
-	if c.nodes["b"].DropHighlight {
+	if c.nodes["b"].dropHighlight {
 		t.Fatal("drop highlight not cleared after finish")
 	}
-	if len(c.Graph.LinkEdges) != 1 {
-		t.Fatalf("link edge count = %d, want 1", len(c.Graph.LinkEdges))
+	if len(c.graph.LinkEdges) != 1 {
+		t.Fatalf("link edge count = %d, want 1", len(c.graph.LinkEdges))
 	}
 	var le *dag.LinkEdge
-	for _, l := range c.Graph.LinkEdges {
+	for _, l := range c.graph.LinkEdges {
 		le = l
 	}
 	if le.Source != "a" || le.Target != "b" {
@@ -249,11 +249,11 @@ func TestLinkEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 	if c.linkEdges[le.ID] == nil {
 		t.Fatal("no widget created for the new link edge")
 	}
-	if !c.Commands.CanUndo() {
+	if !c.commands.CanUndo() {
 		t.Fatal("creation not recorded as an undoable command")
 	}
-	c.Commands.Undo()
-	if len(c.Graph.LinkEdges) != 0 {
+	c.commands.Undo()
+	if len(c.graph.LinkEdges) != 0 {
 		t.Fatal("undo did not remove the created link edge")
 	}
 }
@@ -270,7 +270,7 @@ func TestLinkEdgeConnectionDragCancelsOnEmptyDrop(t *testing.T) {
 	test.DragSteps(tc, start, end.X-start.X, end.Y-start.Y, 10, func(step int) {
 		if c.pendingNodeLink.snapTarget == "b" {
 			sawSnap = true
-			if !c.nodes["b"].DropHighlight {
+			if !c.nodes["b"].dropHighlight {
 				t.Fatalf("step %d: snapped to b without highlight", step)
 			}
 		}
@@ -278,16 +278,16 @@ func TestLinkEdgeConnectionDragCancelsOnEmptyDrop(t *testing.T) {
 	if !sawSnap {
 		t.Fatal("drag path never snapped to b")
 	}
-	if len(c.Graph.LinkEdges) != 0 {
+	if len(c.graph.LinkEdges) != 0 {
 		t.Fatal("cancelled drag created a link edge")
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("cancelled drag recorded a command")
 	}
 	if c.dragState != dragNone {
 		t.Fatal("drag state not reset after cancel")
 	}
-	if c.nodes["b"].DropHighlight {
+	if c.nodes["b"].dropHighlight {
 		t.Fatal("stale drop highlight left after cancel")
 	}
 }
@@ -312,14 +312,14 @@ func TestLinkEdgeConnectionSkipsCollapsedGroupMembers(t *testing.T) {
 			t.Fatalf("step %d: snapped to hidden node %q", step, got)
 		}
 	})
-	if len(c.Graph.LinkEdges) != 0 {
+	if len(c.graph.LinkEdges) != 0 {
 		t.Fatal("drop on a hidden node created a link edge")
 	}
 }
 
 func TestLinkEdgeDragRespectsCapabilities(t *testing.T) {
 	c := laneCanvas(t)
-	c.Capabilities = Capabilities{}
+	c.capabilities = Capabilities{}
 	c.startLinkEdgeConnection("a", geo.NewPos(0, 0))
 	if c.dragState != dragNone || c.pendingNodeLink != nil {
 		t.Fatal("startLinkEdgeConnection entered drag with LinkEdges off")
@@ -342,7 +342,7 @@ func TestConnectorHandlesFollowCapabilities(t *testing.T) {
 
 	// Flipping capabilities mid-session must take effect on the next canvas
 	// Refresh even though children are not individually refreshed.
-	c.Capabilities = Capabilities{}
+	c.capabilities = Capabilities{}
 	c.Refresh()
 	if c.nodes["a"].connector.Visible() {
 		t.Fatal("node connector still visible with LinkEdges off")
@@ -351,7 +351,7 @@ func TestConnectorHandlesFollowCapabilities(t *testing.T) {
 		t.Fatal("group connector still visible with GroupEdges off")
 	}
 
-	c.Capabilities = AllCapabilities()
+	c.capabilities = AllCapabilities()
 	c.Refresh()
 	if !c.nodes["a"].connector.Visible() || !c.groups["g1"].connector.Visible() {
 		t.Fatal("connector handles did not reappear after re-enabling")

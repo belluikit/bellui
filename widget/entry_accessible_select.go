@@ -1,8 +1,8 @@
 package widget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // Actions that adjust a selection from a screen reader (#592). VoiceOver
@@ -22,7 +22,7 @@ const (
 // a selection, nil otherwise. A password field offers none: its text
 // cannot be copied, so there is nothing to select it for.
 func (e *Entry) selectionAdjustActions() []core.AccessibleAction {
-	if e.Password || e.Disabled() {
+	if e.password || e.Disabled() {
 		return nil
 	}
 	if _, ok := e.SelectionRange(); !ok {

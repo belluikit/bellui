@@ -1,27 +1,25 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // EdgeWidget renders a bezier curve connection between two ports.
 type EdgeWidget struct {
 	widget.BaseWidget
 
-	EdgeID   string
-	Source   dag.PortID
-	Target   dag.PortID
-	Selected bool
-	Hovered  bool
+	edgeID   string
+	source   dag.PortID
+	target   dag.PortID
+	selected bool
+	hovered  bool
 
-	// Label is an optional annotation drawn at the curve midpoint (kept
-	// upright, tracking pan/zoom). When empty, the source port's stream type
-	// is shown instead if the canvas has ShowStreamTypes enabled.
-	Label string
+	label    string
+	rendered bool // CreateRenderer has run
 
 	// Computed bezier control points (screen coords)
 	p0, p1, p2, p3 geo.Position
@@ -34,9 +32,9 @@ var _ core.Widget = (*EdgeWidget)(nil)
 // NewEdgeWidget creates a new edge connection widget.
 func NewEdgeWidget(id string, src, tgt dag.PortID, dc *DAGCanvas) *EdgeWidget {
 	e := &EdgeWidget{
-		EdgeID:    id,
-		Source:    src,
-		Target:    tgt,
+		edgeID:    id,
+		source:    src,
+		target:    tgt,
 		dagCanvas: dc,
 	}
 	e.ExtendBaseWidget(e)
@@ -59,14 +57,14 @@ func (e *EdgeWidget) updateEndpoints() {
 		}
 		return c.portCenterScreen(pid)
 	}
-	srcRaw, okS := rawFor(e.Source)
-	tgtRaw, okT := rawFor(e.Target)
+	srcRaw, okS := rawFor(e.source)
+	tgtRaw, okT := rawFor(e.target)
 	if !okS || !okT {
 		return
 	}
 
-	p0, okS := c.visibleAnchorForPort(e.Source, tgtRaw)
-	p3, okT := c.visibleAnchorForPort(e.Target, srcRaw)
+	p0, okS := c.visibleAnchorForPort(e.source, tgtRaw)
+	p3, okT := c.visibleAnchorForPort(e.target, srcRaw)
 	if !okS || !okT {
 		return
 	}
@@ -78,25 +76,25 @@ func (e *EdgeWidget) updateEndpoints() {
 // labelText returns the text to display on this edge: the explicit Label if
 // set, otherwise the source stream type when the canvas opts in via ShowStreamTypes.
 func (e *EdgeWidget) labelText() string {
-	if e.Label != "" {
-		return e.Label
+	if e.label != "" {
+		return e.label
 	}
 	c := e.dagCanvas
-	if c == nil || !c.ShowStreamTypes {
+	if c == nil || !c.showStreamTypes {
 		return ""
 	}
-	srcNode := c.Graph.Nodes[e.Source.NodeID]
+	srcNode := c.graph.Nodes[e.source.NodeID]
 	if srcNode == nil {
 		return ""
 	}
-	if r := c.Graph.Registry; r != nil {
-		if st, ok := r.PortStreamType(srcNode, e.Source.Name, dag.PortOutput); ok {
+	if r := c.graph.Registry; r != nil {
+		if st, ok := r.PortStreamType(srcNode, e.source.Name, dag.PortOutput); ok {
 			return st.Name
 		}
 	}
 	// No registry (or unknown component): fall back to the port's type tag.
 	for _, p := range srcNode.Outputs {
-		if p.Name == e.Source.Name {
+		if p.Name == e.source.Name {
 			return p.TypeTag
 		}
 	}
@@ -104,9 +102,11 @@ func (e *EdgeWidget) labelText() string {
 }
 
 func (e *EdgeWidget) CreateRenderer() core.WidgetRenderer {
+	e.rendered = true
 	r := &edgeRenderer{
 		edge: e,
 	}
+	r.Refresh() // it draws nothing before
 	return r
 }
 

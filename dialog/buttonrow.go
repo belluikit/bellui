@@ -1,13 +1,14 @@
 package dialog
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/kids"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // newButtonRow holds a dialog's buttons. Side by side they take equal cells,
@@ -131,6 +132,10 @@ func (l *buttonRowLayout) MinSize(objects []core.CanvasObject) geo.Size {
 	return row
 }
 
+func (l *buttonRowLayout) HeightForWidth(objects []core.CanvasObject, width float32) float32 {
+	return l.sizeFor(objects, width).Height
+}
+
 // buttonsSize is the size the dialog gives its button container when avail
 // is the width inside its padding: a button row gets the row's width or, when
 // that is wider, avail, and the height for that width. Anything else gets its
@@ -144,8 +149,8 @@ func buttonsSize(buttons core.CanvasObject, avail float32) geo.Size {
 		return min
 	}
 	if c, ok := buttons.(*bellui.Container); ok {
-		if l, ok := c.Layout.(*buttonRowLayout); ok {
-			return l.sizeFor(c.Objects, geo.Min(min.Width, avail))
+		if l, ok := c.Layout().(*buttonRowLayout); ok {
+			return l.sizeFor(kids.Of(c), geo.Min(min.Width, avail))
 		}
 	}
 	return min

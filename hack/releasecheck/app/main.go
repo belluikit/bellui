@@ -17,16 +17,16 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/dialog"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/dialog"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // The app ships English and Arabic for its own greeting but not Persian, the
@@ -93,7 +93,7 @@ var localePresses []string
 
 func localeTab(w bellui.Window) core.CanvasObject {
 	info := widget.NewLabel("")
-	info.Wrapping = bellui.TextWrapWord
+	info.SetWrapping(bellui.TextWrapWord)
 	refresh := func() {
 		info.SetText(fmt.Sprintf(
 			"Locale: %s\nRight-to-left: %v\nApp greeting: %s\nBuilt-in string \"Cancel\": %s\n"+
@@ -301,16 +301,16 @@ func touchTab() core.CanvasObject {
 	value := widget.NewLabel("Slider value: 50.0")
 	slider := widget.NewSlider(0, 100)
 	slider.SetValue(50)
-	slider.OnChanged = func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.1f", v)) }
+	slider.SetOnChanged(func(v float64) { value.SetText(fmt.Sprintf("Slider value: %.1f", v)) })
 
 	pages := []core.CanvasObject{carouselPage(1), carouselPage(2), carouselPage(3)}
 	carousel := widget.NewCarousel(pages...)
 	pageLabel := widget.NewLabel("Carousel page 1 of 3")
-	carousel.OnChanged = func(i int) { pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", i+1, len(carousel.Items))) }
+	carousel.SetOnChanged(func(i int) { pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", i+1, len(carousel.Items()))) })
 	addPage := widget.NewButton("Add a carousel page", func() {
-		carousel.Items = append(carousel.Items, carouselPage(len(carousel.Items)+1))
+		carousel.SetItems(append(carousel.Items(), carouselPage(len(carousel.Items())+1)))
 		carousel.Refresh()
-		pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", carousel.CurrentItem+1, len(carousel.Items)))
+		pageLabel.SetText(fmt.Sprintf("Carousel page %d of %d", carousel.CurrentItem()+1, len(carousel.Items())))
 	})
 
 	rows := make([]string, 200)

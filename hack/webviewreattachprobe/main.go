@@ -23,11 +23,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/webview"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/webview"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const blocked = "https://blocked.invalid/"
@@ -86,7 +86,7 @@ func main() {
 		line := fmt.Sprintf("round %d: message=%t load=%t navigate-asked=%t navigated-away=%t %s",
 			n, r.message, r.load, r.asked, r.away, verdict)
 		fmt.Println(line)
-		status.SetText(status.Text + "\n" + line)
+		status.SetText(status.Text() + "\n" + line)
 		return ok
 	}
 

@@ -3,11 +3,11 @@ package embedded
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	intdriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	intdriver "github.com/belluikit/bellui/v2/internal/driver"
 )
 
 type noosWindow struct {
@@ -133,7 +133,7 @@ func (w *noosWindow) Close() {
 	}
 	cache.CleanCanvas(w.c)
 	if wasCurrent {
-		w.d.renderCurrent() // the loop draws after input only
+		w.d.renderCurrent() // nothing in it changed, so nothing else asks for it
 	}
 }
 
@@ -162,5 +162,9 @@ func (w *noosWindow) Clipboard() bellui.Clipboard {
 func newWindow(d *noosDriver) bellui.Window {
 	c := newTouchCanvas()
 	c.Busy = func() time.Duration { return d.busy }
-	return &noosWindow{c: c, d: d}
+	// Not waited for: a timer may go off once the loop has ended.
+	c.DoOnEvents = func(f func()) { d.DoFromGoroutine(f, false) }
+	w := &noosWindow{c: c, d: d}
+	c.current = func() bool { return d.current < len(d.wins) && d.wins[d.current] == w }
+	return w
 }

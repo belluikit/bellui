@@ -15,11 +15,11 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 	}
 	multi := widget.NewMultiLineEntry()
 	multi.SetText(strings.Join(long, "\n"))
-	multi.Wrapping = bellui.TextWrapOff // horizontal auto-scroll is part of pre-rebrand tracker #945
+	multi.SetWrapping(bellui.TextWrapOff) // horizontal auto-scroll is part of pre-rebrand tracker #945
 
 	single := widget.NewEntry()
 	single.SetText("single line entry with plenty of words to select")
@@ -55,12 +55,12 @@ func main() {
 	label := widget.NewLabel("This selectable label has several words to long-press, " +
 		"select and copy. It never edits, it only selects.\nA second line keeps " +
 		"multi-row selections honest.")
-	label.Selectable = true
+	label.SetSelectable(true)
 	rich := widget.NewRichTextFromMarkdown("**Bold words** and *italic words* mix in this " +
 		"selectable rich text. Long-press any word to select it, then drag the " +
 		"handles across style runs.\n\nA second paragraph keeps multi-row drags honest.")
-	rich.Selectable = true
-	rich.Wrapping = bellui.TextWrapWord
+	rich.SetSelectable(true)
+	rich.SetWrapping(bellui.TextWrapWord)
 	selectableTab := container.NewVBox(label, widget.NewSeparator(), rich)
 
 	// RichEntry tab (pre-rebrand tracker #888/#1000): the editable rich-text surface — long-press
@@ -69,7 +69,7 @@ func main() {
 	// (bold/heading runs must magnify true to their drawn widths), and the
 	// editor context menu on lift / handle tap.
 	richEntry := widget.NewRichEntry()
-	richEntry.Wrapping = bellui.TextWrapWord
+	richEntry.SetWrapping(bellui.TextWrapWord)
 	inline := image.NewRGBA(image.Rect(0, 0, 24, 24))
 	for y := 0; y < 24; y++ {
 		for x := 0; x < 24; x++ {

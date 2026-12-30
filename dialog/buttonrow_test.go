@@ -6,12 +6,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // shownConfirm shows a confirm dialog with two long button labels, the shape
@@ -32,7 +32,7 @@ func shownConfirm(t *testing.T, width float32, dir bellui.Direction) (*ConfirmDi
 
 // bounds is obj's rectangle in the dialog body's coordinates.
 func bounds(d *dialog, obj core.CanvasObject) (geo.Position, geo.Size) {
-	row := d.body.Objects[3]
+	row := d.body.Objects()[3]
 	return row.Position().Add(obj.Position()), obj.Size()
 }
 
@@ -43,12 +43,12 @@ func assertInsideBody(t *testing.T, d *dialog, w bellui.Window, buttons ...core.
 	body := d.body.Size()
 	for _, b := range buttons {
 		pos, size := bounds(d, b)
-		assert.GreaterOrEqual(t, pos.X, float32(0), "%q starts inside the dialog", b.(*widget.Button).Text)
-		assert.LessOrEqual(t, pos.X+size.Width, body.Width, "%q ends inside the dialog", b.(*widget.Button).Text)
+		assert.GreaterOrEqual(t, pos.X, float32(0), "%q starts inside the dialog", b.(*widget.Button).Text())
+		assert.LessOrEqual(t, pos.X+size.Width, body.Width, "%q ends inside the dialog", b.(*widget.Button).Text())
 		assert.GreaterOrEqual(t, pos.Y, float32(0))
-		assert.LessOrEqual(t, pos.Y+size.Height, body.Height, "%q ends above the dialog's bottom", b.(*widget.Button).Text)
+		assert.LessOrEqual(t, pos.Y+size.Height, body.Height, "%q ends above the dialog's bottom", b.(*widget.Button).Text())
 	}
-	frame := d.win.Content
+	frame := d.win.Content()
 	assert.GreaterOrEqual(t, frame.Position().X, float32(0), "the dialog starts inside the window")
 	assert.LessOrEqual(t, frame.Position().X+frame.Size().Width, w.Canvas().Size().Width, "the dialog ends inside the window")
 }
@@ -60,7 +60,7 @@ func TestDialog_ButtonsStackWhenNarrow(t *testing.T) {
 	for _, dir := range []bellui.Direction{bellui.DirectionLTR, bellui.DirectionRTL} {
 		t.Run(map[bellui.Direction]string{bellui.DirectionLTR: "ltr", bellui.DirectionRTL: "rtl"}[dir], func(t *testing.T) {
 			d, w := shownConfirm(t, 360, dir)
-			row := rowSize(visibleButtons(d.body.Objects[3].(*bellui.Container).Objects))
+			row := rowSize(visibleButtons(d.body.Objects()[3].(*bellui.Container).Objects()))
 			require.Greater(t, row.Width, d.body.Size().Width-padWidth, "the row is wider than the dialog, or this tests nothing")
 
 			assertInsideBody(t, d.dialog, w, d.dismiss, d.confirm)
@@ -72,7 +72,7 @@ func TestDialog_ButtonsStackWhenNarrow(t *testing.T) {
 			assert.Equal(t, cSize.Width, dSize.Width)
 			assert.InDelta(t, d.body.Size().Width-padWidth, cSize.Width, 0.01, "each spans the dialog inside its padding")
 
-			content := d.body.Objects[2]
+			content := d.body.Objects()[2]
 			assert.LessOrEqual(t, content.Position().Y+content.Size().Height, cPos.Y, "the content ends above the buttons")
 			assert.GreaterOrEqual(t, content.Size().Height, content.MinSize().Height, "and keeps its height")
 		})
@@ -150,10 +150,10 @@ func TestDialog_UnsizedLayoutDoesNotStack(t *testing.T) {
 	w.Resize(geo.NewSize(900, 640))
 	d := NewCustomConfirm("Party", "Play this from the next song", "Keep the current song playing",
 		widget.NewLabel("Play now?"), nil, w)
-	row := d.body.Objects[3].(*bellui.Container)
+	row := d.body.Objects()[3].(*bellui.Container)
 
 	d.body.Resize(geo.NewSize(-16, -32))
-	assert.Equal(t, rowSize(visibleButtons(row.Objects)).Height, row.MinSize().Height)
+	assert.Equal(t, rowSize(visibleButtons(row.Objects())).Height, row.MinSize().Height)
 }
 
 // A dialog made while its window was wide and shown after the window
@@ -172,7 +172,7 @@ func TestDialog_ButtonsStackWhenNarrowedBeforeShow(t *testing.T) {
 	assertInsideBody(t, d.dialog, w, d.dismiss, d.confirm)
 	cPos, cSize := bounds(d.dialog, d.confirm)
 	require.InDelta(t, d.body.Size().Width-padWidth, cSize.Width, 0.01, "stacked")
-	content := d.body.Objects[2]
+	content := d.body.Objects()[2]
 	assert.LessOrEqual(t, content.Position().Y+content.Size().Height, cPos.Y, "the content ends above the buttons")
 	assert.GreaterOrEqual(t, content.Size().Height, content.MinSize().Height, "and keeps its height")
 }
@@ -186,6 +186,6 @@ func TestDialog_ContentEndsAboveButtonsInOneLayout(t *testing.T) {
 	d.body.Resize(geo.NewSize(330, h+20)) // taller, so the content has room, but not by a stack
 	cPos, cSize := bounds(d.dialog, d.confirm)
 	require.InDelta(t, 330-padWidth, cSize.Width, 0.01, "stacked")
-	content := d.body.Objects[2]
+	content := d.body.Objects()[2]
 	assert.LessOrEqual(t, content.Position().Y+content.Size().Height, cPos.Y, "the content ends above the buttons")
 }

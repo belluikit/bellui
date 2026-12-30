@@ -1,7 +1,7 @@
 package widget
 
 import (
-	paint "github.com/belluikit/bellui/internal/painter"
+	paint "github.com/belluikit/bellui/v2/internal/painter"
 )
 
 // Bidi-aware caret/selection geometry for rows mixing inline non-text atoms

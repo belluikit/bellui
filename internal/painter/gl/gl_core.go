@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-gl/gl/v2.1/gl"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 const (
@@ -297,14 +297,6 @@ func (c *coreContext) BindTexture(target uint32, texture Texture) {
 	gl.BindTexture(target, uint32(texture))
 }
 
-func (c *coreContext) BlendColor(r, g, b, a float32) {
-	gl.BlendColor(r, g, b, a)
-}
-
-func (c *coreContext) BlendFunc(srcFactor, destFactor uint32) {
-	gl.BlendFunc(srcFactor, destFactor)
-}
-
 func (c *coreContext) BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha uint32) {
 	gl.BlendFuncSeparate(srcRGB, destRGB, srcAlpha, destAlpha)
 }
@@ -347,10 +339,6 @@ func (c *coreContext) CreateTexture() (texture Texture) {
 	var tex uint32
 	gl.GenTextures(1, &tex)
 	return Texture(tex)
-}
-
-func (c *coreContext) DeleteBuffer(buffer Buffer) {
-	gl.DeleteBuffers(1, (*uint32)(&buffer))
 }
 
 func (c *coreContext) DeleteTexture(texture Texture) {

@@ -6,10 +6,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // ShowInPlace puts a sheet or a drawer where Show's slide ends, fully drawn,
@@ -24,23 +24,23 @@ func TestShowInPlace(t *testing.T) {
 	for name, make := range map[string]func(modal bool) surface{
 		"bottom sheet": func(modal bool) surface {
 			s := NewBottomSheet(NewLabel("Details"))
-			s.Modal = modal
-			return surface{s.Show, s.ShowInPlace, func() *PopUp { return s.popUp }, func() *bellui.Animation { return s.slide }}
+			s.modal = modal
+			return surface{s.ShowOn, s.ShowInPlace, func() *PopUp { return s.popUp }, func() *bellui.Animation { return s.slide }}
 		},
 		"side sheet": func(modal bool) surface {
 			s := NewSideSheet(NewLabel("Details"))
-			s.Modal = modal
-			return surface{s.Show, s.ShowInPlace, func() *PopUp { return s.popUp }, func() *bellui.Animation { return s.slide }}
+			s.modal = modal
+			return surface{s.ShowOn, s.ShowInPlace, func() *PopUp { return s.popUp }, func() *bellui.Animation { return s.slide }}
 		},
 		"start drawer": func(modal bool) surface {
 			d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home"}}, nil)
-			d.Modal = modal
-			return surface{d.Show, d.ShowInPlace, func() *PopUp { return d.popUp }, func() *bellui.Animation { return d.slide }}
+			d.modal = modal
+			return surface{d.ShowOn, d.ShowInPlace, func() *PopUp { return d.popUp }, func() *bellui.Animation { return d.slide }}
 		},
 		"end drawer below a header": func(modal bool) surface {
 			d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home"}}, nil)
-			d.Modal, d.Side, d.Top = modal, DrawerSideEnd, 56
-			return surface{d.Show, d.ShowInPlace, func() *PopUp { return d.popUp }, func() *bellui.Animation { return d.slide }}
+			d.modal, d.side, d.top = modal, DrawerSideEnd, 56
+			return surface{d.ShowOn, d.ShowInPlace, func() *PopUp { return d.popUp }, func() *bellui.Animation { return d.slide }}
 		},
 	} {
 		for _, modal := range []bool{false, true} {
@@ -88,7 +88,7 @@ func TestNavigationDrawer_ShowInPlaceOpens(t *testing.T) {
 
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home"}}, nil)
 	var told []bool
-	d.OnOpenChanged = func(open bool) { told = append(told, open) }
+	d.onOpenChanged = func(open bool) { told = append(told, open) }
 	d.ShowInPlace(w.Canvas())
 	assert.True(t, d.IsOpen())
 	d.Hide()

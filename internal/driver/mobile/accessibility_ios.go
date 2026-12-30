@@ -15,8 +15,8 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/belluikit/bellui/internal/accessibility"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/internal/accessibility"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 func init() {

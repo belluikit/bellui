@@ -4,12 +4,12 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/charts/coord"
-	"github.com/belluikit/bellui/x/charts/internal/mathutil"
+	"github.com/belluikit/bellui/x/charts/v2/coord"
+	"github.com/belluikit/bellui/x/charts/v2/internal/mathutil"
 )
 
 // strokedPolylines draws pts as one line for each stretch of it inside clip. A
@@ -31,8 +31,10 @@ func strokedPolylines(pts []geo.Position, c color.Color, width float32, clip coo
 					p.LineTo(pt.X-minX, pt.Y-minY)
 				}
 			})
-			path.FillColor = color.Transparent
-			path.StrokeColor, path.StrokeWidth, path.LineJoin = c, width, canvas.LineJoinRound
+			path.SetFillColor(color.Transparent)
+			path.SetStrokeColor(c)
+			path.SetStrokeWidth(width)
+			path.SetLineJoin(canvas.LineJoinRound)
 			path.Move(geo.NewPos(minX, minY))
 			path.Resize(geo.NewSize(maxX-minX, maxY-minY))
 			objects = append(objects, path)

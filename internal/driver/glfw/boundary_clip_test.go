@@ -9,11 +9,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/gpu"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/gpu"
 )
 
 // boundaryClipPainter records the clip and boundary calls of a paint walk.
@@ -47,10 +47,11 @@ func (p *boundaryClipPainter) UnbindBoundaryFBO(int, int) { p.calls = append(p.c
 func (p *boundaryClipPainter) BlitBoundaryTexture(gpu.BoundaryFBO, geo.Position, geo.Size) {
 	p.calls = append(p.calls, "blit")
 }
-func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)      {}
-func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)    {}
-func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool { return false }
-func (p *boundaryClipPainter) InvalidateAllBoundaries()               {}
+func (p *boundaryClipPainter) FreeBoundaryFBO(core.CanvasObject)             {}
+func (p *boundaryClipPainter) KeepBoundaryFBOs(func(core.CanvasObject) bool) {}
+func (p *boundaryClipPainter) MarkBoundaryDirty(core.CanvasObject)           {}
+func (p *boundaryClipPainter) IsBoundaryClean(core.CanvasObject) bool        { return false }
+func (p *boundaryClipPainter) InvalidateAllBoundaries()                      {}
 
 // A dirty RepaintBoundary renders its subtree in boundary-local space, so the
 // clips outside it must not reach that render: the scissor stops before the
@@ -106,21 +107,21 @@ func TestPaint_BoundaryRendersContentOffClip(t *testing.T) {
 	nestedMarker := canvas.NewRectangle(color.White)
 	nestedMarker.SetMinSize(geo.NewSize(50, 50))
 	nested := container.NewStack(nestedMarker) // a clip-owner in a clip-owner (#566)
-	nested.ClipToBounds = true
+	nested.SetClipToBounds(true)
 	tall := canvas.NewRectangle(color.Black)
 	tall.SetMinSize(geo.NewSize(50, 100)) // past the cull margin of the boundary's top
 	clipped := container.NewVBox(marker, tall, nested)
-	clipped.ClipToBounds = true // a clip-owner, which the walk culls off its clip
+	clipped.SetClipToBounds(true) // a clip-owner, which the walk culls off its clip
 	boundary := container.NewRepaintBoundary(clipped)
 
 	hidden := canvas.NewRectangle(color.White) // below the inner scroll's view
 	hidden.Move(geo.NewPos(0, 400))
 	hidden.Resize(geo.NewSize(50, 50))
 	innerClip := container.NewWithoutLayout(hidden)
-	innerClip.ClipToBounds = true
+	innerClip.SetClipToBounds(true)
 	innerClip.Resize(geo.NewSize(50, 50))
 	hiddenOwner := container.NewStack(canvas.NewRectangle(color.Black))
-	hiddenOwner.ClipToBounds = true
+	hiddenOwner.SetClipToBounds(true)
 	hiddenOwner.Move(geo.NewPos(0, 400))
 	hiddenOwner.Resize(geo.NewSize(50, 50))
 	innerClip.Add(hiddenOwner)
@@ -142,7 +143,7 @@ func TestPaint_BoundaryRendersContentOffClip(t *testing.T) {
 
 	assert.True(t, p.painted[marker], "content off the outer clip must render into its boundary")
 	assert.True(t, p.painted[nestedMarker], "so must content in a clip-owner nested inside the boundary")
-	assert.False(t, p.painted[hiddenOwner.Objects[0]], "a clip inside the boundary still culls")
+	assert.False(t, p.painted[hiddenOwner.Objects()[0]], "a clip inside the boundary still culls")
 }
 
 // boundaryStateRecorder keeps one dirty flag per boundary, as the painters

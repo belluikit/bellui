@@ -36,12 +36,12 @@ import (
 	"log"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 const phaseLen = 8 * time.Second
@@ -68,8 +68,8 @@ func run(w bellui.Window, items []*widget.NavigationDrawerItem) {
 	for i, side := range sides {
 		phase := i + 1
 		d := widget.NewNavigationDrawer(items, nil)
-		d.Side = side
-		bellui.DoAndWait(func() { d.Show(w.Canvas()) })
+		d.SetSide(side)
+		bellui.DoAndWait(func() { d.ShowOn(w.Canvas()) })
 		log.Printf("drawerrotateprobe phase=%d shown", phase)
 		end := time.Now().Add(phaseLen)
 		lastOK := true
@@ -104,8 +104,8 @@ func measure(c core.Canvas, side widget.DrawerSide) (string, bool) {
 	// A pop-up covers the whole canvas from its origin, so its content's
 	// position is in canvas coordinates. AbsolutePositionForObject is not:
 	// on mobile it measures from the safe area.
-	pos := p.Content.Position()
-	size := p.Content.Size()
+	pos := p.Content().Position()
+	size := p.Content().Size()
 	// The content sits inside the drawer's surface by half the inner padding.
 	off := theme.Size(theme.SizeNameInnerPadding) / 2
 	surface := geo.NewPos(pos.X-off, pos.Y-off)

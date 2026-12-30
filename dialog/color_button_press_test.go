@@ -6,13 +6,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	internalwidget "github.com/belluikit/bellui/internal/widget"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	internalwidget "github.com/belluikit/bellui/v2/internal/widget"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestColorButton_PressFeedback is #1091: a colour in the picker shows the
@@ -27,7 +27,7 @@ func TestColorButton_PressFeedback(t *testing.T) {
 	b.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(4, 6)}})
 	assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 	assert.Equal(t, b.Size(), press.Ripple.Size())
-	assert.Equal(t, geo.NewPos(4, 6), press.Ripple.Center)
+	assert.Equal(t, geo.NewPos(4, 6), press.Ripple.Center())
 	b.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())
 

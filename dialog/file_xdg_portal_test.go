@@ -8,7 +8,7 @@ import (
 	"github.com/rymdport/portal/filechooser"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/storage"
+	"github.com/belluikit/bellui/v2/storage"
 )
 
 func TestFormatFilterName(t *testing.T) {

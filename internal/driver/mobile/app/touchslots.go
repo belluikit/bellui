@@ -3,7 +3,7 @@ package app
 import (
 	"slices"
 
-	"github.com/belluikit/bellui/internal/driver/mobile/event/touch"
+	"github.com/belluikit/bellui/v2/internal/driver/mobile/event/touch"
 )
 
 // touchSlots gives each iOS touch that is down a small id that stays the same

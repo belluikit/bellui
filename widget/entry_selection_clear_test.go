@@ -3,7 +3,7 @@ package widget_test
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/widget"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,9 +21,9 @@ func TestEntry_SetText_ClearsSelection(t *testing.T) {
 	e.SetText("Hello World!") // reset to the same text
 	assert.Equal(t, "", e.SelectedText(), "SetText must clear the selection")
 
-	e.CursorColumn = 5
+	e.SetCursorColumn(5)
 	e.TypedRune('Z')
-	assert.Equal(t, "HelloZ World!", e.Text,
+	assert.Equal(t, "HelloZ World!", e.Text(),
 		"after SetText the edit inserts rather than replacing a phantom selection")
 }
 
@@ -36,7 +36,7 @@ func TestEntry_SetText_NotifiesOnSelectionCleared(t *testing.T) {
 
 	var got string
 	fired := 0
-	e.OnSelectChanged = func(s string) { got = s; fired++ }
+	e.SetOnSelectChanged(func(s string) { got = s; fired++ })
 
 	e.SetText("new text")
 	assert.Equal(t, 1, fired, "SetText that clears a selection fires OnSelectChanged once")
@@ -51,7 +51,7 @@ func TestEntry_Unselect(t *testing.T) {
 
 	var got string
 	fired := 0
-	e.OnSelectChanged = func(s string) { got = s; fired++ }
+	e.SetOnSelectChanged(func(s string) { got = s; fired++ })
 
 	e.Select(0, 0, 0, 5) // "Hello", cursor ends at col 5
 	require.Equal(t, "Hello", e.SelectedText())
@@ -61,8 +61,8 @@ func TestEntry_Unselect(t *testing.T) {
 	assert.Equal(t, "", e.SelectedText(), "Unselect clears the selection")
 	assert.Equal(t, 1, fired, "Unselect fires OnSelectChanged once")
 	assert.Equal(t, "", got, "OnSelectChanged receives the empty string")
-	assert.Equal(t, 0, e.CursorRow, "cursor row preserved")
-	assert.Equal(t, 5, e.CursorColumn, "cursor column preserved")
+	assert.Equal(t, 0, e.CursorRow(), "cursor row preserved")
+	assert.Equal(t, 5, e.CursorColumn(), "cursor column preserved")
 }
 
 // TestEntry_Unselect_NoOpWhenEmpty: Unselect with nothing selected does not fire
@@ -72,7 +72,7 @@ func TestEntry_Unselect_NoOpWhenEmpty(t *testing.T) {
 	e.SetText("Hello")
 
 	fired := 0
-	e.OnSelectChanged = func(string) { fired++ }
+	e.SetOnSelectChanged(func(string) { fired++ })
 
 	e.Unselect()
 	assert.Equal(t, 0, fired, "Unselect on an empty selection must not fire OnSelectChanged")

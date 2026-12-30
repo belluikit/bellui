@@ -3,11 +3,11 @@ package widget
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Widget = (*Shadow)(nil)
@@ -146,8 +146,8 @@ func (r *shadowRenderer) createShadows() {
 		// Use BoxShadow for ShadowAround — produces GPU-blurred soft shadows.
 		blurRadius, offsetY := ShadowGeometry(r.s.level)
 		bs := canvas.NewBoxShadow(fg, blurRadius)
-		bs.CornerRadius = th.Size(theme.SizeNameInputRadius)
-		bs.OffsetY = offsetY
+		bs.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
+		bs.SetOffsetY(offsetY)
 		r.boxShadow = bs
 		r.SetObjects([]core.CanvasObject{bs})
 	case ShadowLeft:
@@ -171,9 +171,11 @@ func (r *shadowRenderer) refreshShadows() {
 	fg := th.Color(theme.ColorNameShadow, v)
 
 	if r.boxShadow != nil {
-		r.boxShadow.Color = fg
-		r.boxShadow.BlurRadius, r.boxShadow.OffsetY = ShadowGeometry(r.s.level)
-		r.boxShadow.CornerRadius = th.Size(theme.SizeNameInputRadius)
+		r.boxShadow.SetColor(fg)
+		blur, offset := ShadowGeometry(r.s.level)
+		r.boxShadow.SetBlurRadius(blur)
+		r.boxShadow.SetOffsetY(offset)
+		r.boxShadow.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 		r.boxShadow.Refresh()
 		return
 	}
@@ -193,7 +195,7 @@ func updateShadowEnd(g *canvas.LinearGradient, fg color.Color) {
 	if g == nil {
 		return
 	}
-	g.EndColor = fg
+	g.SetEndColor(fg)
 	g.Refresh()
 }
 
@@ -201,7 +203,7 @@ func updateShadowRadial(g *canvas.RadialGradient, fg color.Color) {
 	if g == nil {
 		return
 	}
-	g.StartColor = fg
+	g.SetStartColor(fg)
 	g.Refresh()
 }
 
@@ -209,6 +211,6 @@ func updateShadowStart(g *canvas.LinearGradient, fg color.Color) {
 	if g == nil {
 		return
 	}
-	g.StartColor = fg
+	g.SetStartColor(fg)
 	g.Refresh()
 }

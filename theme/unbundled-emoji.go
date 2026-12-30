@@ -2,7 +2,7 @@
 
 package theme
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // No bundled emoji font: emoji are drawn with the platform's own colour emoji
 // font, found through the system font scan (#1806). See bundled-emoji.go for

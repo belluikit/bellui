@@ -6,24 +6,28 @@
 					<container size="110x32">
 						<text alignment="trailing" bold pos="8,8" size="94x16">Extended entry</text>
 					</container>
-					<widget pos="114,0" size="60x32" type="*widget.SelectEntry">
-						<rectangle fillColor="inputBackground" pos="2,2" size="56x28" topLeftRadius="4" topRightRadius="4"/>
-						<widget pos="2,2" size="20x28" type="*widget.Scroll">
-							<widget size="20x28" type="*widget.entryContent">
-								<widget size="20x28" type="*widget.RichText">
-									<text color="placeholder" pos="8,6" size="0x16"></text>
-								</widget>
-								<widget size="20x28" type="*widget.RichText">
-									<text pos="8,6" size="0x16"></text>
+					<container pos="114,0" size="60x32">
+						<widget size="60x32" type="*widget.SelectEntry">
+							<rectangle fillColor="inputBackground" pos="2,2" size="56x28" topLeftRadius="4" topRightRadius="4"/>
+							<widget pos="2,2" size="20x28" type="*widget.Scroll">
+								<widget size="20x28" type="*widget.entryContent">
+									<widget size="20x28" type="*widget.RichText">
+										<text color="placeholder" pos="8,6" size="0x16"></text>
+									</widget>
+									<widget size="20x28" type="*widget.RichText">
+										<text pos="8,6" size="0x16"></text>
+									</widget>
 								</widget>
 							</widget>
+							<rectangle fillColor="inputBorder" pos="2,28" size="56x2" strokeColor="inputBorder"/>
+							<widget pos="22,2" size="36x24" type="*widget.entryActionButton">
+								<rectangle pos="5,0" radius="12.203125" size="24x24"/>
+								<image fillMode="contain" pos="8,2" rsc="menuDropDownIcon" size="iconInlineSize" themed="onSurfaceVariant"/>
+							</widget>
 						</widget>
-						<rectangle fillColor="inputBorder" pos="2,28" size="56x2" strokeColor="inputBorder"/>
-						<widget pos="22,2" size="36x24" type="*widget.entryActionButton">
-							<rectangle pos="5,0" radius="12.203125" size="24x24"/>
-							<image fillMode="contain" pos="8,2" rsc="menuDropDownIcon" size="iconInlineSize" themed="onSurfaceVariant"/>
-						</widget>
-					</widget>
+						<container pos="8,36" size="60x1">
+						</container>
+					</container>
 				</container>
 			</container>
 		</widget>

@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestDateTimeEntry_SetDateTime(t *testing.T) {
@@ -20,12 +20,12 @@ func TestDateTimeEntry_SetDateTime(t *testing.T) {
 	dt := time.Date(2025, time.March, 5, 14, 30, 0, 0, time.UTC)
 	e.SetDateTime(dt)
 
-	assert.Equal(t, "03/05/2025 2:30 PM", e.Text)
-	assert.Equal(t, dt.Year(), e.Selected.Year())
-	assert.Equal(t, time.March, e.Selected.Month())
-	assert.Equal(t, 5, e.Selected.Day())
-	assert.Equal(t, 14, e.Selected.Hour())
-	assert.Equal(t, 30, e.Selected.Minute())
+	assert.Equal(t, "03/05/2025 2:30 PM", e.text)
+	assert.Equal(t, dt.Year(), e.selected.Year())
+	assert.Equal(t, time.March, e.selected.Month())
+	assert.Equal(t, 5, e.selected.Day())
+	assert.Equal(t, 14, e.selected.Hour())
+	assert.Equal(t, 30, e.selected.Minute())
 }
 
 func TestDateTimeEntry_DateTime(t *testing.T) {
@@ -73,7 +73,7 @@ func TestDateTimeEntry_OnChanged(t *testing.T) {
 
 	var called time.Time
 	e := NewDateTimeEntry()
-	e.OnChanged = func(dt time.Time) {
+	e.onChanged = func(dt time.Time) {
 		called = dt
 	}
 
@@ -90,7 +90,7 @@ func TestDateTimeEntry_ActionItem(t *testing.T) {
 
 	e := NewDateTimeEntry()
 	_ = test.TempWidgetRenderer(t, e)
-	assert.NotNil(t, e.ActionItem, "picker button should be set")
+	assert.NotNil(t, e.actionItem, "picker button should be set")
 }
 
 func TestDateTimeEntry_Use24Hour(t *testing.T) {
@@ -98,11 +98,11 @@ func TestDateTimeEntry_Use24Hour(t *testing.T) {
 
 	lang.SetLocaleForTests(t, "en-US")
 	e := NewDateTimeEntry()
-	assert.False(t, e.Use24Hour, "US should default to 12h")
+	assert.False(t, e.use24Hour, "US should default to 12h")
 
 	lang.SetLocaleForTests(t, "de-DE")
 	e2 := NewDateTimeEntry()
-	assert.True(t, e2.Use24Hour, "Germany should default to 24h")
+	assert.True(t, e2.use24Hour, "Germany should default to 24h")
 }
 
 func TestDateTimeEntry_GermanLocale(t *testing.T) {
@@ -112,7 +112,7 @@ func TestDateTimeEntry_GermanLocale(t *testing.T) {
 	e := NewDateTimeEntry()
 	dt := time.Date(2025, time.March, 5, 14, 30, 0, 0, time.UTC)
 	e.SetDateTime(dt)
-	assert.Equal(t, "05.03.2025 14:30", e.Text)
+	assert.Equal(t, "05.03.2025 14:30", e.text)
 
 	parsed, err := e.DateTime()
 	assert.NoError(t, err)
@@ -125,11 +125,11 @@ func TestDateTimeEntry_Placeholder(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	e := NewDateTimeEntry()
-	assert.Equal(t, "MM/DD/YYYY h:mm AM/PM", e.PlaceHolder)
+	assert.Equal(t, "MM/DD/YYYY h:mm AM/PM", e.placeHolder)
 
 	lang.SetLocaleForTests(t, "de-DE")
 	e2 := NewDateTimeEntry()
-	assert.Equal(t, "DD.MM.YYYY hh:mm", e2.PlaceHolder)
+	assert.Equal(t, "DD.MM.YYYY hh:mm", e2.placeHolder)
 }
 
 func TestDateTimeEntry_TypedRune_Digits(t *testing.T) {
@@ -141,7 +141,7 @@ func TestDateTimeEntry_TypedRune_Digits(t *testing.T) {
 
 	e.TypedRune('1')
 	e.TypedRune('2')
-	assert.Equal(t, "12", e.Text)
+	assert.Equal(t, "12", e.text)
 }
 
 func TestDateTimeEntry_TypedRune_Separators(t *testing.T) {
@@ -154,7 +154,7 @@ func TestDateTimeEntry_TypedRune_Separators(t *testing.T) {
 	e.TypedRune('/')
 	e.TypedRune(':')
 	e.TypedRune(' ')
-	assert.Equal(t, "/: ", e.Text)
+	assert.Equal(t, "/: ", e.text)
 }
 
 func TestDateTimeEntry_TypedRune_AMPMChars(t *testing.T) {
@@ -167,7 +167,7 @@ func TestDateTimeEntry_TypedRune_AMPMChars(t *testing.T) {
 	e.TypedRune('A')
 	e.TypedRune('M')
 	e.TypedRune('P')
-	assert.Equal(t, "AMP", e.Text)
+	assert.Equal(t, "AMP", e.text)
 }
 
 func TestDateTimeEntry_TypedRune_RejectsLetters(t *testing.T) {
@@ -180,7 +180,7 @@ func TestDateTimeEntry_TypedRune_RejectsLetters(t *testing.T) {
 	e.TypedRune('x')
 	e.TypedRune('Z')
 	e.TypedRune('!')
-	assert.Equal(t, "", e.Text, "non-datetime characters should be rejected")
+	assert.Equal(t, "", e.text, "non-datetime characters should be rejected")
 }
 
 func TestDateTimeEntry_TypedShortcut_Paste(t *testing.T) {
@@ -193,7 +193,7 @@ func TestDateTimeEntry_TypedShortcut_Paste(t *testing.T) {
 	clipboard := test.NewClipboard()
 	clipboard.SetContent("03/05/2025 2:30 PM#$%")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: clipboard})
-	assert.Equal(t, "03/05/2025 2:30 PM", e.Text, "non-datetime characters should be filtered")
+	assert.Equal(t, "03/05/2025 2:30 PM", e.text, "non-datetime characters should be filtered")
 }
 
 func TestDateTimeEntry_RoundTrip_MultiLocale(t *testing.T) {
@@ -222,15 +222,15 @@ func TestDateTimeEntry_Disable(t *testing.T) {
 
 	e := NewDateTimeEntry()
 	_ = test.TempWidgetRenderer(t, e)
-	assert.NotNil(t, e.ActionItem)
+	assert.NotNil(t, e.actionItem)
 
 	e.Disable()
 	assert.True(t, e.Disabled())
-	assert.True(t, e.ActionItem.(core.Disableable).Disabled())
+	assert.True(t, e.actionItem.(core.Disableable).Disabled())
 
 	e.Enable()
 	assert.False(t, e.Disabled())
-	assert.False(t, e.ActionItem.(core.Disableable).Disabled())
+	assert.False(t, e.actionItem.(core.Disableable).Disabled())
 }
 
 func TestDateTimeEntry_OnChanged_NotCalledForInvalid(t *testing.T) {
@@ -239,7 +239,7 @@ func TestDateTimeEntry_OnChanged_NotCalledForInvalid(t *testing.T) {
 
 	called := false
 	e := NewDateTimeEntry()
-	e.OnChanged = func(_ time.Time) {
+	e.onChanged = func(_ time.Time) {
 		called = true
 	}
 

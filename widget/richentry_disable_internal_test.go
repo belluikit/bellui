@@ -4,19 +4,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/tree"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/cache"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/cache"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A disabled RichEntry is visible but inert (#1216): its text is dimmed, it
@@ -32,14 +34,14 @@ func TestRichEntry_Disable(t *testing.T) {
 		&TextSegment{Style: RichTextStyleInline, Text: " world\nsecond line"},
 	})
 	changes := 0
-	e.OnChanged = func() { changes++ }
+	e.onChanged = func() { changes++ }
 
 	// Disable before the first draw: no window, no renderer.
 	e.Disable()
 	require.True(t, e.Disabled())
 
 	before, after := NewEntry(), NewEntry()
-	w := test.NewTempWindow(t, &bellui.Container{Layout: layout.NewVBoxLayout(), Objects: []core.CanvasObject{before, e, after}})
+	w := test.NewTempWindow(t, bellui.NewContainer(layout.NewVBoxLayout(), before, e, after))
 	w.Resize(geo.NewSize(400, 300))
 	c := w.Canvas()
 	r := cache.Renderer(e).(*richEntryRenderer)
@@ -60,12 +62,12 @@ func TestRichEntry_Disable(t *testing.T) {
 		require.NotEmpty(t, texts, "the provider drew no text, so the check would prove nothing")
 		for _, txt := range texts {
 			name := want[1]
-			if txt.Text == "hello" {
+			if txt.Text() == "hello" {
 				name = want[0]
 			}
-			assert.Equal(t, th.Color(name, v), txt.Color, "colour of %q", txt.Text)
+			assert.Equal(t, th.Color(name, v), txt.Color(), "colour of %q", txt.Text())
 		}
-		assert.Equal(t, border, r.border.StrokeColor, "border colour")
+		assert.Equal(t, border, r.border.StrokeColor(), "border colour")
 		// The document keeps its own colours: only the drawn copies are dimmed.
 		assert.Equal(t, theme.ColorNamePrimary, e.doc.segments()[0].(*TextSegment).Style.ColorName)
 	}
@@ -152,6 +154,7 @@ func TestRichEntry_Disable(t *testing.T) {
 
 	t.Run("enable", func(t *testing.T) {
 		e.Enable()
+		tree.CatchUpAll()
 		assertLook(false)
 
 		c.Focus(e)
@@ -175,11 +178,11 @@ func renderedTexts(o core.CanvasObject) []*canvas.Text {
 	walk = func(o core.CanvasObject) {
 		switch x := o.(type) {
 		case *canvas.Text:
-			if x.Visible() && strings.TrimSpace(x.Text) != "" {
+			if x.Visible() && strings.TrimSpace(x.Text()) != "" {
 				out = append(out, x)
 			}
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:
@@ -199,7 +202,7 @@ func TestRichEntry_DisableKeepsWrapRows(t *testing.T) {
 	test.NewTempApp(t)
 
 	e := NewRichEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetSegments([]RichTextSegment{
 		&TextSegment{Style: RichTextStyleInline, Text: "a long first run that wraps "},
 		&TextSegment{Style: RichTextStyle{Inline: true, TextStyle: bellui.TextStyle{Bold: true}}, Text: "and a bold second run that wraps too"},
@@ -242,7 +245,7 @@ func TestRichEntry_DisableDimsImages(t *testing.T) {
 		imgs := renderedImages(&e.provider)
 		require.Len(t, imgs, 2, "the provider did not draw both images, so the check would prove nothing")
 		for _, img := range imgs {
-			assert.InDelta(t, want, img.Translucency, 1e-9, "translucency of %v", img.Resource)
+			assert.InDelta(t, want, img.Translucency(), 1e-9, "translucency of %v", img.Resource())
 		}
 	}
 	dimmed := 1 - disabledImageOpacity
@@ -271,7 +274,7 @@ func renderedImages(o core.CanvasObject) []*canvas.Image {
 				out = append(out, x)
 			}
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:

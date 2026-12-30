@@ -8,15 +8,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // collectAboutObjects flattens the container tree below obj.
@@ -24,11 +24,11 @@ func collectAboutObjects(obj core.CanvasObject) []core.CanvasObject {
 	out := []core.CanvasObject{obj}
 	switch c := obj.(type) {
 	case *bellui.Container:
-		for _, child := range c.Objects {
+		for _, child := range c.Objects() {
 			out = append(out, collectAboutObjects(child)...)
 		}
 	case *container.Scroll:
-		out = append(out, collectAboutObjects(c.Content)...)
+		out = append(out, collectAboutObjects(c.Content())...)
 	}
 	return out
 }
@@ -37,7 +37,7 @@ func aboutLabelTexts(obj core.CanvasObject) []string {
 	var texts []string
 	for _, o := range collectAboutObjects(obj) {
 		if l, ok := o.(*widget.Label); ok {
-			texts = append(texts, l.Text)
+			texts = append(texts, l.Text())
 		}
 	}
 	return texts
@@ -67,14 +67,14 @@ func TestAboutContent(t *testing.T) {
 		case *widget.Hyperlink:
 			linkCount++
 		case *widget.RichText:
-			if len(v.Segments) > 1 || rich == nil {
+			if len(v.Segments()) > 1 || rich == nil {
 				rich = v
 			}
 		}
 	}
 	assert.Equal(t, 2, linkCount)
 	require.NotNil(t, rich, "markdown content is rendered as RichText")
-	assert.False(t, rich.AllowRemoteContent, "remote content stays disabled for app-supplied markdown")
+	assert.False(t, rich.AllowRemoteContent(), "remote content stays disabled for app-supplied markdown")
 }
 
 func TestAboutContent_EmptyMetadata(t *testing.T) {
@@ -118,7 +118,7 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	assert.True(t, isBorder)
 	var clips int
 	for _, o := range collectAboutObjects(plain) {
-		if s, ok := o.(*container.Scroll); ok && s.Direction == container.ScrollNone {
+		if s, ok := o.(*container.Scroll); ok && s.Direction() == container.ScrollNone {
 			clips++
 		}
 	}
@@ -135,18 +135,18 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	for _, o := range collectAboutObjects(obj) {
 		switch v := o.(type) {
 		case *bellui.Container:
-			if _, ok := v.Layout.(*parallaxLayout); ok && len(v.Objects) == 1 {
-				underlay = v.Objects[0].(*canvas.Image)
+			if _, ok := v.Layout().(*parallaxLayout); ok && len(v.Objects()) == 1 {
+				underlay = v.Objects()[0].(*canvas.Image)
 			}
 		case *container.Scroll:
-			if v.Direction != container.ScrollNone {
+			if v.Direction() != container.ScrollNone {
 				contentScroll = v
 			}
 		}
 	}
 	require.NotNil(t, underlay, "icon builds the parallax underlay")
 	require.NotNil(t, contentScroll)
-	assert.Greater(t, underlay.Translucency, 0.9, "underlay is almost transparent")
+	assert.Greater(t, underlay.Translucency(), 0.9, "underlay is almost transparent")
 
 	// Scrolling the content drifts the underlay upward at a fraction of the
 	// offset.
@@ -154,5 +154,5 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	contentScroll.Scrolled(&event.ScrollEvent{Scrolled: geo.Delta{DY: -90}})
 	after := underlay.Position().Y
 	assert.Less(t, after, before, "underlay drifts up as the content scrolls down")
-	assert.InDelta(t, before-contentScroll.Offset.Y/aboutParallaxFactor, after, 0.001)
+	assert.InDelta(t, before-contentScroll.Offset().Y/aboutParallaxFactor, after, 0.001)
 }

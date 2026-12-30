@@ -3,10 +3,10 @@ package inspector
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // detailRow is one labelled property shown in the inspector's detail pane.
@@ -46,8 +46,8 @@ func describe(n *node) []detailRow {
 
 	if sc, ok := obj.(*container.Scroll); ok {
 		rows = append(rows,
-			detailRow{"Scroll offset", fmtPos(sc.Offset)},
-			detailRow{"Scroll content", fmtSize(sc.Content.Size())})
+			detailRow{"Scroll offset", fmtPos(sc.Offset())},
+			detailRow{"Scroll content", fmtSize(sc.Content().Size())})
 	}
 
 	if ds, ok := obj.(*container.DirectionScope); ok {
