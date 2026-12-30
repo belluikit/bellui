@@ -65,10 +65,10 @@ func (r *edgeRenderer) Refresh() {
 
 	for i := 0; i < needed; i++ {
 		l := r.lines[i]
-		l.Position1 = points[i]
-		l.Position2 = points[i+1]
-		l.StrokeColor = col
-		l.StrokeWidth = width
+		l.SetPosition1(points[i])
+		l.SetPosition2(points[i+1])
+		l.SetStrokeColor(col)
+		l.SetStrokeWidth(width)
 		l.Show()
 		l.Refresh()
 	}
@@ -87,10 +87,10 @@ func (r *edgeRenderer) Refresh() {
 	wingL, wingR := ArrowheadPoints(points[needed-1], tip, arrowSize*zoom)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.arrow[i]
-		a.Position1 = tip
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = width
+		a.SetPosition1(tip)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(width)
 		a.Show()
 		a.Refresh()
 	}
@@ -111,7 +111,9 @@ func (r *edgeRenderer) refreshLabel(points []geo.Position, zoom float32) {
 		return
 	}
 	if r.label == nil {
-		r.label = &canvas.Text{Alignment: bellui.TextAlignCenter}
+		r.label = bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+			t.SetAlignment(bellui.TextAlignCenter)
+		})
 		r.labelBG = &canvas.Rectangle{}
 	}
 
@@ -120,15 +122,15 @@ func (r *edgeRenderer) refreshLabel(points []geo.Position, zoom float32) {
 
 	mid := points[len(points)/2]
 	size := edgeLabelTextSize * zoom
-	r.label.Text = txt
-	r.label.TextSize = size
-	r.label.Color = th.Color(theme.ColorNameForeground, v)
+	r.label.SetText(txt)
+	r.label.SetTextSize(size)
+	r.label.SetColor(th.Color(theme.ColorNameForeground, v))
 
-	tsize := bellui.MeasureText(txt, size, r.label.TextStyle)
+	tsize := bellui.MeasureText(txt, size, r.label.TextStyle())
 	padX := 6 * zoom
 	padY := 2 * zoom
-	r.labelBG.FillColor = withAlpha(th.Color(theme.ColorNameBackground, v), 220)
-	r.labelBG.CornerRadius = 4 * zoom
+	r.labelBG.SetFillColor(withAlpha(th.Color(theme.ColorNameBackground, v), 220))
+	r.labelBG.SetCornerRadius(4 * zoom)
 	r.labelBG.Move(geo.NewPos(mid.X-tsize.Width/2-padX, mid.Y-tsize.Height/2-padY))
 	r.labelBG.Resize(geo.NewSize(tsize.Width+padX*2, tsize.Height+padY*2))
 	r.label.Move(geo.NewPos(mid.X-tsize.Width/2, mid.Y-tsize.Height/2))

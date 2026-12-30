@@ -274,7 +274,7 @@ func newAnnotationRenderer(a *AnnotationWidget) *annotationRenderer {
 		bg:     &canvas.Rectangle{},
 		leader: &canvas.Path{},
 	}
-	r.leader.FillColor = color.Transparent
+	r.leader.SetFillColor(color.Transparent)
 	return r
 }
 
@@ -284,12 +284,12 @@ func (r *annotationRenderer) Layout(size geo.Size) {
 
 	r.bg.Move(geo.NewPos(0, 0))
 	r.bg.Resize(size)
-	r.bg.CornerRadius = 6 * z
+	r.bg.SetCornerRadius(6 * z)
 
 	pad := annotationPadding * z
 	lineH := (annotationTextSize + 4) * z
 	for i, txt := range r.lines {
-		txt.TextSize = annotationTextSize * z
+		txt.SetTextSize(annotationTextSize * z)
 		txt.Move(geo.NewPos(pad, pad+float32(i)*lineH))
 		txt.Resize(geo.NewSize(size.Width-2*pad, lineH))
 	}
@@ -314,13 +314,13 @@ func (r *annotationRenderer) Refresh() {
 	z := a.zoom()
 
 	if a.Selected {
-		r.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		r.bg.StrokeWidth = 2 * z
+		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.bg.SetStrokeWidth(2 * z)
 	} else {
-		r.bg.StrokeColor = th.Color(theme.ColorNameSeparator, v)
-		r.bg.StrokeWidth = 1 * z
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameSeparator, v))
+		r.bg.SetStrokeWidth(1 * z)
 	}
-	r.bg.FillColor = withAlpha(th.Color(theme.ColorNameButton, v), 230)
+	r.bg.SetFillColor(withAlpha(th.Color(theme.ColorNameButton, v), 230))
 
 	// Rebuild text lines when the text changed.
 	text := ""
@@ -331,15 +331,17 @@ func (r *annotationRenderer) Refresh() {
 	if len(wanted) != len(r.lines) {
 		r.lines = r.lines[:0]
 		for range wanted {
-			r.lines = append(r.lines, &canvas.Text{TextSize: annotationTextSize})
+			r.lines = append(r.lines, bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+				t.SetTextSize(annotationTextSize)
+			}))
 		}
 		// New objects — recompute their placement immediately.
 		r.Layout(a.Size())
 	}
 	fg := th.Color(theme.ColorNameForeground, v)
 	for i, txt := range r.lines {
-		txt.Text = wanted[i]
-		txt.Color = fg
+		txt.SetText(wanted[i])
+		txt.SetColor(fg)
 		txt.Refresh()
 	}
 
@@ -350,9 +352,9 @@ func (r *annotationRenderer) Refresh() {
 		start := rectBorderPoint(boxRect, a.leaderTarget)
 		r.leader.MoveTo(start.X, start.Y)
 		r.leader.LineTo(a.leaderTarget.X, a.leaderTarget.Y)
-		r.leader.StrokeColor = withAlpha(th.Color(theme.ColorNameForeground, v), 130)
-		r.leader.StrokeWidth = 1 * z
-		r.leader.DashPattern = []float32{4 * z, 3 * z}
+		r.leader.SetStrokeColor(withAlpha(th.Color(theme.ColorNameForeground, v), 130))
+		r.leader.SetStrokeWidth(1 * z)
+		r.leader.SetDashPattern([]float32{4 * z, 3 * z})
 		r.leader.Show()
 	} else {
 		r.leader.Hide()

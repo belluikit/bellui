@@ -57,7 +57,7 @@ func (r *groupRenderer) Layout(size geo.Size) {
 
 	r.body.Move(geo.NewPos(0, 0))
 	r.body.Resize(size)
-	r.body.CornerRadius = 10 * z
+	r.body.SetCornerRadius(10 * z)
 
 	titleH := groupTitleHeight * z
 	if g.collapsed() {
@@ -150,9 +150,9 @@ func (r *groupRenderer) applyTheme() {
 		stroke = th.Color(theme.ColorNamePrimary, v)
 		strokeW = 2.5 * z
 	}
-	r.body.FillColor = withAlpha(tint, fillAlpha)
-	r.body.StrokeColor = stroke
-	r.body.StrokeWidth = strokeW
+	r.body.SetFillColor(withAlpha(tint, fillAlpha))
+	r.body.SetStrokeColor(stroke)
+	r.body.SetStrokeWidth(strokeW)
 }
 
 // --- title bar renderer ---
@@ -166,12 +166,16 @@ type groupTitleBarRenderer struct {
 
 func newGroupTitleBarRenderer(t *groupTitleBar) *groupTitleBarRenderer {
 	r := &groupTitleBarRenderer{
-		bar:   t,
-		bg:    &canvas.Rectangle{},
-		label: &canvas.Text{TextSize: 13},
-		count: &canvas.Text{TextSize: 11},
+		bar: t,
+		bg:  &canvas.Rectangle{},
+		label: bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+			t.SetTextSize(13)
+			t.SetTextStyle(bellui.TextStyle{Bold: true})
+		}),
+		count: bellui.With(canvas.NewText("", nil), func(t *canvas.Text) {
+			t.SetTextSize(11)
+		}),
 	}
-	r.label.TextStyle.Bold = true
 	r.applyTheme()
 	return r
 }
@@ -183,15 +187,15 @@ func (r *groupTitleBarRenderer) Layout(size geo.Size) {
 
 	r.bg.Move(geo.NewPos(0, 0))
 	r.bg.Resize(size)
-	r.bg.CornerRadius = 10 * z
+	r.bg.SetCornerRadius(10 * z)
 
 	// Leave room for the connector + collapse controls on the right.
 	controls := (collapseButtonSize + connectorHandleSize + 12) * z
-	r.label.TextSize = 13 * z
+	r.label.SetTextSize(13 * z)
 	r.label.Move(geo.NewPos(pad, 3*z))
 	r.label.Resize(geo.NewSize(size.Width-pad-controls, groupTitleHeight*z-6*z))
 
-	r.count.TextSize = 11 * z
+	r.count.SetTextSize(11 * z)
 	r.count.Move(geo.NewPos(pad, groupTitleHeight*z))
 	r.count.Resize(geo.NewSize(size.Width-pad-controls, size.Height-groupTitleHeight*z))
 }
@@ -232,11 +236,11 @@ func (r *groupTitleBarRenderer) applyTheme() {
 			count = fmt.Sprintf("%d nodes", len(grp.Members))
 		}
 	}
-	r.bg.FillColor = withAlpha(tint, 52)
-	r.label.Text = label
-	r.label.Color = th.Color(theme.ColorNameForeground, v)
-	r.count.Text = count
-	r.count.Color = withAlpha(th.Color(theme.ColorNameForeground, v), 170)
+	r.bg.SetFillColor(withAlpha(tint, 52))
+	r.label.SetText(label)
+	r.label.SetColor(th.Color(theme.ColorNameForeground, v))
+	r.count.SetText(count)
+	r.count.SetColor(withAlpha(th.Color(theme.ColorNameForeground, v), 170))
 }
 
 // --- collapse button renderer ---
@@ -251,7 +255,7 @@ func newGroupCollapseRenderer(b *groupCollapseButton) *groupCollapseRenderer {
 		btn:  b,
 		icon: canvas.NewImageFromResource(theme.MenuDropUpIcon()),
 	}
-	r.icon.FillMode = canvas.ImageFillContain
+	r.icon.SetFillMode(canvas.ImageFillContain)
 	r.Refresh()
 	return r
 }
@@ -267,9 +271,9 @@ func (r *groupCollapseRenderer) MinSize() geo.Size {
 
 func (r *groupCollapseRenderer) Refresh() {
 	if r.btn.gw.collapsed() {
-		r.icon.Resource = theme.MenuDropDownIcon()
+		r.icon.SetResource(theme.MenuDropDownIcon())
 	} else {
-		r.icon.Resource = theme.MenuDropUpIcon()
+		r.icon.SetResource(theme.MenuDropUpIcon())
 	}
 	r.icon.Refresh()
 }
@@ -310,9 +314,9 @@ func (r *groupConnectorRenderer) Refresh() {
 	th := partTheme(h.gw.Theme(), h.gw.dagCanvas)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := h.gw.zoom()
-	r.circle.FillColor = withAlpha(th.Color(theme.ColorNamePrimary, v), 60)
-	r.circle.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-	r.circle.StrokeWidth = 1.5 * z
+	r.circle.SetFillColor(withAlpha(th.Color(theme.ColorNamePrimary, v), 60))
+	r.circle.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+	r.circle.SetStrokeWidth(1.5 * z)
 	r.circle.Refresh()
 }
 

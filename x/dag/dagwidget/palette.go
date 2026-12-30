@@ -148,12 +148,11 @@ func (item *paletteItem) Cursor() desktop.Cursor {
 func (item *paletteItem) DragImage() core.CanvasObject {
 	th := item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	bg := &canvas.Rectangle{
-		FillColor:    withAlpha(th.Color(theme.ColorNameButton, v), 220),
-		StrokeColor:  th.Color(theme.ColorNamePrimary, v),
-		StrokeWidth:  1.5,
-		CornerRadius: 8,
-	}
+	bg := bellui.With(canvas.NewRectangle(withAlpha(th.Color(theme.ColorNameButton, v), 220)), func(r *canvas.Rectangle) {
+		r.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.SetStrokeWidth(1.5)
+		r.SetCornerRadius(8)
+	})
 	label := widget.NewLabel(item.component.Name)
 	return container.NewStack(bg, container.NewPadded(label))
 }
@@ -205,16 +204,16 @@ func (item *paletteItem) DragEnd() {
 }
 
 func (item *paletteItem) CreateRenderer() core.WidgetRenderer {
-	bg := &canvas.Rectangle{
-		CornerRadius: 4,
-	}
+	bg := bellui.With(canvas.NewRectangle(nil), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(4)
+	})
 	name := canvas.NewText(item.component.Name, nil)
-	name.TextSize = 13
+	name.SetTextSize(13)
 
 	// Stream type summary line
 	summary := streamSummary(item.component)
 	desc := canvas.NewText(summary, nil)
-	desc.TextSize = 11
+	desc.SetTextSize(11)
 
 	r := &paletteItemRenderer{
 		item: item,
@@ -259,7 +258,7 @@ func (r *paletteItemRenderer) MinSize() geo.Size {
 }
 
 func (r *paletteItemRenderer) Refresh() {
-	r.name.Text = r.item.component.Name
+	r.name.SetText(r.item.component.Name)
 	r.applyTheme()
 	r.name.Refresh()
 	r.desc.Refresh()
@@ -275,9 +274,9 @@ func (r *paletteItemRenderer) Destroy() {}
 func (r *paletteItemRenderer) applyTheme() {
 	th := r.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameButton, v)
-	r.name.Color = th.Color(theme.ColorNameForeground, v)
-	r.desc.Color = th.Color(theme.ColorNamePlaceHolder, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameButton, v))
+	r.name.SetColor(th.Color(theme.ColorNameForeground, v))
+	r.desc.SetColor(th.Color(theme.ColorNamePlaceHolder, v))
 }
 
 // streamSummary returns a short string describing a component's port types.

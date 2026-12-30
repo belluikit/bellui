@@ -3,7 +3,7 @@ module github.com/belluikit/bellui/x/dag/v2
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui/v2 v2.0.0-20261230030431-d60a45473009
+	github.com/belluikit/bellui/v2 v2.0.0-20261230040147-66d7e38497b3
 	github.com/stretchr/testify v1.12.1
 	github.com/trendvidia/protowire-go v1.19.0
 	google.golang.org/protobuf v1.36.12

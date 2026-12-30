@@ -65,16 +65,14 @@ func NewPortWidget(pid dag.PortID, dir dag.PortDirection, typeTag string, dc *DA
 }
 
 func (p *PortWidget) CreateRenderer() core.WidgetRenderer {
-	circle := &canvas.Circle{
-		StrokeColor: color.Transparent,
-		StrokeWidth: 2,
-		FillColor:   color.Transparent,
-	}
-	ring := &canvas.Circle{
-		StrokeColor: color.Transparent,
-		StrokeWidth: 2,
-		FillColor:   color.Transparent,
-	}
+	circle := bellui.With(canvas.NewCircle(color.Transparent), func(c *canvas.Circle) {
+		c.SetStrokeColor(color.Transparent)
+		c.SetStrokeWidth(2)
+	})
+	ring := bellui.With(canvas.NewCircle(color.Transparent), func(c *canvas.Circle) {
+		c.SetStrokeColor(color.Transparent)
+		c.SetStrokeWidth(2)
+	})
 	ring.Hide()
 	r := &portRenderer{
 		port:   p,
@@ -179,14 +177,14 @@ func (r *portRenderer) applyTheme() {
 	}
 
 	z := r.port.zoom()
-	r.circle.FillColor = fillColor
-	r.circle.StrokeColor = strokeColor
-	r.circle.StrokeWidth = 2 * z
+	r.circle.SetFillColor(fillColor)
+	r.circle.SetStrokeColor(strokeColor)
+	r.circle.SetStrokeWidth(2 * z)
 	r.circle.Refresh()
 
 	if r.port.ValidDrop {
-		r.ring.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		r.ring.StrokeWidth = 2 * z
+		r.ring.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		r.ring.SetStrokeWidth(2 * z)
 		r.ring.Show()
 		r.ring.Refresh()
 	} else {
