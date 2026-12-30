@@ -475,6 +475,9 @@ data (`Option`, the series, `TimelineConfig` and so on) keeps its fields.
   `SetTotal` and `SetConfig`, which the controls follow.
 - **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
   the new window at once.
+- **A live price needs no `SetOption` any more** (#2235). `UpdateCandlestick(series, i,
+  candle)` and `UpdateData(series, i, value)` replace one value, the last or an earlier
+  one, from any goroutine.
 
 ## Graphs
 

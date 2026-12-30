@@ -84,6 +84,7 @@ type chartRenderer struct {
 	// base objects (background, axes, series, overlays, legend, controls)
 	// are reused from the last full rebuild.
 	cachedBaseObjs     []core.CanvasObject
+	drawn              []series.Series // the series as the last full rebuild drew them (seriesToDraw)
 	cachedSeriesColors map[int]color.Color
 	cachedTooltipCfg   *component.TooltipConfig
 	cachedPlotArea     component.PlotArea
@@ -385,8 +386,17 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	r.ripples = &ripple.Set{}
 	defer r.syncRipple()
 
-	r.chart.mu.RLock()
+	r.chart.mu.Lock()
 	opt := r.chart.option
+	opt.Series = r.chart.seriesToDraw()
+	r.drawn = opt.Series
+	dataUpdated := r.chart.dataUpdated
+	r.chart.dataUpdated = false
+	if r.chart.rangeDirty {
+		// Data that changes from here on is for the next draw, and so is the
+		// mark it sets.
+		r.chart.rangeCache, r.chart.rangeDirty = nil, false
+	}
 	tooltipState := r.chart.tooltipState
 	brushState := r.chart.brushState
 	capturing := r.chart.capturing
@@ -399,7 +409,7 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	} else {
 		zoomWindow = interact.FullWindow()
 	}
-	r.chart.mu.RUnlock()
+	r.chart.mu.Unlock()
 
 	// Trigger entrance animation on first render
 	if opt.Animation && !r.chart.animStarted {
@@ -528,6 +538,10 @@ func (r *chartRenderer) fullRebuild(size geo.Size) {
 	var ySeries map[int]pointerYAxis
 	if len(cartesianSeries) > 0 {
 		plotArea.XAxisTop, plotArea.XAxisOffset, ySeries = r.pointerAxisSides(opt, cartesianSeries)
+	}
+
+	if dataUpdated {
+		tooltipState.Hits = r.chart.updateHits(hitTester)
 	}
 
 	// Interactive layer: drawing preview + measure + brush + tooltip.
@@ -1348,9 +1362,7 @@ func (r *chartRenderer) registerPieHitTest(hitTester *interact.HitTester, idx in
 }
 
 func (r *chartRenderer) seriesIndex(s series.Series) int {
-	r.chart.mu.RLock()
-	defer r.chart.mu.RUnlock()
-	for i, os := range r.chart.option.Series {
+	for i, os := range r.drawn {
 		if os == s {
 			return i
 		}
@@ -1791,15 +1803,14 @@ func withoutData(s series.Series) bool {
 	return false
 }
 
-// getOrBuildRangeCache returns cached data ranges, rebuilding if dirty or missing.
+// getOrBuildRangeCache returns cached data ranges, rebuilding if missing.
 func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale axis.Scale, yScales []axis.Scale) *cachedRanges {
 	numYAxes := len(yScales)
 	r.chart.mu.RLock()
 	cache := r.chart.rangeCache
-	dirty := r.chart.rangeDirty
 	r.chart.mu.RUnlock()
 
-	if cache != nil && !dirty && len(cache.yRanges) == numYAxes {
+	if cache != nil && len(cache.yRanges) == numYAxes {
 		return cache
 	}
 
@@ -1874,7 +1885,6 @@ func (r *chartRenderer) getOrBuildRangeCache(seriesList []series.Series, xScale 
 
 	r.chart.mu.Lock()
 	r.chart.rangeCache = cache
-	r.chart.rangeDirty = false
 	r.chart.mu.Unlock()
 
 	return cache
