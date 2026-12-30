@@ -3,7 +3,7 @@ package golang
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/editor"
+	"github.com/belluikit/bellui/x/editor/v2"
 )
 
 func TestHighlightKeyword(t *testing.T) {

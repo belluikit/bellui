@@ -1,12 +1,12 @@
 package editor
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // decoratorOverlay is an internal widget that renders RowDecorator output
@@ -151,8 +151,8 @@ func (r *decoratorOverlayRenderer) renderFoldPlaceholders() {
 			continue
 		}
 		t := canvas.NewText(p.text, col)
-		t.TextStyle = bellui.TextStyle{Monospace: true}
-		t.TextSize = editorTextSize()
+		t.SetTextStyle(bellui.TextStyle{Monospace: true})
+		t.SetTextSize(editorTextSize())
 		// Left-align the marker to the caret cell and vertically center it in the row.
 		ts := t.MinSize()
 		t.Move(geo.NewPos(rect.Pos.X, rect.Pos.Y+(rect.Size.Height-ts.Height)/2))

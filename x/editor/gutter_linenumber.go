@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // LineNumberGutter renders line numbers in the gutter area.
@@ -52,9 +52,9 @@ func (g *LineNumberGutter) Width(totalRows int, textSize float32) float32 {
 // Render implements [GutterProvider]. line is 1-based.
 func (g *LineNumberGutter) Render(line int, size geo.Size, textSize float32) []core.CanvasObject {
 	num := canvas.NewText(fmt.Sprintf("%d", line), themeColor(ColorNameGutterText))
-	num.TextSize = textSize
-	num.TextStyle = bellui.TextStyle{Monospace: true}
-	num.Alignment = bellui.TextAlignTrailing
+	num.SetTextSize(textSize)
+	num.SetTextStyle(bellui.TextStyle{Monospace: true})
+	num.SetAlignment(bellui.TextAlignTrailing)
 	num.Resize(size)
 	return []core.CanvasObject{num}
 }

@@ -3,7 +3,7 @@ package proto3
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/editor"
+	"github.com/belluikit/bellui/x/editor/v2"
 )
 
 func runFor(runs []editor.StyleRun, text string) *editor.StyleRun {

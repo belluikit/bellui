@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // foldDoc builds an n-line document "line0\nline1\n…".
@@ -64,8 +64,8 @@ func TestFold_SetFoldRegionsHonorsCollapsed(t *testing.T) {
 	}
 	// The Entry hides the collapsed region's interior lines [2,5).
 	want := []widget.LineRange{{Start: 2, End: 5}}
-	if !lineRangesEq(e.entry.HiddenRanges, want) {
-		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges, want)
+	if !lineRangesEq(e.entry.HiddenRanges(), want) {
+		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges(), want)
 	}
 }
 
@@ -77,16 +77,16 @@ func TestFold_FoldUnfoldByRange(t *testing.T) {
 	if len(e.FoldedRanges()) != 1 {
 		t.Fatalf("Fold did not collapse the region: %v", e.FoldedRanges())
 	}
-	if want := []widget.LineRange{{Start: 3, End: 7}}; !lineRangesEq(e.entry.HiddenRanges, want) {
-		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges, want)
+	if want := []widget.LineRange{{Start: 3, End: 7}}; !lineRangesEq(e.entry.HiddenRanges(), want) {
+		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges(), want)
 	}
 
 	e.Unfold(rng(2, 0, 6, 0))
 	if len(e.FoldedRanges()) != 0 {
 		t.Errorf("Unfold did not expand the region: %v", e.FoldedRanges())
 	}
-	if len(e.entry.HiddenRanges) != 0 {
-		t.Errorf("HiddenRanges = %v, want empty after unfold", e.entry.HiddenRanges)
+	if len(e.entry.HiddenRanges()) != 0 {
+		t.Errorf("HiddenRanges = %v, want empty after unfold", e.entry.HiddenRanges())
 	}
 }
 
@@ -115,8 +115,8 @@ func TestFold_SingleLineRangeNotFoldable(t *testing.T) {
 	if len(e.FoldedRanges()) != 0 {
 		t.Errorf("a single-line range must not fold: %v", e.FoldedRanges())
 	}
-	if len(e.entry.HiddenRanges) != 0 {
-		t.Errorf("HiddenRanges = %v, want empty", e.entry.HiddenRanges)
+	if len(e.entry.HiddenRanges()) != 0 {
+		t.Errorf("HiddenRanges = %v, want empty", e.entry.HiddenRanges())
 	}
 }
 
@@ -127,8 +127,8 @@ func TestFold_AutoFoldRegistersAndCollapses(t *testing.T) {
 	if len(folded) != 1 || folded[0] != rng(2, 0, 10, 0) {
 		t.Fatalf("AutoFold = %v, want the multi-line range collapsed", folded)
 	}
-	if want := []widget.LineRange{{Start: 3, End: 11}}; !lineRangesEq(e.entry.HiddenRanges, want) {
-		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges, want)
+	if want := []widget.LineRange{{Start: 3, End: 11}}; !lineRangesEq(e.entry.HiddenRanges(), want) {
+		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges(), want)
 	}
 }
 
@@ -159,8 +159,8 @@ func TestFold_FoldAllCollapsesEveryFoldable(t *testing.T) {
 		t.Fatalf("FoldAll should collapse both multi-line regions, got %v", folded)
 	}
 	want := []widget.LineRange{{Start: 2, End: 5}, {Start: 7, End: 10}}
-	if !lineRangesEq(e.entry.HiddenRanges, want) {
-		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges, want)
+	if !lineRangesEq(e.entry.HiddenRanges(), want) {
+		t.Errorf("HiddenRanges = %v, want %v", e.entry.HiddenRanges(), want)
 	}
 }
 
@@ -176,8 +176,8 @@ func TestFold_UnfoldAllExpandsEverything(t *testing.T) {
 	if folded := e.FoldedRanges(); len(folded) != 0 {
 		t.Errorf("UnfoldAll should expand every region, still folded: %v", folded)
 	}
-	if len(e.entry.HiddenRanges) != 0 {
-		t.Errorf("HiddenRanges = %v, want empty after UnfoldAll", e.entry.HiddenRanges)
+	if len(e.entry.HiddenRanges()) != 0 {
+		t.Errorf("HiddenRanges = %v, want empty after UnfoldAll", e.entry.HiddenRanges())
 	}
 	// The regions themselves are retained (only their collapsed flag cleared).
 	if len(e.FoldRegions()) != 2 {
@@ -196,11 +196,11 @@ func TestFold_RevealRangeUnfoldsTarget(t *testing.T) {
 	if folded := e.FoldedRanges(); len(folded) != 0 {
 		t.Errorf("RevealRange into a fold should unfold it, still folded: %v", folded)
 	}
-	if len(e.entry.HiddenRanges) != 0 {
-		t.Errorf("HiddenRanges = %v, want empty after revealing into the fold", e.entry.HiddenRanges)
+	if len(e.entry.HiddenRanges()) != 0 {
+		t.Errorf("HiddenRanges = %v, want empty after revealing into the fold", e.entry.HiddenRanges())
 	}
-	if e.entry.CursorRow != 5 {
-		t.Errorf("cursor row = %d, want 5 (the revealed line)", e.entry.CursorRow)
+	if e.entry.CursorRow() != 5 {
+		t.Errorf("cursor row = %d, want 5 (the revealed line)", e.entry.CursorRow())
 	}
 }
 
@@ -254,7 +254,7 @@ func TestFold_TextUnchangedByFolding(t *testing.T) {
 	}
 	// A search-style position still resolves against document coordinates: the
 	// caret cell for a folded-away line is reachable in the model.
-	if e.entry.Text != doc {
+	if e.entry.Text() != doc {
 		t.Error("entry text changed under folding")
 	}
 }
@@ -360,7 +360,7 @@ func TestFoldGutter_ChevronDirectionDiffersByState(t *testing.T) {
 	if !ok1 || !ok2 {
 		t.Fatal("chevron strokes should be canvas.Line objects")
 	}
-	if fa.Position2 == ea.Position2 {
+	if fa.Position2() == ea.Position2() {
 		t.Error("collapsed and expanded chevrons should point differently")
 	}
 }
@@ -432,7 +432,7 @@ func TestFold_GutterSkipsHiddenRowNumbers(t *testing.T) {
 	drawn := map[string]bool{}
 	for _, o := range rend.Objects() {
 		if txt, ok := o.(*canvas.Text); ok {
-			drawn[txt.Text] = true
+			drawn[txt.Text()] = true
 		}
 	}
 	// Header (3) and the first row after the fold (10) stay; the folded interior

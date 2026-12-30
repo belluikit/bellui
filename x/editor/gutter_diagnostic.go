@@ -3,9 +3,9 @@ package editor
 import (
 	"sort"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // DiagnosticGutter renders a severity marker in the gutter for each line that
@@ -161,7 +161,7 @@ func severityMarker(sev Severity, size geo.Size, textSize, scale float32) []core
 		obj = canvas.NewPolygon(3, col) // upright triangle
 	case SeverityInfo:
 		sq := canvas.NewPolygon(4, col)
-		sq.Angle = 45 // axis-aligned square
+		sq.SetAngle(45) // axis-aligned square
 		obj = sq
 	case SeverityHint:
 		obj = canvas.NewPolygon(4, col) // diamond

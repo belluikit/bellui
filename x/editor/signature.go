@@ -5,15 +5,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ParameterInformation describes one parameter of a [SignatureInformation].
@@ -318,7 +318,7 @@ func (s *signatureController) invoke() {
 // query asks the provider for help at the cursor and shows it, dismissing when
 // the provider reports no signature (e.g. the cursor left the call).
 func (s *signatureController) query() {
-	row, col := s.e.entry.CursorRow, s.e.entry.CursorColumn
+	row, col := s.e.entry.CursorRow(), s.e.entry.CursorColumn()
 	help, err := s.provider.Signatures(context.Background(), row, col)
 	if err != nil || help == nil || len(help.Signatures) == 0 {
 		s.dismiss()
@@ -409,12 +409,10 @@ func (s *signatureController) render() {
 			})
 		}
 	}
-	s.rich.Segments = segs
-	s.rich.Refresh()
+	s.rich.SetSegments(segs)
 
 	if n := len(s.help.Signatures); n > 1 {
-		s.count.Text = strconv.Itoa(s.sig+1) + "/" + strconv.Itoa(n)
-		s.count.Refresh()
+		s.count.SetText(strconv.Itoa(s.sig+1) + "/" + strconv.Itoa(n))
 		s.arrows.Show()
 	} else {
 		s.arrows.Hide()
@@ -428,15 +426,15 @@ func (s *signatureController) ensureUI() {
 		return
 	}
 	s.rich = widget.NewRichText()
-	s.rich.Wrapping = bellui.TextWrapWord
+	s.rich.SetWrapping(bellui.TextWrapWord)
 
 	// Overload control: ▲ / N/M / ▾ stacked on the card's right. The arrows are
 	// non-focusable tappables, so clicking them cycles overloads without pulling
 	// keyboard focus off the Entry (the Entry sits under the popover and stays
 	// focused), keeping the card open.
 	s.count = canvas.NewText("", theme.Color(theme.ColorNamePlaceHolder))
-	s.count.TextSize = theme.CaptionTextSize()
-	s.count.Alignment = bellui.TextAlignCenter
+	s.count.SetTextSize(theme.CaptionTextSize())
+	s.count.SetAlignment(bellui.TextAlignCenter)
 	s.arrows = container.NewVBox(
 		newSigArrow(theme.MenuDropUpIcon(), func() { s.cycle(-1) }),
 		s.count,

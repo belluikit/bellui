@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // colonDedenter is a test IndentProvider+ReindentProvider: Enter inherits the

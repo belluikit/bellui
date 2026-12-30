@@ -3,8 +3,8 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestEditorSearchSpanWiring verifies the find bar feeds match ranges into the
@@ -18,7 +18,7 @@ func TestEditorSearchSpanWiring(t *testing.T) {
 	e.SetText("alpha beta\nalpha gamma\ndelta")
 
 	e.ShowFind()
-	e.find.entry.Text = "alpha"
+	e.find.entry.SetTextSilently("alpha")
 	e.find.updateMatches()
 
 	if got := len(e.searchSpans.Matches); got != 2 {

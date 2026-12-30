@@ -9,17 +9,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // redHighlighter colours every line red, so the test can tell syntax colours
@@ -51,11 +51,11 @@ func editorTexts(t *testing.T, o core.CanvasObject) []*canvas.Text {
 		}
 		switch x := o.(type) {
 		case *canvas.Text:
-			if strings.TrimSpace(x.Text) != "" {
+			if strings.TrimSpace(x.Text()) != "" {
 				out = append(out, x)
 			}
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case core.Widget:
@@ -105,16 +105,16 @@ func TestEditor_Disable(t *testing.T) {
 		}
 		drawn := 0
 		for _, txt := range editorTexts(t, ed.entry) {
-			if !strings.Contains(txt.Text, "hello") {
+			if !strings.Contains(txt.Text(), "hello") {
 				continue // line numbers and the like are not the document's text
 			}
-			if _, _, _, a := txt.Color.RGBA(); a == 0 {
+			if _, _, _, a := txt.Color().RGBA(); a == 0 {
 				// With a highlighter the Entry keeps its plain text as an
 				// invisible layer and draws each run over it.
 				continue
 			}
 			drawn++
-			assert.Equal(t, want, txt.Color, "colour of %q", txt.Text)
+			assert.Equal(t, want, txt.Color(), "colour of %q", txt.Text())
 		}
 		require.NotZero(t, drawn, "the editor drew no document text, so the check would prove nothing")
 		assert.Equal(t, disabled, ed.shield.Visible(), "the pointer shield")
@@ -130,7 +130,7 @@ func TestEditor_Disable(t *testing.T) {
 	require.NotEmpty(t, ed.SelectedText())
 	ed.Disable()
 	assert.Empty(t, ed.SelectedText(), "a disabled editor reports a selection")
-	assert.False(t, ed.entry.KeepSelectionVisible, "the selection is drawn while disabled")
+	assert.False(t, ed.entry.KeepSelectionVisible(), "the selection is drawn while disabled")
 	ed.SetCursorPos(0, 0)
 
 	t.Run("pointer", func(t *testing.T) {
@@ -228,7 +228,7 @@ func TestEditor_Disable(t *testing.T) {
 
 	t.Run("enable", func(t *testing.T) {
 		assertLook(t, false)
-		assert.True(t, ed.entry.KeepSelectionVisible)
+		assert.True(t, ed.entry.KeepSelectionVisible())
 
 		ed.Focus()
 		require.Equal(t, ed.entry, c.Focused())

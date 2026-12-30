@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // accessibleNodes walks the editor's rendered tree the way the driver's
@@ -21,7 +21,7 @@ func accessibleNodes(t *testing.T, root core.CanvasObject) []core.AccessibleNode
 	children := func(o core.CanvasObject) []core.CanvasObject {
 		switch c := o.(type) {
 		case *bellui.Container:
-			return c.Objects
+			return c.Objects()
 		case core.Widget:
 			return test.TempWidgetRenderer(t, c).Objects()
 		}

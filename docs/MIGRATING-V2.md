@@ -500,6 +500,16 @@ types of package `dag` keep their fields, and it reads the files it saved before
 - **A change to the graph is drawn in the next frame**, as every other change is. A
   click or a key that comes sooner already sees it.
 
+## Code editor
+
+The module is `github.com/belluikit/bellui/x/editor/v2`. Its import paths gain `/v2`
+after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlark`.
+
+- **`SetCursorPos` calls `OnCursorChanged`** at once when the caret moves, once per
+  call. In v1 the editor reported it when something next refreshed it.
+- **`OnCursorChanged` is called when the caret moves**, and no longer after every edit
+  or refresh that leaves it in place. Use `OnChanged` to hear of edits.
+
 ## Tests
 
 - **A `bellui.Do` from another goroutine waits for the test.** The test driver used

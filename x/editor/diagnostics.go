@@ -1,6 +1,6 @@
 package editor
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // Severity classifies a [Diagnostic]. The values mirror the common LSP
 // diagnostic severities (most to least severe) but carry no LSP dependency.

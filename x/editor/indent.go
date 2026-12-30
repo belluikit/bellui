@@ -3,7 +3,7 @@ package editor
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // defaultTabWidth is the fallback indentation width (in spaces) when
@@ -84,7 +84,7 @@ func (e *Editor) handleEnterAutoIndent() bool {
 	if e.entry.SelectedText() != "" {
 		return false
 	}
-	row, col := e.entry.CursorRow, e.entry.CursorColumn
+	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
 	lines := strings.Split(e.docText(), "\n")
 	if row < 0 || row >= len(lines) {
 		return false
