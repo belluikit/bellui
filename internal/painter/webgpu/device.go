@@ -2348,7 +2348,16 @@ func (d *Device) captureTextureToImage(srcTex *wgpu.Texture, w, h int) *image.RG
 	if err != nil {
 		return nil
 	}
-	defer buf.Release()
+	// Releasing a buffer while the GPU still has to map it ends the program: the
+	// release calls back into Go, which cgo was told it never does (#2271). The
+	// callback below holds on to a buffer that is left alone here, so the garbage
+	// collector releases it only once the callback has run.
+	mapping := false
+	defer func() {
+		if !mapping {
+			buf.Release()
+		}
+	}()
 
 	enc, err := d.device.TryCreateCommandEncoder(nil)
 	if err != nil {
@@ -2369,11 +2378,15 @@ func (d *Device) captureTextureToImage(srcTex *wgpu.Texture, w, h int) *image.RG
 	enc.Release()
 
 	var status wgpu.MapAsyncStatus
-	if err := buf.TryMapAsync(wgpu.MapModeRead, 0, uint64(bytesPerRow*h), func(s wgpu.MapAsyncStatus) { status = s }); err != nil {
+	mapping = true
+	mapped := func(s wgpu.MapAsyncStatus) {
+		status, mapping = s, false
+		runtime.KeepAlive(buf)
+	}
+	if err := buf.TryMapAsync(wgpu.MapModeRead, 0, uint64(bytesPerRow*h), mapped); err != nil {
 		return nil
 	}
-	d.device.Poll(true, nil)
-	if status != wgpu.MapAsyncStatusSuccess {
+	if !d.waitUntil(func() bool { return !mapping }) || status != wgpu.MapAsyncStatusSuccess {
 		return nil
 	}
 	data := buf.GetMappedRange(0, uint(bytesPerRow*h))
