@@ -116,7 +116,9 @@ stop := grid.AddSelectionChangedListener(func(rows []int) { count(len(rows)) })
 A handler, such as the one of `SetOnCellClicked`, is replaced by the next one that is
 set. Any number of listeners can watch next to it, until each calls what it got back.
 
-When the data behind `Length` and `RowData` changes, call `grid.RefreshData()`.
+When the data behind `Length` and `RowData` changes, call `grid.RefreshData()`. When only
+one row did, `grid.API().RefreshRow(i)` re-reads it, with `i` its index in the data. It
+leaves an open swipe row and the detail content of the other rows alone.
 
 ## Demo
 

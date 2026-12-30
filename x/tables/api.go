@@ -21,10 +21,19 @@ func (a *GridAPI) RefreshCells() {
 	a.grid.RefreshData()
 }
 
-// RefreshRow re-reads a specific row.
+// RefreshRow re-reads one row after its data changed, given as a source row (an
+// index into the underlying data, not a display position). The grid sorts,
+// filters and groups it by its new values. Unlike RefreshData it leaves an open
+// swipe row open and keeps the detail content of every other row; the content
+// of its own is made anew. An index outside the data does nothing.
 func (a *GridAPI) RefreshRow(row int) {
-	// For now, refresh all. Per-row refresh will be optimized later.
-	a.grid.RefreshData()
+	g := a.grid
+	if row < 0 || row >= g.sourceLen() {
+		return
+	}
+	delete(g.detailContent, row)
+	g.reindexRows()
+	g.followSwipedRow()
 }
 
 // --- Selection ---

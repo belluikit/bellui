@@ -142,6 +142,8 @@ type DataGrid struct {
 
 	// Editing state
 	editingCell  *CellID
+	editSrcRow   int               // source row of editingCell
+	statusBar    *render.StatusBar // nil unless the options ask for it
 	editWidget   core.CanvasObject
 	editClip     *bellui.Container // clips editWidget to the visible body (#1522)
 	editFactory  cell.EditorFactory
@@ -638,11 +640,28 @@ func (g *DataGrid) RefreshData() {
 	// closes rather than follow a row that may now be another.
 	g.closeSwipe(false)
 	g.detailContent = nil // data changed; drop cached detail objects
+	g.reindexRows()
+}
+
+// reindexRows has the rows filtered, sorted and grouped by the data as it is
+// now, and draws them. The cursor and an open editor stay on their rows.
+func (g *DataGrid) reindexRows() {
 	g.pipe.MarkDirty()
+	if g.cursorRowMoved() {
+		g.remapCursorAfterReindex()
+	}
 	g.updateViewportGeometry()
 	g.viewport.Update(g.offset, g.scrollContent.Scroll().Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
+	g.followEditedRow()
+}
+
+// cursorRowMoved reports whether the selected cell or the keyboard cursor is no
+// longer at the display row it is noted at.
+func (g *DataGrid) cursorRowMoved() bool {
+	return g.selectedCell != nil && g.selCellRow >= 0 && g.displayRowForSource(g.selCellRow) != g.selectedCell.Row ||
+		g.focusSrcRow >= 0 && g.displayRowForSource(g.focusSrcRow) != g.currentFocus.Row
 }
 
 // rebuildRows works the rows' places out again after a change to their heights
@@ -664,6 +683,9 @@ func (g *DataGrid) refreshRowBands() {
 	g.pinnedLeftCells.Refresh()
 	g.pinnedRightCells.Refresh()
 	g.groupRowOverlay.Refresh()
+	if g.statusBar != nil {
+		g.statusBar.Refresh() // it counts the rows
+	}
 }
 
 // --- GridAccess interface implementation (for render.CellsWidget) ---
@@ -1517,6 +1539,7 @@ func (g *DataGrid) rebuildPipeline() {
 		g.floatingFilterRow.Refresh() // a filter set elsewhere shows in its field
 	}
 	g.followSwipedRow()
+	g.followEditedRow()
 }
 
 // buildQuickFilter creates a cross-column filter that passes a row if any column

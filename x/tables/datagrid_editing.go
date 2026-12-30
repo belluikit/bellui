@@ -64,6 +64,7 @@ func (g *DataGrid) StartEditing(id CellID) {
 	}
 
 	g.editingCell = &id
+	g.editSrcRow = g.sourceRow(id.Row)
 	g.editOldValue = value
 
 	factory := rc.def.Editor
@@ -215,6 +216,7 @@ func (g *DataGrid) commitEdit(text string) {
 
 // commitEditValue applies the edited value produced by the active editor.
 func (g *DataGrid) commitEditValue(newValue any) {
+	g.followEditedRow()
 	if g.editingCell == nil {
 		return
 	}
@@ -285,6 +287,25 @@ func (g *DataGrid) editOverlay() *bellui.Container {
 		g.editClip.SetObjects(g.editWidget)
 	}
 	return g.editClip
+}
+
+// followEditedRow keeps an open editor on the row it was opened on when that
+// row is displayed elsewhere now, so that what is typed is never written to the
+// row that took its place. A row that is no longer displayed ends the edit
+// without a write.
+func (g *DataGrid) followEditedRow() {
+	if g.editingCell == nil || g.editSrcRow < 0 {
+		return
+	}
+	row := g.displayRowForSource(g.editSrcRow)
+	if row < 0 {
+		g.StopEditing()
+		return
+	}
+	if row != g.editingCell.Row {
+		g.editingCell = &CellID{Row: row, Col: g.editingCell.Col}
+	}
+	g.layoutEditOverlay(g.Size())
 }
 
 // layoutEditOverlay positions the active inline editor over its cell,
