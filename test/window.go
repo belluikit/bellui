@@ -41,6 +41,8 @@ func (w *window) Clipboard() bellui.Clipboard {
 }
 
 func (w *window) Close() {
+	syncPoint()
+	defer published()
 	if w.onClosed != nil {
 		w.onClosed()
 	}
@@ -87,10 +89,14 @@ func (w *window) RequestFocus() {
 }
 
 func (w *window) Resize(size geo.Size) {
+	syncPoint()
+	defer published()
 	w.canvas.Resize(size)
 }
 
 func (w *window) SetContent(obj core.CanvasObject) {
+	syncPoint()
+	defer published()
 	w.Canvas().SetContent(obj)
 }
 

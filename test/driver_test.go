@@ -116,7 +116,7 @@ func TestDriver_DoFromGoroutineSerializedAcrossInstances(t *testing.T) {
 	}, true)
 }
 
-// The test driver runs Do at once on the caller's goroutine, and says so
+// A call of Do was run when it returns under the test driver, which says so
 // (#1356): a caller that must not wait for main runs its work inline here.
 func TestDriver_DoRunsInline(t *testing.T) {
 	NewTempApp(t)

@@ -74,12 +74,9 @@ func NewDriverWithPainter(painter SoftwarePainter) bellui.Driver {
 	return &driver{painter: painter}
 }
 
-// DoFromGoroutine on a test driver runs the function synchronously on the calling
-// goroutine, but serialized under a driver-level mutex so that concurrent callers
-// (a background worker using bellui.Do and a test reading via bellui.DoAndWait) are
-// mutually exclusive with a happens-before edge between them, as on real drivers.
-// The wait flag is ignored as execution is always synchronous; nested calls from
-// within a running callback execute inline.
+// DoFromGoroutine on a test driver runs the function and returns after it, whether
+// it is asked to wait or not. A call of the test's own goroutine runs at once. One of
+// another goroutine never runs while the test uses widgets: see hold.go.
 //
 // The called-from-main check only applies once a main goroutine has been
 // registered. Until then the mobile build reports every goroutine as main, and
@@ -88,14 +85,14 @@ func NewDriverWithPainter(painter SoftwarePainter) bellui.Driver {
 // (#639).
 func (d *driver) DoFromGoroutine(f func(), _ bool) {
 	if !thread.MainGoroutineRegistered() {
-		doSerialized(f)
+		runHeld(f)
 		return
 	}
-	async.EnsureNotMain(func() { doSerialized(f) })
+	async.EnsureNotMain(func() { runHeld(f) })
 }
 
-// DoRunsInline reports true: DoFromGoroutine runs the call at once, behind the
-// driver lock, and never posts it (bellui.DoRunsInline).
+// DoRunsInline reports true: a call of DoFromGoroutine was run when it returns, as
+// there is no loop to post it to (bellui.DoRunsInline).
 func (d *driver) DoRunsInline() bool { return true }
 
 func doSerialized(f func()) {
