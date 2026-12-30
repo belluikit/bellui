@@ -454,6 +454,11 @@ func (h *NativeViewHost) attach(c core.Canvas) bool {
 	if win == nil {
 		return false
 	}
+	// A window has its canvas from the start, and a native handle to attach to
+	// only once it is open. This too is asked again every frame.
+	if o, ok := win.(interface{ Opened() bool }); ok && !o.Opened() {
+		return false
+	}
 
 	// The backend, by contrast, gets exactly one Attach: a platform view that
 	// failed to create will not succeed on the next frame, and retrying would
