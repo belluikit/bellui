@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"math"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // ComputeControlPoints generates cubic bezier control points for an edge

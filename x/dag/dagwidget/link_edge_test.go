@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // laneCanvas builds a canvas with nodes a and b side by side on a horizontal

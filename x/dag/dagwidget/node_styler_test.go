@@ -4,9 +4,9 @@ import (
 	"image/color"
 	"testing"
 
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 func nodeRendererOf(t *testing.T, c *DAGCanvas, id string) *nodeRenderer {

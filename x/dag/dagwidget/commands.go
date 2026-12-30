@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"encoding/json"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Command represents an undoable graph mutation.

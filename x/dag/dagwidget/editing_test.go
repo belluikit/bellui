@@ -3,11 +3,11 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // testPaletteItem returns the palette item for a one-component registry,
@@ -22,7 +22,7 @@ func testPaletteItem(t *testing.T, c *DAGCanvas) *paletteItem {
 	})
 	c.Resize(geo.NewSize(800, 600))
 	p := NewPalette(reg, c)
-	for _, obj := range p.content.Objects {
+	for _, obj := range p.content.Objects() {
 		if item, ok := obj.(*paletteItem); ok {
 			return item
 		}
@@ -164,7 +164,7 @@ func TestRenameNodeCommand(t *testing.T) {
 
 // panelNameEntry returns the panel form's Name entry, or nil.
 func panelNameEntry(p *PropertiesPanel) *widget.Entry {
-	for _, it := range p.form.Items {
+	for _, it := range p.form.Items() {
 		if it.Text == "Name" {
 			return it.Widget.(*widget.Entry)
 		}
@@ -184,8 +184,8 @@ func TestPropertiesPanelRenamesNode(t *testing.T) {
 		t.Fatal("panel shows no Name field")
 	}
 	name.SetText("Load")
-	if n.Label != "Load" || c.nodes["a"].Label != "Load" || p.header.Text != "Load" {
-		t.Fatalf("typing did not rename: graph %q, card %q, header %q", n.Label, c.nodes["a"].Label, p.header.Text)
+	if n.Label != "Load" || c.nodes["a"].Label != "Load" || p.header.Text() != "Load" {
+		t.Fatalf("typing did not rename: graph %q, card %q, header %q", n.Label, c.nodes["a"].Label, p.header.Text())
 	}
 	c.Commands.Undo()
 	if n.Label != "a" {

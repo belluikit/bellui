@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // connectedPair builds a canvas with nodes a, b and an a→b edge added

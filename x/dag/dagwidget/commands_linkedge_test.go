@@ -3,7 +3,7 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // twoNodeCanvas returns a test canvas with nodes a and b.
