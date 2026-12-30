@@ -1,10 +1,10 @@
 package render
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // FloatingFilterAccess is the interface the FloatingFilterRow needs from the
@@ -76,10 +76,10 @@ func (f *FloatingFilterRow) syncTexts(colCount int) {
 		}
 		f.texts[col] = text
 		e := f.entries[col]
-		report := e.OnChanged
-		e.OnChanged = nil
+		report := e.OnChanged()
+		e.SetOnChanged(nil)
 		e.SetText(text)
-		e.OnChanged = report
+		e.SetOnChanged(report)
 	}
 }
 
@@ -121,11 +121,11 @@ func (r *floatingFilterRenderer) rebuild(size geo.Size) {
 	for len(r.row.entries) < colCount {
 		absCol := len(r.row.entries)
 		e := widget.NewEntry()
-		e.PlaceHolder = "Filter..."
-		e.OnChanged = func(text string) {
+		e.SetPlaceHolder("Filter...")
+		e.SetOnChanged(func(text string) {
 			r.row.texts[absCol] = text
 			grid.OnFloatingFilterChanged(absCol, text)
-		}
+		})
 		r.row.entries = append(r.row.entries, e)
 		r.row.texts = append(r.row.texts, "")
 	}

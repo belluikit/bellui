@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // GroupRowOverlay renders group-header rows at the DataGrid level, spanning the
@@ -197,7 +197,7 @@ func (r *groupRowOverlayRenderer) refresh(size geo.Size) {
 			r.mainAgg = container.NewWithoutLayout()
 			r.mainClip = container.NewClip(r.mainAgg)
 		}
-		r.mainAgg.Objects = mainAggs
+		r.mainAgg.SetObjects(mainAggs...)
 		r.mainClip.Move(geo.NewPos(geom.mainX, 0))
 		r.mainClip.Resize(geo.NewSize(geom.mainRight-geom.mainX, size.Height))
 		r.mainClip.Refresh()
@@ -221,7 +221,7 @@ func (r *groupRowOverlayRenderer) refresh(size geo.Size) {
 	if r.band == nil {
 		r.band = container.NewWithoutLayout()
 	}
-	r.band.Objects = content
+	r.band.SetObjects(content...)
 	if r.clip == nil {
 		r.clip = container.NewClip(r.band)
 	}
@@ -308,7 +308,7 @@ func (g aggGeometry) column(col int) (x, w float32, inMain, ok bool) {
 // shown is false when none of it is visible.
 func (g aggGeometry) drawnExtent(t *canvas.Text, inMain bool) (left, right float32, shown bool) {
 	right = t.Position().X + t.Size().Width
-	textW := bellui.MeasureText(t.Text, t.TextSize, t.TextStyle).Width
+	textW := bellui.MeasureText(t.Text(), t.TextSize(), t.TextStyle()).Width
 	if textW > t.Size().Width {
 		textW = t.Size().Width
 	}
@@ -327,9 +327,9 @@ func (g aggGeometry) drawnExtent(t *canvas.Text, inMain bool) (left, right float
 
 func newAggText() *canvas.Text {
 	t := canvas.NewText("", nil)
-	t.TextStyle = bellui.TextStyle{Bold: true}
-	t.TextSize = 13
-	t.Alignment = bellui.TextAlignTrailing
+	t.SetTextStyle(bellui.TextStyle{Bold: true})
+	t.SetTextSize(13)
+	t.SetAlignment(bellui.TextAlignTrailing)
 	return t
 }
 
@@ -341,8 +341,8 @@ func placeAggText(t *canvas.Text, text string, x, y, w, h float32, tc ThemeColor
 	if inner < 0 {
 		inner = 0
 	}
-	t.Text = cell.TruncateText(text, inner, t.TextSize, t.TextStyle)
-	t.Color = tc.GroupRowFg
+	t.SetText(cell.TruncateText(text, inner, t.TextSize(), t.TextStyle()))
+	t.SetColor(tc.GroupRowFg)
 	t.Move(geo.NewPos(x+inset, y+2))
 	t.Resize(geo.NewSize(inner, h-4))
 }
@@ -361,8 +361,8 @@ func newGroupRowWidget(tc ThemeColors) *groupRowWidget {
 	bg := canvas.NewRectangle(tc.GroupRowBg)
 	icon := newDisclosureImage()
 	label := canvas.NewText("", tc.GroupRowFg)
-	label.TextStyle = bellui.TextStyle{Bold: true}
-	label.TextSize = 13
+	label.SetTextStyle(bellui.TextStyle{Bold: true})
+	label.SetTextSize(13)
 	return &groupRowWidget{bg: bg, icon: icon, label: label, objects: []core.CanvasObject{bg, icon, label}}
 }
 
@@ -376,7 +376,7 @@ func groupLabelX(depth int) float32 { return float32(depth)*20 + 20 }
 func (g *groupRowWidget) update(key string, childCount int, expanded, disabled bool, depth int, pos geo.Position, size geo.Size, labelEnd float32, tc ThemeColors) {
 	const gap = 8
 	indent := float32(depth) * 20
-	g.bg.FillColor = tc.GroupRowBg
+	g.bg.SetFillColor(tc.GroupRowBg)
 	g.bg.Move(pos)
 	g.bg.Resize(size)
 	setDisclosure(g.icon, expanded, disabled)
@@ -386,13 +386,13 @@ func (g *groupRowWidget) update(key string, childCount int, expanded, disabled b
 	text := fmt.Sprintf("%s (%d)", key, childCount)
 	if room := pos.X + labelEnd - gap - labelX; labelEnd < pos.X+size.Width {
 		if room > 0 {
-			text = cell.TruncateText(text, room, g.label.TextSize, g.label.TextStyle)
+			text = cell.TruncateText(text, room, g.label.TextSize(), g.label.TextStyle())
 		} else {
 			text = ""
 		}
 	}
-	g.label.Text = text
-	g.label.Color = tc.GroupRowFg
+	g.label.SetText(text)
+	g.label.SetColor(tc.GroupRowFg)
 	g.label.Move(geo.NewPos(labelX, pos.Y+2))
 	g.label.Resize(geo.NewSize(size.Width-indent-24, size.Height-4))
 }

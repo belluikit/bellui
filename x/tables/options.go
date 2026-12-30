@@ -1,6 +1,6 @@
 package tables
 
-import "github.com/belluikit/bellui/x/tables/theme"
+import "github.com/belluikit/bellui/x/tables/v2/theme"
 
 // GridOptions configures the behaviour and appearance of a DataGrid.
 type GridOptions struct {

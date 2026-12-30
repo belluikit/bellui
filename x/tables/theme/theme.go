@@ -3,8 +3,8 @@ package theme
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	fyneTheme "github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	fyneTheme "github.com/belluikit/bellui/v2/theme"
 )
 
 // GridTheme provides grid-specific theme values, falling back to the app theme.

@@ -3,10 +3,10 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +21,7 @@ func TestDataGrid_ScrollToOffset(t *testing.T) {
 
 		g.ScrollToOffset(1234.5)
 		assert.Equal(t, float32(1234.5), g.GetScrollOffset())
-		assert.Equal(t, float32(1234.5), s.Offset.Y, "the body is there too")
+		assert.Equal(t, float32(1234.5), s.Offset().Y, "the body is there too")
 		assert.Equal(t, float32(40), g.ScrollOffsetX(), "sideways it stays")
 		y, h := g.viewport.RowY(g.viewport.VisibleRows.Min)
 		assert.True(t, y <= 1234.5 && y+h+g.cellPadding() >= 1234.5, "the rows there are the visible ones")
@@ -64,7 +64,7 @@ func TestDataGrid_ScrollToOffsetBeforeLayout(t *testing.T) {
 
 				bottom := g.cellsWidget.MinSize().Height - g.scrollContent.Scroll.Size().Height
 				assert.Equal(t, min(tt.set, bottom), g.GetScrollOffset())
-				assert.Equal(t, g.GetScrollOffset(), g.scrollContent.Scroll.Offset.Y)
+				assert.Equal(t, g.GetScrollOffset(), g.scrollContent.Scroll.Offset().Y)
 				assert.Zero(t, g.ScrollOffsetX())
 			})
 		}

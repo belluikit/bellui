@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // heldAnimApp is the test app with a driver that starts no animation: the
@@ -116,8 +116,11 @@ func TestDataGrid_HoldWithNothingToDoTakesNoRow(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	hg.g.Options.RowDragEnabled = false
 	hg.g.OnCellSecondaryTapped = nil
+	hg.g.OnCellClicked = func(CellID) {} // so a press shows, and a hold ends it
 	p := hg.at(2, 150, 0.5)
-	hg.hold(t, 1, p)
+	hg.h.Down(1, p)
+	require.Equal(t, 2, hg.g.PressedRow())
+	waitFor(t, func() bool { return hg.g.PressedRow() < 0 }, "the hold never fired")
 	assert.False(t, hg.g.hold.active)
 	assert.False(t, hg.g.rowTint.Visible())
 	hg.release(1, p)
@@ -130,7 +133,7 @@ func TestDataGrid_ScrollClosesAnOpenRowAtOnce(t *testing.T) {
 	hg := newHandleGrid(t, false).withActions()
 	g := hg.g
 	from := hg.at(2, 150, 0.5)
-	hg.h.TapDown(from, 1)
+	hg.h.Down(1, from)
 	hg.drag(1, from, from.SubtractXY(120, 0))
 	hg.release(1, from.SubtractXY(120, 0))
 	require.Equal(t, g.sourceRow(2), g.swipe.src, "precondition: row 2 is open")

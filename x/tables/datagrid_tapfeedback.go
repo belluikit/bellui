@@ -1,13 +1,13 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // Tap feedback (#1763): while OnCellClicked is set, the grid shows that its
@@ -150,7 +150,7 @@ func (g *DataGrid) layoutHoverTint() {
 		r.Hide()
 		return
 	}
-	r.FillColor = render.ResolveThemeColors().Hover
+	r.SetFillColor(render.ResolveThemeColors().Hover)
 	r.Move(pos)
 	r.Resize(size)
 	r.Show()

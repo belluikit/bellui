@@ -1,6 +1,6 @@
 package tables
 
-import "github.com/belluikit/bellui/x/tables/render"
+import "github.com/belluikit/bellui/x/tables/v2/render"
 
 // Tree data turns flat rows into a parent/child hierarchy via a
 // pipeline.TreeTransform (mirroring how grouping uses pipeline.GroupTransform).

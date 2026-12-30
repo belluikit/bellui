@@ -8,20 +8,19 @@ import (
 	"sort"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
-	"github.com/belluikit/bellui/x/tables/pipeline"
-	"github.com/belluikit/bellui/x/tables/render"
-	gridTheme "github.com/belluikit/bellui/x/tables/theme"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/render"
+	gridTheme "github.com/belluikit/bellui/x/tables/v2/theme"
 )
 
 // Compile-time interface checks.
@@ -712,7 +711,7 @@ func (g *DataGrid) SetMinSize(min geo.Size) {
 		return
 	}
 	g.min = min
-	layoutgen.Changed()
+	g.Remeasure()
 }
 
 // API returns the programmatic control API for this grid.
@@ -731,6 +730,14 @@ func (g *DataGrid) RefreshData() {
 	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
+}
+
+// rebuildRows works the rows' places out again after a change to their heights
+// or order, and draws the grid. The Refresh does so too, but only at the next
+// frame, and an app may scroll to a row it has just expanded.
+func (g *DataGrid) rebuildRows() {
+	g.updateViewportGeometry()
+	g.Refresh()
 }
 
 // refreshRowBands redraws every band that draws rows: the cells, the column
@@ -932,7 +939,7 @@ func (g *DataGrid) GetScrollOffset() float32 {
 // Since: 1.19
 func (g *DataGrid) ScrollToOffset(offset float32) {
 	s := g.scrollContent.Scroll
-	s.ScrollToOffset(geo.NewPos(s.Offset.X, offset))
+	s.ScrollToOffset(geo.NewPos(s.Offset().X, offset))
 }
 
 func (g *DataGrid) IsHovered(row, col int) bool {
@@ -2441,14 +2448,14 @@ func (g *DataGrid) ClaimsDrag(d geo.Delta) bool {
 // touch platforms and CI, not on the desktop, where a touchscreen still asks
 // the grid.
 func scrollCanMove(s *container.Scroll, d geo.Delta) bool {
-	if s == nil || s.Content == nil || s.Direction == container.ScrollNone {
+	if s == nil || s.Content() == nil || s.Direction() == container.ScrollNone {
 		return false
 	}
-	size, content := s.Size(), s.Content.MinSize()
+	size, content := s.Size(), s.Content().MinSize()
 	if abs32(d.DX) > abs32(d.DY) {
-		return s.Direction != container.ScrollVerticalOnly && offsetMoves(s.Offset.X, d.DX, size.Width, content.Width)
+		return s.Direction() != container.ScrollVerticalOnly && offsetMoves(s.Offset().X, d.DX, size.Width, content.Width)
 	}
-	return s.Direction != container.ScrollHorizontalOnly && offsetMoves(s.Offset.Y, d.DY, size.Height, content.Height)
+	return s.Direction() != container.ScrollHorizontalOnly && offsetMoves(s.Offset().Y, d.DY, size.Height, content.Height)
 }
 
 // offsetMoves reports whether a finger moving by delta moves a scroll offset

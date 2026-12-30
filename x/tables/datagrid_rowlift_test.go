@@ -8,11 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // rowEdge is a point in column a of display row r, frac of the way down its
@@ -59,7 +58,7 @@ func rowMid(g *DataGrid, r int) float32 {
 func shownText(g *DataGrid, r int) string {
 	c := g.CreateCell(0).(*canvas.Text)
 	g.UpdateCell(r, 0, c)
-	return c.Text
+	return c.Text()
 }
 
 // The drop rule (owner, 2026-11-29, #1593): the copy's leading edge decides.
@@ -114,7 +113,7 @@ func TestDataGrid_LiftOpensAGap(t *testing.T) {
 	p := copyEdgeAt(g, 1, press, true, rowMid(g, 4)+1) // lands after row 4
 	mouseDragRow(g, 1, p)
 	require.True(t, g.rowLiftLayer.Visible())
-	r, ok := test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
+	r, ok := drawnBy(g.rowLiftLayer).(*rowSwipeLayerRenderer)
 	require.True(t, ok)
 	assert.InDelta(t, p.Y-g.bodyTop()-grab, r.band.Position().Y+r.clip.Position().Y, 0.5, "the copy's top is grab above the pointer")
 
@@ -140,7 +139,7 @@ func TestDataGrid_LiftOpensAGap(t *testing.T) {
 func rawText(g *DataGrid, r int) string {
 	c := g.CreateCell(0).(*canvas.Text)
 	rawRowAccess{g}.UpdateCell(r, 0, c)
-	return c.Text
+	return c.Text()
 }
 
 // Moving up, the rows between shift down and the slot opens above.
@@ -207,7 +206,7 @@ func TestDataGrid_LiftWithVaryingHeightsOpensAGap(t *testing.T) {
 		"row 3 (60 high) moved up into place 2 with its height, and the slot at 4 is the lifted row's height")
 	assert.Equal(t, "a3", shownText(g, 2))
 
-	r, ok := test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
+	r, ok := drawnBy(g.rowLiftLayer).(*rowSwipeLayerRenderer)
 	require.True(t, ok)
 	assert.Equal(t, def, r.band.Size().Height, "the copy keeps its own row's height")
 	assert.Equal(t, "a1", rawText(g, 1))
@@ -237,7 +236,7 @@ func TestDataGrid_LiftWithVaryingHeightsOpensAGap(t *testing.T) {
 	g.Dragged(dragTo(p, geo.Delta{DY: 1}))
 	require.Equal(t, 5, g.liftTarget(), "a move with the gap open keeps the slot")
 	assert.Equal(t, []float32{def, def, def, def, def, tall}, heights(), "the slot at 5 is the tall row's height")
-	r, ok = test.TempWidgetRenderer(t, g.rowLiftLayer).(*rowSwipeLayerRenderer)
+	r, ok = drawnBy(g.rowLiftLayer).(*rowSwipeLayerRenderer)
 	require.True(t, ok)
 	assert.Equal(t, tall, r.band.Size().Height, "the copy is drawn at its own row's height, not its old place's")
 	release(g, p)
@@ -412,7 +411,7 @@ func TestDataGrid_LiftScrollsAtTheEdges(t *testing.T) {
 	assert.InDelta(t, half, g.scrollContent.Offset().Y, 0.01, "one step scrolled the body")
 	for g.edgeScrollStep() {
 	}
-	limit := g.scrollContent.Scroll.Content.MinSize().Height - g.scrollContent.Scroll.Size().Height
+	limit := g.scrollContent.Scroll.Content().MinSize().Height - g.scrollContent.Scroll.Size().Height
 	assert.InDelta(t, limit, g.scrollContent.Offset().Y, 0.01, "it stopped at the end")
 	assert.Greater(t, g.lift.insert, insertBefore, "the line moved with the rows")
 	ins := g.lift.insert
@@ -483,7 +482,7 @@ func TestDataGrid_LiftGapInThePinnedBand(t *testing.T) {
 	pinnedText := func(r int) string {
 		c := g.PinnedCreateCell(0).(*canvas.Text)
 		g.PinnedUpdateCell(r, 0, c)
-		return c.Text
+		return c.Text()
 	}
 	p := copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 3)+1) // lands after row 3
 	mouseDragRow(g, 1, p)
@@ -507,21 +506,21 @@ func drawnTexts(t *testing.T, g *DataGrid) map[int]string {
 		}
 		switch v := o.(type) {
 		case *canvas.Text:
-			if v.Text != "" && strings.HasPrefix(v.Text, "a") {
+			if v.Text() != "" && strings.HasPrefix(v.Text(), "a") {
 				for r := 0; r < g.RowCount(); r++ {
 					ry, rh := g.viewport.RowY(r)
 					if y >= ry && y < ry+rh {
-						out[r] = v.Text
+						out[r] = v.Text()
 					}
 				}
 			}
 		case core.Widget:
-			for _, c := range test.TempWidgetRenderer(t, v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c, y+c.Position().Y)
 			}
 		}
 	}
-	for _, o := range test.TempWidgetRenderer(t, g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		walk(o, o.Position().Y)
 	}
 	return out

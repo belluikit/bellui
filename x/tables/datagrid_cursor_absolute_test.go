@@ -3,9 +3,9 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // pinnedCursorGrid builds a grid whose display order (pinned-left, main,
@@ -83,13 +83,13 @@ func TestScrollToCell_PinnedColumnSkipsHScroll(t *testing.T) {
 	// Focusing the pinned-right column (absolute 4) must not scroll horizontally.
 	g.scrollContent.ScrollTo(geo.NewPos(0, 0))
 	g.scrollToCell(CellID{Row: 0, Col: 4})
-	if x := g.scrollContent.Scroll.Offset.X; x != 0 {
+	if x := g.scrollContent.Scroll.Offset().X; x != 0 {
 		t.Errorf("pinned-right focus scrolled horizontally to %v, want 0", x)
 	}
 
 	// Focusing the tail main column (absolute 3, off-screen) does scroll.
 	g.scrollToCell(CellID{Row: 0, Col: 3})
-	if x := g.scrollContent.Scroll.Offset.X; x <= 0 {
+	if x := g.scrollContent.Scroll.Offset().X; x <= 0 {
 		t.Errorf("tail main focus did not scroll into view (offset.X = %v)", x)
 	}
 }

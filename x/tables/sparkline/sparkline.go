@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Compile-time interface checks.
@@ -246,12 +246,12 @@ func (s *Sparkline) showTooltip(idx int, pos geo.Position) {
 	}
 
 	label := canvas.NewText(text, nil)
-	label.TextSize = 11
+	label.SetTextSize(11)
 	bg := canvas.NewRectangle(color.NRGBA{R: 50, G: 50, B: 50, A: 220})
-	label.Color = color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+	label.SetColor(color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 
 	content := &bellui.Container{}
-	content.Objects = []core.CanvasObject{bg, label}
+	content.SetObjects(bg, label)
 	content.Resize(geo.NewSize(label.MinSize().Width+12, label.MinSize().Height+6))
 	bg.Resize(content.Size())
 	label.Move(geo.NewPos(6, 3))

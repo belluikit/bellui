@@ -13,16 +13,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/test/touch"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // swipeClock makes swipeNow advance by step at each reading, so a drag's
@@ -42,7 +42,7 @@ func swipeClock(t *testing.T, step time.Duration) {
 type swipeGrid struct {
 	g       *DataGrid
 	w       bellui.Window
-	h       *common.TouchHandler
+	h       *touch.Screen
 	chosen  []string
 	touchID int
 }
@@ -70,8 +70,7 @@ func newSwipeGrid(t *testing.T, widths ...float32) *swipeGrid {
 	}
 	sg.w = test.NewTempWindow(t, sg.g)
 	sg.w.Resize(geo.NewSize(300, 400))
-	sg.h = &common.TouchHandler{}
-	sg.h.InitTouchHandler(&pageFinder{content: sg.g})
+	sg.h = touch.NewScreen(sg.w.Canvas())
 	swipeClock(t, 50*time.Millisecond)
 	return sg
 }
@@ -102,7 +101,7 @@ func (sg *swipeGrid) rowCenter(row int, x float32) geo.Position {
 // swipe drags a fresh contact from one point to another.
 func (sg *swipeGrid) swipe(from, to geo.Position) {
 	sg.touchID++
-	touchSwipe(sg.h, sg.touchID, from, to)
+	sg.h.Swipe(sg.touchID, from, to)
 }
 
 // swipeRow drags sideways by dx along display row row from x.
@@ -321,8 +320,7 @@ func TestRowSwipe_GroupHeaderDoesNotSwipe(t *testing.T) {
 	g.TrailingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete"}} }
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(300, 400))
-	h := &common.TouchHandler{}
-	h.InitTouchHandler(&pageFinder{content: g})
+	h := touch.NewScreen(w.Canvas())
 	swipeClock(t, 50*time.Millisecond)
 	sg := &swipeGrid{g: g, w: w, h: h}
 
@@ -348,8 +346,7 @@ func TestRowSwipe_RightToLeftMirrorsTheSides(t *testing.T) {
 	w := test.NewTempWindow(t, scope)
 	w.Resize(geo.NewSize(300, 400))
 	require.True(t, g.rtl, "the grid was laid out right to left")
-	h := &common.TouchHandler{}
-	h.InitTouchHandler(&pageFinder{content: scope})
+	h := touch.NewScreen(w.Canvas())
 	swipeClock(t, 50*time.Millisecond)
 	sg := &swipeGrid{g: g, w: w, h: h}
 
@@ -409,7 +406,7 @@ func TestRowSwipe_ReachableWithoutTouch(t *testing.T) {
 	g.scrollToCell(CellID{Row: row, Col: 0})
 	var cellActions []core.AccessibleAction
 	var cell core.AccessibleActioner
-	for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		if gi, ok := o.(core.AccessibleGridItem); ok {
 			if r, _ := gi.AccessibleCellPosition(); r == row {
 				cell = o.(core.AccessibleActioner)
@@ -499,9 +496,9 @@ func TestRowSwipe_DetailContentStaysWithTheGrid(t *testing.T) {
 	from := geo.NewPos(200, g.scrollContent.Scroll.Position().Y+y-g.offset.Y+(h-g.DetailBandHeight(2))/2)
 	sg.swipe(from, from.AddXY(-100, 0))
 	require.Equal(t, 2, g.swipe.src)
-	assert.Contains(t, test.WidgetRenderer(g.cellsWidget).Objects(), core.CanvasObject(detail),
+	assert.Contains(t, drawnBy(g.cellsWidget).Objects(), core.CanvasObject(detail),
 		"the grid's cells still hold the detail")
-	assert.NotContains(t, test.WidgetRenderer(g.rowSwipeLayer.cells).Objects(), core.CanvasObject(detail),
+	assert.NotContains(t, drawnBy(g.rowSwipeLayer.cells).Objects(), core.CanvasObject(detail),
 		"the swiped row's cells do not")
 	assert.Equal(t, before, detail.Position())
 }

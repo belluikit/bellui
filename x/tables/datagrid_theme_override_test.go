@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // unthemed walks everything the grid renders and counts, by type, the objects
@@ -34,11 +34,11 @@ func unthemed(g *DataGrid) (missing map[string]int, total int) {
 		}
 		switch v := o.(type) {
 		case core.Widget:
-			for _, c := range test.WidgetRenderer(v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c)
 			}
 		case *bellui.Container:
-			for _, c := range v.Objects {
+			for _, c := range v.Objects() {
 				walk(c)
 			}
 		}

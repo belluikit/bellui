@@ -5,9 +5,9 @@ import (
 	"reflect"
 	"strconv"
 
-	"github.com/belluikit/bellui/x/tables/cell"
-	"github.com/belluikit/bellui/x/tables/pipeline"
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // groupAggColumns builds the group transform's aggregates from the columns

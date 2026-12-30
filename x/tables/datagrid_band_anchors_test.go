@@ -3,8 +3,8 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The body's drawn positions (doLayout) must match the band anchors hit-testing

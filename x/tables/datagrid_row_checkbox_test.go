@@ -5,13 +5,13 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // rowBox returns row's select checkbox as the grid draws it, and its centre in
@@ -63,8 +63,8 @@ func checkRows(t *testing.T, g *DataGrid, step string, want ...int) {
 		t.Errorf("%s: selected rows %v, want %v", step, got, want)
 	}
 	for row := 0; row < g.RowCount(); row++ {
-		if c, _ := rowBox(t, g, row); c.Checked != g.IsSelected(row, 0) {
-			t.Errorf("%s: row %d's checkbox shows checked=%v, the row's selected=%v", step, row, c.Checked, g.IsSelected(row, 0))
+		if c, _ := rowBox(t, g, row); c.Checked() != g.IsSelected(row, 0) {
+			t.Errorf("%s: row %d's checkbox shows checked=%v, the row's selected=%v", step, row, c.Checked(), g.IsSelected(row, 0))
 		}
 	}
 }
@@ -172,7 +172,7 @@ func TestDataGrid_RowCheckboxCellMode(t *testing.T) {
 	if !g.IsSelected(1, 0) {
 		t.Error("a click on row 1's checkbox did not select its first cell")
 	}
-	if c, _ := rowBox(t, g, 1); !c.Checked {
+	if c, _ := rowBox(t, g, 1); !c.Checked() {
 		t.Error("row 1's checkbox shows unchecked with its first cell selected")
 	}
 }

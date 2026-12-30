@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,8 +127,8 @@ func drawnParts(t *testing.T, g *DataGrid) map[string]drawnRect {
 		}
 		switch v := o.(type) {
 		case *canvas.Text:
-			if v.Text != "" {
-				add(o, "text "+v.Text)
+			if v.Text() != "" {
+				add(o, "text "+v.Text())
 			}
 		case core.Accessible:
 			key := fmt.Sprintf("%T %d %q", o, v.AccessibleRole(), v.AccessibleLabel())
@@ -140,11 +140,11 @@ func drawnParts(t *testing.T, g *DataGrid) map[string]drawnRect {
 		}
 		switch v := o.(type) {
 		case *bellui.Container:
-			for _, c := range v.Objects {
+			for _, c := range v.Objects() {
 				walk(c)
 			}
 		case core.Widget:
-			for _, c := range test.WidgetRenderer(v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c)
 			}
 		}
@@ -513,7 +513,7 @@ func TestDataGrid_RTLScrolls(t *testing.T) {
 		if rtl {
 			want = far
 		}
-		assert.Equal(t, want, s.Offset.X, "the Scroll opens at column 0's end")
+		assert.Equal(t, want, s.Offset().X, "the Scroll opens at column 0's end")
 		assert.Zero(t, g.offset.X)
 
 		g.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-30, 0)})
@@ -523,7 +523,7 @@ func TestDataGrid_RTLScrolls(t *testing.T) {
 		} else {
 			wheel = g.offset.X
 		}
-		assert.Equal(t, g.offset.X, g.flipScrollX(s.Offset.X), "the grid's offset is the Scroll's, from the leading edge")
+		assert.Equal(t, g.offset.X, g.flipScrollX(s.Offset().X), "the grid's offset is the Scroll's, from the leading edge")
 
 		g.offset = geo.Position{}
 		g.scrollContent.ScrollTo(geo.NewPos(g.flipScrollX(0), 0))
@@ -547,7 +547,7 @@ func TestDataGrid_RTLAccessibleRects(t *testing.T) {
 		g.SetColumnPinned("z", PinNone)
 	}, func(t *testing.T, rtl bool, g *DataGrid, _ bellui.Window) {
 		realized := map[int]float32{}
-		for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+		for _, o := range drawnBy(g.cellsWidget).Objects() {
 			if c, ok := o.(interface{ AccessibleCellPosition() (int, int) }); ok && o.Visible() {
 				_, col := c.AccessibleCellPosition()
 				realized[col] = o.Position().X

@@ -48,14 +48,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/tables"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // rowCount is deliberately far larger than the visible window so the grid

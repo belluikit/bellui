@@ -3,10 +3,10 @@ package cell
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // DateRenderer displays date/time values formatted as canvas.Text.
@@ -23,7 +23,7 @@ func NewDateRenderer() *DateRenderer {
 // CreateCell returns a canvas.Text for displaying formatted dates.
 func (r *DateRenderer) CreateCell() core.CanvasObject {
 	t := canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	t.TextSize = theme.TextSize()
+	t.SetTextSize(theme.TextSize())
 	return t
 }
 
@@ -35,10 +35,10 @@ func (r *DateRenderer) UpdateCell(obj core.CanvasObject, params Params) {
 	if params.CellWidth > 0 {
 		text = TruncateText(text, params.CellWidth, ts, bellui.TextStyle{})
 	}
-	t.Text = text
-	t.Alignment = bellui.TextAlignLeading
-	t.Color = theme.Color(theme.ColorNameForeground)
-	t.TextSize = ts
+	t.SetText(text)
+	t.SetAlignment(bellui.TextAlignLeading)
+	t.SetColor(theme.Color(theme.ColorNameForeground))
+	t.SetTextSize(ts)
 	t.Refresh()
 }
 

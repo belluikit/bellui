@@ -6,10 +6,6 @@
 //	go run . -measure                 # 5 s of frame rate, CPU and waiting times
 //	go run . -hold 6                  # the heap every 15 s, 6 times, then stopped
 //	go run . -scope charts -rate 10000 -hold 2
-//	go run -tags notable . -measure   # built without x/tables
-//
-// x/tables is still on v1, whose widgets can't go in a v2 window, so for now it
-// builds only with -tags notable (#2127).
 //
 // Keep the window in view: a covered window may stop drawing. Run one -measure at
 // a time, as another would share its CPU. -hold runs can share the machine.

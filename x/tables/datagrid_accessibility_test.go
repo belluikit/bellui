@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 func TestDataGrid_AccessibleRole(t *testing.T) {

@@ -1,15 +1,15 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // Heights of the optional rows around the body.
@@ -256,7 +256,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 // that bar is not shown. It follows the scroll's own rule: a bar shows when its
 // direction scrolls and the content is larger than the scroll that way.
 func (g *DataGrid) scrollBarInsets(scrollSize geo.Size) (right, bottom float32) {
-	dir := g.scrollContent.Scroll.Direction
+	dir := g.scrollContent.Scroll.Direction()
 	content := g.cellsWidget.MinSize()
 	barW := g.Theme().Size(bellui.ThemeSizeName("scrollBar"))
 	if (dir == container.ScrollBoth || dir == container.ScrollVerticalOnly) && content.Height > scrollSize.Height {
@@ -301,9 +301,9 @@ func (r *dataGridRenderer) Refresh() {
 	g := r.grid
 
 	tc := render.ResolveThemeColors()
-	r.bg.FillColor = tc.Background
-	r.headerBg.FillColor = tc.HeaderBg
-	r.headerSep.FillColor = tc.Separator
+	r.bg.SetFillColor(tc.Background)
+	r.headerBg.SetFillColor(tc.HeaderBg)
+	r.headerSep.SetFillColor(tc.Separator)
 
 	g.updateViewportGeometry()
 

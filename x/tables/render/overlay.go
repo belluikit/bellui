@@ -3,9 +3,9 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // OverlayLayer manages selection, hover, and focus indicators above the cells.
@@ -20,11 +20,9 @@ func NewOverlayLayer() *OverlayLayer {
 	hover := canvas.NewRectangle(color.NRGBA{R: 0, G: 0, B: 0, A: 20})
 	hover.Hide()
 
-	focus := &canvas.Rectangle{
-		FillColor:   color.Transparent,
-		StrokeColor: color.NRGBA{R: 33, G: 150, B: 243, A: 200},
-		StrokeWidth: 2,
-	}
+	focus := canvas.NewRectangle(color.Transparent)
+	focus.SetStrokeColor(color.NRGBA{R: 33, G: 150, B: 243, A: 200})
+	focus.SetStrokeWidth(2)
 	focus.Hide()
 
 	return &OverlayLayer{
@@ -67,7 +65,7 @@ func (o *OverlayLayer) SetSelections(positions []selectionRect, selColor color.C
 
 	for i, pos := range positions {
 		r := o.SelectionRects[i]
-		r.FillColor = selColor
+		r.SetFillColor(selColor)
 		r.Move(pos.Pos)
 		r.Resize(pos.Size)
 		r.Show()

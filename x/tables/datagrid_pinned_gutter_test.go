@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // newPinnedRightGrid is a grid of rows rows with three 200 px main columns and
@@ -106,7 +106,7 @@ func TestDataGrid_MainBandCoversTheGutter(t *testing.T) {
 	viewRight := g.viewport.ViewRight
 
 	covers := 0
-	for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		r, ok := o.(*canvas.Rectangle)
 		if !ok || !r.Visible() || r.Position().X != viewRight {
 			continue

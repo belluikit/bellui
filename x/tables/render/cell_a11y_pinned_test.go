@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func testViewport(g *fakeGrid) *Viewport {
@@ -411,5 +411,5 @@ func pinnedContent(r *pinnedCellsRenderer) []core.CanvasObject {
 	if r.band == nil {
 		return nil
 	}
-	return r.band.Objects
+	return r.band.Objects()
 }

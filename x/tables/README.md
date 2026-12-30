@@ -65,10 +65,10 @@ Options: stroke/fill colors, markers (circle/square/diamond), axis line, domain 
 package main
 
 import (
-    "github.com/belluikit/bellui"
-    "github.com/belluikit/bellui/app"
-    "github.com/belluikit/bellui/geo"
-    "github.com/belluikit/bellui/x/tables"
+    "github.com/belluikit/bellui/v2"
+    "github.com/belluikit/bellui/v2/app"
+    "github.com/belluikit/bellui/v2/geo"
+    "github.com/belluikit/bellui/x/tables/v2"
 )
 
 func main() {

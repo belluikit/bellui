@@ -3,13 +3,13 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // The column-header row publishes one accessible heading node per visible
@@ -39,13 +39,13 @@ func TestDataGrid_HeaderCellsAccessible(t *testing.T) {
 		}
 		switch v := o.(type) {
 		case *bellui.Container:
-			for _, c := range v.Objects {
+			for _, c := range v.Objects() {
 				walk(c)
 			}
 		case *container.Clip:
-			walk(v.Content)
+			walk(v.Content())
 		case core.Widget:
-			for _, c := range test.WidgetRenderer(v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c)
 			}
 		}

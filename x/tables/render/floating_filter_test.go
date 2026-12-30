@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // fakeFilterAccess is a minimal FloatingFilterAccess with a fixed region layout:
@@ -56,7 +56,7 @@ func TestFloatingFilter_MainEntriesAreClipped(t *testing.T) {
 
 	// Main columns 1 and 2 must be children of the clip's content band.
 	band := map[any]bool{}
-	for _, o := range r.bands.mainBand.Objects {
+	for _, o := range r.bands.mainBand.Objects() {
 		band[o] = true
 	}
 	for _, i := range []int{1, 2} {

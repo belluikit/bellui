@@ -3,8 +3,8 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // displayRowOf returns the display position currently showing the given source

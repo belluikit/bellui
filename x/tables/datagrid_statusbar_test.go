@@ -3,23 +3,23 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // statusBarText returns the text the grid's status bar draws, and whether it
 // draws its background, read from the bar's renderer as the window shows it.
 func statusBarText(t *testing.T, g *DataGrid) (text string, hasBg bool) {
 	t.Helper()
-	r := test.TempWidgetRenderer(t, g).(*dataGridRenderer)
+	r := drawnBy(g).(*dataGridRenderer)
 	if r.statusBar == nil {
 		t.Fatal("the grid has no status bar")
 	}
-	for _, o := range test.TempWidgetRenderer(t, r.statusBar).Objects() {
+	for _, o := range drawnBy(r.statusBar).Objects() {
 		switch o := o.(type) {
 		case *canvas.Text:
-			text = o.Text
+			text = o.Text()
 		case *canvas.Rectangle:
 			hasBg = true
 		}

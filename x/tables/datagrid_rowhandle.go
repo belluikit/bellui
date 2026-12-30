@@ -4,16 +4,16 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // Touch reordering (#1512, owner decision 1): a drag that starts on a
@@ -108,7 +108,7 @@ func (g *DataGrid) showReorderHint() {
 	// a Mac). A different message, or one after the last has gone, replaces
 	// it.
 	if g.reorderHint != nil {
-		if g.reorderHint.Text == msg && time.Since(g.reorderHintAt) < hintShowing(g.reorderHint) {
+		if g.reorderHint.Text() == msg && time.Since(g.reorderHintAt) < hintShowing(g.reorderHint) {
 			return
 		}
 		g.reorderHint.Dismiss()
@@ -122,8 +122,8 @@ func (g *DataGrid) showReorderHint() {
 // put a second toast up before the first one's timer took it down, and the
 // two overlapped (seen on a Mac).
 func hintShowing(t *widget.Toast) time.Duration {
-	if t.Duration > 0 {
-		return t.Duration
+	if t.Duration() > 0 {
+		return t.Duration()
 	}
 	return 3 * time.Second
 }

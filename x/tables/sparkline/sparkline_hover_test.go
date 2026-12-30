@@ -3,7 +3,7 @@ package sparkline
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestSparkline_HoverPointDetection(t *testing.T) {

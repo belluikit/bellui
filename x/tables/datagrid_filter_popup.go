@@ -3,10 +3,10 @@ package tables
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // ShowFilterPopup shows a filter popup for the given column at the given position.
@@ -31,7 +31,7 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 	}
 
 	entry := widget.NewEntry()
-	entry.PlaceHolder = "Filter " + rc.def.Header() + "..."
+	entry.SetPlaceHolder("Filter " + rc.def.Header() + "...")
 	entry.SetText(g.filterModel[colID].text) // the filter to change, if any
 
 	clearBtn := widget.NewButton("Clear", nil)
@@ -46,19 +46,19 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 	popup := widget.NewPopUp(content, c)
 	widget.InheritDirection(popup, g) // a direction scope around the grid reaches it (#1744)
 
-	clearBtn.OnTapped = func() {
+	clearBtn.SetOnTapped(func() {
 		g.setColumnFilter(colID, nil)
 		popup.Hide()
-	}
+	})
 
-	applyBtn.OnTapped = func() {
-		g.setTextFilter(colID, entry.Text)
+	applyBtn.SetOnTapped(func() {
+		g.setTextFilter(colID, entry.Text())
 		popup.Hide()
-	}
+	})
 
-	entry.OnSubmitted = func(_ string) {
-		applyBtn.OnTapped()
-	}
+	entry.SetOnSubmitted(func(_ string) {
+		applyBtn.OnTapped()()
+	})
 
 	popup.ShowAtPosition(pos)
 }

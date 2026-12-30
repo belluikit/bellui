@@ -3,16 +3,16 @@ package tables
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // rowSwipeLayer draws the row a finger is swiping, and the actions it
@@ -174,14 +174,15 @@ func (r *rowSwipeLayerRenderer) refresh(size geo.Size) {
 	r.row.Move(geo.NewPos(dx, 0))
 	r.row.Resize(geo.NewSize(width, cellH))
 	colors := render.ResolveThemeColors()
-	r.bg.FillColor = colors.Background
+	r.bg.SetFillColor(colors.Background)
 	if held {
-		r.bg.FillColor = color.Transparent // the row shows through, under its tint
+		r.bg.SetFillColor(color.Transparent) // the row shows through, under its tint
 	}
 	r.outline.Hide()
 	if l.lifting && !held {
 		// Outlined above its cells, so the lifted copy reads as picked up.
-		r.outline.StrokeColor, r.outline.StrokeWidth = colors.Primary, 1
+		r.outline.SetStrokeColor(colors.Primary)
+		r.outline.SetStrokeWidth(1)
 		r.outline.Move(geo.NewPos(0, 0))
 		r.outline.Resize(geo.NewSize(width, cellH))
 		r.outline.Show()
@@ -316,7 +317,7 @@ func (r *rowSwipeLayerRenderer) layoutButtons(width, height float32) {
 		b.Show()
 		objs = append(objs, b)
 	}
-	r.band.Objects = append(objs, r.row)
+	r.band.SetObjects(append(objs, r.row)...)
 }
 
 // swipeCover lies over the swiped row. A tap on it closes the row, and a
@@ -391,10 +392,11 @@ func (b *swipeActionButton) CreateRenderer() core.WidgetRenderer {
 	r := &swipeActionButtonRenderer{
 		button: b,
 		bg:     canvas.NewRectangle(color.Transparent),
-		icon:   &canvas.Image{FillMode: canvas.ImageFillContain},
+		icon:   &canvas.Image{},
 		label:  canvas.NewText("", color.Black),
 	}
-	r.label.Alignment = bellui.TextAlignCenter
+	r.icon.SetFillMode(canvas.ImageFillContain)
+	r.label.SetAlignment(bellui.TextAlignCenter)
 	r.objects = []core.CanvasObject{r.bg, r.icon, r.label}
 	r.Refresh()
 	return r
@@ -427,15 +429,15 @@ func swipeActionColors(i widget.Importance) (bg, fg bellui.ThemeColorName) {
 func (r *swipeActionButtonRenderer) Refresh() {
 	b := r.button
 	bgName, fgName := swipeActionColors(b.action.Importance)
-	r.bg.FillColor = theme.ColorForWidget(bgName, b)
-	r.label.Text = b.action.Label
-	r.label.Color = theme.ColorForWidget(fgName, b)
-	r.label.TextSize = b.grid.swipeActionTextSize()
+	r.bg.SetFillColor(theme.ColorForWidget(bgName, b))
+	r.label.SetText(b.action.Label)
+	r.label.SetColor(theme.ColorForWidget(fgName, b))
+	r.label.SetTextSize(b.grid.swipeActionTextSize())
 	if b.action.Icon != nil {
-		r.icon.Resource = theme.NewColoredResource(b.action.Icon, fgName)
+		r.icon.SetResource(theme.NewColoredResource(b.action.Icon, fgName))
 		r.icon.Show()
 	} else {
-		r.icon.Resource = nil
+		r.icon.SetResource(nil)
 		r.icon.Hide()
 	}
 	r.Layout(b.Size())
@@ -454,7 +456,7 @@ func (r *swipeActionButtonRenderer) Layout(size geo.Size) {
 		iconS = theme.IconInlineSize()
 	}
 	gap := float32(0)
-	if iconS > 0 && r.label.Text != "" {
+	if iconS > 0 && r.label.Text() != "" {
 		gap = theme.InnerPadding() / 2
 	}
 	top := (size.Height - iconS - gap - textH) / 2

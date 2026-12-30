@@ -1,9 +1,9 @@
-module github.com/belluikit/bellui/x/tables
+module github.com/belluikit/bellui/x/tables/v2
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261230094345-a5d38dedc5a7
 	github.com/stretchr/testify v1.12.1
 	github.com/trendvidia/protowire-go v1.19.0
 	google.golang.org/protobuf v1.36.12

@@ -15,20 +15,34 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	intdriver "github.com/belluikit/bellui/internal/driver"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
+
+// scrollableAt is a scrollable and a point in its own coordinates.
+type scrollableAt struct {
+	Object   core.CanvasObject
+	Position geo.Position
+}
 
 // padChain returns the scrollables under pos, innermost first, as the driver
 // finds them.
-func (sg *swipeGrid) padChain(pos geo.Position) []intdriver.ObjectAtPosition {
-	return intdriver.FindAllObjectsAtPositionMatching(pos, func(o core.CanvasObject) bool {
-		_, ok := o.(event.Scrollable)
-		return ok
-	}, nil, sg.w.Canvas().Content())
+func (sg *swipeGrid) padChain(pos geo.Position) (chain []scrollableAt) {
+	found := map[core.CanvasObject]bool{}
+	for {
+		o, at, ok := driver.ObjectAtPositionMatching(sg.w.Canvas(), pos, func(o core.CanvasObject) bool {
+			_, scrolls := o.(event.Scrollable)
+			return scrolls && !found[o]
+		})
+		if !ok {
+			return chain
+		}
+		found[o] = true
+		chain = append(chain, scrollableAt{o, pos.Subtract(at.Pos)})
+	}
 }
 
 // padScroll offers one scroll along the chain under pos, as the driver's

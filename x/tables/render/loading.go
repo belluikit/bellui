@@ -3,11 +3,11 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // LoadingOverlay displays a semi-transparent overlay with a loading message.
@@ -52,8 +52,8 @@ func (o *LoadingOverlay) CreateRenderer() core.WidgetRenderer {
 	overlayBg := color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 180}
 	bg := canvas.NewRectangle(overlayBg)
 	label := canvas.NewText("Loading...", tc.Foreground)
-	label.TextSize = 14
-	label.Alignment = bellui.TextAlignCenter
+	label.SetTextSize(14)
+	label.SetAlignment(bellui.TextAlignCenter)
 	return &loadingRenderer{
 		overlay: o,
 		bg:      bg,
@@ -78,7 +78,7 @@ func (r *loadingRenderer) MinSize() geo.Size {
 }
 
 func (r *loadingRenderer) Refresh() {
-	r.label.Text = r.overlay.Message
+	r.label.SetText(r.overlay.Message)
 	r.label.Refresh()
 }
 

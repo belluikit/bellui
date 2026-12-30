@@ -1,11 +1,11 @@
 package render
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // ClipRegion wraps content in a clipping container for pinned column/row regions.
@@ -30,7 +30,7 @@ func (cr *ClipRegion) SetContent(objects ...core.CanvasObject) {
 	all := make([]core.CanvasObject, 0, len(objects)+1)
 	all = append(all, cr.bg)
 	all = append(all, objects...)
-	cr.Container.Objects = all
+	cr.Container.SetObjects(all...)
 	cr.Container.Refresh()
 }
 

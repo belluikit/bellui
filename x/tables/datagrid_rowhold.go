@@ -1,10 +1,10 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A hold on a row (#1590, owner, 2026-11-29). A finger held still on a body
@@ -152,7 +152,7 @@ func (g *DataGrid) layoutRowTint(width float32) {
 		return
 	}
 	y, h := g.viewport.RowY(row)
-	r.FillColor = theme.Color(theme.ColorNamePressed)
+	r.SetFillColor(theme.Color(theme.ColorNamePressed))
 	r.Move(geo.NewPos(0, g.bodyTop()+y-g.offset.Y))
 	r.Resize(geo.NewSize(width, h-g.DetailBandHeight(row)))
 	r.Show()

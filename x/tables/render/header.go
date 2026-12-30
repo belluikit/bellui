@@ -1,14 +1,14 @@
 package render
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 var (
@@ -280,30 +280,28 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 	if r.bg == nil {
 		r.bg = canvas.NewRectangle(tc.HeaderBg)
 	}
-	r.bg.FillColor = tc.HeaderBg
+	r.bg.SetFillColor(tc.HeaderBg)
 	r.bg.Resize(size)
 
 	// Ensure enough labels
 	for len(r.labels) < colCount {
 		t := canvas.NewText("", tc.HeaderFg)
-		t.TextStyle = bellui.TextStyle{Bold: true}
-		t.Alignment = bellui.TextAlignLeading
+		t.SetTextStyle(bellui.TextStyle{Bold: true})
+		t.SetAlignment(bellui.TextAlignLeading)
 		r.labels = append(r.labels, t)
 	}
 
 	// Ensure enough sort arrows
 	for len(r.sortArrows) < colCount {
 		t := canvas.NewText("", tc.Primary)
-		t.TextSize = 10
-		t.Alignment = bellui.TextAlignTrailing
+		t.SetTextSize(10)
+		t.SetAlignment(bellui.TextAlignTrailing)
 		r.sortArrows = append(r.sortArrows, t)
 	}
 
 	// Ensure enough filter dots
 	for len(r.filterDots) < colCount {
-		c := &canvas.Circle{
-			FillColor: tc.Primary,
-		}
+		c := canvas.NewCircle(tc.Primary)
 		c.Hide()
 		r.filterDots = append(r.filterDots, c)
 	}
@@ -311,7 +309,7 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 	// Ensure enough dividers
 	for len(r.dividers) < colCount {
 		l := canvas.NewLine(tc.Separator)
-		l.StrokeWidth = 1
+		l.SetStrokeWidth(1)
 		r.dividers = append(r.dividers, l)
 	}
 
@@ -334,16 +332,16 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 		arrow := r.sortArrows[i]
 		switch sortState {
 		case SortIndicatorAsc:
-			arrow.Text = "▲"
+			arrow.SetText("▲")
 			arrow.Show()
 		case SortIndicatorDesc:
-			arrow.Text = "▼"
+			arrow.SetText("▼")
 			arrow.Show()
 		default:
-			arrow.Text = ""
+			arrow.SetText("")
 			arrow.Hide()
 		}
-		arrow.Color = tc.Primary
+		arrow.SetColor(tc.Primary)
 		arrowX := x + w - padding - sortIndicatorW
 		arrow.Move(geo.NewPos(arrowX, padding))
 		arrow.Resize(geo.NewSize(sortIndicatorW, headerH-padding*2))
@@ -351,14 +349,14 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 
 		// Label (leave room for sort arrow)
 		label := r.labels[i]
-		label.Text = grid.ColumnHeader(i)
+		label.SetText(grid.ColumnHeader(i))
 		if hider, ok := grid.(HeaderTextHider); ok && hider.ColumnHeaderTextHidden(i) {
-			label.Text = ""
+			label.SetText("")
 		}
-		label.Color = tc.HeaderFg
-		label.Alignment = bellui.TextAlignLeading
+		label.SetColor(tc.HeaderFg)
+		label.SetAlignment(bellui.TextAlignLeading)
 		if aligner, ok := grid.(HeaderTextAligner); ok {
-			label.Alignment = aligner.ColumnHeaderAlign(i)
+			label.SetAlignment(aligner.ColumnHeaderAlign(i))
 		}
 		labelW := w - padding*2
 		if sortState != SortIndicatorNone {
@@ -371,7 +369,7 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 		// Filter active dot
 		dot := r.filterDots[i]
 		if grid.IsFilterActive(i) {
-			dot.FillColor = tc.Primary
+			dot.SetFillColor(tc.Primary)
 			dotX := x + padding
 			dotY := headerH - padding - filterDotR*2
 			dot.Move(geo.NewPos(dotX, dotY))
@@ -384,9 +382,9 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 
 		// Divider (vertical line on right edge)
 		div := r.dividers[i]
-		div.StrokeColor = tc.Separator
-		div.Position1 = geo.NewPos(x+w, 0)
-		div.Position2 = geo.NewPos(x+w, headerH)
+		div.SetStrokeColor(tc.Separator)
+		div.SetPosition1(geo.NewPos(x+w, 0))
+		div.SetPosition2(geo.NewPos(x+w, headerH))
 		if hideDividers {
 			div.Hide()
 		} else {
@@ -431,15 +429,15 @@ func (r *headerRenderer) placeSelectAll(x, w float32, dst []core.CanvasObject) [
 	}
 	if r.selectAll == nil {
 		r.selectAll = newSelectAllCheck()
-		r.selectAll.OnChanged = func(checked bool) {
+		r.selectAll.SetOnChanged(func(checked bool) {
 			if s, ok := r.header.Grid.(SelectAllAccess); ok {
 				s.SetAllRowsSelected(checked)
 			}
-		}
+		})
 	}
 	c := r.selectAll
-	// Set the state directly: SetChecked would report it back as a change.
-	c.Checked, c.Partial = all, some && !all
+	c.SetCheckedSilently(all)
+	c.SetPartial(some && !all)
 	syncDisabled(c, gridDisabled(grid))
 	c.Refresh()
 	h := grid.HeaderHeight()

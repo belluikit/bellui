@@ -10,22 +10,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/test/touch"
 )
-
-// canvasFinder is pageFinder with the window's canvas, so the touch handler
-// arms the tooltip under a finger as the drivers' finders let it.
-type canvasFinder struct {
-	pageFinder
-	c core.Canvas
-}
-
-func (f *canvasFinder) CanvasForTouch() core.Canvas { return f.c }
 
 // toolTipShowing reports whether the toolkit's tooltip bubble is on c.
 func toolTipShowing(c core.Canvas) bool {
@@ -71,31 +62,19 @@ func TestDataGrid_HoldShowsTooltipOnlyWhenItDoesNothingElse(t *testing.T) {
 			require.NotNil(t, c)
 			t.Cleanup(func() { core.NotifyToolTip(nil, c) })
 
-			h := &common.TouchHandler{}
-			h.InitTouchHandler(&canvasFinder{pageFinder: pageFinder{content: g}, c: c})
-			fired := make(chan struct{}, 1)
-			h.LongPressCallback = func(w event.LongPressable, ev *event.PointEvent) {
-				w.LongPressed(ev)
-				fired <- struct{}{}
-			}
+			h := touch.NewScreen(c)
 			p := tipPoint(g, 2, 0)
 			require.Equal(t, tooLong, tipAt(g, p), "precondition: the cell is cut off")
-			h.TapDown(p, 1)
-			select {
-			case <-fired:
-			case <-time.After(2 * time.Second):
-				t.Fatal("the hold never fired")
-			}
-			assert.Equal(t, !tc.want, g.hold.active, "a hold with something to do takes the row (#1590)")
-			assert.False(t, g.lift.active, "and lifts it only when a drag moves it")
-
+			h.Down(1, p)
 			if tc.want {
-				assert.Eventually(t, func() bool { return toolTipShowing(c) }, 2*time.Second, 20*time.Millisecond,
-					"a hold that does nothing else shows the cell's tooltip")
+				waitFor(t, func() bool { return toolTipShowing(c) }, "a hold that does nothing else shows the cell's tooltip")
+				assert.False(t, g.hold.active, "a hold with nothing to do took the row")
 			} else {
+				waitFor(t, func() bool { return g.hold.active }, "a hold with something to do takes the row (#1590)")
 				time.Sleep(time.Second) // well past the toolkit's 500ms delay
 				assert.False(t, toolTipShowing(c), "the tooltip showed with the hold's own result")
 			}
+			assert.False(t, g.lift.active, "a hold lifts the row only when a drag moves it")
 		})
 	}
 }

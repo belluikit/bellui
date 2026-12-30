@@ -3,7 +3,7 @@ package render
 import (
 	"sync"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // CellPool manages recycling of cell CanvasObjects.

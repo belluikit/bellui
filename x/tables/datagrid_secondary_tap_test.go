@@ -3,8 +3,8 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestDataGrid_CellSecondaryTapped(t *testing.T) {

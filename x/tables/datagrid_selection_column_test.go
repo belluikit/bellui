@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // placedObject is an object the grid draws and where, relative to the grid.
@@ -40,17 +40,17 @@ func drawnObjects(g *DataGrid) []placedObject {
 		var children []core.CanvasObject
 		switch v := o.(type) {
 		case *bellui.Container:
-			children = v.Objects
+			children = v.Objects()
 		case *container.Clip:
-			children = []core.CanvasObject{v.Content}
+			children = []core.CanvasObject{v.Content()}
 		case core.Widget:
-			children = test.WidgetRenderer(v).Objects()
+			children = drawnBy(v).Objects()
 		}
 		for _, c := range children {
 			walk(c, at.Add(c.Position()), inHeader, inFilter)
 		}
 	}
-	for _, c := range test.WidgetRenderer(g).Objects() {
+	for _, c := range drawnBy(g).Objects() {
 		walk(c, c.Position(), false, false)
 	}
 	return out
@@ -372,7 +372,7 @@ func TestDataGrid_SelectionColumnGroupAggregates(t *testing.T) {
 	hx, hw := drawnHeader(t, g, "salary")
 	found := false
 	for _, p := range drawnObjects(g) {
-		if txt, ok := p.obj.(*canvas.Text); ok && !p.inHeader && txt.Text == "$400" {
+		if txt, ok := p.obj.(*canvas.Text); ok && !p.inHeader && txt.Text() == "$400" {
 			found = true
 			if left, right := p.pos.X, p.pos.X+txt.Size().Width; left < hx-0.01 || right > hx+hw+0.01 {
 				t.Errorf("the group's salary sum is drawn at x %v-%v, outside its column %v-%v", left, right, hx, hx+hw)

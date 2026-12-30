@@ -1,8 +1,8 @@
 package cell
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Entry is the text field the text and date editors create: a widget.Entry
@@ -22,7 +22,7 @@ type Entry struct {
 // one up.
 func NewEntry() *Entry {
 	e := &Entry{}
-	e.Wrapping = bellui.TextWrap(bellui.TextTruncateClip)
+	e.SetWrapping(bellui.TextWrap(bellui.TextTruncateClip))
 	e.ExtendBaseWidget(e)
 	return e
 }

@@ -1,6 +1,6 @@
 package tables
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // detailToggleWidth is the horizontal space reserved at the left of the first
 // main column for the master-detail disclosure chevron. It doubles as the
@@ -78,7 +78,7 @@ func (g *DataGrid) toggleDetailSource(sourceRow int) {
 	} else {
 		g.expandedDetails[sourceRow] = true
 	}
-	g.Refresh()
+	g.rebuildRows()
 }
 
 // IsDetailExpanded reports whether the given DISPLAY row's detail is expanded.
@@ -105,12 +105,12 @@ func (g *DataGrid) ExpandAllDetails() {
 			g.expandedDetails[src] = true
 		}
 	}
-	g.Refresh()
+	g.rebuildRows()
 }
 
 // CollapseAllDetails collapses all detail rows.
 func (g *DataGrid) CollapseAllDetails() {
 	g.expandedDetails = make(expandedDetails)
 	g.detailContent = nil
-	g.Refresh()
+	g.rebuildRows()
 }

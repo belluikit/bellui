@@ -4,8 +4,8 @@ import (
 	"io"
 	"sort"
 
-	"github.com/belluikit/bellui/x/tables/export"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/export"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // GridAPI provides programmatic control over a DataGrid.

@@ -3,7 +3,7 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // pre-rebrand Issue pre-rebrand tracker #72: SourceRow / DisplayRowData map a display-space row (as delivered in

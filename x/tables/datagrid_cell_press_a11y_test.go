@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // realizedCell returns the accessible host of the cell drawn at display row
@@ -15,7 +15,7 @@ import (
 func realizedCell(t *testing.T, g *DataGrid, row, col int) core.AccessibleActioner {
 	t.Helper()
 	g.scrollToCell(CellID{Row: row, Col: col})
-	for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		if gi, ok := o.(core.AccessibleGridItem); ok {
 			if r, c := gi.AccessibleCellPosition(); r == row && c == col {
 				return o.(core.AccessibleActioner)

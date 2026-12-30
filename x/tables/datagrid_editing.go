@@ -5,13 +5,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // --- Editing ---
@@ -94,12 +94,12 @@ func (g *DataGrid) StartEditing(id CellID) {
 	case *widget.Entry:
 		g.wireEntry(w)
 	case *widget.Select:
-		if w.OnChanged == nil {
-			w.OnChanged = func(string) { g.CommitEditing() }
+		if w.OnChanged() == nil {
+			w.SetOnChanged(func(string) { g.CommitEditing() })
 		}
 	case *widget.Check:
-		if w.OnChanged == nil {
-			w.OnChanged = func(bool) { g.CommitEditing() }
+		if w.OnChanged() == nil {
+			w.SetOnChanged(func(bool) { g.CommitEditing() })
 		}
 	}
 
@@ -111,13 +111,13 @@ func (g *DataGrid) StartEditing(id CellID) {
 
 // wireEntry makes Enter commit and Escape cancel, unless the factory set them.
 func (g *DataGrid) wireEntry(e *widget.Entry) {
-	if e.OnSubmitted == nil {
-		e.OnSubmitted = func(string) { g.CommitEditing() }
+	if e.OnSubmitted() == nil {
+		e.SetOnSubmitted(func(string) { g.CommitEditing() })
 	}
 	// Escape cancels from inside the focused editor — the grid's own
 	// Escape handling only runs while the grid has focus.
-	if e.OnEscape == nil {
-		e.OnEscape = g.StopEditing
+	if e.OnEscape() == nil {
+		e.SetOnEscape(g.StopEditing)
 	}
 }
 
@@ -187,7 +187,7 @@ func (g *DataGrid) clearEdit() core.CanvasObject {
 	g.editFactory = nil
 	g.editOldValue = nil
 	if g.editClip != nil {
-		g.editClip.Objects = nil
+		g.editClip.SetObjects()
 	}
 	return editor
 }
@@ -280,10 +280,11 @@ func (g *DataGrid) refocusGrid(editor core.CanvasObject) {
 // bar (#1522).
 func (g *DataGrid) editOverlay() *bellui.Container {
 	if g.editClip == nil {
-		g.editClip = &bellui.Container{ClipToBounds: true}
+		g.editClip = &bellui.Container{}
+		g.editClip.SetClipToBounds(true)
 	}
-	if len(g.editClip.Objects) != 1 || g.editClip.Objects[0] != g.editWidget {
-		g.editClip.Objects = []core.CanvasObject{g.editWidget}
+	if len(g.editClip.Objects()) != 1 || g.editClip.Objects()[0] != g.editWidget {
+		g.editClip.SetObjects(g.editWidget)
 	}
 	return g.editClip
 }

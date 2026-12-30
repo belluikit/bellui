@@ -3,14 +3,14 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 func TestDataGrid_StartEditing(t *testing.T) {
@@ -263,13 +263,13 @@ func TestDataGrid_DefaultEditorIsEntry(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *cell.Entry editor, got %T", g.editWidget)
 	}
-	if entry.Text != "Alice" {
-		t.Errorf("expected editor seeded with Alice, got %q", entry.Text)
+	if entry.Text() != "Alice" {
+		t.Errorf("expected editor seeded with Alice, got %q", entry.Text())
 	}
 
 	// Enter in the focused entry commits via OnSubmitted.
 	entry.SetText("Bob")
-	entry.OnSubmitted(entry.Text)
+	entry.OnSubmitted()(entry.Text())
 
 	if g.IsEditing() {
 		t.Error("expected editing ended after submit")
@@ -317,8 +317,8 @@ func TestDataGrid_ColumnEditorFactory_Select(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected *widget.Select editor, got %T", g.editWidget)
 	}
-	if sel.Selected != "admin" {
-		t.Errorf("expected editor seeded with admin, got %q", sel.Selected)
+	if sel.Selected() != "admin" {
+		t.Errorf("expected editor seeded with admin, got %q", sel.Selected())
 	}
 
 	// Picking an option is the whole edit — it commits immediately.
@@ -437,12 +437,12 @@ func TestDataGrid_EditOverlayRendered(t *testing.T) {
 
 	// The editor must be part of the render tree to be visible/interactive:
 	// among the renderer's objects, in its clip.
-	r := test.TempWidgetRenderer(t, g)
+	r := drawnBy(g)
 	editor := g.editWidget
 	inTree := func() bool {
 		for _, o := range r.Objects() {
 			if c, ok := o.(*bellui.Container); ok && c == g.editClip {
-				for _, child := range c.Objects {
+				for _, child := range c.Objects() {
 					if child == editor {
 						return true
 					}

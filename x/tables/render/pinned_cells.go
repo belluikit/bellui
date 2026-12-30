@@ -1,15 +1,15 @@
 package render
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // disclosureIcon returns the arrow for an expanded (pointing down) or
@@ -37,7 +37,8 @@ const disclosureSize float32 = 18
 
 // newDisclosureImage makes an image for disclosureIcon, scaled to fit its box.
 func newDisclosureImage() *canvas.Image {
-	img := &canvas.Image{FillMode: canvas.ImageFillContain}
+	img := &canvas.Image{}
+	img.SetFillMode(canvas.ImageFillContain)
 	return img
 }
 
@@ -46,10 +47,10 @@ func newDisclosureImage() *canvas.Image {
 // icon again.
 func setDisclosure(img *canvas.Image, expanded, disabled bool) {
 	res := disclosureIcon(expanded, disabled)
-	if img.Resource != nil && img.Resource.Name() == res.Name() {
+	if img.Resource() != nil && img.Resource().Name() == res.Name() {
 		return
 	}
-	img.Resource = res
+	img.SetResource(res)
 	img.Refresh()
 }
 
@@ -240,21 +241,21 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 		// Row background
 		rowBg := canvas.NewRectangle(tc.Background)
 		if grid.IsAlternateRow(row) {
-			rowBg.FillColor = altColor
+			rowBg.SetFillColor(altColor)
 		}
 		// The row's selection (the row selection modes); a cell selected on
 		// its own is highlighted by itself below (#1524).
 		rowSelected := grid.IsSelected(row, -1)
 		if rowSelected {
-			rowBg.FillColor = selColor
+			rowBg.SetFillColor(selColor)
 		}
 		if grid.IsGroupRow(row) {
 			// Shows in the strip the GroupRowOverlay leaves for the scroll bars.
-			rowBg.FillColor = tc.GroupRowBg
+			rowBg.SetFillColor(tc.GroupRowBg)
 		}
 		gap := rowIsGap(grid, row)
 		if gap {
-			rowBg.FillColor = tc.Background // an empty slot, never selected (#1593)
+			rowBg.SetFillColor(tc.Background) // an empty slot, never selected (#1593)
 		}
 		rowBg.Move(geo.NewPos(0, visY))
 		rowBg.Resize(geo.NewSize(size.Width, visH))
@@ -393,7 +394,7 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 		r.band = container.NewWithoutLayout()
 		r.clip = container.NewClip(r.band)
 	}
-	r.band.Objects = objects
+	r.band.SetObjects(objects...)
 	r.clip.Move(geo.NewPos(0, 0))
 	r.clip.Resize(size)
 	r.clip.Refresh()

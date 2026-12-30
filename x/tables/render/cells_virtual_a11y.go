@@ -1,8 +1,8 @@
 package render
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // a11yVirtualMargin is how many rows above and below the realized viewport the

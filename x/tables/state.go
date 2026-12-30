@@ -5,7 +5,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // GridState represents the serializable state of a DataGrid for save/restore.

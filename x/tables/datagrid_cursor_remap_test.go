@@ -3,7 +3,7 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // After a sort moves the selected row, the selected cell (the edit/paste/scroll

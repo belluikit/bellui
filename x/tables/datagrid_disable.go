@@ -1,11 +1,11 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 var _ core.Disableable = (*DataGrid)(nil)
@@ -61,8 +61,8 @@ func (g *DataGrid) Disable() {
 	// The body scrolls through a container.Scroll inside the grid, which the
 	// wheel and the scroll bars reach directly. ScrollNone stops both and
 	// hides the bars; the offset is kept.
-	g.scrollDir = g.scrollContent.Scroll.Direction
-	g.scrollContent.Scroll.Direction = container.ScrollNone
+	g.scrollDir = g.scrollContent.Scroll.Direction()
+	g.scrollContent.Scroll.SetDirection(container.ScrollNone)
 
 	g.dropFocus(editor)
 	g.refreshParts()
@@ -75,7 +75,7 @@ func (g *DataGrid) Enable() {
 		return
 	}
 	g.disabled = false
-	g.scrollContent.Scroll.Direction = g.scrollDir
+	g.scrollContent.Scroll.SetDirection(g.scrollDir)
 	g.refreshParts()
 }
 
@@ -141,7 +141,7 @@ func (g *DataGrid) dimBuiltinCell(rc *resolvedColumn, obj core.CanvasObject) {
 		return
 	}
 	if t, ok := obj.(*canvas.Text); ok {
-		t.Color = theme.Color(theme.ColorNameDisabled)
+		t.SetColor(theme.Color(theme.ColorNameDisabled))
 		t.Refresh()
 	}
 }
