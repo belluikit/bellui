@@ -744,7 +744,7 @@ func (c *draggableCorner) updateIndicator() {
 	if _, svg := res.(*theme.ThemedResource); svg && c.win.Disabled() {
 		res = theme.NewDisabledResource(res)
 	}
-	c.prop.Resource = res
+	c.prop.SetResource(res)
 }
 
 func (c *draggableCorner) CreateRenderer() core.WidgetRenderer {

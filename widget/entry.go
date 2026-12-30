@@ -848,7 +848,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 
 	icon := canvas.NewImageFromResource(e.Icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	objects = append(objects, icon)
 	if e.Icon == nil {
 		icon.Hide()
@@ -4429,7 +4429,7 @@ func (r *entryRenderer) Refresh() {
 	layoutEntryChrome(r.box, r.border, r.entry.Size(), inputBorder, r.indicator)
 
 	if r.entry.Icon != nil {
-		r.icon.Resource = r.entry.Icon
+		r.icon.SetResource(r.entry.Icon)
 		r.icon.Refresh()
 		r.icon.Show()
 	} else {

@@ -245,7 +245,7 @@ func TestRichEntry_DisableDimsImages(t *testing.T) {
 		imgs := renderedImages(&e.provider)
 		require.Len(t, imgs, 2, "the provider did not draw both images, so the check would prove nothing")
 		for _, img := range imgs {
-			assert.InDelta(t, want, img.Translucency, 1e-9, "translucency of %v", img.Resource)
+			assert.InDelta(t, want, img.Translucency(), 1e-9, "translucency of %v", img.Resource())
 		}
 	}
 	dimmed := 1 - disabledImageOpacity

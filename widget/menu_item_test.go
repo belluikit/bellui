@@ -39,7 +39,7 @@ func TestMenuItem_Disabled(t *testing.T) {
 		w := newMenuItem(i, NewMenu(m))
 		r := cache.Renderer(w)
 
-		assert.Equal(t, theme.NewDisabledResource(theme.AccountIcon()), r.(*menuItemRenderer).icon.Resource)
+		assert.Equal(t, theme.NewDisabledResource(theme.AccountIcon()), r.(*menuItemRenderer).icon.Resource())
 	})
 
 	t.Run("should not apply themeing to disabled item with PNG icon", func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestMenuItem_Disabled(t *testing.T) {
 		w := newMenuItem(i, NewMenu(m))
 		r := cache.Renderer(w)
 
-		assert.Equal(t, i.Icon, r.(*menuItemRenderer).icon.Resource)
+		assert.Equal(t, i.Icon, r.(*menuItemRenderer).icon.Resource())
 	})
 
 	t.Run("should not log error when rendering disabled menu item with PNG icon", func(t *testing.T) {

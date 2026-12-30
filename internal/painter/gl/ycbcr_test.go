@@ -21,7 +21,7 @@ func TestYCbCrRasterDrawsTheColourBars(t *testing.T) {
 	o := newOffscreenPainter(t)
 	w := len(ycbcrtest.BT601Limited) * barW
 	rast := canvas.NewRaster(nil)
-	rast.Streaming = true
+	rast.SetStreaming(true)
 	rast.Resize(geo.NewSize(float32(w), h))
 	t.Cleanup(func() { cache.DeleteTexture(rast) })
 	at := image.Rect(10, 10, 10+w, 10+h)

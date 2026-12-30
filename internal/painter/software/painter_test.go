@@ -134,7 +134,7 @@ func TestPainter_paintImage(t *testing.T) {
 
 func TestPainter_paintImageAlpha(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.Translucency = 0.5
+	img.SetTranslucency(0.5)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -149,7 +149,7 @@ func TestPainter_paintImageAlpha(t *testing.T) {
 func TestPainter_paintImage_clipped(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(5, 5))
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetScaleMode(canvas.ImageScalePixels)
 	img.SetMinSize(geo.NewSize(100, 100))
 	scroll := container.NewScroll(img)
 	scroll.Move(geo.NewPos(10, 10))
@@ -167,7 +167,7 @@ func TestPainter_paintImage_clipped(t *testing.T) {
 
 func TestPainter_paintImage_scalePixels(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -181,7 +181,7 @@ func TestPainter_paintImage_scalePixels(t *testing.T) {
 
 func TestPainter_paintImage_scaleSmooth(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScaleSmooth
+	img.SetScaleMode(canvas.ImageScaleSmooth)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -195,7 +195,7 @@ func TestPainter_paintImage_scaleSmooth(t *testing.T) {
 
 func TestPainter_paintImage_scaleFastest(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScaleFastest
+	img.SetScaleMode(canvas.ImageScaleFastest)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -231,8 +231,8 @@ func TestPainter_paintImage_stretchY(t *testing.T) {
 
 func TestPainter_paintImage_contain(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -247,8 +247,8 @@ func TestPainter_paintImage_contain(t *testing.T) {
 func TestPainter_paintImage_containX(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(3, 4))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -263,8 +263,8 @@ func TestPainter_paintImage_containX(t *testing.T) {
 func TestPainter_paintImage_containY(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(4, 3))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -278,8 +278,8 @@ func TestPainter_paintImage_containY(t *testing.T) {
 
 func TestPainter_paintImage_cover(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(50, 50))
-	img.FillMode = canvas.ImageFillCover
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillCover)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)

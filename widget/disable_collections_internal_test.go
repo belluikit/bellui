@@ -349,7 +349,7 @@ func TestTreeView_Disable(t *testing.T) {
 	// The look: buttons, node icon, default label, and a row selected from code.
 	assert.True(t, ra.chevron.Disabled(), "the expand button is not disabled")
 	assert.True(t, ra.renameBtn.Disabled() && ra.deleteBtn.Disabled(), "the row buttons are not disabled")
-	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource)
+	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource())
 	assert.Equal(t, LowImportance, ra.content.(*Label).importance)
 	tv.Select("a")
 	tree.CatchUpAll()
@@ -361,7 +361,7 @@ func TestTreeView_Disable(t *testing.T) {
 	assert.False(t, tv.Disabled())
 	_, ra = treeViewRow(t, tv, "a")
 	assert.False(t, ra.chevron.Disabled())
-	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource)
+	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource())
 	assert.Equal(t, MediumImportance, ra.content.(*Label).importance)
 	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor())
 

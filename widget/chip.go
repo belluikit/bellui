@@ -481,7 +481,8 @@ func (r *chipRenderer) syncParts() {
 	c := r.chip
 	part := func(img **canvas.Image, needed, shown bool) {
 		if *img == nil && needed {
-			*img = &canvas.Image{FillMode: canvas.ImageFillContain}
+			*img = &canvas.Image{}
+			(*img).SetFillMode(canvas.ImageFillContain)
 		}
 		if *img != nil {
 			internalWidget.ShowIf(*img, shown)
@@ -684,7 +685,7 @@ func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 // showPart draws img, a part of the chip or nil, as res, unless it is hidden.
 func showPart(img *canvas.Image, res bellui.Resource) {
 	if img != nil && img.Visible() {
-		img.Resource = res
+		img.SetResource(res)
 		img.Refresh()
 	}
 }

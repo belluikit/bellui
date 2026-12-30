@@ -247,7 +247,7 @@ func (w *navBarItemWidget) CreateRenderer() core.WidgetRenderer {
 	w.ExtendBaseWidget(w)
 	indicator := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(w.item.Icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	label := canvas.NewText(w.item.Label, color.White)
 	label.SetAlignment(bellui.TextAlignCenter)
 

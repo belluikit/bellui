@@ -1050,7 +1050,7 @@ func (ti *treeViewItem) CreateRenderer() core.WidgetRenderer {
 	var icon *canvas.Image
 	if ti.nodeIcon != nil {
 		icon = canvas.NewImageFromResource(ti.iconResource())
-		icon.FillMode = canvas.ImageFillContain
+		icon.SetFillMode(canvas.ImageFillContain)
 	}
 
 	// Rename entry (created once, shown/hidden as needed)
@@ -1147,7 +1147,7 @@ func (r *treeViewItemRenderer) Layout(size geo.Size) {
 	// Node icon
 	if r.icon != nil && r.item.nodeIcon != nil {
 		r.icon.Show()
-		r.icon.Resource = r.item.iconResource()
+		r.icon.SetResource(r.item.iconResource())
 		r.icon.Move(geo.NewPos(x, (size.Height-iconSize)/2))
 		r.icon.Resize(geo.NewSize(iconSize, iconSize))
 		x += iconSize + pad
@@ -1262,9 +1262,9 @@ func (r *treeViewItemRenderer) Refresh() {
 	if r.item.nodeIcon != nil {
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(r.item.iconResource())
-			r.icon.FillMode = canvas.ImageFillContain
+			r.icon.SetFillMode(canvas.ImageFillContain)
 		} else {
-			r.icon.Resource = r.item.iconResource()
+			r.icon.SetResource(r.item.iconResource())
 			r.icon.Refresh()
 		}
 	}

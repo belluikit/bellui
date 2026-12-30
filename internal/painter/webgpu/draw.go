@@ -37,7 +37,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 	case *canvas.Line:
 		p.drawLine(obj, pos, frame)
 	case *canvas.Image:
-		p.drawTexture(img2obj(obj), p.rasterizeImage, pos, obj.Size(), frame, obj.FillMode, float32(obj.Alpha()))
+		p.drawTexture(img2obj(obj), p.rasterizeImage, pos, obj.Size(), frame, obj.FillMode(), float32(obj.Alpha()))
 	case *canvas.Raster:
 		p.drawRaster(obj, pos, frame)
 	case *canvas.Rectangle:
@@ -713,8 +713,8 @@ func (p *painter) drawTexture(o core.CanvasObject, raster func(core.CanvasObject
 		if aspect == 0 {
 			aspect = 1
 		}
-		if im.CornerRadius > 0 {
-			cornerRadius = im.CornerRadius
+		if im.CornerRadius() > 0 {
+			cornerRadius = im.CornerRadius()
 		}
 	}
 	points, insets := p.rectCoords(size, pos, frame, fill, aspect, 0)
@@ -886,7 +886,7 @@ func (p *painter) rasterizeImage(o core.CanvasObject) image.Image {
 // drawRaster draws a raster, first refreshing the cached texture in place when
 // the raster is streaming (ports the GL painter's drawRaster).
 func (p *painter) drawRaster(rast *canvas.Raster, pos geo.Position, frame geo.Size) {
-	if rast.Streaming {
+	if rast.Streaming() {
 		p.updateStreamingTexture(rast)
 	}
 	p.drawTexture(rast, p.rasterizeRaster, pos, rast.Size(), frame, canvas.ImageFillStretch, float32(rast.Alpha()))

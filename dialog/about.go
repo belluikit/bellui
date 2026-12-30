@@ -74,7 +74,7 @@ func aboutContent(content string, links []*widget.Hyperlink, meta bellui.AppMeta
 	header := container.NewVBox()
 	if meta.Icon != nil && len(meta.Icon.Content()) > 0 {
 		logo := canvas.NewImageFromResource(meta.Icon)
-		logo.FillMode = canvas.ImageFillContain
+		logo.SetFillMode(canvas.ImageFillContain)
 		logo.SetMinSize(geo.NewSquareSize(96))
 		header.Add(logo)
 	}
@@ -128,8 +128,8 @@ func aboutUnderlay(meta bellui.AppMetadata, scroll *container.Scroll) core.Canva
 	}
 
 	img := canvas.NewImageFromResource(meta.Icon)
-	img.FillMode = canvas.ImageFillContain
-	img.Translucency = 0.94
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetTranslucency(0.94)
 	slide := &parallaxLayout{}
 	layer := bellui.NewContainer(slide, img)
 

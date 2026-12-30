@@ -429,9 +429,9 @@ func (r *menuItemRenderer) updateIcon(img *canvas.Image, rsc bellui.Resource) {
 		return
 	}
 	if r.i.Item.Disabled && svg.IsResourceSVG(rsc) {
-		img.Resource = theme.NewDisabledResource(rsc)
+		img.SetResource(theme.NewDisabledResource(rsc))
 	} else {
-		img.Resource = rsc
+		img.SetResource(rsc)
 	}
 }
 

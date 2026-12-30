@@ -250,14 +250,14 @@ func (r *radioItemRenderer) update() {
 		in.ColorName = theme.ColorNameDisabled
 		out.ColorName = theme.ColorNameDisabled
 	}
-	r.icon.Resource = in
+	r.icon.SetResource(in)
 	if r.item.Selected {
 		r.icon.Show()
 	} else {
 		r.icon.Hide()
 	}
 	r.icon.Refresh()
-	r.over.Resource = out
+	r.over.SetResource(out)
 	r.over.Refresh()
 
 	if r.item.Disabled() {

@@ -155,8 +155,8 @@ func TestIconButton_PlainImportanceKeepsStyleColours(t *testing.T) {
 func themeColorOf(t *testing.T, img *canvas.Image) bellui.ThemeColorName {
 	t.Helper()
 	require.NotNil(t, img)
-	res, ok := img.Resource.(bellui.ThemedResource)
-	require.True(t, ok, "icon resource %T is not themed", img.Resource)
+	res, ok := img.Resource().(bellui.ThemedResource)
+	require.True(t, ok, "icon resource %T is not themed", img.Resource())
 	return res.ThemeColorName()
 }
 

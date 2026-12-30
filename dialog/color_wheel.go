@@ -64,9 +64,7 @@ func (a *colorWheel) Cursor() desktop.Cursor {
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (a *colorWheel) CreateRenderer() core.WidgetRenderer {
-	raster := &canvas.Raster{
-		Generator: a.generator,
-	}
+	raster := canvas.NewRaster(a.generator)
 	background := newCheckeredBackground(true)
 	x := canvas.NewLine(color.Black)
 	y := canvas.NewLine(color.Black)

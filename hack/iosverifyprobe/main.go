@@ -59,7 +59,7 @@ func main() {
 	}
 
 	pasted := canvas.NewImageFromImage(makeTestImage())
-	pasted.FillMode = canvas.ImageFillContain
+	pasted.SetFillMode(canvas.ImageFillContain)
 	pasted.SetMinSize(geo.NewSize(72, 72))
 
 	// pre-rebrand tracker #739 — notifications + badge.
@@ -91,7 +91,7 @@ func main() {
 			return
 		}
 		b := img.Bounds()
-		bellui.Do(func() { pasted.Image = img; pasted.Refresh() })
+		bellui.Do(func() { pasted.SetImage(img); pasted.Refresh() })
 		logf("#580 ClipboardImage read back %dx%d — round-trip OK", b.Dx(), b.Dy())
 	}
 

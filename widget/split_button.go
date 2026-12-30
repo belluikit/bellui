@@ -280,7 +280,7 @@ func (s *SplitButton) CreateRenderer() core.WidgetRenderer {
 	label.SetTextSize(14)
 
 	dropIcon := canvas.NewImageFromResource(theme.MenuDropDownIcon())
-	dropIcon.FillMode = canvas.ImageFillContain
+	dropIcon.SetFillMode(canvas.ImageFillContain)
 
 	r := &splitButtonRenderer{
 		bg:       bg,
@@ -349,7 +349,7 @@ func (r *splitButtonRenderer) syncIcon() {
 		r.icon = nil
 	} else if r.icon == nil {
 		r.icon = canvas.NewImageFromResource(r.btn.icon)
-		r.icon.FillMode = canvas.ImageFillContain
+		r.icon.SetFillMode(canvas.ImageFillContain)
 	}
 	// The ripple is not mirrored with the rest under RTL: pressShape places
 	// it on the half that was pressed, where it shows.
@@ -393,7 +393,7 @@ func (r *splitButtonRenderer) Refresh() {
 		setColoredIcon(r.icon, r.btn.icon, fgName)
 	}
 
-	r.dropIcon.Resource = theme.NewColoredResource(theme.MenuDropDownIcon(), fgName)
+	r.dropIcon.SetResource(theme.NewColoredResource(theme.MenuDropDownIcon(), fgName))
 	r.dropIcon.Refresh()
 
 	r.Layout(r.btn.Size())

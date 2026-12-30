@@ -103,7 +103,7 @@ type offscreenHost struct {
 func newOffscreenHost(w *WebView) *offscreenHost {
 	h := &offscreenHost{view: w, scale: 1}
 	h.raster = canvas.NewRaster(nil)
-	h.raster.Streaming = true
+	h.raster.SetStreaming(true)
 	h.raster.ScaleMode = canvas.ImageScaleFastest
 	w.eng.host = h
 	h.ExtendBaseWidget(h)

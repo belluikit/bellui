@@ -53,7 +53,7 @@ func (b *entryActionButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	layer := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(nil)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	ripple := internalwidget.AttachPress(&b.pressTarget, b.pressShape)
 	r := &entryActionButtonRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{layer, ripple, icon}),
@@ -216,13 +216,13 @@ func (r *entryActionButtonRenderer) Refresh() {
 	}
 	r.layer.Refresh()
 
-	r.icon.Resource = nil
+	r.icon.SetResource(nil)
 	if b.icon != nil {
 		name := theme.ColorNameOnSurfaceVariant
 		if b.Disabled() {
 			name = theme.ColorNameDisabled
 		}
-		r.icon.Resource = theme.NewColoredResource(b.icon, name)
+		r.icon.SetResource(theme.NewColoredResource(b.icon, name))
 	}
 	r.icon.Refresh()
 	r.Layout(b.Size())

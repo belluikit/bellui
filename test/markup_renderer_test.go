@@ -142,7 +142,7 @@ func Test_snapshot(t *testing.T) {
 		"image with translucency": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomOutIcon())
-				img.Translucency = 0.3
+				img.SetTranslucency(0.3)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -154,7 +154,7 @@ func Test_snapshot(t *testing.T) {
 		"image with fill mode contain": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomOutIcon())
-				img.FillMode = belluicanvas.ImageFillContain
+				img.SetFillMode(belluicanvas.ImageFillContain)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -166,7 +166,7 @@ func Test_snapshot(t *testing.T) {
 		"image with fill mode original": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomInIcon())
-				img.FillMode = belluicanvas.ImageFillOriginal
+				img.SetFillMode(belluicanvas.ImageFillOriginal)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -178,7 +178,7 @@ func Test_snapshot(t *testing.T) {
 		"image with scale mode pixels": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ViewRestoreIcon())
-				img.ScaleMode = belluicanvas.ImageScalePixels
+				img.SetScaleMode(belluicanvas.ImageScalePixels)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -260,7 +260,11 @@ func Test_snapshot(t *testing.T) {
 				"</canvas>\n",
 		},
 		"raster": {
-			content: &belluicanvas.Raster{Translucency: 1},
+			content: func() core.CanvasObject {
+				r := &belluicanvas.Raster{}
+				r.SetTranslucency(1)
+				return r
+			}(),
 			want: "<canvas size=\"100x100\">\n" +
 				"\t<content>\n" +
 				"\t\t<raster size=\"100x100\" translucency=\"1\"/>\n" +

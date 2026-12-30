@@ -69,8 +69,8 @@ func TestChip_Disable(t *testing.T) {
 		t.Helper()
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color())
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.StrokeColor())
-		assert.IsType(t, &theme.DisabledResource{}, r.icon.Resource)
-		assert.IsType(t, &theme.DisabledResource{}, r.deleteBtn.Resource)
+		assert.IsType(t, &theme.DisabledResource{}, r.icon.Resource())
+		assert.IsType(t, &theme.DisabledResource{}, r.deleteBtn.Resource())
 	}
 	assertDisabledLook()
 
@@ -93,7 +93,7 @@ func TestChip_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOnSurface), r.label.Color())
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOutline), r.bg.StrokeColor())
-	assert.IsType(t, &theme.ThemedResource{}, r.icon.Resource)
+	assert.IsType(t, &theme.ThemedResource{}, r.icon.Resource())
 	test.TapCanvas(c, disableTestCentre(chip))
 	test.TapCanvas(c, xAt)
 	assert.Equal(t, 1, tapped, "an enabled chip did not take the tap")
@@ -319,7 +319,7 @@ func TestAuthButton_Disable(t *testing.T) {
 		t.Helper()
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.FillColor())
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color())
-		assert.IsType(t, &theme.DisabledResource{}, r.logoImg.Resource)
+		assert.IsType(t, &theme.DisabledResource{}, r.logoImg.Resource())
 	}
 	assertDisabledLook()
 
@@ -344,7 +344,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	preset := b.preset()
 	assert.Equal(t, preset.BgColor, r.bg.FillColor())
 	assert.Equal(t, preset.TextColor, r.label.Color())
-	assert.Equal(t, preset.Logo, r.logoImg.Resource)
+	assert.Equal(t, preset.Logo, r.logoImg.Resource())
 	test.TapCanvas(c, disableTestCentre(b))
 	assert.Eventually(t, func() bool { return started.Load() == 1 }, time.Second, 5*time.Millisecond, "an enabled AuthButton did not start a sign-in")
 	assert.Eventually(t, func() bool {

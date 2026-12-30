@@ -1,7 +1,9 @@
 package common
 
 import (
+	"image"
 	"image/color"
+	"image/draw"
 	"reflect"
 	"strings"
 	"testing"
@@ -147,6 +149,39 @@ func triangle(c color.Color, a, b, d int) canvas.Mesh3D {
 	}
 }
 
+func picture(w, h int, c color.Color) image.Image {
+	img := image.NewNRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(img, img.Rect, image.NewUniform(c), image.Point{}, draw.Src)
+	img.Set(0, 0, color.Black)
+	return img
+}
+
+var (
+	greenPicture = picture(8, 4, green)
+	generate     = func(w, h int) image.Image { return picture(w, h, green) }
+)
+
+func someImage() *canvas.Image { return canvas.NewImageFromImage(picture(8, 4, red)) }
+
+func resourceImage() *canvas.Image { return canvas.NewImageFromResource(theme.CancelIcon()) }
+
+// smallImage is smaller than its picture, which sets another size for it.
+func smallImage() *canvas.Image {
+	i := canvas.NewImageFromImage(picture(140, 90, red))
+	i.SetScaleMode(canvas.ImageScalePixels)
+	return i
+}
+
+func someRaster() *canvas.Raster {
+	return canvas.NewRaster(func(w, h int) image.Image { return picture(w, h, red) })
+}
+
+func pixelRaster() *canvas.Raster {
+	r := canvas.NewRaster(nil)
+	r.SetPixels([]byte{0xff, 0, 0, 0xff, 0, 0xff, 0, 0xff}, 2, 1)
+	return r
+}
+
 // unseenShape is for what the software painter, which makes the pictures, does not
 // draw: a ripple and a blur.
 func unseenShape(c shapeSetter) shapeSetter {
@@ -157,6 +192,8 @@ func unseenShape(c shapeSetter) shapeSetter {
 var threeStops = []canvas.GradientStop{{Color: green}, {Color: color.White, Position: 0.5}, {Color: red, Position: 1}}
 
 type (
+	picImage       = canvas.Image
+	raster         = canvas.Raster
 	path           = canvas.Path
 	scene          = canvas.Scene3D
 	text           = canvas.Text
@@ -281,6 +318,25 @@ var (
 		"Scene3D.Lights":          shapeCase(someScene, (*scene).SetLights, (*scene).Lights, []canvas.Light3D{{Direction: canvas.Vec3{Z: 1}, Ambient: 0.1}}),
 		"Scene3D.Background":      shapeCase(someScene, (*scene).SetBackground, (*scene).Background, greenColor),
 		"Scene3D.BackfaceCulling": shapeCase(backScene, (*scene).SetBackfaceCulling, (*scene).BackfaceCulling, true),
+
+		"Image.Image":        shapeCase(someImage, (*picImage).SetImage, (*picImage).Image, greenPicture),
+		"Image.Translucency": shapeCase(someImage, (*picImage).SetTranslucency, (*picImage).Translucency, 0.5),
+		"Image.FillMode":     shapeCase(someImage, (*picImage).SetFillMode, (*picImage).FillMode, canvas.ImageFillContain),
+		"Image.ScaleMode":    shapeCase(someImage, (*picImage).SetScaleMode, (*picImage).ScaleMode, canvas.ImageScalePixels),
+		"Image.CornerRadius": shapeCase(someImage, (*picImage).SetCornerRadius, (*picImage).CornerRadius, 15),
+		"Image.Resource":     shapeCase(someImage, (*picImage).SetResource, (*picImage).Resource, bellui.Resource(theme.ConfirmIcon())),
+		"Image.File":         shapeCase(someImage, (*picImage).SetFile, (*picImage).File, "../../painter/testdata/svg-stroke-default.png"),
+
+		"Raster.Translucency": shapeCase(someRaster, (*raster).SetTranslucency, (*raster).Translucency, 0.5),
+		"Raster.ScaleMode":    shapeCase(pixelRaster, (*raster).SetScaleMode, (*raster).ScaleMode, canvas.ImageScalePixels),
+		// The software painter, which makes the pictures, has no textures to keep.
+		"Raster.Streaming": unseenShape(shapeCase(someRaster, (*raster).SetStreaming, (*raster).Streaming, true)),
+		"Raster.Generator": {
+			make:   func() core.CanvasObject { r := someRaster(); r.Resize(geo.NewSize(90, 60)); return r },
+			set:    func(o core.CanvasObject) { o.(*raster).SetGenerator(generate) },
+			got:    func(o core.CanvasObject) any { return o.(*raster).Generator() },
+			always: true,
+		},
 	}
 )
 
@@ -289,7 +345,7 @@ var (
 func TestShapeSetters_AreAllHere(t *testing.T) {
 	found := 0
 	for _, shape := range []core.CanvasObject{
-		&canvas.StyledText{}, &canvas.Text{}, &canvas.TextOnPath{}, &canvas.Path{}, &canvas.Scene3D{}, &canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
+		&canvas.StyledText{}, &canvas.Text{}, &canvas.TextOnPath{}, &canvas.Path{}, &canvas.Scene3D{}, &canvas.Image{}, &canvas.Raster{}, &canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
 		&canvas.LinearGradient{}, &canvas.Polygon{}, &canvas.RadialGradient{}, &canvas.Rectangle{}, &canvas.Ripple{},
 	} {
 		typ := reflect.TypeOf(shape)
@@ -332,6 +388,9 @@ func TestShapeSetters_ShowTheChange(t *testing.T) {
 			test.Frame(c)
 			after := c.Capture()
 			assert.True(t, reflect.DeepEqual(want, after), "the change is not shown")
+			if i, ok := drawn.(*canvas.Image); ok {
+				assert.NotNil(t, i.Image(), "the case proves nothing: no picture was read")
+			}
 			if !tt.looksSame {
 				assert.False(t, reflect.DeepEqual(before, after), "the case proves nothing: nothing changed")
 			}
@@ -465,6 +524,133 @@ func TestShapeSetters_KeepTheirOwnLists(t *testing.T) {
 	s.AddMesh(added)
 	added.Vertices[0].X = 9
 	assert.Equal(t, triangle(green, 0, 1, 2), s.Meshes()[1])
+}
+
+// A picture has one source, so a new one from anywhere takes the place of the one
+// before, and nothing of that one is left.
+func TestImage_HasOneSource(t *testing.T) {
+	test.NewTempApp(t)
+	file, res := "../../painter/testdata/svg-stroke-default.png", bellui.Resource(theme.ConfirmIcon())
+	set := map[string]func(*canvas.Image){
+		"file":     func(i *canvas.Image) { i.SetFile(file) },
+		"resource": func(i *canvas.Image) { i.SetResource(res) },
+		"image":    func(i *canvas.Image) { i.SetImage(greenPicture) },
+	}
+	unset := map[string]func(*canvas.Image){
+		"file":     func(i *canvas.Image) { i.SetFile("") },
+		"resource": func(i *canvas.Image) { i.SetResource(nil) },
+		"image":    func(i *canvas.Image) { i.SetImage(nil) },
+	}
+	show := func(i *canvas.Image) (image.Image, core.Canvas) {
+		w := test.NewTempWindow(t, container.NewWithoutLayout(i))
+		w.Resize(geo.NewSize(120, 90))
+		i.Resize(geo.NewSize(90, 60))
+		test.Frame(w.Canvas())
+		return w.Canvas().Capture(), w.Canvas()
+	}
+	empty, _ := show(&canvas.Image{})
+	for to, setTo := range set {
+		fresh := &canvas.Image{}
+		setTo(fresh)
+		want, _ := show(fresh)
+		assert.False(t, reflect.DeepEqual(want, empty), to)
+		for from, setFrom := range set {
+			i := &canvas.Image{}
+			setFrom(i)
+			_, c := show(i)
+			setTo(i)
+			for other, take := range unset {
+				if other != to {
+					take(i) // is not where the picture is from
+				}
+			}
+			test.Frame(c)
+			assert.True(t, reflect.DeepEqual(want, c.Capture()), "%s after %s", to, from)
+			unset[to](i)
+			test.Frame(c)
+			assert.True(t, reflect.DeepEqual(empty, c.Capture()), "nothing after %s", to)
+			assert.Nil(t, i.Image())
+		}
+	}
+}
+
+// opened counts how often it is read.
+type opened struct {
+	bellui.Resource
+	times int
+}
+
+func (o *opened) Content() []byte { o.times++; return o.Resource.Content() }
+
+// An image that nobody has drawn yet, or that gets several pictures before the
+// next frame, reads only the last of them.
+func TestImage_ReadsWhatItDraws(t *testing.T) {
+	test.NewTempApp(t)
+	first, second := &opened{Resource: theme.CancelIcon()}, &opened{Resource: theme.ConfirmIcon()}
+	i := &canvas.Image{}
+	i.SetResource(first)
+	i.SetResource(second)
+	assert.Zero(t, first.times+second.times, "a setter reads nothing")
+
+	w := test.NewTempWindow(t, i)
+	w.Resize(geo.NewSize(50, 50))
+	test.Frame(w.Canvas())
+	w.Canvas().Capture()
+	assert.Zero(t, first.times)
+	assert.NotZero(t, second.times)
+}
+
+// The minimum size of an image that keeps the size of its picture follows both.
+func TestImage_OriginalSize(t *testing.T) {
+	test.NewTempApp(t)
+	one := geo.NewSize(1, 1)
+	i := canvas.NewImageFromImage(picture(8, 4, red))
+	assert.Equal(t, one, i.MinSize())
+	i.SetFillMode(canvas.ImageFillOriginal)
+	assert.Equal(t, geo.NewSize(8, 4), i.MinSize())
+	i.SetImage(picture(20, 30, red))
+	assert.Equal(t, geo.NewSize(20, 30), i.MinSize())
+	i.SetFillMode(canvas.ImageFillContain)
+	assert.Equal(t, one, i.MinSize())
+
+	i.SetFile("../../painter/testdata/svg-stroke-default.png")
+	assert.Equal(t, one, i.MinSize())
+	i.SetFillMode(canvas.ImageFillOriginal)
+	logo := i.MinSize()
+	require.Greater(t, logo.Width, float32(20))
+	i.SetFillMode(canvas.ImageFillStretch)
+	assert.Equal(t, one, i.MinSize())
+	i.SetFillMode(canvas.ImageFillOriginal)
+	assert.Equal(t, logo, i.MinSize())
+	i.SetFile("")
+	assert.Equal(t, one, i.MinSize())
+
+	i.SetMinSize(geo.NewSize(70, 70))
+	i.SetFillMode(canvas.ImageFillContain)
+	assert.Equal(t, geo.NewSize(70, 70), i.MinSize(), "one the app set stays")
+}
+
+// The texture of a streaming raster stays, unless it was made for another way of
+// scaling.
+func TestRaster_StreamingTextureForAnotherScaleMode(t *testing.T) {
+	test.NewTempApp(t)
+	r := pixelRaster()
+	r.SetStreaming(true)
+	c := drawnCanvas(container.NewStack(r))
+	p := &recordingPainter{}
+	c.SetPainter(p)
+	freed := func() int {
+		n := len(p.freed)
+		c.Refresh(r) // drawnCanvas only notes that a setter asks for it
+		c.FreeDirtyTextures()
+		return len(p.freed) - n
+	}
+	freed()
+	r.SetPixels([]byte{1, 0, 0, 0xff, 0, 1, 0, 0xff}, 2, 1)
+	assert.Zero(t, freed())
+	r.SetScaleMode(canvas.ImageScalePixels)
+	assert.NotZero(t, freed())
+	assert.Zero(t, freed(), "once is enough")
 }
 
 // A theme may return a pointer to a new colour at each call. A setter that drew

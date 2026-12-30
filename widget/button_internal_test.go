@@ -90,56 +90,56 @@ func TestButton_Hover_Math(t *testing.T) {
 func TestButton_DisabledIcon(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	button.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 
 	button.Enable()
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 }
 
 func TestButton_DisabledIconChangeUsingSetIcon(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	// assert we are using the disabled original icon
 	button.Disable()
 	cancelBaseName := strings.TrimPrefix(theme.CancelIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
 
 	// re-enable, then change the icon
 	button.Enable()
 	button.SetIcon(theme.SearchIcon())
-	assert.Equal(t, render.icon.Resource.Name(), theme.SearchIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.SearchIcon().Name())
 
 	// assert we are using the disabled new icon
 	button.Disable()
 	searchBaseName := strings.TrimPrefix(theme.SearchIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", searchBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", searchBaseName))
 }
 
 func TestButton_DisabledIconChangedDirectly(t *testing.T) {
 	button := NewButtonWithIcon("Test", theme.CancelIcon(), nil)
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
-	assert.Equal(t, render.icon.Resource.Name(), theme.CancelIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.CancelIcon().Name())
 
 	// assert we are using the disabled original icon
 	button.Disable()
 	cancelBaseName := strings.TrimPrefix(theme.CancelIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", cancelBaseName))
 
 	// re-enable, then change the icon
 	button.Enable()
 	button.icon = theme.SearchIcon()
 	render.Refresh()
-	assert.Equal(t, render.icon.Resource.Name(), theme.SearchIcon().Name())
+	assert.Equal(t, render.icon.Resource().Name(), theme.SearchIcon().Name())
 
 	// assert we are using the disabled new icon
 	button.Disable()
 	searchBaseName := strings.TrimPrefix(theme.SearchIcon().Name(), "foreground_")
-	assert.Equal(t, render.icon.Resource.Name(), fmt.Sprintf("disabled_%v", searchBaseName))
+	assert.Equal(t, render.icon.Resource().Name(), fmt.Sprintf("disabled_%v", searchBaseName))
 }
 
 func TestButton_Focus(t *testing.T) {

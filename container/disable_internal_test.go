@@ -342,8 +342,8 @@ func TestDisableContainers_Look(t *testing.T) {
 		test.Frame(win.Canvas())
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), ra.label.Color(), "selected tab's label")
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), rb.label.Color(), "other tab's label")
-		assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource, "selected tab's icon")
-		assert.IsType(t, &theme.DisabledResource{}, rb.icon.Resource, "other tab's icon")
+		assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource(), "selected tab's icon")
+		assert.IsType(t, &theme.DisabledResource{}, rb.icon.Resource(), "other tab's icon")
 		assert.Equal(t, th.Color(theme.ColorNameDisabled, v), r.indicator.FillColor(), "indicator")
 		assert.True(t, r.action.Disabled(), "overflow button")
 
@@ -351,8 +351,8 @@ func TestDisableContainers_Look(t *testing.T) {
 		test.Frame(win.Canvas())
 		assert.Equal(t, th.Color(theme.ColorNamePrimary, v), ra.label.Color())
 		assert.Equal(t, th.Color(theme.ColorNameForeground, v), rb.label.Color())
-		assert.IsType(t, &theme.PrimaryThemedResource{}, ra.icon.Resource)
-		assert.IsType(t, &theme.ThemedResource{}, rb.icon.Resource)
+		assert.IsType(t, &theme.PrimaryThemedResource{}, ra.icon.Resource())
+		assert.IsType(t, &theme.ThemedResource{}, rb.icon.Resource())
 		assert.Equal(t, th.Color(theme.ColorNamePrimary, v), r.indicator.FillColor())
 		assert.False(t, r.action.Disabled())
 	})
@@ -369,13 +369,13 @@ func TestDisableContainers_Look(t *testing.T) {
 		for i, b := range r.buttons {
 			assert.True(t, b.b.Disabled(), "frame button %d", i)
 		}
-		assert.IsType(t, &theme.DisabledResource{}, corner.prop.Resource, "resize corner")
+		assert.IsType(t, &theme.DisabledResource{}, corner.prop.Resource(), "resize corner")
 
 		w.Enable()
 		test.Frame(win.Canvas())
 		assert.False(t, r.buttons[0].b.Disabled(), "close")
 		assert.True(t, r.buttons[1].b.Disabled(), "minimise has no action, so stays disabled")
 		assert.False(t, r.buttons[2].b.Disabled(), "maximise")
-		assert.IsType(t, &theme.ThemedResource{}, corner.prop.Resource)
+		assert.IsType(t, &theme.ThemedResource{}, corner.prop.Resource())
 	})
 }

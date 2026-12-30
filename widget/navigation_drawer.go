@@ -787,7 +787,7 @@ func newDrawerItemWidget(d *NavigationDrawer, item *NavigationDrawerItem, index 
 		onTap: func() { d.pick(index) },
 	}
 	w.bg.SetCornerRadius(28)
-	w.icon.FillMode = canvas.ImageFillContain
+	w.icon.SetFillMode(canvas.ImageFillContain)
 	w.label.SetTextSize(14)
 	w.look()
 	w.icon.Resize(geo.NewSize(24, 24))
@@ -820,11 +820,11 @@ func (w *drawerItemWidget) look() {
 	}
 	w.iconOf, w.iconColor = w.item.Icon, w.label.Color()
 	if w.item.Icon == nil {
-		w.icon.Resource = nil
+		w.icon.SetResource(nil)
 		w.icon.Hide()
 		return
 	}
-	w.icon.Resource = theme.NewColoredResource(w.item.Icon, fg)
+	w.icon.SetResource(theme.NewColoredResource(w.item.Icon, fg))
 	w.icon.Show()
 	w.icon.Refresh()
 }

@@ -450,7 +450,7 @@ func (r *authButtonRenderer) sync() {
 		r.logoImg = nil
 	case r.logoImg == nil:
 		r.logoImg = canvas.NewImageFromResource(r.logo)
-		r.logoImg.FillMode = canvas.ImageFillContain
+		r.logoImg.SetFillMode(canvas.ImageFillContain)
 	}
 	objects := []core.CanvasObject{r.bg, r.press, r.label}
 	if r.logoImg != nil {
@@ -469,7 +469,7 @@ func (r *authButtonRenderer) applyColors() {
 		r.bg.SetFillColor(preset.BgColor)
 		r.label.SetColor(preset.TextColor)
 		if r.logoImg != nil {
-			r.logoImg.Resource = r.logo
+			r.logoImg.SetResource(r.logo)
 		}
 		return
 	}
@@ -478,7 +478,7 @@ func (r *authButtonRenderer) applyColors() {
 	r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 	r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	if r.logoImg != nil {
-		r.logoImg.Resource = theme.NewDisabledResource(r.logo)
+		r.logoImg.SetResource(theme.NewDisabledResource(r.logo))
 	}
 }
 

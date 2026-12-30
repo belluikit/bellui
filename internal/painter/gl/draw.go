@@ -92,7 +92,7 @@ func (p *painter) drawGradient(o core.CanvasObject, texCreator func(core.CanvasO
 }
 
 func (p *painter) drawImage(img *canvas.Image, pos geo.Position, frame geo.Size) {
-	p.drawTextureWithDetails(img, p.newGlImageTexture, pos, img.Size(), frame, img.FillMode, float32(img.Alpha()), 0)
+	p.drawTextureWithDetails(img, p.newGlImageTexture, pos, img.Size(), frame, img.FillMode(), float32(img.Alpha()), 0)
 }
 
 func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) {
@@ -163,7 +163,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 }
 
 func (p *painter) drawRaster(img *canvas.Raster, pos geo.Position, frame geo.Size) {
-	if img.Streaming {
+	if img.Streaming() {
 		p.updateStreamingTexture(img)
 	}
 	p.drawTextureWithDetails(img, p.newGlRasterTexture, pos, img.Size(), frame, canvas.ImageFillStretch, float32(img.Alpha()), 0)
@@ -621,8 +621,8 @@ func (p *painter) drawTextureWithDetails(o core.CanvasObject, creator func(canva
 		if aspect == 0 {
 			aspect = 1 // fallback, should not occur - normally an image load error
 		}
-		if img.CornerRadius > 0 {
-			cornerRadius = img.CornerRadius
+		if img.CornerRadius() > 0 {
+			cornerRadius = img.CornerRadius()
 		}
 	}
 	var points []float32

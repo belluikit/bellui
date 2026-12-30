@@ -59,7 +59,7 @@ func TestRenderCanvas(t *testing.T) {
 
 func TestRender_ImageSize(t *testing.T) {
 	image := canvas.NewImageFromFile("../../theme/testdata/bellui.png")
-	image.FillMode = canvas.ImageFillOriginal
+	image.SetFillMode(canvas.ImageFillOriginal)
 	bg := canvas.NewCircle(color.NRGBA{255, 0, 0, 128})
 	bg.SetStrokeColor(color.White)
 	bg.SetStrokeWidth(5)

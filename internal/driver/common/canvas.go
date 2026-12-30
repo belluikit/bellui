@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
@@ -1306,8 +1308,12 @@ func (c *Canvas) focusManager() *app.FocusManager {
 func (c *Canvas) freeObject(object core.CanvasObject) {
 	// Streaming rasters keep their GPU texture alive for in-place updates; the
 	// GL and WebGPU painters both refresh it from drawRaster (#34).
-	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming {
-		return
+	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming() {
+		stream := shapes.StreamOf(rast)
+		if !stream.Remake {
+			return
+		}
+		stream.Remake = false
 	}
 	// Image.Refresh will trigger a refresh specific to the object,
 	// while recursing on parent widget would just lead to a double texture upload.

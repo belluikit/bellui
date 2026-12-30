@@ -29,7 +29,7 @@ func TestFAB_DisabledLook(t *testing.T) {
 	look := func(bg, fg bellui.ThemeColorName) {
 		t.Helper()
 		assert.Equal(t, th.Color(bg, v), r.bg.FillColor(), "container colour")
-		assert.Equal(t, fg, r.icon.Resource.(*theme.ThemedResource).ColorName, "icon colour")
+		assert.Equal(t, fg, r.icon.Resource().(*theme.ThemedResource).ColorName, "icon colour")
 		assert.Equal(t, th.Color(fg, v), r.label.Color(), "label colour")
 	}
 	look(theme.ColorNameDisabledButton, theme.ColorNameDisabled)

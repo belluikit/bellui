@@ -572,9 +572,9 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 		res.ColorName = theme.ColorNameDisabled
 		bgRes.ColorName = theme.ColorNameBackground
 	}
-	c.icon.Resource = res
+	c.icon.SetResource(res)
 	c.icon.Refresh()
-	c.bg.Resource = bgRes
+	c.bg.SetResource(bgRes)
 	if marked {
 		c.bg.Show()
 	} else {

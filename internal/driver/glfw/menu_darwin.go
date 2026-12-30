@@ -212,7 +212,7 @@ func insertNativeMenuItem(nsMenu unsafe.Pointer, item *bellui.MenuItem, nextItem
 				}
 			}
 			size := int(C.menuFontSize())
-			img := painter.PaintImage(&canvas.Image{Resource: rsc}, nil, size, size)
+			img := painter.PaintImage(canvas.NewImageFromResource(rsc), nil, size, size)
 			var buf bytes.Buffer
 			if err := png.Encode(&buf, img); err != nil {
 				bellui.LogError("failed to render menu icon", err)

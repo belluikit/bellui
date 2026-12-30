@@ -45,7 +45,7 @@ func (l *layoutCounter) WidthForHeight(objs []core.CanvasObject, h float32) floa
 func TestAnotherWidthForTheHeightIsLaidOut(t *testing.T) {
 	test.NewTempApp(t)
 	img := canvas.NewImageFromImage(image.NewRGBA(image.Rect(0, 0, 80, 40)))
-	img.FillMode = canvas.ImageFillContain
+	img.SetFillMode(canvas.ImageFillContain)
 	below := widget.NewLabel("x")
 	inner := &layoutCounter{row: layout.NewHBoxLayout()}
 	outer := &layoutCounter{row: layout.NewHBoxLayout()}
@@ -60,7 +60,7 @@ func TestAnotherWidthForTheHeightIsLaidOut(t *testing.T) {
 	c.EnsureMinSize()
 	require.Equal(t, was, inner.n+outer.n, "nothing changed")
 
-	img.Image = image.NewRGBA(image.Rect(0, 0, 40, 40))
+	img.SetImage(image.NewRGBA(image.Rect(0, 0, 40, 40)))
 	img.Refresh()
 	c.MarkMinSizeDirty(img)
 	c.EnsureMinSize()
@@ -79,7 +79,7 @@ func TestAnotherWidthForTheHeightIsLaidOut(t *testing.T) {
 	// row was laid out at it.
 	row.Resize(geo.NewSize(600, 150))
 	require.Equal(t, geo.NewSize(150, 150), img.Size())
-	img.Image = image.NewRGBA(image.Rect(0, 0, 80, 40))
+	img.SetImage(image.NewRGBA(image.Rect(0, 0, 80, 40)))
 	img.Refresh()
 	c.MarkMinSizeDirty(img)
 	c.EnsureMinSize()

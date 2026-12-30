@@ -123,7 +123,7 @@ func (p *painter) newGlImageTexture(obj core.CanvasObject) Texture {
 		return noTexture
 	}
 
-	return p.imgToTexture(tex, img.ScaleMode)
+	return p.imgToTexture(tex, img.ScaleMode())
 }
 
 func (p *painter) newGlLinearGradientTexture(obj core.CanvasObject) Texture {
@@ -164,15 +164,16 @@ func (p *painter) newGlRasterTexture(obj core.CanvasObject) Texture {
 	if img == nil {
 		return noTexture
 	}
-	tex := p.imgToTexture(img, rast.ScaleMode)
-	if rast.Streaming {
+	tex := p.imgToTexture(img, rast.ScaleMode())
+	if rast.Streaming() {
 		// Record the dimensions actually uploaded, not the widget's: streamed
 		// video frames are commonly a different size from the widget, and
 		// updateStreamingTexture compares against these to decide whether an
 		// in-place upload is still valid.
+		stream := shapes.StreamOf(rast)
 		bounds := img.Bounds()
-		rast.StreamTexW = bounds.Dx()
-		rast.StreamTexH = bounds.Dy()
+		stream.TexW = bounds.Dx()
+		stream.TexH = bounds.Dy()
 	}
 	return tex
 }
@@ -186,13 +187,14 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	width := int(p.textureScale(obj.Size().Width))
 	height := int(p.textureScale(obj.Size().Height))
 
+	stream := shapes.StreamOf(obj)
 	var pix []uint8
-	if obj.StreamPix != nil {
-		pix = obj.StreamPix
-		width = obj.StreamPixW
-		height = obj.StreamPixH
+	if stream.Pix != nil {
+		pix = stream.Pix
+		width = stream.W
+		height = stream.H
 	}
-	if obj.StreamYCbCr != nil {
+	if stream.YCbCr != nil {
 		// A Y'CbCr frame (#1107) is converted on the processor here: the GL
 		// painter is being removed, so it gets no shader for it.
 		if img, ok := obj.PixelImage(width, height).(*image.RGBA); ok {
@@ -202,10 +204,10 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	}
 
 	if pix == nil {
-		if obj.Generator == nil {
+		if obj.Generator() == nil {
 			return
 		}
-		img := obj.Generator(width, height)
+		img := obj.Generator()(width, height)
 		switch i := img.(type) {
 		case *image.RGBA:
 			pix = i.Pix
@@ -224,12 +226,12 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 	}
 
 	// Size changed — delete old texture and let getTexture create a new one
-	if obj.StreamTexW != width || obj.StreamTexH != height {
+	if stream.TexW != width || stream.TexH != height {
 		p.ctx.DeleteTexture(Texture(texture))
 		p.logError()
 		cache.DeleteTexture(obj)
-		obj.StreamTexW = width
-		obj.StreamTexH = height
+		stream.TexW = width
+		stream.TexH = height
 		return
 	}
 

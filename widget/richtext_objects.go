@@ -289,7 +289,7 @@ func (i *ImageSegment) Textual() string {
 // Visual returns a new instance of an image widget required to render this segment.
 func (i *ImageSegment) Visual() core.CanvasObject {
 	img := newRichImage(i.Source, i.Image, i.Resource, i.Alignment, i.allowRemote)
-	img.img.Translucency = i.translucency()
+	img.img.SetTranslucency(i.translucency())
 	return img
 }
 
@@ -317,10 +317,10 @@ func (i *ImageSegment) Update(o core.CanvasObject) {
 	newer := img.loadImage()
 
 	// one of the following will be used
-	img.img.File = newer.File
-	img.img.Resource = newer.Resource
-	img.img.Image = newer.Image
-	img.img.Translucency = i.translucency()
+	img.img.SetFile(newer.File())
+	img.img.SetResource(newer.Resource())
+	img.img.SetImage(newer.Image())
+	img.img.SetTranslucency(i.translucency())
 	img.setAlign(i.Alignment)
 
 	img.Refresh()
@@ -1093,7 +1093,7 @@ type richImage struct {
 func newRichImage(u bellui.URI, img image.Image, res bellui.Resource, align bellui.TextAlign, allowRemote bool) *richImage {
 	i := &richImage{source: u, image: img, resource: res, align: align, allowRemote: allowRemote}
 	i.img = i.loadImage()
-	i.img.FillMode = canvas.ImageFillOriginal
+	i.img.SetFillMode(canvas.ImageFillOriginal)
 	i.ExtendBaseWidget(i)
 	return i
 }

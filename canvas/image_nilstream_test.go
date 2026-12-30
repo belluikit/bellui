@@ -26,7 +26,7 @@ func (nilStream) Open() (io.ReadCloser, error) { return nil, nil }
 func TestImage_StreamingResourceWithNoReader(t *testing.T) {
 	test.NewTempApp(t)
 	img := canvas.NewImageFromResource(nilStream{})
-	img.Image = image.NewRGBA(image.Rect(0, 0, 4, 4))
+	img.SetImage(image.NewRGBA(image.Rect(0, 0, 4, 4)))
 	img.Resize(geo.NewSize(10, 10))
 
 	assert.NotPanics(t, img.Refresh)

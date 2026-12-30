@@ -80,12 +80,12 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 	scaledX, scaledY := scale.ToScreenCoordinate(c, pos.X), scale.ToScreenCoordinate(c, pos.Y)
 
 	cache.RenderDeferredImage(img)
-	origImg := img.Image
-	if img.FillMode != canvas.ImageFillCover {
+	origImg := img.Image()
+	if img.FillMode() != canvas.ImageFillCover {
 		origImg = painter.PaintImage(img, c, width, height)
 	}
 
-	if img.FillMode == canvas.ImageFillContain {
+	if img.FillMode() == canvas.ImageFillContain {
 		imgAspect := img.Aspect()
 		objAspect := float32(width) / float32(height)
 
@@ -98,7 +98,7 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 			scaledY += (height - newHeight) / 2
 			height = newHeight
 		}
-	} else if img.FillMode == canvas.ImageFillCover {
+	} else if img.FillMode() == canvas.ImageFillCover {
 		inner := origImg.Bounds()
 		imgAspect := img.Aspect()
 		objAspect := float32(width) / float32(height)
@@ -122,8 +122,8 @@ func drawImage(c core.Canvas, img *canvas.Image, pos geo.Position, base *image.N
 		origImg = subImg
 	}
 
-	cornerRadius := geo.Min(painter.GetMaximumRadius(bounds), img.CornerRadius)
-	drawPixels(scaledX, scaledY, width, height, img.ScaleMode, base, origImg, clip, img.Alpha(), cornerRadius*c.Scale())
+	cornerRadius := geo.Min(painter.GetMaximumRadius(bounds), img.CornerRadius())
+	drawPixels(scaledX, scaledY, width, height, img.ScaleMode(), base, origImg, clip, img.Alpha(), cornerRadius*c.Scale())
 }
 
 func drawPixels(x, y, width, height int, mode canvas.ImageScale, base *image.NRGBA, origImg image.Image, clip image.Rectangle, alpha float64, radius float32) {
@@ -281,7 +281,7 @@ func drawRaster(c core.Canvas, rast *canvas.Raster, pos geo.Position, base *imag
 	// Translucency fades the raster, exactly as it does a canvas.Image (#38).
 	alpha := rast.Alpha()
 	if pix.Bounds().Bounds().Dx() != width || pix.Bounds().Dy() != height {
-		drawPixels(scaledX, scaledY, width, height, rast.ScaleMode, base, pix, clip, alpha, 0.0)
+		drawPixels(scaledX, scaledY, width, height, rast.ScaleMode(), base, pix, clip, alpha, 0.0)
 	} else {
 		drawTex(scaledX, scaledY, width, height, base, pix, clip, alpha)
 	}

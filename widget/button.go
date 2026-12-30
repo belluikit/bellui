@@ -647,8 +647,8 @@ func (r *buttonRenderer) applyTheme() {
 
 	r.label.segments[0].(*TextSegment).Style.ColorName = fgColorName
 	r.label.Refresh()
-	if r.icon != nil && r.icon.Resource != nil {
-		icon := r.icon.Resource
+	if r.icon != nil && r.icon.Resource() != nil {
+		icon := r.icon.Resource()
 		if r.button.importance != MediumImportance && r.button.importance != LowImportance {
 			if thRes, ok := icon.(bellui.ThemedResource); ok {
 				if thRes.ThemeColorName() != fgColorName {
@@ -656,7 +656,7 @@ func (r *buttonRenderer) applyTheme() {
 				}
 			}
 		}
-		r.icon.Resource = icon
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 	}
 }
@@ -821,13 +821,13 @@ func (r *buttonRenderer) updateIconAndText() {
 		icon := r.button.icon
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(icon)
-			r.icon.FillMode = canvas.ImageFillContain
+			r.icon.SetFillMode(canvas.ImageFillContain)
 			r.SetObjects([]core.CanvasObject{r.shadow, r.background, r.gradientBG, r.press.Ripple, r.label, r.icon})
 		}
 		if r.button.Disabled() {
 			icon = theme.NewDisabledResource(icon)
 		}
-		r.icon.Resource = icon
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 		r.icon.Show()
 	} else if r.icon != nil {

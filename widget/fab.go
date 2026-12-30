@@ -250,7 +250,7 @@ func (f *FAB) CreateRenderer() core.WidgetRenderer {
 	f.ExtendBaseWidget(f)
 	bg := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(f.icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 
 	ripple := internalWidget.AttachPress(&f.pressTarget, f.pressShape)
 	objects := []core.CanvasObject{bg, ripple, icon}

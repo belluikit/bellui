@@ -426,14 +426,14 @@ func (r *markupRenderer) writeIndent() {
 }
 
 func (r *markupRenderer) writeImage(i *belluicanvas.Image, attrs map[string]*string) {
-	r.setStringAttr(attrs, "file", i.File)
-	r.setResourceAttr(attrs, "rsc", i.Resource)
-	if i.File == "" && i.Resource == nil {
-		r.setBoolAttr(attrs, "img", i.Image != nil)
+	r.setStringAttr(attrs, "file", i.File())
+	r.setResourceAttr(attrs, "rsc", i.Resource())
+	if i.File() == "" && i.Resource() == nil {
+		r.setBoolAttr(attrs, "img", i.Image() != nil)
 	}
-	r.setFloatAttr(attrs, "translucency", i.Translucency)
-	r.setFillModeAttr(attrs, "fillMode", i.FillMode)
-	r.setScaleModeAttr(attrs, "scaleMode", i.ScaleMode)
+	r.setFloatAttr(attrs, "translucency", i.Translucency())
+	r.setFillModeAttr(attrs, "fillMode", i.FillMode())
+	r.setScaleModeAttr(attrs, "scaleMode", i.ScaleMode())
 	if i.Size().Width == theme.IconInlineSize() && i.Size().Height == i.Size().Width {
 		r.setStringAttr(attrs, "size", "iconInlineSize")
 	}
@@ -461,7 +461,7 @@ func (r *markupRenderer) writeRadialGradient(g *belluicanvas.RadialGradient, att
 }
 
 func (r *markupRenderer) writeRaster(rst *belluicanvas.Raster, attrs map[string]*string) {
-	r.setFloatAttr(attrs, "translucency", rst.Translucency)
+	r.setFloatAttr(attrs, "translucency", rst.Translucency())
 	r.writeTag("raster", true, attrs)
 }
 

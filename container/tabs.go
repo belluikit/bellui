@@ -856,25 +856,25 @@ func (r *tabButtonRenderer) Refresh() {
 		r.label.Show()
 	}
 
-	r.icon.Resource = r.button.icon
-	if r.icon.Resource != nil {
+	r.icon.SetResource(r.button.icon)
+	if r.icon.Resource() != nil {
 		r.icon.Show()
-		switch res := r.icon.Resource.(type) {
+		switch res := r.icon.Resource().(type) {
 		case *theme.ThemedResource:
 			if r.button.importance == widget.HighImportance {
-				r.icon.Resource = theme.NewPrimaryThemedResource(res)
+				r.icon.SetResource(theme.NewPrimaryThemedResource(res))
 			}
 		case *theme.PrimaryThemedResource:
 			if r.button.importance != widget.HighImportance {
-				r.icon.Resource = res.Original()
+				r.icon.SetResource(res.Original())
 			}
 		}
 		if inert {
-			switch res := r.icon.Resource.(type) {
+			switch res := r.icon.Resource().(type) {
 			case *theme.ThemedResource:
-				r.icon.Resource = theme.NewDisabledResource(res)
+				r.icon.SetResource(theme.NewDisabledResource(res))
 			case *theme.PrimaryThemedResource:
-				r.icon.Resource = theme.NewDisabledResource(res.Original())
+				r.icon.SetResource(theme.NewDisabledResource(res.Original()))
 			}
 		}
 		r.icon.Refresh()
@@ -1031,21 +1031,21 @@ func (r *tabCloseButtonRenderer) Refresh() {
 		r.background.Hide()
 	}
 	r.background.Refresh()
-	if _, ok := r.icon.Resource.(*theme.DisabledResource); ok {
-		r.icon.Resource = theme.CancelIcon()
+	if _, ok := r.icon.Resource().(*theme.DisabledResource); ok {
+		r.icon.SetResource(theme.CancelIcon())
 	}
-	switch res := r.icon.Resource.(type) {
+	switch res := r.icon.Resource().(type) {
 	case *theme.ThemedResource:
 		if inert {
-			r.icon.Resource = theme.NewDisabledResource(res)
+			r.icon.SetResource(theme.NewDisabledResource(res))
 		} else if r.button.parent.importance == widget.HighImportance {
-			r.icon.Resource = theme.NewPrimaryThemedResource(res)
+			r.icon.SetResource(theme.NewPrimaryThemedResource(res))
 		}
 	case *theme.PrimaryThemedResource:
 		if inert {
-			r.icon.Resource = theme.NewDisabledResource(res.Original())
+			r.icon.SetResource(theme.NewDisabledResource(res.Original()))
 		} else if r.button.parent.importance != widget.HighImportance {
-			r.icon.Resource = res.Original()
+			r.icon.SetResource(res.Original())
 		}
 	}
 	r.icon.Refresh()

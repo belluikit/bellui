@@ -80,7 +80,7 @@ func navItemLook(t *testing.T, indicator *canvas.Rectangle, icon *canvas.Image, 
 			fill = th.Color(theme.ColorNameDisabledButton, v)
 		}
 	}
-	res, ok := icon.Resource.(*theme.ThemedResource)
+	res, ok := icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok, "the icon is not a themed resource")
 	assert.Equal(t, iconName, res.ColorName, "icon colour (selected %v, disabled %v)", selected, disabled)
 	assert.Equal(t, th.Color(labelName, v), label.Color(), "label colour (selected %v, disabled %v)", selected, disabled)
@@ -196,7 +196,7 @@ func TestNavigationRail_Disable(t *testing.T) {
 func iconButtonLook(t *testing.T, btn *IconButton, disabled bool) {
 	t.Helper()
 	r := cache.Renderer(btn).(*iconButtonRenderer)
-	res, ok := r.icon.Resource.(*theme.ThemedResource)
+	res, ok := r.icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok)
 	if disabled {
 		assert.Equal(t, theme.ColorNameDisabled, res.ColorName, "a disabled bar's button keeps its colour")
@@ -286,7 +286,7 @@ func TestBottomAppBar_Disable(t *testing.T) {
 	fabLook := func(disabled bool) {
 		t.Helper()
 		fr := cache.Renderer(fab).(*fabRenderer)
-		res, ok := fr.icon.Resource.(*theme.ThemedResource)
+		res, ok := fr.icon.Resource().(*theme.ThemedResource)
 		require.True(t, ok)
 		v := bellui.CurrentApp().Settings().ThemeVariant()
 		if disabled {

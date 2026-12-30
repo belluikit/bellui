@@ -917,12 +917,12 @@ func (r *completionPopupRenderer) rebuild() {
 		r.objects = append(r.objects, row.text)
 		if item.Icon != nil {
 			row.icon = canvas.NewImageFromResource(item.Icon)
-			row.icon.FillMode = canvas.ImageFillContain
+			row.icon.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.icon)
 		}
 		if item.Detail != "" {
 			row.info = canvas.NewImageFromResource(theme.InfoIcon())
-			row.info.FillMode = canvas.ImageFillContain
+			row.info.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.info)
 		}
 		r.rows[i] = row

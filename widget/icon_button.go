@@ -339,7 +339,7 @@ func (b *IconButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	bg := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(b.icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	press := internalWidget.NewPressFeedback()
 
 	r := &iconButtonRenderer{

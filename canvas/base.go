@@ -198,6 +198,8 @@ func init() {
 			return &o.dashPattern
 		case *Scene3D:
 			return &o.meshes
+		case *Raster:
+			return &o.stream
 		}
 		return nil
 	})

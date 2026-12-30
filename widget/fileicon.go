@@ -101,7 +101,7 @@ func (i *FileIcon) CreateRenderer() core.WidgetRenderer {
 
 	s := &fileIconRenderer{file: i}
 	s.img = canvas.NewImageFromResource(s.file.resource)
-	s.img.FillMode = canvas.ImageFillContain
+	s.img.SetFillMode(canvas.ImageFillContain)
 	s.ext = canvas.NewText(s.file.extension, th.Color(theme.ColorNameOnSurface, v))
 	s.ext.SetAlignment(bellui.TextAlignCenter)
 
@@ -197,8 +197,8 @@ func (s *fileIconRenderer) Refresh() {
 
 	s.ext.SetColor(th.Color(theme.ColorNameOnSurface, v))
 
-	if !sameResource(s.img.Resource, s.file.resource) {
-		s.img.Resource = s.file.resource
+	if !sameResource(s.img.Resource(), s.file.resource) {
+		s.img.SetResource(s.file.resource)
 		s.img.Refresh()
 	}
 	if s.ext.Text() != s.file.extension {

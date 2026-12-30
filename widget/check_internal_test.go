@@ -48,19 +48,19 @@ func TestCheck_DisabledWhenChecked(t *testing.T) {
 	check.SetChecked(true)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "primary_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "primary_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheck_DisabledWhenUnchecked(t *testing.T) {
 	check := NewCheck("Hi", nil)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "onSurfaceVariant_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "onSurfaceVariant_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheckIsDisabledByDefault(t *testing.T) {

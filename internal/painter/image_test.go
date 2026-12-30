@@ -13,7 +13,7 @@ import (
 
 func TestPaintImage_MinSize(t *testing.T) {
 	img := canvas.NewImageFromFile("testdata/svg-stroke-default.png")
-	img.FillMode = canvas.ImageFillOriginal
+	img.SetFillMode(canvas.ImageFillOriginal)
 	c := test.NewCanvasWithPainter(software.NewPainter())
 	c.SetScale(1.0)
 	c.SetContent(img)
@@ -78,7 +78,7 @@ func TestPaintImage_SVG(t *testing.T) {
 			c.SetContent(img)
 			c.Resize(geo.NewSize(tt.width, tt.height))
 			img.Refresh()
-			img.FillMode = tt.fillMode
+			img.SetFillMode(tt.fillMode)
 
 			test.AssertImageMatches(t, "svg-stroke-"+name+".png", c.Capture())
 		})

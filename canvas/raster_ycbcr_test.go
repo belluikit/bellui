@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 
 	"github.com/stretchr/testify/assert"
@@ -28,7 +30,7 @@ func solidYCbCr(w, h int, y, cb, cr uint8) *image.YCbCr {
 // which BT.601 would darken.
 func TestRaster_PixelImage_ConvertsTheYCbCrFrameByItsOwnMatrix(t *testing.T) {
 	r := canvas.NewRaster(nil)
-	r.Streaming = true
+	r.SetStreaming(true)
 	r.SetYCbCr(solidYCbCr(6, 4, 51, 109, 212), canvas.YCbCrBT709, false)
 
 	img := r.PixelImage(10, 10)
@@ -49,15 +51,15 @@ func TestRaster_PixelImage_ConvertsTheYCbCrFrameByItsOwnMatrix(t *testing.T) {
 // frame of the other kind.
 func TestRaster_SetPixelsAndSetYCbCrReplaceEachOther(t *testing.T) {
 	r := canvas.NewRaster(nil)
-	r.Streaming = true
+	r.SetStreaming(true)
 	green := color.RGBA{G: 255, A: 255}
 
 	r.SetYCbCr(solidYCbCr(4, 4, 51, 109, 212), canvas.YCbCrBT709, false)
 	r.SetPixels(solidPixels(2, 2, green), 2, 2)
-	assert.Nil(t, r.StreamYCbCr)
+	assert.Nil(t, shapes.StreamOf(r).YCbCr)
 	assert.Equal(t, green, color.RGBAModel.Convert(r.PixelImage(4, 4).At(1, 1)))
 
 	r.SetYCbCr(solidYCbCr(4, 4, 51, 109, 212), canvas.YCbCrBT709, false)
-	assert.Nil(t, r.StreamPix)
+	assert.Nil(t, shapes.StreamOf(r).Pix)
 	assert.Equal(t, image.Rect(0, 0, 4, 4), r.PixelImage(2, 2).Bounds())
 }

@@ -426,16 +426,16 @@ func TestWheelPicker_SpinRasterizesNoSVG(t *testing.T) {
 
 	rasters := make([]image.Image, len(imgs))
 	for i, img := range imgs {
-		rasters[i] = img.Image
+		rasters[i] = img.Image()
 	}
 	redrawn := 0
 	for range 6 {
 		drag(wp, elapsed, -13, 1)
 		w.Canvas().(test.WindowlessCanvas).Capture()
 		for i, img := range imgs {
-			if rasters[i] != nil && img.Image != rasters[i] {
+			if rasters[i] != nil && img.Image() != rasters[i] {
 				redrawn++
-				rasters[i] = img.Image
+				rasters[i] = img.Image()
 			}
 		}
 	}

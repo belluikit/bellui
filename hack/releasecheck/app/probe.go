@@ -735,7 +735,7 @@ func (p *probe) strokes() {
 		sz := size
 		img2, ok := p.find(func(o core.CanvasObject) bool {
 			i, isImg := o.(*canvas.Image)
-			return isImg && i.Resource != nil && i.Resource.Name() == "stroke.svg" && i.Size().Width == sz
+			return isImg && i.Resource() != nil && i.Resource().Name() == "stroke.svg" && i.Size().Width == sz
 		})
 		if !ok {
 			p.expect(false, fmt.Sprintf("SM-08: the %v dp ring is on screen", size), "not found")

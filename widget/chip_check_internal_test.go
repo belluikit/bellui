@@ -67,7 +67,7 @@ func TestFilterChip_CheckMarkDisabled(t *testing.T) {
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	r.Refresh()
 	assert.True(t, r.check.Visible())
-	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource.Name())
+	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource().Name())
 }
 
 // Under RTL the mark leads from the right, as the rest of the row mirrors.
