@@ -41,22 +41,22 @@ func TestEntry_PageScrollsViewport(t *testing.T) {
 	e.CursorRow, e.CursorColumn = 0, 0
 	e.Refresh()
 
-	assert.NotNil(t, e.scroll)
-	assert.Zero(t, e.scroll.Offset.Y, "starts scrolled to the top")
+	assert.NotNil(t, e.scroller)
+	assert.Zero(t, e.scroller.Offset.Y, "starts scrolled to the top")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
 	tree.CatchUpAll()
-	afterOne := e.scroll.Offset.Y
+	afterOne := e.scroller.Offset.Y
 	assert.Greater(t, afterOne, float32(0), "PageDown scrolls the viewport down")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageDown})
 	tree.CatchUpAll()
-	afterTwo := e.scroll.Offset.Y
+	afterTwo := e.scroller.Offset.Y
 	assert.Greater(t, afterTwo, afterOne, "a second PageDown scrolls further")
 
 	e.TypedKey(&event.KeyEvent{Name: event.KeyPageUp})
 	tree.CatchUpAll()
-	assert.Less(t, e.scroll.Offset.Y, afterTwo, "PageUp scrolls the viewport back up")
+	assert.Less(t, e.scroller.Offset.Y, afterTwo, "PageUp scrolls the viewport back up")
 }
 
 func clickPrimary(e *Entry, ev *event.PointEvent) {
@@ -80,11 +80,11 @@ func TestEntry_HideShadows_SingleVsMultiLine(t *testing.T) {
 	// content" affordance.
 	single := NewEntry()
 	cache.Renderer(single) // build the renderer so e.scroll is created
-	assert.True(t, single.scroll.HideShadows)
+	assert.True(t, single.scroller.HideShadows)
 
 	multi := NewMultiLineEntry()
 	cache.Renderer(multi)
-	assert.False(t, multi.scroll.HideShadows)
+	assert.False(t, multi.scroller.HideShadows)
 }
 
 func TestEntry_DoubleTapped(t *testing.T) {
@@ -425,7 +425,7 @@ func TestEntry_ContentSizeAndPlacementWithIcon(t *testing.T) {
 
 	renderer.Layout(entry.MinSize())
 	// Scrollable content should be positioned after the icon, with correct padding
-	assert.Equal(t, contentPos, entry.scroll.Position())
+	assert.Equal(t, contentPos, entry.scroller.Position())
 
 	entry.Wrapping = bellui.TextWrapOff
 	entry.Scroll = bellui.ScrollNone
@@ -544,10 +544,10 @@ func TestEntry_PlaceholderTextStyle(t *testing.T) {
 	e.TextStyle = bellui.TextStyle{Bold: true, Italic: true}
 
 	w := test.NewTempWindow(t, e)
-	assert.Equal(t, e.TextStyle, e.placeholder.segments[0].(*TextSegment).Style.TextStyle)
+	assert.Equal(t, e.TextStyle, e.placeholderView.segments[0].(*TextSegment).Style.TextStyle)
 
 	w.Canvas().Focus(e)
-	assert.Equal(t, e.TextStyle, e.placeholder.segments[0].(*TextSegment).Style.TextStyle)
+	assert.Equal(t, e.TextStyle, e.placeholderView.segments[0].(*TextSegment).Style.TextStyle)
 }
 
 func TestEntry_Tab(t *testing.T) {

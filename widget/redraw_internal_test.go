@@ -43,12 +43,12 @@ func TestEntry_FocusLeavesTheScroll(t *testing.T) {
 	test.Frame(w.Canvas())
 
 	for _, step := range []func(){func() { w.Canvas().Focus(e) }, w.Canvas().Unfocus} {
-		e.scroll.ScrollToBottom()
-		at := e.scroll.Offset
+		e.scroller.ScrollToBottom()
+		at := e.scroller.Offset
 		require.NotZero(t, at.Y)
 		step()
 		test.Frame(w.Canvas())
-		assert.Equal(t, at, e.scroll.Offset)
+		assert.Equal(t, at, e.scroller.Offset)
 	}
 }
 

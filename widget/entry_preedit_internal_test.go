@@ -36,12 +36,12 @@ func TestEntry_PreeditCursorRectangle_SubtractsScrollOffset(t *testing.T) {
 	w.Resize(geo.NewSize(120, 60))
 	e.SetText("a\nb\nc\nd\ne\nf\ng\nh")
 	e.CursorRow, e.CursorColumn = 4, 0
-	require.NotNil(t, e.scroll, "a multi-line entry has an internal scroll")
+	require.NotNil(t, e.scroller, "a multi-line entry has an internal scroll")
 
-	e.scroll.Offset = geo.NewPos(0, 0)
+	e.scroller.Offset = geo.NewPos(0, 0)
 	unscrolled := e.PreeditCursorRectangle()
 
-	e.scroll.Offset = geo.NewPos(7, 20)
+	e.scroller.Offset = geo.NewPos(7, 20)
 	scrolled := e.PreeditCursorRectangle()
 
 	assert.InDelta(t, unscrolled.Pos.X-7, scrolled.Pos.X, 0.01, "scroll X is subtracted")

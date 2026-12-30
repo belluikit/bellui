@@ -118,7 +118,7 @@ func TestEntryAccessibleLayout_RangeBoundsScrolled(t *testing.T) {
 	// Scroll deep into the document: the rows above the viewport must be
 	// skipped (the binary search over row tops), the visible ones clipped to
 	// the viewport, and the walk must stop below the fold.
-	e.scroll.Offset.Y = 1000
+	e.scroller.Offset.Y = 1000
 	total := len([]rune(e.Text))
 	rects := e.AccessibleRangeBounds(0, total)
 	require.NotEmpty(t, rects, "a mid-document viewport still reports its visible lines")

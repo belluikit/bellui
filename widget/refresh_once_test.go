@@ -62,5 +62,5 @@ func TestEntrySetTextRefreshesTextOnce(t *testing.T) {
 	cache.Renderer(e)
 
 	assert.Equal(t, 2, richTextRefreshes(t, func() { e.SetText("after") }), "one text and one placeholder refresh")
-	assert.Equal(t, "after", e.text.String())
+	assert.Equal(t, "after", e.textView.String())
 }

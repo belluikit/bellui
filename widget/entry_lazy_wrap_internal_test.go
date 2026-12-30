@@ -43,14 +43,14 @@ func TestEntry_LazyWrap_NoFullMeasureOnFirstLayout(t *testing.T) {
 	const lines = 50000
 	e, _ := newLargeWrappedEntry(t, lines)
 
-	require.True(t, e.text.canVirtualize())
-	require.Greater(t, e.text.buf.LineCount(), lines, "logical lines counted analytically")
+	require.True(t, e.textView.canVirtualize())
+	require.Greater(t, e.textView.buf.LineCount(), lines, "logical lines counted analytically")
 
 	// Wrapping multiplies the visual-row estimate well past the logical-line count.
-	require.Greater(t, e.text.rows(), lines)
+	require.Greater(t, e.textView.rows(), lines)
 
 	// Only a small viewport band is shaped, NOT every line.
-	measured := measuredLineCount(&e.text)
+	measured := measuredLineCount(&e.textView)
 	assert.Greater(t, measured, 0, "the visible band is measured")
 	assert.Less(t, measured, 300,
 		"first layout shaped only the viewport band (%d lines), not all %d", measured, lines)
@@ -64,14 +64,14 @@ func TestEntry_LazyWrap_NoFullMeasureOnFirstLayout(t *testing.T) {
 // newly-revealed band, leaving far-away lines unmeasured.
 func TestEntry_LazyWrap_WindowMeasuresOnlyBand(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 50000)
-	require.True(t, e.text.canVirtualize())
+	require.True(t, e.textView.canVirtualize())
 
 	// Scroll deep into the document and re-window.
 	_, stride := e.RowMetrics()
-	e.scroll.ScrollToOffset(geo.NewPos(0, 20000*stride))
+	e.scroller.ScrollToOffset(geo.NewPos(0, 20000*stride))
 	e.updateTextViewport()
 
-	after := measuredLineCount(&e.text)
+	after := measuredLineCount(&e.textView)
 	// A deep scroll measures the new band (a handful of lines) but nowhere near all.
 	assert.Less(t, after, 600,
 		"a deep scroll measured %d lines total — should stay windowed", after)
@@ -97,18 +97,18 @@ func TestEntry_LazyWrap_CaretRoundTripDeep(t *testing.T) {
 // ballpark beforehand (so the scroll extent is reasonable, not wildly wrong).
 func TestEntry_LazyWrap_ConvergesToExact(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 5000) // > threshold ⇒ estimated
-	require.True(t, e.text.canVirtualize())
+	require.True(t, e.textView.canVirtualize())
 
-	est := e.text.rows()
+	est := e.textView.rows()
 
 	// Force every line to be measured, then recompute the exact total.
-	for i := 0; i < e.text.buf.LineCount(); i++ {
-		e.text.ensureLineMeasured(i)
+	for i := 0; i < e.textView.buf.LineCount(); i++ {
+		e.textView.ensureLineMeasured(i)
 	}
-	e.text.prefixDirty = true
-	exact := e.text.lazyRowCount()
+	e.textView.prefixDirty = true
+	exact := e.textView.lazyRowCount()
 
-	assert.Equal(t, exact, e.text.rows(), "rows() is exact once all lines are measured")
+	assert.Equal(t, exact, e.textView.rows(), "rows() is exact once all lines are measured")
 	// The pre-measurement estimate should be within a modest factor of exact.
 	assert.InEpsilon(t, exact, est, 0.5,
 		"estimate %d should be within 50%% of exact %d", est, exact)
@@ -127,7 +127,7 @@ func TestEntry_LazyWrap_SelectAllContent(t *testing.T) {
 // row count are exact for the common medium-document case.
 func TestEntry_LazyWrap_DenseParityBelowThreshold(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, lazyMeasureAllMaxLines-1)
-	require.True(t, e.text.canVirtualize())
-	assert.Equal(t, e.text.buf.LineCount(), measuredLineCount(&e.text),
+	require.True(t, e.textView.canVirtualize())
+	assert.Equal(t, e.textView.buf.LineCount(), measuredLineCount(&e.textView),
 		"a sub-threshold wrapped document is measured eagerly (exact)")
 }

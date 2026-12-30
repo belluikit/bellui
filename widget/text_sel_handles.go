@@ -118,15 +118,15 @@ func (e *Entry) selectionHandleCaretRect(row, col int) geo.Rectangle {
 }
 
 func (e *Entry) selectionHandleScroll() geo.Position {
-	if e.scroll == nil {
+	if e.scroller == nil {
 		return geo.Position{}
 	}
-	return e.scroll.Offset
+	return e.scroller.Offset
 }
 
 func (e *Entry) selectionHandleLineHeight() float32 {
 	th := e.Theme()
-	return e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+	return e.textView.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
 }
 
 // dragSelectionHandle moves one selection edge to a dragged content

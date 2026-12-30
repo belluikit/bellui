@@ -48,7 +48,7 @@ func selHostEntry(t *testing.T) *Entry {
 // selRowPoint is a point on row row of the text, x points in, in the
 // selectable's coordinates.
 func selRowPoint(e *Entry, row int, x float32) geo.Position {
-	h := e.text.MinSize().Height / 4
+	h := e.textView.MinSize().Height / 4
 	return geo.NewPos(x, h*float32(row)+h/2)
 }
 
@@ -118,9 +118,9 @@ func TestEntry_ClickOnItsSelectableInAScrolledEntry(t *testing.T) {
 	e.SetText(strings.Join(lines, "\n"))
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(300, 120))
-	rowH := e.text.MinSize().Height / 30
-	e.scroll.ScrollToOffset(geo.NewPos(0, rowH*10))
-	require.NotZero(t, e.scroll.Offset.Y)
+	rowH := e.textView.MinSize().Height / 30
+	e.scroller.ScrollToOffset(geo.NewPos(0, rowH*10))
+	require.NotZero(t, e.scroller.Offset.Y)
 
 	press := geo.NewPos(20, rowH*12+rowH/2)
 	e.sel.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: press}})
@@ -179,7 +179,7 @@ func TestEntry_SelectableHostPointMatchesTheDriver(t *testing.T) {
 			w := test.NewTempWindow(t, e)
 			w.Resize(geo.NewSize(300, 120))
 			if scroll {
-				e.scroll.ScrollToOffset(geo.NewPos(0, 50))
+				e.scroller.ScrollToOffset(geo.NewPos(0, 50))
 			}
 			hold := geo.NewPos(20, 30)
 			e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: hold}})
@@ -189,7 +189,7 @@ func TestEntry_SelectableHostPointMatchesTheDriver(t *testing.T) {
 
 			d := bellui.CurrentApp().Driver()
 			c := d.CanvasForObject(e)
-			p := geo.NewPos(17, 13).Add(e.scroll.Offset)
+			p := geo.NewPos(17, 13).Add(e.scroller.Offset)
 			abs := d.AbsolutePositionForObject(e.sel).Add(p)
 			o, _, _ := intdriver.FindObjectAtPositionMatching(abs, func(o core.CanvasObject) bool { return o == e.sel }, nil, c.Content())
 			require.True(t, o == core.CanvasObject(e.sel), "the driver must know where the selectable is for this to compare anything")

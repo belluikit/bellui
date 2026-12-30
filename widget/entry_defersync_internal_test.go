@@ -105,7 +105,7 @@ func TestEntryDeferTextSync_FocusLostSyncs(t *testing.T) {
 	e.FocusLost()
 	assert.Equal(t, "abcd", e.Text)
 	assert.Equal(t, 1, changed)
-	assert.False(t, e.text.deferredDirty)
+	assert.False(t, e.textView.deferredDirty)
 }
 
 // TestEntryDeferTextSync_SubmitSyncs pins submission as a sync point: the
@@ -255,7 +255,7 @@ func TestEntryDeferTextSync_ComposeSyncExcludesPreedit(t *testing.T) {
 	got := e.SyncText()
 	assert.Equal(t, "abc", got, "sync must exclude in-progress preedit")
 	assert.Equal(t, "abc", e.Text)
-	assert.True(t, e.text.deferredDirty, "identity stays deferred while composing")
+	assert.True(t, e.textView.deferredDirty, "identity stays deferred while composing")
 
 	e.ComposeCommit("日本")
 	assert.Equal(t, "abc日本", e.SyncText())
@@ -316,11 +316,11 @@ func TestEntryDeferTextSync_ExternalTextWriteWins(t *testing.T) {
 	defer w.Close()
 
 	e.TypedRune('d')
-	assert.True(t, e.text.deferredDirty)
+	assert.True(t, e.textView.deferredDirty)
 
 	e.SetText("replaced")
 	assert.Equal(t, "replaced", e.Text)
-	assert.False(t, e.text.deferredDirty)
+	assert.False(t, e.textView.deferredDirty)
 	assert.Equal(t, "replaced", e.textProvider().buf.String())
 	assert.Equal(t, "replaced", e.SyncText())
 }

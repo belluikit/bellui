@@ -43,7 +43,7 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 	entry.Refresh()
 	tree.CatchUpAll()
 
-	require.False(t, entry.text.canVirtualize(), "scroll-none entry must use the non-virtual path")
+	require.False(t, entry.textView.canVirtualize(), "scroll-none entry must use the non-virtual path")
 
 	// Collect gutter line-number fragments (monospace, numeric) and the visible
 	// content text fragments (non-transparent) from the provider renderer.

@@ -41,7 +41,7 @@ func (h entrySelectionHost) inEntry(p geo.Position) geo.Position {
 	e := h.e
 	p = p.Add(e.sel.Position()).Add(e.content.Position())
 	if !e.contentUnscrolled() {
-		p = p.Add(e.scroll.Position())
+		p = p.Add(e.scroller.Position())
 	}
 	return p
 }

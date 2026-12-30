@@ -21,7 +21,7 @@ import (
 //
 // Since: 1.0
 func (e *Entry) LineCount() int {
-	p := &e.text
+	p := &e.textView
 	// The identity chain (pre-rebrand tracker #400/#410) keeps Entry.Text and the buffer's
 	// string anchor as the same object while the buffer is current —
 	// including between DeferTextSync sync points, where the anchor is the

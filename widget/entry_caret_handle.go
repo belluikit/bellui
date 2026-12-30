@@ -189,7 +189,7 @@ func (h *entryCaretHandle) sync() {
 
 	entrySize := e.Size()
 
-	anchor := rect.Pos.Subtract(e.scroll.Offset) // entry-relative caret top
+	anchor := rect.Pos.Subtract(e.scroller.Offset) // entry-relative caret top
 	if anchor.Y+rect.Size.Height <= 0 || anchor.Y >= entrySize.Height ||
 		anchor.X < -rect.Size.Width || anchor.X > entrySize.Width {
 		h.grab.Hide()
@@ -263,12 +263,12 @@ func (h *entryCaretHandle) drag(d *event.DragEvent) {
 	// the point it hangs from, where the finger actually grabbed it when
 	// known, into the entry's coordinates (#1008), then lift it into that line.
 	th := e.Theme()
-	lineHeight := e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+	lineHeight := e.textView.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
 	grab := h.grab.Size().Height / 2
 	if h.grab.grabY >= 0 {
 		grab = h.grab.grabY
 	}
-	content := hostPointAt(e.super(), finger.AddXY(0, -grab)).Add(e.scroll.Offset)
+	content := hostPointAt(e.super(), finger.AddXY(0, -grab)).Add(e.scroller.Offset)
 	content.Y -= lineHeight / 2
 
 	prevRow, prevCol := e.CursorRow, e.CursorColumn

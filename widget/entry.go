@@ -283,9 +283,9 @@ type Entry struct {
 
 	cursorAnim *entryCursorAnimation
 
-	dirty   bool
-	focused bool
-	text    RichText
+	dirty    bool
+	focused  bool
+	textView RichText
 	// textSynced records that SyncState just synced the segments and refreshed
 	// the text, so the renderer's Refresh that BaseWidget.Refresh runs next
 	// need not do it again (#488).
@@ -332,13 +332,13 @@ type Entry struct {
 	// slice inside the latency-sensitive call that armed the prefill.
 	hlPrefill       *bellui.Animation
 	hlPrefillArming bool
-	placeholder     RichText
+	placeholderView RichText
 
 	// actionDisabledByEntry is the ActionItem the entry disabled because it
 	// was disabled itself, for Enable to switch back on (#1404).
 	actionDisabledByEntry core.Disableable
 	content               *entryContent
-	scroll                *widget.Scroll
+	scroller              *widget.Scroll
 
 	// useful for Form validation (as the error text should only be shown when
 	// the entry is unfocused)
@@ -791,8 +791,8 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	// already-materialized rows without consulting the highlighter, so a
 	// render-path arm could not be relied on either. Idempotent when the
 	// prefill is already running; a completed chain does not re-arm.
-	if e.LineHighlighter != nil && e.text.lazy && e.text.buf != nil &&
-		e.hlComputedThrough < e.text.buf.LineCount() {
+	if e.LineHighlighter != nil && e.textView.lazy && e.textView.buf != nil &&
+		e.hlComputedThrough < e.textView.buf.LineCount() {
 		e.startHlPrefill()
 	}
 
@@ -809,12 +809,12 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	e.content = &entryContent{entry: e}
 	e.content.ExtendBaseWidget(e.content)
 	e.sel.holder = e.content
-	e.scroll = widget.NewScroll(nil)
+	e.scroller = widget.NewScroll(nil)
 	// A single-line text field clips its overflowing text at the edge rather
 	// than fading it; suppress the scroll's edge fade-shadows so they don't dim
 	// the text (or the border) at the scrolled edge (pre-rebrand tracker #357). Multi-line entries
 	// keep their vertical fade-shadow as a genuine "more content" affordance.
-	e.scroll.HideShadows = !e.MultiLine
+	e.scroller.HideShadows = !e.MultiLine
 	// The border is drawn after the content/scroll so its stroke always
 	// composites crisply on top. The scroll viewport spans the full width and
 	// shows edge fade-shadows when text overflows; drawing it under the border
@@ -822,15 +822,15 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	// scroll offset flips between edges (pre-rebrand tracker #353).
 	objects := []core.CanvasObject{box}
 	if e.Wrapping != bellui.TextWrapOff || e.Scroll != widget.ScrollNone {
-		e.scroll.Content = e.content
-		objects = append(objects, e.scroll)
+		e.scroller.Content = e.content
+		objects = append(objects, e.scroller)
 	} else {
-		e.scroll.Hide()
+		e.scroller.Hide()
 		objects = append(objects, e.content)
 	}
 	objects = append(objects, border)
-	e.content.scroll = e.scroll
-	e.scroll.OnScrolled = func(pos geo.Position) {
+	e.content.scroll = e.scroller
+	e.scroller.OnScrolled = func(pos geo.Position) {
 		e.updateTextViewport()
 		if e.OnScrolled != nil {
 			e.OnScrolled(pos)
@@ -855,7 +855,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 
 	e.syncSegments()
-	r := &entryRenderer{box: box, border: border, scroll: e.scroll, icon: icon, objects: objects, entry: e}
+	r := &entryRenderer{box: box, border: border, scroll: e.scroller, icon: icon, objects: objects, entry: e}
 	r.indicator = shapeEntryChrome(box, border, e.Style != EntryStyleOutlined, false,
 		th.Size(theme.SizeNameInputRadius), th.Size(theme.SizeNameInputBorder))
 	return r
@@ -910,8 +910,8 @@ func (e *Entry) PreeditCursorRectangle() geo.Rectangle {
 	e.cursorMu.Unlock()
 
 	r := e.caretRect(row, col, true)
-	if e.scroll != nil {
-		r.Pos = r.Pos.Subtract(e.scroll.Offset)
+	if e.scroller != nil {
+		r.Pos = r.Pos.Subtract(e.scroller.Offset)
 	}
 	return r
 }
@@ -987,7 +987,7 @@ func (e *Entry) CursorTextOffset() (pos int) {
 // Cursor returns the cursor type of this widget.
 // Returns the default pointer over the gutter, I-beam over text.
 func (e *Entry) Cursor() desktop.Cursor {
-	if e.text.gutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.text.gutterWidth {
+	if e.textView.gutterWidth > 0 && e.lastMouseX >= 0 && e.lastMouseX < e.textView.gutterWidth {
 		return desktop.DefaultCursor
 	}
 	return desktop.TextCursor
@@ -996,20 +996,20 @@ func (e *Entry) Cursor() desktop.Cursor {
 // gutterRowAt returns the 0-based row index at the given Y coordinate,
 // using the same cached row geometry as text selection hit-testing.
 func (e *Entry) gutterRowAt(y float32) int {
-	numRows := e.text.rows()
+	numRows := e.textView.rows()
 	// O(1) analytic inverse for the lazy model (pre-rebrand tracker #160); cached-geometry scan otherwise.
-	if row := e.text.rowAtY(y); row >= 0 {
+	if row := e.textView.rowAtY(y); row >= 0 {
 		return row
 	}
 	// Fallback: uniform row height.
 	th := e.Theme()
 	textSize := th.Size(theme.SizeNameText)
-	rowH := e.text.charMinSize(false, e.TextStyle, textSize).Height
+	rowH := e.textView.charMinSize(false, e.TextStyle, textSize).Height
 	if rowH <= 0 {
 		return -1
 	}
 	innerPad := th.Size(theme.SizeNameInnerPadding)
-	row := int((y - innerPad + e.text.inset.Height) / rowH)
+	row := int((y - innerPad + e.textView.inset.Height) / rowH)
 	if row < 0 {
 		return 0
 	}
@@ -1067,7 +1067,7 @@ func (e *Entry) LongPressed(ev *event.PointEvent) {
 
 	e.requestFocus()
 	e.syncSelectable()
-	e.updateMousePointer(ev.Position.Add(e.scroll.Offset), false)
+	e.updateMousePointer(ev.Position.Add(e.scroller.Offset), false)
 	if e.Password {
 		// A concealed field must not reveal word boundaries; the release
 		// still opens the context menu (Paste / Select all).
@@ -1126,7 +1126,7 @@ func (e *Entry) DragEnd() {
 	if e.touchPointer && e.touchSelection && e.sel.selecting && bellui.CurrentDevice().IsMobile() {
 		if _, ok := e.SelectionRange(); ok {
 			rect := e.caretRect(e.CursorRow, e.CursorColumn, true)
-			pos := rect.Pos.Subtract(e.scroll.Offset).AddXY(0, rect.Size.Height)
+			pos := rect.Pos.Subtract(e.scroller.Offset).AddXY(0, rect.Size.Height)
 			abs := bellui.AbsolutePositionForPoint(e.super(), pos)
 			e.TappedSecondary(&event.PointEvent{AbsolutePosition: abs, Position: pos})
 		}
@@ -1226,7 +1226,7 @@ func (e *Entry) FocusLost() {
 	// Focus loss is a deferred-mode sync point (pre-rebrand tracker #410): the composition was
 	// cancelled above, so pending edits materialize into Text here and the
 	// deferred OnChanged/Validator/binding write observe the final text.
-	if e.text.deferredDirty {
+	if e.textView.deferredDirty {
 		e.syncDeferredTextNotify()
 	}
 
@@ -1339,15 +1339,15 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 	e.pressedWord.clear()
 
 	// Detect clicks in the gutter area BEFORE focus/selection to avoid side effects.
-	if e.OnGutterTap != nil && e.text.gutterWidth > 0 {
+	if e.OnGutterTap != nil && e.textView.gutterWidth > 0 {
 		clickX := m.Position.X
-		if e.scroll != nil {
-			clickX += e.scroll.Offset.X
+		if e.scroller != nil {
+			clickX += e.scroller.Offset.X
 		}
-		if clickX < e.text.gutterWidth {
+		if clickX < e.textView.gutterWidth {
 			clickY := m.Position.Y
-			if e.scroll != nil {
-				clickY += e.scroll.Offset.Y
+			if e.scroller != nil {
+				clickY += e.scroller.Offset.Y
 			}
 			row := e.gutterRowAt(clickY)
 			if row >= 0 {
@@ -1361,7 +1361,7 @@ func (e *Entry) MouseDown(m *desktop.MouseEvent) {
 
 	// Update cursor position BEFORE requesting focus so that FocusGained's
 	// refresh scrolls to the clicked location, not the old cursor position.
-	e.updateMousePointer(m.Position.Add(e.scroll.Offset), m.Button == desktop.MouseButtonSecondary)
+	e.updateMousePointer(m.Position.Add(e.scroller.Offset), m.Button == desktop.MouseButtonSecondary)
 
 	e.requestFocus()
 
@@ -1435,9 +1435,9 @@ func (e *Entry) applyUndoAction(action entryUndoAction, redo bool) {
 // SyncState syncs Entry's public fields to internal rendering state.
 // Called automatically by BaseWidget.Refresh() before the renderer refreshes.
 func (e *Entry) SyncState() {
-	if len(e.text.segments) > 0 {
+	if len(e.textView.segments) > 0 {
 		e.syncSegments()
-		e.text.Refresh()
+		e.textView.Refresh()
 		e.textSynced = true
 	}
 
@@ -1455,7 +1455,7 @@ func (e *Entry) SyncState() {
 // when only gutter visuals have changed.
 func (e *Entry) RefreshGutter() {
 	e.textProvider() // sync BreakpointLines / HighlightedRow to RichText
-	e.text.Refresh()
+	e.textView.Refresh()
 }
 
 // SelectableWhenDisabled reports that a disabled Entry keeps its text
@@ -1586,15 +1586,15 @@ func (e *Entry) SetMinRowsVisible(count int) {
 //
 // Since: 1.0
 func (e *Entry) RowMetrics() (topOffset, stride float32) {
-	e.text.node.Place() // a change not drawn yet may move the rows
+	e.textView.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): uniform stride, analytic Y — serve from RowGeometry of the
 	// first visible row instead of the (absent) dense rowYPos array.
-	if e.text.lazy {
-		stride = e.text.stride()
-		topOffset, _ = e.text.RowGeometry(e.text.firstVisibleAtOrAfter(0))
+	if e.textView.lazy {
+		stride = e.textView.stride()
+		topOffset, _ = e.textView.RowGeometry(e.textView.firstVisibleAtOrAfter(0))
 		if stride <= 0 {
 			th := e.Theme()
-			stride = e.text.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
+			stride = e.textView.charMinSize(false, e.TextStyle, th.Size(theme.SizeNameText)).Height
 		}
 		return
 	}
@@ -1602,15 +1602,15 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 	// rows (pre-rebrand tracker #141) the stride is the uniform visible-row advance and the offset is
 	// the first non-folded row's top, so a stale fold on row 0 does not yield a
 	// zero stride. Without folds this matches rowYPos[1]-rowYPos[0] exactly.
-	if len(e.text.rowYPos) >= 2 {
-		first := e.text.firstVisibleAtOrAfter(0)
-		if first >= len(e.text.rowYPos) {
+	if len(e.textView.rowYPos) >= 2 {
+		first := e.textView.firstVisibleAtOrAfter(0)
+		if first >= len(e.textView.rowYPos) {
 			first = 0
 		}
-		topOffset = e.text.rowYPos[first]
-		stride = e.text.stride()
+		topOffset = e.textView.rowYPos[first]
+		stride = e.textView.stride()
 		if stride <= 0 {
-			stride = e.text.rowYPos[1] - e.text.rowYPos[0]
+			stride = e.textView.rowYPos[1] - e.textView.rowYPos[0]
 		}
 		return
 	}
@@ -1618,7 +1618,7 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 	th := e.Theme()
 	textSize := th.Size(theme.SizeNameText)
 	topOffset = th.Size(theme.SizeNameInnerPadding) - th.Size(theme.SizeNameInputBorder)
-	stride = e.text.charMinSize(false, e.TextStyle, textSize).Height
+	stride = e.textView.charMinSize(false, e.TextStyle, textSize).Height
 	return
 }
 
@@ -1631,32 +1631,32 @@ func (e *Entry) RowMetrics() (topOffset, stride float32) {
 //
 // Since: 1.0
 func (e *Entry) RowPositions() (yPositions []float32, heights []float32) {
-	e.text.node.Place() // a change not drawn yet may move the rows
+	e.textView.node.Place() // a change not drawn yet may move the rows
 	// Lazy model (pre-rebrand tracker #157): no dense geometry array — synthesise positions analytically
 	// (uniform stride, fold-aware). O(rows); external gutters on very large documents
 	// should prefer the O(1) RowMetrics. Matches the dense rowYPos/rowHeight values.
-	if e.text.lazy {
-		n := e.text.rows()
+	if e.textView.lazy {
+		n := e.textView.rows()
 		if n == 0 {
 			return nil, nil
 		}
 		yPositions = make([]float32, n)
 		heights = make([]float32, n)
 		for i := 0; i < n; i++ {
-			yPositions[i], heights[i] = e.text.RowGeometry(i)
+			yPositions[i], heights[i] = e.textView.RowGeometry(i)
 		}
 		return
 	}
-	if len(e.text.rowYPos) == 0 {
+	if len(e.textView.rowYPos) == 0 {
 		return nil, nil
 	}
 	// Return positions relative to the scroll viewport (RichText internal
 	// coordinates). Callers that render outside the Entry should pad
 	// themselves to match the Entry's inputBorder offset.
-	yPositions = make([]float32, len(e.text.rowYPos))
-	copy(yPositions, e.text.rowYPos)
-	heights = make([]float32, len(e.text.rowHeight))
-	copy(heights, e.text.rowHeight)
+	yPositions = make([]float32, len(e.textView.rowYPos))
+	copy(yPositions, e.textView.rowYPos)
+	heights = make([]float32, len(e.textView.rowHeight))
+	copy(heights, e.textView.rowHeight)
 	return
 }
 
@@ -1665,11 +1665,11 @@ func (e *Entry) RowPositions() (yPositions []float32, heights []float32) {
 // window-sized re-render. No-op unless row virtualisation is active (pre-rebrand tracker #119). It
 // must not recompute row bounds, scroll, or re-enter Entry.Refresh.
 func (e *Entry) updateTextViewport() {
-	if e.scroll == nil || !e.text.canVirtualize() {
+	if e.scroller == nil || !e.textView.canVirtualize() {
 		return
 	}
-	if e.text.SetVisibleRange(e.scroll.Offset.Y, e.scroll.Size().Height) {
-		cache.Renderer(&e.text).Refresh()
+	if e.textView.SetVisibleRange(e.scroller.Offset.Y, e.scroller.Size().Height) {
+		cache.Renderer(&e.textView).Refresh()
 		// The selection overlay is windowed to the same band, so rebuild it for
 		// the new window as we scroll.
 		if e.sel != nil && e.sel.selecting {
@@ -1687,8 +1687,8 @@ func (e *Entry) SetPlaceHolder(text string) {
 		seg := e.placeholderProvider().segments[0].(*TextSegment)
 		oldText := seg.Text
 		seg.Text = text
-		e.placeholder.segmentEdited(seg, oldText, seg.Style)
-		e.placeholder.updateRowBounds()
+		e.placeholderView.segmentEdited(seg, oldText, seg.Style)
+		e.placeholderView.updateRowBounds()
 		e.placeholderProvider().Refresh()
 	})
 }
@@ -1867,7 +1867,7 @@ func (e *Entry) TouchDown(ev *mobile.TouchEvent) {
 
 	// Like MouseDown, translate the entry-relative touch position into content
 	// coordinates so the caret lands correctly in a scrolled entry.
-	at := ev.Position.Add(e.scroll.Offset)
+	at := ev.Position.Add(e.scroller.Offset)
 	e.touchDownAt = at
 	e.touchDownInSelection = e.sel.selecting
 	if e.touchDownInSelection {
@@ -2209,11 +2209,11 @@ func (e *Entry) typedKeyDelete(provider *RichText) bool {
 // back to a single row before the scroll viewport has a measured height (e.g.
 // before the first layout), so paging still advances.
 func (e *Entry) pageRowCount() int {
-	if e.scroll == nil {
+	if e.scroller == nil {
 		return 1
 	}
 	_, stride := e.RowMetrics()
-	viewH := e.scroll.Size().Height
+	viewH := e.scroller.Size().Height
 	if stride <= 0 || viewH <= 0 {
 		return 1
 	}
@@ -2420,7 +2420,7 @@ func (e *Entry) composedDisplay() string {
 		return e.Text
 	}
 	if e.preeditApplied > 0 {
-		return e.text.String()
+		return e.textView.String()
 	}
 	r := []rune(e.Text)
 	if e.preeditAnchor < 0 {
@@ -2899,7 +2899,7 @@ func (e *Entry) cutToClipboard(clipboard bellui.Clipboard) {
 	}
 	e.eraseSelectionAndUpdate()
 	// Deferred text sync (pre-rebrand tracker #410): notifications wait for the sync point.
-	if e.text.deferredDirty {
+	if e.textView.deferredDirty {
 		e.Refresh()
 		return
 	}
@@ -3078,27 +3078,27 @@ func (e *Entry) pasteFromClipboard(clipboard bellui.Clipboard) {
 
 // placeholderProvider returns the placeholder text handler for this entry
 func (e *Entry) placeholderProvider() *RichText {
-	e.placeholder.ExtendBaseWidget(&e.placeholder)
-	e.placeholder.drawnDisabled = true // the entry colours it (#1393)
-	if len(e.placeholder.segments) > 0 {
-		return &e.placeholder
+	e.placeholderView.ExtendBaseWidget(&e.placeholderView)
+	e.placeholderView.drawnDisabled = true // the entry colours it (#1393)
+	if len(e.placeholderView.segments) > 0 {
+		return &e.placeholderView
 	}
 
-	e.placeholder.scroll = widget.ScrollNone
-	e.placeholder.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
+	e.placeholderView.scroll = widget.ScrollNone
+	e.placeholderView.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
 
 	style := RichTextStyleInline
 	style.ColorName = theme.ColorNamePlaceHolder
 	style.TextStyle = e.TextStyle
 
-	e.placeholder.segments = []RichTextSegment{
+	e.placeholderView.segments = []RichTextSegment{
 		&TextSegment{
 			Style: style,
 			Text:  e.PlaceHolder,
 		},
 	}
 
-	return &e.placeholder
+	return &e.placeholderView
 }
 
 func (e *Entry) registerShortcut() {
@@ -3282,7 +3282,7 @@ func (e *Entry) selectingKeyHandler(key *event.KeyEvent) bool {
 		// clears the selection -- return handled
 		e.eraseSelectionAndUpdate()
 		// Deferred text sync (pre-rebrand tracker #410): notifications wait for the sync point.
-		if e.text.deferredDirty {
+		if e.textView.deferredDirty {
 			e.Refresh()
 			return true
 		}
@@ -3344,7 +3344,7 @@ func (e *Entry) updateHighlightCache() {
 		e.stopHlPrefill()
 		return
 	}
-	if e.text.lazy && e.text.buf != nil {
+	if e.textView.lazy && e.textView.buf != nil {
 		return // windowed: built and verified on demand in ensureHighlightedThrough
 	}
 
@@ -3480,10 +3480,10 @@ func (e *Entry) noteLazyLinesEdited(a, z, newCount int) {
 // and the background prefill (pre-rebrand tracker #417) usually gets there first, leaving only
 // the gap above its watermark to chain synchronously.
 func (e *Entry) ensureHighlightedThrough(target int) {
-	if e.LineHighlighter == nil || !e.text.lazy || e.text.buf == nil {
+	if e.LineHighlighter == nil || !e.textView.lazy || e.textView.buf == nil {
 		return
 	}
-	p := &e.text
+	p := &e.textView
 	// A content replacement rebuilds the provider's buffer object (SetText,
 	// external write); restart the chain — cached entries still shortcut
 	// unchanged prefixes via the per-line compare below, but the trusted
@@ -3663,7 +3663,7 @@ func (e *Entry) hlPrefillTick() {
 
 	deadline := time.Now().Add(hlPrefillFrameBudget)
 	for {
-		p := &e.text
+		p := &e.textView
 		if e.LineHighlighter == nil || !p.lazy || p.buf == nil {
 			e.stopHlPrefill()
 			return
@@ -3700,13 +3700,13 @@ func (e *Entry) repaintIfPrefillReachedViewport(before int) {
 	if now <= before {
 		return
 	}
-	visStart, visEnd := e.text.visibleRowRange()
+	visStart, visEnd := e.textView.visibleRowRange()
 	if visEnd <= visStart {
 		return
 	}
 	if before < visEnd && now > visStart {
 		e.hlPrefillRepaints++
-		e.text.Refresh()
+		e.textView.Refresh()
 	}
 }
 
@@ -3838,38 +3838,38 @@ func (e *Entry) syncSelectable() {
 
 // textProvider returns the text handler for this entry
 func (e *Entry) textProvider() *RichText {
-	e.text.ExtendBaseWidget(&e.text)
-	e.text.drawnDisabled = true // the entry colours it (#1393)
+	e.textView.ExtendBaseWidget(&e.textView)
+	e.textView.drawnDisabled = true // the entry colours it (#1393)
 	// Always keep RowHighlighter and ShowLineNumbers in sync.
 	if e.LineHighlighter != nil {
-		e.text.rowHighlighter = e.styleRunsForRow
-		e.text.showLineNumbers = !e.SuppressGutter
-		if e.text.onLazyLinesEdited == nil {
-			e.text.onLazyLinesEdited = e.noteLazyLinesEdited
+		e.textView.rowHighlighter = e.styleRunsForRow
+		e.textView.showLineNumbers = !e.SuppressGutter
+		if e.textView.onLazyLinesEdited == nil {
+			e.textView.onLazyLinesEdited = e.noteLazyLinesEdited
 		}
 	}
 	// Sync debugger fields to the underlying RichText (suppressed with gutter).
 	if e.SuppressGutter {
-		e.text.breakpointLines = nil
-		e.text.highlightedRow = 0
+		e.textView.breakpointLines = nil
+		e.textView.highlightedRow = 0
 	} else {
-		e.text.breakpointLines = e.BreakpointLines
-		e.text.highlightedRow = e.HighlightedRow
+		e.textView.breakpointLines = e.BreakpointLines
+		e.textView.highlightedRow = e.HighlightedRow
 	}
-	if len(e.text.segments) > 0 {
-		return &e.text
+	if len(e.textView.segments) > 0 {
+		return &e.textView
 	}
 
 	if e.Text != "" {
 		e.dirty = true
 	}
 
-	e.text.scroll = widget.ScrollNone
-	e.text.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
-	e.text.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
+	e.textView.scroll = widget.ScrollNone
+	e.textView.inset = geo.NewSize(0, e.Theme().Size(theme.SizeNameInputBorder))
+	e.textView.segments = []RichTextSegment{&TextSegment{Style: RichTextStyleInline, Text: e.composedDisplay()}}
 	// Wire the highlight cache (and preedit underline) to the RichText renderer.
-	e.text.rowHighlighter = e.styleRunsForRow
-	return &e.text
+	e.textView.rowHighlighter = e.styleRunsForRow
+	return &e.textView
 }
 
 // textWrap calculates the wrapping that we should apply.
@@ -3961,7 +3961,7 @@ func (e *Entry) updateText(text string, fromBinding bool) bool {
 	changed := e.Text != text
 	e.Text = text
 	e.syncSegments()
-	e.text.updateRowBounds()
+	e.textView.updateRowBounds()
 
 	// A wholesale replacement voids the highlight chain: Entry.SetText resets
 	// the cache before reaching here (the buffer object may survive when the
@@ -3971,8 +3971,8 @@ func (e *Entry) updateText(text string, fromBinding bool) bool {
 	// rows without consulting the highlighter, so a render-side hook is not
 	// guaranteed to run. Ordinary edits keep their cache (noteLazyLinesEdited)
 	// and don't arm.
-	if e.LineHighlighter != nil && e.text.lazy && e.text.buf != nil &&
-		(e.hlBuf != e.text.buf || (e.hlComputedThrough == 0 && e.hlCache == nil)) {
+	if e.LineHighlighter != nil && e.textView.lazy && e.textView.buf != nil &&
+		(e.hlBuf != e.textView.buf || (e.hlComputedThrough == 0 && e.hlCache == nil)) {
 		e.startHlPrefill()
 	}
 
@@ -4015,7 +4015,7 @@ func (e *Entry) updateTextAndRefresh(text string, fromBinding bool) {
 // took the normal path (mode off, or the fast path did not apply) and the
 // caller must run the default tail.
 func (e *Entry) editDeferred() bool {
-	if !e.text.deferredDirty {
+	if !e.textView.deferredDirty {
 		return false
 	}
 	e.dirty = true
@@ -4097,7 +4097,7 @@ func (e *Entry) typedKeyReturn(provider *RichText, multiLine bool) {
 	text := e.Text
 	// Submission is a deferred-mode sync point (pre-rebrand tracker #410): OnSubmitted must see
 	// the current text, and the pending OnChanged/Validator run first.
-	if onSubmitted != nil && (!multiLine || selectDown) && e.text.deferredDirty {
+	if onSubmitted != nil && (!multiLine || selectDown) && e.textView.deferredDirty {
 		text = e.syncDeferredTextNotify()
 	}
 
@@ -4400,13 +4400,13 @@ func (r *entryRenderer) Refresh() {
 		r.entry.textSynced = false
 	} else {
 		r.entry.syncSegments()
-		r.entry.text.updateRowBounds()
-		r.entry.text.Refresh()
+		r.entry.textView.updateRowBounds()
+		r.entry.textView.Refresh()
 	}
-	r.entry.placeholder.updateRowBounds()
+	r.entry.placeholderView.updateRowBounds()
 	// Syntax highlighting is applied in textRenderer.Refresh() via
 	// applySyntaxColors() using the RowHighlighter callback.
-	r.entry.placeholder.Refresh()
+	r.entry.placeholderView.Refresh()
 
 	th := r.entry.Theme()
 	inputBorder := th.Size(theme.SizeNameInputBorder)
@@ -4656,7 +4656,7 @@ func (r *entryContentRenderer) MinSize() geo.Size {
 	minSize := r.content.entry.placeholderProvider().MinSize()
 
 	if r.content.entry.textProvider().len() > 0 {
-		minSize = r.content.entry.text.MinSize()
+		minSize = r.content.entry.textView.MinSize()
 	}
 
 	return minSize
@@ -4753,7 +4753,7 @@ func (r *entryContentRenderer) moveCursor() {
 	textSize := th.Size(theme.SizeNameText)
 	inputBorder := th.Size(theme.SizeNameInputBorder)
 
-	lineHeight := r.content.entry.text.charMinSize(r.content.entry.Password, r.content.entry.TextStyle, textSize).Height
+	lineHeight := r.content.entry.textView.charMinSize(r.content.entry.Password, r.content.entry.TextStyle, textSize).Height
 	r.cursor.Resize(geo.NewSize(inputBorder, lineHeight))
 	r.cursor.Move(r.content.entry.CursorPosition())
 

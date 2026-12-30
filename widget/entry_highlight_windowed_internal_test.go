@@ -401,7 +401,7 @@ func TestHighlight_PrefillCompletesAfterSetText(t *testing.T) {
 	require.NotNil(t, e.hlPrefill, "prefill armed on fresh content")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough,
 		"prefill chained the whole document")
 	assert.LessOrEqual(t, *calls, 5001+1, "prefill highlights each line exactly once")
 
@@ -453,7 +453,7 @@ func TestHighlight_PrefillRestartsOnSetText(t *testing.T) {
 	e.textProvider().updateRowBounds()
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 	assert.Equal(t, "fresh content line", e.hlCache[1500].text,
 		"prefill chained the new content, not the old")
 }
@@ -468,14 +468,14 @@ func TestHighlight_PrefillRestartsOnIdenticalSetText(t *testing.T) {
 	e, _ := newHighlightedBigEntry(t, 3000)
 	drainHlPrefill(t, e)
 	require.Nil(t, e.hlPrefill)
-	buf := e.text.buf
+	buf := e.textView.buf
 
 	e.SetText(strings.Repeat("some code line with tokens\n", 3000))
-	require.Same(t, buf, e.text.buf, "identical text must reuse the buffer object")
+	require.Same(t, buf, e.textView.buf, "identical text must reuse the buffer object")
 	require.NotNil(t, e.hlPrefill, "prefill re-armed despite the surviving buffer")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 }
 
 // TestHighlight_PrefillSurvivesEditBelowWatermark pins mid-prefill edits: an
@@ -496,7 +496,7 @@ func TestHighlight_PrefillSurvivesEditBelowWatermark(t *testing.T) {
 	require.Less(t, e.hlComputedThrough, 4000, "edit must not chain ahead of the prefill")
 
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
 	assert.Equal(t, "somex code line with tokens", e.hlCache[5].text)
 	assert.Equal(t, "some code line with tokens", e.hlCache[4990].text)
 }
@@ -563,8 +563,8 @@ func TestHighlight_PrefillReArmsOnReShow(t *testing.T) {
 	e.CreateRenderer()
 	require.NotNil(t, e.hlPrefill, "unfinished chain re-arms on re-show")
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough)
-	assert.LessOrEqual(t, *calls-before, e.text.buf.LineCount()-watermark,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough)
+	assert.LessOrEqual(t, *calls-before, e.textView.buf.LineCount()-watermark,
 		"resumed chain highlights only the lines above the watermark")
 
 	// A finished chain must not re-arm on the next re-show.
@@ -638,7 +638,7 @@ func TestHighlight_DeepJumpChainIsCapped(t *testing.T) {
 	// The background prefill still converges the whole document, so the deep row
 	// picks up its highlight once the watermark reaches it.
 	drainHlPrefill(t, e)
-	assert.Equal(t, e.text.buf.LineCount(), e.hlComputedThrough,
+	assert.Equal(t, e.textView.buf.LineCount(), e.hlComputedThrough,
 		"prefill converges the whole document after a capped deep jump")
 	require.NotNil(t, e.HighlightRunsForRow(deep),
 		"the deep row is highlighted once the prefill has converged")
