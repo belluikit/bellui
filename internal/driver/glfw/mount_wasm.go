@@ -19,6 +19,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/gpu"
 	"github.com/belluikit/bellui/v2/internal/scale"
 	internaltheme "github.com/belluikit/bellui/v2/internal/theme"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/theme"
 
 	"github.com/belluikit/glfw-js"
@@ -397,6 +398,11 @@ func (w *window) shareSwipes(canvas js.Value) {
 // usesSwipe reports whether a finger that went from one point to the other
 // drags or scrolls something of the widget's.
 func (w *window) usesSwipe(from, to geo.Position, pointer int) bool {
+	// The browser waits for the answer and this is not the main goroutine, so a
+	// widget redrawn here waited for the main loop, which hung the app (#2242).
+	// Nothing is brought up to date: the finger is on what was drawn last.
+	tree.Begin()
+	defer tree.End()
 	w.ensureTouchHandler() // main may not have come to the first touch yet
 	delta := geo.NewDelta(to.X-from.X, to.Y-from.Y)
 	return w.touch.DragUsed(from, delta, pointer) || w.scrollsAt(from, delta, event.ScrollSourceTouch)
