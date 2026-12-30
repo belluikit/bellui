@@ -153,6 +153,10 @@ func (w *window) detectTextureScale() float32 {
 	return float32(texWidth) / float32(winWidth)
 }
 
+// Opened reports whether there is a native window, for what has to attach to it, as
+// [widget.NativeViewHost]. The window has a canvas before that.
+func (w *window) Opened() bool { return w.view() != nil }
+
 func (w *window) Show() {
 	async.EnsureMain(func() {
 		if w.view() != nil {
