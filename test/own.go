@@ -22,6 +22,15 @@ func ownsWidgets() bool {
 		return true
 	}
 	if _, ok := testGoroutines.Load(id); ok {
+		if doOwner.Load() != 0 {
+			switch probe {
+			case "2":
+				panic("bellui/test: the test uses a widget while another goroutine is inside bellui.Do: put the test's own calls inside bellui.DoAndWait")
+			case "4", "5":
+				doMutex.Lock() // until that call is done
+				doMutex.Unlock() //nolint:staticcheck
+			}
+		}
 		return true
 	}
 	if !runsTest() {

@@ -86,7 +86,18 @@ func NewDriverWithPainter(painter SoftwarePainter) bellui.Driver {
 // the check would hand each callback to a bare goroutine outside the mutex: Do
 // callbacks then ran concurrently with each other and DoAndWait did not wait
 // (#639).
-func (d *driver) DoFromGoroutine(f func(), _ bool) {
+func (d *driver) DoFromGoroutine(f func(), wait bool) {
+	switch probe {
+	case "1":
+		option1(f, wait)
+		return
+	case "5":
+		option5(f)
+		return
+	case "4":
+		option4(f)
+		return
+	}
 	if !thread.MainGoroutineRegistered() {
 		doSerialized(f)
 		return
