@@ -260,6 +260,10 @@ func (t *Toast) Direction() bellui.Direction {
 //
 // Since: 1.11
 func (t *Toast) SetDirection(dir bellui.Direction) {
+	own.Check()
+	if t.direction == dir {
+		return
+	}
 	t.mu.Lock()
 	t.direction = dir
 	p := t.popUp

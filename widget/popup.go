@@ -338,6 +338,7 @@ func (p *PopUp) Resize(size geo.Size) {
 //
 // Since: 1.9
 func (p *PopUp) SetSizeShare(share geo.Size) {
+	own.Check()
 	if p.sizeShare == share {
 		return
 	}
@@ -352,6 +353,7 @@ func (p *PopUp) SetSizeShare(share geo.Size) {
 //
 // Since: 1.9
 func (p *PopUp) SetMaxSize(max geo.Size) {
+	own.Check()
 	if p.maxSize == max {
 		return
 	}
@@ -960,6 +962,12 @@ func withRelativePosition(rel geo.Position, to core.CanvasObject, f func(positio
 // padding and positions it accordingly. Disable for content that draws its
 // own chrome, such as a container.InnerWindow.
 func (p *PopUp) SetPadded(padded bool) {
+	own.Check()
+	if p.noPadding == !padded {
+		return
+	}
 	p.noPadding = !padded
+	// Not stateChanged, which does nothing before the pop-up is drawn: a dialog's
+	// MinSize is asked for then, and its height settles once it is laid out.
 	p.Refresh()
 }
