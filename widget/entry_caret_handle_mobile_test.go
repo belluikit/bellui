@@ -51,7 +51,7 @@ func TestEntry_CaretHandle_ShowsOnTouchTap(t *testing.T) {
 	assert.True(t, e.caretHandle.grab.Visible())
 
 	// The dot hangs below the caret, horizontally centered on it.
-	rect := e.caretRect(e.CursorRow, e.CursorColumn, true)
+	rect := e.caretRect(e.cursorRow, e.cursorColumn, true)
 	anchor := rect.Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.caretHandle.Position()))
 	grab := e.caretHandle.grab
@@ -63,7 +63,7 @@ func TestEntry_CaretHandle_DragMovesCaretWithoutSelecting(t *testing.T) {
 	e, c := showHandlesEntry(t)
 	touchTap(e, e.caretRect(0, 0, true).Pos.Subtract(e.scroller.Offset))
 	require.True(t, caretHandleShown(e, c))
-	require.Equal(t, 0, e.CursorColumn)
+	require.Equal(t, 0, e.cursorColumn)
 
 	// Drag the dot under "hello world"'s 11th column.
 	grab := e.caretHandle.grab
@@ -74,8 +74,8 @@ func TestEntry_CaretHandle_DragMovesCaretWithoutSelecting(t *testing.T) {
 	grab.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: fingerOverlay.Subtract(grab.Position())}})
 	grab.DragEnd()
 
-	assert.Equal(t, 0, e.CursorRow)
-	assert.Equal(t, 11, e.CursorColumn, "dragging the caret handle moves the caret")
+	assert.Equal(t, 0, e.cursorRow)
+	assert.Equal(t, 11, e.cursorColumn, "dragging the caret handle moves the caret")
 	_, hasSel := e.SelectionRange()
 	assert.False(t, hasSel, "a caret-handle drag never creates a selection")
 	assert.True(t, caretHandleShown(e, c), "the handle stays up while being dragged")

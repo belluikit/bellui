@@ -11,6 +11,7 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/tree"
 	"github.com/belluikit/bellui/v2/test"
 )
 
@@ -18,6 +19,7 @@ import (
 // draws, top to bottom, and the right edge of the last one.
 func drawnPasswordRows(t *testing.T, e *Entry) (rows []string, lastRight float32) {
 	t.Helper()
+	tree.CatchUpAll()
 	for _, o := range test.TempWidgetRenderer(t, e.textProvider()).Objects() {
 		txt, ok := o.(*canvas.Text)
 		if !ok || !txt.Visible() {
@@ -45,9 +47,9 @@ func TestEntry_MultiLinePassword_DotsPerRow(t *testing.T) {
 		{name: "dense", scroll: false, lazy: false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			e := &Entry{Password: true, MultiLine: true}
+			e := &Entry{password: true, multiLine: true}
 			if !c.scroll {
-				e.Scroll = bellui.ScrollNone
+				e.scroll = bellui.ScrollNone
 			}
 			e.ExtendBaseWidget(e)
 			w := test.NewTempWindow(t, e)
@@ -70,8 +72,8 @@ func TestEntry_MultiLinePassword_DotsPerRow(t *testing.T) {
 			rows, right := drawnPasswordRows(t, e)
 			assert.Equal(t, []string{dots(2), dots(3)}, rows, "after typing")
 
-			assert.Equal(t, 1, e.CursorRow)
-			assert.Equal(t, 3, e.CursorColumn)
+			assert.Equal(t, 1, e.cursorRow)
+			assert.Equal(t, 3, e.cursorColumn)
 			assert.InDelta(t, right, e.CursorPosition().X, 1, "the caret sits after the last dot of its row")
 		})
 	}
@@ -79,7 +81,7 @@ func TestEntry_MultiLinePassword_DotsPerRow(t *testing.T) {
 
 // A wrapped password row draws the dots of its own part of the line.
 func TestEntry_MultiLinePassword_WrappedRows(t *testing.T) {
-	e := &Entry{Password: true, MultiLine: true, Wrapping: bellui.TextWrapBreak}
+	e := &Entry{password: true, multiLine: true, wrapping: bellui.TextWrapBreak}
 	e.ExtendBaseWidget(e)
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(120, 300))

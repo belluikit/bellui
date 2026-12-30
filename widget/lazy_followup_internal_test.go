@@ -45,7 +45,7 @@ func TestRichText_rowAtY_SkipsFolds(t *testing.T) {
 	line0 := rowsOfLine(e, 0)
 	require.GreaterOrEqual(t, len(line0), 2)
 
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}} // fold the wrapped first line
 	e.Refresh()
 
 	p := &e.textView

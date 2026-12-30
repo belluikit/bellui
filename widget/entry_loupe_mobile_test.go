@@ -146,7 +146,7 @@ func TestEntry_Loupe_ShownDuringCaretHandleDrag(t *testing.T) {
 	assert.False(t, l.highlight.Visible(), "a caret drag highlights nothing")
 
 	// The caret marker sits over the dragged caret's true canvas x.
-	caret := e.caretRect(e.CursorRow, e.CursorColumn, true).Pos.Subtract(e.scroller.Offset).
+	caret := e.caretRect(e.cursorRow, e.cursorColumn, true).Pos.Subtract(e.scroller.Offset).
 		Add(hostAbsolutePosition(e).Subtract(e.caretHandle.Position()))
 	markerCenter := l.Position().X + l.caret.Position().X + l.caret.Size().Width/2
 	assert.InDelta(t, caret.X, markerCenter, 0.01)

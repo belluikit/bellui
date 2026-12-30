@@ -70,11 +70,13 @@ func main() {
 
 	picker := widget.NewDatePicker(time.Date(2026, time.June, 15, 0, 0, 0, 0, time.Local), logPick("picker"))
 	entry := widget.NewDateEntry()
-	entry.Min, entry.Max = minDate, maxDate
-	entry.OnChanged = logPick("entry")
+	entry.SetMin(minDate)
+	entry.SetMax(maxDate)
+	entry.SetOnChanged(logPick("entry"))
 	dtEntry := widget.NewDateTimeEntry()
-	dtEntry.Min, dtEntry.Max = minDate, maxDate
-	dtEntry.OnChanged = logPick("datetime-entry")
+	dtEntry.SetMin(minDate)
+	dtEntry.SetMax(maxDate)
+	dtEntry.SetOnChanged(logPick("datetime-entry"))
 	var dialogPicked time.Time
 	show := widget.NewButton("ShowDatePickerWithLimits", func() {
 		widget.ShowDatePickerWithLimits(time.Now(), minDate, maxDate, func(t time.Time) {
@@ -107,8 +109,8 @@ func main() {
 			}
 			if *popups {
 				drivePopups(w.Canvas(), []popupTarget{
-					{"entry", entry.ActionItem, func() time.Time { return entry.Selected }},
-					{"datetime-entry", dtEntry.ActionItem, func() time.Time { return dtEntry.Selected }},
+					{"entry", entry.ActionItem(), func() time.Time { return entry.Selected() }},
+					{"datetime-entry", dtEntry.ActionItem(), func() time.Time { return dtEntry.Selected() }},
 					{"dialog", show, func() time.Time { return dialogPicked }},
 				}, check)
 			} else {

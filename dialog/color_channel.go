@@ -130,7 +130,7 @@ type colorChannelEntry struct {
 
 func newColorChannelEntry(c *colorChannel) *colorChannelEntry {
 	e := &colorChannelEntry{}
-	e.Text = "0"
+	e.SetTextSilently("0")
 	e.ExtendBaseWidget(e)
 	e.setOnChanged(func(text string) {
 		value, err := strconv.Atoi(text)
@@ -161,13 +161,13 @@ type userChangeEntry struct {
 
 func newUserChangeEntry(text string) *userChangeEntry {
 	e := &userChangeEntry{}
-	e.Entry.Text = text
+	e.Entry.SetTextSilently(text)
 	e.ExtendBaseWidget(e)
 	return e
 }
 
 func (e *userChangeEntry) setOnChanged(onChanged func(s string)) {
-	e.Entry.OnChanged = func(text string) {
+	e.Entry.SetOnChanged(func(text string) {
 		if !e.userTyped {
 			return
 		}
@@ -177,7 +177,7 @@ func (e *userChangeEntry) setOnChanged(onChanged func(s string)) {
 		if onChanged != nil {
 			onChanged(text)
 		}
-	}
+	})
 	e.ExtendBaseWidget(e)
 }
 

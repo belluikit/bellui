@@ -18,23 +18,17 @@ func BindEntry(entry *Entry, value *flow.Value[string]) func() {
 	entry.SetText(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if entry.Text != v {
+		if entry.text != v {
 			entry.SetText(v)
 		}
 	})
 
 	// Entry → Value
-	prev := entry.OnChanged
-	entry.OnChanged = func(s string) {
-		value.Set(s)
-		if prev != nil {
-			prev(s)
-		}
-	}
+	unbind := entry.bound.Add(value.Set)
 
 	return func() {
 		cancel()
-		entry.OnChanged = prev
+		unbind()
 	}
 }
 

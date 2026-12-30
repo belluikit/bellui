@@ -38,18 +38,18 @@ func main() {
 
 	entry := widget.NewEntry()
 	entry.SetPlaceHolder("Entry: tap, then type")
-	entry.OnChanged = func(s string) { log.Printf("keyprobe target=entry text=%q", s) }
+	entry.SetOnChanged(func(s string) { log.Printf("keyprobe target=entry text=%q", s) })
 
 	sink := newKeySink()
 	// A password and a number field: the keyboard app leaves their keys to
 	// the app, digits included (#1974).
 	pw := widget.NewPasswordEntry()
 	pw.SetPlaceHolder("Password")
-	pw.OnChanged = func(s string) { log.Printf("keyprobe target=password text=%q", s) }
+	pw.SetOnChanged(func(s string) { log.Printf("keyprobe target=password text=%q", s) })
 	num := &numberEntry{}
 	num.ExtendBaseWidget(num)
 	num.SetPlaceHolder("Number")
-	num.OnChanged = func(s string) { log.Printf("keyprobe target=number text=%q", s) }
+	num.SetOnChanged(func(s string) { log.Printf("keyprobe target=number text=%q", s) })
 	w.SetContent(container.NewVBox(
 		widget.NewLabel("keyprobe (#793): read logcat, tag Bellui"),
 		entry,

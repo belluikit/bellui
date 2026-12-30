@@ -58,7 +58,7 @@ func main() {
 	multi := widget.NewMultiLineEntry()
 	multi.SetPlaceHolder("Multi-line")
 	setReadOnly := func(on bool) {
-		entry.ReadOnly = on
+		entry.SetReadOnly(on)
 		rich.SetReadOnly(on)
 		entry.Refresh()
 	}
@@ -98,7 +98,7 @@ func main() {
 		}
 		pos, size := w.Canvas().InteractiveArea()
 		s := fmt.Sprintf("readonlyprobe focus=%s ro=%v text=%q sel=%q caret=%d clip=%q menu=%v bottom=%.0f",
-			name, entry.ReadOnly, text, sel, caret, clip, w.Canvas().Overlays().Top() != nil,
+			name, entry.ReadOnly(), text, sel, caret, clip, w.Canvas().Overlays().Top() != nil,
 			w.Canvas().Size().Height-pos.Y-size.Height)
 		if s != last {
 			last = s

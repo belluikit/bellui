@@ -13,7 +13,7 @@ import (
 
 func TestNewPasswordEntry(t *testing.T) {
 	p := widget.NewPasswordEntry()
-	p.Text = "visible"
+	p.SetTextSilently("visible")
 	r := test.TempWidgetRenderer(t, p)
 
 	cont := r.Objects()[1].(*container.Scroll).Content.(core.Widget)

@@ -47,12 +47,12 @@ func Test_driver_ModifiedTabTypesNothing(t *testing.T) {
 	c.Focus(single)
 	d.typeDownCanvas(c, 0, key.CodeTab, key.ModControl)
 	assert.Equal(t, single, c.Focused(), "Ctrl+Tab is not a focus key here")
-	assert.Empty(t, single.Text)
+	assert.Empty(t, single.Text())
 
 	c.Focus(multi)
 	d.typeDownCanvas(c, 0, key.CodeTab, key.ModShift)
 	assert.Equal(t, multi, c.Focused(), "Shift+Tab stays in an entry that keeps Tab")
-	assert.Empty(t, multi.Text)
+	assert.Empty(t, multi.Text())
 	d.typeDownCanvas(c, 0, key.CodeTab, 0)
-	assert.Equal(t, "\t", multi.Text)
+	assert.Equal(t, "\t", multi.Text())
 }

@@ -20,7 +20,7 @@ func newBigDocEntry(t *testing.T, lines int, wrap bellui.TextWrap) *Entry {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = wrap
+	e.wrapping = wrap
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(400, 300))
@@ -41,7 +41,7 @@ func TestLazyEdit_NoFullRebuildPerKeystroke(t *testing.T) {
 
 	base := p.lazyFullBuilds
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	for i := 0; i < 20; i++ {
 		e.TypedRune('x')
 	}
@@ -65,21 +65,21 @@ func TestLazyEdit_UndoRedoStaysIncremental(t *testing.T) {
 	p := e.textProvider()
 	require.True(t, p.lazyCanEdit())
 
-	before := e.Text
-	e.CursorRow, e.CursorColumn = 2, 3
+	before := e.text
+	e.cursorRow, e.cursorColumn = 2, 3
 	for _, r := range "hello" {
 		e.TypedRune(r)
 	}
 	e.TypedKey(&event.KeyEvent{Name: event.KeyBackspace})
-	typed := e.Text
+	typed := e.text
 
 	base := p.lazyFullBuilds
 	e.Undo() // backspace undone
 	e.Undo() // "hello" undone (merged into one action)
-	assert.Equal(t, before, e.Text, "undo restores the original text")
+	assert.Equal(t, before, e.text, "undo restores the original text")
 	e.Redo()
 	e.Redo()
-	assert.Equal(t, typed, e.Text, "redo replays both edits")
+	assert.Equal(t, typed, e.text, "redo replays both edits")
 	assert.Equal(t, base, p.lazyFullBuilds, "undo/redo must stay on the incremental path")
 	assert.True(t, p.lazyCanEdit(), "fast edit path must survive undo/redo")
 }
@@ -92,30 +92,30 @@ func TestLazyEdit_ComposeStaysIncremental(t *testing.T) {
 	e := newBigDocEntry(t, 5000, bellui.TextWrapOff)
 	p := e.textProvider()
 	require.True(t, p.lazyCanEdit())
-	before := e.Text
+	before := e.text
 
-	e.CursorRow, e.CursorColumn = 3, 2
+	e.cursorRow, e.cursorColumn = 3, 2
 	base := p.lazyFullBuilds
 
 	e.Compose(&event.PreeditEvent{Text: "に", CursorPos: 1})
-	assert.Equal(t, before, e.Text, "preedit must not touch Text")
+	assert.Equal(t, before, e.text, "preedit must not touch Text")
 	e.Compose(&event.PreeditEvent{Text: "にほ", CursorPos: 2})
 	e.Compose(&event.PreeditEvent{Text: "にほん", CursorPos: 3})
 	assert.Equal(t, base, p.lazyFullBuilds, "compose updates must stay incremental")
 
 	e.ComposeCommit("日本")
 	assert.Equal(t, base, p.lazyFullBuilds, "commit must stay incremental")
-	assert.NotEqual(t, before, e.Text, "committed text lands in Text")
-	assert.NotContains(t, e.Text, "にほん", "preedit glyphs must not leak into Text")
+	assert.NotEqual(t, before, e.text, "committed text lands in Text")
+	assert.NotContains(t, e.text, "にほん", "preedit glyphs must not leak into Text")
 
 	e.Undo()
-	assert.Equal(t, before, e.Text, "commit is a single undoable edit")
+	assert.Equal(t, before, e.text, "commit is a single undoable edit")
 	assert.Equal(t, base, p.lazyFullBuilds, "undo of a commit stays incremental")
 
 	// Cancel path: compose then cancel restores the original text with no rebuild.
 	e.Compose(&event.PreeditEvent{Text: "あ", CursorPos: 1})
 	e.ComposeCancel()
-	assert.Equal(t, before, e.Text)
+	assert.Equal(t, before, e.text)
 	assert.Equal(t, before, p.String(), "provider restored after cancel")
 	assert.Equal(t, base, p.lazyFullBuilds, "cancel stays incremental")
 	assert.True(t, p.lazyCanEdit(), "fast path survives the composition cycle")

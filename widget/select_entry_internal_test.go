@@ -70,14 +70,14 @@ func TestSelectEntry_DropDown(t *testing.T) {
 
 	test.TapCanvas(c, geo.NewPos(50, 15+2*(theme.Padding()+e.Size().Height)))
 	test.AssertRendersToMarkup(t, "select_entry/dropdown_tapped_B.xml", c)
-	assert.Equal(t, "B", e.Text)
+	assert.Equal(t, "B", e.text)
 
 	test.TapCanvas(c, switchPos)
 	test.AssertRendersToMarkup(t, "select_entry/dropdown_B_opened.xml", c)
 
 	test.TapCanvas(c, geo.NewPos(50, 15+3*(theme.Padding()+e.Size().Height)))
 	test.AssertRendersToMarkup(t, "select_entry/dropdown_tapped_C.xml", c)
-	assert.Equal(t, "C", e.Text)
+	assert.Equal(t, "C", e.text)
 }
 
 func TestSelectEntry_DropDownMove(t *testing.T) {
@@ -93,7 +93,7 @@ func TestSelectEntry_DropDownMove(t *testing.T) {
 	// (#1555): the test canvas's (2,3) inset no longer comes off.
 
 	// open the popup
-	test.Tap(e.ActionItem.(event.Tappable))
+	test.Tap(e.actionItem.(event.Tappable))
 
 	// first movement
 	e.Move(geo.NewPos(10, 10))
@@ -175,8 +175,8 @@ func TestSelectEntry_MinSize(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			e := NewSelectEntry(tt.options)
-			e.PlaceHolder = tt.placeholder
-			e.Text = tt.value
+			e.placeHolder = tt.placeholder
+			e.text = tt.value
 			assert.Equal(t, minSize, e.MinSize())
 		})
 	}
@@ -233,8 +233,8 @@ func TestSelectEntry_OnOptionSelected(t *testing.T) {
 
 	e := NewSelectEntry([]string{"A", "B", "C"})
 	var picks, changes []string
-	e.OnOptionSelected = func(s string) { picks = append(picks, s) }
-	e.OnChanged = func(s string) { changes = append(changes, s) }
+	e.onOptionSelected = func(s string) { picks = append(picks, s) }
+	e.onChanged = func(s string) { changes = append(changes, s) }
 
 	w := test.NewWindow(e)
 	defer w.Close()
@@ -247,7 +247,7 @@ func TestSelectEntry_OnOptionSelected(t *testing.T) {
 	switchPos := geo.NewPos(140-theme.Padding()-theme.IconInlineSize()/2, 10+theme.Padding()+theme.IconInlineSize()/2)
 	test.TapCanvas(c, switchPos)
 	test.TapCanvas(c, geo.NewPos(50, 15+2*(theme.Padding()+e.Size().Height)))
-	assert.Equal(t, "B", e.Text)
+	assert.Equal(t, "B", e.text)
 	assert.Equal(t, []string{"B"}, picks)
 	assert.Equal(t, []string{"B"}, changes, "OnChanged fired exactly once, before the pick callback")
 
@@ -255,6 +255,6 @@ func TestSelectEntry_OnOptionSelected(t *testing.T) {
 	c.Focus(e)
 	e.SetText("")
 	test.Type(e, "C")
-	assert.Equal(t, "C", e.Text)
+	assert.Equal(t, "C", e.text)
 	assert.Equal(t, []string{"B"}, picks, "typing an option's text is not a pick")
 }

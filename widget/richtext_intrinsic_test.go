@@ -158,7 +158,7 @@ func TestEntry_IntrinsicSize(t *testing.T) {
 	const content = "short\na considerably longer second line of text\nmid"
 
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetText(content)
 	test.TempWidgetRenderer(t, e)
 	e.Resize(geo.NewSize(40, 200)) // force wrapping (and the entry's own scroller)

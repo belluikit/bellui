@@ -21,7 +21,7 @@ import (
 func TestEntry_WrappedVirtual_WindowFollowsScroll(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
@@ -65,7 +65,7 @@ func TestEntry_WrappedVirtual_WindowFollowsScroll(t *testing.T) {
 func TestEntry_WrappedVirtual_EditDeepRow(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
@@ -82,10 +82,10 @@ func TestEntry_WrappedVirtual_EditDeepRow(t *testing.T) {
 	row := e.textView.firstRowOfLine(400)
 	require.GreaterOrEqual(t, row, 0, "logical line 400 must have a visual row")
 	require.Less(t, row, e.textView.rows())
-	e.CursorRow, e.CursorColumn = row, 0
+	e.cursorRow, e.cursorColumn = row, 0
 	e.TypedRune('X')
 
-	lines := strings.Split(e.Text, "\n")
+	lines := strings.Split(e.text, "\n")
 	require.Greater(t, len(lines), 400)
 	assert.True(t, strings.HasPrefix(lines[400], "Xline 400"),
 		"edit landed at the start of logical line 400, got %q", lines[400])

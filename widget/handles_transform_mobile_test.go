@@ -83,7 +83,7 @@ func TestEntry_SelectionHandles_FollowRotation(t *testing.T) {
 // its drag.
 func TestEntry_CaretHandle_FollowsRotation(t *testing.T) {
 	e, _ := rotatedHandlesEntry(t)
-	e.CursorRow, e.CursorColumn = 0, 5
+	e.cursorRow, e.cursorColumn = 0, 5
 	e.showCaretHandle()
 	require.NotNil(t, e.caretHandle)
 	require.True(t, e.caretHandle.grab.Visible())
@@ -98,7 +98,7 @@ func TestEntry_CaretHandle_FollowsRotation(t *testing.T) {
 	grab.grabY = off
 	grab.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: handleFoot(e, 0, 11).AddXY(0, off)}})
 	grab.DragEnd()
-	assert.Equal(t, 11, e.CursorColumn, "dragging the caret handle along the turned text moves the caret")
+	assert.Equal(t, 11, e.cursorColumn, "dragging the caret handle along the turned text moves the caret")
 }
 
 // TestEntry_Loupe_FollowsRotation pins #1008 for the loupe: its caret marker

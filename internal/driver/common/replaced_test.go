@@ -50,7 +50,7 @@ func replacedScreen(s *screenState) (core.CanvasObject, *widget.List, *widget.En
 	)
 	list.SetOnSelected(func(widget.ListItemID) { s.events++ })
 	entry := widget.NewEntry()
-	entry.OnChanged = func(string) { s.events++ }
+	entry.SetOnChanged(func(string) { s.events++ })
 	hidden := widget.NewButton("hidden", func() { s.events++ })
 	hidden.Hide()
 	tabs := container.NewAppTabs(

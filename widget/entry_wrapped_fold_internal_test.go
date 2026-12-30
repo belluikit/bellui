@@ -19,7 +19,7 @@ func newWrappedEntry(t *testing.T) *Entry {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(120, 200))
@@ -66,7 +66,7 @@ func TestEntry_WrappedFold_HidesAllWrappedRows(t *testing.T) {
 	visBefore := e.textView.visibleRowCount()
 
 	// Fold logical line 0 — a single logical-line range.
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}}
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}}
 	e.Refresh()
 
 	// Every visual row of line 0 is hidden; no other row is.
@@ -100,14 +100,14 @@ func TestEntry_WrappedFold_CaretNavSkips(t *testing.T) {
 	require.GreaterOrEqual(t, len(line0), 2)
 
 	// Fold the wrapped first line, then put the caret on its first row.
-	e.HiddenRanges = []LineRange{{Start: 0, End: 1}}
+	e.hiddenRanges = []LineRange{{Start: 0, End: 1}}
 	e.Refresh()
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 
-	assert.False(t, e.textView.rowHidden(e.CursorRow), "caret must not land on a folded row")
-	assert.Equal(t, len(line0), e.CursorRow,
+	assert.False(t, e.textView.rowHidden(e.cursorRow), "caret must not land on a folded row")
+	assert.Equal(t, len(line0), e.cursorRow,
 		"caret skips all wrapped rows of the folded line to the first visible row")
 }
 
@@ -117,7 +117,7 @@ func TestEntry_WrappedFold_CaretNavSkips(t *testing.T) {
 func TestEntry_WrappedFold_WrapOffIdentity(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
+	e.wrapping = bellui.TextWrapOff
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
@@ -132,7 +132,7 @@ func TestEntry_WrappedFold_WrapOffIdentity(t *testing.T) {
 		require.Equal(t, i, lineOfRowForTest(e, i))
 	}
 
-	e.HiddenRanges = []LineRange{{Start: 1, End: 2}}
+	e.hiddenRanges = []LineRange{{Start: 1, End: 2}}
 	e.Refresh()
 
 	assert.False(t, e.textView.rowHidden(0))

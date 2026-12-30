@@ -3,6 +3,7 @@ package widget_test
 import (
 	"testing"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/test"
 	"github.com/belluikit/bellui/v2/widget"
 
@@ -13,8 +14,8 @@ func TestEntry_CaretRect(t *testing.T) {
 	test.NewTempApp(t)
 
 	entry := widget.NewEntry()
-	entry.MultiLine = true
-	entry.TextStyle.Monospace = true
+	entry.SetMultiLine(true)
+	entry.SetTextStyle(bellui.TextStyle{Monospace: true})
 	entry.SetText("abcdef\n\tindented\nαβγδ")
 
 	// X grows monotonically across columns on row 0, and the step is uniform
@@ -48,7 +49,7 @@ func TestEntry_CaretRect(t *testing.T) {
 	assert.Greater(t, mb1.Pos.X, mb0.Pos.X)
 
 	// CaretRect agrees with the live cursor position at the same logical spot.
-	entry.CursorRow, entry.CursorColumn = 0, 3
+	entry.SetCursorRowColumn(0, 3)
 	assert.Equal(t, entry.CursorPosition(), entry.CaretRect(0, 3).Pos,
 		"CaretRect.Pos must match CursorPosition at the same (row,col)")
 }
@@ -57,7 +58,7 @@ func TestEntry_CaretRect_OutOfRange(t *testing.T) {
 	test.NewTempApp(t)
 
 	entry := widget.NewEntry()
-	entry.MultiLine = true
+	entry.SetMultiLine(true)
 	entry.SetText("abc\ndef")
 
 	// Negative, past-last-row, and past-end-of-line all yield the zero rect.

@@ -6,37 +6,45 @@
 					<container size="48x32">
 						<text alignment="trailing" bold pos="8,8" size="32x16">test1</text>
 					</container>
-					<widget pos="52,0" size="125x32" type="*widget.Entry">
-						<rectangle fillColor="inputBackground" pos="2,2" size="121x28" topLeftRadius="4" topRightRadius="4"/>
-						<widget pos="2,2" size="121x28" type="*widget.Scroll">
-							<widget size="121x28" type="*widget.entryContent">
-								<widget size="121x28" type="*widget.RichText">
-									<text color="placeholder" pos="8,6" size="0x16"></text>
-								</widget>
-								<widget size="121x28" type="*widget.RichText">
-									<text pos="8,6" size="0x16"></text>
+					<container pos="52,0" size="125x32">
+						<widget size="125x32" type="*widget.Entry">
+							<rectangle fillColor="inputBackground" pos="2,2" size="121x28" topLeftRadius="4" topRightRadius="4"/>
+							<widget pos="2,2" size="121x28" type="*widget.Scroll">
+								<widget size="121x28" type="*widget.entryContent">
+									<widget size="121x28" type="*widget.RichText">
+										<text color="placeholder" pos="8,6" size="0x16"></text>
+									</widget>
+									<widget size="121x28" type="*widget.RichText">
+										<text pos="8,6" size="0x16"></text>
+									</widget>
 								</widget>
 							</widget>
+							<rectangle fillColor="inputBorder" pos="2,28" size="121x2" strokeColor="inputBorder"/>
 						</widget>
-						<rectangle fillColor="inputBorder" pos="2,28" size="121x2" strokeColor="inputBorder"/>
-					</widget>
+						<container pos="8,36" size="125x1">
+						</container>
+					</container>
 					<container pos="0,36" size="48x32">
 						<text alignment="trailing" bold pos="8,8" size="32x16">test2</text>
 					</container>
-					<widget pos="52,36" size="125x32" type="*widget.Entry">
-						<rectangle fillColor="inputBackground" pos="2,2" size="121x28" topLeftRadius="4" topRightRadius="4"/>
-						<widget pos="2,2" size="121x28" type="*widget.Scroll">
-							<widget size="121x28" type="*widget.entryContent">
-								<widget size="121x28" type="*widget.RichText">
-									<text color="placeholder" pos="8,6" size="0x16"></text>
-								</widget>
-								<widget size="121x28" type="*widget.RichText">
-									<text pos="8,6" size="0x16"></text>
+					<container pos="52,36" size="125x32">
+						<widget size="125x32" type="*widget.Entry">
+							<rectangle fillColor="inputBackground" pos="2,2" size="121x28" topLeftRadius="4" topRightRadius="4"/>
+							<widget pos="2,2" size="121x28" type="*widget.Scroll">
+								<widget size="121x28" type="*widget.entryContent">
+									<widget size="121x28" type="*widget.RichText">
+										<text color="placeholder" pos="8,6" size="0x16"></text>
+									</widget>
+									<widget size="121x28" type="*widget.RichText">
+										<text pos="8,6" size="0x16"></text>
+									</widget>
 								</widget>
 							</widget>
+							<rectangle fillColor="inputBorder" pos="2,28" size="121x2" strokeColor="inputBorder"/>
 						</widget>
-						<rectangle fillColor="inputBorder" pos="2,28" size="121x2" strokeColor="inputBorder"/>
-					</widget>
+						<container pos="8,36" size="125x1">
+						</container>
+					</container>
 				</container>
 				<container pos="0,72" size="177x40">
 					<container pos="4,0" size="173x40">

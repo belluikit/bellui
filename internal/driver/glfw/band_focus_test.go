@@ -48,13 +48,13 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 	w.canvas.Focus(header) // what a tap on it does
 	assert.Equal(t, event.Focusable(header), w.canvas.Focused(), "the header field did not take the focus")
 	w.typeText("hi")
-	assert.Equal(t, "hi", header.Text, "the keys did not reach the header field")
+	assert.Equal(t, "hi", header.Text(), "the keys did not reach the header field")
 
 	w.press(event.KeyTab, 0)
 	assert.Equal(t, event.Focusable(inDrawer), w.canvas.Focused(), "Tab did not move on to the drawer")
 	w.typeText("x")
-	assert.Equal(t, "x", inDrawer.Text)
-	assert.Equal(t, "hi", header.Text, "the header field kept the keys")
+	assert.Equal(t, "x", inDrawer.Text())
+	assert.Equal(t, "hi", header.Text(), "the header field kept the keys")
 
 	w.press(event.KeyTab, 0)
 	assert.Equal(t, event.Focusable(header), w.canvas.Focused(), "Tab did not come back to the header")
@@ -70,8 +70,8 @@ func TestWindow_HeaderAboveDrawerTakesFocus(t *testing.T) {
 	w.canvas.Focus(header)
 	w.canvas.Focus(covered)
 	w.typeText("z")
-	assert.Empty(t, covered.Text, "a key reached the field under the scrim")
-	assert.Equal(t, "hi", header.Text, "the header field kept the keys")
+	assert.Empty(t, covered.Text(), "a key reached the field under the scrim")
+	assert.Equal(t, "hi", header.Text(), "the header field kept the keys")
 
 	// Shown again, the drawer has the keyboard, not the content.
 	drawer.Hide()
@@ -89,5 +89,5 @@ func TestWindow_FullHeightDrawerKeepsTheKeyboard(t *testing.T) {
 
 	w.canvas.Focus(header)
 	w.typeText("q")
-	assert.Empty(t, header.Text, "a key reached a field under a full-height drawer")
+	assert.Empty(t, header.Text(), "a key reached a field under a full-height drawer")
 }

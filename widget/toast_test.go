@@ -152,6 +152,6 @@ func TestToast_DoesNotStealFocus(t *testing.T) {
 	// Typing while the toast is visible still reaches the focused entry:
 	// the pass-through pop-up never owns the canvas focus routing (pre-rebrand tracker #569).
 	test.Type(entry, "hi")
-	assert.Equal(t, "hi", entry.Text)
+	assert.Equal(t, "hi", entry.text)
 	assert.Equal(t, entry, c.Focused())
 }

@@ -436,8 +436,8 @@ func (s *SearchSelect) showPopUp() {
 
 	// Search entry at top.
 	s.entry = NewEntry()
-	s.entry.PlaceHolder = "Search..."
-	s.entry.OnChanged = func(text string) {
+	s.entry.placeHolder = "Search..."
+	s.entry.onChanged = func(text string) {
 		s.filter = text
 		s.list.Refresh()
 		s.list.moveFocus(s.firstRow())

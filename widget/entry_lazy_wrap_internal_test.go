@@ -28,11 +28,12 @@ func newLargeWrappedEntry(t *testing.T, lines int) (*Entry, bellui.Window) {
 	t.Helper()
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(200, 200))
 	e.SetText(strings.Repeat("the quick brown fox jumps over the lazy dog\n", lines))
+	test.Frame(w.Canvas())
 	return e, w
 }
 
@@ -82,7 +83,7 @@ func TestEntry_LazyWrap_WindowMeasuresOnlyBand(t *testing.T) {
 // are inverses, so an offset maps to a (row,col) and back to the same offset.
 func TestEntry_LazyWrap_CaretRoundTripDeep(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 50000)
-	runes := []rune(e.Text)
+	runes := []rune(e.text)
 	provider := e.textProvider()
 
 	for _, pos := range []int{0, 1, 100, 500000, len(runes) / 2, len(runes) - 1, len(runes)} {
@@ -119,7 +120,7 @@ func TestEntry_LazyWrap_ConvergesToExact(t *testing.T) {
 func TestEntry_LazyWrap_SelectAllContent(t *testing.T) {
 	e, _ := newLargeWrappedEntry(t, 3000)
 	e.selectAll()
-	assert.Equal(t, e.Text, e.SelectedText(), "select-all copies the whole document")
+	assert.Equal(t, e.text, e.SelectedText(), "select-all copies the whole document")
 }
 
 // TestEntry_LazyWrap_DenseParityBelowThreshold guards that a wrapped document just

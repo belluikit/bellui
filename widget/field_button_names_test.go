@@ -24,11 +24,11 @@ func fieldButtons(t *testing.T) map[string]core.CanvasObject {
 		test.TempWidgetRenderer(t, w)
 	}
 	return map[string]core.CanvasObject{
-		"DateEntry":     date.ActionItem,
-		"DateTimeEntry": dateTime.ActionItem,
-		"SelectEntry":   sel.ActionItem,
-		"SearchField":   search.ActionItem,
-		"PasswordEntry": pw.ActionItem,
+		"DateEntry":     date.actionItem,
+		"DateTimeEntry": dateTime.actionItem,
+		"SelectEntry":   sel.actionItem,
+		"SearchField":   search.actionItem,
+		"PasswordEntry": pw.actionItem,
 	}
 }
 

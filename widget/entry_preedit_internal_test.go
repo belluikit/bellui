@@ -20,10 +20,10 @@ func TestEntry_PreeditCursorRectangle_TracksColumn(t *testing.T) {
 	w.Resize(geo.NewSize(200, 60))
 	e.SetText("hello world")
 
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	atStart := e.PreeditCursorRectangle()
 
-	e.CursorRow, e.CursorColumn = 0, 6
+	e.cursorRow, e.cursorColumn = 0, 6
 	atSix := e.PreeditCursorRectangle()
 
 	assert.Greater(t, atSix.Pos.X, atStart.Pos.X, "the caret rectangle advances with the cursor column")
@@ -35,7 +35,8 @@ func TestEntry_PreeditCursorRectangle_SubtractsScrollOffset(t *testing.T) {
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(120, 60))
 	e.SetText("a\nb\nc\nd\ne\nf\ng\nh")
-	e.CursorRow, e.CursorColumn = 4, 0
+	e.SetCursorRowColumn(4, 0)
+	test.Frame(w.Canvas())
 	require.NotNil(t, e.scroller, "a multi-line entry has an internal scroll")
 
 	e.scroller.Offset = geo.NewPos(0, 0)

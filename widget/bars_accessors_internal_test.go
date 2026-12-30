@@ -53,7 +53,7 @@ func TestDisabledHolders_SettersActAtOnce(t *testing.T) {
 func TestForm_SubmitWorksOnceTheInvalidItemLeft(t *testing.T) {
 	test.NewTempApp(t)
 	good, bad := NewEntry(), NewEntry()
-	bad.Validator = func(string) error { return assert.AnError }
+	bad.validator = func(string) error { return assert.AnError }
 	f := NewForm(NewFormItem("good", good), NewFormItem("bad", bad))
 	f.SetOnSubmit(func() {})
 	w := test.NewTempWindow(t, f)

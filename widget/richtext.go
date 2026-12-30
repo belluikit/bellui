@@ -1673,7 +1673,9 @@ func (t *RichText) textSegmentHeight(text *TextSegment) float32 {
 	if h, ok := t.styleHeightCache[key]; ok {
 		return h
 	}
-	m, _ := bellui.MeasureTextFull(text.Text, size, style, source)
+	// Any ASCII text has this height, so a few characters of it will do: shaping a
+	// document of 1 MB for it took half a gigabyte.
+	m, _ := bellui.MeasureTextFull(text.Text[:min(len(text.Text), 16)], size, style, source)
 	h := m.Height
 	if t.styleHeightCache == nil {
 		t.styleHeightCache = make(map[rtHeightKey]float32)

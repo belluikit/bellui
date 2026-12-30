@@ -115,12 +115,12 @@ func disabledTab() core.CanvasObject {
 	dateEntry := widget.NewDateEntry()
 	dateEntry.SetDate(time.Date(2026, 3, 9, 0, 0, 0, 0, time.Local))
 	code := widget.NewEntry()
-	code.Validator = func(s string) error {
+	code.SetValidator(func(s string) error {
 		if len(s) != 4 {
 			return errors.New("the code has four characters")
 		}
 		return nil
-	}
+	})
 	code.SetText("12345")
 	name := widget.NewEntry()
 	name.SetText("Ada")

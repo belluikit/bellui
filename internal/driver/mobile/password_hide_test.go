@@ -40,15 +40,15 @@ func Test_canvas_PasswordHidesWhenTheFieldIsLeft(t *testing.T) {
 	waitAndCheck(1, func() {
 		tap(password)
 		assert.Equal(t, password, w.canvas.Focused())
-		tap(password.ActionItem)
-		assert.False(t, password.Password, "shown")
+		tap(password.ActionItem())
+		assert.False(t, password.Password(), "shown")
 		assert.Equal(t, password, w.canvas.Focused(), "the button leaves the focus in the field")
-		tap(password.ActionItem)
-		assert.True(t, password.Password, "hidden by the button")
-		tap(password.ActionItem)
-		assert.False(t, password.Password, "shown again")
+		tap(password.ActionItem())
+		assert.True(t, password.Password(), "hidden by the button")
+		tap(password.ActionItem())
+		assert.False(t, password.Password(), "shown again")
 		tap(other)
-		assert.True(t, password.Password, "hidden by leaving")
+		assert.True(t, password.Password(), "hidden by leaving")
 		assert.Equal(t, other, w.canvas.Focused())
 	})
 }
@@ -58,11 +58,11 @@ func Test_canvas_PasswordHidesWhenTheFieldIsLeft(t *testing.T) {
 func Test_mobileDriver_PasswordHidesInTheBackground(t *testing.T) {
 	w, password, _, tap := passwordWindow(t)
 	waitAndCheck(1, func() {
-		tap(password.ActionItem)
-		assert.False(t, password.Password, "shown")
+		tap(password.ActionItem())
+		assert.False(t, password.Password(), "shown")
 		(&driver{app: silentApp{}}).handleLifecycle(
 			lifecycle.Event{From: lifecycle.StageFocused, To: lifecycle.StageVisible}, w)
-		assert.True(t, password.Password, "hidden")
+		assert.True(t, password.Password(), "hidden")
 		assert.Equal(t, password, w.canvas.Focused(), "the field keeps the focus")
 	})
 }
@@ -71,9 +71,9 @@ func Test_mobileDriver_PasswordHidesInTheBackground(t *testing.T) {
 func Test_canvas_PasswordHidesWithReplacedContent(t *testing.T) {
 	w, password, _, tap := passwordWindow(t)
 	waitAndCheck(1, func() {
-		tap(password.ActionItem)
-		assert.False(t, password.Password, "shown")
+		tap(password.ActionItem())
+		assert.False(t, password.Password(), "shown")
 		w.SetContent(widget.NewLabel("next"))
-		assert.True(t, password.Password, "hidden")
+		assert.True(t, password.Password(), "hidden")
 	})
 }

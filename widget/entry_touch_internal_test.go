@@ -24,12 +24,12 @@ func TestEntry_TouchDown_ScrolledCaretPlacement(t *testing.T) {
 
 	pos := geo.NewPos(10, 10)
 	e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: pos}})
-	unscrolledRow := e.CursorRow
+	unscrolledRow := e.cursorRow
 
 	stride := e.CaretRect(1, 0).Pos.Y - e.CaretRect(0, 0).Pos.Y
 	require.Positive(t, stride)
 	e.scroller.Offset = geo.NewPos(0, 3*stride)
 	e.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: pos}})
 
-	assert.Equal(t, unscrolledRow+3, e.CursorRow, "touch in a scrolled entry maps through the scroll offset")
+	assert.Equal(t, unscrolledRow+3, e.cursorRow, "touch in a scrolled entry maps through the scroll offset")
 }

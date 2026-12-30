@@ -23,11 +23,11 @@ func TestEntry_CursorPosition_RTL(t *testing.T) {
 
 	entry := widget.NewEntry()
 	entry.SetText("abc مرحبا def")
-	n := len([]rune(entry.Text))
+	n := len([]rune(entry.Text()))
 
 	xs := make([]float32, n+1)
 	for c := 0; c <= n; c++ {
-		entry.CursorColumn = c
+		entry.SetCursorColumn(c)
 		xs[c] = entry.CursorPosition().X
 	}
 
@@ -50,10 +50,10 @@ func TestEntry_CursorPosition_RTL(t *testing.T) {
 
 	// A pure-LTR string keeps a monotonic caret.
 	entry.SetText("abc def ghi")
-	m := len([]rune(entry.Text))
+	m := len([]rune(entry.Text()))
 	prev := float32(-1)
 	for c := 0; c <= m; c++ {
-		entry.CursorColumn = c
+		entry.SetCursorColumn(c)
 		x := entry.CursorPosition().X
 		assert.GreaterOrEqual(t, x, prev, "LTR caret must be monotonic at column %d", c)
 		prev = x
@@ -70,8 +70,8 @@ func TestEntry_ClickPosition_RTL(t *testing.T) {
 	t.Cleanup(func() { test.NewApp() })
 
 	entry := widget.NewEntry()
-	entry.Wrapping = bellui.TextWrapOff
-	entry.Scroll = container.ScrollNone
+	entry.SetWrapping(bellui.TextWrapOff)
+	entry.SetScroll(container.ScrollNone)
 	entry.SetText("abc مرحبا def")
 	w := test.NewTempWindow(t, entry)
 	w.Resize(geo.NewSize(320, 80))
@@ -81,7 +81,7 @@ func TestEntry_ClickPosition_RTL(t *testing.T) {
 	var cols []int
 	for x := float32(10); x < 200; x += 5 {
 		entry.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: geo.NewPos(x, 12)}})
-		cols = append(cols, entry.CursorColumn)
+		cols = append(cols, entry.CursorColumn())
 	}
 
 	monotonic := true
@@ -103,16 +103,16 @@ func TestEntry_ArrowKeys_RTLVisual(t *testing.T) {
 
 	entry := widget.NewEntry()
 	entry.SetText("abc مرحبا def")
-	n := len([]rune(entry.Text))
+	n := len([]rune(entry.Text()))
 
-	entry.CursorColumn = 0
+	entry.SetCursorColumn(0)
 	right := &event.KeyEvent{Name: event.KeyRight}
 
 	prevX := entry.CursorPosition().X
 	var cols []int
 	for i := 0; i < n; i++ {
 		entry.TypedKey(right)
-		cols = append(cols, entry.CursorColumn)
+		cols = append(cols, entry.CursorColumn())
 		x := entry.CursorPosition().X
 		assert.GreaterOrEqual(t, x, prevX,
 			"Right arrow must move the caret visually rightward (step %d, cols=%v)", i, cols)
@@ -138,12 +138,12 @@ func TestEntry_MultiRow_RTL(t *testing.T) {
 
 	entry := widget.NewMultiLineEntry()
 	entry.SetText("hello\nabc مرحبا def")
-	entry.CursorRow = 1
+	entry.SetCursorRow(1)
 
 	row := []rune("abc مرحبا def")
 	xs := make([]float32, len(row)+1)
 	for c := 0; c <= len(row); c++ {
-		entry.CursorColumn = c
+		entry.SetCursorColumn(c)
 		xs[c] = entry.CursorPosition().X
 	}
 

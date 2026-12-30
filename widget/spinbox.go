@@ -83,8 +83,8 @@ func (s *SpinBox) AccessibleValue() string {
 	// its own format, which read 2.25 at step 0.25 as "2.2" and 1.5 at step
 	// 1.5 as "1".
 	if s.entry != nil {
-		if v, err := strconv.ParseFloat(s.entry.Text, 64); err == nil && v == s.value {
-			return s.entry.Text
+		if v, err := strconv.ParseFloat(s.entry.text, 64); err == nil && v == s.value {
+			return s.entry.text
 		}
 	}
 	return s.formatValue()
@@ -270,17 +270,17 @@ func (s *SpinBox) syncFields() {
 	clamped := s.clamp(s.value)
 	moved := clamped != s.value
 	s.value = clamped
-	if s.entry.Text != s.shownText && !moved {
+	if s.entry.text != s.shownText && !moved {
 		// The user has typed since the box last wrote the field, and the
 		// range still holds Value: keep the text if it is what they typed
 		// for this value, read as parseAndUpdate reads it. A Value the new
 		// range moved is shown, since the typed text no longer stands for it.
-		if val, err := strconv.ParseFloat(s.entry.Text, 64); err == nil && s.clamp(val) == s.value {
+		if val, err := strconv.ParseFloat(s.entry.text, 64); err == nil && s.clamp(val) == s.value {
 			s.updateButtonState()
 			return
 		}
 	}
-	if s.entry.Text != s.formatValue() {
+	if s.entry.text != s.formatValue() {
 		s.showValue()
 	}
 	s.updateButtonState()
@@ -294,7 +294,7 @@ func (s *SpinBox) syncFields() {
 // typed at step 1 is not shown as "2" while Value is 2.5. It is silent:
 // Value does not change here, so nothing is reported.
 func (s *SpinBox) commitText() {
-	text := s.entry.Text
+	text := s.entry.text
 	formatted := s.formatValue()
 	if text == formatted {
 		return
@@ -401,21 +401,21 @@ func (s *SpinBox) setupUI() {
 	s.incBtn.importance = LowImportance
 
 	s.entry = NewNumericEntry()
-	s.entry.ValidateWithBorder = true
-	s.entry.Entry.OnChanged = func(text string) {
+	s.entry.validateWithBorder = true
+	s.entry.Entry.onChanged = func(text string) {
 		s.parseAndUpdate(text)
 	}
 	// Typed text is corrected when the user is done with it, on Enter or
 	// when the field loses focus: "12" typed into 0–10 already set Value to
 	// 10, and now the field shows it (#1440). Correcting on every keystroke
 	// would fight typing: in 10–20 the "1" of "15" is below Min.
-	s.entry.OnSubmitted = func(string) { s.commitText() }
+	s.entry.onSubmitted = func(string) { s.commitText() }
 	s.entry.onFocusChanged = func(focused bool) {
 		if !focused {
 			s.commitText()
 		}
 	}
-	s.entry.OnTypedKey = func(key *event.KeyEvent) bool {
+	s.entry.onTypedKey = func(key *event.KeyEvent) bool {
 		switch key.Name {
 		case event.KeyUp:
 			s.increment()
@@ -500,7 +500,7 @@ func (s *SpinBox) fieldMinWidth() float32 {
 		if math.IsInf(v, 0) || math.IsNaN(v) {
 			continue
 		}
-		widest = geo.Max(widest, bellui.MeasureText(s.format(v), textSize, s.entry.TextStyle).Width)
+		widest = geo.Max(widest, bellui.MeasureText(s.format(v), textSize, s.entry.textStyle).Width)
 	}
 	if widest == 0 {
 		return 0

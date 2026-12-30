@@ -3,7 +3,6 @@ package widget
 import (
 	"cmp"
 	"errors"
-	"reflect"
 	"slices"
 
 	"github.com/belluikit/bellui/v2"
@@ -204,14 +203,10 @@ func (f *Form) Validate() error {
 }
 
 func (f *Form) createInput(item *FormItem) core.CanvasObject {
-	_, ok := item.Widget.(bellui.Validatable)
-	if item.HintText == "" {
-		if !ok {
-			return item.Widget
-		}
-		if !f.itemWidgetHasValidator(item.Widget) { // we don't have validation
-			return item.Widget
-		}
+	// An input that can be checked gets the line for its error now, as a validator can
+	// be set later.
+	if _, ok := item.Widget.(bellui.Validatable); !ok && item.HintText == "" {
+		return item.Widget
 	}
 
 	th := f.Theme()
@@ -223,19 +218,6 @@ func (f *Form) createInput(item *FormItem) core.CanvasObject {
 	f.updateHelperText(item)
 	textContainer := bellui.NewContainer(nil, text)
 	return bellui.NewContainer(formItemLayout{form: f}, item.Widget, textContainer)
-}
-
-func (f *Form) itemWidgetHasValidator(w core.CanvasObject) bool {
-	value := reflect.ValueOf(w).Elem()
-	validatorField := value.FieldByName("Validator")
-	if validatorField == (reflect.Value{}) {
-		return false
-	}
-	validator, ok := validatorField.Interface().(bellui.StringValidator)
-	if !ok {
-		return false
-	}
-	return validator != nil
 }
 
 func (f *Form) createLabel(text string) core.CanvasObject {

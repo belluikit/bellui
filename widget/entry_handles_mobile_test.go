@@ -95,7 +95,7 @@ func TestEntry_SelectionHandles_DragExtendsSelection(t *testing.T) {
 	end.DragEnd()
 
 	assert.Equal(t, "hello world", e.SelectedText(), "dragging the end handle extends the selection")
-	assert.Equal(t, 11, e.CursorColumn, "the caret follows the dragged edge")
+	assert.Equal(t, 11, e.cursorColumn, "the caret follows the dragged edge")
 
 	// The handles can never cross: dragging the end handle before the start
 	// clamps to keep at least one rune selected.

@@ -172,7 +172,7 @@ func TestForm_Hints(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 
 	entry1 := &Entry{}
-	entry2 := &Entry{Validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), Text: "wrong"}
+	entry2 := &Entry{validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), text: "wrong"}
 	items := []*FormItem{
 		{Text: "First", Widget: entry1, HintText: "An entry hint"},
 		{Text: "Second", Widget: entry2},
@@ -198,8 +198,8 @@ func TestForm_Validation(t *testing.T) {
 	test.NewTempApp(t)
 	test.ApplyTheme(t, test.Theme())
 
-	entry1 := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), Text: "15-true"}
-	entry2 := &Entry{Validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), Text: "wrong"}
+	entry1 := &Entry{validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), text: "15-true"}
+	entry2 := &Entry{validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), text: "wrong"}
 	entry3 := &Entry{}
 	items := []*FormItem{
 		{Text: "First", Widget: entry1},
@@ -230,7 +230,7 @@ func TestForm_Validation_Reset(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 
 	slide := NewSlider(0, 5)
-	entry := &Entry{Validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), Text: "wrong"}
+	entry := &Entry{validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid"), text: "wrong"}
 	items := []*FormItem{
 		{Text: "Slide", Widget: slide},
 		{Text: "Input", Widget: entry},
@@ -256,8 +256,8 @@ func TestForm_EntryValidation_FirstTypeValid(t *testing.T) {
 		return nil
 	}
 
-	entry1 := &Entry{Validator: notEmptyValidator, Text: ""}
-	entry2 := &Entry{Validator: notEmptyValidator, Text: ""}
+	entry1 := &Entry{validator: notEmptyValidator, text: ""}
+	entry2 := &Entry{validator: notEmptyValidator, text: ""}
 	items := []*FormItem{
 		{Text: "First", Widget: entry1},
 		{Text: "Second", Widget: entry2},
@@ -324,7 +324,7 @@ func TestForm_Disable_Validation(t *testing.T) {
 	test.NewTempApp(t)
 	test.ApplyTheme(t, test.Theme())
 
-	entry := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), Text: "wrong"}
+	entry := &Entry{validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), text: "wrong"}
 
 	form := &Form{items: []*FormItem{{Text: "test", Widget: entry}}, onSubmit: func() {}, onCancel: func() {}}
 	w := test.NewWindow(form)
@@ -418,8 +418,8 @@ func TestForm_HintsRendered(t *testing.T) {
 }
 
 func TestForm_Validate(t *testing.T) {
-	entry1 := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid 1"), Text: "15-true"}
-	entry2 := &Entry{Validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid 2"), Text: "wrong"}
+	entry1 := &Entry{validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid 1"), text: "15-true"}
+	entry2 := &Entry{validator: validation.NewRegexp(`^\w{3}-\w{5}$`, "Input is not valid 2"), text: "wrong"}
 
 	form := &Form{
 		items: []*FormItem{
@@ -451,7 +451,7 @@ func TestForm_Validate(t *testing.T) {
 }
 
 func TestForm_SetOnValidationChanged(t *testing.T) {
-	entry1 := &Entry{Validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), Text: "15-true"}
+	entry1 := &Entry{validator: validation.NewRegexp(`^\d{2}-\w{4}$`, "Input is not valid"), text: "15-true"}
 
 	form := &Form{
 		items: []*FormItem{

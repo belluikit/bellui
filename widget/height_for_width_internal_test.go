@@ -314,7 +314,7 @@ func TestEntry_HeightForWidth(t *testing.T) {
 	for _, scroll := range []widget.ScrollDirection{widget.ScrollBoth, widget.ScrollNone} {
 		for _, wrap := range []bellui.TextWrap{bellui.TextWrapOff, bellui.TextWrapWord} {
 			e := NewMultiLineEntry()
-			e.Wrapping, e.Scroll = wrap, scroll
+			e.wrapping, e.scroll = wrap, scroll
 			e.SetText(strings.Repeat("some words ", 60))
 			for _, width := range []float32{400, 90} {
 				height := e.HeightForWidth(width)

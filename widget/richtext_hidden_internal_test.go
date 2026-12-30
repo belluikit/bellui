@@ -105,7 +105,7 @@ func TestVirtualWindow_SkipsHugeFold(t *testing.T) {
 	require.True(t, e.textView.canVirtualize())
 
 	// Fold an enormous middle block, leaving rows 0..49 and the tail visible.
-	e.HiddenRanges = []LineRange{{Start: 50, End: virtTestRows - 50}}
+	e.hiddenRanges = []LineRange{{Start: 50, End: virtTestRows - 50}}
 	e.Refresh()
 
 	// Scroll to the seam: just past the visible head, where the fold collapses.

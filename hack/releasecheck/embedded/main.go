@@ -167,7 +167,7 @@ func (d *device) walk(a bellui.App, p *page) {
 	}
 	d.send(&embedded.KeyEvent{Name: event.KeyBackspace, Direction: embedded.KeyPressed})
 	var typed string
-	bellui.DoAndWait(func() { typed = p.entry.Text })
+	bellui.DoAndWait(func() { typed = p.entry.Text() })
 	d.expect(typed == "o", "typed letters and Backspace reach the field", fmt.Sprintf("%q", typed))
 
 	bellui.DoAndWait(func() { a.Settings().SetThemeVariant(theme.VariantDark) })

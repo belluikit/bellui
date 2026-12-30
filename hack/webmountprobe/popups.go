@@ -96,7 +96,7 @@ func (o *opener) state() map[string]any {
 		p, s := d.AbsolutePositionForObject(obj), obj.Size()
 		return [4]float32{p.X, p.Y, s.Width, s.Height}
 	}
-	s := map[string]any{"popups": len(o.win().Canvas().Overlays().List()), "taps": o.taps, "picked": o.picked, "answered": o.answered, "text": o.name.Text, "name": at(o.name)}
+	s := map[string]any{"popups": len(o.win().Canvas().Overlays().List()), "taps": o.taps, "picked": o.picked, "answered": o.answered, "text": o.name.Text(), "name": at(o.name)}
 	if o.list != nil {
 		s["scroll"] = o.list.Offset.Y
 	}

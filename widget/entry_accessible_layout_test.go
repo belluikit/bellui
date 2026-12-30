@@ -17,7 +17,7 @@ import (
 
 func TestEntryAccessibleLayout_VisualLines(t *testing.T) {
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetText("the quick brown fox jumps over the lazy dog again and again\nshort")
 	e.Resize(geo.NewSize(150, 200)) // narrow enough to force soft-wrapping
 
@@ -33,7 +33,7 @@ func TestEntryAccessibleLayout_VisualLines(t *testing.T) {
 		assert.GreaterOrEqual(t, end, start)
 		prevEnd = end
 	}
-	assert.Equal(t, len([]rune(e.Text)), prevEnd, "the last line ends at the content length")
+	assert.Equal(t, len([]rune(e.text)), prevEnd, "the last line ends at the content length")
 
 	// LineForOffset agrees with the ranges.
 	for line := 0; line < lines; line++ {
@@ -60,7 +60,7 @@ func TestEntryAccessibleLayout_VisualLines(t *testing.T) {
 
 func TestEntryAccessibleLayout_RangeBounds(t *testing.T) {
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	e.SetText("the quick brown fox jumps over the lazy dog\nsecond line here")
 	e.Resize(geo.NewSize(150, 200))
 
@@ -71,7 +71,7 @@ func TestEntryAccessibleLayout_RangeBounds(t *testing.T) {
 
 	// A multi-line range yields one rect per visual line, top to bottom,
 	// all inside the widget.
-	total := len([]rune(e.Text))
+	total := len([]rune(e.text))
 	rects = e.AccessibleRangeBounds(0, total)
 	lines := e.AccessibleLineCount()
 	require.Len(t, rects, lines, "every visual line is visible in a tall widget")
@@ -99,7 +99,7 @@ func TestEntryAccessibleLayout_RangeBoundsViewportClipped(t *testing.T) {
 	e.SetText(strings.Repeat("word word word\n", 200))
 	e.Resize(geo.NewSize(200, 80)) // small viewport over a tall document
 
-	total := len([]rune(e.Text))
+	total := len([]rune(e.text))
 	rects := e.AccessibleRangeBounds(0, total)
 	require.NotEmpty(t, rects)
 	// The result is bounded by the viewport, not the 200-line range.
@@ -119,7 +119,7 @@ func TestEntryAccessibleLayout_RangeBoundsScrolled(t *testing.T) {
 	// skipped (the binary search over row tops), the visible ones clipped to
 	// the viewport, and the walk must stop below the fold.
 	e.scroller.Offset.Y = 1000
-	total := len([]rune(e.Text))
+	total := len([]rune(e.text))
 	rects := e.AccessibleRangeBounds(0, total)
 	require.NotEmpty(t, rects, "a mid-document viewport still reports its visible lines")
 	assert.Less(t, len(rects), 20, "bounded by the viewport, not the 200-line range")

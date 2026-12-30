@@ -87,8 +87,8 @@ func TestEntry_LongPressDragOnItsSelectableExtendsByWords(t *testing.T) {
 	e.sel.Dragged(&event.DragEvent{PointEvent: event.PointEvent{Position: to}, Dragged: geo.NewDelta(to.X-at.X, 0)})
 	e.sel.DragEnd()
 	assert.Equal(t, "lazy cat", e.SelectedText())
-	assert.Equal(t, 3, e.CursorRow)
-	assert.Equal(t, len("lazy cat"), e.CursorColumn)
+	assert.Equal(t, 3, e.cursorRow)
+	assert.Equal(t, len("lazy cat"), e.cursorColumn)
 }
 
 // A mouse click on the selectable, inside an Entry with a selection, puts the
@@ -102,7 +102,7 @@ func TestEntry_ClickOnItsSelectableMovesTheCaret(t *testing.T) {
 	e.sel.MouseUp(m)
 	e.sel.Tapped(&event.PointEvent{Position: at})
 	assert.Equal(t, "", e.SelectedText())
-	assert.Equal(t, 2, e.CursorRow, "the caret moved to the clicked row")
+	assert.Equal(t, 2, e.cursorRow, "the caret moved to the clicked row")
 }
 
 // In a scrolled Entry the selectable's coordinates are the content's, which
@@ -126,14 +126,14 @@ func TestEntry_ClickOnItsSelectableInAScrolledEntry(t *testing.T) {
 	e.sel.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: press}})
 	e.sel.LongPressed(&event.PointEvent{Position: press})
 	e.sel.TouchUp(&mobile.TouchEvent{})
-	require.Equal(t, 12, e.CursorRow, "the long-press selected on the row under the finger")
+	require.Equal(t, 12, e.cursorRow, "the long-press selected on the row under the finger")
 	require.True(t, e.sel.selecting)
 
 	at := geo.NewPos(20, rowH*14+rowH/2)
 	m := &desktop.MouseEvent{PointEvent: event.PointEvent{Position: at}, Button: desktop.MouseButtonPrimary}
 	e.sel.MouseDown(m)
 	e.sel.MouseUp(m)
-	assert.Equal(t, 14, e.CursorRow, "the caret moved to the clicked row")
+	assert.Equal(t, 14, e.cursorRow, "the caret moved to the clicked row")
 }
 
 // An Entry that does not scroll lays its content out directly, with no
@@ -141,8 +141,8 @@ func TestEntry_ClickOnItsSelectableInAScrolledEntry(t *testing.T) {
 func TestEntry_ClickOnItsSelectableInAnUnscrolledEntry(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapOff
-	e.Scroll = widget.ScrollNone
+	e.wrapping = bellui.TextWrapOff
+	e.scroll = widget.ScrollNone
 	e.SetText(selHostText)
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(300, 200))
@@ -156,7 +156,7 @@ func TestEntry_ClickOnItsSelectableInAnUnscrolledEntry(t *testing.T) {
 
 	at := selRowPoint(e, 3, 15)
 	e.sel.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: at}, Button: desktop.MouseButtonPrimary})
-	assert.Equal(t, 3, e.CursorRow, "the caret moved to the clicked row")
+	assert.Equal(t, 3, e.cursorRow, "the caret moved to the clicked row")
 }
 
 // inEntry agrees with the driver's places of the two objects, taken while
@@ -168,8 +168,8 @@ func TestEntry_SelectableHostPointMatchesTheDriver(t *testing.T) {
 			test.NewTempApp(t)
 			e := NewMultiLineEntry()
 			if !scroll {
-				e.Wrapping = bellui.TextWrapOff
-				e.Scroll = widget.ScrollNone
+				e.wrapping = bellui.TextWrapOff
+				e.scroll = widget.ScrollNone
 			}
 			lines := make([]string, 30)
 			for i := range lines {

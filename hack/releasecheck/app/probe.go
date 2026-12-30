@@ -500,9 +500,9 @@ func (p *probe) disabled() {
 	p.expect(got == "Everything below is disabled.", "WG-02 (#1378): a click on a link inside a disabled container reaches nothing", got)
 
 	// WG-01 / #1404: the disabled search field's clear button.
-	searchText := func() (t string) { bellui.DoAndWait(func() { t = disabledSearch.Text }); return t }
+	searchText := func() (t string) { bellui.DoAndWait(func() { t = disabledSearch.Text() }); return t }
 	var clear core.CanvasObject // read once: find runs its matcher on the main goroutine
-	bellui.DoAndWait(func() { clear = disabledSearch.ActionItem })
+	bellui.DoAndWait(func() { clear = disabledSearch.ActionItem() })
 	clearButton := func(o core.CanvasObject) bool { return clear != nil && o == clear }
 	p.reveal("the form", func(o core.CanvasObject) bool { _, ok := o.(*widget.Form); return ok })
 	p.shot("wg01-form-disabled", "WG-01 (#1403): the form's labels, hint, error, fields and buttons all disabled; the search field and date entry too")
@@ -859,11 +859,11 @@ func (p *probe) carousel() {
 // leaveTab checks the ways out of an entry that types a tab (#340, #357).
 func (p *probe) leaveTab() {
 	p.selectTab("Swipes")
-	multi := func(o core.CanvasObject) bool { e, ok := o.(*widget.Entry); return ok && e.MultiLine }
+	multi := func(o core.CanvasObject) bool { e, ok := o.(*widget.Entry); return ok && e.MultiLine() }
 	entry := p.reveal("the multi-line entry", multi).obj.(*widget.Entry)
 	tabs := func() (n int, focused bool) {
 		bellui.DoAndWait(func() {
-			n = strings.Count(entry.Text, "\t")
+			n = strings.Count(entry.Text(), "\t")
 			focused = p.w.Canvas().Focused() == event.Focusable(entry)
 		})
 		return n, focused

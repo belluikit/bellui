@@ -50,7 +50,7 @@ func main() {
 	// Control: plain Entry (its iOS IME was validated in pre-rebrand tracker #126).
 	entry := widget.NewEntry()
 	entry.SetPlaceHolder("A) plain Entry — type Pinyin here")
-	entry.OnChanged = func(s string) { logf("Entry.OnChanged=%q", s) }
+	entry.SetOnChanged(func(s string) { logf("Entry.OnChanged=%q", s) })
 
 	// Pre-filled so pre-rebrand tracker #748 (select-all + type replaces, not appends) is testable:
 	// long-press → Select All → type a char; expect the field to become that char.
@@ -66,7 +66,7 @@ func main() {
 	// through TypedRune, so NumericEntry's filter must reject letters.
 	num := widget.NewNumericEntry()
 	num.SetPlaceHolder("C) NumericEntry — letters must be rejected")
-	num.OnChanged = func(s string) { logf("NumericEntry.OnChanged=%q", s) }
+	num.SetOnChanged(func(s string) { logf("NumericEntry.OnChanged=%q", s) })
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("IME A/B: Entry vs RichEntry (#674, #771)", bellui.TextAlignCenter, bellui.TextStyle{Bold: true}),

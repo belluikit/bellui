@@ -62,7 +62,7 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Entry.SetPlaceHolder": {
 			build: func(text string) core.CanvasObject {
 				e := NewMultiLineEntry()
-				e.Wrapping = bellui.TextWrapWord
+				e.wrapping = bellui.TextWrapWord
 				e.SetPlaceHolder(text)
 				return e
 			},
@@ -74,13 +74,13 @@ func TestRichText_InPlaceSameLengthEdit_Relayouts(t *testing.T) {
 		"Entry.PlaceHolder field": {
 			build: func(text string) core.CanvasObject {
 				e := NewMultiLineEntry()
-				e.Wrapping = bellui.TextWrapWord
-				e.PlaceHolder = text
+				e.wrapping = bellui.TextWrapWord
+				e.placeHolder = text
 				return e
 			},
 			set: func(obj core.CanvasObject, text string) {
 				e := obj.(*Entry)
-				e.PlaceHolder = text
+				e.placeHolder = text
 				e.Refresh()
 			},
 			rich: func(obj core.CanvasObject) *RichText { return obj.(*Entry).placeholderProvider() },
@@ -139,9 +139,9 @@ func TestEntry_PlaceHolderRestyle_Relayouts(t *testing.T) {
 	test.NewTempApp(t)
 	build := func(style bellui.TextStyle) *Entry {
 		e := NewMultiLineEntry()
-		e.Wrapping = bellui.TextWrapWord
-		e.TextStyle = style
-		e.PlaceHolder = inplaceNarrow
+		e.wrapping = bellui.TextWrapWord
+		e.textStyle = style
+		e.placeHolder = inplaceNarrow
 		w := test.NewTempWindow(t, e)
 		w.SetPadded(false)
 		w.Resize(geo.NewSize(120, 300))
@@ -154,7 +154,7 @@ func TestEntry_PlaceHolderRestyle_Relayouts(t *testing.T) {
 
 	edited := build(bellui.TextStyle{})
 	before := drawnRows(edited.placeholderProvider())
-	edited.TextStyle = bold
+	edited.textStyle = bold
 	edited.Refresh()
 	tree.CatchUpAll()
 

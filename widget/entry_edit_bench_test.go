@@ -93,9 +93,9 @@ func BenchmarkEntryTypeBigDoc(b *testing.B) {
 				e, w := newBenchEntry(b, size.lines)
 				defer w.Close()
 				if pos == "head" {
-					e.CursorRow, e.CursorColumn = 0, 0
+					e.cursorRow, e.cursorColumn = 0, 0
 				} else {
-					e.CursorRow, e.CursorColumn = size.lines-1, 10
+					e.cursorRow, e.cursorColumn = size.lines-1, 10
 				}
 
 				b.ReportAllocs()
@@ -118,12 +118,12 @@ func BenchmarkEntryTypeBigDocDeferred(b *testing.B) {
 			b.Run(size.name+"/"+pos, func(b *testing.B) {
 				e, w := newBenchEntry(b, size.lines)
 				defer w.Close()
-				e.DeferTextSync = true
+				e.deferTextSync = true
 				e.Refresh() // push the mode to the provider (syncSegments)
 				if pos == "head" {
-					e.CursorRow, e.CursorColumn = 0, 0
+					e.cursorRow, e.cursorColumn = 0, 0
 				} else {
-					e.CursorRow, e.CursorColumn = size.lines-1, 10
+					e.cursorRow, e.cursorColumn = size.lines-1, 10
 				}
 
 				b.ReportAllocs()
@@ -146,7 +146,7 @@ func BenchmarkEntrySetTextBigDoc(b *testing.B) {
 			doc := benchEntryDoc(size.lines)
 			release := releaseNewRenderers()
 			e := NewMultiLineEntry()
-			e.LineHighlighter = func(line string, state int) ([]StyleRun, int) {
+			e.lineHighlighter = func(line string, state int) ([]StyleRun, int) {
 				return []StyleRun{{Text: line}}, state
 			}
 			w := &benchWindow{Window: test.NewWindow(e), release: release}
@@ -172,7 +172,7 @@ func BenchmarkEntryUndoRedoBigDoc(b *testing.B) {
 		b.Run(size.name, func(b *testing.B) {
 			e, w := newBenchEntry(b, size.lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = 5, 3
+			e.cursorRow, e.cursorColumn = 5, 3
 			e.TypedRune('x')
 
 			b.ReportAllocs()
@@ -193,7 +193,7 @@ func BenchmarkEntryComposeBigDoc(b *testing.B) {
 		b.Run(size.name, func(b *testing.B) {
 			e, w := newBenchEntry(b, size.lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = 5, 3
+			e.cursorRow, e.cursorColumn = 5, 3
 
 			preedits := [...]string{"に", "にほ", "にほん"}
 			b.ReportAllocs()
@@ -223,7 +223,7 @@ func TestEntryTypeFlatLatency(t *testing.T) {
 		return testing.Benchmark(func(b *testing.B) {
 			e, w := newBenchEntry(b, lines)
 			defer w.Close()
-			e.CursorRow, e.CursorColumn = lines-1, 10 // tail: the position-dependence worst case
+			e.cursorRow, e.cursorColumn = lines-1, 10 // tail: the position-dependence worst case
 
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -271,9 +271,9 @@ func TestEntryTypeFlatLatencyDeferred(t *testing.T) {
 		return testing.Benchmark(func(b *testing.B) {
 			e, w := newBenchEntry(b, lines)
 			defer w.Close()
-			e.DeferTextSync = true
+			e.deferTextSync = true
 			e.Refresh()                               // push the mode to the provider (syncSegments)
-			e.CursorRow, e.CursorColumn = lines-1, 10 // tail: the position-dependence worst case
+			e.cursorRow, e.cursorColumn = lines-1, 10 // tail: the position-dependence worst case
 
 			backspace := &event.KeyEvent{Name: event.KeyBackspace}
 			b.ReportAllocs()

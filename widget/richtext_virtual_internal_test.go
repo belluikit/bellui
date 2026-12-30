@@ -153,7 +153,7 @@ func TestEntry_Virtual_CursorScrollRewindows(t *testing.T) {
 	// Move the cursor to the last row. ensureCursorVisible scrolls
 	// programmatically (ScrollToOffset, which does not fire OnScrolled), so the
 	// window must be re-derived from that path, not OnScrolled.
-	e.CursorRow = e.textView.rows() - 1
+	e.cursorRow = e.textView.rows() - 1
 	e.Refresh()
 	tree.CatchUpAll()
 
@@ -169,7 +169,7 @@ func TestEntry_Virtual_CursorScrollRewindows(t *testing.T) {
 func TestEntry_Virtualizes_WrappedDocument(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewMultiLineEntry()
-	e.Wrapping = bellui.TextWrapWord
+	e.wrapping = bellui.TextWrapWord
 	w := test.NewWindow(e)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(300, 200))

@@ -11,7 +11,7 @@ import (
 
 func TestEntry_composedDisplay(t *testing.T) {
 	e := NewEntry()
-	e.Text = "ab"
+	e.text = "ab"
 
 	assert.Equal(t, "ab", e.composedDisplay(), "no composition → Text unchanged")
 
@@ -130,10 +130,10 @@ func TestUnderlineSubrange(t *testing.T) {
 func TestEntry_styleRunsForRow_Underline(t *testing.T) {
 	test.NewTempApp(t)
 	e := NewEntry()
-	e.Text = "hello"
+	e.text = "hello"
 	e.FocusGained()
 	e.sel.selecting = false // drop single-line select-all
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.Compose(&event.PreeditEvent{Text: "ni", CursorPos: 2})
 	// Display row is now "nihello" with preedit "ni" at [0,2).
 
@@ -155,7 +155,7 @@ func TestEntry_styleRunsForRow_Underline(t *testing.T) {
 
 func TestEntry_styleRunsForRow_NotComposing(t *testing.T) {
 	e := NewEntry()
-	e.Text = "hello"
+	e.text = "hello"
 	// Not composing and no LineHighlighter → no synthesized runs.
 	assert.Nil(t, e.styleRunsForRow(0))
 }
@@ -178,7 +178,7 @@ func TestEntry_DesktopCommit_ClearsComposition(t *testing.T) {
 
 	assert.False(t, e.composing, "composition must end on commit")
 	assert.Equal(t, "", e.preeditText)
-	assert.Equal(t, "あ", e.Text)
+	assert.Equal(t, "あ", e.text)
 	assert.Equal(t, "あ", e.composedDisplay(), "no lingering preedit → no ああ doubling (#354)")
 }
 
@@ -192,7 +192,7 @@ func TestEntry_EscapeClearsComposition(t *testing.T) {
 	e.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
 
 	assert.False(t, e.composing, "Esc cancels composition")
-	assert.Equal(t, "", e.Text)
+	assert.Equal(t, "", e.text)
 	assert.Equal(t, "", e.composedDisplay())
 }
 
@@ -204,7 +204,7 @@ func TestEntry_EscapeCompositionPrecedesOnEscape(t *testing.T) {
 	test.NewTempApp(t)
 	escaped := 0
 	e := NewEntry()
-	e.OnEscape = func() { escaped++ }
+	e.onEscape = func() { escaped++ }
 	e.FocusGained()
 	e.Compose(&event.PreeditEvent{Text: "あ", CursorPos: 1})
 
@@ -226,5 +226,5 @@ func TestEntry_FocusLostClearsComposition(t *testing.T) {
 	e.FocusLost()
 
 	assert.False(t, e.composing, "focus-out cancels composition")
-	assert.Equal(t, "", e.Text)
+	assert.Equal(t, "", e.text)
 }

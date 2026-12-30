@@ -415,7 +415,7 @@ func TestShowFileSave(t *testing.T) {
 	}
 
 	fd.files.(*widget.GridWrap).Select(id)
-	assert.Equal(t, target.location.Name(), nameEntry.Text)
+	assert.Equal(t, target.location.Name(), nameEntry.Text())
 	assert.False(t, save.Disabled())
 
 	// we are about to overwrite, a warning will show
@@ -425,7 +425,7 @@ func TestShowFileSave(t *testing.T) {
 	confirmUI.Hide()
 
 	// give the file a unique name and it will callback fine
-	nameEntry.SetText("v2_" + nameEntry.Text)
+	nameEntry.SetText("v2_" + nameEntry.Text())
 	test.Tap(save)
 	assert.Nil(t, win.Canvas().Overlays().Top())
 	assert.NoError(t, saveErr)
@@ -752,7 +752,7 @@ func TestSetFileNameBeforeShow(t *testing.T) {
 	dSave.SetFileName("testfile.zip")
 	dSave.Show()
 
-	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text)
+	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text())
 
 	// Should have no effect on FileOpen dialog
 	dOpen := NewFileOpen(func(f bellui.URIReadCloser, e error) {}, win)
@@ -768,7 +768,7 @@ func TestSetFileNameAfterShow(t *testing.T) {
 	dSave.Show()
 	dSave.SetFileName("testfile.zip")
 
-	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text)
+	assert.Equal(t, "testfile.zip", dSave.dialog.fileName.(*widget.Entry).Text())
 
 	// Should have no effect on FileOpen dialog
 	dOpen := NewFileOpen(func(f bellui.URIReadCloser, e error) {}, win)
@@ -847,7 +847,7 @@ func TestCreateNewFolderInDir(t *testing.T) {
 	assert.Equal(t, "Name", folderNameInputLabel)
 
 	folderNameInputEntry := folderNameInputUI.Objects()[2].(*widget.Form).Items()[0].Widget.(*widget.Entry)
-	assert.Equal(t, "", folderNameInputEntry.Text)
+	assert.Equal(t, "", folderNameInputEntry.Text())
 
 	folderNameInputCancel := folderNameInputUI.Objects()[3].(*bellui.Container).Objects()[0].(*widget.Button)
 	assert.Equal(t, "Cancel", folderNameInputCancel.Text())

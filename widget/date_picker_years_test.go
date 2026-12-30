@@ -357,20 +357,20 @@ func TestDateEntry_Limits(t *testing.T) {
 	e.SetText(lang.FormatDate(day(1850, time.March, 1)))
 	assert.NoError(t, e.Validate(), "with no limits set, a typed date before 1900 is refused")
 
-	e.Min, e.Max = day(2020, time.January, 1), day(2020, time.December, 31)
+	e.min, e.max = day(2020, time.January, 1), day(2020, time.December, 31)
 	e.SetText(lang.FormatDate(day(2021, time.January, 1)))
 	assert.Error(t, e.Validate(), "a typed date after Max is taken")
 	e.SetText(lang.FormatDate(day(2019, time.December, 31)))
 	assert.Error(t, e.Validate(), "a typed date before Min is taken")
 	e.SetText(lang.FormatDate(day(2020, time.June, 1)))
 	require.NoError(t, e.Validate())
-	assert.Equal(t, "2020-06-01", e.Selected.Format(time.DateOnly))
+	assert.Equal(t, "2020-06-01", e.selected.Format(time.DateOnly))
 
 	e.showCalendarPopup(w.Canvas())
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DatePicker)
-	assert.Equal(t, e.Min, picker.min)
-	assert.Equal(t, e.Max, picker.max)
+	assert.Equal(t, e.min, picker.min)
+	assert.Equal(t, e.max, picker.max)
 }
 
 func TestDateTimeEntry_Limits(t *testing.T) {
@@ -378,7 +378,7 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 	lang.SetLocaleForTests(t, "en-US")
 	e := NewDateTimeEntry()
 	w := test.NewTempWindow(t, e)
-	e.Min, e.Max = day(2020, time.January, 1), day(2020, time.December, 31)
+	e.min, e.max = day(2020, time.January, 1), day(2020, time.December, 31)
 
 	e.SetText(lang.FormatDateTime(time.Date(2021, time.January, 1, 9, 0, 0, 0, time.Local)))
 	assert.Error(t, e.Validate(), "a typed date after Max is taken")
@@ -389,9 +389,9 @@ func TestDateTimeEntry_Limits(t *testing.T) {
 	tree.CatchUpAll()
 	require.NotNil(t, e.popUp)
 	picker := e.popUp.content.(*bellui.Container).Objects()[0].(*DateTimePicker)
-	assert.Equal(t, e.Min, picker.min)
-	assert.Equal(t, e.Min, picker.datePicker.min)
-	assert.Equal(t, e.Max, picker.datePicker.max)
+	assert.Equal(t, e.min, picker.min)
+	assert.Equal(t, e.min, picker.datePicker.min)
+	assert.Equal(t, e.max, picker.datePicker.max)
 }
 
 func TestDateTimePicker_Limits(t *testing.T) {
@@ -463,8 +463,8 @@ func TestDatePicker_YearCutOffAtTheTopTakesATap(t *testing.T) {
 	test.NewTempApp(t)
 	lang.SetLocaleForTests(t, "en-US")
 	e := NewDateTimeEntry()
-	e.Min, e.Max = day(1950, time.January, 1), day(2030, time.December, 31)
-	e.Selected = day(2015, time.December, 15)
+	e.min, e.max = day(1950, time.January, 1), day(2030, time.December, 31)
+	e.selected = day(2015, time.December, 15)
 	// The probe's layout on a 443×986 phone: the entry sits low enough that
 	// its pop-up runs past the bottom of the window.
 	above := NewDatePicker(day(2026, time.June, 15), nil)

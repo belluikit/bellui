@@ -17,7 +17,7 @@ func TestNumericEntry_RejectsLetters(t *testing.T) {
 	_ = w
 
 	test.Type(e, "abc123def")
-	assert.Equal(t, "123", e.Text)
+	assert.Equal(t, "123", e.Text())
 }
 
 func TestNumericEntry_AllowsDecimal(t *testing.T) {
@@ -25,7 +25,7 @@ func TestNumericEntry_AllowsDecimal(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "3.14")
-	assert.Equal(t, "3.14", e.Text)
+	assert.Equal(t, "3.14", e.Text())
 }
 
 func TestNumericEntry_SingleDecimalPoint(t *testing.T) {
@@ -33,7 +33,7 @@ func TestNumericEntry_SingleDecimalPoint(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "3..14")
-	assert.Equal(t, "3.14", e.Text)
+	assert.Equal(t, "3.14", e.Text())
 }
 
 func TestNumericEntry_AllowsNegative(t *testing.T) {
@@ -41,7 +41,7 @@ func TestNumericEntry_AllowsNegative(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "-5")
-	assert.Equal(t, "-5", e.Text)
+	assert.Equal(t, "-5", e.Text())
 }
 
 func TestNumericEntry_RejectsMinusInMiddle(t *testing.T) {
@@ -49,7 +49,7 @@ func TestNumericEntry_RejectsMinusInMiddle(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "5-3")
-	assert.Equal(t, "53", e.Text)
+	assert.Equal(t, "53", e.Text())
 }
 
 func TestIntegerEntry_RejectsDecimal(t *testing.T) {
@@ -57,12 +57,12 @@ func TestIntegerEntry_RejectsDecimal(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "3.14")
-	assert.Equal(t, "314", e.Text)
+	assert.Equal(t, "314", e.Text())
 }
 
 func TestNumericEntry_RightAligned(t *testing.T) {
 	e := widget.NewNumericEntry()
-	assert.Equal(t, bellui.TextAlignTrailing, e.Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, e.Alignment())
 }
 
 func TestNumericEntry_Value(t *testing.T) {
@@ -78,20 +78,20 @@ func TestNumericEntry_Value(t *testing.T) {
 func TestNumericEntry_SetValue(t *testing.T) {
 	e := widget.NewNumericEntry()
 	e.SetValue(99.9)
-	assert.Equal(t, "99.9", e.Text)
+	assert.Equal(t, "99.9", e.Text())
 }
 
 func TestIntegerEntry_SetValue(t *testing.T) {
 	e := widget.NewIntegerEntry()
 	e.SetValue(42)
-	assert.Equal(t, "42", e.Text)
+	assert.Equal(t, "42", e.Text())
 }
 
 func TestNumericEntry_Bounds(t *testing.T) {
 	e := widget.NewNumericEntry()
 	min, max := 0.0, 100.0
-	e.Min = &min
-	e.Max = &max
+	e.SetMin(min)
+	e.SetMax(max)
 
 	e.SetText("50")
 	assert.NoError(t, e.Validate())
@@ -108,7 +108,7 @@ func TestNumericEntry_OnValueChanged(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	var got float64
-	e.OnValueChanged = func(v float64) { got = v }
+	e.SetOnValueChanged(func(v float64) { got = v })
 
 	test.Type(e, "7")
 	assert.Equal(t, 7.0, got)
@@ -119,7 +119,7 @@ func TestNumericEntry_OnValueChanged_NotFiredFromValidate(t *testing.T) {
 	test.NewTempWindow(t, e)
 
 	var count int
-	e.OnValueChanged = func(float64) { count++ }
+	e.SetOnValueChanged(func(float64) { count++ })
 
 	test.Type(e, "42")
 	base := count
@@ -140,17 +140,17 @@ func TestNumericEntry_PasteDoesNotClobberClipboard(t *testing.T) {
 	cb.SetContent("abc123def")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: cb})
 
-	assert.Equal(t, "123", e.Text)
+	assert.Equal(t, "123", e.Text())
 	assert.Equal(t, "abc123def", cb.Content(), "paste must not mutate the system clipboard (#290)")
 }
 
 func TestNumericEntry_DisallowNegative(t *testing.T) {
 	e := widget.NewNumericEntry()
-	e.AllowNegative = false
+	e.SetAllowNegative(false)
 	test.NewTempWindow(t, e)
 
 	test.Type(e, "-5")
-	assert.Equal(t, "5", e.Text)
+	assert.Equal(t, "5", e.Text())
 }
 
 func TestNumericEntry_PasteFiltering(t *testing.T) {
@@ -161,7 +161,7 @@ func TestNumericEntry_PasteFiltering(t *testing.T) {
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("abc123def")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: cb})
-	assert.Equal(t, "123", e.Text)
+	assert.Equal(t, "123", e.Text())
 }
 
 func TestNumericEntry_PasteMultipleDecimals(t *testing.T) {
@@ -172,7 +172,7 @@ func TestNumericEntry_PasteMultipleDecimals(t *testing.T) {
 	cb := bellui.CurrentApp().Clipboard()
 	cb.SetContent("3.5.2")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: cb})
-	assert.Equal(t, "3.52", e.Text)
+	assert.Equal(t, "3.52", e.Text())
 }
 
 // TestNumericEntry_PasteViaMemoryClipboard confirms the filtered-entry paste
@@ -188,7 +188,7 @@ func TestNumericEntry_PasteViaMemoryClipboard(t *testing.T) {
 	cb := bellui.CurrentApp().Clipboard() // no flavor interfaces on the memory shim.
 	cb.SetContent("x9y8z")
 	e.TypedShortcut(&bellui.ShortcutPaste{Clipboard: cb})
-	assert.Equal(t, "98", e.Text)
+	assert.Equal(t, "98", e.Text())
 }
 
 func TestNumericEntry_Disabled(t *testing.T) {
@@ -197,26 +197,24 @@ func TestNumericEntry_Disabled(t *testing.T) {
 	e.Disable()
 
 	assert.True(t, e.Disabled())
-	assert.Equal(t, "10", e.Text)
+	assert.Equal(t, "10", e.Text())
 }
 
 func TestNumericEntry_ReadOnly(t *testing.T) {
 	e := widget.NewNumericEntry()
 	e.SetValue(42.5)
-	e.ReadOnly = true
+	e.SetReadOnly(true)
 
-	assert.Equal(t, "42.5", e.Text)
-	assert.True(t, e.ReadOnly)
+	assert.Equal(t, "42.5", e.Text())
+	assert.True(t, e.ReadOnly())
 }
 
 func TestNumericEntry_SetBounds(t *testing.T) {
 	e := widget.NewNumericEntry()
 	e.SetBounds(10, 50)
 
-	assert.NotNil(t, e.Min)
-	assert.NotNil(t, e.Max)
-	assert.Equal(t, 10.0, *e.Min)
-	assert.Equal(t, 50.0, *e.Max)
+	assert.Equal(t, 10.0, e.Min())
+	assert.Equal(t, 50.0, e.Max())
 
 	e.SetText("5")
 	assert.Error(t, e.Validate())
@@ -230,7 +228,7 @@ func TestNumericEntry_SetBounds(t *testing.T) {
 
 func TestNumericEntry_ValidateWithBorder(t *testing.T) {
 	e := widget.NewNumericEntry()
-	assert.True(t, e.ValidateWithBorder, "NumericEntry should use border validation")
+	assert.True(t, e.ValidateWithBorder(), "NumericEntry should use border validation")
 }
 
 func TestNumericEntry_EmptyIsValid(t *testing.T) {
@@ -241,7 +239,7 @@ func TestNumericEntry_EmptyIsValid(t *testing.T) {
 
 func TestNumericEntry_LocaleFormat_SetValue(t *testing.T) {
 	e := widget.NewNumericEntry()
-	e.LocaleFormat = true
+	e.SetLocaleFormat(true)
 	e.SetValue(1234.5)
 
 	// The text should use locale separators.
@@ -252,7 +250,7 @@ func TestNumericEntry_LocaleFormat_SetValue(t *testing.T) {
 
 func TestNumericEntry_LocaleFormat_DecimalSeparator(t *testing.T) {
 	e := widget.NewNumericEntry()
-	e.LocaleFormat = true
+	e.SetLocaleFormat(true)
 	test.NewTempWindow(t, e)
 
 	dec := lang.DecimalSeparator()
@@ -267,11 +265,11 @@ func TestNumericEntry_LocaleFormat_DecimalSeparator(t *testing.T) {
 
 func TestNumericEntry_LocaleFormat_Validate(t *testing.T) {
 	e := widget.NewNumericEntry()
-	e.LocaleFormat = true
+	e.SetLocaleFormat(true)
 	min := 0.0
 	max := 100.0
-	e.Min = &min
-	e.Max = &max
+	e.SetMin(min)
+	e.SetMax(max)
 
 	dec := lang.DecimalSeparator()
 	e.SetText("50" + dec + "5")
@@ -285,7 +283,7 @@ func TestNumericEntry_LocaleFormat_Off_DefaultBehavior(t *testing.T) {
 	// Verify that without LocaleFormat, behavior is unchanged.
 	e := widget.NewNumericEntry()
 	e.SetValue(3.14)
-	assert.Equal(t, "3.14", e.Text)
+	assert.Equal(t, "3.14", e.Text())
 
 	v, err := e.Value()
 	assert.NoError(t, err)

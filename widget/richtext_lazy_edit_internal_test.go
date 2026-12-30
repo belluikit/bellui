@@ -73,7 +73,7 @@ func TestLazyEdit_IncrementalMatchesRebuild(t *testing.T) {
 		e.updateText(p.String(), false)
 		want := string(ref)
 
-		assert.Equalf(t, want, e.Text, "step %d (%s): Text", i, s.name)
+		assert.Equalf(t, want, e.text, "step %d (%s): Text", i, s.name)
 		assert.Equalf(t, want, p.buf.String(), "step %d (%s): buffer vs oracle", i, s.name)
 		assert.Equalf(t, seg.Text, p.buf.String(), "step %d (%s): seg.Text vs buffer", i, s.name)
 		assert.Equalf(t, seg.Text, string(p.buf.Slice(0, p.buf.Len())), "step %d (%s): seg.Text vs buffer runes", i, s.name)

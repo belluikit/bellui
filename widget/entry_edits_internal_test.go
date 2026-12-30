@@ -59,28 +59,28 @@ func TestEntrySelectionRange(t *testing.T) {
 func TestEntryInsertText(t *testing.T) {
 	e := NewEntry()
 	e.SetText("héllo")
-	e.CursorColumn = 2
+	e.cursorColumn = 2
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	e.InsertText("ab c")
-	assert.Equal(t, "héab cllo", e.Text)
+	assert.Equal(t, "héab cllo", e.text)
 	assert.Equal(t, 6, e.CursorTextOffset())
 	assert.Equal(t, 1, changed, "a multi-rune insert notifies once")
 
 	// One edit, one undo step.
 	e.Undo()
-	assert.Equal(t, "héllo", e.Text)
+	assert.Equal(t, "héllo", e.text)
 	e.Redo()
-	assert.Equal(t, "héab cllo", e.Text)
+	assert.Equal(t, "héab cllo", e.text)
 
 	e.InsertText("")
-	assert.Equal(t, "héab cllo", e.Text, "empty insert is a no-op")
+	assert.Equal(t, "héab cllo", e.text, "empty insert is a no-op")
 
-	e.ReadOnly = true
+	e.readOnly = true
 	e.InsertText("x")
-	assert.Equal(t, "héab cllo", e.Text, "read-only rejects the insert")
+	assert.Equal(t, "héab cllo", e.text, "read-only rejects the insert")
 }
 
 func TestEntryInsertText_ReplacesSelectionAndGates(t *testing.T) {
@@ -88,16 +88,16 @@ func TestEntryInsertText_ReplacesSelectionAndGates(t *testing.T) {
 	e.SetText("abcdef")
 	e.Select(0, 1, 0, 3)
 
-	e.BeforeChange = func(sel TextRange, next string) bool {
+	e.beforeChange = func(sel TextRange, next string) bool {
 		assert.Equal(t, TextRange{Start: 1, End: 3}, sel)
 		return next != "veto"
 	}
 	e.InsertText("veto")
-	assert.Equal(t, "abcdef", e.Text, "vetoed insert leaves text untouched")
+	assert.Equal(t, "abcdef", e.text, "vetoed insert leaves text untouched")
 	assert.Equal(t, "bc", e.SelectedText(), "vetoed insert leaves the selection")
 
 	e.InsertText("X")
-	assert.Equal(t, "aXdef", e.Text)
+	assert.Equal(t, "aXdef", e.text)
 	assert.Equal(t, 2, e.CursorTextOffset())
 }
 
@@ -108,7 +108,7 @@ func TestEntryApplyEdits_BlockIndent(t *testing.T) {
 
 	changed := 0
 	var lastChanged string
-	e.OnChanged = func(s string) { changed++; lastChanged = s }
+	e.onChanged = func(s string) { changed++; lastChanged = s }
 
 	ok := e.ApplyEdits([]TextEdit{
 		{Start: 0, End: 0, Text: "\t"},
@@ -116,7 +116,7 @@ func TestEntryApplyEdits_BlockIndent(t *testing.T) {
 		{Start: 6, End: 6, Text: "\t"},
 	})
 	require.True(t, ok)
-	assert.Equal(t, "\taa\n\tbb\n\tcc", e.Text)
+	assert.Equal(t, "\taa\n\tbb\n\tcc", e.text)
 	assert.Equal(t, 1, changed, "the batch notifies once")
 	assert.Equal(t, "\taa\n\tbb\n\tcc", lastChanged)
 	assert.Equal(t, 9, e.CursorTextOffset(), "caret after the last inserted indent")
@@ -124,12 +124,12 @@ func TestEntryApplyEdits_BlockIndent(t *testing.T) {
 	// The whole batch is exactly one undo step.
 	assert.True(t, e.undoStack.CanUndo())
 	e.Undo()
-	assert.Equal(t, "aa\nbb\ncc", e.Text)
+	assert.Equal(t, "aa\nbb\ncc", e.text)
 	assert.False(t, e.undoStack.CanUndo(), "one undo press reverted the whole batch")
 	assert.Equal(t, 6, e.CursorTextOffset(), "undo caret at the last edit's original offset")
 
 	e.Redo()
-	assert.Equal(t, "\taa\n\tbb\n\tcc", e.Text)
+	assert.Equal(t, "\taa\n\tbb\n\tcc", e.text)
 	assert.Equal(t, 3, changed, "undo and redo notified once each")
 }
 
@@ -143,13 +143,13 @@ func TestEntryApplyEdits_ReplaceAndDelete(t *testing.T) {
 		{Start: 1, End: 2, Text: "XX"},
 	})
 	require.True(t, ok)
-	assert.Equal(t, "aXXcdf", e.Text)
+	assert.Equal(t, "aXXcdf", e.text)
 	assert.Equal(t, 5, e.CursorTextOffset(), "caret at the last edit, shifted by earlier deltas")
 
 	e.Undo()
-	assert.Equal(t, "abcdef", e.Text)
+	assert.Equal(t, "abcdef", e.text)
 	e.Redo()
-	assert.Equal(t, "aXXcdf", e.Text)
+	assert.Equal(t, "aXXcdf", e.text)
 	assert.Equal(t, 5, e.CursorTextOffset())
 }
 
@@ -172,7 +172,7 @@ func TestEntryApplyEdits_SameOffsetInsertsKeepOrder(t *testing.T) {
 		{Start: 2, End: 2, Text: "X"},
 		{Start: 2, End: 2, Text: "Y"},
 	}))
-	assert.Equal(t, "abXYcd", e.Text)
+	assert.Equal(t, "abXYcd", e.text)
 }
 
 func TestEntryApplyEdits_ClampsAndSwapsBounds(t *testing.T) {
@@ -183,7 +183,7 @@ func TestEntryApplyEdits_ClampsAndSwapsBounds(t *testing.T) {
 		{Start: 3, End: 1, Text: "Z"},    // reversed bounds
 		{Start: 4, End: 99, Text: "end"}, // End clamped to the document
 	}))
-	assert.Equal(t, "aZdend", e.Text)
+	assert.Equal(t, "aZdend", e.text)
 }
 
 func TestEntryApplyEdits_Rejections(t *testing.T) {
@@ -196,19 +196,19 @@ func TestEntryApplyEdits_Rejections(t *testing.T) {
 		{Start: 1, End: 4, Text: "x"},
 		{Start: 3, End: 5, Text: "y"},
 	}), "overlapping ranges")
-	assert.Equal(t, "abcdef", e.Text)
+	assert.Equal(t, "abcdef", e.text)
 	assert.False(t, e.undoStack.CanUndo(), "rejected batches never reach the undo stack")
 
-	e.ReadOnly = true
+	e.readOnly = true
 	assert.False(t, e.ApplyEdits([]TextEdit{{Start: 0, End: 1, Text: "x"}}), "read-only")
-	e.ReadOnly = false
+	e.readOnly = false
 
 	// Touching ranges are not overlapping.
 	assert.True(t, e.ApplyEdits([]TextEdit{
 		{Start: 1, End: 3, Text: "x"},
 		{Start: 3, End: 5, Text: "y"},
 	}))
-	assert.Equal(t, "axyf", e.Text)
+	assert.Equal(t, "axyf", e.text)
 }
 
 func TestEntryApplyEdits_VetoIsAtomic(t *testing.T) {
@@ -216,26 +216,26 @@ func TestEntryApplyEdits_VetoIsAtomic(t *testing.T) {
 	e.SetText("abcdef")
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 
 	// BeforeChange vetoes the second edit: nothing may be applied.
-	e.BeforeChange = func(sel TextRange, next string) bool { return sel.Start < 3 }
+	e.beforeChange = func(sel TextRange, next string) bool { return sel.Start < 3 }
 	assert.False(t, e.ApplyEdits([]TextEdit{
 		{Start: 0, End: 1, Text: "x"},
 		{Start: 4, End: 5, Text: "y"},
 	}))
-	assert.Equal(t, "abcdef", e.Text)
+	assert.Equal(t, "abcdef", e.text)
 	assert.Zero(t, changed)
 	assert.False(t, e.undoStack.CanUndo())
-	e.BeforeChange = nil
+	e.beforeChange = nil
 
 	// A protected range overlapping any edit rejects the whole batch too.
-	e.ProtectedRanges = []ProtectedRange{{Start: 4, End: 6}}
+	e.protectedRanges = []ProtectedRange{{Start: 4, End: 6}}
 	assert.False(t, e.ApplyEdits([]TextEdit{
 		{Start: 0, End: 1, Text: "x"},
 		{Start: 4, End: 5, Text: "y"},
 	}))
-	assert.Equal(t, "abcdef", e.Text)
+	assert.Equal(t, "abcdef", e.text)
 	assert.False(t, e.undoStack.CanUndo())
 }
 
@@ -244,7 +244,7 @@ func TestEntryApplyEdits_Deferred(t *testing.T) {
 	defer w.Close()
 
 	changed := 0
-	e.OnChanged = func(string) { changed++ }
+	e.onChanged = func(string) { changed++ }
 	p := e.textProvider()
 
 	require.True(t, e.ApplyEdits([]TextEdit{
@@ -257,7 +257,7 @@ func TestEntryApplyEdits_Deferred(t *testing.T) {
 	// point while rendering reads the live content.
 	assert.True(t, p.deferText, "still deferred after the batch")
 	assert.False(t, p.splicing)
-	assert.Equal(t, "aa\nbb\ncc", e.Text)
+	assert.Equal(t, "aa\nbb\ncc", e.text)
 	assert.Zero(t, changed)
 	assert.True(t, p.deferredDirty)
 	assert.Equal(t, "\taa\n\tbb\n\tcc", p.buf.String())
@@ -283,12 +283,12 @@ func TestEntryApplyEdits_KeepsLazyFastPath(t *testing.T) {
 		{Start: 0, End: 0, Text: "\t"},
 		{Start: 3, End: 4, Text: "B"},
 	}))
-	assert.Equal(t, "\taa\nBb\ncc", e.Text)
+	assert.Equal(t, "\taa\nBb\ncc", e.text)
 	assert.False(t, p.deferText, "the batch left the entry undeferred")
 	assert.False(t, p.splicing, "and out of its batch")
 
 	// The identity chain survived the batch: subsequent edits stay incremental.
-	e.CursorRow, e.CursorColumn = 0, 0
+	e.cursorRow, e.cursorColumn = 0, 0
 	e.TypedRune('x')
 	e.Undo()
 	e.Redo()
@@ -333,7 +333,7 @@ func TestEntryApplyEdits_BuildsTheDocumentOnce(t *testing.T) {
 		apply = allocated(func() { require.True(t, e.ApplyEdits(edits)) })
 		undo = allocated(e.Undo)
 		redo = allocated(e.Redo)
-		assert.Len(t, e.Text, size+2*n, "the edits all landed")
+		assert.Len(t, e.text, size+2*n, "the edits all landed")
 		assert.Equal(t, 80000+n+1, e.LineCount())
 		assert.True(t, e.textProvider().lazyCanEdit(), "the identity chain holds after the replay")
 		return apply, undo, redo

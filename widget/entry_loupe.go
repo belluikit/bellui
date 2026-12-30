@@ -385,7 +385,7 @@ func (e *Entry) loupeRowVisualX(row, col int) float32 {
 }
 
 func (e *Entry) loupeTextStyle() bellui.TextStyle {
-	return e.TextStyle
+	return e.textStyle
 }
 
 // Shared provider-backed loupe geometry for the RichText-hosted surfaces (the
