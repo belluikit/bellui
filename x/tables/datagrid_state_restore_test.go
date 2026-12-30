@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -125,9 +125,9 @@ func visibleHeaderLines(t *testing.T, g *DataGrid) (shown int) {
 	walk = func(o core.CanvasObject) {
 		switch x := o.(type) {
 		case *container.Clip:
-			walk(x.Content)
+			walk(x.Content())
 		case *bellui.Container:
-			for _, c := range x.Objects {
+			for _, c := range x.Objects() {
 				walk(c)
 			}
 		case *canvas.Line:
@@ -136,7 +136,7 @@ func visibleHeaderLines(t *testing.T, g *DataGrid) (shown int) {
 			}
 		}
 	}
-	for _, o := range test.WidgetRenderer(g.headerWidget).Objects() {
+	for _, o := range drawnBy(g.headerWidget).Objects() {
 		walk(o)
 	}
 	return shown
@@ -150,17 +150,17 @@ func TestDataGrid_HideSeparators(t *testing.T) {
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 80}, {Field: "c", Width: 80, Pinned: PinLeft}})
 	w := test.NewWindow(g)
 	defer w.Close()
-	r := test.WidgetRenderer(g).(*dataGridRenderer)
+	r := drawnBy(g).(*dataGridRenderer)
 
 	require.Equal(t, 3, visibleHeaderLines(t, g), "one divider per column, pinned band included")
 	require.True(t, r.headerSep.Visible())
 
-	g.Options.HideSeparators = true
+	setOptions(g, func(o *GridOptions) { o.HideSeparators = true })
 	g.Refresh()
 	assert.Equal(t, 0, visibleHeaderLines(t, g))
 	assert.False(t, r.headerSep.Visible())
 
-	g.Options.HideSeparators = false
+	setOptions(g, func(o *GridOptions) { o.HideSeparators = false })
 	g.Refresh()
 	assert.Equal(t, 3, visibleHeaderLines(t, g))
 	assert.True(t, r.headerSep.Visible())

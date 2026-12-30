@@ -3,9 +3,9 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A VBox gives a grid the height SetMinSize set, where a Resize before

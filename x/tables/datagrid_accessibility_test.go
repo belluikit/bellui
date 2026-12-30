@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 func TestDataGrid_AccessibleRole(t *testing.T) {
@@ -24,7 +24,7 @@ func TestDataGrid_AccessibleLabel(t *testing.T) {
 		t.Errorf("default AccessibleLabel() = %q, want empty", got)
 	}
 
-	g.Options.AccessibleLabel = "Problems"
+	setOptions(g, func(o *GridOptions) { o.AccessibleLabel = "Problems" })
 	if got := g.AccessibleLabel(); got != "Problems" {
 		t.Errorf("AccessibleLabel() = %q, want %q", got, "Problems")
 	}

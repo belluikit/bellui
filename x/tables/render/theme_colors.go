@@ -3,8 +3,8 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // ThemeColors holds resolved theme colors for the current variant.

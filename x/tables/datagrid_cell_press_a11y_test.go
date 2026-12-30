@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // realizedCell returns the accessible host of the cell drawn at display row
@@ -15,7 +15,7 @@ import (
 func realizedCell(t *testing.T, g *DataGrid, row, col int) core.AccessibleActioner {
 	t.Helper()
 	g.scrollToCell(CellID{Row: row, Col: col})
-	for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		if gi, ok := o.(core.AccessibleGridItem); ok {
 			if r, c := gi.AccessibleCellPosition(); r == row && c == col {
 				return o.(core.AccessibleActioner)
@@ -49,9 +49,9 @@ func TestDataGrid_ActivatingACellClicksIt(t *testing.T) {
 			{ColID: "play", Field: "n", Width: 60},
 			{ColID: "title", Field: "n", Width: 120},
 		})
-		g.SelectionMode = mode
+		g.SetSelectionMode(mode)
 		var clicked []CellID
-		g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+		g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 		w := test.NewTempWindow(t, g)
 		w.Resize(g.MinSize().AddWidthHeight(200, 400))
 
@@ -77,7 +77,7 @@ func TestDataGrid_ActivatingACellClicksIt(t *testing.T) {
 // selecting as before.
 func TestDataGrid_NoClickCallbackNoPress(t *testing.T) {
 	g := newTestGrid(t, manyRows(5), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 	w := test.NewTempWindow(t, g)
 	w.Resize(g.MinSize().AddWidthHeight(200, 300))
 
@@ -93,7 +93,7 @@ func TestDataGrid_NoClickCallbackNoPress(t *testing.T) {
 func TestDataGrid_DisabledGridIgnoresPress(t *testing.T) {
 	g := newTestGrid(t, manyRows(5), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
 	clicks := 0
-	g.OnCellClicked = func(CellID) { clicks++ }
+	g.SetOnCellClicked(func(CellID) { clicks++ })
 	w := test.NewTempWindow(t, g)
 	w.Resize(g.MinSize().AddWidthHeight(200, 300))
 

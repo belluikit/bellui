@@ -6,15 +6,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -127,8 +127,8 @@ func drawnParts(t *testing.T, g *DataGrid) map[string]drawnRect {
 		}
 		switch v := o.(type) {
 		case *canvas.Text:
-			if v.Text != "" {
-				add(o, "text "+v.Text)
+			if v.Text() != "" {
+				add(o, "text "+v.Text())
 			}
 		case core.Accessible:
 			key := fmt.Sprintf("%T %d %q", o, v.AccessibleRole(), v.AccessibleLabel())
@@ -140,11 +140,11 @@ func drawnParts(t *testing.T, g *DataGrid) map[string]drawnRect {
 		}
 		switch v := o.(type) {
 		case *bellui.Container:
-			for _, c := range v.Objects {
+			for _, c := range v.Objects() {
 				walk(c)
 			}
 		case core.Widget:
-			for _, c := range test.WidgetRenderer(v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c)
 			}
 		}
@@ -204,10 +204,12 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("checkboxes and filters", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.Options.CheckboxSelection = true
-			g.SelectionMode = SelectionMultiRow // for the select-all box
-			g.Options.ShowStatusBar = true
-			g.Options.FloatingFilters = true
+			setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+			g.SetSelectionMode(SelectionMultiRow) // for the select-all box
+			setOptions(g, func(o *GridOptions) {
+				o.ShowStatusBar = true
+				o.FloatingFilters = true
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			require.NotNil(t, selectAllBox(g), "the header draws the select-all box")
 		})
@@ -229,10 +231,10 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("master rows and an open detail", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.MasterDetail = MasterDetailConfig{
+			g.SetMasterDetail(MasterDetailConfig{
 				Enabled: true, DetailHeight: 40,
 				DetailRenderer: func(src int) core.CanvasObject { return canvas.NewText(fmt.Sprintf("detail %d", src), nil) },
-			}
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			g.ToggleDetail(1)
 			require.Positive(t, g.DetailBandHeight(1), "row 1's detail is open")
@@ -251,7 +253,7 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("an open editor", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.DefaultColDef = &DefaultColumnDef{Editable: true}
+			g.SetDefaultColDef(&DefaultColumnDef{Editable: true})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			g.StartEditing(CellID{Row: 1, Col: 2})
 			require.NotNil(t, g.editingCell, "the editor opened")
@@ -259,7 +261,7 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("a swiped row", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.LeadingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Flag"}} }
+			g.SetLeadingSwipeActions(func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Flag"}} })
 		}, func(t *testing.T, rtl bool, g *DataGrid) {
 			s := &g.swipe
 			s.src = g.sourceRow(1)
@@ -438,10 +440,10 @@ func TestDataGrid_RTLDisclosureTaps(t *testing.T) {
 	})
 	t.Run("master detail", func(t *testing.T) {
 		gridDirections(t, geo.NewSize(600, 300), func(g *DataGrid) {
-			g.MasterDetail = MasterDetailConfig{
+			g.SetMasterDetail(MasterDetailConfig{
 				Enabled: true, DetailHeight: 40,
 				DetailRenderer: func(int) core.CanvasObject { return canvas.NewText("detail", nil) },
-			}
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid, _ bellui.Window) {
 			r, y := drawnNode(t, g, "*render.masterRowA11y", "i1 details")
 			assert.Equal(t, 1, g.detailToggleAt(geo.NewPos(r.x+r.w/2, y+g.rowHeight()/2)), "a tap on row 1's chevron")
@@ -455,8 +457,8 @@ func TestDataGrid_RTLDisclosureTaps(t *testing.T) {
 func TestDataGrid_RTLSelectionColumn(t *testing.T) {
 	var ltrLead float32
 	gridDirections(t, geo.NewSize(600, 300), func(g *DataGrid) {
-		g.Options.CheckboxSelection = true
-		g.SelectionMode = SelectionMultiRow
+		setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+		g.SetSelectionMode(SelectionMultiRow)
 	}, func(t *testing.T, rtl bool, g *DataGrid, w bellui.Window) {
 		at := bellui.CurrentApp().Driver().AbsolutePositionForObject(g)
 		press := func(pos geo.Position) {
@@ -506,14 +508,14 @@ func TestDataGrid_RTLSelectionColumn(t *testing.T) {
 func TestDataGrid_RTLScrolls(t *testing.T) {
 	var wheel float32
 	gridDirections(t, geo.NewSize(600, 300), nil, func(t *testing.T, rtl bool, g *DataGrid, _ bellui.Window) {
-		s := g.scrollContent.Scroll
+		s := g.scrollContent.Scroll()
 		far := g.cellsWidget.Size().Width - s.Size().Width
 		require.Positive(t, far, "the body scrolls sideways")
 		want := float32(0)
 		if rtl {
 			want = far
 		}
-		assert.Equal(t, want, s.Offset.X, "the Scroll opens at column 0's end")
+		assert.Equal(t, want, s.Offset().X, "the Scroll opens at column 0's end")
 		assert.Zero(t, g.offset.X)
 
 		g.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(-30, 0)})
@@ -523,7 +525,7 @@ func TestDataGrid_RTLScrolls(t *testing.T) {
 		} else {
 			wheel = g.offset.X
 		}
-		assert.Equal(t, g.offset.X, g.flipScrollX(s.Offset.X), "the grid's offset is the Scroll's, from the leading edge")
+		assert.Equal(t, g.offset.X, g.flipScrollX(s.Offset().X), "the grid's offset is the Scroll's, from the leading edge")
 
 		g.offset = geo.Position{}
 		g.scrollContent.ScrollTo(geo.NewPos(g.flipScrollX(0), 0))
@@ -547,7 +549,7 @@ func TestDataGrid_RTLAccessibleRects(t *testing.T) {
 		g.SetColumnPinned("z", PinNone)
 	}, func(t *testing.T, rtl bool, g *DataGrid, _ bellui.Window) {
 		realized := map[int]float32{}
-		for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+		for _, o := range drawnBy(g.cellsWidget).Objects() {
 			if c, ok := o.(interface{ AccessibleCellPosition() (int, int) }); ok && o.Visible() {
 				_, col := c.AccessibleCellPosition()
 				realized[col] = o.Position().X

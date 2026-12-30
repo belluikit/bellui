@@ -3,14 +3,13 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // ringIn returns the focus ring drawn in a band, searching inside its
@@ -25,22 +24,22 @@ func ringIn(t *testing.T, band core.Widget) *canvas.Rectangle {
 			}
 			switch v := o.(type) {
 			case *canvas.Rectangle:
-				if v.StrokeWidth == 2 {
+				if v.StrokeWidth() == 2 {
 					return v
 				}
 			case *bellui.Container:
-				if r := walk(v.Objects); r != nil {
+				if r := walk(v.Objects()); r != nil {
 					return r
 				}
 			case core.Widget:
-				if r := walk(test.TempWidgetRenderer(t, v).Objects()); r != nil {
+				if r := walk(drawnBy(v).Objects()); r != nil {
 					return r
 				}
 			}
 		}
 		return nil
 	}
-	return walk(test.TempWidgetRenderer(t, band).Objects())
+	return walk(drawnBy(band).Objects())
 }
 
 // While the grid has keyboard focus, the cursor's cell is outlined, in the

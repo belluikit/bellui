@@ -1,8 +1,8 @@
 package cell
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // CheckboxEditor is a cell editor for boolean values.
@@ -25,5 +25,5 @@ func (e *CheckboxEditor) BeginEdit(editor core.CanvasObject, value any, params P
 
 func (e *CheckboxEditor) EndEdit(editor core.CanvasObject) (any, bool) {
 	check := editor.(*widget.Check)
-	return check.Checked, false
+	return check.Checked(), false
 }

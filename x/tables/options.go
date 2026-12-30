@@ -1,6 +1,6 @@
 package tables
 
-import "github.com/belluikit/bellui/x/tables/theme"
+import "github.com/belluikit/bellui/x/tables/v2/theme"
 
 // GridOptions configures the behaviour and appearance of a DataGrid.
 type GridOptions struct {
@@ -26,8 +26,7 @@ type GridOptions struct {
 
 	// HideSeparators hides the grid's separator lines: those between the
 	// header's columns and the one under the header. The body draws no lines
-	// between its cells either way. A change takes effect at the grid's next
-	// Refresh.
+	// between its cells either way.
 	HideSeparators bool
 
 	// HideTapFeedback hides what shows that rows take taps while the grid's

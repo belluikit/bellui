@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,7 +72,7 @@ func TestGridState_FlexColumn(t *testing.T) {
 		assert.Equal(t, WidthSetByUser, s.Columns[1].WidthSetBy)
 		g := restored(s)
 		assert.Equal(t, was, colNamed(t, g, "b").width)
-		g.ColumnDefs = []*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90, Flex: 1}}
+		g.SetColumnDefs([]*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90, Flex: 1}})
 		g.ResolveColumns()
 		assert.Equal(t, was, colNamed(t, g, "b").width, "a later def doesn't change the user's width")
 	})
@@ -81,7 +81,7 @@ func TestGridState_FlexColumn(t *testing.T) {
 		assert.Equal(t, WidthSetByApp, s.Columns[1].WidthSetBy)
 		g := restored(s)
 		assert.Equal(t, float32(150), colNamed(t, g, "b").width)
-		g.ColumnDefs = []*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90}}
+		g.SetColumnDefs([]*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90}})
 		g.ResolveColumns()
 		assert.Equal(t, float32(90), colNamed(t, g, "b").width, "a later def replaces the app's width")
 	})
@@ -193,7 +193,7 @@ func TestGridState_TextFilters(t *testing.T) {
 	g.ShowFilterPopup(0, geo.NewPos(10, 10))
 	e := popupEntry(t, w.Canvas())
 	test.Type(e, "AN")
-	e.OnSubmitted(e.Text)
+	e.OnSubmitted()(e.Text())
 	g.OnFloatingFilterChanged(1, "2")
 	g.API().SetColumnFilter("c", func(any) bool { return true })
 	s := roundTrip(t, g)
@@ -201,7 +201,7 @@ func TestGridState_TextFilters(t *testing.T) {
 	require.Equal(t, 1, g.RowCount())
 
 	r := newTestGrid(t, data, cols())
-	r.OnFilterChanged = func() { t.Error("a restore tells no callback") }
+	r.SetOnFilterChanged(func() { t.Error("a restore tells no callback") })
 	s.TextFilters["gone"] = "x" // a column since removed
 	r.API().SetGridState(s)
 	assert.Equal(t, 1, r.RowCount())
@@ -212,7 +212,7 @@ func TestGridState_TextFilters(t *testing.T) {
 	r.API().SetGridState(&GridState{})
 	assert.Equal(t, 1, r.RowCount(), "a state that doesn't say leaves the filters")
 
-	r.OnFilterChanged = nil
+	r.SetOnFilterChanged(nil)
 	r.API().SetColumnFilter("c", func(v any) bool { return v != 3 })
 	r.API().SetGridState(roundTrip(t, newTestGrid(t, data, cols())))
 	assert.False(t, r.IsFilterActive(0))
@@ -227,7 +227,7 @@ func TestDataGrid_FilterPopupShowsTheFilter(t *testing.T) {
 	w.Resize(geo.NewSize(600, 400))
 	g.API().SetGridState(&GridState{TextFilters: map[string]string{"a": "x"}})
 	g.ShowFilterPopup(0, geo.NewPos(10, 10))
-	assert.Equal(t, "x", popupEntry(t, w.Canvas()).Text)
+	assert.Equal(t, "x", popupEntry(t, w.Canvas()).Text())
 }
 
 // The floating filter fields show each column's filter: one that was restored,
@@ -235,7 +235,7 @@ func TestDataGrid_FilterPopupShowsTheFilter(t *testing.T) {
 // on. Showing it reports nothing as typed.
 func TestDataGrid_FloatingFilterShowsTheFilter(t *testing.T) {
 	g := newTestGrid(t, []map[string]any{{"a": "x", "b": "y"}}, []*ColumnDef{{Field: "a"}, {Field: "b"}})
-	g.Options.FloatingFilters = true
+	setOptions(g, func(o *GridOptions) { o.FloatingFilters = true })
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(600, 400))
 	var fields []*widget.Entry
@@ -245,27 +245,31 @@ func TestDataGrid_FloatingFilterShowsTheFilter(t *testing.T) {
 	require.Len(t, fields, 2)
 
 	told := 0
-	g.OnFilterChanged = func() { told++ }
+	g.SetOnFilterChanged(func() { told++ })
 	g.API().SetGridState(&GridState{TextFilters: map[string]string{"a": "x"}})
-	assert.Equal(t, []string{"x", ""}, []string{fields[0].Text, fields[1].Text})
+	frame(g)
+	assert.Equal(t, []string{"x", ""}, []string{fields[0].Text(), fields[1].Text()})
 	assert.Zero(t, told)
 
 	g.API().MoveColumn(0, 1)
-	assert.Equal(t, []string{"", "x"}, []string{fields[0].Text, fields[1].Text})
+	frame(g)
+	assert.Equal(t, []string{"", "x"}, []string{fields[0].Text(), fields[1].Text()})
 	assert.Zero(t, told)
 
 	g.API().ClearFilters()
-	assert.Equal(t, []string{"", ""}, []string{fields[0].Text, fields[1].Text})
+	frame(g)
+	assert.Equal(t, []string{"", ""}, []string{fields[0].Text(), fields[1].Text()})
 
 	test.Type(fields[0], "y")
 	assert.Equal(t, 1, told, "typing still reports")
 	assert.Equal(t, map[string]string{"b": "y"}, g.API().GetGridState().TextFilters)
-	assert.Equal(t, "y", fields[0].Text)
+	assert.Equal(t, "y", fields[0].Text())
 
 	fields[0].TypedShortcut(&bellui.ShortcutUndo{})
-	assert.Empty(t, fields[0].Text, "what was typed can be undone")
+	assert.Empty(t, fields[0].Text(), "what was typed can be undone")
 	test.Type(fields[0], "y")
 
 	g.API().ClearFilters()
-	assert.Empty(t, fields[0].Text, "a typed filter cleared from outside leaves its field")
+	frame(g)
+	assert.Empty(t, fields[0].Text(), "a typed filter cleared from outside leaves its field")
 }

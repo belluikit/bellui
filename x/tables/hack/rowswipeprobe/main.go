@@ -11,7 +11,7 @@
 // On a Mac (and under Wayland) a two-finger trackpad swipe over a row follows
 // the same rule. Lift the fingers to settle the row; the coast after a swipe
 // moves nothing. To run it against the checkout rather than the pinned
-// release, add replace github.com/belluikit/bellui => ../../../.. to its
+// release, add replace github.com/belluikit/bellui/v2 => ../../../.. to its
 // go.mod first.
 //
 // Every action and cell click is printed, which on Android reaches logcat
@@ -28,15 +28,14 @@ package main
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables"
+	"github.com/belluikit/bellui/x/tables/v2"
 )
 
 func main() {
@@ -56,7 +55,7 @@ func main() {
 		if rtl {
 			dir = bellui.DirectionRTL
 		}
-		body.Objects = []core.CanvasObject{container.NewDirectionScope(g, dir)}
+		body.SetObjects(container.NewDirectionScope(g, dir))
 		body.Refresh()
 		fmt.Printf("rowswipe layout rtl=%v\n", rtl)
 	}
@@ -94,19 +93,19 @@ func newGrid(report func(string)) *tables.DataGrid {
 	act := func(name string) func(int) {
 		return func(src int) { report(fmt.Sprintf("action=%s row=%d", name, src)) }
 	}
-	g.LeadingSwipeActions = func(int) []tables.RowSwipeAction {
+	g.SetLeadingSwipeActions(func(int) []tables.RowSwipeAction {
 		return []tables.RowSwipeAction{
 			{Label: "Flag", Icon: theme.ConfirmIcon(), Importance: widget.HighImportance, OnTriggered: act("Flag")},
 		}
-	}
-	g.TrailingSwipeActions = func(int) []tables.RowSwipeAction {
+	})
+	g.SetTrailingSwipeActions(func(int) []tables.RowSwipeAction {
 		return []tables.RowSwipeAction{
 			{Label: "Archive", Icon: theme.FolderIcon(), Importance: widget.SuccessImportance, FullSwipe: true, OnTriggered: act("Archive")},
 			{Label: "Delete", Icon: theme.DeleteIcon(), Importance: widget.DangerImportance, OnTriggered: act("Delete")},
 		}
-	}
-	g.OnCellClicked = func(id tables.CellID) {
+	})
+	g.SetOnCellClicked(func(id tables.CellID) {
 		report(fmt.Sprintf("click row=%d col=%d", g.SourceRow(id.Row), id.Col))
-	}
+	})
 	return g
 }

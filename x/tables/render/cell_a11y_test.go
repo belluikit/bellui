@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // fakeGrid is a minimal GridAccess for exercising the cell host wrapping.
@@ -55,7 +55,7 @@ func (f *fakeGrid) CreateCell(col int) core.CanvasObject {
 
 func (f *fakeGrid) UpdateCell(row, col int, c core.CanvasObject) {
 	if t, ok := c.(*canvas.Text); ok {
-		t.Text = f.AccessibleCellText(row, col)
+		t.SetText(f.AccessibleCellText(row, col))
 	}
 }
 func (f *fakeGrid) RowHeight() float32           { return 30 }
@@ -108,7 +108,7 @@ func (f *fakeGrid) PinnedCreateCell(displayCol int) core.CanvasObject {
 
 func (f *fakeGrid) PinnedUpdateCell(row, displayCol int, c core.CanvasObject) {
 	if t, ok := c.(*canvas.Text); ok {
-		t.Text = f.AccessibleCellText(row, displayCol)
+		t.SetText(f.AccessibleCellText(row, displayCol))
 	}
 }
 
@@ -454,11 +454,11 @@ func TestCellsRenderer_TreeRowDisclosure(t *testing.T) {
 // either state of disclosureIcon.
 func isDisclosureImage(o core.CanvasObject) bool {
 	img, ok := o.(*canvas.Image)
-	if !ok || img.Resource == nil {
+	if !ok || img.Resource() == nil {
 		return false
 	}
 	for _, expanded := range []bool{true, false} {
-		if img.Resource.Name() == disclosureIcon(expanded, false).Name() {
+		if img.Resource().Name() == disclosureIcon(expanded, false).Name() {
 			return true
 		}
 	}

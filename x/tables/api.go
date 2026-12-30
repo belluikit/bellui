@@ -2,10 +2,11 @@ package tables
 
 import (
 	"io"
+	"slices"
 	"sort"
 
-	"github.com/belluikit/bellui/x/tables/export"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/export"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // GridAPI provides programmatic control over a DataGrid.
@@ -216,11 +217,9 @@ func (a *GridAPI) Redo() {
 
 // SetSort sets the sort model, replacing any existing sort.
 func (a *GridAPI) SetSort(items ...SortItem) {
-	a.grid.sortModel = items
+	a.grid.sortModel = slices.Clone(items)
 	a.grid.rebuildPipeline()
-	if a.grid.OnSortChanged != nil {
-		a.grid.OnSortChanged(a.grid.sortModel)
-	}
+	a.grid.fireSortChanged(a.grid.sortModel)
 }
 
 // GetSort returns the current sort model.
@@ -234,9 +233,7 @@ func (a *GridAPI) GetSort() []SortItem {
 func (a *GridAPI) ClearSort() {
 	a.grid.sortModel = nil
 	a.grid.rebuildPipeline()
-	if a.grid.OnSortChanged != nil {
-		a.grid.OnSortChanged(nil)
-	}
+	a.grid.fireSortChanged(nil)
 }
 
 // --- Filtering ---
@@ -290,7 +287,7 @@ func (a *GridAPI) GetPageCount() int {
 // SetPageSize changes the page size and resets to page 0.
 func (a *GridAPI) SetPageSize(size int) {
 	g := a.grid
-	g.Options.PageSize = size
+	g.options.PageSize = size
 	if g.paginateTransform != nil {
 		g.paginateTransform.PageSize = size
 		g.paginateTransform.SetPage(0)
@@ -301,8 +298,8 @@ func (a *GridAPI) SetPageSize(size int) {
 // EnablePagination enables pagination with the given page size.
 func (a *GridAPI) EnablePagination(pageSize int) {
 	g := a.grid
-	g.Options.Pagination = true
-	g.Options.PageSize = pageSize
+	g.options.Pagination = true
+	g.options.PageSize = pageSize
 	g.paginateTransform = pipeline.NewPaginateTransform(pageSize)
 	g.rebuildPipeline()
 }
@@ -310,7 +307,7 @@ func (a *GridAPI) EnablePagination(pageSize int) {
 // DisablePagination disables pagination.
 func (a *GridAPI) DisablePagination() {
 	g := a.grid
-	g.Options.Pagination = false
+	g.options.Pagination = false
 	g.paginateTransform = nil
 	g.rebuildPipeline()
 }

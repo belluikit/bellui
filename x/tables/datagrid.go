@@ -8,20 +8,20 @@ import (
 	"sort"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/layoutgen"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
-	"github.com/belluikit/bellui/x/tables/pipeline"
-	"github.com/belluikit/bellui/x/tables/render"
-	gridTheme "github.com/belluikit/bellui/x/tables/theme"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
+	"github.com/belluikit/bellui/x/tables/v2/internal/listen"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/render"
+	gridTheme "github.com/belluikit/bellui/x/tables/v2/theme"
 )
 
 // Compile-time interface checks.
@@ -48,107 +48,31 @@ var (
 type DataGrid struct {
 	widget.BaseWidget
 
-	// ColumnDefs defines the columns to display.
-	ColumnDefs []*ColumnDef
+	// What the methods in datagrid_settings.go read and set.
+	columnDefs    []*ColumnDef
+	defaultColDef *DefaultColumnDef
+	length        func() int
+	rowData       func(row int) any
+	selectionMode SelectionMode
+	masterDetail  MasterDetailConfig
+	options       GridOptions
 
-	// DefaultColDef provides shared defaults for all columns.
-	DefaultColDef *DefaultColumnDef
+	// The events, in datagrid_events.go.
+	selectionChanged    listen.Callback[func(rows []int)]
+	cellClicked         listen.Callback[func(id CellID)]
+	cellDoubleClicked   listen.Callback[func(id CellID)]
+	rowActivated        listen.Callback[func(sourceRow int)]
+	cellSecondaryTapped listen.Callback[func(id CellID, e *event.PointEvent)]
+	cellContextMenu     listen.Callback[func(id CellID, anchor geo.Position)]
+	sortChanged         listen.Callback[func(model []SortItem)]
+	filterChanged       listen.Callback[func()]
+	cellValueChanged    listen.Callback[func(id CellID, oldValue, newValue any)]
+	rowMoved            listen.Callback[func(fromSourceRow, toSourceRow int)]
+	visibleRowsChanged  listen.Callback[func(first, last int)]
+	clicks              bool // whether anything is called for a click, as last drawn
 
-	// Length returns the total number of rows in the data source.
-	Length func() int
-
-	// RowData returns the row data for the given source row index.
-	RowData func(row int) any
-
-	// SelectionMode controls how cells/rows can be selected.
-	SelectionMode SelectionMode
-
-	// Callbacks
-	// OnSelectionChanged reports the selected rows as stable source-row indices
-	// (into the underlying data), not display positions, so they remain valid
-	// across sort/filter/paginate.
-	OnSelectionChanged  func(rows []int)
-	OnCellClicked       func(id CellID)
-	OnCellDoubleClicked func(id CellID)
-	// OnRowActivated fires when the user activates the focused row from the
-	// keyboard — Enter/Return or Space on a data row (not a group/detail/tree
-	// disclosure, which those keys toggle instead). The row is reported as a
-	// stable source-row index (like OnSelectionChanged), so it survives
-	// sort/filter/paginate. This is the keyboard analog of a primary-click row
-	// action; pointer clicks continue to route through OnCellClicked.
-	OnRowActivated func(sourceRow int)
-	// OnCellSecondaryTapped fires on a secondary (right / two-finger) tap on a
-	// body cell. The header keeps its built-in column menu. The PointEvent lets
-	// callers position a popup at e.AbsolutePosition (e.g. widget.ShowPopUpMenuAtPosition).
-	OnCellSecondaryTapped func(id CellID, e *event.PointEvent)
-	// OnCellContextMenu is the keyboard analog of OnCellSecondaryTapped: it
-	// fires when the Menu (application) key or Shift+F10 is pressed with a
-	// focused cell, after the cell has been scrolled into view and selected —
-	// the same select-then-fire order as the pointer path. id is the focused
-	// cell in display coordinates, the same form OnCellSecondaryTapped
-	// delivers (SourceRow maps it to the stable source row). anchor is the
-	// cell's bottom-left in window-absolute coordinates — the grid's
-	// driver-reported absolute position plus the cell's widget-local rect,
-	// the same space as event.PointEvent.AbsolutePosition — so it passes
-	// straight through to widget.ShowPopUpMenuAtPosition.
-	OnCellContextMenu  func(id CellID, anchor geo.Position)
-	OnSortChanged      func(model []SortItem)
-	OnFilterChanged    func()
-	OnCellValueChanged func(id CellID, oldValue, newValue any)
-	// OnRowMoved is called when the user moves a row (GridOptions
-	// RowDragEnabled), with source rows: the app removes the row at
-	// fromSourceRow and inserts it where toSourceRow is, so it ends up at
-	// that place. The grid's own source-keyed state (selection, cursor,
-	// expanded details) moves the same way.
-	OnRowMoved func(fromSourceRow, toSourceRow int)
-	// OnVisibleRowsChanged fires when the range of display rows in view
-	// changes: by scrolling, a resize, or new data. first and last are
-	// display rows, inclusive; an empty grid reports 0, -1. An app that loads
-	// rows in pages compares last with RowCount to fetch the next page as the
-	// listener nears the end (#983, player#277).
-	OnVisibleRowsChanged func(first, last int)
-
-	// LeadingSwipeActions and TrailingSwipeActions give the buttons a row
-	// reveals when a finger swipes it sideways (#1483), for the row's source
-	// row; nil, or an empty list, means none that way. Leading actions sit at
-	// the row's leading edge, the left, or the right in a right-to-left
-	// layout, and a swipe away from that edge uncovers them; trailing ones
-	// sit at the other edge. The first of each list is the outermost. The
-	// grid asks for a row's actions when a swipe on it starts.
-	//
-	// A sideways touch drag scrolls the body while the body can move that
-	// way. One that starts with the body already at that edge, or on a grid
-	// that fits its width, swipes the row under the finger instead; a drag
-	// that scrolls into the edge stays a scroll. Released past half its
-	// actions, or flicked open, the row stays open; otherwise it slides back.
-	// A tap anywhere on the grid, a scroll (at once, before the body moves)
-	// or new data close an open row,
-	// and a sideways drag on it moves it again. Group headers, detail bands
-	// and a disabled grid do not swipe, and a mouse drag never does: on the
-	// desktop the actions are in the context menu (see RowSwipeAction).
-	//
-	// A swipe must start off the body's vertical scroll bar. A drag that
-	// starts on the bar's strip, theme.SizeNameScrollBar wide at the body's
-	// trailing edge, never reaches the grid, so the row under it does not
-	// swipe. This is left as it is on purpose (owner, 2026-11-29, #1568).
-	// It is measured on a desktop touchscreen; phones are not checked.
-	//
-	// A finger held still before it moves tints the row, and the drag that
-	// follows decides what the hold does (owner, 2026-11-29, #1590): sideways
-	// it swipes the row as above; up or down it lifts the row and moves it
-	// where rows can be reordered (GridOptions.RowDragEnabled), and scrolls
-	// the body where they can't. Released without a drag, a hold opens the
-	// context menu.
-	//
-	// Since: 1.7
-	LeadingSwipeActions  func(sourceRow int) []RowSwipeAction
-	TrailingSwipeActions func(sourceRow int) []RowSwipeAction
-
-	// MasterDetail configures expandable detail rows.
-	MasterDetail MasterDetailConfig
-
-	// Options configures grid behaviour and appearance.
-	Options GridOptions
+	leadingSwipeActions  func(sourceRow int) []RowSwipeAction
+	trailingSwipeActions func(sourceRow int) []RowSwipeAction
 
 	// Internal state
 	api               *GridAPI
@@ -174,7 +98,7 @@ type DataGrid struct {
 	hold              rowHold                   // a row a hold took (#1590)
 	holdGen           int                       // counts holds, so a late callback knows its own
 	rowTint           *canvas.Rectangle         // a held or just-landed row's tint (#1590, #1593)
-	tapPress          widget.PressTarget        // a pressed row's state while OnCellClicked is set (#1763)
+	tapPress          widget.PressTarget        // a pressed row's state while something is called for a click (#1763)
 	tapRipple         *canvas.Ripple            // what tapPress draws on, from the renderer
 	pressRow          int                       // the display row tapPress shows on, -1 for none
 	hoverTint         *canvas.Rectangle         // the hover state layer over the row under the mouse (#1763)
@@ -187,7 +111,6 @@ type DataGrid struct {
 	reorderHintAt     time.Time                 // when the hint appeared
 	liftCancelled     bool                      // the gesture's lift was cancelled (Escape): its moves lift nothing
 	floatingFilterRow *render.FloatingFilterRow // set by the renderer when floating filters are enabled
-	gridTheme         *gridTheme.GridTheme
 
 	sortModel         []SortItem
 	filterModel       map[string]filterState
@@ -302,10 +225,10 @@ type resolvedColumn struct {
 // NewDataGrid creates a new DataGrid with the given column definitions and data callbacks.
 func NewDataGrid(columnDefs []*ColumnDef, length func() int, rowData func(row int) any) *DataGrid {
 	g := &DataGrid{
-		ColumnDefs:     columnDefs,
-		Length:         length,
-		RowData:        rowData,
-		SelectionMode:  SelectionSingleCell,
+		columnDefs:     slices.Clone(columnDefs),
+		length:         length,
+		rowData:        rowData,
+		selectionMode:  SelectionSingleCell,
 		selectedRows:   make(map[int]bool),
 		selCellRow:     -1,
 		focusSrcRow:    -1,
@@ -323,7 +246,7 @@ func NewDataGrid(columnDefs []*ColumnDef, length func() int, rowData func(row in
 
 func (g *DataGrid) init() {
 	// Create pipeline from callbacks
-	g.pipe = pipeline.New(pipeline.NewCallbackSource(g.Length, g.RowData))
+	g.pipe = pipeline.New(pipeline.NewCallbackSource(g.sourceLen, g.sourceData))
 
 	// Resolve columns
 	g.resolveColumns()
@@ -356,21 +279,12 @@ func (g *DataGrid) init() {
 	g.scrollContent = render.NewScrollContainer(g.cellsWidget)
 	g.scrollContent.SetOnScrolled(g.onScrolled)
 
-	// Set up pagination if enabled
-	if g.Options.Pagination && g.Options.PageSize > 0 {
-		g.paginateTransform = pipeline.NewPaginateTransform(g.Options.PageSize)
-	}
-
 	// Create API
 	g.api = &GridAPI{grid: g}
-
-	// Create grid theme
-	th := g.Theme()
-	g.gridTheme = gridTheme.NewGridTheme(th, g.Options.Density)
 }
 
-// ResolveColumns re-resolves column definitions after ColumnDefs is modified.
-// Call this after changing ColumnDefs to update the grid's internal column state.
+// ResolveColumns reads the column definitions again. Call it after changing one the
+// grid has; [DataGrid.SetColumnDefs] calls it itself.
 // A column keeps its width unless its def asks for another one than before. A
 // width the user dragged the column to is kept even then.
 //
@@ -392,7 +306,7 @@ func (g *DataGrid) resolveColumns() {
 
 	g.resolvedCols = nil
 	idx := 0
-	for _, def := range g.ColumnDefs {
+	for _, def := range g.columnDefs {
 		if def.IsGroup() {
 			g.flattenGroup(def, &idx)
 			continue
@@ -400,7 +314,7 @@ func (g *DataGrid) resolveColumns() {
 		g.resolvedCols = append(g.resolvedCols, g.resolveColumn(def, idx))
 		idx++
 	}
-	defs := leafIDs(g.ColumnDefs, nil)
+	defs := leafIDs(g.columnDefs, nil)
 	g.colOrder = mergeColumnOrder(g.colOrder, g.defOrder, defs)
 	g.defOrder = defs
 	pos := make(map[string]int, len(g.colOrder))
@@ -419,7 +333,7 @@ func (g *DataGrid) resolveColumns() {
 		}
 	}
 	g.knownCols = make(map[string]*resolvedColumn)
-	g.keepKnown(g.ColumnDefs, old)
+	g.keepKnown(g.columnDefs, old)
 
 	// Register any new column types in the pool.
 	if g.pool != nil {
@@ -517,8 +431,8 @@ func (g *DataGrid) resolveColumn(def *ColumnDef, index int) *resolvedColumn {
 
 	// Resolve width
 	col.width = def.Width
-	if col.width == 0 && g.DefaultColDef != nil && g.DefaultColDef.Width > 0 {
-		col.width = g.DefaultColDef.Width
+	if col.width == 0 && g.defaultColDef != nil && g.defaultColDef.Width > 0 {
+		col.width = g.defaultColDef.Width
 	}
 	if col.width == 0 {
 		col.width = 100 // default column width
@@ -585,7 +499,7 @@ func (g *DataGrid) updateViewportGeometry() {
 // cost of the prefix-sum rebuild the viewport needs anyway; RowHeightFunc is
 // invoked once per row only when it is set.
 func (g *DataGrid) buildRowHeights() {
-	hasRowFunc := g.Options.RowHeightFunc != nil
+	hasRowFunc := g.options.RowHeightFunc != nil
 	mdActive := g.masterDetailActive() && len(g.expandedDetails) > 0
 	if !hasRowFunc && !mdActive {
 		g.viewport.RowHeights = nil
@@ -602,12 +516,12 @@ func (g *DataGrid) buildRowHeights() {
 		}
 		h := def
 		if hasRowFunc {
-			if rh := g.Options.RowHeightFunc(src); rh > 0 {
+			if rh := g.options.RowHeightFunc(src); rh > 0 {
 				h = rh // <= 0 means "use the default"
 			}
 		}
 		if mdActive && g.expandedDetails[src] {
-			h += g.MasterDetail.DetailHeight
+			h += g.masterDetail.DetailHeight
 		}
 		if h == def {
 			continue
@@ -621,14 +535,14 @@ func (g *DataGrid) buildRowHeights() {
 }
 
 func (g *DataGrid) rowHeight() float32 {
-	if g.Options.RowHeight > 0 {
-		return g.Options.RowHeight
+	if g.options.RowHeight > 0 {
+		return g.options.RowHeight
 	}
-	return gridTheme.DefaultSize(gridTheme.SizeNameRowHeight, g.Options.Density)
+	return gridTheme.DefaultSize(gridTheme.SizeNameRowHeight, g.options.Density)
 }
 
 func (g *DataGrid) cellPadding() float32 {
-	return gridTheme.DefaultSize(gridTheme.SizeNameCellPaddingH, g.Options.Density)
+	return gridTheme.DefaultSize(gridTheme.SizeNameCellPaddingH, g.options.Density)
 }
 
 func (g *DataGrid) onScrolled(pos geo.Position) {
@@ -650,7 +564,7 @@ func (g *DataGrid) onScrolled(pos geo.Position) {
 		g.cancelTapPress()
 	}
 	g.offset = geo.NewPos(g.flipScrollX(pos.X), pos.Y) // from the leading edge (#779)
-	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
+	g.viewport.Update(g.offset, g.scrollContent.Scroll().Size())
 	g.noteVisibleRows()
 	g.cellsWidget.Refresh()
 
@@ -689,9 +603,7 @@ func (g *DataGrid) noteVisibleRows() {
 		return
 	}
 	g.reportedRows, g.rowsReported = vis, true
-	if g.OnVisibleRowsChanged != nil {
-		g.OnVisibleRowsChanged(vis.Min, vis.Max)
-	}
+	g.fireVisibleRowsChanged(vis.Min, vis.Max)
 }
 
 // CreateRenderer returns the DataGrid's renderer.
@@ -712,7 +624,7 @@ func (g *DataGrid) SetMinSize(min geo.Size) {
 		return
 	}
 	g.min = min
-	layoutgen.Changed()
+	g.Remeasure()
 }
 
 // API returns the programmatic control API for this grid.
@@ -728,9 +640,17 @@ func (g *DataGrid) RefreshData() {
 	g.detailContent = nil // data changed; drop cached detail objects
 	g.pipe.MarkDirty()
 	g.updateViewportGeometry()
-	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
+	g.viewport.Update(g.offset, g.scrollContent.Scroll().Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
+}
+
+// rebuildRows works the rows' places out again after a change to their heights
+// or order, and draws the grid. The Refresh does so too, but only at the next
+// frame, and an app may scroll to a row it has just expanded.
+func (g *DataGrid) rebuildRows() {
+	g.updateViewportGeometry()
+	g.Refresh()
 }
 
 // refreshRowBands redraws every band that draws rows: the cells, the column
@@ -798,6 +718,17 @@ func (g *DataGrid) CreateCell(col int) core.CanvasObject {
 }
 
 // UpdateCell updates a cell for a main-column index (used by CellsRenderer).
+// showCell shows a cell's object, or hides it for a row without data: the object may
+// have drawn another row before.
+func showCell(obj core.CanvasObject, has bool) bool {
+	if !has {
+		obj.Hide()
+	} else if !obj.Visible() {
+		obj.Show()
+	}
+	return has
+}
+
 func (g *DataGrid) UpdateCell(row, col int, obj core.CanvasObject) {
 	row = g.shownRow(row) // as drawn while a row is lifted (#1593)
 	rc := g.mainCol(col)
@@ -805,7 +736,7 @@ func (g *DataGrid) UpdateCell(row, col int, obj core.CanvasObject) {
 		return
 	}
 	rowData := g.pipe.DisplayRow(row)
-	if rowData == nil {
+	if !showCell(obj, rowData != nil) {
 		return
 	}
 
@@ -869,20 +800,20 @@ func (g *DataGrid) IsFocused(row, col int) bool {
 		g.currentFocus.Row == row && g.currentFocus.Col == col
 }
 
-// ClicksCells reports whether the grid has an OnCellClicked, so its cells
+// ClicksCells reports whether a click on a cell calls anything, so its cells
 // offer screen readers a "press" action (render.CellClicker, #1891).
-func (g *DataGrid) ClicksCells() bool { return g.OnCellClicked != nil }
+func (g *DataGrid) ClicksCells() bool { return g.cellClicked.Heard() }
 
 // ClickCell does what a tap on the cell at the display row and absolute column
 // does, for a screen reader's activation (render.CellClicker, #1891): it
 // selects as the tap's press would, then calls OnCellClicked. A disabled grid
 // does nothing, as it ignores a tap.
 func (g *DataGrid) ClickCell(row, col int) {
-	if g.disabled || g.OnCellClicked == nil || col < 0 {
+	if g.disabled || !g.cellClicked.Heard() || col < 0 {
 		return
 	}
 	g.SelectCell(row, col)
-	g.OnCellClicked(CellID{Row: g.shownRow(row), Col: col})
+	g.fireCellClicked(CellID{Row: g.shownRow(row), Col: col})
 }
 
 // SelectCell selects the cell at the given display row and absolute (layout)
@@ -931,8 +862,8 @@ func (g *DataGrid) GetScrollOffset() float32 {
 //
 // Since: 1.19
 func (g *DataGrid) ScrollToOffset(offset float32) {
-	s := g.scrollContent.Scroll
-	s.ScrollToOffset(geo.NewPos(s.Offset.X, offset))
+	s := g.scrollContent.Scroll()
+	s.ScrollToOffset(geo.NewPos(s.Offset().X, offset))
 }
 
 func (g *DataGrid) IsHovered(row, col int) bool {
@@ -978,7 +909,7 @@ func (g *DataGrid) GroupRowInfo(row int) (key string, childCount int, expanded b
 }
 
 func (g *DataGrid) ShowCheckboxColumn() bool {
-	return g.Options.CheckboxSelection
+	return g.options.CheckboxSelection
 }
 
 // selectionColumnWidth is the width of the checkbox-selection column, the first
@@ -1006,13 +937,13 @@ func (g *DataGrid) ToggleRowSelected(row int) {
 	}
 	id := CellID{Row: row, Col: 0}
 	switch {
-	case g.SelectionMode == SelectionMultiRow:
+	case g.selectionMode == SelectionMultiRow:
 		g.selectCellWithModifiers(id, event.KeyModifierControl) // Ctrl toggles one row
-	case g.SelectionMode == SelectionSingleRow && g.selectedRows[src]:
+	case g.selectionMode == SelectionSingleRow && g.selectedRows[src]:
 		g.selectedRows = make(map[int]bool)
 		g.fireSelectionChanged()
 		g.Refresh()
-	case g.SelectionMode == SelectionNone:
+	case g.selectionMode == SelectionNone:
 		g.Refresh() // nothing is selectable: show the row's state again
 	default:
 		g.selectCellWithModifiers(id, 0)
@@ -1025,7 +956,7 @@ func (g *DataGrid) ToggleRowSelected(row int) {
 // filter hides and those on other pages too, as the box selects them. The box
 // shows only when several rows can be selected.
 func (g *DataGrid) SelectAllState() (shown, all, some bool) {
-	if !g.ShowCheckboxColumn() || g.SelectionMode != SelectionMultiRow {
+	if !g.ShowCheckboxColumn() || g.selectionMode != SelectionMultiRow {
 		return false, false, false
 	}
 	n := g.TotalRowCount()
@@ -1104,7 +1035,7 @@ func (g *DataGrid) detailBand(row int) float32 {
 	if !g.isSourceExpanded(g.sourceRow(row)) {
 		return 0
 	}
-	return g.MasterDetail.DetailHeight
+	return g.masterDetail.DetailHeight
 }
 
 // DetailContent returns the (cached) detail CanvasObject for the given display
@@ -1127,7 +1058,7 @@ func (g *DataGrid) DetailContent(row int) core.CanvasObject {
 	}
 	obj, ok := g.detailContent[src]
 	if !ok {
-		obj = g.MasterDetail.DetailRenderer(src)
+		obj = g.masterDetail.DetailRenderer(src)
 		g.detailContent[src] = obj
 	}
 	return obj
@@ -1172,7 +1103,7 @@ func (g *DataGrid) PinnedUpdateCell(row, displayCol int, obj core.CanvasObject) 
 		return
 	}
 	rowData := g.pipe.DisplayRow(row)
-	if rowData == nil {
+	if !showCell(obj, rowData != nil) {
 		return
 	}
 	var value any
@@ -1227,14 +1158,14 @@ func (g *DataGrid) ColumnHeaderTextHidden(col int) bool {
 // (GridOptions.HideSeparators): the header hides the lines between its
 // columns (render.SeparatorHider).
 func (g *DataGrid) SeparatorsHidden() bool {
-	return g.Options.HideSeparators
+	return g.options.HideSeparators
 }
 
 func (g *DataGrid) HeaderHeight() float32 {
-	if g.Options.HeaderHeight > 0 {
-		return g.Options.HeaderHeight
+	if g.options.HeaderHeight > 0 {
+		return g.options.HeaderHeight
 	}
-	return gridTheme.DefaultSize(gridTheme.SizeNameHeaderHeight, g.Options.Density)
+	return gridTheme.DefaultSize(gridTheme.SizeNameHeaderHeight, g.options.Density)
 }
 
 func (g *DataGrid) SortState(col int) render.SortIndicator {
@@ -1261,7 +1192,7 @@ func (g *DataGrid) SortState(col int) render.SortIndicator {
 // It backs the header cell's accessible "press" (sort) action.
 func (g *DataGrid) ColumnSortable(col int) bool {
 	rc := g.visibleCol(col)
-	return rc != nil && rc.def.isSortable(g.DefaultColDef)
+	return rc != nil && rc.def.isSortable(g.defaultColDef)
 }
 
 func (g *DataGrid) OnHeaderTapped(col int, modifier event.KeyModifier) {
@@ -1270,10 +1201,10 @@ func (g *DataGrid) OnHeaderTapped(col int, modifier event.KeyModifier) {
 	if rc == nil {
 		return
 	}
-	if !rc.def.isSortable(g.DefaultColDef) {
+	if !rc.def.isSortable(g.defaultColDef) {
 		return
 	}
-	order := rc.def.sortingOrder(g.DefaultColDef)
+	order := rc.def.sortingOrder(g.defaultColDef)
 	if modifier&event.KeyModifierShift != 0 {
 		g.multiSortColumn(rc.def.ID(), order)
 	} else {
@@ -1386,7 +1317,7 @@ func (g *DataGrid) OnResizeDrag(posX float32) {
 // refreshAfterColumnChange updates the grid after column width/visibility changes.
 func (g *DataGrid) refreshAfterColumnChange() {
 	g.updateViewportGeometry()
-	g.Refresh()
+	g.redraw()
 }
 
 func (g *DataGrid) OnResizeDragEnd() {
@@ -1423,9 +1354,7 @@ func (g *DataGrid) cycleSortColumn(colID string, order []SortDirection) {
 
 	g.rebuildPipeline()
 
-	if g.OnSortChanged != nil {
-		g.OnSortChanged(g.sortModel)
-	}
+	g.fireSortChanged(g.sortModel)
 }
 
 // multiSortColumn adds or cycles a column in the multi-sort model (shift+click).
@@ -1453,9 +1382,7 @@ func (g *DataGrid) multiSortColumn(colID string, order []SortDirection) {
 
 	g.rebuildPipeline()
 
-	if g.OnSortChanged != nil {
-		g.OnSortChanged(g.sortModel)
-	}
+	g.fireSortChanged(g.sortModel)
 }
 
 // setColumnFilter sets or clears a filter for the given column.
@@ -1488,18 +1415,14 @@ func (g *DataGrid) setFilter(colID string, f filterState) {
 		g.filterModel[colID] = f
 	}
 	g.rebuildPipeline()
-	if g.OnFilterChanged != nil {
-		g.OnFilterChanged()
-	}
+	g.fireFilterChanged()
 }
 
 // setQuickFilter sets a text search filter across all columns.
 func (g *DataGrid) setQuickFilter(text string) {
 	g.quickFilter = text
 	g.rebuildPipeline()
-	if g.OnFilterChanged != nil {
-		g.OnFilterChanged()
-	}
+	g.fireFilterChanged()
 }
 
 // buildTransforms assembles the pipeline transform chain from the current
@@ -1574,7 +1497,7 @@ func (g *DataGrid) buildTransforms(includePaginate bool) []pipeline.Transform {
 	}
 
 	// 6. Paginate transform
-	if includePaginate && g.Options.Pagination && g.paginateTransform != nil {
+	if includePaginate && g.options.Pagination && g.paginateTransform != nil {
 		transforms = append(transforms, g.paginateTransform)
 	}
 
@@ -1587,7 +1510,7 @@ func (g *DataGrid) rebuildPipeline() {
 	g.followCursorAcrossPages()
 	g.remapCursorAfterReindex()
 	g.updateViewportGeometry()
-	g.viewport.Update(g.offset, g.scrollContent.Scroll.Size())
+	g.viewport.Update(g.offset, g.scrollContent.Scroll().Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
 	if g.floatingFilterRow != nil {
@@ -1675,7 +1598,7 @@ func (g *DataGrid) AccessibleRole() core.AccessibleRole {
 // AccessibleLabel returns the grid's human-readable name, from
 // Options.AccessibleLabel when set.
 func (g *DataGrid) AccessibleLabel() string {
-	return g.Options.AccessibleLabel
+	return g.options.AccessibleLabel
 }
 
 // AccessibleGridDimensions reports the grid's extent to assistive technologies
@@ -1962,7 +1885,7 @@ func (g *DataGrid) Tapped(e *event.PointEvent) {
 	}
 	// Selection is handled in MouseDown (which has modifier info).
 	// Tapped fires the click callback only.
-	if g.OnCellClicked != nil {
+	if g.cellClicked.Heard() {
 		// A tap with no press before it shows one too (#1763). A held
 		// click taps while its press still shows, and its release ends it.
 		if g.PressedRow() < 0 {
@@ -1971,7 +1894,7 @@ func (g *DataGrid) Tapped(e *event.PointEvent) {
 				g.pressRow = -1
 			}
 		}
-		g.OnCellClicked(id)
+		g.fireCellClicked(id)
 	}
 }
 
@@ -1983,9 +1906,7 @@ func (g *DataGrid) DoubleTapped(e *event.PointEvent) {
 	if id.Row < 0 || id.Col < 0 {
 		return
 	}
-	if g.OnCellDoubleClicked != nil {
-		g.OnCellDoubleClicked(id)
-	}
+	g.fireCellDoubleClicked(id)
 	// Start editing on double-click
 	g.StartEditing(id)
 }
@@ -2008,11 +1929,10 @@ func (g *DataGrid) TappedSecondary(e *event.PointEvent) {
 	if id.Row >= 0 && id.Col >= 0 {
 		g.closeSwipe(true)
 		g.selectCell(id)
-		if g.OnCellSecondaryTapped != nil {
-			g.OnCellSecondaryTapped(id, e)
-		} else {
+		if !g.cellSecondaryTapped.Handled() {
 			g.showRowSwipeMenu(id.Row, e.AbsolutePosition)
 		}
+		g.fireCellSecondaryTapped(id, e)
 	}
 }
 
@@ -2025,22 +1945,18 @@ func (g *DataGrid) showHeaderContextMenu(e *event.PointEvent, col int) {
 
 	items := make([]*bellui.MenuItem, 0, 6)
 
-	if rc.def.isSortable(g.DefaultColDef) {
+	if rc.def.isSortable(g.defaultColDef) {
 		items = append(
 			items,
 			bellui.NewMenuItem("Sort Ascending", func() {
 				g.sortModel = []SortItem{{ColID: colID, Direction: SortAscending}}
 				g.rebuildPipeline()
-				if g.OnSortChanged != nil {
-					g.OnSortChanged(g.sortModel)
-				}
+				g.fireSortChanged(g.sortModel)
 			}),
 			bellui.NewMenuItem("Sort Descending", func() {
 				g.sortModel = []SortItem{{ColID: colID, Direction: SortDescending}}
 				g.rebuildPipeline()
-				if g.OnSortChanged != nil {
-					g.OnSortChanged(g.sortModel)
-				}
+				g.fireSortChanged(g.sortModel)
 			}),
 		)
 		// Only show "Clear Sort" if currently sorted
@@ -2055,9 +1971,7 @@ func (g *DataGrid) showHeaderContextMenu(e *event.PointEvent, col int) {
 					}
 					g.sortModel = newModel
 					g.rebuildPipeline()
-					if g.OnSortChanged != nil {
-						g.OnSortChanged(g.sortModel)
-					}
+					g.fireSortChanged(g.sortModel)
 				}))
 				break
 			}
@@ -2072,7 +1986,7 @@ func (g *DataGrid) showHeaderContextMenu(e *event.PointEvent, col int) {
 	}
 
 	// Filter popup
-	if rc.def.isFilterable(g.DefaultColDef) {
+	if rc.def.isFilterable(g.defaultColDef) {
 		capturedCol := col
 		items = append(items, bellui.NewMenuItem("Filter...", func() {
 			g.ShowFilterPopup(capturedCol, e.AbsolutePosition)
@@ -2162,11 +2076,8 @@ func (g *DataGrid) toggleFocusedDetail() bool {
 // fire activation.
 func (g *DataGrid) activateFocusedRow() {
 	g.selectCell(g.currentFocus)
-	if g.OnRowActivated == nil {
-		return
-	}
 	if src := g.sourceRow(g.currentFocus.Row); src >= 0 {
-		g.OnRowActivated(src)
+		g.fireRowActivated(src)
 	}
 }
 
@@ -2188,19 +2099,18 @@ func (g *DataGrid) contextMenuFocusedCell() {
 	// geometry.
 	g.scrollToCell(id)
 	g.selectCell(id)
-	if g.OnCellContextMenu == nil && g.LeadingSwipeActions == nil && g.TrailingSwipeActions == nil {
+	if !g.cellContextMenu.Heard() && g.leadingSwipeActions == nil && g.trailingSwipeActions == nil {
 		return
 	}
 	pos, size := g.cellWidgetRect(id)
 	// Where the cell's bottom-left corner is drawn, through any transform on
 	// the grid or above it (#1010).
 	anchor := bellui.AbsolutePositionForPoint(g, geo.NewPos(pos.X, pos.Y+size.Height))
-	if g.OnCellContextMenu == nil {
+	if !g.cellContextMenu.Handled() {
 		// Without the app's own menu, list the row's swipe actions (#1483).
 		g.showRowSwipeMenu(id.Row, anchor)
-		return
 	}
-	g.OnCellContextMenu(id, anchor)
+	g.fireCellContextMenu(id, anchor)
 }
 
 func (g *DataGrid) TypedKey(e *event.KeyEvent) {
@@ -2405,7 +2315,7 @@ func (g *DataGrid) Dragged(e *event.DragEvent) {
 		if g.swipeDragged(e) {
 			return
 		}
-		g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{
+		g.scrollContent.Scroll().Scrolled(&event.ScrollEvent{
 			PointEvent: e.PointEvent,
 			Scrolled:   e.Dragged,
 			Source:     event.ScrollSourceTouch,
@@ -2432,7 +2342,7 @@ func (g *DataGrid) ClaimsDrag(d geo.Delta) bool {
 	if g.swipe.src >= 0 || g.swipeClaims(d) {
 		return true
 	}
-	return scrollCanMove(g.scrollContent.Scroll, d)
+	return scrollCanMove(g.scrollContent.Scroll(), d)
 }
 
 // scrollCanMove reports whether a touch drag starting with d would move s's
@@ -2441,14 +2351,14 @@ func (g *DataGrid) ClaimsDrag(d geo.Delta) bool {
 // touch platforms and CI, not on the desktop, where a touchscreen still asks
 // the grid.
 func scrollCanMove(s *container.Scroll, d geo.Delta) bool {
-	if s == nil || s.Content == nil || s.Direction == container.ScrollNone {
+	if s == nil || s.Content() == nil || s.Direction() == container.ScrollNone {
 		return false
 	}
-	size, content := s.Size(), s.Content.MinSize()
+	size, content := s.Size(), s.Content().MinSize()
 	if abs32(d.DX) > abs32(d.DY) {
-		return s.Direction != container.ScrollVerticalOnly && offsetMoves(s.Offset.X, d.DX, size.Width, content.Width)
+		return s.Direction() != container.ScrollVerticalOnly && offsetMoves(s.Offset().X, d.DX, size.Width, content.Width)
 	}
-	return s.Direction != container.ScrollHorizontalOnly && offsetMoves(s.Offset.Y, d.DY, size.Height, content.Height)
+	return s.Direction() != container.ScrollHorizontalOnly && offsetMoves(s.Offset().Y, d.DY, size.Height, content.Height)
 }
 
 // offsetMoves reports whether a finger moving by delta moves a scroll offset
@@ -2511,7 +2421,7 @@ func (g *DataGrid) Scrolled(ev *event.ScrollEvent) {
 	if g.disabled {
 		return
 	}
-	g.scrollContent.Scroll.Scrolled(ev)
+	g.scrollContent.Scroll().Scrolled(ev)
 }
 
 func (g *DataGrid) MouseDown(e *desktop.MouseEvent) {
@@ -2707,7 +2617,7 @@ func (g *DataGrid) headerBorderCol(x float32) int {
 			cx += c.width + pad
 			rightEdge := cx - pad // right edge of column (before separator)
 			if x >= rightEdge-threshold && x <= rightEdge+threshold {
-				if c.def.isResizable(g.DefaultColDef) {
+				if c.def.isResizable(g.defaultColDef) {
 					return base + i
 				}
 				return -1
@@ -2792,10 +2702,10 @@ func (g *DataGrid) DisplayRow(sourceRow int) int {
 // source-indexed RowData(displayRow) would not.
 func (g *DataGrid) DisplayRowData(displayRow int) any {
 	src := g.sourceRow(displayRow)
-	if src < 0 || g.RowData == nil {
+	if src < 0 {
 		return nil
 	}
-	return g.RowData(src)
+	return g.sourceData(src)
 }
 
 // displayRowForSource returns the display row currently showing source row src,
@@ -2873,7 +2783,7 @@ func (g *DataGrid) selectCellWithModifiers(id CellID, mod event.KeyModifier) {
 		}
 	}
 
-	switch g.SelectionMode {
+	switch g.selectionMode {
 	case SelectionNone:
 		return
 
@@ -2930,16 +2840,16 @@ func (g *DataGrid) selectCellWithModifiers(id CellID, mod event.KeyModifier) {
 }
 
 func (g *DataGrid) fireSelectionChanged() {
-	if g.OnSelectionChanged == nil {
-		return
+	if g.selectionChanged.Heard() {
+		rows := g.selectedSourceRows()
+		g.selectionChanged.Fire(func(f func([]int)) { f(slices.Clone(rows)) })
 	}
-	g.OnSelectionChanged(g.selectedSourceRows())
 }
 
 // selectedSourceRows is the selection as source rows: the selected rows, or
 // in SelectionMultiCell the rows that hold a selected cell, each once.
 func (g *DataGrid) selectedSourceRows() []int {
-	if g.SelectionMode == SelectionMultiCell {
+	if g.selectionMode == SelectionMultiCell {
 		seen := map[int]bool{}
 		rows := []int{}
 		for c := range g.selectedCells {
@@ -2961,7 +2871,7 @@ func (g *DataGrid) selectedSourceRows() []int {
 // SelectAll selects all currently-displayed rows (for multi-row mode), keyed by
 // source identity so the selection survives a later re-sort/re-filter.
 func (g *DataGrid) SelectAll() {
-	if g.SelectionMode != SelectionMultiRow {
+	if g.selectionMode != SelectionMultiRow {
 		return
 	}
 	n := g.RowCount()
@@ -3028,7 +2938,7 @@ func (g *DataGrid) isCellSelected(row, col int) bool {
 	if src < 0 {
 		return false
 	}
-	switch g.SelectionMode {
+	switch g.selectionMode {
 	case SelectionMultiCell:
 		// The selected cells only: the cursor cell is not one after a
 		// Ctrl/Cmd click took it out.
@@ -3233,7 +3143,7 @@ func (g *DataGrid) scrollToCell(id CellID) {
 
 	y, h := g.viewport.RowY(id.Row)
 	// The scroll is the body: its height is already below the header.
-	scrollSize := g.scrollContent.Scroll.Size()
+	scrollSize := g.scrollContent.Scroll().Size()
 
 	newOffset := g.offset
 
@@ -3270,7 +3180,7 @@ func (g *DataGrid) scrollToCell(id CellID) {
 // --- StatusBarAccess interface implementation ---
 
 func (g *DataGrid) TotalRowCount() int {
-	return g.Length()
+	return g.sourceLen()
 }
 
 func (g *DataGrid) SelectedRowCount() int {
@@ -3370,7 +3280,7 @@ func (g *DataGrid) followCursorAcrossPages() {
 }
 
 func (g *DataGrid) IsPaginated() bool {
-	return g.Options.Pagination && g.paginateTransform != nil
+	return g.options.Pagination && g.paginateTransform != nil
 }
 
 // --- FloatingFilterAccess ---
@@ -3480,7 +3390,7 @@ func (g *DataGrid) truncatedCellTooltip(row, col int) string {
 
 // IsAlternateRow returns true if the given display row should use alternate coloring.
 func (g *DataGrid) IsAlternateRow(row int) bool {
-	return g.Options.RowAlternation && row%2 == 1
+	return g.options.RowAlternation && row%2 == 1
 }
 
 // bandAnchors computes the body's column-band geometry for a widget of the given
@@ -3541,7 +3451,7 @@ func (g *DataGrid) vScrollGutter(size geo.Size) float32 {
 // row below.
 func (g *DataGrid) bodyTop() float32 {
 	top := g.HeaderHeight()
-	if g.floatingFilterRow != nil {
+	if g.options.FloatingFilters {
 		top += floatingFilterHeight
 	}
 	return top
@@ -3552,10 +3462,10 @@ func (g *DataGrid) bodyTop() float32 {
 // the status bar.
 func (g *DataGrid) bodyHeight(h float32) float32 {
 	h -= g.HeaderHeight()
-	if g.floatingFilterRow != nil {
+	if g.options.FloatingFilters {
 		h -= floatingFilterHeight
 	}
-	if g.Options.ShowStatusBar {
+	if g.options.ShowStatusBar {
 		h -= statusBarHeight
 	}
 	return h

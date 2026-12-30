@@ -14,7 +14,7 @@ func TestDataGrid_OnVisibleRowsChanged(t *testing.T) {
 	g := newTestGrid(t, manyRows(100), []*ColumnDef{{ColID: "n", Field: "n"}})
 	type rng struct{ first, last int }
 	var got []rng
-	g.OnVisibleRowsChanged = func(first, last int) { got = append(got, rng{first, last}) }
+	g.SetOnVisibleRowsChanged(func(first, last int) { got = append(got, rng{first, last}) })
 
 	layOut(t, g)
 	require.NotEmpty(t, got, "laying the grid out reported no rows")

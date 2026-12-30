@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // A column's AggFunc reaches the grid's group header rows: each header draws
@@ -45,7 +45,7 @@ func TestDataGrid_GroupHeaderAggregates(t *testing.T) {
 	labels := map[string]bool{}
 	walkCanvasObjects(g.groupRowOverlay, func(o core.CanvasObject) {
 		if txt, ok := o.(*canvas.Text); ok && txt.Visible() {
-			texts[txt.Text]++
+			texts[txt.Text()]++
 		}
 		if a, ok := o.(core.Accessible); ok && a.AccessibleRole() == core.RoleTableRow {
 			labels[a.AccessibleLabel()] = true

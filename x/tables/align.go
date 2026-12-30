@@ -1,10 +1,10 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // ColumnAlign is where a column places its text, in its cells and its header
@@ -57,15 +57,15 @@ type alignedRenderer struct {
 func (r alignedRenderer) CreateCell() core.CanvasObject {
 	obj := r.RendererFactory.CreateCell()
 	if t, ok := obj.(*canvas.Text); ok {
-		t.Alignment = r.align
+		t.SetAlignment(r.align)
 	}
 	return obj
 }
 
 func (r alignedRenderer) UpdateCell(obj core.CanvasObject, params cell.Params) {
 	r.RendererFactory.UpdateCell(obj, params)
-	if t, ok := obj.(*canvas.Text); ok && t.Alignment != r.align {
-		t.Alignment = r.align
+	if t, ok := obj.(*canvas.Text); ok && t.Alignment() != r.align {
+		t.SetAlignment(r.align)
 		t.Refresh()
 	}
 }

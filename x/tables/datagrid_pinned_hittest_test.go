@@ -3,9 +3,9 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // pinnedHitGrid builds a windowed grid with one pinned-left column and three main
@@ -133,7 +133,7 @@ func TestMasterDetail_PinnedLeftChevron(t *testing.T) {
 		{Field: "id", Pinned: PinLeft, Width: 80},
 		{Field: "name", Width: 120},
 	})
-	g.MasterDetail = defaultDetailCfg(40)
+	g.SetMasterDetail(defaultDetailCfg(40))
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(300, 300))

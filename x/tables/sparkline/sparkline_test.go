@@ -8,32 +8,32 @@ import (
 func TestNewLine(t *testing.T) {
 	data := []float64{1, 3, 2, 5, 4}
 	s := NewLine(data)
-	if s.ChartType != Line {
-		t.Errorf("expected Line type, got %d", s.ChartType)
+	if s.chartType != Line {
+		t.Errorf("expected Line type, got %d", s.chartType)
 	}
-	if len(s.Data) != 5 {
-		t.Errorf("expected 5 data points, got %d", len(s.Data))
+	if len(s.data) != 5 {
+		t.Errorf("expected 5 data points, got %d", len(s.data))
 	}
 }
 
 func TestNewArea(t *testing.T) {
 	s := NewArea([]float64{1, 2, 3})
-	if s.ChartType != Area {
-		t.Errorf("expected Area type, got %d", s.ChartType)
+	if s.chartType != Area {
+		t.Errorf("expected Area type, got %d", s.chartType)
 	}
 }
 
 func TestNewBar(t *testing.T) {
 	s := NewBar([]float64{1, 2, 3})
-	if s.ChartType != Bar {
-		t.Errorf("expected Bar type, got %d", s.ChartType)
+	if s.chartType != Bar {
+		t.Errorf("expected Bar type, got %d", s.chartType)
 	}
 }
 
 func TestNewColumn(t *testing.T) {
 	s := NewColumn([]float64{1, 2, 3})
-	if s.ChartType != Column {
-		t.Errorf("expected Column type, got %d", s.ChartType)
+	if s.chartType != Column {
+		t.Errorf("expected Column type, got %d", s.chartType)
 	}
 }
 
@@ -44,10 +44,10 @@ func TestSparkline_Options(t *testing.T) {
 		o.ShowMarkers = true
 		o.MarkerSize = 4
 	})
-	if s.Opts.StrokeWidth != 3 {
-		t.Errorf("expected StrokeWidth 3, got %f", s.Opts.StrokeWidth)
+	if s.opts.StrokeWidth != 3 {
+		t.Errorf("expected StrokeWidth 3, got %f", s.opts.StrokeWidth)
 	}
-	if !s.Opts.ShowMarkers {
+	if !s.opts.ShowMarkers {
 		t.Error("expected ShowMarkers true")
 	}
 }
@@ -55,8 +55,8 @@ func TestSparkline_Options(t *testing.T) {
 func TestSparkline_SetData(t *testing.T) {
 	s := NewLine([]float64{1, 2})
 	s.SetData([]float64{3, 4, 5})
-	if len(s.Data) != 3 {
-		t.Errorf("expected 3 data points after SetData, got %d", len(s.Data))
+	if len(s.data) != 3 {
+		t.Errorf("expected 3 data points after SetData, got %d", len(s.data))
 	}
 }
 

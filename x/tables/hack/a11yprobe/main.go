@@ -48,14 +48,14 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/app"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/app"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/tables"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // rowCount is deliberately far larger than the visible window so the grid
@@ -173,20 +173,20 @@ func main() {
 		func(row int) any { return data[row] },
 	)
 	// Name the grid so the Table element has a UIA/AX Name to key on.
-	grid.Options.AccessibleLabel = "Problems"
-	grid.Options.RowAlternation = true
-	if *checkbox {
-		grid.Options.CheckboxSelection = true
-	}
+	grid.SetOptions(tables.GridOptions{
+		AccessibleLabel:   "Problems",
+		RowAlternation:    true,
+		CheckboxSelection: *checkbox,
+	})
 
 	// Print PROBE lines so a driver can confirm an interaction reached the
 	// widget, not just the bridge (mirrors the fork probe convention).
-	grid.OnCellClicked = func(id tables.CellID) {
+	grid.SetOnCellClicked(func(id tables.CellID) {
 		fmt.Printf("PROBE cell-clicked row=%d col=%d\n", id.Row, id.Col)
-	}
-	grid.OnSelectionChanged = func(rows []int) {
+	})
+	grid.SetOnSelectionChanged(func(rows []int) {
 		fmt.Printf("PROBE selection=%v\n", rows)
-	}
+	})
 
 	switch {
 	case *tree:
@@ -203,13 +203,13 @@ func main() {
 	case *masterDetail:
 		// Expandable master rows instead of grouping: each row can disclose a
 		// detail band. Expand a couple so the tree shows both states.
-		grid.MasterDetail = tables.MasterDetailConfig{
+		grid.SetMasterDetail(tables.MasterDetailConfig{
 			Enabled:      true,
 			DetailHeight: 60,
 			DetailRenderer: func(sourceRow int) core.CanvasObject {
 				return canvas.NewText(fmt.Sprintf("detail for row %d", sourceRow), nil)
 			},
-		}
+		})
 		grid.ToggleDetail(0)
 		grid.ToggleDetail(2)
 	default:

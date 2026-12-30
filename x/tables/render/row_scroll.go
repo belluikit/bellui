@@ -1,8 +1,8 @@
 package render
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // RowScroller is what a grid whose rows a touchpad gesture can swipe adds to
@@ -42,26 +42,26 @@ func forwardScroll(grid GridAccess, ev *event.ScrollEvent) {
 // reports whether it took it. A scroll it leaves goes on to the body's
 // Scroll, as it did before the grid's rows could be swiped.
 func (c *CellsWidget) TryScrolled(ev *event.ScrollEvent) bool {
-	return rowScrolled(c.Grid, c, ev)
+	return rowScrolled(c.grid, c, ev)
 }
 
 // Scrolled is TryScrolled for a caller without propagation: a scroll the grid
 // does not take scrolls the grid's body.
 func (c *CellsWidget) Scrolled(ev *event.ScrollEvent) {
 	if !c.TryScrolled(ev) {
-		forwardScroll(c.Grid, ev)
+		forwardScroll(c.grid, ev)
 	}
 }
 
 // TryScrolled offers a scroll over the pinned rows to the grid, as
 // CellsWidget.TryScrolled does.
 func (w *PinnedCellsWidget) TryScrolled(ev *event.ScrollEvent) bool {
-	return rowScrolled(w.Grid, w, ev)
+	return rowScrolled(w.grid, w, ev)
 }
 
 // Scrolled is TryScrolled for a caller without propagation.
 func (w *PinnedCellsWidget) Scrolled(ev *event.ScrollEvent) {
 	if !w.TryScrolled(ev) {
-		forwardScroll(w.Grid, ev)
+		forwardScroll(w.grid, ev)
 	}
 }

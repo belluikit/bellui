@@ -5,13 +5,13 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // --- Editing ---
@@ -88,18 +88,18 @@ func (g *DataGrid) StartEditing(id CellID) {
 		g.wireEntry(&w.Entry)
 		// A click outside the grid takes the focus from the editor, and
 		// ends the edit as a click on another cell does (#1522).
-		if w.OnFocusLost == nil {
-			w.OnFocusLost = func() { g.editorFocusLost(editor) }
+		if w.OnFocusLost() == nil {
+			w.SetOnFocusLost(func() { g.editorFocusLost(editor) })
 		}
 	case *widget.Entry:
 		g.wireEntry(w)
 	case *widget.Select:
-		if w.OnChanged == nil {
-			w.OnChanged = func(string) { g.CommitEditing() }
+		if w.OnChanged() == nil {
+			w.SetOnChanged(func(string) { g.CommitEditing() })
 		}
 	case *widget.Check:
-		if w.OnChanged == nil {
-			w.OnChanged = func(bool) { g.CommitEditing() }
+		if w.OnChanged() == nil {
+			w.SetOnChanged(func(bool) { g.CommitEditing() })
 		}
 	}
 
@@ -111,13 +111,13 @@ func (g *DataGrid) StartEditing(id CellID) {
 
 // wireEntry makes Enter commit and Escape cancel, unless the factory set them.
 func (g *DataGrid) wireEntry(e *widget.Entry) {
-	if e.OnSubmitted == nil {
-		e.OnSubmitted = func(string) { g.CommitEditing() }
+	if e.OnSubmitted() == nil {
+		e.SetOnSubmitted(func(string) { g.CommitEditing() })
 	}
 	// Escape cancels from inside the focused editor — the grid's own
 	// Escape handling only runs while the grid has focus.
-	if e.OnEscape == nil {
-		e.OnEscape = g.StopEditing
+	if e.OnEscape() == nil {
+		e.SetOnEscape(g.StopEditing)
 	}
 }
 
@@ -151,8 +151,8 @@ func (g *DataGrid) columnEditable(rc *resolvedColumn) bool {
 	if rc.def.Editable != nil {
 		return *rc.def.Editable
 	}
-	if g.DefaultColDef != nil {
-		return g.DefaultColDef.Editable
+	if g.defaultColDef != nil {
+		return g.defaultColDef.Editable
 	}
 	return true
 }
@@ -187,7 +187,7 @@ func (g *DataGrid) clearEdit() core.CanvasObject {
 	g.editFactory = nil
 	g.editOldValue = nil
 	if g.editClip != nil {
-		g.editClip.Objects = nil
+		g.editClip.SetObjects()
 	}
 	return editor
 }
@@ -241,9 +241,7 @@ func (g *DataGrid) commitEditValue(newValue any) {
 	})
 
 	// Fire callback
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(id, oldValue, newValue)
-	}
+	g.fireCellValueChanged(id, oldValue, newValue)
 
 	g.refocusGrid(g.clearEdit())
 	g.RefreshData()
@@ -280,10 +278,11 @@ func (g *DataGrid) refocusGrid(editor core.CanvasObject) {
 // bar (#1522).
 func (g *DataGrid) editOverlay() *bellui.Container {
 	if g.editClip == nil {
-		g.editClip = &bellui.Container{ClipToBounds: true}
+		g.editClip = &bellui.Container{}
+		g.editClip.SetClipToBounds(true)
 	}
-	if len(g.editClip.Objects) != 1 || g.editClip.Objects[0] != g.editWidget {
-		g.editClip.Objects = []core.CanvasObject{g.editWidget}
+	if len(g.editClip.Objects()) != 1 || g.editClip.Objects()[0] != g.editWidget {
+		g.editClip.SetObjects(g.editWidget)
 	}
 	return g.editClip
 }
@@ -321,7 +320,7 @@ func (g *DataGrid) layoutEditOverlay(size geo.Size) {
 func (g *DataGrid) editingClipRect(id CellID, size geo.Size) (geo.Position, geo.Size) {
 	top := g.bodyTop()
 	bottom := size.Height
-	if g.Options.ShowStatusBar {
+	if g.options.ShowStatusBar {
 		bottom -= statusBarHeight
 	}
 	x, w := float32(0), size.Width
@@ -378,7 +377,7 @@ func (g *DataGrid) editingCellRect(id CellID, size geo.Size) (pos geo.Position, 
 	// band.
 	top := g.bodyTop()
 	bottom := size.Height
-	if g.Options.ShowStatusBar {
+	if g.options.ShowStatusBar {
 		bottom -= statusBarHeight
 	}
 	ry, rh := g.viewport.RowY(id.Row)
@@ -440,9 +439,7 @@ func (g *DataGrid) Undo() {
 		}
 	}
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(entry.Cell, entry.NewValue, entry.OldValue)
-	}
+	g.fireCellValueChanged(entry.Cell, entry.NewValue, entry.OldValue)
 
 	g.RefreshData()
 }
@@ -465,9 +462,7 @@ func (g *DataGrid) Redo() {
 		}
 	}
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(entry.Cell, entry.OldValue, entry.NewValue)
-	}
+	g.fireCellValueChanged(entry.Cell, entry.OldValue, entry.NewValue)
 
 	g.RefreshData()
 }
@@ -482,7 +477,7 @@ func (g *DataGrid) CanRedo() bool { return g.undoPos < len(g.undoStack) }
 
 // copySelection copies the selected cells' values to the system clipboard.
 func (g *DataGrid) copySelection() {
-	if g.SelectionMode == SelectionMultiCell {
+	if g.selectionMode == SelectionMultiCell {
 		g.copySelectedCells()
 		return
 	}
@@ -592,9 +587,7 @@ func (g *DataGrid) pasteToSelection() {
 		NewValue: content,
 	})
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(id, oldValue, content)
-	}
+	g.fireCellValueChanged(id, oldValue, content)
 
 	g.RefreshData()
 }

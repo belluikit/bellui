@@ -3,8 +3,8 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The body's drawn positions (doLayout) must match the band anchors hit-testing
@@ -46,7 +46,7 @@ func TestBodyLayout_MatchesBandAnchors(t *testing.T) {
 			if got := g.pinnedLeftCells.Position().X; got != 0 {
 				t.Errorf("pinned-left cells X = %v, want 0", got)
 			}
-			if got := g.scrollContent.Scroll.Position().X; got != mainX {
+			if got := g.scrollContent.Scroll().Position().X; got != mainX {
 				t.Errorf("main scroll X = %v, want mainX %v", got, mainX)
 			}
 			if got := g.pinnedRightCells.Position().X; got != pinnedRightX {

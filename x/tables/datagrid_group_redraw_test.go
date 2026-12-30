@@ -3,10 +3,10 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // A grouped grid already on screen redraws its group headers and its pinned
@@ -36,8 +36,8 @@ func TestDataGrid_GroupHeadersRedrawWithoutLayout(t *testing.T) {
 	texts := func(o core.CanvasObject) map[string]float32 {
 		out := map[string]float32{}
 		walkCanvasObjects(o, func(c core.CanvasObject) {
-			if txt, ok := c.(*canvas.Text); ok && txt.Visible() && txt.Text != "" {
-				out[txt.Text] = txt.Position().Y
+			if txt, ok := c.(*canvas.Text); ok && txt.Visible() && txt.Text() != "" {
+				out[txt.Text()] = txt.Position().Y
 			}
 		})
 		return out

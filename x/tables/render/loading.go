@@ -3,24 +3,25 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // LoadingOverlay displays a semi-transparent overlay with a loading message.
 type LoadingOverlay struct {
 	widget.BaseWidget
 
-	Message string
+	message string
 	visible bool
+	drawn   bool
 }
 
 // NewLoadingOverlay creates a loading overlay.
 func NewLoadingOverlay() *LoadingOverlay {
-	o := &LoadingOverlay{Message: "Loading..."}
+	o := &LoadingOverlay{message: "Loading..."}
 	o.ExtendBaseWidget(o)
 	return o
 }
@@ -38,27 +39,32 @@ func (o *LoadingOverlay) Hide() {
 	o.BaseWidget.Hide()
 }
 
-// SetMessage updates the loading message.
+// Message returns the text on the overlay.
+func (o *LoadingOverlay) Message() string { return o.message }
+
+// SetMessage sets the text on the overlay. A new one says "Loading...".
 func (o *LoadingOverlay) SetMessage(msg string) {
-	o.Message = msg
-	o.Refresh()
+	if o.message == msg {
+		return
+	}
+	o.message = msg
+	if o.drawn {
+		o.Refresh()
+	}
 }
 
 func (o *LoadingOverlay) CreateRenderer() core.WidgetRenderer {
 	o.ExtendBaseWidget(o)
-	tc := ResolveThemeColors()
-	// Semi-transparent background overlay
-	r, g, b, _ := tc.Background.RGBA()
-	overlayBg := color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 180}
-	bg := canvas.NewRectangle(overlayBg)
-	label := canvas.NewText("Loading...", tc.Foreground)
-	label.TextSize = 14
-	label.Alignment = bellui.TextAlignCenter
-	return &loadingRenderer{
+	o.drawn = true
+	r := &loadingRenderer{
 		overlay: o,
-		bg:      bg,
-		label:   label,
+		bg:      canvas.NewRectangle(nil),
+		label:   canvas.NewText("", nil),
 	}
+	r.label.SetTextSize(14)
+	r.label.SetAlignment(bellui.TextAlignCenter)
+	r.Refresh()
+	return r
 }
 
 type loadingRenderer struct {
@@ -78,8 +84,11 @@ func (r *loadingRenderer) MinSize() geo.Size {
 }
 
 func (r *loadingRenderer) Refresh() {
-	r.label.Text = r.overlay.Message
-	r.label.Refresh()
+	tc := ResolveThemeColors()
+	red, green, blue, _ := tc.Background.RGBA()
+	r.bg.SetFillColor(color.NRGBA{R: uint8(red >> 8), G: uint8(green >> 8), B: uint8(blue >> 8), A: 180})
+	r.label.SetColor(tc.Foreground)
+	r.label.SetText(r.overlay.message)
 }
 
 func (r *loadingRenderer) Objects() []core.CanvasObject {

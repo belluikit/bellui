@@ -5,10 +5,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // labelRenderer makes widget.Label cells, a different object from the text
@@ -33,10 +33,10 @@ func TestDataGrid_HidingAColumnReusesNoCellOfAnotherType(t *testing.T) {
 	})
 	layOut(t, g)
 	assert.NotPanics(t, func() {
-		g.ColumnDefs[0].Hidden = true
+		g.columnDefs[0].Hidden = true
 		g.ResolveColumns()
 		g.Refresh()
-		g.ColumnDefs[0].Hidden = false
+		g.columnDefs[0].Hidden = false
 		g.ResolveColumns()
 		g.Refresh()
 	})

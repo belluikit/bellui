@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func manyRows(n int) []map[string]any {
@@ -73,7 +73,7 @@ func TestDataGrid_AccessibleRealizeCell_OutOfRange(t *testing.T) {
 // declaring it is what makes the platform expose the cell's selection to the AT.
 func TestDataGrid_AccessibleRealizeCell_SelectionState(t *testing.T) {
 	g := newTestGrid(t, manyRows(1000), []*ColumnDef{{ColID: "n", Field: "n"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 
 	g.SelectCell(900, 0) // select an off-viewport cell
@@ -100,8 +100,8 @@ func TestDataGrid_AccessibleRealizeCell_CheckboxColumnShift(t *testing.T) {
 		{ColID: "b", Field: "b"},
 		{ColID: "c", Field: "c"},
 	})
-	g.Options.CheckboxSelection = true
-	g.SelectionMode = SelectionMultiRow
+	setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+	g.SetSelectionMode(SelectionMultiRow)
 	layOut(t, g)
 
 	// Layout order: pinned-left [a] then main [b, c]; the checkbox column sits at

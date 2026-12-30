@@ -3,10 +3,10 @@ package render
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // StatusBarAccess is the interface the StatusBar needs from the DataGrid.
@@ -23,15 +23,18 @@ type StatusBarAccess interface {
 type StatusBar struct {
 	widget.BaseWidget
 
-	Grid StatusBarAccess
+	grid StatusBarAccess
 }
 
 // NewStatusBar creates a new status bar.
 func NewStatusBar(grid StatusBarAccess) *StatusBar {
-	sb := &StatusBar{Grid: grid}
+	sb := &StatusBar{grid: grid}
 	sb.ExtendBaseWidget(sb)
 	return sb
 }
+
+// Grid returns the grid the widget draws for.
+func (sb *StatusBar) Grid() StatusBarAccess { return sb.grid }
 
 func (sb *StatusBar) CreateRenderer() core.WidgetRenderer {
 	sb.ExtendBaseWidget(sb)
@@ -71,11 +74,11 @@ func (r *statusBarRenderer) Refresh() {
 
 // update sets the colours and the text from the grid's current state.
 func (r *statusBarRenderer) update() {
-	tc := resolveColors(r.bar.Grid)
-	r.bg.FillColor = tc.HeaderBg
-	r.label.Color = tc.Foreground
+	tc := resolveColors(r.bar.grid)
+	r.bg.SetFillColor(tc.HeaderBg)
+	r.label.SetColor(tc.Foreground)
 
-	grid := r.bar.Grid
+	grid := r.bar.grid
 	text := fmt.Sprintf("%d rows", grid.RowCount())
 
 	total := grid.TotalRowCount()
@@ -92,8 +95,8 @@ func (r *statusBarRenderer) update() {
 		text += fmt.Sprintf("  |  Page %d of %d", grid.CurrentPage()+1, grid.PageCount())
 	}
 
-	r.label.Text = text
-	r.label.TextSize = 11
+	r.label.SetText(text)
+	r.label.SetTextSize(11)
 }
 
 func (r *statusBarRenderer) Objects() []core.CanvasObject {

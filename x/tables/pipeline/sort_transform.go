@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"sort"
 
-	"github.com/belluikit/bellui/lang"
+	"github.com/belluikit/bellui/v2/lang"
 )
 
 // SortField defines a sort key and direction.

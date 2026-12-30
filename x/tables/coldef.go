@@ -4,10 +4,10 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/tables/cell"
-	"github.com/belluikit/bellui/x/tables/export"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
+	"github.com/belluikit/bellui/x/tables/v2/export"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // ColumnDef defines the configuration for a single column in the data grid.

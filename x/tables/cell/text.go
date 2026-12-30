@@ -3,10 +3,10 @@ package cell
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // TextRenderer is the default cell renderer that displays values as canvas.Text.
@@ -29,9 +29,9 @@ func NewTextRenderer() *TextRenderer {
 // CreateCell returns a canvas.Text for displaying text.
 func (r *TextRenderer) CreateCell() core.CanvasObject {
 	t := canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	t.Alignment = r.Alignment
-	t.TextStyle = r.TextStyle
-	t.TextSize = theme.TextSize()
+	t.SetAlignment(r.Alignment)
+	t.SetTextStyle(r.TextStyle)
+	t.SetTextSize(theme.TextSize())
 	return t
 }
 
@@ -45,11 +45,11 @@ func (r *TextRenderer) UpdateCell(obj core.CanvasObject, params Params) {
 	if params.CellWidth > 0 {
 		text = TruncateText(text, params.CellWidth, ts, r.TextStyle)
 	}
-	t.Text = text
-	t.Alignment = r.Alignment
-	t.TextStyle = r.TextStyle
-	t.Color = theme.Color(theme.ColorNameForeground)
-	t.TextSize = ts
+	t.SetText(text)
+	t.SetAlignment(r.Alignment)
+	t.SetTextStyle(r.TextStyle)
+	t.SetColor(theme.Color(theme.ColorNameForeground))
+	t.SetTextSize(ts)
 	t.Refresh()
 }
 
