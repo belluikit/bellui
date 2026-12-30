@@ -167,15 +167,6 @@ var (
 
 func someImage() *canvas.Image { return canvas.NewImageFromImage(picture(8, 4, red)) }
 
-func resourceImage() *canvas.Image { return canvas.NewImageFromResource(theme.CancelIcon()) }
-
-// smallImage is smaller than its picture, which sets another size for it.
-func smallImage() *canvas.Image {
-	i := canvas.NewImageFromImage(picture(140, 90, red))
-	i.SetScaleMode(canvas.ImageScalePixels)
-	return i
-}
-
 func someRaster() *canvas.Raster {
 	return canvas.NewRaster(func(w, h int) image.Image { return picture(w, h, red) })
 }
