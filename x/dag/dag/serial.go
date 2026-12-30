@@ -3,7 +3,7 @@ package dag
 import (
 	"github.com/trendvidia/protowire-go/encoding/pxf"
 
-	pb "github.com/belluikit/bellui/x/dag/dag/dagpb"
+	pb "github.com/belluikit/bellui/x/dag/v2/dag/dagpb"
 )
 
 // MarshalGraph serializes a graph to PXF text via its proto message. PXF is the

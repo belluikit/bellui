@@ -4,7 +4,7 @@ Directed-acyclic-graph widgets for Bellui: an interactive node/edge canvas
 (`dagwidget`) over a toolkit-free graph model (`dag`).
 
 ```
-go get github.com/belluikit/bellui/x/dag
+go get github.com/belluikit/bellui/x/dag/v2
 ```
 
 ## Packages

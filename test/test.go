@@ -258,6 +258,47 @@ func LongPressAt(obj event.LongPressable, pos geo.Position) {
 	obj.LongPressed(ev)
 }
 
+// PressKey presses a key while mods are held, as the real drivers handle it. Tab
+// moves the focus, unless the focused object keeps the key for itself. Escape
+// closes the innermost pop-up or dialog, unless the focused object uses it. Any
+// other press goes to the focused object, or to the canvas when there is none.
+//
+// It runs no shortcut, and calls no KeyDown or KeyUp.
+//
+// Since: 2.0
+func PressKey(c core.Canvas, key event.KeyName, mods event.KeyModifier) {
+	activity.Stamp()
+	tc, ok := c.(*memcanvas.Canvas)
+	if !ok {
+		bellui.LogError("PressKey can only be called with a test canvas", nil)
+		return
+	}
+	if tc.TabEscape().MoveTabFocus(tc, key, mods) {
+		return
+	}
+	if key == event.KeyEscape {
+		if intdriver.HandleEscape(c) {
+			return
+		}
+		tc.TabEscape().EscapeNotConsumed(c.Focused())
+	}
+
+	ev := &event.KeyEvent{Name: key, Modifier: mods}
+	focused := c.Focused()
+	if focused == nil {
+		if typed := c.OnTypedKey(); typed != nil {
+			typed(ev)
+		}
+		return
+	}
+	if act, ok := focused.(event.Activatable); ok && act.ActivatedByKey(ev) {
+		if obj, ok := focused.(core.CanvasObject); ok {
+			core.NotifyActivation(obj, true)
+		}
+	}
+	focused.TypedKey(ev)
+}
+
 // Type performs a series of key events to simulate typing of a value into the specified object.
 // The focusable object will be focused before typing begins.
 // The chars parameter will be input one rune at a time to the focused object.

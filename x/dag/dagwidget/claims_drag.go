@@ -1,10 +1,10 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Touch drag claims (event.DragClaimer, bellui#1266). A touch drag goes to the

@@ -6,7 +6,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 
-	pb "github.com/belluikit/bellui/x/dag/dag/dagpb"
+	pb "github.com/belluikit/bellui/x/dag/v2/dag/dagpb"
 )
 
 // GraphToProto converts a graph to its proto message. It is the single source

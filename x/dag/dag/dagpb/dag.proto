@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package bellui.dag.v1;
 
-option go_package = "github.com/belluikit/bellui/x/dag/dag/dagpb;dagpb";
+option go_package = "github.com/belluikit/bellui/x/dag/v2/dag/dagpb;dagpb";
 
 import "google/protobuf/struct.proto";
 

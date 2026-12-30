@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // panelFixture is a canvas with two typed nodes and a properties panel shown
@@ -82,7 +82,7 @@ func rendered[T core.CanvasObject](o core.CanvasObject) []T {
 				walk(child)
 			}
 		case *bellui.Container:
-			for _, child := range obj.Objects {
+			for _, child := range obj.Objects() {
 				walk(child)
 			}
 		}
@@ -94,7 +94,7 @@ func rendered[T core.CanvasObject](o core.CanvasObject) []T {
 // formEntry returns the entry of the panel form item with the given label.
 func formEntry(t *testing.T, p *PropertiesPanel, label string) *widget.Entry {
 	t.Helper()
-	for _, it := range p.form.Items {
+	for _, it := range p.form.Items() {
 		if it.Text == label {
 			return it.Widget.(*widget.Entry)
 		}
@@ -172,8 +172,8 @@ func TestPropertiesPanelTypingKeepsFocus(t *testing.T) {
 	if props["conn"] != "pg://db" || props["batch"] != float64(250) || props["ratio"] != 1.25 {
 		t.Fatalf("stored properties %v", props)
 	}
-	if f.other.Label != "Merge" || f.p.header.Text != "Merge" {
-		t.Fatalf("node label %q, header %q, want Merge", f.other.Label, f.p.header.Text)
+	if f.other.Label != "Merge" || f.p.header.Text() != "Merge" {
+		t.Fatalf("node label %q, header %q, want Merge", f.other.Label, f.p.header.Text())
 	}
 }
 
@@ -189,8 +189,8 @@ func TestPropertiesPanelUndoUpdatesTheFields(t *testing.T) {
 	if got := formEntry(t, f.p, "Name").Text; got != "Orders" {
 		t.Errorf("Name after undo reads %q, want Orders", got)
 	}
-	if f.p.header.Text != "Orders" {
-		t.Errorf("header after undo reads %q, want Orders", f.p.header.Text)
+	if f.p.header.Text() != "Orders" {
+		t.Errorf("header after undo reads %q, want Orders", f.p.header.Text())
 	}
 	f.c.Commands.Undo()
 	if got := formEntry(t, f.p, "Connection").Text; got != "a" {
@@ -251,8 +251,8 @@ func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 		t.Errorf("group color after undo reads %q, want empty", color.Text)
 	}
 	c.Commands.Undo()
-	if label.Text != "g1" || p.header.Text != "g1" {
-		t.Errorf("group label after undo: entry %q, header %q, want g1", label.Text, p.header.Text)
+	if label.Text != "g1" || p.header.Text() != "g1" {
+		t.Errorf("group label after undo: entry %q, header %q, want g1", label.Text, p.header.Text())
 	}
 
 	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
@@ -281,8 +281,8 @@ func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 		t.Fatalf("anchor not cleared: kind %v", a.AnchorKind)
 	}
 	c.Commands.Undo()
-	if kind.Selected != "Node" || anchorIDFromOption(target.Selected) != "a" {
-		t.Errorf("anchor after undo shows %q / %q, want Node / a", kind.Selected, target.Selected)
+	if kind.Selected() != "Node" || anchorIDFromOption(target.Selected()) != "a" {
+		t.Errorf("anchor after undo shows %q / %q, want Node / a", kind.Selected(), target.Selected())
 	}
 }
 
@@ -361,17 +361,17 @@ func TestPropertiesPanelKeepsAPickedAnchorKind(t *testing.T) {
 	kind, target := selects[0], selects[1]
 	kind.SetSelected("Node")
 	renderedEntries(p)[0].SetText("free!")
-	if kind.Selected != "Node" || len(target.Options) == 0 {
-		t.Fatalf("text edit reset the picked kind: %q with targets %v", kind.Selected, target.Options)
+	if kind.Selected() != "Node" || len(target.Options()) == 0 {
+		t.Fatalf("text edit reset the picked kind: %q with targets %v", kind.Selected(), target.Options())
 	}
 
-	target.Options = append(target.Options, "ghost (ghost)")
+	target.SetOptions(append(target.Options(), "ghost (ghost)"))
 	target.SetSelected("ghost (ghost)")
 	if a := c.Graph.Annotations["an2"]; a.AnchorKind != dag.AnchorNone {
 		t.Fatalf("ghost anchor applied: %+v", a)
 	}
-	if kind.Selected != "None" || target.Selected != "" {
-		t.Fatalf("rejected anchor shows %q / %q, want None / nothing", kind.Selected, target.Selected)
+	if kind.Selected() != "None" || target.Selected() != "" {
+		t.Fatalf("rejected anchor shows %q / %q, want None / nothing", kind.Selected(), target.Selected())
 	}
 }
 
@@ -383,8 +383,8 @@ func TestPropertiesPanelSyncsFromTheGraph(t *testing.T) {
 	cp := *f.other
 	f.p.SetNode(&cp)
 	typeKeepingFocus(t, f, "Name", "Merge")
-	if got := f.c.Graph.Nodes["orders"].Label; got != "Merge" || f.p.header.Text != "Merge" {
-		t.Fatalf("graph label %q, header %q, want Merge", got, f.p.header.Text)
+	if got := f.c.Graph.Nodes["orders"].Label; got != "Merge" || f.p.header.Text() != "Merge" {
+		t.Fatalf("graph label %q, header %q, want Merge", got, f.p.header.Text())
 	}
 }
 
@@ -435,12 +435,12 @@ func TestPropertiesPanelEnumUndoToAnUnlistedValue(t *testing.T) {
 	sel := rendered[*widget.Select](p)[0]
 	sel.SetSelected("fast")
 	c.Commands.Undo()
-	if sel.Selected != "" {
-		t.Fatalf("enum after undo shows %q, want nothing for the unlisted default", sel.Selected)
+	if sel.Selected() != "" {
+		t.Fatalf("enum after undo shows %q, want nothing for the unlisted default", sel.Selected())
 	}
 	c.Commands.Redo()
-	if sel.Selected != "fast" {
-		t.Fatalf("enum after redo shows %q, want fast", sel.Selected)
+	if sel.Selected() != "fast" {
+		t.Fatalf("enum after redo shows %q, want fast", sel.Selected())
 	}
 }
 
@@ -451,11 +451,11 @@ func TestPropertiesPanelFormAndSuppression(t *testing.T) {
 	p := NewPropertiesPanel(nil, c.Commands)
 	p.CanvasRef = c
 	p.SetGroup(c.Graph.Groups["g1"])
-	if p.form == nil || len(p.form.Items) != 2 || p.form.Items[0].Text != "Label" {
+	if p.form == nil || len(p.form.Items()) != 2 || p.form.Items()[0].Text != "Label" {
 		t.Fatal("p.form is not the group view's form")
 	}
 	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
-	if p.form == nil || len(p.form.Items) != 1 {
+	if p.form == nil || len(p.form.Items()) != 1 {
 		t.Fatal("p.form is not the link view's form")
 	}
 	p.SetNode(nil)
@@ -522,7 +522,7 @@ func readOnlyFixture(t *testing.T) *panelFixture {
 func tryEveryField(t *testing.T, f *panelFixture, view string, wantDisabled bool, stored func() map[string]string) {
 	t.Helper()
 	before := stored()
-	for _, it := range f.p.form.Items {
+	for _, it := range f.p.form.Items() {
 		switch w := it.Widget.(type) {
 		case *widget.Entry:
 			f.w.Canvas().Focus(w)
@@ -533,10 +533,10 @@ func tryEveryField(t *testing.T, f *panelFixture, view string, wantDisabled bool
 				}
 			}
 		case *widget.Check:
-			w.SetChecked(!w.Checked)
+			w.SetChecked(!w.Checked())
 		case *widget.Select:
-			for _, o := range w.Options {
-				if o != w.Selected {
+			for _, o := range w.Options() {
+				if o != w.Selected() {
 					w.SetSelected(o)
 					break
 				}
@@ -556,11 +556,11 @@ func tryEveryField(t *testing.T, f *panelFixture, view string, wantDisabled bool
 		case *widget.Entry:
 			shown = w.Text
 		case *widget.Check:
-			shown = fmt.Sprint(w.Checked)
+			shown = fmt.Sprint(w.Checked())
 		case *widget.Select:
-			shown = w.Selected
+			shown = w.Selected()
 			if it.Text == "Target" {
-				shown = anchorIDFromOption(w.Selected) // "label (id)"
+				shown = anchorIDFromOption(w.Selected()) // "label (id)"
 			}
 		}
 		if want, ok := after[it.Text]; ok && shown != want {
@@ -647,4 +647,23 @@ func TestPropertiesPanelSnapsBackWhenTheCanvasTurnsReadOnly(t *testing.T) {
 	f.p.SetAnnotation(f.c.Graph.Annotations["an1"])
 	f.c.Capabilities.Annotations = false
 	tryEveryField(t, f, "annotation", false, annotationStored(f))
+}
+
+// The panel opens with a node's stored values, and its name in bold.
+func TestPropertiesPanel_ShowsAStoredBool(t *testing.T) {
+	test.NewTempApp(t)
+	reg := dag.NewRegistry()
+	reg.MustRegister(&dag.Component{ID: "step", Name: "Step", Category: "Steps", Properties: []dag.PropertyDef{
+		{Key: "on", Label: "On", Kind: dag.PropertyBool},
+	}})
+	p := NewPropertiesPanel(reg, nil)
+	for _, on := range []bool{true, false} {
+		p.SetNode(&dag.Node{ID: "n", Label: "N", TypeTag: "step", Metadata: []byte(fmt.Sprintf(`{"on":%t}`, on))})
+		if check := p.form.Items()[0].Widget.(*widget.Check); check.Checked() != on {
+			t.Errorf("the check shows %t, the node has %t", check.Checked(), on)
+		}
+	}
+	if !p.header.TextStyle().Bold {
+		t.Error("the name isn't bold")
+	}
 }

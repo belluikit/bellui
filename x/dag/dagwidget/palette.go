@@ -1,17 +1,17 @@
 package dagwidget
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // Palette displays registered components grouped by category.
@@ -30,6 +30,7 @@ func NewPalette(registry *dag.Registry, dc *DAGCanvas) *Palette {
 	p := &Palette{
 		Registry:  registry,
 		DAGCanvas: dc,
+		content:   container.NewVBox(),
 	}
 	p.rebuild()
 	p.ExtendBaseWidget(p)
@@ -39,7 +40,6 @@ func NewPalette(registry *dag.Registry, dc *DAGCanvas) *Palette {
 // Rebuild reconstructs the palette UI from the current registry.
 func (p *Palette) Rebuild() {
 	p.rebuild()
-	p.Refresh()
 }
 
 func (p *Palette) rebuild() {
@@ -61,7 +61,7 @@ func (p *Palette) rebuild() {
 		items = append(items, widget.NewSeparator())
 	}
 
-	p.content = container.NewVBox(items...)
+	p.content.SetObjects(items...)
 }
 
 func (p *Palette) CreateRenderer() core.WidgetRenderer {

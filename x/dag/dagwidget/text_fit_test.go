@@ -3,9 +3,9 @@ package dagwidget
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // A note's text must fit its box at every zoom. Text does not scale exactly
