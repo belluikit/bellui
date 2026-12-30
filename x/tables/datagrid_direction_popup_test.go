@@ -38,7 +38,7 @@ func TestDataGrid_PopUpsFollowScope(t *testing.T) {
 			picture := func(firstStrong bool) image.Image {
 				data := []map[string]any{{"name": "Alice"}, {"name": "Bob"}}
 				g := newTestGrid(t, data, []*ColumnDef{{Field: "name", HeaderName: "Name"}})
-				g.TrailingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete!"}} }
+				g.SetTrailingSwipeActions(func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete!"}} })
 				var inner core.CanvasObject = g
 				if firstStrong {
 					inner = container.NewDirectionScope(g, bellui.TextDirectionFirstStrong)

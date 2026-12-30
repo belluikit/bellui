@@ -15,17 +15,17 @@ import (
 func TestDataGrid_ContextMenuKey_FiresWithFocusedCellAndAnchor(t *testing.T) {
 	data := []map[string]any{{"a": 1, "b": 1}, {"a": 2, "b": 2}, {"a": 3, "b": 3}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "a"}, {Field: "b"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 
 	var gotID CellID
 	var gotAnchor geo.Position
 	fired := 0
-	g.OnCellContextMenu = func(id CellID, anchor geo.Position) {
+	g.SetOnCellContextMenu(func(id CellID, anchor geo.Position) {
 		fired++
 		gotID = id
 		gotAnchor = anchor
-	}
+	})
 
 	g.focused = true
 	g.currentFocus = CellID{Row: 1, Col: 1}
@@ -61,15 +61,15 @@ func TestDataGrid_ContextMenuKey_FiresWithFocusedCellAndAnchor(t *testing.T) {
 func TestDataGrid_ContextMenuKey_ShiftF10AndPlainF10(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 
 	var gotID CellID
 	fired := 0
-	g.OnCellContextMenu = func(id CellID, anchor geo.Position) {
+	g.SetOnCellContextMenu(func(id CellID, anchor geo.Position) {
 		fired++
 		gotID = id
-	}
+	})
 
 	g.focused = true
 	g.currentFocus = CellID{Row: 1, Col: 0}
@@ -99,10 +99,10 @@ func TestDataGrid_ContextMenuKey_ShiftF10AndPlainF10(t *testing.T) {
 func TestDataGrid_ContextMenuKey_NoFocusNoOp(t *testing.T) {
 	data := []map[string]any{{"v": 1}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 
 	fired := 0
-	g.OnCellContextMenu = func(id CellID, anchor geo.Position) { fired++ }
+	g.SetOnCellContextMenu(func(id CellID, anchor geo.Position) { fired++ })
 
 	g.focused = true
 	g.currentFocus = CellID{Row: -1, Col: -1} // cleared, as after a re-filter
@@ -122,7 +122,7 @@ func TestDataGrid_ContextMenuKey_NoFocusNoOp(t *testing.T) {
 func TestDataGrid_ContextMenuKey_NilCallbackStillSelects(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 
 	g.focused = true
@@ -144,14 +144,14 @@ func TestDataGrid_ContextMenuKey_SortedGridMatchesPointerIDForm(t *testing.T) {
 		{"name": "Bob"},
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 	g.API().SetSort(SortItem{ColID: "name", Direction: SortAscending})
 	// Display order: Alice(src 1), Bob(src 2), Charlie(src 0).
 
 	var pointerID, keyboardID CellID
-	g.OnCellSecondaryTapped = func(id CellID, e *event.PointEvent) { pointerID = id }
-	g.OnCellContextMenu = func(id CellID, anchor geo.Position) { keyboardID = id }
+	g.SetOnCellSecondaryTapped(func(id CellID, e *event.PointEvent) { pointerID = id })
+	g.SetOnCellContextMenu(func(id CellID, anchor geo.Position) { keyboardID = id })
 
 	// Pointer path on display row 2 (Charlie).
 	headerH := g.HeaderHeight()

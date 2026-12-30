@@ -109,7 +109,7 @@ func TestRowSwipe_TrackpadChain(t *testing.T) {
 		TryScrolled(*event.ScrollEvent) bool
 	})
 	assert.True(t, first, "the innermost scrollable over a row offers the grid each scroll first")
-	assert.NotSame(t, sg.g.scrollContent.Scroll, chain[0].Object, "and it is not the body's Scroll")
+	assert.NotSame(t, sg.g.scrollContent.Scroll(), chain[0].Object, "and it is not the body's Scroll")
 	var ender bool
 	for _, oap := range chain {
 		_, ok := oap.Object.(event.ScrollEnder)
@@ -131,7 +131,7 @@ func TestRowSwipe_TrackpadOpensTheRow(t *testing.T) {
 	g.closeSwipe(false)
 	sg.padSwipe(sg.rowCenter(5, 100), 100, 10)
 	require.Equal(t, 5, g.swipe.src)
-	assert.Equal(t, g.swipeActionsWidth(g.LeadingSwipeActions(0)), g.swipe.offset, "a swipe right opens the leading actions")
+	assert.Equal(t, g.swipeActionsWidth(g.leadingSwipeActions(0)), g.swipe.offset, "a swipe right opens the leading actions")
 }
 
 // The edge rule holds for a trackpad as for touch: the gesture scrolls the
@@ -146,7 +146,7 @@ func TestRowSwipe_TrackpadEdgeRule(t *testing.T) {
 	assert.Equal(t, float32(60), g.scrollContent.Offset().X, "away from the edge, the gesture scrolls")
 	assert.Equal(t, -1, g.swipe.src)
 
-	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll.Size().Width
+	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll().Size().Width
 	require.Greater(t, maxX, float32(60))
 	sg.padSwipe(pos, -(maxX - 60 + 150), 20)
 	assert.Equal(t, maxX, g.scrollContent.Offset().X, "the gesture scrolled to the right edge")
@@ -238,7 +238,7 @@ func TestRowSwipe_TrackpadRightToLeft(t *testing.T) {
 	g := sg.g
 	sg.padSwipe(sg.rowCenter(3, 200), -100, 10)
 	require.Equal(t, 3, g.swipe.src)
-	assert.Equal(t, -g.swipeActionsWidth(g.LeadingSwipeActions(0)), g.swipe.offset,
+	assert.Equal(t, -g.swipeActionsWidth(g.leadingSwipeActions(0)), g.swipe.offset,
 		"a swipe left opens the leading actions, on the right")
 
 	wide := newSwipeGrid(t, 200, 200, 200)
@@ -262,7 +262,7 @@ func TestRowSwipe_TrackpadOverAPinnedColumn(t *testing.T) {
 	g := sg.g
 	g.API().SetColumnPinned("n", PinLeft)
 	g.Refresh()
-	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll.Size().Width
+	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll().Size().Width
 	require.Greater(t, maxX, float32(0))
 	g.scrollContent.ScrollTo(geo.NewPos(maxX, 0))
 
@@ -290,7 +290,7 @@ func TestRowSwipe_CellsForwardAScroll(t *testing.T) {
 // a scroll, so the fingers' drift scrolls the body.
 func TestRowSwipe_TrackpadSideWithoutActions(t *testing.T) {
 	sg := newSwipeGrid(t)
-	sg.g.LeadingSwipeActions = nil
+	sg.g.SetLeadingSwipeActions(nil)
 	steps := []geo.Delta{geo.NewDelta(10, 0)}
 	for i := 0; i < 5; i++ {
 		steps = append(steps, geo.NewDelta(10, -6))
@@ -306,7 +306,7 @@ func TestRowSwipe_TrackpadSideWithoutActions(t *testing.T) {
 func TestRowSwipe_TrackpadVerticalAtTheEnd(t *testing.T) {
 	sg := newSwipeGrid(t)
 	g := sg.g
-	bottom := g.cellsWidget.MinSize().Height - g.scrollContent.Scroll.Size().Height
+	bottom := g.cellsWidget.MinSize().Height - g.scrollContent.Scroll().Size().Height
 	require.Greater(t, bottom, float32(0))
 	g.scrollContent.ScrollTo(geo.NewPos(0, bottom))
 	steps := []geo.Delta{geo.NewDelta(0, -20)}
@@ -330,7 +330,7 @@ func TestRowSwipe_TrackpadInsetSwipesTheRowUnderThePointer(t *testing.T) {
 	inset, _ := sg.w.Canvas().InteractiveArea()
 	require.NotZero(t, inset.Y, "the test canvas has no inset, so this proves nothing")
 	y4, _ := g.viewport.RowY(4)
-	pos := geo.NewPos(100, g.scrollContent.Scroll.Position().Y+y4-g.offset.Y-1.5).Add(g.Position())
+	pos := geo.NewPos(100, g.scrollContent.Scroll().Position().Y+y4-g.offset.Y-1.5).Add(g.Position())
 	sg.padSwipe(pos, -100, 10)
 	assert.Equal(t, 3, g.swipe.src, "the row under the pointer opened")
 }

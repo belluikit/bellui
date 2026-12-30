@@ -174,12 +174,14 @@ func TestDataGrid_LiftEscapeClosesTheGap(t *testing.T) {
 // where the row lands is measured in the rows' own geometry.
 func TestDataGrid_LiftWithVaryingHeightsOpensAGap(t *testing.T) {
 	g, moved := pressGrid(t)
-	g.Options.RowHeightFunc = func(src int) float32 {
-		if src == 3 {
-			return 60
+	setOptions(g, func(o *GridOptions) {
+		o.RowHeightFunc = func(src int) float32 {
+			if src == 3 {
+				return 60
+			}
+			return 0
 		}
-		return 0
-	}
+	})
 	g.updateViewportGeometry()
 	require.NotNil(t, g.viewport.RowHeights)
 	_, def := g.viewport.RowY(1)
@@ -247,12 +249,14 @@ func TestDataGrid_LiftWithVaryingHeightsOpensAGap(t *testing.T) {
 // heights, and Escape puts the heights back with the order (#1596).
 func TestDataGrid_LiftUpWithVaryingHeightsOpensAGap(t *testing.T) {
 	g, moved := pressGrid(t)
-	g.Options.RowHeightFunc = func(src int) float32 {
-		if src == 2 {
-			return 60
+	setOptions(g, func(o *GridOptions) {
+		o.RowHeightFunc = func(src int) float32 {
+			if src == 2 {
+				return 60
+			}
+			return 0
 		}
-		return 0
-	}
+	})
 	g.updateViewportGeometry()
 	_, def := g.viewport.RowY(0)
 	_, tall := g.viewport.RowY(2)
@@ -292,7 +296,7 @@ func TestDataGrid_LiftUpWithVaryingHeightsOpensAGap(t *testing.T) {
 // above, and the rows it passes shift down without one (#1596).
 func TestDataGrid_LiftUpCarriesADetailBand(t *testing.T) {
 	g, moved := pressGrid(t)
-	g.MasterDetail = defaultDetailCfg(40)
+	g.SetMasterDetail(defaultDetailCfg(40))
 	g.toggleDetailSource(4)
 	band := g.DetailBandHeight(4)
 	require.Equal(t, float32(40), band)
@@ -329,7 +333,7 @@ func TestDataGrid_LiftUpCarriesADetailBand(t *testing.T) {
 // empty slot shows none (#1596).
 func TestDataGrid_LiftGapCarriesADetailBand(t *testing.T) {
 	g, moved := pressGrid(t)
-	g.MasterDetail = defaultDetailCfg(40)
+	g.SetMasterDetail(defaultDetailCfg(40))
 	g.toggleDetailSource(3)
 	require.True(t, g.IsDetailExpanded(3))
 	band := g.DetailBandHeight(3)
@@ -411,7 +415,7 @@ func TestDataGrid_LiftScrollsAtTheEdges(t *testing.T) {
 	assert.InDelta(t, half, g.scrollContent.Offset().Y, 0.01, "one step scrolled the body")
 	for g.edgeScrollStep() {
 	}
-	limit := g.scrollContent.Scroll.Content().MinSize().Height - g.scrollContent.Scroll.Size().Height
+	limit := g.scrollContent.Scroll().Content().MinSize().Height - g.scrollContent.Scroll().Size().Height
 	assert.InDelta(t, limit, g.scrollContent.Offset().Y, 0.01, "it stopped at the end")
 	assert.Greater(t, g.lift.insert, insertBefore, "the line moved with the rows")
 	ins := g.lift.insert
@@ -421,7 +425,7 @@ func TestDataGrid_LiftScrollsAtTheEdges(t *testing.T) {
 	assert.Equal(t, [2]int{1, ins - 1}, (*moved)[0], "the row landed where the line was")
 
 	// Back at the top, the pointer near the top edge scrolls nothing.
-	g.scrollContent.Scroll.ScrollToTop()
+	g.scrollContent.Scroll().ScrollToTop()
 	g.Refresh()
 	mouseDragRow(g, 3, geo.NewPos(40, g.bodyTop()+2))
 	assert.Zero(t, g.edgeScrollSpeed(), "the body cannot scroll up past its start")
@@ -475,7 +479,7 @@ func TestDataGrid_LiftEndsOnDisableAndOnANewPress(t *testing.T) {
 // lifted: the row slides as one piece of the order, pinned cells and all.
 func TestDataGrid_LiftGapInThePinnedBand(t *testing.T) {
 	g, _ := pressGrid(t)
-	g.ColumnDefs[0].Pinned = PinLeft
+	g.columnDefs[0].Pinned = PinLeft
 	g.ResolveColumns()
 	layOut(t, g)
 	require.Equal(t, 1, g.PinnedLeftCount())
@@ -555,7 +559,7 @@ func TestDataGrid_LiftRedrawsTheBand(t *testing.T) {
 // drawn where the row is shown, not where it was.
 func TestDataGrid_LiftGapKeepsTheSelectionOnItsRow(t *testing.T) {
 	g, _ := pressGrid(t)
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	mouseDragRow(g, 1, copyEdgeAt(g, 1, rowAt(g, 1), true, rowMid(g, 4)+1))
 	require.Equal(t, 4, g.liftTarget())
 	g.selectedRows = map[int]bool{3: true} // after the press, which selects the row it presses

@@ -22,7 +22,7 @@ func TestDataGrid_KeyboardContextMenuFollowsTransform(t *testing.T) {
 	g.Resize(geo.NewSize(250, 250))
 
 	var anchor geo.Position
-	g.OnCellContextMenu = func(_ CellID, at geo.Position) { anchor = at }
+	g.SetOnCellContextMenu(func(_ CellID, at geo.Position) { anchor = at })
 	g.currentFocus = CellID{Row: 1, Col: 0}
 	g.contextMenuFocusedCell()
 	require.NotZero(t, anchor, "no menu was asked for")

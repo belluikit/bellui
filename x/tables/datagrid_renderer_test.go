@@ -26,7 +26,7 @@ func TestDataGrid_RendererLayout(t *testing.T) {
 func TestDataGrid_RendererWithStatusBar(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.ShowStatusBar = true
+	setOptions(g, func(o *GridOptions) { o.ShowStatusBar = true })
 
 	w := test.NewWindow(g)
 	w.Resize(geo.NewSize(400, 300))
@@ -86,8 +86,8 @@ func TestDataGrid_RendererWithGroupRows(t *testing.T) {
 func TestDataGrid_RendererWithCheckboxSelection(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.CheckboxSelection = true
-	g.SelectionMode = SelectionMultiRow
+	setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+	g.SetSelectionMode(SelectionMultiRow)
 
 	w := test.NewWindow(g)
 	w.Resize(geo.NewSize(400, 300))
@@ -103,7 +103,7 @@ func TestDataGrid_RendererWithRowAlternation(t *testing.T) {
 		data[i] = map[string]any{"v": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.RowAlternation = true
+	setOptions(g, func(o *GridOptions) { o.RowAlternation = true })
 
 	w := test.NewWindow(g)
 	w.Resize(geo.NewSize(400, 300))
@@ -139,7 +139,7 @@ func TestDataGrid_RendererWithPagination(t *testing.T) {
 		data[i] = map[string]any{"v": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.ShowStatusBar = true
+	setOptions(g, func(o *GridOptions) { o.ShowStatusBar = true })
 
 	w := test.NewWindow(g)
 	w.Resize(geo.NewSize(400, 400))

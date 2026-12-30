@@ -76,7 +76,7 @@ func (r *rowHandleRenderer) UpdateCell(obj core.CanvasObject, p cell.Params) {
 // the app explains if it wants to.
 func (g *DataGrid) reorderOffReason() string {
 	switch {
-	case !g.Options.RowDragEnabled || g.disabled:
+	case !g.options.RowDragEnabled || g.disabled:
 		return ""
 	case len(g.sortModel) > 0:
 		return "Clear the sort to reorder rows"
@@ -254,7 +254,7 @@ func (g *DataGrid) holdHasResult(pos geo.Position) bool {
 	if id.Row < 0 || id.Col < 0 {
 		return false
 	}
-	if g.rowsReorderable() || g.OnCellSecondaryTapped != nil {
+	if g.rowsReorderable() || g.cellSecondaryTapped.Heard() {
 		return true
 	}
 	return len(g.RowSwipeMenuItems(g.sourceRow(id.Row))) > 0
@@ -348,7 +348,7 @@ func (c *liftCover) Dragged(e *event.DragEvent) {
 	case holdSwipe:
 		g.moveSwipe(e.Dragged.DX)
 	case holdScroll:
-		g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{
+		g.scrollContent.Scroll().Scrolled(&event.ScrollEvent{
 			PointEvent: e.PointEvent,
 			Scrolled:   e.Dragged,
 			Source:     event.ScrollSourceTouch,

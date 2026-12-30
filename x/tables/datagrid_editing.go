@@ -88,8 +88,8 @@ func (g *DataGrid) StartEditing(id CellID) {
 		g.wireEntry(&w.Entry)
 		// A click outside the grid takes the focus from the editor, and
 		// ends the edit as a click on another cell does (#1522).
-		if w.OnFocusLost == nil {
-			w.OnFocusLost = func() { g.editorFocusLost(editor) }
+		if w.OnFocusLost() == nil {
+			w.SetOnFocusLost(func() { g.editorFocusLost(editor) })
 		}
 	case *widget.Entry:
 		g.wireEntry(w)
@@ -151,8 +151,8 @@ func (g *DataGrid) columnEditable(rc *resolvedColumn) bool {
 	if rc.def.Editable != nil {
 		return *rc.def.Editable
 	}
-	if g.DefaultColDef != nil {
-		return g.DefaultColDef.Editable
+	if g.defaultColDef != nil {
+		return g.defaultColDef.Editable
 	}
 	return true
 }
@@ -241,9 +241,7 @@ func (g *DataGrid) commitEditValue(newValue any) {
 	})
 
 	// Fire callback
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(id, oldValue, newValue)
-	}
+	g.fireCellValueChanged(id, oldValue, newValue)
 
 	g.refocusGrid(g.clearEdit())
 	g.RefreshData()
@@ -322,7 +320,7 @@ func (g *DataGrid) layoutEditOverlay(size geo.Size) {
 func (g *DataGrid) editingClipRect(id CellID, size geo.Size) (geo.Position, geo.Size) {
 	top := g.bodyTop()
 	bottom := size.Height
-	if g.Options.ShowStatusBar {
+	if g.options.ShowStatusBar {
 		bottom -= statusBarHeight
 	}
 	x, w := float32(0), size.Width
@@ -379,7 +377,7 @@ func (g *DataGrid) editingCellRect(id CellID, size geo.Size) (pos geo.Position, 
 	// band.
 	top := g.bodyTop()
 	bottom := size.Height
-	if g.Options.ShowStatusBar {
+	if g.options.ShowStatusBar {
 		bottom -= statusBarHeight
 	}
 	ry, rh := g.viewport.RowY(id.Row)
@@ -441,9 +439,7 @@ func (g *DataGrid) Undo() {
 		}
 	}
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(entry.Cell, entry.NewValue, entry.OldValue)
-	}
+	g.fireCellValueChanged(entry.Cell, entry.NewValue, entry.OldValue)
 
 	g.RefreshData()
 }
@@ -466,9 +462,7 @@ func (g *DataGrid) Redo() {
 		}
 	}
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(entry.Cell, entry.OldValue, entry.NewValue)
-	}
+	g.fireCellValueChanged(entry.Cell, entry.OldValue, entry.NewValue)
 
 	g.RefreshData()
 }
@@ -483,7 +477,7 @@ func (g *DataGrid) CanRedo() bool { return g.undoPos < len(g.undoStack) }
 
 // copySelection copies the selected cells' values to the system clipboard.
 func (g *DataGrid) copySelection() {
-	if g.SelectionMode == SelectionMultiCell {
+	if g.selectionMode == SelectionMultiCell {
 		g.copySelectedCells()
 		return
 	}
@@ -593,9 +587,7 @@ func (g *DataGrid) pasteToSelection() {
 		NewValue: content,
 	})
 
-	if g.OnCellValueChanged != nil {
-		g.OnCellValueChanged(id, oldValue, content)
-	}
+	g.fireCellValueChanged(id, oldValue, content)
 
 	g.RefreshData()
 }

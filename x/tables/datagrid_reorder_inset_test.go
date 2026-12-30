@@ -27,7 +27,7 @@ import (
 // window's padding there, which hg.at leaves out.
 func (hg *handleGrid) justAbove(y float32) geo.Position {
 	g := hg.g
-	return hg.onCanvas(geo.NewPos(100, g.scrollContent.Scroll.Position().Y+y-g.offset.Y-1.5))
+	return hg.onCanvas(geo.NewPos(100, g.scrollContent.Scroll().Position().Y+y-g.offset.Y-1.5))
 }
 
 // onCanvas is point p in the grid on the canvas.
@@ -74,7 +74,7 @@ func TestDataGrid_TouchInsetHoldDragDropsWhereTheFingerIs(t *testing.T) {
 func TestDataGrid_TouchInsetHoldReleaseMenuIsTheHeldRow(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	var menus []*event.PointEvent
-	hg.g.OnCellSecondaryTapped = func(_ CellID, e *event.PointEvent) { menus = append(menus, e) }
+	hg.g.SetOnCellSecondaryTapped(func(_ CellID, e *event.PointEvent) { menus = append(menus, e) })
 	p := hg.onCanvas(hg.at(2, 100, 0.5))
 	hg.hold(t, 4, p)
 	require.True(t, hg.g.hold.active)

@@ -204,10 +204,12 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("checkboxes and filters", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.Options.CheckboxSelection = true
-			g.SelectionMode = SelectionMultiRow // for the select-all box
-			g.Options.ShowStatusBar = true
-			g.Options.FloatingFilters = true
+			setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+			g.SetSelectionMode(SelectionMultiRow) // for the select-all box
+			setOptions(g, func(o *GridOptions) {
+				o.ShowStatusBar = true
+				o.FloatingFilters = true
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			require.NotNil(t, selectAllBox(g), "the header draws the select-all box")
 		})
@@ -229,10 +231,10 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("master rows and an open detail", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.MasterDetail = MasterDetailConfig{
+			g.SetMasterDetail(MasterDetailConfig{
 				Enabled: true, DetailHeight: 40,
 				DetailRenderer: func(src int) core.CanvasObject { return canvas.NewText(fmt.Sprintf("detail %d", src), nil) },
-			}
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			g.ToggleDetail(1)
 			require.Positive(t, g.DetailBandHeight(1), "row 1's detail is open")
@@ -251,7 +253,7 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("an open editor", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.DefaultColDef = &DefaultColumnDef{Editable: true}
+			g.SetDefaultColDef(&DefaultColumnDef{Editable: true})
 		}, func(t *testing.T, _ bool, g *DataGrid) {
 			g.StartEditing(CellID{Row: 1, Col: 2})
 			require.NotNil(t, g.editingCell, "the editor opened")
@@ -259,7 +261,7 @@ func TestDataGrid_RTLMirrorsLayout(t *testing.T) {
 	})
 	t.Run("a swiped row", func(t *testing.T) {
 		assertMirrorsLTR(t, size, func(g *DataGrid) {
-			g.LeadingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Flag"}} }
+			g.SetLeadingSwipeActions(func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Flag"}} })
 		}, func(t *testing.T, rtl bool, g *DataGrid) {
 			s := &g.swipe
 			s.src = g.sourceRow(1)
@@ -438,10 +440,10 @@ func TestDataGrid_RTLDisclosureTaps(t *testing.T) {
 	})
 	t.Run("master detail", func(t *testing.T) {
 		gridDirections(t, geo.NewSize(600, 300), func(g *DataGrid) {
-			g.MasterDetail = MasterDetailConfig{
+			g.SetMasterDetail(MasterDetailConfig{
 				Enabled: true, DetailHeight: 40,
 				DetailRenderer: func(int) core.CanvasObject { return canvas.NewText("detail", nil) },
-			}
+			})
 		}, func(t *testing.T, _ bool, g *DataGrid, _ bellui.Window) {
 			r, y := drawnNode(t, g, "*render.masterRowA11y", "i1 details")
 			assert.Equal(t, 1, g.detailToggleAt(geo.NewPos(r.x+r.w/2, y+g.rowHeight()/2)), "a tap on row 1's chevron")
@@ -455,8 +457,8 @@ func TestDataGrid_RTLDisclosureTaps(t *testing.T) {
 func TestDataGrid_RTLSelectionColumn(t *testing.T) {
 	var ltrLead float32
 	gridDirections(t, geo.NewSize(600, 300), func(g *DataGrid) {
-		g.Options.CheckboxSelection = true
-		g.SelectionMode = SelectionMultiRow
+		setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+		g.SetSelectionMode(SelectionMultiRow)
 	}, func(t *testing.T, rtl bool, g *DataGrid, w bellui.Window) {
 		at := bellui.CurrentApp().Driver().AbsolutePositionForObject(g)
 		press := func(pos geo.Position) {
@@ -506,7 +508,7 @@ func TestDataGrid_RTLSelectionColumn(t *testing.T) {
 func TestDataGrid_RTLScrolls(t *testing.T) {
 	var wheel float32
 	gridDirections(t, geo.NewSize(600, 300), nil, func(t *testing.T, rtl bool, g *DataGrid, _ bellui.Window) {
-		s := g.scrollContent.Scroll
+		s := g.scrollContent.Scroll()
 		far := g.cellsWidget.Size().Width - s.Size().Width
 		require.Positive(t, far, "the body scrolls sideways")
 		want := float32(0)

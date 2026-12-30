@@ -30,7 +30,7 @@ var _ core.AccessibleVirtualNodeProvider = (*CellsWidget)(nil)
 // so its origin is the top of all rows, exactly like the realized cells.
 func (c *CellsWidget) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 	vp := c.viewport
-	grid := c.Grid
+	grid := c.grid
 	if vp == nil || grid == nil || vp.TotalRows == 0 {
 		return nil
 	}

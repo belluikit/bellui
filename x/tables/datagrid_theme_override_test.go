@@ -63,9 +63,11 @@ func TestDataGrid_ThemeOverrideReachesEverythingItRenders(t *testing.T) {
 		setup func(*DataGrid)
 	}{
 		{"checkboxes, pinned columns and floating filters", func(g *DataGrid) {
-			g.Options.CheckboxSelection = true
-			g.Options.FloatingFilters = true
-			g.SelectionMode = SelectionMultiRow
+			setOptions(g, func(o *GridOptions) {
+				o.CheckboxSelection = true
+				o.FloatingFilters = true
+			})
+			g.SetSelectionMode(SelectionMultiRow)
 		}},
 		{"grouped rows", func(g *DataGrid) { g.API().SetRowGroupColumn("dept") }},
 		// Collapsed, the group headers are adjacent, so growing the grid

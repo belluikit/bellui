@@ -44,9 +44,9 @@ func newHandleGrid(t *testing.T, handle bool) *handleGrid {
 	t.Helper()
 	cols := []*ColumnDef{{ColID: "h", RowDragHandle: handle, Width: 40}, {ColID: "n", Field: "n", Width: 120}}
 	hg := &handleGrid{g: newTestGrid(t, manyRows(100), cols)}
-	hg.g.Options.RowDragEnabled = true
-	hg.g.OnRowMoved = func(from, to int) { hg.moved = append(hg.moved, [2]int{from, to}) }
-	hg.g.OnCellSecondaryTapped = func(CellID, *event.PointEvent) { hg.menus++ }
+	setOptions(hg.g, func(o *GridOptions) { o.RowDragEnabled = true })
+	hg.g.SetOnRowMoved(func(from, to int) { hg.moved = append(hg.moved, [2]int{from, to}) })
+	hg.g.SetOnCellSecondaryTapped(func(CellID, *event.PointEvent) { hg.menus++ })
 	w := test.NewTempWindow(t, hg.g)
 	w.Resize(geo.NewSize(300, 400))
 	hg.c = w.Canvas()
@@ -79,7 +79,7 @@ func waitFor(t *testing.T, done func() bool, msg string) {
 func (hg *handleGrid) at(row int, x, frac float32) geo.Position {
 	g := hg.g
 	y, h := g.viewport.RowY(row)
-	return geo.NewPos(x, g.scrollContent.Scroll.Position().Y+y-g.offset.Y+h*frac)
+	return geo.NewPos(x, g.scrollContent.Scroll().Position().Y+y-g.offset.Y+h*frac)
 }
 
 func (hg *handleGrid) release(id int, p geo.Position) { hg.h.Up(id, p) }
@@ -218,7 +218,7 @@ func TestDataGrid_MouseHeldStillIsAClick(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	g := hg.g
 	clicked := 0
-	g.OnCellClicked = func(CellID) { clicked++ }
+	g.SetOnCellClicked(func(CellID) { clicked++ })
 	p := hg.at(2, 100, 0.5)
 	g.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: p}, Button: desktop.MouseButtonPrimary})
 	g.LongPressed(&event.PointEvent{Position: p})
@@ -230,7 +230,7 @@ func TestDataGrid_MouseHeldStillIsAClick(t *testing.T) {
 // A hidden grip column is no handle: the mouse moves rows from anywhere.
 func TestDataGrid_HiddenHandleColumn(t *testing.T) {
 	hg := newHandleGrid(t, true)
-	hg.g.ColumnDefs[0].Hidden = true
+	hg.g.columnDefs[0].Hidden = true
 	hg.g.ResolveColumns()
 	require.False(t, hg.g.hasRowDragHandle())
 	p := hg.at(1, 60, 0.5)
@@ -350,7 +350,7 @@ func TestDataGrid_ReorderOffReason(t *testing.T) {
 			g.API().SetTreeData(func(r any) any { return r.(map[string]any)["n"] }, func(any) int { return -1 })
 		}, "Rows in a tree can't be reordered"},
 		{"app turned it off", func(g *DataGrid) {
-			g.Options.RowDragEnabled = false
+			setOptions(g, func(o *GridOptions) { o.RowDragEnabled = false })
 			g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 		}, ""},
 		{"disabled", func(g *DataGrid) { g.Disable() }, ""},
@@ -380,7 +380,7 @@ func TestDataGrid_GreyGripTapShowsTheHint(t *testing.T) {
 	g := hg.g
 	dismissHint(t, g)
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 	// Taps go where the drivers send them: the innermost Tappable under
 	// the point, which on a grip is the grid itself.
 	tap := func(row int) {
@@ -534,7 +534,7 @@ func TestDataGrid_GripHasNoTooltip(t *testing.T) {
 	g := hg.g
 	assert.Empty(t, g.truncatedCellTooltip(2, 0), "a grip offered a tooltip")
 
-	g.ColumnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
+	g.columnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
 	g.ResolveColumns()
 	layOut(t, g)
 	assert.NotEmpty(t, g.truncatedCellTooltip(2, 1), "a cut-short text cell keeps its tooltip")

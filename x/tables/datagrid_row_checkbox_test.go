@@ -75,7 +75,7 @@ func checkRows(t *testing.T, g *DataGrid, step string, want ...int) {
 // because it toggled itself after the grid's press had selected it.
 func TestDataGrid_RowCheckboxTogglesMultiRow(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.Refresh()
 
 	clickBox(t, g, 1)
@@ -96,10 +96,10 @@ func TestDataGrid_RowCheckboxTogglesMultiRow(t *testing.T) {
 // row clears it.
 func TestDataGrid_RowCheckboxTogglesSingleRow(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 	g.Refresh()
 	fired := 0
-	g.OnSelectionChanged = func([]int) { fired++ }
+	g.SetOnSelectionChanged(func([]int) { fired++ })
 
 	clickBox(t, g, 1)
 	checkRows(t, g, "click row 1", 1)
@@ -116,7 +116,7 @@ func TestDataGrid_RowCheckboxTogglesSingleRow(t *testing.T) {
 // no press: the box alone toggles the row.
 func TestDataGrid_RowCheckboxTouch(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.Refresh()
 
 	touchBox(t, g, 0)
@@ -131,10 +131,10 @@ func TestDataGrid_RowCheckboxTouch(t *testing.T) {
 // box's state without reporting it as a click.
 func TestDataGrid_RowCheckboxFollowsTheAPI(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.Refresh()
 	fired := 0
-	g.OnSelectionChanged = func([]int) { fired++ }
+	g.SetOnSelectionChanged(func([]int) { fired++ })
 
 	g.API().SelectRow(2)
 	checkRows(t, g, "SelectRow(2)", 2)
@@ -149,7 +149,7 @@ func TestDataGrid_RowCheckboxFollowsTheAPI(t *testing.T) {
 // action, which a screen reader uses: it toggles the row like a click.
 func TestDataGrid_RowCheckboxAccessibleToggle(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.Refresh()
 
 	box, _ := rowBox(t, g, 1)
@@ -165,7 +165,7 @@ func TestDataGrid_RowCheckboxAccessibleToggle(t *testing.T) {
 // press on it does, and the box shows it.
 func TestDataGrid_RowCheckboxCellMode(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	g.Refresh()
 
 	clickBox(t, g, 1)

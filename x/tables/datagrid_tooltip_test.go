@@ -72,7 +72,7 @@ func TestDataGrid_TooltipsAreTheToolkits(t *testing.T) {
 	assert.Equal(t, before, len(c.Overlays().List()), "hovering opened a PopUp of the grid's own")
 
 	// An explicit TooltipGetter wins over the cut-short text.
-	g.ColumnDefs[0].TooltipGetter = func(any) string { return "from the getter" }
+	g.columnDefs[0].TooltipGetter = func(any) string { return "from the getter" }
 	g.ResolveColumns()
 	assert.Equal(t, "from the getter", tipAt(g, tipPoint(g, 2, 0)))
 

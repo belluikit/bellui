@@ -10,16 +10,16 @@ import (
 func TestDataGrid_CellSecondaryTapped(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}, {"v": 3}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 
 	var gotID CellID
 	var gotEvent *event.PointEvent
 	fired := 0
-	g.OnCellSecondaryTapped = func(id CellID, e *event.PointEvent) {
+	g.SetOnCellSecondaryTapped(func(id CellID, e *event.PointEvent) {
 		fired++
 		gotID = id
 		gotEvent = e
-	}
+	})
 
 	headerH := g.HeaderHeight()
 	rowH := g.rowHeight() + g.cellPadding()
@@ -48,7 +48,7 @@ func TestDataGrid_HeaderSecondaryTapDoesNotFireCellCallback(t *testing.T) {
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
 
 	fired := 0
-	g.OnCellSecondaryTapped = func(id CellID, e *event.PointEvent) { fired++ }
+	g.SetOnCellSecondaryTapped(func(id CellID, e *event.PointEvent) { fired++ })
 
 	// A secondary-tap in the header area routes to the column menu, not the cell callback.
 	headerH := g.HeaderHeight()

@@ -24,7 +24,7 @@ func TestDataGrid_AccessibleLabel(t *testing.T) {
 		t.Errorf("default AccessibleLabel() = %q, want empty", got)
 	}
 
-	g.Options.AccessibleLabel = "Problems"
+	setOptions(g, func(o *GridOptions) { o.AccessibleLabel = "Problems" })
 	if got := g.AccessibleLabel(); got != "Problems" {
 		t.Errorf("AccessibleLabel() = %q, want %q", got, "Problems")
 	}

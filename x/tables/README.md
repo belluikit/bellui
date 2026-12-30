@@ -96,6 +96,28 @@ func main() {
 }
 ```
 
+## Settings and Events
+
+The grid has no fields: each setting is read with a method and changed with its `Set`
+method, which draws the change by itself.
+
+```go
+grid.SetSelectionMode(tables.SelectionMultiRow)
+
+options := grid.Options()
+options.RowAlternation = true
+options.ShowStatusBar = true
+grid.SetOptions(options)
+
+grid.SetOnCellClicked(func(id tables.CellID) { open(grid.SourceRow(id.Row)) })
+stop := grid.AddSelectionChangedListener(func(rows []int) { count(len(rows)) })
+```
+
+A handler, such as the one of `SetOnCellClicked`, is replaced by the next one that is
+set. Any number of listeners can watch next to it, until each calls what it got back.
+
+When the data behind `Length` and `RowData` changes, call `grid.RefreshData()`.
+
 ## Demo
 
 Run the comprehensive demo app with 8 tabs showcasing all features:
@@ -210,7 +232,7 @@ and a column with no value maps to `nil` in `AggValues`. With only
 ## Architecture
 
 ```
-github.com/belluikit/bellui/x/tables/
+github.com/belluikit/bellui/x/tables/v2
 ├── Root package     - DataGrid widget, ColumnDef, GridAPI, options, state
 ├── cell/            - Cell renderers (Text, Number, Boolean, Date) + editors
 ├── render/          - Virtual rendering engine (Viewport, CellPool, CellsWidget,
@@ -225,7 +247,7 @@ github.com/belluikit/bellui/x/tables/
 ```
 
 **Key design decisions:**
-- Callback-based API following Bellui conventions (`Length`, `RowData`, `OnSelected`)
+- Callback-based API following Bellui conventions (`Length`, `RowData`, `OnSelectionChanged`)
 - Per-column-type cell pools for efficient recycling
 - `canvas.Raster` for sparklines (single texture per cell, not 50+ Line objects)
 - Pipeline architecture: Source -> Filter -> Sort -> Pivot -> Group -> Paginate

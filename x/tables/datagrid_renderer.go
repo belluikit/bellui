@@ -41,33 +41,40 @@ func newDataGridRenderer(g *DataGrid) core.WidgetRenderer {
 	headerBg := canvas.NewRectangle(tc.HeaderBg)
 	headerSep := canvas.NewRectangle(tc.Separator)
 
-	var floatingFilter *render.FloatingFilterRow
-	if g.Options.FloatingFilters {
-		floatingFilter = render.NewFloatingFilterRow(g, g.viewport)
-		// Share the reference so onScrolled can refresh it in sync with the body.
-		g.floatingFilterRow = floatingFilter
-	}
-
-	var statusBar *render.StatusBar
-	if g.Options.ShowStatusBar {
-		statusBar = render.NewStatusBar(g)
-	}
-
 	// The pressed state of a row, while OnCellClicked is set (#1763).
 	g.tapRipple = widget.AttachPress(&g.tapPress, g.tapPressShape)
 
 	r := &dataGridRenderer{
-		grid:              g,
-		bg:                bg,
-		headerBg:          headerBg,
-		headerSep:         headerSep,
-		pinnedLeftCells:   g.pinnedLeftCells,
-		pinnedRightCells:  g.pinnedRightCells,
-		floatingFilterRow: floatingFilter,
-		statusBar:         statusBar,
+		grid:             g,
+		bg:               bg,
+		headerBg:         headerBg,
+		headerSep:        headerSep,
+		pinnedLeftCells:  g.pinnedLeftCells,
+		pinnedRightCells: g.pinnedRightCells,
 	}
+	r.syncOptionalRows()
+	g.updateViewportGeometry() // a setter may have changed what it is made from
 	r.rebuildObjects()
 	return r
+}
+
+// syncOptionalRows makes the rows the options ask for, and drops those they no longer
+// do.
+func (r *dataGridRenderer) syncOptionalRows() {
+	g := r.grid
+	if !g.options.FloatingFilters {
+		r.floatingFilterRow = nil
+	} else if r.floatingFilterRow == nil {
+		r.floatingFilterRow = render.NewFloatingFilterRow(g, g.viewport)
+	}
+	// Share the reference so onScrolled can refresh it in sync with the body.
+	g.floatingFilterRow = r.floatingFilterRow
+
+	if !g.options.ShowStatusBar {
+		r.statusBar = nil
+	} else if r.statusBar == nil {
+		r.statusBar = render.NewStatusBar(g)
+	}
 }
 
 func (r *dataGridRenderer) Layout(size geo.Size) {
@@ -118,7 +125,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	// (GridOptions.HideSeparators, #1732).
 	r.headerSep.Move(geo.NewPos(0, headerH-1))
 	r.headerSep.Resize(geo.NewSize(size.Width, 1))
-	if g.Options.HideSeparators {
+	if g.options.HideSeparators {
 		r.headerSep.Hide()
 	} else {
 		r.headerSep.Show()
@@ -161,11 +168,11 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 	}
 	trailingChanged := g.cellsWidget.SetTrailingWidth(trailing)
 	scrollSize := geo.NewSize(scrollW, contentH)
-	g.scrollContent.Scroll.Move(geo.NewPos(mainX, yOffset))
-	if trailingChanged && g.scrollContent.Scroll.Size() == scrollSize {
-		g.scrollContent.Scroll.Refresh() // a same-size Resize would not relayout
+	g.scrollContent.Scroll().Move(geo.NewPos(mainX, yOffset))
+	if trailingChanged && g.scrollContent.Scroll().Size() == scrollSize {
+		g.scrollContent.Scroll().Refresh() // a same-size Resize would not relayout
 	}
-	g.scrollContent.Scroll.Resize(scrollSize)
+	g.scrollContent.Scroll().Resize(scrollSize)
 
 	effectiveViewW := scrollW
 	if pinnedRightW > 0 {
@@ -200,7 +207,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 
 	// Right to left, pinned-left is at the right edge, the main scroll to its
 	// left and pinned-right at the left end (#779). The rest spans the width.
-	g.mirrorPlaced(size.Width, g.scrollContent.Scroll, r.pinnedLeftCells, r.pinnedRightCells)
+	g.mirrorPlaced(size.Width, g.scrollContent.Scroll(), r.pinnedLeftCells, r.pinnedRightCells)
 
 	// Group-header overlay — spans the full body width, above every cell band,
 	// so each group row's label and accessible node cover pinned-left through
@@ -256,7 +263,7 @@ func (r *dataGridRenderer) doLayout(size geo.Size) {
 // that bar is not shown. It follows the scroll's own rule: a bar shows when its
 // direction scrolls and the content is larger than the scroll that way.
 func (g *DataGrid) scrollBarInsets(scrollSize geo.Size) (right, bottom float32) {
-	dir := g.scrollContent.Scroll.Direction()
+	dir := g.scrollContent.Scroll().Direction()
 	content := g.cellsWidget.MinSize()
 	barW := g.Theme().Size(bellui.ThemeSizeName("scrollBar"))
 	if (dir == container.ScrollBoth || dir == container.ScrollVerticalOnly) && content.Height > scrollSize.Height {
@@ -305,6 +312,7 @@ func (r *dataGridRenderer) Refresh() {
 	r.headerBg.SetFillColor(tc.HeaderBg)
 	r.headerSep.SetFillColor(tc.Separator)
 
+	r.syncOptionalRows()
 	g.updateViewportGeometry()
 
 	// Re-run the full layout with the current size so that pinned regions,
@@ -340,7 +348,7 @@ func (r *dataGridRenderer) rebuildObjects() {
 	r.objects = append(
 		r.objects,
 		r.pinnedLeftCells,
-		g.scrollContent.Scroll,
+		g.scrollContent.Scroll(),
 		r.pinnedRightCells,
 		// A row's hover and pressed states, across every band, under the
 		// group headers they never show on (#1763).

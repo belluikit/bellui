@@ -152,7 +152,7 @@ func (g *DataGrid) edgeScrollSpeed() float32 {
 		return 0
 	}
 	h := g.bodyHeight(g.Size().Height)
-	s := g.scrollContent.Scroll
+	s := g.scrollContent.Scroll()
 	limit := s.Content().MinSize().Height - s.Size().Height
 	switch {
 	case l.pointerY < reorderEdge && s.Offset().Y > 0:
@@ -171,7 +171,7 @@ func (g *DataGrid) edgeScrollStep() bool {
 	if d == 0 {
 		return false
 	}
-	g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -d)})
+	g.scrollContent.Scroll().Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -d)})
 	g.lift.insert = g.liftInsertion()
 	g.rowLiftLayer.Refresh()
 	g.rebuildRows()

@@ -155,12 +155,12 @@ func TestDataGrid_HideSeparators(t *testing.T) {
 	require.Equal(t, 3, visibleHeaderLines(t, g), "one divider per column, pinned band included")
 	require.True(t, r.headerSep.Visible())
 
-	g.Options.HideSeparators = true
+	setOptions(g, func(o *GridOptions) { o.HideSeparators = true })
 	g.Refresh()
 	assert.Equal(t, 0, visibleHeaderLines(t, g))
 	assert.False(t, r.headerSep.Visible())
 
-	g.Options.HideSeparators = false
+	setOptions(g, func(o *GridOptions) { o.HideSeparators = false })
 	g.Refresh()
 	assert.Equal(t, 3, visibleHeaderLines(t, g))
 	assert.True(t, r.headerSep.Visible())

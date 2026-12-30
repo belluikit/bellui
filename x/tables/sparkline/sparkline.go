@@ -4,6 +4,8 @@ package sparkline
 import (
 	"fmt"
 	"image/color"
+	"reflect"
+	"slices"
 
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
@@ -83,9 +85,11 @@ type Options struct {
 type Sparkline struct {
 	widget.BaseWidget
 
-	ChartType Type
-	Data      []float64
-	Opts      Options
+	chartType Type
+	data      []float64
+	opts      Options
+
+	drawn bool
 
 	// cache
 	lastW, lastH int
@@ -99,10 +103,10 @@ type Sparkline struct {
 // New creates a new Sparkline widget.
 func New(chartType Type, data []float64, opts ...func(*Options)) *Sparkline {
 	s := &Sparkline{
-		ChartType: chartType,
-		Data:      data,
+		chartType: chartType,
+		data:      slices.Clone(data),
 		dirty:     true,
-		Opts: Options{
+		opts: Options{
 			Stroke:         color.NRGBA{R: 33, G: 150, B: 243, A: 255},
 			StrokeWidth:    1.5,
 			Fill:           color.NRGBA{R: 33, G: 150, B: 243, A: 40},
@@ -116,8 +120,9 @@ func New(chartType Type, data []float64, opts ...func(*Options)) *Sparkline {
 		},
 	}
 	for _, opt := range opts {
-		opt(&s.Opts)
+		opt(&s.opts)
 	}
+	s.opts = s.opts.clone()
 	s.ExtendBaseWidget(s)
 	return s
 }
@@ -142,23 +147,77 @@ func NewColumn(data []float64, opts ...func(*Options)) *Sparkline {
 	return New(Column, data, opts...)
 }
 
-// SetData replaces the sparkline data and refreshes.
-func (s *Sparkline) SetData(data []float64) {
-	s.Data = data
+// redraw is what a setter calls after it stored a value. A sparkline that was never
+// drawn only keeps the value.
+func (s *Sparkline) redraw() {
 	s.dirty = true
-	s.Refresh()
+	if s.drawn {
+		s.Refresh()
+	}
+}
+
+// ChartType returns the kind of chart.
+func (s *Sparkline) ChartType() Type { return s.chartType }
+
+// SetChartType sets the kind of chart.
+func (s *Sparkline) SetChartType(chartType Type) {
+	if s.chartType == chartType {
+		return
+	}
+	s.chartType = chartType
+	s.redraw()
+}
+
+// Data returns the values it draws.
+func (s *Sparkline) Data() []float64 { return slices.Clone(s.data) }
+
+// SetData sets the values it draws.
+func (s *Sparkline) SetData(data []float64) {
+	if slices.Equal(s.data, data) {
+		return
+	}
+	s.data = slices.Clone(data)
+	s.redraw()
+}
+
+// Opts returns how it looks. The highlighted point follows the mouse, so it is not
+// always the one that was set.
+func (s *Sparkline) Opts() Options { return s.opts.clone() }
+
+// SetOpts sets how it looks, all of it. To change one thing, change it in what Opts
+// returns.
+func (s *Sparkline) SetOpts(opts Options) {
+	if reflect.DeepEqual(s.opts, opts) { // never so with an ItemStyler
+		return
+	}
+	s.opts = opts.clone()
+	s.redraw()
+}
+
+// clone gives the options limits of their own.
+func (o Options) clone() Options {
+	if o.DomainMin != nil {
+		o.DomainMin = new(*o.DomainMin)
+	}
+	if o.DomainMax != nil {
+		o.DomainMax = new(*o.DomainMax)
+	}
+	return o
 }
 
 // SetHighlight highlights a specific data point by index. Pass -1 to clear.
 func (s *Sparkline) SetHighlight(index int) {
-	s.Opts.HighlightIndex = index
-	s.dirty = true
-	s.Refresh()
+	if s.opts.HighlightIndex == index {
+		return
+	}
+	s.opts.HighlightIndex = index
+	s.redraw()
 }
 
 // CreateRenderer returns the sparkline renderer.
 func (s *Sparkline) CreateRenderer() core.WidgetRenderer {
 	s.ExtendBaseWidget(s)
+	s.drawn = true
 	return newSparklineRenderer(s)
 }
 
@@ -183,20 +242,20 @@ func (s *Sparkline) HoverMoved(e *event.HoverEvent) {
 // HoverOut is called when the mouse leaves the sparkline.
 func (s *Sparkline) HoverOut() {
 	s.hovered = false
-	s.Opts.HighlightIndex = -1
+	s.opts.HighlightIndex = -1
 	s.dirty = true
 	s.dismissTooltip()
 	s.Refresh()
 }
 
 func (s *Sparkline) updateHoverPoint(pos geo.Position) {
-	if len(s.Data) < 2 {
+	if len(s.data) < 2 {
 		return
 	}
 
 	// Map mouse X to nearest data point index
 	size := s.Size()
-	pad := s.Opts.Padding
+	pad := s.opts.Padding
 	drawW := size.Width - pad*2
 	if drawW <= 0 {
 		return
@@ -210,16 +269,16 @@ func (s *Sparkline) updateHoverPoint(pos geo.Position) {
 		relX = drawW
 	}
 
-	idx := int(relX/drawW*float32(len(s.Data)-1) + 0.5)
+	idx := int(relX/drawW*float32(len(s.data)-1) + 0.5)
 	if idx < 0 {
 		idx = 0
 	}
-	if idx >= len(s.Data) {
-		idx = len(s.Data) - 1
+	if idx >= len(s.data) {
+		idx = len(s.data) - 1
 	}
 
-	if s.Opts.HighlightIndex != idx {
-		s.Opts.HighlightIndex = idx
+	if s.opts.HighlightIndex != idx {
+		s.opts.HighlightIndex = idx
 		s.dirty = true
 		s.Refresh()
 	}
@@ -229,7 +288,7 @@ func (s *Sparkline) updateHoverPoint(pos geo.Position) {
 }
 
 func (s *Sparkline) showTooltip(idx int, pos geo.Position) {
-	if idx < 0 || idx >= len(s.Data) {
+	if idx < 0 || idx >= len(s.data) {
 		return
 	}
 
@@ -238,7 +297,7 @@ func (s *Sparkline) showTooltip(idx int, pos geo.Position) {
 		return
 	}
 
-	text := fmt.Sprintf("[%d] %.2f", idx, s.Data[idx])
+	text := fmt.Sprintf("[%d] %.2f", idx, s.data[idx])
 
 	if s.tooltipPopup != nil {
 		// Update existing popup content

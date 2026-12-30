@@ -26,7 +26,7 @@ import (
 
 // showsTapFeedback reports whether the grid shows that its rows take taps.
 func (g *DataGrid) showsTapFeedback() bool {
-	return g.OnCellClicked != nil && !g.Options.HideTapFeedback && !g.disabled
+	return g.cellClicked.Heard() && !g.options.HideTapFeedback && !g.disabled
 }
 
 // tapRowAt is the display row a tap at p, in the grid's coordinates, would

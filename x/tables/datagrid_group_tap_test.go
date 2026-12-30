@@ -27,7 +27,7 @@ func TestDataGrid_TapGroupHeaderToggles(t *testing.T) {
 	})
 	g.API().SetRowGroupColumn("dept")
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(600, 400))

@@ -307,14 +307,14 @@ func (r *CellsRenderer) obtainHost(typeName string, col int) *cellHost {
 		r.hostPool[typeName] = hosts[:len(hosts)-1]
 		return h
 	}
-	content := r.cells.Grid.CreateCell(col)
+	content := r.cells.grid.CreateCell(col)
 	if content == nil {
 		// A column the viewport names that the grid no longer has (its
 		// copy in a row layer can be a step behind): an empty cell, which
 		// UpdateCell leaves alone.
 		content = canvas.NewRectangle(color.Transparent)
 	}
-	return newCellHost(r.cells.Grid, content, typeName)
+	return newCellHost(r.cells.grid, content, typeName)
 }
 
 // releaseHost returns a host (and the content it owns) to the pool for its
@@ -327,7 +327,7 @@ func (r *CellsRenderer) releaseHost(typeName string, h *cellHost) {
 }
 
 func (r *CellsRenderer) refreshCells() {
-	grid := r.cells.Grid
+	grid := r.cells.grid
 	vp := r.cells.viewport
 	tc := resolveColors(grid)
 	var ring *canvas.Rectangle // the keyboard cursor's outline, when its cell is drawn here
@@ -640,7 +640,7 @@ func max(a, b int) int {
 // exist that is a pinned column (rendered by PinnedCellsWidget), so the first
 // MAIN column carries no indent here.
 func (r *CellsRenderer) firstColIndent(row int) float32 {
-	g := r.cells.Grid
+	g := r.cells.grid
 	if g.PinnedLeftCount() > 0 {
 		return 0
 	}
@@ -656,7 +656,7 @@ func (r *CellsRenderer) firstColIndent(row int) float32 {
 // in the gutter, and the cover's row colour carries the row on under the bar
 // (#1257).
 func (r *CellsRenderer) coverTrailing(objects []core.CanvasObject, tc ThemeColors) []core.CanvasObject {
-	grid, vp := r.cells.Grid, r.cells.viewport
+	grid, vp := r.cells.grid, r.cells.viewport
 	idx := 0
 	if contentW := r.cells.Size().Width; grid.PinnedRightCount() > 0 && vp.ViewRight < contentW {
 		for row := vp.VisibleRows.Min; row <= vp.VisibleRows.Max; row++ {

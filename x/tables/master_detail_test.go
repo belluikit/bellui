@@ -14,7 +14,7 @@ import (
 func newMasterDetailGrid(t *testing.T, data []map[string]any, cfg MasterDetailConfig) *DataGrid {
 	t.Helper()
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.MasterDetail = cfg
+	g.SetMasterDetail(cfg)
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(400, 400))
@@ -281,7 +281,7 @@ func TestMasterDetail_InactiveIsInert(t *testing.T) {
 	data := []map[string]any{{"name": "A"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
 	// Enabled but no renderer / no height ⇒ inactive.
-	g.MasterDetail = MasterDetailConfig{Enabled: true}
+	g.SetMasterDetail(MasterDetailConfig{Enabled: true})
 	if g.masterDetailActive() {
 		t.Fatal("expected inactive without renderer/height")
 	}

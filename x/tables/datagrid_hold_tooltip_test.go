@@ -51,12 +51,12 @@ func TestDataGrid_HoldShowsTooltipOnlyWhenItDoesNothingElse(t *testing.T) {
 			})
 			w := test.NewTempWindow(t, g)
 			w.Resize(geo.NewSize(300, 300))
-			g.Options.RowDragEnabled = tc.reorder
+			setOptions(g, func(o *GridOptions) { o.RowDragEnabled = tc.reorder })
 			if tc.menu {
-				g.OnCellSecondaryTapped = func(CellID, *event.PointEvent) {}
+				g.SetOnCellSecondaryTapped(func(CellID, *event.PointEvent) {})
 			}
 			if tc.actions {
-				g.TrailingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete"}} }
+				g.SetTrailingSwipeActions(func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete"}} })
 			}
 			c := bellui.CurrentApp().Driver().CanvasForObject(g)
 			require.NotNil(t, c)

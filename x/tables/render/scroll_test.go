@@ -17,7 +17,7 @@ func TestScrollContainer_ScrollToTellsWhereItStopped(t *testing.T) {
 	vp.RecomputeColPositions()
 	vp.RecomputeRowPositions()
 	sc := NewScrollContainer(NewCellsWidget(&fakeGrid{rows: 100, cols: 1}, vp, NewCellPool()))
-	sc.Scroll.Resize(geo.NewSize(100, 200))
+	sc.scroll.Resize(geo.NewSize(100, 200))
 	var told []geo.Position
 	sc.SetOnScrolled(func(p geo.Position) { told = append(told, p) })
 

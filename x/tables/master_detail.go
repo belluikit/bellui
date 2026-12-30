@@ -40,9 +40,9 @@ type expandedDetails map[int]bool
 // masterDetailActive reports whether master-detail is fully configured and can
 // contribute geometry and render surfaces.
 func (g *DataGrid) masterDetailActive() bool {
-	return g.MasterDetail.Enabled &&
-		g.MasterDetail.DetailRenderer != nil &&
-		g.MasterDetail.DetailHeight > 0
+	return g.masterDetail.Enabled &&
+		g.masterDetail.DetailRenderer != nil &&
+		g.masterDetail.DetailHeight > 0
 }
 
 // isRowMaster reports whether the given source row can be expanded.
@@ -50,10 +50,10 @@ func (g *DataGrid) isRowMaster(sourceRow int) bool {
 	if sourceRow < 0 {
 		return false
 	}
-	if g.MasterDetail.IsRowMaster == nil {
+	if g.masterDetail.IsRowMaster == nil {
 		return true
 	}
-	return g.MasterDetail.IsRowMaster(sourceRow)
+	return g.masterDetail.IsRowMaster(sourceRow)
 }
 
 // ToggleDetail toggles the detail expansion for the given DISPLAY row. The row is
@@ -100,7 +100,7 @@ func (g *DataGrid) ExpandAllDetails() {
 		return
 	}
 	g.expandedDetails = make(expandedDetails)
-	for src := 0; src < g.Length(); src++ {
+	for src := 0; src < g.sourceLen(); src++ {
 		if g.isRowMaster(src) {
 			g.expandedDetails[src] = true
 		}

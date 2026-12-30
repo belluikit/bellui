@@ -50,7 +50,7 @@ func TestDataGrid_SwipeInAPageScrollsTheBodyThenThePage(t *testing.T) {
 
 	// At the body's end, the next upward swipe goes to the page.
 	g.scrollContent.ScrollTo(geo.NewPos(0, 1e9))
-	g.scrollContent.Scroll.Refresh()
+	g.scrollContent.Scroll().Refresh()
 	bottom := g.scrollContent.Offset().Y
 	h.Swipe(2, body, body.SubtractXY(0, 80))
 	assert.Equal(t, bottom, g.scrollContent.Offset().Y)

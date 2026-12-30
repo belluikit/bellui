@@ -59,7 +59,7 @@ func spyGrid(t *testing.T, mode SelectionMode) (*DataGrid, map[string]map[int]bo
 		return &ColumnDef{ColID: id, Field: "n", HeaderName: id, Pinned: pin, CellRenderer: &selectionSpy{field: id, selected: sel}}
 	}
 	g := newTestGrid(t, manyRows(4), []*ColumnDef{col("p", PinLeft), col("a", PinNone), col("b", PinNone)})
-	g.SelectionMode = mode
+	g.SetSelectionMode(mode)
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(500, 300))
 	return g, sel
@@ -110,7 +110,7 @@ func TestDataGrid_MultiCellSelection(t *testing.T) {
 	g, sel := spyGrid(t, SelectionMultiCell)
 	var reported []int
 	fired := 0
-	g.OnSelectionChanged = func(rows []int) { reported = rows; fired++ }
+	g.SetOnSelectionChanged(func(rows []int) { reported = rows; fired++ })
 	click := func(row, col int, mod event.KeyModifier) {
 		g.selectCellWithModifiers(CellID{Row: row, Col: col}, mod)
 		g.Refresh()

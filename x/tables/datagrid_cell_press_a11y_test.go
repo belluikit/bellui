@@ -49,9 +49,9 @@ func TestDataGrid_ActivatingACellClicksIt(t *testing.T) {
 			{ColID: "play", Field: "n", Width: 60},
 			{ColID: "title", Field: "n", Width: 120},
 		})
-		g.SelectionMode = mode
+		g.SetSelectionMode(mode)
 		var clicked []CellID
-		g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+		g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 		w := test.NewTempWindow(t, g)
 		w.Resize(g.MinSize().AddWidthHeight(200, 400))
 
@@ -77,7 +77,7 @@ func TestDataGrid_ActivatingACellClicksIt(t *testing.T) {
 // selecting as before.
 func TestDataGrid_NoClickCallbackNoPress(t *testing.T) {
 	g := newTestGrid(t, manyRows(5), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 	w := test.NewTempWindow(t, g)
 	w.Resize(g.MinSize().AddWidthHeight(200, 300))
 
@@ -93,7 +93,7 @@ func TestDataGrid_NoClickCallbackNoPress(t *testing.T) {
 func TestDataGrid_DisabledGridIgnoresPress(t *testing.T) {
 	g := newTestGrid(t, manyRows(5), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
 	clicks := 0
-	g.OnCellClicked = func(CellID) { clicks++ }
+	g.SetOnCellClicked(func(CellID) { clicks++ })
 	w := test.NewTempWindow(t, g)
 	w.Resize(g.MinSize().AddWidthHeight(200, 300))
 

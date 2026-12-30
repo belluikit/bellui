@@ -65,7 +65,7 @@ func (g *DataGrid) treeNodeID(displayRow int) any {
 	if src < 0 {
 		return nil
 	}
-	return g.treeTransform.GetID(g.RowData(src))
+	return g.treeTransform.GetID(g.sourceData(src))
 }
 
 // ToggleTreeNode expands or collapses the tree node at the given DISPLAY row and

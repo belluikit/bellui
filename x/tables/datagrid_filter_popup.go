@@ -19,7 +19,7 @@ func (g *DataGrid) ShowFilterPopup(col int, pos geo.Position) {
 	if rc == nil {
 		return
 	}
-	if !rc.def.isFilterable(g.DefaultColDef) {
+	if !rc.def.isFilterable(g.defaultColDef) {
 		return
 	}
 

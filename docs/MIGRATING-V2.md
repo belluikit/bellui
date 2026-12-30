@@ -499,3 +499,31 @@ types of package `dag` keep their fields, and it reads the files it saved before
   now.
 - **A change to the graph is drawn in the next frame**, as every other change is. A
   click or a key that comes sooner already sees it.
+
+## Tables
+
+The module is `github.com/belluikit/bellui/x/tables/v2`. Its import paths gain `/v2`
+after `tables`, as in `github.com/belluikit/bellui/x/tables/v2/cell`. The plain data
+(`ColumnDef`, `GridOptions`, `MasterDetailConfig`, `GridState` and so on) keeps its
+fields, and so do the cell renderers and editors.
+
+- **`DataGrid` has no fields any more** (#2127). `grid.SelectionMode = m` is
+  `grid.SetSelectionMode(m)`, and the same goes for `ColumnDefs`, `DefaultColDef`,
+  `Length`, `RowData`, `MasterDetail`, `LeadingSwipeActions` and `TrailingSwipeActions`.
+  Each draws its change, with no `Refresh` after it.
+- **An option is changed in a copy**: `grid.Options.RowAlternation = true` is
+  `o := grid.Options()`, `o.RowAlternation = true`, `grid.SetOptions(o)`. Every option
+  works on a grid that is on screen already. In v1 `FloatingFilters`, `ShowStatusBar` and
+  `Pagination` did only before it was drawn, or not at all.
+- **`grid.OnCellClicked = f` is `grid.SetOnCellClicked(f)`**, for every event of the
+  grid. `AddCellClickedListener` and the like watch without taking the handler. A
+  listener for a right-click or the Menu key leaves the grid its own menu of swipe
+  actions; a handler takes its place, as before.
+- **`SetColumnDefs` reads the columns by itself.** `ResolveColumns` is still there, for a
+  definition that was changed in place.
+- **The parts can only be read**: `Grid()` and `Side()` in package `render`, and
+  `ScrollContainer.Scroll()`. `cell.Entry` has `SetOnFocusLost`, `LoadingOverlay` has
+  `Message()`, and a `Sparkline` has `SetChartType`, `SetData` and `SetOpts`.
+- **A `Sparkline` keeps its own copy of the data.** After changing the slice, call
+  `SetData` again.
+- **Two `render.CellsWidget` values can't be compared with `==`**, as no widget of v2.

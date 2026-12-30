@@ -139,7 +139,7 @@ func TestDataGrid_EditKeysWithFocusedEditor(t *testing.T) {
 	w.Resize(geo.NewSize(400, 300))
 	c := w.Canvas()
 	changes := 0
-	g.OnCellValueChanged = func(CellID, any, any) { changes++ }
+	g.SetOnCellValueChanged(func(CellID, any, any) { changes++ })
 
 	g.StartEditing(CellID{Row: 0, Col: 0})
 	editor := g.editWidget.(*cell.Entry)
@@ -193,7 +193,7 @@ func TestDataGrid_EditorClippedBesidePinnedBand(t *testing.T) {
 		{Field: "c", Width: 160},
 	})
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
@@ -240,7 +240,7 @@ func TestDataGrid_EditEndsOnColumnBorderPress(t *testing.T) {
 func TestDataGrid_EditorClippedAboveStatusBar(t *testing.T) {
 	data := editRows(30)
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "a", Width: 120}})
-	g.Options.ShowStatusBar = true
+	setOptions(g, func(o *GridOptions) { o.ShowStatusBar = true })
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
@@ -267,7 +267,7 @@ func TestDataGrid_EditorClippedBesidePinnedBandRTL(t *testing.T) {
 		{Field: "c", Width: 160},
 	})
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 	w := test.NewWindow(container.NewDirectionScope(g, bellui.DirectionRTL))
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))

@@ -72,7 +72,7 @@ func TestGridState_FlexColumn(t *testing.T) {
 		assert.Equal(t, WidthSetByUser, s.Columns[1].WidthSetBy)
 		g := restored(s)
 		assert.Equal(t, was, colNamed(t, g, "b").width)
-		g.ColumnDefs = []*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90, Flex: 1}}
+		g.SetColumnDefs([]*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90, Flex: 1}})
 		g.ResolveColumns()
 		assert.Equal(t, was, colNamed(t, g, "b").width, "a later def doesn't change the user's width")
 	})
@@ -81,7 +81,7 @@ func TestGridState_FlexColumn(t *testing.T) {
 		assert.Equal(t, WidthSetByApp, s.Columns[1].WidthSetBy)
 		g := restored(s)
 		assert.Equal(t, float32(150), colNamed(t, g, "b").width)
-		g.ColumnDefs = []*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90}}
+		g.SetColumnDefs([]*ColumnDef{{Field: "a", Width: 80}, {Field: "b", Width: 90}})
 		g.ResolveColumns()
 		assert.Equal(t, float32(90), colNamed(t, g, "b").width, "a later def replaces the app's width")
 	})
@@ -201,7 +201,7 @@ func TestGridState_TextFilters(t *testing.T) {
 	require.Equal(t, 1, g.RowCount())
 
 	r := newTestGrid(t, data, cols())
-	r.OnFilterChanged = func() { t.Error("a restore tells no callback") }
+	r.SetOnFilterChanged(func() { t.Error("a restore tells no callback") })
 	s.TextFilters["gone"] = "x" // a column since removed
 	r.API().SetGridState(s)
 	assert.Equal(t, 1, r.RowCount())
@@ -212,7 +212,7 @@ func TestGridState_TextFilters(t *testing.T) {
 	r.API().SetGridState(&GridState{})
 	assert.Equal(t, 1, r.RowCount(), "a state that doesn't say leaves the filters")
 
-	r.OnFilterChanged = nil
+	r.SetOnFilterChanged(nil)
 	r.API().SetColumnFilter("c", func(v any) bool { return v != 3 })
 	r.API().SetGridState(roundTrip(t, newTestGrid(t, data, cols())))
 	assert.False(t, r.IsFilterActive(0))
@@ -235,7 +235,7 @@ func TestDataGrid_FilterPopupShowsTheFilter(t *testing.T) {
 // on. Showing it reports nothing as typed.
 func TestDataGrid_FloatingFilterShowsTheFilter(t *testing.T) {
 	g := newTestGrid(t, []map[string]any{{"a": "x", "b": "y"}}, []*ColumnDef{{Field: "a"}, {Field: "b"}})
-	g.Options.FloatingFilters = true
+	setOptions(g, func(o *GridOptions) { o.FloatingFilters = true })
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(600, 400))
 	var fields []*widget.Entry
@@ -245,7 +245,7 @@ func TestDataGrid_FloatingFilterShowsTheFilter(t *testing.T) {
 	require.Len(t, fields, 2)
 
 	told := 0
-	g.OnFilterChanged = func() { told++ }
+	g.SetOnFilterChanged(func() { told++ })
 	g.API().SetGridState(&GridState{TextFilters: map[string]string{"a": "x"}})
 	frame(g)
 	assert.Equal(t, []string{"x", ""}, []string{fields[0].Text(), fields[1].Text()})

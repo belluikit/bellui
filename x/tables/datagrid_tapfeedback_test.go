@@ -31,7 +31,7 @@ func tapGrid(t *testing.T, onClick bool) (*DataGrid, *[]CellID) {
 	g := newTestGrid(t, data, []*ColumnDef{{ColID: "a", Field: "a"}, {ColID: "b", Field: "b", Pinned: PinRight}})
 	clicked := &[]CellID{}
 	if onClick {
-		g.OnCellClicked = func(id CellID) { *clicked = append(*clicked, id) }
+		g.SetOnCellClicked(func(id CellID) { *clicked = append(*clicked, id) })
 	}
 	layOut(t, g)
 	return g, clicked
@@ -220,7 +220,7 @@ func TestDataGrid_TapFeedback_Off(t *testing.T) {
 		},
 		"HideTapFeedback": func(t *testing.T) *DataGrid {
 			g, _ := tapGrid(t, true)
-			g.Options.HideTapFeedback = true
+			setOptions(g, func(o *GridOptions) { o.HideTapFeedback = true })
 			return g
 		},
 		"disabled": func(t *testing.T) *DataGrid {
@@ -257,7 +257,7 @@ func TestDataGrid_TapFeedback_NotOnGroupHeader(t *testing.T) {
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "dept", Width: 80}, {Field: "name", Width: 100}})
 	g.API().SetRowGroupColumn("dept")
-	g.OnCellClicked = func(CellID) {}
+	g.SetOnCellClicked(func(CellID) {})
 	layOut(t, g)
 	require.True(t, g.IsGroupRow(0))
 	p := rowAt(g, 0)
@@ -289,7 +289,7 @@ func TestDataGrid_TapFeedback_Layers(t *testing.T) {
 	hover, ripple := index(g.hoverTint), index(g.tapRipple)
 	require.GreaterOrEqual(t, hover, 0, "the hover layer is not drawn")
 	require.GreaterOrEqual(t, ripple, 0, "the press is not drawn")
-	for _, band := range []any{g.pinnedLeftCells, g.scrollContent.Scroll, g.pinnedRightCells} {
+	for _, band := range []any{g.pinnedLeftCells, g.scrollContent.Scroll(), g.pinnedRightCells} {
 		assert.Less(t, index(band), hover)
 		assert.Less(t, index(band), ripple)
 	}

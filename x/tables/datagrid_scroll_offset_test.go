@@ -15,7 +15,7 @@ import (
 // scrolls every band; the horizontal offset stays (#2057).
 func TestDataGrid_ScrollToOffset(t *testing.T) {
 	gridDirectionsRows(t, 200, geo.NewSize(600, 300), nil, func(t *testing.T, _ bool, g *DataGrid, _ bellui.Window) {
-		s := g.scrollContent.Scroll
+		s := g.scrollContent.Scroll()
 		g.scrollContent.ScrollTo(geo.NewPos(g.flipScrollX(40), 0))
 		require.Equal(t, float32(40), g.ScrollOffsetX())
 
@@ -62,9 +62,9 @@ func TestDataGrid_ScrollToOffsetBeforeLayout(t *testing.T) {
 				w := test.NewTempWindow(t, container.NewDirectionScope(g, dir))
 				w.Resize(geo.NewSize(400, 300))
 
-				bottom := g.cellsWidget.MinSize().Height - g.scrollContent.Scroll.Size().Height
+				bottom := g.cellsWidget.MinSize().Height - g.scrollContent.Scroll().Size().Height
 				assert.Equal(t, min(tt.set, bottom), g.GetScrollOffset())
-				assert.Equal(t, g.GetScrollOffset(), g.scrollContent.Scroll.Offset().Y)
+				assert.Equal(t, g.GetScrollOffset(), g.scrollContent.Scroll().Offset().Y)
 				assert.Zero(t, g.ScrollOffsetX())
 			})
 		}

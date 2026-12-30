@@ -109,7 +109,7 @@ const (
 type HeaderWidget struct {
 	widget.BaseWidget
 
-	Grid     HeaderAccess
+	grid     HeaderAccess
 	viewport *Viewport
 
 	nearBorder bool // true when hovering near a column border
@@ -124,12 +124,15 @@ type HeaderWidget struct {
 // NewHeaderWidget creates a new header widget.
 func NewHeaderWidget(grid HeaderAccess, viewport *Viewport) *HeaderWidget {
 	h := &HeaderWidget{
-		Grid:     grid,
+		grid:     grid,
 		viewport: viewport,
 	}
 	h.ExtendBaseWidget(h)
 	return h
 }
+
+// Grid returns the grid the widget draws for.
+func (h *HeaderWidget) Grid() HeaderAccess { return h.grid }
 
 func (h *HeaderWidget) CreateRenderer() core.WidgetRenderer {
 	h.ExtendBaseWidget(h)
@@ -148,25 +151,25 @@ func (h *HeaderWidget) Tapped(e *event.PointEvent) {
 		mod = h.pressedMod
 	}
 	h.pressed, h.pressedMod = false, 0
-	if gridDisabled(h.Grid) || h.Grid.HeaderBorderCol(e.Position.X) >= 0 {
+	if gridDisabled(h.grid) || h.grid.HeaderBorderCol(e.Position.X) >= 0 {
 		return
 	}
 	// region-aware column mapping, shared with the body
-	if col := h.Grid.ColumnAtX(e.Position.X); col >= 0 {
-		h.Grid.OnHeaderTapped(col, mod)
+	if col := h.grid.ColumnAtX(e.Position.X); col >= 0 {
+		h.grid.OnHeaderTapped(col, mod)
 	}
 }
 
 func (h *HeaderWidget) MouseDown(e *desktop.MouseEvent) {
 	// A disabled grid neither sorts nor resizes (see gridDisabled).
-	if gridDisabled(h.Grid) {
+	if gridDisabled(h.grid) {
 		return
 	}
 	// Check for resize border first
-	borderCol := h.Grid.HeaderBorderCol(e.Position.X)
+	borderCol := h.grid.HeaderBorderCol(e.Position.X)
 	if borderCol >= 0 {
 		h.resizing = true
-		h.Grid.OnResizeDragStart(borderCol, e.Position.X)
+		h.grid.OnResizeDragStart(borderCol, e.Position.X)
 		return
 	}
 	// a press that ends in a tap sorts there, with these modifiers
@@ -182,11 +185,11 @@ func (h *HeaderWidget) MouseDown(e *desktop.MouseEvent) {
 func (h *HeaderWidget) MouseUp(e *desktop.MouseEvent) { h.endResize() }
 
 func (h *HeaderWidget) HoverIn(e *event.HoverEvent) {
-	h.nearBorder = !gridDisabled(h.Grid) && h.Grid.HeaderBorderCol(e.Position.X) >= 0
+	h.nearBorder = !gridDisabled(h.grid) && h.grid.HeaderBorderCol(e.Position.X) >= 0
 }
 
 func (h *HeaderWidget) HoverMoved(e *event.HoverEvent) {
-	h.nearBorder = !gridDisabled(h.Grid) && h.Grid.HeaderBorderCol(e.Position.X) >= 0
+	h.nearBorder = !gridDisabled(h.grid) && h.grid.HeaderBorderCol(e.Position.X) >= 0
 }
 
 func (h *HeaderWidget) HoverOut() {
@@ -194,7 +197,7 @@ func (h *HeaderWidget) HoverOut() {
 }
 
 func (h *HeaderWidget) Cursor() desktop.Cursor {
-	if gridDisabled(h.Grid) {
+	if gridDisabled(h.grid) {
 		return desktop.DefaultCursor
 	}
 	if h.nearBorder || h.resizing {
@@ -204,8 +207,8 @@ func (h *HeaderWidget) Cursor() desktop.Cursor {
 }
 
 func (h *HeaderWidget) Dragged(e *event.DragEvent) {
-	if h.resizing && !gridDisabled(h.Grid) {
-		h.Grid.OnResizeDrag(e.Position.X)
+	if h.resizing && !gridDisabled(h.grid) {
+		h.grid.OnResizeDrag(e.Position.X)
 	}
 }
 
@@ -215,7 +218,7 @@ func (h *HeaderWidget) Dragged(e *event.DragEvent) {
 // nothing: the grid around it scrolls its body, or leaves the drag to the
 // page.
 func (h *HeaderWidget) ClaimsDrag(geo.Delta) bool {
-	return h.resizing && !gridDisabled(h.Grid)
+	return h.resizing && !gridDisabled(h.grid)
 }
 
 func (h *HeaderWidget) DragEnd() {
@@ -228,7 +231,7 @@ func (h *HeaderWidget) DragEnd() {
 func (h *HeaderWidget) endResize() {
 	if h.resizing {
 		h.resizing = false
-		h.Grid.OnResizeDragEnd()
+		h.grid.OnResizeDragEnd()
 	}
 }
 
@@ -254,7 +257,7 @@ func (r *headerRenderer) Layout(size geo.Size) {
 }
 
 func (r *headerRenderer) MinSize() geo.Size {
-	h := r.header.Grid.HeaderHeight()
+	h := r.header.grid.HeaderHeight()
 	// Width is determined by the grid layout, not the header itself.
 	return geo.NewSize(0, h)
 }
@@ -270,7 +273,7 @@ func (r *headerRenderer) Objects() []core.CanvasObject {
 func (r *headerRenderer) Destroy() {}
 
 func (r *headerRenderer) rebuild(size geo.Size) {
-	grid := r.header.Grid
+	grid := r.header.grid
 	tc := resolveColors(grid)
 	colCount := grid.HeaderColumnCount()
 	headerH := grid.HeaderHeight()
@@ -418,7 +421,7 @@ func (r *headerRenderer) rebuild(size geo.Size) {
 // follows the rows: checked when all are selected, partial when some are. A tap
 // on a partial box checks it, so it selects all.
 func (r *headerRenderer) placeSelectAll(x, w float32, dst []core.CanvasObject) []core.CanvasObject {
-	grid := r.header.Grid
+	grid := r.header.grid
 	sa, ok := grid.(SelectAllAccess)
 	if !ok {
 		return dst
@@ -430,7 +433,7 @@ func (r *headerRenderer) placeSelectAll(x, w float32, dst []core.CanvasObject) [
 	if r.selectAll == nil {
 		r.selectAll = newSelectAllCheck()
 		r.selectAll.SetOnChanged(func(checked bool) {
-			if s, ok := r.header.Grid.(SelectAllAccess); ok {
+			if s, ok := r.header.grid.(SelectAllAccess); ok {
 				s.SetAllRowsSelected(checked)
 			}
 		})

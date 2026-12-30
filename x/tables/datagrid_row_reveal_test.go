@@ -83,7 +83,7 @@ func TestDataGrid_ScrollToRow(t *testing.T) {
 // after a sort has permuted the view.
 func TestDataGrid_DisplayRowThenScrollToRow_RevealsSortedRow(t *testing.T) {
 	g := newTestGrid(t, manyRows(1000), []*ColumnDef{{ColID: "n", Field: "n"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	layOut(t, g)
 
 	// Sort descending: source row 0 ("row0") lands at the bottom of the view.

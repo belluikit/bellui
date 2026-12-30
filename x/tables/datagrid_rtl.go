@@ -56,7 +56,7 @@ func (g *DataGrid) flipScrollX(x float32) float32 {
 	if !g.rtl {
 		return x
 	}
-	far := g.cellsWidget.Size().Width - g.scrollContent.Scroll.Size().Width
+	far := g.cellsWidget.Size().Width - g.scrollContent.Scroll().Size().Width
 	return geo.Max(0, far-x)
 }
 

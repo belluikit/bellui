@@ -52,7 +52,7 @@ func (r *sparklineRenderer) generate(w, h int) image.Image {
 	}
 
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
-	data := r.sparkline.Data
+	data := r.sparkline.data
 	if len(data) < 1 || w < 2 || h < 2 {
 		r.cache = img
 		r.sparkline.dirty = false
@@ -61,7 +61,7 @@ func (r *sparklineRenderer) generate(w, h int) image.Image {
 		return img
 	}
 
-	opts := r.sparkline.Opts
+	opts := r.sparkline.opts
 	pad := int(opts.Padding)
 	drawW := w - pad*2
 	drawH := h - pad*2
@@ -102,7 +102,7 @@ func (r *sparklineRenderer) generate(w, h int) image.Image {
 		}
 	}
 
-	switch r.sparkline.ChartType {
+	switch r.sparkline.chartType {
 	case Line, Area:
 		r.drawLine(img, data, minV, rang, pad, drawW, drawH)
 	case Bar, Column:
@@ -130,7 +130,7 @@ func (r *sparklineRenderer) generate(w, h int) image.Image {
 }
 
 func (r *sparklineRenderer) drawLine(img *image.NRGBA, data []float64, minV, rang float64, pad, drawW, drawH int) {
-	opts := r.sparkline.Opts
+	opts := r.sparkline.opts
 	strokeColor := toNRGBA(opts.Stroke)
 	fillColor := toNRGBA(opts.Fill)
 	n := len(data)
@@ -147,7 +147,7 @@ func (r *sparklineRenderer) drawLine(img *image.NRGBA, data []float64, minV, ran
 	}
 
 	// Draw fill area (if Area type)
-	if r.sparkline.ChartType == Area && fillColor.A > 0 {
+	if r.sparkline.chartType == Area && fillColor.A > 0 {
 		baseY := pad + drawH
 		for i := 0; i < n-1; i++ {
 			x1, y1 := points[i][0], points[i][1]
@@ -195,7 +195,7 @@ func (r *sparklineRenderer) drawLine(img *image.NRGBA, data []float64, minV, ran
 }
 
 func (r *sparklineRenderer) drawColumn(img *image.NRGBA, data []float64, minV, maxV, rang float64, pad, drawW, drawH int) {
-	opts := r.sparkline.Opts
+	opts := r.sparkline.opts
 	posColor := toNRGBA(opts.Stroke)
 	negColor := toNRGBA(opts.NegativeColor)
 	n := len(data)

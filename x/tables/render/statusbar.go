@@ -23,15 +23,18 @@ type StatusBarAccess interface {
 type StatusBar struct {
 	widget.BaseWidget
 
-	Grid StatusBarAccess
+	grid StatusBarAccess
 }
 
 // NewStatusBar creates a new status bar.
 func NewStatusBar(grid StatusBarAccess) *StatusBar {
-	sb := &StatusBar{Grid: grid}
+	sb := &StatusBar{grid: grid}
 	sb.ExtendBaseWidget(sb)
 	return sb
 }
+
+// Grid returns the grid the widget draws for.
+func (sb *StatusBar) Grid() StatusBarAccess { return sb.grid }
 
 func (sb *StatusBar) CreateRenderer() core.WidgetRenderer {
 	sb.ExtendBaseWidget(sb)
@@ -71,11 +74,11 @@ func (r *statusBarRenderer) Refresh() {
 
 // update sets the colours and the text from the grid's current state.
 func (r *statusBarRenderer) update() {
-	tc := resolveColors(r.bar.Grid)
+	tc := resolveColors(r.bar.grid)
 	r.bg.SetFillColor(tc.HeaderBg)
 	r.label.SetColor(tc.Foreground)
 
-	grid := r.bar.Grid
+	grid := r.bar.grid
 	text := fmt.Sprintf("%d rows", grid.RowCount())
 
 	total := grid.TotalRowCount()

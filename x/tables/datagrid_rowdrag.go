@@ -39,21 +39,11 @@ func (g *DataGrid) MoveRow(fromDisplayRow, toDisplayRow int) {
 	}
 
 	// Fire callback so the app can reorder its backing data
-	if g.OnRowMoved != nil {
-		g.OnRowMoved(fromSource, toSource)
-	}
+	g.fireRowMoved(fromSource, toSource)
 	g.remapMovedSource(fromSource, toSource)
 
 	g.pipe.MarkDirty()
 	g.RefreshData()
-}
-
-// OnRowMoved is a callback field — set it on the DataGrid.
-// It's stored in datagrid.go's struct definition. Adding a dedicated accessor here.
-
-// SetOnRowMoved sets the callback for when a row is dragged to a new position.
-func (g *DataGrid) SetOnRowMoved(fn func(fromSourceRow, toSourceRow int)) {
-	g.OnRowMoved = fn
 }
 
 // rowsReorderable reports whether the user may move rows now (#1512):
@@ -63,7 +53,7 @@ func (g *DataGrid) SetOnRowMoved(fn func(fromSourceRow, toSourceRow int)) {
 // 2026-11-28). A filter or pagination leaves it on: a moved row still has a
 // clear place among the rows shown.
 func (g *DataGrid) rowsReorderable() bool {
-	return g.Options.RowDragEnabled && !g.disabled && len(g.sortModel) == 0 &&
+	return g.options.RowDragEnabled && !g.disabled && len(g.sortModel) == 0 &&
 		g.groupTransform == nil && g.pivotTransform == nil && g.treeTransform == nil
 }
 

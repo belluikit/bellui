@@ -31,16 +31,16 @@ func (c *gridCallbacks) total() int {
 }
 
 func (c *gridCallbacks) wire(g *DataGrid) {
-	g.OnCellClicked = func(CellID) { c.clicked++ }
-	g.OnCellDoubleClicked = func(CellID) { c.doubleClicked++ }
-	g.OnCellSecondaryTapped = func(CellID, *event.PointEvent) { c.secondary++ }
-	g.OnSelectionChanged = func([]int) { c.selection++ }
-	g.OnSortChanged = func([]SortItem) { c.sorted++ }
-	g.OnFilterChanged = func() { c.filtered++ }
-	g.OnCellValueChanged = func(CellID, any, any) { c.valueChanged++ }
-	g.OnRowActivated = func(int) { c.activated++ }
-	g.OnCellContextMenu = func(CellID, geo.Position) { c.contextMenu++ }
-	g.OnRowMoved = func(int, int) { c.rowMoved++ }
+	g.SetOnCellClicked(func(CellID) { c.clicked++ })
+	g.SetOnCellDoubleClicked(func(CellID) { c.doubleClicked++ })
+	g.SetOnCellSecondaryTapped(func(CellID, *event.PointEvent) { c.secondary++ })
+	g.SetOnSelectionChanged(func([]int) { c.selection++ })
+	g.SetOnSortChanged(func([]SortItem) { c.sorted++ })
+	g.SetOnFilterChanged(func() { c.filtered++ })
+	g.SetOnCellValueChanged(func(CellID, any, any) { c.valueChanged++ })
+	g.SetOnRowActivated(func(int) { c.activated++ })
+	g.SetOnCellContextMenu(func(CellID, geo.Position) { c.contextMenu++ })
+	g.SetOnRowMoved(func(int, int) { c.rowMoved++ })
 }
 
 // walkGridTree calls fn on o and on every object under it, through the
@@ -115,9 +115,11 @@ func TestDataGrid_Disable(t *testing.T) {
 		{ColID: "n", Field: "n", HeaderName: "Name", Editable: &editable},
 		{ColID: "m", Field: "n", HeaderName: "Copy"},
 	})
-	g.Options.FloatingFilters = true
-	g.Options.CheckboxSelection = true
-	g.SelectionMode = SelectionMultiRow
+	setOptions(g, func(o *GridOptions) {
+		o.FloatingFilters = true
+		o.CheckboxSelection = true
+	})
+	g.SetSelectionMode(SelectionMultiRow)
 	var cb gridCallbacks
 	cb.wire(g)
 
@@ -135,7 +137,7 @@ func TestDataGrid_Disable(t *testing.T) {
 	assert.Equal(t, disabledFg, look.cellColor, "built-in cell text in the disabled colour")
 	assertAllDisabled(t, look.entries, true, "filter entries disabled")
 	assertAllDisabled(t, look.checks, true, "select checkboxes disabled")
-	assert.Equal(t, container.ScrollNone, g.scrollContent.Scroll.Direction(), "the body scroller is off")
+	assert.Equal(t, container.ScrollNone, g.scrollContent.Scroll().Direction(), "the body scroller is off")
 
 	headerH := g.HeaderHeight()
 	bodyY := headerH + 30 + g.rowHeight()*3 + 2 // below the floating filter row
@@ -193,7 +195,7 @@ func TestDataGrid_Disable(t *testing.T) {
 	assert.NotEqual(t, disabledFg, look.cellColor, "cell text back to its colour")
 	assertAllDisabled(t, look.entries, false, "filter entries enabled")
 	assertAllDisabled(t, look.checks, false, "select checkboxes enabled")
-	assert.Equal(t, container.ScrollBoth, g.scrollContent.Scroll.Direction(), "the body scroller is back")
+	assert.Equal(t, container.ScrollBoth, g.scrollContent.Scroll().Direction(), "the body scroller is back")
 
 	test.TapCanvas(c, body)
 	assert.Equal(t, 1, cb.clicked, "enabled, a tap clicks a cell")

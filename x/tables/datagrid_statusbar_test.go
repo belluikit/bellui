@@ -33,7 +33,7 @@ func statusBarText(t *testing.T, g *DataGrid) (text string, hasBg bool) {
 func TestDataGrid_StatusBarDrawsOnFirstShow(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}, {"v": 3}, {"v": 4}, {"v": 5}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.ShowStatusBar = true
+	setOptions(g, func(o *GridOptions) { o.ShowStatusBar = true })
 
 	w := test.NewWindow(g)
 	defer w.Close()

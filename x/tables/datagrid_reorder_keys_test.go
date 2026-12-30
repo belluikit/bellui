@@ -18,13 +18,13 @@ func reorderGrid(t *testing.T) (*DataGrid, *[]map[string]any) {
 	t.Helper()
 	data := []map[string]any{{"v": "a"}, {"v": "b"}, {"v": "c"}, {"v": "d"}, {"v": "e"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.RowDragEnabled = true
-	g.OnRowMoved = func(from, to int) {
+	setOptions(g, func(o *GridOptions) { o.RowDragEnabled = true })
+	g.SetOnRowMoved(func(from, to int) {
 		item := data[from]
 		rest := append(append([]map[string]any{}, data[:from]...), data[from+1:]...)
 		moved := append(append(append([]map[string]any{}, rest[:to]...), item), rest[to:]...)
 		copy(data, moved)
-	}
+	})
 	layOut(t, g)
 	return g, &data
 }
@@ -85,7 +85,7 @@ func TestDataGrid_ReorderKeyWithModifier(t *testing.T) {
 // The selection stays on the record it was on when rows move under it.
 func TestDataGrid_ReorderKeepsTheSelectionOnItsRecord(t *testing.T) {
 	g, _ := reorderGrid(t)
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.selectedRows = map[int]bool{1: true, 3: true} // "b" and "d"
 	g.currentFocus = CellID{Row: 1, Col: 0}
 
@@ -102,7 +102,7 @@ func TestDataGrid_ReorderOffWhereTheGridOrdersRows(t *testing.T) {
 		name string
 		set  func(*DataGrid)
 	}{
-		{"drag off", func(g *DataGrid) { g.Options.RowDragEnabled = false }},
+		{"drag off", func(g *DataGrid) { setOptions(g, func(o *GridOptions) { o.RowDragEnabled = false }) }},
 		{"sorted", func(g *DataGrid) { g.API().SetSort(SortItem{ColID: "v", Direction: SortDescending}) }},
 		{"grouped", func(g *DataGrid) { g.API().SetRowGroupColumn("v") }},
 		{"tree", func(g *DataGrid) {

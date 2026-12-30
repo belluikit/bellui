@@ -11,9 +11,7 @@ import (
 type CellsWidget struct {
 	widget.BaseWidget
 
-	// Grid is a back-reference to the DataGrid for accessing data and configuration.
-	// Set by the DataGrid during initialization.
-	Grid GridAccess
+	grid GridAccess // where the data and the configuration come from
 
 	viewport *Viewport
 	pool     *CellPool
@@ -34,10 +32,12 @@ type CellsWidget struct {
 
 	// scroller, when set, is the ScrollContainer holding the widget, told
 	// after the widget changes size so it can keep its scroll position
-	// (#779). A pointer and not a func field: a func would make CellsWidget
-	// values incomparable, which v1.6.0's were (TestCellsWidgetComparable).
+	// (#779).
 	scroller *ScrollContainer
 }
+
+// Grid returns the grid the widget draws for.
+func (c *CellsWidget) Grid() GridAccess { return c.grid }
 
 // OmitDetail makes the widget leave the content of an expanded master row's
 // detail band out, drawing the band's background only. A second CellsWidget
@@ -180,7 +180,7 @@ type GridAccess interface {
 // NewCellsWidget creates a new CellsWidget.
 func NewCellsWidget(grid GridAccess, viewport *Viewport, pool *CellPool) *CellsWidget {
 	c := &CellsWidget{
-		Grid:     grid,
+		grid:     grid,
 		viewport: viewport,
 		pool:     pool,
 	}

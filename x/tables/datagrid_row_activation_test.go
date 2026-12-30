@@ -60,7 +60,7 @@ func TestDataGrid_OnRowActivated_KeyboardEnterAndSpace(t *testing.T) {
 	// Display order: Alice(src 1), Bob(src 2), Charlie(src 0).
 
 	var activated []int
-	g.OnRowActivated = func(src int) { activated = append(activated, src) }
+	g.SetOnRowActivated(func(src int) { activated = append(activated, src) })
 
 	g.focused = true
 	g.currentFocus = CellID{Row: 2, Col: 0} // Charlie, source 0
@@ -84,7 +84,7 @@ func TestDataGrid_OnRowActivated_KeyboardEnterAndSpace(t *testing.T) {
 func TestDataGrid_OnRowActivated_NoFireWhenCursorCleared(t *testing.T) {
 	g := newTestGrid(t, []map[string]any{{"v": 1}}, []*ColumnDef{{Field: "v"}})
 	fired := false
-	g.OnRowActivated = func(int) { fired = true }
+	g.SetOnRowActivated(func(int) { fired = true })
 
 	g.focused = true
 	g.currentFocus = CellID{Row: -1, Col: -1}

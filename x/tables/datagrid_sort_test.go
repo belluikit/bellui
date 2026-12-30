@@ -133,9 +133,9 @@ func TestDataGrid_SortCallback(t *testing.T) {
 	})
 
 	var received []SortItem
-	g.OnSortChanged = func(model []SortItem) {
+	g.SetOnSortChanged(func(model []SortItem) {
 		received = model
-	}
+	})
 
 	g.API().SetSort(SortItem{ColID: "v", Direction: SortAscending})
 	if len(received) != 1 || received[0].Direction != SortAscending {

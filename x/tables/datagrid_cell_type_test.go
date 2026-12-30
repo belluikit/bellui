@@ -33,10 +33,10 @@ func TestDataGrid_HidingAColumnReusesNoCellOfAnotherType(t *testing.T) {
 	})
 	layOut(t, g)
 	assert.NotPanics(t, func() {
-		g.ColumnDefs[0].Hidden = true
+		g.columnDefs[0].Hidden = true
 		g.ResolveColumns()
 		g.Refresh()
-		g.ColumnDefs[0].Hidden = false
+		g.columnDefs[0].Hidden = false
 		g.ResolveColumns()
 		g.Refresh()
 	})

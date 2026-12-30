@@ -22,7 +22,7 @@ func TestSortingOrderIsTheTapsCycle(t *testing.T) {
 	grid := func(t *testing.T, def *DefaultColumnDef, cols ...*ColumnDef) (*DataGrid, func(x float32, shift bool)) {
 		t.Helper()
 		g := newTestGrid(t, data, cols)
-		g.DefaultColDef = def
+		g.SetDefaultColDef(def)
 		w := test.NewWindow(g)
 		t.Cleanup(w.Close)
 		w.Resize(geo.NewSize(400, 300))

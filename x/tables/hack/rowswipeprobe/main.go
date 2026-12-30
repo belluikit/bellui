@@ -93,19 +93,19 @@ func newGrid(report func(string)) *tables.DataGrid {
 	act := func(name string) func(int) {
 		return func(src int) { report(fmt.Sprintf("action=%s row=%d", name, src)) }
 	}
-	g.LeadingSwipeActions = func(int) []tables.RowSwipeAction {
+	g.SetLeadingSwipeActions(func(int) []tables.RowSwipeAction {
 		return []tables.RowSwipeAction{
 			{Label: "Flag", Icon: theme.ConfirmIcon(), Importance: widget.HighImportance, OnTriggered: act("Flag")},
 		}
-	}
-	g.TrailingSwipeActions = func(int) []tables.RowSwipeAction {
+	})
+	g.SetTrailingSwipeActions(func(int) []tables.RowSwipeAction {
 		return []tables.RowSwipeAction{
 			{Label: "Archive", Icon: theme.FolderIcon(), Importance: widget.SuccessImportance, FullSwipe: true, OnTriggered: act("Archive")},
 			{Label: "Delete", Icon: theme.DeleteIcon(), Importance: widget.DangerImportance, OnTriggered: act("Delete")},
 		}
-	}
-	g.OnCellClicked = func(id tables.CellID) {
+	})
+	g.SetOnCellClicked(func(id tables.CellID) {
 		report(fmt.Sprintf("click row=%d col=%d", g.SourceRow(id.Row), id.Col))
-	}
+	})
 	return g
 }

@@ -41,7 +41,7 @@ func paintGrid(t *testing.T, mode SelectionMode, dir bellui.TextDirection) *Data
 		{Field: "c", Width: 70},
 		{Field: "z", Width: 50, Pinned: PinRight},
 	})
-	g.SelectionMode = mode
+	g.SetSelectionMode(mode)
 	w := test.NewWindow(container.NewDirectionScope(g, dir))
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(500, 300))
@@ -181,7 +181,7 @@ func TestDataGrid_DeselectedRowNotPainted(t *testing.T) {
 	}
 
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 	g.Refresh()
 	clickBox(t, g, 1)
 	clickBox(t, g, 1)
@@ -194,14 +194,14 @@ func TestDataGrid_DeselectedRowNotPainted(t *testing.T) {
 func TestDataGrid_CellHighlightUnderChevron(t *testing.T) {
 	data := []map[string]any{{"a": "x", "b": "y"}, {"a": "p", "b": "q"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "a", Width: 120}, {Field: "b", Width: 120}})
-	g.MasterDetail = MasterDetailConfig{
+	g.SetMasterDetail(MasterDetailConfig{
 		Enabled: true, DetailHeight: 40,
 		DetailRenderer: func(int) core.CanvasObject { return canvas.NewRectangle(color.Black) },
-	}
+	})
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	press(g, CellID{Row: 0, Col: 0}, 0)
 
 	objs := drawnBy(g.cellsWidget).Objects()

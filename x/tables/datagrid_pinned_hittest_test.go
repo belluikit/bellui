@@ -133,7 +133,7 @@ func TestMasterDetail_PinnedLeftChevron(t *testing.T) {
 		{Field: "id", Pinned: PinLeft, Width: 80},
 		{Field: "name", Width: 120},
 	})
-	g.MasterDetail = defaultDetailCfg(40)
+	g.SetMasterDetail(defaultDetailCfg(40))
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(300, 300))

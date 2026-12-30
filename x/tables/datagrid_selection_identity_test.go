@@ -29,7 +29,7 @@ func TestSelection_RowSurvivesReSort(t *testing.T) {
 		{"name": "Bob"},     // source 2
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 
 	// Before any sort, display order == source order: display 0 is Charlie (src 0).
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
@@ -69,7 +69,7 @@ func TestSelection_SingleCellSurvivesReSort(t *testing.T) {
 		{"name": "Bob"},     // source 2
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 
 	g.selectCellWithModifiers(CellID{Row: 1, Col: 0}, 0) // display 1 == Alice (src 1)
 
@@ -97,7 +97,7 @@ func TestSelection_MultiRowSurvivesReSort(t *testing.T) {
 		{"name": "Dave"},    // source 3
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	// Select Charlie (src 0) and Bob (src 2) via ctrl-click.
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
@@ -136,7 +136,7 @@ func TestSelection_SurvivesFilter(t *testing.T) {
 		{"name": "Carol", "active": true}, // source 2
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}, {Field: "active"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	// Select Carol (src 2) at its current display position (2).
 	g.selectCellWithModifiers(CellID{Row: 2, Col: 0}, 0)

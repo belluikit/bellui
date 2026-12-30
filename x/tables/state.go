@@ -209,7 +209,7 @@ func (g *DataGrid) restoreTreeNodes(ids []string) {
 // detailIDs lists the IDs of the rows whose detail is expanded, sorted; nil
 // when the grid has no details or the app gives no IDs.
 func (g *DataGrid) detailIDs() []string {
-	if !g.masterDetailActive() || g.MasterDetail.RowID == nil {
+	if !g.masterDetailActive() || g.masterDetail.RowID == nil {
 		return nil
 	}
 	ids := []string{}
@@ -218,7 +218,7 @@ func (g *DataGrid) detailIDs() []string {
 		if !expanded || row >= n { // a row since removed has no ID to ask for
 			continue
 		}
-		if id := g.MasterDetail.RowID(row); id != "" {
+		if id := g.masterDetail.RowID(row); id != "" {
 			ids = append(ids, id)
 		}
 	}
@@ -229,13 +229,13 @@ func (g *DataGrid) detailIDs() []string {
 // restoreDetails expands the detail of the rows ids names and collapses the
 // rest. The caller rebuilds the pipeline, which works out the row heights.
 func (g *DataGrid) restoreDetails(ids []string) {
-	if ids == nil || !g.masterDetailActive() || g.MasterDetail.RowID == nil {
+	if ids == nil || !g.masterDetailActive() || g.masterDetail.RowID == nil {
 		return
 	}
 	expanded := make(expandedDetails)
 	if named := textSet(ids); len(named) > 0 {
 		for row := range g.pipe.Source().Length() {
-			if id := g.MasterDetail.RowID(row); id != "" && named[id] && g.isRowMaster(row) {
+			if id := g.masterDetail.RowID(row); id != "" && named[id] && g.isRowMaster(row) {
 				expanded[row] = true
 			}
 		}

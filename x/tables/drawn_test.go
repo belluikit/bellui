@@ -29,3 +29,10 @@ func frame(o core.CanvasObject) {
 		test.Frame(c)
 	}
 }
+
+// setOptions changes some of the grid's options.
+func setOptions(g *DataGrid, change func(*GridOptions)) {
+	o := g.Options()
+	change(&o)
+	g.SetOptions(o)
+}

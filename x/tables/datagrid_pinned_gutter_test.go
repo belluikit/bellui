@@ -126,7 +126,7 @@ func TestDataGrid_MainBandCoversTheGutter(t *testing.T) {
 func TestDataGrid_PinnedRightKeepsClearOfHorizontalBar(t *testing.T) {
 	g := newPinnedRightGrid(t, 40, geo.NewSize(500, 300))
 	barW := scrollBarWidth(t, g)
-	if got, want := g.pinnedRightCells.Size().Height, g.scrollContent.Scroll.Size().Height-barW; got != want {
+	if got, want := g.pinnedRightCells.Size().Height, g.scrollContent.Scroll().Size().Height-barW; got != want {
 		t.Errorf("pinned-right height = %v, want %v (the body less the %v bar)", got, want, barW)
 	}
 }
@@ -136,7 +136,7 @@ func TestDataGrid_PinnedRightKeepsClearOfHorizontalBar(t *testing.T) {
 func TestDataGrid_SizeColumnsToFitLeavesTheGutter(t *testing.T) {
 	g := newPinnedRightGrid(t, 40, geo.NewSize(500, 300))
 	g.API().SizeColumnsToFit()
-	if content, scroll := g.cellsWidget.MinSize().Width, g.scrollContent.Scroll.Size().Width; content > scroll {
+	if content, scroll := g.cellsWidget.MinSize().Width, g.scrollContent.Scroll().Size().Width; content > scroll {
 		t.Errorf("after SizeColumnsToFit the content is %v wide in a %v scroll: a horizontal bar shows", content, scroll)
 	}
 	if _, prX, prW := g.hitRegions(); prX+prW > g.Size().Width-scrollBarWidth(t, g) {

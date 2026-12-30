@@ -32,9 +32,9 @@ func pressGrid(t *testing.T) (*DataGrid, *[][2]int) {
 		data[i] = map[string]any{"a": fmt.Sprintf("a%d", i), "b": fmt.Sprintf("b%d", i)}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{ColID: "a", Field: "a"}, {ColID: "b", Field: "b"}})
-	g.Options.RowDragEnabled = true
+	setOptions(g, func(o *GridOptions) { o.RowDragEnabled = true })
 	moved := &[][2]int{}
-	g.OnRowMoved = func(from, to int) { *moved = append(*moved, [2]int{from, to}) }
+	g.SetOnRowMoved(func(from, to int) { *moved = append(*moved, [2]int{from, to}) })
 	layOut(t, g)
 	require.Equal(t, float32(100), g.visibleCol(0).width)
 	return g, moved

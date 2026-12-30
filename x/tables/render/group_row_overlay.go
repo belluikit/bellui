@@ -36,7 +36,7 @@ import (
 type GroupRowOverlay struct {
 	widget.BaseWidget
 
-	Grid     GridAccess
+	grid     GridAccess
 	viewport *Viewport
 	offsetY  float32 // vertical scroll offset, synced from the main scroll
 
@@ -50,10 +50,13 @@ type GroupRowOverlay struct {
 
 // NewGroupRowOverlay creates the grid-level group-header overlay.
 func NewGroupRowOverlay(grid GridAccess, viewport *Viewport) *GroupRowOverlay {
-	w := &GroupRowOverlay{Grid: grid, viewport: viewport}
+	w := &GroupRowOverlay{grid: grid, viewport: viewport}
 	w.ExtendBaseWidget(w)
 	return w
 }
+
+// Grid returns the grid the widget draws for.
+func (w *GroupRowOverlay) Grid() GridAccess { return w.grid }
 
 // SetOffsetY updates the vertical scroll offset (mirroring the pinned bands).
 func (w *GroupRowOverlay) SetOffsetY(y float32) {
@@ -108,7 +111,7 @@ func (r *groupRowOverlayRenderer) Objects() []core.CanvasObject { return r.objec
 func (r *groupRowOverlayRenderer) Destroy() {}
 
 func (r *groupRowOverlayRenderer) refresh(size geo.Size) {
-	grid := r.widget.Grid
+	grid := r.widget.grid
 	vp := r.widget.viewport
 	if grid == nil || vp == nil || size.Width <= 0 || size.Height <= 0 {
 		r.objects = nil

@@ -9,7 +9,7 @@ import (
 // ScrollContainer wraps a CellsWidget in a Bellui scroll container.
 // It exposes the OnScrolled callback for viewport updates.
 type ScrollContainer struct {
-	Scroll *container.Scroll
+	scroll *container.Scroll
 	cells  *CellsWidget
 
 	onScrolled func(geo.Position)
@@ -24,7 +24,7 @@ type ScrollContainer struct {
 func NewScrollContainer(cells *CellsWidget) *ScrollContainer {
 	scroll := container.NewScroll(cells)
 	sc := &ScrollContainer{
-		Scroll: scroll,
+		scroll: scroll,
 		cells:  cells,
 	}
 	cells.scroller = sc
@@ -45,14 +45,17 @@ func NewScrollContainer(cells *CellsWidget) *ScrollContainer {
 // the vertical offset. The Scroll resizes the cells in its layout,
 // in its own direction.
 func (sc *ScrollContainer) keepLeadingOffset() {
-	if !lang.IsRTLDirection() || sc.cells.Grid == nil {
+	if !lang.IsRTLDirection() || sc.cells.grid == nil {
 		return
 	}
-	far := sc.cells.Size().Width - sc.Scroll.Size().Width
+	far := sc.cells.Size().Width - sc.scroll.Size().Width
 	defer func(was bool) { sc.keeping = was }(sc.keeping)
-	sc.keeping, sc.keptY = true, sc.Scroll.Offset().Y
-	sc.Scroll.ScrollToOffset(geo.NewPos(geo.Max(0, far-sc.cells.Grid.ScrollOffsetX()), sc.keptY))
+	sc.keeping, sc.keptY = true, sc.scroll.Offset().Y
+	sc.scroll.ScrollToOffset(geo.NewPos(geo.Max(0, far-sc.cells.grid.ScrollOffsetX()), sc.keptY))
 }
+
+// Scroll returns the scroll container around the cells.
+func (sc *ScrollContainer) Scroll() *container.Scroll { return sc.scroll }
 
 // SetOnScrolled sets the callback invoked when the scroll position changes.
 func (sc *ScrollContainer) SetOnScrolled(fn func(pos geo.Position)) {
@@ -67,14 +70,14 @@ func (sc *ScrollContainer) SetOnScrolled(fn func(pos geo.Position)) {
 // when the Scroll ends up elsewhere: at the last row, or right to left with
 // cells of another width.
 func (sc *ScrollContainer) ScrollTo(pos geo.Position) {
-	if sc.Scroll.Offset() == pos {
+	if sc.scroll.Offset() == pos {
 		return
 	}
 	sc.tell(pos)
 	sc.moving = true
-	sc.Scroll.ScrollToOffset(pos)
+	sc.scroll.ScrollToOffset(pos)
 	sc.moving = false
-	if at := sc.Scroll.Offset(); at != pos {
+	if at := sc.scroll.Offset(); at != pos {
 		sc.tell(at)
 	}
 }
@@ -87,5 +90,5 @@ func (sc *ScrollContainer) tell(pos geo.Position) {
 
 // Offset returns the current scroll offset.
 func (sc *ScrollContainer) Offset() geo.Position {
-	return sc.Scroll.Offset()
+	return sc.scroll.Offset()
 }

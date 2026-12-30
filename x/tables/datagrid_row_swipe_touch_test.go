@@ -62,12 +62,12 @@ func newSwipeGrid(t *testing.T, widths ...float32) *swipeGrid {
 		cols = append(cols, &ColumnDef{ColID: id, Field: "n", Width: w})
 	}
 	sg := &swipeGrid{g: newTestGrid(t, data, cols)}
-	sg.g.LeadingSwipeActions = func(src int) []RowSwipeAction {
+	sg.g.SetLeadingSwipeActions(func(src int) []RowSwipeAction {
 		return []RowSwipeAction{{Label: "Flag", OnTriggered: func(r int) { sg.choose("Flag", r) }}}
-	}
-	sg.g.TrailingSwipeActions = func(src int) []RowSwipeAction {
+	})
+	sg.g.SetTrailingSwipeActions(func(src int) []RowSwipeAction {
 		return []RowSwipeAction{{Label: "Delete", Importance: widget.DangerImportance, OnTriggered: func(r int) { sg.choose("Delete", r) }}}
-	}
+	})
 	sg.w = test.NewTempWindow(t, sg.g)
 	sg.w.Resize(geo.NewSize(300, 400))
 	sg.h = touch.NewScreen(sg.w.Canvas())
@@ -95,7 +95,7 @@ func itoa(i int) string {
 func (sg *swipeGrid) rowCenter(row int, x float32) geo.Position {
 	g := sg.g
 	y, h := g.viewport.RowY(row)
-	return geo.NewPos(x, g.scrollContent.Scroll.Position().Y+y-g.offset.Y+h/2)
+	return geo.NewPos(x, g.scrollContent.Scroll().Position().Y+y-g.offset.Y+h/2)
 }
 
 // swipe drags a fresh contact from one point to another.
@@ -111,7 +111,7 @@ func (sg *swipeGrid) swipeRow(row int, x, dx float32) {
 }
 
 func (sg *swipeGrid) deleteWidth() float32 {
-	return sg.g.swipeActionsWidth(sg.g.TrailingSwipeActions(0))
+	return sg.g.swipeActionsWidth(sg.g.trailingSwipeActions(0))
 }
 
 // A swipe left past half the trailing actions opens the row on them; a tap on
@@ -136,7 +136,7 @@ func TestRowSwipe_RightOpensTheLeadingActions(t *testing.T) {
 	sg := newSwipeGrid(t)
 	sg.swipeRow(2, 40, 100)
 	require.Equal(t, 2, sg.g.swipe.src)
-	flagW := sg.g.swipeActionsWidth(sg.g.LeadingSwipeActions(0))
+	flagW := sg.g.swipeActionsWidth(sg.g.leadingSwipeActions(0))
 	assert.Equal(t, flagW, sg.g.swipe.offset)
 	test.TapCanvas(sg.w.Canvas(), sg.rowCenter(2, flagW/2))
 	assert.Equal(t, []string{"Flag:2"}, sg.chosen)
@@ -161,7 +161,7 @@ func TestRowSwipe_ShortSwipeSpringsBackAFlickOpens(t *testing.T) {
 func TestRowSwipe_OverdragResists(t *testing.T) {
 	sg := newSwipeGrid(t)
 	w := sg.deleteWidth()
-	sg.g.swipe.right = sg.g.TrailingSwipeActions(3)
+	sg.g.swipe.right = sg.g.trailingSwipeActions(3)
 	assert.Equal(t, -(w + (200-w)*swipeOverdrag), sg.g.followFinger(-200))
 	sg.g.swipe.right = nil
 	sg.swipeRow(3, 250, -200)
@@ -174,12 +174,12 @@ func TestRowSwipe_OverdragResists(t *testing.T) {
 func TestRowSwipe_FullSwipeRunsTheFirstAction(t *testing.T) {
 	sg := newSwipeGrid(t)
 	g := sg.g
-	g.TrailingSwipeActions = func(int) []RowSwipeAction {
+	g.SetTrailingSwipeActions(func(int) []RowSwipeAction {
 		return []RowSwipeAction{
 			{Label: "Archive", FullSwipe: true, OnTriggered: func(r int) { sg.choose("Archive", r) }},
 			{Label: "More", OnTriggered: func(r int) { sg.choose("More", r) }},
 		}
-	}
+	})
 	sg.swipeRow(5, 260, -250)
 	assert.Equal(t, []string{"Archive:5"}, sg.chosen)
 	assert.Equal(t, -1, g.swipe.src)
@@ -187,7 +187,7 @@ func TestRowSwipe_FullSwipeRunsTheFirstAction(t *testing.T) {
 
 	// Short of the threshold it only opens.
 	sg.chosen = nil
-	sg.swipeRow(5, 260, -(g.swipeActionsWidth(g.TrailingSwipeActions(0)) + 4))
+	sg.swipeRow(5, 260, -(g.swipeActionsWidth(g.trailingSwipeActions(0)) + 4))
 	assert.Empty(t, sg.chosen)
 	assert.Equal(t, 5, g.swipe.src)
 }
@@ -204,7 +204,7 @@ func TestRowSwipe_EdgeRule(t *testing.T) {
 	assert.Equal(t, -1, g.swipe.src)
 
 	// Into the edge and well past it: still a scroll, stopped at the edge.
-	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll.Size().Width
+	maxX := g.cellsWidget.MinSize().Width - g.scrollContent.Scroll().Size().Width
 	require.Greater(t, maxX, float32(60))
 	sg.swipeRow(3, 250, -(maxX - 60 + 150))
 	assert.Equal(t, maxX, g.scrollContent.Offset().X, "the drag scrolled to the right edge")
@@ -237,7 +237,7 @@ func TestRowSwipe_TapOrScrollCloses(t *testing.T) {
 	sg := newSwipeGrid(t)
 	g := sg.g
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 
 	sg.swipeRow(3, 200, -100)
 	require.Equal(t, 3, g.swipe.src)
@@ -262,7 +262,7 @@ func TestRowSwipe_DragOnTheOpenRowMovesIt(t *testing.T) {
 	sg := newSwipeGrid(t, 200, 200, 200)
 	g := sg.g
 	g.scrollContent.ScrollTo(geo.NewPos(1e6, 0))
-	g.scrollContent.Scroll.Refresh()
+	g.scrollContent.Scroll().Refresh()
 	maxX := g.scrollContent.Offset().X
 	sg.swipeRow(3, 250, -100)
 	require.Equal(t, 3, g.swipe.src)
@@ -317,7 +317,7 @@ func TestRowSwipe_GroupHeaderDoesNotSwipe(t *testing.T) {
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "dept", Width: 60}, {Field: "name", Width: 60}})
 	g.API().SetRowGroupColumn("dept")
-	g.TrailingSwipeActions = func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete"}} }
+	g.SetTrailingSwipeActions(func(int) []RowSwipeAction { return []RowSwipeAction{{Label: "Delete"}} })
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(300, 400))
 	h := touch.NewScreen(w.Canvas())
@@ -336,12 +336,12 @@ func TestRowSwipe_GroupHeaderDoesNotSwipe(t *testing.T) {
 func TestRowSwipe_RightToLeftMirrorsTheSides(t *testing.T) {
 	g := newTestGrid(t, manyRows(50), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
 	var chosen []string
-	g.LeadingSwipeActions = func(int) []RowSwipeAction {
+	g.SetLeadingSwipeActions(func(int) []RowSwipeAction {
 		return []RowSwipeAction{{Label: "Flag", OnTriggered: func(int) { chosen = append(chosen, "Flag") }}}
-	}
-	g.TrailingSwipeActions = func(int) []RowSwipeAction {
+	})
+	g.SetTrailingSwipeActions(func(int) []RowSwipeAction {
 		return []RowSwipeAction{{Label: "Delete", OnTriggered: func(int) { chosen = append(chosen, "Delete") }}}
-	}
+	})
 	scope := container.NewDirectionScope(g, bellui.DirectionRTL)
 	w := test.NewTempWindow(t, scope)
 	w.Resize(geo.NewSize(300, 400))
@@ -436,7 +436,7 @@ func TestRowSwipe_ReachableWithoutTouch(t *testing.T) {
 	// With the app's own handler, only it runs.
 	c.Overlays().Remove(c.Overlays().Top())
 	var own int
-	g.OnCellSecondaryTapped = func(CellID, *event.PointEvent) { own++ }
+	g.SetOnCellSecondaryTapped(func(CellID, *event.PointEvent) { own++ })
 	test.TapSecondaryAt(g, sg.rowCenter(row, 60))
 	assert.Equal(t, 1, own)
 	assert.Empty(t, c.Overlays().List())
@@ -468,7 +468,7 @@ func TestRowSwipe_GridAppliesTheEdgeRuleItself(t *testing.T) {
 	assert.Equal(t, -1, g.swipe.src)
 
 	g.scrollContent.ScrollTo(geo.NewPos(1e6, 0))
-	g.scrollContent.Scroll.Refresh()
+	g.scrollContent.Scroll().Refresh()
 	maxX := g.scrollContent.Offset().X
 	drag(3, 250, -100)
 	assert.Equal(t, 3, g.swipe.src, "from the edge it swiped")
@@ -482,10 +482,10 @@ func TestRowSwipe_DetailContentStaysWithTheGrid(t *testing.T) {
 	sg := newSwipeGrid(t)
 	g := sg.g
 	detail := canvas.NewText("detail", nil)
-	g.MasterDetail = MasterDetailConfig{
+	g.SetMasterDetail(MasterDetailConfig{
 		Enabled: true, DetailHeight: 60,
 		DetailRenderer: func(int) core.CanvasObject { return detail },
-	}
+	})
 	g.Refresh()
 	g.ToggleDetail(2)
 	require.True(t, g.IsDetailExpanded(2))
@@ -493,7 +493,7 @@ func TestRowSwipe_DetailContentStaysWithTheGrid(t *testing.T) {
 
 	// The middle of the row's cells, above its detail band.
 	y, h := g.viewport.RowY(2)
-	from := geo.NewPos(200, g.scrollContent.Scroll.Position().Y+y-g.offset.Y+(h-g.DetailBandHeight(2))/2)
+	from := geo.NewPos(200, g.scrollContent.Scroll().Position().Y+y-g.offset.Y+(h-g.DetailBandHeight(2))/2)
 	sg.swipe(from, from.AddXY(-100, 0))
 	require.Equal(t, 2, g.swipe.src)
 	assert.Contains(t, drawnBy(g.cellsWidget).Objects(), core.CanvasObject(detail),
@@ -517,7 +517,7 @@ func TestRowSwipe_LayerDrawsTheRecordWhereItMoved(t *testing.T) {
 
 	d := bellui.CurrentApp().Driver()
 	y, _ := g.viewport.RowY(0)
-	want := g.scrollContent.Scroll.Position().Y + y - g.offset.Y
+	want := g.scrollContent.Scroll().Position().Y + y - g.offset.Y
 	assert.Equal(t, want, d.AbsolutePositionForObject(g.rowSwipeLayer.cover).Y-d.AbsolutePositionForObject(g).Y,
 		"the swiped row is drawn at display row 0")
 }

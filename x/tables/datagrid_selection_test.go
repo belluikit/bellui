@@ -9,7 +9,7 @@ import (
 func TestDataGrid_SingleRowSelection(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}, {"v": 3}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 
 	g.selectCellWithModifiers(CellID{Row: 1, Col: 0}, 0)
 
@@ -29,7 +29,7 @@ func TestDataGrid_SingleRowSelection(t *testing.T) {
 func TestDataGrid_MultiRowCtrlClick(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}, {"v": 3}, {"v": 4}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	// Click row 0
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
@@ -68,7 +68,7 @@ func TestDataGrid_MultiRowShiftClick(t *testing.T) {
 		data[i] = map[string]any{"v": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	// Click row 2 (sets anchor)
 	g.selectCellWithModifiers(CellID{Row: 2, Col: 0}, 0)
@@ -93,7 +93,7 @@ func TestDataGrid_MultiRowShiftClickReverse(t *testing.T) {
 		data[i] = map[string]any{"v": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	// Click row 7 (sets anchor)
 	g.selectCellWithModifiers(CellID{Row: 7, Col: 0}, 0)
@@ -113,7 +113,7 @@ func TestDataGrid_SelectAll(t *testing.T) {
 		data[i] = map[string]any{"v": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	g.SelectAll()
 
@@ -126,7 +126,7 @@ func TestDataGrid_SelectAll(t *testing.T) {
 func TestDataGrid_SelectAllSingleRow(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 
 	g.SelectAll() // should be a no-op for single-row mode
 	rows := g.API().GetSelectedRows()
@@ -138,7 +138,7 @@ func TestDataGrid_SelectAllSingleRow(t *testing.T) {
 func TestDataGrid_SelectionNone(t *testing.T) {
 	data := []map[string]any{{"v": 1}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionNone
+	g.SetSelectionMode(SelectionNone)
 
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
 	rows := g.API().GetSelectedRows()
@@ -150,12 +150,12 @@ func TestDataGrid_SelectionNone(t *testing.T) {
 func TestDataGrid_SelectionCallback(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 
 	var received []int
-	g.OnSelectionChanged = func(rows []int) {
+	g.SetOnSelectionChanged(func(rows []int) {
 		received = rows
-	}
+	})
 
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
 	if len(received) != 1 {

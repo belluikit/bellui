@@ -64,7 +64,7 @@ func TestDataGrid_EditDefaultEditable(t *testing.T) {
 	g := newTestGrid(t, data, []*ColumnDef{
 		{Field: "name"}, // Editable is nil, DefaultColDef.Editable is false
 	})
-	g.DefaultColDef = &DefaultColumnDef{Editable: false}
+	g.SetDefaultColDef(&DefaultColumnDef{Editable: false})
 
 	g.StartEditing(CellID{Row: 0, Col: 0})
 	if g.IsEditing() {
@@ -81,11 +81,11 @@ func TestDataGrid_CommitEdit(t *testing.T) {
 
 	var callbackFired bool
 	var cbOld, cbNew any
-	g.OnCellValueChanged = func(id CellID, oldValue, newValue any) {
+	g.SetOnCellValueChanged(func(id CellID, oldValue, newValue any) {
 		callbackFired = true
 		cbOld = oldValue
 		cbNew = newValue
-	}
+	})
 
 	g.StartEditing(CellID{Row: 0, Col: 0})
 	g.commitEdit("Bob")
@@ -476,9 +476,9 @@ func TestDataGrid_PasteRespectsEditable(t *testing.T) {
 	g := newTestGrid(t, data, []*ColumnDef{
 		{Field: "name", Editable: &editable},
 	})
-	g.OnCellValueChanged = func(CellID, any, any) {
+	g.SetOnCellValueChanged(func(CellID, any, any) {
 		t.Error("paste into a non-editable column must not fire OnCellValueChanged")
-	}
+	})
 
 	pasteInto(t, g, CellID{Row: 0, Col: 0}, "Mallory")
 
@@ -530,9 +530,9 @@ func TestDataGrid_PasteIntoEditableCell(t *testing.T) {
 	})
 
 	var cbOld, cbNew any
-	g.OnCellValueChanged = func(id CellID, oldValue, newValue any) {
+	g.SetOnCellValueChanged(func(id CellID, oldValue, newValue any) {
 		cbOld, cbNew = oldValue, newValue
-	}
+	})
 
 	pasteInto(t, g, CellID{Row: 0, Col: 0}, "Bob")
 

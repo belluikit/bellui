@@ -11,7 +11,7 @@ import (
 
 // setWidths gives g new defs for its columns a, b and c.
 func setWidths(g *DataGrid, a, b, c float32) {
-	g.ColumnDefs = []*ColumnDef{{Field: "a", Width: a}, {Field: "b", Width: b}, {Field: "c", Width: c}}
+	g.SetColumnDefs([]*ColumnDef{{Field: "a", Width: a}, {Field: "b", Width: b}, {Field: "c", Width: c}})
 	g.ResolveColumns()
 }
 
@@ -30,11 +30,11 @@ func TestDataGrid_NewDefWidth(t *testing.T) {
 	setWidths(g, 90, 150, 0)
 	assert.Equal(t, []float32{90, 150, 100}, colWidths(g), "the new width, and back to the default's")
 
-	g.ColumnDefs[1].Width = 70 // the same def, changed in place
+	g.columnDefs[1].Width = 70 // the same def, changed in place
 	g.ResolveColumns()
 	assert.Equal(t, []float32{90, 70, 100}, colWidths(g))
 
-	g.DefaultColDef = &DefaultColumnDef{Width: 60}
+	g.SetDefaultColDef(&DefaultColumnDef{Width: 60})
 	g.ResolveColumns()
 	assert.Equal(t, []float32{90, 70, 60}, colWidths(g), "a def with no width follows the default")
 }
