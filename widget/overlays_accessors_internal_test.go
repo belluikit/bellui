@@ -65,6 +65,57 @@ func TestPopUp_SetContent(t *testing.T) {
 	}
 }
 
+// Each shows on an open pop-up as on one that was given it before it opened, and the
+// same value again draws nothing.
+func TestPopUp_SettersWhileOpen(t *testing.T) {
+	test.NewTempApp(t)
+	content, other := blocks()
+	sets := map[string]func(*PopUp){
+		"content":    func(p *PopUp) { p.SetContent(other) },
+		"size share": func(p *PopUp) { p.SetSizeShare(geo.NewSize(0.5, 0.6)) },
+		"max size":   func(p *PopUp) { p.SetMaxSize(geo.NewSize(80, 70)) },
+		"not padded": func(p *PopUp) { p.SetPadded(false) },
+	}
+	for kind, make := range map[string]func(core.CanvasObject, core.Canvas) *PopUp{"pop-up": NewPopUp, "modal": NewModalPopUp} {
+		for name, set := range sets {
+			t.Run(kind+" "+name, func(t *testing.T) {
+				open := func(set func(*PopUp)) (*PopUp, core.Canvas) {
+					c := emptyCanvas(t)
+					p := make(content, c)
+					p.Resize(geo.NewSize(120, 110))
+					set(p)
+					p.ShowAtPosition(geo.NewPos(60, 60))
+					t.Cleanup(p.Hide)
+					test.Frame(c)
+					return p, c
+				}
+				_, c := open(set)
+				want := c.Capture()
+
+				p, c := open(func(*PopUp) {})
+				before := c.Capture()
+				assert.NotEqual(t, before, want, "the case proves nothing: nothing changed")
+				set(p)
+				test.Frame(c)
+				assert.Equal(t, want, c.Capture(), "the change is not shown")
+
+				drawn := 0
+				p.onRefresh = func() { drawn++ }
+				set(p)
+				test.Frame(c)
+				assert.Zero(t, drawn, "the same value again draws")
+				p.Refresh()
+				test.Frame(c)
+				assert.NotZero(t, drawn, "a draw is counted")
+			})
+		}
+	}
+	p := NewPopUp(content, emptyCanvas(t))
+	p.SetPadded(false)
+	p.SetPadded(true)
+	assert.False(t, p.noPadding)
+}
+
 func TestPopUp_DismissedEvent(t *testing.T) {
 	test.NewTempApp(t)
 	c := emptyCanvas(t)
@@ -329,6 +380,7 @@ func TestToast_SameValueDrawsNothing(t *testing.T) {
 	toast.SetText("Saved")
 	toast.SetImportance(MediumImportance)
 	toast.SetDuration(defaultToastDuration)
+	toast.SetDirection(bellui.DirectionAuto)
 	test.Frame(c)
 	assert.Zero(t, refreshed)
 	assert.Same(t, timer, toast.timer)
