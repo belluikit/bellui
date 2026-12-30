@@ -6,15 +6,15 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 type canvasDragState int
@@ -1484,11 +1484,13 @@ func (c *DAGCanvas) TappedSecondary(ev *event.PointEvent) {
 	}
 }
 
-// edgeAtPosition returns the EdgeWidget closest to the given screen position, or nil.
+// edgeAtPosition returns an edge on show within hit distance of the given screen
+// position, or nil. As in the other two searches, asking Visible also lays the
+// canvas out if a change is waiting for the next frame.
 func (c *DAGCanvas) edgeAtPosition(screenPos geo.Position) *EdgeWidget {
 	threshold := float32(8)
 	for _, ew := range c.edges {
-		if HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
+		if ew.Visible() && HitTestBezier(ew.p0, ew.p1, ew.p2, ew.p3, screenPos, threshold) {
 			return ew
 		}
 	}
@@ -1605,6 +1607,7 @@ func (c *DAGCanvas) contextMenuSelection() {
 			continue
 		}
 		if f := c.OnEdgeSecondaryTapped; f != nil {
+			ew.Visible() // lays the canvas out if a change is waiting for the next frame
 			// Cubic bezier midpoint at t=0.5, as in anchorScreenPoint.
 			mid := geo.NewPos(
 				(ew.p0.X+3*ew.p1.X+3*ew.p2.X+ew.p3.X)/8,
@@ -1630,6 +1633,7 @@ func (c *DAGCanvas) contextMenuSelection() {
 			continue
 		}
 		if f := c.OnLinkEdgeSecondaryTapped; f != nil {
+			lw.Visible() // as for an edge
 			f(id, c.keyboardPointEvent(geo.NewPos((lw.p0.X+lw.p1.X)/2, (lw.p0.Y+lw.p1.Y)/2), geo.Position{}))
 		}
 		return

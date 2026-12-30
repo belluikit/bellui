@@ -8,13 +8,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/dag/dag"
+	"github.com/belluikit/bellui/x/dag/v2/dag"
 )
 
 // PropertiesPanel displays and edits the properties of the selected element:
@@ -77,11 +77,11 @@ func NewPropertiesPanel(registry *dag.Registry, cmds *CommandStack) *PropertiesP
 		streamInfo: widget.NewLabel(""),
 		empty:      widget.NewLabel("Select a node to view properties"),
 	}
-	p.header.TextStyle.Bold = true
+	p.header.SetTextStyle(bellui.TextStyle{Bold: true})
 	// Node labels and port summaries can be long; wrap them inside the
 	// panel's column rather than widening it.
 	for _, l := range []*widget.Label{p.header, p.typeLabel, p.streamInfo} {
-		l.Wrapping = bellui.TextWrapWord
+		l.SetWrapping(bellui.TextWrapWord)
 	}
 	p.content = container.NewVBox(p.empty)
 	p.ExtendBaseWidget(p)
@@ -89,8 +89,7 @@ func NewPropertiesPanel(registry *dag.Registry, cmds *CommandStack) *PropertiesP
 }
 
 // SetNode updates the panel to show the properties of the given node, with a
-// new form: a widget.Form keeps the rows it has drawn, so its Items cannot be
-// swapped for another node's. Pass nil to clear the panel entirely (any mode).
+// new form. Pass nil to clear the panel entirely (any mode).
 func (p *PropertiesPanel) SetNode(n *dag.Node) {
 	p.rebuilding = true
 	defer func() { p.rebuilding = false }()
@@ -103,8 +102,7 @@ func (p *PropertiesPanel) SetNode(n *dag.Node) {
 	p.linkEdge = nil
 	if n == nil {
 		p.component = nil
-		p.content.Objects = []core.CanvasObject{p.empty}
-		p.content.Refresh()
+		p.content.SetObjects(p.empty)
 		return
 	}
 
@@ -131,14 +129,13 @@ func (p *PropertiesPanel) SetNode(n *dag.Node) {
 	}
 	p.form = widget.NewForm(items...)
 
-	p.content.Objects = []core.CanvasObject{
+	p.content.SetObjects(
 		p.header,
 		p.typeLabel,
 		p.streamInfo,
 		widget.NewSeparator(),
 		p.form,
-	}
-	p.content.Refresh()
+	)
 }
 
 // nameEntry edits the node's label through RenameNodeCommand, one undoable
@@ -183,8 +180,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 	p.linkEdge = nil
 	p.group = g
 	if g == nil {
-		p.content.Objects = []core.CanvasObject{p.empty}
-		p.content.Refresh()
+		p.content.SetObjects(p.empty)
 		return
 	}
 
@@ -259,13 +255,12 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 	)
 	enableIf(p.elementsEditable(), labelEntry, colorEntry)
 	p.form = form
-	p.content.Objects = []core.CanvasObject{
+	p.content.SetObjects(
 		p.header,
 		p.typeLabel,
 		widget.NewSeparator(),
 		form,
-	}
-	p.content.Refresh()
+	)
 }
 
 // SetAnnotation updates the panel to edit an annotation's text and anchor.
@@ -281,8 +276,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 	p.linkEdge = nil
 	p.annotation = a
 	if a == nil {
-		p.content.Objects = []core.CanvasObject{p.empty}
-		p.content.Refresh()
+		p.content.SetObjects(p.empty)
 		return
 	}
 
@@ -317,8 +311,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 
 	targetSelect := widget.NewSelect(nil, nil)
 	populateTargets := func(kind dag.AnchorKind) {
-		targetSelect.Options = p.anchorCandidates(kind)
-		targetSelect.Refresh()
+		targetSelect.SetOptions(p.anchorCandidates(kind))
 	}
 	applyAnchor := func(kind dag.AnchorKind, anchorID string) {
 		if p.annotation == nil {
@@ -362,18 +355,18 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 	})
 	kindSelect.SetSelected(kindNames[a.AnchorKind])
 
-	targetSelect.OnChanged = func(sel string) {
+	targetSelect.SetOnChanged(func(sel string) {
 		if p.rebuilding || sel == "" {
 			return
 		}
-		kind := kindByName[kindSelect.Selected]
+		kind := kindByName[kindSelect.Selected()]
 		if kind == dag.AnchorNone {
 			return
 		}
 		applyAnchor(kind, anchorIDFromOption(sel))
-	}
+	})
 	selectTarget := func(anchorID string) {
-		for _, opt := range targetSelect.Options {
+		for _, opt := range targetSelect.Options() {
 			if anchorIDFromOption(opt) == anchorID {
 				targetSelect.SetSelected(opt)
 				return
@@ -398,14 +391,14 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 		// A kind picked with no target yet stores nothing. Keep it until the
 		// user picks a target or the stored anchor changes; a picked target
 		// the model rejected does snap back.
-		if !changed && !p.reverting && targetSelect.Selected == "" {
+		if !changed && !p.reverting && targetSelect.Selected() == "" {
 			return
 		}
-		if kindSelect.Selected != kindNames[cur.AnchorKind] {
+		if kindSelect.Selected() != kindNames[cur.AnchorKind] {
 			kindSelect.SetSelected(kindNames[cur.AnchorKind])
 			populateTargets(cur.AnchorKind)
 		}
-		if anchorIDFromOption(targetSelect.Selected) != cur.AnchorID {
+		if anchorIDFromOption(targetSelect.Selected()) != cur.AnchorID {
 			selectTarget(cur.AnchorID)
 		}
 	})
@@ -417,12 +410,11 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 	)
 	enableIf(p.annotationsEditable(), textEntry, kindSelect, targetSelect)
 	p.form = form
-	p.content.Objects = []core.CanvasObject{
+	p.content.SetObjects(
 		p.header,
 		widget.NewSeparator(),
 		form,
-	}
-	p.content.Refresh()
+	)
 }
 
 // SetLinkEdge updates the panel to edit a link edge's label.
@@ -438,8 +430,7 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 	p.annotation = nil
 	p.linkEdge = le
 	if le == nil {
-		p.content.Objects = []core.CanvasObject{p.empty}
-		p.content.Refresh()
+		p.content.SetObjects(p.empty)
 		return
 	}
 
@@ -476,13 +467,12 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 	)
 	enableIf(p.elementsEditable(), labelEntry)
 	p.form = form
-	p.content.Objects = []core.CanvasObject{
+	p.content.SetObjects(
 		p.header,
 		p.typeLabel,
 		widget.NewSeparator(),
 		form,
-	}
-	p.content.Refresh()
+	)
 }
 
 // anchorCandidates lists the selectable anchor targets for a kind as
@@ -732,11 +722,11 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 			p.setProp(pd.Key, v)
 		})
 		if b, ok := currentVal.(bool); ok {
-			check.Checked = b
+			check.SetCheckedSilently(b)
 		}
 		p.syncers = append(p.syncers, func(props map[string]any) {
 			b, _ := propValue(pd, props).(bool)
-			if check.Checked != b {
+			if check.Checked() != b {
 				check.SetChecked(b)
 			}
 		})
@@ -753,8 +743,8 @@ func (p *PropertiesPanel) createFormItem(pd dag.PropertyDef, props map[string]an
 		p.syncers = append(p.syncers, func(props map[string]any) {
 			s, _ := propValue(pd, props).(string)
 			switch {
-			case s == sel.Selected:
-			case slices.Contains(sel.Options, s):
+			case s == sel.Selected():
+			case slices.Contains(sel.Options(), s):
 				sel.SetSelected(s)
 			default:
 				// Unset, or a value the options lack (SetSelected would

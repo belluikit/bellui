@@ -173,6 +173,8 @@ are needed.
 - **Package `test/touch` is a touchscreen for tests.** It hands a finger's moves to the
   widget that would get them on a phone, so a test needs none of Bellui's `internal`
   packages for that.
+- **`test.PressKey` presses a key** as a window handles it, so Tab moves the focus and
+  Escape closes a pop-up.
 
 ## Containers
 
@@ -370,3 +372,12 @@ are as they were, with exported fields.
 
 - **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
   the new window at once.
+
+## Graphs
+
+The module is `github.com/belluikit/bellui/x/dag/v2`. Its import paths gain `/v2`
+after the first `dag`, as in `github.com/belluikit/bellui/x/dag/v2/dagwidget`. Its own
+types are as they were, with exported fields, and it reads the files it saved before.
+
+- **A change to the graph is drawn in the next frame**, as every other change is. A
+  click or a key that comes sooner already sees it.

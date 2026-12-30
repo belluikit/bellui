@@ -3,8 +3,8 @@ package dagwidget
 import (
 	"sort"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // This file is the canvas's selection API: the public Select*/ClearSelection

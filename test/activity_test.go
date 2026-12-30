@@ -28,6 +28,7 @@ func TestInputHelpers_StampUserActivity(t *testing.T) {
 		"LongPress":      func(_ test.WindowlessCanvas, o *inputTarget) { test.LongPress(o) },
 		"LongPressAt":    func(_ test.WindowlessCanvas, o *inputTarget) { test.LongPressAt(o, geo.NewPos(5, 5)) },
 		"Type":           func(_ test.WindowlessCanvas, o *inputTarget) { test.Type(o, "a") },
+		"PressKey":       func(c test.WindowlessCanvas, _ *inputTarget) { test.PressKey(c, event.KeyA, 0) },
 		"TypeOnCanvas":   func(c test.WindowlessCanvas, _ *inputTarget) { test.TypeOnCanvas(c, "a") },
 		"Compose":        func(c test.WindowlessCanvas, _ *inputTarget) { test.Compose(c, "ka", 2) },
 		"ComposeCommit":  func(c test.WindowlessCanvas, _ *inputTarget) { test.ComposeCommit(c, "か") },

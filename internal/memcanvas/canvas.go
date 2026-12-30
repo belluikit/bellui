@@ -50,7 +50,7 @@ type WindowlessCanvas interface {
 
 // Canvas is the in-memory canvas. Use [WindowlessCanvas] to refer to it
 // through an interface; the exported struct methods beyond that interface
-// (SetPainter, Hovered, FocusManager, ObjectTrees) exist for the two packages
+// (SetPainter, Hovered, FocusManager, TabEscape, ObjectTrees) exist for the two packages
 // that wrap it.
 type Canvas struct {
 	size    geo.Size
@@ -64,6 +64,7 @@ type Canvas struct {
 	content        core.CanvasObject
 	overlays       internal.OverlayStack
 	focusMgr       *intapp.FocusManager
+	tabEscape      driver.TabEscape
 	hovered        event.Hoverable
 	padded         bool
 	selectableMode bellui.SelectableMode
@@ -443,6 +444,10 @@ func (c *Canvas) Size() geo.Size {
 func (c *Canvas) Unfocus() {
 	c.FocusManager().Focus(nil)
 }
+
+// TabEscape returns the canvas's way out of a widget that keeps Tab, for a
+// driver synthesising key presses.
+func (c *Canvas) TabEscape() *driver.TabEscape { return &c.tabEscape }
 
 // FocusManager returns the focus manager governing the canvas: the topmost
 // overlay's when one is shown, otherwise the content's.
