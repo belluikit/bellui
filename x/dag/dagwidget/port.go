@@ -21,12 +21,13 @@ const portSize float32 = 12
 type PortWidget struct {
 	widget.BaseWidget
 
-	PortID    dag.PortID
-	Direction dag.PortDirection
-	TypeTag   string
-	Connected bool
-	Hovered   bool
-	ValidDrop bool
+	portID    dag.PortID
+	direction dag.PortDirection
+	typeTag   string
+	connected bool
+	hovered   bool
+	validDrop bool
+	rendered  bool // CreateRenderer has run
 
 	dagCanvas *DAGCanvas
 }
@@ -55,9 +56,9 @@ func (p *PortWidget) DragImage() core.CanvasObject { return nil }
 // NewPortWidget creates a new connection port.
 func NewPortWidget(pid dag.PortID, dir dag.PortDirection, typeTag string, dc *DAGCanvas) *PortWidget {
 	p := &PortWidget{
-		PortID:    pid,
-		Direction: dir,
-		TypeTag:   typeTag,
+		portID:    pid,
+		direction: dir,
+		typeTag:   typeTag,
 		dagCanvas: dc,
 	}
 	p.ExtendBaseWidget(p)
@@ -65,6 +66,7 @@ func NewPortWidget(pid dag.PortID, dir dag.PortDirection, typeTag string, dc *DA
 }
 
 func (p *PortWidget) CreateRenderer() core.WidgetRenderer {
+	p.rendered = true
 	circle := bellui.With(canvas.NewCircle(color.Transparent), func(c *canvas.Circle) {
 		c.SetStrokeColor(color.Transparent)
 		c.SetStrokeWidth(2)
@@ -96,12 +98,12 @@ func (p *PortWidget) Dragged(ev *event.DragEvent) {
 	}
 
 	if p.dagCanvas.dragState != dragConnecting {
-		if p.Direction == dag.PortOutput {
+		if p.direction == dag.PortOutput {
 			// Start a new connection from this output
-			p.dagCanvas.startConnection(p.PortID, p.screenCenter())
-		} else if p.Direction == dag.PortInput && p.Connected {
+			p.dagCanvas.startConnection(p.portID, p.screenCenter())
+		} else if p.direction == dag.PortInput && p.connected {
 			// Detach the incoming edge and reroute from the original source
-			p.dagCanvas.detachAndReroute(p.PortID)
+			p.dagCanvas.detachAndReroute(p.portID)
 		}
 	}
 
@@ -126,7 +128,7 @@ func (p *PortWidget) screenCenter() geo.Position {
 
 func (p *PortWidget) zoom() float32 {
 	if p.dagCanvas != nil {
-		return p.dagCanvas.Zoom
+		return p.dagCanvas.zoom
 	}
 	return 1.0
 }
@@ -168,11 +170,11 @@ func (r *portRenderer) applyTheme() {
 	var strokeColor color.Color = th.Color(theme.ColorNameOutline, v)
 	var fillColor color.Color = color.Transparent
 
-	if r.port.Connected {
+	if r.port.connected {
 		fillColor = th.Color(theme.ColorNamePrimary, v)
 		strokeColor = fillColor
 	}
-	if r.port.Hovered {
+	if r.port.hovered {
 		fillColor = withAlpha(th.Color(theme.ColorNamePrimary, v), 80)
 	}
 
@@ -182,7 +184,7 @@ func (r *portRenderer) applyTheme() {
 	r.circle.SetStrokeWidth(2 * z)
 	r.circle.Refresh()
 
-	if r.port.ValidDrop {
+	if r.port.validDrop {
 		r.ring.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 		r.ring.SetStrokeWidth(2 * z)
 		r.ring.Show()

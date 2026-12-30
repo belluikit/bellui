@@ -19,10 +19,11 @@ import (
 type GroupEdgeWidget struct {
 	widget.BaseWidget
 
-	EdgeID   string
-	Source   string // group ID
-	Target   string // group ID
-	Selected bool
+	edgeID   string
+	source   string // group ID
+	target   string // group ID
+	selected bool
+	rendered bool // CreateRenderer has run
 
 	// Computed screen endpoints (border points of the two group rects).
 	p0, p1 geo.Position
@@ -35,9 +36,9 @@ var _ core.Widget = (*GroupEdgeWidget)(nil)
 // NewGroupEdgeWidget creates a widget for a dag.GroupEdge.
 func NewGroupEdgeWidget(id, src, tgt string, dc *DAGCanvas) *GroupEdgeWidget {
 	e := &GroupEdgeWidget{
-		EdgeID:    id,
-		Source:    src,
-		Target:    tgt,
+		edgeID:    id,
+		source:    src,
+		target:    tgt,
 		dagCanvas: dc,
 	}
 	e.ExtendBaseWidget(e)
@@ -48,8 +49,8 @@ func NewGroupEdgeWidget(id, src, tgt string, dc *DAGCanvas) *GroupEdgeWidget {
 // groups' current screen rectangles.
 func (e *GroupEdgeWidget) updateEndpoints() {
 	c := e.dagCanvas
-	src := c.Graph.Groups[e.Source]
-	tgt := c.Graph.Groups[e.Target]
+	src := c.graph.Groups[e.source]
+	tgt := c.graph.Groups[e.target]
 	if src == nil || tgt == nil {
 		e.Hide()
 		return
@@ -70,6 +71,7 @@ func (e *GroupEdgeWidget) MinSize() geo.Size {
 }
 
 func (e *GroupEdgeWidget) CreateRenderer() core.WidgetRenderer {
+	e.rendered = true
 	return &groupEdgeRenderer{
 		edge:  e,
 		line:  &canvas.Path{},
@@ -96,12 +98,12 @@ func (r *groupEdgeRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := float32(1.0)
 	if c != nil {
-		z = c.Zoom
+		z = c.zoom
 	}
 
 	col := th.Color(theme.ColorNameOutline, v)
 	width := 2 * z
-	if e.Selected {
+	if e.selected {
 		col = th.Color(theme.ColorNamePrimary, v)
 		width = 3 * z
 	}

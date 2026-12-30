@@ -89,15 +89,12 @@ type Chart struct {
 	// Drilldown state
 	drilldownStack []drilldownEntry
 
-	// Event bus
-	Events *interact.EventBus
-
-	// Convenience callbacks — shorthand alternatives to Events.On(...).
-	// Both the callback and Events bus fire for the same event.
-	// Deprecated: prefer Events.On(EventClick, ...) for new code.
-	OnClick       func(interact.HitResult)
-	OnZoomChange  func(interact.DataWindow)
-	OnBrushSelect func(interact.BrushSelectEvent)
+	// events is the bus. The three others tell the same as some of its events,
+	// after them, with a handler and listeners of their own.
+	events        *interact.EventBus
+	clicked       callback[func(interact.HitResult)]
+	zoomChanged   callback[func(interact.DataWindow)]
+	brushSelected callback[func(interact.BrushSelectEvent)]
 }
 
 type drilldownEntry struct {
@@ -126,7 +123,7 @@ func New(opt Option) *Chart {
 			hitTester:    interact.NewHitTester(),
 			seriesColors: make(map[int]color.Color),
 		},
-		Events:       interact.NewEventBus(),
+		events:       interact.NewEventBus(),
 		drawingStore: interact.NewDrawingStore(),
 	}
 	c.animCtrl = animate.NewController(func() { c.refreshDirty(dirtyFull) })
@@ -391,7 +388,7 @@ func (c *Chart) drillInto(label string, childOpt Option, hit *interact.HitResult
 	}
 	c.mu.Unlock()
 
-	c.Events.Emit(interact.DrilldownEvent{
+	c.events.Emit(interact.DrilldownEvent{
 		Event: interact.Event{Type: interact.EventDrilldown},
 		Path:  c.DrillPath(),
 		Hit:   hit,
@@ -432,7 +429,7 @@ func (c *Chart) drillToDepth(depth int) {
 	}
 	c.mu.Unlock()
 
-	c.Events.Emit(interact.DrilldownEvent{
+	c.events.Emit(interact.DrilldownEvent{
 		Event: interact.Event{Type: interact.EventDrillUp},
 		Path:  c.DrillPath(),
 	})
@@ -716,7 +713,7 @@ func (c *Chart) HoverOut() {
 	c.pendingDirty |= dirtyTooltip
 	c.mu.Unlock()
 	c.Refresh()
-	c.Events.Emit(interact.Event{Type: interact.EventMouseOut})
+	c.events.Emit(interact.Event{Type: interact.EventMouseOut})
 }
 
 func (c *Chart) handleHover(pos geo.Position) {
@@ -729,7 +726,7 @@ func (c *Chart) handleHover(pos geo.Position) {
 			hit := c.tooltipState.Hits[0]
 			hit.PixelPos = pos
 			c.mu.RUnlock()
-			c.Events.Emit(interact.DataPointEvent{
+			c.events.Emit(interact.DataPointEvent{
 				Event:       interact.Event{Type: interact.EventHover},
 				SeriesIndex: hit.SeriesIndex,
 				SeriesName:  hit.SeriesName,
@@ -795,13 +792,13 @@ func (c *Chart) resolveHover(pos geo.Position) bool {
 // delta is the zoom direction: positive = zoom in, negative = zoom out.
 // Button clicks use a larger multiplier than scroll events for a meaningful per-click change.
 func (c *Chart) doZoom(delta float64) {
-	w, onZoom, changed := c.applyZoom(func(zs *interact.ZoomState) bool {
+	w, changed := c.applyZoom(func(zs *interact.ZoomState) bool {
 		return zs.ZoomAt(delta*3, 0.5)
 	})
 	if !changed {
 		return
 	}
-	c.emitZoomChange(w, onZoom)
+	c.emitZoomChange(w)
 }
 
 // resetZoom resets zoom to show all data.
@@ -809,26 +806,26 @@ func (c *Chart) resetZoom() {
 	c.mu.Lock()
 	c.rangeDirty = true // catch up with any data appended while zoomed away
 	c.mu.Unlock()
-	w, onZoom, changed := c.applyZoom(func(zs *interact.ZoomState) bool {
+	w, changed := c.applyZoom(func(zs *interact.ZoomState) bool {
 		zs.SetWindow(0, 1)
 		return true
 	})
 	if !changed {
 		return
 	}
-	c.emitZoomChange(w, onZoom)
+	c.emitZoomChange(w)
 }
 
-// applyZoom runs fn under lock with the zoom state. Returns the resulting window,
-// callback, and whether anything changed. If zoomState is nil, returns changed=false.
-func (c *Chart) applyZoom(fn func(*interact.ZoomState) bool) (interact.DataWindow, func(interact.DataWindow), bool) {
+// applyZoom runs fn under lock with the zoom state. Returns the resulting window
+// and whether anything changed. If zoomState is nil, returns changed=false.
+func (c *Chart) applyZoom(fn func(*interact.ZoomState) bool) (interact.DataWindow, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.zoomState == nil {
-		return interact.DataWindow{}, nil, false
+		return interact.DataWindow{}, false
 	}
 	if !fn(c.zoomState) {
-		return interact.DataWindow{}, nil, false
+		return interact.DataWindow{}, false
 	}
 	// User-initiated zoom/pan disables auto-follow so the viewport
 	// stays where the user put it instead of snapping back on the next append.
@@ -837,19 +834,17 @@ func (c *Chart) applyZoom(fn func(*interact.ZoomState) bool) (interact.DataWindo
 	c.zoomState.FollowLatest = false
 	c.pendingDirty = 0
 	c.rangeDirty = false
-	return c.zoomState.Window, c.OnZoomChange, true
+	return c.zoomState.Window, true
 }
 
 // emitZoomChange fires zoom events and has the chart redrawn in the next frame.
 // Must be called without lock held, from the main goroutine.
-func (c *Chart) emitZoomChange(w interact.DataWindow, onZoom func(interact.DataWindow)) {
-	c.Events.Emit(interact.ZoomChangeEvent{
+func (c *Chart) emitZoomChange(w interact.DataWindow) {
+	c.events.Emit(interact.ZoomChangeEvent{
 		Event: interact.Event{Type: interact.EventZoomChange},
 		Start: w.Start, End: w.End, FromUser: true,
 	})
-	if onZoom != nil {
-		onZoom(w)
-	}
+	c.zoomChanged.fire(func(f func(interact.DataWindow)) { f(w) })
 	// rangeDirty is NOT set here: the range stays frozen so the axis doesn't
 	// shift on every scroll tick during streaming. The range is rebuilt on zoom
 	// reset (resetZoom) instead.
@@ -877,7 +872,6 @@ type tapResult struct {
 	legendVisible bool
 	bcDepth       int
 	hit           *interact.HitResult
-	onClick       func(interact.HitResult)
 	drillCfg      *DrilldownConfig
 }
 
@@ -918,10 +912,9 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		point = c.pointAtLocked(e.Position)
 	}
 	drills := point != nil && c.option.Drilldown != nil && c.option.Drilldown.DataProvider != nil
-	onClick := c.OnClick
 	c.mu.Unlock()
 	if tooltipClick && !drills {
-		c.tooltipClicked(e.Position, point, onClick)
+		c.tooltipClicked(e.Position, point)
 		return
 	}
 
@@ -942,7 +935,7 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 	case "toolbox":
 		c.handleToolboxAction(result.toolboxAction)
 	case "legend":
-		c.Events.Emit(interact.LegendToggleEvent{
+		c.events.Emit(interact.LegendToggleEvent{
 			Event:       interact.Event{Type: interact.EventLegendToggle},
 			SeriesIndex: result.legendIndex,
 			SeriesName:  result.legendName,
@@ -967,7 +960,7 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 		}
 
 		hit := result.hit
-		c.pointClicked(hit, result.onClick)
+		c.pointClicked(hit)
 		drilled := false
 		if result.drillCfg != nil && result.drillCfg.DataProvider != nil {
 			label := c.drillLabel(hit)
@@ -998,7 +991,7 @@ func (c *Chart) Tapped(e *event.PointEvent) {
 // not drill at pos: a click on a drawing selects it, and any other click pins
 // the tooltip or dismisses a pinned one. A click on a point also reaches the
 // app (#1931); point is that point, or nil.
-func (c *Chart) tooltipClicked(pos geo.Position, point *interact.HitResult, onClick func(interact.HitResult)) {
+func (c *Chart) tooltipClicked(pos geo.Position, point *interact.HitResult) {
 	c.mu.Lock()
 	pinned := c.tooltipState.Pinned
 	c.mu.Unlock()
@@ -1010,7 +1003,7 @@ func (c *Chart) tooltipClicked(pos geo.Position, point *interact.HitResult, onCl
 		return
 	}
 	if point != nil {
-		c.pointClicked(point, onClick)
+		c.pointClicked(point)
 	}
 	c.toggleTooltipPin()
 }
@@ -1059,17 +1052,15 @@ func (c *Chart) hideTooltip() {
 
 // pointClicked tells the app a data point was clicked: the click event, then
 // OnClick.
-func (c *Chart) pointClicked(hit *interact.HitResult, onClick func(interact.HitResult)) {
-	c.Events.Emit(interact.DataPointEvent{
+func (c *Chart) pointClicked(hit *interact.HitResult) {
+	c.events.Emit(interact.DataPointEvent{
 		Event:       interact.Event{Type: interact.EventClick},
 		SeriesIndex: hit.SeriesIndex,
 		SeriesName:  hit.SeriesName,
 		DataIndex:   hit.DataIndex,
 		Value:       hit.Value,
 	})
-	if onClick != nil {
-		onClick(*hit)
-	}
+	c.clicked.fire(func(f func(interact.HitResult)) { f(*hit) })
 }
 
 // pointAtLocked returns the data point a click at pos lands on, as resolveTap
@@ -1153,7 +1144,6 @@ func (c *Chart) resolveTap(pos geo.Position) tapResult {
 			return tapResult{
 				kind:     "datapoint",
 				hit:      hit,
-				onClick:  c.OnClick,
 				drillCfg: c.option.Drilldown,
 			}
 		}
@@ -1169,7 +1159,6 @@ type scrollResult struct {
 	kind   string // "3d", "geo", "zoom", ""
 	scene  *fynecanvas.Scene3D
 	window interact.DataWindow
-	onZoom func(interact.DataWindow)
 }
 
 // Scrolled handles scroll events for zooming (DataZoom or 3D camera zoom).
@@ -1226,7 +1215,7 @@ func (c *Chart) applyScrollResult(result scrollResult) bool {
 		c.refreshDirty(dirtyFull)
 		return true
 	case "zoom":
-		c.emitZoomChange(result.window, result.onZoom)
+		c.emitZoomChange(result.window)
 		return true
 	default:
 		// Not consumed — Fyne will try the parent scrollable.
@@ -1307,7 +1296,7 @@ func (c *Chart) resolveZoom(x float32, s zoomStep) scrollResult {
 	}
 	if s.window(c.zoomState, centerNorm) {
 		c.zoomState.FollowLatest = false
-		return scrollResult{kind: "zoom", window: c.zoomState.Window, onZoom: c.OnZoomChange}
+		return scrollResult{kind: "zoom", window: c.zoomState.Window}
 	}
 	return scrollResult{}
 }
@@ -1326,7 +1315,6 @@ type dragResult struct {
 	kind   string // "geo", "3d", "brush", "pan", ""
 	scene  *fynecanvas.Scene3D
 	window interact.DataWindow
-	onZoom func(interact.DataWindow)
 }
 
 // ClaimsDrag takes a touch drag only when the chart will act on it, and leaves
@@ -1374,7 +1362,7 @@ func (c *Chart) Dragged(e *event.DragEvent) {
 	case "3d":
 		result.scene.Refresh()
 	case "pan":
-		c.emitZoomChange(result.window, result.onZoom)
+		c.emitZoomChange(result.window)
 	}
 }
 
@@ -1425,7 +1413,7 @@ func (c *Chart) resolveDrag(e *event.DragEvent) dragResult {
 		}
 		if c.zoomState.Pan(deltaNorm) {
 			c.zoomState.FollowLatest = false
-			return dragResult{kind: "pan", window: c.zoomState.Window, onZoom: c.OnZoomChange}
+			return dragResult{kind: "pan", window: c.zoomState.Window}
 		}
 	}
 
@@ -1434,9 +1422,8 @@ func (c *Chart) resolveDrag(e *event.DragEvent) dragResult {
 
 // dragEndResult holds the outcome of resolving a drag end under lock.
 type dragEndResult struct {
-	active  bool
-	evt     interact.BrushSelectEvent
-	onBrush func(interact.BrushSelectEvent)
+	active bool
+	evt    interact.BrushSelectEvent
 }
 
 // DragEnd completes a drag operation, finalizing brush selection if active.
@@ -1446,10 +1433,8 @@ func (c *Chart) DragEnd() {
 	if !result.active {
 		return
 	}
-	c.Events.Emit(result.evt)
-	if result.onBrush != nil {
-		result.onBrush(result.evt)
-	}
+	c.events.Emit(result.evt)
+	c.brushSelected.fire(func(f func(interact.BrushSelectEvent)) { f(result.evt) })
 	c.refreshDirty(dirtyBrush)
 }
 
@@ -1488,9 +1473,8 @@ func (c *Chart) resolveDragEnd() dragEndResult {
 	}
 
 	return dragEndResult{
-		active:  true,
-		evt:     evt,
-		onBrush: c.OnBrushSelect,
+		active: true,
+		evt:    evt,
 	}
 }
 
@@ -1538,7 +1522,7 @@ func (c *Chart) TypedRune(r rune) {
 	}
 	c.mu.Unlock()
 
-	c.Events.Emit(interact.KeyPressEvent{
+	c.events.Emit(interact.KeyPressEvent{
 		Event: interact.Event{Type: interact.EventKeyPress},
 		Rune:  r,
 	})
@@ -1605,7 +1589,7 @@ func (c *Chart) TypedKey(e *event.KeyEvent) {
 		c.mu.Unlock()
 	}
 
-	c.Events.Emit(interact.KeyPressEvent{
+	c.events.Emit(interact.KeyPressEvent{
 		Event:   interact.Event{Type: interact.EventKeyPress},
 		KeyName: e.Name,
 	})

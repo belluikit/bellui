@@ -30,7 +30,7 @@ func eventLog(c *Chart) *[]string {
 		interact.EventDrawingMoved: "moved", interact.EventDrawingDeleted: "deleted",
 	}
 	for et, name := range names {
-		c.Events.On(et, func(evt any) {
+		c.events.On(et, func(evt any) {
 			e := evt.(interact.DrawingEvent)
 			entry := fmt.Sprintf("%s %s", name, e.DrawingID)
 			if e.Drawing != nil {
@@ -40,7 +40,7 @@ func eventLog(c *Chart) *[]string {
 			log = append(log, entry)
 		})
 	}
-	c.Events.On(interact.EventDrawingToolChanged, func(evt any) {
+	c.events.On(interact.EventDrawingToolChanged, func(evt any) {
 		e := evt.(interact.DrawingToolEvent)
 		log = append(log, fmt.Sprintf("tool %s -> %s, now %s", e.Previous, e.Tool, c.DrawingTool()))
 	})
@@ -143,7 +143,7 @@ func TestDrawingTool_SwitchingFinishesTheLabel(t *testing.T) {
 // A handler of the created event can keep its own tool going.
 func TestDrawingTool_CreatedHandlerPicksTheTool(t *testing.T) {
 	c := plotChart(t)
-	c.Events.On(interact.EventDrawingCreated, func(any) { c.SetDrawingTool(interact.DrawingToolHLine) })
+	c.events.On(interact.EventDrawingCreated, func(any) { c.SetDrawingTool(interact.DrawingToolHLine) })
 	c.SetDrawingTool(interact.DrawingToolHLine)
 	changes := toolChanges(c)
 	tapAt(c, 300, 300)

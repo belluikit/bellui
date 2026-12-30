@@ -3,6 +3,7 @@ package component
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"time"
 
 	"github.com/belluikit/bellui/v2"
@@ -30,10 +31,8 @@ import (
 type TimelineControls struct {
 	widget.BaseWidget
 
-	// Labels name the steps, such as the year each one shows. A step without
-	// a name shows its number and the total. Call Refresh after changing them.
-	Labels []string
-
+	labels            []string // the names of the steps
+	drawn             bool     // CreateRenderer has run
 	state             *TimelineState
 	prev, play, next  *widget.IconButton
 	slider            *timelineSlider
@@ -46,7 +45,7 @@ type TimelineControls struct {
 
 // NewTimelineControls returns controls for ts, with the names of its steps.
 func NewTimelineControls(ts *TimelineState, labels ...string) *TimelineControls {
-	t := &TimelineControls{state: ts, Labels: labels}
+	t := &TimelineControls{state: ts, labels: slices.Clone(labels)}
 	t.prev = iconButton("Previous step", theme.MediaSkipPreviousIcon(), ts.Prev)
 	t.play = iconButton("Play", theme.MediaPlayIcon(), t.togglePlay)
 	t.next = iconButton("Next step", theme.MediaSkipNextIcon(), ts.Next)
@@ -60,6 +59,21 @@ func NewTimelineControls(ts *TimelineState, labels ...string) *TimelineControls 
 	t.ExtendBaseWidget(t)
 	t.sync()
 	return t
+}
+
+// Labels returns the names of the steps.
+func (t *TimelineControls) Labels() []string { return slices.Clone(t.labels) }
+
+// SetLabels names the steps, such as the year each one shows. A step without a name
+// shows its number and the total.
+func (t *TimelineControls) SetLabels(labels []string) {
+	if slices.Equal(t.labels, labels) {
+		return
+	}
+	t.labels = slices.Clone(labels)
+	if t.drawn {
+		t.Refresh()
+	}
 }
 
 // togglePlay pauses, or plays on. At the last step it starts over.
@@ -82,8 +96,8 @@ func (t *TimelineControls) start() {
 
 // stepName is what the label says at step i.
 func (t *TimelineControls) stepName(i int) string {
-	if i >= 0 && i < len(t.Labels) && t.Labels[i] != "" {
-		return t.Labels[i]
+	if i >= 0 && i < len(t.labels) && t.labels[i] != "" {
+		return t.labels[i]
 	}
 	if t.state.Total <= 0 {
 		return ""
@@ -147,6 +161,7 @@ func (t *TimelineControls) measure() {
 
 // CreateRenderer implements core.Widget.
 func (t *TimelineControls) CreateRenderer() core.WidgetRenderer {
+	t.drawn = true
 	t.measure()
 	t.sync()
 	t.stopWatch = t.state.watch(t.sync)

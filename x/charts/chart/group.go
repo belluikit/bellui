@@ -60,7 +60,7 @@ func NewChartGroup(panes ...Pane) *ChartGroup {
 // the zoom window to all other panes.
 func (g *ChartGroup) wireZoomSync(sourceIdx int) {
 	source := g.panes[sourceIdx].Chart
-	source.Events.On(interact.EventZoomChange, func(evt interface{}) {
+	source.events.On(interact.EventZoomChange, func(evt interface{}) {
 		if !g.syncEnabled {
 			return
 		}
@@ -84,7 +84,7 @@ func (g *ChartGroup) wireZoomSync(sourceIdx int) {
 // panes show a vertical crosshair at the same X position.
 func (g *ChartGroup) wireHoverSync(sourceIdx int) {
 	source := g.panes[sourceIdx].Chart
-	source.Events.On(interact.EventHover, func(evt interface{}) {
+	source.events.On(interact.EventHover, func(evt interface{}) {
 		if !g.syncEnabled || g.syncing {
 			return
 		}
@@ -102,7 +102,7 @@ func (g *ChartGroup) wireHoverSync(sourceIdx int) {
 			})
 		}
 	})
-	source.Events.On(interact.EventMouseOut, func(_ interface{}) {
+	source.events.On(interact.EventMouseOut, func(_ interface{}) {
 		if !g.syncEnabled || g.syncing {
 			return
 		}

@@ -46,7 +46,7 @@ func TestPaletteItem_MouseClickAndDragUnchanged(t *testing.T) {
 		if tc.tap {
 			item.Tapped(&event.PointEvent{})
 		}
-		assert.Len(t, c.Graph.Nodes, 1, tc.name)
+		assert.Len(t, c.graph.Nodes, 1, tc.name)
 	}
 }
 
@@ -57,5 +57,5 @@ func TestPaletteItem_SecondaryMouseHoldAddsNothing(t *testing.T) {
 	secondary := &desktop.MouseEvent{Button: desktop.MouseButtonSecondary}
 	item.MouseDown(secondary)
 	item.MouseUp(secondary)
-	assert.Empty(t, c.Graph.Nodes)
+	assert.Empty(t, c.graph.Nodes)
 }

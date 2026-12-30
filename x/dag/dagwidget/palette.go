@@ -19,8 +19,8 @@ import (
 type Palette struct {
 	widget.BaseWidget
 
-	Registry  *dag.Registry
-	DAGCanvas *DAGCanvas
+	registry  *dag.Registry
+	dagCanvas *DAGCanvas
 
 	content *bellui.Container
 }
@@ -28,8 +28,8 @@ type Palette struct {
 // NewPalette creates a new component palette.
 func NewPalette(registry *dag.Registry, dc *DAGCanvas) *Palette {
 	p := &Palette{
-		Registry:  registry,
-		DAGCanvas: dc,
+		registry:  registry,
+		dagCanvas: dc,
 		content:   container.NewVBox(),
 	}
 	p.rebuild()
@@ -37,7 +37,26 @@ func NewPalette(registry *dag.Registry, dc *DAGCanvas) *Palette {
 	return p
 }
 
-// Rebuild reconstructs the palette UI from the current registry.
+// Registry returns the components on offer.
+func (p *Palette) Registry() *dag.Registry { return p.registry }
+
+// SetRegistry offers the components of another registry. After adding to the one
+// it has, call [Palette.Rebuild].
+func (p *Palette) SetRegistry(registry *dag.Registry) {
+	if p.registry == registry {
+		return
+	}
+	p.registry = registry
+	p.rebuild()
+}
+
+// DAGCanvas returns the canvas that gets the nodes, or nil.
+func (p *Palette) DAGCanvas() *DAGCanvas { return p.dagCanvas }
+
+// SetDAGCanvas sets the canvas that gets the nodes. With nil, nothing can be added.
+func (p *Palette) SetDAGCanvas(dc *DAGCanvas) { p.dagCanvas = dc }
+
+// Rebuild shows what is in the registry now, after components were added to it.
 func (p *Palette) Rebuild() {
 	p.rebuild()
 }
@@ -45,13 +64,16 @@ func (p *Palette) Rebuild() {
 func (p *Palette) rebuild() {
 	var items []core.CanvasObject
 
-	categories := p.Registry.Categories()
+	var categories []string
+	if p.registry != nil {
+		categories = p.registry.Categories()
+	}
 	for _, cat := range categories {
 		// Category header
 		header := widget.NewRichTextFromMarkdown("**" + cat + "**")
 		items = append(items, header)
 
-		comps := p.Registry.ByCategory(cat)
+		comps := p.registry.ByCategory(cat)
 		for _, comp := range comps {
 			item := newPaletteItem(comp, p)
 			items = append(items, item)
@@ -160,8 +182,8 @@ func (item *paletteItem) DragImage() core.CanvasObject {
 // Tapped adds this component at the viewport center, or the nearest free spot
 // around it (fallback when not dragged).
 func (item *paletteItem) Tapped(_ *event.PointEvent) {
-	dc := item.palette.DAGCanvas
-	if dc == nil || !dc.Capabilities.AddNodes {
+	dc := item.palette.dagCanvas
+	if dc == nil || !dc.capabilities.AddNodes {
 		return
 	}
 	size := dc.Size()
@@ -184,8 +206,8 @@ func (item *paletteItem) DragEnd() {
 	}
 	item.dragging = false
 
-	dc := item.palette.DAGCanvas
-	if dc == nil || !dc.Capabilities.AddNodes {
+	dc := item.palette.dagCanvas
+	if dc == nil || !dc.capabilities.AddNodes {
 		return
 	}
 

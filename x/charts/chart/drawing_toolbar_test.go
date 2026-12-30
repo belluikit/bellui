@@ -26,7 +26,7 @@ func drawingChart(t *testing.T) *Chart {
 // toolChanges records the chart's EventDrawingToolChanged events.
 func toolChanges(c *Chart) *[]interact.DrawingToolEvent {
 	var got []interact.DrawingToolEvent
-	c.Events.On(interact.EventDrawingToolChanged, func(evt any) {
+	c.events.On(interact.EventDrawingToolChanged, func(evt any) {
 		got = append(got, evt.(interact.DrawingToolEvent))
 	})
 	return &got
@@ -455,7 +455,7 @@ func TestClearDrawingsEmitsDeleted(t *testing.T) {
 	c.AddDrawing(&interact.HLineDrawing{DrawingBase: interact.DrawingBase{ID_: "h1"}})
 	c.AddDrawing(&interact.HLineDrawing{DrawingBase: interact.DrawingBase{ID_: "h2"}})
 	var deleted []interact.DrawingID
-	c.Events.On(interact.EventDrawingDeleted, func(evt any) {
+	c.events.On(interact.EventDrawingDeleted, func(evt any) {
 		deleted = append(deleted, evt.(interact.DrawingEvent).DrawingID)
 	})
 

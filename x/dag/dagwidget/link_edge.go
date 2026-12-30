@@ -31,13 +31,12 @@ const linkEdgeLabelStagger float32 = 0.15
 type LinkEdgeWidget struct {
 	widget.BaseWidget
 
-	EdgeID   string
-	Source   string // node ID
-	Target   string // node ID
-	Selected bool
-	// Dashed switches the line style. The default is solid so link edges read
-	// differently from dashed group dependency edges.
-	Dashed bool
+	edgeID   string
+	source   string // node ID
+	target   string // node ID
+	selected bool
+	dashed   bool
+	rendered bool // CreateRenderer has run
 
 	// Computed screen endpoints (border points of the two node rects).
 	p0, p1 geo.Position
@@ -54,9 +53,9 @@ var _ core.Widget = (*LinkEdgeWidget)(nil)
 // NewLinkEdgeWidget creates a widget for a dag.LinkEdge.
 func NewLinkEdgeWidget(id, src, tgt string, dc *DAGCanvas) *LinkEdgeWidget {
 	e := &LinkEdgeWidget{
-		EdgeID:    id,
-		Source:    src,
-		Target:    tgt,
+		edgeID:    id,
+		source:    src,
+		target:    tgt,
 		labelT:    0.5,
 		dagCanvas: dc,
 	}
@@ -73,12 +72,12 @@ func NewLinkEdgeWidget(id, src, tgt string, dc *DAGCanvas) *LinkEdgeWidget {
 // hit-testing can tell the edges of a pair apart.
 func (e *LinkEdgeWidget) updateEndpoints() {
 	c := e.dagCanvas
-	if g := c.collapsedGroupOf(e.Source); g != nil && g == c.collapsedGroupOf(e.Target) {
+	if g := c.collapsedGroupOf(e.source); g != nil && g == c.collapsedGroupOf(e.target) {
 		e.Hide()
 		return
 	}
-	srcRect, ok0 := c.nodeVisibleScreenRect(e.Source)
-	tgtRect, ok1 := c.nodeVisibleScreenRect(e.Target)
+	srcRect, ok0 := c.nodeVisibleScreenRect(e.source)
+	tgtRect, ok1 := c.nodeVisibleScreenRect(e.target)
 	if !ok0 || !ok1 {
 		e.Hide()
 		return
@@ -86,7 +85,7 @@ func (e *LinkEdgeWidget) updateEndpoints() {
 	srcCenter, tgtCenter := rectCenter(srcRect), rectCenter(tgtRect)
 	rank, count := e.laneRank()
 	dx, dy := e.laneOffset(rank, count, srcCenter, tgtCenter, srcRect, tgtRect)
-	e.labelT = laneLabelT(rank, count, e.Source > e.Target)
+	e.labelT = laneLabelT(rank, count, e.source > e.target)
 	from := geo.NewPos(srcCenter.X+dx, srcCenter.Y+dy)
 	toward := geo.NewPos(tgtCenter.X+dx, tgtCenter.Y+dy)
 	e.p0 = rectBorderPointFrom(srcRect, from, toward)
@@ -100,9 +99,9 @@ func (e *LinkEdgeWidget) updateEndpoints() {
 // The common case — no coincident sibling — is (0, 1).
 func (e *LinkEdgeWidget) laneRank() (rank, count int) {
 	var ids []string
-	for id, le := range e.dagCanvas.Graph.LinkEdges {
-		if (le.Source == e.Source && le.Target == e.Target) ||
-			(le.Source == e.Target && le.Target == e.Source) {
+	for id, le := range e.dagCanvas.graph.LinkEdges {
+		if (le.Source == e.source && le.Target == e.target) ||
+			(le.Source == e.target && le.Target == e.source) {
 			ids = append(ids, id)
 		}
 	}
@@ -111,7 +110,7 @@ func (e *LinkEdgeWidget) laneRank() (rank, count int) {
 	}
 	sort.Strings(ids)
 	for i, id := range ids {
-		if id == e.EdgeID {
+		if id == e.edgeID {
 			return i, len(ids)
 		}
 	}
@@ -130,7 +129,7 @@ func (e *LinkEdgeWidget) laneOffset(rank, count int, srcCenter, tgtCenter geo.Po
 	if count < 2 {
 		return 0, 0
 	}
-	spacing := linkEdgeLaneSpacing * e.dagCanvas.Zoom
+	spacing := linkEdgeLaneSpacing * e.dagCanvas.zoom
 	maxOff := 0.4 * min32(
 		min32(srcRect.Size.Width, srcRect.Size.Height),
 		min32(tgtRect.Size.Width, tgtRect.Size.Height),
@@ -141,7 +140,7 @@ func (e *LinkEdgeWidget) laneOffset(rank, count int, srcCenter, tgtCenter geo.Po
 	offset := (float32(rank) - float32(count-1)/2) * spacing
 
 	from, to := srcCenter, tgtCenter
-	if e.Source > e.Target {
+	if e.source > e.target {
 		from, to = to, from
 	}
 	dirX, dirY := to.X-from.X, to.Y-from.Y
@@ -172,7 +171,7 @@ func (e *LinkEdgeWidget) labelText() string {
 	if e.dagCanvas == nil {
 		return ""
 	}
-	le := e.dagCanvas.Graph.LinkEdges[e.EdgeID]
+	le := e.dagCanvas.graph.LinkEdges[e.edgeID]
 	if le == nil {
 		return ""
 	}
@@ -185,6 +184,7 @@ func (e *LinkEdgeWidget) MinSize() geo.Size {
 }
 
 func (e *LinkEdgeWidget) CreateRenderer() core.WidgetRenderer {
+	e.rendered = true
 	return &linkEdgeRenderer{
 		edge:  e,
 		line:  &canvas.Path{},
@@ -213,12 +213,12 @@ func (r *linkEdgeRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := float32(1.0)
 	if c != nil {
-		z = c.Zoom
+		z = c.zoom
 	}
 
 	col := th.Color(theme.ColorNameOutline, v)
 	width := 2 * z
-	if e.Selected {
+	if e.selected {
 		col = th.Color(theme.ColorNamePrimary, v)
 		width = 3 * z
 	}
@@ -230,7 +230,7 @@ func (r *linkEdgeRenderer) Refresh() {
 	r.line.SetStrokeColor(col)
 	r.line.SetStrokeWidth(width)
 	r.line.SetFillColor(color.Transparent)
-	if e.Dashed {
+	if e.dashed {
 		r.line.SetDashPattern([]float32{6 * z, 4 * z})
 	} else {
 		r.line.SetDashPattern(nil)

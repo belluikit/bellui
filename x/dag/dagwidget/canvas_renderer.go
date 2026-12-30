@@ -47,7 +47,7 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 
 	// Nodes hidden inside collapsed groups, mapped to the hiding group ID.
 	hiddenNode := make(map[string]string)
-	for _, g := range c.Graph.Groups {
+	for _, g := range c.graph.Groups {
 		if !g.Collapsed {
 			continue
 		}
@@ -84,7 +84,7 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 
 	// Groups (below everything else) with offscreen culling.
 	for id, gw := range c.groups {
-		g := c.Graph.Groups[id]
+		g := c.graph.Groups[id]
 		if g == nil {
 			continue
 		}
@@ -100,7 +100,7 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 
 	// Nodes with offscreen culling; members of collapsed groups are hidden.
 	for id, nw := range c.nodes {
-		node := c.Graph.Nodes[id]
+		node := c.graph.Nodes[id]
 		if node == nil {
 			continue
 		}
@@ -111,7 +111,7 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 		graphPos := geo.NewPos(node.Position[0], node.Position[1])
 		screenPos := c.graphToScreen(graphPos)
 		effSize := nw.effectiveSize()
-		nodeSize := geo.NewSize(effSize.Width*c.Zoom, effSize.Height*c.Zoom)
+		nodeSize := geo.NewSize(effSize.Width*c.zoom, effSize.Height*c.zoom)
 
 		if onScreen(screenPos, nodeSize, size) {
 			nw.Show()
@@ -125,8 +125,8 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 	// Edges: hide those entirely inside one collapsed group; the rest attach
 	// to port centers or, for hidden endpoints, the collapsed card's border.
 	for _, ew := range c.edges {
-		srcGroup, srcHidden := hiddenNode[ew.Source.NodeID]
-		tgtGroup, tgtHidden := hiddenNode[ew.Target.NodeID]
+		srcGroup, srcHidden := hiddenNode[ew.source.NodeID]
+		tgtGroup, tgtHidden := hiddenNode[ew.target.NodeID]
 		if srcHidden && tgtHidden && srcGroup == tgtGroup {
 			ew.Hide()
 			continue
@@ -148,13 +148,13 @@ func (r *dagCanvasRenderer) Layout(size geo.Size) {
 	// Annotations on top, then their leader lines (which need final node,
 	// group, and edge geometry).
 	for id, aw := range c.annotations {
-		a := c.Graph.Annotations[id]
+		a := c.graph.Annotations[id]
 		if a == nil {
 			continue
 		}
 		screenPos := c.graphToScreen(geo.NewPos(a.Position[0], a.Position[1]))
 		eff := aw.effectiveSize()
-		boxSize := geo.NewSize(eff.Width*c.Zoom, eff.Height*c.Zoom)
+		boxSize := geo.NewSize(eff.Width*c.zoom, eff.Height*c.zoom)
 		if onScreen(screenPos, boxSize, size) {
 			aw.Show()
 			aw.Move(screenPos)
@@ -306,7 +306,7 @@ func (r *dagCanvasRenderer) updateGhostEdge() {
 		r.ghostArrow[1] = canvas.NewLine(color.Transparent)
 		r.dirty = true
 	}
-	wingL, wingR := ArrowheadPoints(points[n-1], tgt, arrowSize*c.Zoom)
+	wingL, wingR := ArrowheadPoints(points[n-1], tgt, arrowSize*c.zoom)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.ghostArrow[i]
 		a.SetPosition1(tgt)
@@ -339,7 +339,7 @@ func (r *dagCanvasRenderer) updateGhostGroupEdge() {
 	th := c.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	col := withAlpha(th.Color(theme.ColorNamePrimary, v), 128)
-	z := c.Zoom
+	z := c.zoom
 
 	src := pending.sourcePos
 	tgt := pending.currentPos
@@ -397,7 +397,7 @@ func (r *dagCanvasRenderer) updateGhostLinkEdge() {
 	r.ghostLinkLine.Show()
 	r.ghostLinkLine.Refresh()
 
-	wingL, wingR := ArrowheadPoints(src, tgt, arrowSize*c.Zoom)
+	wingL, wingR := ArrowheadPoints(src, tgt, arrowSize*c.zoom)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.ghostLinkArrow[i]
 		a.SetPosition1(tgt)

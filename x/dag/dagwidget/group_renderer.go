@@ -142,11 +142,11 @@ func (r *groupRenderer) applyTheme() {
 	stroke := th.Color(theme.ColorNameSeparator, v)
 	strokeW := 1.5 * z
 	switch {
-	case g.DropHighlight:
+	case g.dropHighlight:
 		fillAlpha = 48
 		stroke = th.Color(theme.ColorNamePrimary, v)
 		strokeW = 2.5 * z
-	case g.Selected:
+	case g.selected:
 		stroke = th.Color(theme.ColorNamePrimary, v)
 		strokeW = 2.5 * z
 	}

@@ -92,7 +92,7 @@ func TestTimelineControls_StepAndFollow(t *testing.T) {
 		t.Errorf("steps applied: %s, want each once", got)
 	}
 
-	c.Labels[2] = "now"
+	c.labels[2] = "now"
 	c.Refresh()
 	test.Frame(w.Canvas())
 	wantControls(t, c, `"now" 2/2 Play no-next`)
