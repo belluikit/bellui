@@ -3,9 +3,9 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // resizeGrid shows a one-row grid of the given columns in a window of the

@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestViewport_UniformRows(t *testing.T) {

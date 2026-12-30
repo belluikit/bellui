@@ -3,7 +3,7 @@ package sparkline
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func TestSparkline_HoverPointDetection(t *testing.T) {
@@ -18,8 +18,8 @@ func TestSparkline_HoverPointDetection(t *testing.T) {
 	// Test that updateHoverPoint computes the right index
 	// We can't call it directly since it calls Refresh, but we can test
 	// the math used to compute the index
-	data := s.Data
-	pad := s.Opts.Padding
+	data := s.data
+	pad := s.opts.Padding
 	drawW := s.Size().Width - pad*2
 
 	testCases := []struct {
@@ -56,17 +56,17 @@ func TestSparkline_HoverPointDetection(t *testing.T) {
 func TestSparkline_HighlightIndexUpdates(t *testing.T) {
 	s := NewLine([]float64{1, 2, 3})
 
-	if s.Opts.HighlightIndex != -1 {
-		t.Errorf("expected initial highlight index -1, got %d", s.Opts.HighlightIndex)
+	if s.opts.HighlightIndex != -1 {
+		t.Errorf("expected initial highlight index -1, got %d", s.opts.HighlightIndex)
 	}
 
 	s.SetHighlight(1)
-	if s.Opts.HighlightIndex != 1 {
-		t.Errorf("expected highlight index 1, got %d", s.Opts.HighlightIndex)
+	if s.opts.HighlightIndex != 1 {
+		t.Errorf("expected highlight index 1, got %d", s.opts.HighlightIndex)
 	}
 
 	s.SetHighlight(-1)
-	if s.Opts.HighlightIndex != -1 {
-		t.Errorf("expected highlight cleared, got %d", s.Opts.HighlightIndex)
+	if s.opts.HighlightIndex != -1 {
+		t.Errorf("expected highlight cleared, got %d", s.opts.HighlightIndex)
 	}
 }

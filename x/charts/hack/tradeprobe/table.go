@@ -1,5 +1,3 @@
-//go:build !notable
-
 package main
 
 import (
@@ -7,7 +5,8 @@ import (
 	"time"
 
 	"github.com/belluikit/bellui/v2/core"
-	"github.com/belluikit/bellui/x/tables"
+
+	"github.com/belluikit/bellui/x/tables/v2"
 )
 
 var grid *tables.DataGrid

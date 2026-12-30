@@ -7,12 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // While OnCellClicked is set a grid shows that its rows take taps (#1763): a
@@ -32,7 +31,7 @@ func tapGrid(t *testing.T, onClick bool) (*DataGrid, *[]CellID) {
 	g := newTestGrid(t, data, []*ColumnDef{{ColID: "a", Field: "a"}, {ColID: "b", Field: "b", Pinned: PinRight}})
 	clicked := &[]CellID{}
 	if onClick {
-		g.OnCellClicked = func(id CellID) { *clicked = append(*clicked, id) }
+		g.SetOnCellClicked(func(id CellID) { *clicked = append(*clicked, id) })
 	}
 	layOut(t, g)
 	return g, clicked
@@ -177,7 +176,7 @@ func TestDataGrid_TapFeedback_HoverAndCursor(t *testing.T) {
 	y, h := g.viewport.RowY(4)
 	assert.Equal(t, geo.NewPos(0, g.bodyTop()+y), g.hoverTint.Position())
 	assert.Equal(t, geo.NewSize(g.Size().Width, h), g.hoverTint.Size())
-	assert.Equal(t, theme.Color(theme.ColorNameHover), g.hoverTint.FillColor, "the hover is not the theme's hover state layer")
+	assert.Equal(t, theme.Color(theme.ColorNameHover), g.hoverTint.FillColor(), "the hover is not the theme's hover state layer")
 	assert.Equal(t, desktop.PointerCursor, g.Cursor(), "the cursor over a row is not the pointer")
 
 	// The header keeps the default cursor, and its borders the resize one.
@@ -221,7 +220,7 @@ func TestDataGrid_TapFeedback_Off(t *testing.T) {
 		},
 		"HideTapFeedback": func(t *testing.T) *DataGrid {
 			g, _ := tapGrid(t, true)
-			g.Options.HideTapFeedback = true
+			setOptions(g, func(o *GridOptions) { o.HideTapFeedback = true })
 			return g
 		},
 		"disabled": func(t *testing.T) *DataGrid {
@@ -258,7 +257,7 @@ func TestDataGrid_TapFeedback_NotOnGroupHeader(t *testing.T) {
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "dept", Width: 80}, {Field: "name", Width: 100}})
 	g.API().SetRowGroupColumn("dept")
-	g.OnCellClicked = func(CellID) {}
+	g.SetOnCellClicked(func(CellID) {})
 	layOut(t, g)
 	require.True(t, g.IsGroupRow(0))
 	p := rowAt(g, 0)
@@ -278,7 +277,7 @@ func TestDataGrid_TapFeedback_NotOnGroupHeader(t *testing.T) {
 // The two layers lie above every cell band and below the group headers.
 func TestDataGrid_TapFeedback_Layers(t *testing.T) {
 	g, _ := tapGrid(t, true)
-	objs := test.WidgetRenderer(g).Objects()
+	objs := drawnBy(g).Objects()
 	index := func(o any) int {
 		for i, x := range objs {
 			if x == o {
@@ -290,7 +289,7 @@ func TestDataGrid_TapFeedback_Layers(t *testing.T) {
 	hover, ripple := index(g.hoverTint), index(g.tapRipple)
 	require.GreaterOrEqual(t, hover, 0, "the hover layer is not drawn")
 	require.GreaterOrEqual(t, ripple, 0, "the press is not drawn")
-	for _, band := range []any{g.pinnedLeftCells, g.scrollContent.Scroll, g.pinnedRightCells} {
+	for _, band := range []any{g.pinnedLeftCells, g.scrollContent.Scroll(), g.pinnedRightCells} {
 		assert.Less(t, index(band), hover)
 		assert.Less(t, index(band), ripple)
 	}

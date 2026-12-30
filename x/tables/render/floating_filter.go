@@ -1,10 +1,10 @@
 package render
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // FloatingFilterAccess is the interface the FloatingFilterRow needs from the
@@ -30,7 +30,7 @@ type floatingFilterTexts interface {
 type FloatingFilterRow struct {
 	widget.BaseWidget
 
-	Grid     FloatingFilterAccess
+	grid     FloatingFilterAccess
 	viewport *Viewport
 	entries  []*widget.Entry
 	// texts is the filter text each entry was last known to show.
@@ -40,12 +40,15 @@ type FloatingFilterRow struct {
 // NewFloatingFilterRow creates a floating filter row.
 func NewFloatingFilterRow(grid FloatingFilterAccess, viewport *Viewport) *FloatingFilterRow {
 	f := &FloatingFilterRow{
-		Grid:     grid,
+		grid:     grid,
 		viewport: viewport,
 	}
 	f.ExtendBaseWidget(f)
 	return f
 }
+
+// Grid returns the grid the widget draws for.
+func (f *FloatingFilterRow) Grid() FloatingFilterAccess { return f.grid }
 
 // HoldsFocusable reports whether o is one of the row's filter entries.
 func (f *FloatingFilterRow) HoldsFocusable(o any) bool {
@@ -65,7 +68,7 @@ func (f *FloatingFilterRow) CreateRenderer() core.WidgetRenderer {
 // syncTexts shows each column's filter text in its entry, when it is another
 // than the entry was last known to show, without reporting it as typed.
 func (f *FloatingFilterRow) syncTexts(colCount int) {
-	grid, ok := f.Grid.(floatingFilterTexts)
+	grid, ok := f.grid.(floatingFilterTexts)
 	if !ok {
 		return
 	}
@@ -76,10 +79,10 @@ func (f *FloatingFilterRow) syncTexts(colCount int) {
 		}
 		f.texts[col] = text
 		e := f.entries[col]
-		report := e.OnChanged
-		e.OnChanged = nil
+		report := e.OnChanged()
+		e.SetOnChanged(nil)
 		e.SetText(text)
-		e.OnChanged = report
+		e.SetOnChanged(report)
 	}
 }
 
@@ -112,7 +115,7 @@ func (r *floatingFilterRenderer) Objects() []core.CanvasObject {
 func (r *floatingFilterRenderer) Destroy() {}
 
 func (r *floatingFilterRenderer) rebuild(size geo.Size) {
-	grid := r.row.Grid
+	grid := r.row.grid
 	colCount := grid.HeaderColumnCount()
 
 	// Ensure one entry per visible column. Each entry's OnChanged reports its own
@@ -121,11 +124,11 @@ func (r *floatingFilterRenderer) rebuild(size geo.Size) {
 	for len(r.row.entries) < colCount {
 		absCol := len(r.row.entries)
 		e := widget.NewEntry()
-		e.PlaceHolder = "Filter..."
-		e.OnChanged = func(text string) {
+		e.SetPlaceHolder("Filter...")
+		e.SetOnChanged(func(text string) {
 			r.row.texts[absCol] = text
 			grid.OnFloatingFilterChanged(absCol, text)
-		}
+		})
 		r.row.entries = append(r.row.entries, e)
 		r.row.texts = append(r.row.texts, "")
 	}

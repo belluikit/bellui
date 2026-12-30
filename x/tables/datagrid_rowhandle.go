@@ -4,16 +4,16 @@ import (
 	"image/color"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // Touch reordering (#1512, owner decision 1): a drag that starts on a
@@ -76,7 +76,7 @@ func (r *rowHandleRenderer) UpdateCell(obj core.CanvasObject, p cell.Params) {
 // the app explains if it wants to.
 func (g *DataGrid) reorderOffReason() string {
 	switch {
-	case !g.Options.RowDragEnabled || g.disabled:
+	case !g.options.RowDragEnabled || g.disabled:
 		return ""
 	case len(g.sortModel) > 0:
 		return "Clear the sort to reorder rows"
@@ -108,7 +108,7 @@ func (g *DataGrid) showReorderHint() {
 	// a Mac). A different message, or one after the last has gone, replaces
 	// it.
 	if g.reorderHint != nil {
-		if g.reorderHint.Text == msg && time.Since(g.reorderHintAt) < hintShowing(g.reorderHint) {
+		if g.reorderHint.Text() == msg && time.Since(g.reorderHintAt) < hintShowing(g.reorderHint) {
 			return
 		}
 		g.reorderHint.Dismiss()
@@ -122,8 +122,8 @@ func (g *DataGrid) showReorderHint() {
 // put a second toast up before the first one's timer took it down, and the
 // two overlapped (seen on a Mac).
 func hintShowing(t *widget.Toast) time.Duration {
-	if t.Duration > 0 {
-		return t.Duration
+	if t.Duration() > 0 {
+		return t.Duration()
 	}
 	return 3 * time.Second
 }
@@ -254,7 +254,7 @@ func (g *DataGrid) holdHasResult(pos geo.Position) bool {
 	if id.Row < 0 || id.Col < 0 {
 		return false
 	}
-	if g.rowsReorderable() || g.OnCellSecondaryTapped != nil {
+	if g.rowsReorderable() || g.cellSecondaryTapped.Heard() {
 		return true
 	}
 	return len(g.RowSwipeMenuItems(g.sourceRow(id.Row))) > 0
@@ -348,7 +348,7 @@ func (c *liftCover) Dragged(e *event.DragEvent) {
 	case holdSwipe:
 		g.moveSwipe(e.Dragged.DX)
 	case holdScroll:
-		g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{
+		g.scrollContent.Scroll().Scrolled(&event.ScrollEvent{
 			PointEvent: e.PointEvent,
 			Scrolled:   e.Dragged,
 			Source:     event.ScrollSourceTouch,

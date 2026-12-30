@@ -3,18 +3,18 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // newMasterDetailGrid builds a rendered grid with master-detail configured.
 func newMasterDetailGrid(t *testing.T, data []map[string]any, cfg MasterDetailConfig) *DataGrid {
 	t.Helper()
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.MasterDetail = cfg
+	g.SetMasterDetail(cfg)
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(400, 400))
@@ -254,7 +254,7 @@ func TestMasterDetail_ContentRendered(t *testing.T) {
 	g := newMasterDetailGrid(t, data, cfg)
 
 	inScene := func() bool {
-		r := test.WidgetRenderer(g.cellsWidget)
+		r := drawnBy(g.cellsWidget)
 		for _, o := range r.Objects() {
 			if o == marker {
 				return true
@@ -281,7 +281,7 @@ func TestMasterDetail_InactiveIsInert(t *testing.T) {
 	data := []map[string]any{{"name": "A"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
 	// Enabled but no renderer / no height ⇒ inactive.
-	g.MasterDetail = MasterDetailConfig{Enabled: true}
+	g.SetMasterDetail(MasterDetailConfig{Enabled: true})
 	if g.masterDetailActive() {
 		t.Fatal("expected inactive without renderer/height")
 	}

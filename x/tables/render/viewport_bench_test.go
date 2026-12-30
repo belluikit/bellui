@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 func BenchmarkViewport_UniformRows_100K(b *testing.B) {

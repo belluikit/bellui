@@ -5,11 +5,11 @@ import (
 	"image"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // A group's disclosure arrows are the theme's own icons, MenuDropDownIcon when
@@ -41,10 +41,10 @@ func TestDataGrid_GroupArrowsAreThemeIcons(t *testing.T) {
 	origin := g.groupRowOverlay.Position()
 	walkCanvasObjects(g.groupRowOverlay, func(o core.CanvasObject) {
 		icon, ok := o.(*canvas.Image)
-		if !ok || icon.Resource == nil || !icon.Visible() {
+		if !ok || icon.Resource() == nil || !icon.Visible() {
 			return
 		}
-		name := icon.Resource.Name()
+		name := icon.Resource().Name()
 		if !want[name] {
 			t.Errorf("group arrow shows %q, want a theme disclosure icon", name)
 			return

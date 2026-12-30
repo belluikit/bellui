@@ -6,9 +6,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The vertical scrollbar is never drawn over the last column (#1672): the
@@ -50,11 +50,11 @@ func TestDataGrid_LastColumnClearsTheScrollBar(t *testing.T) {
 func TestDataGrid_LastColumnClearsTheScrollBarRTL(t *testing.T) {
 	checked := 0
 	gridDirectionsRows(t, 60, geo.NewSize(411, 400), func(g *DataGrid) {
-		g.ColumnDefs = []*ColumnDef{
+		g.SetColumnDefs([]*ColumnDef{
 			{Field: "a", Width: 48},
 			{Field: "b", Width: 60, MinWidth: 60, Flex: 1},
 			{Field: "c", Width: 78},
-		}
+		})
 		g.ResolveColumns()
 	}, func(t *testing.T, rtl bool, g *DataGrid, _ bellui.Window) {
 		width, barW := g.Size().Width, g.scrollBarGap()

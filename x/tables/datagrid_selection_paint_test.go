@@ -8,16 +8,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // What the grid paints is what is selected (#1524): a cell selected on its
@@ -41,7 +41,7 @@ func paintGrid(t *testing.T, mode SelectionMode, dir bellui.TextDirection) *Data
 		{Field: "c", Width: 70},
 		{Field: "z", Width: 50, Pinned: PinRight},
 	})
-	g.SelectionMode = mode
+	g.SetSelectionMode(mode)
 	w := test.NewWindow(container.NewDirectionScope(g, dir))
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(500, 300))
@@ -63,7 +63,7 @@ func painted(t *testing.T, g *DataGrid, id CellID) bool {
 			return
 		}
 		p := origin.Add(o.Position())
-		if r, ok := o.(*canvas.Rectangle); ok && sameColor(r.FillColor, sel) {
+		if r, ok := o.(*canvas.Rectangle); ok && sameColor(r.FillColor(), sel) {
 			s := r.Size()
 			if at.X >= p.X && at.X < p.X+s.Width && at.Y >= p.Y && at.Y < p.Y+s.Height {
 				found = true
@@ -73,15 +73,15 @@ func painted(t *testing.T, g *DataGrid, id CellID) bool {
 		var kids []core.CanvasObject
 		switch v := o.(type) {
 		case *bellui.Container:
-			kids = v.Objects
+			kids = v.Objects()
 		case core.Widget:
-			kids = test.WidgetRenderer(v).Objects()
+			kids = drawnBy(v).Objects()
 		}
 		for _, k := range kids {
 			walk(k, p)
 		}
 	}
-	for _, o := range test.WidgetRenderer(g).Objects() {
+	for _, o := range drawnBy(g).Objects() {
 		walk(o, geo.Position{})
 	}
 	return found
@@ -150,9 +150,9 @@ func TestDataGrid_SelectedRowPaintedWhole(t *testing.T) {
 		// The row's background is its highlight: no cell of it gets one of
 		// its own on top (a rectangle per cell for every selected row).
 		sel := render.ResolveThemeColors().Selection
-		for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+		for _, o := range drawnBy(g.cellsWidget).Objects() {
 			r, ok := o.(*canvas.Rectangle)
-			if !ok || !r.Visible() || !sameColor(r.FillColor, sel) {
+			if !ok || !r.Visible() || !sameColor(r.FillColor(), sel) {
 				continue
 			}
 			for col := range 3 { // the main columns
@@ -181,12 +181,12 @@ func TestDataGrid_DeselectedRowNotPainted(t *testing.T) {
 	}
 
 	g := selectionColumnGrid(t, 400, 4, "alpha", "beta")
-	g.SelectionMode = SelectionSingleRow
+	g.SetSelectionMode(SelectionSingleRow)
 	g.Refresh()
 	clickBox(t, g, 1)
 	clickBox(t, g, 1)
 	box, _ := rowBox(t, g, 1)
-	assert.False(t, box.Checked, "the deselected row's checkbox is clear")
+	assert.False(t, box.Checked(), "the deselected row's checkbox is clear")
 }
 
 // A selected first cell's highlight is drawn under the row's disclosure
@@ -194,23 +194,23 @@ func TestDataGrid_DeselectedRowNotPainted(t *testing.T) {
 func TestDataGrid_CellHighlightUnderChevron(t *testing.T) {
 	data := []map[string]any{{"a": "x", "b": "y"}, {"a": "p", "b": "q"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "a", Width: 120}, {Field: "b", Width: 120}})
-	g.MasterDetail = MasterDetailConfig{
+	g.SetMasterDetail(MasterDetailConfig{
 		Enabled: true, DetailHeight: 40,
 		DetailRenderer: func(int) core.CanvasObject { return canvas.NewRectangle(color.Black) },
-	}
+	})
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 	press(g, CellID{Row: 0, Col: 0}, 0)
 
-	objs := test.WidgetRenderer(g.cellsWidget).Objects()
+	objs := drawnBy(g.cellsWidget).Objects()
 	sel := render.ResolveThemeColors().Selection
 	highlight, chevron := -1, -1
 	for i, o := range objs {
 		switch v := o.(type) {
 		case *canvas.Rectangle:
-			if v.Visible() && sameColor(v.FillColor, sel) && highlight < 0 {
+			if v.Visible() && sameColor(v.FillColor(), sel) && highlight < 0 {
 				highlight = i
 			}
 		case *canvas.Image:

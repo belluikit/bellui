@@ -13,16 +13,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/internal/driver/common"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/test/touch"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // handleGrid is a 300x400 window filled by a grid of 100 rows with a grip
@@ -30,7 +31,8 @@ import (
 // reports, and the touch handler that reaches it.
 type handleGrid struct {
 	g     *DataGrid
-	h     *common.TouchHandler
+	h     *touch.Screen
+	c     core.Canvas
 	moved [][2]int
 	menus int
 	// later holds what a cancelled hold scheduled (afterHoldCancel), for the
@@ -42,56 +44,50 @@ func newHandleGrid(t *testing.T, handle bool) *handleGrid {
 	t.Helper()
 	cols := []*ColumnDef{{ColID: "h", RowDragHandle: handle, Width: 40}, {ColID: "n", Field: "n", Width: 120}}
 	hg := &handleGrid{g: newTestGrid(t, manyRows(100), cols)}
-	hg.g.Options.RowDragEnabled = true
-	hg.g.OnRowMoved = func(from, to int) { hg.moved = append(hg.moved, [2]int{from, to}) }
-	hg.g.OnCellSecondaryTapped = func(CellID, *event.PointEvent) { hg.menus++ }
+	setOptions(hg.g, func(o *GridOptions) { o.RowDragEnabled = true })
+	hg.g.SetOnRowMoved(func(from, to int) { hg.moved = append(hg.moved, [2]int{from, to}) })
+	hg.g.SetOnCellSecondaryTapped(func(CellID, *event.PointEvent) { hg.menus++ })
 	w := test.NewTempWindow(t, hg.g)
 	w.Resize(geo.NewSize(300, 400))
-	hg.h = &common.TouchHandler{}
-	hg.h.InitTouchHandler(&pageFinder{content: hg.g})
+	hg.c = w.Canvas()
+	hg.h = touch.NewScreen(hg.c)
 	old := afterHoldCancel
 	afterHoldCancel = func(f func()) { hg.later = append(hg.later, f) }
 	t.Cleanup(func() { afterHoldCancel = old })
 	return hg
 }
 
-// hold presses contact id at p and waits for the hold to fire. The handler
-// fires it from its timer's goroutine; the channel orders that before the
-// test goes on.
+// hold presses contact id at p and waits for the hold to take the row, which it
+// does from a timer's goroutine.
 func (hg *handleGrid) hold(t *testing.T, id int, p geo.Position) {
 	t.Helper()
-	fired := make(chan struct{}, 1)
-	hg.h.LongPressCallback = func(w event.LongPressable, ev *event.PointEvent) {
-		w.LongPressed(ev)
-		fired <- struct{}{}
-	}
-	hg.h.TapDown(p, id)
-	select {
-	case <-fired:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the hold never fired")
-	}
+	hg.h.Down(id, p)
+	waitFor(t, func() bool { return hg.g.hold.active }, "the hold never took the row")
+}
+
+// waitFor waits for something a timer's goroutine brings about. The test driver
+// runs that goroutine's work under the lock DoAndWait takes.
+func waitFor(t *testing.T, done func() bool, msg string) {
+	t.Helper()
+	require.Eventually(t, func() (ok bool) {
+		bellui.DoAndWait(func() { ok = done() })
+		return ok
+	}, 2*time.Second, 5*time.Millisecond, msg)
 }
 
 // at is a point in display row row's cells, frac of the way down, at x.
 func (hg *handleGrid) at(row int, x, frac float32) geo.Position {
 	g := hg.g
 	y, h := g.viewport.RowY(row)
-	return geo.NewPos(x, g.scrollContent.Scroll.Position().Y+y-g.offset.Y+h*frac)
+	return geo.NewPos(x, g.scrollContent.Scroll().Position().Y+y-g.offset.Y+h*frac)
 }
 
-func (hg *handleGrid) release(id int, p geo.Position) {
-	hg.h.TapUp(p, id, func(event.Tappable, *event.PointEvent) {},
-		func(w event.SecondaryTappable, ev *event.PointEvent) { w.TappedSecondary(ev) },
-		func(event.LongPressable, *event.PointEvent) {}, func(event.DoubleTappable, *event.PointEvent) {},
-		func(d event.Draggable, _ *event.DragEvent) { d.DragEnd() })
-}
+func (hg *handleGrid) release(id int, p geo.Position) { hg.h.Up(id, p) }
 
 func (hg *handleGrid) drag(id int, from, to geo.Position) {
-	drag := func(d event.Draggable, ev *event.DragEvent) { d.Dragged(ev) }
 	for i := 1; i <= 10; i++ {
 		f := float32(i) / 10
-		hg.h.TapMove(geo.NewPos(from.X+(to.X-from.X)*f, from.Y+(to.Y-from.Y)*f), id, drag)
+		hg.h.Move(id, geo.NewPos(from.X+(to.X-from.X)*f, from.Y+(to.Y-from.Y)*f))
 	}
 }
 
@@ -100,7 +96,7 @@ func (hg *handleGrid) drag(id int, from, to geo.Position) {
 func TestDataGrid_TouchHandleMovesTheRow(t *testing.T) {
 	hg := newHandleGrid(t, true)
 	from, to := hg.at(1, 20, 0.5), hg.at(4, 20, 0.25)
-	hg.h.TapDown(from, 1)
+	hg.h.Down(1, from)
 	hg.drag(1, from, to)
 	require.True(t, hg.g.lift.active, "the grip lifted the row")
 	assert.False(t, hg.g.focused, "a touch lift does not focus the grid, which would raise the keyboard")
@@ -118,18 +114,18 @@ func TestDataGrid_TouchHandleMovesTheRow(t *testing.T) {
 func TestDataGrid_TouchHandleOnlyFromTheGrip(t *testing.T) {
 	hg := newHandleGrid(t, true)
 	from := hg.at(4, 100, 0.5)
-	touchSwipe(hg.h, 1, from, from.SubtractXY(0, 80))
+	hg.h.Swipe(1, from, from.SubtractXY(0, 80))
 	assert.Equal(t, float32(80), hg.g.scrollContent.Offset().Y, "a swipe off the grips scrolled")
 	assert.Empty(t, hg.moved)
 
 	hg.g.scrollContent.ScrollTo(geo.Position{})
 	hg.g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 	grip := hg.at(4, 20, 0.5)
-	touchSwipe(hg.h, 2, grip, grip.SubtractXY(0, 80))
+	hg.h.Swipe(2, grip, grip.SubtractXY(0, 80))
 	assert.Equal(t, float32(80), hg.g.scrollContent.Offset().Y, "a sorted grid's grip leaves the swipe to the scroll")
 	assert.Empty(t, hg.moved)
 	h := hg.handleIn(t, 4)
-	_, disabled := h.icon.Resource.(*theme.DisabledResource)
+	_, disabled := h.icon.Resource().(*theme.DisabledResource)
 	assert.True(t, disabled, "a sorted grid draws its grips disabled")
 }
 
@@ -155,7 +151,7 @@ func gripDrag(g *DataGrid, grip, p geo.Position) *event.DragEvent {
 // handleIn finds display row row's grip.
 func (hg *handleGrid) handleIn(t *testing.T, row int) *rowHandle {
 	t.Helper()
-	o, _, _ := hg.h.Finder.FindObjectAtPositionMatching(hg.at(row, 20, 0.5), func(o core.CanvasObject) bool {
+	o, _, _ := driver.ObjectAtPositionMatching(hg.c, hg.at(row, 20, 0.5), func(o core.CanvasObject) bool {
 		_, ok := o.(*rowHandle)
 		return ok
 	})
@@ -222,7 +218,7 @@ func TestDataGrid_MouseHeldStillIsAClick(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	g := hg.g
 	clicked := 0
-	g.OnCellClicked = func(CellID) { clicked++ }
+	g.SetOnCellClicked(func(CellID) { clicked++ })
 	p := hg.at(2, 100, 0.5)
 	g.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: p}, Button: desktop.MouseButtonPrimary})
 	g.LongPressed(&event.PointEvent{Position: p})
@@ -234,7 +230,7 @@ func TestDataGrid_MouseHeldStillIsAClick(t *testing.T) {
 // A hidden grip column is no handle: the mouse moves rows from anywhere.
 func TestDataGrid_HiddenHandleColumn(t *testing.T) {
 	hg := newHandleGrid(t, true)
-	hg.g.ColumnDefs[0].Hidden = true
+	hg.g.columnDefs[0].Hidden = true
 	hg.g.ResolveColumns()
 	require.False(t, hg.g.hasRowDragHandle())
 	p := hg.at(1, 60, 0.5)
@@ -274,7 +270,7 @@ func TestDataGrid_TouchHoldCancelledPutsTheRowBack(t *testing.T) {
 	p := hg.at(2, 100, 0.5)
 	hg.hold(t, 6, p)
 	require.True(t, hg.g.hold.active)
-	hg.h.TapCancel(p, 6)
+	hg.g.TouchCancel(nil)
 	require.Len(t, hg.later, 1, "the cancel waits for a drag that may follow")
 	assert.True(t, hg.g.hold.active, "until then the row stays held")
 	hg.later[0]()
@@ -324,7 +320,7 @@ func TestDataGrid_TouchHoldOldWaitLeavesANewLift(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	p := hg.at(2, 100, 0.5)
 	hg.hold(t, 7, p)
-	hg.h.TapCancel(p, 7)
+	hg.g.TouchCancel(nil)
 	require.Len(t, hg.later, 1)
 	hg.g.TouchDown(nil) // the next touch lets the first row go
 	require.False(t, hg.g.hold.active)
@@ -354,7 +350,7 @@ func TestDataGrid_ReorderOffReason(t *testing.T) {
 			g.API().SetTreeData(func(r any) any { return r.(map[string]any)["n"] }, func(any) int { return -1 })
 		}, "Rows in a tree can't be reordered"},
 		{"app turned it off", func(g *DataGrid) {
-			g.Options.RowDragEnabled = false
+			setOptions(g, func(o *GridOptions) { o.RowDragEnabled = false })
 			g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 		}, ""},
 		{"disabled", func(g *DataGrid) { g.Disable() }, ""},
@@ -384,17 +380,17 @@ func TestDataGrid_GreyGripTapShowsTheHint(t *testing.T) {
 	g := hg.g
 	dismissHint(t, g)
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 	// Taps go where the drivers send them: the innermost Tappable under
 	// the point, which on a grip is the grid itself.
 	tap := func(row int) {
 		p := hg.at(row, 20, 0.5)
-		o, pos, _ := hg.h.Finder.FindObjectAtPositionMatching(p, func(o core.CanvasObject) bool {
+		o, at, _ := driver.ObjectAtPositionMatching(hg.c, p, func(o core.CanvasObject) bool {
 			_, ok := o.(event.Tappable)
 			return ok
 		})
 		require.Same(t, g, o, "a tap on a grip goes to the grid")
-		o.(event.Tappable).Tapped(&event.PointEvent{Position: pos, AbsolutePosition: p})
+		o.(event.Tappable).Tapped(&event.PointEvent{Position: p.Subtract(at.Pos), AbsolutePosition: p})
 	}
 
 	tap(2)
@@ -405,7 +401,7 @@ func TestDataGrid_GreyGripTapShowsTheHint(t *testing.T) {
 	g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
 	tap(2)
 	require.NotNil(t, g.reorderHint)
-	assert.Equal(t, "Clear the sort to reorder rows", g.reorderHint.Text)
+	assert.Equal(t, "Clear the sort to reorder rows", g.reorderHint.Text())
 	first := g.reorderHint
 	overlays := func() int { return len(bellui.CurrentApp().Driver().CanvasForObject(g).Overlays().List()) }
 	shown := overlays()
@@ -481,7 +477,7 @@ func TestDataGrid_EscapeOnAGripDragStaysCancelled(t *testing.T) {
 // Escape could not put the row back (seen on a Mac).
 func TestDataGrid_MousePressOnAGripReachesTheGrid(t *testing.T) {
 	hg := newHandleGrid(t, true)
-	o, _, _ := hg.h.Finder.FindObjectAtPositionMatching(hg.at(2, 20, 0.5), func(o core.CanvasObject) bool {
+	o, _, _ := driver.ObjectAtPositionMatching(hg.c, hg.at(2, 20, 0.5), func(o core.CanvasObject) bool {
 		switch o.(type) {
 		case event.Tappable, event.SecondaryTappable, event.DoubleTappable, event.Focusable, desktop.Mouseable:
 			return true
@@ -526,7 +522,7 @@ func TestDataGrid_GreyGripHintOncePerShowing(t *testing.T) {
 	g.API().SetRowGroupColumn("n")
 	g.showReorderHint()
 	assert.NotSame(t, second, g.reorderHint, "a different reason replaced the hint")
-	assert.Equal(t, "Remove the grouping to reorder rows", g.reorderHint.Text)
+	assert.Equal(t, "Remove the grouping to reorder rows", g.reorderHint.Text())
 }
 
 // A grip has no hover tooltip: it shows no value. Its "value" was the whole
@@ -538,7 +534,7 @@ func TestDataGrid_GripHasNoTooltip(t *testing.T) {
 	g := hg.g
 	assert.Empty(t, g.truncatedCellTooltip(2, 0), "a grip offered a tooltip")
 
-	g.ColumnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
+	g.columnDefs[1].ValueFormatter = func(any) string { return "a value far too long for its 120-point column" }
 	g.ResolveColumns()
 	layOut(t, g)
 	assert.NotEmpty(t, g.truncatedCellTooltip(2, 1), "a cut-short text cell keeps its tooltip")

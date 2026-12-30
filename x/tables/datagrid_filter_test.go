@@ -183,9 +183,9 @@ func TestDataGrid_FilterCallback(t *testing.T) {
 	})
 
 	called := false
-	g.OnFilterChanged = func() {
+	g.SetOnFilterChanged(func() {
 		called = true
-	}
+	})
 
 	g.API().SetColumnFilter("v", func(v any) bool { return true })
 	if !called {

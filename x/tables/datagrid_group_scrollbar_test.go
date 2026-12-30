@@ -4,18 +4,18 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // overlayClip returns the clip the group-row overlay draws its rows inside.
 func overlayClip(t *testing.T, g *DataGrid) *container.Clip {
 	t.Helper()
-	objs := test.WidgetRenderer(g.groupRowOverlay).Objects()
+	objs := drawnBy(g.groupRowOverlay).Objects()
 	if len(objs) != 1 {
 		t.Fatalf("overlay has %d top-level objects, want its one clip", len(objs))
 	}
@@ -62,9 +62,9 @@ func TestDataGrid_GroupRowsLeaveScrollBarsUncovered(t *testing.T) {
 	groupBg := render.ResolveThemeColors().GroupRowBg
 	contentW := g.cellsWidget.Size().Width
 	found := false
-	for _, o := range test.WidgetRenderer(g.cellsWidget).Objects() {
+	for _, o := range drawnBy(g.cellsWidget).Objects() {
 		r, ok := o.(*canvas.Rectangle)
-		if !ok || r.FillColor != groupBg {
+		if !ok || r.FillColor() != groupBg {
 			continue
 		}
 		found = true

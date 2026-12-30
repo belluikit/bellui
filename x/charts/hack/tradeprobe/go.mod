@@ -1,6 +1,6 @@
 // Separate module so x/charts' own go.mod stays free of x/tables and of the
 // app/GUI dependency tree this probe pulls in. It builds against the sibling
-// checkouts of all three. x/tables is still on v1, so it brings v1 along (#2127).
+// checkouts of all three.
 module github.com/belluikit/bellui/x/charts/hack/tradeprobe
 
 go 1.26.2
@@ -8,12 +8,11 @@ go 1.26.2
 require (
 	github.com/belluikit/bellui/v2 v2.0.0
 	github.com/belluikit/bellui/x/charts/v2 v2.0.0
-	github.com/belluikit/bellui/x/tables v0.0.0
+	github.com/belluikit/bellui/x/tables/v2 v2.0.0
 )
 
 require (
 	github.com/Microsoft/go-winio v0.6.2 // indirect
-	github.com/belluikit/bellui v1.20.0 // indirect
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.14.0 // indirect
@@ -51,5 +50,5 @@ require (
 replace (
 	github.com/belluikit/bellui/v2 => ../../../..
 	github.com/belluikit/bellui/x/charts/v2 => ../..
-	github.com/belluikit/bellui/x/tables => ../../../tables
+	github.com/belluikit/bellui/x/tables/v2 => ../../../tables
 )

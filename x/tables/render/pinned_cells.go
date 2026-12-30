@@ -1,15 +1,15 @@
 package render
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // disclosureIcon returns the arrow for an expanded (pointing down) or
@@ -37,7 +37,8 @@ const disclosureSize float32 = 18
 
 // newDisclosureImage makes an image for disclosureIcon, scaled to fit its box.
 func newDisclosureImage() *canvas.Image {
-	img := &canvas.Image{FillMode: canvas.ImageFillContain}
+	img := &canvas.Image{}
+	img.SetFillMode(canvas.ImageFillContain)
 	return img
 }
 
@@ -46,10 +47,10 @@ func newDisclosureImage() *canvas.Image {
 // icon again.
 func setDisclosure(img *canvas.Image, expanded, disabled bool) {
 	res := disclosureIcon(expanded, disabled)
-	if img.Resource != nil && img.Resource.Name() == res.Name() {
+	if img.Resource() != nil && img.Resource().Name() == res.Name() {
 		return
 	}
-	img.Resource = res
+	img.SetResource(res)
 	img.Refresh()
 }
 
@@ -66,8 +67,8 @@ const (
 type PinnedCellsWidget struct {
 	widget.BaseWidget
 
-	Grid     GridAccess
-	Side     PinnedSide
+	grid     GridAccess
+	side     PinnedSide
 	pool     *CellPool
 	viewport *Viewport // shared viewport (for row positions)
 	offsetY  float32   // vertical scroll offset, synced from main scroll
@@ -76,14 +77,20 @@ type PinnedCellsWidget struct {
 // NewPinnedCellsWidget creates a pinned cells widget.
 func NewPinnedCellsWidget(grid GridAccess, side PinnedSide, pool *CellPool, viewport *Viewport) *PinnedCellsWidget {
 	w := &PinnedCellsWidget{
-		Grid:     grid,
-		Side:     side,
+		grid:     grid,
+		side:     side,
 		pool:     pool,
 		viewport: viewport,
 	}
 	w.ExtendBaseWidget(w)
 	return w
 }
+
+// Grid returns the grid the widget draws for.
+func (w *PinnedCellsWidget) Grid() GridAccess { return w.grid }
+
+// Side returns the side of the grid its columns are pinned to.
+func (w *PinnedCellsWidget) Side() PinnedSide { return w.side }
 
 // SetOffsetY updates the vertical scroll offset.
 func (w *PinnedCellsWidget) SetOffsetY(y float32) {
@@ -138,7 +145,7 @@ func (r *pinnedCellsRenderer) obtainPinnedHost(typeName string, displayCol int) 
 		r.hostPool[typeName] = hosts[:len(hosts)-1]
 		return h
 	}
-	return newCellHost(r.widget.Grid, r.widget.Grid.PinnedCreateCell(displayCol), typeName)
+	return newCellHost(r.widget.grid, r.widget.grid.PinnedCreateCell(displayCol), typeName)
 }
 
 func (r *pinnedCellsRenderer) releasePinnedHost(typeName string, h *cellHost) {
@@ -167,7 +174,7 @@ func (r *pinnedCellsRenderer) Destroy() {
 }
 
 func (r *pinnedCellsRenderer) refresh(size geo.Size) {
-	grid := r.widget.Grid
+	grid := r.widget.grid
 	vp := r.widget.viewport
 	offsetY := r.widget.offsetY
 
@@ -178,7 +185,7 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 	totalVisible := pinnedLeftCount + grid.ColumnCount() + pinnedRightCount
 
 	var colStart, colEnd int
-	switch r.widget.Side {
+	switch r.widget.side {
 	case PinnedLeft:
 		colStart = 0
 		colEnd = pinnedLeftCount
@@ -219,7 +226,7 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 
 	// The tree/master-detail disclosure lives on the first visible column; in a
 	// PinnedLeft region that is absolute column 0 (colStart == 0).
-	discCol := r.widget.Side == PinnedLeft && colStart == 0
+	discCol := r.widget.side == PinnedLeft && colStart == 0
 	treeChevIdx, treeA11yIdx := 0, 0
 	masterChevIdx, masterA11yIdx := 0, 0
 
@@ -240,21 +247,21 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 		// Row background
 		rowBg := canvas.NewRectangle(tc.Background)
 		if grid.IsAlternateRow(row) {
-			rowBg.FillColor = altColor
+			rowBg.SetFillColor(altColor)
 		}
 		// The row's selection (the row selection modes); a cell selected on
 		// its own is highlighted by itself below (#1524).
 		rowSelected := grid.IsSelected(row, -1)
 		if rowSelected {
-			rowBg.FillColor = selColor
+			rowBg.SetFillColor(selColor)
 		}
 		if grid.IsGroupRow(row) {
 			// Shows in the strip the GroupRowOverlay leaves for the scroll bars.
-			rowBg.FillColor = tc.GroupRowBg
+			rowBg.SetFillColor(tc.GroupRowBg)
 		}
 		gap := rowIsGap(grid, row)
 		if gap {
-			rowBg.FillColor = tc.Background // an empty slot, never selected (#1593)
+			rowBg.SetFillColor(tc.Background) // an empty slot, never selected (#1593)
 		}
 		rowBg.Move(geo.NewPos(0, visY))
 		rowBg.Resize(geo.NewSize(size.Width, visH))
@@ -393,7 +400,7 @@ func (r *pinnedCellsRenderer) refresh(size geo.Size) {
 		r.band = container.NewWithoutLayout()
 		r.clip = container.NewClip(r.band)
 	}
-	r.band.Objects = objects
+	r.band.SetObjects(objects...)
 	r.clip.Move(geo.NewPos(0, 0))
 	r.clip.Resize(size)
 	r.clip.Refresh()

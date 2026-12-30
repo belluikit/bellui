@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/x/tables/export"
+	"github.com/belluikit/bellui/x/tables/v2/export"
 )
 
 func TestDataGrid_ExportCSV(t *testing.T) {

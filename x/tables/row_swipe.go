@@ -5,15 +5,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 
-	"github.com/belluikit/bellui/x/tables/render"
+	"github.com/belluikit/bellui/x/tables/v2/render"
 )
 
 // RowSwipeAction is a button a DataGrid row reveals when a finger swipes it
@@ -180,9 +180,9 @@ func sideways(d geo.Delta) bool { return abs32(d.DX) > abs32(d.DY) }
 // right edges: leading on the left, or on the right in a right-to-left layout.
 func (g *DataGrid) swipeSideFuncs() (left, right func(int) []RowSwipeAction) {
 	if g.rtl {
-		return g.TrailingSwipeActions, g.LeadingSwipeActions
+		return g.trailingSwipeActions, g.leadingSwipeActions
 	}
-	return g.LeadingSwipeActions, g.TrailingSwipeActions
+	return g.leadingSwipeActions, g.trailingSwipeActions
 }
 
 // swipeActionsFor returns the actions on source row src's left and right
@@ -212,7 +212,7 @@ func (g *DataGrid) swipeClaims(d geo.Delta) bool {
 	if d.DX > 0 {
 		revealed = leftFn
 	}
-	return revealed != nil && !scrollCanMove(g.scrollContent.Scroll, d)
+	return revealed != nil && !scrollCanMove(g.scrollContent.Scroll(), d)
 }
 
 // swipeRowAt returns the source row of the data row under pos, in grid
@@ -367,7 +367,7 @@ func (g *DataGrid) scrollCanMoveBy(d geo.Delta) bool {
 	if g.rtl {
 		d.DX = -d.DX
 	}
-	return scrollCanMove(g.scrollContent.Scroll, d)
+	return scrollCanMove(g.scrollContent.Scroll(), d)
 }
 
 // ScrollEnded is told when the fingers of a touchpad gesture over the grid
@@ -626,11 +626,11 @@ func (g *DataGrid) RowSwipeMenuItems(sourceRow int) []*bellui.MenuItem {
 			items = append(items, item)
 		}
 	}
-	if g.LeadingSwipeActions != nil {
-		add(g.LeadingSwipeActions(sourceRow))
+	if g.leadingSwipeActions != nil {
+		add(g.leadingSwipeActions(sourceRow))
 	}
-	if g.TrailingSwipeActions != nil {
-		add(g.TrailingSwipeActions(sourceRow))
+	if g.trailingSwipeActions != nil {
+		add(g.trailingSwipeActions(sourceRow))
 	}
 	return items
 }
@@ -680,11 +680,11 @@ func (g *DataGrid) AccessibleRowActions(row int) []core.AccessibleAction {
 			out = append(out, core.AccessibleAction{Name: prefix + strconv.Itoa(i), Description: a.Label})
 		}
 	}
-	if g.LeadingSwipeActions != nil {
-		add(swipeLeadingName, g.LeadingSwipeActions(src))
+	if g.leadingSwipeActions != nil {
+		add(swipeLeadingName, g.leadingSwipeActions(src))
 	}
-	if g.TrailingSwipeActions != nil {
-		add(swipeTrailingName, g.TrailingSwipeActions(src))
+	if g.trailingSwipeActions != nil {
+		add(swipeTrailingName, g.trailingSwipeActions(src))
 	}
 	return append(out, g.accessibleMoveActions(row)...)
 }
@@ -700,12 +700,12 @@ func (g *DataGrid) PerformAccessibleRowAction(row int, name string) {
 	if g.performAccessibleMove(row, name) {
 		return
 	}
-	fn, rest := g.LeadingSwipeActions, ""
+	fn, rest := g.leadingSwipeActions, ""
 	switch {
 	case strings.HasPrefix(name, swipeLeadingName):
 		rest = strings.TrimPrefix(name, swipeLeadingName)
 	case strings.HasPrefix(name, swipeTrailingName):
-		fn, rest = g.TrailingSwipeActions, strings.TrimPrefix(name, swipeTrailingName)
+		fn, rest = g.trailingSwipeActions, strings.TrimPrefix(name, swipeTrailingName)
 	default:
 		return
 	}

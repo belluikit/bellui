@@ -3,10 +3,10 @@ package cell
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // NumberRenderer displays numeric values right-aligned using canvas.Text.
@@ -23,8 +23,8 @@ func NewNumberRenderer() *NumberRenderer {
 // CreateCell returns a right-aligned canvas.Text.
 func (r *NumberRenderer) CreateCell() core.CanvasObject {
 	t := canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	t.Alignment = bellui.TextAlignTrailing
-	t.TextSize = theme.TextSize()
+	t.SetAlignment(bellui.TextAlignTrailing)
+	t.SetTextSize(theme.TextSize())
 	return t
 }
 
@@ -37,10 +37,10 @@ func (r *NumberRenderer) UpdateCell(obj core.CanvasObject, params Params) {
 	if params.CellWidth > 0 {
 		text = TruncateText(text, params.CellWidth, ts, bellui.TextStyle{})
 	}
-	t.Text = text
-	t.Alignment = bellui.TextAlignTrailing
-	t.Color = theme.Color(theme.ColorNameForeground)
-	t.TextSize = ts
+	t.SetText(text)
+	t.SetAlignment(bellui.TextAlignTrailing)
+	t.SetColor(theme.Color(theme.ColorNameForeground))
+	t.SetTextSize(ts)
 	t.Refresh()
 }
 

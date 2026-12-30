@@ -53,9 +53,7 @@ func (r *chartRenderer) itemStyles(idx int) *itemstyle.Items {
 // palette is every series' colour in the palette.
 func (r *chartRenderer) hitColors(hits []interact.HitResult, palette map[int]color.Color) map[int]color.Color {
 	colors := make(map[int]color.Color, len(hits))
-	r.chart.mu.RLock()
-	list := r.chart.option.Series
-	r.chart.mu.RUnlock()
+	list := r.drawn
 	for _, h := range hits {
 		c := palette[h.SeriesIndex]
 		if h.SeriesIndex >= 0 && h.SeriesIndex < len(list) {

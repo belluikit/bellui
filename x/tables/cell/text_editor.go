@@ -3,7 +3,7 @@ package cell
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // TextEditor is a cell editor that uses a text Entry widget (an [Entry]).
@@ -28,7 +28,7 @@ func (e *TextEditor) BeginEdit(editor core.CanvasObject, value any, params Param
 
 func (e *TextEditor) EndEdit(editor core.CanvasObject) (any, bool) {
 	entry := editor.(*Entry)
-	return entry.Text, e.cancelled
+	return entry.Text(), e.cancelled
 }
 
 // Cancel marks the editor as cancelled.

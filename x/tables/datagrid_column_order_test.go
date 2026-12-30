@@ -25,7 +25,7 @@ func TestColumnOrder_SurvivesResolveColumns(t *testing.T) {
 	g.ResolveColumns()
 	assert.Equal(t, []string{"b", "c", "a", "d"}, columnIDs(g))
 
-	g.ColumnDefs = fourCols()
+	g.SetColumnDefs(fourCols())
 	g.ResolveColumns()
 	assert.Equal(t, []string{"b", "c", "a", "d"}, columnIDs(g))
 }
@@ -92,7 +92,7 @@ func TestColumnOrder_AppReorderWins(t *testing.T) {
 	g.MoveColumn(0, 2)
 	require.Equal(t, []string{"b", "c", "a", "d"}, columnIDs(g))
 
-	g.ColumnDefs = []*ColumnDef{{Field: "d"}, {Field: "a"}, {Field: "b"}, {Field: "c"}}
+	g.SetColumnDefs([]*ColumnDef{{Field: "d"}, {Field: "a"}, {Field: "b"}, {Field: "c"}})
 	g.ResolveColumns()
 	assert.Equal(t, []string{"d", "a", "b", "c"}, columnIDs(g))
 
@@ -111,15 +111,15 @@ func TestColumnOrder_NewColumnFollowsItsDefNeighbour(t *testing.T) {
 	g.MoveColumn(0, 2)
 	require.Equal(t, []string{"b", "c", "a", "d"}, columnIDs(g))
 
-	g.ColumnDefs = []*ColumnDef{{Field: "a"}, {Field: "x"}, {Field: "b"}, {Field: "c"}, {Field: "d"}}
+	g.SetColumnDefs([]*ColumnDef{{Field: "a"}, {Field: "x"}, {Field: "b"}, {Field: "c"}, {Field: "d"}})
 	g.ResolveColumns()
 	assert.Equal(t, []string{"b", "c", "a", "x", "d"}, columnIDs(g))
 
-	g.ColumnDefs = []*ColumnDef{{Field: "y"}, {Field: "a"}, {Field: "x"}, {Field: "b"}, {Field: "c"}, {Field: "d"}}
+	g.SetColumnDefs([]*ColumnDef{{Field: "y"}, {Field: "a"}, {Field: "x"}, {Field: "b"}, {Field: "c"}, {Field: "d"}})
 	g.ResolveColumns()
 	assert.Equal(t, []string{"y", "b", "c", "a", "x", "d"}, columnIDs(g))
 
-	g.ColumnDefs = []*ColumnDef{{Field: "y"}, {Field: "a"}, {Field: "x"}, {Field: "c"}, {Field: "d"}}
+	g.SetColumnDefs([]*ColumnDef{{Field: "y"}, {Field: "a"}, {Field: "x"}, {Field: "c"}, {Field: "d"}})
 	g.ResolveColumns()
 	assert.Equal(t, []string{"y", "c", "a", "x", "d"}, columnIDs(g))
 }
@@ -132,11 +132,11 @@ func TestColumnOrder_NewColumnInCollapsedGroup(t *testing.T) {
 	require.Equal(t, []string{"a", "c", "d", "b"}, columnIDs(g))
 	g.ToggleColumnGroup("g1")
 
-	g.ColumnDefs = []*ColumnDef{
+	g.SetColumnDefs([]*ColumnDef{
 		{ColID: "g1", Children: []*ColumnDef{{Field: "a"}, {Field: "b"}, {Field: "x"}}},
 		{Field: "c"},
 		{Field: "d"},
-	}
+	})
 	g.ResolveColumns()
 	require.Equal(t, []string{"c", "d"}, columnIDs(g))
 

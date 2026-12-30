@@ -1,6 +1,6 @@
 package theme
 
-import "github.com/belluikit/bellui"
+import "github.com/belluikit/bellui/v2"
 
 // Grid-specific theme size names.
 const (

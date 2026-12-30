@@ -4,13 +4,13 @@ import (
 	"image/color"
 	"slices"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // cellKey identifies a visible cell.
@@ -307,14 +307,14 @@ func (r *CellsRenderer) obtainHost(typeName string, col int) *cellHost {
 		r.hostPool[typeName] = hosts[:len(hosts)-1]
 		return h
 	}
-	content := r.cells.Grid.CreateCell(col)
+	content := r.cells.grid.CreateCell(col)
 	if content == nil {
 		// A column the viewport names that the grid no longer has (its
 		// copy in a row layer can be a step behind): an empty cell, which
 		// UpdateCell leaves alone.
 		content = canvas.NewRectangle(color.Transparent)
 	}
-	return newCellHost(r.cells.Grid, content, typeName)
+	return newCellHost(r.cells.grid, content, typeName)
 }
 
 // releaseHost returns a host (and the content it owns) to the pool for its
@@ -327,7 +327,7 @@ func (r *CellsRenderer) releaseHost(typeName string, h *cellHost) {
 }
 
 func (r *CellsRenderer) refreshCells() {
-	grid := r.cells.Grid
+	grid := r.cells.grid
 	vp := r.cells.viewport
 	tc := resolveColors(grid)
 	var ring *canvas.Rectangle // the keyboard cursor's outline, when its cell is drawn here
@@ -377,10 +377,10 @@ func (r *CellsRenderer) refreshCells() {
 		rowBg := r.rowBgs[bgIdx]
 		bgIdx++
 
-		rowBg.FillColor = rowBgColor(grid, row, tc)
+		rowBg.SetFillColor(rowBgColor(grid, row, tc))
 		gap := rowIsGap(grid, row)
 		if gap {
-			rowBg.FillColor = tc.Background // an empty slot, never selected (#1593)
+			rowBg.SetFillColor(tc.Background) // an empty slot, never selected (#1593)
 		}
 		rowBgW := totalW
 		if grid.IsGroupRow(row) {
@@ -409,7 +409,7 @@ func (r *CellsRenderer) refreshCells() {
 			}
 			db := r.detailBgs[detailIdx]
 			detailIdx++
-			db.FillColor = tc.RowAlternate
+			db.SetFillColor(tc.RowAlternate)
 			db.Move(geo.NewPos(0, y+cellH))
 			db.Resize(geo.NewSize(totalW, bandH))
 			db.Show()
@@ -443,7 +443,7 @@ func (r *CellsRenderer) refreshCells() {
 				host.col = -1
 				// The box's own tap (or accessible toggle) is what toggles the
 				// row; the grid's press there does nothing (#1504).
-				cb.OnChanged = func(bool) { toggleRow(grid, host.row) }
+				cb.SetOnChanged(func(bool) { toggleRow(grid, host.row) })
 				r.checkboxes = append(r.checkboxes, cb)
 				r.checkboxHosts = append(r.checkboxHosts, host)
 			}
@@ -452,8 +452,8 @@ func (r *CellsRenderer) refreshCells() {
 			cbIdx++
 			// Set the state directly: SetChecked would report it as a click
 			// and toggle the row back.
-			if selected := grid.IsSelected(row, 0); cb.Checked != selected {
-				cb.Checked = selected
+			if selected := grid.IsSelected(row, 0); cb.Checked() != selected {
+				cb.SetCheckedSilently(selected)
 				cb.Refresh()
 			}
 			syncDisabled(cb, gridDisabled(grid))
@@ -640,7 +640,7 @@ func max(a, b int) int {
 // exist that is a pinned column (rendered by PinnedCellsWidget), so the first
 // MAIN column carries no indent here.
 func (r *CellsRenderer) firstColIndent(row int) float32 {
-	g := r.cells.Grid
+	g := r.cells.grid
 	if g.PinnedLeftCount() > 0 {
 		return 0
 	}
@@ -656,7 +656,7 @@ func (r *CellsRenderer) firstColIndent(row int) float32 {
 // in the gutter, and the cover's row colour carries the row on under the bar
 // (#1257).
 func (r *CellsRenderer) coverTrailing(objects []core.CanvasObject, tc ThemeColors) []core.CanvasObject {
-	grid, vp := r.cells.Grid, r.cells.viewport
+	grid, vp := r.cells.grid, r.cells.viewport
 	idx := 0
 	if contentW := r.cells.Size().Width; grid.PinnedRightCount() > 0 && vp.ViewRight < contentW {
 		for row := vp.VisibleRows.Min; row <= vp.VisibleRows.Max; row++ {
@@ -666,7 +666,7 @@ func (r *CellsRenderer) coverTrailing(objects []core.CanvasObject, tc ThemeColor
 			}
 			c := r.trailBgs[idx]
 			idx++
-			c.FillColor = rowBgColor(grid, row, tc)
+			c.SetFillColor(rowBgColor(grid, row, tc))
 			c.Move(geo.NewPos(vp.ViewRight, y))
 			c.Resize(geo.NewSize(contentW-vp.ViewRight, rowH))
 			c.Show()
@@ -686,7 +686,7 @@ func (r *CellsRenderer) cellSelection(i int, x, y, w, h float32, c color.Color) 
 		r.cellSels = append(r.cellSels, canvas.NewRectangle(c))
 	}
 	sel := r.cellSels[i]
-	sel.FillColor = c
+	sel.SetFillColor(c)
 	sel.Move(geo.NewPos(x, y))
 	sel.Resize(geo.NewSize(w, h))
 	sel.Show()
@@ -716,9 +716,9 @@ func focusRingAt(ring **canvas.Rectangle, x, y, w, h float32, c color.Color) *ca
 		*ring = canvas.NewRectangle(color.Transparent)
 	}
 	r := *ring
-	r.FillColor = color.Transparent
-	r.StrokeColor = c
-	r.StrokeWidth = 2
+	r.SetFillColor(color.Transparent)
+	r.SetStrokeColor(c)
+	r.SetStrokeWidth(2)
 	r.Move(geo.NewPos(x, y))
 	r.Resize(geo.NewSize(w, h))
 	r.Show()

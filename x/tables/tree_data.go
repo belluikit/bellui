@@ -1,6 +1,6 @@
 package tables
 
-import "github.com/belluikit/bellui/x/tables/render"
+import "github.com/belluikit/bellui/x/tables/v2/render"
 
 // Tree data turns flat rows into a parent/child hierarchy via a
 // pipeline.TreeTransform (mirroring how grouping uses pipeline.GroupTransform).
@@ -65,7 +65,7 @@ func (g *DataGrid) treeNodeID(displayRow int) any {
 	if src < 0 {
 		return nil
 	}
-	return g.treeTransform.GetID(g.RowData(src))
+	return g.treeTransform.GetID(g.sourceData(src))
 }
 
 // ToggleTreeNode expands or collapses the tree node at the given DISPLAY row and

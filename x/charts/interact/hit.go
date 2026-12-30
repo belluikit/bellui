@@ -235,6 +235,34 @@ func (ht *HitTester) AddHitBars(seriesIndex int, name string, sType series.Type,
 	ht.indexEntryBars(len(ht.entries) - 1)
 }
 
+// Locate returns the point of a series that is drawn as a point, a bar or a
+// candle, as it is registered now. It is false when that point isn't there: the
+// series has no such point, or it is out of view. Distance is 0.
+//
+// Since: 2.0
+func (ht *HitTester) Locate(seriesIndex, dataIndex int) (HitResult, bool) {
+	for i := range ht.entries {
+		e := &ht.entries[i]
+		if e.seriesIndex != seriesIndex {
+			continue
+		}
+		found := HitResult{SeriesIndex: seriesIndex, DataIndex: dataIndex, SeriesName: e.seriesName}
+		for _, p := range e.points {
+			if p.dataIndex == dataIndex {
+				found.Value, found.PixelPos = p.value, p.pixelPos
+				return found, true
+			}
+		}
+		for _, b := range e.bars {
+			if b.dataIndex == dataIndex {
+				found.Value, found.PixelPos = b.value, b.pixelPos
+				return found, true
+			}
+		}
+	}
+	return HitResult{}, false
+}
+
 // AddLineSeries registers pixel positions for a line series.
 func (ht *HitTester) AddLineSeries(seriesIndex int, name string, sType series.Type, coordSys coord.System, data []float64) {
 	e := hitEntry{

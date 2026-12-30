@@ -1,8 +1,8 @@
 package render
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // a11yVirtualMargin is how many rows above and below the realized viewport the
@@ -30,7 +30,7 @@ var _ core.AccessibleVirtualNodeProvider = (*CellsWidget)(nil)
 // so its origin is the top of all rows, exactly like the realized cells.
 func (c *CellsWidget) AccessibleVirtualNodes() []core.AccessibleVirtualNode {
 	vp := c.viewport
-	grid := c.Grid
+	grid := c.grid
 	if vp == nil || grid == nil || vp.TotalRows == 0 {
 		return nil
 	}

@@ -3,9 +3,9 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // DividerLayer is not used: the grid draws its lines without it (#1737).
@@ -41,7 +41,7 @@ func (d *DividerLayer) Update(vp *Viewport, offsetX, offsetY float32, viewSize g
 		row := visRows.Min + i
 		y, rowH := vp.RowY(row)
 		line := d.hLines[i]
-		line.FillColor = d.color
+		line.SetFillColor(d.color)
 		line.Move(geo.NewPos(0, y+rowH-offsetY))
 		line.Resize(geo.NewSize(viewSize.Width, d.thickness))
 		line.Show()
@@ -60,7 +60,7 @@ func (d *DividerLayer) Update(vp *Viewport, offsetX, offsetY float32, viewSize g
 		col := visCols.Min + i
 		x, colW := vp.ColX(col)
 		line := d.vLines[i]
-		line.FillColor = d.color
+		line.SetFillColor(d.color)
 		line.Move(geo.NewPos(x+colW-offsetX, 0))
 		line.Resize(geo.NewSize(d.thickness, viewSize.Height))
 		line.Show()

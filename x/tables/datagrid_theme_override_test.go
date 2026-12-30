@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // unthemed walks everything the grid renders and counts, by type, the objects
@@ -34,11 +34,11 @@ func unthemed(g *DataGrid) (missing map[string]int, total int) {
 		}
 		switch v := o.(type) {
 		case core.Widget:
-			for _, c := range test.WidgetRenderer(v).Objects() {
+			for _, c := range drawnBy(v).Objects() {
 				walk(c)
 			}
 		case *bellui.Container:
-			for _, c := range v.Objects {
+			for _, c := range v.Objects() {
 				walk(c)
 			}
 		}
@@ -63,9 +63,11 @@ func TestDataGrid_ThemeOverrideReachesEverythingItRenders(t *testing.T) {
 		setup func(*DataGrid)
 	}{
 		{"checkboxes, pinned columns and floating filters", func(g *DataGrid) {
-			g.Options.CheckboxSelection = true
-			g.Options.FloatingFilters = true
-			g.SelectionMode = SelectionMultiRow
+			setOptions(g, func(o *GridOptions) {
+				o.CheckboxSelection = true
+				o.FloatingFilters = true
+			})
+			g.SetSelectionMode(SelectionMultiRow)
 		}},
 		{"grouped rows", func(g *DataGrid) { g.API().SetRowGroupColumn("dept") }},
 		// Collapsed, the group headers are adjacent, so growing the grid

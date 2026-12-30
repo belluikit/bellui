@@ -3,7 +3,7 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // With RowHeightFunc set, the viewport gets per-display-row overrides resolved
@@ -16,12 +16,14 @@ func TestDataGrid_VariableRowHeightPopulation(t *testing.T) {
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
 	// Only source row 0 is tall; others use the default.
-	g.Options.RowHeightFunc = func(sourceRow int) float32 {
-		if sourceRow == 0 {
-			return 90
+	setOptions(g, func(o *GridOptions) {
+		o.RowHeightFunc = func(sourceRow int) float32 {
+			if sourceRow == 0 {
+				return 90
+			}
+			return 0
 		}
-		return 0
-	}
+	})
 	g.RefreshData()
 
 	rh := g.viewport.RowHeights
@@ -56,12 +58,14 @@ func TestDataGrid_VariableRowHeightFollowsSourceAcrossSort(t *testing.T) {
 		{"name": "Bob"},     // source 2
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.Options.RowHeightFunc = func(sourceRow int) float32 {
-		if sourceRow == 0 {
-			return 90
+	setOptions(g, func(o *GridOptions) {
+		o.RowHeightFunc = func(sourceRow int) float32 {
+			if sourceRow == 0 {
+				return 90
+			}
+			return 0
 		}
-		return 0
-	}
+	})
 	g.RefreshData()
 
 	// Before sort: Charlie (source 0) is display row 0.
@@ -85,12 +89,14 @@ func TestDataGrid_VariableRowHeightFollowsSourceAcrossSort(t *testing.T) {
 func TestDataGrid_VariableRowHeightHitTest(t *testing.T) {
 	data := []map[string]any{{"name": "Charlie"}, {"name": "Alice"}, {"name": "Bob"}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.Options.RowHeightFunc = func(sourceRow int) float32 {
-		if sourceRow == 0 {
-			return 90
+	setOptions(g, func(o *GridOptions) {
+		o.RowHeightFunc = func(sourceRow int) float32 {
+			if sourceRow == 0 {
+				return 90
+			}
+			return 0
 		}
-		return 0
-	}
+	})
 	g.RefreshData()
 
 	headerH := g.HeaderHeight()

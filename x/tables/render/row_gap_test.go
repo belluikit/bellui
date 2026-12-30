@@ -3,10 +3,10 @@ package render
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // gapGrid is a fakeGrid whose display row gap is a moved row's empty slot.
@@ -42,7 +42,7 @@ func TestBands_DrawAMovedRowsGapEmpty(t *testing.T) {
 	}
 	y2, h2 := vp.RowY(2)
 	for _, o := range cr.objects {
-		if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.Position().Y == y2 && r.Size().Height == h2 && r.FillColor == tc.Selection {
+		if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.Position().Y == y2 && r.Size().Height == h2 && r.FillColor() == tc.Selection {
 			t.Error("the gap's background is drawn selected")
 		}
 	}
@@ -98,7 +98,7 @@ func TestBands_DrawAGapWithADetailBandEmpty(t *testing.T) {
 	y2, h2 := vp.RowY(2)
 	var full bool
 	for _, o := range cr.objects {
-		if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.Position().Y == y2 && r.FillColor == tc.Background {
+		if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.Position().Y == y2 && r.FillColor() == tc.Background {
 			full = full || r.Size().Height == h2
 		}
 	}

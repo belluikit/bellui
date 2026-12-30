@@ -1,8 +1,8 @@
 package cell
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // BooleanRenderer displays boolean values as a disabled checkbox.

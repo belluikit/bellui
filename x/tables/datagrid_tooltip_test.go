@@ -8,11 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 const tooLong = "a value far too long to fit in its column at all"
@@ -34,8 +35,8 @@ func tipGrid(t *testing.T) *DataGrid {
 // the deepest object there with a non-empty core.ToolTipable text, as
 // updateToolTip finds it.
 func tipAt(g *DataGrid, p geo.Position) string {
-	f := &pageFinder{content: g}
-	o, _, _ := f.FindObjectAtPositionMatching(p, func(o core.CanvasObject) bool {
+	c := bellui.CurrentApp().Driver().CanvasForObject(g)
+	o, _, _ := driver.ObjectAtPositionMatching(c, p, func(o core.CanvasObject) bool {
 		tt, ok := o.(core.ToolTipable)
 		return ok && tt.ToolTip() != ""
 	})
@@ -71,7 +72,7 @@ func TestDataGrid_TooltipsAreTheToolkits(t *testing.T) {
 	assert.Equal(t, before, len(c.Overlays().List()), "hovering opened a PopUp of the grid's own")
 
 	// An explicit TooltipGetter wins over the cut-short text.
-	g.ColumnDefs[0].TooltipGetter = func(any) string { return "from the getter" }
+	g.columnDefs[0].TooltipGetter = func(any) string { return "from the getter" }
 	g.ResolveColumns()
 	assert.Equal(t, "from the getter", tipAt(g, tipPoint(g, 2, 0)))
 
