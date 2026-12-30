@@ -193,3 +193,39 @@ func TestDo_AHeldCallThatPanics(t *testing.T) {
 	bellui.Do(func() { ran = true })
 	assert.True(t, ran, "the lock is free")
 }
+
+// A call that runs while the test waits comes after what the test did. The race
+// detector is only told so by Frame, Do and what changes a window, so one of these has
+// to be last. This fails under -race without that; it needs the call to come late.
+func TestDo_NoRaceWithWhatTheTestDidBeforeItWaits(t *testing.T) {
+	test.NewTempApp(t)
+	for name, last := range map[string]func(w bellui.Window){
+		"Frame":      func(w bellui.Window) { test.Frame(w.Canvas()) },
+		"DoAndWait":  func(bellui.Window) { bellui.DoAndWait(func() {}) },
+		"Resize":     func(w bellui.Window) { w.Resize(geo.NewSize(300, 300)) },
+		"SetContent": func(w bellui.Window) { w.SetContent(widget.NewLabel("other")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			label := widget.NewLabel("")
+			box := container.NewVBox(label)
+			w := test.NewTempWindow(t, box)
+			var ofTheApp string
+			done, late := make(chan struct{}), time.Now().Add(50*time.Millisecond)
+			go func() {
+				defer close(done)
+				time.Sleep(time.Until(late))
+				bellui.Do(func() {
+					assert.Equal(t, "set", ofTheApp)
+					label.SetText("from a goroutine")
+					box.Add(widget.NewLabel("new"))
+					w.Resize(geo.NewSize(400, 400))
+					test.Frame(w.Canvas())
+				})
+			}()
+			label.SetText("from the test")
+			ofTheApp = "set"
+			last(w)
+			<-done
+		})
+	}
+}

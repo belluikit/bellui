@@ -480,6 +480,10 @@ types of package `dag` keep their fields, and it reads the files it saved before
     `test.Frame`, or calls `SetContent`, `Resize` or `Close` on a window;
   - at once, while the test waits: for a channel, a `sync.WaitGroup` or a lock, in
     `time.Sleep` or in `assert.Eventually`.
+- **With `-race`, call `test.Frame` or `bellui.DoAndWait(func() {})` last before the
+  test waits.** The race detector can't see that the test had stopped, so it reports a
+  widget changed right before the wait as a race with the call. Either of the two
+  tells it. `SetContent` and `Resize` on a window do so too.
 - **A test must not wait in a busy loop.** `for !done.Load() {}` never ends when `done`
   is set inside such a call. Wait for a channel, or use `assert.Eventually`.
 - **A test that waits inside a call to Bellui gets the call after two seconds.** An

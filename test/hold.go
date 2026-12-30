@@ -117,6 +117,16 @@ func syncPoint() {
 	awaitRunning()
 }
 
+// published ends what starts with a syncPoint. A call that runs while the test waits
+// comes after all the test did, but the race detector only believes what a lock says:
+// without one it reports the test's last changes and the call as a race. Taking the
+// lock says it, for all that came before.
+func published() {
+	if doOwner.Load() != thread.GoroutineID() {
+		awaitRunning()
+	}
+}
+
 // awaitRunning returns when no goroutine is inside a call of Do.
 func awaitRunning() {
 	doMutex.Lock()

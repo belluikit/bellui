@@ -430,6 +430,7 @@ func writeMarkup(path string, markup string) error {
 // Since: 2.0
 func Frame(c core.Canvas) {
 	syncPoint()
+	defer published()
 	if m, ok := c.(interface{ EnsureMinSize() bool }); ok {
 		m.EnsureMinSize()
 		return
