@@ -437,17 +437,36 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 ## Charts
 
 The module is `github.com/belluikit/bellui/x/charts/v2`. Its import paths gain `/v2`
-after `charts`, as in `github.com/belluikit/bellui/x/charts/v2/chart`. Its own types
-are as they were, with exported fields.
+after `charts`, as in `github.com/belluikit/bellui/x/charts/v2/chart`. The plain
+data (`Option`, the series, `TimelineConfig` and so on) keeps its fields.
 
+- **`Chart` and `TimelineControls` have no fields any more** (#2250).
+  `c.Events.On(...)` is `c.Events().On(...)`, `c.OnClick = f` is `c.SetOnClick(f)`,
+  and the same for `OnZoomChange` and `OnBrushSelect`. `AddClickListener`,
+  `AddZoomChangeListener` and `AddBrushSelectListener` watch without taking the
+  handler. `controls.Labels = names` and the `Refresh` after it are
+  `controls.SetLabels(names)`.
 - **A zoom is drawn in the next frame**, as every other change is. `ZoomWindow()` gives
   the new window at once.
 
 ## Graphs
 
 The module is `github.com/belluikit/bellui/x/dag/v2`. Its import paths gain `/v2`
-after the first `dag`, as in `github.com/belluikit/bellui/x/dag/v2/dagwidget`. Its own
-types are as they were, with exported fields, and it reads the files it saved before.
+after the first `dag`, as in `github.com/belluikit/bellui/x/dag/v2/dagwidget`. The
+types of package `dag` keep their fields, and it reads the files it saved before.
 
+- **The widgets have no fields any more** (#2250). `canvas.Zoom` is `canvas.Zoom()`,
+  and `canvas.SetZoom(1.5)` changes it and draws it, with no `Refresh` after it. The
+  same goes for the canvas's `Offset`, `ShowStreamTypes`, `Capabilities`, `NodeStyler`
+  and `Commands`, and for the fields of `NodeWidget`, `PortWidget`, the edges,
+  `GroupWidget`, `AnnotationWidget`, `Palette` and `PropertiesPanel`.
+- **What a widget stands for can only be read**: `NodeID()`, `Inputs()`, `Source()`,
+  `GroupID()` and so on, and the canvas's `Graph()`. `LoadGraph` shows another graph.
+- **`canvas.OnNodeSelected = f` is `canvas.SetOnNodeSelected(f)`**, for every event of
+  the canvas. `AddNodeSelectedListener` and the like watch without taking the handler.
+- **`SetZoom` keeps to the range the user has**, 0.1 to 3. The field took any value.
+- **`Commands().OnChange` is yours.** The canvas reported its `OnGraphChanged` through
+  it, so an app that set it stopped that, and one that replaced `Commands` had to wire
+  it again. Both work by themselves now.
 - **A change to the graph is drawn in the next frame**, as every other change is. A
   click or a key that comes sooner already sees it.

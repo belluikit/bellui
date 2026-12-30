@@ -473,7 +473,7 @@ tools (Experimental, #796):
 toolbar := chart.NewDrawingToolbar(c)
 content := container.NewBorder(toolbar, nil, nil, nil, c)
 
-c.Events.On(interact.EventDrawingToolChanged, func(evt any) {
+c.Events().On(interact.EventDrawingToolChanged, func(evt any) {
     status.SetText("Tool: " + evt.(interact.DrawingToolEvent).Tool.String())
 })
 ```
@@ -507,13 +507,13 @@ too, so an app that loads drawings back with it ignores the event while it does.
 c := chart.New(opt)
 
 // Listen to all clicks
-c.Events.On(interact.EventClick, func(evt interface{}) {
+c.Events().On(interact.EventClick, func(evt interface{}) {
     e := evt.(interact.DataPointEvent)
     fmt.Printf("Clicked %s point %d\n", e.SeriesName, e.DataIndex)
 })
 
 // Listen to zoom changes
-c.Events.On(interact.EventZoomChange, func(evt interface{}) {
+c.Events().On(interact.EventZoomChange, func(evt interface{}) {
     e := evt.(interact.ZoomChangeEvent)
     fmt.Printf("Zoom: %.0f%% - %.0f%%\n", e.Start*100, e.End*100)
 })

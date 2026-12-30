@@ -28,7 +28,7 @@ func TestNodeStylerAppliesStyle(t *testing.T) {
 	n.TypeTag = "screen"
 
 	accent := color.NRGBA{R: 0x33, G: 0x66, B: 0xff, A: 0xff}
-	c.NodeStyler = func(node *dag.Node) NodeStyle {
+	c.nodeStyler = func(node *dag.Node) NodeStyle {
 		if node.TypeTag != "screen" {
 			return NodeStyle{}
 		}
@@ -56,7 +56,7 @@ func TestNodeStylerAppliedAtConstruction(t *testing.T) {
 	addTestNode(t, c, "a")
 
 	accent := color.NRGBA{R: 0x33, G: 0x66, B: 0xff, A: 0xff}
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Icon: theme.HomeIcon(), Subtitle: "fresh", Accent: accent}
 	}
 
@@ -76,7 +76,7 @@ func TestNodeStylerAppliedAtConstruction(t *testing.T) {
 func TestNodeStylerZeroFieldsStayHidden(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Subtitle: "only a subtitle"}
 	}
 
@@ -108,7 +108,7 @@ func TestNodeStylerDoesNotChangeMinSize(t *testing.T) {
 	addTestNode(t, c, "a")
 	before := c.nodes["a"].MinSize()
 
-	c.NodeStyler = func(*dag.Node) NodeStyle {
+	c.nodeStyler = func(*dag.Node) NodeStyle {
 		return NodeStyle{Subtitle: "sub", Accent: color.Black, Icon: theme.HomeIcon()}
 	}
 	c.RefreshNodeStyles()
@@ -124,7 +124,7 @@ func TestRefreshNodeStylesAppliesStylerChange(t *testing.T) {
 
 	// The widget's live renderer is created by the test canvas render tree.
 	nw := c.nodes["a"]
-	c.NodeStyler = func(*dag.Node) NodeStyle { return NodeStyle{Subtitle: "v2"} }
+	c.nodeStyler = func(*dag.Node) NodeStyle { return NodeStyle{Subtitle: "v2"} }
 	c.RefreshNodeStyles()
 	_ = nw // state assertions happen through the fresh renderer below
 

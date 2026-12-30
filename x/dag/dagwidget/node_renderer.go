@@ -28,7 +28,7 @@ func newNodeRenderer(n *NodeWidget) *nodeRenderer {
 		r.SetStrokeWidth(1)
 		r.SetCornerRadius(8)
 	})
-	titleText := bellui.With(canvas.NewText(n.Label, nil), func(t *canvas.Text) {
+	titleText := bellui.With(canvas.NewText(n.label, nil), func(t *canvas.Text) {
 		t.SetTextSize(14)
 	})
 	icon := bellui.With(&canvas.Image{}, func(i *canvas.Image) { i.SetFillMode(canvas.ImageFillContain) })
@@ -51,7 +51,18 @@ func newNodeRenderer(n *NodeWidget) *nodeRenderer {
 	// first paint (pre-rebrand tracker #36); the framework's initial Layout places the parts.
 	r.syncStyle()
 	r.applyTheme()
+	r.syncHandles()
 	return r
+}
+
+// syncHandles shows the handles that go with the node's state.
+func (r *nodeRenderer) syncHandles() {
+	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
+		r.node.connector.Show()
+	} else {
+		r.node.connector.Hide()
+	}
+	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 }
 
 func (r *nodeRenderer) Layout(size geo.Size) {
@@ -96,10 +107,10 @@ func (r *nodeRenderer) Layout(size geo.Size) {
 
 	// Input ports along left edge
 	n := r.node
-	if len(n.Inputs) > 0 {
+	if len(n.inputs) > 0 {
 		startY := th + pad*2
-		spacing := (size.Height - startY - pad) / float32(len(n.Inputs))
-		for i, pw := range n.Inputs {
+		spacing := (size.Height - startY - pad) / float32(len(n.inputs))
+		for i, pw := range n.inputs {
 			y := startY + spacing*float32(i) + (spacing-ps)/2
 			pw.Move(geo.NewPos(-ps/2, y))
 			pw.Resize(geo.NewSquareSize(ps))
@@ -107,10 +118,10 @@ func (r *nodeRenderer) Layout(size geo.Size) {
 	}
 
 	// Output ports along right edge
-	if len(n.Outputs) > 0 {
+	if len(n.outputs) > 0 {
 		startY := th + pad*2
-		spacing := (size.Height - startY - pad) / float32(len(n.Outputs))
-		for i, pw := range n.Outputs {
+		spacing := (size.Height - startY - pad) / float32(len(n.outputs))
+		for i, pw := range n.outputs {
 			y := startY + spacing*float32(i) + (spacing-ps)/2
 			pw.Move(geo.NewPos(size.Width-ps/2, y))
 			pw.Resize(geo.NewSquareSize(ps))
@@ -139,9 +150,9 @@ func (r *nodeRenderer) MinSize() geo.Size {
 func (r *nodeRenderer) syncStyle() {
 	n := r.node
 	r.style = NodeStyle{}
-	if n.dagCanvas != nil && n.dagCanvas.NodeStyler != nil {
-		if node := n.dagCanvas.Graph.Nodes[n.NodeID]; node != nil {
-			r.style = n.dagCanvas.NodeStyler(node)
+	if n.dagCanvas != nil && n.dagCanvas.nodeStyler != nil {
+		if node := n.dagCanvas.graph.Nodes[n.nodeID]; node != nil {
+			r.style = n.dagCanvas.nodeStyler(node)
 		}
 	}
 
@@ -189,24 +200,19 @@ func (r *nodeRenderer) refreshStyle() {
 }
 
 func (r *nodeRenderer) Refresh() {
-	r.titleText.SetText(r.node.Label)
+	r.titleText.SetText(r.node.label)
 	r.refreshStyle()
 	r.applyTheme()
 	r.titleText.Refresh()
 	r.bg.Refresh()
-	for _, pw := range r.node.Inputs {
+	for _, pw := range r.node.inputs {
 		pw.Refresh()
 	}
-	for _, pw := range r.node.Outputs {
+	for _, pw := range r.node.outputs {
 		pw.Refresh()
 	}
-	if r.node.dagCanvas == nil || r.node.dagCanvas.caps().LinkEdges {
-		r.node.connector.Show()
-	} else {
-		r.node.connector.Hide()
-	}
+	r.syncHandles()
 	r.node.connector.Refresh()
-	setHandlesVisible(r.node.handles, r.node.handlesVisible())
 	for _, hw := range r.node.handles {
 		hw.Refresh()
 	}
@@ -214,14 +220,14 @@ func (r *nodeRenderer) Refresh() {
 
 func (r *nodeRenderer) Objects() []core.CanvasObject {
 	objs := []core.CanvasObject{r.bg, r.accent, r.icon, r.subtitle, r.titleText}
-	for _, pw := range r.node.Inputs {
+	for _, pw := range r.node.inputs {
 		objs = append(objs, pw)
 	}
-	for _, pw := range r.node.Outputs {
+	for _, pw := range r.node.outputs {
 		objs = append(objs, pw)
 	}
-	if r.node.Content != nil {
-		objs = append(objs, r.node.Content)
+	if r.node.content != nil {
+		objs = append(objs, r.node.content)
 	}
 	objs = append(objs, r.node.connector)
 	// Handles last so they sit on top of the border and ports.
@@ -239,11 +245,11 @@ func (r *nodeRenderer) applyTheme() {
 
 	z := r.node.zoom()
 	switch {
-	case r.node.DropHighlight:
+	case r.node.dropHighlight:
 		r.bg.SetFillColor(th.Color(theme.ColorNameButton, v))
 		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 		r.bg.SetStrokeWidth(2.5 * z)
-	case r.node.Selected:
+	case r.node.selected:
 		r.bg.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		r.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 		r.bg.SetStrokeWidth(2 * z)

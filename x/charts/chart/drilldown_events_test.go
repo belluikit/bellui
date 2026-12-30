@@ -32,8 +32,8 @@ func TestChart_DrilldownEventsCarryHitAndFireOnBreadcrumb(t *testing.T) {
 	test.TempWidgetRenderer(t, c).Refresh()
 
 	var down, up []interact.DrilldownEvent
-	c.Events.On(interact.EventDrilldown, func(e interface{}) { down = append(down, e.(interact.DrilldownEvent)) })
-	c.Events.On(interact.EventDrillUp, func(e interface{}) { up = append(up, e.(interact.DrilldownEvent)) })
+	c.events.On(interact.EventDrilldown, func(e interface{}) { down = append(down, e.(interact.DrilldownEvent)) })
+	c.events.On(interact.EventDrillUp, func(e interface{}) { up = append(up, e.(interact.DrilldownEvent)) })
 
 	bar := c.renderSnap.coordSystems[0].DataToPixel(1, 2.5)
 	c.Tapped(&event.PointEvent{Position: bar})

@@ -36,7 +36,7 @@ func (c *DAGCanvas) ClaimsDrag(geo.Delta) bool {
 
 // ClaimsDrag takes a touch drag while nodes can be moved.
 func (n *NodeWidget) ClaimsDrag(geo.Delta) bool {
-	return n.dagCanvas != nil && n.dagCanvas.caps().MoveResize && n.dagCanvas.Graph.Nodes[n.NodeID] != nil
+	return n.dagCanvas != nil && n.dagCanvas.caps().MoveResize && n.dagCanvas.graph.Nodes[n.nodeID] != nil
 }
 
 // ClaimsDrag takes a touch drag while link edges can be drawn.
@@ -52,7 +52,7 @@ func (p *PortWidget) ClaimsDrag(geo.Delta) bool {
 	if c == nil || !c.caps().ConnectEdges {
 		return false
 	}
-	return c.dragState == dragConnecting || p.Direction == dag.PortOutput || (p.Direction == dag.PortInput && p.Connected)
+	return c.dragState == dragConnecting || p.direction == dag.PortOutput || (p.direction == dag.PortInput && p.connected)
 }
 
 // ClaimsDrag takes a touch drag while groups can be moved.

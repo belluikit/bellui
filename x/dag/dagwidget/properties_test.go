@@ -48,8 +48,8 @@ func newPanelFixture(t *testing.T) *panelFixture {
 			t.Fatal(err)
 		}
 	}
-	p := NewPropertiesPanel(reg, c.Commands)
-	p.CanvasRef = c
+	p := NewPropertiesPanel(reg, c.commands)
+	p.canvasRef = c
 	w := test.NewTempWindow(t, p)
 	w.Resize(geo.NewSize(320, 600))
 	return &panelFixture{c: c, p: p, w: w, first: first, other: other}
@@ -185,14 +185,14 @@ func TestPropertiesPanelUndoUpdatesTheFields(t *testing.T) {
 	formEntry(t, f.p, "Connection").SetText("ab")
 	formEntry(t, f.p, "Name").SetText("Merge")
 
-	f.c.Commands.Undo()
+	f.c.commands.Undo()
 	if got := formEntry(t, f.p, "Name").Text(); got != "Orders" {
 		t.Errorf("Name after undo reads %q, want Orders", got)
 	}
 	if f.p.header.Text() != "Orders" {
 		t.Errorf("header after undo reads %q, want Orders", f.p.header.Text())
 	}
-	f.c.Commands.Undo()
+	f.c.commands.Undo()
 	if got := formEntry(t, f.p, "Connection").Text(); got != "a" {
 		t.Errorf("Connection after undo reads %q, want a", got)
 	}
@@ -216,8 +216,8 @@ func TestPropertiesPanelPortSummaryWraps(t *testing.T) {
 	if err := c.AddNode(n); err != nil {
 		t.Fatal(err)
 	}
-	p := NewPropertiesPanel(reg, c.Commands)
-	p.CanvasRef = c
+	p := NewPropertiesPanel(reg, c.commands)
+	p.canvasRef = c
 	w := test.NewTempWindow(t, p)
 	w.Resize(geo.NewSize(320, 600))
 	p.SetNode(n)
@@ -234,11 +234,11 @@ func TestPropertiesPanelPortSummaryWraps(t *testing.T) {
 // panel, as it does for a node (#638).
 func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 	c := fullCanvas(t)
-	p := NewPropertiesPanel(nil, c.Commands)
-	p.CanvasRef = c
+	p := NewPropertiesPanel(nil, c.commands)
+	p.canvasRef = c
 	test.NewTempWindow(t, p).Resize(geo.NewSize(320, 600))
 
-	p.SetGroup(c.Graph.Groups["g1"])
+	p.SetGroup(c.graph.Groups["g1"])
 	entries := renderedEntries(p)
 	if len(entries) != 2 {
 		t.Fatalf("group view draws %d entries, want Label and Color", len(entries))
@@ -246,27 +246,27 @@ func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 	label, color := entries[0], entries[1]
 	label.SetText("Stage")
 	color.SetText("#ff0000")
-	c.Commands.Undo()
+	c.commands.Undo()
 	if color.Text() != "" {
 		t.Errorf("group color after undo reads %q, want empty", color.Text())
 	}
-	c.Commands.Undo()
+	c.commands.Undo()
 	if label.Text() != "g1" || p.header.Text() != "g1" {
 		t.Errorf("group label after undo: entry %q, header %q, want g1", label.Text(), p.header.Text())
 	}
 
-	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
+	p.SetLinkEdge(c.graph.LinkEdges["l1"])
 	link := renderedEntries(p)[0]
 	link.SetText("feeds")
-	c.Commands.Undo()
+	c.commands.Undo()
 	if link.Text() != "" {
 		t.Errorf("link label after undo reads %q, want empty", link.Text())
 	}
 
-	p.SetAnnotation(c.Graph.Annotations["an1"])
+	p.SetAnnotation(c.graph.Annotations["an1"])
 	text := renderedEntries(p)[0]
 	text.SetText("note, edited")
-	c.Commands.Undo()
+	c.commands.Undo()
 	if text.Text() != "note" {
 		t.Errorf("annotation text after undo reads %q, want note", text.Text())
 	}
@@ -277,10 +277,10 @@ func TestPropertiesPanelUndoUpdatesOtherElements(t *testing.T) {
 	}
 	kind, target := selects[0], selects[1]
 	kind.SetSelected("None")
-	if a := c.Graph.Annotations["an1"]; a.AnchorKind != dag.AnchorNone {
+	if a := c.graph.Annotations["an1"]; a.AnchorKind != dag.AnchorNone {
 		t.Fatalf("anchor not cleared: kind %v", a.AnchorKind)
 	}
-	c.Commands.Undo()
+	c.commands.Undo()
 	if kind.Selected() != "Node" || anchorIDFromOption(target.Selected()) != "a" {
 		t.Errorf("anchor after undo shows %q / %q, want Node / a", kind.Selected(), target.Selected())
 	}
@@ -302,7 +302,7 @@ func TestPropertiesPanelUndoesOneKeystrokeAtATime(t *testing.T) {
 		{"Orders", "ab"},
 		{"Orders", "a"},
 	} {
-		f.c.Commands.Undo()
+		f.c.commands.Undo()
 		if f.other.Label != want.name || f.p.loadProps()["conn"] != want.conn {
 			t.Fatalf("after an undo: name %q, connection %v; want %q, %q",
 				f.other.Label, f.p.loadProps()["conn"], want.name, want.conn)
@@ -318,10 +318,10 @@ func annotationPanel(t *testing.T, id string) (*DAGCanvas, *PropertiesPanel) {
 	if err := c.AddAnnotation(&dag.Annotation{ID: "an2", Text: "free"}); err != nil {
 		t.Fatal(err)
 	}
-	p := NewPropertiesPanel(nil, c.Commands)
-	p.CanvasRef = c
+	p := NewPropertiesPanel(nil, c.commands)
+	p.canvasRef = c
 	test.NewTempWindow(t, p).Resize(geo.NewSize(320, 600))
-	p.SetAnnotation(c.Graph.Annotations[id])
+	p.SetAnnotation(c.graph.Annotations[id])
 	return c, p
 }
 
@@ -332,12 +332,12 @@ func TestPropertiesPanelAnchorUndoKeepsTheShownElement(t *testing.T) {
 	c, p := annotationPanel(t, "an2")
 	rendered[*widget.Select](p)[0].SetSelected("Node")
 	rendered[*widget.Select](p)[1].SetSelected("a (a)")
-	if c.Graph.Annotations["an2"].AnchorID != "a" {
+	if c.graph.Annotations["an2"].AnchorID != "a" {
 		t.Fatal("anchor not applied")
 	}
 
-	p.SetAnnotation(c.Graph.Annotations["an1"])
-	c.Commands.Undo()
+	p.SetAnnotation(c.graph.Annotations["an1"])
+	c.commands.Undo()
 	if p.annotation.ID != "an1" {
 		t.Fatalf("undo switched the panel to %q", p.annotation.ID)
 	}
@@ -346,7 +346,7 @@ func TestPropertiesPanelAnchorUndoKeepsTheShownElement(t *testing.T) {
 	}
 
 	p.SetNode(nil)
-	c.Commands.Redo()
+	c.commands.Redo()
 	if p.annotation != nil {
 		t.Fatalf("redo set annotation %q on an empty panel", p.annotation.ID)
 	}
@@ -367,7 +367,7 @@ func TestPropertiesPanelKeepsAPickedAnchorKind(t *testing.T) {
 
 	target.SetOptions(append(target.Options(), "ghost (ghost)"))
 	target.SetSelected("ghost (ghost)")
-	if a := c.Graph.Annotations["an2"]; a.AnchorKind != dag.AnchorNone {
+	if a := c.graph.Annotations["an2"]; a.AnchorKind != dag.AnchorNone {
 		t.Fatalf("ghost anchor applied: %+v", a)
 	}
 	if kind.Selected() != "None" || target.Selected() != "" {
@@ -383,7 +383,7 @@ func TestPropertiesPanelSyncsFromTheGraph(t *testing.T) {
 	cp := *f.other
 	f.p.SetNode(&cp)
 	typeKeepingFocus(t, f, "Name", "Merge")
-	if got := f.c.Graph.Nodes["orders"].Label; got != "Merge" || f.p.header.Text() != "Merge" {
+	if got := f.c.graph.Nodes["orders"].Label; got != "Merge" || f.p.header.Text() != "Merge" {
 		t.Fatalf("graph label %q, header %q, want Merge", got, f.p.header.Text())
 	}
 }
@@ -401,15 +401,15 @@ func TestPropertiesPanelKeepsAnUnfinishedNumber(t *testing.T) {
 		t.Fatalf("an edit elsewhere refilled the cleared number with %q", batch.Text())
 	}
 	batch.SetText("1e")
-	f.c.Commands.Undo() // the Connection edit
+	f.c.commands.Undo() // the Connection edit
 	if batch.Text() != "1e" {
 		t.Fatalf("an undo elsewhere rewrote the unfinished number to %q", batch.Text())
 	}
-	f.c.Commands.Undo() // Batch size 5 -> unset
+	f.c.commands.Undo() // Batch size 5 -> unset
 	if batch.Text() != "" {
 		t.Fatalf("undoing the number left %q, want empty", batch.Text())
 	}
-	f.c.Commands.Redo()
+	f.c.commands.Redo()
 	if batch.Text() != "5" {
 		t.Fatalf("redoing the number shows %q, want 5", batch.Text())
 	}
@@ -428,17 +428,17 @@ func TestPropertiesPanelEnumUndoToAnUnlistedValue(t *testing.T) {
 	if err := c.AddNode(n); err != nil {
 		t.Fatal(err)
 	}
-	p := NewPropertiesPanel(reg, c.Commands)
-	p.CanvasRef = c
+	p := NewPropertiesPanel(reg, c.commands)
+	p.canvasRef = c
 	test.NewTempWindow(t, p)
 	p.SetNode(n)
 	sel := rendered[*widget.Select](p)[0]
 	sel.SetSelected("fast")
-	c.Commands.Undo()
+	c.commands.Undo()
 	if sel.Selected() != "" {
 		t.Fatalf("enum after undo shows %q, want nothing for the unlisted default", sel.Selected())
 	}
-	c.Commands.Redo()
+	c.commands.Redo()
 	if sel.Selected() != "fast" {
 		t.Fatalf("enum after redo shows %q, want fast", sel.Selected())
 	}
@@ -448,13 +448,13 @@ func TestPropertiesPanelEnumUndoToAnUnlistedValue(t *testing.T) {
 // a sync keeps an outer rebuild's callback suppression (#641 review).
 func TestPropertiesPanelFormAndSuppression(t *testing.T) {
 	c := fullCanvas(t)
-	p := NewPropertiesPanel(nil, c.Commands)
-	p.CanvasRef = c
-	p.SetGroup(c.Graph.Groups["g1"])
+	p := NewPropertiesPanel(nil, c.commands)
+	p.canvasRef = c
+	p.SetGroup(c.graph.Groups["g1"])
 	if p.form == nil || len(p.form.Items()) != 2 || p.form.Items()[0].Text != "Label" {
 		t.Fatal("p.form is not the group view's form")
 	}
-	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
+	p.SetLinkEdge(c.graph.LinkEdges["l1"])
 	if p.form == nil || len(p.form.Items()) != 1 {
 		t.Fatal("p.form is not the link view's form")
 	}
@@ -474,26 +474,26 @@ func TestPropertiesPanelFormAndSuppression(t *testing.T) {
 // have no canvas to write: the edits store nothing rather than panic.
 func TestPropertiesPanelWithoutCanvasRefStoresNothing(t *testing.T) {
 	c := fullCanvas(t)
-	p := NewPropertiesPanel(nil, c.Commands)
+	p := NewPropertiesPanel(nil, c.commands)
 	test.NewTempWindow(t, p).Resize(geo.NewSize(320, 600))
 
-	p.SetGroup(c.Graph.Groups["g1"])
+	p.SetGroup(c.graph.Groups["g1"])
 	for _, e := range renderedEntries(p) {
 		e.SetText("#00ff00")
 	}
-	p.SetLinkEdge(c.Graph.LinkEdges["l1"])
+	p.SetLinkEdge(c.graph.LinkEdges["l1"])
 	renderedEntries(p)[0].SetText("feeds")
-	p.SetAnnotation(c.Graph.Annotations["an1"])
+	p.SetAnnotation(c.graph.Annotations["an1"])
 	renderedEntries(p)[0].SetText("edited")
 	rendered[*widget.Select](p)[0].SetSelected("None")
 
-	if g := c.Graph.Groups["g1"]; g.Label != "g1" || g.Color != "" {
+	if g := c.graph.Groups["g1"]; g.Label != "g1" || g.Color != "" {
 		t.Errorf("group edited without a canvas: %+v", g)
 	}
-	if l := c.Graph.LinkEdges["l1"]; l.Label != "" {
+	if l := c.graph.LinkEdges["l1"]; l.Label != "" {
 		t.Errorf("link edited without a canvas: %q", l.Label)
 	}
-	if a := c.Graph.Annotations["an1"]; a.Text != "note" || a.AnchorKind != dag.AnchorNode {
+	if a := c.graph.Annotations["an1"]; a.Text != "note" || a.AnchorKind != dag.AnchorNode {
 		t.Errorf("annotation edited without a canvas: %+v", a)
 	}
 }
@@ -584,7 +584,7 @@ func nodeStored(f *panelFixture) func() map[string]string {
 			live = "true"
 		}
 		return map[string]string{
-			"Name": f.c.Graph.Nodes["orders"].Label, "Batch size": str("batch"),
+			"Name": f.c.graph.Nodes["orders"].Label, "Batch size": str("batch"),
 			"Ratio": str("ratio"), "Connection": str("conn"), "Live": live, "Mode": str("mode"),
 		}
 	}
@@ -592,18 +592,18 @@ func nodeStored(f *panelFixture) func() map[string]string {
 
 func groupStored(f *panelFixture) func() map[string]string {
 	return func() map[string]string {
-		g := f.c.Graph.Groups["g1"]
+		g := f.c.graph.Groups["g1"]
 		return map[string]string{"Label": g.Label, "Color": g.Color}
 	}
 }
 
 func linkStored(f *panelFixture) func() map[string]string {
-	return func() map[string]string { return map[string]string{"Label": f.c.Graph.LinkEdges["l1"].Label} }
+	return func() map[string]string { return map[string]string{"Label": f.c.graph.LinkEdges["l1"].Label} }
 }
 
 func annotationStored(f *panelFixture) func() map[string]string {
 	return func() map[string]string {
-		a := f.c.Graph.Annotations["an1"]
+		a := f.c.graph.Annotations["an1"]
 		return map[string]string{"Text": a.Text, "Anchor": []string{"None", "Node", "Edge", "Group", "Link"}[a.AnchorKind], "Target": a.AnchorID}
 	}
 }
@@ -612,9 +612,9 @@ func annotationStored(f *panelFixture) func() map[string]string {
 func showAll(f *panelFixture, check func(view string, stored func() map[string]string)) {
 	f.p.SetNode(f.other)
 	check("node", nodeStored(f))
-	f.p.SetGroup(f.c.Graph.Groups["g1"])
+	f.p.SetGroup(f.c.graph.Groups["g1"])
 	check("group", groupStored(f))
-	f.p.SetLinkEdge(f.c.Graph.LinkEdges["l1"])
+	f.p.SetLinkEdge(f.c.graph.LinkEdges["l1"])
 	check("link", linkStored(f))
 }
 
@@ -622,14 +622,14 @@ func showAll(f *panelFixture, check func(view string, stored func() map[string]s
 // their element's values (#643).
 func TestPropertiesPanelReadOnlyFieldsAreDisabled(t *testing.T) {
 	f := readOnlyFixture(t)
-	f.c.Capabilities.EditProperties = false
+	f.c.capabilities.EditProperties = false
 	showAll(f, func(view string, stored func() map[string]string) {
 		tryEveryField(t, f, view, true, stored)
 	})
 
-	f.c.Capabilities = AllCapabilities()
-	f.c.Capabilities.Annotations = false
-	f.p.SetAnnotation(f.c.Graph.Annotations["an1"])
+	f.c.capabilities = AllCapabilities()
+	f.c.capabilities.Annotations = false
+	f.p.SetAnnotation(f.c.graph.Annotations["an1"])
 	tryEveryField(t, f, "annotation", true, annotationStored(f))
 }
 
@@ -639,13 +639,13 @@ func TestPropertiesPanelReadOnlyFieldsAreDisabled(t *testing.T) {
 func TestPropertiesPanelSnapsBackWhenTheCanvasTurnsReadOnly(t *testing.T) {
 	f := readOnlyFixture(t)
 	showAll(f, func(view string, stored func() map[string]string) {
-		f.c.Capabilities.EditProperties = false
+		f.c.capabilities.EditProperties = false
 		tryEveryField(t, f, view, false, stored)
-		f.c.Capabilities = AllCapabilities()
+		f.c.capabilities = AllCapabilities()
 	})
 
-	f.p.SetAnnotation(f.c.Graph.Annotations["an1"])
-	f.c.Capabilities.Annotations = false
+	f.p.SetAnnotation(f.c.graph.Annotations["an1"])
+	f.c.capabilities.Annotations = false
 	tryEveryField(t, f, "annotation", false, annotationStored(f))
 }
 

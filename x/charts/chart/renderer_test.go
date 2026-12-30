@@ -347,7 +347,7 @@ func TestChart_PinchZoomsDataWindow(t *testing.T) {
 	})
 	c.Resize(fyne800x600())
 	var notified int
-	c.OnZoomChange = func(interact.DataWindow) { notified++ }
+	c.SetOnZoomChange(func(interact.DataWindow) { notified++ })
 
 	c.Pinched(&event.PinchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(400, 300)}, Scale: 2})
 	if w := c.ZoomWindow(); w.Span() < 0.49 || w.Span() > 0.51 {
@@ -369,7 +369,7 @@ func TestKeyboardEvents(t *testing.T) {
 
 	var receivedRune rune
 	var receivedKey event.KeyName
-	c.Events.On(interact.EventKeyPress, func(evt interface{}) {
+	c.events.On(interact.EventKeyPress, func(evt interface{}) {
 		e := evt.(interact.KeyPressEvent)
 		receivedRune = e.Rune
 		receivedKey = e.KeyName

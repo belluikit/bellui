@@ -30,7 +30,7 @@ func canvasOnScreen(t *testing.T) *DAGCanvas {
 }
 
 func middle(e *EdgeWidget) geo.Position {
-	p, _ := e.dagCanvas.anchorScreenPoint(dag.AnchorEdge, e.EdgeID, geo.Position{})
+	p, _ := e.dagCanvas.anchorScreenPoint(dag.AnchorEdge, e.edgeID, geo.Position{})
 	return p
 }
 
@@ -40,10 +40,10 @@ func TestSecondaryTap_FindsAnEdgeWhereItHasJustMoved(t *testing.T) {
 
 	// Both ends by the same step, so the curve moves by it too.
 	for _, id := range []string{"a", "b"} {
-		p := c.Graph.Nodes[id].Position
-		c.Commands.Do(&MoveNodeCommand{Canvas: c, NodeID: id, OldPos: p, NewPos: [2]float32{p[0], p[1] + 400}})
+		p := c.graph.Nodes[id].Position
+		c.commands.Do(&MoveNodeCommand{Canvas: c, NodeID: id, OldPos: p, NewPos: [2]float32{p[0], p[1] + 400}})
 	}
-	c.TappedSecondary(&event.PointEvent{Position: before.AddXY(0, 400*c.Zoom)})
+	c.TappedSecondary(&event.PointEvent{Position: before.AddXY(0, 400*c.zoom)})
 	ref, ok := c.currentSelection()
 	require.True(t, ok, "the tap hit nothing where the edge is now")
 	assert.Equal(t, "e1", ref.id)
@@ -54,16 +54,16 @@ func TestTap_LeavesOutAnEdgeInsideACollapsedGroup(t *testing.T) {
 	at := middle(c.edges["e1"])
 	require.NotNil(t, c.edgeAtPosition(at), "precondition: the edge is there")
 
-	c.Graph.Groups["g1"].Members = []string{"a", "b"}
-	c.Commands.Do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: "g1", Collapsed: true})
+	c.graph.Groups["g1"].Members = []string{"a", "b"}
+	c.commands.Do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: "g1", Collapsed: true})
 	assert.Nil(t, c.edgeAtPosition(at), "a tap found an edge that isn't shown")
 }
 
 func TestContextMenuKey_AnchorsWhereTheEdgeHasJustMoved(t *testing.T) {
 	c := canvasOnScreen(t)
 	var got []geo.Position
-	c.OnEdgeSecondaryTapped = func(_ string, e *event.PointEvent) { got = append(got, e.Position) }
-	c.OnLinkEdgeSecondaryTapped = c.OnEdgeSecondaryTapped
+	c.SetOnEdgeSecondaryTapped(func(_ string, e *event.PointEvent) { got = append(got, e.Position) })
+	c.SetOnLinkEdgeSecondaryTapped(c.OnEdgeSecondaryTapped())
 
 	for _, sel := range []func(){func() { c.SelectEdge("e1") }, func() { c.SelectLinkEdge("l1") }} {
 		sel()
@@ -71,12 +71,12 @@ func TestContextMenuKey_AnchorsWhereTheEdgeHasJustMoved(t *testing.T) {
 		got = nil
 		c.contextMenuSelection()
 		for _, id := range []string{"a", "b"} {
-			p := c.Graph.Nodes[id].Position
-			c.Commands.Do(&MoveNodeCommand{Canvas: c, NodeID: id, OldPos: p, NewPos: [2]float32{p[0], p[1] + 200}})
+			p := c.graph.Nodes[id].Position
+			c.commands.Do(&MoveNodeCommand{Canvas: c, NodeID: id, OldPos: p, NewPos: [2]float32{p[0], p[1] + 200}})
 		}
 		c.contextMenuSelection()
 		require.Len(t, got, 2)
-		assert.Equal(t, got[0].AddXY(0, 200*c.Zoom), got[1])
+		assert.Equal(t, got[0].AddXY(0, 200*c.zoom), got[1])
 	}
 }
 

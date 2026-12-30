@@ -91,9 +91,9 @@ func TestChart_ClickWithTooltipOnALeafPins(t *testing.T) {
 func TestChart_ClickWithTooltipCallsOnClick(t *testing.T) {
 	c, bar := newTooltipBarChart(t, Option{})
 	var clicks []interact.HitResult
-	c.OnClick = func(hit interact.HitResult) { clicks = append(clicks, hit) }
+	c.SetOnClick(func(hit interact.HitResult) { clicks = append(clicks, hit) })
 	var events []interact.DataPointEvent
-	c.Events.On(interact.EventClick, func(e interface{}) { events = append(events, e.(interact.DataPointEvent)) })
+	c.events.On(interact.EventClick, func(e interface{}) { events = append(events, e.(interact.DataPointEvent)) })
 
 	hoverAndClick(t, c, bar)
 	if len(clicks) != 1 || clicks[0].DataIndex != 1 {

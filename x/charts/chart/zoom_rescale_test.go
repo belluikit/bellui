@@ -133,7 +133,7 @@ func TestRescaleY_FollowsThePan(t *testing.T) {
 	c := rescaleChart(t, 21, 12, 18, nil, &series.BarSeries{SeriesName: "b", Data: spike()})
 	wantY(t, c, 0, 10)
 	c.applyZoom(func(z *interact.ZoomState) bool { return z.Pan(-0.2) }) // to 8-14
-	c.emitZoomChange(c.zoomState.Window, nil)
+	c.emitZoomChange(c.zoomState.Window)
 	wantY(t, c, 0, 1000)
 }
 
@@ -376,7 +376,7 @@ func TestZoom_TheCanvasHearsOfTheNewShapes(t *testing.T) {
 	c := rescaleChart(t, 21, 0, 5, nil, &series.BarSeries{SeriesName: "b", Data: spike()})
 	before := c.renderer.objects
 	c.applyZoom(func(z *interact.ZoomState) bool { return z.Pan(0.2) })
-	c.emitZoomChange(c.zoomState.Window, nil)
+	c.emitZoomChange(c.zoomState.Window)
 	drawFrame(c)
 	if &before[0] == &c.renderer.objects[0] {
 		t.Fatal("the zoom redrew nothing")

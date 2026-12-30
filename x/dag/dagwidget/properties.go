@@ -35,13 +35,9 @@ import (
 type PropertiesPanel struct {
 	widget.BaseWidget
 
-	Registry *dag.Registry
-	Commands *CommandStack
-	// CanvasRef is needed for node renaming and group/annotation editing:
-	// commands carry the canvas, and anchor pickers enumerate the graph. Set
-	// by the app screen after construction; without it a node shows no Name
-	// field, and edits to a group, annotation or link store nothing.
-	CanvasRef *DAGCanvas
+	registry  *dag.Registry
+	commands  *CommandStack
+	canvasRef *DAGCanvas
 
 	node       *dag.Node
 	group      *dag.Group
@@ -70,8 +66,8 @@ type PropertiesPanel struct {
 // NewPropertiesPanel creates a new properties panel.
 func NewPropertiesPanel(registry *dag.Registry, cmds *CommandStack) *PropertiesPanel {
 	p := &PropertiesPanel{
-		Registry:   registry,
-		Commands:   cmds,
+		registry:   registry,
+		commands:   cmds,
 		header:     widget.NewLabel("No selection"),
 		typeLabel:  widget.NewLabel(""),
 		streamInfo: widget.NewLabel(""),
@@ -86,6 +82,54 @@ func NewPropertiesPanel(registry *dag.Registry, cmds *CommandStack) *PropertiesP
 	p.content = container.NewVBox(p.empty)
 	p.ExtendBaseWidget(p)
 	return p
+}
+
+// Registry returns where the panel looks up a node's properties, or nil.
+func (p *PropertiesPanel) Registry() *dag.Registry { return p.registry }
+
+// SetRegistry sets where the panel looks up which properties a node has. Without
+// one it shows none of them. A form on show is made again.
+func (p *PropertiesPanel) SetRegistry(registry *dag.Registry) {
+	if p.registry == registry {
+		return
+	}
+	p.registry = registry
+	p.showAgain()
+}
+
+// Commands returns the stack that edits go through, or nil.
+func (p *PropertiesPanel) Commands() *CommandStack { return p.commands }
+
+// SetCommands sets the stack that edits go through, usually the canvas's. Without
+// one an edit is made and can't be undone.
+func (p *PropertiesPanel) SetCommands(commands *CommandStack) { p.commands = commands }
+
+// CanvasRef returns the canvas whose elements are edited, or nil.
+func (p *PropertiesPanel) CanvasRef() *DAGCanvas { return p.canvasRef }
+
+// SetCanvasRef sets the canvas whose elements are edited. Without one a node has no
+// Name field, and edits to a group, an annotation or a link store nothing. A form on
+// show is made again.
+func (p *PropertiesPanel) SetCanvasRef(c *DAGCanvas) {
+	if p.canvasRef == c {
+		return
+	}
+	p.canvasRef = c
+	p.showAgain()
+}
+
+// showAgain makes the form on show again, from what the panel has now.
+func (p *PropertiesPanel) showAgain() {
+	switch {
+	case p.node != nil:
+		p.SetNode(p.node)
+	case p.group != nil:
+		p.SetGroup(p.group)
+	case p.annotation != nil:
+		p.SetAnnotation(p.annotation)
+	case p.linkEdge != nil:
+		p.SetLinkEdge(p.linkEdge)
+	}
 }
 
 // SetNode updates the panel to show the properties of the given node, with a
@@ -107,15 +151,15 @@ func (p *PropertiesPanel) SetNode(n *dag.Node) {
 	}
 
 	p.component = nil
-	if p.Registry != nil {
-		p.component = p.Registry.Get(n.TypeTag)
+	if p.registry != nil {
+		p.component = p.registry.Get(n.TypeTag)
 	}
 
 	p.header.SetText(n.Label)
 	p.typeLabel.SetText("Type: " + n.TypeTag)
 	p.streamInfo.SetText(p.buildStreamInfo())
 	var items []*widget.FormItem
-	if p.CanvasRef != nil {
+	if p.canvasRef != nil {
 		items = append(items, widget.NewFormItem("Name", p.nameEntry(n)))
 	}
 
@@ -147,11 +191,11 @@ func (p *PropertiesPanel) nameEntry(n *dag.Node) *widget.Entry {
 		if p.rebuilding || p.node == nil {
 			return
 		}
-		if !p.canvasAllows(p.CanvasRef.Capabilities.EditProperties) {
+		if !p.canvasAllows(p.canvasRef.capabilities.EditProperties) {
 			return
 		}
 		p.doCommand(&RenameNodeCommand{
-			Canvas: p.CanvasRef,
+			Canvas: p.canvasRef,
 			NodeID: p.node.ID,
 			Old:    p.node.Label,
 			New:    s,
@@ -159,11 +203,11 @@ func (p *PropertiesPanel) nameEntry(n *dag.Node) *widget.Entry {
 		})
 	})
 	p.syncers = append(p.syncers, func(map[string]any) {
-		cur := liveOr(p.CanvasRef.Graph.Nodes, n.ID, n)
+		cur := liveOr(p.canvasRef.graph.Nodes, n.ID, n)
 		p.header.SetText(cur.Label)
 		syncText(entry, cur.Label)
 	})
-	enableIf(p.CanvasRef.Capabilities.EditProperties, entry)
+	enableIf(p.canvasRef.capabilities.EditProperties, entry)
 	return entry
 }
 
@@ -187,10 +231,10 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 	p.header.SetText(g.Label)
 	p.typeLabel.SetText(fmt.Sprintf("Group · %d nodes", len(g.Members)))
 	live := func() *dag.Group {
-		if p.CanvasRef == nil {
+		if p.canvasRef == nil {
 			return g
 		}
-		return liveOr(p.CanvasRef.Graph.Groups, g.ID, g)
+		return liveOr(p.canvasRef.graph.Groups, g.ID, g)
 	}
 
 	labelEntry := widget.NewEntry()
@@ -203,7 +247,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 			return
 		}
 		p.doCommand(&SetGroupLabelCommand{
-			Canvas:  p.CanvasRef,
+			Canvas:  p.canvasRef,
 			GroupID: p.group.ID,
 			Old:     p.group.Label,
 			New:     s,
@@ -230,7 +274,7 @@ func (p *PropertiesPanel) SetGroup(g *dag.Group) {
 			return // incomplete/invalid — wait for a full color
 		}
 		p.doCommand(&SetGroupColorCommand{
-			Canvas:  p.CanvasRef,
+			Canvas:  p.canvasRef,
 			GroupID: p.group.ID,
 			Old:     p.group.Color,
 			New:     s,
@@ -294,7 +338,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 			return
 		}
 		p.doCommand(&SetAnnotationTextCommand{
-			Canvas:       p.CanvasRef,
+			Canvas:       p.canvasRef,
 			AnnotationID: p.annotation.ID,
 			OldText:      p.annotation.Text,
 			NewText:      s,
@@ -321,7 +365,7 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 			return
 		}
 		p.doCommand(&SetAnnotationAnchorCommand{
-			Canvas:       p.CanvasRef,
+			Canvas:       p.canvasRef,
 			AnnotationID: p.annotation.ID,
 			OldKind:      p.annotation.AnchorKind,
 			NewKind:      kind,
@@ -331,8 +375,8 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 				// The anchor command re-creates the annotation; re-resolve
 				// it, but only while the panel still shows it: an undo can
 				// run after the panel moved on to another element.
-				if p.CanvasRef != nil && p.annotation != nil && p.annotation.ID == a.ID {
-					if cur := p.CanvasRef.Graph.Annotations[a.ID]; cur != nil {
+				if p.canvasRef != nil && p.annotation != nil && p.annotation.ID == a.ID {
+					if cur := p.canvasRef.graph.Annotations[a.ID]; cur != nil {
 						p.annotation = cur
 					}
 				}
@@ -382,8 +426,8 @@ func (p *PropertiesPanel) SetAnnotation(a *dag.Annotation) {
 	p.syncers = append(p.syncers, func(map[string]any) {
 		// The anchor command re-creates the annotation, so read it afresh.
 		cur := a
-		if p.CanvasRef != nil {
-			cur = liveOr(p.CanvasRef.Graph.Annotations, a.ID, a)
+		if p.canvasRef != nil {
+			cur = liveOr(p.canvasRef.graph.Annotations, a.ID, a)
 		}
 		syncText(textEntry, cur.Text)
 		changed := cur.AnchorKind != lastKind || cur.AnchorID != lastAnchorID
@@ -447,7 +491,7 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 			return
 		}
 		p.doCommand(&SetLinkEdgeLabelCommand{
-			Canvas: p.CanvasRef,
+			Canvas: p.canvasRef,
 			EdgeID: p.linkEdge.ID,
 			Old:    p.linkEdge.Label,
 			New:    s,
@@ -456,8 +500,8 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 	})
 	p.syncers = append(p.syncers, func(map[string]any) {
 		cur := le
-		if p.CanvasRef != nil {
-			cur = liveOr(p.CanvasRef.Graph.LinkEdges, le.ID, le)
+		if p.canvasRef != nil {
+			cur = liveOr(p.canvasRef.graph.LinkEdges, le.ID, le)
 		}
 		syncText(labelEntry, cur.Label)
 	})
@@ -478,10 +522,10 @@ func (p *PropertiesPanel) SetLinkEdge(le *dag.LinkEdge) {
 // anchorCandidates lists the selectable anchor targets for a kind as
 // "label (id)" options.
 func (p *PropertiesPanel) anchorCandidates(kind dag.AnchorKind) []string {
-	if p.CanvasRef == nil {
+	if p.canvasRef == nil {
 		return nil
 	}
-	g := p.CanvasRef.Graph
+	g := p.canvasRef.graph
 	var opts []string
 	switch kind {
 	case dag.AnchorNode:
@@ -517,8 +561,8 @@ func anchorIDFromOption(opt string) string {
 
 // doCommand routes an edit through the command stack when available.
 func (p *PropertiesPanel) doCommand(cmd Command) {
-	if p.Commands != nil {
-		p.Commands.Do(cmd)
+	if p.commands != nil {
+		p.commands.Do(cmd)
 	} else {
 		cmd.Execute()
 	}
@@ -577,7 +621,7 @@ func (p *PropertiesPanel) setProp(key string, newValue any) {
 	oldProps := p.loadProps()
 	oldValue := oldProps[key]
 
-	if p.Commands != nil {
+	if p.commands != nil {
 		cmd := &SetPropertyCommand{
 			Node:     p.node,
 			Key:      key,
@@ -585,7 +629,7 @@ func (p *PropertiesPanel) setProp(key string, newValue any) {
 			NewValue: newValue,
 			OnDone:   p.syncForm,
 		}
-		p.Commands.Do(cmd)
+		p.commands.Do(cmd)
 	} else {
 		setMetadataKey(p.node, key, newValue)
 	}
@@ -627,18 +671,18 @@ func (p *PropertiesPanel) canvasAllows(ok bool) bool {
 // propsEditable reports whether node properties may be edited. Without a
 // canvas there are no capabilities to forbid it, and edits go to the node.
 func (p *PropertiesPanel) propsEditable() bool {
-	return p.CanvasRef == nil || p.CanvasRef.Capabilities.EditProperties
+	return p.canvasRef == nil || p.canvasRef.capabilities.EditProperties
 }
 
 // elementsEditable reports whether group and link fields may be edited:
 // their commands need the canvas.
 func (p *PropertiesPanel) elementsEditable() bool {
-	return p.CanvasRef != nil && p.CanvasRef.Capabilities.EditProperties
+	return p.canvasRef != nil && p.canvasRef.capabilities.EditProperties
 }
 
 // annotationsEditable reports whether annotation fields may be edited.
 func (p *PropertiesPanel) annotationsEditable() bool {
-	return p.CanvasRef != nil && p.CanvasRef.Capabilities.Annotations
+	return p.canvasRef != nil && p.canvasRef.capabilities.Annotations
 }
 
 // enableIf disables the given fields unless ok.

@@ -39,13 +39,13 @@ func dragBetween(tc core.Canvas, src, dst core.CanvasObject, steps int, onStep f
 func TestPortConnectionDragCreatesEdge(t *testing.T) {
 	c := laneCanvas(t)
 	tc := mountCanvas(t, c)
-	out, in := c.nodes["a"].Outputs[0], c.nodes["b"].Inputs[0]
+	out, in := c.nodes["a"].outputs[0], c.nodes["b"].inputs[0]
 
 	dragBetween(tc, out, in, 6, func(step int) {
 		if c.dragState != dragConnecting || c.pendingEdge == nil {
 			t.Fatalf("step %d: port drag did not enter dragConnecting", step)
 		}
-		if !in.ValidDrop {
+		if !in.validDrop {
 			t.Fatalf("step %d: compatible input not marked as valid drop target", step)
 		}
 	})
@@ -53,10 +53,10 @@ func TestPortConnectionDragCreatesEdge(t *testing.T) {
 	if c.dragState != dragNone || c.pendingEdge != nil {
 		t.Fatal("drag state not reset after drop")
 	}
-	if len(c.Graph.Edges) != 1 {
-		t.Fatalf("edge count = %d, want 1", len(c.Graph.Edges))
+	if len(c.graph.Edges) != 1 {
+		t.Fatalf("edge count = %d, want 1", len(c.graph.Edges))
 	}
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		if e.Source.NodeID != "a" || e.Target.NodeID != "b" {
 			t.Fatalf("edge %v→%v, want a→b", e.Source, e.Target)
 		}
@@ -64,28 +64,28 @@ func TestPortConnectionDragCreatesEdge(t *testing.T) {
 			t.Fatal("no widget created for the new edge")
 		}
 	}
-	if !out.Connected || !in.Connected {
+	if !out.connected || !in.connected {
 		t.Fatal("ports not marked connected")
 	}
-	if in.ValidDrop {
+	if in.validDrop {
 		t.Fatal("valid-drop state not reset after drop")
 	}
 
-	if !c.Commands.CanUndo() {
+	if !c.commands.CanUndo() {
 		t.Fatal("creation not recorded as an undoable command")
 	}
-	c.Commands.Undo()
-	if len(c.Graph.Edges) != 0 || len(c.edges) != 0 {
+	c.commands.Undo()
+	if len(c.graph.Edges) != 0 || len(c.edges) != 0 {
 		t.Fatal("undo did not remove the created edge")
 	}
-	if out.Connected || in.Connected {
+	if out.connected || in.connected {
 		t.Fatal("ports still marked connected after undo")
 	}
-	c.Commands.Redo()
-	if len(c.Graph.Edges) != 1 {
+	c.commands.Redo()
+	if len(c.graph.Edges) != 1 {
 		t.Fatal("redo did not restore the edge")
 	}
-	if !out.Connected || !in.Connected {
+	if !out.connected || !in.connected {
 		t.Fatal("ports not re-marked connected after redo")
 	}
 }
@@ -93,17 +93,17 @@ func TestPortConnectionDragCreatesEdge(t *testing.T) {
 func TestPortConnectionDragCancelsOnEmptyDrop(t *testing.T) {
 	c := laneCanvas(t)
 	tc := mountCanvas(t, c)
-	out := c.nodes["a"].Outputs[0]
+	out := c.nodes["a"].outputs[0]
 
 	test.DragSteps(tc, absCenter(out), 60, 180, 4, nil) // into empty canvas
 
-	if len(c.Graph.Edges) != 0 {
+	if len(c.graph.Edges) != 0 {
 		t.Fatal("cancelled drag created an edge")
 	}
 	if c.dragState != dragNone || c.pendingEdge != nil {
 		t.Fatal("drag state not reset after cancel")
 	}
-	if c.nodes["b"].Inputs[0].ValidDrop {
+	if c.nodes["b"].inputs[0].validDrop {
 		t.Fatal("valid-drop state not reset after cancel")
 	}
 }
@@ -115,7 +115,7 @@ func detachCanvas(t *testing.T) *DAGCanvas {
 	c := laneCanvas(t) // a at (0,0), b at (400,0)
 	n := addTestNode(t, c, "c")
 	n.Position = [2]float32{400, 160}
-	if err := c.Graph.AddEdge(&dag.Edge{
+	if err := c.graph.AddEdge(&dag.Edge{
 		ID:     "e1",
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -128,10 +128,10 @@ func detachCanvas(t *testing.T) *DAGCanvas {
 
 func soleEdgeTarget(t *testing.T, c *DAGCanvas) dag.PortID {
 	t.Helper()
-	if len(c.Graph.Edges) != 1 {
-		t.Fatalf("edge count = %d, want 1", len(c.Graph.Edges))
+	if len(c.graph.Edges) != 1 {
+		t.Fatalf("edge count = %d, want 1", len(c.graph.Edges))
 	}
-	for _, e := range c.Graph.Edges {
+	for _, e := range c.graph.Edges {
 		return e.Target
 	}
 	return dag.PortID{}
@@ -140,28 +140,28 @@ func soleEdgeTarget(t *testing.T, c *DAGCanvas) dag.PortID {
 func TestDetachRerouteRecordsOneUndoStep(t *testing.T) {
 	c := detachCanvas(t)
 	tc := mountCanvas(t, c)
-	bIn, cIn := c.nodes["b"].Inputs[0], c.nodes["c"].Inputs[0]
+	bIn, cIn := c.nodes["b"].inputs[0], c.nodes["c"].inputs[0]
 
 	// Grab b's connected input and drop it on c's input.
 	dragBetween(tc, bIn, cIn, 6, nil)
 
-	if got := soleEdgeTarget(t, c); got != cIn.PortID {
+	if got := soleEdgeTarget(t, c); got != cIn.portID {
 		t.Fatalf("edge target = %v, want c's input", got)
 	}
-	if bIn.Connected || !cIn.Connected {
+	if bIn.connected || !cIn.connected {
 		t.Fatal("port connected state not rerouted")
 	}
-	if !c.Commands.CanUndo() {
+	if !c.commands.CanUndo() {
 		t.Fatal("reroute not recorded")
 	}
-	c.Commands.Undo()
-	if got := soleEdgeTarget(t, c); got != bIn.PortID {
+	c.commands.Undo()
+	if got := soleEdgeTarget(t, c); got != bIn.portID {
 		t.Fatalf("one undo did not restore a→b (target = %v)", got)
 	}
-	if !bIn.Connected || cIn.Connected {
+	if !bIn.connected || cIn.connected {
 		t.Fatal("port connected state not restored by undo")
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("reroute recorded more than one undo step")
 	}
 }
@@ -169,21 +169,21 @@ func TestDetachRerouteRecordsOneUndoStep(t *testing.T) {
 func TestDetachDropOnEmptyDeletesEdgeAsOneStep(t *testing.T) {
 	c := detachCanvas(t)
 	tc := mountCanvas(t, c)
-	bIn := c.nodes["b"].Inputs[0]
+	bIn := c.nodes["b"].inputs[0]
 
 	test.DragSteps(tc, absCenter(bIn), -100, 100, 4, nil) // into empty canvas
 
-	if len(c.Graph.Edges) != 0 {
+	if len(c.graph.Edges) != 0 {
 		t.Fatal("detach drop on empty space did not delete the edge")
 	}
-	if bIn.Connected {
+	if bIn.connected {
 		t.Fatal("port still marked connected after detach-delete")
 	}
-	c.Commands.Undo()
-	if got := soleEdgeTarget(t, c); got != bIn.PortID {
+	c.commands.Undo()
+	if got := soleEdgeTarget(t, c); got != bIn.portID {
 		t.Fatalf("undo did not restore the edge (target = %v)", got)
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("detach-delete recorded more than one undo step")
 	}
 }
@@ -191,20 +191,20 @@ func TestDetachDropOnEmptyDeletesEdgeAsOneStep(t *testing.T) {
 func TestDetachDropOnSamePortIsNoOp(t *testing.T) {
 	c := detachCanvas(t)
 	tc := mountCanvas(t, c)
-	bIn := c.nodes["b"].Inputs[0]
+	bIn := c.nodes["b"].inputs[0]
 	notifications := 0
-	c.OnGraphChanged = func() { notifications++ }
+	c.SetOnGraphChanged(func() { notifications++ })
 
 	// Wiggle within snap range of the port it started on.
 	test.DragSteps(tc, absCenter(bIn), 10, 0, 3, nil)
 
-	if got := soleEdgeTarget(t, c); got != bIn.PortID {
+	if got := soleEdgeTarget(t, c); got != bIn.portID {
 		t.Fatalf("edge changed by a same-port drop (target = %v)", got)
 	}
-	if !bIn.Connected {
+	if !bIn.connected {
 		t.Fatal("port lost its connected state")
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("net no-op gesture recorded a command")
 	}
 	if notifications != 0 {
@@ -243,7 +243,7 @@ func TestGroupEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 			if got := c.pendingGroupLink.snapTarget; got != "g2" {
 				t.Fatalf("snapTarget = %q over g2, want g2", got)
 			}
-			if !c.groups["g2"].DropHighlight {
+			if !c.groups["g2"].dropHighlight {
 				t.Fatal("target group not highlighted mid-drag")
 			}
 		}
@@ -252,13 +252,13 @@ func TestGroupEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 	if c.dragState != dragNone || c.pendingGroupLink != nil {
 		t.Fatal("drag state not reset after finish")
 	}
-	if c.groups["g2"].DropHighlight {
+	if c.groups["g2"].dropHighlight {
 		t.Fatal("drop highlight not cleared after finish")
 	}
-	if len(c.Graph.GroupEdges) != 1 {
-		t.Fatalf("group edge count = %d, want 1", len(c.Graph.GroupEdges))
+	if len(c.graph.GroupEdges) != 1 {
+		t.Fatalf("group edge count = %d, want 1", len(c.graph.GroupEdges))
 	}
-	for _, ge := range c.Graph.GroupEdges {
+	for _, ge := range c.graph.GroupEdges {
 		if ge.Source != "g1" || ge.Target != "g2" {
 			t.Fatalf("edge %s→%s, want g1→g2", ge.Source, ge.Target)
 		}
@@ -266,11 +266,11 @@ func TestGroupEdgeConnectionDragCreatesUndoableEdge(t *testing.T) {
 			t.Fatal("no widget created for the new group edge")
 		}
 	}
-	if !c.Commands.CanUndo() {
+	if !c.commands.CanUndo() {
 		t.Fatal("creation not recorded as an undoable command")
 	}
-	c.Commands.Undo()
-	if len(c.Graph.GroupEdges) != 0 {
+	c.commands.Undo()
+	if len(c.graph.GroupEdges) != 0 {
 		t.Fatal("undo did not remove the created group edge")
 	}
 }
@@ -282,10 +282,10 @@ func TestGroupEdgeConnectionDragCancelsOnEmptyDrop(t *testing.T) {
 	start := absCenter(c.groups["g1"].connector)
 	test.DragSteps(tc, start, 100, -80, 4, nil) // above the groups: empty space
 
-	if len(c.Graph.GroupEdges) != 0 {
+	if len(c.graph.GroupEdges) != 0 {
 		t.Fatal("cancelled drag created a group edge")
 	}
-	if c.Commands.CanUndo() {
+	if c.commands.CanUndo() {
 		t.Fatal("cancelled drag recorded a command")
 	}
 	if c.dragState != dragNone || c.pendingGroupLink != nil {
@@ -305,24 +305,24 @@ func TestGroupEdgeConnectionNeverSnapsToCycleTarget(t *testing.T) {
 		if got := c.pendingGroupLink.snapTarget; got != "" {
 			t.Fatalf("step %d: snapped to cycle-forming target %q", step, got)
 		}
-		if c.groups["g2"].DropHighlight {
+		if c.groups["g2"].dropHighlight {
 			t.Fatalf("step %d: cycle-forming target highlighted", step)
 		}
 	})
 
-	if len(c.Graph.GroupEdges) != 1 {
-		t.Fatalf("group edge count = %d, want the pre-existing 1", len(c.Graph.GroupEdges))
+	if len(c.graph.GroupEdges) != 1 {
+		t.Fatalf("group edge count = %d, want the pre-existing 1", len(c.graph.GroupEdges))
 	}
 }
 
 func TestGroupEdgeConnectionSnapsToCollapsedTarget(t *testing.T) {
 	c := groupPairCanvas(t)
-	c.Graph.Groups["g2"].Collapsed = true
+	c.graph.Groups["g2"].Collapsed = true
 	tc := mountCanvas(t, c)
 
 	// A collapsed group's compact card is a valid drop target.
 	start := absCenter(c.groups["g1"].connector)
-	r := c.groupScreenRect(c.Graph.Groups["g2"])
+	r := c.groupScreenRect(c.graph.Groups["g2"])
 	canvasAbs := fyneDriver().AbsolutePositionForObject(c)
 	end := canvasAbs.AddXY(r.Pos.X+r.Size.Width/2, r.Pos.Y+r.Size.Height/2)
 	test.DragSteps(tc, start, end.X-start.X, end.Y-start.Y, 6, func(step int) {
@@ -333,10 +333,10 @@ func TestGroupEdgeConnectionSnapsToCollapsedTarget(t *testing.T) {
 		}
 	})
 
-	if len(c.Graph.GroupEdges) != 1 {
-		t.Fatalf("group edge count = %d, want 1", len(c.Graph.GroupEdges))
+	if len(c.graph.GroupEdges) != 1 {
+		t.Fatalf("group edge count = %d, want 1", len(c.graph.GroupEdges))
 	}
-	for _, ge := range c.Graph.GroupEdges {
+	for _, ge := range c.graph.GroupEdges {
 		if ge.Source != "g1" || ge.Target != "g2" {
 			t.Fatalf("edge %s→%s, want g1→g2", ge.Source, ge.Target)
 		}

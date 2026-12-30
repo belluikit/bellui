@@ -13,13 +13,13 @@ func TestNodeSecondaryTapSelectsThenFiresHook(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
 	var order []string
-	c.OnNodeSelected = func(id string) { order = append(order, "selected:"+id) }
-	c.OnNodeActivated = func(string) { t.Fatal("secondary tap activated") }
+	c.SetOnNodeSelected(func(id string) { order = append(order, "selected:"+id) })
+	c.SetOnNodeActivated(func(string) { t.Fatal("secondary tap activated") })
 	var gotEv *event.PointEvent
-	c.OnNodeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnNodeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		order = append(order, "secondary:"+id)
 		gotEv = ev
-	}
+	})
 
 	nw := c.nodes["a"]
 	ev := &event.PointEvent{Position: geo.NewPos(10, 10), AbsolutePosition: geo.NewPos(50, 50)}
@@ -27,7 +27,7 @@ func TestNodeSecondaryTapSelectsThenFiresHook(t *testing.T) {
 	// A second secondary tap within the double-tap window must not activate.
 	nw.TappedSecondary(ev)
 
-	if !nw.Selected {
+	if !nw.selected {
 		t.Fatal("secondary tap did not select the node")
 	}
 	want := []string{"selected:a", "secondary:a", "selected:a", "secondary:a"}
@@ -50,18 +50,18 @@ func TestGroupTitleSecondaryTapSelectsThenFiresHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	var order []string
-	c.OnGroupSelected = func(id string) { order = append(order, "selected:"+id) }
-	c.OnGroupActivated = func(string) { t.Fatal("secondary tap activated") }
-	c.OnGroupSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnGroupSelected(func(id string) { order = append(order, "selected:"+id) })
+	c.SetOnGroupActivated(func(string) { t.Fatal("secondary tap activated") })
+	c.SetOnGroupSecondaryTapped(func(id string, ev *event.PointEvent) {
 		order = append(order, "secondary:"+id)
-	}
+	})
 
 	tb := c.groups["g1"].titleBar
 	ev := &event.PointEvent{AbsolutePosition: geo.NewPos(30, 10)}
 	tb.TappedSecondary(ev)
 	tb.TappedSecondary(ev)
 
-	if !c.groups["g1"].Selected {
+	if !c.groups["g1"].selected {
 		t.Fatal("secondary tap did not select the group")
 	}
 	if len(order) != 4 || order[0] != "selected:g1" || order[1] != "secondary:g1" {
@@ -76,13 +76,13 @@ func TestCanvasSecondaryTapHitsGroupBody(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fired []string
-	c.OnGroupSecondaryTapped = func(id string, ev *event.PointEvent) { fired = append(fired, id) }
+	c.SetOnGroupSecondaryTapped(func(id string, ev *event.PointEvent) { fired = append(fired, id) })
 
 	c.TappedSecondary(&event.PointEvent{Position: geo.NewPos(100, 80), AbsolutePosition: geo.NewPos(100, 80)})
 	if len(fired) != 1 || fired[0] != "g1" {
 		t.Fatalf("group body secondary tap: %v", fired)
 	}
-	if !c.groups["g1"].Selected {
+	if !c.groups["g1"].selected {
 		t.Fatal("secondary tap did not select the group")
 	}
 }
@@ -95,17 +95,17 @@ func TestCanvasSecondaryTapHitsLinkEdge(t *testing.T) {
 	e := c.linkEdges["l1"]
 	e.updateEndpoints()
 	var order []string
-	c.OnLinkEdgeSelected = func(id string) { order = append(order, "selected:"+id) }
-	c.OnLinkEdgeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnLinkEdgeSelected(func(id string) { order = append(order, "selected:"+id) })
+	c.SetOnLinkEdgeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		order = append(order, "secondary:"+id)
-	}
+	})
 
 	mid := segMidpoint(e)
 	c.TappedSecondary(&event.PointEvent{Position: mid, AbsolutePosition: mid})
 	if len(order) != 2 || order[0] != "selected:l1" || order[1] != "secondary:l1" {
 		t.Fatalf("callback order: %v", order)
 	}
-	if !e.Selected {
+	if !e.selected {
 		t.Fatal("secondary tap did not select the link edge")
 	}
 }
@@ -117,7 +117,7 @@ func TestCanvasSecondaryTapHitsEdge(t *testing.T) {
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
 	}
-	c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
+	c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: edge})
 	if c.edges["e1"] == nil {
 		t.Fatal("setup edge not added")
 	}
@@ -127,16 +127,16 @@ func TestCanvasSecondaryTapHitsEdge(t *testing.T) {
 	ew.p0, ew.p1 = geo.NewPos(160, 40), geo.NewPos(200, 40)
 	ew.p2, ew.p3 = geo.NewPos(360, 40), geo.NewPos(400, 40)
 	var order []string
-	c.OnEdgeSelected = func(id string) { order = append(order, "selected:"+id) }
-	c.OnEdgeSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnEdgeSelected(func(id string) { order = append(order, "selected:"+id) })
+	c.SetOnEdgeSecondaryTapped(func(id string, ev *event.PointEvent) {
 		order = append(order, "secondary:"+id)
-	}
+	})
 
 	c.TappedSecondary(&event.PointEvent{Position: geo.NewPos(280, 40), AbsolutePosition: geo.NewPos(280, 40)})
 	if len(order) != 2 || order[0] != "selected:e1" || order[1] != "secondary:e1" {
 		t.Fatalf("callback order: %v", order)
 	}
-	if !ew.Selected {
+	if !ew.selected {
 		t.Fatal("secondary tap did not select the edge")
 	}
 }
@@ -148,17 +148,17 @@ func TestAnnotationSecondaryTapSelectsThenFiresHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	var order []string
-	c.OnAnnotationSelected = func(id string) { order = append(order, "selected:"+id) }
-	c.OnAnnotationSecondaryTapped = func(id string, ev *event.PointEvent) {
+	c.SetOnAnnotationSelected(func(id string) { order = append(order, "selected:"+id) })
+	c.SetOnAnnotationSecondaryTapped(func(id string, ev *event.PointEvent) {
 		order = append(order, "secondary:"+id)
-	}
+	})
 
 	aw := c.annotations["an1"]
 	aw.TappedSecondary(&event.PointEvent{AbsolutePosition: geo.NewPos(5, 5)})
 	if len(order) != 2 || order[0] != "selected:an1" || order[1] != "secondary:an1" {
 		t.Fatalf("callback order: %v", order)
 	}
-	if !aw.Selected {
+	if !aw.selected {
 		t.Fatal("secondary tap did not select the annotation")
 	}
 }
@@ -168,17 +168,17 @@ func TestAnnotationSecondaryTapSelectsThenFiresHook(t *testing.T) {
 func TestCanvasSecondaryTapOnEmptyCanvasIgnored(t *testing.T) {
 	c := newTestCanvas(t)
 	addTestNode(t, c, "a")
-	c.OnSelectionCleared = func() { t.Fatal("empty secondary tap cleared the selection") }
+	c.SetOnSelectionCleared(func() { t.Fatal("empty secondary tap cleared the selection") })
 
 	nw := c.nodes["a"]
 	nw.Tapped(&event.PointEvent{AbsolutePosition: geo.NewPos(10, 10)})
-	if !nw.Selected {
+	if !nw.selected {
 		t.Fatal("primary tap did not select")
 	}
 
 	far := geo.NewPos(900, 900)
 	c.TappedSecondary(&event.PointEvent{Position: far, AbsolutePosition: far})
-	if !nw.Selected {
+	if !nw.selected {
 		t.Fatal("empty secondary tap deselected the node")
 	}
 }
