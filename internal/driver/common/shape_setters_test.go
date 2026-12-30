@@ -630,6 +630,28 @@ func TestImage_OriginalSize(t *testing.T) {
 	assert.Equal(t, geo.NewSize(70, 70), i.MinSize(), "one the app set stays")
 }
 
+// A frame of a video may be the same slice with other bytes in it, so it is drawn
+// each time. A raster without a generator that gets none is not.
+func TestRaster_DrawsEveryFrame(t *testing.T) {
+	test.NewTempApp(t)
+	r := canvas.NewRaster(nil)
+	c := drawnCanvas(container.NewStack(r))
+	draws := func(change func()) bool {
+		c.EnsureMinSize()
+		c.CheckDirtyAndClear()
+		change()
+		return c.IsDirty()
+	}
+	pix, yuv := make([]byte, 4), image.NewYCbCr(image.Rect(0, 0, 2, 2), image.YCbCrSubsampleRatio420)
+	for range 2 {
+		assert.True(t, draws(func() { r.SetPixels(pix, 1, 1) }))
+	}
+	for range 2 {
+		assert.True(t, draws(func() { r.SetYCbCr(yuv, canvas.YCbCrBT709, false) }))
+	}
+	assert.False(t, draws(func() { r.SetGenerator(nil) }))
+}
+
 // The texture of a streaming raster stays, unless it was made for another way of
 // scaling.
 func TestRaster_StreamingTextureForAnotherScaleMode(t *testing.T) {
