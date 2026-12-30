@@ -75,6 +75,7 @@ func (r *dataGridRenderer) syncOptionalRows() {
 	} else if r.statusBar == nil {
 		r.statusBar = render.NewStatusBar(g)
 	}
+	g.statusBar = r.statusBar // refreshRowBands has it count the rows again
 }
 
 func (r *dataGridRenderer) Layout(size geo.Size) {

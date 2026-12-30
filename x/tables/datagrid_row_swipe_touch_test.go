@@ -295,6 +295,36 @@ func TestRowSwipe_FollowsTheRecord(t *testing.T) {
 	assert.Equal(t, -1, g.swipe.src, "new data closed it")
 }
 
+// Live data for one row leaves the open row alone (#2235).
+func TestRefreshRow_KeepsAnOpenSwipeRow(t *testing.T) {
+	sg := newSwipeGrid(t)
+	g := sg.g
+	sg.swipeRow(3, 200, -100)
+	require.Equal(t, 3, g.swipe.src)
+	offset := g.swipe.offset
+	require.NotZero(t, offset)
+
+	for _, row := range []int{5, 3} { // another row, and the open one itself
+		g.API().RefreshRow(row)
+		assert.Equal(t, 3, g.swipe.src)
+		assert.Equal(t, offset, g.swipe.offset)
+		assert.True(t, g.rowSwipeLayer.Visible())
+	}
+
+	// It goes along when its row moves, and closes when its row is filtered out.
+	g.API().SetSort(SortItem{ColID: "n", Direction: SortAscending})
+	at := g.displayRowForSource(3)
+	g.RowData()(3).(map[string]any)["n"] = "row0a"
+	g.API().RefreshRow(3)
+	assert.NotEqual(t, at, g.displayRowForSource(3))
+	assert.Equal(t, 3, g.swipe.src)
+	g.API().SetQuickFilter("row0a")
+	require.Equal(t, 3, g.swipe.src)
+	g.RowData()(3).(map[string]any)["n"] = "gone"
+	g.API().RefreshRow(3)
+	assert.Equal(t, -1, g.swipe.src)
+}
+
 // A disabled grid closes its open row and swipes none.
 func TestRowSwipe_DisabledDoesNotSwipe(t *testing.T) {
 	sg := newSwipeGrid(t)
