@@ -139,11 +139,11 @@ func main() {
 	view.EnableBridge(webview.TrustOrigins(webview.OriginOpaque))
 
 	var loads []webview.LoadEvent
-	view.OnLoadChanged = func(ev webview.LoadEvent) { loads = append(loads, ev) }
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) { loads = append(loads, ev) })
 	blocked := ""
-	view.OnNavigate = func(req webview.NavigationRequest) bool {
+	view.SetOnNavigate(func(req webview.NavigationRequest) bool {
 		return blocked == "" || !strings.Contains(req.URL, blocked)
-	}
+	})
 
 	host.SetMinSize(geo.NewSize(300, 380))
 	tall := container.NewVBox(host, widget.NewLabel("below the web view — only this strip scrolls by touch; the web area above owns its own touches (hole punch)"))
@@ -250,7 +250,7 @@ func runLatency(w bellui.Window, host *webview.Host, view *webview.WebView,
 			name, len(c), c[0], c[len(c)/2], c[len(c)*9/10], c[len(c)-1])
 	}
 	bellui.DoAndWait(func() {
-		view.OnMessage = func(msg webview.Message) {
+		view.SetOnMessage(func(msg webview.Message) {
 			var sample struct {
 				Deliver *float64 `json:"deliver"`
 				Paint   *float64 `json:"paint"`
@@ -268,7 +268,7 @@ func runLatency(w bellui.Window, host *webview.Host, view *webview.WebView,
 					report("paint", paint)
 				}
 			}
-		}
+		})
 	})
 
 	ok := false

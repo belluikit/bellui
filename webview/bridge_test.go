@@ -71,7 +71,7 @@ func TestBridge_OffByDefault(t *testing.T) {
 	assert.Empty(t, w.bridgeScript("host.post(s)"))
 
 	called := false
-	w.OnMessage = func(Message) { called = true }
+	w.SetOnMessage(func(Message) { called = true })
 	pageSends(w, "https://example.com", envelope{V: 1, Kind: kindPost, Payload: json.RawMessage(`1`)})
 	assert.False(t, called, "a disabled bridge must not deliver messages")
 
@@ -95,7 +95,7 @@ func TestBridge_OriginPolicyGatesEveryMessage(t *testing.T) {
 	w, _ := newTestView(TrustOrigins("https://trusted.example", OriginOpaque))
 
 	var seen []string
-	w.OnMessage = func(m Message) { seen = append(seen, m.Origin) }
+	w.SetOnMessage(func(m Message) { seen = append(seen, m.Origin) })
 
 	post := envelope{V: 1, Kind: kindPost, Payload: json.RawMessage(`"hi"`)}
 	pageSends(w, "https://trusted.example", post)
@@ -111,7 +111,7 @@ func TestBridge_NilPolicyTrustsNothing(t *testing.T) {
 	w.EnableBridge(nil)
 
 	called := false
-	w.OnMessage = func(Message) { called = true }
+	w.SetOnMessage(func(Message) { called = true })
 	pageSends(w, "https://example.com", envelope{V: 1, Kind: kindPost})
 	assert.False(t, called)
 }
@@ -123,7 +123,7 @@ func TestMessage_Decode(t *testing.T) {
 		Name string `json:"name"`
 		N    int    `json:"n"`
 	}
-	w.OnMessage = func(m Message) { require.NoError(t, m.Decode(&got)) }
+	w.SetOnMessage(func(m Message) { require.NoError(t, m.Decode(&got)) })
 	pageSends(w, "https://example.com", envelope{
 		V: 1, Kind: kindPost, Payload: json.RawMessage(`{"name":"ada","n":7}`),
 	})
@@ -136,7 +136,7 @@ func TestMessage_PayloadIsNeverNil(t *testing.T) {
 	w, _ := newTestView(TrustAllOrigins())
 
 	var m Message
-	w.OnMessage = func(got Message) { m = got }
+	w.SetOnMessage(func(got Message) { m = got })
 	pageSends(w, "https://example.com", envelope{V: 1, Kind: kindPost})
 
 	assert.Equal(t, json.RawMessage("null"), m.Payload)
@@ -286,7 +286,7 @@ func TestBridge_LateReplyIsIgnored(t *testing.T) {
 
 func TestBridge_MalformedMessageIsIgnored(t *testing.T) {
 	w, _ := newTestView(TrustAllOrigins())
-	w.OnMessage = func(Message) { t.Fatal("malformed input must not be delivered") }
+	w.SetOnMessage(func(Message) { t.Fatal("malformed input must not be delivered") })
 
 	w.deliverMessage("https://example.com", "not json at all")
 	w.deliverMessage("https://example.com", `{"v":1,"kind":"nonsense"}`)

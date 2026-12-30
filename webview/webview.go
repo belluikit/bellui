@@ -80,7 +80,7 @@
 // choosing a design are:
 //
 //   - On the web target the bridge, [WebView.Eval] and [WebView.Call] reach
-//     same-origin content only, [WebView.OnNavigate] sees only the
+//     same-origin content only, [WebView.SetOnNavigate] sees only the
 //     navigations this package starts, and [WebView.CanGoBack] always reports
 //     false. All three are browser policy for framed content.
 //   - On the web target and Android the page-side bridge is injected when the
@@ -120,7 +120,7 @@
 //   - [WebView.Eval] and friends run JavaScript in the page, optionally
 //     reporting its result.
 //   - The bridge — [WebView.EnableBridge], [WebView.Handle], [WebView.Call],
-//     [WebView.Post] and [WebView.OnMessage] — is a two-way, JSON-typed,
+//     [WebView.Post] and [WebView.SetOnMessage] — is a two-way, JSON-typed,
 //     request/response channel with a page-side `window.bellui` object.
 //
 // The bridge is **off until it is enabled**, and enabling it takes an
@@ -131,8 +131,8 @@
 //
 // [WebView.LoadURL], [WebView.LoadHTML], [WebView.GoBack],
 // [WebView.GoForward], [WebView.Reload] and [WebView.StopLoading] drive the
-// engine; [WebView.OnLoadChanged] reports progress and failure, and
-// [WebView.OnNavigate] can veto a navigation before it starts.
+// engine; [WebView.SetOnLoadChanged] reports progress and failure, and
+// [WebView.SetOnNavigate] can veto a navigation before it starts.
 //
 // # Threading
 //
@@ -148,6 +148,7 @@ import (
 	"errors"
 
 	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/internal/listen"
 	"github.com/belluikit/bellui/v2/widget"
 )
 
@@ -188,30 +189,11 @@ var ErrRuntimeMissing = errors.New("webview: the web engine runtime is not insta
 type WebView struct {
 	webView // platform implementation
 
-	// OnMessage is called when the page posts a one-way notification:
-	//
-	//	window.bellui.post({hello: "world"})
-	//
-	// It runs on the main goroutine. It is only ever called while the bridge
-	// is enabled and the sending page passed the [OriginPolicy]; a message
-	// that arrives with no OnMessage set is dropped.
-	//
-	// Use [WebView.Handle] instead when the page expects an answer.
-	OnMessage func(Message)
-
-	// OnLoadChanged reports every change of [WebView.LoadState] for the main
-	// frame: a navigation starting, finishing, or failing. It runs on the
-	// main goroutine.
-	OnLoadChanged func(LoadEvent)
-
-	// OnNavigate is consulted before each navigation the engine is about to
-	// start, and cancels it by returning false. A nil hook allows everything.
-	//
-	// It is the place to keep a view pinned to content you trust — pair it
-	// with the bridge's [OriginPolicy], which decides who may *talk* to
-	// bellui, where this decides who may be *shown*. It runs on the main
-	// goroutine and must return promptly: the engine is waiting on it.
-	OnNavigate func(NavigationRequest) bool
+	onMessage            func(Message)
+	messageListeners     listen.List[func(Message)]
+	onLoadChanged        func(LoadEvent)
+	loadChangedListeners listen.List[func(LoadEvent)]
+	onNavigate           func(NavigationRequest) bool
 
 	bridge bridgeState
 	eval   evalState

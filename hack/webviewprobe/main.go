@@ -194,31 +194,31 @@ func main() {
 
 	// JS -> Go. Set before the host is laid out, so no early message is lost.
 	fromPage := widget.NewLabel("(no message from the page yet)")
-	view.OnMessage = func(m webview.Message) {
+	view.SetOnMessage(func(m webview.Message) {
 		var text string
 		if err := m.Decode(&text); err != nil {
 			text = string(m.Payload)
 		}
 		fromPage.SetText("page said: " + text + "  [" + m.Origin + "]")
-	}
+	})
 
 	// Navigation state, so the back/forward controls and the load reporting
 	// are usable by eye as well as by measurement.
 	loadState := widget.NewLabel("load: idle")
-	view.OnLoadChanged = func(ev webview.LoadEvent) {
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) {
 		text := "load: " + ev.State.String() + " " + ev.URL
 		if ev.Err != nil {
 			text = "load: " + ev.State.String() + " — " + ev.Err.Error()
 		}
 		loadState.SetText(truncate(text, 60))
-	}
+	})
 	// A page may not navigate itself away from what the app loaded.
-	view.OnNavigate = func(req webview.NavigationRequest) bool {
+	view.SetOnNavigate(func(req webview.NavigationRequest) bool {
 		allow := !strings.Contains(req.URL, "blocked")
 		log.Printf("navigate %s %s (main=%v new-window=%v) -> allow=%v",
 			req.Kind, truncate(req.URL, 60), req.MainFrame, req.NewWindow, allow)
 		return allow
-	}
+	})
 
 	var popup *widget.PopUp
 	popupBtn := widget.NewButton("Popup over web view", func() {
@@ -508,8 +508,8 @@ func (p *probe) measureHole() {
 func (p *probe) measureOcclusion() {
 	fmt.Printf("\n[OCCLUSION] a bellui popup overlapping the host\n")
 
-	var pop *widget.PopUp
-	bellui.DoAndWait(func() { pop = showOverlapPopup(p.w.Canvas(), p.host) })
+	var body core.CanvasObject
+	bellui.DoAndWait(func() { body = showOverlapPopup(p.w.Canvas(), p.host).Content() })
 	time.Sleep(1500 * time.Millisecond)
 	defer bellui.DoAndWait(func() {
 		p.w.Canvas().Overlays().Remove(p.w.Canvas().Overlays().Top())
@@ -518,7 +518,7 @@ func (p *probe) measureOcclusion() {
 	// A shown PopUp's own rectangle is the full-canvas overlay container; the
 	// visible body is its Content. Read it only after the popup has been laid
 	// out — ShowAtPosition records a position, it does not place the content.
-	popRect := p.rectOf(pop.Content())
+	popRect := p.rectOf(body)
 
 	shot2 := p.shot("b.png")
 	cap2 := belluiCapture(p.w)
@@ -739,12 +739,12 @@ func (p *probe) measureEvalToPage() {
 func (p *probe) measureMessageToBellui() {
 	got := make(chan webview.Message, 1)
 	bellui.DoAndWait(func() {
-		p.view.OnMessage = func(m webview.Message) {
+		p.view.SetOnMessage(func(m webview.Message) {
 			select {
 			case got <- m:
 			default:
 			}
-		}
+		})
 		p.view.Eval("bellui.post('hello from the page')")
 	})
 	select {
@@ -910,7 +910,7 @@ func (p *probe) measureOriginGate() {
 	delivered := make(chan webview.Message, 1)
 	answered := make(chan bool, 1)
 	bellui.DoAndWait(func() {
-		p.view.OnMessage = func(m webview.Message) { delivered <- m }
+		p.view.SetOnMessage(func(m webview.Message) { delivered <- m })
 		p.view.Handle("version", func(webview.Message) (any, error) {
 			answered <- true
 			return "leaked", nil
@@ -987,7 +987,7 @@ func (p *probe) measureNavigation() {
 
 	events := make(chan webview.LoadEvent, 32)
 	bellui.DoAndWait(func() {
-		p.view.OnLoadChanged = func(ev webview.LoadEvent) { events <- ev }
+		p.view.SetOnLoadChanged(func(ev webview.LoadEvent) { events <- ev })
 	})
 
 	// Two real navigations, so there is a session history to walk. LoadHTML
@@ -1020,10 +1020,10 @@ func (p *probe) measureNavigation() {
 	// failure or like nothing at all.
 	asked := make(chan webview.NavigationRequest, 8)
 	bellui.DoAndWait(func() {
-		p.view.OnNavigate = func(req webview.NavigationRequest) bool {
+		p.view.SetOnNavigate(func(req webview.NavigationRequest) bool {
 			asked <- req
 			return !strings.Contains(req.URL, "blocked")
-		}
+		})
 		p.view.Eval("location.href='https://blocked.example/'")
 	})
 
@@ -1060,8 +1060,8 @@ func (p *probe) measureNavigation() {
 	}
 
 	bellui.DoAndWait(func() {
-		p.view.OnNavigate = nil
-		p.view.OnLoadChanged = nil
+		p.view.SetOnNavigate(nil)
+		p.view.SetOnLoadChanged(nil)
 	})
 }
 

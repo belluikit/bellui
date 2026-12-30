@@ -143,11 +143,11 @@ func main() {
 	w.SetContent(container.NewBorder(status, nil, nil, nil, host))
 	w.Resize(geo.NewSize(480, 640))
 
-	view.OnMessage = func(m webview.Message) {
+	view.SetOnMessage(func(m webview.Message) {
 		var p string
 		_ = m.Decode(&p)
 		got = append(got, p+"@"+m.Origin)
-	}
+	})
 
 	rounds := []round{
 		{"iframe", iframeRound, trusted + "/", []string{"call:echo-x@" + trusted, "frame-ran@" + trusted, "main-late@" + trusted, "main-ok@" + trusted}, nil},
@@ -161,14 +161,14 @@ func main() {
 			loaded := make(chan struct{}, 1)
 			bellui.DoAndWait(func() {
 				got, refused = nil, nil
-				view.OnLoadChanged = func(e webview.LoadEvent) {
+				view.SetOnLoadChanged(func(e webview.LoadEvent) {
 					if e.State == webview.LoadStateComplete {
 						select {
 						case loaded <- struct{}{}:
 						default:
 						}
 					}
-				}
+				})
 			})
 			// LoadHTML is a no-op until the host has attached the view, so keep
 			// asking until a load starts.

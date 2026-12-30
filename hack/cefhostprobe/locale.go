@@ -23,9 +23,9 @@ func runLocaleStep() {
 	fmt.Printf("== #151: the locale pack in use, want %q ==\n", *localeText)
 	host, view := webview.NewHost(`data:text/html,<input id="f" required>`)
 	loaded := false
-	view.OnLoadChanged = func(ev webview.LoadEvent) {
+	view.SetOnLoadChanged(func(ev webview.LoadEvent) {
 		loaded = loaded || ev.State == webview.LoadStateComplete
-	}
+	})
 	win := test.NewApp().NewWindow("cefhostprobe-locale")
 	win.SetContent(container.NewWithoutLayout(host))
 	win.Resize(geo.NewSize(400, 300))
