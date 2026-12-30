@@ -1,12 +1,12 @@
 package render
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // RegionLayoutAccess is the geometry a horizontally-scrolling region row (the
@@ -97,7 +97,7 @@ func (rb *regionBands) layout(g RegionLayoutAccess, size geo.Size, place placeCo
 	if rb.mainBand == nil {
 		rb.mainBand = container.NewWithoutLayout()
 	}
-	rb.mainBand.Objects = mainObjs
+	rb.mainBand.SetObjects(mainObjs...)
 	if rb.mainClip == nil {
 		rb.mainClip = container.NewClip(rb.mainBand)
 	}

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // fakeHeaderAccess is a minimal HeaderAccess with the same fixed region layout
@@ -127,7 +127,7 @@ func TestHeaderRenderer_A11yNodePerVisibleColumn(t *testing.T) {
 
 	// Main columns 1,2 inside the clip band; pinned 0,3 directly on the row.
 	band := map[any]bool{}
-	for _, o := range r.bands.mainBand.Objects {
+	for _, o := range r.bands.mainBand.Objects() {
 		band[o] = true
 	}
 	for _, i := range []int{1, 2} {

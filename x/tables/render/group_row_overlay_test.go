@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func newOverlayViewport(g *fakeGrid, w, h float32) *Viewport {
@@ -30,7 +30,7 @@ func overlayContent(r *groupRowOverlayRenderer) []core.CanvasObject {
 	if r.band == nil {
 		return nil
 	}
-	return r.band.Objects
+	return r.band.Objects()
 }
 
 // The overlay draws each visible group row exactly once, and its accessible
@@ -57,7 +57,7 @@ func TestGroupRowOverlay_LabelOncePerRow_NodeSpansFullWidth(t *testing.T) {
 	for _, o := range overlayContent(r) {
 		switch v := o.(type) {
 		case *canvas.Text:
-			if strings.Contains(v.Text, "(") {
+			if strings.Contains(v.Text(), "(") {
 				labels = append(labels, v)
 			}
 		case *groupRowA11y:
@@ -70,10 +70,10 @@ func TestGroupRowOverlay_LabelOncePerRow_NodeSpansFullWidth(t *testing.T) {
 	}
 	byText := map[string]bool{}
 	for _, l := range labels {
-		if byText[l.Text] {
-			t.Errorf("label %q drawn more than once", l.Text)
+		if byText[l.Text()] {
+			t.Errorf("label %q drawn more than once", l.Text())
 		}
-		byText[l.Text] = true
+		byText[l.Text()] = true
 	}
 	if !byText["West (125)"] || !byText["East (42)"] {
 		t.Errorf("labels = %v, want West (125) and East (42)", byText)
@@ -148,8 +148,8 @@ func TestCellsAndPinnedRenderers_SkipGroupRows(t *testing.T) {
 	cr := NewCellsRenderer(cw)
 	cr.Refresh()
 	for _, o := range cr.objects {
-		if txt, ok := o.(*canvas.Text); ok && strings.Contains(txt.Text, "West") {
-			t.Errorf("CellsRenderer drew group label %q; overlay owns it", txt.Text)
+		if txt, ok := o.(*canvas.Text); ok && strings.Contains(txt.Text(), "West") {
+			t.Errorf("CellsRenderer drew group label %q; overlay owns it", txt.Text())
 		}
 		if _, ok := o.(*groupRowA11y); ok {
 			t.Error("CellsRenderer emitted a groupRowA11y node; overlay owns it")
@@ -167,8 +167,8 @@ func TestCellsAndPinnedRenderers_SkipGroupRows(t *testing.T) {
 	pr := test.WidgetRenderer(pw).(*pinnedCellsRenderer)
 	pr.Refresh()
 	for _, o := range pinnedContent(pr) {
-		if txt, ok := o.(*canvas.Text); ok && strings.Contains(txt.Text, "West") {
-			t.Errorf("pinned renderer drew group label %q; overlay owns it", txt.Text)
+		if txt, ok := o.(*canvas.Text); ok && strings.Contains(txt.Text(), "West") {
+			t.Errorf("pinned renderer drew group label %q; overlay owns it", txt.Text())
 		}
 	}
 	for _, h := range pr.visible {
@@ -210,7 +210,7 @@ func TestGroupRowOverlay_Aggregates(t *testing.T) {
 	for _, o := range overlayContent(r) {
 		switch v := o.(type) {
 		case *canvas.Text:
-			texts[v.Text] = v
+			texts[v.Text()] = v
 		case *groupRowA11y:
 			nodes = append(nodes, v)
 		}
@@ -218,10 +218,10 @@ func TestGroupRowOverlay_Aggregates(t *testing.T) {
 	if r.mainAgg == nil {
 		t.Fatal("no main-band aggregate clip was built")
 	}
-	for _, o := range r.mainAgg.Objects {
+	for _, o := range r.mainAgg.Objects() {
 		if v, ok := o.(*canvas.Text); ok {
-			texts[v.Text] = v
-			inMainClip[v.Text] = true
+			texts[v.Text()] = v
+			inMainClip[v.Text()] = true
 		}
 	}
 
@@ -305,8 +305,8 @@ func TestGroupRowOverlay_LabelStopsBeforeAggregate(t *testing.T) {
 	r.refresh(geo.NewSize(400, 300))
 
 	var agg *canvas.Text
-	for _, o := range r.mainAgg.Objects {
-		if v, ok := o.(*canvas.Text); ok && v.Text == "1,234" {
+	for _, o := range r.mainAgg.Objects() {
+		if v, ok := o.(*canvas.Text); ok && v.Text() == "1,234" {
 			agg = v
 		}
 	}
@@ -314,22 +314,22 @@ func TestGroupRowOverlay_LabelStopsBeforeAggregate(t *testing.T) {
 		t.Fatal("aggregate 1,234 not drawn")
 	}
 	aggLeft := r.mainClip.Position().X + agg.Position().X + agg.Size().Width -
-		bellui.MeasureText(agg.Text, agg.TextSize, agg.TextStyle).Width
+		bellui.MeasureText(agg.Text(), agg.TextSize(), agg.TextStyle()).Width
 
 	cut := groupLabel(t, r, 2)
-	cutRight := cut.Position().X + bellui.MeasureText(cut.Text, cut.TextSize, cut.TextStyle).Width
-	if !strings.HasSuffix(cut.Text, "…") {
-		t.Errorf("long label next to an aggregate reads %q, want it cut with an ellipsis", cut.Text)
+	cutRight := cut.Position().X + bellui.MeasureText(cut.Text(), cut.TextSize(), cut.TextStyle()).Width
+	if !strings.HasSuffix(cut.Text(), "…") {
+		t.Errorf("long label next to an aggregate reads %q, want it cut with an ellipsis", cut.Text())
 	}
 	if cutRight >= aggLeft {
 		t.Errorf("label ends at %v, over the aggregate starting at %v", cutRight, aggLeft)
 	}
 
-	if short := groupLabel(t, r, 4*32+2); short.Text != "West (2)" {
-		t.Errorf("a label that fits reads %q, want %q", short.Text, "West (2)")
+	if short := groupLabel(t, r, 4*32+2); short.Text() != "West (2)" {
+		t.Errorf("a label that fits reads %q, want %q", short.Text(), "West (2)")
 	}
-	if free := groupLabel(t, r, 8*32+2); free.Text != long+" (5)" {
-		t.Errorf("a label with no aggregate in its way reads %q, want it whole", free.Text)
+	if free := groupLabel(t, r, 8*32+2); free.Text() != long+" (5)" {
+		t.Errorf("a label with no aggregate in its way reads %q, want it whole", free.Text())
 	}
 	wantA11y := long + " (3), Total sum 1,234"
 	found := false

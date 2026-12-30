@@ -3,7 +3,7 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func newTestGrid(t *testing.T, data []map[string]any, cols []*ColumnDef) *DataGrid {
@@ -133,9 +133,9 @@ func TestDataGrid_SortCallback(t *testing.T) {
 	})
 
 	var received []SortItem
-	g.OnSortChanged = func(model []SortItem) {
+	g.SetOnSortChanged(func(model []SortItem) {
 		received = model
-	}
+	})
 
 	g.API().SetSort(SortItem{ColID: "v", Direction: SortAscending})
 	if len(received) != 1 || received[0].Direction != SortAscending {

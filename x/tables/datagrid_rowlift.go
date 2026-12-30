@@ -3,9 +3,9 @@ package tables
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // A row being moved by a drag (#1512). A mouse press arms the drag (dragRow,
@@ -74,7 +74,7 @@ func (g *DataGrid) liftRow(pressY float32) {
 		}
 	}
 	g.rowLiftLayer.Show()
-	g.Refresh()
+	g.rebuildRows()
 }
 
 // moveLift follows the pointer, at y in the grid's coordinates.
@@ -84,12 +84,12 @@ func (g *DataGrid) moveLift(y float32) {
 		return
 	}
 	l.pointerY = y - g.bodyTop()
-	l.insert = g.liftInsertion() // the Refresh below redraws the bands with the gap (#1593)
+	l.insert = g.liftInsertion() // the rebuild below redraws the bands with the gap (#1593)
 	if g.edgeScrollSpeed() != 0 {
 		g.startEdgeScroll()
 	}
 	g.rowLiftLayer.Refresh()
-	g.Refresh()
+	g.rebuildRows()
 }
 
 // liftTarget is where the lifted row lands, as MoveRow's toDisplayRow: the
@@ -130,7 +130,7 @@ func (g *DataGrid) cancelLift() bool {
 	// seemed to do nothing on a Mac. A new press or the gesture's end clears
 	// it.
 	g.liftCancelled = true
-	g.Refresh()
+	g.rebuildRows()
 	return true
 }
 
@@ -139,7 +139,7 @@ func (g *DataGrid) endLift() {
 	g.lift = rowLift{}
 	g.rowLiftLayer.holdCover.Hide()
 	g.rowLiftLayer.Hide()
-	g.Refresh()
+	g.rebuildRows()
 }
 
 // edgeScrollSpeed is how far a step of the edge auto-scroll moves the body
@@ -152,12 +152,12 @@ func (g *DataGrid) edgeScrollSpeed() float32 {
 		return 0
 	}
 	h := g.bodyHeight(g.Size().Height)
-	s := g.scrollContent.Scroll
-	limit := s.Content.MinSize().Height - s.Size().Height
+	s := g.scrollContent.Scroll()
+	limit := s.Content().MinSize().Height - s.Size().Height
 	switch {
-	case l.pointerY < reorderEdge && s.Offset.Y > 0:
+	case l.pointerY < reorderEdge && s.Offset().Y > 0:
 		return -reorderEdgeStep * min(1, (reorderEdge-l.pointerY)/reorderEdge)
-	case l.pointerY > h-reorderEdge && s.Offset.Y < limit:
+	case l.pointerY > h-reorderEdge && s.Offset().Y < limit:
 		return reorderEdgeStep * min(1, (l.pointerY-(h-reorderEdge))/reorderEdge)
 	}
 	return 0
@@ -171,10 +171,10 @@ func (g *DataGrid) edgeScrollStep() bool {
 	if d == 0 {
 		return false
 	}
-	g.scrollContent.Scroll.Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -d)})
+	g.scrollContent.Scroll().Scrolled(&event.ScrollEvent{Scrolled: geo.NewDelta(0, -d)})
 	g.lift.insert = g.liftInsertion()
 	g.rowLiftLayer.Refresh()
-	g.Refresh()
+	g.rebuildRows()
 	return true
 }
 

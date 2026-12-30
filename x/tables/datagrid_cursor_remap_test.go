@@ -3,7 +3,7 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/event"
+	"github.com/belluikit/bellui/v2/event"
 )
 
 // After a sort moves the selected row, the selected cell (the edit/paste/scroll
@@ -15,7 +15,7 @@ func TestDataGrid_SelectedCellFollowsSourceAcrossSort(t *testing.T) {
 		{"name": "Bob"},     // source 2
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 
 	// Select Charlie (display 0 == source 0).
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)
@@ -68,7 +68,7 @@ func TestDataGrid_CursorClearedWhenRowFilteredOut(t *testing.T) {
 		{"name": "Bob"},
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "name"}})
-	g.SelectionMode = SelectionSingleCell
+	g.SetSelectionMode(SelectionSingleCell)
 
 	// Select Charlie (source 0).
 	g.selectCellWithModifiers(CellID{Row: 0, Col: 0}, 0)

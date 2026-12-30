@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // heldAnimApp is the test app with a driver that starts no animation: the
@@ -32,9 +32,9 @@ func (d *heldAnimDriver) StopAnimation(*bellui.Animation)  {}
 
 // withActions gives every row a trailing Delete, so a swipe left can open it.
 func (hg *handleGrid) withActions() *handleGrid {
-	hg.g.TrailingSwipeActions = func(int) []RowSwipeAction {
+	hg.g.SetTrailingSwipeActions(func(int) []RowSwipeAction {
 		return []RowSwipeAction{{Label: "Delete"}}
-	}
+	})
 	return hg
 }
 
@@ -51,7 +51,7 @@ func TestDataGrid_HoldThenSidewaysSwipes(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			hg := newHandleGrid(t, false).withActions()
-			hg.g.Options.RowDragEnabled = reorder
+			setOptions(hg.g, func(o *GridOptions) { o.RowDragEnabled = reorder })
 			from := hg.at(2, 150, 0.5)
 			to := from.SubtractXY(120, 0)
 
@@ -74,7 +74,7 @@ func TestDataGrid_HoldThenSidewaysSwipes(t *testing.T) {
 func TestDataGrid_HoldTintsTheRow(t *testing.T) {
 	hg := newHandleGrid(t, false).withActions()
 	g := hg.g
-	g.Options.RowDragEnabled = false // the drag below scrolls: no row lands, so no landing tint
+	setOptions(g, func(o *GridOptions) { o.RowDragEnabled = false }) // the drag below scrolls: no row lands, so no landing tint
 	p := hg.at(3, 150, 0.5)
 	require.False(t, g.rowTint.Visible())
 
@@ -97,7 +97,7 @@ func TestDataGrid_HoldTintsTheRow(t *testing.T) {
 // as a quick drag would (#1590).
 func TestDataGrid_HoldThenUpOrDownWithoutReorderScrolls(t *testing.T) {
 	hg := newHandleGrid(t, false).withActions()
-	hg.g.Options.RowDragEnabled = false
+	setOptions(hg.g, func(o *GridOptions) { o.RowDragEnabled = false })
 	from := hg.at(4, 150, 0.5)
 	hg.hold(t, 1, from)
 	require.True(t, hg.g.hold.active, "the row has actions: the hold takes it")
@@ -114,10 +114,13 @@ func TestDataGrid_HoldThenUpOrDownWithoutReorderScrolls(t *testing.T) {
 // row and tints nothing, so a cut-off cell's tooltip still shows (#1550).
 func TestDataGrid_HoldWithNothingToDoTakesNoRow(t *testing.T) {
 	hg := newHandleGrid(t, false)
-	hg.g.Options.RowDragEnabled = false
-	hg.g.OnCellSecondaryTapped = nil
+	setOptions(hg.g, func(o *GridOptions) { o.RowDragEnabled = false })
+	hg.g.SetOnCellSecondaryTapped(nil)
+	hg.g.SetOnCellClicked(func(CellID) {}) // so a press shows, and a hold ends it
 	p := hg.at(2, 150, 0.5)
-	hg.hold(t, 1, p)
+	hg.h.Down(1, p)
+	require.Equal(t, 2, hg.g.PressedRow())
+	waitFor(t, func() bool { return hg.g.PressedRow() < 0 }, "the hold never fired")
 	assert.False(t, hg.g.hold.active)
 	assert.False(t, hg.g.rowTint.Visible())
 	hg.release(1, p)
@@ -130,7 +133,7 @@ func TestDataGrid_ScrollClosesAnOpenRowAtOnce(t *testing.T) {
 	hg := newHandleGrid(t, false).withActions()
 	g := hg.g
 	from := hg.at(2, 150, 0.5)
-	hg.h.TapDown(from, 1)
+	hg.h.Down(1, from)
 	hg.drag(1, from, from.SubtractXY(120, 0))
 	hg.release(1, from.SubtractXY(120, 0))
 	require.Equal(t, g.sourceRow(2), g.swipe.src, "precondition: row 2 is open")

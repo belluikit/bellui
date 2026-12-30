@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 )
 
 // placedObject is an object the grid draws and where, relative to the grid.
@@ -40,17 +40,17 @@ func drawnObjects(g *DataGrid) []placedObject {
 		var children []core.CanvasObject
 		switch v := o.(type) {
 		case *bellui.Container:
-			children = v.Objects
+			children = v.Objects()
 		case *container.Clip:
-			children = []core.CanvasObject{v.Content}
+			children = []core.CanvasObject{v.Content()}
 		case core.Widget:
-			children = test.WidgetRenderer(v).Objects()
+			children = drawnBy(v).Objects()
 		}
 		for _, c := range children {
 			walk(c, at.Add(c.Position()), inHeader, inFilter)
 		}
 	}
-	for _, c := range test.WidgetRenderer(g).Objects() {
+	for _, c := range drawnBy(g).Objects() {
 		walk(c, c.Position(), false, false)
 	}
 	return out
@@ -116,8 +116,10 @@ func selectionColumnGrid(t *testing.T, width float32, rows int, cols ...string) 
 		defs[i] = &ColumnDef{Field: c, HeaderName: c, Width: 100}
 	}
 	g := newTestGrid(t, data, defs)
-	g.Options.CheckboxSelection = true
-	g.Options.FloatingFilters = true
+	setOptions(g, func(o *GridOptions) {
+		o.CheckboxSelection = true
+		o.FloatingFilters = true
+	})
 	w := test.NewWindow(g)
 	t.Cleanup(w.Close)
 	w.Resize(geo.NewSize(width, 300))
@@ -164,7 +166,7 @@ func checkColumnsLineUp(t *testing.T, g *DataGrid, cols []string) {
 func near(a, b float32) bool { return a-b < 0.01 && b-a < 0.01 }
 
 // bodyScrollLeft is the grid x where the scrolling band starts to show.
-func (g *DataGrid) bodyScrollLeft() float32 { return g.scrollContent.Scroll.Position().X }
+func (g *DataGrid) bodyScrollLeft() float32 { return g.scrollContent.Scroll().Position().X }
 
 // TestDataGrid_SelectionColumnLinesUp pins #1498: the checkbox column shifted
 // every main cell 32 px right of its header, floating filter and hit-test, and
@@ -196,7 +198,7 @@ func TestDataGrid_SelectionColumnScrollsLastColumnIntoView(t *testing.T) {
 	cols := []string{"alpha", "beta", "gamma"}
 	g := selectionColumnGrid(t, 250, 3, cols...)
 
-	scroll := g.scrollContent.Scroll
+	scroll := g.scrollContent.Scroll()
 	maxX := g.cellsWidget.MinSize().Width - scroll.Size().Width
 	if maxX <= 0 {
 		t.Fatalf("the test needs a grid that scrolls sideways; content %v, scroll %v", g.cellsWidget.MinSize(), scroll.Size())
@@ -215,7 +217,7 @@ func TestDataGrid_SelectionColumnScrollsLastColumnIntoView(t *testing.T) {
 // on the data cell beside it is that cell's.
 func TestDataGrid_SelectionColumnPress(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 3, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.API().SelectRow(0)
 
 	boxX, boxW := drawnCell(t, g, 1, 0)
@@ -243,10 +245,10 @@ func TestDataGrid_SelectionColumnPress(t *testing.T) {
 // header: it selects every row, then clears them all (#1498).
 func TestDataGrid_SelectAllBox(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 5, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.Refresh()
 	fired := 0
-	g.OnSelectionChanged = func([]int) { fired++ }
+	g.SetOnSelectionChanged(func([]int) { fired++ })
 
 	box := selectAllBox(g)
 	if box == nil {
@@ -293,7 +295,7 @@ func TestDataGrid_SelectAllBox(t *testing.T) {
 func TestDataGrid_SelectAllBoxOnlyForMultiRow(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 5, "alpha", "beta")
 	for _, mode := range []SelectionMode{SelectionNone, SelectionSingleRow, SelectionSingleCell, SelectionMultiCell} {
-		g.SelectionMode = mode
+		g.SetSelectionMode(mode)
 		g.Refresh()
 		if selectAllBox(g) != nil {
 			t.Errorf("selection mode %d shows a select-all box", mode)
@@ -313,7 +315,7 @@ func TestDataGrid_SelectionColumnWithPinnedBands(t *testing.T) {
 		{Field: "beta", HeaderName: "beta", Width: 100},
 		{Field: "q", HeaderName: "q", Width: 80, Pinned: PinRight},
 	})
-	g.Options.CheckboxSelection = true
+	setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(700, 300))
@@ -363,7 +365,7 @@ func TestDataGrid_SelectionColumnGroupAggregates(t *testing.T) {
 			ValueFormatter: func(v any) string { return "$" + fmt.Sprint(v) },
 		},
 	})
-	g.Options.CheckboxSelection = true
+	setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
 	g.API().SetRowGroupColumn("dept")
 	w := test.NewWindow(g)
 	defer w.Close()
@@ -372,7 +374,7 @@ func TestDataGrid_SelectionColumnGroupAggregates(t *testing.T) {
 	hx, hw := drawnHeader(t, g, "salary")
 	found := false
 	for _, p := range drawnObjects(g) {
-		if txt, ok := p.obj.(*canvas.Text); ok && !p.inHeader && txt.Text == "$400" {
+		if txt, ok := p.obj.(*canvas.Text); ok && !p.inHeader && txt.Text() == "$400" {
 			found = true
 			if left, right := p.pos.X, p.pos.X+txt.Size().Width; left < hx-0.01 || right > hx+hw+0.01 {
 				t.Errorf("the group's salary sum is drawn at x %v-%v, outside its column %v-%v", left, right, hx, hx+hw)
@@ -388,7 +390,7 @@ func TestDataGrid_SelectionColumnGroupAggregates(t *testing.T) {
 // first main column into view brings the checkbox column before it too.
 func TestDataGrid_SelectionColumnScrollToFirstColumn(t *testing.T) {
 	g := selectionColumnGrid(t, 250, 3, "alpha", "beta", "gamma")
-	g.scrollContent.ScrollTo(geo.NewPos(g.cellsWidget.MinSize().Width-g.scrollContent.Scroll.Size().Width, 0))
+	g.scrollContent.ScrollTo(geo.NewPos(g.cellsWidget.MinSize().Width-g.scrollContent.Scroll().Size().Width, 0))
 	if g.offset.X <= 0 {
 		t.Fatalf("the test needs a grid scrolled sideways, offset %v", g.offset)
 	}
@@ -403,7 +405,7 @@ func TestDataGrid_SelectionColumnScrollToFirstColumn(t *testing.T) {
 // hides and those on other pages too, and its state counts all of them.
 func TestDataGrid_SelectAllBoxSelectsEveryRow(t *testing.T) {
 	g := selectionColumnGrid(t, 400, 6, "alpha", "beta")
-	g.SelectionMode = SelectionMultiRow
+	g.SetSelectionMode(SelectionMultiRow)
 	g.API().EnablePagination(2)
 	g.OnFloatingFilterChanged(0, "1") // alpha holds the row index: only row 1 passes
 	if g.RowCount() != 1 {
@@ -435,15 +437,15 @@ func TestDataGrid_SelectAllBoxAfterRowsRemoved(t *testing.T) {
 		data[i] = map[string]any{"alpha": i}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "alpha", HeaderName: "alpha", Width: 100}})
-	g.Options.CheckboxSelection = true
-	g.SelectionMode = SelectionMultiRow
+	setOptions(g, func(o *GridOptions) { o.CheckboxSelection = true })
+	g.SetSelectionMode(SelectionMultiRow)
 	w := test.NewWindow(g)
 	defer w.Close()
 	w.Resize(geo.NewSize(400, 300))
 
 	tapCentre(selectAllBox(g))
 	n := 4
-	g.Length = func() int { return n }
+	g.SetLength(func() int { return n })
 	g.RefreshData()
 	if s := selectAllBox(g).(core.AccessibleStateful).AccessibleState(); s&core.StateChecked == 0 {
 		t.Errorf("with every remaining row selected the box's state is %v, want checked", s)

@@ -5,7 +5,7 @@ import "testing"
 func TestDataGrid_RowAlternation(t *testing.T) {
 	data := []map[string]any{{"v": 1}, {"v": 2}, {"v": 3}}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "v"}})
-	g.Options.RowAlternation = true
+	setOptions(g, func(o *GridOptions) { o.RowAlternation = true })
 
 	if g.IsAlternateRow(0) {
 		t.Error("row 0 should not be alternate")
@@ -61,8 +61,8 @@ func TestDataGrid_ShowHideLoading(t *testing.T) {
 	if g.loadingOverlay == nil {
 		t.Error("expected loading overlay to be created")
 	}
-	if g.loadingOverlay.Message != "Computing..." {
-		t.Errorf("expected message 'Computing...', got %q", g.loadingOverlay.Message)
+	if g.loadingOverlay.Message() != "Computing..." {
+		t.Errorf("expected message 'Computing...', got %q", g.loadingOverlay.Message())
 	}
 
 	g.HideLoading()
@@ -97,7 +97,7 @@ func TestDataGrid_DensityCompact(t *testing.T) {
 	defaultH := g.rowHeight()
 
 	// Switch to compact
-	g.Options.Density = 1 // DensityCompact
+	setOptions(g, func(o *GridOptions) { o.Density = 1 }) // DensityCompact
 	compactH := g.rowHeight()
 
 	if compactH >= defaultH {
@@ -111,7 +111,7 @@ func TestDataGrid_DensitySpacious(t *testing.T) {
 
 	defaultH := g.rowHeight()
 
-	g.Options.Density = 2 // DensitySpacious
+	setOptions(g, func(o *GridOptions) { o.Density = 2 }) // DensitySpacious
 	spaciousH := g.rowHeight()
 
 	if spaciousH <= defaultH {

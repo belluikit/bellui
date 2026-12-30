@@ -1,6 +1,6 @@
 package cell
 
-import "github.com/belluikit/bellui/core"
+import "github.com/belluikit/bellui/v2/core"
 
 // EditorFactory creates and manages inline cell editors.
 type EditorFactory interface {

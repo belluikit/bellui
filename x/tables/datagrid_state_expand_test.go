@@ -5,11 +5,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/pipeline"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/pipeline"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -102,13 +102,13 @@ func detailGrid(t *testing.T, ids []string, rowID bool) *DataGrid {
 		data[i] = map[string]any{"id": id}
 	}
 	g := newTestGrid(t, data, []*ColumnDef{{Field: "id"}})
-	g.MasterDetail = MasterDetailConfig{
+	g.SetMasterDetail(MasterDetailConfig{
 		Enabled: true, DetailHeight: 50,
 		IsRowMaster:    func(row int) bool { return ids[row] != "plain" },
 		DetailRenderer: func(row int) core.CanvasObject { return canvas.NewText(ids[row], nil) },
-	}
+	})
 	if rowID {
-		g.MasterDetail.RowID = func(row int) string { return ids[row] }
+		g.masterDetail.RowID = func(row int) string { return ids[row] }
 	}
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(300, 600))
@@ -171,7 +171,7 @@ func TestGridState_ExpandedDetailsWithoutIDs(t *testing.T) {
 	g.API().SetGridState(&GridState{ExpandedDetails: []string{"a"}})
 	assert.Equal(t, []string{"b"}, openDetails(g, []string{"a", "b"}))
 
-	g.MasterDetail.RowID = func(row int) string { return []string{"a"}[row] }
-	g.pipe = pipeline.New(pipeline.NewCallbackSource(func() int { return 1 }, g.RowData))
+	g.masterDetail.RowID = func(row int) string { return []string{"a"}[row] }
+	g.pipe = pipeline.New(pipeline.NewCallbackSource(func() int { return 1 }, g.rowData))
 	assert.Empty(t, g.API().GetGridState().ExpandedDetails)
 }

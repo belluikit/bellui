@@ -3,7 +3,7 @@ package tables
 import (
 	"slices"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Flex columns (#1659): a main-band column whose def has Flex > 0 takes a

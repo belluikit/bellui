@@ -3,12 +3,12 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // collectHeaderLabels walks obj (recursing into the main-band clip/container),
@@ -17,15 +17,15 @@ import (
 func collectHeaderLabels(obj core.CanvasObject, offsetX float32, m map[string]float32) {
 	switch o := obj.(type) {
 	case *container.Clip:
-		collectHeaderLabels(o.Content, offsetX+o.Position().X, m)
+		collectHeaderLabels(o.Content(), offsetX+o.Position().X, m)
 	case *bellui.Container:
 		base := offsetX + o.Position().X
-		for _, child := range o.Objects {
+		for _, child := range o.Objects() {
 			collectHeaderLabels(child, base, m)
 		}
 	case *canvas.Text:
-		if o.TextStyle.Bold && o.Text != "" {
-			m[o.Text] = offsetX + o.Position().X
+		if o.TextStyle().Bold && o.Text() != "" {
+			m[o.Text()] = offsetX + o.Position().X
 		}
 	}
 }
@@ -34,7 +34,7 @@ func collectHeaderLabels(obj core.CanvasObject, offsetX float32, m map[string]fl
 // (bold canvas texts), keyed by header text, from the live header renderer.
 func headerLabelX(t *testing.T, g *DataGrid) map[string]float32 {
 	t.Helper()
-	r := test.WidgetRenderer(g.headerWidget)
+	r := drawnBy(g.headerWidget)
 	m := make(map[string]float32)
 	for _, o := range r.Objects() {
 		collectHeaderLabels(o, 0, m)

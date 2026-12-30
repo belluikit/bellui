@@ -3,7 +3,7 @@ package render
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // gridDisabled reports whether the grid behind a render widget is disabled.

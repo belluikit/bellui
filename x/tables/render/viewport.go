@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Range represents an inclusive min/max range of indices.

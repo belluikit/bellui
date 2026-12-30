@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // On a phone the canvas starts under the status bar. A touch's
@@ -27,7 +27,7 @@ import (
 // window's padding there, which hg.at leaves out.
 func (hg *handleGrid) justAbove(y float32) geo.Position {
 	g := hg.g
-	return hg.onCanvas(geo.NewPos(100, g.scrollContent.Scroll.Position().Y+y-g.offset.Y-1.5))
+	return hg.onCanvas(geo.NewPos(100, g.scrollContent.Scroll().Position().Y+y-g.offset.Y-1.5))
 }
 
 // onCanvas is point p in the grid on the canvas.
@@ -46,7 +46,7 @@ func TestDataGrid_TouchInsetGripDropsWhereTheFingerIs(t *testing.T) {
 	from := hg.onCanvas(hg.at(1, 20, 0.5))
 	to := hg.justAbove(hg.midline(4))
 	to.X = 20
-	hg.h.TapDown(from, 1)
+	hg.h.Down(1, from)
 	hg.drag(1, from, to)
 	require.True(t, hg.g.lift.active)
 	rowTop := hg.onCanvas(hg.at(1, 20, 0))
@@ -74,7 +74,7 @@ func TestDataGrid_TouchInsetHoldDragDropsWhereTheFingerIs(t *testing.T) {
 func TestDataGrid_TouchInsetHoldReleaseMenuIsTheHeldRow(t *testing.T) {
 	hg := newHandleGrid(t, false)
 	var menus []*event.PointEvent
-	hg.g.OnCellSecondaryTapped = func(_ CellID, e *event.PointEvent) { menus = append(menus, e) }
+	hg.g.SetOnCellSecondaryTapped(func(_ CellID, e *event.PointEvent) { menus = append(menus, e) })
 	p := hg.onCanvas(hg.at(2, 100, 0.5))
 	hg.hold(t, 4, p)
 	require.True(t, hg.g.hold.active)
@@ -91,14 +91,14 @@ func TestDataGrid_TouchGripDragFollowsTheFingerAcrossAScroll(t *testing.T) {
 	g := hg.g
 	from := hg.onCanvas(hg.at(1, 20, 0.5))
 	to := hg.onCanvas(hg.at(4, 20, 0.5))
-	hg.h.TapDown(from, 1)
+	hg.h.Down(1, from)
 	hg.drag(1, from, to)
 	require.True(t, g.lift.active)
 	g.scrollContent.ScrollTo(geo.NewPos(0, 30))
 	g.onScrolled(geo.NewPos(0, 30))
 	require.True(t, g.lift.active, "the scroll kept the dragged row")
 	to2 := to.AddXY(0, 10)
-	hg.h.TapMove(to2, 1, func(d event.Draggable, ev *event.DragEvent) { d.Dragged(ev) })
+	hg.h.Move(1, to2)
 	assert.Equal(t, to2.Y-g.Position().Y-g.bodyTop(), g.lift.pointerY, "the grid has the finger where it is")
 	hg.release(1, to2)
 }

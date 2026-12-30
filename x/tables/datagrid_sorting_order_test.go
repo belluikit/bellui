@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestSortingOrderIsTheTapsCycle: a column's SortingOrder is what header
@@ -22,7 +22,7 @@ func TestSortingOrderIsTheTapsCycle(t *testing.T) {
 	grid := func(t *testing.T, def *DefaultColumnDef, cols ...*ColumnDef) (*DataGrid, func(x float32, shift bool)) {
 		t.Helper()
 		g := newTestGrid(t, data, cols)
-		g.DefaultColDef = def
+		g.SetDefaultColDef(def)
 		w := test.NewWindow(g)
 		t.Cleanup(w.Close)
 		w.Resize(geo.NewSize(400, 300))

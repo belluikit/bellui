@@ -3,13 +3,13 @@ package tables
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // textsIn gathers the canvas texts under obj by their text, walking clips,
@@ -17,17 +17,17 @@ import (
 func textsIn(obj core.CanvasObject, m map[string]*canvas.Text) {
 	switch o := obj.(type) {
 	case *container.Clip:
-		textsIn(o.Content, m)
+		textsIn(o.Content(), m)
 	case *bellui.Container:
-		for _, child := range o.Objects {
+		for _, child := range o.Objects() {
 			textsIn(child, m)
 		}
 	case *canvas.Text:
-		if o.Text != "" {
-			m[o.Text] = o
+		if o.Text() != "" {
+			m[o.Text()] = o
 		}
 	case core.Widget:
-		for _, child := range test.WidgetRenderer(o).Objects() {
+		for _, child := range drawnBy(o).Objects() {
 			textsIn(child, m)
 		}
 	}
@@ -60,8 +60,8 @@ func TestDataGrid_ColumnAlign(t *testing.T) {
 			t.Errorf("%q: not drawn", text)
 			continue
 		}
-		if got.Alignment != want {
-			t.Errorf("%q: aligned %v, want %v", text, got.Alignment, want)
+		if got.Alignment() != want {
+			t.Errorf("%q: aligned %v, want %v", text, got.Alignment(), want)
 		}
 		checks++
 	}

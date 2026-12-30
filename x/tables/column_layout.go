@@ -257,7 +257,7 @@ func (g *DataGrid) CollapseAllGroups() {
 	if g.collapsedGroups == nil {
 		g.collapsedGroups = make(collapsedGroupsMap)
 	}
-	g.collapseGroupsRecursive(g.ColumnDefs)
+	g.collapseGroupsRecursive(g.columnDefs)
 	g.resolveColumns()
 	g.updateViewportGeometry()
 	g.Refresh()

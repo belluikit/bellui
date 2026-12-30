@@ -3,8 +3,8 @@ package tables
 import (
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // Where a moved row will land (#1593, owner, 2026-11-29). While a row is

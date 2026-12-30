@@ -6,14 +6,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 
-	"github.com/belluikit/bellui/x/tables/cell"
+	"github.com/belluikit/bellui/x/tables/v2/cell"
 )
 
 // selectionSpy is a CellRenderer that records, per column, which display rows
@@ -59,7 +59,7 @@ func spyGrid(t *testing.T, mode SelectionMode) (*DataGrid, map[string]map[int]bo
 		return &ColumnDef{ColID: id, Field: "n", HeaderName: id, Pinned: pin, CellRenderer: &selectionSpy{field: id, selected: sel}}
 	}
 	g := newTestGrid(t, manyRows(4), []*ColumnDef{col("p", PinLeft), col("a", PinNone), col("b", PinNone)})
-	g.SelectionMode = mode
+	g.SetSelectionMode(mode)
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(500, 300))
 	return g, sel
@@ -73,10 +73,12 @@ func TestDataGrid_SelectedCellDrawnInItsColumn(t *testing.T) {
 	g, sel := spyGrid(t, SelectionSingleCell)
 	g.API().SelectCell(CellID{Row: 1, Col: 1}) // "a", the first main column
 	g.Refresh()
+	frame(g)
 	assert.Equal(t, []string{"a:1"}, selectedDrawn(sel))
 
 	g.API().SelectCell(CellID{Row: 2, Col: 0}) // "p", pinned left
 	g.Refresh()
+	frame(g)
 	assert.Equal(t, []string{"p:2"}, selectedDrawn(sel))
 }
 
@@ -92,9 +94,11 @@ func TestDataGrid_HoveredCellDrawnInItsColumn(t *testing.T) {
 	w.Resize(geo.NewSize(500, 300))
 	g.hoveredCell = &CellID{Row: 1, Col: 1} // "a"
 	g.Refresh()
+	frame(g)
 	assert.Equal(t, []string{"a:1"}, selectedDrawn(hov))
 	g.hoveredCell = &CellID{Row: 2, Col: 0} // "p", pinned left
 	g.Refresh()
+	frame(g)
 	assert.Equal(t, []string{"p:2"}, selectedDrawn(hov))
 }
 
@@ -106,10 +110,11 @@ func TestDataGrid_MultiCellSelection(t *testing.T) {
 	g, sel := spyGrid(t, SelectionMultiCell)
 	var reported []int
 	fired := 0
-	g.OnSelectionChanged = func(rows []int) { reported = rows; fired++ }
+	g.SetOnSelectionChanged(func(rows []int) { reported = rows; fired++ })
 	click := func(row, col int, mod event.KeyModifier) {
 		g.selectCellWithModifiers(CellID{Row: row, Col: col}, mod)
 		g.Refresh()
+		frame(g)
 	}
 	ctrl, cmd, shift := event.KeyModifierControl, event.KeyModifierSuper, event.KeyModifierShift
 
@@ -139,6 +144,7 @@ func TestDataGrid_MultiCellSelection(t *testing.T) {
 	assert.Equal(t, []string{"p:0"}, selectedDrawn(sel))
 
 	g.API().DeselectAll()
+	frame(g)
 	assert.Empty(t, selectedDrawn(sel))
 	assert.Empty(t, g.API().SelectedCells())
 }
@@ -157,6 +163,7 @@ func TestDataGrid_MultiCellSurvivesSortAndCopies(t *testing.T) {
 
 	g.API().SetSort(SortItem{ColID: "a", Direction: SortDescending}) // row3, row2, row1, row0
 	g.Refresh()
+	frame(g)
 	assert.Equal(t, []string{"a:3", "b:1", "p:1"}, selectedDrawn(sel), "the cells move with their rows")
 	assert.Equal(t, []CellID{{Row: 0, Col: 1}, {Row: 2, Col: 0}, {Row: 2, Col: 2}}, g.API().SelectedCells(), "source rows")
 	g.copySelection()

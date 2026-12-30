@@ -4,12 +4,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // walkCanvasObjects visits o and every canvas object beneath it, descending
@@ -18,13 +18,13 @@ func walkCanvasObjects(o core.CanvasObject, visit func(core.CanvasObject)) {
 	visit(o)
 	switch v := o.(type) {
 	case *bellui.Container:
-		for _, c := range v.Objects {
+		for _, c := range v.Objects() {
 			walkCanvasObjects(c, visit)
 		}
 	case *container.Clip:
-		walkCanvasObjects(v.Content, visit)
+		walkCanvasObjects(v.Content(), visit)
 	case core.Widget:
-		for _, c := range test.WidgetRenderer(v).Objects() {
+		for _, c := range drawnBy(v).Objects() {
 			walkCanvasObjects(c, visit)
 		}
 	}
@@ -55,7 +55,7 @@ func TestDataGrid_GroupHeaderOnceAcrossBands(t *testing.T) {
 	labelCount := 0
 	var rowNodes []core.Accessible
 	walkCanvasObjects(g, func(o core.CanvasObject) {
-		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text, "A (") {
+		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text(), "A (") {
 			labelCount++
 		}
 		if a, ok := o.(core.Accessible); ok && a.AccessibleRole() == core.RoleTableRow {

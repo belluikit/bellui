@@ -3,7 +3,7 @@ package render
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // Hot-path lookups must stay fast (O(log n)) even with a million variable-height

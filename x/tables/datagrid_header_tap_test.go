@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
 )
 
 // TestHeaderTapSortsOnTouchAndMouse: a header sorts on the tap. A touch

@@ -3,7 +3,7 @@ package cell
 import (
 	"time"
 
-	"github.com/belluikit/bellui/core"
+	"github.com/belluikit/bellui/v2/core"
 )
 
 // DateEditor is a cell editor for date values using a text Entry (an [Entry]).
@@ -20,7 +20,7 @@ func NewDateEditor() *DateEditor {
 
 func (e *DateEditor) CreateEditor() core.CanvasObject {
 	entry := NewEntry()
-	entry.PlaceHolder = "YYYY-MM-DD"
+	entry.SetPlaceHolder("YYYY-MM-DD")
 	return entry
 }
 
@@ -48,7 +48,7 @@ func (e *DateEditor) BeginEdit(editor core.CanvasObject, value any, params Param
 
 func (e *DateEditor) EndEdit(editor core.CanvasObject) (any, bool) {
 	entry := editor.(*Entry)
-	text := entry.Text
+	text := entry.Text()
 	format := e.Format
 	if format == "" {
 		format = "2006-01-02"

@@ -3,8 +3,8 @@ package cell
 import (
 	"fmt"
 
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // SelectEditor is a cell editor that uses a dropdown Select widget.
@@ -28,5 +28,5 @@ func (e *SelectEditor) BeginEdit(editor core.CanvasObject, value any, params Par
 
 func (e *SelectEditor) EndEdit(editor core.CanvasObject) (any, bool) {
 	sel := editor.(*widget.Select)
-	return sel.Selected, false
+	return sel.Selected(), false
 }

@@ -1,10 +1,10 @@
 package tables
 
 import (
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
 )
 
 // Right to left (#779), the grid is placed as it would be left to right and
@@ -56,7 +56,7 @@ func (g *DataGrid) flipScrollX(x float32) float32 {
 	if !g.rtl {
 		return x
 	}
-	far := g.cellsWidget.Size().Width - g.scrollContent.Scroll.Size().Width
+	far := g.cellsWidget.Size().Width - g.scrollContent.Scroll().Size().Width
 	return geo.Max(0, far-x)
 }
 

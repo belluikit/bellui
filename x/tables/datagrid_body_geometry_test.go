@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // With floating filters on, the body starts below the filter row, so a tap
@@ -16,14 +16,14 @@ import (
 // hit-test's own arithmetic.
 func TestDataGrid_FloatingFiltersTapReachesTheRowDrawn(t *testing.T) {
 	g := newTestGrid(t, manyRows(50), []*ColumnDef{{ColID: "n", Field: "n", Width: 120}})
-	g.Options.FloatingFilters = true
+	setOptions(g, func(o *GridOptions) { o.FloatingFilters = true })
 	var clicked []CellID
-	g.OnCellClicked = func(id CellID) { clicked = append(clicked, id) }
+	g.SetOnCellClicked(func(id CellID) { clicked = append(clicked, id) })
 
 	w := test.NewTempWindow(t, g)
 	w.Resize(geo.NewSize(400, 400))
 
-	bodyTop := g.scrollContent.Scroll.Position().Y
+	bodyTop := g.scrollContent.Scroll().Position().Y
 	require.Greater(t, bodyTop, g.HeaderHeight(), "the filter row sits between the header and the body")
 
 	for _, row := range []int{0, 2, 5} {
@@ -47,6 +47,6 @@ func TestDataGrid_ScrollToCellBringsTheRowToTheBodyBottom(t *testing.T) {
 	g.scrollToCell(CellID{Row: 40, Col: 0})
 	y, h := g.viewport.RowY(40)
 	bottom := y + h - g.scrollContent.Offset().Y
-	assert.Equal(t, g.scrollContent.Scroll.Size().Height, bottom,
+	assert.Equal(t, g.scrollContent.Scroll().Size().Height, bottom,
 		"row 40's bottom edge sits at the body's bottom edge")
 }

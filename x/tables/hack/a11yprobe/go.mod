@@ -1,14 +1,14 @@
 // Separate module so x/tables' own go.mod stays free of the GL/app/GUI
 // dependency tree this probe pulls in. It builds against the sibling checkout of
-// x/tables (replace ../..) and the pinned bellui release, matching the parent
+// x/tables (replace ../..) and the pinned toolkit, matching the parent
 // module's pin.
 module github.com/belluikit/bellui/x/tables/hack/a11yprobe
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
-	github.com/belluikit/bellui/x/tables v0.0.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261230094345-a5d38dedc5a7
+	github.com/belluikit/bellui/x/tables/v2 v2.0.0
 )
 
 require (
@@ -16,10 +16,10 @@ require (
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.14.0 // indirect
-	github.com/belluikit/glfw-js v1.0.4 // indirect
+	github.com/belluikit/glfw-js v1.1.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.5.0 // indirect
-	github.com/belluikit/webgpu v1.2.5 // indirect
+	github.com/belluikit/webgpu v1.2.7 // indirect
 	github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
 	github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 // indirect
@@ -47,4 +47,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/belluikit/bellui/x/tables => ../..
+replace github.com/belluikit/bellui/x/tables/v2 => ../..
