@@ -480,6 +480,7 @@ func (c *Canvas) FreeDirtyTextures() uint64 {
 	c.dirtyRegion.Reset()
 	var inSight uint64
 	for object := c.refreshQueue.Out(); object != nil; object = c.refreshQueue.Out() {
+		shapes.Taken(object)
 		c.freeObject(object)
 		if !c.isOffscreen(object) {
 			inSight++

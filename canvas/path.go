@@ -92,7 +92,7 @@ type Path struct {
 	dashOffset  float32
 
 	elements []PathElement
-	asked    bool       // to be drawn, and nobody has read the elements since
+	asked    bool       // to be drawn, and no frame has taken that up since
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
 }
 
@@ -165,12 +165,14 @@ func (p *Path) Reset() {
 }
 
 // built draws the shape again after a change of its elements. It asks once for all
-// that comes before somebody reads them, as a path can have thousands.
+// that comes before the next frame, as a path can have thousands.
 func (p *Path) built() {
 	if !p.asked {
 		p.asked = changed(&p.node, p)
 	}
 }
+
+func (p *Path) taken() { p.asked = false }
 
 // Elements returns the path elements. The returned slice must not be modified.
 func (p *Path) Elements() []PathElement {

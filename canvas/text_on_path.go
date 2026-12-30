@@ -31,7 +31,7 @@ type TextOnPath struct {
 	baselineShift float32
 
 	elements []PathElement
-	asked    bool       // to be drawn, and nobody has read the elements since
+	asked    bool       // to be drawn, and no frame has taken that up since
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
 }
 
@@ -104,12 +104,14 @@ func (t *TextOnPath) Reset() {
 }
 
 // built draws the shape again after a change of its elements. It asks once for all
-// that comes before somebody reads them, as a path can have thousands.
+// that comes before the next frame, as a path can have thousands.
 func (t *TextOnPath) built() {
 	if !t.asked {
 		t.asked = changed(&t.node, t)
 	}
 }
+
+func (t *TextOnPath) taken() { t.asked = false }
 
 // Elements returns the path elements. The returned slice must not be modified.
 func (t *TextOnPath) Elements() []PathElement {

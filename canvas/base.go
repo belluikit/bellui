@@ -204,5 +204,9 @@ func init() {
 			return &o.stream
 		}
 		return nil
+	}, func(o core.CanvasObject) {
+		if o, ok := o.(interface{ taken() }); ok { // a type that embeds a path, too
+			o.taken()
+		}
 	})
 }

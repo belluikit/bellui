@@ -482,12 +482,6 @@ func TestShapes_DrawWhatIsAdded(t *testing.T) {
 		p.Reset()
 		assert.False(t, c.IsDirty(), "nothing was there to take away")
 	}
-	// Thousands of elements ask once.
-	c.CheckDirtyAndClear()
-	path.LineTo(1, 1)
-	assert.True(t, c.CheckDirtyAndClear())
-	path.LineTo(2, 1)
-	assert.False(t, c.CheckDirtyAndClear())
 	draws("Scene3D.AddMesh", func() { scene.AddMesh(triangle(red, 0, 1, 2)) })
 }
 
@@ -712,18 +706,44 @@ func TestShapeSetters_ALabelIsDrawnOnce(t *testing.T) {
 	assert.False(t, shapes.Held())
 }
 
+// A frame that leaves a path out, as it is out of sight, reads none of its
+// elements. The next one may bring it into sight, so it asks again.
+func TestShapes_DrawAfterAFrameWithoutThem(t *testing.T) {
+	test.NewTempApp(t)
+	path, text := somePath(), someTextOnPath()
+	c := queueingCanvasOf(container.NewStack(path, text))
+	for name, lineTo := range map[string]func(x, y float32){"Path": path.LineTo, "TextOnPath": text.LineTo} {
+		c.FreeDirtyTextures()
+		c.CheckDirtyAndClear()
+		lineTo(3, 1)
+		require.True(t, c.CheckDirtyAndClear(), name)
+		lineTo(4, 1)
+		require.False(t, c.CheckDirtyAndClear(), name+" asks once a frame")
+		c.FreeDirtyTextures()
+		lineTo(5, 1)
+		assert.True(t, c.CheckDirtyAndClear(), name)
+	}
+}
+
+// queueingCanvasOf is a canvas whose refreshes wait in the queue of the real one.
+func queueingCanvasOf(content core.CanvasObject) *Canvas {
+	c := &Canvas{}
+	impl := &queueingCanvas{drawingCanvas{markingCanvas{sizedCanvas: sizedCanvas{Canvas: test.NewCanvas()}, c: c}}}
+	impl.SetContent(content)
+	c.Initialize(impl, func() {})
+	c.SetContentTreeAndFocusMgr(content)
+	c.SetPainter(&recordingPainter{})
+	c.EnsureMinSize()
+	return c
+}
+
 func BenchmarkPath_BuildOnCanvas(b *testing.B) {
 	test.NewTempApp(b)
 	for name, on := range map[string]bool{"on a canvas": true, "on none": false} {
 		b.Run(name, func(b *testing.B) {
 			p := canvas.NewPath(nil)
 			if on {
-				c := &Canvas{}
-				impl := &queueingCanvas{drawingCanvas{markingCanvas{sizedCanvas: sizedCanvas{Canvas: test.NewCanvas()}, c: c}}}
-				impl.SetContent(p)
-				c.Initialize(impl, func() {})
-				c.SetContentTreeAndFocusMgr(p)
-				c.EnsureMinSize()
+				queueingCanvasOf(p)
 			}
 			for b.Loop() {
 				p.Reset()
