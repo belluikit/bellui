@@ -45,11 +45,11 @@ func TestWindow_PasswordButtonClicks(t *testing.T) {
 		time.Sleep(d.DoubleTapDelay()) // so that two clicks are not a double click
 	}
 	state := func() (hidden bool, focused event.Focusable) {
-		runOnMain(func() { hidden, focused = password.Password, w.window.canvas.Focused() })
+		runOnMain(func() { hidden, focused = password.Password(), w.window.canvas.Focused() })
 		return hidden, focused
 	}
 	for i, hide := range []bool{false, true, false} {
-		click(password.ActionItem)
+		click(password.ActionItem())
 		hidden, focused := state()
 		assert.Equal(t, hide, hidden, "click %d", i+1)
 		assert.True(t, focused == password, "click %d", i+1)

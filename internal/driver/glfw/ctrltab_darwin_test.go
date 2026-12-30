@@ -33,7 +33,7 @@ func TestWindow_CtrlTabArrivesThroughAppKit(t *testing.T) {
 	}
 	assert.Equal(t, after, send(false), "Ctrl+Tab leaves the entry")
 	assert.Equal(t, before, send(true), "Ctrl+Shift+Tab leaves it backwards")
-	assert.Empty(t, entry.Text, "neither types a tab")
+	assert.Empty(t, entry.Text(), "neither types a tab")
 }
 
 // A menu item with the shortcut gets it, except from a widget that keeps Tab,

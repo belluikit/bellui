@@ -1726,8 +1726,8 @@ func TestWindow_Focus(t *testing.T) {
 	w.charInput(w.viewport, 'e')
 	w.charInput(w.viewport, 'f')
 
-	assert.Equal(t, "abcd", e1.Text)
-	assert.Equal(t, "ef", e2.Text)
+	assert.Equal(t, "abcd", e1.Text())
+	assert.Equal(t, "ef", e2.Text())
 }
 
 // composeRecorderEntry counts the Composable calls the driver forwards to the
@@ -2076,13 +2076,13 @@ func TestWindow_ClipboardCopy_DisabledEntry(t *testing.T) {
 	// any other shortcut should be forbidden (Cut)
 	w.keyPressed(nil, glfw.KeyX, 0, glfw.Repeat, ctrlMod)
 
-	assert.Equal(t, "Testing2", e.Text)
+	assert.Equal(t, "Testing2", e.Text())
 	assert.Equal(t, "Testing", NewClipboard().Content())
 
 	// any other shortcut should be forbidden (Paste)
 	w.keyPressed(nil, glfw.KeyV, 0, glfw.Repeat, ctrlMod)
 
-	assert.Equal(t, "Testing2", e.Text)
+	assert.Equal(t, "Testing2", e.Text())
 	assert.Equal(t, "Testing", NewClipboard().Content())
 }
 
