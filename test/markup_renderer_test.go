@@ -249,8 +249,8 @@ func Test_snapshot(t *testing.T) {
 		"radial gradient with offset": {
 			content: func() core.CanvasObject {
 				g := belluicanvas.NewRadialGradient(color.NRGBA{R: 1, G: 2, B: 3, A: 4}, theme.Color(theme.ColorNameDisabled))
-				g.CenterOffsetX = 1.5
-				g.CenterOffsetY = -13.7
+				g.SetCenterOffsetX(1.5)
+				g.SetCenterOffsetY(-13.7)
 				return g
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -472,10 +472,10 @@ func Test_snapshot(t *testing.T) {
 		"polygon with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewPolygon(4, color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
-				r.Angle = 18.25
-				r.CornerRadius = 12.5
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				r.SetAngle(18.25)
+				r.SetCornerRadius(12.5)
 				return r
 			}(),
 			size: geo.NewSize(42, 42),
@@ -507,10 +507,10 @@ func Test_snapshot(t *testing.T) {
 		"arc with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewArc(-80, -110, 0, color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
-				r.CornerRadius = 15
-				r.CutoutRatio = 0.375
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				r.SetCornerRadius(15)
+				r.SetCutoutRatio(0.375)
 				return r
 			}(),
 			size: geo.NewSize(42, 42),
@@ -614,10 +614,10 @@ func Test_snapshot(t *testing.T) {
 		"ripple": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewRipple(theme.Color(theme.ColorNamePressed))
-				r.Center = geo.NewPos(8, 4)
-				r.Radius = 24
-				r.Opacity = 0.5
-				r.CornerRadius = 6
+				r.SetCenter(geo.NewPos(8, 4))
+				r.SetRadius(24)
+				r.SetOpacity(0.5)
+				r.SetCornerRadius(6)
 				return r
 			}(),
 			want: "<canvas size=\"100x100\">\n" +

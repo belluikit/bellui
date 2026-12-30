@@ -15,22 +15,22 @@ func TestRipple_New(t *testing.T) {
 	r := canvas.NewRipple(c)
 
 	assert.NotNil(t, r)
-	assert.Equal(t, c, r.Color)
-	assert.Equal(t, float32(0), r.Radius)
-	assert.Equal(t, float32(0), r.Opacity)
+	assert.Equal(t, c, r.Color())
+	assert.Equal(t, float32(0), r.Radius())
+	assert.Equal(t, float32(0), r.Opacity())
 }
 
 func TestRipple_Properties(t *testing.T) {
 	r := canvas.NewRipple(color.White)
-	r.Center = geo.NewPos(10, 20)
-	r.Radius = 50
-	r.Opacity = 0.5
-	r.CornerRadius = 8
+	r.SetCenter(geo.NewPos(10, 20))
+	r.SetRadius(50)
+	r.SetOpacity(0.5)
+	r.SetCornerRadius(8)
 
-	assert.Equal(t, geo.NewPos(10, 20), r.Center)
-	assert.Equal(t, float32(50), r.Radius)
-	assert.InDelta(t, 0.5, float64(r.Opacity), 0.001)
-	assert.Equal(t, float32(8), r.CornerRadius)
+	assert.Equal(t, geo.NewPos(10, 20), r.Center())
+	assert.Equal(t, float32(50), r.Radius())
+	assert.InDelta(t, 0.5, float64(r.Opacity()), 0.001)
+	assert.Equal(t, float32(8), r.CornerRadius())
 }
 
 func TestRipple_Refresh(t *testing.T) {
@@ -75,8 +75,8 @@ func TestRipple_MinSize(t *testing.T) {
 func TestRipple_Defaults(t *testing.T) {
 	r := canvas.NewRipple(color.NRGBA{R: 0x33, G: 0x66, B: 0x99, A: 0xff})
 
-	assert.Equal(t, float32(0), r.Radius)
-	assert.Equal(t, float32(0), r.Opacity)
-	assert.Equal(t, float32(0), r.CornerRadius)
-	assert.Equal(t, geo.Position{}, r.Center)
+	assert.Equal(t, float32(0), r.Radius())
+	assert.Equal(t, float32(0), r.Opacity())
+	assert.Equal(t, float32(0), r.CornerRadius())
+	assert.Equal(t, geo.Position{}, r.Center())
 }

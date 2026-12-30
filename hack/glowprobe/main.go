@@ -101,7 +101,7 @@ func main() {
 		s := float32(math.Sin(2 * math.Pi * t / 4))
 		lay.sizes[outer] = geo.NewSize(220+30*s, 220+30*s)
 		lay.sizes[inner] = geo.NewSize(200-20*s, 200-20*s)
-		outer.StartColor = color.NRGBA{0xFF, 0xFF, 0xFF, uint8(0x90 + 0x30*s)}
+		outer.SetStartColor(color.NRGBA{0xFF, 0xFF, 0xFF, uint8(0x90 + 0x30*s)})
 		cover.Layout().Layout(cover.Objects(), cover.Size())
 		outer.Refresh()
 		inner.Refresh()

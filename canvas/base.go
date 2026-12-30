@@ -15,6 +15,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
 	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/shapes"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -182,4 +183,16 @@ func sameColor(a, b color.Color) bool {
 		return ok && (a == b || a != nil && b != nil && *a == *b)
 	}
 	return same.Value(a, b)
+}
+
+func init() {
+	shapes.Install(func(o core.CanvasObject) any {
+		switch o := o.(type) {
+		case *LinearGradient:
+			return &o.stops
+		case *RadialGradient:
+			return &o.stops
+		}
+		return nil
+	})
 }

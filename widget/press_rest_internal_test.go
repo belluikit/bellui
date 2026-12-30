@@ -35,7 +35,7 @@ func TestChip_PressFeedback(t *testing.T) {
 	cache.Renderer(f)
 	f.TouchDown(&mobile.TouchEvent{})
 	assertSameRGB(t, test.Theme().Color(theme.ColorNameOnSecondaryContainer, bellui.CurrentApp().Settings().ThemeVariant()),
-		widget.PressFeedbackOf(&f.pressTarget).Ripple.Color)
+		widget.PressFeedbackOf(&f.pressTarget).Ripple.Color())
 }
 
 // An input chip's delete X shows a circle of its own, and a press on it does
@@ -52,7 +52,7 @@ func TestChip_DeletePressFeedback(t *testing.T) {
 	assert.True(t, pressedAt(&c.deletePress), "a press on the X showed no press")
 	assert.False(t, pressedAt(&c.pressTarget), "a press on the X pressed the chip")
 	r := widget.PressFeedbackOf(&c.deletePress).Ripple
-	assert.Equal(t, r.Size().Width/2, r.CornerRadius, "the X's pressed state is not a circle")
+	assert.Equal(t, r.Size().Width/2, r.CornerRadius(), "the X's pressed state is not a circle")
 	xc := x.Position().Add(geo.NewPos(x.Size().Width/2, x.Size().Height/2))
 	assert.Equal(t, xc, r.Position().Add(geo.NewPos(r.Size().Width/2, r.Size().Height/2)), "the circle is not around the X")
 	c.TouchUp(&mobile.TouchEvent{})
@@ -85,8 +85,8 @@ func TestFAB_PressFeedback(t *testing.T) {
 		f.TouchDown(&mobile.TouchEvent{})
 		r := widget.PressFeedbackOf(&f.pressTarget).Ripple
 		assert.Equal(t, f.Size(), r.Size())
-		assert.Equal(t, test.Theme().Size(theme.SizeNameShapeLarge), r.CornerRadius)
-		assertSameRGB(t, test.Theme().Color(want, v), r.Color)
+		assert.Equal(t, test.Theme().Size(theme.SizeNameShapeLarge), r.CornerRadius())
+		assertSameRGB(t, test.Theme().Color(want, v), r.Color())
 		f.TouchCancel(nil)
 	}
 
@@ -107,7 +107,7 @@ func TestAuthButton_PressFeedback(t *testing.T) {
 	b.TouchDown(&mobile.TouchEvent{})
 	r := widget.PressFeedbackOf(&b.pressTarget).Ripple
 	assert.Equal(t, b.Size(), r.Size())
-	assertSameRGB(t, b.preset().TextColor, r.Color)
+	assertSameRGB(t, b.preset().TextColor, r.Color())
 	b.TouchCancel(nil)
 
 	// While a sign-in runs a tap does nothing, so a press shows nothing.
@@ -131,7 +131,7 @@ func TestHyperlink_PressFeedback(t *testing.T) {
 	r := widget.PressFeedbackOf(&hl.pressTarget).Ripple
 	assert.Equal(t, focus.Position(), r.Position(), "the pressed state is not the focus box")
 	assert.Equal(t, focus.Size(), r.Size())
-	assertSameRGB(t, test.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assertSameRGB(t, test.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 	hl.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, pressedAt(&hl.pressTarget))
 
@@ -168,9 +168,9 @@ func TestTimePickerButton_PressFeedback(t *testing.T) {
 	b.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(7, 9)}})
 	r := widget.PressFeedbackOf(&b.pressTarget).Ripple
 	assert.Equal(t, b.Size(), r.Size())
-	assert.Equal(t, float32(8), r.CornerRadius, "the pressed state does not take the button's corners")
-	assert.Equal(t, geo.NewPos(7, 9), r.Center)
-	assertSameRGB(t, color.White, r.Color)
+	assert.Equal(t, float32(8), r.CornerRadius(), "the pressed state does not take the button's corners")
+	assert.Equal(t, geo.NewPos(7, 9), r.Center())
+	assertSameRGB(t, color.White, r.Color())
 	b.TouchCancel(nil)
 	assertTapFromCode(t, &b.pressTarget, func() { b.PerformAccessibleAction(core.ActionSelect) })
 }

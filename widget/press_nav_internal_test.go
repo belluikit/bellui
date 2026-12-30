@@ -29,9 +29,9 @@ func assertIndicatorShape(t *testing.T, item pressEvents, t0 *widget.PressTarget
 	r := widget.PressFeedbackOf(t0).Ripple
 	assert.Equal(t, indicator.Position(), r.Position(), "the pressed state is not on the indicator")
 	assert.Equal(t, indicator.Size(), r.Size())
-	assert.Equal(t, radius, r.CornerRadius)
-	assert.Equal(t, geo.NewPos(5, 6), r.Center, "the ripple does not start at the press")
-	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, radius, r.CornerRadius())
+	assert.Equal(t, geo.NewPos(5, 6), r.Center(), "the ripple does not start at the press")
+	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func TestNavigationBarItem_PressFeedback(t *testing.T) {

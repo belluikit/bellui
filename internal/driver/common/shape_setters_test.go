@@ -58,10 +58,59 @@ func someCircle() *canvas.Circle {
 
 func someLine() *canvas.Line { return canvas.NewLine(red) }
 
+func someArc() *canvas.Arc {
+	a := canvas.NewArc(0, 200, 0.4, red)
+	a.SetStrokeColor(color.Black)
+	a.SetStrokeWidth(2)
+	return a
+}
+
+func somePolygon() *canvas.Polygon {
+	p := canvas.NewPolygon(5, red)
+	p.SetStrokeColor(color.Black)
+	p.SetStrokeWidth(2)
+	return p
+}
+
+func someRipple() *canvas.Ripple {
+	r := canvas.NewRipple(red)
+	r.SetRadius(200)
+	r.SetOpacity(0.8)
+	return r
+}
+
+func smallRipple() *canvas.Ripple {
+	r := someRipple()
+	r.SetRadius(20)
+	return r
+}
+
+func someShadow() *canvas.BoxShadow  { return canvas.NewBoxShadow(color.Black, 8) }
+func someBlur() *canvas.BackdropBlur { return canvas.NewBackdropBlur(5) }
+
+func someLinear() *canvas.LinearGradient { return canvas.NewVerticalGradient(red, color.Black) }
+func someRadial() *canvas.RadialGradient { return canvas.NewRadialGradient(red, color.Black) }
+
+// unseenShape is for what the software painter, which makes the pictures, does not
+// draw: a ripple and a blur.
+func unseenShape(c shapeSetter) shapeSetter {
+	c.looksSame = true
+	return c
+}
+
+var threeStops = []canvas.GradientStop{{Color: green}, {Color: color.White, Position: 0.5}, {Color: red, Position: 1}}
+
 type (
-	rectangle = canvas.Rectangle
-	circle    = canvas.Circle
-	line      = canvas.Line
+	arc            = canvas.Arc
+	polygon        = canvas.Polygon
+	ripple         = canvas.Ripple
+	boxShadow      = canvas.BoxShadow
+	backdropBlur   = canvas.BackdropBlur
+	linearGradient = canvas.LinearGradient
+	radialGradient = canvas.RadialGradient
+	rectangle      = canvas.Rectangle
+	circle         = canvas.Circle
+	line           = canvas.Line
 )
 
 var (
@@ -88,6 +137,50 @@ var (
 		"Line.StrokeWidth": shapeCase(someLine, (*line).SetStrokeWidth, (*line).StrokeWidth, 6),
 		"Line.Position1":   shapeCase(someLine, (*line).SetPosition1, (*line).Position1, geo.NewPos(80, 90)),
 		"Line.Position2":   shapeCase(someLine, (*line).SetPosition2, (*line).Position2, geo.NewPos(180, 5)),
+
+		"Arc.FillColor":    shapeCase(someArc, (*arc).SetFillColor, (*arc).FillColor, greenColor),
+		"Arc.StrokeColor":  shapeCase(someArc, (*arc).SetStrokeColor, (*arc).StrokeColor, greenColor),
+		"Arc.StrokeWidth":  shapeCase(someArc, (*arc).SetStrokeWidth, (*arc).StrokeWidth, 6),
+		"Arc.StartAngle":   shapeCase(someArc, (*arc).SetStartAngle, (*arc).StartAngle, 60),
+		"Arc.EndAngle":     shapeCase(someArc, (*arc).SetEndAngle, (*arc).EndAngle, 90),
+		"Arc.CornerRadius": shapeCase(someArc, (*arc).SetCornerRadius, (*arc).CornerRadius, 6),
+		"Arc.CutoutRatio":  shapeCase(someArc, (*arc).SetCutoutRatio, (*arc).CutoutRatio, 0.8),
+
+		"Polygon.FillColor":    shapeCase(somePolygon, (*polygon).SetFillColor, (*polygon).FillColor, greenColor),
+		"Polygon.StrokeColor":  shapeCase(somePolygon, (*polygon).SetStrokeColor, (*polygon).StrokeColor, greenColor),
+		"Polygon.StrokeWidth":  shapeCase(somePolygon, (*polygon).SetStrokeWidth, (*polygon).StrokeWidth, 6),
+		"Polygon.CornerRadius": shapeCase(somePolygon, (*polygon).SetCornerRadius, (*polygon).CornerRadius, 8),
+		"Polygon.Angle":        shapeCase(somePolygon, (*polygon).SetAngle, (*polygon).Angle, 20),
+		"Polygon.Sides":        shapeCase(somePolygon, (*polygon).SetSides, (*polygon).Sides, 3),
+
+		"Ripple.Color":                   unseenShape(shapeCase(someRipple, (*ripple).SetColor, (*ripple).Color, greenColor)),
+		"Ripple.Opacity":                 unseenShape(shapeCase(someRipple, (*ripple).SetOpacity, (*ripple).Opacity, 0.3)),
+		"Ripple.CornerRadius":            unseenShape(shapeCase(someRipple, (*ripple).SetCornerRadius, (*ripple).CornerRadius, 15)),
+		"Ripple.TopLeftCornerRadius":     unseenShape(shapeCase(someRipple, (*ripple).SetTopLeftCornerRadius, (*ripple).TopLeftCornerRadius, 15)),
+		"Ripple.TopRightCornerRadius":    unseenShape(shapeCase(someRipple, (*ripple).SetTopRightCornerRadius, (*ripple).TopRightCornerRadius, 15)),
+		"Ripple.BottomLeftCornerRadius":  unseenShape(shapeCase(someRipple, (*ripple).SetBottomLeftCornerRadius, (*ripple).BottomLeftCornerRadius, 15)),
+		"Ripple.BottomRightCornerRadius": unseenShape(shapeCase(someRipple, (*ripple).SetBottomRightCornerRadius, (*ripple).BottomRightCornerRadius, 15)),
+		"Ripple.Center":                  unseenShape(shapeCase(smallRipple, (*ripple).SetCenter, (*ripple).Center, geo.NewPos(40, 30))),
+		"Ripple.Radius":                  unseenShape(shapeCase(smallRipple, (*ripple).SetRadius, (*ripple).Radius, 30)),
+
+		"BoxShadow.Color":        shapeCase(someShadow, (*boxShadow).SetColor, (*boxShadow).Color, greenColor),
+		"BoxShadow.BlurRadius":   shapeCase(someShadow, (*boxShadow).SetBlurRadius, (*boxShadow).BlurRadius, 3),
+		"BoxShadow.OffsetX":      shapeCase(someShadow, (*boxShadow).SetOffsetX, (*boxShadow).OffsetX, 6),
+		"BoxShadow.OffsetY":      shapeCase(someShadow, (*boxShadow).SetOffsetY, (*boxShadow).OffsetY, 6),
+		"BoxShadow.CornerRadius": shapeCase(someShadow, (*boxShadow).SetCornerRadius, (*boxShadow).CornerRadius, 15),
+
+		"BackdropBlur.BlurRadius": unseenShape(shapeCase(someBlur, (*backdropBlur).SetBlurRadius, (*backdropBlur).BlurRadius, 9)),
+
+		"LinearGradient.StartColor": shapeCase(someLinear, (*linearGradient).SetStartColor, (*linearGradient).StartColor, greenColor),
+		"LinearGradient.EndColor":   shapeCase(someLinear, (*linearGradient).SetEndColor, (*linearGradient).EndColor, greenColor),
+		"LinearGradient.Angle":      shapeCase(someLinear, (*linearGradient).SetAngle, (*linearGradient).Angle, 90),
+		"LinearGradient.Stops":      shapeCase(someLinear, (*linearGradient).SetStops, (*linearGradient).Stops, threeStops),
+
+		"RadialGradient.StartColor":    shapeCase(someRadial, (*radialGradient).SetStartColor, (*radialGradient).StartColor, greenColor),
+		"RadialGradient.EndColor":      shapeCase(someRadial, (*radialGradient).SetEndColor, (*radialGradient).EndColor, greenColor),
+		"RadialGradient.CenterOffsetX": shapeCase(someRadial, (*radialGradient).SetCenterOffsetX, (*radialGradient).CenterOffsetX, 0.3),
+		"RadialGradient.CenterOffsetY": shapeCase(someRadial, (*radialGradient).SetCenterOffsetY, (*radialGradient).CenterOffsetY, 0.3),
+		"RadialGradient.Stops":         shapeCase(someRadial, (*radialGradient).SetStops, (*radialGradient).Stops, threeStops),
 	}
 )
 
@@ -96,7 +189,8 @@ var (
 func TestShapeSetters_AreAllHere(t *testing.T) {
 	found := 0
 	for _, shape := range []core.CanvasObject{
-		&canvas.Circle{}, &canvas.Line{}, &canvas.Rectangle{},
+		&canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
+		&canvas.LinearGradient{}, &canvas.Polygon{}, &canvas.RadialGradient{}, &canvas.Rectangle{}, &canvas.Ripple{},
 	} {
 		typ := reflect.TypeOf(shape)
 		for i := range typ.NumMethod() {

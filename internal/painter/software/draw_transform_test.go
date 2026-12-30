@@ -180,7 +180,8 @@ func TestPainter_drawTransformed_paintExtent(t *testing.T) {
 		"shadow": func() core.CanvasObject { return canvas.NewBoxShadow(color.Black, 8) },
 		"offset shadow": func() core.CanvasObject {
 			s := canvas.NewBoxShadow(color.Black, 4)
-			s.OffsetX, s.OffsetY = 6, -5
+			s.SetOffsetX(6)
+			s.SetOffsetY(-5)
 			return s
 		},
 		"stroked rectangle": func() core.CanvasObject {

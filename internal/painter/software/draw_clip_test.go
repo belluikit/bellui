@@ -39,7 +39,8 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 		},
 		"arc": func() core.CanvasObject {
 			a := canvas.NewArc(0, 270, 0.4, color.NRGBA{B: 0xd0, A: 0xff})
-			a.StrokeColor, a.StrokeWidth = stroke, 2
+			a.SetStrokeColor(stroke)
+			a.SetStrokeWidth(2)
 			return a
 		},
 		"line": func() core.CanvasObject {
@@ -49,7 +50,8 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 		},
 		"polygon": func() core.CanvasObject {
 			p := canvas.NewPolygon(3, stroke)
-			p.StrokeColor, p.StrokeWidth = color.NRGBA{G: 0xd0, A: 0xff}, 2
+			p.SetStrokeColor(color.NRGBA{G: 0xd0, A: 0xff})
+			p.SetStrokeWidth(2)
 			return p
 		},
 		"path": func() core.CanvasObject {

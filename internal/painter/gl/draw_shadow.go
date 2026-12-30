@@ -39,7 +39,7 @@ type shadowEntry struct {
 // per shadow, on screen or not — 79% of the CPU of a static 100-card screen
 // (#444).
 func (p *painter) drawBoxShadow(shadow *canvas.BoxShadow, pos geo.Position, frame geo.Size) {
-	if shadow.BlurRadius <= 0 {
+	if shadow.BlurRadius() <= 0 {
 		return
 	}
 
@@ -52,7 +52,7 @@ func (p *painter) drawBoxShadow(shadow *canvas.BoxShadow, pos geo.Position, fram
 	}
 
 	// Determine the shadow area size (widget size + blur padding).
-	spread := shadow.BlurRadius * 2
+	spread := shadow.BlurRadius() * 2
 	shadowW := shadow.Size().Width + spread*2
 	shadowH := shadow.Size().Height + spread*2
 
@@ -62,7 +62,7 @@ func (p *painter) drawBoxShadow(shadow *canvas.BoxShadow, pos geo.Position, fram
 		return
 	}
 
-	shadowPos := geo.NewPos(pos.X+shadow.OffsetX-spread, pos.Y+shadow.OffsetY-spread)
+	shadowPos := geo.NewPos(pos.X+shadow.OffsetX()-spread, pos.Y+shadow.OffsetY()-spread)
 	// GL's window space is y-up, like the scissor rect.
 	if p.scissorCulls(int(p.textureScale(shadowPos.X)), int(p.textureScale(frame.Height-shadowPos.Y-shadowH)), texW, texH) {
 		return
@@ -136,8 +136,8 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 	p.ctx.Clear(bitColorBuffer)
 
 	// Draw a solid rounded rect centered in the FBO (with padding for blur spread)
-	shadowRect := bellui.With(canvas.NewRectangle(shadow.Color), func(r *canvas.Rectangle) {
-		r.SetCornerRadius(shadow.CornerRadius)
+	shadowRect := bellui.With(canvas.NewRectangle(shadow.Color()), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(shadow.CornerRadius())
 	})
 	shadowRect.Resize(shadow.Size())
 	p.drawRectangle(shadowRect, geo.NewPos(spread, spread), geo.NewSize(shadowW, shadowH))
@@ -148,7 +148,7 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 
 	// The texture may come back smaller than the shape's; it is drawn
 	// stretched to the shadow's size.
-	blurredTex := p.blurTexture(shapeTex, texW, texH, paint.BlurSigma(shadow.BlurRadius)*p.pixScale)
+	blurredTex := p.blurTexture(shapeTex, texW, texH, paint.BlurSigma(shadow.BlurRadius())*p.pixScale)
 
 	// Restore the render target again — blurTexture leaves the blur-pass
 	// viewport behind when no FBO target is on the stack (overlay pass).
@@ -165,8 +165,8 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 // painter would render it now.
 func (p *painter) shadowKeyFor(shadow *canvas.BoxShadow) shadowKey {
 	var r, g, b, a uint32
-	if shadow.Color != nil {
-		r, g, b, a = shadow.Color.RGBA()
+	if shadow.Color() != nil {
+		r, g, b, a = shadow.Color().RGBA()
 	}
 	var linear [4]float32
 	if p.hasTransform() {
@@ -175,7 +175,7 @@ func (p *painter) shadowKeyFor(shadow *canvas.BoxShadow) shadowKey {
 	}
 	return shadowKey{
 		r: r, g: g, b: b, a: a,
-		corner: shadow.CornerRadius, blur: shadow.BlurRadius,
+		corner: shadow.CornerRadius(), blur: shadow.BlurRadius(),
 		width: shadow.Size().Width, height: shadow.Size().Height,
 		pixScale: p.pixScale, opacity: p.groupOpacity,
 		linear: linear,

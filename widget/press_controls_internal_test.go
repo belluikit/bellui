@@ -28,9 +28,9 @@ func assertCircleShape(t *testing.T, target pressEvents, t0 *widget.PressTarget,
 	}
 	assert.Equal(t, circle.Position(), r.Position(), "the pressed state is not on the control's circle")
 	assert.Equal(t, circle.Size(), r.Size())
-	assert.Equal(t, circle.Size().Width/2, r.CornerRadius, "the pressed state is not a circle")
-	assert.Equal(t, geo.NewPos(circle.Size().Width/2, circle.Size().Height/2), r.Center, "the ripple does not spread from the circle's centre")
-	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, circle.Size().Width/2, r.CornerRadius(), "the pressed state is not a circle")
+	assert.Equal(t, geo.NewPos(circle.Size().Width/2, circle.Size().Height/2), r.Center(), "the ripple does not spread from the circle's centre")
+	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func TestCheck_PressFeedback(t *testing.T) {

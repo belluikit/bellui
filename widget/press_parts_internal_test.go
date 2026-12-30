@@ -33,10 +33,10 @@ func pressedPart(t *testing.T, target pressEvents, t0 *widget.PressTarget, at ge
 	defer target.TouchCancel(nil)
 	require.True(t, widget.PressFeedbackOf(t0).Pressed(), "no pressed state")
 	r := widget.PressFeedbackOf(t0).Ripple
-	assert.Zero(t, r.CornerRadius, "a part's shape is set per corner")
+	assert.Zero(t, r.CornerRadius(), "a part's shape is set per corner")
 	return partShape{r.Position(), r.Size(), [4]float32{
-		r.TopLeftCornerRadius, r.TopRightCornerRadius,
-		r.BottomRightCornerRadius, r.BottomLeftCornerRadius,
+		r.TopLeftCornerRadius(), r.TopRightCornerRadius(),
+		r.BottomRightCornerRadius(), r.BottomLeftCornerRadius(),
 	}}
 }
 

@@ -131,7 +131,7 @@ type shadowedClip struct {
 
 func (s *shadowedClip) CreateRenderer() core.WidgetRenderer {
 	shadow := canvas.NewBoxShadow(color.Black, s.reach)
-	shadow.OffsetY = 3
+	shadow.SetOffsetY(3)
 	return &shadowedClipRenderer{objects: []core.CanvasObject{shadow}}
 }
 

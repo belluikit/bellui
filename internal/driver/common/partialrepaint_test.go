@@ -329,7 +329,7 @@ func TestPartialDirtyRegion_BoxShadowReach(t *testing.T) {
 	test.NewTempApp(t)
 
 	shadow := canvas.NewBoxShadow(color.Black, 5) // drawn 10 past each side
-	shadow.OffsetY = 4
+	shadow.SetOffsetY(4)
 	shadow.Resize(geo.NewSize(20, 20))
 	shadow.Move(geo.NewPos(50, 50))
 	content := container.NewWithoutLayout(shadow)

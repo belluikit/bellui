@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 )
@@ -49,12 +51,12 @@ func GradientShaderParams(o core.CanvasObject, w, h float32) (p GradientParams, 
 	)
 	switch g := o.(type) {
 	case *canvas.LinearGradient:
-		p.Linear = linearGradientForm(g.Angle, w, h)
-		stops, start, end = g.Stops, g.StartColor, g.EndColor
+		p.Linear = linearGradientForm(g.Angle(), w, h)
+		stops, start, end = shapes.List[canvas.GradientStop](g), g.StartColor(), g.EndColor()
 	case *canvas.RadialGradient:
 		p.Kind = 1
-		p.Radial = radialGradientForm(g.CenterOffsetX, g.CenterOffsetY, w, h)
-		stops, start, end = g.Stops, g.StartColor, g.EndColor
+		p.Radial = radialGradientForm(g.CenterOffsetX(), g.CenterOffsetY(), w, h)
+		stops, start, end = shapes.List[canvas.GradientStop](g), g.StartColor(), g.EndColor()
 	default:
 		return p, false, false
 	}

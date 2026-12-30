@@ -674,9 +674,11 @@ func (r *buttonRenderer) applyElevation(th bellui.Theme, v bellui.ThemeVariant, 
 	if b.hovered {
 		level = widget.ButtonLevel
 	}
-	r.shadow.BlurRadius, r.shadow.OffsetY = widget.ShadowGeometry(level)
-	r.shadow.Color = th.Color(theme.ColorNameShadow, v)
-	r.shadow.CornerRadius = cornerRadius
+	blur, offset := widget.ShadowGeometry(level)
+	r.shadow.SetBlurRadius(blur)
+	r.shadow.SetOffsetY(offset)
+	r.shadow.SetColor(th.Color(theme.ColorNameShadow, v))
+	r.shadow.SetCornerRadius(cornerRadius)
 	r.shadow.Show()
 	r.shadow.Refresh()
 }

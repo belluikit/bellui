@@ -38,8 +38,8 @@ func VectorPad(obj core.CanvasObject) float32 {
 			return co.StrokeWidth() + 2
 		}
 	case *canvas.Polygon:
-		if co.StrokeWidth > 0 && co.StrokeColor != nil {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
+			return co.StrokeWidth() + 2
 		}
 	case *canvas.Rectangle:
 		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
@@ -50,8 +50,8 @@ func VectorPad(obj core.CanvasObject) float32 {
 			return co.TextSize / 5 // make sure that even a 20% lean does not overflow
 		}
 	case *canvas.Arc:
-		if co.StrokeWidth > 0 && co.StrokeColor != nil {
-			return co.StrokeWidth + 2
+		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
+			return co.StrokeWidth() + 2
 		}
 	case *canvas.Path:
 		if co.StrokeWidth > 0 && co.StrokeColor != nil {

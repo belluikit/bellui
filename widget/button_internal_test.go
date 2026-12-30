@@ -241,7 +241,7 @@ func TestButton_PressFeedback(t *testing.T) {
 	button.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(10, 20)}})
 	assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 	assert.True(t, press.Ripple.Visible())
-	assert.Equal(t, geo.NewPos(10, 20), press.Ripple.Center, "the ripple does not start at the press")
+	assert.Equal(t, geo.NewPos(10, 20), press.Ripple.Center(), "the ripple does not start at the press")
 	button.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())
 
@@ -277,8 +277,8 @@ func TestButton_KeyPressFeedback(t *testing.T) {
 	press := cache.Renderer(button).(*buttonRenderer).press
 
 	button.TypedKey(&event.KeyEvent{Name: event.KeySpace})
-	assert.Equal(t, geo.NewPos(40, 20), press.Ripple.Center, "Space showed no press")
-	assert.NotZero(t, press.Ripple.Radius)
+	assert.Equal(t, geo.NewPos(40, 20), press.Ripple.Center(), "Space showed no press")
+	assert.NotZero(t, press.Ripple.Radius())
 }
 
 // TestButton_PressColor: the pressed state is the colour of the button's
@@ -309,7 +309,7 @@ func TestButton_PressColor(t *testing.T) {
 			button.TouchDown(&mobile.TouchEvent{})
 			want := th.Color(tc.want, v)
 			wr, wg, wb, _ := want.RGBA()
-			r, g, b, _ := press.Ripple.Color.RGBA()
+			r, g, b, _ := press.Ripple.Color().RGBA()
 			assert.Equal(t, [3]uint32{wr >> 8, wg >> 8, wb >> 8}, [3]uint32{r >> 8, g >> 8, b >> 8})
 		})
 	}
@@ -345,16 +345,16 @@ func TestButton_ElevatedShadow(t *testing.T) {
 	b.style = ButtonStyleElevated
 	s := shadowOf(b)
 	require.True(t, s.Visible())
-	assert.Equal(t, float32(1.5), s.BlurRadius, "level 1 at rest")
-	assert.Equal(t, float32(0.5), s.OffsetY)
+	assert.Equal(t, float32(1.5), s.BlurRadius(), "level 1 at rest")
+	assert.Equal(t, float32(0.5), s.OffsetY())
 	assert.Equal(t, s.Size(), b.Size())
-	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius(), s.CornerRadius, "the shadow follows the pill")
+	assert.Equal(t, cache.Renderer(b).(*buttonRenderer).background.CornerRadius(), s.CornerRadius(), "the shadow follows the pill")
 
 	b.HoverIn(&event.HoverEvent{})
-	assert.Equal(t, float32(3), s.BlurRadius, "level 2 under the pointer")
-	assert.Equal(t, float32(1), s.OffsetY)
+	assert.Equal(t, float32(3), s.BlurRadius(), "level 2 under the pointer")
+	assert.Equal(t, float32(1), s.OffsetY())
 	b.HoverOut()
-	assert.Equal(t, float32(1.5), s.BlurRadius)
+	assert.Equal(t, float32(1.5), s.BlurRadius())
 
 	b.Disable()
 	assert.False(t, s.Visible(), "a disabled button sits flat")

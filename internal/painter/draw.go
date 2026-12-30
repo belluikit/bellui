@@ -32,9 +32,9 @@ func DrawArc(arc *canvas.Arc, vectorPad float32, scale func(float32) float32) *i
 	centerY := float64(height) / 2
 
 	outerRadius := geo.Min(size.Width, size.Height) / 2
-	innerRadius := float32(float64(outerRadius) * math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio))))
-	cornerRadius := geo.Min(GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle-arc.StartAngle), arc.CornerRadius)
-	startAngle, endAngle := NormalizeArcAngles(arc.StartAngle, arc.EndAngle)
+	innerRadius := float32(float64(outerRadius) * math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio()))))
+	cornerRadius := geo.Min(GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle()-arc.StartAngle()), arc.CornerRadius())
+	startAngle, endAngle := NormalizeArcAngles(arc.StartAngle(), arc.EndAngle())
 
 	// convert to radians
 	startRad := float64(startAngle * math.Pi / 180.0)
@@ -55,18 +55,18 @@ func DrawArc(arc *canvas.Arc, vectorPad float32, scale func(float32) float32) *i
 	outerRadius = scale(outerRadius)
 	innerRadius = scale(innerRadius)
 
-	if arc.FillColor != nil {
+	if arc.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(arc.FillColor)
+		filler.SetColor(arc.FillColor())
 		// rasterx.AddArc is not used because it does not support rounded corners
 		drawRoundArc(filler, centerX, centerY, float64(outerRadius), float64(innerRadius), startRad, sweep, float64(cornerRadius))
 		filler.Draw()
 	}
 
-	stroke := float64(scale(arc.StrokeWidth))
-	if arc.StrokeColor != nil && stroke > 0 {
+	stroke := float64(scale(arc.StrokeWidth()))
+	if arc.StrokeColor() != nil && stroke > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(arc.StrokeColor)
+		dasher.SetColor(arc.StrokeColor())
 		dasher.SetStroke(fixed.Int26_6(stroke*64), 0, nil, nil, nil, 0, nil, 0)
 		// rasterx.AddArc is not used because it does not support rounded corners
 		drawRoundArc(dasher, centerX, centerY, float64(outerRadius), float64(innerRadius), startRad, sweep, float64(cornerRadius))
@@ -156,24 +156,24 @@ func DrawPolygon(polygon *canvas.Polygon, vectorPad float32, scale func(float32)
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
 	outerRadius := scale(geo.Min(size.Width, size.Height) / 2)
-	cornerRadius := scale(geo.Min(GetMaximumRadius(size), polygon.CornerRadius))
-	sides := int(polygon.Sides)
-	angle := polygon.Angle
+	cornerRadius := scale(geo.Min(GetMaximumRadius(size), polygon.CornerRadius()))
+	sides := int(polygon.Sides())
+	angle := polygon.Angle()
 
 	raw := image.NewRGBA(image.Rect(0, 0, width, height))
 	scanner := rasterx.NewScannerGV(int(size.Width), int(size.Height), raw, raw.Bounds())
 
-	if polygon.FillColor != nil {
+	if polygon.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(polygon.FillColor)
+		filler.SetColor(polygon.FillColor())
 		drawRegularPolygon(float64(width/2), float64(height/2), float64(outerRadius), float64(cornerRadius), float64(angle), int(sides), filler)
 		filler.Draw()
 	}
 
-	if polygon.StrokeColor != nil && polygon.StrokeWidth > 0 {
+	if polygon.StrokeColor() != nil && polygon.StrokeWidth() > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(polygon.StrokeColor)
-		dasher.SetStroke(fixed.Int26_6(float64(scale(polygon.StrokeWidth))*64), 0, nil, nil, nil, 0, nil, 0)
+		dasher.SetColor(polygon.StrokeColor())
+		dasher.SetStroke(fixed.Int26_6(float64(scale(polygon.StrokeWidth()))*64), 0, nil, nil, nil, 0, nil, 0)
 		drawRegularPolygon(float64(width/2), float64(height/2), float64(outerRadius), float64(cornerRadius), float64(angle), int(sides), dasher)
 		dasher.Draw()
 	}
@@ -626,10 +626,10 @@ func GetCornerRadius(perCornerRadius, baseCornerRadius float32) float32 {
 // bottom-right, top-left, bottom-left. Each corner falls back to CornerRadius
 // and is kept within the size as a rectangle's is.
 func RippleCornerRadii(ripple *canvas.Ripple, size geo.Size) (tr, br, tl, bl float32) {
-	tr = GetCornerRadius(ripple.TopRightCornerRadius, ripple.CornerRadius)
-	tl = GetCornerRadius(ripple.TopLeftCornerRadius, ripple.CornerRadius)
-	br = GetCornerRadius(ripple.BottomRightCornerRadius, ripple.CornerRadius)
-	bl = GetCornerRadius(ripple.BottomLeftCornerRadius, ripple.CornerRadius)
+	tr = GetCornerRadius(ripple.TopRightCornerRadius(), ripple.CornerRadius())
+	tl = GetCornerRadius(ripple.TopLeftCornerRadius(), ripple.CornerRadius())
+	br = GetCornerRadius(ripple.BottomRightCornerRadius(), ripple.CornerRadius())
+	bl = GetCornerRadius(ripple.BottomLeftCornerRadius(), ripple.CornerRadius())
 	return GetMaximumCornerRadius(tr, tl, br, size),
 		GetMaximumCornerRadius(br, bl, tr, size),
 		GetMaximumCornerRadius(tl, tr, bl, size),

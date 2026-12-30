@@ -354,41 +354,41 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 }
 
 func (p *painter) drawPolygon(polygon *canvas.Polygon, pos geo.Position, frame geo.Size) {
-	if ((polygon.FillColor == color.Transparent || polygon.FillColor == nil) && (polygon.StrokeColor == color.Transparent || polygon.StrokeColor == nil || polygon.StrokeWidth == 0)) || polygon.Sides < 3 {
+	if ((polygon.FillColor() == color.Transparent || polygon.FillColor() == nil) && (polygon.StrokeColor() == color.Transparent || polygon.StrokeColor() == nil || polygon.StrokeWidth() == 0)) || polygon.Sides() < 3 {
 		return
 	}
 	size := polygon.Size()
 	bounds, points := p.shapeQuad(polygon, pos, frame, 0)
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
-	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius)
+	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius())
 	u := PolygonUniforms{
 		FrameSize:    [2]float32{fw, fh},
 		EdgeSoftness: roundToPixel(edgeSoftness*p.pixScale, 1.0),
 		OuterRadius:  roundToPixel(geo.Min(size.Width, size.Height)/2*p.pixScale, 1.0),
 		RectCoords:   [4]float32{x1, x2, y1, y2},
-		Angle:        polygon.Angle,
-		Sides:        float32(polygon.Sides),
+		Angle:        polygon.Angle(),
+		Sides:        float32(polygon.Sides()),
 		CornerRadius: roundToPixel(cornerRadius*p.pixScale, 1.0),
-		StrokeWidth:  roundToPixel(polygon.StrokeWidth*p.pixScale, 1.0),
-		FillColor:    p.fragColor(polygon.FillColor),
-		StrokeColor:  p.fragColor(orTransparent(polygon.StrokeColor)),
+		StrokeWidth:  roundToPixel(polygon.StrokeWidth()*p.pixScale, 1.0),
+		FillColor:    p.fragColor(polygon.FillColor()),
+		StrokeColor:  p.fragColor(orTransparent(polygon.StrokeColor())),
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
 	p.record("polygon", points, 4, uniformBytes(&u), nil)
 }
 
 func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
-	if ((arc.FillColor == color.Transparent || arc.FillColor == nil) && (arc.StrokeColor == color.Transparent || arc.StrokeColor == nil || arc.StrokeWidth == 0)) || arc.StartAngle == arc.EndAngle {
+	if ((arc.FillColor() == color.Transparent || arc.FillColor() == nil) && (arc.StrokeColor() == color.Transparent || arc.StrokeColor() == nil || arc.StrokeWidth() == 0)) || arc.StartAngle() == arc.EndAngle() {
 		return
 	}
 	bounds, points := p.shapeQuad(arc, pos, frame, 0)
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 	outerRadius := geo.Min(arc.Size().Width, arc.Size().Height) / 2
-	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio))))
-	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle, arc.EndAngle)
-	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle-arc.StartAngle), arc.CornerRadius)
+	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio()))))
+	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle(), arc.EndAngle())
+	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle()-arc.StartAngle()), arc.CornerRadius())
 	u := ArcUniforms{
 		FrameSize:    [2]float32{fw, fh},
 		EdgeSoftness: roundToPixel(edgeSoftness*p.pixScale, 1.0),
@@ -398,9 +398,9 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 		StartAngle:   startAngle,
 		EndAngle:     endAngle,
 		CornerRadius: roundToPixel(cornerRadius*p.pixScale, 1.0),
-		FillColor:    p.fragColor(arc.FillColor),
-		StrokeWidth:  roundToPixel(arc.StrokeWidth*p.pixScale, 1.0),
-		StrokeColor:  p.fragColor(orTransparent(arc.StrokeColor)),
+		FillColor:    p.fragColor(arc.FillColor()),
+		StrokeWidth:  roundToPixel(arc.StrokeWidth()*p.pixScale, 1.0),
+		StrokeColor:  p.fragColor(orTransparent(arc.StrokeColor())),
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
 	p.record("arc", points, 4, uniformBytes(&u), nil)
@@ -409,7 +409,7 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 // drawRipple renders an MD3 radial touch ripple clipped to a rounded rect via
 // the ripple shader (premultiplied blend). Ports gl.drawRipple.
 func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.Size) {
-	if ripple.Opacity <= 0 || ripple.Radius <= 0 {
+	if ripple.Opacity() <= 0 || ripple.Radius() <= 0 {
 		return
 	}
 	bounds, points := p.shapeQuad(ripple, pos, frame, 0)
@@ -417,8 +417,8 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 
 	// straight rgb from the ripple color, alpha from Opacity (with group opacity).
-	col := p.fragColor(ripple.Color)
-	col[3] = p.effectiveAlpha(ripple.Opacity)
+	col := p.fragColor(ripple.Color())
+	col[3] = p.effectiveAlpha(ripple.Opacity())
 
 	tr, br, tl, bl := paint.RippleCornerRadii(ripple, ripple.Size())
 	u := RippleUniforms{
@@ -433,8 +433,8 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 		RectCoords:   [4]float32{x1, x2, y1, y2},
 		RectSizeHalf: [2]float32{(x2 - x1) * 0.5, (y2 - y1) * 0.5},
 		// ripple center in framebuffer pixels (logical pos → top-down screen px).
-		RippleCenter: [2]float32{p.textureScale(pos.X + ripple.Center.X), fh - p.textureScale(pos.Y+ripple.Center.Y)},
-		RippleRadius: ripple.Radius * p.pixScale,
+		RippleCenter: [2]float32{p.textureScale(pos.X + ripple.Center().X), fh - p.textureScale(pos.Y+ripple.Center().Y)},
+		RippleRadius: ripple.Radius() * p.pixScale,
 		RippleColor:  col,
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
@@ -902,7 +902,7 @@ func (p *painter) rasterizeRaster(o core.CanvasObject) image.Image {
 func (p *painter) rasterizeLinearGradient(o core.CanvasObject) image.Image {
 	g := o.(*canvas.LinearGradient)
 	w, h := g.Size().Width, g.Size().Height
-	switch a := g.Angle; {
+	switch a := g.Angle(); {
 	case a == 90 || a == 270:
 		h = 1
 	case a == 0 || a == 180:

@@ -37,7 +37,7 @@ func TestBorderButton_PressFeedback(t *testing.T) {
 		want = want.SubtractXY(pad, pad)
 	}
 	t.Logf("mobile=%v", bellui.CurrentDevice().IsMobile())
-	assert.Equal(t, want, buttonRipple(b.b).Center, "the press is not placed in the button's coordinates")
+	assert.Equal(t, want, buttonRipple(b.b).Center(), "the press is not placed in the button's coordinates")
 	b.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, pressed())
 

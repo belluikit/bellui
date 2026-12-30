@@ -129,7 +129,7 @@ func (p *painter) newGlLinearGradientTexture(obj core.CanvasObject) Texture {
 
 	w := gradient.Size().Width
 	h := gradient.Size().Height
-	switch a := gradient.Angle; {
+	switch a := gradient.Angle(); {
 	case almostEqual(a, 90), almostEqual(a, 270):
 		h = 1
 	case almostEqual(a, 0), almostEqual(a, 180):

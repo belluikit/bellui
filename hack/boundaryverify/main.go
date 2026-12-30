@@ -92,7 +92,7 @@ func main() {
 		case "shadow", "shadownoboundary":
 			// A shadow blurred past its owner's bounds: 2×BlurRadius = 16 pt.
 			sh := canvas.NewBoxShadow(color.NRGBA{A: 160}, 8)
-			sh.OffsetY = 4
+			sh.SetOffsetY(4)
 			box := canvas.NewRectangle(color.NRGBA{R: 230, G: 230, B: 240, A: 255})
 			var o core.CanvasObject = container.NewPadded(container.NewStack(sh, box, container.NewVBox(widget.NewLabel("Shadow "+strconv.Itoa(i)), body)))
 			if *variant == "shadow" {

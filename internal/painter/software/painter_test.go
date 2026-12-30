@@ -32,44 +32,44 @@ func TestPainter_paintArc(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_arc_full.png", p.Paint(c))
 
-	obj.CutoutRatio = 0.43
+	obj.SetCutoutRatio(0.43)
 	test.AssertImageMatches(t, "draw_arc_full_inner_radius.png", p.Paint(c))
 
-	obj.StartAngle = 0
-	obj.EndAngle = 0
+	obj.SetStartAngle(0)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_empty.png", p.Paint(c))
 
-	obj.StartAngle = -80
-	obj.EndAngle = 95
+	obj.SetStartAngle(-80)
+	obj.SetEndAngle(95)
 	test.AssertImageMatches(t, "draw_arc_-80_95.png", p.Paint(c))
 
-	obj.StartAngle = 180
-	obj.EndAngle = 0
+	obj.SetStartAngle(180)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_180_0.png", p.Paint(c))
 
-	obj.CutoutRatio = 0.14
-	obj.StartAngle = 115
-	obj.EndAngle = 130
+	obj.SetCutoutRatio(0.14)
+	obj.SetStartAngle(115)
+	obj.SetEndAngle(130)
 	test.AssertImageMatches(t, "draw_arc_115_130.png", p.Paint(c))
 
-	obj.CutoutRatio = -0.5 // out of range, should be treated as 0
-	obj.StartAngle = 0
-	obj.EndAngle = -230
+	obj.SetCutoutRatio(-0.5) // out of range, should be treated as 0
+	obj.SetStartAngle(0)
+	obj.SetEndAngle(-230)
 	test.AssertImageMatches(t, "draw_arc_0_-230.png", p.Paint(c))
 
-	obj.StartAngle = -180
-	obj.EndAngle = 0
+	obj.SetStartAngle(-180)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_-180_0.png", p.Paint(c))
 
-	obj.StrokeColor = color.White
-	obj.StrokeWidth = 2
+	obj.SetStrokeColor(color.White)
+	obj.SetStrokeWidth(2)
 	test.AssertImageMatches(t, "draw_arc_-180_0_stroke.png", p.Paint(c))
 
-	obj.CutoutRatio = 1.5 // out of range, should be treated as 1
+	obj.SetCutoutRatio(1.5) // out of range, should be treated as 1
 	test.AssertImageMatches(t, "draw_arc_-180_0_stroke_fully_cutout.png", p.Paint(c))
 
-	obj.CutoutRatio = 1.0
-	obj.StrokeWidth = 0
+	obj.SetCutoutRatio(1.0)
+	obj.SetStrokeWidth(0)
 	test.AssertImageMatches(t, "draw_arc_empty.png", p.Paint(c))
 }
 
@@ -340,24 +340,24 @@ func TestPainter_paintPolygon(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_polygon_3.png", p.Paint(c))
 
-	obj.Sides = 4
+	obj.SetSides(4)
 	test.AssertImageMatches(t, "draw_polygon_4.png", p.Paint(c))
 
-	obj.Angle = 35
+	obj.SetAngle(35)
 	test.AssertImageMatches(t, "draw_polygon_4_rotate_35.png", p.Paint(c))
 
-	obj.Angle = -120
-	obj.Sides = 5
+	obj.SetAngle(-120)
+	obj.SetSides(5)
 	test.AssertImageMatches(t, "draw_polygon_5_rotate_-120.png", p.Paint(c))
 
-	obj.CornerRadius = 10
-	obj.Angle = 0
-	obj.Sides = 6
+	obj.SetCornerRadius(10)
+	obj.SetAngle(0)
+	obj.SetSides(6)
 	test.AssertImageMatches(t, "draw_polygon_6_rounded.png", p.Paint(c))
 
-	obj.StrokeColor = color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
-	obj.StrokeWidth = 5
-	obj.Angle = 360
+	obj.SetStrokeColor(color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
+	obj.SetStrokeWidth(5)
+	obj.SetAngle(360)
 	test.AssertImageMatches(t, "draw_polygon_6_rounded_stroke.png", p.Paint(c))
 }
 

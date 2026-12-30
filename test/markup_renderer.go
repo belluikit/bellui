@@ -375,13 +375,13 @@ func (r *markupRenderer) writeCanvasObject(obj core.CanvasObject, _, _ geo.Posit
 }
 
 func (r *markupRenderer) writeArc(a *belluicanvas.Arc, attrs map[string]*string) {
-	r.setColorAttr(attrs, "fillColor", a.FillColor)
-	r.setFloatAttr(attrs, "cutoutRatio", float64(a.CutoutRatio))
-	r.setFloatAttr(attrs, "startAngle", float64(a.StartAngle))
-	r.setFloatAttr(attrs, "endAngle", float64(a.EndAngle))
-	r.setFloatAttr(attrs, "radius", float64(a.CornerRadius))
-	r.setColorAttr(attrs, "strokeColor", a.StrokeColor)
-	r.setFloatAttr(attrs, "strokeWidth", float64(a.StrokeWidth))
+	r.setColorAttr(attrs, "fillColor", a.FillColor())
+	r.setFloatAttr(attrs, "cutoutRatio", float64(a.CutoutRatio()))
+	r.setFloatAttr(attrs, "startAngle", float64(a.StartAngle()))
+	r.setFloatAttr(attrs, "endAngle", float64(a.EndAngle()))
+	r.setFloatAttr(attrs, "radius", float64(a.CornerRadius()))
+	r.setColorAttr(attrs, "strokeColor", a.StrokeColor())
+	r.setFloatAttr(attrs, "strokeWidth", float64(a.StrokeWidth()))
 	r.writeTag("arc", true, attrs)
 }
 
@@ -445,16 +445,16 @@ func (r *markupRenderer) writeLine(l *belluicanvas.Line, attrs map[string]*strin
 }
 
 func (r *markupRenderer) writeLinearGradient(g *belluicanvas.LinearGradient, attrs map[string]*string) {
-	r.setColorAttr(attrs, "startColor", g.StartColor)
-	r.setColorAttr(attrs, "endColor", g.EndColor)
-	r.setFloatAttr(attrs, "angle", g.Angle)
+	r.setColorAttr(attrs, "startColor", g.StartColor())
+	r.setColorAttr(attrs, "endColor", g.EndColor())
+	r.setFloatAttr(attrs, "angle", g.Angle())
 	r.writeTag("linearGradient", true, attrs)
 }
 
 func (r *markupRenderer) writeRadialGradient(g *belluicanvas.RadialGradient, attrs map[string]*string) {
-	r.setColorAttr(attrs, "startColor", g.StartColor)
-	r.setColorAttr(attrs, "endColor", g.EndColor)
-	r.setFloatPosAttr(attrs, "centerOffset", g.CenterOffsetX, g.CenterOffsetY)
+	r.setColorAttr(attrs, "startColor", g.StartColor())
+	r.setColorAttr(attrs, "endColor", g.EndColor())
+	r.setFloatPosAttr(attrs, "centerOffset", g.CenterOffsetX(), g.CenterOffsetY())
 	r.writeTag("radialGradient", true, attrs)
 }
 
@@ -464,12 +464,12 @@ func (r *markupRenderer) writeRaster(rst *belluicanvas.Raster, attrs map[string]
 }
 
 func (r *markupRenderer) writePolygon(rct *belluicanvas.Polygon, attrs map[string]*string) {
-	r.setColorAttr(attrs, "fillColor", rct.FillColor)
-	r.setColorAttr(attrs, "strokeColor", rct.StrokeColor)
-	r.setFloatAttr(attrs, "strokeWidth", float64(rct.StrokeWidth))
-	r.setFloatAttr(attrs, "radius", float64(rct.CornerRadius))
-	r.setFloatAttr(attrs, "angle", float64(rct.Angle))
-	r.setFloatAttr(attrs, "sides", float64(rct.Sides))
+	r.setColorAttr(attrs, "fillColor", rct.FillColor())
+	r.setColorAttr(attrs, "strokeColor", rct.StrokeColor())
+	r.setFloatAttr(attrs, "strokeWidth", float64(rct.StrokeWidth()))
+	r.setFloatAttr(attrs, "radius", float64(rct.CornerRadius()))
+	r.setFloatAttr(attrs, "angle", float64(rct.Angle()))
+	r.setFloatAttr(attrs, "sides", float64(rct.Sides()))
 	r.writeTag("polygon", true, attrs)
 }
 
@@ -487,11 +487,11 @@ func (r *markupRenderer) writeRectangle(rct *belluicanvas.Rectangle, attrs map[s
 }
 
 func (r *markupRenderer) writeBoxShadow(s *belluicanvas.BoxShadow, attrs map[string]*string) {
-	r.setColorAttr(attrs, "color", s.Color)
-	r.setFloatAttr(attrs, "blurRadius", float64(s.BlurRadius))
-	r.setFloatAttr(attrs, "cornerRadius", float64(s.CornerRadius))
-	r.setFloatAttr(attrs, "offsetX", float64(s.OffsetX))
-	r.setFloatAttr(attrs, "offsetY", float64(s.OffsetY))
+	r.setColorAttr(attrs, "color", s.Color())
+	r.setFloatAttr(attrs, "blurRadius", float64(s.BlurRadius()))
+	r.setFloatAttr(attrs, "cornerRadius", float64(s.CornerRadius()))
+	r.setFloatAttr(attrs, "offsetX", float64(s.OffsetX()))
+	r.setFloatAttr(attrs, "offsetY", float64(s.OffsetY()))
 	r.writeTag("boxShadow", true, attrs)
 }
 
@@ -549,16 +549,16 @@ func (r *markupRenderer) writeStyledText(st *belluicanvas.StyledText, attrs map[
 }
 
 func (r *markupRenderer) writeBackdropBlur(b *belluicanvas.BackdropBlur, attrs map[string]*string) {
-	r.setFloatAttr(attrs, "blurRadius", float64(b.BlurRadius))
+	r.setFloatAttr(attrs, "blurRadius", float64(b.BlurRadius()))
 	r.writeTag("backdropBlur", true, attrs)
 }
 
 func (r *markupRenderer) writeRipple(rp *belluicanvas.Ripple, attrs map[string]*string) {
-	r.setFloatPosAttr(attrs, "center", float64(rp.Center.X), float64(rp.Center.Y))
-	r.setFloatAttr(attrs, "radius", float64(rp.Radius))
-	r.setColorAttr(attrs, "color", rp.Color)
-	r.setFloatAttr(attrs, "opacity", float64(rp.Opacity))
-	r.setFloatAttr(attrs, "cornerRadius", float64(rp.CornerRadius))
+	r.setFloatPosAttr(attrs, "center", float64(rp.Center().X), float64(rp.Center().Y))
+	r.setFloatAttr(attrs, "radius", float64(rp.Radius()))
+	r.setColorAttr(attrs, "color", rp.Color())
+	r.setFloatAttr(attrs, "opacity", float64(rp.Opacity()))
+	r.setFloatAttr(attrs, "cornerRadius", float64(rp.CornerRadius()))
 	r.writeTag("ripple", true, attrs)
 }
 

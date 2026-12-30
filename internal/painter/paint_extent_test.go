@@ -65,7 +65,7 @@ func TestPaintExtent(t *testing.T) {
 	assert.Equal(t, geo.NewSize(32, 32), size)
 
 	shadow := canvas.NewBoxShadow(color.Black, 5)
-	shadow.OffsetY = 4
+	shadow.SetOffsetY(4)
 	shadow.Resize(geo.NewSize(20, 20))
 	off, size = painter.PaintExtent(shadow)
 	assert.Equal(t, geo.NewPos(-10, -6), off, "a shadow's blur spreads around its offset box")
