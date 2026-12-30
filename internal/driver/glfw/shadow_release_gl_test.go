@@ -47,7 +47,7 @@ func TestWindow_CloseReleasesShadowCache(t *testing.T) {
 	w := createWindow("Test")
 	card := func(c color.Color) *canvas.BoxShadow {
 		s := canvas.NewBoxShadow(c, 6)
-		s.CornerRadius = 8
+		s.SetCornerRadius(8)
 		return s
 	}
 	content := container.NewGridWithColumns(2,
