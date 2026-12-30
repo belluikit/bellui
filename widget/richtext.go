@@ -2359,6 +2359,8 @@ func (t *RichText) rowBoundsCacheValid(width float32, lazy bool) bool {
 // again when SyncState saw the length change against a stale lastContentFP.
 func (t *RichText) updateRowBounds() {
 	if t.updateRowBoundsInner() {
+		t.virtWidthOK = false // it goes by the wrapping and the width as well
+
 		// Stamp the fingerprint only after an actual rebuild. A subsequent SyncState
 		// compares this fingerprint and rebuilds when it differs, so stamping here
 		// stops the redundant second build of the same content each keystroke. We must

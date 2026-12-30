@@ -18,7 +18,7 @@ func BindEntry(entry *Entry, value *flow.Value[string]) func() {
 	entry.SetText(value.Get())
 	cancel := value.OnChange(func() {
 		v := value.Get()
-		if entry.text != v {
+		if entry.Text() != v {
 			entry.SetText(v)
 		}
 	})

@@ -781,3 +781,14 @@ func TestCompletionPopup_ActiveDescendantNilWhenScrolledOut(t *testing.T) {
 	assert.Nil(t, p.AccessibleActiveDescendant(),
 		"a designated descendant must be a node in the emitted window")
 }
+
+func TestCompletionPopup_TheSameSettingDrawsNothing(t *testing.T) {
+	test.NewTempApp(t)
+	p := NewCompletionPopup(test.NewCanvas(), []CompletionItem{{Text: "a"}, {Text: "b"}})
+	p.SetTitle("Words")
+	p.SetMaxVisibleRows(1)
+	was := p.version
+	p.SetTitle("Words")
+	p.SetMaxVisibleRows(1)
+	assert.Equal(t, was, p.version)
+}

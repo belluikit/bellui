@@ -107,6 +107,13 @@ var converted = []any{
 	widget.Snackbar{},
 	widget.ToolbarAction{},
 	widget.TwoStateToolbarAction{},
+	widget.Entry{},
+	widget.NumericEntry{},
+	widget.DateEntry{},
+	widget.DateTimeEntry{},
+	widget.SearchField{},
+	widget.SelectEntry{},
+	widget.CompletionPopup{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {
@@ -220,6 +227,7 @@ var provider = map[string]bool{
 	"CreateItem": true, "CreateCell": true, "CreateHeader": true, "CreateNode": true,
 	"UpdateItem": true, "UpdateCell": true, "UpdateHeader": true, "UpdateNode": true,
 	"BarActions": true, // they hold functions
+	"Validate":   true, "LineHighlighter": true, "StyleOverlay": true,
 }
 
 // checkSetters sets each value on a widget that is drawn already. The widget

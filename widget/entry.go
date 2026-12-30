@@ -690,6 +690,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 
 	e.syncSegments()
 	r := &entryRenderer{box: box, border: border, scroll: e.scroller, icon: icon, objects: objects, entry: e, action: e.actionItem, direction: e.scroller.Direction}
+	r.refreshBoxAndBorder(th, v, e.focused && !e.Disabled())
 	r.indicator = shapeEntryChrome(box, border, e.style != EntryStyleOutlined, false,
 		th.Size(theme.SizeNameInputRadius), th.Size(theme.SizeNameInputBorder))
 	return r
@@ -1046,6 +1047,12 @@ func (e *Entry) FocusLost() {
 	e.selectKeyDown = false
 	e.hidePassword()
 	e.hideNativeEditMenu()
+	// Now, not at the next frame: an entry taken off the canvas gets none, and its
+	// handles are drawn above the page.
+	if e.selHandles != nil {
+		e.selHandles.hide()
+	}
+	e.hideCaretHandle()
 
 	// Focus loss is a deferred-mode sync point (pre-rebrand tracker #410): the composition was
 	// cancelled above, so pending edits materialize into Text here and the
@@ -1722,6 +1729,7 @@ func (e *Entry) TypedKey(key *event.KeyEvent) {
 	}
 	provider := e.textProvider()
 	multiLine := e.multiLine
+	e.syncSelectable() // nobody may have drawn the entry yet
 
 	// Check shift state via driver modifiers (more reliable than KeyDown events).
 	// Assert the narrower KeyModifierDriver (not desktop.Driver) so the mobile
@@ -3853,6 +3861,7 @@ type entryRenderer struct {
 	action    core.CanvasObject      // the action item in objects
 	direction widget.ScrollDirection // what scroll was last drawn with
 	arranged  entryArrangement       // what the last Layout went by
+	content   geo.Size               // the smallest size of the text, as the scroll knows it
 }
 
 // entryArrangement is what an entry's parts are placed by, beside its size. When
@@ -4140,6 +4149,14 @@ func (r *entryRenderer) Refresh() {
 
 	r.refreshScrollWrapping(content, wrapping, scroll, inputBorder)
 	r.syncParts()
+	// The scroll is told of a text that got smaller or larger, also when lines were
+	// folded away: its bar and shadows go by that.
+	if r.scroll.Content != nil {
+		if size := content.MinSize(); size != r.content {
+			r.content = size
+			r.scroll.Refresh()
+		}
+	}
 	r.entry.updateCursorAndSelection()
 
 	v := bellui.CurrentApp().Settings().ThemeVariant()
