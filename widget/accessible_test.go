@@ -611,6 +611,7 @@ func TestHyperlink_PerformAccessibleAction(t *testing.T) {
 	assert.False(t, tapped, "an unsupported accessible action should be ignored")
 	assert.Nil(t, app.opened, "an unsupported accessible action should not open its URL")
 }
+
 func TestHyperlink_AccessibleRole(t *testing.T) {
 	h := NewHyperlink("Bellui", nil)
 	assert.Equal(t, core.RoleLink, h.AccessibleRole())
