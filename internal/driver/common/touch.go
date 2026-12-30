@@ -190,6 +190,11 @@ type TouchHandler struct {
 	// their length from that timer too: a touch released before the timer is
 	// handled is a tap (#2077).
 	AfterQueuedInput func(func())
+	// DoOnEvents, when set by the driver, runs a function on its event
+	// goroutine, called from any other. Without it the handler's timers go to
+	// the current app's driver, which need not be the one whose touches these
+	// are (#2214).
+	DoOnEvents func(func())
 
 	contacts   map[int]geo.Position
 	pinch      *pinchState
@@ -501,6 +506,10 @@ func (h *TouchHandler) fireLongPressAfter(delay time.Duration, pos geo.Position,
 func (h *TouchHandler) runOnEvents(f func(), afterInput bool) {
 	if afterInput && h.AfterQueuedInput != nil {
 		h.AfterQueuedInput(f)
+		return
+	}
+	if h.DoOnEvents != nil {
+		h.DoOnEvents(f)
 		return
 	}
 	bellui.CurrentApp().Driver().DoFromGoroutine(f, true)
