@@ -726,7 +726,7 @@ func main() {
 	})
 
 	// Update tile URL when API key changes
-	apiKeyEntry.OnChanged = func(key string) {
+	apiKeyEntry.SetOnChanged(func(key string) {
 		tileURL := buildTileURL(key)
 		opt := worldMap.Option()
 		for _, s := range opt.Series {
@@ -743,7 +743,7 @@ func main() {
 			}
 		}
 		choroplethMap.SetOption(opt2)
-	}
+	})
 
 	// ── Trading Features Demo ──
 	// Showcases: dashed lines, multi-pane sync, incremental append, follow-latest, keyboard
