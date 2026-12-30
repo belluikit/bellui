@@ -122,8 +122,7 @@ func (g *DataGrid) MoveColumn(fromIndex, toIndex int) {
 	g.resolvedCols[insertAt] = col
 	g.noteColumnOrder()
 
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // restoreColumnOrder puts the columns in the order a saved GridState gives
@@ -174,8 +173,7 @@ func (g *DataGrid) SetColumnVisible(colID string, visible bool) {
 			break
 		}
 	}
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // SetColumnPinned pins or unpins a column.
@@ -186,8 +184,7 @@ func (g *DataGrid) SetColumnPinned(colID string, side PinSide) {
 			break
 		}
 	}
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // VisibleColumns returns the column layout with pinned/main/right separation.

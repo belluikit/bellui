@@ -142,7 +142,7 @@ type DataGrid struct {
 
 	// Editing state
 	editingCell  *CellID
-	editSrcRow   int               // source row of editingCell
+	editKey      cellKey           // the cell editingCell is
 	statusBar    *render.StatusBar // nil unless the options ask for it
 	editWidget   core.CanvasObject
 	editClip     *bellui.Container // clips editWidget to the visible body (#1522)
@@ -202,7 +202,7 @@ type filterState struct {
 
 // undoEntry records a cell edit for undo/redo.
 type undoEntry struct {
-	Cell     CellID
+	Cell     cellKey
 	OldValue any
 	NewValue any
 }
@@ -654,7 +654,7 @@ func (g *DataGrid) reindexRows() {
 	g.viewport.Update(g.offset, g.scrollContent.Scroll().Size())
 	g.noteVisibleRows()
 	g.refreshRowBands()
-	g.followEditedRow()
+	g.followEditedCell()
 }
 
 // cursorRowMoved reports whether the selected cell or the keyboard cursor is no
@@ -1340,6 +1340,7 @@ func (g *DataGrid) OnResizeDrag(posX float32) {
 func (g *DataGrid) refreshAfterColumnChange() {
 	g.updateViewportGeometry()
 	g.redraw()
+	g.followEditedCell()
 }
 
 func (g *DataGrid) OnResizeDragEnd() {
@@ -1539,7 +1540,7 @@ func (g *DataGrid) rebuildPipeline() {
 		g.floatingFilterRow.Refresh() // a filter set elsewhere shows in its field
 	}
 	g.followSwipedRow()
-	g.followEditedRow()
+	g.followEditedCell()
 }
 
 // buildQuickFilter creates a cross-column filter that passes a row if any column

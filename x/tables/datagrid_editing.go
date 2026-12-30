@@ -2,6 +2,7 @@ package tables
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -64,7 +65,7 @@ func (g *DataGrid) StartEditing(id CellID) {
 	}
 
 	g.editingCell = &id
-	g.editSrcRow = g.sourceRow(id.Row)
+	g.editKey = g.keyOf(id)
 	g.editOldValue = value
 
 	factory := rc.def.Editor
@@ -216,7 +217,7 @@ func (g *DataGrid) commitEdit(text string) {
 
 // commitEditValue applies the edited value produced by the active editor.
 func (g *DataGrid) commitEditValue(newValue any) {
-	g.followEditedRow()
+	g.followEditedCell()
 	if g.editingCell == nil {
 		return
 	}
@@ -237,7 +238,7 @@ func (g *DataGrid) commitEditValue(newValue any) {
 
 	// Record in undo stack
 	g.pushUndo(undoEntry{
-		Cell:     id,
+		Cell:     g.keyOf(id),
 		OldValue: oldValue,
 		NewValue: newValue,
 	})
@@ -289,21 +290,41 @@ func (g *DataGrid) editOverlay() *bellui.Container {
 	return g.editClip
 }
 
-// followEditedRow keeps an open editor on the row it was opened on when that
-// row is displayed elsewhere now, so that what is typed is never written to the
-// row that took its place. A row that is no longer displayed ends the edit
-// without a write.
-func (g *DataGrid) followEditedRow() {
-	if g.editingCell == nil || g.editSrcRow < 0 {
+// cellKey names a cell by what it holds, wherever it is shown: its row in the
+// data and its column's ID.
+type cellKey struct {
+	src   int
+	colID string
+}
+
+// keyOf is the key of the cell shown at id, which has a column.
+func (g *DataGrid) keyOf(id CellID) cellKey {
+	return cellKey{g.sourceRow(id.Row), g.visibleCol(id.Col).def.ID()}
+}
+
+// shownAt is where the cell is shown now. ok is false when it isn't.
+func (g *DataGrid) shownAt(key cellKey) (id CellID, ok bool) {
+	row := g.displayRowForSource(key.src)
+	col := slices.IndexFunc(g.visibleLayout().all, func(rc *resolvedColumn) bool { return rc.def.ID() == key.colID })
+	return CellID{Row: row, Col: col}, row >= 0 && col >= 0
+}
+
+// followEditedCell keeps an open editor on the cell it was opened on when that
+// cell is shown elsewhere now, so that what is typed is never written to the one
+// that took its place. A cell that is no longer shown ends the edit without a
+// write.
+func (g *DataGrid) followEditedCell() {
+	if g.editingCell == nil || g.editKey.src < 0 {
 		return
 	}
-	row := g.displayRowForSource(g.editSrcRow)
-	if row < 0 {
-		g.StopEditing()
-		return
-	}
-	if row != g.editingCell.Row {
-		g.editingCell = &CellID{Row: row, Col: g.editingCell.Col}
+	// Asked first, as two columns can have the same ID.
+	if g.visibleCol(g.editingCell.Col) == nil || g.keyOf(*g.editingCell) != g.editKey {
+		id, ok := g.shownAt(g.editKey)
+		if !ok {
+			g.StopEditing()
+			return
+		}
+		g.editingCell = &id
 	}
 	g.layoutEditOverlay(g.Size())
 }
@@ -442,49 +463,39 @@ func (g *DataGrid) pushUndo(entry undoEntry) {
 	g.undoPos = len(g.undoStack)
 }
 
-// Undo reverts the last cell edit.
+// Undo reverts the last cell edit. While the cell isn't shown, as its row is
+// filtered out or on another page or its column is hidden, it does nothing and
+// keeps the edit: it never changes what the user can't see (#2267).
 func (g *DataGrid) Undo() {
 	if g.undoPos <= 0 {
 		return
 	}
-	g.undoPos--
-	entry := g.undoStack[g.undoPos]
-
-	// Restore old value
-	rowData := g.pipe.DisplayRow(entry.Cell.Row)
-	if rowData != nil {
-		if m, ok := rowData.(map[string]any); ok {
-			if rc := g.visibleCol(entry.Cell.Col); rc != nil {
-				m[rc.def.Field] = entry.OldValue
-			}
-		}
+	entry := g.undoStack[g.undoPos-1]
+	if id, ok := g.shownAt(entry.Cell); ok {
+		g.undoPos--
+		g.rewriteCell(id, entry.NewValue, entry.OldValue)
 	}
-
-	g.fireCellValueChanged(entry.Cell, entry.NewValue, entry.OldValue)
-
-	g.RefreshData()
 }
 
-// Redo re-applies a previously undone edit.
+// Redo re-applies a previously undone edit. As Undo, it does nothing while the
+// cell isn't shown.
 func (g *DataGrid) Redo() {
 	if g.undoPos >= len(g.undoStack) {
 		return
 	}
 	entry := g.undoStack[g.undoPos]
-	g.undoPos++
-
-	// Apply new value again
-	rowData := g.pipe.DisplayRow(entry.Cell.Row)
-	if rowData != nil {
-		if m, ok := rowData.(map[string]any); ok {
-			if rc := g.visibleCol(entry.Cell.Col); rc != nil {
-				m[rc.def.Field] = entry.NewValue
-			}
-		}
+	if id, ok := g.shownAt(entry.Cell); ok {
+		g.undoPos++
+		g.rewriteCell(id, entry.OldValue, entry.NewValue)
 	}
+}
 
-	g.fireCellValueChanged(entry.Cell, entry.OldValue, entry.NewValue)
-
+// rewriteCell changes a shown cell from one value to another and tells the app.
+func (g *DataGrid) rewriteCell(id CellID, from, to any) {
+	if m, ok := g.pipe.DisplayRow(id.Row).(map[string]any); ok {
+		m[g.visibleCol(id.Col).def.Field] = to
+	}
+	g.fireCellValueChanged(id, from, to)
 	g.RefreshData()
 }
 
@@ -603,7 +614,7 @@ func (g *DataGrid) pasteToSelection() {
 	}
 
 	g.pushUndo(undoEntry{
-		Cell:     id,
+		Cell:     g.keyOf(id),
 		OldValue: oldValue,
 		NewValue: content,
 	})
