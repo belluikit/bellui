@@ -163,3 +163,28 @@ func TestEditing_InTheSecondOfTwoColumnsWithOneID(t *testing.T) {
 	g.RefreshData()
 	assert.Equal(t, CellID{Col: 1}, *g.EditingCell())
 }
+
+// Closing and opening the column groups moves the other columns, and hides
+// those in the groups.
+func TestEditing_StaysOnItsCellWhenAGroupCloses(t *testing.T) {
+	for name, tc := range map[string]struct{ shut, open func(*DataGrid) }{
+		"one group":  {func(g *DataGrid) { g.ToggleColumnGroup("g") }, func(g *DataGrid) { g.ToggleColumnGroup("g") }},
+		"all groups": {(*DataGrid).CollapseAllGroups, (*DataGrid).ExpandAllGroups},
+	} {
+		t.Run(name, func(t *testing.T) {
+			test.NewTempApp(t)
+			row := map[string]any{"n": "a", "v": 10}
+			cols := []*ColumnDef{{ColID: "g", Children: []*ColumnDef{{Field: "v", Width: 80}}}, {Field: "n", Width: 80}}
+			g := NewDataGrid(cols, func() int { return 1 }, func(int) any { return row })
+			onScreen(t, g)
+			g.StartEditing(CellID{Col: 1})
+			tc.shut(g)
+			assert.Equal(t, CellID{}, *g.EditingCell())
+			tc.open(g)
+			assert.Equal(t, CellID{Col: 1}, *g.EditingCell())
+			g.StartEditing(CellID{})
+			tc.shut(g)
+			assert.False(t, g.IsEditing())
+		})
+	}
+}

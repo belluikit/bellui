@@ -229,8 +229,7 @@ func (g *DataGrid) ToggleColumnGroup(groupID string) {
 	}
 	g.collapsedGroups[groupID] = !g.collapsedGroups[groupID]
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // IsGroupCollapsed returns true if the given group is collapsed.
@@ -245,8 +244,7 @@ func (g *DataGrid) IsGroupCollapsed(groupID string) bool {
 func (g *DataGrid) ExpandAllGroups() {
 	g.collapsedGroups = nil
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 // CollapseAllGroups collapses all column groups.
@@ -256,8 +254,7 @@ func (g *DataGrid) CollapseAllGroups() {
 	}
 	g.collapseGroupsRecursive(g.columnDefs)
 	g.resolveColumns()
-	g.updateViewportGeometry()
-	g.Refresh()
+	g.refreshAfterColumnChange()
 }
 
 func (g *DataGrid) collapseGroupsRecursive(defs []*ColumnDef) {
