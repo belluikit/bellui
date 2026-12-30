@@ -119,14 +119,14 @@ func TestSearchMatchSpanDecorator(t *testing.T) {
 	other := color.NRGBA{R: 1, G: 2, B: 3, A: 70}
 	active := color.NRGBA{R: 9, G: 8, B: 7, A: 140}
 	d := &SearchMatchSpanDecorator{
-		Matches: []TextRange{
+		matches: []TextRange{
 			{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5},
 			{StartRow: 2, StartCol: 4, EndRow: 2, EndCol: 9},
 			{StartRow: 5, StartCol: 1, EndRow: 5, EndCol: 6},
 		},
-		Active:      1,
-		Color:       other,
-		ActiveColor: active,
+		active:      1,
+		color:       other,
+		activeColor: active,
 	}
 
 	spans := d.Spans()
@@ -147,7 +147,7 @@ func TestSearchMatchSpanDecorator(t *testing.T) {
 	}
 
 	t.Run("inactive index highlights none as active", func(t *testing.T) {
-		d.Active = -1
+		d.SetActive(-1)
 		for i, s := range d.Spans() {
 			if s.Color != color.Color(other) {
 				t.Errorf("span %d color = %v, want the inactive color", i, s.Color)
@@ -156,10 +156,7 @@ func TestSearchMatchSpanDecorator(t *testing.T) {
 	})
 
 	t.Run("nil colors fall back to defaults", func(t *testing.T) {
-		d := &SearchMatchSpanDecorator{
-			Matches: []TextRange{{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 1}},
-			Active:  0,
-		}
+		d := NewSearchMatchSpanDecorator([]TextRange{{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 1}})
 		spans := d.Spans()
 		if _, _, _, a := spans[0].Color.RGBA(); a == 0 {
 			t.Error("active span should have a non-transparent default color")

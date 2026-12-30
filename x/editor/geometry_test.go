@@ -87,12 +87,12 @@ func TestEditor_StaticSpanDecorator_Renders(t *testing.T) {
 	test.NewTempApp(t)
 	e := editor.NewEditor()
 	e.SetSpanDecorators([]editor.SpanDecorator{
-		&editor.StaticSpanDecorator{SpansList: []editor.DecoratedSpan{
+		editor.NewStaticSpanDecorator([]editor.DecoratedSpan{
 			{
 				Range: editor.TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 5},
 				Kind:  editor.SpanUnderline, UnderlineStyle: editor.UnderlineWavy,
 			},
-		}},
+		}),
 	})
 	e.SetText("error here")
 

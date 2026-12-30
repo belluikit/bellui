@@ -462,7 +462,7 @@ func (h *hoverController) setOutline(rng TextRange) {
 		h.clearOutline()
 		return
 	}
-	h.e.hoverOutline.SpansList = []DecoratedSpan{{
+	h.e.hoverOutline.spans = []DecoratedSpan{{
 		Range: rng,
 		Kind:  SpanBox,
 		Color: themeColor(theme.ColorNamePrimary),
@@ -471,8 +471,8 @@ func (h *hoverController) setOutline(rng TextRange) {
 }
 
 func (h *hoverController) clearOutline() {
-	if h.e.hoverOutline != nil && h.e.hoverOutline.SpansList != nil {
-		h.e.hoverOutline.SpansList = nil
+	if h.e.hoverOutline != nil && h.e.hoverOutline.spans != nil {
+		h.e.hoverOutline.spans = nil
 		h.e.RefreshDecorators()
 	}
 }

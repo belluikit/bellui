@@ -30,13 +30,9 @@ func (e *Editor) SetGutter(g GutterProvider) {
 	if same(e.gutter, g) {
 		return
 	}
-	eachGutter(e.gutter, func(o *gutterOwner) {
-		if o.editor == e {
-			o.editor = nil
-		}
-	})
+	eachGutter(e.gutter, e.leave)
 	e.gutter = g
-	eachGutter(g, func(o *gutterOwner) { o.editor = e })
+	eachGutter(g, e.join)
 	if !e.drawn() {
 		return
 	}
@@ -48,12 +44,19 @@ func (e *Editor) SetGutter(g GutterProvider) {
 func (e *Editor) Decorators() []RowDecorator { return slices.Clone(e.decorators) }
 
 // SetDecorators sets the decorators drawn behind or over whole rows, applied in
-// order. After a change inside one of them call [Editor.RefreshDecorators].
+// order. After a change inside one of your own call [Editor.RefreshDecorators]. One
+// that is in several editors redraws only the one it was given to last.
 func (e *Editor) SetDecorators(decorators []RowDecorator) {
 	if slices.EqualFunc(e.decorators, decorators, func(a, b RowDecorator) bool { return same(a, b) }) {
 		return
 	}
+	for _, d := range e.decorators {
+		e.leave(d)
+	}
 	e.decorators = slices.Clone(decorators)
+	for _, d := range decorators {
+		e.join(d)
+	}
 	e.decoratorsChanged()
 }
 
@@ -62,13 +65,20 @@ func (e *Editor) SpanDecorators() []SpanDecorator { return slices.Clone(e.spanDe
 
 // SetSpanDecorators sets the decorators of character ranges: squiggles,
 // backgrounds of a part of a line, boxes and opaque bars. They are applied in
-// order, over the row decorators. After a change inside one of them call
-// [Editor.RefreshDecorators].
+// order, over the row decorators. After a change inside one of your own call
+// [Editor.RefreshDecorators]. One that is in several editors redraws only the one it
+// was given to last.
 func (e *Editor) SetSpanDecorators(decorators []SpanDecorator) {
 	if slices.EqualFunc(e.spanDecorators, decorators, func(a, b SpanDecorator) bool { return same(a, b) }) {
 		return
 	}
+	for _, d := range e.spanDecorators {
+		e.leave(d)
+	}
 	e.spanDecorators = slices.Clone(decorators)
+	for _, d := range decorators {
+		e.join(d)
+	}
 	e.decoratorsChanged()
 }
 

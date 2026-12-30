@@ -3,6 +3,7 @@ package editor
 import (
 	"image/color"
 	"math"
+	"slices"
 
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -55,13 +56,23 @@ type SpanDecorator interface {
 // StaticSpanDecorator renders a fixed set of spans supplied by the host. It is
 // the building block diagnostics (Phase 3) and redaction (Phase 4) layer on.
 type StaticSpanDecorator struct {
-	// SpansList is the set of spans to draw.
-	SpansList []DecoratedSpan
+	decoratorOwner
+	spans []DecoratedSpan
 }
 
-// Spans implements [SpanDecorator].
-func (d *StaticSpanDecorator) Spans() []DecoratedSpan {
-	return d.SpansList
+// NewStaticSpanDecorator creates a decorator that draws spans.
+func NewStaticSpanDecorator(spans []DecoratedSpan) *StaticSpanDecorator {
+	return &StaticSpanDecorator{spans: slices.Clone(spans)}
+}
+
+// Spans implements [SpanDecorator]. It returns the spans of
+// [StaticSpanDecorator.SetSpans].
+func (d *StaticSpanDecorator) Spans() []DecoratedSpan { return slices.Clone(d.spans) }
+
+// SetSpans sets the spans to draw.
+func (d *StaticSpanDecorator) SetSpans(spans []DecoratedSpan) {
+	d.spans = slices.Clone(spans)
+	d.redraw()
 }
 
 // SearchMatchSpanDecorator highlights search matches as character-range
@@ -69,35 +80,85 @@ func (d *StaticSpanDecorator) Spans() []DecoratedSpan {
 // [SearchHighlightDecorator]. The active match (the one the find bar has
 // navigated to) is drawn in a stronger color so it stands out from the rest.
 type SearchMatchSpanDecorator struct {
-	// Matches is the set of matched ranges to highlight.
-	Matches []TextRange
-	// Active is the index into Matches of the current/active match, drawn in
-	// ActiveColor. An out-of-range index (e.g. -1) highlights none as active.
-	// The zero value highlights Matches[0]; the find bar always sets this
-	// explicitly.
-	Active int
-	// Color is the highlight color for non-active matches. Defaults to a
-	// translucent orange when nil.
-	Color color.Color
-	// ActiveColor is the highlight color for the active match. Defaults to a
-	// stronger orange when nil.
-	ActiveColor color.Color
+	decoratorOwner
+	matches     []TextRange
+	active      int         // in matches; any other number for none
+	color       color.Color // nil = the default
+	activeColor color.Color // nil = the default
+}
+
+// NewSearchMatchSpanDecorator creates a decorator that highlights matches, the first
+// one as the active one.
+func NewSearchMatchSpanDecorator(matches []TextRange) *SearchMatchSpanDecorator {
+	return &SearchMatchSpanDecorator{matches: slices.Clone(matches)}
+}
+
+// Matches returns the highlighted ranges.
+func (d *SearchMatchSpanDecorator) Matches() []TextRange { return slices.Clone(d.matches) }
+
+// SetMatches sets the highlighted ranges.
+func (d *SearchMatchSpanDecorator) SetMatches(matches []TextRange) {
+	if slices.Equal(d.matches, matches) {
+		return
+	}
+	d.matches = slices.Clone(matches)
+	d.redraw()
+}
+
+// Active returns the index of the active match.
+func (d *SearchMatchSpanDecorator) Active() int { return d.active }
+
+// SetActive sets the index of the active match, which has a color of its own. With
+// an index that no match has, such as -1, none is active.
+func (d *SearchMatchSpanDecorator) SetActive(index int) {
+	if d.active == index {
+		return
+	}
+	d.active = index
+	d.redraw()
+}
+
+// Color returns the color behind the matches that are not active, or nil for the default, a translucent
+// orange.
+func (d *SearchMatchSpanDecorator) Color() color.Color { return d.color }
+
+// SetColor sets the color behind the matches that are not active. With nil it is a translucent orange.
+func (d *SearchMatchSpanDecorator) SetColor(c color.Color) {
+	if same(d.color, c) {
+		return
+	}
+	d.color = c
+	d.redraw()
+}
+
+// ActiveColor returns the color behind the active match, or nil for the default, a
+// stronger orange.
+func (d *SearchMatchSpanDecorator) ActiveColor() color.Color { return d.activeColor }
+
+// SetActiveColor sets the color behind the active match. With nil it is a stronger
+// orange.
+func (d *SearchMatchSpanDecorator) SetActiveColor(c color.Color) {
+	if same(d.activeColor, c) {
+		return
+	}
+	d.activeColor = c
+	d.redraw()
 }
 
 // Spans implements [SpanDecorator].
 func (d *SearchMatchSpanDecorator) Spans() []DecoratedSpan {
-	c := d.Color
+	c := d.color
 	if c == nil {
 		c = color.NRGBA{R: 255, G: 180, B: 50, A: 70}
 	}
-	ac := d.ActiveColor
+	ac := d.activeColor
 	if ac == nil {
 		ac = color.NRGBA{R: 255, G: 150, B: 0, A: 140}
 	}
-	spans := make([]DecoratedSpan, 0, len(d.Matches))
-	for i, m := range d.Matches {
+	spans := make([]DecoratedSpan, 0, len(d.matches))
+	for i, m := range d.matches {
 		col := c
-		if i == d.Active {
+		if i == d.active {
 			col = ac
 		}
 		spans = append(spans, DecoratedSpan{Range: m, Kind: SpanBackground, Color: col})

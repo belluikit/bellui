@@ -370,7 +370,7 @@ func NewEditor() *Editor {
 	e.diagGutter = NewDiagnosticGutter()
 
 	// Span decorator that highlights find matches; fed by the find bar.
-	e.searchSpans = &SearchMatchSpanDecorator{Active: -1}
+	e.searchSpans = &SearchMatchSpanDecorator{active: -1}
 
 	// Find bar. The text source synchronises deferred edits (pre-rebrand tracker #129) so a search
 	// always runs against the live document.
@@ -382,8 +382,8 @@ func NewEditor() *Editor {
 		},
 		func() { e.HideFind() },
 		func(matches []TextRange, active int) {
-			e.searchSpans.Matches = matches
-			e.searchSpans.Active = active
+			e.searchSpans.matches = matches
+			e.searchSpans.active = active
 			e.RefreshDecorators()
 		},
 	)
@@ -658,8 +658,8 @@ func (e *Editor) HideFind() {
 	e.find.ClearLabel()
 
 	// Clear span-level match highlights.
-	e.searchSpans.Matches = nil
-	e.searchSpans.Active = -1
+	e.searchSpans.matches = nil
+	e.searchSpans.active = -1
 	e.RefreshDecorators()
 
 	if e.disabled {
@@ -866,8 +866,8 @@ func (e *Editor) RefreshGutter() {
 }
 
 // RefreshDecorators draws all row and span decorators again. Call it after a
-// change inside one of them, such as the spans of a [StaticSpanDecorator].
-// [Editor.SetDecorators] and [Editor.SetSpanDecorators] draw them themselves.
+// change inside one of your own. The setters of the editor and of the decorators in
+// this package draw them themselves.
 func (e *Editor) RefreshDecorators() {
 	if e.decOverlay != nil {
 		e.decOverlay.Refresh()

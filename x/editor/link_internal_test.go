@@ -83,11 +83,11 @@ func TestLink_CmdHoverShowsUnderlineAndPointer(t *testing.T) {
 	if !e.link.active() {
 		t.Fatal("link should light on Cmd-hover over a navigable symbol")
 	}
-	if got := e.linkDeco.SpansList; len(got) != 1 ||
+	if got := e.linkDeco.spans; len(got) != 1 ||
 		got[0].Kind != SpanUnderline || got[0].UnderlineStyle != UnderlineSolid {
 		t.Errorf("link should be a solid underline, got %v", got)
 	}
-	if got := e.linkDeco.SpansList[0].Range; got != (TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 6}) {
+	if got := e.linkDeco.spans[0].Range; got != (TextRange{StartRow: 0, StartCol: 0, EndRow: 0, EndCol: 6}) {
 		t.Errorf("link range should cover 'foobar', got %v", got)
 	}
 	if e.hoverCap.Cursor() != desktop.PointerCursor {
@@ -96,7 +96,7 @@ func TestLink_CmdHoverShowsUnderlineAndPointer(t *testing.T) {
 
 	// Release the modifier → link clears.
 	e.entry.onKeyUp(&event.KeyEvent{Name: shortcutModKey()})
-	if e.link.active() || e.linkDeco.SpansList != nil {
+	if e.link.active() || e.linkDeco.spans != nil {
 		t.Error("releasing the modifier should clear the link")
 	}
 }
@@ -155,7 +155,7 @@ func TestLink_ClearingProviderRemovesLink(t *testing.T) {
 		t.Fatal("link should be lit")
 	}
 	e.SetLinkProvider(nil)
-	if e.link.active() || e.linkDeco.SpansList != nil {
+	if e.link.active() || e.linkDeco.spans != nil {
 		t.Error("clearing the provider should remove the link")
 	}
 }

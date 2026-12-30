@@ -524,5 +524,13 @@ after `editor`, as in `github.com/belluikit/bellui/x/editor/v2/highlight/starlar
   `FoldGutter` and `LineNumberGutter`. Their setters redraw the editor they are in, with
   no `RefreshGutter` after them. `breakpoints.Lines[3] = true` is
   `breakpoints.SetLines(lines)`, and `Lines()` returns a copy.
-- The decorators, such as `CurrentLineDecorator`, and the sample providers keep their
-  fields. Call `RefreshDecorators` after a change to a decorator, as before.
+- **Nor do the decorators**: `CurrentLineDecorator`, `SearchHighlightDecorator`,
+  `StaticSpanDecorator` and `SearchMatchSpanDecorator`. `current.Row = 3` with
+  `ed.RefreshDecorators()` after it is `current.SetRow(3)`. `marked.Rows[3] = true` is
+  `marked.SetRows(rows)`, and `Rows()` returns a copy. `StaticSpanDecorator.SpansList` is
+  `Spans()` and `SetSpans`. `NewStaticSpanDecorator(spans)` and
+  `NewSearchMatchSpanDecorator(matches)` make the two that had no constructor.
+  `RefreshDecorators` is for decorators of your own.
+- `Color()` of a `CurrentLineDecorator` or `SearchHighlightDecorator` is nil until you set
+  one. It is drawn in the same default color as before.
+- The sample providers, such as `WordListCompletionProvider`, keep their fields.

@@ -240,11 +240,37 @@ func (c *CompositeGutter) breakpointProvider() *BreakpointGutter {
 	return nil
 }
 
-// gutterOwner is embedded by the gutters of this package. It keeps the editor the
-// gutter is in, which draws its changes.
-type gutterOwner struct{ editor *Editor }
+// owner is in each gutter and decorator of this package. It keeps the editor the
+// part is in, which draws its changes.
+type owner struct{ editor *Editor }
 
-func (o *gutterOwner) owner() *gutterOwner { return o }
+func (o *owner) theOwner() *owner { return o }
+
+// ownerOf returns the owner of a gutter or decorator of this package, and of an
+// app's type that embeds one. For any other it returns nil.
+func ownerOf(part any) *owner {
+	o, ok := part.(interface{ theOwner() *owner })
+	if v := reflect.ValueOf(part); !ok || v.Kind() == reflect.Pointer && v.IsNil() {
+		return nil
+	}
+	return o.theOwner()
+}
+
+// join makes e the editor that draws the changes of part.
+func (e *Editor) join(part any) {
+	if o := ownerOf(part); o != nil {
+		o.editor = e
+	}
+}
+
+// leave undoes join, unless part is in another editor by now.
+func (e *Editor) leave(part any) {
+	if o := ownerOf(part); o != nil && o.editor == e {
+		o.editor = nil
+	}
+}
+
+type gutterOwner struct{ owner }
 
 func (o *gutterOwner) redraw() {
 	if o.editor != nil {
@@ -252,16 +278,21 @@ func (o *gutterOwner) redraw() {
 	}
 }
 
-// eachGutter calls f for g, or for each gutter that g combines, if it is one of
-// this package.
-func eachGutter(g GutterProvider, f func(*gutterOwner)) {
+type decoratorOwner struct{ owner }
+
+func (o *decoratorOwner) redraw() {
+	if o.editor != nil {
+		o.editor.RefreshDecorators()
+	}
+}
+
+// eachGutter calls f for g, or for each gutter that g combines.
+func eachGutter(g GutterProvider, f func(part any)) {
 	if c, ok := g.(*CompositeGutter); ok && c != nil {
 		for _, p := range c.providers {
 			eachGutter(p, f)
 		}
 		return
 	}
-	if o, ok := g.(interface{ owner() *gutterOwner }); ok && !reflect.ValueOf(g).IsNil() {
-		f(o.owner())
-	}
+	f(g)
 }

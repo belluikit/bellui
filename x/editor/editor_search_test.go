@@ -21,11 +21,11 @@ func TestEditorSearchSpanWiring(t *testing.T) {
 	e.find.entry.SetTextSilently("alpha")
 	e.find.updateMatches()
 
-	if got := len(e.searchSpans.Matches); got != 2 {
+	if got := len(e.searchSpans.matches); got != 2 {
 		t.Fatalf("searchSpans.Matches = %d, want 2", got)
 	}
-	if e.searchSpans.Active != 0 {
-		t.Errorf("searchSpans.Active = %d, want 0", e.searchSpans.Active)
+	if e.searchSpans.active != 0 {
+		t.Errorf("searchSpans.Active = %d, want 0", e.searchSpans.active)
 	}
 	if got := len(e.searchSpans.Spans()); got != 2 {
 		t.Errorf("decorator produced %d spans, want 2", got)
@@ -33,16 +33,16 @@ func TestEditorSearchSpanWiring(t *testing.T) {
 
 	// Navigating advances the active span.
 	e.FindNext()
-	if e.searchSpans.Active != 1 {
-		t.Errorf("after FindNext searchSpans.Active = %d, want 1", e.searchSpans.Active)
+	if e.searchSpans.active != 1 {
+		t.Errorf("after FindNext searchSpans.Active = %d, want 1", e.searchSpans.active)
 	}
 
 	// Hiding the find bar clears the highlights.
 	e.HideFind()
-	if e.searchSpans.Matches != nil {
-		t.Errorf("after HideFind Matches = %d, want nil", len(e.searchSpans.Matches))
+	if e.searchSpans.matches != nil {
+		t.Errorf("after HideFind Matches = %d, want nil", len(e.searchSpans.matches))
 	}
-	if e.searchSpans.Active != -1 {
-		t.Errorf("after HideFind Active = %d, want -1", e.searchSpans.Active)
+	if e.searchSpans.active != -1 {
+		t.Errorf("after HideFind Active = %d, want -1", e.searchSpans.active)
 	}
 }

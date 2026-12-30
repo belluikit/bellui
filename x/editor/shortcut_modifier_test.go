@@ -44,20 +44,20 @@ func TestShortcutsUsePrimaryModifier(t *testing.T) {
 	}
 	e.find.entry.SetTextSilently("alpha")
 	e.find.updateMatches()
-	if e.searchSpans.Active != 0 {
-		t.Fatalf("active match = %d after search, want 0", e.searchSpans.Active)
+	if e.searchSpans.active != 0 {
+		t.Fatalf("active match = %d after search, want 0", e.searchSpans.active)
 	}
 	e.entry.TypedShortcut(primary(event.KeyG, 0))
-	if e.searchSpans.Active != 1 {
-		t.Errorf("primary+G on the editor: active match = %d, want 1", e.searchSpans.Active)
+	if e.searchSpans.active != 1 {
+		t.Errorf("primary+G on the editor: active match = %d, want 1", e.searchSpans.active)
 	}
 	e.find.entry.TypedShortcut(primary(event.KeyG, event.KeyModifierShift))
-	if e.searchSpans.Active != 0 {
-		t.Errorf("primary+Shift+G in the find bar: active match = %d, want 0", e.searchSpans.Active)
+	if e.searchSpans.active != 0 {
+		t.Errorf("primary+Shift+G in the find bar: active match = %d, want 0", e.searchSpans.active)
 	}
 	e.find.entry.TypedShortcut(primary(event.KeyG, 0))
-	if e.searchSpans.Active != 1 {
-		t.Errorf("primary+G in the find bar: active match = %d, want 1", e.searchSpans.Active)
+	if e.searchSpans.active != 1 {
+		t.Errorf("primary+G in the find bar: active match = %d, want 1", e.searchSpans.active)
 	}
 
 	// Where the primary modifier is Ctrl, Super is the Windows key and must

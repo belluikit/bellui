@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,19 +18,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Every public widget and gutter of this module is read and changed through methods
+// Every public widget, gutter and decorator of this module is read and changed through methods
 // (#2126, #2255): a field anyone can write changes without the editor knowing. The
 // test finds them itself, so a new one is checked too.
 func TestAccessors_NoExportedFields(t *testing.T) {
 	seen := exportedFields(t, "github.com/belluikit/bellui/x/editor/v2")
 	assert.Contains(t, seen, "v2.Editor", "the search found no widgets")
 	assert.Contains(t, seen, "v2.BreakpointGutter")
+	assert.Contains(t, seen, "v2.CurrentLineDecorator")
+	assert.Contains(t, seen, "v2.StaticSpanDecorator")
 	for name, fields := range seen {
 		assert.Empty(t, fields, "%s has fields; make them methods", name)
 	}
 }
 
-// exportedFields lists the public canvas objects and gutters of a module, by the name an app
+// exportedFields lists the public canvas objects, gutters and decorators of a module, by the name an app
 // uses for them, each with its exported fields. Those of an embedded struct count,
 // and an alias is followed to its type.
 func exportedFields(t *testing.T, module string) map[string][]string {
@@ -67,7 +70,10 @@ func exportedFields(t *testing.T, module string) map[string][]string {
 
 	pkg, err := imp.Import(module)
 	require.NoError(t, err)
-	gutter := pkg.Scope().Lookup("GutterProvider").Type().Underlying().(*types.Interface)
+	drawn := []*types.Interface{object}
+	for _, name := range []string{"GutterProvider", "RowDecorator", "SpanDecorator"} {
+		drawn = append(drawn, pkg.Scope().Lookup(name).Type().Underlying().(*types.Interface))
+	}
 
 	found := map[string][]string{}
 	for _, p := range public {
@@ -80,7 +86,7 @@ func exportedFields(t *testing.T, module string) map[string][]string {
 			}
 			typ := types.Unalias(tn.Type())
 			st, ok := typ.Underlying().(*types.Struct)
-			if p := types.NewPointer(typ); !ok || !types.Implements(p, object) && !types.Implements(p, gutter) {
+			if !ok || !slices.ContainsFunc(drawn, func(i *types.Interface) bool { return types.Implements(types.NewPointer(typ), i) }) {
 				continue
 			}
 			found[path.Base(p)+"."+name] = fieldsOf(st)

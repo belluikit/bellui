@@ -25,7 +25,7 @@ var setters = map[string]func(e *Editor){
 	"SetGutter":           func(e *Editor) { e.SetGutter(NewBreakpointGutter(nil)) },
 	"SetGutter to nil":    func(e *Editor) { e.SetGutter(nil) },
 	"SetDecorators":       func(e *Editor) { e.SetDecorators([]RowDecorator{NewCurrentLineDecorator(2)}) },
-	"SetSpanDecorators":   func(e *Editor) { e.SetSpanDecorators([]SpanDecorator{boxAroundWord()}) },
+	"SetSpanDecorators":   func(e *Editor) { e.SetSpanDecorators(nil) },
 	"SetHighlighter":      func(e *Editor) { e.SetHighlighter(HighlighterFunc(redLines)) },
 	"SetMinRows":          func(e *Editor) { e.SetMinRows(9) },
 	"SetAutoGrow":         func(e *Editor) { e.SetAutoGrow(true) },
@@ -46,13 +46,34 @@ var setters = map[string]func(e *Editor){
 	},
 	"MinDigits":        func(e *Editor) { gutterOf[*LineNumberGutter](e).SetMinDigits(7) },
 	"Fold MarkerColor": func(e *Editor) { e.FoldGutter().SetMarkerColor(color.NRGBA{R: 255, A: 255}) },
-	"Fold Scale":       func(e *Editor) { e.FoldGutter().SetScale(1) },
+	"CurrentLine Row":  func(e *Editor) { e.Decorators()[0].(*CurrentLineDecorator).SetRow(2) },
+	"CurrentLine Color": func(e *Editor) {
+		e.Decorators()[0].(*CurrentLineDecorator).SetColor(color.NRGBA{B: 255, A: 255})
+	},
+	"SearchHighlight Rows": func(e *Editor) {
+		e.Decorators()[1].(*SearchHighlightDecorator).SetRows(map[int]bool{5: true})
+	},
+	"SearchHighlight Color": func(e *Editor) {
+		e.Decorators()[1].(*SearchHighlightDecorator).SetColor(color.NRGBA{B: 255, A: 255})
+	},
+	"StaticSpan Spans": func(e *Editor) { e.SpanDecorators()[0].(*StaticSpanDecorator).SetSpans(nil) },
+	"SearchMatch Matches": func(e *Editor) {
+		e.SpanDecorators()[1].(*SearchMatchSpanDecorator).SetMatches([]TextRange{{EndCol: 1}})
+	},
+	"SearchMatch Active": func(e *Editor) { e.SpanDecorators()[1].(*SearchMatchSpanDecorator).SetActive(1) },
+	"SearchMatch Color": func(e *Editor) {
+		e.SpanDecorators()[1].(*SearchMatchSpanDecorator).SetColor(color.NRGBA{B: 255, A: 255})
+	},
+	"SearchMatch ActiveColor": func(e *Editor) {
+		e.SpanDecorators()[1].(*SearchMatchSpanDecorator).SetActiveColor(color.NRGBA{B: 255, A: 255})
+	},
+	"Fold Scale": func(e *Editor) { e.FoldGutter().SetScale(1) },
 }
 
 func boxAroundWord() *StaticSpanDecorator {
-	return &StaticSpanDecorator{SpansList: []DecoratedSpan{{
+	return NewStaticSpanDecorator([]DecoratedSpan{{
 		Range: TextRange{StartRow: 1, EndRow: 1, EndCol: 3}, Kind: SpanBackground, Color: color.NRGBA{G: 200, A: 255},
-	}}}
+	}})
 }
 
 func redLines(line string, state int) ([]StyleRun, int) {
@@ -68,7 +89,7 @@ func gutterOf[G GutterProvider](e *Editor) (found G) {
 	return found
 }
 
-// editorWithGutters has something in each of its gutters.
+// editorWithGutters has something in each of its gutters and decorators.
 func editorWithGutters() *Editor {
 	e := NewEditor()
 	e.SetMinRows(6)
@@ -78,6 +99,12 @@ func editorWithGutters() *Editor {
 	diag.SetDiagnostics([]Diagnostic{{Range: TextRange{StartRow: 3, EndRow: 3, EndCol: 4}}})
 	e.SetGutter(NewCompositeGutter(bp, diag, NewLineNumberGutter(), e.FoldGutter()))
 	e.SetFoldRegions([]FoldRegion{{Range: TextRange{EndRow: 2}}})
+	marked := NewSearchHighlightDecorator()
+	marked.SetRows(map[int]bool{4: true})
+	e.SetDecorators([]RowDecorator{NewCurrentLineDecorator(1), marked})
+	e.SetSpanDecorators([]SpanDecorator{boxAroundWord(), NewSearchMatchSpanDecorator([]TextRange{
+		{StartRow: 3, EndRow: 3, EndCol: 2}, {StartRow: 4, EndRow: 4, EndCol: 2},
+	})})
 	return e
 }
 
@@ -215,6 +242,57 @@ func TestGutter_InAnotherEditor(t *testing.T) {
 	assert.Same(t, b, bp.editor, "the editor it left cut it off from the one it is in")
 	b.SetGutter(nil)
 	assert.Nil(t, bp.editor)
+}
+
+// TestDecorator_InAnotherEditor pins which editor a decorator redraws, and that one
+// of an app's own is left alone, also when it is a plain struct around one of ours.
+func TestDecorator_InAnotherEditor(t *testing.T) {
+	test.NewTempApp(t)
+	type wrapped struct{ *CurrentLineDecorator }
+	a, b, row, span := NewEditor(), NewEditor(), NewCurrentLineDecorator(1), NewStaticSpanDecorator(nil)
+	a.SetDecorators([]RowDecorator{row})
+	a.SetSpanDecorators([]SpanDecorator{span})
+	assert.Same(t, a, row.editor)
+	assert.Same(t, a, span.editor)
+	b.SetDecorators([]RowDecorator{wrapped{row}})
+	b.SetSpanDecorators([]SpanDecorator{span})
+	a.SetDecorators(nil)
+	a.SetSpanDecorators(nil)
+	assert.Same(t, b, row.editor)
+	assert.Same(t, b, span.editor)
+	b.SetDecorators([]RowDecorator{rowFunc(nil), (*CurrentLineDecorator)(nil)})
+	b.SetSpanDecorators(nil)
+	assert.Nil(t, row.editor)
+	assert.Nil(t, span.editor)
+}
+
+type rowFunc func()
+
+func (rowFunc) Decorate(int, geo.Position, geo.Size) []core.CanvasObject { return nil }
+
+// TestDecorators_OwnTheirLists pins that an app can't change a decorator's lists
+// behind its back.
+func TestDecorators_OwnTheirLists(t *testing.T) {
+	rows, spans := map[int]bool{1: true}, []DecoratedSpan{{Kind: SpanBox}}
+	matches := []TextRange{{EndCol: 1}}
+	h, s, m := NewSearchHighlightDecorator(), NewStaticSpanDecorator(spans), NewSearchMatchSpanDecorator(matches)
+	h.SetRows(rows)
+	check := func() {
+		t.Helper()
+		assert.Equal(t, map[int]bool{1: true}, h.Rows())
+		assert.Equal(t, []DecoratedSpan{{Kind: SpanBox}}, s.Spans())
+		assert.Equal(t, []TextRange{{EndCol: 1}}, m.Matches())
+	}
+	rows[2], spans[0].Kind, matches[0].EndCol = true, SpanBackground, 9
+	h.Rows()[3], s.Spans()[0].Kind, m.Matches()[0].EndCol = true, SpanBackground, 9
+	check()
+
+	spans, matches = []DecoratedSpan{{Kind: SpanBox}}, []TextRange{{EndCol: 1}}
+	s.SetSpans(spans)
+	m.SetMatches(nil)
+	m.SetMatches(matches)
+	spans[0].Kind, matches[0].EndCol = SpanBackground, 9
+	check()
 }
 
 // TestEvents pins the handler and the listeners of each event: the handler first,

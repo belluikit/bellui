@@ -2,6 +2,7 @@ package editor
 
 import (
 	"image/color"
+	"maps"
 
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -28,29 +29,48 @@ type RowDecorator interface {
 // CurrentLineDecorator highlights a single row with a background color,
 // typically used to indicate the current execution line in a debugger.
 type CurrentLineDecorator struct {
-	// Row is the 1-based line to highlight. Set to 0 to disable.
-	Row int
-
-	// Color is the highlight background color.
-	// Defaults to a translucent yellow when nil.
-	Color color.Color
+	decoratorOwner
+	row   int         // from 1; 0 for none
+	color color.Color // nil = the default
 }
 
 // NewCurrentLineDecorator creates a decorator that highlights the given
 // line (1-based). Pass 0 to start with no highlight.
 func NewCurrentLineDecorator(row int) *CurrentLineDecorator {
-	return &CurrentLineDecorator{
-		Row:   row,
-		Color: color.NRGBA{R: 255, G: 255, B: 100, A: 40},
+	return &CurrentLineDecorator{row: row}
+}
+
+// Row returns the highlighted line, counted from 1, or 0 for none.
+func (d *CurrentLineDecorator) Row() int { return d.row }
+
+// SetRow sets the highlighted line, counted from 1. 0 highlights none.
+func (d *CurrentLineDecorator) SetRow(row int) {
+	if d.row == row {
+		return
 	}
+	d.row = row
+	d.redraw()
+}
+
+// Color returns the color behind the line, or nil for the default, a translucent
+// yellow.
+func (d *CurrentLineDecorator) Color() color.Color { return d.color }
+
+// SetColor sets the color behind the line. With nil it is a translucent yellow.
+func (d *CurrentLineDecorator) SetColor(c color.Color) {
+	if same(d.color, c) {
+		return
+	}
+	d.color = c
+	d.redraw()
 }
 
 // Decorate implements [RowDecorator]. line is 1-based.
 func (d *CurrentLineDecorator) Decorate(line int, pos geo.Position, size geo.Size) []core.CanvasObject {
-	if line != d.Row {
+	if line != d.row {
 		return nil
 	}
-	c := d.Color
+	c := d.color
 	if c == nil {
 		c = color.NRGBA{R: 255, G: 255, B: 100, A: 40}
 	}
@@ -62,28 +82,47 @@ func (d *CurrentLineDecorator) Decorate(line int, pos geo.Position, size geo.Siz
 
 // SearchHighlightDecorator highlights rows that contain search matches.
 type SearchHighlightDecorator struct {
-	// Rows is the set of 1-based line numbers to highlight.
-	Rows map[int]bool
-
-	// Color is the highlight background color.
-	// Defaults to a translucent orange when nil.
-	Color color.Color
+	decoratorOwner
+	rows  map[int]bool // by 1-based line number
+	color color.Color  // nil = the default
 }
 
 // NewSearchHighlightDecorator creates a decorator for search result rows.
 func NewSearchHighlightDecorator() *SearchHighlightDecorator {
-	return &SearchHighlightDecorator{
-		Rows:  make(map[int]bool),
-		Color: color.NRGBA{R: 255, G: 180, B: 50, A: 30},
+	return &SearchHighlightDecorator{}
+}
+
+// Rows returns the 1-based numbers of the highlighted lines.
+func (d *SearchHighlightDecorator) Rows() map[int]bool { return maps.Clone(d.rows) }
+
+// SetRows sets the 1-based numbers of the highlighted lines.
+func (d *SearchHighlightDecorator) SetRows(rows map[int]bool) {
+	if maps.Equal(d.rows, rows) {
+		return
 	}
+	d.rows = maps.Clone(rows)
+	d.redraw()
+}
+
+// Color returns the color behind the lines, or nil for the default, a translucent
+// orange.
+func (d *SearchHighlightDecorator) Color() color.Color { return d.color }
+
+// SetColor sets the color behind the lines. With nil it is a translucent orange.
+func (d *SearchHighlightDecorator) SetColor(c color.Color) {
+	if same(d.color, c) {
+		return
+	}
+	d.color = c
+	d.redraw()
 }
 
 // Decorate implements [RowDecorator]. line is 1-based.
 func (d *SearchHighlightDecorator) Decorate(line int, pos geo.Position, size geo.Size) []core.CanvasObject {
-	if !d.Rows[line] {
+	if !d.rows[line] {
 		return nil
 	}
-	c := d.Color
+	c := d.color
 	if c == nil {
 		c = color.NRGBA{R: 255, G: 180, B: 50, A: 30}
 	}

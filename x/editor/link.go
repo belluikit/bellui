@@ -243,10 +243,10 @@ func (l *linkController) setLink(rng TextRange) {
 		return
 	}
 	// Skip the refresh when the same range is already underlined.
-	if l.linked && len(l.e.linkDeco.SpansList) == 1 && l.e.linkDeco.SpansList[0].Range == rng {
+	if l.linked && len(l.e.linkDeco.spans) == 1 && l.e.linkDeco.spans[0].Range == rng {
 		return
 	}
-	l.e.linkDeco.SpansList = []DecoratedSpan{{
+	l.e.linkDeco.spans = []DecoratedSpan{{
 		Range:          rng,
 		Kind:           SpanUnderline,
 		UnderlineStyle: UnderlineSolid,
@@ -262,7 +262,7 @@ func (l *linkController) clear() {
 	}
 	l.linked = false
 	if l.e.linkDeco != nil {
-		l.e.linkDeco.SpansList = nil
+		l.e.linkDeco.spans = nil
 		l.e.RefreshDecorators()
 	}
 }
