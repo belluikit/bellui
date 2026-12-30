@@ -319,7 +319,7 @@ func (c *Chart) SetMinSize(min geo.Size) {
 		return
 	}
 	c.min = min
-	c.Refresh()
+	c.Remeasure()
 }
 
 // IsSeriesVisible returns whether a series is currently visible.
