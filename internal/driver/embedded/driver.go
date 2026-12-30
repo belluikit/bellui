@@ -185,15 +185,12 @@ func (n *noosDriver) doRun() {
 	// The last window closing ends the app, as on the desktop (#2061). It is
 	// checked between handlers, so one that closes the only window and opens
 	// another keeps the app running.
-	for !n.done && (len(n.wins) > 0 || !n.closed) {
+	for n.running() {
 		var start time.Time // once there is something to do: waiting is not busy
 		select {
 		case fn := <-n.queue.Out():
 			start = time.Now()
-			fn.f()
-			if fn.done != nil {
-				fn.done <- struct{}{}
-			}
+			n.runQueued(fn, start)
 		case e := <-n.events:
 			start = time.Now()
 			if e == nil {
@@ -204,6 +201,43 @@ func (n *noosDriver) doRun() {
 			n.handleEvent(e)
 		}
 		n.busy += time.Since(start)
+	}
+}
+
+// running reports whether the loop goes on.
+func (n *noosDriver) running() bool {
+	return !n.done && (len(n.wins) > 0 || !n.closed)
+}
+
+// frameTime is how long queued functions may put off the frame that shows what
+// they changed.
+const frameTime = time.Second / 60
+
+// runQueued runs fn, taken from the queue at start, and the functions already
+// waiting behind it, and then draws the current window if something in it
+// changed (#2236). A frame is slow on a small device, so a burst of functions
+// gets one between them. A steady stream of them can't put it off for longer
+// than frameTime.
+func (n *noosDriver) runQueued(fn funcData, start time.Time) {
+	for more := true; more; {
+		fn.f()
+		if fn.done != nil {
+			fn.done <- struct{}{}
+		}
+		if !n.running() {
+			return
+		}
+		more = false
+		if time.Since(start) < frameTime {
+			select {
+			case fn = <-n.queue.Out():
+				more = true
+			default:
+			}
+		}
+	}
+	if len(n.wins) > 0 && n.wins[n.current].(*noosWindow).c.dirty {
+		n.renderCurrent()
 	}
 }
 
@@ -290,7 +324,7 @@ func (n *noosDriver) followSettings() {
 			w.SetPadded(w.Padded()) // the theme sets the padding: fit the content to what it leaves
 		})
 
-		// No frame follows on its own: the loop draws after input only.
+		// Drawn even if no object asked for it: the background is the theme's.
 		n.renderCurrent()
 	})
 }
@@ -409,7 +443,12 @@ func (n *noosDriver) renderCurrent() {
 
 // TODO add some caching to stop allocating images...
 func (n *noosDriver) renderWindow(w bellui.Window) {
-	n.render(w.Canvas().Capture())
+	c := w.(*noosWindow).c
+	// What changed is brought up to date first: it asks for a frame as it
+	// refreshes, and later that would be a second one.
+	tree.Settle()
+	c.dirty = false
+	n.render(c.Capture())
 }
 
 // NewNoOSDriver returns the embedded driver. The goroutine that calls it is the

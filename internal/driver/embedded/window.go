@@ -133,7 +133,7 @@ func (w *noosWindow) Close() {
 	}
 	cache.CleanCanvas(w.c)
 	if wasCurrent {
-		w.d.renderCurrent() // the loop draws after input only
+		w.d.renderCurrent() // nothing in it changed, so nothing else asks for it
 	}
 }
 
