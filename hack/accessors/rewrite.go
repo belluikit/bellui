@@ -117,7 +117,7 @@ func (r *result) apply(write bool) (files, edits int, err error) {
 		out.Write(src[pos:])
 		files++
 		if write {
-			if err := os.WriteFile(file, []byte(addImport(out.String(), r.pkg)), 0o644); err != nil {
+			if err := os.WriteFile(file, []byte(addImport(out.String())), 0o644); err != nil {
 				return files, edits, err
 			}
 		}
