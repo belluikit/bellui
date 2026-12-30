@@ -57,7 +57,7 @@ func TestPalette_SwipeOnEntryScrollsThePalette(t *testing.T) {
 	on := geo.NewPos(100, 150)
 
 	screen.Swipe(1, on, on.SubtractXY(0, 60))
-	assert.Equal(t, float32(60), scroll.Offset.Y, "the palette scrolled under a swipe that started on an entry")
+	assert.Equal(t, float32(60), scroll.Offset().Y, "the palette scrolled under a swipe that started on an entry")
 	assert.Empty(t, c.Graph.Nodes, "the swipe added no node")
 }
 
@@ -84,6 +84,6 @@ func TestPalette_LongPressThenDragDragsTheEntryOut(t *testing.T) {
 		screen.Move(1, geo.NewPos(on.X+(to.X-on.X)*f, on.Y+(to.Y-on.Y)*f))
 	}
 	screen.Up(1, to)
-	assert.Zero(t, scroll.Offset.Y, "the drag after the long-press did not scroll the palette")
+	assert.Zero(t, scroll.Offset().Y, "the drag after the long-press did not scroll the palette")
 	assert.Len(t, c.Graph.Nodes, 1, "the entry dropped on the canvas added its node")
 }
