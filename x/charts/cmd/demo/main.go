@@ -625,16 +625,16 @@ func main() {
 					for i := 0; i < 3; i++ {
 						r := float32(30 + i*25)
 						c := canvas.NewCircle(color.Transparent)
-						c.StrokeColor = colors[i]
-						c.StrokeWidth = 3
-						c.Position1 = geo.NewPos(cx-r, cy-r)
-						c.Position2 = geo.NewPos(cx+r, cy+r)
+						c.SetStrokeColor(colors[i])
+						c.SetStrokeWidth(3)
+						c.SetPosition1(geo.NewPos(cx-r, cy-r))
+						c.SetPosition2(geo.NewPos(cx+r, cy+r))
 						objs = append(objs, c)
 					}
 					label := canvas.NewText("Custom!", colors[0])
-					label.TextSize = 14
-					label.TextStyle = bellui.TextStyle{Bold: true}
-					label.Alignment = bellui.TextAlignCenter
+					label.SetTextSize(14)
+					label.SetTextStyle(bellui.TextStyle{Bold: true})
+					label.SetAlignment(bellui.TextAlignCenter)
 					label.Move(geo.NewPos(cx-30, cy-8))
 					label.Resize(geo.NewSize(60, 16))
 					objs = append(objs, label)
@@ -905,22 +905,22 @@ func main() {
 		return fmt.Sprintf("Tool: %s — %s", tool, toolHints[tool])
 	}
 	drawStatusLabel := canvas.NewText(toolStatus(interact.DrawingToolNone), color.NRGBA{R: 180, G: 180, B: 180, A: 220})
-	drawStatusLabel.TextSize = 12
+	drawStatusLabel.SetTextSize(12)
 	drawChart.Events.On(interact.EventDrawingCreated, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
-		drawStatusLabel.Text = fmt.Sprintf("Created: %s", e.DrawingID)
+		drawStatusLabel.SetText(fmt.Sprintf("Created: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
 	})
 	drawChart.Events.On(interact.EventDrawingDeleted, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
-		drawStatusLabel.Text = fmt.Sprintf("Deleted: %s", e.DrawingID)
+		drawStatusLabel.SetText(fmt.Sprintf("Deleted: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
 	})
 
 	// The default drawing tools. The status line follows the active tool
 	// through the chart's event, so it also tracks changes the toolbar makes.
 	drawChart.Events.On(interact.EventDrawingToolChanged, func(evt interface{}) {
-		drawStatusLabel.Text = toolStatus(evt.(interact.DrawingToolEvent).Tool)
+		drawStatusLabel.SetText(toolStatus(evt.(interact.DrawingToolEvent).Tool))
 		drawStatusLabel.Refresh()
 	})
 	toolButtons := chart.NewDrawingToolbar(drawChart)

@@ -31,21 +31,21 @@ func RenderTitle(cfg *TitleConfig, resolver *style.Resolver, x, y, maxWidth floa
 
 	// Main title
 	title := canvas.NewText(cfg.Text, resolver.TitleColor())
-	title.TextSize = resolver.TitleTextSize()
-	title.TextStyle = bellui.TextStyle{Bold: true}
+	title.SetTextSize(resolver.TitleTextSize())
+	title.SetTextStyle(bellui.TextStyle{Bold: true})
 	title.Move(geo.NewPos(x, currentY))
-	title.Resize(geo.NewSize(maxWidth, title.TextSize+4))
+	title.Resize(geo.NewSize(maxWidth, title.TextSize()+4))
 	objects = append(objects, title)
-	currentY += title.TextSize + 2
+	currentY += title.TextSize() + 2
 
 	// Subtitle
 	if cfg.SubText != "" {
 		sub := canvas.NewText(cfg.SubText, resolver.AxisLabelColor())
-		sub.TextSize = resolver.LabelTextSize()
+		sub.SetTextSize(resolver.LabelTextSize())
 		sub.Move(geo.NewPos(x, currentY))
-		sub.Resize(geo.NewSize(maxWidth, sub.TextSize+4))
+		sub.Resize(geo.NewSize(maxWidth, sub.TextSize()+4))
 		objects = append(objects, sub)
-		currentY += sub.TextSize + 2
+		currentY += sub.TextSize() + 2
 	}
 
 	totalHeight := currentY - y + padding

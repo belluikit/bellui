@@ -156,8 +156,8 @@ func (r *scatterRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			scaledHalf := half * ctx.AnimProgress
 			switch o := obj.(type) {
 			case *canvas.Circle:
-				o.Position1 = geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf)
-				o.Position2 = geo.NewPos(pos.X+scaledHalf, pos.Y+scaledHalf)
+				o.SetPosition1(geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf))
+				o.SetPosition2(geo.NewPos(pos.X+scaledHalf, pos.Y+scaledHalf))
 			case *canvas.Rectangle:
 				scaledSize := size * ctx.AnimProgress
 				o.Move(geo.NewPos(pos.X-scaledHalf, pos.Y-scaledHalf))

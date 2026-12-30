@@ -135,22 +135,21 @@ func renderReferenceLine(rl OverlayReferenceLine, coordSystems []coord.System, p
 				c, w, dl, gl,
 			)...)
 		} else {
-			line := &canvas.Line{
-				Position1:   geo.NewPos(plotRect.X, py),
-				Position2:   geo.NewPos(plotRect.X+plotRect.W, py),
-				StrokeColor: c,
-				StrokeWidth: w,
-			}
+			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(plotRect.X, py))
+				l.SetPosition2(geo.NewPos(plotRect.X+plotRect.W, py))
+				l.SetStrokeWidth(w)
+			})
 			objects = append(objects, line)
 		}
 
 		// Label at right end
 		if rl.Label != "" {
 			label := canvas.NewText(rl.Label, c)
-			label.TextSize = resolverLabelSize(resolver)
+			label.SetTextSize(resolverLabelSize(resolver))
 			labelW := float32(len(rl.Label))*7 + 4
-			label.Move(geo.NewPos(plotRect.X+plotRect.W-labelW-4, py-label.TextSize-2))
-			label.Resize(geo.NewSize(labelW, label.TextSize+4))
+			label.Move(geo.NewPos(plotRect.X+plotRect.W-labelW-4, py-label.TextSize()-2))
+			label.Resize(geo.NewSize(labelW, label.TextSize()+4))
 			objects = append(objects, label)
 		}
 	} else {
@@ -168,20 +167,19 @@ func renderReferenceLine(rl OverlayReferenceLine, coordSystems []coord.System, p
 				c, w, dl, gl,
 			)...)
 		} else {
-			line := &canvas.Line{
-				Position1:   geo.NewPos(px, plotRect.Y),
-				Position2:   geo.NewPos(px, plotRect.Y+plotRect.H),
-				StrokeColor: c,
-				StrokeWidth: w,
-			}
+			line := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(px, plotRect.Y))
+				l.SetPosition2(geo.NewPos(px, plotRect.Y+plotRect.H))
+				l.SetStrokeWidth(w)
+			})
 			objects = append(objects, line)
 		}
 
 		if rl.Label != "" {
 			label := canvas.NewText(rl.Label, c)
-			label.TextSize = resolverLabelSize(resolver)
+			label.SetTextSize(resolverLabelSize(resolver))
 			label.Move(geo.NewPos(px+4, plotRect.Y+2))
-			label.Resize(geo.NewSize(80, label.TextSize+4))
+			label.Resize(geo.NewSize(80, label.TextSize()+4))
 			objects = append(objects, label)
 		}
 	}
@@ -227,9 +225,9 @@ func renderReferenceBand(rb OverlayReferenceBand, coordSystems []coord.System, p
 
 		if rb.Label != "" {
 			label := canvas.NewText(rb.Label, resolver.OverlayLabelColor())
-			label.TextSize = resolverLabelSize(resolver)
+			label.SetTextSize(resolverLabelSize(resolver))
 			label.Move(geo.NewPos(plotRect.X+4, y1+2))
-			label.Resize(geo.NewSize(100, label.TextSize+4))
+			label.Resize(geo.NewSize(100, label.TextSize()+4))
 			objects = append(objects, label)
 		}
 	} else {
@@ -256,9 +254,9 @@ func renderReferenceBand(rb OverlayReferenceBand, coordSystems []coord.System, p
 
 		if rb.Label != "" {
 			label := canvas.NewText(rb.Label, resolver.OverlayLabelColor())
-			label.TextSize = resolverLabelSize(resolver)
+			label.SetTextSize(resolverLabelSize(resolver))
 			label.Move(geo.NewPos(x1+4, plotRect.Y+2))
-			label.Resize(geo.NewSize(100, label.TextSize+4))
+			label.Resize(geo.NewSize(100, label.TextSize()+4))
 			objects = append(objects, label)
 		}
 	}
@@ -297,33 +295,32 @@ func renderAnnotation(ann OverlayAnnotation, coordSystems []coord.System, plotRe
 
 	// Background
 	bg := canvas.NewRectangle(resolver.AnnotationBackgroundColor())
-	bg.CornerRadius = 3
+	bg.SetCornerRadius(3)
 	bg.Move(geo.NewPos(labelX, labelY))
 	bg.Resize(geo.NewSize(labelW, labelH))
 	objects = append(objects, bg)
 
 	// Text
 	label := canvas.NewText(ann.Text, c)
-	label.TextSize = textSize
-	label.Alignment = bellui.TextAlignCenter
+	label.SetTextSize(textSize)
+	label.SetAlignment(bellui.TextAlignCenter)
 	label.Move(geo.NewPos(labelX, labelY+2))
 	label.Resize(geo.NewSize(labelW, labelH))
 	objects = append(objects, label)
 
 	// Arrow from label to point
 	if ann.Arrow {
-		arrow := &canvas.Line{
-			Position1:   geo.NewPos(pos.X, labelY+labelH),
-			Position2:   pos,
-			StrokeColor: c,
-			StrokeWidth: 1,
-		}
+		arrow := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(pos.X, labelY+labelH))
+			l.SetPosition2(pos)
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, arrow)
 
 		// Small dot at the data point
 		dot := canvas.NewCircle(c)
-		dot.Position1 = geo.NewPos(pos.X-3, pos.Y-3)
-		dot.Position2 = geo.NewPos(pos.X+3, pos.Y+3)
+		dot.SetPosition1(geo.NewPos(pos.X-3, pos.Y-3))
+		dot.SetPosition2(geo.NewPos(pos.X+3, pos.Y+3))
 		objects = append(objects, dot)
 	}
 
@@ -369,12 +366,11 @@ func renderDashedLine(p1, p2 geo.Position, c color.Color, width, dashLen, gapLen
 		if end > length {
 			end = length
 		}
-		seg := &canvas.Line{
-			Position1:   geo.NewPos(p1.X+ux*pos, p1.Y+uy*pos),
-			Position2:   geo.NewPos(p1.X+ux*end, p1.Y+uy*end),
-			StrokeColor: c,
-			StrokeWidth: width,
-		}
+		seg := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(p1.X+ux*pos, p1.Y+uy*pos))
+			l.SetPosition2(geo.NewPos(p1.X+ux*end, p1.Y+uy*end))
+			l.SetStrokeWidth(width)
+		})
 		objects = append(objects, seg)
 		pos = end + gapLen
 	}

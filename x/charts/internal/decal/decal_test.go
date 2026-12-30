@@ -11,7 +11,7 @@ import (
 
 // inked draws r at scale device pixels a unit and reports what it inks.
 func inked(r *canvas.Raster, scale float32) func(x, y float32) bool {
-	img := r.Generator(int(r.Size().Width*scale), int(r.Size().Height*scale)).(*image.NRGBA)
+	img := r.Generator()(int(r.Size().Width*scale), int(r.Size().Height*scale)).(*image.NRGBA)
 	return func(x, y float32) bool { return img.NRGBAAt(int(x*scale), int(y*scale)).A > 0 }
 }
 
@@ -54,7 +54,7 @@ func TestRect_Ink(t *testing.T) {
 	if r.Position() != geo.NewPos(3, 4) || r.Size() != geo.NewSize(20, 20) {
 		t.Errorf("drawn at %v, %v", r.Position(), r.Size())
 	}
-	if got := r.Generator(20, 20).(*image.NRGBA).NRGBAAt(0, 0); got != (color.NRGBA{R: 200, G: 10, B: 20, A: alpha}) {
+	if got := r.Generator()(20, 20).(*image.NRGBA).NRGBAAt(0, 0); got != (color.NRGBA{R: 200, G: 10, B: 20, A: alpha}) {
 		t.Errorf("ink %v", got)
 	}
 	if Over(color.White) != color.Black || Over(color.Black) != color.White || Over(nil) != color.White {
@@ -121,7 +121,7 @@ func TestPie(t *testing.T) {
 	if r.Position() != geo.NewPos(40, 40) || r.Size() != geo.NewSize(120, 120) {
 		t.Fatalf("drawn at %v, %v", r.Position(), r.Size())
 	}
-	img := r.Generator(120, 120).(*image.NRGBA)
+	img := r.Generator()(120, 120).(*image.NRGBA)
 	count := map[string]map[color.NRGBA]int{}
 	for y := range 120 {
 		for x := range 120 {
@@ -167,6 +167,6 @@ func BenchmarkPie(b *testing.B) {
 		{Start: 240, End: 360, Pattern: Cross, Color: color.Black},
 	}, geo.Position{}, 150, 0)
 	for b.Loop() {
-		r.Generator(600, 600)
+		r.Generator()(600, 600)
 	}
 }

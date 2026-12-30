@@ -24,7 +24,7 @@ func drawnBackground(t *testing.T, c *Chart) color.Color {
 	if !ok {
 		t.Fatalf("first chart object is %T, want the background *canvas.Rectangle", objs[0])
 	}
-	return color.NRGBAModel.Convert(bg.FillColor)
+	return color.NRGBAModel.Convert(bg.FillColor())
 }
 
 // A chart follows a theme change: after the variant flips, or the app's theme

@@ -49,15 +49,20 @@ func mirrorChrome(width float32, groups ...[]core.CanvasObject) map[core.CanvasO
 func pinLeftToRight(objs []core.CanvasObject, chrome map[core.CanvasObject]bool) {
 	for _, o := range objs {
 		t, ok := o.(*canvas.Text)
-		if !ok || chrome[o] || t.TextStyle.Direction != bellui.TextDirectionAuto {
+		if !ok || chrome[o] {
 			continue
 		}
-		t.TextStyle.Direction = bellui.TextDirectionLTR
-		switch t.Alignment {
+		style := t.TextStyle()
+		if style.Direction != bellui.TextDirectionAuto {
+			continue
+		}
+		style.Direction = bellui.TextDirectionLTR
+		t.SetTextStyle(style)
+		switch t.Alignment() {
 		case bellui.TextAlignLeading:
-			t.Alignment = bellui.TextAlignTrailing
+			t.SetAlignment(bellui.TextAlignTrailing)
 		case bellui.TextAlignTrailing:
-			t.Alignment = bellui.TextAlignLeading
+			t.SetAlignment(bellui.TextAlignLeading)
 		}
 	}
 }

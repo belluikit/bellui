@@ -31,8 +31,10 @@ func strokedPolylines(pts []geo.Position, c color.Color, width float32, clip coo
 					p.LineTo(pt.X-minX, pt.Y-minY)
 				}
 			})
-			path.FillColor = color.Transparent
-			path.StrokeColor, path.StrokeWidth, path.LineJoin = c, width, canvas.LineJoinRound
+			path.SetFillColor(color.Transparent)
+			path.SetStrokeColor(c)
+			path.SetStrokeWidth(width)
+			path.SetLineJoin(canvas.LineJoinRound)
 			path.Move(geo.NewPos(minX, minY))
 			path.Resize(geo.NewSize(maxX-minX, maxY-minY))
 			objects = append(objects, path)

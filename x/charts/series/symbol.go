@@ -25,8 +25,8 @@ func CreatePooledSymbol(p *pool.ObjectPool, sym SymbolType, size float32, pos ge
 			return p.Circle(pos, half, c)
 		}
 		circle := canvas.NewCircle(c)
-		circle.Position1 = geo.NewPos(pos.X-half, pos.Y-half)
-		circle.Position2 = geo.NewPos(pos.X+half, pos.Y+half)
+		circle.SetPosition1(geo.NewPos(pos.X-half, pos.Y-half))
+		circle.SetPosition2(geo.NewPos(pos.X+half, pos.Y+half))
 		return circle
 	case SymbolTriangle, SymbolDiamond:
 		// A regular polygon in the symbol's box, first vertex up: three
@@ -39,7 +39,7 @@ func CreatePooledSymbol(p *pool.ObjectPool, sym SymbolType, size float32, pos ge
 		if p != nil {
 			return p.Polygon(pos, size, sides, c)
 		}
-		poly := &canvas.Polygon{FillColor: c, Sides: sides}
+		poly := canvas.NewPolygon(sides, c)
 		poly.Move(geo.NewPos(pos.X-half, pos.Y-half))
 		poly.Resize(geo.NewSize(size, size))
 		return poly

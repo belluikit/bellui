@@ -135,7 +135,7 @@ func (r *heatmapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	cells := heatgrid.Layout(vp, hs.XLabels, hs.YLabels)
 	raster.Move(geo.NewPos(cells.X, cells.Y))
 	raster.Resize(geo.NewSize(cells.W, cells.H))
-	raster.ScaleMode = canvas.ImageScalePixels
+	raster.SetScaleMode(canvas.ImageScalePixels)
 
 	objects := []core.CanvasObject{raster}
 	return append(objects, heatmapLabels(ctx, hs, vp, cells)...)
@@ -149,8 +149,8 @@ func heatmapLabels(ctx RenderContext, hs *HeatmapSeries, vp, cells coord.Rect) [
 	var objects []core.CanvasObject
 	label := func(text string, x, y, w float32, align bellui.TextAlign) {
 		t := canvas.NewText(text, c)
-		t.TextSize = heatgrid.LabelSize
-		t.Alignment = align
+		t.SetTextSize(heatgrid.LabelSize)
+		t.SetAlignment(align)
 		t.Move(geo.NewPos(x, y))
 		t.Resize(geo.NewSize(w, heatgrid.LabelSize+2))
 		objects = append(objects, t)

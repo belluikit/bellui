@@ -21,14 +21,14 @@ func TestFunnel_Sort(t *testing.T) {
 		for _, o := range NewRenderer(TypeFunnel).Render(ctx) {
 			switch v := o.(type) {
 			case *canvas.Text:
-				names = append(names, v.Text)
+				names = append(names, v.Text())
 			case *canvas.Rectangle:
 				if first == nil {
 					first = v
 				}
 			}
 		}
-		return names, first.FillColor
+		return names, first.FillColor()
 	}
 	for sortBy, want := range map[string][]string{
 		"":           {"top", "mid", "low"},

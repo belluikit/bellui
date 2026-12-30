@@ -26,7 +26,7 @@ func drawnTexts(t *testing.T, c *Chart) map[string]int {
 	walk = func(o core.CanvasObject) {
 		switch v := o.(type) {
 		case *fynecanvas.Text:
-			out[v.Text]++
+			out[v.Text()]++
 		case *bellui.Container:
 			for _, child := range v.Objects() {
 				walk(child)

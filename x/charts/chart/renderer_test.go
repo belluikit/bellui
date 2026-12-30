@@ -567,7 +567,7 @@ func TestChart_MultiSeries3DIsOneScene(t *testing.T) {
 	sr := single.CreateRenderer().(*chartRenderer)
 	single.Resize(geo.NewSize(400, 300))
 	sr.Layout(geo.NewSize(400, 300))
-	perSeries := len(single.scene3D.Meshes)
+	perSeries := len(single.scene3D.Meshes())
 
 	c := New(Option{Series: []series.Series{line("A", 0), line("B", 1), line("C", 2)}})
 	r := c.CreateRenderer().(*chartRenderer)
@@ -583,7 +583,7 @@ func TestChart_MultiSeries3DIsOneScene(t *testing.T) {
 	if scenes != 1 {
 		t.Fatalf("expected one Scene3D for three 3D series, got %d", scenes)
 	}
-	if got := len(c.scene3D.Meshes); got != 3*perSeries {
+	if got := len(c.scene3D.Meshes()); got != 3*perSeries {
 		t.Errorf("the shared scene should hold all three series' meshes: got %d, want %d", got, 3*perSeries)
 	}
 }

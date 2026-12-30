@@ -196,16 +196,16 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 
 	// Background
 	bg := canvas.NewRectangle(resolver.TooltipBackgroundColor())
-	bg.CornerRadius = 4
+	bg.SetCornerRadius(4)
 	bg.Move(geo.NewPos(tx, ty))
 	bg.Resize(geo.NewSize(tooltipW, tooltipH))
 	objects = append(objects, bg)
 
 	// Border
 	border := canvas.NewRectangle(color.Transparent)
-	border.StrokeColor = resolver.TooltipBorderColor()
-	border.StrokeWidth = 1
-	border.CornerRadius = 4
+	border.SetStrokeColor(resolver.TooltipBorderColor())
+	border.SetStrokeWidth(1)
+	border.SetCornerRadius(4)
 	border.Move(geo.NewPos(tx, ty))
 	border.Resize(geo.NewSize(tooltipW, tooltipH))
 	objects = append(objects, border)
@@ -218,15 +218,15 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 		if !l.hideMarker {
 			// Color marker dot
 			marker := canvas.NewCircle(l.color)
-			marker.Position1 = geo.NewPos(tx+padding, ly+3)
-			marker.Position2 = geo.NewPos(tx+padding+markerSize, ly+3+markerSize)
+			marker.SetPosition1(geo.NewPos(tx+padding, ly+3))
+			marker.SetPosition2(geo.NewPos(tx+padding+markerSize, ly+3+markerSize))
 			objects = append(objects, marker)
 			textX += markerSize + markerGap
 		}
 
 		// Text
 		text := canvas.NewText(l.text, resolver.TooltipTextColor())
-		text.TextSize = 12
+		text.SetTextSize(12)
 		text.Move(geo.NewPos(textX, ly))
 		text.Resize(geo.NewSize(maxTextWidth, lineHeight))
 		objects = append(objects, text)
@@ -250,23 +250,21 @@ func RenderTooltip(state *TooltipState, cfg *TooltipConfig, resolver *style.Reso
 
 		// Vertical crosshair (clipped to plot area)
 		if crosshairMode == CrosshairVertical || crosshairMode == CrosshairBoth {
-			vLine := &canvas.Line{
-				Position1:   geo.NewPos(hitPos.X, plotArea.Y),
-				Position2:   geo.NewPos(hitPos.X, plotArea.Y+plotArea.H),
-				StrokeColor: crosshairColor,
-				StrokeWidth: 1,
-			}
+			vLine := bellui.With(canvas.NewLine(crosshairColor), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(hitPos.X, plotArea.Y))
+				l.SetPosition2(geo.NewPos(hitPos.X, plotArea.Y+plotArea.H))
+				l.SetStrokeWidth(1)
+			})
 			objects = append(objects, vLine)
 		}
 
 		// Horizontal crosshair (clipped to plot area)
 		if crosshairMode == CrosshairHorizontal || crosshairMode == CrosshairBoth {
-			hLine := &canvas.Line{
-				Position1:   geo.NewPos(plotArea.X, hitPos.Y),
-				Position2:   geo.NewPos(plotArea.X+plotArea.W, hitPos.Y),
-				StrokeColor: crosshairColor,
-				StrokeWidth: 1,
-			}
+			hLine := bellui.With(canvas.NewLine(crosshairColor), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(plotArea.X, hitPos.Y))
+				l.SetPosition2(geo.NewPos(plotArea.X+plotArea.W, hitPos.Y))
+				l.SetStrokeWidth(1)
+			})
 			objects = append(objects, hLine)
 		}
 
@@ -315,21 +313,19 @@ func renderCrosshairOnly(state *TooltipState, cfg *TooltipConfig, resolver *styl
 	}
 
 	if crosshairMode == CrosshairVertical || crosshairMode == CrosshairBoth {
-		vLine := &canvas.Line{
-			Position1:   geo.NewPos(hitPos.X, plotArea.Y),
-			Position2:   geo.NewPos(hitPos.X, plotArea.Y+plotArea.H),
-			StrokeColor: crosshairColor,
-			StrokeWidth: 1,
-		}
+		vLine := bellui.With(canvas.NewLine(crosshairColor), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(hitPos.X, plotArea.Y))
+			l.SetPosition2(geo.NewPos(hitPos.X, plotArea.Y+plotArea.H))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, vLine)
 	}
 	if crosshairMode == CrosshairHorizontal || crosshairMode == CrosshairBoth {
-		hLine := &canvas.Line{
-			Position1:   geo.NewPos(plotArea.X, hitPos.Y),
-			Position2:   geo.NewPos(plotArea.X+plotArea.W, hitPos.Y),
-			StrokeColor: crosshairColor,
-			StrokeWidth: 1,
-		}
+		hLine := bellui.With(canvas.NewLine(crosshairColor), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(plotArea.X, hitPos.Y))
+			l.SetPosition2(geo.NewPos(plotArea.X+plotArea.W, hitPos.Y))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, hLine)
 	}
 
@@ -369,12 +365,12 @@ func renderAxisTags(state *TooltipState, cfg *TooltipConfig, crosshairMode Cross
 
 	tag := func(label string, x, y, w float32, align bellui.TextAlign) []core.CanvasObject {
 		bg := canvas.NewRectangle(tagBg)
-		bg.CornerRadius = 3
+		bg.SetCornerRadius(3)
 		bg.Move(geo.NewPos(x, y))
 		bg.Resize(geo.NewSize(w, tagH))
 		txt := canvas.NewText(label, tagText)
-		txt.TextSize = tagFontSize
-		txt.Alignment = align
+		txt.SetTextSize(tagFontSize)
+		txt.SetAlignment(align)
 		txt.Move(geo.NewPos(x, y+1))
 		txt.Resize(geo.NewSize(w, tagH))
 		return []core.CanvasObject{bg, txt}

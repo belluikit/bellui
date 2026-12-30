@@ -170,7 +170,7 @@ func reportRasterCost() bool {
 	}
 
 	start := time.Now()
-	first := rast.Generator(900, 600)
+	first := rast.Generator()(900, 600)
 	firstCost := time.Since(start)
 	if first == nil {
 		return false
@@ -178,7 +178,7 @@ func reportRasterCost() bool {
 
 	start = time.Now()
 	for i := 0; i < 10; i++ {
-		rast.Generator(900, 600)
+		rast.Generator()(900, 600)
 	}
 	repaintCost := time.Since(start) / 10
 

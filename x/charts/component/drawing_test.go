@@ -156,8 +156,8 @@ func TestRenderDrawings_TextLabelChipFollowsTheTheme(t *testing.T) {
 		if !ok {
 			t.Fatalf("the first object is a %T, want the chip", objs[0])
 		}
-		if want := theme.DefaultTheme().Color(theme.ColorNameOverlayBackground, v); bg.FillColor != want {
-			t.Errorf("variant %d: the chip is %v, want the theme's overlay background %v", v, bg.FillColor, want)
+		if want := theme.DefaultTheme().Color(theme.ColorNameOverlayBackground, v); bg.FillColor() != want {
+			t.Errorf("variant %d: the chip is %v, want the theme's overlay background %v", v, bg.FillColor(), want)
 		}
 	}
 }
@@ -205,8 +205,8 @@ func TestRenderDrawings_ChannelFillIsOneClippedPath(t *testing.T) {
 			if len(fills) != 1 {
 				t.Fatalf("%d filled paths, want 1", len(fills))
 			}
-			if c, ok := fills[0].FillColor.(color.NRGBA); !ok || c.A != 20 {
-				t.Errorf("fill colour %v, want the drawing's colour at alpha 20", fills[0].FillColor)
+			if c, ok := fills[0].FillColor().(color.NRGBA); !ok || c.A != 20 {
+				t.Errorf("fill colour %v, want the drawing's colour at alpha 20", fills[0].FillColor())
 			}
 			var got []geo.Position
 			for _, e := range fills[0].Elements() {

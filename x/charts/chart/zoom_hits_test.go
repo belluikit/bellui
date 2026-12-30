@@ -144,7 +144,10 @@ func drawnShapes(s series.Series, cs coord.System, plot coord.Rect) []core.Canva
 		var dots []core.CanvasObject
 		for i, v := range ls.Data {
 			if p := cs.DataToPixel(float64(i), v); p.X >= plot.X-0.5 && p.X <= plot.X+plot.W+0.5 {
-				dots = append(dots, &canvas.Circle{Position1: p, Position2: p})
+				dots = append(dots, bellui.With(canvas.NewCircle(nil), func(c *canvas.Circle) {
+					c.SetPosition1(p)
+					c.SetPosition2(p)
+				}))
 			}
 		}
 		return dots

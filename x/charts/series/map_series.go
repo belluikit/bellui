@@ -142,11 +142,11 @@ func (r *mapRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	raster.Move(geo.NewPos(vp.X, vp.Y))
 	raster.Resize(geo.NewSize(vp.W, vp.H))
-	raster.ScaleMode = canvas.ImageScaleSmooth
+	raster.SetScaleMode(canvas.ImageScaleSmooth)
 
 	// Attribution text
 	attr := canvas.NewText("\u00a9 OpenStreetMap contributors", color.NRGBA{R: 200, G: 200, B: 200, A: 180})
-	attr.TextSize = 9
+	attr.SetTextSize(9)
 	attr.Move(geo.NewPos(vp.X+vp.W-170, vp.Y+vp.H-14))
 	attr.Resize(geo.NewSize(165, 12))
 
