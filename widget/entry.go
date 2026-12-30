@@ -634,11 +634,11 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 
 	box := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
-	box.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	box.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 	border := canvas.NewRectangle(color.Transparent)
-	border.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	border.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	border.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	border.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	border.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 	cursor := canvas.NewRectangle(color.Transparent)
 	cursor.Hide()
 
@@ -681,7 +681,7 @@ func (e *Entry) CreateRenderer() core.WidgetRenderer {
 	}
 
 	icon := canvas.NewImageFromResource(e.shownIcon())
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	objects = append(objects, icon)
 	if e.shownIcon() == nil {
 		icon.Hide()
@@ -4173,7 +4173,7 @@ func (r *entryRenderer) Refresh() {
 	layoutEntryChrome(r.box, r.border, r.entry.Size(), inputBorder, r.indicator)
 
 	if icon := r.entry.shownIcon(); icon != nil {
-		r.icon.Resource = icon
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 		r.icon.Show()
 	} else {
@@ -4228,30 +4228,30 @@ func (r *entryRenderer) refreshBoxAndBorder(th bellui.Theme, v bellui.ThemeVaria
 	isOutlined := r.entry.style == EntryStyleOutlined
 
 	if isOutlined {
-		r.box.FillColor = color.Transparent
+		r.box.SetFillColor(color.Transparent)
 	} else {
-		r.box.FillColor = th.Color(theme.ColorNameInputBackground, v)
+		r.box.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
 	}
 	// shapeEntryChrome sets the corner radii, once the border is styled.
 
 	if focusedAppearance {
-		r.border.StrokeColor = th.Color(theme.ColorNamePrimary, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 		if isOutlined || style == internaltheme.RenderStyleModern {
-			r.border.StrokeWidth = th.Size(theme.SizeNameInputBorder) * 2
+			r.border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder) * 2)
 		}
 		return
 	}
 
 	if isOutlined || style == internaltheme.RenderStyleModern {
-		r.border.StrokeWidth = th.Size(theme.SizeNameInputBorder)
+		r.border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
 	}
 	switch {
 	case r.entry.Disabled():
-		r.border.StrokeColor = th.Color(theme.ColorNameDisabled, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameDisabled, v))
 	case isOutlined:
-		r.border.StrokeColor = th.Color(theme.ColorNameOutline, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
 	default:
-		r.border.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
 	}
 }
 
@@ -4274,10 +4274,10 @@ func (r *entryRenderer) refreshValidationStyle(th bellui.Theme, v bellui.ThemeVa
 	if r.entry.validateWithBorder {
 		// Show validation via border styling: thicker + red on error
 		if hasError {
-			r.border.StrokeColor = th.Color(theme.ColorNameError, v)
-			r.border.StrokeWidth = th.Size(theme.SizeNameInputBorder) * 2
+			r.border.SetStrokeColor(th.Color(theme.ColorNameError, v))
+			r.border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder) * 2)
 		} else {
-			r.border.StrokeWidth = th.Size(theme.SizeNameInputBorder)
+			r.border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
 		}
 		if r.entry.validationStatus != nil {
 			r.entry.validationStatus.Hide()
@@ -4286,7 +4286,7 @@ func (r *entryRenderer) refreshValidationStyle(th bellui.Theme, v bellui.ThemeVa
 	}
 
 	if hasError && !r.entry.focused {
-		r.border.StrokeColor = th.Color(theme.ColorNameError, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameError, v))
 	}
 	r.ensureValidationSetup()
 	r.entry.validationStatus.Refresh()
@@ -4435,7 +4435,7 @@ func (r *entryContentRenderer) Refresh() {
 		if settings.ShowAnimations() {
 			r.content.entry.cursorAnim.start()
 		} else {
-			r.cursor.FillColor = th.Color(theme.ColorNamePrimary, settings.ThemeVariant())
+			r.cursor.SetFillColor(th.Color(theme.ColorNamePrimary, settings.ThemeVariant()))
 		}
 		r.cursor.Show()
 	} else {

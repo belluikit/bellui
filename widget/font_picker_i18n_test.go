@@ -107,8 +107,8 @@ func TestFontPicker_WeightNamesDistinctInEveryCatalog(t *testing.T) {
 func previewText(fp *FontPicker) string {
 	var parts []string
 	for _, l := range fp.previewLines {
-		if l.Text != "" {
-			parts = append(parts, l.Text)
+		if l.Text() != "" {
+			parts = append(parts, l.Text())
 		}
 	}
 	return strings.Join(parts, " ")

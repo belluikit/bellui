@@ -162,9 +162,9 @@ func TestPopUps_TakeTheThemeOfTheirCanvas(t *testing.T) {
 			open(t, c)
 			found := 0
 			for _, o := range test.LaidOutObjects(c.Overlays().Top()) {
-				if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.FillColor != nil && r.FillColor != color.Transparent {
-					if _, _, _, a := r.FillColor.RGBA(); a == 0xffff {
-						assert.Equal(t, color.Color(red), r.FillColor)
+				if r, ok := o.(*canvas.Rectangle); ok && r.Visible() && r.FillColor() != nil && r.FillColor() != color.Transparent {
+					if _, _, _, a := r.FillColor().RGBA(); a == 0xffff {
+						assert.Equal(t, color.Color(red), r.FillColor())
 						found++
 					}
 				}

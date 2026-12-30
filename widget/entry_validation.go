@@ -152,10 +152,10 @@ func (r *validationStatusRenderer) Refresh() {
 	}
 
 	if r.entry.validationError == nil && r.entry.text != "" && r.entry.hasValidator() {
-		r.icon.Resource = th.Icon(theme.IconNameConfirm)
+		r.icon.SetResource(th.Icon(theme.IconNameConfirm))
 		r.icon.Show()
 	} else if r.entry.validationError != nil && !r.entry.focused && (r.entry.dirty || r.entry.alwaysShowValidationError) {
-		r.icon.Resource = theme.NewErrorThemedResource(th.Icon(theme.IconNameError))
+		r.icon.SetResource(theme.NewErrorThemedResource(th.Icon(theme.IconNameError)))
 		r.icon.Show()
 	} else {
 		r.icon.Hide()

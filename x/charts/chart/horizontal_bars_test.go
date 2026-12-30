@@ -37,8 +37,8 @@ func horizontalChart(t *testing.T, opt Option) (*Chart, *chartRenderer) {
 func labelMiddle(t *testing.T, r *chartRenderer, text string) float32 {
 	t.Helper()
 	for _, o := range r.objects {
-		if l, ok := o.(*canvas.Text); ok && l.Text == text {
-			return l.Position().Y + l.TextSize/2
+		if l, ok := o.(*canvas.Text); ok && l.Text() == text {
+			return l.Position().Y + l.TextSize()/2
 		}
 	}
 	t.Fatalf("no label %q", text)

@@ -36,7 +36,7 @@ func Fill(pts []geo.Position, c color.Color, clip coord.Rect) *canvas.Path {
 		}
 		p.Close()
 	})
-	path.FillColor = c
+	path.SetFillColor(c)
 	path.Move(geo.NewPos(minX, minY))
 	path.Resize(geo.NewSize(maxX-minX, maxY-minY))
 	return path

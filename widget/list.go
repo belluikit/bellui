@@ -799,7 +799,7 @@ func (li *listItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	li.background = canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	li.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	li.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	li.background.Hide()
 
 	accent := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
@@ -928,16 +928,16 @@ func (li *listItemRenderer) Refresh() {
 
 	disabled := li.item.disabled()
 	li.item.disabledShown = disabled
-	li.item.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	li.item.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if li.item.selected && disabled {
-		li.item.background.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+		li.item.background.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		li.item.background.Show()
 	} else if li.item.selected {
-		li.item.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		li.item.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		li.item.background.Show()
 	} else if li.item.hovered && !disabled {
 		onSurface := th.Color(theme.ColorNameOnSurface, v)
-		li.item.background.FillColor = theme.StateLayerHover(onSurface)
+		li.item.background.SetFillColor(theme.StateLayerHover(onSurface))
 		li.item.background.Show()
 	} else {
 		li.item.background.Hide()
@@ -947,11 +947,11 @@ func (li *listItemRenderer) Refresh() {
 	// Show the accent bar, at the leading edge, on selected items in modern mode.
 	if li.accent != nil {
 		if li.item.selected && style == internaltheme.RenderStyleModern {
-			li.accent.FillColor = th.Color(theme.ColorNamePrimary, v)
+			li.accent.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 			if disabled {
-				li.accent.FillColor = th.Color(theme.ColorNameDisabled, v)
+				li.accent.SetFillColor(th.Color(theme.ColorNameDisabled, v))
 			}
-			li.accent.CornerRadius = 1.5
+			li.accent.SetCornerRadius(1.5)
 			li.accent.Show()
 			li.accent.Refresh()
 		} else {

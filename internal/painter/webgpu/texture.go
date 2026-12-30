@@ -6,6 +6,8 @@ import (
 	"image"
 	"image/draw"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/internal/cache"
@@ -72,10 +74,11 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 		return
 	}
 
+	stream := shapes.StreamOf(obj)
 	// A Y'CbCr frame supplied by SetYCbCr: upload its planes and convert them
 	// on the GPU.
-	if yuv := obj.StreamYCbCr; yuv != nil {
-		if tex.FitsYCbCr(yuv) && p.dev.WriteYCbCr(tex, yuv, int(obj.StreamMatrix), obj.StreamFullRange) == nil {
+	if yuv := stream.YCbCr; yuv != nil {
+		if tex.FitsYCbCr(yuv) && p.dev.WriteYCbCr(tex, yuv, stream.Matrix, stream.FullRange) == nil {
 			return
 		}
 		p.dropTexture(obj, id, tex)
@@ -84,10 +87,10 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 
 	// Pixels supplied by SetPixels: upload straight from the caller's buffer.
 	// This is the per-frame video path, so it must not copy.
-	pixW, pixH := obj.StreamPixW, obj.StreamPixH
-	if pixW > 0 && pixH > 0 && len(obj.StreamPix) >= pixW*pixH*4 {
+	pixW, pixH := stream.W, stream.H
+	if pixW > 0 && pixH > 0 && len(stream.Pix) >= pixW*pixH*4 {
 		if texW, texH := tex.Size(); texW == pixW && texH == pixH {
-			_ = p.dev.WriteTexturePixels(tex, obj.StreamPix, pixW, pixH)
+			_ = p.dev.WriteTexturePixels(tex, stream.Pix, pixW, pixH)
 			return
 		}
 		p.dropTexture(obj, id, tex)
@@ -115,7 +118,8 @@ func (p *painter) createYCbCrTexture(rast *canvas.Raster) *Texture {
 	if p.dev == nil {
 		return nil
 	}
-	yuv := rast.StreamYCbCr
+	stream := shapes.StreamOf(rast)
+	yuv := stream.YCbCr
 	if yuv == nil || yuv.Rect.Empty() {
 		return nil
 	}
@@ -123,7 +127,7 @@ func (p *painter) createYCbCrTexture(rast *canvas.Raster) *Texture {
 	if err != nil {
 		return nil
 	}
-	if err := p.dev.WriteYCbCr(tex, yuv, int(rast.StreamMatrix), rast.StreamFullRange); err != nil {
+	if err := p.dev.WriteYCbCr(tex, yuv, stream.Matrix, stream.FullRange); err != nil {
 		tex.Release()
 		return nil
 	}
@@ -133,12 +137,12 @@ func (p *painter) createYCbCrTexture(rast *canvas.Raster) *Texture {
 // streamingGeneratorPixels runs a streaming raster's Generator and returns its
 // output as premultiplied RGBA, or nil when there is nothing to upload.
 func (p *painter) streamingGeneratorPixels(obj *canvas.Raster) *image.RGBA {
-	if obj.Generator == nil {
+	if obj.Generator() == nil {
 		return nil
 	}
 	w := int(p.textureScale(obj.Size().Width))
 	h := int(p.textureScale(obj.Size().Height))
-	img := obj.Generator(w, h)
+	img := obj.Generator()(w, h)
 	if img == nil {
 		return nil
 	}
@@ -169,10 +173,10 @@ func (p *painter) dropTexture(obj core.CanvasObject, id cache.TextureType, tex *
 func (p *painter) getTexture(o core.CanvasObject, raster func(core.CanvasObject) image.Image) (*Texture, bool) {
 	if t, ok := o.(*canvas.Text); ok {
 		custom := ""
-		if t.FontSource != nil {
-			custom = t.FontSource.Name()
+		if t.FontSource() != nil {
+			custom = t.FontSource().Name()
 		}
-		ent := cache.NewFontCacheEntry(t.Text, t.TextSize, t.TextStyle, custom, p.canvas, t.Color)
+		ent := cache.NewFontCacheEntry(t.Text(), t.TextSize(), t.TextStyle(), custom, p.canvas, t.Color())
 		if id, ok := cache.GetTextTexture(ent); ok {
 			if tex := p.textures[uint32(id)]; tex != nil {
 				return tex, true

@@ -668,9 +668,9 @@ func (r *carouselRenderer) Refresh() {
 	}
 	for i, dot := range r.dots {
 		if i == r.carousel.currentItem {
-			dot.FillColor = th.Color(current, v)
+			dot.SetFillColor(th.Color(current, v))
 		} else {
-			dot.FillColor = th.Color(other, v)
+			dot.SetFillColor(th.Color(other, v))
 		}
 		dot.Refresh()
 	}

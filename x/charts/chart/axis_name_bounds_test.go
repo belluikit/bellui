@@ -17,9 +17,9 @@ import (
 // drawnSpan is where txt's glyphs fall horizontally: its box, less the room
 // its alignment leaves beside the measured text.
 func drawnSpan(txt *canvas.Text) (lo, hi float32) {
-	w := bellui.MeasureText(txt.Text, txt.TextSize, txt.TextStyle).Width
+	w := bellui.MeasureText(txt.Text(), txt.TextSize(), txt.TextStyle()).Width
 	x, box := txt.Position().X, txt.Size().Width
-	switch txt.Alignment {
+	switch txt.Alignment() {
 	case bellui.TextAlignTrailing:
 		return x + box - w, x + box
 	case bellui.TextAlignCenter:

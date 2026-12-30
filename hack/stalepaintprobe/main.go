@@ -100,7 +100,7 @@ func main() {
 				}
 				fmt.Printf("CHANGE at=%v rect-canvas=%v label-canvas=%v frames=%d\n", time.Since(start).Round(time.Millisecond),
 					a.Driver().CanvasForObject(rect) != nil, a.Driver().CanvasForObject(label) != nil, frames(w.Canvas()))
-				rect.FillColor = green
+				rect.SetFillColor(green)
 				rect.Refresh()
 				label.SetText("BBBBBBBBBBBBBBBB")
 			})

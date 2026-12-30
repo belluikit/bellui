@@ -756,7 +756,9 @@ func (t *textGridRow) appendTextCell(str rune) {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	text := canvas.NewText(string(str), th.Color(theme.ColorNameOnSurface, v))
-	text.TextStyle.Monospace = true
+	style := text.TextStyle()
+	style.Monospace = true
+	text.SetTextStyle(style)
 
 	bg := canvas.NewRectangle(color.Transparent)
 
@@ -820,7 +822,7 @@ func (t *textGridRow) setCellRune(str rune, pos int, style, rowStyle TextGridSty
 	underline := t.objects[pos*3+2].(*canvas.Line)
 
 	fg := t.cachedFGColor
-	text.TextSize = t.cachedTextSize
+	text.SetTextSize(t.cachedTextSize)
 
 	var underlineStrokeWidth float32 = 1
 	var underlineStrokeColor color.Color = color.Transparent
@@ -845,15 +847,16 @@ func (t *textGridRow) setCellRune(str rune, pos int, style, rowStyle TextGridSty
 	}
 
 	newStr := string(str)
-	if text.Text != newStr || text.Color != fg || textStyle != text.TextStyle {
-		text.Text = newStr
-		text.Color = fg
-		text.TextStyle = textStyle
+	if text.Text() != newStr || text.Color() != fg || textStyle != text.TextStyle() {
+		text.SetText(newStr)
+		text.SetColor(fg)
+		text.SetTextStyle(textStyle)
 		text.Refresh()
 	}
 
-	if underlineStrokeWidth != underline.StrokeWidth || underlineStrokeColor != underline.StrokeColor {
-		underline.StrokeWidth, underline.StrokeColor = underlineStrokeWidth, underlineStrokeColor
+	if underlineStrokeWidth != underline.StrokeWidth() || underlineStrokeColor != underline.StrokeColor() {
+		underline.SetStrokeWidth(underlineStrokeWidth)
+		underline.SetStrokeColor(underlineStrokeColor)
 		underline.Refresh()
 	}
 
@@ -863,8 +866,8 @@ func (t *textGridRow) setCellRune(str rune, pos int, style, rowStyle TextGridSty
 	} else if rowStyle != nil && rowStyle.BackgroundColor() != nil {
 		bg = rowStyle.BackgroundColor()
 	}
-	if rect.FillColor != bg {
-		rect.FillColor = bg
+	if rect.FillColor() != bg {
+		rect.SetFillColor(bg)
 		rect.Refresh()
 	}
 }

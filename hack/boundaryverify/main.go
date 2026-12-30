@@ -81,9 +81,9 @@ func main() {
 		switch *variant {
 		case "plain", "plainnoboundary":
 			bg := canvas.NewRectangle(color.NRGBA{R: 40, G: 40, B: 60, A: 255})
-			bg.CornerRadius = 12
-			bg.StrokeColor = color.NRGBA{R: 200, G: 200, B: 220, A: 255}
-			bg.StrokeWidth = 1
+			bg.SetCornerRadius(12)
+			bg.SetStrokeColor(color.NRGBA{R: 200, G: 200, B: 220, A: 255})
+			bg.SetStrokeWidth(1)
 			var o core.CanvasObject = container.NewStack(bg, container.NewVBox(widget.NewLabel("Plain "+strconv.Itoa(i)), body))
 			if *variant == "plain" {
 				o = container.NewRepaintBoundary(o)
@@ -92,7 +92,7 @@ func main() {
 		case "shadow", "shadownoboundary":
 			// A shadow blurred past its owner's bounds: 2×BlurRadius = 16 pt.
 			sh := canvas.NewBoxShadow(color.NRGBA{A: 160}, 8)
-			sh.OffsetY = 4
+			sh.SetOffsetY(4)
 			box := canvas.NewRectangle(color.NRGBA{R: 230, G: 230, B: 240, A: 255})
 			var o core.CanvasObject = container.NewPadded(container.NewStack(sh, box, container.NewVBox(widget.NewLabel("Shadow "+strconv.Itoa(i)), body)))
 			if *variant == "shadow" {

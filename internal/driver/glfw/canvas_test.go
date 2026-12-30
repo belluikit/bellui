@@ -174,9 +174,9 @@ func TestGlCanvas_ContentChangeWithoutMinSizeChangeDoesNotLayout(t *testing.T) {
 		assert.Nil(t, layout.popLayoutEvent())
 	})
 
-	leftObj1.FillColor = color.White
-	rightObj1.FillColor = color.White
-	rightObj2.FillColor = color.White
+	leftObj1.SetFillColor(color.White)
+	rightObj1.SetFillColor(color.White)
+	rightObj2.SetFillColor(color.White)
 	c.Refresh(leftObj1)
 	c.Refresh(rightObj1)
 	c.Refresh(rightObj2)

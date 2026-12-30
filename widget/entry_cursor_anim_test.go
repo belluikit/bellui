@@ -30,17 +30,17 @@ func TestEntryCursorAnim(t *testing.T) {
 
 	a.start()
 	a.anim.Tick(0.0)
-	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor()))
 	a.anim.Tick(1.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 
 	a.interrupt()
 	a.anim.Tick(0.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 	a.anim.Tick(0.5)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 	a.anim.Tick(1.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 
 	timeNow = func() time.Time {
 		return time.Now().Add(cursorInterruptTime)
@@ -50,14 +50,14 @@ func TestEntryCursorAnim(t *testing.T) {
 	runtime.Gosched()
 	time.Sleep(10 * time.Millisecond) // ensure go routine for restart animation is executed
 	a.anim.Tick(0.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 	a.anim.Tick(1.0)
-	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor()))
 
 	timeNow = time.Now
 	a.interrupt()
 	a.anim.Tick(0.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 
 	timeNow = func() time.Time {
 		return time.Now().Add(cursorInterruptTime)
@@ -66,9 +66,9 @@ func TestEntryCursorAnim(t *testing.T) {
 	runtime.Gosched()
 	time.Sleep(10 * time.Millisecond) // ensure go routine for restart animation is executed
 	a.anim.Tick(0.0)
-	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorOpaque, a.cursor.FillColor()))
 	a.anim.Tick(1.0)
-	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor))
+	assert.True(t, alphaEquals(cursorDim, a.cursor.FillColor()))
 
 	a.stop()
 	assert.Nil(t, a.anim)

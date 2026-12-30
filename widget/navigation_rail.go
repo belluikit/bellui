@@ -262,9 +262,9 @@ func (w *navRailItemWidget) CreateRenderer() core.WidgetRenderer {
 	w.ExtendBaseWidget(w)
 	indicator := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(w.item.Icon)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	label := canvas.NewText(w.item.Label, color.White)
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 
 	r := &navRailItemRenderer{
 		BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{indicator, internalWidget.AttachPress(&w.pressTarget, w.pressShape), icon, label}),
@@ -302,14 +302,14 @@ func (r *navRailItemRenderer) Layout(size geo.Size) {
 	indicatorH := railW * 0.4
 	cx := size.Width / 2
 
-	r.indicator.CornerRadius = indicatorH / 2
+	r.indicator.SetCornerRadius(indicatorH / 2)
 	r.indicator.Resize(geo.NewSize(indicatorW, indicatorH))
 	r.indicator.Move(geo.NewPos(cx-indicatorW/2, railW*0.05))
 
 	r.icon.Resize(geo.NewSize(iconSize, iconSize))
 	r.icon.Move(geo.NewPos(cx-iconSize/2, railW*0.1))
 
-	r.label.TextSize = th.Size(theme.SizeNameLabelMedium)
+	r.label.SetTextSize(th.Size(theme.SizeNameLabelMedium))
 	if r.item.showLabel {
 		labelH := r.label.MinSize().Height
 		r.label.Resize(geo.NewSize(size.Width, labelH))
@@ -326,28 +326,32 @@ func (r *navRailItemRenderer) Refresh() {
 
 	// The widget may have been re-pointed at a different item by
 	// navRailRenderer.updateItems, so the label text re-syncs like the icon.
-	r.label.Text = r.item.item.Label
+	r.label.SetText(r.item.item.Label)
 
 	var iconColor bellui.ThemeColorName
 	if r.item.selected {
-		r.indicator.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
+		r.indicator.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
 		iconColor = theme.ColorNameOnSecondaryContainer
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
-		r.label.TextStyle.Bold = true
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
+		style := r.label.TextStyle()
+		style.Bold = true
+		r.label.SetTextStyle(style)
 	} else {
-		r.indicator.FillColor = color.Transparent
+		r.indicator.SetFillColor(color.Transparent)
 		iconColor = theme.ColorNameOnSurfaceVariant
-		r.label.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
-		r.label.TextStyle.Bold = false
+		r.label.SetColor(th.Color(theme.ColorNameOnSurfaceVariant, v))
+		style := r.label.TextStyle()
+		style.Bold = false
+		r.label.SetTextStyle(style)
 	}
 	if r.item.Disabled() {
 		// A disabled rail keeps showing which destination is selected, in
 		// the disabled colours (#1214).
 		if r.item.selected {
-			r.indicator.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+			r.indicator.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}
 		iconColor = theme.ColorNameDisabled
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
 
 	r.indicator.Refresh()
@@ -394,7 +398,7 @@ func (r *navRailRenderer) Refresh() {
 	r.updateItems()
 	th := r.rail.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
 	r.bg.Refresh()
 
 	for i, item := range r.items {

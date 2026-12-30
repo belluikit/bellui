@@ -31,7 +31,7 @@ func TestShadow_ApplyTheme(t *testing.T) {
 	test.AssertImageMatches(t, "shadow/theme_default.png", w.Canvas().Capture())
 
 	test.ApplyTheme(t, test.NewTheme())
-	over.FillColor = theme.ColorForWidget(theme.ColorNameBackground, s)
+	over.SetFillColor(theme.ColorForWidget(theme.ColorNameBackground, s))
 	over.Refresh()
 	test.AssertImageMatches(t, "shadow/theme_ugly.png", w.Canvas().Capture())
 }

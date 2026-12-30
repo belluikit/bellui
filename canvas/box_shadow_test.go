@@ -15,19 +15,19 @@ func TestBoxShadow_New(t *testing.T) {
 	s := canvas.NewBoxShadow(c, 8)
 
 	assert.NotNil(t, s)
-	assert.Equal(t, c, s.Color)
-	assert.Equal(t, float32(8), s.BlurRadius)
+	assert.Equal(t, c, s.Color())
+	assert.Equal(t, float32(8), s.BlurRadius())
 }
 
 func TestBoxShadow_Fields(t *testing.T) {
 	s := canvas.NewBoxShadow(color.Black, 4)
-	s.OffsetX = 2
-	s.OffsetY = 4
-	s.CornerRadius = 12
+	s.SetOffsetX(2)
+	s.SetOffsetY(4)
+	s.SetCornerRadius(12)
 
-	assert.Equal(t, float32(2), s.OffsetX)
-	assert.Equal(t, float32(4), s.OffsetY)
-	assert.Equal(t, float32(12), s.CornerRadius)
+	assert.Equal(t, float32(2), s.OffsetX())
+	assert.Equal(t, float32(4), s.OffsetY())
+	assert.Equal(t, float32(12), s.CornerRadius())
 }
 
 func TestBoxShadow_Refresh(t *testing.T) {
@@ -65,9 +65,9 @@ func TestBoxShadow_HideShow(t *testing.T) {
 func TestBoxShadow_Defaults(t *testing.T) {
 	s := canvas.NewBoxShadow(color.Black, 10)
 
-	assert.Equal(t, float32(0), s.OffsetX)
-	assert.Equal(t, float32(0), s.OffsetY)
-	assert.Equal(t, float32(0), s.CornerRadius)
+	assert.Equal(t, float32(0), s.OffsetX())
+	assert.Equal(t, float32(0), s.OffsetY())
+	assert.Equal(t, float32(0), s.CornerRadius())
 }
 
 func TestBoxShadow_MinSize(t *testing.T) {

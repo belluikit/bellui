@@ -40,10 +40,10 @@ func filledCells(t *testing.T, g *TextGrid, row int) (left, right float32) {
 	left, right = -1, -1
 	for i := 0; i+2 < len(r.objects); i += 3 {
 		rect := r.objects[i].(*canvas.Rectangle)
-		if rect.FillColor == nil {
+		if rect.FillColor() == nil {
 			continue
 		}
-		if _, _, _, a := rect.FillColor.RGBA(); a == 0 {
+		if _, _, _, a := rect.FillColor().RGBA(); a == 0 {
 			continue
 		}
 		x := r.Position().X + rect.Position().X
@@ -61,7 +61,7 @@ func rowText(t *testing.T, g *TextGrid, row int) string {
 	r := gutterTestRow(t, g, row)
 	var b strings.Builder
 	for i := 1; i < len(r.objects); i += 3 {
-		b.WriteString(r.objects[i].(*canvas.Text).Text)
+		b.WriteString(r.objects[i].(*canvas.Text).Text())
 	}
 	return b.String()
 }

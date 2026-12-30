@@ -31,12 +31,12 @@ func TestRenderDrawingToolsHighlightsActive(t *testing.T) {
 		if wantActive {
 			want = r.AccentColor()
 		}
-		if bg.FillColor != want {
-			t.Errorf("button %q drawn in %v, want %v", layout.Buttons[i].Action, bg.FillColor, want)
+		if bg.FillColor() != want {
+			t.Errorf("button %q drawn in %v, want %v", layout.Buttons[i].Action, bg.FillColor(), want)
 		}
 		if wantActive {
 			label := objs[2*i+1].(*canvas.Text)
-			if ratio := contrast(label.Color, bg.FillColor); ratio < 4.5 {
+			if ratio := contrast(label.Color(), bg.FillColor()); ratio < 4.5 {
 				t.Errorf("the active button's label has %.1f:1 contrast on its accent, under WCAG's 4.5:1", ratio)
 			}
 		}

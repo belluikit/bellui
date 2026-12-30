@@ -28,7 +28,7 @@ func drawnBoxes(w bellui.Window) map[string][2]float32 {
 		case *Label:
 			key = "label " + v.text
 		case *canvas.Text:
-			key = "text " + v.Text
+			key = "text " + v.Text()
 		case *listItem, *leaf, *branch, *treeViewItem:
 			key = fmt.Sprintf("row %T", o)
 		case *Separator:

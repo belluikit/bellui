@@ -541,7 +541,7 @@ func (d *DatePicker) CreateRenderer() core.WidgetRenderer {
 	days := lang.DayHeaders()
 	for i, dayName := range days {
 		t := canvas.NewText(dayName, color.White)
-		t.Alignment = bellui.TextAlignCenter
+		t.SetAlignment(bellui.TextAlignCenter)
 		dayHeaders[i] = t
 	}
 
@@ -670,7 +670,7 @@ func newDateDayCell(onTap func(*dateDayCell)) *dateDayCell {
 	c := &dateDayCell{onTap: onTap}
 	c.bg = &canvas.Circle{}
 	c.label = canvas.NewText("", color.White)
-	c.label.Alignment = bellui.TextAlignCenter
+	c.label.SetAlignment(bellui.TextAlignCenter)
 	c.ExtendBaseWidget(c)
 	return c
 }
@@ -720,7 +720,7 @@ func (c *dateDayCell) pressShape() (internalWidget.PressShape, bool) {
 		Pos:          c.bg.Position(),
 		Size:         size,
 		CornerRadius: size.Width / 2,
-		Content:      c.label.Color,
+		Content:      c.label.Color(),
 		FromCenter:   true,
 	}, true
 }
@@ -926,8 +926,8 @@ func (r *datePickerRenderer) Refresh() {
 	th := r.picker.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
-	r.bg.CornerRadius = 28
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHigh, v))
+	r.bg.SetCornerRadius(28)
 	r.bg.Refresh()
 
 	// A disabled picker draws its text in the disabled colour and its
@@ -965,9 +965,9 @@ func (r *datePickerRenderer) Refresh() {
 	headerTextSize := th.Size(theme.SizeNameBodySmall)
 	days := lang.DayHeaders()
 	for i, h := range r.dayHeaders {
-		h.Text = days[i]
-		h.TextSize = headerTextSize
-		h.Color = textColor(theme.ColorNameOnSurfaceVariant)
+		h.SetText(days[i])
+		h.SetTextSize(headerTextSize)
+		h.SetColor(textColor(theme.ColorNameOnSurfaceVariant))
 		h.Refresh()
 	}
 
@@ -982,7 +982,7 @@ func (r *datePickerRenderer) Refresh() {
 	cellTextSize := th.Size(theme.SizeNameBodyMedium)
 	for i := 0; i < 42; i++ {
 		cell := r.dayCells[i]
-		cell.label.TextSize = cellTextSize
+		cell.label.SetTextSize(cellTextSize)
 		dayNum := i - startDay + 1
 
 		if dayNum < 1 || dayNum > daysInMonth {
@@ -990,13 +990,13 @@ func (r *datePickerRenderer) Refresh() {
 			cell.selected = false
 			cell.focused = false
 			cell.Hide()
-			cell.label.Text = ""
-			cell.bg.FillColor = color.Transparent
-			cell.bg.StrokeWidth = 0
-			cell.bg.StrokeColor = color.Transparent
+			cell.label.SetText("")
+			cell.bg.SetFillColor(color.Transparent)
+			cell.bg.SetStrokeWidth(0)
+			cell.bg.SetStrokeColor(color.Transparent)
 		} else {
 			cell.Show()
-			cell.label.Text = fmt.Sprintf("%d", dayNum)
+			cell.label.SetText(fmt.Sprintf("%d", dayNum))
 			cell.day = dayNum
 			cell.month = int(viewing.Month())
 			cell.year = viewing.Year()
@@ -1012,32 +1012,32 @@ func (r *datePickerRenderer) Refresh() {
 
 			switch {
 			case isSelected && (disabled || cell.outside):
-				cell.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
+				cell.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 			case isSelected:
-				cell.bg.FillColor = th.Color(theme.ColorNamePrimary, v)
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
+				cell.bg.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 			case cell.outside:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = th.Color(theme.ColorNameDisabled, v)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 			case isToday:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = textColor(theme.ColorNamePrimary)
-				cell.label.Color = textColor(theme.ColorNamePrimary)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(textColor(theme.ColorNamePrimary))
+				cell.label.SetColor(textColor(theme.ColorNamePrimary))
 			default:
-				cell.bg.FillColor = color.Transparent
-				cell.bg.StrokeWidth = 0
-				cell.label.Color = textColor(theme.ColorNameOnSurface)
+				cell.bg.SetFillColor(color.Transparent)
+				cell.bg.SetStrokeWidth(0)
+				cell.label.SetColor(textColor(theme.ColorNameOnSurface))
 			}
 			// The keyboard cursor draws a focus ring on top of any of the
 			// three looks above (pre-rebrand tracker #534).
 			if isFocused {
-				cell.bg.StrokeWidth = 2
-				cell.bg.StrokeColor = th.Color(theme.ColorNameFocus, v)
+				cell.bg.SetStrokeWidth(2)
+				cell.bg.SetStrokeColor(th.Color(theme.ColorNameFocus, v))
 			}
 		}
 		cell.bg.Refresh()
@@ -1087,7 +1087,7 @@ func (r *datePickerRenderer) refreshYears(first, last int) {
 	for _, c := range r.yearCells {
 		c.selected = c.year == r.picker.viewing.Year()
 		c.focused = r.picker.focused && c.year == r.picker.yearCursor
-		c.label.TextSize = size
+		c.label.SetTextSize(size)
 		styleYearCell(c, th, v, c.year == thisYear)
 		c.Refresh()
 	}

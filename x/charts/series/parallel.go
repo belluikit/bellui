@@ -83,17 +83,16 @@ func (r *parallelRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	axisColor := color.NRGBA{R: 150, G: 150, B: 150, A: 200}
 	for i, ax := range ps.Axes {
 		x := vp.X + margin + float32(i)*axisGap
-		line := &canvas.Line{
-			Position1:   geo.NewPos(x, axisTop),
-			Position2:   geo.NewPos(x, axisBot),
-			StrokeColor: axisColor,
-			StrokeWidth: 1,
-		}
+		line := bellui.With(canvas.NewLine(axisColor), func(l *canvas.Line) {
+			l.SetPosition1(geo.NewPos(x, axisTop))
+			l.SetPosition2(geo.NewPos(x, axisBot))
+			l.SetStrokeWidth(1)
+		})
 		objects = append(objects, line)
 
 		label := canvas.NewText(ax.Name, backgroundLabelColor(ctx, color.NRGBA{R: 180, G: 180, B: 180, A: 255}))
-		label.TextSize = 10
-		label.Alignment = bellui.TextAlignCenter
+		label.SetTextSize(10)
+		label.SetAlignment(bellui.TextAlignCenter)
 		labelW := float32(len(ax.Name))*6 + 4
 		label.Move(geo.NewPos(x-labelW/2, axisBot+2))
 		label.Resize(geo.NewSize(labelW, 12))
@@ -101,11 +100,11 @@ func (r *parallelRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 		// Min/Max labels
 		minLabel := canvas.NewText(fmt.Sprintf("%.0f", ranges[i].min), color.NRGBA{R: 140, G: 140, B: 140, A: 200})
-		minLabel.TextSize = 8
+		minLabel.SetTextSize(8)
 		minLabel.Move(geo.NewPos(x+3, axisBot-10))
 		minLabel.Resize(geo.NewSize(40, 10))
 		maxLabel := canvas.NewText(fmt.Sprintf("%.0f", ranges[i].max), color.NRGBA{R: 140, G: 140, B: 140, A: 200})
-		maxLabel.TextSize = 8
+		maxLabel.SetTextSize(8)
 		maxLabel.Move(geo.NewPos(x+3, axisTop))
 		maxLabel.Resize(geo.NewSize(40, 10))
 		objects = append(objects, minLabel, maxLabel)
@@ -122,12 +121,11 @@ func (r *parallelRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			y1 := axisBot - float32(norm1)*(axisBot-axisTop)
 			y2 := axisBot - float32(norm2)*(axisBot-axisTop)
 
-			seg := &canvas.Line{
-				Position1:   geo.NewPos(x1, y1),
-				Position2:   geo.NewPos(x2, y2),
-				StrokeColor: c,
-				StrokeWidth: lineWidth,
-			}
+			seg := bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(x1, y1))
+				l.SetPosition2(geo.NewPos(x2, y2))
+				l.SetStrokeWidth(lineWidth)
+			})
 			objects = append(objects, seg)
 		}
 	}

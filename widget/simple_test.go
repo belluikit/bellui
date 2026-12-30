@@ -87,14 +87,14 @@ func TestSimpleWidget_RefreshFunc(t *testing.T) {
 		nil,
 	).SetRefreshFunc(func() {
 		refreshed = true
-		label.Text = "updated"
+		label.SetText("updated")
 	})
 
 	w.Refresh()
 	if !refreshed {
 		t.Error("refresh function should have been called")
 	}
-	if label.Text != "updated" {
+	if label.Text() != "updated" {
 		t.Error("label text should be 'updated'")
 	}
 }

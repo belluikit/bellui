@@ -70,12 +70,12 @@ func TestRichText_BlockquoteRowsFitTheirIndentedWidth(t *testing.T) {
 				rows := 0
 				for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
 					tx, ok := o.(*canvas.Text)
-					if !ok || !tx.Visible() || strings.TrimSpace(tx.Text) == "" {
+					if !ok || !tx.Visible() || strings.TrimSpace(tx.Text()) == "" {
 						continue
 					}
 					rows++
-					end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text, " "), tx.TextSize, tx.TextStyle).Width
-					require.LessOrEqual(t, end, width-pad+0.5, "blockquote %v, width %v: row %q ends past the right edge", style.isBlockquote(), width, tx.Text)
+					end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text(), " "), tx.TextSize(), tx.TextStyle()).Width
+					require.LessOrEqual(t, end, width-pad+0.5, "blockquote %v, width %v: row %q ends past the right edge", style.isBlockquote(), width, tx.Text())
 				}
 				require.Greater(t, rows, 1, "the text must wrap")
 			}

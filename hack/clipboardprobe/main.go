@@ -281,7 +281,7 @@ func runUI(a bellui.App) {
 	status := widget.NewLabel("capabilities: " + capabilities(cb))
 	status.SetWrapping(bellui.TextWrapWord)
 	preview := canvas.NewImageFromImage(image.NewNRGBA(image.Rect(0, 0, 1, 1)))
-	preview.FillMode = canvas.ImageFillContain
+	preview.SetFillMode(canvas.ImageFillContain)
 	preview.SetMinSize(geo.NewSize(128, 128))
 
 	report := func(format string, args ...any) {
@@ -303,7 +303,7 @@ func runUI(a bellui.App) {
 				report("no image on clipboard")
 				return
 			}
-			preview.Image = img
+			preview.SetImage(img)
 			preview.Refresh()
 			report("read %dx%d image", img.Bounds().Dx(), img.Bounds().Dy())
 		}),

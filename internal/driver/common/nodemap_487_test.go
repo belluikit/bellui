@@ -23,7 +23,7 @@ func TestWalkConfirmsTheNodeMapOncePerGeneration(t *testing.T) {
 	tree := &renderCacheTree{root: &RenderCacheNode{obj: container.NewWithoutLayout(rect)}}
 	c := &Canvas{}
 	c.Initialize(nil, func() {})
-	c.SetContentTreeAndFocusMgr(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.SetContentTreeAndFocusMgr(canvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 
 	c.walkTree(tree, nil, nil, nil, nil)
 	node, ok := c.nodeMap.Load(rect)

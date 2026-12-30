@@ -29,7 +29,7 @@ func markers(t *testing.T, c *Chart, pos geo.Position) []color.Color {
 	var got []color.Color
 	for _, o := range r.objects[len(r.cachedBaseObjs):] {
 		if m, ok := o.(*canvas.Circle); ok {
-			got = append(got, m.FillColor)
+			got = append(got, m.FillColor())
 		}
 	}
 	return got
@@ -92,7 +92,7 @@ func TestTooltip_MarkerIsTheDrawnColor(t *testing.T) {
 			var got color.Color
 			for _, o := range c.renderer.objects[len(c.renderer.cachedBaseObjs):] {
 				if m, ok := o.(*canvas.Circle); ok {
-					got = m.FillColor
+					got = m.FillColor()
 				}
 			}
 			if got != want {

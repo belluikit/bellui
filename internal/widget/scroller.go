@@ -82,8 +82,8 @@ func (r *scrollBarRenderer) Refresh() {
 	th := theme.CurrentForWidget(r.scrollBar)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.background.FillColor = th.Color(theme.ColorNameScrollBar, v)
-	r.background.CornerRadius = th.Size(theme.SizeNameScrollBarRadius)
+	r.background.SetFillColor(th.Color(theme.ColorNameScrollBar, v))
+	r.background.SetCornerRadius(th.Size(theme.SizeNameScrollBarRadius))
 	// The bar widget size no longer changes on hover (the hit area is
 	// permanently wide), so re-run the layout here to toggle between the
 	// thin idle visual and the full-width hovered one (pre-rebrand tracker #449).
@@ -109,7 +109,7 @@ func (b *scrollBar) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameScrollBar, v))
-	background.CornerRadius = th.Size(theme.SizeNameScrollBarRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameScrollBarRadius))
 	r := &scrollBarRenderer{
 		scrollBar:  b,
 		background: background,
@@ -239,7 +239,7 @@ func (r *scrollBarAreaRenderer) MinSize() geo.Size {
 func (r *scrollBarAreaRenderer) Refresh() {
 	th := theme.CurrentForWidget(r.area)
 	r.bar.Refresh()
-	r.background.FillColor = th.Color(theme.ColorNameScrollBarBackground, bellui.CurrentApp().Settings().ThemeVariant())
+	r.background.SetFillColor(th.Color(theme.ColorNameScrollBarBackground, bellui.CurrentApp().Settings().ThemeVariant()))
 	// The full-width track shows only while the bar draws expanded; over the
 	// thin idle (and touch) visual it would re-obscure the content edge the
 	// wide invisible hit area just freed (pre-rebrand tracker #17).

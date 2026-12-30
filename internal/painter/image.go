@@ -36,14 +36,14 @@ func paintImage(img *canvas.Image, width, height int) (dst image.Image, err erro
 		return dst, err
 	}
 
-	dst = img.Image
+	dst = img.Image()
 	if dst == nil {
 		dst = image.NewNRGBA(image.Rect(0, 0, width, height))
 	}
 
 	size := dst.Bounds().Size()
 	if width != size.X || height != size.Y {
-		dst = scaleImage(dst, width, height, img.ScaleMode)
+		dst = scaleImage(dst, width, height, img.ScaleMode())
 	}
 	return dst, err
 }

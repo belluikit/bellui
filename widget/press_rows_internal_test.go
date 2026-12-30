@@ -71,9 +71,9 @@ func assertRowShape(t *testing.T, obj core.CanvasObject, t0 *widget.PressTarget,
 	r := widget.PressFeedbackOf(t0).Ripple
 	assert.Equal(t, geo.Position{}, r.Position())
 	assert.Equal(t, obj.Size(), r.Size(), "the pressed state does not fill the row")
-	assert.Equal(t, radius, r.CornerRadius)
-	assert.Equal(t, geo.NewPos(6, 3), r.Center, "the ripple does not start at the press")
-	assertSameRGB(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, radius, r.CornerRadius())
+	assert.Equal(t, geo.NewPos(6, 3), r.Center(), "the ripple does not start at the press")
+	assertSameRGB(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func assertSameRGB(t *testing.T, want, got color.Color) {
@@ -88,9 +88,9 @@ func assertSameRGB(t *testing.T, want, got color.Color) {
 func assertTapFromCode(t *testing.T, t0 *widget.PressTarget, tap func()) {
 	t.Helper()
 	r := widget.PressFeedbackOf(t0).Ripple
-	r.Radius = 0
+	r.SetRadius(0)
 	tap()
-	assert.NotZero(t, r.Radius, "a tap from code showed no press")
+	assert.NotZero(t, r.Radius(), "a tap from code showed no press")
 }
 
 func TestListItem_PressFeedback(t *testing.T) {
@@ -160,11 +160,11 @@ func TestTreeNode_PressFeedback(t *testing.T) {
 	icon.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(1, 1)}})
 	r := widget.PressFeedbackOf(&icon.pressTarget).Ripple
 	assert.Equal(t, r.Size().Width, r.Size().Height)
-	assert.Equal(t, r.Size().Width/2, r.CornerRadius, "the icon's pressed state is not a circle")
+	assert.Equal(t, r.Size().Width/2, r.CornerRadius(), "the icon's pressed state is not a circle")
 	centre := r.Position().Add(geo.NewPos(r.Size().Width/2, r.Size().Height/2))
 	iconCentre := icon.Position().Add(geo.NewPos(icon.Size().Width/2, icon.Size().Height/2))
 	assert.Equal(t, iconCentre, centre, "the circle is not around the icon")
-	assert.Equal(t, geo.NewPos(r.Size().Width/2, r.Size().Height/2), r.Center, "the ripple does not spread from the icon's centre")
+	assert.Equal(t, geo.NewPos(r.Size().Width/2, r.Size().Height/2), r.Center(), "the ripple does not spread from the icon's centre")
 	assert.False(t, widget.PressFeedbackOf(&b.pressTarget).Pressed(), "a press on the icon pressed the row")
 
 	// Released off the icon, on the row, the icon's press ends.

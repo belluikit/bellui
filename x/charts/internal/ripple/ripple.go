@@ -38,15 +38,15 @@ func (s *Set) Place(phase float32, refresh func(*canvas.Circle)) {
 	phase = min(1, max(0, phase))
 	for _, r := range s.rings {
 		radius := r.from + (r.to-r.from)*phase
-		r.circle.Position1 = r.center.SubtractXY(radius, radius)
-		r.circle.Position2 = r.center.AddXY(radius, radius)
-		red, green, blue, _ := r.circle.StrokeColor.RGBA()
-		c, ok := r.circle.StrokeColor.(color.NRGBA) // its colour survives fading to nothing
+		r.circle.SetPosition1(r.center.SubtractXY(radius, radius))
+		r.circle.SetPosition2(r.center.AddXY(radius, radius))
+		red, green, blue, _ := r.circle.StrokeColor().RGBA()
+		c, ok := r.circle.StrokeColor().(color.NRGBA) // its colour survives fading to nothing
 		if !ok {
 			c = color.NRGBA{R: uint8(red >> 8), G: uint8(green >> 8), B: uint8(blue >> 8)}
 		}
 		c.A = uint8(180 * (1 - phase))
-		r.circle.StrokeColor = c
+		r.circle.SetStrokeColor(c)
 		if refresh != nil {
 			refresh(r.circle)
 		}

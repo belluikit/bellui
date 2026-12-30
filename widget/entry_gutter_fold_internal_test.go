@@ -55,16 +55,16 @@ func TestEntry_NonVirtualGutterAlignsAcrossFold(t *testing.T) {
 		if !ok {
 			continue
 		}
-		if txt.TextStyle.Monospace {
-			if _, err := strconv.Atoi(txt.Text); err == nil {
-				gutterY[txt.Text] = txt.Position().Y
+		if txt.TextStyle().Monospace {
+			if _, err := strconv.Atoi(txt.Text()); err == nil {
+				gutterY[txt.Text()] = txt.Position().Y
 			}
 			continue
 		}
 		// Visible rows have their original made transparent and a colored
 		// fragment appended; pick up only the visible (alpha > 0) fragments.
-		if _, _, _, a := txt.Color.RGBA(); a > 0 && txt.Text != "" {
-			contentY[txt.Text] = txt.Position().Y
+		if _, _, _, a := txt.Color().RGBA(); a > 0 && txt.Text() != "" {
+			contentY[txt.Text()] = txt.Position().Y
 		}
 	}
 

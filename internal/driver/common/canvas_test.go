@@ -42,7 +42,7 @@ func TestCanvas_walkTree(t *testing.T) {
 	tree := &renderCacheTree{root: &RenderCacheNode{obj: content}}
 	c := &Canvas{}
 	c.Initialize(nil, func() {})
-	c.SetContentTreeAndFocusMgr(&canvas.Rectangle{FillColor: theme.Color(theme.ColorNameBackground)})
+	c.SetContentTreeAndFocusMgr(canvas.NewRectangle(theme.Color(theme.ColorNameBackground)))
 
 	type nodeInfo struct {
 		obj                                     core.CanvasObject

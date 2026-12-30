@@ -98,8 +98,10 @@ var (
 func newPad(w bellui.Window) *pad {
 	big := func(s string, size float32) *canvas.Text {
 		t := canvas.NewText(s, white)
-		t.TextSize = size
-		t.TextStyle.Bold = true
+		t.SetTextSize(size)
+		style := t.TextStyle()
+		style.Bold = true
+		t.SetTextStyle(style)
 		return t
 	}
 	p := &pad{
@@ -123,7 +125,9 @@ func (p *pad) CreateRenderer() core.WidgetRenderer {
 	// stays inside that at any scale up to 2.5.
 	strip := canvas.NewRectangle(color.NRGBA{R: 0xc0, G: 0x20, B: 0x20, A: 0xff})
 	stripText := canvas.NewText("lost-lift strip", white)
-	stripText.TextStyle.Bold = true
+	style := stripText.TextStyle()
+	style.Bold = true
+	stripText.SetTextStyle(style)
 	stripBox := container.NewGridWrap(geo.NewSize(120, 4000), container.NewStack(strip, container.NewVBox(stripText)))
 	text := container.NewVBox(p.verdict, p.detail, p.drag, p.touches)
 	return widget.NewSimpleRenderer(container.NewStack(bg,
@@ -169,7 +173,7 @@ func (p *pad) showTouches(last string) {
 	if last != "" {
 		s += "   " + last
 	}
-	p.touches.Text = s
+	p.touches.SetText(s)
 	p.touches.Refresh()
 }
 
@@ -194,18 +198,21 @@ func (p *pad) DragEnd() {
 }
 
 func (p *pad) setDrag(s string, c color.Color) {
-	p.drag.Text, p.drag.Color = s, c
+	p.drag.SetText(s)
+	p.drag.SetColor(c)
 	p.drag.Refresh()
 }
 
 func (p *pad) setVerdict(ok bool, head, detail string) {
 	if ok {
-		p.verdict.Text, p.verdict.Color = "✓ "+head, green
+		p.verdict.SetText("✓ " + head)
+		p.verdict.SetColor(green)
 	} else {
 		p.problems++
-		p.verdict.Text, p.verdict.Color = "✗ "+head, red
+		p.verdict.SetText("✗ " + head)
+		p.verdict.SetColor(red)
 	}
-	p.detail.Text = fmt.Sprintf("%s   (landings %d, problems %d)", detail, p.landings, p.problems)
+	p.detail.SetText(fmt.Sprintf("%s   (landings %d, problems %d)", detail, p.landings, p.problems))
 	p.verdict.Refresh()
 	p.detail.Refresh()
 }
@@ -233,8 +240,8 @@ func (p *pad) trace(line string) {
 		id, _ := strconv.Atoi(m[1])
 		if mk := p.ids[id]; mk != nil {
 			mk.lost = true
-			mk.ring.FillColor = grey
-			mk.label.Text = fmt.Sprintf("%d lost", id)
+			mk.ring.SetFillColor(grey)
+			mk.label.SetText(fmt.Sprintf("%d lost", id))
 			mk.box.Refresh()
 		}
 		return
@@ -264,8 +271,8 @@ func (p *pad) trace(line string) {
 			p.markers.Add(mk.box)
 		}
 		mk.lost = false
-		mk.ring.FillColor = blue
-		mk.label.Text = strconv.Itoa(id)
+		mk.ring.SetFillColor(blue)
+		mk.label.SetText(strconv.Itoa(id))
 		mk.box.Refresh()
 		mk.box.Move(pos.Subtract(geo.NewPos(markerSize/2, markerSize/2)))
 	case "move":
@@ -325,9 +332,14 @@ func (p *pad) remove(id int) {
 
 func newMarker() *marker {
 	ring := canvas.NewCircle(blue)
-	ring.StrokeColor, ring.StrokeWidth = white, 3
+	ring.SetStrokeColor(white)
+	ring.SetStrokeWidth(3)
 	label := canvas.NewText("", white)
-	label.TextSize, label.TextStyle.Bold, label.Alignment = 26, true, bellui.TextAlignCenter
+	label.SetTextSize(26)
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
+	label.SetAlignment(bellui.TextAlignCenter)
 	box := container.NewStack(ring, container.NewCenter(label))
 	box.Resize(geo.NewSize(markerSize, markerSize))
 	return &marker{box: box, ring: ring, label: label}

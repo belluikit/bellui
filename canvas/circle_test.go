@@ -22,7 +22,7 @@ func TestCircle_FillColor(t *testing.T) {
 	c := color.White
 	circle := canvas.NewCircle(c)
 
-	assert.Equal(t, c, circle.FillColor)
+	assert.Equal(t, c, circle.FillColor())
 }
 
 func TestCircle_Resize(t *testing.T) {

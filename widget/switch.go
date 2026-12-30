@@ -221,8 +221,8 @@ func (s *Switch) HeightForWidth(width float32) float32 {
 func (s *Switch) CreateRenderer() core.WidgetRenderer {
 	s.ExtendBaseWidget(s)
 	track := canvas.NewRectangle(color.Transparent)
-	focus := &canvas.Circle{FillColor: color.Transparent}
-	thumb := &canvas.Circle{FillColor: color.Transparent}
+	focus := canvas.NewCircle(color.Transparent)
+	thumb := canvas.NewCircle(color.Transparent)
 
 	r := &switchRenderer{
 		// focus indicator sits behind the thumb so its halo reads as a ring.
@@ -291,40 +291,40 @@ func (r *switchRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	trackH := th.Size(theme.SizeNameSwitchTrackWidth) * 32.0 / 52.0
 
-	r.track.CornerRadius = trackH / 2
+	r.track.SetCornerRadius(trackH / 2)
 
 	if r.sw.on {
-		r.track.FillColor = th.Color(theme.ColorNamePrimary, v)
-		r.thumb.FillColor = th.Color(theme.ColorNameForegroundOnPrimary, v)
+		r.track.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+		r.thumb.SetFillColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 		if r.sw.Disabled() {
 			// M3's disabled selected switch: an on-surface track at 12% and a
 			// surface handle (md-comp-switch tokens, design system v0.192).
 			// The handle was on-surface, near black in a light theme, the
 			// heaviest thing on a page of dimmed controls (#1394).
-			r.track.FillColor = withAlpha(th.Color(theme.ColorNameOnSurface, v), 0x1f)
-			r.thumb.FillColor = th.Color(theme.ColorNameSurface, v)
+			r.track.SetFillColor(withAlpha(th.Color(theme.ColorNameOnSurface, v), 0x1f))
+			r.thumb.SetFillColor(th.Color(theme.ColorNameSurface, v))
 		}
 	} else {
-		r.track.FillColor = th.Color(theme.ColorNameSurfaceContainerHighest, v)
-		r.track.StrokeWidth = 2
-		r.track.StrokeColor = th.Color(theme.ColorNameOutline, v)
-		r.thumb.FillColor = th.Color(theme.ColorNameOutline, v)
+		r.track.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHighest, v))
+		r.track.SetStrokeWidth(2)
+		r.track.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
+		r.thumb.SetFillColor(th.Color(theme.ColorNameOutline, v))
 		if r.sw.Disabled() {
-			r.track.FillColor = th.Color(theme.ColorNameDisabledButton, v)
-			r.track.StrokeColor = th.Color(theme.ColorNameDisabled, v)
-			r.thumb.FillColor = th.Color(theme.ColorNameDisabled, v)
+			r.track.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
+			r.track.SetStrokeColor(th.Color(theme.ColorNameDisabled, v))
+			r.thumb.SetFillColor(th.Color(theme.ColorNameDisabled, v))
 		}
 	}
 
 	if r.sw.on {
-		r.track.StrokeWidth = 0
-		r.track.StrokeColor = color.Transparent
+		r.track.SetStrokeWidth(0)
+		r.track.SetStrokeColor(color.Transparent)
 	}
 
 	if r.sw.focused && !r.sw.Disabled() {
-		r.focusIndicator.FillColor = th.Color(theme.ColorNameFocus, v)
+		r.focusIndicator.SetFillColor(th.Color(theme.ColorNameFocus, v))
 	} else {
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	}
 
 	r.track.Refresh()

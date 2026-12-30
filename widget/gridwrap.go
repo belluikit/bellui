@@ -677,7 +677,7 @@ func (gw *gridWrapItem) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	gw.background = canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	gw.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	gw.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	gw.background.Hide()
 
 	ripple := widget.AttachPress(&gw.pressTarget, gw.pressShape)
@@ -784,12 +784,12 @@ func (gw *gridWrapItemRenderer) Refresh() {
 	th := gw.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	gw.item.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	gw.item.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if gw.item.selected {
-		gw.item.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		gw.item.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		gw.item.background.Show()
 	} else if gw.item.hovered {
-		gw.item.background.FillColor = th.Color(theme.ColorNameHover, v)
+		gw.item.background.SetFillColor(th.Color(theme.ColorNameHover, v))
 		gw.item.background.Show()
 	} else {
 		gw.item.background.Hide()

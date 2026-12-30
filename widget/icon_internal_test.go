@@ -19,7 +19,7 @@ func TestNewIcon(t *testing.T) {
 	if !ok {
 		t.Fail()
 	}
-	assert.Equal(t, theme.ConfirmIcon(), img.Resource)
+	assert.Equal(t, theme.ConfirmIcon(), img.Resource())
 }
 
 func TestIcon_Nil(t *testing.T) {
@@ -27,7 +27,7 @@ func TestIcon_Nil(t *testing.T) {
 	render := test.TempWidgetRenderer(t, icon)
 
 	assert.Len(t, render.Objects(), 1)
-	assert.Nil(t, render.Objects()[0].(*canvas.Image).Resource)
+	assert.Nil(t, render.Objects()[0].(*canvas.Image).Resource())
 }
 
 func TestIcon_MinSize(t *testing.T) {

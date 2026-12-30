@@ -74,7 +74,7 @@ func Test_mobileDriver_OneRefreshPaintsOneFrame(t *testing.T) {
 		})
 	}
 	for i := range 3 {
-		rect.FillColor = color.White
+		rect.SetFillColor(color.White)
 		refresh(1)
 		assert.Equal(t, 1, paintFrames(5), "refresh %d: one refresh, one frame", i)
 	}

@@ -19,7 +19,7 @@ import (
 // xExtent is how far left and right o draws.
 func xExtent(o core.CanvasObject) (float32, float32) {
 	if l, ok := o.(*canvas.Line); ok {
-		return min(l.Position1.X, l.Position2.X), max(l.Position1.X, l.Position2.X)
+		return min(l.Position1().X, l.Position2().X), max(l.Position1().X, l.Position2().X)
 	}
 	return o.Position().X, o.Position().X + o.Size().Width
 }

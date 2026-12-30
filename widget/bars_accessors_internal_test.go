@@ -164,7 +164,7 @@ func TestLoadingIndicator_ShapeOfTheSameRenderer(t *testing.T) {
 	test.NewTempApp(t)
 	l := NewLoadingIndicator(LoadingShapeRect)
 	r := cache.Renderer(l).(*loadingRenderer)
-	corner := func() float32 { return r.Objects()[0].(*canvas.Rectangle).CornerRadius }
+	corner := func() float32 { return r.Objects()[0].(*canvas.Rectangle).CornerRadius() }
 	assert.Equal(t, float32(8), corner())
 	l.SetShape(LoadingShapeText)
 	assert.Equal(t, float32(4), corner())

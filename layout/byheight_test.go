@@ -26,7 +26,7 @@ func square() *bellui.Container {
 // picture is an image of 2:1 that was given no size.
 func picture() *canvas.Image {
 	i := canvas.NewImageFromImage(image.NewRGBA(image.Rect(0, 0, 80, 40)))
-	i.FillMode = canvas.ImageFillContain
+	i.SetFillMode(canvas.ImageFillContain)
 	return i
 }
 
@@ -65,7 +65,7 @@ func TestByHeight_RowsGiveTheWidth(t *testing.T) {
 			assert.Equal(t, float32(32), sized.Size().Width, "an image with a size of its own")
 
 			stretched := picture()
-			stretched.FillMode = canvas.ImageFillStretch
+			stretched.SetFillMode(canvas.ImageFillStretch)
 			inSize(row(stretched), 500, 100)
 			assert.Equal(t, float32(1), stretched.Size().Width, "an image with no shape to keep")
 		})

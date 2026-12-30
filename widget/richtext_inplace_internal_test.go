@@ -28,7 +28,7 @@ const (
 func drawnRows(rt *RichText) []string {
 	var rows []string
 	for _, txt := range richTextRenderTexts(rt) {
-		rows = append(rows, txt.Text)
+		rows = append(rows, txt.Text())
 	}
 	return rows
 }

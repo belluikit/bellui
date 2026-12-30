@@ -110,7 +110,7 @@ func shadowReach(obj core.CanvasObject) float32 {
 	reach := float32(0)
 	for _, o := range tree.Objects(w, r) {
 		if s, ok := o.(*canvas.BoxShadow); ok {
-			reach = max(reach, s.BlurRadius*2+max(abs32(s.OffsetX), abs32(s.OffsetY)))
+			reach = max(reach, s.BlurRadius()*2+max(abs32(s.OffsetX()), abs32(s.OffsetY())))
 		}
 	}
 	return reach

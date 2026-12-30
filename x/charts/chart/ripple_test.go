@@ -18,7 +18,7 @@ import (
 // rings are the rings drawn: circles with a stroke and no fill.
 func rings(objs []core.CanvasObject) (rs []*canvas.Circle) {
 	for _, o := range objs {
-		if c, ok := o.(*canvas.Circle); ok && c.StrokeWidth > 0 && c.FillColor == color.Transparent {
+		if c, ok := o.(*canvas.Circle); ok && c.StrokeWidth() > 0 && c.FillColor() == color.Transparent {
 			rs = append(rs, c)
 		}
 	}
@@ -60,17 +60,17 @@ func TestRipple_MovesTheRings(t *testing.T) {
 	}
 	rs := rings(r.objects)
 	objects := len(r.objects)
-	center := rs[0].Position1.AddXY(rs[0].Size().Width/2, rs[0].Size().Height/2)
+	center := rs[0].Position1().AddXY(rs[0].Size().Width/2, rs[0].Size().Height/2)
 
 	at := func(phase float32) (width float32, alpha uint8) {
 		r.rippleStart = time.Now().Add(-time.Duration(phase * float32(ripple.Period)))
 		r.tickRipple()
 		c := rs[0]
-		mid := c.Position1.AddXY(c.Size().Width/2, c.Size().Height/2)
+		mid := c.Position1().AddXY(c.Size().Width/2, c.Size().Height/2)
 		if d := mid.Subtract(center); d.X*d.X+d.Y*d.Y > 0.01 {
 			t.Errorf("at phase %v the ring is centred on %v, want %v", phase, mid, center)
 		}
-		return c.Size().Width, c.StrokeColor.(color.NRGBA).A
+		return c.Size().Width, c.StrokeColor().(color.NRGBA).A
 	}
 	w0, a0 := at(0.1)
 	w1, a1 := at(0.9)

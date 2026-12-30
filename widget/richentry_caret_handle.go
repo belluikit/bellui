@@ -403,6 +403,6 @@ func (r *richEntryCaretGrabRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *richEntryCaretGrabRenderer) Refresh() {
-	r.dot.FillColor = r.grab.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
+	r.dot.SetFillColor(r.grab.owner.entry.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	r.dot.Refresh()
 }

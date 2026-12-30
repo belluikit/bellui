@@ -1147,11 +1147,11 @@ func (e *RichEntry) CreateRenderer() core.WidgetRenderer {
 	th := e.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	box := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
-	box.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	box.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 	border := canvas.NewRectangle(color.Transparent)
-	border.StrokeWidth = th.Size(theme.SizeNameInputBorder)
-	border.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
-	border.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	border.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
+	border.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
+	border.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 
 	cursor := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
 	cursor.Hide()
@@ -1226,25 +1226,25 @@ func (r *richEntryRenderer) refreshChrome() {
 	borderSize := th.Size(theme.SizeNameInputBorder)
 
 	if isOutlined {
-		r.box.FillColor = color.Transparent
+		r.box.SetFillColor(color.Transparent)
 	} else {
-		r.box.FillColor = th.Color(theme.ColorNameInputBackground, v)
+		r.box.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
 	}
-	r.border.StrokeWidth = borderSize
+	r.border.SetStrokeWidth(borderSize)
 
 	focused := e.focused && !e.Disabled()
 	switch {
 	case e.Disabled():
-		r.border.StrokeColor = th.Color(theme.ColorNameDisabled, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameDisabled, v))
 	case focused:
-		r.border.StrokeColor = th.Color(theme.ColorNamePrimary, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
 		if isOutlined || style == internaltheme.RenderStyleModern {
-			r.border.StrokeWidth = borderSize * 2
+			r.border.SetStrokeWidth(borderSize * 2)
 		}
 	case isOutlined:
-		r.border.StrokeColor = th.Color(theme.ColorNameOutline, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
 	default:
-		r.border.StrokeColor = th.Color(theme.ColorNameInputBorder, v)
+		r.border.SetStrokeColor(th.Color(theme.ColorNameInputBorder, v))
 	}
 	r.indicator = shapeEntryChrome(r.box, r.border, !isOutlined, focused,
 		th.Size(theme.SizeNameInputRadius), borderSize)
@@ -1264,7 +1264,7 @@ func (r *richEntryRenderer) Refresh() {
 		if bellui.CurrentApp().Settings().ShowAnimations() {
 			e.cursorAnim.start()
 		} else {
-			r.cursor.FillColor = e.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
+			r.cursor.SetFillColor(e.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 		}
 		r.cursor.Show()
 	} else {

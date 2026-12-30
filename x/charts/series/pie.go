@@ -178,16 +178,16 @@ func (r *pieRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			ly := centerY + float32(math.Sin(rad))*labelR
 
 			label := canvas.NewText(d.Name, sliceColor)
-			label.TextSize = 11
+			label.SetTextSize(11)
 			labelW := float32(len(d.Name))*7 + 10 // approximate width with padding
 			// Determine side by checking if the label point is left or right of center
 			if lx < centerX {
 				// Left side: text ends at the computed point
-				label.Alignment = bellui.TextAlignTrailing
+				label.SetAlignment(bellui.TextAlignTrailing)
 				label.Move(geo.NewPos(lx-labelW, ly-7))
 			} else {
 				// Right side: text starts at the computed point
-				label.Alignment = bellui.TextAlignLeading
+				label.SetAlignment(bellui.TextAlignLeading)
 				label.Move(geo.NewPos(lx, ly-7))
 			}
 			label.Resize(geo.NewSize(labelW, 14))

@@ -817,9 +817,9 @@ func (s *RangeSlider) CreateRenderer() core.WidgetRenderer {
 
 	track := canvas.NewRectangle(th.Color(theme.ColorNameInputBackground, v))
 	active := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
-	focusIndicator := &canvas.Circle{FillColor: color.Transparent}
-	lowThumb := &canvas.Circle{FillColor: th.Color(theme.ColorNameForeground, v)}
-	highThumb := &canvas.Circle{FillColor: th.Color(theme.ColorNameForeground, v)}
+	focusIndicator := canvas.NewCircle(color.Transparent)
+	lowThumb := canvas.NewCircle(th.Color(theme.ColorNameForeground, v))
+	highThumb := canvas.NewCircle(th.Color(theme.ColorNameForeground, v))
 
 	lowProxy := &rangeSliderThumb{slider: s, high: false}
 	lowProxy.ExtendBaseWidget(lowProxy)
@@ -989,38 +989,38 @@ func (r *rangeSliderRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	style := internaltheme.RenderStyleForWidget(r.slider)
 
-	r.track.FillColor = th.Color(theme.ColorNameInputBackground, v)
+	r.track.SetFillColor(th.Color(theme.ColorNameInputBackground, v))
 	if style == internaltheme.RenderStyleModern {
 		radius := th.Size(theme.SizeNameInputBorder) * 2
-		r.track.CornerRadius = radius
-		r.active.CornerRadius = radius
+		r.track.SetCornerRadius(radius)
+		r.active.SetCornerRadius(radius)
 	}
 
 	if r.slider.disabled {
 		disabled := th.Color(theme.ColorNameDisabled, v)
-		r.lowThumb.FillColor = disabled
-		r.highThumb.FillColor = disabled
-		r.active.FillColor = disabled
+		r.lowThumb.SetFillColor(disabled)
+		r.highThumb.SetFillColor(disabled)
+		r.active.SetFillColor(disabled)
 	} else {
 		fg := th.Color(theme.ColorNameForeground, v)
-		r.lowThumb.FillColor = fg
-		r.highThumb.FillColor = fg
+		r.lowThumb.SetFillColor(fg)
+		r.highThumb.SetFillColor(fg)
 		if style == internaltheme.RenderStyleModern {
-			r.active.FillColor = th.Color(theme.ColorNamePrimary, v)
+			r.active.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 		} else {
-			r.active.FillColor = fg
+			r.active.SetFillColor(fg)
 		}
 	}
 
 	switch {
 	case r.slider.disabled:
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	case r.slider.focused:
-		r.focusIndicator.FillColor = th.Color(theme.ColorNameFocus, v)
+		r.focusIndicator.SetFillColor(th.Color(theme.ColorNameFocus, v))
 	case r.slider.hovered:
-		r.focusIndicator.FillColor = th.Color(theme.ColorNameHover, v)
+		r.focusIndicator.SetFillColor(th.Color(theme.ColorNameHover, v))
 	default:
-		r.focusIndicator.FillColor = color.Transparent
+		r.focusIndicator.SetFillColor(color.Transparent)
 	}
 	r.focusIndicator.Refresh()
 

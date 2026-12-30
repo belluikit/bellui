@@ -43,12 +43,12 @@ func BenchmarkChoroplethFirstRasterizeBig(b *testing.B) {
 		objs := NewRenderer(TypeChoropleth).Render(RenderContext{Series: cs, Coord: gc, Viewport: vp, Color: color.White})
 		return objs[0].(*canvas.Raster)
 	}
-	render().Generator(900, 600) // warm the parse and the memo
+	render().Generator()(900, 600) // warm the parse and the memo
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		cs.raster = nil // force a genuine re-rasterisation, as a pan would
-		render().Generator(900, 600)
+		render().Generator()(900, 600)
 	}
 }
 
@@ -80,11 +80,11 @@ func BenchmarkChoroplethFirstRasterizeRealData(b *testing.B) {
 		objs := NewRenderer(TypeChoropleth).Render(RenderContext{Series: cs, Coord: gc, Viewport: vp, Color: color.White})
 		return objs[0].(*canvas.Raster)
 	}
-	render().Generator(900, 600) // warm the parse, as the async loader does
+	render().Generator()(900, 600) // warm the parse, as the async loader does
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		cs.raster = nil // a genuine new view, as a pan or zoom step produces
-		render().Generator(900, 600)
+		render().Generator()(900, 600)
 	}
 }

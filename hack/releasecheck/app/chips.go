@@ -144,7 +144,7 @@ func strokeCard() core.CanvasObject {
 	res := bellui.NewStaticResource("stroke.svg", []byte(strokeSVG))
 	img := func(px float32) core.CanvasObject {
 		i := canvas.NewImageFromResource(res)
-		i.FillMode = canvas.ImageFillContain
+		i.SetFillMode(canvas.ImageFillContain)
 		return container.NewGridWrap(geo.NewSquareSize(px), i)
 	}
 	return widget.NewCard("SVG strokes scale", "The same ring at 40 and 240 px",

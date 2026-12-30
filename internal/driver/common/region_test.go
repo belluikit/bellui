@@ -459,7 +459,7 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 						}
 					default:
 						if txt, ok := o.(*canvas.Text); ok {
-							txt.Text = fmt.Sprint("changed ", rnd.Intn(100000))
+							txt.SetText(fmt.Sprint("changed ", rnd.Intn(100000)))
 							txt.Refresh()
 							did = append(did, "text")
 						}
@@ -580,7 +580,7 @@ func TestPartialDirtyRegion_WalksOnlyWhatChanged(t *testing.T) {
 	assert.True(t, set)
 	assert.Equal(t, 1, c.RegionVisits(), "a moved object is visited alone (of %d)", full)
 
-	mark.FillColor = color.Black
+	mark.SetFillColor(color.Black)
 	mark.Refresh()
 	_, _, set = c.PartialDirtyRegion()
 	assert.True(t, set)

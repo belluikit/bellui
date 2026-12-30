@@ -49,16 +49,16 @@ func (r *bar3DRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	scene := canvas.NewScene3D()
 	if bs.Camera != nil {
-		scene.Camera = *bs.Camera
+		scene.SetCamera(*bs.Camera)
 	} else {
-		scene.Camera = canvas.Camera3D{
+		scene.SetCamera(canvas.Camera3D{
 			Position: canvas.Vec3{X: 4, Y: 4, Z: 6},
 			Target:   canvas.Vec3{X: 0, Y: 0, Z: 0},
 			Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
 			FOV:      40,
 			Near:     0.1,
 			Far:      100,
-		}
+		})
 	}
 
 	barSize := ResolveFloat32(bs.BarSize, DefaultBar3DSize)

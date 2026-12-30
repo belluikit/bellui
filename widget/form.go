@@ -213,7 +213,7 @@ func (f *Form) createInput(item *FormItem) core.CanvasObject {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	text := canvas.NewText(item.HintText, th.Color(theme.ColorNameOnSurfaceVariant, v))
-	text.TextSize = th.Size(theme.SizeNameCaptionText)
+	text.SetTextSize(th.Size(theme.SizeNameCaptionText))
 	item.helperOutput = text
 	f.updateHelperText(item)
 	textContainer := bellui.NewContainer(nil, text)
@@ -223,15 +223,12 @@ func (f *Form) createInput(item *FormItem) core.CanvasObject {
 func (f *Form) createLabel(text string) core.CanvasObject {
 	th := f.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	label := &canvas.Text{
-		Text:      text,
-		Alignment: bellui.TextAlignTrailing,
-		Color:     th.Color(theme.ColorNameOnSurface, v),
-		TextSize:  th.Size(theme.SizeNameText),
-		TextStyle: bellui.TextStyle{Bold: true},
-	}
+	label := canvas.NewText(text, th.Color(theme.ColorNameOnSurface, v))
+	label.SetAlignment(bellui.TextAlignTrailing)
+	label.SetTextSize(th.Size(theme.SizeNameText))
+	label.SetTextStyle(bellui.TextStyle{Bold: true})
 	if f.isVertical() {
-		label.Alignment = bellui.TextAlignLeading
+		label.SetAlignment(bellui.TextAlignLeading)
 	}
 
 	return bellui.NewContainer(&formLabelLayout{form: f}, label)
@@ -403,17 +400,17 @@ func (f *Form) updateHelperText(item *FormItem) bool {
 	}
 
 	if item.validationError == nil || showHintIfError {
-		item.helperOutput.Text = item.HintText
-		item.helperOutput.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
+		item.helperOutput.SetText(item.HintText)
+		item.helperOutput.SetColor(th.Color(theme.ColorNameOnSurfaceVariant, v))
 	} else {
-		item.helperOutput.Text = item.validationError.Error()
-		item.helperOutput.Color = th.Color(theme.ColorNameError, v)
+		item.helperOutput.SetText(item.validationError.Error())
+		item.helperOutput.SetColor(th.Color(theme.ColorNameError, v))
 	}
 	if f.disabled {
-		item.helperOutput.Color = th.Color(theme.ColorNameDisabled, v) // #1403
+		item.helperOutput.SetColor(th.Color(theme.ColorNameDisabled, v)) // #1403
 	}
 
-	if item.helperOutput.Text == "" {
+	if item.helperOutput.Text() == "" {
 		item.helperOutput.Hide()
 	} else {
 		item.helperOutput.Show()
@@ -439,17 +436,17 @@ func (f *Form) updateLabels() {
 		if !ok {
 			continue
 		}
-		l.TextSize = th.Size(theme.SizeNameText)
-		l.Color = th.Color(theme.ColorNameOnSurface, v)
+		l.SetTextSize(th.Size(theme.SizeNameText))
+		l.SetColor(th.Color(theme.ColorNameOnSurface, v))
 		if dis, ok := item.Widget.(core.Disableable); f.disabled || ok && dis.Disabled() {
-			l.Color = th.Color(theme.ColorNameDisabled, v)
+			l.SetColor(th.Color(theme.ColorNameDisabled, v))
 		}
 
-		l.Text = item.Text
+		l.SetText(item.Text)
 		if f.isVertical() {
-			l.Alignment = bellui.TextAlignLeading
+			l.SetAlignment(bellui.TextAlignLeading)
 		} else {
-			l.Alignment = bellui.TextAlignTrailing
+			l.SetAlignment(bellui.TextAlignTrailing)
 		}
 		l.Refresh()
 		f.updateHelperText(item)
@@ -756,7 +753,7 @@ func (f formItemLayout) HeightForWidth(objs []core.CanvasObject, width float32) 
 // hintHeight is the height of the hint under an item, 0 when it has none.
 func (f formItemLayout) hintHeight(objs []core.CanvasObject) float32 {
 	items := kids.Of(objs[1].(*bellui.Container))
-	if len(items) == 0 || items[0].(*canvas.Text).Text == "" {
+	if len(items) == 0 || items[0].(*canvas.Text).Text() == "" {
 		return 0
 	}
 	return objs[1].MinSize().Height + f.form.Theme().Size(theme.SizeNameInnerPadding)

@@ -166,12 +166,12 @@ func (s *BottomSheet) show(c core.Canvas, slide bool) {
 
 	// Drag handle.
 	handle := canvas.NewRectangle(color.Transparent)
-	handle.CornerRadius = 2
+	handle.SetCornerRadius(2)
 	handle.Resize(geo.NewSize(32, 4))
 
 	// Sheet background with content.
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = 28 // MD3: extra-large top corners
+	bg.SetCornerRadius(28) // MD3: extra-large top corners
 
 	s.layout = &bottomSheetLayout{handle: handle, bg: bg}
 	s.box = bellui.NewContainer(s.layout, bg, handle, orEmpty(s.content))
@@ -230,8 +230,8 @@ func (s *BottomSheet) place() (geo.Position, geo.Size) {
 func (s *BottomSheet) look() {
 	th := themeOn(s.canvas)
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	s.layout.handle.FillColor = th.Color(theme.ColorNameOnSurfaceVariant, v)
-	s.layout.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	s.layout.handle.SetFillColor(th.Color(theme.ColorNameOnSurfaceVariant, v))
+	s.layout.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 }
 
 // placeAgain places the open sheet again when it rests elsewhere by now: its canvas

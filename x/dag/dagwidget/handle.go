@@ -196,7 +196,9 @@ func (h *HandleWidget) DragEnd() {
 func (h *HandleWidget) CreateRenderer() core.WidgetRenderer {
 	r := &handleRenderer{
 		handle: h,
-		rect:   &canvas.Rectangle{StrokeWidth: 1},
+		rect: bellui.With(canvas.NewRectangle(nil), func(r *canvas.Rectangle) {
+			r.SetStrokeWidth(1)
+		}),
 	}
 	r.applyTheme()
 	return r
@@ -231,8 +233,8 @@ func (r *handleRenderer) applyTheme() {
 	th := partTheme(r.handle.Theme(), r.handle.target.resizeCanvas())
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	z := r.handle.zoom()
-	r.rect.FillColor = th.Color(theme.ColorNamePrimary, v)
-	r.rect.StrokeColor = th.Color(theme.ColorNameBackground, v)
-	r.rect.StrokeWidth = 1 * z
-	r.rect.CornerRadius = 2 * z
+	r.rect.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+	r.rect.SetStrokeColor(th.Color(theme.ColorNameBackground, v))
+	r.rect.SetStrokeWidth(1 * z)
+	r.rect.SetCornerRadius(2 * z)
 }

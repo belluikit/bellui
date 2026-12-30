@@ -77,8 +77,8 @@ func (r *colorPreviewRenderer) MinSize() geo.Size {
 func (r *colorPreviewRenderer) Refresh() {
 	r.background.Refresh()
 
-	r.old.FillColor = r.preview.previous
+	r.old.SetFillColor(r.preview.previous)
 	r.old.Refresh()
-	r.new.FillColor = r.preview.current
+	r.new.SetFillColor(r.preview.current)
 	r.new.Refresh()
 }

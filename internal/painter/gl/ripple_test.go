@@ -17,10 +17,11 @@ func TestRippleClipsEachCorner(t *testing.T) {
 	o := newOffscreenPainter(t)
 	r := canvas.NewRipple(color.NRGBA{R: 0xff, A: 0xff})
 	r.Resize(geo.NewSize(40, 40))
-	r.Center = geo.NewPos(20, 20)
-	r.Radius = 80
-	r.Opacity = 1
-	r.TopLeftCornerRadius, r.BottomLeftCornerRadius = 20, 20
+	r.SetCenter(geo.NewPos(20, 20))
+	r.SetRadius(80)
+	r.SetOpacity(1)
+	r.SetTopLeftCornerRadius(20)
+	r.SetBottomLeftCornerRadius(20)
 
 	img := o.paint(r) // drawn at (10, 10)
 	for _, c := range []struct {

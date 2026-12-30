@@ -27,8 +27,8 @@ func TestChart_SeriesLabelsTakeTheThemeForeground(t *testing.T) {
 		if value == nil {
 			t.Fatalf("variant %d: the gauge drew no value label", v)
 		}
-		if want := theme.DefaultTheme().Color(theme.ColorNameForeground, v); value.Color != want {
-			t.Errorf("variant %d: the gauge value is %v, want the theme's foreground %v", v, value.Color, want)
+		if want := theme.DefaultTheme().Color(theme.ColorNameForeground, v); value.Color() != want {
+			t.Errorf("variant %d: the gauge value is %v, want the theme's foreground %v", v, value.Color(), want)
 		}
 	}
 }

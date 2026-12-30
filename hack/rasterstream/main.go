@@ -169,7 +169,7 @@ func main() {
 	// Issue 1: streaming raster with no Generator — this is the documented
 	// SetPixels-only usage that used to crash under WebGPU.
 	noGen := canvas.NewRaster(nil)
-	noGen.Streaming = true
+	noGen.SetStreaming(true)
 	noGen.SetMinSize(geo.NewSize(frameW, frameH))
 
 	// Issue 2: the fyplayer workaround — a Generator is supplied purely to dodge
@@ -177,14 +177,14 @@ func main() {
 	withGen := canvas.NewRaster(func(w, h int) image.Image {
 		return image.NewRGBA(image.Rect(0, 0, w, h))
 	})
-	withGen.Streaming = true
+	withGen.SetStreaming(true)
 	withGen.SetMinSize(geo.NewSize(frameW, frameH))
 
 	// #38: the same frames, faded. GL always honoured Translucency; WebGPU and
 	// the software painter passed a hard-coded opaque alpha.
 	faded := canvas.NewRaster(nil)
-	faded.Streaming = true
-	faded.Translucency = 0.5
+	faded.SetStreaming(true)
+	faded.SetTranslucency(0.5)
 	faded.SetMinSize(geo.NewSize(frameW, frameH))
 
 	status := widget.NewLabel("frame 0")

@@ -26,31 +26,38 @@ func TestPainter_clippedShapeDrawsInPlace(t *testing.T) {
 	for name, make := range map[string]func() core.CanvasObject{
 		"rectangle stroke": func() core.CanvasObject {
 			r := canvas.NewRectangle(color.NRGBA{B: 0xd0, A: 0xff})
-			r.StrokeColor, r.StrokeWidth, r.CornerRadius = stroke, 2, 12
+			r.SetStrokeColor(stroke)
+			r.SetStrokeWidth(2)
+			r.SetCornerRadius(12)
 			return r
 		},
 		"circle": func() core.CanvasObject {
 			c := canvas.NewCircle(color.NRGBA{B: 0xd0, A: 0xff})
-			c.StrokeColor, c.StrokeWidth = stroke, 2
+			c.SetStrokeColor(stroke)
+			c.SetStrokeWidth(2)
 			return c
 		},
 		"arc": func() core.CanvasObject {
 			a := canvas.NewArc(0, 270, 0.4, color.NRGBA{B: 0xd0, A: 0xff})
-			a.StrokeColor, a.StrokeWidth = stroke, 2
+			a.SetStrokeColor(stroke)
+			a.SetStrokeWidth(2)
 			return a
 		},
 		"line": func() core.CanvasObject {
 			l := canvas.NewLine(stroke)
-			l.StrokeWidth = 2
+			l.SetStrokeWidth(2)
 			return l
 		},
 		"polygon": func() core.CanvasObject {
 			p := canvas.NewPolygon(3, stroke)
-			p.StrokeColor, p.StrokeWidth = color.NRGBA{G: 0xd0, A: 0xff}, 2
+			p.SetStrokeColor(color.NRGBA{G: 0xd0, A: 0xff})
+			p.SetStrokeWidth(2)
 			return p
 		},
 		"path": func() core.CanvasObject {
-			p := &canvas.Path{StrokeColor: stroke, StrokeWidth: 2}
+			p := &canvas.Path{}
+			p.SetStrokeColor(stroke)
+			p.SetStrokeWidth(2)
 			p.MoveTo(0, 0)
 			p.LineTo(60, 20)
 			p.LineTo(0, 40)
@@ -124,11 +131,11 @@ func TestPainter_clippedScene3DDrawsInPlace(t *testing.T) {
 	cut := float32(10) // the clip starts this far into the scene
 	paint := func(clipped bool) image.Image {
 		s := canvas.NewScene3D()
-		s.Meshes = []canvas.Mesh3D{{
+		s.SetMeshes([]canvas.Mesh3D{{
 			Vertices:  []canvas.Vec3{{X: -2, Y: -1.5, Z: 0}, {X: 2, Y: -1, Z: 0}, {X: 0, Y: 2, Z: 0}},
 			Faces:     []canvas.Face{{A: 0, B: 1, C: 2}},
 			FillColor: color.NRGBA{R: 0xd0, A: 0xff},
-		}}
+		}})
 		s.Resize(size)
 		var placed core.CanvasObject = s
 		s.Move(pos)

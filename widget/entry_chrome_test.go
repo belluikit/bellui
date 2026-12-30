@@ -24,11 +24,11 @@ func TestEntry_FilledIndicator(t *testing.T) {
 	r := test.TempWidgetRenderer(t, e).(*entryRenderer)
 	border := e.Theme().Size(theme.SizeNameInputBorder)
 
-	assert.Zero(t, r.border.StrokeWidth, "no outline")
+	assert.Zero(t, r.border.StrokeWidth(), "no outline")
 	assert.Equal(t, geo.NewSize(200-border*2, border), r.border.Size())
 	assert.Equal(t, geo.NewPos(border, 40-border*2), r.border.Position(), "along the box's bottom edge")
-	assert.Zero(t, r.box.CornerRadius, "square bottom corners")
-	assert.Positive(t, r.box.TopLeftCornerRadius)
+	assert.Zero(t, r.box.CornerRadius(), "square bottom corners")
+	assert.Positive(t, r.box.TopLeftCornerRadius())
 
 	w.Canvas().Focus(e)
 	assert.Equal(t, border*2, r.border.Size().Height, "focused: twice as thick")
@@ -37,8 +37,8 @@ func TestEntry_FilledIndicator(t *testing.T) {
 	e.style = EntryStyleOutlined
 	e.Refresh()
 	tree.CatchUpAll()
-	assert.Equal(t, border, r.border.StrokeWidth*0.5, "focused outline")
+	assert.Equal(t, border, r.border.StrokeWidth()*0.5, "focused outline")
 	assert.Equal(t, geo.NewSize(200-border-.5, 40-border-.5), r.border.Size())
-	assert.Positive(t, r.box.CornerRadius)
-	assert.Zero(t, r.box.TopLeftCornerRadius)
+	assert.Positive(t, r.box.CornerRadius())
+	assert.Zero(t, r.box.TopLeftCornerRadius())
 }

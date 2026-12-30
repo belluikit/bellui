@@ -18,11 +18,11 @@ import (
 // tech what it is, as Select does (#1921).
 
 func searchSelectFill(s *SearchSelect) any {
-	return cache.Renderer(s).(*searchSelectRenderer).bg.FillColor
+	return cache.Renderer(s).(*searchSelectRenderer).bg.FillColor()
 }
 
 func selectFill(s *Select) any {
-	return cache.Renderer(s).(*selectRenderer).background.FillColor
+	return cache.Renderer(s).(*selectRenderer).background.FillColor()
 }
 
 // newFocusWindow lays out a button, a SearchSelect and a Select in Tab order.

@@ -100,7 +100,7 @@ func TestIconButton_ButtonSizes(t *testing.T) {
 			off := (tc.container - tc.icon) / 2
 			assert.Equal(t, geo.NewPos(off, off), icon.Position(), "icon not centred")
 			bg := test.TempWidgetRenderer(t, b).Objects()[0].(*canvas.Rectangle)
-			assert.Equal(t, tc.container/2, bg.CornerRadius)
+			assert.Equal(t, tc.container/2, bg.CornerRadius())
 		})
 	}
 }

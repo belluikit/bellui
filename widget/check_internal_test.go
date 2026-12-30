@@ -48,19 +48,19 @@ func TestCheck_DisabledWhenChecked(t *testing.T) {
 	check.SetChecked(true)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "primary_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "primary_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheck_DisabledWhenUnchecked(t *testing.T) {
 	check := NewCheck("Hi", nil)
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "onSurfaceVariant_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "onSurfaceVariant_"))
 
 	check.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestCheckIsDisabledByDefault(t *testing.T) {
@@ -131,7 +131,7 @@ func TestCheck_Focused(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
-	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor }
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor() }
 
 	assert.False(t, check.focused)
 	assert.Equal(t, color.Transparent, indicator())
@@ -169,7 +169,7 @@ func TestCheck_Hovered(t *testing.T) {
 	w := test.NewWindow(check)
 	defer w.Close()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
-	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor }
+	indicator := func() color.Color { test.Frame(w.Canvas()); return render.focusIndicator.FillColor() }
 
 	check.SetChecked(true)
 	assert.False(t, check.hovered)
@@ -209,14 +209,14 @@ func TestCheck_HoveredOutsideActiveArea(t *testing.T) {
 
 	check.SetChecked(true)
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor())
 
 	ms := check.MinSize()
 	check.HoverIn(&event.HoverEvent{PointEvent: event.PointEvent{
 		Position: geo.NewPos(ms.Width+2, 1),
 	}})
 	assert.False(t, check.hovered)
-	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor)
+	assert.Equal(t, color.Transparent, render.focusIndicator.FillColor())
 }
 
 func TestCheck_TappedOutsideActiveArea(t *testing.T) {
@@ -267,12 +267,12 @@ func TestCheckRenderer_ApplyTheme(t *testing.T) {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	textSize := render.label.TextSize
+	textSize := render.label.TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		th := test.NewTheme()
 		render.applyTheme(th, v)
-		customTextSize = render.label.TextSize
+		customTextSize = render.label.TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -137,10 +139,11 @@ func streamHashes(c *glCanvas, buf []uint64) []uint64 {
 	h := fnv.New64a()
 	for _, tree := range c.ObjectTrees() {
 		driver.WalkVisibleObjectTree(tree, func(o core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-			if r, ok := o.(*canvas.Raster); ok && r.Streaming {
+			if r, ok := o.(*canvas.Raster); ok && r.Streaming() {
+				stream := shapes.StreamOf(r)
 				h.Reset()
-				h.Write(r.StreamPix)
-				if yuv := r.StreamYCbCr; yuv != nil {
+				h.Write(stream.Pix)
+				if yuv := stream.YCbCr; yuv != nil {
 					h.Write(yuv.Y)
 					h.Write(yuv.Cb)
 					h.Write(yuv.Cr)

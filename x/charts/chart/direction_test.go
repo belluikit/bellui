@@ -53,7 +53,7 @@ func rtlChart(t *testing.T, dir bellui.Direction) *Chart {
 func chartText(t *testing.T, c *Chart, s string) *canvas.Text {
 	t.Helper()
 	for _, o := range test.WidgetRenderer(c).Objects() {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text == s && txt.Visible() {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() == s && txt.Visible() {
 			return txt
 		}
 	}
@@ -93,8 +93,8 @@ func checkMirroredChrome(t *testing.T, ltr, rtl *Chart) {
 		if s == "+" {
 			want = bellui.TextDirectionAuto // no letter: the UI's
 		}
-		if r.TextStyle.Direction != want {
-			t.Errorf("chrome %q reads in direction %v, want %v (its letters')", s, r.TextStyle.Direction, want)
+		if r.TextStyle().Direction != want {
+			t.Errorf("chrome %q reads in direction %v, want %v (its letters')", s, r.TextStyle().Direction, want)
 		}
 	}
 
@@ -103,8 +103,8 @@ func checkMirroredChrome(t *testing.T, ltr, rtl *Chart) {
 		if r.Position() != l.Position() || r.Size() != l.Size() {
 			t.Errorf("axis label %q at %v %v right to left, want %v %v as left to right", s, r.Position(), r.Size(), l.Position(), l.Size())
 		}
-		if r.TextStyle.Direction != bellui.TextDirectionLTR {
-			t.Errorf("axis label %q reads in direction %v, want left to right", s, r.TextStyle.Direction)
+		if r.TextStyle().Direction != bellui.TextDirectionLTR {
+			t.Errorf("axis label %q reads in direction %v, want left to right", s, r.TextStyle().Direction)
 		}
 		// The UI swaps leading and trailing right to left; the label is
 		// swapped beforehand, so it lands where it did left to right.
@@ -112,8 +112,8 @@ func checkMirroredChrome(t *testing.T, ltr, rtl *Chart) {
 			bellui.TextAlignLeading: bellui.TextAlignTrailing, bellui.TextAlignTrailing: bellui.TextAlignLeading,
 			bellui.TextAlignCenter: bellui.TextAlignCenter,
 		}
-		if r.Alignment != swapped[l.Alignment] {
-			t.Errorf("axis label %q aligned %v right to left, want %v (left to right it is %v)", s, r.Alignment, swapped[l.Alignment], l.Alignment)
+		if r.Alignment() != swapped[l.Alignment()] {
+			t.Errorf("axis label %q aligned %v right to left, want %v (left to right it is %v)", s, r.Alignment(), swapped[l.Alignment()], l.Alignment())
 		}
 	}
 
@@ -170,9 +170,9 @@ func checkSameChrome(t *testing.T, want, c *Chart) {
 	t.Helper()
 	for _, s := range []string{"Sales", "By day", "Revenue", "Growth %", "Reset", "+", "-50", "Mon"} {
 		w, g := chartText(t, want, s), chartText(t, c, s)
-		if g.Position() != w.Position() || g.Size() != w.Size() || g.Alignment != w.Alignment || g.TextStyle.Direction != w.TextStyle.Direction {
+		if g.Position() != w.Position() || g.Size() != w.Size() || g.Alignment() != w.Alignment() || g.TextStyle().Direction != w.TextStyle().Direction {
 			t.Errorf("%q at %v %v (align %v, dir %v), want %v %v (align %v, dir %v)", s,
-				g.Position(), g.Size(), g.Alignment, g.TextStyle.Direction, w.Position(), w.Size(), w.Alignment, w.TextStyle.Direction)
+				g.Position(), g.Size(), g.Alignment(), g.TextStyle().Direction, w.Position(), w.Size(), w.Alignment(), w.TextStyle().Direction)
 		}
 	}
 }
@@ -236,10 +236,10 @@ func TestChart_RTLTooltipMirrored(t *testing.T) {
 	if marker == nil || text == nil {
 		t.Fatal("the tooltip has no marker or no text")
 	}
-	if marker.Position1.X < text.Position().X+text.Size().Width {
-		t.Errorf("the marker is at %v, left of the text ending at %v; want it on the right", marker.Position1.X, text.Position().X+text.Size().Width)
+	if marker.Position1().X < text.Position().X+text.Size().Width {
+		t.Errorf("the marker is at %v, left of the text ending at %v; want it on the right", marker.Position1().X, text.Position().X+text.Size().Width)
 	}
-	if marker.Position2.X > point.X {
-		t.Errorf("the tooltip reaches %v, past the point at %v; want it on the point's left", marker.Position2.X, point.X)
+	if marker.Position2().X > point.X {
+		t.Errorf("the tooltip reaches %v, past the point at %v; want it on the point's left", marker.Position2().X, point.X)
 	}
 }

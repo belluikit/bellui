@@ -289,7 +289,7 @@ func (b *Button) CreateRenderer() core.WidgetRenderer {
 	text.drawnDisabled = true // the button colours its label (#1393)
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameButton, v))
-	background.CornerRadius = buttonRadius(th)
+	background.SetCornerRadius(buttonRadius(th))
 
 	press := widget.NewPressFeedback()
 
@@ -460,7 +460,7 @@ func (b *Button) press(at geo.Position) {
 		return
 	}
 	if r := b.renderer(); r != nil {
-		r.press.Press(at, b.Size(), r.background.CornerRadius, r.contentColor())
+		r.press.Press(at, b.Size(), r.background.CornerRadius(), r.contentColor())
 	}
 }
 
@@ -476,7 +476,7 @@ func (b *Button) tapFeedback(ev *event.PointEvent) {
 	if ev != nil {
 		at = ev.Position
 	}
-	r.press.Tap(at, b.Size(), r.background.CornerRadius, r.contentColor())
+	r.press.Tap(at, b.Size(), r.background.CornerRadius(), r.contentColor())
 }
 
 func (b *Button) renderer() *buttonRenderer {
@@ -611,7 +611,7 @@ func (r *buttonRenderer) applyTheme() {
 	}
 
 	if bg := r.background; bg != nil {
-		bg.FillColor = bgColor
+		bg.SetFillColor(bgColor)
 
 		// MD3 pill shape (height/2).
 		minH := th.Size(theme.SizeNameButtonMinHeight)
@@ -619,25 +619,25 @@ func (r *buttonRenderer) applyTheme() {
 		if h < minH {
 			h = minH
 		}
-		bg.CornerRadius = h / 2
+		bg.SetCornerRadius(h / 2)
 
 		// MD3 button style-specific border handling.
 		switch r.button.style {
 		case ButtonStyleOutlined:
-			bg.StrokeWidth = 1
-			bg.StrokeColor = th.Color(r.outlineColorName(), v)
+			bg.SetStrokeWidth(1)
+			bg.SetStrokeColor(th.Color(r.outlineColorName(), v))
 		case ButtonStyleText:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		case ButtonStyleElevated:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		default:
-			bg.StrokeWidth = 0
-			bg.StrokeColor = color.Transparent
+			bg.SetStrokeWidth(0)
+			bg.SetStrokeColor(color.Transparent)
 		}
 		bg.Refresh()
-		r.applyElevation(th, v, bg.CornerRadius)
+		r.applyElevation(th, v, bg.CornerRadius())
 	}
 
 	// Hide gradient overlay — all styles now use MD3 flat fill.
@@ -647,8 +647,8 @@ func (r *buttonRenderer) applyTheme() {
 
 	r.label.segments[0].(*TextSegment).Style.ColorName = fgColorName
 	r.label.Refresh()
-	if r.icon != nil && r.icon.Resource != nil {
-		icon := r.icon.Resource
+	if r.icon != nil && r.icon.Resource() != nil {
+		icon := r.icon.Resource()
 		if r.button.importance != MediumImportance && r.button.importance != LowImportance {
 			if thRes, ok := icon.(bellui.ThemedResource); ok {
 				if thRes.ThemeColorName() != fgColorName {
@@ -656,7 +656,7 @@ func (r *buttonRenderer) applyTheme() {
 				}
 			}
 		}
-		r.icon.Resource = icon
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 	}
 }
@@ -674,9 +674,11 @@ func (r *buttonRenderer) applyElevation(th bellui.Theme, v bellui.ThemeVariant, 
 	if b.hovered {
 		level = widget.ButtonLevel
 	}
-	r.shadow.BlurRadius, r.shadow.OffsetY = widget.ShadowGeometry(level)
-	r.shadow.Color = th.Color(theme.ColorNameShadow, v)
-	r.shadow.CornerRadius = cornerRadius
+	blur, offset := widget.ShadowGeometry(level)
+	r.shadow.SetBlurRadius(blur)
+	r.shadow.SetOffsetY(offset)
+	r.shadow.SetColor(th.Color(theme.ColorNameShadow, v))
+	r.shadow.SetCornerRadius(cornerRadius)
 	r.shadow.Show()
 	r.shadow.Refresh()
 }
@@ -819,13 +821,13 @@ func (r *buttonRenderer) updateIconAndText() {
 		icon := r.button.icon
 		if r.icon == nil {
 			r.icon = canvas.NewImageFromResource(icon)
-			r.icon.FillMode = canvas.ImageFillContain
+			r.icon.SetFillMode(canvas.ImageFillContain)
 			r.SetObjects([]core.CanvasObject{r.shadow, r.background, r.gradientBG, r.press.Ripple, r.label, r.icon})
 		}
 		if r.button.Disabled() {
 			icon = theme.NewDisabledResource(icon)
 		}
-		r.icon.Resource = icon
+		r.icon.SetResource(icon)
 		r.icon.Refresh()
 		r.icon.Show()
 	} else if r.icon != nil {

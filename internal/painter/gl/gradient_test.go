@@ -164,7 +164,8 @@ func TestGradientShaderMatchesGenerate(t *testing.T) {
 	}
 	cases["radial offset"] = func() core.CanvasObject {
 		g := canvas.NewRadialGradient(red, blue)
-		g.CenterOffsetX, g.CenterOffsetY = 0.2, -0.3
+		g.SetCenterOffsetX(0.2)
+		g.SetCenterOffsetY(-0.3)
 		g.Resize(geo.NewSize(70, 50))
 		return g
 	}
@@ -175,7 +176,7 @@ func TestGradientShaderMatchesGenerate(t *testing.T) {
 	}
 	cases["linear three stops"] = func() core.CanvasObject {
 		g := canvas.NewLinearGradient(nil, nil, 270)
-		g.Stops = []canvas.GradientStop{{Color: red, Position: 0}, {Color: color.NRGBA{G: 255, A: 255}, Position: 0.3}, {Color: blue, Position: 1}}
+		g.SetStops([]canvas.GradientStop{{Color: red, Position: 0}, {Color: color.NRGBA{G: 255, A: 255}, Position: 0.3}, {Color: blue, Position: 1}})
 		g.Resize(geo.NewSize(70, 40))
 		return g
 	}

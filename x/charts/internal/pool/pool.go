@@ -50,20 +50,18 @@ func (p *ObjectPool) Line(p1, p2 geo.Position, c color.Color, width float32) *ca
 	if p.lineIdx < len(p.lines) {
 		l := p.lines[p.lineIdx]
 		p.lineIdx++
-		l.Position1 = p1
-		l.Position2 = p2
-		l.StrokeColor = c
-		l.StrokeWidth = width
+		l.SetPosition1(p1)
+		l.SetPosition2(p2)
+		l.SetStrokeColor(c)
+		l.SetStrokeWidth(width)
 		l.Show()
 		return l
 	}
 
-	l := &canvas.Line{
-		Position1:   p1,
-		Position2:   p2,
-		StrokeColor: c,
-		StrokeWidth: width,
-	}
+	l := canvas.NewLine(c)
+	l.SetPosition1(p1)
+	l.SetPosition2(p2)
+	l.SetStrokeWidth(width)
 	p.lines = append(p.lines, l)
 	p.lineIdx++
 	return l
@@ -77,10 +75,10 @@ func (p *ObjectPool) Rect(pos geo.Position, size geo.Size, fill color.Color) *ca
 	if p.rectIdx < len(p.rects) {
 		r := p.rects[p.rectIdx]
 		p.rectIdx++
-		r.FillColor = fill
-		r.StrokeColor = nil
-		r.StrokeWidth = 0
-		r.CornerRadius = 0
+		r.SetFillColor(fill)
+		r.SetStrokeColor(nil)
+		r.SetStrokeWidth(0)
+		r.SetCornerRadius(0)
 		r.Move(pos)
 		r.Resize(size)
 		r.Show()
@@ -103,18 +101,18 @@ func (p *ObjectPool) Circle(center geo.Position, radius float32, fill color.Colo
 	if p.circleIdx < len(p.circles) {
 		c := p.circles[p.circleIdx]
 		p.circleIdx++
-		c.FillColor = fill
-		c.StrokeColor = nil
-		c.StrokeWidth = 0
-		c.Position1 = geo.NewPos(center.X-radius, center.Y-radius)
-		c.Position2 = geo.NewPos(center.X+radius, center.Y+radius)
+		c.SetFillColor(fill)
+		c.SetStrokeColor(nil)
+		c.SetStrokeWidth(0)
+		c.SetPosition1(geo.NewPos(center.X-radius, center.Y-radius))
+		c.SetPosition2(geo.NewPos(center.X+radius, center.Y+radius))
 		c.Show()
 		return c
 	}
 
 	c := canvas.NewCircle(fill)
-	c.Position1 = geo.NewPos(center.X-radius, center.Y-radius)
-	c.Position2 = geo.NewPos(center.X+radius, center.Y+radius)
+	c.SetPosition1(geo.NewPos(center.X-radius, center.Y-radius))
+	c.SetPosition2(geo.NewPos(center.X+radius, center.Y+radius))
 	p.circles = append(p.circles, c)
 	p.circleIdx++
 	return c
@@ -130,18 +128,18 @@ func (p *ObjectPool) Polygon(center geo.Position, size float32, sides uint, fill
 	var poly *canvas.Polygon
 	if p.polyIdx < len(p.polygons) {
 		poly = p.polygons[p.polyIdx]
-		poly.StrokeColor = nil
-		poly.StrokeWidth = 0
-		poly.CornerRadius = 0
-		poly.Angle = 0
+		poly.SetStrokeColor(nil)
+		poly.SetStrokeWidth(0)
+		poly.SetCornerRadius(0)
+		poly.SetAngle(0)
 		poly.Show()
 	} else {
 		poly = &canvas.Polygon{}
 		p.polygons = append(p.polygons, poly)
 	}
 	p.polyIdx++
-	poly.FillColor = fill
-	poly.Sides = sides
+	poly.SetFillColor(fill)
+	poly.SetSides(sides)
 	poly.Move(geo.NewPos(center.X-size/2, center.Y-size/2))
 	poly.Resize(geo.NewSize(size, size))
 	return poly
@@ -155,20 +153,20 @@ func (p *ObjectPool) Text(text string, c color.Color, size float32) *canvas.Text
 	if p.textIdx < len(p.texts) {
 		t := p.texts[p.textIdx]
 		p.textIdx++
-		t.Text = text
-		t.Color = c
-		t.TextSize = size
+		t.SetText(text)
+		t.SetColor(c)
+		t.SetTextSize(size)
 		t.Show()
 		// A reused text starts as a new one does: what its last use set
 		// (bold, an alignment, a direction the chart pinned it to right to
 		// left, #1758) does not carry over to a use that does not set it.
-		t.Alignment = bellui.TextAlignLeading
-		t.TextStyle = bellui.TextStyle{}
+		t.SetAlignment(bellui.TextAlignLeading)
+		t.SetTextStyle(bellui.TextStyle{})
 		return t
 	}
 
 	t := canvas.NewText(text, c)
-	t.TextSize = size
+	t.SetTextSize(size)
 	p.texts = append(p.texts, t)
 	p.textIdx++
 	return t

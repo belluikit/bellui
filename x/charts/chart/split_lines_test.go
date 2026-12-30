@@ -19,14 +19,14 @@ func gridLinePositions(r *chartRenderer) (xs, ys []float32) {
 	gc := style.NewResolver(r.chart.Theme(), bellui.CurrentApp().Settings().ThemeVariant()).GridLineColor()
 	for _, o := range r.objects {
 		l, ok := o.(*canvas.Line)
-		if !ok || l.StrokeWidth != 0.5 || !sameColor(l.StrokeColor, gc) {
+		if !ok || l.StrokeWidth() != 0.5 || !sameColor(l.StrokeColor(), gc) {
 			continue
 		}
 		switch {
-		case l.Position1.X == l.Position2.X:
-			xs = append(xs, l.Position1.X)
-		case l.Position1.Y == l.Position2.Y:
-			ys = append(ys, l.Position1.Y)
+		case l.Position1().X == l.Position2().X:
+			xs = append(xs, l.Position1().X)
+		case l.Position1().Y == l.Position2().Y:
+			ys = append(ys, l.Position1().Y)
 		}
 	}
 	sort.Slice(xs, func(i, j int) bool { return xs[i] < xs[j] })
@@ -39,8 +39,8 @@ func gridLinePositions(r *chartRenderer) (xs, ys []float32) {
 func tickMarkXs(r *chartRenderer) []float32 {
 	var xs []float32
 	for _, o := range r.objects {
-		if l, ok := o.(*canvas.Line); ok && sameColor(l.StrokeColor, xLine) && l.Position1.X == l.Position2.X {
-			xs = append(xs, l.Position1.X)
+		if l, ok := o.(*canvas.Line); ok && sameColor(l.StrokeColor(), xLine) && l.Position1().X == l.Position2().X {
+			xs = append(xs, l.Position1().X)
 		}
 	}
 	sort.Slice(xs, func(i, j int) bool { return xs[i] < xs[j] })

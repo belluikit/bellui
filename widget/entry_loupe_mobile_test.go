@@ -45,7 +45,7 @@ func TestEntry_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 
 	dragEndHandleTo(e, 0, 11)
 	assert.True(t, l.Visible(), "loupe shown while the handle drag is active")
-	assert.Equal(t, "hello world this is a test", l.text.Text,
+	assert.Equal(t, "hello world this is a test", l.text.Text(),
 		"loupe magnifies the dragged row's text")
 
 	// The caret marker sits over the drag target's true canvas x.
@@ -142,7 +142,7 @@ func TestEntry_Loupe_ShownDuringCaretHandleDrag(t *testing.T) {
 	}})
 
 	assert.True(t, l.Visible(), "loupe shown while the caret drag is active")
-	assert.Equal(t, "hello world this is a test", l.text.Text)
+	assert.Equal(t, "hello world this is a test", l.text.Text())
 	assert.False(t, l.highlight.Visible(), "a caret drag highlights nothing")
 
 	// The caret marker sits over the dragged caret's true canvas x.

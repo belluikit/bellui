@@ -406,9 +406,11 @@ func (b *AuthButton) preset() auth.ProviderPreset {
 func (b *AuthButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = 4
+	bg.SetCornerRadius(4)
 	label := canvas.NewText("", color.Transparent)
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
 	r := &authButtonRenderer{
 		bg:    bg,
@@ -433,11 +435,11 @@ type authButtonRenderer struct {
 // sync gives the parts the label, the logo and the colours to show.
 func (r *authButtonRenderer) sync() {
 	preset := r.btn.preset()
-	r.label.Text = r.btn.text
-	if r.label.Text == "" {
-		r.label.Text = preset.ButtonText
+	r.label.SetText(r.btn.text)
+	if r.label.Text() == "" {
+		r.label.SetText(preset.ButtonText)
 	}
-	r.label.TextSize = r.btn.Theme().Size(theme.SizeNameBodyLarge)
+	r.label.SetTextSize(r.btn.Theme().Size(theme.SizeNameBodyLarge))
 
 	r.logo = r.btn.logo
 	if r.logo == nil {
@@ -448,7 +450,7 @@ func (r *authButtonRenderer) sync() {
 		r.logoImg = nil
 	case r.logoImg == nil:
 		r.logoImg = canvas.NewImageFromResource(r.logo)
-		r.logoImg.FillMode = canvas.ImageFillContain
+		r.logoImg.SetFillMode(canvas.ImageFillContain)
 	}
 	objects := []core.CanvasObject{r.bg, r.press, r.label}
 	if r.logoImg != nil {
@@ -464,19 +466,19 @@ func (r *authButtonRenderer) sync() {
 func (r *authButtonRenderer) applyColors() {
 	preset := r.btn.preset()
 	if !r.btn.Disabled() {
-		r.bg.FillColor = preset.BgColor
-		r.label.Color = preset.TextColor
+		r.bg.SetFillColor(preset.BgColor)
+		r.label.SetColor(preset.TextColor)
 		if r.logoImg != nil {
-			r.logoImg.Resource = r.logo
+			r.logoImg.SetResource(r.logo)
 		}
 		return
 	}
 	th := r.btn.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameDisabledButton, v)
-	r.label.Color = th.Color(theme.ColorNameDisabled, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
+	r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	if r.logoImg != nil {
-		r.logoImg.Resource = theme.NewDisabledResource(r.logo)
+		r.logoImg.SetResource(theme.NewDisabledResource(r.logo))
 	}
 }
 

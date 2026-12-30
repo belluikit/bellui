@@ -135,8 +135,8 @@ func TestDrawTextOnPath_LetterSpacing(t *testing.T) {
 			p.MoveTo(0, 0)
 			p.LineTo(600, 0)
 		})
-		top.TextSize = 40
-		top.TextStyle = spaced(spacing)
+		top.SetTextSize(40)
+		top.SetTextStyle(spaced(spacing))
 		img := DrawTextOnPath(top, 1)
 		require.NotNil(t, img)
 		return inkSpan(t, img)

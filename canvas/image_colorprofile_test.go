@@ -28,7 +28,7 @@ func TestImage_ConvertsDeclaredProfileToSRGB(t *testing.T) {
 	img := canvas.NewImageFromResource(bellui.NewStaticResource("grid-p3.png", data))
 	img.Resize(geo.NewSize(27, 27))
 	img.Refresh()
-	require.NotNil(t, img.Image)
+	require.NotNil(t, img.Image())
 
 	f, err := os.Open(filepath.Join(dir, "grid-p3.colorsync-srgb.png"))
 	require.NoError(t, err)
@@ -41,7 +41,7 @@ func TestImage_ConvertsDeclaredProfileToSRGB(t *testing.T) {
 	differ := 0
 	for y := range 27 {
 		for x := range 27 {
-			got := color.NRGBAModel.Convert(img.Image.At(x, y)).(color.NRGBA)
+			got := color.NRGBAModel.Convert(img.Image().At(x, y)).(color.NRGBA)
 			ref := color.NRGBAModel.Convert(want.At(x, y)).(color.NRGBA)
 			if got != color.NRGBAModel.Convert(raw.At(x, y)).(color.NRGBA) {
 				differ++
@@ -61,14 +61,14 @@ func TestImage_NoProfileUnchanged(t *testing.T) {
 	img := canvas.NewImageFromResource(bellui.NewStaticResource("bellui.png", raw))
 	img.Resize(geo.NewSize(64, 64))
 	img.Refresh()
-	require.NotNil(t, img.Image)
+	require.NotNil(t, img.Image())
 	plain, err := png.Decode(mustOpen(t, filepath.Join("..", "theme", "testdata", "bellui.png")))
 	require.NoError(t, err)
 	b := plain.Bounds()
-	require.Equal(t, b, img.Image.Bounds())
+	require.Equal(t, b, img.Image().Bounds())
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
-			if p, g := color.NRGBAModel.Convert(plain.At(x, y)), color.NRGBAModel.Convert(img.Image.At(x, y)); p != g {
+			if p, g := color.NRGBAModel.Convert(plain.At(x, y)), color.NRGBAModel.Convert(img.Image().At(x, y)); p != g {
 				t.Fatalf("pixel (%d,%d) is %v, decoded as %v: an image without a profile was changed", x, y, g, p)
 			}
 		}

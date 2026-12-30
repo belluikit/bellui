@@ -124,12 +124,12 @@ func TestList_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	selected = 0
 	row = listRow(t, l, 1)
-	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), row.background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), row.background.FillColor())
 
 	l.Enable()
 	tree.CatchUpAll()
 	assert.False(t, l.Disabled())
-	assert.Equal(t, themeColor(l, theme.ColorNameSelection), listRow(t, l, 1).background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameSelection), listRow(t, l, 1).background.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(listRow(t, l, 2))
@@ -144,7 +144,7 @@ func TestList_Disable(t *testing.T) {
 	focusRow := l.currentFocus
 	l.Disable()
 	assert.Nil(t, c.Focused(), "a disabled list kept the focus")
-	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), listRow(t, l, 2).background.FillColor)
+	assert.Equal(t, themeColor(l, theme.ColorNameDisabledButton), listRow(t, l, 2).background.FillColor())
 	l.TypedKey(&event.KeyEvent{Name: event.KeyDown})
 	assert.Equal(t, focusRow, l.currentFocus, "a key moved the disabled list's focus row")
 	assertTabSkips(t, c, other)
@@ -216,13 +216,13 @@ func checkTreeDisable(t *testing.T, d core.Disableable, tr *Tree, a, b string) {
 	tree.CatchUpAll()
 	selected = 0
 	bg := cache.Renderer(leaves[b]).(*treeNodeRenderer).background
-	assert.Equal(t, themeColor(tr, theme.ColorNameDisabledButton), bg.FillColor)
+	assert.Equal(t, themeColor(tr, theme.ColorNameDisabledButton), bg.FillColor())
 
 	d.Enable()
 	tree.CatchUpAll()
 	assert.False(t, d.Disabled())
 	assert.NotEqual(t, "*theme.DisabledResource", fmt.Sprintf("%T", icon.resource))
-	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor)
+	assert.Equal(t, themeColor(tr, theme.ColorNameSelection), bg.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(icon)
@@ -349,21 +349,21 @@ func TestTreeView_Disable(t *testing.T) {
 	// The look: buttons, node icon, default label, and a row selected from code.
 	assert.True(t, ra.chevron.Disabled(), "the expand button is not disabled")
 	assert.True(t, ra.renameBtn.Disabled() && ra.deleteBtn.Disabled(), "the row buttons are not disabled")
-	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource)
+	assert.IsType(t, &theme.DisabledResource{}, ra.icon.Resource())
 	assert.Equal(t, LowImportance, ra.content.(*Label).importance)
 	tv.Select("a")
 	tree.CatchUpAll()
 	selected = 0
-	assert.Equal(t, themeColor(tv, theme.ColorNameDisabledButton), ra.bg.FillColor)
+	assert.Equal(t, themeColor(tv, theme.ColorNameDisabledButton), ra.bg.FillColor())
 
 	tv.Enable()
 	tree.CatchUpAll()
 	assert.False(t, tv.Disabled())
 	_, ra = treeViewRow(t, tv, "a")
 	assert.False(t, ra.chevron.Disabled())
-	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource)
+	assert.Equal(t, theme.FolderIcon(), ra.icon.Resource())
 	assert.Equal(t, MediumImportance, ra.content.(*Label).importance)
-	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor)
+	assert.Equal(t, themeColor(tv, theme.ColorNameSecondaryContainer), ra.bg.FillColor())
 
 	// Enabled, the same input works.
 	test.Tap(ra.chevron)
@@ -419,14 +419,14 @@ func TestCarousel_Disable(t *testing.T) {
 
 	// The look: the buttons and the dots.
 	assert.True(t, r.prevBtn.Disabled() && r.nextBtn.Disabled(), "the buttons are not disabled")
-	assert.Equal(t, themeColor(car, theme.ColorNameDisabled), r.dots[1].FillColor)
-	assert.Equal(t, themeColor(car, theme.ColorNameDisabledButton), r.dots[0].FillColor)
+	assert.Equal(t, themeColor(car, theme.ColorNameDisabled), r.dots[1].FillColor())
+	assert.Equal(t, themeColor(car, theme.ColorNameDisabledButton), r.dots[0].FillColor())
 
 	car.Enable()
 	tree.CatchUpAll()
 	assert.False(t, car.Disabled())
 	assert.False(t, r.prevBtn.Disabled() || r.nextBtn.Disabled())
-	assert.Equal(t, themeColor(car, theme.ColorNamePrimary), r.dots[1].FillColor)
+	assert.Equal(t, themeColor(car, theme.ColorNamePrimary), r.dots[1].FillColor())
 
 	// Enabled, the same input works.
 	test.Drag(c, mid, -150, 0)

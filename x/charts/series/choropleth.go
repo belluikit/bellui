@@ -152,7 +152,7 @@ func (r *choroplethRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	raster.Move(geo.NewPos(vp.X, vp.Y))
 	raster.Resize(geo.NewSize(vp.W, vp.H))
-	raster.ScaleMode = canvas.ImageScaleSmooth
+	raster.SetScaleMode(canvas.ImageScaleSmooth)
 
 	return []core.CanvasObject{raster}
 }

@@ -53,8 +53,8 @@ func Test_snapshot(t *testing.T) {
 		"circle with stroke": {
 			content: func() core.CanvasObject {
 				c := belluicanvas.NewCircle(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				c.StrokeWidth = 3
-				c.StrokeColor = theme.Color(theme.ColorNameBackground)
+				c.SetStrokeWidth(3)
+				c.SetStrokeColor(theme.Color(theme.ColorNameBackground))
 				return c
 			}(),
 			size: geo.NewSize(42, 42),
@@ -142,7 +142,7 @@ func Test_snapshot(t *testing.T) {
 		"image with translucency": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomOutIcon())
-				img.Translucency = 0.3
+				img.SetTranslucency(0.3)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -154,7 +154,7 @@ func Test_snapshot(t *testing.T) {
 		"image with fill mode contain": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomOutIcon())
-				img.FillMode = belluicanvas.ImageFillContain
+				img.SetFillMode(belluicanvas.ImageFillContain)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -166,7 +166,7 @@ func Test_snapshot(t *testing.T) {
 		"image with fill mode original": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ZoomInIcon())
-				img.FillMode = belluicanvas.ImageFillOriginal
+				img.SetFillMode(belluicanvas.ImageFillOriginal)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -178,7 +178,7 @@ func Test_snapshot(t *testing.T) {
 		"image with scale mode pixels": {
 			content: func() core.CanvasObject {
 				img := belluicanvas.NewImageFromResource(theme.ViewRestoreIcon())
-				img.ScaleMode = belluicanvas.ImageScalePixels
+				img.SetScaleMode(belluicanvas.ImageScalePixels)
 				return img
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -217,7 +217,7 @@ func Test_snapshot(t *testing.T) {
 		"line with stroke width": {
 			content: func() core.CanvasObject {
 				l := belluicanvas.NewLine(color.NRGBA{R: 17, G: 42, B: 128, A: 255})
-				l.StrokeWidth = 1.125
+				l.SetStrokeWidth(1.125)
 				return l
 			}(),
 			pos:  geo.NewPos(13, 13),
@@ -249,8 +249,8 @@ func Test_snapshot(t *testing.T) {
 		"radial gradient with offset": {
 			content: func() core.CanvasObject {
 				g := belluicanvas.NewRadialGradient(color.NRGBA{R: 1, G: 2, B: 3, A: 4}, theme.Color(theme.ColorNameDisabled))
-				g.CenterOffsetX = 1.5
-				g.CenterOffsetY = -13.7
+				g.SetCenterOffsetX(1.5)
+				g.SetCenterOffsetY(-13.7)
 				return g
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -260,7 +260,11 @@ func Test_snapshot(t *testing.T) {
 				"</canvas>\n",
 		},
 		"raster": {
-			content: &belluicanvas.Raster{Translucency: 1},
+			content: func() core.CanvasObject {
+				r := &belluicanvas.Raster{}
+				r.SetTranslucency(1)
+				return r
+			}(),
 			want: "<canvas size=\"100x100\">\n" +
 				"\t<content>\n" +
 				"\t\t<raster size=\"100x100\" translucency=\"1\"/>\n" +
@@ -288,8 +292,8 @@ func Test_snapshot(t *testing.T) {
 		"rectangle with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewRectangle(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
 				return r
 			}(),
 			size: geo.NewSize(42, 42),
@@ -321,7 +325,7 @@ func Test_snapshot(t *testing.T) {
 		"text with alignment center": {
 			content: func() core.CanvasObject {
 				t := belluicanvas.NewText("bar", theme.Color(theme.ColorNameForeground))
-				t.Alignment = bellui.TextAlignCenter
+				t.SetAlignment(bellui.TextAlignCenter)
 				return t
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -333,7 +337,7 @@ func Test_snapshot(t *testing.T) {
 		"text with alignment trailing": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("bar", theme.Color(theme.ColorNameForeground))
-				txt.Alignment = bellui.TextAlignTrailing
+				txt.SetAlignment(bellui.TextAlignTrailing)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -345,7 +349,7 @@ func Test_snapshot(t *testing.T) {
 		"text with size": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("big", theme.Color(theme.ColorNameForeground))
-				txt.TextSize = 42
+				txt.SetTextSize(42)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -357,7 +361,9 @@ func Test_snapshot(t *testing.T) {
 		"text bold": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("bold", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Bold = true
+				style := txt.TextStyle()
+				style.Bold = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -369,7 +375,9 @@ func Test_snapshot(t *testing.T) {
 		"text italic": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("italic", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Italic = true
+				style := txt.TextStyle()
+				style.Italic = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -381,7 +389,9 @@ func Test_snapshot(t *testing.T) {
 		"text monospace": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("mono", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Monospace = true
+				style := txt.TextStyle()
+				style.Monospace = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -472,10 +482,10 @@ func Test_snapshot(t *testing.T) {
 		"polygon with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewPolygon(4, color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
-				r.Angle = 18.25
-				r.CornerRadius = 12.5
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				r.SetAngle(18.25)
+				r.SetCornerRadius(12.5)
 				return r
 			}(),
 			size: geo.NewSize(42, 42),
@@ -507,10 +517,10 @@ func Test_snapshot(t *testing.T) {
 		"arc with stroke": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewArc(-80, -110, 0, color.NRGBA{R: 200, G: 100, B: 0, A: 50})
-				r.StrokeWidth = 6.375
-				r.StrokeColor = theme.Color(theme.ColorNamePlaceHolder)
-				r.CornerRadius = 15
-				r.CutoutRatio = 0.375
+				r.SetStrokeWidth(6.375)
+				r.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				r.SetCornerRadius(15)
+				r.SetCutoutRatio(0.375)
 				return r
 			}(),
 			size: geo.NewSize(42, 42),
@@ -523,7 +533,8 @@ func Test_snapshot(t *testing.T) {
 		},
 		"path": {
 			content: func() core.CanvasObject {
-				p := &belluicanvas.Path{FillColor: color.NRGBA{R: 200, G: 100, B: 0, A: 50}}
+				p := &belluicanvas.Path{}
+				p.SetFillColor(color.NRGBA{R: 200, G: 100, B: 0, A: 50})
 				p.MoveTo(0, 0)
 				p.LineTo(10, 0)
 				p.QuadTo(15, 5, 10, 10)
@@ -541,16 +552,15 @@ func Test_snapshot(t *testing.T) {
 		},
 		"path with stroke": {
 			content: func() core.CanvasObject {
-				p := &belluicanvas.Path{
-					FillRule:    belluicanvas.FillRuleEvenOdd,
-					StrokeColor: theme.Color(theme.ColorNamePlaceHolder),
-					StrokeWidth: 2.5,
-					LineCap:     belluicanvas.LineCapRound,
-					LineJoin:    belluicanvas.LineJoinBevel,
-					MiterLimit:  8,
-					DashPattern: []float32{4, 2},
-					DashOffset:  1.5,
-				}
+				p := &belluicanvas.Path{}
+				p.SetFillRule(belluicanvas.FillRuleEvenOdd)
+				p.SetStrokeColor(theme.Color(theme.ColorNamePlaceHolder))
+				p.SetStrokeWidth(2.5)
+				p.SetLineCap(belluicanvas.LineCapRound)
+				p.SetLineJoin(belluicanvas.LineJoinBevel)
+				p.SetMiterLimit(8)
+				p.SetDashPattern([]float32{4, 2})
+				p.SetDashOffset(1.5)
 				p.MoveTo(0, 0)
 				p.LineTo(10, 10)
 				return p
@@ -563,14 +573,13 @@ func Test_snapshot(t *testing.T) {
 		},
 		"textOnPath": {
 			content: func() core.CanvasObject {
-				t := &belluicanvas.TextOnPath{
-					Text:          "curved",
-					Color:         theme.Color(theme.ColorNamePrimary),
-					TextSize:      18,
-					TextStyle:     bellui.TextStyle{Italic: true, Underline: true},
-					Offset:        5,
-					BaselineShift: -2,
-				}
+				t := &belluicanvas.TextOnPath{}
+				t.SetText("curved")
+				t.SetColor(theme.Color(theme.ColorNamePrimary))
+				t.SetTextSize(18)
+				t.SetTextStyle(bellui.TextStyle{Italic: true, Underline: true})
+				t.SetOffset(5)
+				t.SetBaselineShift(-2)
 				t.MoveTo(0, 20)
 				t.QuadTo(20, 0, 40, 20)
 				return t
@@ -582,15 +591,18 @@ func Test_snapshot(t *testing.T) {
 				"</canvas>\n",
 		},
 		"styledText": {
-			content: &belluicanvas.StyledText{
-				Alignment: bellui.TextAlignCenter,
-				TextSize:  15,
-				Runs: []belluicanvas.TextRun{
+			content: func() core.CanvasObject {
+				t := &belluicanvas.StyledText{}
+				t.SetAlignment(bellui.TextAlignCenter)
+				t.SetTextSize(15)
+				t.SetRuns([]belluicanvas.TextRun{
 					{Text: "plain"},
 					{Text: "loud", TextSize: 20, TextStyle: bellui.TextStyle{Bold: true}},
 					{Text: "red", Color: theme.Color(theme.ColorNameError)},
-				},
-			},
+				})
+				return t
+			}(),
+
 			want: "<canvas size=\"100x100\">\n" +
 				"\t<content>\n" +
 				"\t\t<styledText alignment=\"center\" size=\"100x100\" textSize=\"15\">\n" +
@@ -614,10 +626,10 @@ func Test_snapshot(t *testing.T) {
 		"ripple": {
 			content: func() core.CanvasObject {
 				r := belluicanvas.NewRipple(theme.Color(theme.ColorNamePressed))
-				r.Center = geo.NewPos(8, 4)
-				r.Radius = 24
-				r.Opacity = 0.5
-				r.CornerRadius = 6
+				r.SetCenter(geo.NewPos(8, 4))
+				r.SetRadius(24)
+				r.SetOpacity(0.5)
+				r.SetCornerRadius(6)
 				return r
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -629,12 +641,12 @@ func Test_snapshot(t *testing.T) {
 		"scene3D": {
 			content: func() core.CanvasObject {
 				s := belluicanvas.NewScene3D()
-				s.Camera = belluicanvas.Camera3D{
+				s.SetCamera(belluicanvas.Camera3D{
 					Position: belluicanvas.Vec3{X: 3, Y: 3, Z: 5},
 					FOV:      45,
-				}
-				s.BackfaceCulling = true
-				s.Meshes = []belluicanvas.Mesh3D{{}, {}}
+				})
+				s.SetBackfaceCulling(true)
+				s.SetMeshes([]belluicanvas.Mesh3D{{}, {}})
 				return s
 			}(),
 			want: "<canvas size=\"100x100\">\n" +

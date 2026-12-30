@@ -60,6 +60,9 @@ The toolbar's `ToolbarAction` and `TwoStateToolbarAction` too.
 And text entry: `Entry`, `NumericEntry`, `DateEntry`, `DateTimeEntry`, `SearchField`,
 `SelectEntry` and `CompletionPopup`. See [Text entry](#text-entry).
 
+And every shape of package `canvas`, such as `Rectangle`, `Text` and `Image`. See
+[Canvas shapes](#canvas-shapes).
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -399,6 +402,37 @@ now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
 - **The duration of a snackbar counts from when it was shown**, also when it is set
   while it is showing. Its action runs the handler that was set at the press.
 - They are not placed in a layout. One that is put in a container takes no room there.
+
+## Canvas shapes
+
+| v1 | v2 |
+|---|---|
+| `rect.FillColor = c` then `rect.Refresh()` | `rect.SetFillColor(c)` |
+| `text.Text, text.Color = "Hi", c` then `text.Refresh()` | `text.SetText("Hi")` and `text.SetColor(c)` |
+| `text.TextStyle.Bold = true` | `style := text.TextStyle()`, `style.Bold = true`, `text.SetTextStyle(style)` |
+| `&canvas.Rectangle{FillColor: c, CornerRadius: 8}` | `canvas.NewRectangle(c)`, then `SetCornerRadius(8)` |
+| `image.Resource = res` then `image.Refresh()` | `image.SetResource(res)` |
+| `image.Resource, image.Image = nil, img` then `image.Refresh()` | `image.SetImage(img)` |
+| `gradient.Stops[0].Color = c` | `stops := gradient.Stops()`, `stops[0].Color = c`, `gradient.SetStops(stops)` |
+| `scene.Camera.Position = p` | `camera := scene.Camera()`, `camera.Position = p`, `scene.SetCamera(camera)` |
+| `path.Reset()`, `path.LineTo(…)`, then `path.Refresh()` | the same without the `Refresh` |
+
+- **Several setters in a row draw once**, before the next frame.
+- **A list is copied**, by the setter and by the getter: `Stops`, `Runs`,
+  `DashPattern`, `Meshes` and `Lights`. Changing the one you passed changes nothing.
+- **An `Image` has one source.** `SetFile`, `SetResource` and `SetImage` each take the
+  place of the others. In v1 a resource won over a file, and either over an image.
+- **An image is read when it is next measured or drawn**, and not by the setter. So
+  `Image()` is nil right after `SetResource`. `Refresh()` still reads it at once.
+- **For a picture whose own pixels changed**, or a file with new contents, call
+  `Refresh()`, as `SetImage` with the same one does nothing.
+- **`ImageFillOriginal` sets the minimum size without a `Refresh`**, and takes it back
+  when the image gets another fill mode or picture.
+- **`Raster` has no `StreamPix…`, `StreamTex…`, `StreamYCbCr`, `StreamMatrix` and
+  `StreamFullRange` any more.** They were for the painters. `SetPixels` and
+  `SetYCbCr` set the pixels, and `PixelImage` returns a copy of them.
+- **`TextRun`, `GradientStop`, `Mesh3D`, `Camera3D` and `Light3D` keep their fields**,
+  as they are plain data.
 
 ## Charts
 

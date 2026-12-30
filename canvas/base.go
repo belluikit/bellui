@@ -8,10 +8,14 @@
 package canvas // import "github.com/belluikit/bellui/v2/canvas"
 
 import (
+	"image/color"
+
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/same"
+	"github.com/belluikit/bellui/v2/internal/shapes"
 	"github.com/belluikit/bellui/v2/internal/tree"
 )
 
@@ -144,3 +148,65 @@ func sameTransform(a, b geo.Matrix) bool {
 func (o *baseObject) TreeNode() *tree.Node { return &o.node }
 
 func (o *baseObject) noteDrawn(obj core.CanvasObject) { o.node.Drawn(obj) }
+
+// changed draws a shape again after a setter changed it, and reports whether it
+// had to. n is its node. The canvas knows a type that embeds a shape, and not the
+// shape in it.
+func changed(n *tree.Node, shape core.CanvasObject) bool {
+	obj := n.Object()
+	if obj == nil || shapes.Held() {
+		return false // nothing has drawn or measured it, or its widget draws it
+	}
+	if obj != shape {
+		shape = obj
+	}
+	Refresh(shape)
+	return true
+}
+
+// sameColor reports whether a and b are the same colour. Two pointers are when
+// they point at the same one, as a theme may make a new one at each call. So a
+// setter keeps the value it got also when this is true.
+func sameColor(a, b color.Color) bool {
+	switch a := a.(type) {
+	case nil:
+		return b == nil
+	case color.NRGBA:
+		b, ok := b.(color.NRGBA)
+		return ok && a == b
+	case color.RGBA:
+		b, ok := b.(color.RGBA)
+		return ok && a == b
+	case *color.NRGBA:
+		b, ok := b.(*color.NRGBA)
+		return ok && (a == b || a != nil && b != nil && *a == *b)
+	case *color.RGBA:
+		b, ok := b.(*color.RGBA)
+		return ok && (a == b || a != nil && b != nil && *a == *b)
+	}
+	return same.Value(a, b)
+}
+
+func init() {
+	shapes.Install(func(o core.CanvasObject) any {
+		switch o := o.(type) {
+		case *LinearGradient:
+			return &o.stops
+		case *RadialGradient:
+			return &o.stops
+		case *StyledText:
+			return &o.runs
+		case *Path:
+			return &o.dashPattern
+		case *Scene3D:
+			return &o.meshes
+		case *Raster:
+			return &o.stream
+		}
+		return nil
+	}, func(o core.CanvasObject) {
+		if o, ok := o.(interface{ taken() }); ok { // a type that embeds a path, too
+			o.taken()
+		}
+	})
+}

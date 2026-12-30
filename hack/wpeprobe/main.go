@@ -115,7 +115,7 @@ func stage1(frame *image.RGBA, serial uint64) {
 	fmt.Printf("  frame %d: %dx%d\n", serial, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	raster := canvas.NewRaster(nil)
-	raster.Streaming = true
+	raster.SetStreaming(true)
 	raster.SetPixels(frame.Pix, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	// A bellui overlay sitting on top of the web content. Under the hole punch

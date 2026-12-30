@@ -66,7 +66,7 @@ func TestCandlestick_InverseY(t *testing.T) {
 		if !ok {
 			continue
 		}
-		y1, y2 := l.Position1.Y, l.Position2.Y
+		y1, y2 := l.Position1().Y, l.Position2().Y
 		if (y1 == cls && y2 == high) || (y1 == high && y2 == cls) {
 			toHigh = true
 		}

@@ -62,11 +62,11 @@ func entryDrawing(e *Entry) (texts, highlights []entryMark) {
 		p := at.Add(o.Position())
 		switch v := o.(type) {
 		case *canvas.Text:
-			if v.Text != "" {
-				texts = append(texts, entryMark{p.X, p.Y, o.Size().Width, v.Text})
+			if v.Text() != "" {
+				texts = append(texts, entryMark{p.X, p.Y, o.Size().Width, v.Text()})
 			}
 		case *canvas.Rectangle:
-			if v.FillColor == sel {
+			if v.FillColor() == sel {
 				highlights = append(highlights, entryMark{x: p.X, y: p.Y, w: o.Size().Width})
 			}
 		}

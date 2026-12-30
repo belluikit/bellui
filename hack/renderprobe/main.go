@@ -62,8 +62,8 @@ func main() {
 
 	// pre-rebrand tracker #34 — Scene3D: a rotating cube, animated (also drives dirty-region).
 	scene := canvas.NewScene3D()
-	scene.Background = color.RGBA{18, 18, 28, 255}
-	scene.Meshes = []canvas.Mesh3D{cubeMesh()}
+	scene.SetBackground(color.RGBA{18, 18, 28, 255})
+	scene.SetMeshes([]canvas.Mesh3D{cubeMesh()})
 	scene.Resize(geo.NewSize(300, 300))
 	scene.Move(geo.NewPos(30, 200))
 
@@ -97,8 +97,9 @@ func main() {
 	anim := bellui.NewAnimation(6*time.Second, func(p float32) {
 		ang := float64(p) * 2 * math.Pi
 		r := 6.0
-		scene.Camera.Position = canvas.Vec3{X: float32(r * math.Sin(ang)), Y: 3, Z: float32(r * math.Cos(ang))}
-		scene.Refresh()
+		cam := scene.Camera()
+		cam.Position = canvas.Vec3{X: float32(r * math.Sin(ang)), Y: 3, Z: float32(r * math.Cos(ang))}
+		scene.SetCamera(cam)
 		tick.SetText(fmt.Sprintf("t=%.2f", p))
 	})
 	anim.RepeatCount = bellui.AnimationRepeatForever

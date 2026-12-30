@@ -207,10 +207,10 @@ func (s *SplitButton) pressShape() (internalWidget.PressShape, bool) {
 	if s.Disabled() || !ok {
 		return internalWidget.PressShape{}, false
 	}
-	size, radius := s.Size(), r.bg.CornerRadius
+	size, radius := s.Size(), r.bg.CornerRadius()
 	shape := internalWidget.PressShape{
 		Size:    geo.NewSize(size.Width-splitDropWidth, size.Height),
-		Content: r.label.Color,
+		Content: r.label.Color(),
 	}
 	if s.pressDrop {
 		shape.Size.Width = splitDropWidth
@@ -274,11 +274,13 @@ func (s *SplitButton) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(color.Transparent)
 	divider := canvas.NewRectangle(color.Transparent)
 	label := canvas.NewText(s.text, color.White)
-	label.TextStyle.Bold = true
-	label.TextSize = 14
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
+	label.SetTextSize(14)
 
 	dropIcon := canvas.NewImageFromResource(theme.MenuDropDownIcon())
-	dropIcon.FillMode = canvas.ImageFillContain
+	dropIcon.SetFillMode(canvas.ImageFillContain)
 
 	r := &splitButtonRenderer{
 		bg:       bg,
@@ -347,7 +349,7 @@ func (r *splitButtonRenderer) syncIcon() {
 		r.icon = nil
 	} else if r.icon == nil {
 		r.icon = canvas.NewImageFromResource(r.btn.icon)
-		r.icon.FillMode = canvas.ImageFillContain
+		r.icon.SetFillMode(canvas.ImageFillContain)
 	}
 	// The ripple is not mirrored with the rest under RTL: pressShape places
 	// it on the half that was pressed, where it shows.
@@ -370,11 +372,11 @@ func (r *splitButtonRenderer) Refresh() {
 		bgColor = th.Color(theme.ColorNameDisabledButton, v)
 	}
 
-	r.bg.FillColor = bgColor
-	r.bg.CornerRadius = 20 // pill shape
+	r.bg.SetFillColor(bgColor)
+	r.bg.SetCornerRadius(20) // pill shape
 	r.bg.Refresh()
 
-	r.divider.FillColor = th.Color(theme.ColorNameForegroundOnPrimary, v)
+	r.divider.SetFillColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 	r.divider.Refresh()
 
 	fgName := theme.ColorNameForegroundOnPrimary
@@ -382,8 +384,8 @@ func (r *splitButtonRenderer) Refresh() {
 		fgName = theme.ColorNameDisabled
 	}
 
-	r.label.Text = r.btn.text
-	r.label.Color = th.Color(fgName, v)
+	r.label.SetText(r.btn.text)
+	r.label.SetColor(th.Color(fgName, v))
 	r.label.Refresh()
 
 	r.syncIcon()
@@ -391,7 +393,7 @@ func (r *splitButtonRenderer) Refresh() {
 		setColoredIcon(r.icon, r.btn.icon, fgName)
 	}
 
-	r.dropIcon.Resource = theme.NewColoredResource(theme.MenuDropDownIcon(), fgName)
+	r.dropIcon.SetResource(theme.NewColoredResource(theme.MenuDropDownIcon(), fgName))
 	r.dropIcon.Refresh()
 
 	r.Layout(r.btn.Size())

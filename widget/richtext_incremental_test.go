@@ -94,7 +94,7 @@ func snapshotRichText(t *testing.T, rt *RichText) incrSnapshot {
 	}
 	for _, obj := range objs {
 		if txt, isText := obj.(*canvas.Text); isText {
-			snap.objs = append(snap.objs, fmt.Sprintf("%q pos=%v size=%v bold=%v", txt.Text, txt.Position(), txt.Size(), txt.TextStyle.Bold))
+			snap.objs = append(snap.objs, fmt.Sprintf("%q pos=%v size=%v bold=%v", txt.Text(), txt.Position(), txt.Size(), txt.TextStyle().Bold))
 		} else {
 			snap.objs = append(snap.objs, fmt.Sprintf("obj pos=%v size=%v", obj.Position(), obj.Size()))
 		}

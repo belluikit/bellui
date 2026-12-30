@@ -60,7 +60,8 @@ func TestPainter_paintBoxShadowOffsetAndColor(t *testing.T) {
 	s := canvas.NewBoxShadow(color.NRGBA{R: 0x20, G: 0x40, B: 0x80, A: 0x80}, 4)
 	s.Move(geo.NewPos(100, 50))
 	s.Resize(geo.NewSize(100, 100))
-	s.OffsetX, s.OffsetY = 10, 6
+	s.SetOffsetX(10)
+	s.SetOffsetY(6)
 	img := paintShadow(t, s)
 
 	mid := color.NRGBAModel.Convert(img.At(160, 106)).(color.NRGBA)

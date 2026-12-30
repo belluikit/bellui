@@ -96,10 +96,7 @@ func at(img image.Image) color.Color { return color.NRGBAModel.Convert(img.At(90
 func TestNoOSDriver_DrawsWhatAFunctionChanged(t *testing.T) {
 	red := func() core.CanvasObject { return canvas.NewRectangle(drawRed) }
 	for name, change := range map[string]func(*drawRig){
-		"a refresh": func(r *drawRig) {
-			r.rect.FillColor = drawRed
-			canvas.Refresh(r.rect)
-		},
+		"a setter":    func(r *drawRig) { r.rect.SetFillColor(drawRed) },
 		"new content": func(r *drawRig) { r.front.SetContent(red()) },
 		"an overlay": func(r *drawRig) {
 			o := red()
@@ -236,8 +233,7 @@ func TestNoOSDriver_ABurstIsDrawnTogether(t *testing.T) {
 	frames := r.drawn(func() {
 		for i := range burst {
 			r.DoFromGoroutine(func() {
-				r.rect.FillColor = color.NRGBA{R: uint8(i + 1), A: 0xff}
-				canvas.Refresh(r.rect)
+				r.rect.SetFillColor(color.NRGBA{R: uint8(i + 1), A: 0xff})
 			}, false)
 		}
 	})

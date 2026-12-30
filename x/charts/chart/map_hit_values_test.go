@@ -80,7 +80,7 @@ func tooltipTexts(c *Chart) []string {
 	var texts []string
 	for _, o := range r.objects[len(r.cachedBaseObjs):] {
 		if x, ok := o.(*canvas.Text); ok {
-			texts = append(texts, x.Text)
+			texts = append(texts, x.Text())
 		}
 	}
 	return texts

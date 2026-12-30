@@ -481,7 +481,7 @@ func (b *menuBox) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerHigh, v))
-	background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	background.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	return &menuBoxRenderer{
 		BaseRenderer: widget.NewBaseRenderer([]core.CanvasObject{background, b.cont}),
 		b:            b,
@@ -513,8 +513,8 @@ func (r *menuBoxRenderer) Refresh() {
 	th := r.b.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.background.FillColor = th.Color(theme.ColorNameSurfaceContainerHigh, v)
-	r.background.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	r.background.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHigh, v))
+	r.background.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	r.background.Refresh()
 	r.cont.Refresh() // lays the items out
 	canvas.Refresh(r.b)

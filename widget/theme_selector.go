@@ -400,7 +400,9 @@ func (s *themeSwatch) pressShape() (widget.PressShape, bool) {
 // CreateRenderer returns a new renderer for the swatch.
 func (s *themeSwatch) CreateRenderer() core.WidgetRenderer {
 	dot := &canvas.Circle{}
-	ring := &canvas.Circle{FillColor: color.Transparent, StrokeWidth: 2}
+	ring := bellui.With(canvas.NewCircle(color.Transparent), func(c *canvas.Circle) {
+		c.SetStrokeWidth(2)
+	})
 
 	r := &themeSwatchRenderer{swatch: s, dot: dot, ring: ring, ripple: widget.AttachPress(&s.pressTarget, s.pressShape)}
 	r.Refresh()
@@ -446,11 +448,11 @@ func (r *themeSwatchRenderer) Refresh() {
 		// swatch alike (#1212).
 		c = disabledSwatchColor(c)
 	}
-	r.dot.FillColor = c
+	r.dot.SetFillColor(c)
 	if r.swatch.owner.selection.Primary == r.swatch.name {
-		r.ring.StrokeColor = c
+		r.ring.SetStrokeColor(c)
 	} else {
-		r.ring.StrokeColor = color.Transparent
+		r.ring.SetStrokeColor(color.Transparent)
 	}
 	r.dot.Refresh()
 	r.ring.Refresh()

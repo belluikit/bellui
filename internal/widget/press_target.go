@@ -137,6 +137,8 @@ func (t *PressTarget) pressShape() (PressShape, bool) {
 func (t *PressTarget) place(s PressShape) {
 	r := t.feedback.Ripple
 	r.Move(s.Pos)
-	r.TopLeftCornerRadius, r.TopRightCornerRadius = s.TopLeftCornerRadius, s.TopRightCornerRadius
-	r.BottomRightCornerRadius, r.BottomLeftCornerRadius = s.BottomRightCornerRadius, s.BottomLeftCornerRadius
+	r.SetTopLeftCornerRadius(s.TopLeftCornerRadius)
+	r.SetTopRightCornerRadius(s.TopRightCornerRadius)
+	r.SetBottomRightCornerRadius(s.BottomRightCornerRadius)
+	r.SetBottomLeftCornerRadius(s.BottomLeftCornerRadius)
 }

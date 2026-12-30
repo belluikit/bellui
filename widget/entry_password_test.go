@@ -21,5 +21,5 @@ func TestNewPasswordEntry(t *testing.T) {
 	rich := r.Objects()[1].(*widget.RichText)
 	r = test.TempWidgetRenderer(t, rich)
 
-	assert.Equal(t, "•••••••", r.Objects()[0].(*canvas.Text).Text)
+	assert.Equal(t, "•••••••", r.Objects()[0].(*canvas.Text).Text())
 }

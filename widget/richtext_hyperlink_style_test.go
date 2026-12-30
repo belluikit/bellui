@@ -92,12 +92,12 @@ func TestHyperlink_ColorName_Override(t *testing.T) {
 	th := link.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	got := richTextRenderTexts(&link.provider)[0].Color
+	got := richTextRenderTexts(&link.provider)[0].Color()
 	assert.Equal(t, th.Color(theme.ColorNamePrimary, v), got, "default link uses primary")
 
 	link.colorName = theme.ColorNameError
 	link.Refresh()
-	got = richTextRenderTexts(&link.provider)[0].Color
+	got = richTextRenderTexts(&link.provider)[0].Color()
 	assert.Equal(t, th.Color(theme.ColorNameError, v), got, "override recolors the link text")
 }
 
@@ -113,7 +113,7 @@ func TestHyperlink_FontSource_Propagates(t *testing.T) {
 
 	link.fontSource = src
 	link.Refresh()
-	assert.Equal(t, src, richTextRenderTexts(&link.provider)[0].FontSource)
+	assert.Equal(t, src, richTextRenderTexts(&link.provider)[0].FontSource())
 	assert.NotEqual(t, plainWidth, link.MinSize().Width, "custom font changes the link's min width")
 }
 

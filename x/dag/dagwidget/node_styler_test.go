@@ -38,13 +38,13 @@ func TestNodeStylerAppliesStyle(t *testing.T) {
 	r := nodeRendererOf(t, c, "a")
 	r.Refresh()
 
-	if !r.icon.Visible() || r.icon.Resource == nil {
+	if !r.icon.Visible() || r.icon.Resource() == nil {
 		t.Fatal("icon not shown")
 	}
-	if !r.subtitle.Visible() || r.subtitle.Text != "route: /home" {
-		t.Fatalf("subtitle not shown: %q", r.subtitle.Text)
+	if !r.subtitle.Visible() || r.subtitle.Text() != "route: /home" {
+		t.Fatalf("subtitle not shown: %q", r.subtitle.Text())
 	}
-	if !r.accent.Visible() || r.accent.FillColor != accent {
+	if !r.accent.Visible() || r.accent.FillColor() != accent {
 		t.Fatal("accent not shown")
 	}
 }
@@ -62,13 +62,13 @@ func TestNodeStylerAppliedAtConstruction(t *testing.T) {
 
 	// No Refresh: assert directly on the renderer as constructed.
 	r := nodeRendererOf(t, c, "a")
-	if !r.icon.Visible() || r.icon.Resource == nil {
+	if !r.icon.Visible() || r.icon.Resource() == nil {
 		t.Fatal("icon not shown on freshly built renderer")
 	}
-	if !r.subtitle.Visible() || r.subtitle.Text != "fresh" {
-		t.Fatalf("subtitle not shown on freshly built renderer: %q", r.subtitle.Text)
+	if !r.subtitle.Visible() || r.subtitle.Text() != "fresh" {
+		t.Fatalf("subtitle not shown on freshly built renderer: %q", r.subtitle.Text())
 	}
-	if !r.accent.Visible() || r.accent.FillColor != accent {
+	if !r.accent.Visible() || r.accent.FillColor() != accent {
 		t.Fatal("accent not shown on freshly built renderer")
 	}
 }
@@ -130,7 +130,7 @@ func TestRefreshNodeStylesAppliesStylerChange(t *testing.T) {
 
 	r := nodeRendererOf(t, c, "a")
 	r.Refresh()
-	if r.subtitle.Text != "v2" {
-		t.Fatalf("styler change not applied: %q", r.subtitle.Text)
+	if r.subtitle.Text() != "v2" {
+		t.Fatalf("styler change not applied: %q", r.subtitle.Text())
 	}
 }

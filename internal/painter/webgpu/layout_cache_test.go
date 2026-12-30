@@ -32,7 +32,7 @@ func BenchmarkLayoutTextHit(b *testing.B) {
 	test.NewTempApp(b)
 	p := layoutPainter()
 	text := canvas.NewText("Batched 0123", color.White)
-	text.TextSize = 16
+	text.SetTextSize(16)
 	p.layoutText(text)
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -59,7 +59,7 @@ func firstFace(t *testing.T, l *textLayout) *font.Face {
 func TestLayoutTextFollowsFontChanges(t *testing.T) {
 	newText := func() *canvas.Text {
 		text := canvas.NewText("Batched 0123", color.White)
-		text.TextSize = 16
+		text.SetTextSize(16)
 		return text
 	}
 
@@ -97,7 +97,7 @@ func TestLayoutTextFollowsFontChanges(t *testing.T) {
 		test.NewTempApp(t)
 		p, text := layoutPainter(), newText()
 		before := p.layoutText(text)
-		text.FontSource = theme.DefaultTextMonospaceFont()
+		text.SetFontSource(theme.DefaultTextMonospaceFont())
 		after := p.layoutText(text)
 		assert.NotSame(t, firstFace(t, before), firstFace(t, after), "the font source was not used")
 	})
@@ -115,7 +115,7 @@ func TestLayoutTextKeepsFacesAcrossSweeps(t *testing.T) {
 	test.NewTempApp(t)
 	p := layoutPainter()
 	static := canvas.NewText("Now playing \U0001F3B5", color.White)
-	static.TextSize = 16
+	static.SetTextSize(16)
 	cache.OverrideTheme(static, theme.DefaultTheme())
 	first := p.layoutText(static)
 	held := map[*font.Face]bool{}
@@ -131,7 +131,7 @@ func TestLayoutTextKeepsFacesAcrossSweeps(t *testing.T) {
 		require.True(t, first == p.layoutText(static), "the cached layout was dropped")
 
 		changed := canvas.NewText(fmt.Sprintf("00:%02d \U0001F3B5", i), color.White)
-		changed.TextSize = 16
+		changed.SetTextSize(16)
 		cache.OverrideTheme(changed, theme.DefaultTheme()) // a new theme scope, as each renderer under a ThemeOverride gets
 		for _, g := range p.layoutText(changed).glyphs {
 			assert.True(t, held[g.key.face], "round %d shaped with a second copy of a font still in use", i)

@@ -214,10 +214,10 @@ func (r *barRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			rect.Move(geo.NewPos(bar.X, bar.Y))
 			rect.Resize(geo.NewSize(bar.W, bar.H))
 		}
-		rect.CornerRadius = bs.CornerRadius
+		rect.SetCornerRadius(bs.CornerRadius)
 		if bs.BorderColor != nil {
-			rect.StrokeColor = bs.BorderColor
-			rect.StrokeWidth = bs.BorderWidth
+			rect.SetStrokeColor(bs.BorderColor)
+			rect.SetStrokeWidth(bs.BorderWidth)
 		}
 		objects = append(objects, rect)
 	}
@@ -235,7 +235,7 @@ func withDecals(ctx RenderContext, bars []core.CanvasObject) []core.CanvasObject
 	for _, o := range bars {
 		out = append(out, o)
 		rect := o.(*canvas.Rectangle)
-		if over := decal.Rect(pattern, rect.Position(), rect.Size(), rect.CornerRadius, decal.Over(rect.FillColor)); over != nil {
+		if over := decal.Rect(pattern, rect.Position(), rect.Size(), rect.CornerRadius(), decal.Over(rect.FillColor())); over != nil {
 			out = append(out, over)
 		}
 	}

@@ -17,11 +17,11 @@ func TestNewUnderlineDecoration(t *testing.T) {
 		if assert.Len(t, objs, 1) {
 			ln, ok := objs[0].(*canvas.Line)
 			assert.True(t, ok, "expected a *canvas.Line")
-			assert.Equal(t, red, ln.StrokeColor)
-			assert.Greater(t, ln.StrokeWidth, float32(0))
-			assert.Equal(t, float32(10), ln.Position1.X)
-			assert.Equal(t, float32(50), ln.Position2.X)
-			assert.Equal(t, ln.Position1.Y, ln.Position2.Y, "solid underline is horizontal")
+			assert.Equal(t, red, ln.StrokeColor())
+			assert.Greater(t, ln.StrokeWidth(), float32(0))
+			assert.Equal(t, float32(10), ln.Position1().X)
+			assert.Equal(t, float32(50), ln.Position2().X)
+			assert.Equal(t, ln.Position1().Y, ln.Position2().Y, "solid underline is horizontal")
 		}
 	})
 
@@ -34,11 +34,11 @@ func TestNewUnderlineDecoration(t *testing.T) {
 			if !assert.True(t, ok) {
 				continue
 			}
-			assert.Equal(t, red, ln.StrokeColor)
+			assert.Equal(t, red, ln.StrokeColor())
 			if i == 0 {
-				minY, maxY = ln.Position1.Y, ln.Position1.Y
+				minY, maxY = ln.Position1().Y, ln.Position1().Y
 			}
-			for _, y := range []float32{ln.Position1.Y, ln.Position2.Y} {
+			for _, y := range []float32{ln.Position1().Y, ln.Position2().Y} {
 				minY = min(minY, y)
 				maxY = max(maxY, y)
 			}
@@ -52,7 +52,7 @@ func TestNewUnderlineDecoration(t *testing.T) {
 		for _, o := range objs {
 			rect, ok := o.(*canvas.Rectangle)
 			if assert.True(t, ok, "expected *canvas.Rectangle dots") {
-				assert.Equal(t, red, rect.FillColor)
+				assert.Equal(t, red, rect.FillColor())
 			}
 		}
 	})
@@ -71,12 +71,12 @@ func TestNewStrikeDecoration(t *testing.T) {
 		if assert.Len(t, objs, 1) {
 			ln, ok := objs[0].(*canvas.Line)
 			assert.True(t, ok, "expected a *canvas.Line")
-			assert.Equal(t, red, ln.StrokeColor)
-			assert.Greater(t, ln.StrokeWidth, float32(0))
-			assert.Equal(t, float32(10), ln.Position1.X)
-			assert.Equal(t, float32(50), ln.Position2.X)
-			assert.Equal(t, float32(15), ln.Position1.Y)
-			assert.Equal(t, ln.Position1.Y, ln.Position2.Y, "strike is horizontal")
+			assert.Equal(t, red, ln.StrokeColor())
+			assert.Greater(t, ln.StrokeWidth(), float32(0))
+			assert.Equal(t, float32(10), ln.Position1().X)
+			assert.Equal(t, float32(50), ln.Position2().X)
+			assert.Equal(t, float32(15), ln.Position1().Y)
+			assert.Equal(t, ln.Position1().Y, ln.Position2().Y, "strike is horizontal")
 		}
 	})
 

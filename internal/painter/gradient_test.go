@@ -40,8 +40,8 @@ func TestGradientShaderParams(t *testing.T) {
 	})
 	t.Run("stops sorted, clamped and premultiplied", func(t *testing.T) {
 		g := canvas.NewRadialGradient(nil, nil)
-		g.CenterOffsetX = -0.25
-		g.Stops = []canvas.GradientStop{{Position: 1.5, Color: halfBlue}, {Position: -1, Color: red}, {Position: 0.5, Color: red}}
+		g.SetCenterOffsetX(-0.25)
+		g.SetStops([]canvas.GradientStop{{Position: 1.5, Color: halfBlue}, {Position: -1, Color: red}, {Position: 0.5, Color: red}})
 		p, draw, ok := GradientShaderParams(g, 40, 20)
 		assert.True(t, ok)
 		assert.True(t, draw)
@@ -54,7 +54,7 @@ func TestGradientShaderParams(t *testing.T) {
 	})
 	t.Run("one stop is padded to two", func(t *testing.T) {
 		g := canvas.NewRadialGradient(nil, nil)
-		g.Stops = []canvas.GradientStop{{Position: 0.3, Color: red}}
+		g.SetStops([]canvas.GradientStop{{Position: 0.3, Color: red}})
 		p, _, ok := GradientShaderParams(g, 10, 10)
 		assert.True(t, ok)
 		assert.Equal(t, 2, p.StopCount)
@@ -63,7 +63,7 @@ func TestGradientShaderParams(t *testing.T) {
 	})
 	t.Run("too many stops", func(t *testing.T) {
 		g := canvas.NewRadialGradient(nil, nil)
-		g.Stops = make([]canvas.GradientStop, MaxGradientStops+1)
+		g.SetStops(make([]canvas.GradientStop, MaxGradientStops+1))
 		_, _, ok := GradientShaderParams(g, 10, 10)
 		assert.False(t, ok)
 	})

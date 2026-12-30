@@ -56,7 +56,7 @@ func TestHyperlink_Alignment(t *testing.T) {
 	hyperlink := &Hyperlink{text: "Test", alignment: bellui.TextAlignTrailing}
 	hyperlink.CreateRenderer()
 
-	assert.Equal(t, bellui.TextAlignTrailing, richTextRenderTexts(&hyperlink.provider)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, richTextRenderTexts(&hyperlink.provider)[0].Alignment())
 }
 
 func TestHyperlink_Hide(t *testing.T) {
@@ -150,7 +150,7 @@ func TestHyperlink_SetText(t *testing.T) {
 	test.Frame(w.Canvas())
 
 	assert.Equal(t, "New", hyperlink.text)
-	assert.Equal(t, "New", richTextRenderTexts(&hyperlink.provider)[0].Text)
+	assert.Equal(t, "New", richTextRenderTexts(&hyperlink.provider)[0].Text())
 }
 
 func TestHyperlink_SetUrl(t *testing.T) {
@@ -197,22 +197,22 @@ func TestHyperlink_Truncate(t *testing.T) {
 	hyperlink.Resize(geo.NewSize(100, 20))
 
 	texts := richTextRenderTexts(&hyperlink.provider)
-	assert.Equal(t, "TestingWithLongText", texts[0].Text)
+	assert.Equal(t, "TestingWithLongText", texts[0].Text())
 
 	hyperlink.truncation = bellui.TextTruncateClip
 	hyperlink.Refresh()
 	texts = richTextRenderTexts(&hyperlink.provider)
 	// With clip truncation, text is cut to fit the available width.
-	assert.True(t, len(texts[0].Text) < len("TestingWithLongText"),
-		"Expected truncated text shorter than full text, got %q", texts[0].Text)
+	assert.True(t, len(texts[0].Text()) < len("TestingWithLongText"),
+		"Expected truncated text shorter than full text, got %q", texts[0].Text())
 
 	hyperlink.truncation = bellui.TextTruncateEllipsis
 	hyperlink.Refresh()
 	texts = richTextRenderTexts(&hyperlink.provider)
 	// With ellipsis truncation, text ends with "…" and is shorter than the full text.
-	assert.Contains(t, texts[0].Text, "…")
-	assert.True(t, len(texts[0].Text) < len("TestingWithLongText"),
-		"Expected truncated text with ellipsis, got %q", texts[0].Text)
+	assert.Contains(t, texts[0].Text(), "…")
+	assert.True(t, len(texts[0].Text()) < len("TestingWithLongText"),
+		"Expected truncated text with ellipsis, got %q", texts[0].Text())
 }
 
 func TestHyperlink_CreateRendererDoesNotAffectSize(t *testing.T) {

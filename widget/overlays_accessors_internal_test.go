@@ -453,9 +453,9 @@ func TestToast_FollowsTheTheme(t *testing.T) {
 	toast.Show()
 	t.Cleanup(toast.Dismiss)
 	label := toast.popUp.content.(*bellui.Container).Objects()[1].(*canvas.Text)
-	before := label.Color
+	before := label.Color()
 	a.Settings().SetTheme(test.NewTheme())
 	toast.popUp.Refresh()
-	assert.NotEqual(t, before, label.Color)
-	assert.Equal(t, theme.Current().Color(theme.ColorNameForeground, a.Settings().ThemeVariant()), label.Color)
+	assert.NotEqual(t, before, label.Color())
+	assert.Equal(t, theme.Current().Color(theme.ColorNameForeground, a.Settings().ThemeVariant()), label.Color())
 }

@@ -63,7 +63,7 @@ func TestPressTarget_Exported(t *testing.T) {
 	// A pointer press shows it from where it went down, over the shape.
 	p.MouseDown(&desktop.MouseEvent{PointEvent: event.PointEvent{Position: geo.NewPos(30, 10)}, Button: desktop.MouseButtonPrimary})
 	assert.True(t, p.ripple.Visible(), "a mouse press shows no ripple")
-	assert.Equal(t, geo.NewPos(30, 10), p.ripple.Center)
+	assert.Equal(t, geo.NewPos(30, 10), p.ripple.Center())
 	assert.Equal(t, p.Size(), p.ripple.Size())
 
 	// The pointer leaves: nothing is left.
@@ -73,10 +73,10 @@ func TestPressTarget_Exported(t *testing.T) {
 	// A tap with no press before it, from code or a key, shows one too. The
 	// test app runs the release to its end at once, so the ripple is hidden
 	// again by now; its radius shows it spread.
-	p.ripple.Radius = 0
+	p.ripple.SetRadius(0)
 	p.Tapped(nil)
 	assert.Equal(t, 1, p.taps)
-	assert.NotZero(t, p.ripple.Radius, "a tap with no press showed no ripple")
+	assert.NotZero(t, p.ripple.Radius(), "a tap with no press showed no ripple")
 	widget.CancelPress(&p.PressTarget)
 
 	// A finger shows it as the mouse does.
@@ -87,9 +87,9 @@ func TestPressTarget_Exported(t *testing.T) {
 
 	// While the shape says no, nothing shows.
 	p.off = true
-	p.ripple.Radius = 0
+	p.ripple.SetRadius(0)
 	p.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(5, 5)}})
 	assert.False(t, p.ripple.Visible(), "a widget that takes no press showed a ripple")
 	widget.TapPress(&p.PressTarget, nil)
-	assert.Zero(t, p.ripple.Radius, "a widget that takes no press showed a tap")
+	assert.Zero(t, p.ripple.Radius(), "a widget that takes no press showed a tap")
 }

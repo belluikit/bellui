@@ -81,9 +81,9 @@ func (r *separatorRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	if r.d.invert {
-		r.bar.FillColor = th.Color(theme.ColorNameOnSurface, v)
+		r.bar.SetFillColor(th.Color(theme.ColorNameOnSurface, v))
 	} else {
-		r.bar.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+		r.bar.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 	}
 	canvas.Refresh(r.d)
 }

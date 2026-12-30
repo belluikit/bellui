@@ -2085,7 +2085,7 @@ func TestEntry_IconSizeAndPlacement(t *testing.T) {
 	assert.Equal(t, theme.IconInlineSize(), iconObj.Size().Width)
 	assert.Equal(t, theme.IconInlineSize(), iconObj.Size().Height)
 	assert.Equal(t, geo.NewPos(theme.InnerPadding(), theme.InnerPadding()), iconObj.Position())
-	assert.Equal(t, icon, iconObj.Resource)
+	assert.Equal(t, icon, iconObj.Resource())
 }
 
 func TestEntry_SetIcon(t *testing.T) {

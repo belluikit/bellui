@@ -86,7 +86,7 @@ func TestFileItem_Wrap(t *testing.T) {
 	rich := test.TempWidgetRenderer(t, label).Objects()[0].(*widget.RichText)
 	texts = test.TempWidgetRenderer(t, rich).Objects()
 	assert.Len(t, texts, 2)
-	assert.Equal(t, "averylo", texts[0].(*canvas.Text).Text)
+	assert.Equal(t, "averylo", texts[0].(*canvas.Text).Text())
 }
 
 // TestFileItem_ReleasesMeasuringLabel checks that a file item leaves no

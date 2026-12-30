@@ -48,7 +48,7 @@ func main() {
 
 	src := makePattern()
 	srcImg := canvas.NewImageFromImage(src)
-	srcImg.FillMode = canvas.ImageFillContain
+	srcImg.SetFillMode(canvas.ImageFillContain)
 	srcImg.SetMinSize(geo.NewSize(96, 96))
 
 	pasted := canvas.NewRectangle(color.Gray{Y: 40})
@@ -69,7 +69,7 @@ func main() {
 		}
 		b := img.Bounds()
 		ci := canvas.NewImageFromImage(img)
-		ci.FillMode = canvas.ImageFillContain
+		ci.SetFillMode(canvas.ImageFillContain)
 		ci.SetMinSize(geo.NewSize(96, 96))
 		pastedBox.SetObjects(ci)
 		pastedBox.Refresh()

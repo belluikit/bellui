@@ -252,7 +252,7 @@ func (r *dagCanvasRenderer) Destroy() {}
 func (r *dagCanvasRenderer) applyTheme() {
 	th := r.dc.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameBackground, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameBackground, v))
 	r.bg.Refresh()
 }
 
@@ -289,10 +289,10 @@ func (r *dagCanvasRenderer) updateGhostEdge() {
 
 	for i := 0; i < n; i++ {
 		l := r.ghostLines[i]
-		l.Position1 = points[i]
-		l.Position2 = points[i+1]
-		l.StrokeColor = col
-		l.StrokeWidth = 2
+		l.SetPosition1(points[i])
+		l.SetPosition2(points[i+1])
+		l.SetStrokeColor(col)
+		l.SetStrokeWidth(2)
 		l.Show()
 		l.Refresh()
 	}
@@ -309,10 +309,10 @@ func (r *dagCanvasRenderer) updateGhostEdge() {
 	wingL, wingR := ArrowheadPoints(points[n-1], tgt, arrowSize*c.Zoom)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.ghostArrow[i]
-		a.Position1 = tgt
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = 2
+		a.SetPosition1(tgt)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(2)
 		a.Show()
 		a.Refresh()
 	}
@@ -323,7 +323,7 @@ func (r *dagCanvasRenderer) updateGhostEdge() {
 func (r *dagCanvasRenderer) updateGhostGroupEdge() {
 	c := r.dc
 	if r.ghostGroupLine == nil {
-		r.ghostGroupLine = &canvas.Path{FillColor: color.Transparent}
+		r.ghostGroupLine = bellui.With(&canvas.Path{}, func(p *canvas.Path) { p.SetFillColor(color.Transparent) })
 		r.ghostGroupArrow[0] = canvas.NewLine(color.Transparent)
 		r.ghostGroupArrow[1] = canvas.NewLine(color.Transparent)
 		r.dirty = true
@@ -346,19 +346,19 @@ func (r *dagCanvasRenderer) updateGhostGroupEdge() {
 	r.ghostGroupLine.Reset()
 	r.ghostGroupLine.MoveTo(src.X, src.Y)
 	r.ghostGroupLine.LineTo(tgt.X, tgt.Y)
-	r.ghostGroupLine.StrokeColor = col
-	r.ghostGroupLine.StrokeWidth = 2
-	r.ghostGroupLine.DashPattern = []float32{6 * z, 4 * z}
+	r.ghostGroupLine.SetStrokeColor(col)
+	r.ghostGroupLine.SetStrokeWidth(2)
+	r.ghostGroupLine.SetDashPattern([]float32{6 * z, 4 * z})
 	r.ghostGroupLine.Show()
 	r.ghostGroupLine.Refresh()
 
 	wingL, wingR := ArrowheadPoints(src, tgt, arrowSize*z)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.ghostGroupArrow[i]
-		a.Position1 = tgt
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = 2
+		a.SetPosition1(tgt)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(2)
 		a.Show()
 		a.Refresh()
 	}
@@ -370,7 +370,7 @@ func (r *dagCanvasRenderer) updateGhostGroupEdge() {
 func (r *dagCanvasRenderer) updateGhostLinkEdge() {
 	c := r.dc
 	if r.ghostLinkLine == nil {
-		r.ghostLinkLine = &canvas.Path{FillColor: color.Transparent}
+		r.ghostLinkLine = bellui.With(&canvas.Path{}, func(p *canvas.Path) { p.SetFillColor(color.Transparent) })
 		r.ghostLinkArrow[0] = canvas.NewLine(color.Transparent)
 		r.ghostLinkArrow[1] = canvas.NewLine(color.Transparent)
 		r.dirty = true
@@ -392,18 +392,18 @@ func (r *dagCanvasRenderer) updateGhostLinkEdge() {
 	r.ghostLinkLine.Reset()
 	r.ghostLinkLine.MoveTo(src.X, src.Y)
 	r.ghostLinkLine.LineTo(tgt.X, tgt.Y)
-	r.ghostLinkLine.StrokeColor = col
-	r.ghostLinkLine.StrokeWidth = 2
+	r.ghostLinkLine.SetStrokeColor(col)
+	r.ghostLinkLine.SetStrokeWidth(2)
 	r.ghostLinkLine.Show()
 	r.ghostLinkLine.Refresh()
 
 	wingL, wingR := ArrowheadPoints(src, tgt, arrowSize*c.Zoom)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.ghostLinkArrow[i]
-		a.Position1 = tgt
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = 2
+		a.SetPosition1(tgt)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(2)
 		a.Show()
 		a.Refresh()
 	}

@@ -788,7 +788,7 @@ func (r *selectableRenderer) Refresh() {
 	selectionColor := r.sel.theme.Color(theme.ColorNameSelection, v)
 	for _, selection := range selections {
 		rect := selection.(*canvas.Rectangle)
-		rect.FillColor = selectionColor
+		rect.SetFillColor(selectionColor)
 
 		if r.sel.focussed || r.sel.keepSelection {
 			rect.Show()

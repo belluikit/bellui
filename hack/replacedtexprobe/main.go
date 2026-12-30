@@ -52,7 +52,7 @@ func main() {
 		pix.Pix[i] = byte(i)
 	}
 	img := canvas.NewImageFromImage(pix)
-	img.FillMode = canvas.ImageFillContain
+	img.SetFillMode(canvas.ImageFillContain)
 	img.SetMinSize(geo.NewSquareSize(200))
 	weakImg := weak.Make(img)
 	w.SetContent(container.NewRepaintBoundary(container.NewVBox(widget.NewLabel("screen A"), img)))

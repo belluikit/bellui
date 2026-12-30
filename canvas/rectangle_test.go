@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/belluikit/bellui/v2"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/driver/software"
 	"github.com/belluikit/bellui/v2/geo"
@@ -24,16 +26,15 @@ func TestRectangle_FillColor(t *testing.T) {
 	c := color.White
 	rect := canvas.NewRectangle(c)
 
-	assert.Equal(t, c, rect.FillColor)
+	assert.Equal(t, c, rect.FillColor())
 }
 
 func TestRectangle_Radius(t *testing.T) {
-	rect := &canvas.Rectangle{
-		FillColor:    color.NRGBA{R: 255, G: 200, B: 0, A: 180},
-		StrokeColor:  color.NRGBA{R: 255, G: 120, B: 0, A: 255},
-		StrokeWidth:  2.0,
-		CornerRadius: 12,
-	}
+	rect := bellui.With(canvas.NewRectangle(color.NRGBA{R: 255, G: 200, B: 0, A: 180}), func(r *canvas.Rectangle) {
+		r.SetStrokeColor(color.NRGBA{R: 255, G: 120, B: 0, A: 255})
+		r.SetStrokeWidth(2.0)
+		r.SetCornerRadius(12)
+	})
 
 	rect.Resize(geo.NewSize(50, 50))
 	test.AssertObjectRendersToMarkup(t, "rounded_rect.xml", rect)
@@ -43,24 +44,23 @@ func TestRectangle_Radius(t *testing.T) {
 	c.Resize(geo.NewSize(60, 60))
 	test.AssertRendersToImage(t, "rounded_rect_stroke.png", c)
 
-	rect.StrokeWidth = 0
+	rect.SetStrokeWidth(0)
 	test.AssertRendersToImage(t, "rounded_rect.png", c)
 
-	rect.Aspect = 2.0
+	rect.SetAspect(2.0)
 	test.AssertRendersToImage(t, "rounded_rect_aspect.png", c)
 }
 
 func TestRectangle_PerCornerRadius(t *testing.T) {
-	rect := &canvas.Rectangle{
-		FillColor:               color.NRGBA{R: 255, G: 200, B: 0, A: 180},
-		StrokeColor:             color.NRGBA{R: 255, G: 120, B: 0, A: 255},
-		StrokeWidth:             2.0,
-		CornerRadius:            12,
-		TopRightCornerRadius:    2,
-		TopLeftCornerRadius:     8,
-		BottomLeftCornerRadius:  14,
-		BottomRightCornerRadius: 20,
-	}
+	rect := bellui.With(canvas.NewRectangle(color.NRGBA{R: 255, G: 200, B: 0, A: 180}), func(r *canvas.Rectangle) {
+		r.SetStrokeColor(color.NRGBA{R: 255, G: 120, B: 0, A: 255})
+		r.SetStrokeWidth(2.0)
+		r.SetCornerRadius(12)
+		r.SetTopRightCornerRadius(2)
+		r.SetTopLeftCornerRadius(8)
+		r.SetBottomLeftCornerRadius(14)
+		r.SetBottomRightCornerRadius(20)
+	})
 
 	rect.Resize(geo.NewSize(50, 50))
 	test.AssertObjectRendersToMarkup(t, "rounded_per_corner_rect.xml", rect)
@@ -70,23 +70,22 @@ func TestRectangle_PerCornerRadius(t *testing.T) {
 	c.Resize(geo.NewSize(60, 60))
 	test.AssertRendersToImage(t, "rounded_per_corner_rect_stroke.png", c)
 
-	rect.StrokeWidth = 0
-	rect.BottomLeftCornerRadius = 0
-	rect.TopRightCornerRadius = 0
+	rect.SetStrokeWidth(0)
+	rect.SetBottomLeftCornerRadius(0)
+	rect.SetTopRightCornerRadius(0)
 	test.AssertRendersToImage(t, "rounded_per_corner_rect.png", c)
 
-	rect.Aspect = 2.0
-	rect.CornerRadius = 0
+	rect.SetAspect(2.0)
+	rect.SetCornerRadius(0)
 	test.AssertRendersToImage(t, "rounded_per_corner_rect_aspect.png", c)
 }
 
 func TestRectangle_RadiusMaximum(t *testing.T) {
-	rect := &canvas.Rectangle{
-		FillColor:    color.NRGBA{R: 255, G: 200, B: 0, A: 180},
-		StrokeColor:  color.NRGBA{R: 255, G: 120, B: 0, A: 255},
-		StrokeWidth:  2.0,
-		CornerRadius: canvas.RadiusMaximum,
-	}
+	rect := bellui.With(canvas.NewRectangle(color.NRGBA{R: 255, G: 200, B: 0, A: 180}), func(r *canvas.Rectangle) {
+		r.SetStrokeColor(color.NRGBA{R: 255, G: 120, B: 0, A: 255})
+		r.SetStrokeWidth(2.0)
+		r.SetCornerRadius(canvas.RadiusMaximum)
+	})
 
 	rect.Resize(geo.NewSize(80, 50))
 	test.AssertObjectRendersToMarkup(t, "maximum_rounded_rect.xml", rect)
@@ -96,19 +95,19 @@ func TestRectangle_RadiusMaximum(t *testing.T) {
 	c.Resize(geo.NewSize(90, 60))
 	test.AssertRendersToImage(t, "maximum_rounded_rect_stroke.png", c)
 
-	rect.StrokeWidth = 0
+	rect.SetStrokeWidth(0)
 	test.AssertRendersToImage(t, "maximum_rounded_rect.png", c)
 
-	rect.Aspect = 2.0
+	rect.SetAspect(2.0)
 	test.AssertRendersToImage(t, "maximum_rounded_rect_aspect.png", c)
 
-	rect.CornerRadius = 3
-	rect.Aspect = 0
-	rect.BottomLeftCornerRadius = canvas.RadiusMaximum
-	rect.BottomRightCornerRadius = canvas.RadiusMaximum
+	rect.SetCornerRadius(3)
+	rect.SetAspect(0)
+	rect.SetBottomLeftCornerRadius(canvas.RadiusMaximum)
+	rect.SetBottomRightCornerRadius(canvas.RadiusMaximum)
 	test.AssertRendersToImage(t, "maximum_rounded_per_corner_rect.png", c)
 
-	rect.Aspect = 3.0
-	rect.TopLeftCornerRadius = canvas.RadiusMaximum
+	rect.SetAspect(3.0)
+	rect.SetTopLeftCornerRadius(canvas.RadiusMaximum)
 	test.AssertRendersToImage(t, "maximum_rounded_per_corner_rect_aspect.png", c)
 }

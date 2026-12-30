@@ -93,8 +93,8 @@ func (hl *Hyperlink) CreateRenderer() core.WidgetRenderer {
 	th := hl.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	focus := canvas.NewRectangle(color.Transparent)
-	focus.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-	focus.StrokeWidth = 2
+	focus.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+	focus.SetStrokeWidth(2)
 	focus.Hide()
 	under := canvas.NewRectangle(th.Color(theme.ColorNamePrimary, v))
 	under.Hide()
@@ -374,10 +374,10 @@ func (r *hyperlinkRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	linkColor := th.Color(r.hl.linkColorName(), v)
-	r.focus.StrokeColor = linkColor
+	r.focus.SetStrokeColor(linkColor)
 	widget.ShowIf(r.focus, r.hl.focused)
 	r.focus.Refresh()
-	r.under.FillColor = linkColor
+	r.under.SetFillColor(linkColor)
 	widget.ShowIf(r.under, r.hl.hovered)
 	r.under.Refresh()
 }

@@ -32,44 +32,44 @@ func TestPainter_paintArc(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_arc_full.png", p.Paint(c))
 
-	obj.CutoutRatio = 0.43
+	obj.SetCutoutRatio(0.43)
 	test.AssertImageMatches(t, "draw_arc_full_inner_radius.png", p.Paint(c))
 
-	obj.StartAngle = 0
-	obj.EndAngle = 0
+	obj.SetStartAngle(0)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_empty.png", p.Paint(c))
 
-	obj.StartAngle = -80
-	obj.EndAngle = 95
+	obj.SetStartAngle(-80)
+	obj.SetEndAngle(95)
 	test.AssertImageMatches(t, "draw_arc_-80_95.png", p.Paint(c))
 
-	obj.StartAngle = 180
-	obj.EndAngle = 0
+	obj.SetStartAngle(180)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_180_0.png", p.Paint(c))
 
-	obj.CutoutRatio = 0.14
-	obj.StartAngle = 115
-	obj.EndAngle = 130
+	obj.SetCutoutRatio(0.14)
+	obj.SetStartAngle(115)
+	obj.SetEndAngle(130)
 	test.AssertImageMatches(t, "draw_arc_115_130.png", p.Paint(c))
 
-	obj.CutoutRatio = -0.5 // out of range, should be treated as 0
-	obj.StartAngle = 0
-	obj.EndAngle = -230
+	obj.SetCutoutRatio(-0.5) // out of range, should be treated as 0
+	obj.SetStartAngle(0)
+	obj.SetEndAngle(-230)
 	test.AssertImageMatches(t, "draw_arc_0_-230.png", p.Paint(c))
 
-	obj.StartAngle = -180
-	obj.EndAngle = 0
+	obj.SetStartAngle(-180)
+	obj.SetEndAngle(0)
 	test.AssertImageMatches(t, "draw_arc_-180_0.png", p.Paint(c))
 
-	obj.StrokeColor = color.White
-	obj.StrokeWidth = 2
+	obj.SetStrokeColor(color.White)
+	obj.SetStrokeWidth(2)
 	test.AssertImageMatches(t, "draw_arc_-180_0_stroke.png", p.Paint(c))
 
-	obj.CutoutRatio = 1.5 // out of range, should be treated as 1
+	obj.SetCutoutRatio(1.5) // out of range, should be treated as 1
 	test.AssertImageMatches(t, "draw_arc_-180_0_stroke_fully_cutout.png", p.Paint(c))
 
-	obj.CutoutRatio = 1.0
-	obj.StrokeWidth = 0
+	obj.SetCutoutRatio(1.0)
+	obj.SetStrokeWidth(0)
 	test.AssertImageMatches(t, "draw_arc_empty.png", p.Paint(c))
 }
 
@@ -89,8 +89,8 @@ func TestPainter_paintCircle(t *testing.T) {
 func TestPainter_paintCircleStroke(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewCircle(color.White)
-	obj.StrokeColor = color.Black
-	obj.StrokeWidth = 4
+	obj.SetStrokeColor(color.Black)
+	obj.SetStrokeWidth(4)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -134,7 +134,7 @@ func TestPainter_paintImage(t *testing.T) {
 
 func TestPainter_paintImageAlpha(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.Translucency = 0.5
+	img.SetTranslucency(0.5)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -149,7 +149,7 @@ func TestPainter_paintImageAlpha(t *testing.T) {
 func TestPainter_paintImage_clipped(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(5, 5))
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetScaleMode(canvas.ImageScalePixels)
 	img.SetMinSize(geo.NewSize(100, 100))
 	scroll := container.NewScroll(img)
 	scroll.Move(geo.NewPos(10, 10))
@@ -167,7 +167,7 @@ func TestPainter_paintImage_clipped(t *testing.T) {
 
 func TestPainter_paintImage_scalePixels(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -181,7 +181,7 @@ func TestPainter_paintImage_scalePixels(t *testing.T) {
 
 func TestPainter_paintImage_scaleSmooth(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScaleSmooth
+	img.SetScaleMode(canvas.ImageScaleSmooth)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -195,7 +195,7 @@ func TestPainter_paintImage_scaleSmooth(t *testing.T) {
 
 func TestPainter_paintImage_scaleFastest(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.ScaleMode = canvas.ImageScaleFastest
+	img.SetScaleMode(canvas.ImageScaleFastest)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -231,8 +231,8 @@ func TestPainter_paintImage_stretchY(t *testing.T) {
 
 func TestPainter_paintImage_contain(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(3, 3))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -247,8 +247,8 @@ func TestPainter_paintImage_contain(t *testing.T) {
 func TestPainter_paintImage_containX(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(3, 4))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -263,8 +263,8 @@ func TestPainter_paintImage_containX(t *testing.T) {
 func TestPainter_paintImage_containY(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	img := canvas.NewImageFromImage(makeTestImage(4, 3))
-	img.FillMode = canvas.ImageFillContain
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillContain)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -278,8 +278,8 @@ func TestPainter_paintImage_containY(t *testing.T) {
 
 func TestPainter_paintImage_cover(t *testing.T) {
 	img := canvas.NewImageFromImage(makeTestImage(50, 50))
-	img.FillMode = canvas.ImageFillCover
-	img.ScaleMode = canvas.ImageScalePixels
+	img.SetFillMode(canvas.ImageFillCover)
+	img.SetScaleMode(canvas.ImageScalePixels)
 
 	c := test.NewCanvas()
 	c.SetPadded(false)
@@ -299,7 +299,7 @@ func TestPainter_paintImage_cover(t *testing.T) {
 func TestPainter_paintLine(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewLine(color.Black)
-	obj.StrokeWidth = 6
+	obj.SetStrokeWidth(6)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -316,10 +316,10 @@ func TestPainter_paintLine_thin(t *testing.T) {
 	sws := []float32{4, 2, 1, 0.5, 0.3}
 	for i, sw := range sws {
 		lines[i] = canvas.NewLine(color.RGBA{255, 0, 0, 255})
-		lines[i].StrokeWidth = sw
+		lines[i].SetStrokeWidth(sw)
 		x := float32(i * 20)
-		lines[i].Position1 = geo.NewPos(x, 10)
-		lines[i].Position2 = geo.NewPos(x+15, 10)
+		lines[i].SetPosition1(geo.NewPos(x, 10))
+		lines[i].SetPosition2(geo.NewPos(x+15, 10))
 	}
 	c.SetContent(container.NewWithoutLayout(lines[0], lines[1], lines[2], lines[3], lines[4]))
 	c.Resize(geo.NewSize(109, 28))
@@ -340,24 +340,24 @@ func TestPainter_paintPolygon(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_polygon_3.png", p.Paint(c))
 
-	obj.Sides = 4
+	obj.SetSides(4)
 	test.AssertImageMatches(t, "draw_polygon_4.png", p.Paint(c))
 
-	obj.Angle = 35
+	obj.SetAngle(35)
 	test.AssertImageMatches(t, "draw_polygon_4_rotate_35.png", p.Paint(c))
 
-	obj.Angle = -120
-	obj.Sides = 5
+	obj.SetAngle(-120)
+	obj.SetSides(5)
 	test.AssertImageMatches(t, "draw_polygon_5_rotate_-120.png", p.Paint(c))
 
-	obj.CornerRadius = 10
-	obj.Angle = 0
-	obj.Sides = 6
+	obj.SetCornerRadius(10)
+	obj.SetAngle(0)
+	obj.SetSides(6)
 	test.AssertImageMatches(t, "draw_polygon_6_rounded.png", p.Paint(c))
 
-	obj.StrokeColor = color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
-	obj.StrokeWidth = 5
-	obj.Angle = 360
+	obj.SetStrokeColor(color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
+	obj.SetStrokeWidth(5)
+	obj.SetAngle(360)
 	test.AssertImageMatches(t, "draw_polygon_6_rounded_stroke.png", p.Paint(c))
 }
 
@@ -375,8 +375,8 @@ func TestPainter_paintPathZeroSize(t *testing.T) {
 		p.MoveTo(10, 10)
 		p.LineTo(60, 60)
 	})
-	path.StrokeColor = red
-	path.StrokeWidth = 3
+	path.SetStrokeColor(red)
+	path.SetStrokeWidth(3)
 	// NewWithoutLayout does not resize its children, so the path keeps its
 	// default zero Size while its segments span (10,10)-(60,60).
 
@@ -408,8 +408,8 @@ func TestPainter_paintPathNegativeCoords(t *testing.T) {
 		p.MoveTo(-20, -20)
 		p.LineTo(20, 20)
 	})
-	path.StrokeColor = red
-	path.StrokeWidth = 3
+	path.SetStrokeColor(red)
+	path.SetStrokeWidth(3)
 	path.Move(geo.NewPos(30, 30)) // path-local (-20,-20)-(20,20) → canvas (10,10)-(50,50)
 
 	c := test.NewCanvas()
@@ -512,8 +512,8 @@ func TestPainter_paintRectangle_clipped(t *testing.T) {
 func TestPainter_paintRectangle_stroke(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewRectangle(color.Black)
-	obj.StrokeWidth = 5
-	obj.StrokeColor = &color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
+	obj.SetStrokeWidth(5)
+	obj.SetStrokeColor(&color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -523,25 +523,25 @@ func TestPainter_paintRectangle_stroke(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_rectangle_stroke.png", p.Paint(c))
 
-	obj.Aspect = 2
+	obj.SetAspect(2)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_wide.png", p.Paint(c))
-	obj.Aspect = 0.5
+	obj.SetAspect(0.5)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_narrow.png", p.Paint(c))
-	obj.CornerRadius = canvas.RadiusMaximum
+	obj.SetCornerRadius(canvas.RadiusMaximum)
 	test.AssertImageMatches(t, "draw_rectangle_stroke_narrow_radius_maximum.png", p.Paint(c))
 }
 
 func TestPainter_paintRectangle_perCornerRadius(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	obj := canvas.NewRectangle(color.Black)
-	obj.StrokeWidth = 5
-	obj.StrokeColor = &color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF}
+	obj.SetStrokeWidth(5)
+	obj.SetStrokeColor(&color.RGBA{R: 0xFF, G: 0x33, B: 0x33, A: 0xFF})
 
-	obj.CornerRadius = 35
-	obj.TopRightCornerRadius = 2
-	obj.TopLeftCornerRadius = 8
-	obj.BottomLeftCornerRadius = 14
-	obj.BottomRightCornerRadius = 20
+	obj.SetCornerRadius(35)
+	obj.SetTopRightCornerRadius(2)
+	obj.SetTopLeftCornerRadius(8)
+	obj.SetBottomLeftCornerRadius(14)
+	obj.SetBottomRightCornerRadius(20)
 
 	c := test.NewCanvas()
 	c.SetPadded(true)
@@ -551,18 +551,18 @@ func TestPainter_paintRectangle_perCornerRadius(t *testing.T) {
 
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius.png", p.Paint(c))
 
-	obj.Aspect = 2
+	obj.SetAspect(2)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_wide.png", p.Paint(c))
-	obj.Aspect = 0.5
+	obj.SetAspect(0.5)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_narrow.png", p.Paint(c))
 
-	obj.TopLeftCornerRadius = 0
-	obj.Aspect = 0
+	obj.SetTopLeftCornerRadius(0)
+	obj.SetAspect(0)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_base.png", p.Paint(c))
 
 	// additional test for zero stroke width and base corner radius to check all per-corner values are effective
-	obj.CornerRadius = 0
-	obj.StrokeWidth = 0
+	obj.SetCornerRadius(0)
+	obj.SetStrokeWidth(0)
 	test.AssertImageMatches(t, "draw_rectangle_per_corner_radius_zero_base.png", p.Paint(c))
 }
 
@@ -585,9 +585,11 @@ func TestPainter_paintText_clipped(t *testing.T) {
 func TestPainter_paintText_boldItalicClip(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Dd", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Bold = true
-	text.TextStyle.Italic = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Bold = true
+	style.Italic = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -600,8 +602,10 @@ func TestPainter_paintText_boldItalicClip(t *testing.T) {
 func TestPainter_paintText_strikethrough(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Struck", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Strikethrough = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Strikethrough = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -614,9 +618,11 @@ func TestPainter_paintText_strikethrough(t *testing.T) {
 func TestPainter_paintText_underlineStrikethrough(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Both", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Underline = true
-	text.TextStyle.Strikethrough = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Underline = true
+	style.Strikethrough = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -629,7 +635,7 @@ func TestPainter_paintText_underlineStrikethrough(t *testing.T) {
 func TestPainter_paintText_scale2(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("scale2", theme.Color(theme.ColorNameForeground))
-	text.TextSize = 18
+	text.SetTextSize(18)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)

@@ -112,19 +112,19 @@ func (r *groupEdgeRenderer) Refresh() {
 	r.line.Reset()
 	r.line.MoveTo(e.p0.X, e.p0.Y)
 	r.line.LineTo(tip.X, tip.Y)
-	r.line.StrokeColor = col
-	r.line.StrokeWidth = width
-	r.line.FillColor = color.Transparent
-	r.line.DashPattern = []float32{6 * z, 4 * z}
+	r.line.SetStrokeColor(col)
+	r.line.SetStrokeWidth(width)
+	r.line.SetFillColor(color.Transparent)
+	r.line.SetDashPattern([]float32{6 * z, 4 * z})
 	r.line.Refresh()
 
 	wingL, wingR := ArrowheadPoints(e.p0, tip, arrowSize*z)
 	for i, wing := range []geo.Position{wingL, wingR} {
 		a := r.arrow[i]
-		a.Position1 = tip
-		a.Position2 = wing
-		a.StrokeColor = col
-		a.StrokeWidth = width
+		a.SetPosition1(tip)
+		a.SetPosition2(wing)
+		a.SetStrokeColor(col)
+		a.SetStrokeWidth(width)
 		a.Refresh()
 	}
 }

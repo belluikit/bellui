@@ -25,10 +25,10 @@ func xLabels(r *chartRenderer) (labels []string, closest float32) {
 	}
 	var spans []span
 	for _, o := range r.objects {
-		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text, "cat ") {
+		if txt, ok := o.(*canvas.Text); ok && strings.HasPrefix(txt.Text(), "cat ") {
 			mid := txt.Position().X + txt.Size().Width/2
-			w := bellui.MeasureText(txt.Text, txt.TextSize, txt.TextStyle).Width
-			spans = append(spans, span{txt.Text, mid - w/2, mid + w/2})
+			w := bellui.MeasureText(txt.Text(), txt.TextSize(), txt.TextStyle()).Width
+			spans = append(spans, span{txt.Text(), mid - w/2, mid + w/2})
 		}
 	}
 	sort.Slice(spans, func(i, j int) bool { return spans[i].lo < spans[j].lo })
