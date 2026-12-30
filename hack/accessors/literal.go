@@ -6,7 +6,6 @@ import (
 	"go/token"
 	"go/types"
 	"os"
-	"path"
 	"strings"
 )
 
@@ -113,10 +112,13 @@ func zero(f *types.Var) string {
 	return "nil"
 }
 
+// toolkit is the root package, also for the types of a nested module such as x/dag.
+const toolkit = "github.com/belluikit/bellui/v2"
+
 // addImport imports the root package, for bellui.With, where a file uses it and
 // has not imported it.
-func addImport(src, pkg string) string {
-	root := `"` + strings.TrimSuffix(path.Dir(pkg), "/internal") + `"`
+func addImport(src string) string {
+	root := `"` + toolkit + `"`
 	if !strings.Contains(src, "bellui.With(") || strings.Contains(src, root) {
 		return src
 	}

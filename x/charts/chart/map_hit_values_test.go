@@ -55,7 +55,7 @@ func TestMapHits_HaveTheData(t *testing.T) {
 				c.HoverOut() // a tap with the tooltip up pins it
 
 				var clicked, drilled []interact.HitResult
-				c.OnClick = func(h interact.HitResult) { clicked = append(clicked, h) }
+				c.SetOnClick(func(h interact.HitResult) { clicked = append(clicked, h) })
 				c.option.Drilldown = &DrilldownConfig{DataProvider: func(h interact.HitResult, _ []string) *Option {
 					drilled = append(drilled, h)
 					return &Option{}

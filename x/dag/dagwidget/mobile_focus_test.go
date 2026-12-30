@@ -44,7 +44,7 @@ func TestTapFocusesCanvasOnlyOffMobile(t *testing.T) {
 			}
 
 			c.nodes["a"].Tapped(&event.PointEvent{})
-			if !c.nodes["a"].Selected {
+			if !c.nodes["a"].selected {
 				t.Error("a node tap did not select the node")
 			}
 		})

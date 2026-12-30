@@ -101,7 +101,7 @@ func TestChart_BrushModeKeepsUpwardSwipes(t *testing.T) {
 	opt.Brush = &interact.BrushConfig{Enabled: true}
 	c.SetOption(opt)
 	var brushed int
-	c.OnBrushSelect = func(interact.BrushSelectEvent) { brushed++ }
+	c.SetOnBrushSelect(func(interact.BrushSelectEvent) { brushed++ })
 	on := geo.NewPos(200, 150)
 
 	s.Swipe(1, on, on.SubtractXY(0, 80))

@@ -35,7 +35,7 @@ func paletteBeside(t *testing.T) (*DAGCanvas, *Palette, *container.Scroll, *touc
 		})
 	}
 	c := NewDAGCanvas(dag.NewGraph("test", "Test"))
-	c.Capabilities = AllCapabilities()
+	c.capabilities = AllCapabilities()
 	p := NewPalette(reg, c)
 	page := container.NewBorder(nil, nil, p, nil, c)
 	w := test.NewTempWindow(t, page)
@@ -58,7 +58,7 @@ func TestPalette_SwipeOnEntryScrollsThePalette(t *testing.T) {
 
 	screen.Swipe(1, on, on.SubtractXY(0, 60))
 	assert.Equal(t, float32(60), scroll.Offset().Y, "the palette scrolled under a swipe that started on an entry")
-	assert.Empty(t, c.Graph.Nodes, "the swipe added no node")
+	assert.Empty(t, c.graph.Nodes, "the swipe added no node")
 }
 
 // A long-press then a drag on an entry drags it out: released over the
@@ -85,5 +85,5 @@ func TestPalette_LongPressThenDragDragsTheEntryOut(t *testing.T) {
 	}
 	screen.Up(1, to)
 	assert.Zero(t, scroll.Offset().Y, "the drag after the long-press did not scroll the palette")
-	assert.Len(t, c.Graph.Nodes, 1, "the entry dropped on the canvas added its node")
+	assert.Len(t, c.graph.Nodes, 1, "the entry dropped on the canvas added its node")
 }

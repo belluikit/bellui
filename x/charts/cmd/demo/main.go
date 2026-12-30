@@ -75,9 +75,9 @@ func main() {
 		},
 		Animation: true,
 	})
-	lineChart.OnClick = func(hit interact.HitResult) {
+	lineChart.SetOnClick(func(hit interact.HitResult) {
 		fmt.Printf("Clicked %s point %d: %.1f\n", hit.SeriesName, hit.DataIndex, hit.Value.Y)
-	}
+	})
 
 	// ── 2. Bar chart with drilldown ──
 	// Features: click a bar to drill into monthly data, breadcrumb navigation back
@@ -158,7 +158,7 @@ func main() {
 			},
 		},
 	})
-	scatterChart.Events.On(interact.EventBrushSelect, func(evt interface{}) {
+	scatterChart.Events().On(interact.EventBrushSelect, func(evt interface{}) {
 		e := evt.(interact.BrushSelectEvent)
 		fmt.Printf("EventBus: brush selected %d points\n", len(e.Selected))
 	})
@@ -906,12 +906,12 @@ func main() {
 	}
 	drawStatusLabel := canvas.NewText(toolStatus(interact.DrawingToolNone), color.NRGBA{R: 180, G: 180, B: 180, A: 220})
 	drawStatusLabel.SetTextSize(12)
-	drawChart.Events.On(interact.EventDrawingCreated, func(evt interface{}) {
+	drawChart.Events().On(interact.EventDrawingCreated, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
 		drawStatusLabel.SetText(fmt.Sprintf("Created: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
 	})
-	drawChart.Events.On(interact.EventDrawingDeleted, func(evt interface{}) {
+	drawChart.Events().On(interact.EventDrawingDeleted, func(evt interface{}) {
 		e := evt.(interact.DrawingEvent)
 		drawStatusLabel.SetText(fmt.Sprintf("Deleted: %s", e.DrawingID))
 		drawStatusLabel.Refresh()
@@ -919,7 +919,7 @@ func main() {
 
 	// The default drawing tools. The status line follows the active tool
 	// through the chart's event, so it also tracks changes the toolbar makes.
-	drawChart.Events.On(interact.EventDrawingToolChanged, func(evt interface{}) {
+	drawChart.Events().On(interact.EventDrawingToolChanged, func(evt interface{}) {
 		drawStatusLabel.SetText(toolStatus(evt.(interact.DrawingToolEvent).Tool))
 		drawStatusLabel.Refresh()
 	})

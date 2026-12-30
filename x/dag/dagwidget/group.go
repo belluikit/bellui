@@ -40,11 +40,10 @@ const (
 type GroupWidget struct {
 	widget.BaseWidget
 
-	GroupID  string
-	Selected bool
-	// DropHighlight marks this group as the drop target while a node drag or
-	// a group-edge drag hovers over it.
-	DropHighlight bool
+	groupID       string
+	selected      bool
+	dropHighlight bool
+	rendered      bool // CreateRenderer has run
 
 	titleBar  *groupTitleBar
 	collapse  *groupCollapseButton
@@ -59,7 +58,7 @@ var _ core.Widget = (*GroupWidget)(nil)
 // NewGroupWidget creates a widget for a dag.Group.
 func NewGroupWidget(g *dag.Group, dc *DAGCanvas) *GroupWidget {
 	gw := &GroupWidget{
-		GroupID:   g.ID,
+		groupID:   g.ID,
 		dagCanvas: dc,
 	}
 	gw.titleBar = &groupTitleBar{gw: gw}
@@ -78,7 +77,7 @@ func (g *GroupWidget) group() *dag.Group {
 	if g.dagCanvas == nil {
 		return nil
 	}
-	return g.dagCanvas.Graph.Groups[g.GroupID]
+	return g.dagCanvas.graph.Groups[g.groupID]
 }
 
 func (g *GroupWidget) collapsed() bool {
@@ -107,7 +106,7 @@ func (g *GroupWidget) effectiveSize() geo.Size {
 // move/resize. Shared by the renderer's Refresh and the canvas-side
 // affordance sync (see dagCanvasRenderer.Layout).
 func (g *GroupWidget) handlesVisible() bool {
-	return g.Selected && !g.collapsed() &&
+	return g.selected && !g.collapsed() &&
 		(g.dagCanvas == nil || g.dagCanvas.caps().MoveResize)
 }
 
@@ -117,12 +116,13 @@ func (g *GroupWidget) MinSize() geo.Size {
 
 func (g *GroupWidget) zoom() float32 {
 	if g.dagCanvas != nil {
-		return g.dagCanvas.Zoom
+		return g.dagCanvas.zoom
 	}
 	return 1.0
 }
 
 func (g *GroupWidget) CreateRenderer() core.WidgetRenderer {
+	g.rendered = true
 	return newGroupRenderer(g)
 }
 
@@ -154,7 +154,7 @@ func (g *GroupWidget) minGraphSize() geo.Size {
 func (g *GroupWidget) pushResizeCommand(oldPos, oldSize, newPos, newSize [2]float32) {
 	g.dagCanvas.pushDone(&ResizeGroupCommand{
 		Canvas:  g.dagCanvas,
-		GroupID: g.GroupID,
+		GroupID: g.groupID,
 		OldPos:  oldPos,
 		NewPos:  newPos,
 		OldSize: oldSize,
@@ -214,17 +214,17 @@ func (t *groupTitleBar) Dragged(ev *event.DragEvent) {
 		t.startPos = grp.Position
 		t.memberStart = make(map[string][2]float32, len(grp.Members))
 		for _, id := range grp.Members {
-			if n := c.Graph.Nodes[id]; n != nil {
+			if n := c.graph.Nodes[id]; n != nil {
 				t.memberStart[id] = n.Position
 			}
 		}
 	}
-	dx := ev.Dragged.DX / c.Zoom
-	dy := ev.Dragged.DY / c.Zoom
+	dx := ev.Dragged.DX / c.zoom
+	dy := ev.Dragged.DY / c.zoom
 	grp.Position[0] += dx
 	grp.Position[1] += dy
 	for id := range t.memberStart {
-		if n := c.Graph.Nodes[id]; n != nil {
+		if n := c.graph.Nodes[id]; n != nil {
 			n.Position[0] += dx
 			n.Position[1] += dy
 		}
@@ -247,14 +247,14 @@ func (t *groupTitleBar) DragEnd() {
 	}
 	memberNew := make(map[string][2]float32, len(t.memberStart))
 	for id := range t.memberStart {
-		if n := c.Graph.Nodes[id]; n != nil {
+		if n := c.graph.Nodes[id]; n != nil {
 			memberNew[id] = n.Position
 		}
 	}
 	// Recorded without executing — the drag already moved everything.
 	c.pushDone(&MoveGroupCommand{
 		Canvas:    c,
-		GroupID:   t.gw.GroupID,
+		GroupID:   t.gw.groupID,
 		OldPos:    t.startPos,
 		NewPos:    grp.Position,
 		MemberOld: t.memberStart,
@@ -272,11 +272,9 @@ func (t *groupTitleBar) Tapped(ev *event.PointEvent) {
 		return
 	}
 	c.requestFocus() // so Enter/Delete act on this selection
-	c.SelectGroup(t.gw.GroupID)
+	c.SelectGroup(t.gw.groupID)
 	if t.taps.doubleTap(ev) {
-		if f := c.OnGroupActivated; f != nil {
-			f(t.gw.GroupID)
-		}
+		c.fireGroupActivated(t.gw.groupID)
 	}
 }
 
@@ -290,10 +288,8 @@ func (t *groupTitleBar) TappedSecondary(ev *event.PointEvent) {
 		return
 	}
 	c.requestFocus() // so Enter/Delete act on this selection
-	c.SelectGroup(t.gw.GroupID)
-	if f := c.OnGroupSecondaryTapped; f != nil {
-		f(t.gw.GroupID, ev)
-	}
+	c.SelectGroup(t.gw.groupID)
+	c.fireGroupSecondaryTapped(t.gw.groupID, ev)
 }
 
 func (t *groupTitleBar) CreateRenderer() core.WidgetRenderer {
@@ -319,7 +315,7 @@ func (b *groupCollapseButton) Tapped(*event.PointEvent) {
 	if c == nil || grp == nil || c.inert() {
 		return
 	}
-	c.do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: b.gw.GroupID, Collapsed: !grp.Collapsed})
+	c.do(&ToggleGroupCollapseCommand{Canvas: c, GroupID: b.gw.groupID, Collapsed: !grp.Collapsed})
 }
 
 func (b *groupCollapseButton) CreateRenderer() core.WidgetRenderer {
@@ -360,7 +356,7 @@ func (h *groupConnectorHandle) Dragged(ev *event.DragEvent) {
 		return
 	}
 	if c.dragState != dragConnectingGroup {
-		c.startGroupEdgeConnection(h.gw.GroupID, h.screenCenter())
+		c.startGroupEdgeConnection(h.gw.groupID, h.screenCenter())
 	}
 	if c.dragState == dragConnectingGroup {
 		c.updatePendingGroupEdge(ev.AbsolutePosition)

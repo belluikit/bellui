@@ -21,7 +21,7 @@ func shiftTabKey() *event.KeyEvent {
 func fullCanvas(t *testing.T) *DAGCanvas {
 	t.Helper()
 	c := laneCanvas(t)
-	c.Commands.Do(&AddEdgeCommand{Canvas: c, Edge: &dag.Edge{
+	c.commands.Do(&AddEdgeCommand{Canvas: c, Edge: &dag.Edge{
 		ID:     "e1",
 		Source: dag.PortID{NodeID: "a", Name: "out"},
 		Target: dag.PortID{NodeID: "b", Name: "in"},
@@ -60,22 +60,22 @@ var fullOrder = []selectableRef{
 func TestSelectMethodsDriveTapPath(t *testing.T) {
 	c := fullCanvas(t)
 	var got []string
-	c.OnNodeSelected = func(id string) { got = append(got, "node:"+id) }
-	c.OnEdgeSelected = func(id string) { got = append(got, "edge:"+id) }
-	c.OnGroupSelected = func(id string) { got = append(got, "group:"+id) }
-	c.OnLinkEdgeSelected = func(id string) { got = append(got, "link:"+id) }
-	c.OnAnnotationSelected = func(id string) { got = append(got, "ann:"+id) }
+	c.SetOnNodeSelected(func(id string) { got = append(got, "node:"+id) })
+	c.SetOnEdgeSelected(func(id string) { got = append(got, "edge:"+id) })
+	c.SetOnGroupSelected(func(id string) { got = append(got, "group:"+id) })
+	c.SetOnLinkEdgeSelected(func(id string) { got = append(got, "link:"+id) })
+	c.SetOnAnnotationSelected(func(id string) { got = append(got, "ann:"+id) })
 
 	steps := []struct {
 		call     func() bool
 		want     string
 		selected func() bool
 	}{
-		{func() bool { return c.SelectNode("a") }, "node:a", func() bool { return c.nodes["a"].Selected }},
-		{func() bool { return c.SelectEdge("e1") }, "edge:e1", func() bool { return c.edges["e1"].Selected }},
-		{func() bool { return c.SelectGroup("g1") }, "group:g1", func() bool { return c.groups["g1"].Selected }},
-		{func() bool { return c.SelectLinkEdge("l1") }, "link:l1", func() bool { return c.linkEdges["l1"].Selected }},
-		{func() bool { return c.SelectAnnotation("an1") }, "ann:an1", func() bool { return c.annotations["an1"].Selected }},
+		{func() bool { return c.SelectNode("a") }, "node:a", func() bool { return c.nodes["a"].selected }},
+		{func() bool { return c.SelectEdge("e1") }, "edge:e1", func() bool { return c.edges["e1"].selected }},
+		{func() bool { return c.SelectGroup("g1") }, "group:g1", func() bool { return c.groups["g1"].selected }},
+		{func() bool { return c.SelectLinkEdge("l1") }, "link:l1", func() bool { return c.linkEdges["l1"].selected }},
+		{func() bool { return c.SelectAnnotation("an1") }, "ann:an1", func() bool { return c.annotations["an1"].selected }},
 	}
 	for i, s := range steps {
 		got = nil
@@ -93,7 +93,7 @@ func TestSelectMethodsDriveTapPath(t *testing.T) {
 		}
 	}
 	// The last selection is the sole one: the first step's target was cleared.
-	if c.nodes["a"].Selected {
+	if c.nodes["a"].selected {
 		t.Fatal("earlier selection not cleared")
 	}
 }
@@ -105,7 +105,7 @@ func TestSelectGroupEdgeSilently(t *testing.T) {
 	if !c.SelectGroupEdge("ge1") {
 		t.Fatal("SelectGroupEdge returned false")
 	}
-	if !c.groupEdges["ge1"].Selected {
+	if !c.groupEdges["ge1"].selected {
 		t.Fatal("group edge not selected")
 	}
 }
@@ -113,7 +113,7 @@ func TestSelectGroupEdgeSilently(t *testing.T) {
 func TestSelectUnknownIDLeavesSelection(t *testing.T) {
 	c := fullCanvas(t)
 	c.SelectNode("a")
-	c.OnNodeSelected = func(string) { t.Fatal("unknown-ID select fired a callback") }
+	c.SetOnNodeSelected(func(string) { t.Fatal("unknown-ID select fired a callback") })
 	for i, call := range []func() bool{
 		func() bool { return c.SelectNode("zzz") },
 		func() bool { return c.SelectEdge("zzz") },
@@ -126,7 +126,7 @@ func TestSelectUnknownIDLeavesSelection(t *testing.T) {
 			t.Fatalf("call %d: unknown ID selected", i)
 		}
 	}
-	if !c.nodes["a"].Selected {
+	if !c.nodes["a"].selected {
 		t.Fatal("existing selection lost")
 	}
 }
@@ -135,7 +135,7 @@ func TestClearSelectionFiresCallback(t *testing.T) {
 	c := fullCanvas(t)
 	c.SelectNode("a")
 	cleared := 0
-	c.OnSelectionCleared = func() { cleared++ }
+	c.SetOnSelectionCleared(func() { cleared++ })
 
 	c.ClearSelection()
 	if cleared != 1 {
@@ -150,7 +150,7 @@ func TestEscapeClearsSelection(t *testing.T) {
 	c := fullCanvas(t)
 	c.SelectNode("a")
 	cleared := 0
-	c.OnSelectionCleared = func() { cleared++ }
+	c.SetOnSelectionCleared(func() { cleared++ })
 
 	c.TypedKey(&event.KeyEvent{Name: event.KeyEscape})
 	if cleared != 1 {
@@ -198,7 +198,7 @@ func TestShiftTabTraversesBackward(t *testing.T) {
 func TestTraversalFiresSelectionCallbacks(t *testing.T) {
 	c := fullCanvas(t)
 	var got []string
-	c.OnNodeSelected = func(id string) { got = append(got, id) }
+	c.SetOnNodeSelected(func(id string) { got = append(got, id) })
 
 	c.TypedKey(tabKey())
 	c.TypedKey(tabKey())
@@ -210,11 +210,11 @@ func TestTraversalFiresSelectionCallbacks(t *testing.T) {
 func TestTraversalSkipsElementsHiddenByCollapse(t *testing.T) {
 	c := fullCanvas(t)
 	for _, n := range []string{"a", "b"} {
-		if err := c.Graph.AssignNodeToGroup(n, "g1"); err != nil {
+		if err := c.graph.AssignNodeToGroup(n, "g1"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	c.Graph.Groups["g1"].Collapsed = true
+	c.graph.Groups["g1"].Collapsed = true
 
 	// Member nodes, the intra-group edge, and the intra-group link edge are
 	// all hidden by the collapse; the annotation and both groups remain.
@@ -238,10 +238,10 @@ func TestTraversalSkipsElementsHiddenByCollapse(t *testing.T) {
 func TestTraversalRestartsFromHiddenSelection(t *testing.T) {
 	c := fullCanvas(t)
 	c.SelectNode("b")
-	if err := c.Graph.AssignNodeToGroup("b", "g1"); err != nil {
+	if err := c.graph.AssignNodeToGroup("b", "g1"); err != nil {
 		t.Fatal(err)
 	}
-	c.Graph.Groups["g1"].Collapsed = true
+	c.graph.Groups["g1"].Collapsed = true
 
 	c.TypedKey(tabKey())
 	got, ok := c.currentSelection()
@@ -255,7 +255,7 @@ func TestTraversalRestartsFromHiddenSelection(t *testing.T) {
 func TestTabThenMenuKeyFiresSecondaryHook(t *testing.T) {
 	c := fullCanvas(t)
 	var fired []string
-	c.OnNodeSecondaryTapped = func(id string, ev *event.PointEvent) { fired = append(fired, id) }
+	c.SetOnNodeSecondaryTapped(func(id string, ev *event.PointEvent) { fired = append(fired, id) })
 
 	c.TypedKey(tabKey())
 	c.TypedKey(menuKey())
@@ -266,12 +266,12 @@ func TestTabThenMenuKeyFiresSecondaryHook(t *testing.T) {
 
 func TestTraversalPansOffscreenElementIntoView(t *testing.T) {
 	c := laneCanvas(t)
-	c.Graph.Nodes["b"].Position = [2]float32{5000, 5000}
+	c.graph.Nodes["b"].Position = [2]float32{5000, 5000}
 	c.Resize(geo.NewSize(300, 200))
 
 	c.TypedKey(tabKey()) // node a: center (80,40) already on screen
-	if c.Offset != geo.NewPos(0, 0) {
-		t.Fatalf("Offset moved for on-screen element: %v", c.Offset)
+	if c.offset != geo.NewPos(0, 0) {
+		t.Fatalf("Offset moved for on-screen element: %v", c.offset)
 	}
 
 	c.TypedKey(tabKey()) // node b: far off screen, viewport pans to center it
@@ -290,12 +290,12 @@ func TestTraversalPansOffscreenElementIntoView(t *testing.T) {
 func TestDeleteSelectedClearsOnlyWhatItRemoved(t *testing.T) {
 	c := fullCanvas(t)
 	cleared := 0
-	c.OnSelectionCleared = func() { cleared++ }
+	c.SetOnSelectionCleared(func() { cleared++ })
 
 	c.SelectNode("a")
-	c.Capabilities = Capabilities{}
+	c.capabilities = Capabilities{}
 	c.TypedKey(&event.KeyEvent{Name: event.KeyDelete})
-	if c.Graph.Nodes["a"] == nil {
+	if c.graph.Nodes["a"] == nil {
 		t.Fatal("read-only canvas deleted the node")
 	}
 	if cleared != 0 {
@@ -305,9 +305,9 @@ func TestDeleteSelectedClearsOnlyWhatItRemoved(t *testing.T) {
 		t.Fatal("node lost its selection on a read-only delete")
 	}
 
-	c.Capabilities = AllCapabilities()
+	c.capabilities = AllCapabilities()
 	c.DeleteSelected()
-	if c.Graph.Nodes["a"] != nil {
+	if c.graph.Nodes["a"] != nil {
 		t.Fatal("DeleteSelected did not remove the node")
 	}
 	if cleared != 1 {

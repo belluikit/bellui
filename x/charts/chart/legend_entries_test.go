@@ -57,7 +57,7 @@ func TestLegend_RadarDataNames(t *testing.T) {
 		t.Error("the legend lists the series, or a name without data, beside its rows")
 	}
 	var events []interact.LegendToggleEvent
-	c.Events.On(interact.EventLegendToggle, func(e any) { events = append(events, e.(interact.LegendToggleEvent)) })
+	c.events.On(interact.EventLegendToggle, func(e any) { events = append(events, e.(interact.LegendToggleEvent)) })
 
 	before := lines(r.objects)
 	tapLegend(t, c, r, "Mage")

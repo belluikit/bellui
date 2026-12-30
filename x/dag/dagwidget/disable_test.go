@@ -21,20 +21,20 @@ type canvasCallbacks struct{ n map[string]int }
 func (cb *canvasCallbacks) wire(c *DAGCanvas) {
 	cb.n = map[string]int{}
 	hit := func(name string) { cb.n[name]++ }
-	c.OnNodeSelected = func(string) { hit("node selected") }
-	c.OnEdgeSelected = func(string) { hit("edge selected") }
-	c.OnGroupSelected = func(string) { hit("group selected") }
-	c.OnLinkEdgeSelected = func(string) { hit("link selected") }
-	c.OnAnnotationSelected = func(string) { hit("annotation selected") }
-	c.OnNodeActivated = func(string) { hit("node activated") }
-	c.OnGroupActivated = func(string) { hit("group activated") }
-	c.OnNodeSecondaryTapped = func(string, *event.PointEvent) { hit("node menu") }
-	c.OnEdgeSecondaryTapped = func(string, *event.PointEvent) { hit("edge menu") }
-	c.OnGroupSecondaryTapped = func(string, *event.PointEvent) { hit("group menu") }
-	c.OnLinkEdgeSecondaryTapped = func(string, *event.PointEvent) { hit("link menu") }
-	c.OnAnnotationSecondaryTapped = func(string, *event.PointEvent) { hit("annotation menu") }
-	c.OnSelectionCleared = func() { hit("selection cleared") }
-	c.OnGraphChanged = func() { hit("graph changed") }
+	c.SetOnNodeSelected(func(string) { hit("node selected") })
+	c.SetOnEdgeSelected(func(string) { hit("edge selected") })
+	c.SetOnGroupSelected(func(string) { hit("group selected") })
+	c.SetOnLinkEdgeSelected(func(string) { hit("link selected") })
+	c.SetOnAnnotationSelected(func(string) { hit("annotation selected") })
+	c.SetOnNodeActivated(func(string) { hit("node activated") })
+	c.SetOnGroupActivated(func(string) { hit("group activated") })
+	c.SetOnNodeSecondaryTapped(func(string, *event.PointEvent) { hit("node menu") })
+	c.SetOnEdgeSecondaryTapped(func(string, *event.PointEvent) { hit("edge menu") })
+	c.SetOnGroupSecondaryTapped(func(string, *event.PointEvent) { hit("group menu") })
+	c.SetOnLinkEdgeSecondaryTapped(func(string, *event.PointEvent) { hit("link menu") })
+	c.SetOnAnnotationSecondaryTapped(func(string, *event.PointEvent) { hit("annotation menu") })
+	c.SetOnSelectionCleared(func() { hit("selection cleared") })
+	c.SetOnGraphChanged(func() { hit("graph changed") })
 }
 
 func (cb *canvasCallbacks) total() int {
@@ -56,7 +56,7 @@ func lookOfCanvas(t *testing.T, c *DAGCanvas) canvasLook {
 	t.Helper()
 	nw := c.nodes["a"]
 	nr := test.TempWidgetRenderer(t, nw).(*nodeRenderer)
-	pr := test.TempWidgetRenderer(t, nw.Outputs[0]).(*portRenderer)
+	pr := test.TempWidgetRenderer(t, nw.outputs[0]).(*portRenderer)
 	er := test.TempWidgetRenderer(t, c.edges["e1"]).(*edgeRenderer)
 	require.NotEmpty(t, er.lines)
 	return canvasLook{
@@ -75,8 +75,8 @@ func lookOfCanvas(t *testing.T, c *DAGCanvas) canvasLook {
 // draw in the disabled colours and its handles hide. Enable restores it.
 func TestDAGCanvas_Disable(t *testing.T) {
 	c := fullCanvas(t)
-	c.nodes["a"].Selected = true  // so its resize handles would show, and Delete would act
-	c.edges["e1"].Selected = true // drawn in Primary, which the test theme tells apart from Disabled
+	c.nodes["a"].selected = true  // so its resize handles would show, and Delete would act
+	c.edges["e1"].selected = true // drawn in Primary, which the test theme tells apart from Disabled
 	var cb canvasCallbacks
 	cb.wire(c)
 
@@ -101,11 +101,11 @@ func TestDAGCanvas_Disable(t *testing.T) {
 	origin := bellui.CurrentApp().Driver().AbsolutePositionForObject(c)
 	nodeAbs := origin.AddXY(80, 50) // inside node a's card
 	empty := origin.AddXY(700, 500) // empty canvas
-	nodePos := c.Graph.Nodes["a"].Position
-	sizeA := c.Graph.Nodes["a"].Size
-	zoom, offset := c.Zoom, c.Offset
-	edges, linkEdges, groupEdges := len(c.Graph.Edges), len(c.Graph.LinkEdges), len(c.Graph.GroupEdges)
-	collapsed := c.Graph.Groups["g1"].Collapsed
+	nodePos := c.graph.Nodes["a"].Position
+	sizeA := c.graph.Nodes["a"].Size
+	zoom, offset := c.zoom, c.offset
+	edges, linkEdges, groupEdges := len(c.graph.Edges), len(c.graph.LinkEdges), len(c.graph.GroupEdges)
+	collapsed := c.graph.Groups["g1"].Collapsed
 
 	refuse := func() {
 		t.Helper()
@@ -126,7 +126,7 @@ func TestDAGCanvas_Disable(t *testing.T) {
 		test.Drag(cnv, empty, 60, 30)   // pan
 		nodeA.handles[0].Dragged(&event.DragEvent{Dragged: geo.NewDelta(40, 40)})
 		nodeA.handles[0].DragEnd()
-		port := nodeA.Outputs[0]
+		port := nodeA.outputs[0]
 		port.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: origin.AddXY(420, 50)}})
 		port.DragEnd()
 		nodeA.connector.Dragged(&event.DragEvent{PointEvent: event.PointEvent{AbsolutePosition: origin.AddXY(420, 50)}})
@@ -158,20 +158,20 @@ func TestDAGCanvas_Disable(t *testing.T) {
 
 	refuse()
 	assert.Zero(t, cb.total(), "no callback fires while disabled: %v", cb.n)
-	assert.Equal(t, nodePos, c.Graph.Nodes["a"].Position, "node a did not move")
-	assert.Equal(t, sizeA, c.Graph.Nodes["a"].Size, "node a was not resized")
-	assert.Equal(t, zoom, c.Zoom, "the view did not zoom")
-	assert.Equal(t, offset, c.Offset, "the view did not pan")
-	assert.Equal(t, edges, len(c.Graph.Edges), "no edge added, removed or undone")
-	assert.Equal(t, linkEdges, len(c.Graph.LinkEdges), "no link edge added")
-	assert.Equal(t, groupEdges, len(c.Graph.GroupEdges), "no group edge added")
-	assert.Equal(t, collapsed, c.Graph.Groups["g1"].Collapsed, "the group did not collapse")
-	assert.NotNil(t, c.Graph.Nodes["a"], "Delete removed nothing")
-	assert.True(t, nodeA.Selected, "Escape cleared nothing")
+	assert.Equal(t, nodePos, c.graph.Nodes["a"].Position, "node a did not move")
+	assert.Equal(t, sizeA, c.graph.Nodes["a"].Size, "node a was not resized")
+	assert.Equal(t, zoom, c.zoom, "the view did not zoom")
+	assert.Equal(t, offset, c.offset, "the view did not pan")
+	assert.Equal(t, edges, len(c.graph.Edges), "no edge added, removed or undone")
+	assert.Equal(t, linkEdges, len(c.graph.LinkEdges), "no link edge added")
+	assert.Equal(t, groupEdges, len(c.graph.GroupEdges), "no group edge added")
+	assert.Equal(t, collapsed, c.graph.Groups["g1"].Collapsed, "the group did not collapse")
+	assert.NotNil(t, c.graph.Nodes["a"], "Delete removed nothing")
+	assert.True(t, nodeA.selected, "Escape cleared nothing")
 	assert.Equal(t, dragNone, c.dragState, "no gesture left open")
 	assert.True(t, c.TryScrolled(&event.ScrollEvent{}) == false, "a disabled canvas does not consume a scroll")
 	assert.False(t, c.DragMomentum(), "nothing to coast")
-	assert.Equal(t, desktop.DefaultCursor, nodeA.Outputs[0].Cursor(), "no connect cursor over a port")
+	assert.Equal(t, desktop.DefaultCursor, nodeA.outputs[0].Cursor(), "no connect cursor over a port")
 
 	test.FocusNext(cnv)
 	assert.Nil(t, cnv.Focused(), "Tab skips a disabled canvas")
@@ -188,7 +188,7 @@ func TestDAGCanvas_Disable(t *testing.T) {
 	nodeA.Tapped(&event.PointEvent{})
 	assert.Equal(t, 1, cb.n["node selected"], "enabled, a tap selects")
 	test.Scroll(cnv, empty, 0, -300)
-	assert.NotEqual(t, zoom, c.Zoom, "enabled, the wheel zooms")
+	assert.NotEqual(t, zoom, c.zoom, "enabled, the wheel zooms")
 	test.FocusNext(cnv)
 	assert.True(t, cnv.Focused() == c, "enabled, Tab reaches the canvas")
 
@@ -200,14 +200,14 @@ func TestDAGCanvas_Disable(t *testing.T) {
 
 	// Disable in the middle of a connection drag cancels it: no edge.
 	c.Enable()
-	before := len(c.Graph.Edges)
-	c.startConnection(nodeA.Outputs[0].PortID, geo.NewPos(160, 50))
+	before := len(c.graph.Edges)
+	c.startConnection(nodeA.outputs[0].portID, geo.NewPos(160, 50))
 	require.Equal(t, dragConnecting, c.dragState)
-	c.pendingEdge.snapTarget = c.nodes["b"].Inputs[0]
+	c.pendingEdge.snapTarget = c.nodes["b"].inputs[0]
 	c.Disable()
 	assert.Equal(t, dragNone, c.dragState, "Disable cancels the connection drag")
-	nodeA.Outputs[0].DragEnd()
-	assert.Equal(t, before, len(c.Graph.Edges), "the cancelled drag adds no edge")
+	nodeA.outputs[0].DragEnd()
+	assert.Equal(t, before, len(c.graph.Edges), "the cancelled drag adds no edge")
 
 	// Repeated calls are no-ops.
 	c.Disable()

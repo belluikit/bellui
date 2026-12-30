@@ -68,7 +68,7 @@ func (t *DrawingToolbar) CreateRenderer() core.WidgetRenderer {
 		objs[i] = b
 	}
 	t.showActive(t.chart.DrawingTool()) // it may have changed while not shown
-	id := t.chart.Events.On(interact.EventDrawingToolChanged, func(evt any) {
+	id := t.chart.events.On(interact.EventDrawingToolChanged, func(evt any) {
 		t.showActive(evt.(interact.DrawingToolEvent).Tool)
 	})
 	return &drawingToolbarRenderer{
@@ -88,6 +88,6 @@ type drawingToolbarRenderer struct {
 
 // Destroy implements core.WidgetRenderer.
 func (r *drawingToolbarRenderer) Destroy() {
-	r.chart.Events.Off(r.handler)
+	r.chart.events.Off(r.handler)
 	r.WidgetRenderer.Destroy()
 }

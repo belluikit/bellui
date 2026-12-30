@@ -27,15 +27,14 @@ const (
 type NodeWidget struct {
 	widget.BaseWidget
 
-	NodeID   string
-	Label    string
-	Inputs   []*PortWidget
-	Outputs  []*PortWidget
-	Content  core.CanvasObject
-	Selected bool
-	// DropHighlight marks this node as the drop target while a link edge drag
-	// hovers over it.
-	DropHighlight bool
+	nodeID        string
+	label         string
+	inputs        []*PortWidget
+	outputs       []*PortWidget
+	content       core.CanvasObject
+	selected      bool
+	dropHighlight bool
+	rendered      bool // CreateRenderer has run
 
 	handles   []*HandleWidget      // resize handles, visible while selected
 	connector *nodeConnectorHandle // drag to draw a link edge, in the title strip
@@ -62,8 +61,8 @@ func (n *NodeWidget) DragImage() core.CanvasObject { return nil }
 // NewNodeWidget creates a new node widget from a dag.Node.
 func NewNodeWidget(n *dag.Node, dc *DAGCanvas) *NodeWidget {
 	nw := &NodeWidget{
-		NodeID:    n.ID,
-		Label:     n.Label,
+		nodeID:    n.ID,
+		label:     n.Label,
 		dagCanvas: dc,
 	}
 
@@ -72,14 +71,14 @@ func NewNodeWidget(n *dag.Node, dc *DAGCanvas) *NodeWidget {
 			dag.PortID{NodeID: n.ID, Name: p.Name},
 			dag.PortInput, p.TypeTag, dc,
 		)
-		nw.Inputs = append(nw.Inputs, pw)
+		nw.inputs = append(nw.inputs, pw)
 	}
 	for _, p := range n.Outputs {
 		pw := NewPortWidget(
 			dag.PortID{NodeID: n.ID, Name: p.Name},
 			dag.PortOutput, p.TypeTag, dc,
 		)
-		nw.Outputs = append(nw.Outputs, pw)
+		nw.outputs = append(nw.outputs, pw)
 	}
 
 	nw.handles = newHandleSet(nw, nodeHandleDirs)
@@ -98,7 +97,7 @@ func (n *NodeWidget) storedGeometry() (pos, size [2]float32, ok bool) {
 	if n.dagCanvas == nil {
 		return pos, size, false
 	}
-	node := n.dagCanvas.Graph.Nodes[n.NodeID]
+	node := n.dagCanvas.graph.Nodes[n.nodeID]
 	if node == nil {
 		return pos, size, false
 	}
@@ -106,7 +105,7 @@ func (n *NodeWidget) storedGeometry() (pos, size [2]float32, ok bool) {
 }
 
 func (n *NodeWidget) setStoredGeometry(pos, size [2]float32) {
-	if node := n.dagCanvas.Graph.Nodes[n.NodeID]; node != nil {
+	if node := n.dagCanvas.graph.Nodes[n.nodeID]; node != nil {
 		node.Position = pos
 		node.Size = size
 	}
@@ -118,7 +117,7 @@ func (n *NodeWidget) minGraphSize() geo.Size       { return n.MinSize() }
 func (n *NodeWidget) pushResizeCommand(oldPos, oldSize, newPos, newSize [2]float32) {
 	n.dagCanvas.pushDone(&ResizeNodeCommand{
 		Canvas:  n.dagCanvas,
-		NodeID:  n.NodeID,
+		NodeID:  n.nodeID,
 		OldPos:  oldPos,
 		NewPos:  newPos,
 		OldSize: oldSize,
@@ -132,7 +131,7 @@ var _ resizable = (*NodeWidget)(nil)
 // and the canvas allows move/resize. Shared by the renderer's Refresh and
 // the canvas-side affordance sync (see dagCanvasRenderer.Layout).
 func (n *NodeWidget) handlesVisible() bool {
-	return n.Selected && (n.dagCanvas == nil || n.dagCanvas.caps().MoveResize)
+	return n.selected && (n.dagCanvas == nil || n.dagCanvas.caps().MoveResize)
 }
 
 // effectiveSize returns the node's user-set size clamped to MinSize, or
@@ -142,7 +141,7 @@ func (n *NodeWidget) effectiveSize() geo.Size {
 	if n.dagCanvas == nil {
 		return ms
 	}
-	node := n.dagCanvas.Graph.Nodes[n.NodeID]
+	node := n.dagCanvas.graph.Nodes[n.nodeID]
 	if node == nil {
 		return ms
 	}
@@ -157,9 +156,9 @@ func (n *NodeWidget) effectiveSize() geo.Size {
 }
 
 func (n *NodeWidget) MinSize() geo.Size {
-	portCount := len(n.Inputs)
-	if len(n.Outputs) > portCount {
-		portCount = len(n.Outputs)
+	portCount := len(n.inputs)
+	if len(n.outputs) > portCount {
+		portCount = len(n.outputs)
 	}
 	minH := titleHeight + nodePadding*2 + float32(portCount)*(portSize+nodePadding)
 	if minH < nodeMinHeight {
@@ -210,7 +209,7 @@ func (n *NodeWidget) Dragged(ev *event.DragEvent) {
 		return
 	}
 	c := n.dagCanvas
-	node := c.Graph.Nodes[n.NodeID]
+	node := c.graph.Nodes[n.nodeID]
 	if node == nil {
 		return
 	}
@@ -219,17 +218,17 @@ func (n *NodeWidget) Dragged(ev *event.DragEvent) {
 		n.dragging = true
 		n.dragStartPos = node.Position
 	}
-	zoom := c.Zoom
+	zoom := c.zoom
 	node.Position[0] += ev.Dragged.DX / zoom
 	node.Position[1] += ev.Dragged.DY / zoom
 
 	if c.caps().GroupMembership {
 		over := c.groupAtGraphPos(n.graphCenter(node))
-		assignable := over != nil && c.Graph.CanAssignToGroup(n.NodeID, over.ID)
+		assignable := over != nil && c.graph.CanAssignToGroup(n.nodeID, over.ID)
 		for id, gw := range c.groups {
 			want := assignable && id == over.ID
-			if gw.DropHighlight != want {
-				gw.DropHighlight = want
+			if gw.dropHighlight != want {
+				gw.dropHighlight = want
 				gw.Refresh()
 			}
 		}
@@ -243,24 +242,24 @@ func (n *NodeWidget) DragEnd() {
 	}
 	n.dragging = false
 	c := n.dagCanvas
-	node := c.Graph.Nodes[n.NodeID]
+	node := c.graph.Nodes[n.nodeID]
 	if node == nil {
 		return
 	}
 	for _, gw := range c.groups {
-		if gw.DropHighlight {
-			gw.DropHighlight = false
+		if gw.dropHighlight {
+			gw.dropHighlight = false
 			gw.Refresh()
 		}
 	}
 
 	eff := n.effectiveSize()
-	oldGroup := c.groupOfNode(n.NodeID)
+	oldGroup := c.groupOfNode(n.nodeID)
 	newGroup := oldGroup
 	var resizeCmd *ResizeGroupCommand
 	if c.caps().GroupMembership {
 		newGroup = ""
-		if g := c.groupAtGraphPos(n.graphCenter(node)); g != nil && c.Graph.CanAssignToGroup(n.NodeID, g.ID) {
+		if g := c.groupAtGraphPos(n.graphCenter(node)); g != nil && c.graph.CanAssignToGroup(n.nodeID, g.ID) {
 			newGroup = g.ID
 		}
 
@@ -269,7 +268,7 @@ func (n *NodeWidget) DragEnd() {
 		// outside (the node is nudged clear of any group border it
 		// straddles). Both are membership semantics, so gated with it.
 		if newGroup != "" {
-			grp := c.Graph.Groups[newGroup]
+			grp := c.graph.Groups[newGroup]
 			if pos, size, changed := c.groupGrowthToFit(grp, node, eff); changed {
 				resizeCmd = &ResizeGroupCommand{
 					Canvas:  c,
@@ -296,7 +295,7 @@ func (n *NodeWidget) DragEnd() {
 	if moved {
 		moveCmd = &MoveNodeCommand{
 			Canvas: c,
-			NodeID: n.NodeID,
+			NodeID: n.nodeID,
 			OldPos: n.dragStartPos,
 			NewPos: node.Position,
 		}
@@ -305,7 +304,7 @@ func (n *NodeWidget) DragEnd() {
 	if newGroup != oldGroup {
 		cmds = append(cmds, &AssignNodeToGroupCommand{
 			Canvas:     c,
-			NodeID:     n.NodeID,
+			NodeID:     n.nodeID,
 			OldGroupID: oldGroup,
 			NewGroupID: newGroup,
 		})
@@ -340,16 +339,14 @@ func (n *NodeWidget) Tapped(ev *event.PointEvent) {
 		return
 	}
 	if n.dagCanvas == nil {
-		n.Selected = true
+		n.selected = true
 		n.Refresh()
 		return
 	}
 	n.dagCanvas.requestFocus() // so Enter/Delete act on this selection
-	n.dagCanvas.SelectNode(n.NodeID)
+	n.dagCanvas.SelectNode(n.nodeID)
 	if n.taps.doubleTap(ev) {
-		if f := n.dagCanvas.OnNodeActivated; f != nil {
-			f(n.NodeID)
-		}
+		n.dagCanvas.fireNodeActivated(n.nodeID)
 	}
 }
 
@@ -361,26 +358,24 @@ func (n *NodeWidget) TappedSecondary(ev *event.PointEvent) {
 		return
 	}
 	if n.dagCanvas == nil {
-		n.Selected = true
+		n.selected = true
 		n.Refresh()
 		return
 	}
 	n.dagCanvas.requestFocus() // so Enter/Delete act on this selection
-	n.dagCanvas.SelectNode(n.NodeID)
-	if f := n.dagCanvas.OnNodeSecondaryTapped; f != nil {
-		f(n.NodeID, ev)
-	}
+	n.dagCanvas.SelectNode(n.nodeID)
+	n.dagCanvas.fireNodeSecondaryTapped(n.nodeID, ev)
 }
 
 func (n *NodeWidget) CreateRenderer() core.WidgetRenderer {
-	r := newNodeRenderer(n)
-	return r
+	n.rendered = true
+	return newNodeRenderer(n)
 }
 
 // zoom returns the current zoom factor from the parent canvas, or 1.0.
 func (n *NodeWidget) zoom() float32 {
 	if n.dagCanvas != nil {
-		return n.dagCanvas.Zoom
+		return n.dagCanvas.zoom
 	}
 	return 1.0
 }
@@ -423,7 +418,7 @@ func (h *nodeConnectorHandle) Dragged(ev *event.DragEvent) {
 		return
 	}
 	if c.dragState != dragConnectingLink {
-		c.startLinkEdgeConnection(h.nw.NodeID, h.screenCenter())
+		c.startLinkEdgeConnection(h.nw.nodeID, h.screenCenter())
 	}
 	if c.dragState == dragConnectingLink {
 		c.updatePendingLinkEdge(ev.AbsolutePosition)

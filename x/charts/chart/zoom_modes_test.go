@@ -75,7 +75,7 @@ func TestChart_PinchWithoutScaleChangesNothing(t *testing.T) {
 	})
 	c.Resize(fyne800x600())
 	var notified int
-	c.OnZoomChange = func(interact.DataWindow) { notified++ }
+	c.SetOnZoomChange(func(interact.DataWindow) { notified++ })
 	c.Pinched(pinch(1))
 	if notified != 0 || c.ZoomWindow().Span() != 1 {
 		t.Errorf("scale 1 must not zoom, got span %v and %d notifications", c.ZoomWindow().Span(), notified)

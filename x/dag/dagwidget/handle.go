@@ -125,7 +125,7 @@ func (h *HandleWidget) MinSize() geo.Size {
 
 func (h *HandleWidget) zoom() float32 {
 	if c := h.target.resizeCanvas(); c != nil {
-		return c.Zoom
+		return c.zoom
 	}
 	return 1.0
 }
@@ -147,8 +147,8 @@ func (h *HandleWidget) Dragged(ev *event.DragEvent) {
 		h.startSize = stored
 	}
 
-	dx := ev.Dragged.DX / c.Zoom
-	dy := ev.Dragged.DY / c.Zoom
+	dx := ev.Dragged.DX / c.zoom
+	dy := ev.Dragged.DY / c.zoom
 	ms := t.minGraphSize()
 	cur := t.effectiveGraphSize()
 

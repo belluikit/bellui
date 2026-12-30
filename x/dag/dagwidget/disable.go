@@ -80,7 +80,7 @@ func (c *DAGCanvas) caps() Capabilities {
 	if c.inert() {
 		return Capabilities{}
 	}
-	return c.Capabilities
+	return c.capabilities
 }
 
 // cancelConnections ends a port, group or link connection drag the way a

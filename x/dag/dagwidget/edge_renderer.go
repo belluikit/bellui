@@ -39,19 +39,19 @@ func (r *edgeRenderer) Refresh() {
 
 	col := th.Color(theme.ColorNameOutline, v)
 	width := float32(2.0)
-	if e.Selected {
+	if e.selected {
 		col = th.Color(theme.ColorNamePrimary, v)
 		width = 3.0
 	}
-	if e.Hovered && !e.Selected {
+	if e.hovered && !e.selected {
 		col = th.Color(theme.ColorNameForeground, v)
 	}
 
 	n := defaultSegments
 	zoom := float32(1.0)
 	if e.dagCanvas != nil {
-		n = AdaptiveSegmentCount(e.p0, e.p3, e.dagCanvas.Zoom)
-		zoom = e.dagCanvas.Zoom
+		n = AdaptiveSegmentCount(e.p0, e.p3, e.dagCanvas.zoom)
+		zoom = e.dagCanvas.zoom
 	}
 
 	points := FlattenCubicBezier(e.p0, e.p1, e.p2, e.p3, n)

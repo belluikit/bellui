@@ -243,7 +243,7 @@ func TestZoomedHits_NothingOutsideThePlot(t *testing.T) {
 func nothingOutside(t *testing.T, c *Chart, margin float32) {
 	t.Helper()
 	var clicks []interact.HitResult
-	c.OnClick = func(h interact.HitResult) { clicks = append(clicks, h) }
+	c.SetOnClick(func(h interact.HitResult) { clicks = append(clicks, h) })
 	p := c.renderSnap.plotRect
 	hovers, tried := 0, 0
 	for x := float32(2); x < 800; x += 9 {
