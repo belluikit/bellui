@@ -1,6 +1,7 @@
 package test
 
 import (
+	"runtime"
 	"strings"
 	"sync"
 
@@ -18,9 +19,23 @@ var testGoroutines sync.Map
 // waits for them, so what tells one is what started it.
 func ownsWidgets() bool {
 	id := thread.GoroutineID()
-	if doOwner.Load() == id {
+	owner := doOwner.Load()
+	if owner == id {
 		return true
 	}
+	if !isTestGoroutine() {
+		return false
+	}
+	if owner != 0 {
+		awaitRunning() // the test waited when that call began, and goes on now
+	}
+	return true
+}
+
+// isTestGoroutine reports whether the calling goroutine runs a test, or a program's
+// main function.
+func isTestGoroutine() bool {
+	id := thread.GoroutineID()
 	if _, ok := testGoroutines.Load(id); ok {
 		return true
 	}
@@ -35,16 +50,22 @@ func runsTest() bool {
 	frames := own.Stack(1)
 	for {
 		f, more := frames.Next()
-		switch f.Function {
-		case "testing.tRunner", "runtime.main":
-			return true
-		}
-		// A benchmark's own goroutine, and not those of RunParallel.
-		if strings.HasPrefix(f.Function, "testing.(*B).run") {
+		if startsTest(f) {
 			return true
 		}
 		if !more {
 			return false
 		}
 	}
+}
+
+// startsTest reports whether f is what a test, or a program's main function, is
+// called by. A stack dump leaves runtime.main out.
+func startsTest(f runtime.Frame) bool {
+	switch f.Function {
+	case "testing.tRunner", "runtime.main", "main.main":
+		return true
+	}
+	// A benchmark's own goroutine, and not those of RunParallel.
+	return strings.HasPrefix(f.Function, "testing.(*B).run")
 }
