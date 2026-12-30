@@ -276,7 +276,7 @@ func TestDatePicker_Limits(t *testing.T) {
 	before := dayCellFor(t, dp, 5)
 	assert.True(t, before.outside)
 	assert.True(t, before.selected)
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), before.label.Color, "a day outside the limits is not drawn disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), before.label.Color(), "a day outside the limits is not drawn disabled")
 	assert.NotZero(t, before.AccessibleState()&core.StateDisabled)
 	test.Tap(before)
 	before.PerformAccessibleAction(core.ActionPress)

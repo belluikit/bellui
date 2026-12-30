@@ -18,17 +18,17 @@ func TestAppTabs_tabButtonRenderer_SetText(t *testing.T) {
 	button := tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	renderer := cache.Renderer(button).(*tabButtonRenderer)
 
-	assert.Equal(t, "Test", renderer.label.Text)
+	assert.Equal(t, "Test", renderer.label.Text())
 
 	button.text = "Temp"
 	button.Refresh()
-	assert.Equal(t, "Temp", renderer.label.Text)
+	assert.Equal(t, "Temp", renderer.label.Text())
 
 	item.Text = "Replace"
 	tabs.Refresh()
 	button = tabRenderer.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	renderer = cache.Renderer(button).(*tabButtonRenderer)
-	assert.Equal(t, "Replace", renderer.label.Text)
+	assert.Equal(t, "Replace", renderer.label.Text())
 }
 
 func Test_tabButtonRenderer_DeleteAdd(t *testing.T) {

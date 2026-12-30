@@ -321,7 +321,7 @@ func Test_snapshot(t *testing.T) {
 		"text with alignment center": {
 			content: func() core.CanvasObject {
 				t := belluicanvas.NewText("bar", theme.Color(theme.ColorNameForeground))
-				t.Alignment = bellui.TextAlignCenter
+				t.SetAlignment(bellui.TextAlignCenter)
 				return t
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -333,7 +333,7 @@ func Test_snapshot(t *testing.T) {
 		"text with alignment trailing": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("bar", theme.Color(theme.ColorNameForeground))
-				txt.Alignment = bellui.TextAlignTrailing
+				txt.SetAlignment(bellui.TextAlignTrailing)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -345,7 +345,7 @@ func Test_snapshot(t *testing.T) {
 		"text with size": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("big", theme.Color(theme.ColorNameForeground))
-				txt.TextSize = 42
+				txt.SetTextSize(42)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -357,7 +357,9 @@ func Test_snapshot(t *testing.T) {
 		"text bold": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("bold", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Bold = true
+				style := txt.TextStyle()
+				style.Bold = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -369,7 +371,9 @@ func Test_snapshot(t *testing.T) {
 		"text italic": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("italic", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Italic = true
+				style := txt.TextStyle()
+				style.Italic = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -381,7 +385,9 @@ func Test_snapshot(t *testing.T) {
 		"text monospace": {
 			content: func() core.CanvasObject {
 				txt := belluicanvas.NewText("mono", theme.Color(theme.ColorNameForeground))
-				txt.TextStyle.Monospace = true
+				style := txt.TextStyle()
+				style.Monospace = true
+				txt.SetTextStyle(style)
 				return txt
 			}(),
 			want: "<canvas size=\"100x100\">\n" +
@@ -563,14 +569,13 @@ func Test_snapshot(t *testing.T) {
 		},
 		"textOnPath": {
 			content: func() core.CanvasObject {
-				t := &belluicanvas.TextOnPath{
-					Text:          "curved",
-					Color:         theme.Color(theme.ColorNamePrimary),
-					TextSize:      18,
-					TextStyle:     bellui.TextStyle{Italic: true, Underline: true},
-					Offset:        5,
-					BaselineShift: -2,
-				}
+				t := &belluicanvas.TextOnPath{}
+				t.SetText("curved")
+				t.SetColor(theme.Color(theme.ColorNamePrimary))
+				t.SetTextSize(18)
+				t.SetTextStyle(bellui.TextStyle{Italic: true, Underline: true})
+				t.SetOffset(5)
+				t.SetBaselineShift(-2)
 				t.MoveTo(0, 20)
 				t.QuadTo(20, 0, 40, 20)
 				return t
@@ -582,15 +587,18 @@ func Test_snapshot(t *testing.T) {
 				"</canvas>\n",
 		},
 		"styledText": {
-			content: &belluicanvas.StyledText{
-				Alignment: bellui.TextAlignCenter,
-				TextSize:  15,
-				Runs: []belluicanvas.TextRun{
+			content: func() core.CanvasObject {
+				t := &belluicanvas.StyledText{}
+				t.SetAlignment(bellui.TextAlignCenter)
+				t.SetTextSize(15)
+				t.SetRuns([]belluicanvas.TextRun{
 					{Text: "plain"},
 					{Text: "loud", TextSize: 20, TextStyle: bellui.TextStyle{Bold: true}},
 					{Text: "red", Color: theme.Color(theme.ColorNameError)},
-				},
-			},
+				})
+				return t
+			}(),
+
 			want: "<canvas size=\"100x100\">\n" +
 				"\t<content>\n" +
 				"\t\t<styledText alignment=\"center\" size=\"100x100\" textSize=\"15\">\n" +

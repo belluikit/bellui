@@ -9,12 +9,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/build"
 	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // shapeSetter is a case of one setter: a new shape, and how to set the value on
@@ -91,6 +93,19 @@ func someBlur() *canvas.BackdropBlur { return canvas.NewBackdropBlur(5) }
 func someLinear() *canvas.LinearGradient { return canvas.NewVerticalGradient(red, color.Black) }
 func someRadial() *canvas.RadialGradient { return canvas.NewRadialGradient(red, color.Black) }
 
+func someText() *canvas.Text { return canvas.NewText("Some text", red) }
+
+func someStyledText() *canvas.StyledText {
+	return canvas.NewStyledText([]canvas.TextRun{{Text: "one "}, {Text: "two"}}, red)
+}
+
+func someTextOnPath() *canvas.TextOnPath {
+	return canvas.NewTextOnPath("Curved", red, func(t *canvas.TextOnPath) {
+		t.MoveTo(0, 40)
+		t.QuadTo(45, 10, 90, 40)
+	})
+}
+
 // unseenShape is for what the software painter, which makes the pictures, does not
 // draw: a ripple and a blur.
 func unseenShape(c shapeSetter) shapeSetter {
@@ -101,6 +116,9 @@ func unseenShape(c shapeSetter) shapeSetter {
 var threeStops = []canvas.GradientStop{{Color: green}, {Color: color.White, Position: 0.5}, {Color: red, Position: 1}}
 
 type (
+	text           = canvas.Text
+	styledText     = canvas.StyledText
+	textOnPath     = canvas.TextOnPath
 	arc            = canvas.Arc
 	polygon        = canvas.Polygon
 	ripple         = canvas.Ripple
@@ -181,6 +199,29 @@ var (
 		"RadialGradient.CenterOffsetX": shapeCase(someRadial, (*radialGradient).SetCenterOffsetX, (*radialGradient).CenterOffsetX, 0.3),
 		"RadialGradient.CenterOffsetY": shapeCase(someRadial, (*radialGradient).SetCenterOffsetY, (*radialGradient).CenterOffsetY, 0.3),
 		"RadialGradient.Stops":         shapeCase(someRadial, (*radialGradient).SetStops, (*radialGradient).Stops, threeStops),
+
+		"Text.Text":       shapeCase(someText, (*text).SetText, (*text).Text, "Other"),
+		"Text.Alignment":  shapeCase(someText, (*text).SetAlignment, (*text).Alignment, bellui.TextAlignTrailing),
+		"Text.Color":      shapeCase(someText, (*text).SetColor, (*text).Color, greenColor),
+		"Text.TextSize":   shapeCase(someText, (*text).SetTextSize, (*text).TextSize, 30),
+		"Text.FontSource": shapeCase(someText, (*text).SetFontSource, (*text).FontSource, bellui.Resource(theme.TextMonospaceFont())),
+		"Text.TextStyle":  shapeCase(someText, (*text).SetTextStyle, (*text).TextStyle, bellui.TextStyle{Bold: true}),
+		"Text.Rotation":   shapeCase(someText, (*text).SetRotation, (*text).Rotation, 30),
+		// The software painter, which makes the pictures, places whole pixels.
+		"Text.SubPixel": unseenShape(shapeCase(someText, (*text).SetSubPixel, (*text).SubPixel, true)),
+
+		"StyledText.Runs":      shapeCase(someStyledText, (*styledText).SetRuns, (*styledText).Runs, []canvas.TextRun{{Text: "one "}, {Text: "too", Color: green}}),
+		"StyledText.Alignment": shapeCase(someStyledText, (*styledText).SetAlignment, (*styledText).Alignment, bellui.TextAlignTrailing),
+		"StyledText.Color":     shapeCase(someStyledText, (*styledText).SetColor, (*styledText).Color, greenColor),
+		"StyledText.TextSize":  shapeCase(someStyledText, (*styledText).SetTextSize, (*styledText).TextSize, 30),
+
+		"TextOnPath.Text":          shapeCase(someTextOnPath, (*textOnPath).SetText, (*textOnPath).Text, "Other"),
+		"TextOnPath.Offset":        shapeCase(someTextOnPath, (*textOnPath).SetOffset, (*textOnPath).Offset, 20),
+		"TextOnPath.BaselineShift": shapeCase(someTextOnPath, (*textOnPath).SetBaselineShift, (*textOnPath).BaselineShift, 9),
+		"TextOnPath.Color":         shapeCase(someTextOnPath, (*textOnPath).SetColor, (*textOnPath).Color, greenColor),
+		"TextOnPath.TextSize":      shapeCase(someTextOnPath, (*textOnPath).SetTextSize, (*textOnPath).TextSize, 30),
+		"TextOnPath.FontSource":    shapeCase(someTextOnPath, (*textOnPath).SetFontSource, (*textOnPath).FontSource, bellui.Resource(theme.TextMonospaceFont())),
+		"TextOnPath.TextStyle":     shapeCase(someTextOnPath, (*textOnPath).SetTextStyle, (*textOnPath).TextStyle, bellui.TextStyle{Bold: true}),
 	}
 )
 
@@ -189,7 +230,7 @@ var (
 func TestShapeSetters_AreAllHere(t *testing.T) {
 	found := 0
 	for _, shape := range []core.CanvasObject{
-		&canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
+		&canvas.StyledText{}, &canvas.Text{}, &canvas.TextOnPath{}, &canvas.Arc{}, &canvas.BackdropBlur{}, &canvas.BoxShadow{}, &canvas.Circle{}, &canvas.Line{},
 		&canvas.LinearGradient{}, &canvas.Polygon{}, &canvas.RadialGradient{}, &canvas.Rectangle{}, &canvas.Ripple{},
 	} {
 		typ := reflect.TypeOf(shape)
@@ -199,7 +240,8 @@ func TestShapeSetters_AreAllHere(t *testing.T) {
 				continue
 			}
 			found++
-			assert.Contains(t, shapeSetters, typ.Elem().Name()+"."+name)
+			_, tested := shapeSetters[typ.Elem().Name()+"."+name]
+			assert.True(t, tested, "no case for %s.%s", typ.Elem().Name(), name)
 		}
 	}
 	assert.Equal(t, len(shapeSetters), found, "a case is for no setter")

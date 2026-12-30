@@ -62,10 +62,10 @@ func TestRichEntry_Disable(t *testing.T) {
 		require.NotEmpty(t, texts, "the provider drew no text, so the check would prove nothing")
 		for _, txt := range texts {
 			name := want[1]
-			if txt.Text == "hello" {
+			if txt.Text() == "hello" {
 				name = want[0]
 			}
-			assert.Equal(t, th.Color(name, v), txt.Color, "colour of %q", txt.Text)
+			assert.Equal(t, th.Color(name, v), txt.Color(), "colour of %q", txt.Text())
 		}
 		assert.Equal(t, border, r.border.StrokeColor(), "border colour")
 		// The document keeps its own colours: only the drawn copies are dimmed.
@@ -178,7 +178,7 @@ func renderedTexts(o core.CanvasObject) []*canvas.Text {
 	walk = func(o core.CanvasObject) {
 		switch x := o.(type) {
 		case *canvas.Text:
-			if x.Visible() && strings.TrimSpace(x.Text) != "" {
+			if x.Visible() && strings.TrimSpace(x.Text()) != "" {
 				out = append(out, x)
 			}
 		case *bellui.Container:

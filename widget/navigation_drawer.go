@@ -788,7 +788,7 @@ func newDrawerItemWidget(d *NavigationDrawer, item *NavigationDrawerItem, index 
 	}
 	w.bg.SetCornerRadius(28)
 	w.icon.FillMode = canvas.ImageFillContain
-	w.label.TextSize = 14
+	w.label.SetTextSize(14)
 	w.look()
 	w.icon.Resize(geo.NewSize(24, 24))
 	w.ExtendBaseWidget(w)
@@ -807,16 +807,18 @@ func (w *drawerItemWidget) look() {
 		fg, bg = theme.ColorNameOnSecondaryContainer, th.Color(theme.ColorNameSecondaryContainer, v)
 	}
 	w.bg.SetFillColor(bg)
-	w.label.Text = w.item.Label
-	w.label.Color = th.Color(fg, v)
-	w.label.TextStyle.Bold = w.selected
+	w.label.SetText(w.item.Label)
+	w.label.SetColor(th.Color(fg, v))
+	style := w.label.TextStyle()
+	style.Bold = w.selected
+	w.label.SetTextStyle(style)
 
 	// An item with no icon is a label alone, starting where the icon would
 	// (#1179). The icon is drawn again only for another picture or color.
-	if sameResource(w.iconOf, w.item.Icon) && w.iconColor == w.label.Color {
+	if sameResource(w.iconOf, w.item.Icon) && w.iconColor == w.label.Color() {
 		return
 	}
-	w.iconOf, w.iconColor = w.item.Icon, w.label.Color
+	w.iconOf, w.iconColor = w.item.Icon, w.label.Color()
 	if w.item.Icon == nil {
 		w.icon.Resource = nil
 		w.icon.Hide()
@@ -855,7 +857,7 @@ func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
 	return internalWidget.PressShape{
 		Size:         w.Size(),
 		CornerRadius: w.bg.CornerRadius(),
-		Content:      w.label.Color,
+		Content:      w.label.Color(),
 	}, true
 }
 
@@ -864,7 +866,7 @@ func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
 func (w *drawerItemWidget) AccessibleRole() core.AccessibleRole { return core.RoleMenuItem }
 
 // AccessibleLabel returns the destination's label.
-func (w *drawerItemWidget) AccessibleLabel() string { return w.label.Text }
+func (w *drawerItemWidget) AccessibleLabel() string { return w.label.Text() }
 
 // AccessibleState reports whether the destination is selected, and whether
 // its drawer is disabled.

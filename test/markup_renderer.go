@@ -8,6 +8,8 @@ import (
 	"strings"
 	"unsafe"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	belluicanvas "github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -510,27 +512,27 @@ func (r *markupRenderer) writePath(p *belluicanvas.Path, attrs map[string]*strin
 }
 
 func (r *markupRenderer) writeTextOnPath(t *belluicanvas.TextOnPath, attrs map[string]*string) {
-	r.setColorAttrWithDefault(attrs, "color", t.Color, theme.Color(theme.ColorNameForeground))
-	r.setSizeAttrWithDefault(attrs, "textSize", t.TextSize, theme.TextSize())
-	r.setTextStyleAttrs(attrs, t.TextStyle)
-	r.setResourceAttr(attrs, "font", t.FontSource)
-	r.setFloatAttr(attrs, "offset", float64(t.Offset))
-	r.setFloatAttr(attrs, "baselineShift", float64(t.BaselineShift))
+	r.setColorAttrWithDefault(attrs, "color", t.Color(), theme.Color(theme.ColorNameForeground))
+	r.setSizeAttrWithDefault(attrs, "textSize", t.TextSize(), theme.TextSize())
+	r.setTextStyleAttrs(attrs, t.TextStyle())
+	r.setResourceAttr(attrs, "font", t.FontSource())
+	r.setFloatAttr(attrs, "offset", float64(t.Offset()))
+	r.setFloatAttr(attrs, "baselineShift", float64(t.BaselineShift()))
 	r.setPathAttr(attrs, "d", t.Elements())
 	r.writeTag("textOnPath", false, attrs)
-	r.w.WriteString(t.Text)
+	r.w.WriteString(t.Text())
 	r.writeCloseTag("textOnPath")
 }
 
 func (r *markupRenderer) writeStyledText(st *belluicanvas.StyledText, attrs map[string]*string) {
-	r.setColorAttrWithDefault(attrs, "color", st.Color, theme.Color(theme.ColorNameForeground))
-	r.setAlignmentAttr(attrs, "alignment", st.Alignment)
-	r.setSizeAttrWithDefault(attrs, "textSize", st.TextSize, theme.TextSize())
+	r.setColorAttrWithDefault(attrs, "color", st.Color(), theme.Color(theme.ColorNameForeground))
+	r.setAlignmentAttr(attrs, "alignment", st.Alignment())
+	r.setSizeAttrWithDefault(attrs, "textSize", st.TextSize(), theme.TextSize())
 	r.writeTag("styledText", false, attrs)
 	r.w.WriteRune('\n')
 
 	r.indentation++
-	for _, run := range st.Runs {
+	for _, run := range shapes.List[belluicanvas.TextRun](st) {
 		runAttrs := map[string]*string{}
 		// A run inherits colour, size and font from the parent when its own
 		// are unset, so an absent attribute here means "inherited".
@@ -601,14 +603,14 @@ func (r *markupRenderer) writeTag(name string, isEmpty bool, attrs map[string]*s
 }
 
 func (r *markupRenderer) writeText(t *belluicanvas.Text, attrs map[string]*string) {
-	r.setColorAttrWithDefault(attrs, "color", t.Color, theme.Color(theme.ColorNameForeground))
-	r.setAlignmentAttr(attrs, "alignment", t.Alignment)
-	r.setSizeAttrWithDefault(attrs, "textSize", t.TextSize, theme.TextSize())
-	r.setBoolAttr(attrs, "bold", t.TextStyle.Bold)
-	r.setBoolAttr(attrs, "italic", t.TextStyle.Italic)
-	r.setBoolAttr(attrs, "monospace", t.TextStyle.Monospace)
+	r.setColorAttrWithDefault(attrs, "color", t.Color(), theme.Color(theme.ColorNameForeground))
+	r.setAlignmentAttr(attrs, "alignment", t.Alignment())
+	r.setSizeAttrWithDefault(attrs, "textSize", t.TextSize(), theme.TextSize())
+	r.setBoolAttr(attrs, "bold", t.TextStyle().Bold)
+	r.setBoolAttr(attrs, "italic", t.TextStyle().Italic)
+	r.setBoolAttr(attrs, "monospace", t.TextStyle().Monospace)
 	r.writeTag("text", false, attrs)
-	r.w.WriteString(t.Text)
+	r.w.WriteString(t.Text())
 	r.writeCloseTag("text")
 }
 

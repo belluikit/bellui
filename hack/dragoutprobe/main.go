@@ -112,7 +112,7 @@ func (b *dragBox) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
 	bg.SetCornerRadius(12)
 	label := canvas.NewText("  drag me out  ", theme.Color(theme.ColorNameForegroundOnPrimary))
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	return &dragBoxRenderer{bg: bg, label: label, objects: []core.CanvasObject{bg, label}}
 }
 

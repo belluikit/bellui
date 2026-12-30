@@ -103,12 +103,12 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 				text, buttons := barObjects(r)
 				nav, acts := buttons[0], buttons[1:]
 				name := func(what string) string {
-					return fmt.Sprintf("%s (dir %v, %d actions, width %v, shown %q)", what, dir, actions, width, text.Text)
+					return fmt.Sprintf("%s (dir %v, %d actions, width %v, shown %q)", what, dir, actions, width, text.Text())
 				}
 
 				// What is drawn is the title, or a prefix of it and an ellipsis.
-				if text.Text != title {
-					shown := []rune(text.Text)
+				if text.Text() != title {
+					shown := []rune(text.Text())
 					if len(shown) > 0 {
 						assert.Equal(t, '…', shown[len(shown)-1], name("a cut title ends in an ellipsis"))
 						assert.True(t, strings.HasPrefix(title, string(shown[:len(shown)-1])), name("a cut title is a prefix"))
@@ -116,7 +116,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 				}
 				assert.LessOrEqual(t, text.Size().Width, text.MinSize().Width+0.01, name("box matches the glyphs"))
 
-				if text.Text == "" {
+				if text.Text() == "" {
 					// Not even the ellipsis fits, so nothing is drawn. The
 					// actions may then reach past the nav button: that is
 					// the overflow menu's to solve (#1456), not the title's.
@@ -145,7 +145,7 @@ func TestTopAppBar_TitleNeverUnderAnAction(t *testing.T) {
 			// last resize (back to 360) must have cut or kept it as before.
 			bar.Resize(geo.NewSize(600, 64))
 			text, _ := barObjects(r)
-			assert.Equal(t, title, text.Text, "the whole title once there is room")
+			assert.Equal(t, title, text.Text(), "the whole title once there is room")
 			bellui.SetLayoutDirection(bellui.DirectionAuto)
 		}
 	}
@@ -167,9 +167,9 @@ func TestTopAppBar_TitleTruncatesAtGalleryWidth(t *testing.T) {
 	bar.Resize(geo.NewSize(360, 64))
 
 	text, buttons := barObjects(r)
-	assert.NotEqual(t, "Communication", text.Text)
-	assert.True(t, strings.HasSuffix(text.Text, "…"), "got %q", text.Text)
-	assert.Greater(t, len([]rune(text.Text)), 1, "72 dp holds more than the ellipsis")
+	assert.NotEqual(t, "Communication", text.Text())
+	assert.True(t, strings.HasSuffix(text.Text(), "…"), "got %q", text.Text())
+	assert.Greater(t, len([]rune(text.Text())), 1, "72 dp holds more than the ellipsis")
 	assert.LessOrEqual(t, text.Position().X+text.Size().Width, buttons[1].Position().X)
 	assert.Equal(t, "Communication", bar.AccessibleLabel(), "the accessible name keeps the whole title")
 }

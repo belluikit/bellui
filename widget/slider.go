@@ -488,15 +488,15 @@ func (s *Slider) presentValueIndicator() {
 		bgColor := th.Color(theme.ColorNameBackground, v)
 
 		label := canvas.NewText(text, bgColor)
-		label.TextSize = th.Size(theme.SizeNameCaptionText)
+		label.SetTextSize(th.Size(theme.SizeNameCaptionText))
 		bg := canvas.NewRectangle(fgColor)
 		bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 		content := bellui.NewContainer(&tooltipContentLayout{padding: th.Size(theme.SizeNamePadding)}, bg, label)
 		s.valueIndicator = newPopUpWithBgColor(content, c, fgColor)
 		s.valueIndicatorText, s.valueIndicatorContent = label, content
 		created = true
-	} else if s.valueIndicatorText.Text != text {
-		s.valueIndicatorText.Text = text
+	} else if s.valueIndicatorText.Text() != text {
+		s.valueIndicatorText.SetText(text)
 		s.valueIndicatorText.Refresh()
 	}
 

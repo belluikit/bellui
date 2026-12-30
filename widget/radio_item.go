@@ -74,8 +74,9 @@ func (i *radioItem) PerformAccessibleAction(name string) {
 
 // CreateRenderer is a private method to Bellui which links this widget to its renderer.
 func (i *radioItem) CreateRenderer() core.WidgetRenderer {
-	txt := canvas.Text{Alignment: bellui.TextAlignLeading}
-	txt.TextSize = i.Theme().Size(theme.SizeNameText)
+	txt := canvas.Text{}
+	txt.SetAlignment(bellui.TextAlignLeading)
+	txt.SetTextSize(i.Theme().Size(theme.SizeNameText))
 	r := &radioItemRenderer{item: i, label: &txt}
 	ripple := widget.AttachPress(&i.pressTarget, i.pressShape)
 	r.SetObjects([]core.CanvasObject{&r.focusIndicator, ripple, &r.icon, &r.over, &txt})
@@ -228,12 +229,12 @@ func (r *radioItemRenderer) update() {
 	th := r.item.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.label.Text = r.item.Label
-	r.label.TextSize = th.Size(theme.SizeNameText)
+	r.label.SetText(r.item.Label)
+	r.label.SetTextSize(th.Size(theme.SizeNameText))
 	if r.item.Disabled() {
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	} else {
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 	}
 
 	// MD3: an unselected radio is an empty ring; a selected one is a Primary

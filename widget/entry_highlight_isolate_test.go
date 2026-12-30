@@ -53,14 +53,14 @@ func drawnRow(t *testing.T, r *textRenderer) string {
 	var frags []frag
 	for _, o := range r.Objects() {
 		txt, ok := o.(*canvas.Text)
-		if !ok || txt.Text == "1" {
+		if !ok || txt.Text() == "1" {
 			continue // the line number
 		}
-		if _, _, _, a := txt.Color.RGBA(); a == 0 {
+		if _, _, _, a := txt.Color().RGBA(); a == 0 {
 			continue // the row's own text, made transparent under the fragments
 		}
-		runes := []rune(txt.Text)
-		if txt.TextStyle.Direction == bellui.TextDirectionRTL {
+		runes := []rune(txt.Text())
+		if txt.TextStyle().Direction == bellui.TextDirectionRTL {
 			slices.Reverse(runes)
 		}
 		frags = append(frags, frag{txt.Position().X, string(runes)})

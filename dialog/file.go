@@ -695,7 +695,7 @@ func (f *fileDialog) setLocation(dir bellui.URI) error {
 	for i, c := range crumbs {
 		if i > 0 {
 			sep := canvas.NewText("›", th.Color(theme.ColorNameOnSurfaceVariant, variant))
-			sep.TextSize = th.Size(theme.SizeNameSubHeadingText)
+			sep.SetTextSize(th.Size(theme.SizeNameSubHeadingText))
 			f.breadcrumb.Add(sep)
 		}
 		f.breadcrumb.Add(c)

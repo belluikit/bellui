@@ -625,14 +625,14 @@ func TestSlider_ValueIndicatorUpdatesInPlace(t *testing.T) {
 	first := slider.valueIndicator
 	require.NotNil(t, first)
 	assert.Len(t, overlays.List(), 1)
-	text1 := slider.valueIndicatorText.Text
+	text1 := slider.valueIndicatorText.Text()
 
 	drag.PointEvent.Position = geo.NewPos(140, 10)
 	slider.Dragged(drag)
 	assert.Same(t, first, slider.valueIndicator, "a drag must reuse the indicator")
 	assert.Len(t, overlays.List(), 1)
-	assert.NotEqual(t, text1, slider.valueIndicatorText.Text)
-	assert.Equal(t, slider.AccessibleValue(), slider.valueIndicatorText.Text)
+	assert.NotEqual(t, text1, slider.valueIndicatorText.Text())
+	assert.Equal(t, slider.AccessibleValue(), slider.valueIndicatorText.Text())
 
 	slider.DragEnd()
 	assert.Nil(t, slider.valueIndicator)

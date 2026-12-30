@@ -236,7 +236,7 @@ func TestRichEntry_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 	assert.False(t, l.text.Visible(), "the plain single-style copy stays hidden")
 
 	text := ""
-	for _, run := range l.styled.Runs {
+	for _, run := range l.styled.Runs() {
 		text += run.Text
 	}
 	assert.Equal(t, "hello world this is a test", text, "loupe magnifies the dragged row's text")
@@ -270,12 +270,12 @@ func TestRichEntry_Loupe_StyledRunsKeepStyleAndZoom(t *testing.T) {
 	require.True(t, l.Visible())
 	require.True(t, l.styled.Visible())
 
-	require.Len(t, l.styled.Runs, 2)
-	assert.Equal(t, "plain ", l.styled.Runs[0].Text)
-	assert.Equal(t, "bold", l.styled.Runs[1].Text)
-	assert.True(t, l.styled.Runs[1].TextStyle.Bold, "the bold run keeps its style in the magnified copy")
+	require.Len(t, l.styled.Runs(), 2)
+	assert.Equal(t, "plain ", l.styled.Runs()[0].Text)
+	assert.Equal(t, "bold", l.styled.Runs()[1].Text)
+	assert.True(t, l.styled.Runs()[1].TextStyle.Bold, "the bold run keeps its style in the magnified copy")
 	oneX := (&TextSegment{Style: RichTextStyleInline}).size()
-	assert.InDelta(t, oneX*loupeZoom, l.styled.Runs[0].TextSize, 0.01,
+	assert.InDelta(t, oneX*loupeZoom, l.styled.Runs()[0].TextSize, 0.01,
 		"run sizes are magnified by the loupe zoom")
 
 	e.selHandles.end.DragEnd()
@@ -308,7 +308,7 @@ func TestSelectableRichText_Loupe_StyledRuns(t *testing.T) {
 
 	require.True(t, l.Visible(), "loupe shown for a selectable handle drag")
 	require.True(t, l.styled.Visible())
-	var runs []canvas.TextRun = l.styled.Runs
+	var runs []canvas.TextRun = l.styled.Runs()
 	require.Len(t, runs, 3)
 	assert.Equal(t, "alpha ", runs[0].Text)
 	assert.True(t, runs[1].TextStyle.Bold)
@@ -336,7 +336,7 @@ func TestSelectableLabel_Loupe_ShownWhileHandleDragActive(t *testing.T) {
 
 	require.True(t, lp.Visible(), "loupe shown while the handle drag is active")
 	text := ""
-	for _, run := range lp.styled.Runs {
+	for _, run := range lp.styled.Runs() {
 		text += run.Text
 	}
 	assert.Equal(t, "hello world this is a test", text)

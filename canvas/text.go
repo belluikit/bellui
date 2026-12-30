@@ -10,6 +10,7 @@ import (
 	"github.com/belluikit/bellui/v2/internal/cache"
 	"github.com/belluikit/bellui/v2/internal/own"
 	"github.com/belluikit/bellui/v2/internal/paintgen"
+	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/theme"
 )
 
@@ -21,24 +22,15 @@ var _ core.CanvasObject = (*Text)(nil)
 // No formatting or text parsing will be performed
 type Text struct {
 	baseObject
-	Alignment bellui.TextAlign // The alignment of the text content
+	alignment bellui.TextAlign
 
-	Color     color.Color      // The main text draw color
-	Text      string           // The string content of this Text
-	TextSize  float32          // Size of the text - if the Canvas scale is 1.0 this will be equivalent to point size
-	TextStyle bellui.TextStyle // The style of the text content
+	color     color.Color
+	text      string
+	textSize  float32
+	textStyle bellui.TextStyle
 
-	// SubPixel disables pixel-grid rounding of the text texture size during
-	// GL rendering. Enable this for precise positioning in data-visualization
-	// layouts where labels must sit at exact fractional coordinates.
-	SubPixel bool
-
-	// FontSource defines a resource that can be used instead of the theme for looking up the font.
-	// When a font source is set the `TextStyle` may not be effective, as it will be limited to the styles
-	// present in the data provided.
-	//
-	// Since: 1.0
-	FontSource bellui.Resource
+	subPixel   bool
+	fontSource bellui.Resource
 
 	rotation float32 // rotation in degrees, applied around text center
 
@@ -101,14 +93,14 @@ func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
 	own.Check()
 	gen := cache.ThemeCacheGeneration()
 	if m := &t.measureMemo; t.measured && m.gen == gen &&
-		m.text == t.Text && m.textSize == t.TextSize &&
-		m.style == t.TextStyle && m.source == t.FontSource {
+		m.text == t.text && m.textSize == t.textSize &&
+		m.style == t.textStyle && m.source == t.fontSource {
 		return m.size, m.baseline
 	}
 
-	size, base := bellui.MeasureTextFull(t.Text, t.TextSize, t.TextStyle, t.FontSource)
+	size, base := bellui.MeasureTextFull(t.text, t.textSize, t.textStyle, t.fontSource)
 	t.measureMemo = textMeasureMemo{
-		text: t.Text, textSize: t.TextSize, style: t.TextStyle, source: t.FontSource,
+		text: t.text, textSize: t.textSize, style: t.textStyle, source: t.fontSource,
 		gen: gen, size: size, baseline: base, seq: t.measureMemo.seq + 1,
 	}
 	t.measured = true
@@ -119,7 +111,7 @@ func (t *Text) MinSizeWithBaseline() (geo.Size, float32) {
 // was last drawn, or would now measure as another text. It measures nothing.
 func (t *Text) noteDrawn(core.CanvasObject) {
 	m := &t.measureMemo
-	same := !t.measured || m.text == t.Text && m.textSize == t.TextSize && m.style == t.TextStyle && m.source == t.FontSource
+	same := !t.measured || m.text == t.text && m.textSize == t.textSize && m.style == t.textStyle && m.source == t.fontSource
 	changed := !same || m.seq != t.drawnSeq
 	t.drawnSeq = m.seq
 	if !same {
@@ -171,8 +163,11 @@ func (t *Text) Refresh() {
 // the effect of the other.
 func (t *Text) SetRotation(degrees float32) {
 	own.Check()
+	if t.rotation == degrees {
+		return
+	}
 	t.rotation = degrees
-	Refresh(t)
+	changed(&t.node, t)
 }
 
 // Rotation returns the rotation angle in degrees set by [SetRotation].
@@ -212,8 +207,155 @@ func (t *Text) SetTransform(m geo.Matrix) {
 // NewText returns a new Text implementation
 func NewText(text string, color color.Color) *Text {
 	return &Text{
-		Color:    color,
-		Text:     text,
-		TextSize: theme.TextSize(),
+		color:    color,
+		text:     text,
+		textSize: theme.TextSize(),
 	}
+}
+
+// Text is the string that is drawn.
+//
+// Since: 2.0
+func (t *Text) Text() string {
+	own.Check()
+	return t.text
+}
+
+// SetText changes [Text.Text] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetText(text string) {
+	own.Check()
+	if t.text == text {
+		return
+	}
+	t.text = text
+	changed(&t.node, t)
+}
+
+// Color is the colour of the text.
+//
+// Since: 2.0
+func (t *Text) Color() color.Color {
+	own.Check()
+	return t.color
+}
+
+// SetColor changes [Text.Color] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetColor(clr color.Color) {
+	own.Check()
+	was := t.color
+	t.color = clr
+	if !sameColor(was, clr) {
+		changed(&t.node, t)
+	}
+}
+
+// TextSize is the size of the text. At a canvas scale of 1.0 it is the same as
+// the point size.
+//
+// Since: 2.0
+func (t *Text) TextSize() float32 {
+	own.Check()
+	return t.textSize
+}
+
+// SetTextSize changes [Text.TextSize] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetTextSize(size float32) {
+	own.Check()
+	if t.textSize == size {
+		return
+	}
+	t.textSize = size
+	changed(&t.node, t)
+}
+
+// TextStyle is the style of the whole text. Its Weight, LineHeightScale and
+// LetterSpacing are pointers and are compared as such, so give a new pointer to
+// change one.
+//
+// Since: 2.0
+func (t *Text) TextStyle() bellui.TextStyle {
+	own.Check()
+	return t.textStyle
+}
+
+// SetTextStyle changes [Text.TextStyle] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetTextStyle(style bellui.TextStyle) {
+	own.Check()
+	if t.textStyle == style {
+		return
+	}
+	t.textStyle = style
+	changed(&t.node, t)
+}
+
+// Alignment is where the text is in a shape that is wider than it.
+//
+// Since: 2.0
+func (t *Text) Alignment() bellui.TextAlign {
+	own.Check()
+	return t.alignment
+}
+
+// SetAlignment changes [Text.Alignment] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetAlignment(align bellui.TextAlign) {
+	own.Check()
+	if t.alignment == align {
+		return
+	}
+	t.alignment = align
+	changed(&t.node, t)
+}
+
+// SubPixel is whether the text is placed between pixels. By default its texture
+// is rounded to whole ones. This is for labels that must sit at exact fractions,
+// as in a chart.
+//
+// Since: 2.0
+func (t *Text) SubPixel() bool {
+	own.Check()
+	return t.subPixel
+}
+
+// SetSubPixel changes [Text.SubPixel] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetSubPixel(subPixel bool) {
+	own.Check()
+	if t.subPixel == subPixel {
+		return
+	}
+	t.subPixel = subPixel
+	changed(&t.node, t)
+}
+
+// FontSource is the font used in place of that of the theme, or nil. The text
+// style may have no effect with it, because only the styles in this font are
+// there.
+//
+// Since: 2.0
+func (t *Text) FontSource() bellui.Resource {
+	own.Check()
+	return t.fontSource
+}
+
+// SetFontSource changes [Text.FontSource] and draws the shape again.
+//
+// Since: 2.0
+func (t *Text) SetFontSource(source bellui.Resource) {
+	own.Check()
+	if same.Value(t.fontSource, source) {
+		return
+	}
+	t.fontSource = source
+	changed(&t.node, t)
 }

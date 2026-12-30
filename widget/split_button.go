@@ -210,7 +210,7 @@ func (s *SplitButton) pressShape() (internalWidget.PressShape, bool) {
 	size, radius := s.Size(), r.bg.CornerRadius()
 	shape := internalWidget.PressShape{
 		Size:    geo.NewSize(size.Width-splitDropWidth, size.Height),
-		Content: r.label.Color,
+		Content: r.label.Color(),
 	}
 	if s.pressDrop {
 		shape.Size.Width = splitDropWidth
@@ -274,8 +274,10 @@ func (s *SplitButton) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(color.Transparent)
 	divider := canvas.NewRectangle(color.Transparent)
 	label := canvas.NewText(s.text, color.White)
-	label.TextStyle.Bold = true
-	label.TextSize = 14
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
+	label.SetTextSize(14)
 
 	dropIcon := canvas.NewImageFromResource(theme.MenuDropDownIcon())
 	dropIcon.FillMode = canvas.ImageFillContain
@@ -382,8 +384,8 @@ func (r *splitButtonRenderer) Refresh() {
 		fgName = theme.ColorNameDisabled
 	}
 
-	r.label.Text = r.btn.text
-	r.label.Color = th.Color(fgName, v)
+	r.label.SetText(r.btn.text)
+	r.label.SetColor(th.Color(fgName, v))
 	r.label.Refresh()
 
 	r.syncIcon()

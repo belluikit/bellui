@@ -662,7 +662,7 @@ func (p *probe) layouts() {
 		// The alignment choice is a horizontal RadioGroup: its options run
 		// right-to-left too (#1392).
 		text := func(t string) func(core.CanvasObject) bool {
-			return func(o core.CanvasObject) bool { c, ok := o.(*canvas.Text); return ok && c.Text == t }
+			return func(o core.CanvasObject) bool { c, ok := o.(*canvas.Text); return ok && c.Text() == t }
 		}
 		st := p.must("the Start option", text("Start"))
 		en := p.must("the End option", text("End"))

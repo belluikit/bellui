@@ -231,7 +231,7 @@ func (l *entryLoupe) place(row, col int, lineHeight float32, caretTop geo.Positi
 		// own zoomed size, so mixed bold/heading rows keep their drawn widths.
 		if rowText != l.lastText || row != l.lastRow || !l.styled.Visible() {
 			l.lastText, l.lastRow = rowText, row
-			l.styled.Runs = runs
+			l.styled.SetRuns(runs)
 			l.styled.Refresh()
 		}
 		l.text.Hide()
@@ -242,11 +242,11 @@ func (l *entryLoupe) place(row, col int, lineHeight float32, caretTop geo.Positi
 		style := host.loupeTextStyle()
 		zoomedSize := th.Size(theme.SizeNameText) * loupeZoom
 		if rowText != l.lastText || row != l.lastRow ||
-			l.text.TextSize != zoomedSize || l.text.TextStyle != style {
+			l.text.TextSize() != zoomedSize || l.text.TextStyle() != style {
 			l.lastText, l.lastRow = rowText, row
-			l.text.Text = rowText
-			l.text.TextSize = zoomedSize
-			l.text.TextStyle = style
+			l.text.SetText(rowText)
+			l.text.SetTextSize(zoomedSize)
+			l.text.SetTextStyle(style)
 			l.text.Refresh()
 		}
 		l.styled.Hide()
@@ -353,8 +353,8 @@ func (r *entryLoupeRenderer) Refresh() {
 	l.bg.SetStrokeWidth(th.Size(theme.SizeNameInputBorder))
 	l.bg.SetCornerRadius(th.Size(theme.SizeNameShapeMedium))
 	l.highlight.SetFillColor(th.Color(theme.ColorNameSelection, v))
-	l.text.Color = th.Color(theme.ColorNameForeground, v)
-	l.styled.Color = th.Color(theme.ColorNameForeground, v)
+	l.text.SetColor(th.Color(theme.ColorNameForeground, v))
+	l.styled.SetColor(th.Color(theme.ColorNameForeground, v))
 	l.caret.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 	l.bg.Refresh()
 	l.highlight.Refresh()

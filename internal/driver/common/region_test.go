@@ -459,7 +459,7 @@ func TestPartialDirtyRegion_FromReportedRandom(t *testing.T) {
 						}
 					default:
 						if txt, ok := o.(*canvas.Text); ok {
-							txt.Text = fmt.Sprint("changed ", rnd.Intn(100000))
+							txt.SetText(fmt.Sprint("changed ", rnd.Intn(100000)))
 							txt.Refresh()
 							did = append(did, "text")
 						}

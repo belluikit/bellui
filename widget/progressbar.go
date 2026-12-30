@@ -37,7 +37,7 @@ func (p *progressRenderer) MinSize() geo.Size {
 
 	th := p.progress.Theme()
 	padding := th.Size(theme.SizeNameInnerPadding) * 2
-	size := p.textMemo.measure(text, p.label.TextSize, p.label.TextStyle)
+	size := p.textMemo.measure(text, p.label.TextSize(), p.label.TextStyle())
 	return size.AddWidthHeight(padding, padding)
 }
 
@@ -53,11 +53,11 @@ func (p *progressRenderer) updateBar() {
 	widget.ShowIf(&p.bar, p.ratio != 0.0)
 
 	if text := p.progress.textFormatter; text != nil {
-		p.label.Text = text()
+		p.label.SetText(text())
 		return
 	}
 
-	p.label.Text = strconv.Itoa(int(p.ratio*100)) + "%"
+	p.label.SetText(strconv.Itoa(int(p.ratio*100)) + "%")
 }
 
 // Layout the components of the check widget
@@ -86,8 +86,8 @@ func (p *progressRenderer) applyTheme() {
 	p.background.SetCornerRadius(inputRadius)
 	p.bar.SetFillColor(primaryColor)
 	p.bar.SetCornerRadius(inputRadius)
-	p.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
-	p.label.TextSize = th.Size(theme.SizeNameText)
+	p.label.SetColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
+	p.label.SetTextSize(th.Size(theme.SizeNameText))
 }
 
 func (p *progressRenderer) Refresh() {
@@ -279,7 +279,7 @@ func (p *ProgressBar) HeightForWidth(width float32) float32 {
 func (p *ProgressBar) CreateRenderer() core.WidgetRenderer {
 	p.ExtendBaseWidget(p)
 	renderer := &progressRenderer{progress: p}
-	renderer.label.Alignment = bellui.TextAlignCenter
+	renderer.label.SetAlignment(bellui.TextAlignCenter)
 	renderer.applyTheme()
 	renderer.updateBar()
 

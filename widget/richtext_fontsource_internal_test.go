@@ -35,16 +35,16 @@ func TestRichText_FontSource_UpdatePropagates(t *testing.T) {
 	seg := &TextSegment{Text: "Hello", Style: RichTextStyle{FontSource: src}}
 
 	obj := seg.Visual().(*canvas.Text)
-	assert.Equal(t, src, obj.FontSource)
+	assert.Equal(t, src, obj.FontSource())
 
 	// Update must also apply it to an existing visual (the reuse path).
 	existing := canvas.NewText("", nil)
 	seg.Update(existing)
-	assert.Equal(t, src, existing.FontSource)
+	assert.Equal(t, src, existing.FontSource())
 
 	// A nil-source segment leaves FontSource nil (zero value, unchanged behaviour).
 	plain := &TextSegment{Text: "Hello", Style: RichTextStyleInline}
-	assert.Nil(t, plain.Visual().(*canvas.Text).FontSource)
+	assert.Nil(t, plain.Visual().(*canvas.Text).FontSource())
 }
 
 // TestRichText_FontSource_AffectsMeasurement proves the measurement/layout path
@@ -124,8 +124,8 @@ func TestRichText_FontSource_MixedInlineLine(t *testing.T) {
 
 	objs := richTextRenderTexts(rich)
 	require.Len(t, objs, 2)
-	assert.Nil(t, objs[0].FontSource)
-	assert.Equal(t, distinctFont(), objs[1].FontSource)
+	assert.Nil(t, objs[0].FontSource())
+	assert.Equal(t, distinctFont(), objs[1].FontSource())
 	// One visual line: the two segments are baseline-aligned (so their top Y may
 	// differ slightly with different font ascents) but never a full row apart.
 	assert.Less(t, absF(objs[1].Position().Y-objs[0].Position().Y), objs[0].MinSize().Height,

@@ -111,7 +111,7 @@ func TestTopAppBar_Overflow_UnfoldsAndFoldsOnResize(t *testing.T) {
 	bar.Resize(geo.NewSize(600, 64))
 	assert.Empty(t, r.folded, "every action fits at 600")
 	assert.Equal(t, r.actionBtns, onBar(r), "the bar shows every action and no overflow button")
-	assert.Equal(t, "Communication", r.title.Text)
+	assert.Equal(t, "Communication", r.title.Text())
 	assertNoOverlap(t, r, true)
 
 	bar.Resize(geo.NewSize(360, 64))

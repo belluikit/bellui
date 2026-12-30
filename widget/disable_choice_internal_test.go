@@ -67,7 +67,7 @@ func TestChip_Disable(t *testing.T) {
 
 	assertDisabledLook := func() {
 		t.Helper()
-		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color)
+		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color())
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.StrokeColor())
 		assert.IsType(t, &theme.DisabledResource{}, r.icon.Resource)
 		assert.IsType(t, &theme.DisabledResource{}, r.deleteBtn.Resource)
@@ -91,7 +91,7 @@ func TestChip_Disable(t *testing.T) {
 
 	chip.Enable()
 	tree.CatchUpAll()
-	assert.Equal(t, disableTestColor(th, theme.ColorNameOnSurface), r.label.Color)
+	assert.Equal(t, disableTestColor(th, theme.ColorNameOnSurface), r.label.Color())
 	assert.Equal(t, disableTestColor(th, theme.ColorNameOutline), r.bg.StrokeColor())
 	assert.IsType(t, &theme.ThemedResource{}, r.icon.Resource)
 	test.TapCanvas(c, disableTestCentre(chip))
@@ -187,7 +187,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 		t.Helper()
 		for i, seg := range r.segments {
 			sr := test.TempWidgetRenderer(t, seg).(*segmentRenderer)
-			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color, "segment %d label", i)
+			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color(), "segment %d label", i)
 			assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), sr.bg.StrokeColor(), "segment %d outline", i)
 			assert.True(t, seg.AccessibleState().Has(core.StateDisabled), "segment %d not announced disabled", i)
 		}
@@ -216,7 +216,7 @@ func TestSegmentedButton_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	for i, seg := range r.segments {
 		sr := test.TempWidgetRenderer(t, seg).(*segmentRenderer)
-		assert.NotEqual(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color, "segment %d label", i)
+		assert.NotEqual(t, disableTestColor(th, theme.ColorNameDisabled), sr.label.Color(), "segment %d label", i)
 		assert.False(t, seg.AccessibleState().Has(core.StateDisabled))
 	}
 	test.TapCanvas(c, disableTestCentre(r.segments[2]))
@@ -318,7 +318,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	assertDisabledLook := func() {
 		t.Helper()
 		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabledButton), r.bg.FillColor())
-		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color)
+		assert.Equal(t, disableTestColor(th, theme.ColorNameDisabled), r.label.Color())
 		assert.IsType(t, &theme.DisabledResource{}, r.logoImg.Resource)
 	}
 	assertDisabledLook()
@@ -343,7 +343,7 @@ func TestAuthButton_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	preset := b.preset()
 	assert.Equal(t, preset.BgColor, r.bg.FillColor())
-	assert.Equal(t, preset.TextColor, r.label.Color)
+	assert.Equal(t, preset.TextColor, r.label.Color())
 	assert.Equal(t, preset.Logo, r.logoImg.Resource)
 	test.TapCanvas(c, disableTestCentre(b))
 	assert.Eventually(t, func() bool { return started.Load() == 1 }, time.Second, 5*time.Millisecond, "an enabled AuthButton did not start a sign-in")

@@ -30,9 +30,9 @@ func PaintExtent(obj core.CanvasObject) (geo.Position, geo.Size) {
 		}
 		return off, s
 	case *canvas.Text:
-		off, s = textExtent(s, o.MinSize(), o.Alignment)
+		off, s = textExtent(s, o.MinSize(), o.Alignment())
 	case *canvas.StyledText:
-		off, s = textExtent(s, o.MinSize(), o.Alignment)
+		off, s = textExtent(s, o.MinSize(), o.Alignment())
 	case *canvas.TextOnPath:
 		if s.IsZero() {
 			s = o.MinSize()

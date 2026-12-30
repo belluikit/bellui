@@ -23,7 +23,7 @@ func drawnPasswordRows(t *testing.T, e *Entry) (rows []string, lastRight float32
 		if !ok || !txt.Visible() {
 			continue
 		}
-		rows = append(rows, txt.Text)
+		rows = append(rows, txt.Text())
 		lastRight = txt.Position().X + txt.MinSize().Width
 	}
 	return rows, lastRight
@@ -117,7 +117,7 @@ func TestRichText_ConcealedRowsIncremental(t *testing.T) {
 	rows := func() (out []string) {
 		for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
 			if txt, ok := o.(*canvas.Text); ok {
-				out = append(out, txt.Text)
+				out = append(out, txt.Text())
 			}
 		}
 		return out

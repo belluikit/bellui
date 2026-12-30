@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -560,14 +562,14 @@ func (p *painter) alignedTextPos(pos geo.Position, align bellui.TextAlign, size,
 }
 
 func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) {
-	if text.Text == "" || text.Text == " " {
+	if text.Text() == "" || text.Text() == " " {
 		return
 	}
 
 	size := text.MinSize()
 	pos = p.alignedTextPos(pos, paint.TextAlign(text), size, text.Size())
 
-	if text.SubPixel {
+	if text.SubPixel() {
 		size.Width += paint.VectorPad(text)
 	} else {
 		// Snap texture quad to pixel grid for crisp rendering.
@@ -579,7 +581,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 }
 
 func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame geo.Size) {
-	if len(st.Runs) == 0 {
+	if len(shapes.List[canvas.TextRun](st)) == 0 {
 		return
 	}
 
@@ -593,7 +595,7 @@ func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame 
 }
 
 func (p *painter) drawTextOnPath(top *canvas.TextOnPath, pos geo.Position, frame geo.Size) {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return
 	}
 

@@ -203,7 +203,7 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 		c.Painter().Paint(r, pos, size)
 
 		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor())
-		t.TextSize = 10
+		t.SetTextSize(10)
 		c.Painter().Paint(t, pos.AddXY(2, 2), size)
 	case *bellui.Container:
 		r := canvas.NewRectangle(color.Transparent)

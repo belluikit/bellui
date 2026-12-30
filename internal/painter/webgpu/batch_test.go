@@ -239,7 +239,7 @@ func TestBatchedTextDraws(t *testing.T) {
 	b := newBatchPainter(t)
 	draw := func() {
 		text := canvas.NewText("Batched 0123", color.White)
-		text.TextSize = 16
+		text.SetTextSize(16)
 		text.Resize(text.MinSize())
 		b.drawText(text, geo.NewPos(4, 30), batchFrame())
 	}
@@ -266,7 +266,7 @@ func TestGlyphAtlasIsOneByteAPixel(t *testing.T) {
 func TestFullAtlasFallsBackAndResets(t *testing.T) {
 	b := newBatchPainter(t)
 	text := canvas.NewText("Full", color.White)
-	text.TextSize = 16
+	text.SetTextSize(16)
 	text.Resize(text.MinSize())
 	draw := func() {
 		require.True(t, b.ensureAtlas())
@@ -292,7 +292,7 @@ func TestBatchedTextLayoutKeysTheDrawnDirection(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 	b := newBatchPainter(t)
 	text := canvas.NewText("مرحبا!", color.White)
-	text.TextSize = 16
+	text.SetTextSize(16)
 	text.Resize(text.MinSize())
 
 	plain := b.layoutText(text)

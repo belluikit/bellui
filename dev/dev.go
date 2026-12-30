@@ -141,7 +141,7 @@ func (li *layoutInspector) walkObjects(obj core.CanvasObject, absPos geo.Positio
 		// Type label.
 		typeName := fmt.Sprintf("%T", obj)
 		label := canvas.NewText(typeName, borderColors[ci])
-		label.TextSize = 8
+		label.SetTextSize(8)
 		label.Move(pos.AddXY(2, 1))
 		*out = append(*out, label)
 	}

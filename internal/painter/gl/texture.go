@@ -9,6 +9,8 @@ import (
 	"image/draw"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -38,10 +40,10 @@ func (p *painter) freeTexture(obj core.CanvasObject) {
 func (p *painter) getTexture(object core.CanvasObject, creator func(canvasObject core.CanvasObject) Texture) (Texture, error) {
 	if t, ok := object.(*canvas.Text); ok {
 		custom := ""
-		if t.FontSource != nil {
-			custom = t.FontSource.Name()
+		if t.FontSource() != nil {
+			custom = t.FontSource().Name()
 		}
-		ent := cache.NewFontCacheEntry(t.Text, t.TextSize, t.TextStyle, custom, p.canvas, t.Color)
+		ent := cache.NewFontCacheEntry(t.Text(), t.TextSize(), t.TextStyle(), custom, p.canvas, t.Color())
 
 		texture, ok := cache.GetTextTexture(ent)
 
@@ -245,7 +247,7 @@ func (p *painter) updateStreamingTexture(obj *canvas.Raster) {
 
 func (p *painter) newGlTextTexture(obj core.CanvasObject) Texture {
 	text := obj.(*canvas.Text)
-	color := text.Color
+	color := text.Color()
 	if color == nil {
 		color = theme.Color(theme.ColorNameForeground)
 	}
@@ -255,14 +257,14 @@ func (p *painter) newGlTextTexture(obj core.CanvasObject) Texture {
 	height := int(math.Ceil(float64(p.textureScale(bounds.Height))))
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
-	paint.DrawString(img, text.Text, color, face.Fonts, text.TextSize, p.pixScale, text.TextStyle)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	paint.DrawString(img, text.Text(), color, face.Fonts, text.TextSize(), p.pixScale, text.TextStyle())
 	return p.imgToTexture(img, canvas.ImageScaleSmooth)
 }
 
 func (p *painter) newGlStyledTextTexture(obj core.CanvasObject) Texture {
 	st := obj.(*canvas.StyledText)
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -275,7 +277,7 @@ func (p *painter) newGlStyledTextTexture(obj core.CanvasObject) Texture {
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 
-	paint.DrawStyledRuns(img, st.Runs, clr, st.TextSize, p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
 	return p.imgToTexture(img, canvas.ImageScaleSmooth)
 }
 

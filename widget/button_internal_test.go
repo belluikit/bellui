@@ -219,11 +219,11 @@ func TestButtonRenderer_ApplyTheme(t *testing.T) {
 	render := test.TempWidgetRenderer(t, button).(*buttonRenderer)
 	textRender := test.TempWidgetRenderer(t, render.label).(*textRenderer)
 
-	textSize := textRender.Objects()[0].(*canvas.Text).TextSize
+	textSize := textRender.Objects()[0].(*canvas.Text).TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		button.Refresh()
-		customTextSize = textRender.Objects()[0].(*canvas.Text).TextSize
+		customTextSize = textRender.Objects()[0].(*canvas.Text).TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)

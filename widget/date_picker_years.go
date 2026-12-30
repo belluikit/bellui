@@ -101,14 +101,14 @@ func newDateYearCell(onTap func(int)) *dateYearCell {
 	c := &dateYearCell{onTap: onTap}
 	c.bg = &canvas.Rectangle{}
 	c.label = canvas.NewText("", color.White)
-	c.label.Alignment = bellui.TextAlignCenter
+	c.label.SetAlignment(bellui.TextAlignCenter)
 	c.ExtendBaseWidget(c)
 	return c
 }
 
 func (c *dateYearCell) setYear(y int) {
 	c.year = y
-	c.label.Text = strconv.Itoa(y)
+	c.label.SetText(strconv.Itoa(y))
 }
 
 func (c *dateYearCell) CreateRenderer() core.WidgetRenderer {
@@ -146,7 +146,7 @@ func (c *dateYearCell) pressShape() (internalWidget.PressShape, bool) {
 		Pos:          c.bg.Position(),
 		Size:         c.bg.Size(),
 		CornerRadius: c.bg.CornerRadius(),
-		Content:      c.label.Color,
+		Content:      c.label.Color(),
 		FromCenter:   true,
 	}, true
 }
@@ -155,7 +155,7 @@ func (c *dateYearCell) pressShape() (internalWidget.PressShape, bool) {
 func (c *dateYearCell) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 
 // AccessibleLabel returns the year.
-func (c *dateYearCell) AccessibleLabel() string { return c.label.Text }
+func (c *dateYearCell) AccessibleLabel() string { return c.label.Text() }
 
 // AccessibleState reports whether this is the year shown, and the cursor.
 func (c *dateYearCell) AccessibleState() core.AccessibleState {
@@ -213,16 +213,16 @@ func styleYearCell(c *dateYearCell, th bellui.Theme, v bellui.ThemeVariant, this
 	case c.selected:
 		c.bg.SetFillColor(th.Color(theme.ColorNamePrimary, v))
 		c.bg.SetStrokeWidth(0)
-		c.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
+		c.label.SetColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 	case thisYear:
 		c.bg.SetFillColor(color.Transparent)
 		c.bg.SetStrokeWidth(1)
 		c.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
-		c.label.Color = th.Color(theme.ColorNamePrimary, v)
+		c.label.SetColor(th.Color(theme.ColorNamePrimary, v))
 	default:
 		c.bg.SetFillColor(color.Transparent)
 		c.bg.SetStrokeWidth(0)
-		c.label.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
+		c.label.SetColor(th.Color(theme.ColorNameOnSurfaceVariant, v))
 	}
 	if c.focused {
 		c.bg.SetStrokeWidth(2)

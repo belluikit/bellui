@@ -1035,12 +1035,12 @@ func (t *TextSegment) Update(o core.CanvasObject) {
 // frees the textures of every object below it and re-measures them, so a
 // refresh per text object only repeated that work (#492).
 func (t *TextSegment) apply(obj *canvas.Text) {
-	obj.Text = t.Text
-	obj.Color = t.color()
-	obj.Alignment = t.Style.Alignment
-	obj.TextStyle = t.Style.TextStyle
-	obj.FontSource = t.Style.FontSource
-	obj.TextSize = t.size()
+	obj.SetText(t.Text)
+	obj.SetColor(t.color())
+	obj.SetAlignment(t.Style.Alignment)
+	obj.SetTextStyle(t.Style.TextStyle)
+	obj.SetFontSource(t.Style.FontSource)
+	obj.SetTextSize(t.size())
 }
 
 // Select tells the segment that the user is selecting the content between the two positions.

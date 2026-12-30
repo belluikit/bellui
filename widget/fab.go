@@ -259,7 +259,9 @@ func (f *FAB) CreateRenderer() core.WidgetRenderer {
 		th := f.Theme()
 		v := bellui.CurrentApp().Settings().ThemeVariant()
 		label = canvas.NewText(f.text, th.Color(theme.ColorNameOnPrimaryContainer, v))
-		label.TextStyle.Bold = true
+		style := label.TextStyle()
+		style.Bold = true
+		label.SetTextStyle(style)
 		objects = append(objects, label)
 	}
 
@@ -363,7 +365,9 @@ func (r *fabRenderer) Refresh() {
 	if r.fab.text != "" && r.label == nil {
 		// Text was set after creation; create the label now.
 		r.label = canvas.NewText(r.fab.text, th.Color(fgColor, v))
-		r.label.TextStyle.Bold = true
+		style := r.label.TextStyle()
+		style.Bold = true
+		r.label.SetTextStyle(style)
 		r.SetObjects(append(r.Objects(), r.label))
 	} else if r.fab.text == "" && r.label != nil {
 		// Text was cleared; remove the label, keeping the press ripple (#1225).
@@ -371,9 +375,9 @@ func (r *fabRenderer) Refresh() {
 		r.SetObjects([]core.CanvasObject{r.bg, r.ripple, r.icon})
 	}
 	if r.label != nil {
-		r.label.Text = r.fab.text
-		r.label.Color = th.Color(fgColor, v)
-		r.label.TextSize = th.Size(theme.SizeNameLabelLarge)
+		r.label.SetText(r.fab.text)
+		r.label.SetColor(th.Color(fgColor, v))
+		r.label.SetTextSize(th.Size(theme.SizeNameLabelLarge))
 		r.label.Refresh()
 	}
 

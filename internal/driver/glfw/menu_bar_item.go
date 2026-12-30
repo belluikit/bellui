@@ -142,8 +142,8 @@ type menuBarItemRenderer struct {
 func (r *menuBarItemRenderer) Layout(size geo.Size) {
 	padding := r.padding()
 
-	r.text.TextSize = theme.TextSize()
-	r.text.Color = theme.Color(theme.ColorNameForeground)
+	r.text.SetTextSize(theme.TextSize())
+	r.text.SetColor(theme.Color(theme.ColorNameForeground))
 	r.text.Resize(r.text.MinSize())
 	r.text.Move(geo.NewPos(padding.Width/2, padding.Height/2))
 

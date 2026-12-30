@@ -4,6 +4,7 @@ import (
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/shapes"
 )
 
 // PathRasterBounds returns the path-local axis-aligned box a path must be
@@ -46,8 +47,8 @@ func VectorPad(obj core.CanvasObject) float32 {
 			return co.StrokeWidth() + 2
 		}
 	case *canvas.Text:
-		if co.TextStyle.Italic {
-			return co.TextSize / 5 // make sure that even a 20% lean does not overflow
+		if co.TextStyle().Italic {
+			return co.TextSize() / 5 // make sure that even a 20% lean does not overflow
 		}
 	case *canvas.Arc:
 		if co.StrokeWidth() > 0 && co.StrokeColor() != nil {
@@ -58,18 +59,18 @@ func VectorPad(obj core.CanvasObject) float32 {
 			return co.StrokeWidth + 2
 		}
 	case *canvas.StyledText:
-		for _, r := range co.Runs {
+		for _, r := range shapes.List[canvas.TextRun](co) {
 			if r.TextStyle.Italic {
 				sz := r.TextSize
 				if sz == 0 {
-					sz = co.TextSize
+					sz = co.TextSize()
 				}
 				return sz / 5
 			}
 		}
 	case *canvas.TextOnPath:
 		// Rotated glyphs can extend beyond path bounds.
-		return co.TextSize / 2
+		return co.TextSize() / 2
 	}
 
 	return 0

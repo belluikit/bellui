@@ -61,7 +61,7 @@ func rowText(t *testing.T, g *TextGrid, row int) string {
 	r := gutterTestRow(t, g, row)
 	var b strings.Builder
 	for i := 1; i < len(r.objects); i += 3 {
-		b.WriteString(r.objects[i].(*canvas.Text).Text)
+		b.WriteString(r.objects[i].(*canvas.Text).Text())
 	}
 	return b.String()
 }

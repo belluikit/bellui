@@ -163,7 +163,7 @@ func (t *Toast) Show() {
 
 	bg := canvas.NewRectangle(color.Transparent)
 	label := canvas.NewText("", color.Transparent)
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	pad := &toastContentLayout{}
 	content := bellui.NewContainer(pad, bg, label)
 	look := func() {
@@ -172,9 +172,9 @@ func (t *Toast) Show() {
 		fgName, bgName := t.colors()
 		bg.SetFillColor(th.Color(bgName, v))
 		bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
-		label.Text = t.text
-		label.Color = th.Color(fgName, v)
-		label.TextSize = th.Size(theme.SizeNameText)
+		label.SetText(t.text)
+		label.SetColor(th.Color(fgName, v))
+		label.SetTextSize(th.Size(theme.SizeNameText))
 		pad.padding = th.Size(theme.SizeNameInnerPadding)
 	}
 	look()

@@ -26,7 +26,7 @@ var scales = [...]*scaleItems{
 
 func (s *Settings) appliedScale(value float32) {
 	for _, scale := range scales {
-		scale.preview.TextSize = theme.TextSize() * scale.scale / value
+		scale.preview.SetTextSize(theme.TextSize() * scale.scale / value)
 	}
 }
 
@@ -71,8 +71,8 @@ func (s *Settings) makeScalePreviews(value float32) []core.CanvasObject {
 	previews := make([]core.CanvasObject, len(scales))
 	for i, scale := range scales {
 		text := canvas.NewText("A", theme.Color(theme.ColorNameForeground))
-		text.Alignment = bellui.TextAlignCenter
-		text.TextSize = theme.TextSize() * scale.scale / value
+		text.SetAlignment(bellui.TextAlignCenter)
+		text.SetTextSize(theme.TextSize() * scale.scale / value)
 
 		scale.preview = text
 		previews[i] = text
@@ -83,7 +83,7 @@ func (s *Settings) makeScalePreviews(value float32) []core.CanvasObject {
 
 func (s *Settings) refreshScalePreviews() {
 	for _, scale := range scales {
-		scale.preview.Color = theme.Color(theme.ColorNameForeground)
+		scale.preview.SetColor(theme.Color(theme.ColorNameForeground))
 	}
 }
 

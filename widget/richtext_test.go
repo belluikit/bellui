@@ -54,7 +54,7 @@ func TestText_Alignment(t *testing.T) {
 	seg := trailingBoldErrorSegment()
 	seg.Text = "Test"
 	text := NewRichText(seg)
-	assert.Equal(t, bellui.TextAlignTrailing, test.TempWidgetRenderer(t, text).Objects()[0].(*canvas.Text).Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, test.TempWidgetRenderer(t, text).Objects()[0].(*canvas.Text).Alignment())
 }
 
 func TestText_AlignmentInline(t *testing.T) {
@@ -84,10 +84,10 @@ func TestText_AlignmentInline(t *testing.T) {
 	r := test.TempWidgetRenderer(t, text)
 	obj1 := r.Objects()[0].(*canvas.Text)
 	right1 := obj1.Position().X + obj1.Size().Width
-	assert.Equal(t, bellui.TextAlignTrailing, obj1.Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, obj1.Alignment())
 	obj3 := r.Objects()[2].(*canvas.Text)
 	right3 := obj3.Position().X + obj3.Size().Width
-	assert.Equal(t, bellui.TextAlignTrailing, obj3.Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, obj3.Alignment())
 
 	assert.Equal(t, right1, right3)
 }
@@ -126,10 +126,10 @@ func TestText_AlignmentInlineCenter(t *testing.T) {
 	r := test.TempWidgetRenderer(t, text)
 	obj1 := r.Objects()[0].(*canvas.Text)
 	left1 := obj1.Position().X
-	assert.Equal(t, bellui.TextAlignCenter, obj1.Alignment)
+	assert.Equal(t, bellui.TextAlignCenter, obj1.Alignment())
 	obj3 := r.Objects()[2].(*canvas.Text)
 	left3 := obj3.Position().X
-	assert.Equal(t, bellui.TextAlignCenter, obj3.Alignment)
+	assert.Equal(t, bellui.TextAlignCenter, obj3.Alignment())
 
 	assert.Equal(t, left1, left3)
 }
@@ -439,7 +439,7 @@ func TestText_Multiline(t *testing.T) {
 func TestText_Color(t *testing.T) {
 	text := NewRichText(trailingBoldErrorSegment())
 
-	assert.Equal(t, theme.Color(theme.ColorNameError), richTextRenderTexts(text)[0].Color)
+	assert.Equal(t, theme.Color(theme.ColorNameError), richTextRenderTexts(text)[0].Color())
 }
 
 func TestTextRenderer_ApplyTheme(t *testing.T) {
@@ -448,16 +448,16 @@ func TestTextRenderer_ApplyTheme(t *testing.T) {
 
 	text1 := texts[0]
 	text2 := texts[1]
-	textSize1 := text1.TextSize
-	textSize2 := text2.TextSize
+	textSize1 := text1.TextSize()
+	textSize2 := text2.TextSize()
 	customTextSize1 := textSize1
 	customTextSize2 := textSize2
 	test.WithTestTheme(t, func() {
 		label.Refresh()
 		text1 := texts[0]
 		text2 := texts[1]
-		customTextSize1 = text1.TextSize
-		customTextSize2 = text2.TextSize
+		customTextSize1 = text1.TextSize()
+		customTextSize2 = text2.TextSize()
 	})
 
 	assert.NotEqual(t, textSize1, customTextSize1)
@@ -1438,7 +1438,7 @@ func TestRichText_ReplacedSegmentsSameLength_DrawsNewText(t *testing.T) {
 	rt := NewRichText(&TextSegment{Style: RichTextStyleInline, Text: "Morning Light"})
 	w := test.NewTempWindow(t, rt)
 	w.Resize(geo.NewSize(300, 100))
-	require.Equal(t, "Morning Light", richTextRenderTexts(rt)[0].Text)
+	require.Equal(t, "Morning Light", richTextRenderTexts(rt)[0].Text())
 	// Settle the model first: the very first Refresh after construction always
 	// rebuilds, which hid the bug in a single-step test.
 	rt.Refresh()
@@ -1448,7 +1448,7 @@ func TestRichText_ReplacedSegmentsSameLength_DrawsNewText(t *testing.T) {
 
 	texts := richTextRenderTexts(rt)
 	require.Len(t, texts, 1)
-	assert.Equal(t, "Evening Rain!", texts[0].Text)
+	assert.Equal(t, "Evening Rain!", texts[0].Text())
 }
 
 // With several segments the change can hide in their order or in all of them at
@@ -1479,7 +1479,7 @@ func TestRichText_ReplacedSegmentsMulti_DrawsNewText(t *testing.T) {
 				want += seg.Textual()
 			}
 			for _, txt := range richTextRenderTexts(rt) {
-				drawn += txt.Text
+				drawn += txt.Text()
 			}
 			assert.Equal(t, want, drawn)
 		})
@@ -1584,7 +1584,7 @@ func TestRichText_MixedHeightRowKeepsSegmentHeight(t *testing.T) {
 	var mono, normal *canvas.Text
 	for _, o := range r.Objects() {
 		if tx, ok := o.(*canvas.Text); ok {
-			switch tx.Text {
+			switch tx.Text() {
 			case "mono":
 				mono = tx
 			case " normal":
@@ -1600,7 +1600,7 @@ func TestRichText_MixedHeightRowKeepsSegmentHeight(t *testing.T) {
 	assert.Greater(t, mono.Size().Height, normal.Size().Height)
 
 	// The grown last run must keep its own text height, not the row's max height.
-	want, _ := bellui.CurrentApp().Driver().RenderedTextSize(normal.Text, normal.TextSize, normal.TextStyle, normal.FontSource)
+	want, _ := bellui.CurrentApp().Driver().RenderedTextSize(normal.Text(), normal.TextSize(), normal.TextStyle(), normal.FontSource())
 	assert.InDelta(t, want.Height, normal.Size().Height, 0.01,
 		"a grown-to-fill run must keep its own height, not the taller row height")
 }

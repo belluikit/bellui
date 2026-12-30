@@ -229,7 +229,7 @@ func (g *virtualGrid) CreateRenderer() core.WidgetRenderer {
 			box.Resize(geo.NewSize(cellW, cellH))
 			box.Move(geo.NewPos(float32(col)*cellW, float32(r)*cellH))
 			txt := canvas.NewText("", color.NRGBA{R: 0x30, G: 0x30, B: 0x30, A: 0xff})
-			txt.TextSize = 14
+			txt.SetTextSize(14)
 			txt.Move(geo.NewPos(float32(col)*cellW+8, float32(r)*cellH+6))
 			g.cellTexts[r*g.cols+col] = txt
 			c.Add(box)
@@ -237,7 +237,7 @@ func (g *virtualGrid) CreateRenderer() core.WidgetRenderer {
 		}
 	}
 	g.footer = canvas.NewText("", color.NRGBA{R: 0x60, G: 0x60, B: 0x60, A: 0xff})
-	g.footer.TextSize = 12
+	g.footer.SetTextSize(12)
 	g.footer.Move(geo.NewPos(0, float32(visibleRows)*cellH+8))
 	c.Add(g.footer)
 	g.updateWindowTexts()
@@ -249,13 +249,13 @@ func (g *virtualGrid) updateWindowTexts() {
 	for r := 0; r < visibleRows; r++ {
 		for col := 0; col < g.cols; col++ {
 			if t := g.cellTexts[r*g.cols+col]; t != nil {
-				t.Text = fmt.Sprintf("R%dC%d", g.winOffset+r, col)
+				t.SetText(fmt.Sprintf("R%dC%d", g.winOffset+r, col))
 			}
 		}
 	}
 	if g.footer != nil {
-		g.footer.Text = fmt.Sprintf("window rows %d-%d of %d — scroll to realize more",
-			g.winOffset, g.winOffset+visibleRows-1, g.rows)
+		g.footer.SetText(fmt.Sprintf("window rows %d-%d of %d — scroll to realize more",
+			g.winOffset, g.winOffset+visibleRows-1, g.rows))
 	}
 }
 

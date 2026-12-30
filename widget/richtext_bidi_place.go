@@ -144,12 +144,14 @@ func (t *RichText) placeBidiFrags(bound *rowBoundary, objs []core.CanvasObject, 
 		for k, f := range fs {
 			txt := e.texts[k]
 			seg.apply(txt)
-			txt.Text = f.text
-			txt.Alignment = lang.ResolveAlign(bellui.TextAlignLeading)
-			txt.TextStyle.Direction = bellui.TextDirectionLTR
+			txt.SetText(f.text)
+			txt.SetAlignment(lang.ResolveAlign(bellui.TextAlignLeading))
+			style := txt.TextStyle()
+			style.Direction = bellui.TextDirectionLTR
 			if f.rtl {
-				txt.TextStyle.Direction = bellui.TextDirectionRTL
+				style.Direction = bellui.TextDirectionRTL
 			}
+			txt.SetTextStyle(style)
 			size, _ := t.measureText(txt)
 			txt.Resize(size)
 			txt.Move(geo.NewPos(left+f.x, orig.Position().Y))
@@ -337,11 +339,11 @@ func leftmostExtent(layout paint.LineLayout, lo, hi int) float32 {
 // of runes, when obj is the text object that draws exactly them.
 func drawnRuneLeft(obj core.CanvasObject, runes []rune, k int) (float32, bool) {
 	txt, ok := obj.(*canvas.Text)
-	if !ok || txt.Text != string(runes) {
+	if !ok || txt.Text() != string(runes) {
 		return 0, false
 	}
-	face := paint.CachedFontFace(txt.TextStyle, txt.FontSource, nil)
-	own := paint.LineVisualLayout(face.Fonts, runes, txt.TextSize, txt.TextStyle)
+	face := paint.CachedFontFace(txt.TextStyle(), txt.FontSource(), nil)
+	own := paint.LineVisualLayout(face.Fonts, runes, txt.TextSize(), txt.TextStyle())
 	l, _, ok := own.RuneExtent(k)
 	return l, ok
 }

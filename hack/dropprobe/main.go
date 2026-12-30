@@ -94,7 +94,7 @@ func main() {
 
 	zone := newDropZone()
 	hint := canvas.NewText("Hover a dragged file over the zone — it highlights BEFORE the drop (X11/macOS).", color.Gray{Y: 0x88})
-	hint.TextSize = 11
+	hint.SetTextSize(11)
 	w.SetContent(container.NewBorder(nil, hint, nil, nil, zone))
 	w.Resize(geo.NewSize(420, 300))
 	bellui.ShowAndRun(w)

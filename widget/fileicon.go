@@ -103,7 +103,7 @@ func (i *FileIcon) CreateRenderer() core.WidgetRenderer {
 	s.img = canvas.NewImageFromResource(s.file.resource)
 	s.img.FillMode = canvas.ImageFillContain
 	s.ext = canvas.NewText(s.file.extension, th.Color(theme.ColorNameOnSurface, v))
-	s.ext.Alignment = bellui.TextAlignCenter
+	s.ext.SetAlignment(bellui.TextAlignCenter)
 
 	s.SetObjects([]core.CanvasObject{s.img, s.ext})
 
@@ -178,11 +178,11 @@ func (s *fileIconRenderer) Layout(size geo.Size) {
 	}
 	yoff += isize * ratioDown
 
-	oldSize := s.ext.TextSize
-	s.ext.TextSize = float32(int(isize * ratioTextSize))
+	oldSize := s.ext.TextSize()
+	s.ext.SetTextSize(float32(int(isize * ratioTextSize)))
 	s.ext.Resize(geo.NewSize(isize, s.ext.MinSize().Height))
 	s.ext.Move(geo.NewPos(xoff, yoff))
-	if oldSize != s.ext.TextSize {
+	if oldSize != s.ext.TextSize() {
 		s.ext.Refresh()
 	}
 
@@ -195,14 +195,14 @@ func (s *fileIconRenderer) Refresh() {
 
 	s.file.sync()
 
-	s.ext.Color = th.Color(theme.ColorNameOnSurface, v)
+	s.ext.SetColor(th.Color(theme.ColorNameOnSurface, v))
 
 	if !sameResource(s.img.Resource, s.file.resource) {
 		s.img.Resource = s.file.resource
 		s.img.Refresh()
 	}
-	if s.ext.Text != s.file.extension {
-		s.ext.Text = s.file.extension
+	if s.ext.Text() != s.file.extension {
+		s.ext.SetText(s.file.extension)
 		s.ext.Refresh()
 	}
 

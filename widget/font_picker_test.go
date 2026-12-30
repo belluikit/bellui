@@ -253,14 +253,14 @@ func TestFontPicker_PreviewUpdates(t *testing.T) {
 	_ = w
 
 	test.Tap(fp.boldBtn)
-	assert.True(t, fp.previewLines[0].TextStyle.Bold)
-	assert.Equal(t, float32(14), fp.previewLines[0].TextSize)
+	assert.True(t, fp.previewLines[0].TextStyle().Bold)
+	assert.Equal(t, float32(14), fp.previewLines[0].TextSize())
 
 	test.Tap(fp.italicBtn)
-	assert.True(t, fp.previewLines[0].TextStyle.Italic)
+	assert.True(t, fp.previewLines[0].TextStyle().Italic)
 
 	fp.sizeSpinBox.SetValue(32)
-	assert.Equal(t, float32(32), fp.previewLines[0].TextSize)
+	assert.Equal(t, float32(32), fp.previewLines[0].TextSize())
 }
 
 func TestShowFontPickerPopup(t *testing.T) {

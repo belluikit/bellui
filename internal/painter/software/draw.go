@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
@@ -184,13 +186,13 @@ func drawText(c core.Canvas, text *canvas.Text, pos geo.Position, base *image.NR
 	height := scale.ToScreenCoordinate(c, bounds.Height)
 	txtImg := image.NewRGBA(image.Rect(0, 0, width, height))
 
-	color := text.Color
+	color := text.Color()
 	if color == nil {
 		color = theme.Color(theme.ColorNameForeground)
 	}
 
-	face := painter.CachedFontFace(text.TextStyle, text.FontSource, text)
-	painter.DrawString(txtImg, text.Text, color, face.Fonts, text.TextSize, c.Scale(), text.TextStyle)
+	face := painter.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	painter.DrawString(txtImg, text.Text(), color, face.Fonts, text.TextSize(), c.Scale(), text.TextStyle())
 
 	size := text.Size()
 	offsetX := float32(0)
@@ -221,12 +223,12 @@ func drawStyledText(c core.Canvas, st *canvas.StyledText, pos geo.Position, base
 	}
 	txtImg := image.NewRGBA(image.Rect(0, 0, width, height))
 
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
 
-	painter.DrawStyledRuns(txtImg, st.Runs, clr, st.TextSize, c.Scale())
+	painter.DrawStyledRuns(txtImg, shapes.List[canvas.TextRun](st), clr, st.TextSize(), c.Scale())
 
 	size := st.Size()
 	offsetX := float32(0)

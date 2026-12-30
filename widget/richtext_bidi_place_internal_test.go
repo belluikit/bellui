@@ -475,8 +475,8 @@ func TestRichText_InterleavedSegmentTabStartsAPiece(t *testing.T) {
 	var ef *canvas.Text
 	for _, e := range rt.bidiFrags {
 		for _, txt := range e.texts[:e.n] {
-			assert.NotContains(t, txt.Text, "\t", "a piece draws no tab")
-			if txt.Text == "ef" {
+			assert.NotContains(t, txt.Text(), "\t", "a piece draws no tab")
+			if txt.Text() == "ef" {
 				ef = txt
 			}
 		}

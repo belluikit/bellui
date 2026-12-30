@@ -163,7 +163,7 @@ func TestSelect_ClipValue(t *testing.T) {
 
 	r2 := cache.Renderer(text)
 	assert.Len(t, r2.Objects(), 1)
-	assert.Equal(t, "some …", r2.Objects()[0].(*canvas.Text).Text)
+	assert.Equal(t, "some …", r2.Objects()[0].(*canvas.Text).Text())
 }
 
 func TestSelect_Disable(t *testing.T) {

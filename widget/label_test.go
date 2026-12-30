@@ -107,19 +107,19 @@ func TestLabel_Text(t *testing.T) {
 	label.Refresh()
 
 	assert.Equal(t, "Test", label.text)
-	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_Text_Refresh(t *testing.T) {
 	label := &Label{text: ""}
 
 	assert.Equal(t, "", label.text)
-	assert.Equal(t, "", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "", labelTextRenderTexts(label)[0].Text())
 
 	label.text = "Test"
 	label.Refresh()
 	assert.Equal(t, "Test", label.text)
-	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "Test", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_SetText(t *testing.T) {
@@ -129,24 +129,24 @@ func TestLabel_SetText(t *testing.T) {
 	label.SetText("New")
 
 	assert.Equal(t, "New", label.text)
-	assert.Equal(t, "New", labelTextRenderTexts(label)[0].Text)
+	assert.Equal(t, "New", labelTextRenderTexts(label)[0].Text())
 }
 
 func TestLabel_Alignment(t *testing.T) {
 	label := &Label{text: "Test", alignment: bellui.TextAlignTrailing}
 	label.Refresh()
 
-	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment())
 }
 
 func TestLabel_Alignment_Later(t *testing.T) {
 	label := &Label{text: "Test"}
 	label.Refresh()
-	assert.Equal(t, bellui.TextAlignLeading, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignLeading, labelTextRenderTexts(label)[0].Alignment())
 
 	label.alignment = bellui.TextAlignTrailing
 	label.Refresh()
-	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment)
+	assert.Equal(t, bellui.TextAlignTrailing, labelTextRenderTexts(label)[0].Alignment())
 }
 
 func TestText_MinSize_MultiLine(t *testing.T) {
@@ -186,9 +186,9 @@ func TestLabel_ApplyTheme(t *testing.T) {
 	rich := test.TempWidgetRenderer(t, text).Objects()[0].(*RichText)
 
 	render := test.TempWidgetRenderer(t, rich).(*textRenderer)
-	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color)
+	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color())
 	text.Show()
-	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color)
+	assert.Equal(t, theme.Color(theme.ColorNameForeground), render.Objects()[0].(*canvas.Text).Color())
 }
 
 func TestLabel_CreateRendererDoesNotAffectSize(t *testing.T) {

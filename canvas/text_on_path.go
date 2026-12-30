@@ -7,6 +7,8 @@ import (
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/same"
 	"github.com/belluikit/bellui/v2/theme"
 )
 
@@ -20,20 +22,13 @@ var _ core.CanvasObject = (*TextOnPath)(nil)
 type TextOnPath struct {
 	baseObject
 
-	Color      color.Color      // The text draw color
-	Text       string           // The string content
-	TextSize   float32          // Font size
-	TextStyle  bellui.TextStyle // Style for the text
-	FontSource bellui.Resource  // Custom font resource; nil means use theme font
-
-	// Offset is the starting distance along the path where text begins.
-	// Default 0 means text starts at the path's first point.
-	Offset float32
-
-	// BaselineShift moves glyphs perpendicular to the path direction.
-	// Positive values shift upward (away from the path's convex side).
-	// Default 0 places the text baseline on the path.
-	BaselineShift float32
+	color         color.Color
+	text          string
+	textSize      float32
+	textStyle     bellui.TextStyle
+	fontSource    bellui.Resource
+	offset        float32
+	baselineShift float32
 
 	elements []PathElement
 	bounds   [4]float32 // cached bounding box: minX, minY, maxX, maxY
@@ -106,11 +101,11 @@ func (t *TextOnPath) Hide() {
 // MinSize returns the minimum size based on the path bounds expanded by
 // the text height (glyphs can extend beyond the path due to rotation).
 func (t *TextOnPath) MinSize() geo.Size {
-	if len(t.elements) == 0 || t.Text == "" {
+	if len(t.elements) == 0 || t.text == "" {
 		return geo.Size{}
 	}
 
-	textSize, _ := bellui.MeasureTextFull(t.Text, t.TextSize, t.TextStyle, t.FontSource)
+	textSize, _ := bellui.MeasureTextFull(t.text, t.textSize, t.textStyle, t.fontSource)
 	pad := textSize.Height // glyphs can rotate, extending beyond path bounds
 
 	minX, minY := t.bounds[0], t.bounds[1]
@@ -177,9 +172,9 @@ func (t *TextOnPath) updateBoundsForPoint(x, y float32) {
 // Since: 1.0
 func NewTextOnPath(text string, color color.Color, buildPath func(*TextOnPath)) *TextOnPath {
 	t := &TextOnPath{
-		Color:    color,
-		Text:     text,
-		TextSize: theme.TextSize(),
+		color:    color,
+		text:     text,
+		textSize: theme.TextSize(),
 		bounds:   [4]float32{math.MaxFloat32, math.MaxFloat32, -math.MaxFloat32, -math.MaxFloat32},
 	}
 	if buildPath != nil {
@@ -190,3 +185,147 @@ func NewTextOnPath(text string, color color.Color, buildPath func(*TextOnPath)) 
 
 // noteDrawn does not measure, as that costs more than what it may save.
 func (t *TextOnPath) noteDrawn(core.CanvasObject) { t.node.Changed() }
+
+// Text is the string that is drawn.
+//
+// Since: 2.0
+func (t *TextOnPath) Text() string {
+	own.Check()
+	return t.text
+}
+
+// SetText changes [TextOnPath.Text] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetText(text string) {
+	own.Check()
+	if t.text == text {
+		return
+	}
+	t.text = text
+	changed(&t.node, t)
+}
+
+// Color is the colour of the text.
+//
+// Since: 2.0
+func (t *TextOnPath) Color() color.Color {
+	own.Check()
+	return t.color
+}
+
+// SetColor changes [TextOnPath.Color] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetColor(clr color.Color) {
+	own.Check()
+	was := t.color
+	t.color = clr
+	if !sameColor(was, clr) {
+		changed(&t.node, t)
+	}
+}
+
+// TextSize is the size of the text.
+//
+// Since: 2.0
+func (t *TextOnPath) TextSize() float32 {
+	own.Check()
+	return t.textSize
+}
+
+// SetTextSize changes [TextOnPath.TextSize] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetTextSize(size float32) {
+	own.Check()
+	if t.textSize == size {
+		return
+	}
+	t.textSize = size
+	changed(&t.node, t)
+}
+
+// TextStyle is the style of the whole text. Its Weight, LineHeightScale and
+// LetterSpacing are pointers and are compared as such, so give a new pointer to
+// change one.
+//
+// Since: 2.0
+func (t *TextOnPath) TextStyle() bellui.TextStyle {
+	own.Check()
+	return t.textStyle
+}
+
+// SetTextStyle changes [TextOnPath.TextStyle] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetTextStyle(style bellui.TextStyle) {
+	own.Check()
+	if t.textStyle == style {
+		return
+	}
+	t.textStyle = style
+	changed(&t.node, t)
+}
+
+// FontSource is the font used in place of that of the theme, or nil.
+//
+// Since: 2.0
+func (t *TextOnPath) FontSource() bellui.Resource {
+	own.Check()
+	return t.fontSource
+}
+
+// SetFontSource changes [TextOnPath.FontSource] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetFontSource(source bellui.Resource) {
+	own.Check()
+	if same.Value(t.fontSource, source) {
+		return
+	}
+	t.fontSource = source
+	changed(&t.node, t)
+}
+
+// Offset is how far along the path the text starts. 0 is the first point of the
+// path.
+//
+// Since: 2.0
+func (t *TextOnPath) Offset() float32 {
+	own.Check()
+	return t.offset
+}
+
+// SetOffset changes [TextOnPath.Offset] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetOffset(offset float32) {
+	own.Check()
+	if t.offset == offset {
+		return
+	}
+	t.offset = offset
+	changed(&t.node, t)
+}
+
+// BaselineShift is how far the text is above the path. Below 0 it is under it.
+// With 0 its baseline is on the path.
+//
+// Since: 2.0
+func (t *TextOnPath) BaselineShift() float32 {
+	own.Check()
+	return t.baselineShift
+}
+
+// SetBaselineShift changes [TextOnPath.BaselineShift] and draws the shape again.
+//
+// Since: 2.0
+func (t *TextOnPath) SetBaselineShift(shift float32) {
+	own.Check()
+	if t.baselineShift == shift {
+		return
+	}
+	t.baselineShift = shift
+	changed(&t.node, t)
+}

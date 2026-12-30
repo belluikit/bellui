@@ -59,11 +59,11 @@ func TestThemeOverride_CurrentTheme(t *testing.T) {
 
 	l := widget.NewLabel("Test")
 	text := test.WidgetRenderer(l).Objects()[0].(*widget.RichText).Segments()[0].Visual()
-	assert.Equal(t, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, text.(*canvas.Text).Color)
+	assert.Equal(t, color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}, text.(*canvas.Text).Color())
 
 	o := NewThemeOverride(l, custom)
 	o.Refresh()
 
 	text = test.WidgetRenderer(l).Objects()[0].(*widget.RichText).Segments()[0].Visual()
-	assert.Equal(t, &color.NRGBA{R: 0, G: 0, B: 0, A: 0xff}, text.(*canvas.Text).Color)
+	assert.Equal(t, &color.NRGBA{R: 0, G: 0, B: 0, A: 0xff}, text.(*canvas.Text).Color())
 }

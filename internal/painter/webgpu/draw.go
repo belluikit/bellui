@@ -9,6 +9,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/webgpu/wgpu"
 
 	"github.com/belluikit/bellui/v2"
@@ -651,7 +653,7 @@ func (p *painter) alignedTextPos(pos geo.Position, align bellui.TextAlign, size,
 }
 
 func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) {
-	if text.Text == "" || text.Text == " " {
+	if text.Text() == "" || text.Text() == " " {
 		return
 	}
 	size := text.MinSize()
@@ -659,7 +661,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 	if p.batchText(text, pos, frame) {
 		return
 	}
-	if text.SubPixel {
+	if text.SubPixel() {
 		size.Width += paint.VectorPad(text)
 	} else {
 		size.Width = roundToPixel(size.Width, p.pixScale)
@@ -670,7 +672,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 }
 
 func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame geo.Size) {
-	if len(st.Runs) == 0 {
+	if len(shapes.List[canvas.TextRun](st)) == 0 {
 		return
 	}
 	size := st.MinSize()
@@ -685,7 +687,7 @@ func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame 
 // op: the shared painter.DrawTextOnPath does the layout and rasterisation, so
 // both painters and the software one produce the same image (#210).
 func (p *painter) drawTextOnPath(top *canvas.TextOnPath, pos geo.Position, frame geo.Size) {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return
 	}
 	size := top.Size()
@@ -830,7 +832,7 @@ func rectInnerCoords(size geo.Size, pos geo.Position, fill canvas.ImageFill, asp
 
 func (p *painter) rasterizeText(o core.CanvasObject) image.Image {
 	text := o.(*canvas.Text)
-	clr := text.Color
+	clr := text.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -841,14 +843,14 @@ func (p *painter) rasterizeText(o core.CanvasObject) image.Image {
 		return nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
-	paint.DrawString(img, text.Text, clr, face.Fonts, text.TextSize, p.pixScale, text.TextStyle)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	paint.DrawString(img, text.Text(), clr, face.Fonts, text.TextSize(), p.pixScale, text.TextStyle())
 	return img
 }
 
 func (p *painter) rasterizeStyledText(o core.CanvasObject) image.Image {
 	st := o.(*canvas.StyledText)
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -859,7 +861,7 @@ func (p *painter) rasterizeStyledText(o core.CanvasObject) image.Image {
 		return nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	paint.DrawStyledRuns(img, st.Runs, clr, st.TextSize, p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
 	return img
 }
 

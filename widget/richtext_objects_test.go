@@ -40,10 +40,10 @@ func TestRichText_HyperLink(t *testing.T) {
 		&HyperlinkSegment{Text: "Link"},
 	}})
 	texts := test.TempWidgetRenderer(t, text).Objects()
-	assert.Equal(t, "Text", texts[0].(*canvas.Text).Text)
+	assert.Equal(t, "Text", texts[0].(*canvas.Text).Text())
 	richLink := test.TempWidgetRenderer(t, texts[1].(*bellui.Container).Objects()[0].(*Hyperlink)).Objects()[1].(core.Widget)
 	linkText := test.TempWidgetRenderer(t, richLink).Objects()[0].(*canvas.Text)
-	assert.Equal(t, "Link", linkText.Text)
+	assert.Equal(t, "Link", linkText.Text())
 
 	c := test.NewCanvas()
 	c.SetContent(text)
@@ -57,8 +57,8 @@ func TestRichText_List(t *testing.T) {
 		seg,
 	}})
 	texts := test.TempWidgetRenderer(t, text).Objects()
-	assert.Equal(t, "•", strings.TrimSpace(texts[0].(*canvas.Text).Text))
-	assert.Equal(t, "Test", texts[1].(*canvas.Text).Text)
+	assert.Equal(t, "•", strings.TrimSpace(texts[0].(*canvas.Text).Text()))
+	assert.Equal(t, "Test", texts[1].(*canvas.Text).Text())
 }
 
 func TestRichText_OrderedList(t *testing.T) {
@@ -67,10 +67,10 @@ func TestRichText_OrderedList(t *testing.T) {
 		&TextSegment{Text: "Two"},
 	}})
 	texts := test.TempWidgetRenderer(t, text).Objects()
-	assert.Equal(t, "1.", strings.TrimSpace(texts[0].(*canvas.Text).Text))
-	assert.Equal(t, "One", texts[1].(*canvas.Text).Text)
-	assert.Equal(t, "2.", strings.TrimSpace(texts[2].(*canvas.Text).Text))
-	assert.Equal(t, "Two", texts[3].(*canvas.Text).Text)
+	assert.Equal(t, "1.", strings.TrimSpace(texts[0].(*canvas.Text).Text()))
+	assert.Equal(t, "One", texts[1].(*canvas.Text).Text())
+	assert.Equal(t, "2.", strings.TrimSpace(texts[2].(*canvas.Text).Text()))
+	assert.Equal(t, "Two", texts[3].(*canvas.Text).Text())
 }
 
 func TestRichText_OrderedListDifferentIndex(t *testing.T) {
@@ -92,8 +92,8 @@ func TestRichText_OrderedListDifferentIndex(t *testing.T) {
 			text := NewRichText(listSegment)
 			texts := test.TempWidgetRenderer(t, text).Objects()
 
-			assert.Equal(t, tt.text1, strings.TrimSpace(texts[0].(*canvas.Text).Text))
-			assert.Equal(t, tt.text2, strings.TrimSpace(texts[2].(*canvas.Text).Text))
+			assert.Equal(t, tt.text1, strings.TrimSpace(texts[0].(*canvas.Text).Text()))
+			assert.Equal(t, tt.text2, strings.TrimSpace(texts[2].(*canvas.Text).Text()))
 		})
 	}
 }

@@ -192,6 +192,8 @@ func init() {
 			return &o.stops
 		case *RadialGradient:
 			return &o.stops
+		case *StyledText:
+			return &o.runs
 		}
 		return nil
 	})

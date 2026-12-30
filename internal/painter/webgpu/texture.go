@@ -169,10 +169,10 @@ func (p *painter) dropTexture(obj core.CanvasObject, id cache.TextureType, tex *
 func (p *painter) getTexture(o core.CanvasObject, raster func(core.CanvasObject) image.Image) (*Texture, bool) {
 	if t, ok := o.(*canvas.Text); ok {
 		custom := ""
-		if t.FontSource != nil {
-			custom = t.FontSource.Name()
+		if t.FontSource() != nil {
+			custom = t.FontSource().Name()
 		}
-		ent := cache.NewFontCacheEntry(t.Text, t.TextSize, t.TextStyle, custom, p.canvas, t.Color)
+		ent := cache.NewFontCacheEntry(t.Text(), t.TextSize(), t.TextStyle(), custom, p.canvas, t.Color())
 		if id, ok := cache.GetTextTexture(ent); ok {
 			if tex := p.textures[uint32(id)]; tex != nil {
 				return tex, true

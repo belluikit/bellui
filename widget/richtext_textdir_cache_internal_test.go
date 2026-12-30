@@ -24,7 +24,7 @@ func refreshIn(t *testing.T, rt *RichText, s uidir.Scope) float32 {
 	rt.Refresh()
 	r := cache.Renderer(rt)
 	for _, o := range r.Objects() {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text != "" {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() != "" {
 			return txt.Position().X
 		}
 	}

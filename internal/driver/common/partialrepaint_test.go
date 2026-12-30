@@ -418,7 +418,7 @@ func TestPartialDirtyRegion_TextOutsideItsBox(t *testing.T) {
 	c := newPartialCanvas(content, geo.NewSize(400, 400))
 	c.PartialDirtyRegion()
 
-	text.Text = "Files"
+	text.SetText("Files")
 	text.Refresh()
 	min := canvas.NewText("File Transfer", color.White).MinSize()
 	pos, sz, set := c.PartialDirtyRegion()

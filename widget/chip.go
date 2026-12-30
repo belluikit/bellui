@@ -601,11 +601,13 @@ func (r *chipRenderer) Refresh() {
 
 	r.syncParts()
 	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall)) // MD3: small shape for chips
-	r.label.Text = r.chip.text
-	r.label.TextSize = th.Size(theme.SizeNameLabelLarge)
+	r.label.SetText(r.chip.text)
+	r.label.SetTextSize(th.Size(theme.SizeNameLabelLarge))
 	// Struck through while excluded, so the state does not rest on colour
 	// alone (#1383).
-	r.label.TextStyle.Strikethrough = r.crossed()
+	style := r.label.TextStyle()
+	style.Strikethrough = r.crossed()
+	r.label.SetTextStyle(style)
 
 	if r.chip.Disabled() {
 		r.refreshDisabled(th, v)
@@ -619,7 +621,7 @@ func (r *chipRenderer) Refresh() {
 		}
 		r.bg.SetFillColor(bgColor)
 		r.bg.SetStrokeWidth(0)
-		r.label.Color = th.Color(theme.ColorNameOnSecondaryContainer, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSecondaryContainer, v))
 	} else if r.crossed() {
 		// BellUI's own look: MD3 has no excluded filter chip. An
 		// error-coloured outline and cross around the struck-through label.
@@ -630,12 +632,12 @@ func (r *chipRenderer) Refresh() {
 		}
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(errColor)
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 	} else {
 		r.bg.SetFillColor(color.Transparent)
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 		if r.chip.hovered {
 			r.bg.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 		}
@@ -666,7 +668,7 @@ func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(container)
 	}
-	r.label.Color = th.Color(theme.ColorNameDisabled, v)
+	r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	r.bg.Refresh()
 	r.label.Refresh()
 

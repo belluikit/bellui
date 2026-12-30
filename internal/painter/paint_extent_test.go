@@ -41,13 +41,13 @@ func TestPaintExtent(t *testing.T) {
 	// The painters place an overflowing text by its alignment (alignedTextPos):
 	// a centred one starts half the overflow left of its box.
 	narrow := canvas.NewText("File Transfer", color.White)
-	narrow.Alignment = bellui.TextAlignCenter
+	narrow.SetAlignment(bellui.TextAlignCenter)
 	narrow.Resize(geo.NewSize(10, min.Height))
 	off, size = painter.PaintExtent(narrow)
 	assert.Equal(t, geo.NewPos(-(min.Width-10)/2, 0), off, "a centred text overflows both sides evenly")
 	assert.Equal(t, min, size)
 
-	narrow.Alignment = bellui.TextAlignTrailing
+	narrow.SetAlignment(bellui.TextAlignTrailing)
 	off, size = painter.PaintExtent(narrow)
 	assert.Equal(t, geo.NewPos(-(min.Width-10), 0), off, "a trailing text overflows its leading side")
 	assert.Equal(t, geo.NewSize(10+2*(min.Width-10), min.Height), size)
@@ -87,7 +87,7 @@ func TestPaintExtent_ContainsSoftwareInk(t *testing.T) {
 			for _, box := range []geo.Size{{}, geo.NewSize(10, 0)} {
 				bellui.SetLayoutDirection(dir)
 				text := canvas.NewText("File Transfer", color.Black)
-				text.Alignment = align
+				text.SetAlignment(align)
 				pos := geo.NewPos(100, 20)
 				text.Move(pos)
 				text.Resize(box)

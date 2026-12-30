@@ -13,7 +13,7 @@ import (
 
 // formLabelColor is the colour item i's label is drawn in.
 func formLabelColor(f *Form, i int) any {
-	return f.itemGrid.Objects()[i*2].(*bellui.Container).Objects()[0].(*canvas.Text).Color
+	return f.itemGrid.Objects()[i*2].(*bellui.Container).Objects()[0].(*canvas.Text).Color()
 }
 
 // Disable disables the form's items too, as a disabled container does its

@@ -92,7 +92,7 @@ func TestDateDayCell_PressFeedback(t *testing.T) {
 	test.NewTempApp(t)
 	c := newDateDayCell(func(*dateDayCell) {})
 	c.day, c.month, c.year = 3, 4, 2026
-	c.label.Color = test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant())
+	c.label.SetColor(test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()))
 	c.Resize(geo.NewSquareSize(40))
 	assertPressCycle(t, c, &c.pressTarget, c.HoverOut)
 	assertCircleShape(t, c, &c.pressTarget, geo.NewPos(1, 1), c.bg, theme.ColorNameOnSurface)

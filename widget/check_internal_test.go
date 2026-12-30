@@ -267,12 +267,12 @@ func TestCheckRenderer_ApplyTheme(t *testing.T) {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	render := test.TempWidgetRenderer(t, check).(*checkRenderer)
 
-	textSize := render.label.TextSize
+	textSize := render.label.TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		th := test.NewTheme()
 		render.applyTheme(th, v)
-		customTextSize = render.label.TextSize
+		customTextSize = render.label.TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)

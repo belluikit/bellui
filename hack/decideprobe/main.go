@@ -71,8 +71,8 @@ import (
 func page(name string, c color.Color) core.CanvasObject {
 	bg := canvas.NewRectangle(c)
 	t := canvas.NewText(name, color.White)
-	t.TextSize = 36
-	t.Alignment = bellui.TextAlignCenter
+	t.SetTextSize(36)
+	t.SetAlignment(bellui.TextAlignCenter)
 	return container.NewStack(bg, container.NewCenter(t))
 }
 

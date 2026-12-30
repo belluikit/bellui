@@ -118,7 +118,7 @@ func TestRichText_QuoteStartingWithALinkDrawsAtItsIndent(t *testing.T) {
 			assert.Greater(t, len(rows), 1, "%s: the quote must wrap", where)
 			for r, row := range rows {
 				last := row[len(row)-1]
-				end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text, " "), last.TextSize, last.TextStyle).Width
+				end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text(), " "), last.TextSize(), last.TextStyle()).Width
 				assert.LessOrEqual(t, end, quote.Size().Width-pad+0.5, "%s: row %d ends past the right edge", where, r)
 			}
 		}
@@ -187,13 +187,13 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndent(t *testing.T) {
 				rows := quoteDrawnRows(t, rt)
 				quoteRows := 0
 				for r, row := range rows {
-					if strings.HasPrefix(row[0].Text, "para ") {
+					if strings.HasPrefix(row[0].Text(), "para ") {
 						break
 					}
 					quoteRows++
-					assert.InDelta(t, pad+indent, row[0].Position().X, 0.01, "%s: row %d %q starts at the indent", where, r, row[0].Text)
+					assert.InDelta(t, pad+indent, row[0].Position().X, 0.01, "%s: row %d %q starts at the indent", where, r, row[0].Text())
 					last := row[len(row)-1]
-					end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text, " "), last.TextSize, last.TextStyle).Width
+					end := last.Position().X + bellui.MeasureText(strings.TrimRight(last.Text(), " "), last.TextSize(), last.TextStyle()).Width
 					assert.LessOrEqual(t, end, rt.Size().Width-pad+0.5, "%s: row %d ends past the right edge", where, r)
 					caret := rt.lineSizeToColumn(0, r, size, pad, true).Width + rt.selection.alignOffsetX(r)
 					assert.InDelta(t, row[0].Position().X, caret, 0.05, "%s: row %d's first caret", where, r)
@@ -237,7 +237,7 @@ func TestRichText_EmphasisedQuoteDrawsAtItsIndentOnTheLazyPath(t *testing.T) {
 			require.Greater(t, len(lr), 1, "%s: the quote must wrap", where)
 			assert.True(t, slices.Equal(dr, lr), "%s: lazy rows %q, dense rows %q", where, lr, dr)
 			for r, tx := range rowTexts(t, lazy) {
-				assert.InDelta(t, pad+indent, tx.Position().X, 0.01, "%s: row %q", where, tx.Text)
+				assert.InDelta(t, pad+indent, tx.Position().X, 0.01, "%s: row %q", where, tx.Text())
 				caret := lazy.lineSizeToColumn(0, r, size, pad, true).Width + lazy.selection.alignOffsetX(r)
 				assert.InDelta(t, tx.Position().X, caret, 0.05, "%s: row %d's first caret", where, r)
 			}
@@ -376,7 +376,7 @@ func TestRichText_AlignedBlockquoteCaretsSitOnItsText(t *testing.T) {
 			size := rt.Theme().Size(theme.SizeNameText)
 			for _, col := range []int{0, 5} {
 				caret := rt.lineSizeToColumn(col, 0, size, pad, true).Width + rt.selection.alignOffsetX(0)
-				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 				assert.InDelta(t, want, caret, 0.05, "%s: caret at column %d", where, col)
 			}
 			w.Close()

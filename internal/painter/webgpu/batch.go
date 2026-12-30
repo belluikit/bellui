@@ -208,14 +208,14 @@ func (p *painter) appendInstance(frame geo.Size, x1, y1, x2, y2 float32, radius 
 // batchText draws a single-line text from the glyph atlas. It reports false
 // when the text needs the usual path.
 func (p *painter) batchText(text *canvas.Text, pos geo.Position, frame geo.Size) bool {
-	if !batchEnabled || p.hasTransform() || text.TextStyle.Underline || text.TextStyle.Strikethrough || !p.ensureAtlas() {
+	if !batchEnabled || p.hasTransform() || text.TextStyle().Underline || text.TextStyle().Strikethrough || !p.ensureAtlas() {
 		return false
 	}
 	l := p.layoutText(text)
 	if l == nil {
 		return false
 	}
-	clr := text.Color
+	clr := text.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -274,18 +274,18 @@ func (p *painter) layoutText(text *canvas.Text) *textLayout {
 	}
 	ambient, _ := uidir.Ambient()
 	k := layoutKey{
-		text: text.Text, size: text.TextSize, scale: p.pixScale, style: text.TextStyle,
-		source: text.FontSource, scope: cache.WidgetScopeID(text),
+		text: text.Text(), size: text.TextSize(), scale: p.pixScale, style: text.TextStyle(),
+		source: text.FontSource(), scope: cache.WidgetScopeID(text),
 		gen: paint.FontCacheGeneration()<<8 | uint64(ambient.Key()),
 	}
 	if l := p.batch.layouts[k]; l != nil {
 		l.used = p.frame
 		return l
 	}
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
 	l := &textLayout{used: p.frame}
-	pixSize := text.TextSize * p.pixScale
-	baseline := paint.ShapeString(face.Fonts, text.Text, text.TextSize, p.pixScale, text.TextStyle, func(run shaping.Output, x float32) {
+	pixSize := text.TextSize() * p.pixScale
+	baseline := paint.ShapeString(face.Fonts, text.Text(), text.TextSize(), p.pixScale, text.TextStyle(), func(run shaping.Output, x float32) {
 		pen := float32(int(x)) // DrawShapedRunAt starts a run at a whole pixel
 		for _, g := range run.Glyphs {
 			l.glyphs = append(l.glyphs, placedGlyph{

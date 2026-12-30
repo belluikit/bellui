@@ -70,7 +70,7 @@ func TestAppTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	// A change still reaches the button, without an explicit Refresh.
 	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
-	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
+	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text())
 }
 
 // With tabs in the overflow menu, a Layout at the same size shows and hides
@@ -129,5 +129,5 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 
 	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
-	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
+	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text())
 }

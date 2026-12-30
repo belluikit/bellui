@@ -408,7 +408,9 @@ func (b *AuthButton) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(color.Transparent)
 	bg.SetCornerRadius(4)
 	label := canvas.NewText("", color.Transparent)
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
 	r := &authButtonRenderer{
 		bg:    bg,
@@ -433,11 +435,11 @@ type authButtonRenderer struct {
 // sync gives the parts the label, the logo and the colours to show.
 func (r *authButtonRenderer) sync() {
 	preset := r.btn.preset()
-	r.label.Text = r.btn.text
-	if r.label.Text == "" {
-		r.label.Text = preset.ButtonText
+	r.label.SetText(r.btn.text)
+	if r.label.Text() == "" {
+		r.label.SetText(preset.ButtonText)
 	}
-	r.label.TextSize = r.btn.Theme().Size(theme.SizeNameBodyLarge)
+	r.label.SetTextSize(r.btn.Theme().Size(theme.SizeNameBodyLarge))
 
 	r.logo = r.btn.logo
 	if r.logo == nil {
@@ -465,7 +467,7 @@ func (r *authButtonRenderer) applyColors() {
 	preset := r.btn.preset()
 	if !r.btn.Disabled() {
 		r.bg.SetFillColor(preset.BgColor)
-		r.label.Color = preset.TextColor
+		r.label.SetColor(preset.TextColor)
 		if r.logoImg != nil {
 			r.logoImg.Resource = r.logo
 		}
@@ -474,7 +476,7 @@ func (r *authButtonRenderer) applyColors() {
 	th := r.btn.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
-	r.label.Color = th.Color(theme.ColorNameDisabled, v)
+	r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	if r.logoImg != nil {
 		r.logoImg.Resource = theme.NewDisabledResource(r.logo)
 	}

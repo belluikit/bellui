@@ -585,9 +585,11 @@ func TestPainter_paintText_clipped(t *testing.T) {
 func TestPainter_paintText_boldItalicClip(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Dd", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Bold = true
-	text.TextStyle.Italic = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Bold = true
+	style.Italic = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -600,8 +602,10 @@ func TestPainter_paintText_boldItalicClip(t *testing.T) {
 func TestPainter_paintText_strikethrough(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Struck", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Strikethrough = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Strikethrough = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -614,9 +618,11 @@ func TestPainter_paintText_strikethrough(t *testing.T) {
 func TestPainter_paintText_underlineStrikethrough(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("Both", theme.Color(theme.ColorNameForeground))
-	text.TextStyle.Underline = true
-	text.TextStyle.Strikethrough = true
-	text.TextSize = 42
+	style := text.TextStyle()
+	style.Underline = true
+	style.Strikethrough = true
+	text.SetTextStyle(style)
+	text.SetTextSize(42)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)
@@ -629,7 +635,7 @@ func TestPainter_paintText_underlineStrikethrough(t *testing.T) {
 func TestPainter_paintText_scale2(t *testing.T) {
 	test.ApplyTheme(t, test.Theme())
 	text := canvas.NewText("scale2", theme.Color(theme.ColorNameForeground))
-	text.TextSize = 18
+	text.SetTextSize(18)
 	c := test.NewCanvas()
 	c.SetPadded(false)
 	c.SetContent(text)

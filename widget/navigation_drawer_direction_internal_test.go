@@ -39,7 +39,7 @@ func showDrawer(t *testing.T, dir bellui.Direction) (*NavigationDrawer, []*drawe
 func TestNavigationDrawer_DirectionFirstStrong(t *testing.T) {
 	d, rows := showDrawer(t, bellui.TextDirectionFirstStrong)
 	for _, row := range rows {
-		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(row.label), row.label.Text)
+		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(row.label), row.label.Text())
 		assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(row), "a text direction leaves layout as it is")
 	}
 
@@ -48,23 +48,23 @@ func TestNavigationDrawer_DirectionFirstStrong(t *testing.T) {
 	d.Hide()
 	d.ShowOn(d.canvas)
 	for _, row := range drawerRows(t, d) {
-		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(row.label), "shown again: "+row.label.Text)
+		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(row.label), "shown again: "+row.label.Text())
 	}
 }
 
 func TestNavigationDrawer_DirectionRTL(t *testing.T) {
 	_, rows := showDrawer(t, bellui.DirectionRTL)
 	for _, row := range rows {
-		assert.Equal(t, bellui.DirectionRTL, driver.ResolvedDirectionOf(row), row.label.Text)
-		assert.Greater(t, row.icon.Position().X, row.label.Position().X, "the icon leads on the right: "+row.label.Text)
+		assert.Equal(t, bellui.DirectionRTL, driver.ResolvedDirectionOf(row), row.label.Text())
+		assert.Greater(t, row.icon.Position().X, row.label.Position().X, "the icon leads on the right: "+row.label.Text())
 	}
 }
 
 func TestNavigationDrawer_DirectionDefault(t *testing.T) {
 	_, rows := showDrawer(t, bellui.DirectionAuto)
 	for _, row := range rows {
-		assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(row.label), row.label.Text)
-		assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(row), row.label.Text)
-		assert.Less(t, row.icon.Position().X, row.label.Position().X, "the icon leads on the left: "+row.label.Text)
+		assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(row.label), row.label.Text())
+		assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(row), row.label.Text())
+		assert.Less(t, row.icon.Position().X, row.label.Position().X, "the icon leads on the left: "+row.label.Text())
 	}
 }

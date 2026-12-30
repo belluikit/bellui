@@ -112,7 +112,9 @@ func (b *Badge) CreateRenderer() core.WidgetRenderer {
 	dot := &canvas.Circle{}
 	pill := canvas.NewRectangle(nil)
 	label := canvas.NewText("", nil)
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
 	r := &badgeRenderer{dot: dot, pill: pill, label: label, badge: b}
 	r.Refresh()
@@ -161,8 +163,8 @@ func (r *badgeRenderer) Layout(size geo.Size) {
 		if r.badge.count > 999 {
 			text = "999+"
 		}
-		r.label.Text = text
-		r.label.TextSize = labelSmall
+		r.label.SetText(text)
+		r.label.SetTextSize(labelSmall)
 		r.label.Show()
 		r.dot.Hide()
 
@@ -225,7 +227,7 @@ func (r *badgeRenderer) Refresh() {
 	r.pill.SetFillColor(errColor)
 	r.pill.Refresh()
 
-	r.label.Color = th.Color(theme.ColorNameForegroundOnError, v)
+	r.label.SetColor(th.Color(theme.ColorNameForegroundOnError, v))
 	r.label.Refresh()
 
 	if r.badge.content != nil {

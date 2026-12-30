@@ -902,8 +902,8 @@ func (r *completionPopupRenderer) rebuild() {
 	r.divider = nil
 	if p.title != "" {
 		t := canvas.NewText(p.title, th.Color(theme.ColorNameOnSurfaceVariant, v))
-		t.TextSize = th.Size(theme.SizeNameText)
-		t.TextStyle = bellui.TextStyle{Bold: true}
+		t.SetTextSize(th.Size(theme.SizeNameText))
+		t.SetTextStyle(bellui.TextStyle{Bold: true})
 		r.title = t
 		r.divider = canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
 		r.objects = append(r.objects, t, r.divider)
@@ -913,7 +913,7 @@ func (r *completionPopupRenderer) rebuild() {
 	for i, item := range p.items {
 		row := completionRow{}
 		row.text = canvas.NewText(item.Text, textCol)
-		row.text.TextSize = th.Size(theme.SizeNameText)
+		row.text.SetTextSize(th.Size(theme.SizeNameText))
 		r.objects = append(r.objects, row.text)
 		if item.Icon != nil {
 			row.icon = canvas.NewImageFromResource(item.Icon)
@@ -991,7 +991,7 @@ func (r *completionPopupRenderer) Layout(size geo.Size) {
 			row.icon.Move(geo.NewPos(leadX, iconY))
 		}
 		if rtl {
-			tw := bellui.MeasureText(row.text.Text, m.textSize, bellui.TextStyle{}).Width
+			tw := bellui.MeasureText(row.text.Text(), m.textSize, bellui.TextStyle{}).Width
 			tx := listX0 + listW - m.pad - tw
 			if row.icon != nil {
 				tx = leadX - m.gap - tw
@@ -1136,9 +1136,9 @@ func (r *completionPopupRenderer) Refresh() {
 	onSelected := th.Color(theme.ColorNameOnSecondaryContainer, v)
 	for i, row := range r.rows {
 		if i == p.selected {
-			row.text.Color = onSelected
+			row.text.SetColor(onSelected)
 		} else {
-			row.text.Color = onSurface
+			row.text.SetColor(onSurface)
 		}
 		row.text.Refresh()
 	}

@@ -17,8 +17,8 @@ func TestRendersCJK(t *testing.T) {
 	test.NewTempApp(t)
 
 	txt := canvas.NewText("世界 你好 こんにちは 안녕하세요", color.NRGBA{R: 240, G: 240, B: 240, A: 255})
-	txt.TextSize = 28
-	txt.FontSource = cjk.Font
+	txt.SetTextSize(28)
+	txt.SetFontSource(cjk.Font)
 
 	test.AssertObjectRendersToImage(t, "cjk_render.png", txt)
 }

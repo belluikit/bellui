@@ -261,8 +261,8 @@ func (p *painter) drawInitFailure() {
 
 	if p.initFailureText == nil {
 		t := canvas.NewText("Graphics unavailable — try updating your graphics drivers", theme.Color(theme.ColorNameError))
-		t.Alignment = bellui.TextAlignCenter
-		t.TextSize = theme.Size(theme.SizeNameText)
+		t.SetAlignment(bellui.TextAlignCenter)
+		t.SetTextSize(theme.Size(theme.SizeNameText))
 		p.initFailureText = t
 	}
 	p.initFailureText.Resize(size)

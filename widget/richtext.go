@@ -1346,8 +1346,8 @@ func (t *RichText) lineSizeToColumn(col, row int, textSize, innerPad float32, do
 			counted += len(measureText)
 
 			label := canvas.NewText(string(measureText), color.Black)
-			label.TextStyle = text.Style.TextStyle
-			label.TextSize = text.size()
+			label.SetTextStyle(text.Style.TextStyle)
+			label.SetTextSize(text.size())
 
 			size = label.MinSize()
 		} else {
@@ -3153,13 +3153,13 @@ func (r *textRenderer) lazyWindowRowText(txt *canvas.Text, bound rowBoundary, se
 	runeLen := buf.Len()
 	begin := min(bound.begin, runeLen)
 	end := min(bound.end, runeLen)
-	txt.Text = buf.Substring(begin, end)
+	txt.SetText(buf.Substring(begin, end))
 	if concealed(seg) {
 		// One dot per character of this row only (#1950).
-		txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+		txt.SetText(strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text())))
 	}
 	if bound.ellipsis {
-		txt.Text = txt.Text + "…"
+		txt.SetText(txt.Text() + "…")
 	}
 	return true
 }
@@ -3236,7 +3236,7 @@ func (r *textRenderer) Refresh() {
 			txt := obj.(*canvas.Text)
 			textSeg := seg.(*TextSegment)
 			textSeg.apply(txt) // refreshed with the whole RichText below
-			txt.TextStyle = bound.textStyle(textSeg)
+			txt.SetTextStyle(bound.textStyle(textSeg))
 
 			if r.lazyWindowRowText(txt, bound, textSeg) {
 				objs = append(objs, txt)
@@ -3244,7 +3244,7 @@ func (r *textRenderer) Refresh() {
 			}
 
 			if showsWholeSegment(bound, textSeg) {
-				txt.Text = textSeg.Text
+				txt.SetText(textSeg.Text)
 				objs = append(objs, txt)
 				continue
 			}
@@ -3257,7 +3257,7 @@ func (r *textRenderer) Refresh() {
 				lastSeg, lastRunes = textSeg, runes
 			}
 
-			txt.Text = bound.text(i, textSeg, runes)
+			txt.SetText(bound.text(i, textSeg, runes))
 			objs = append(objs, txt)
 		}
 	}
@@ -3409,8 +3409,8 @@ func (r *textRenderer) splitIntoFragments() {
 				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
 				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
-				num.TextSize = textSize
-				num.TextStyle = bellui.TextStyle{Monospace: true}
+				num.SetTextSize(textSize)
+				num.SetTextStyle(bellui.TextStyle{Monospace: true})
 				num.Move(geo.NewPos(numX, pos.Y))
 				num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
 				fragments = append(fragments, num)
@@ -3420,7 +3420,7 @@ func (r *textRenderer) splitIntoFragments() {
 		}
 
 		// Verify total run runes match text.
-		txtRunes := []rune(txt.Text)
+		txtRunes := []rune(txt.Text())
 		totalRunRunes := 0
 		for _, run := range runs {
 			totalRunRunes += len([]rune(run.Text))
@@ -3435,8 +3435,8 @@ func (r *textRenderer) splitIntoFragments() {
 				numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
 				numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 				num := canvas.NewText(numStr, gutterColor)
-				num.TextSize = textSize
-				num.TextStyle = bellui.TextStyle{Monospace: true}
+				num.SetTextSize(textSize)
+				num.SetTextStyle(bellui.TextStyle{Monospace: true})
 				num.Move(geo.NewPos(numX, pos.Y))
 				num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
 				fragments = append(fragments, num)
@@ -3446,7 +3446,7 @@ func (r *textRenderer) splitIntoFragments() {
 		}
 
 		// Make original transparent — fragments will be visible instead.
-		txt.Color = transparent
+		txt.SetColor(transparent)
 
 		// Render line number.
 		if r.obj.showLineNumbers {
@@ -3454,8 +3454,8 @@ func (r *textRenderer) splitIntoFragments() {
 			numW := bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}).Width
 			numX := pos.X - r.obj.gutterWidth + (r.obj.gutterWidth - numW - bellui.MeasureText(" ", textSize, bellui.TextStyle{Monospace: true}).Width)
 			num := canvas.NewText(numStr, gutterColor)
-			num.TextSize = textSize
-			num.TextStyle = bellui.TextStyle{Monospace: true}
+			num.SetTextSize(textSize)
+			num.SetTextStyle(bellui.TextStyle{Monospace: true})
 			num.Move(geo.NewPos(numX, pos.Y))
 			num.Resize(bellui.MeasureText(numStr, textSize, bellui.TextStyle{Monospace: true}))
 			fragments = append(fragments, num)
@@ -3470,7 +3470,7 @@ func (r *textRenderer) splitIntoFragments() {
 		if layout, ok := r.obj.rowVisualLayout(row0); ok {
 			pieces = visualRunPieces(runs, txtRunes, layout)
 		} else {
-			pieces = prefixRunPieces(runs, txtRunes, textSize, txt.TextStyle, txt.FontSource)
+			pieces = prefixRunPieces(runs, txtRunes, textSize, txt.TextStyle(), txt.FontSource())
 		}
 		for _, p := range pieces {
 			fragments = append(fragments, r.runFragments(runs[p.run], p, txt, textSize)...)
@@ -3522,7 +3522,7 @@ func (r *textRenderer) layoutRowTrimmed(texts []core.CanvasObject, align bellui.
 			min, _ := r.obj.measureText(text)
 			texts[0].Resize(min)
 			xPad := float32(0)
-			switch resolve(text.Alignment) {
+			switch resolve(text.Alignment()) {
 			case bellui.TextAlignLeading:
 			case bellui.TextAlignTrailing:
 				xPad = lineWidth - min.Width
@@ -4158,7 +4158,7 @@ func lineBoundsDefault(seg *TextSegment, low, high int, trunc bellui.TextTruncat
 
 func setAlign(obj core.CanvasObject, align bellui.TextAlign) {
 	if text, ok := obj.(*canvas.Text); ok {
-		text.Alignment = align
+		text.SetAlignment(align)
 		return
 	}
 	if c, ok := obj.(*bellui.Container); ok && len(kids.Of(c)) > 0 {
@@ -4188,7 +4188,7 @@ func splitLines(seg *TextSegment) []rowBoundary {
 }
 
 func truncateLimit(s string, text *canvas.Text, limit float32, ellipsis []rune) (int, bool) {
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
 
 	runes := []rune(s)
 	in := shaping.Input{
@@ -4197,7 +4197,7 @@ func truncateLimit(s string, text *canvas.Text, limit float32, ellipsis []rune) 
 		RunEnd:    len(ellipsis),
 		Direction: di.DirectionLTR,
 		Face:      face.Fonts.ResolveFace(ellipsis[0]),
-		Size:      float32ToFixed266(text.TextSize),
+		Size:      float32ToFixed266(text.TextSize()),
 	}
 	shaper := paint.AcquireShaper()
 	defer shaper.Release()

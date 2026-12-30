@@ -168,8 +168,8 @@ func (c *Card) CreateRenderer() core.WidgetRenderer {
 
 	header := canvas.NewText(c.title, th.Color(theme.ColorNameForeground, v))
 	// MD3 Title Medium: a card's title should not compete with the page's (#494).
-	header.TextStyle = theme.TypographyTitleMedium
-	subHeader := canvas.NewText(c.subtitle, header.Color)
+	header.SetTextStyle(theme.TypographyTitleMedium)
+	subHeader := canvas.NewText(c.subtitle, header.Color())
 
 	// Always create the background rect; show/hide based on render style.
 	bg := canvas.NewRectangle(color.Transparent)
@@ -357,9 +357,9 @@ func (c *cardRenderer) sizeFor(content func(core.CanvasObject) geo.Size) geo.Siz
 }
 
 func (c *cardRenderer) Refresh() {
-	c.header.Text = c.card.title
+	c.header.SetText(c.card.title)
 	c.header.Refresh()
-	c.subHeader.Text = c.card.subtitle
+	c.subHeader.SetText(c.card.subtitle)
 	c.subHeader.Refresh()
 
 	objects := []core.CanvasObject{c.bg, c.header, c.subHeader}
@@ -420,12 +420,12 @@ func (c *cardRenderer) applyTheme() {
 		}
 	}
 	if c.header != nil {
-		c.header.TextSize = th.Size(theme.SizeNameTitleMedium)
-		c.header.Color = th.Color(theme.ColorNameForeground, v)
+		c.header.SetTextSize(th.Size(theme.SizeNameTitleMedium))
+		c.header.SetColor(th.Color(theme.ColorNameForeground, v))
 	}
 	if c.subHeader != nil {
-		c.subHeader.TextSize = th.Size(theme.SizeNameText)
-		c.subHeader.Color = th.Color(theme.ColorNameForeground, v)
+		c.subHeader.SetTextSize(th.Size(theme.SizeNameText))
+		c.subHeader.SetColor(th.Color(theme.ColorNameForeground, v))
 	}
 	if c.card.content != nil {
 		c.card.content.Refresh()

@@ -275,7 +275,7 @@ func (w *segmentWidget) pressShape() (internalWidget.PressShape, bool) {
 		TopRightCornerRadius:    r.bg.TopRightCornerRadius(),
 		BottomRightCornerRadius: r.bg.BottomRightCornerRadius(),
 		BottomLeftCornerRadius:  r.bg.BottomLeftCornerRadius(),
-		Content:                 r.label.Color,
+		Content:                 r.label.Color(),
 	}, true
 }
 
@@ -319,8 +319,8 @@ func (w *segmentWidget) CreateRenderer() core.WidgetRenderer {
 	th := w.Theme()
 	bg := canvas.NewRectangle(color.Transparent)
 	label := canvas.NewText(w.text, color.White)
-	label.TextSize = th.Size(theme.SizeNameLabelLarge)
-	label.Alignment = bellui.TextAlignCenter
+	label.SetTextSize(th.Size(theme.SizeNameLabelLarge))
+	label.SetAlignment(bellui.TextAlignCenter)
 
 	r := &segmentRenderer{
 		BaseRenderer: internalWidget.NewBaseRenderer([]core.CanvasObject{bg, internalWidget.AttachPress(&w.pressTarget, w.pressShape), label}),
@@ -360,7 +360,7 @@ func (r *segmentRenderer) Refresh() {
 
 	// The segment's text may have been re-synced from the button's items by
 	// segButtonRenderer.updateSegments.
-	r.label.Text = r.seg.text
+	r.label.SetText(r.seg.text)
 
 	// Corner radius: pill on outer ends, flat on inner edges. Under RTL the
 	// segment row is reflected (see segButtonRenderer.Layout), so the logical
@@ -398,10 +398,10 @@ func (r *segmentRenderer) Refresh() {
 
 	if r.seg.selected {
 		r.bg.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
-		r.label.Color = th.Color(theme.ColorNameOnSecondaryContainer, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSecondaryContainer, v))
 	} else {
 		r.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 	}
 
 	// A segment of a disabled group draws its text and outline in the
@@ -410,7 +410,7 @@ func (r *segmentRenderer) Refresh() {
 	if r.seg.group != nil && r.seg.group.Disabled() {
 		r.bg.SetStrokeWidth(1)
 		r.bg.SetStrokeColor(th.Color(theme.ColorNameDisabled, v))
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 		if r.seg.selected {
 			r.bg.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}

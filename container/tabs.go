@@ -622,7 +622,9 @@ func (b *tabButton) CreateRenderer() core.WidgetRenderer {
 	}
 
 	label := canvas.NewText(b.text, th.Color(theme.ColorNameForeground, v))
-	label.TextStyle.Bold = true
+	style := label.TextStyle()
+	style.Bold = true
+	label.SetTextStyle(style)
 
 	close := &tabCloseButton{
 		parent: b,
@@ -696,7 +698,7 @@ func (b *tabButton) pressShape() (intwidget.PressShape, bool) {
 	return intwidget.PressShape{
 		Size:         b.Size(),
 		CornerRadius: b.Theme().Size(theme.SizeNameSelectionRadius),
-		Content:      r.label.Color,
+		Content:      r.label.Color(),
 	}, true
 }
 
@@ -763,7 +765,7 @@ func (r *tabButtonRenderer) Layout(size geo.Size) {
 		r.icon.Move(innerOffset.Add(iconOffset))
 		labelShift = iconSize + pad
 	}
-	if r.label.Text != "" {
+	if r.label.Text() != "" {
 		var labelOffset geo.Position
 		var labelSize geo.Size
 		if r.button.iconPosition == buttonIconTop {
@@ -792,7 +794,7 @@ func (r *tabButtonRenderer) MinSize() geo.Size {
 		if r.icon.Visible() {
 			contentHeight += iconSize
 		}
-		if r.label.Text != "" {
+		if r.label.Text() != "" {
 			if r.icon.Visible() {
 				contentHeight += padding
 			}
@@ -803,7 +805,7 @@ func (r *tabButtonRenderer) MinSize() geo.Size {
 		if r.icon.Visible() {
 			contentWidth += iconSize
 		}
-		if r.label.Text != "" {
+		if r.label.Text() != "" {
 			if r.icon.Visible() {
 				contentWidth += padding
 			}
@@ -836,18 +838,18 @@ func (r *tabButtonRenderer) Refresh() {
 	}
 	r.background.Refresh()
 
-	r.label.Text = r.button.text
-	r.label.Alignment = r.button.textAlignment
+	r.label.SetText(r.button.text)
+	r.label.SetAlignment(r.button.textAlignment)
 	if !inert {
 		if r.button.importance == widget.HighImportance {
-			r.label.Color = th.Color(theme.ColorNamePrimary, v)
+			r.label.SetColor(th.Color(theme.ColorNamePrimary, v))
 		} else {
-			r.label.Color = th.Color(theme.ColorNameForeground, v)
+			r.label.SetColor(th.Color(theme.ColorNameForeground, v))
 		}
 	} else {
-		r.label.Color = th.Color(theme.ColorNameDisabled, v)
+		r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
-	r.label.TextSize = th.Size(theme.SizeNameText)
+	r.label.SetTextSize(th.Size(theme.SizeNameText))
 	if r.button.text == "" {
 		r.label.Hide()
 	} else {
@@ -903,7 +905,7 @@ func (r *tabButtonRenderer) iconSize() float32 {
 
 func (r *tabButtonRenderer) padding() geo.Size {
 	padding := r.button.Theme().Size(theme.SizeNameInnerPadding)
-	if r.label.Text != "" && r.button.iconPosition == buttonIconInline {
+	if r.label.Text() != "" && r.button.iconPosition == buttonIconInline {
 		return geo.NewSquareSize(padding * 2)
 	}
 	return geo.NewSize(padding, padding*2)

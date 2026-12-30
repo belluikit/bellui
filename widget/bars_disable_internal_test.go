@@ -83,7 +83,7 @@ func navItemLook(t *testing.T, indicator *canvas.Rectangle, icon *canvas.Image, 
 	res, ok := icon.Resource.(*theme.ThemedResource)
 	require.True(t, ok, "the icon is not a themed resource")
 	assert.Equal(t, iconName, res.ColorName, "icon colour (selected %v, disabled %v)", selected, disabled)
-	assert.Equal(t, th.Color(labelName, v), label.Color, "label colour (selected %v, disabled %v)", selected, disabled)
+	assert.Equal(t, th.Color(labelName, v), label.Color(), "label colour (selected %v, disabled %v)", selected, disabled)
 	assert.Equal(t, fill, indicator.FillColor(), "indicator fill (selected %v, disabled %v)", selected, disabled)
 }
 
@@ -227,7 +227,7 @@ func TestTopAppBar_Disable(t *testing.T) {
 		test.Frame(c)
 		// The title takes no input and keeps its colour while the bar is
 		// disabled; only the controls look disabled (#1251).
-		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color,
+		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color(),
 			"title colour (disabled %v)", disabled)
 		for _, btn := range buttons() {
 			iconButtonLook(t, btn, disabled)

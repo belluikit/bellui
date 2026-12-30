@@ -65,7 +65,7 @@ func (r *oldBadgeRenderer) Refresh() {
 		return
 	}
 	r.bg.SetFillColor(r.widget.Color)
-	r.label.Text = r.widget.Text
+	r.label.SetText(r.widget.Text)
 	canvas.Refresh(r.bg)
 	canvas.Refresh(r.label)
 }
@@ -99,7 +99,7 @@ func (w *newBadge) CreateRenderer() core.WidgetRenderer {
 		}).
 		Refresh(func() {
 			bg.SetFillColor(w.Color)
-			label.Text = w.Text
+			label.SetText(w.Text)
 			canvas.Refresh(bg)
 			canvas.Refresh(label)
 		}).
@@ -142,8 +142,8 @@ func TestRenderer_NewBadge(t *testing.T) {
 	bg := objs[0].(*canvas.Rectangle)
 	label := objs[1].(*canvas.Text)
 
-	if label.Text != "ERROR" {
-		t.Errorf("expected 'ERROR', got %q", label.Text)
+	if label.Text() != "ERROR" {
+		t.Errorf("expected 'ERROR', got %q", label.Text())
 	}
 	if bg.FillColor() != b.Color {
 		t.Error("background color not updated")
