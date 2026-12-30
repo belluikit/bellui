@@ -3,7 +3,7 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 func TestFindBarUpdateMatches(t *testing.T) {
@@ -20,14 +20,14 @@ func TestFindBarUpdateMatches(t *testing.T) {
 
 	// Set query text directly on the internal field (avoids Entry.SetText
 	// which requires a running Bellui app).
-	fb.entry.Text = ""
+	fb.entry.SetTextSilently("")
 	fb.updateMatches()
 	if fb.matches.Len() != 0 {
 		t.Fatalf("expected 0 matches, got %d", fb.matches.Len())
 	}
 
 	// Case-insensitive search.
-	fb.entry.Text = "hello"
+	fb.entry.SetTextSilently("hello")
 	fb.updateMatches()
 	if fb.matches.Len() != 2 {
 		t.Fatalf("expected 2 matches for 'hello', got %d", fb.matches.Len())
@@ -56,16 +56,16 @@ func TestFindBarUpdateMatches(t *testing.T) {
 	}
 
 	// Case-sensitive search.
-	fb.caseSwitch.On = true
-	fb.entry.Text = "Hello"
+	fb.caseSwitch.SetOnSilently(true)
+	fb.entry.SetTextSilently("Hello")
 	fb.updateMatches()
 	if fb.matches.Len() != 0 {
 		t.Fatalf("expected 0 case-sensitive matches for 'Hello', got %d", fb.matches.Len())
 	}
 
 	// FindNext wraps around.
-	fb.caseSwitch.On = false
-	fb.entry.Text = "hello"
+	fb.caseSwitch.SetOnSilently(false)
+	fb.entry.SetTextSilently("hello")
 	fb.updateMatches()
 	fb.FindNext()
 	if fb.currentIndex() != 1 {
@@ -86,7 +86,7 @@ func TestFindBarUpdateMatches(t *testing.T) {
 	}
 
 	// No results.
-	fb.entry.Text = "zzz"
+	fb.entry.SetTextSilently("zzz")
 	fb.updateMatches()
 	if fb.matches.Len() != 0 {
 		t.Fatalf("expected 0 matches for 'zzz', got %d", fb.matches.Len())
@@ -114,7 +114,7 @@ func TestFindBarActiveMatchStableAcrossResearch(t *testing.T) {
 		func(_ []TextRange, active int) { reportedActive = active },
 	)
 
-	fb.entry.Text = "ab"
+	fb.entry.SetTextSilently("ab")
 	fb.updateMatches()
 	fb.FindNext()
 	fb.FindNext() // active is now the third match (index 2)
@@ -133,9 +133,9 @@ func TestFindBarActiveMatchStableAcrossResearch(t *testing.T) {
 	}
 
 	// A match that no longer exists falls back to the first match.
-	fb.entry.Text = "goodbye"
+	fb.entry.SetTextSilently("goodbye")
 	fb.updateMatches() // 0 matches
-	fb.entry.Text = "ab"
+	fb.entry.SetTextSilently("ab")
 	fb.updateMatches()
 	if fb.currentIndex() != 0 {
 		t.Errorf("after the active match vanished, currentIndex = %d, want 0", fb.currentIndex())
@@ -153,7 +153,7 @@ func TestFindBarHasQuery(t *testing.T) {
 	if fb.HasQuery() {
 		t.Error("empty query should return false")
 	}
-	fb.entry.Text = "x"
+	fb.entry.SetTextSilently("x")
 	if !fb.HasQuery() {
 		t.Error("non-empty query should return true")
 	}

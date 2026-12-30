@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // twoOverloads is a two-signature help result used by the overload tests.
@@ -44,7 +44,7 @@ func activeParamText(e *Editor) string {
 	if e.signature.rich == nil {
 		return ""
 	}
-	for _, seg := range e.signature.rich.Segments {
+	for _, seg := range e.signature.rich.Segments() {
 		if ts, ok := seg.(*widget.TextSegment); ok && ts.Style.TextStyle.Bold {
 			return ts.Text
 		}
@@ -337,19 +337,19 @@ func TestSignature_OverloadArrows(t *testing.T) {
 	if !e.signature.arrows.Visible() {
 		t.Fatal("overload arrows should be visible for multiple signatures")
 	}
-	if e.signature.count.Text != "1/2" {
-		t.Errorf("counter should read 1/2, got %q", e.signature.count.Text)
+	if e.signature.count.Text() != "1/2" {
+		t.Errorf("counter should read 1/2, got %q", e.signature.count.Text())
 	}
 
 	// The down arrow is the third child (up, count, down); tapping it cycles.
-	down, ok := e.signature.arrows.Objects[2].(*sigArrow)
+	down, ok := e.signature.arrows.Objects()[2].(*sigArrow)
 	if !ok {
-		t.Fatalf("expected a sigArrow at index 2, got %T", e.signature.arrows.Objects[2])
+		t.Fatalf("expected a sigArrow at index 2, got %T", e.signature.arrows.Objects()[2])
 	}
 	down.Tapped(&event.PointEvent{})
-	if e.signature.sig != 1 || e.signature.count.Text != "2/2" {
+	if e.signature.sig != 1 || e.signature.count.Text() != "2/2" {
 		t.Errorf("tapping the down arrow should advance to 2/2, sig=%d count=%q",
-			e.signature.sig, e.signature.count.Text)
+			e.signature.sig, e.signature.count.Text())
 	}
 }
 
@@ -368,7 +368,7 @@ func TestSignature_ArrowsHiddenForSingleSignature(t *testing.T) {
 // sigCardText returns all text rendered in the signature card.
 func sigCardText(e *Editor) string {
 	var b strings.Builder
-	for _, seg := range e.signature.rich.Segments {
+	for _, seg := range e.signature.rich.Segments() {
 		if ts, ok := seg.(*widget.TextSegment); ok {
 			b.WriteString(ts.Text)
 		}

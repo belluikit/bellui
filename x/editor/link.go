@@ -1,11 +1,11 @@
 package editor
 
 import (
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // LinkProvider reports whether the symbol at a document position is navigable —
@@ -62,7 +62,7 @@ func (e *Editor) GoToDefinitionAtCursor() {
 	if e.onRequestNavigation == nil {
 		return
 	}
-	row, col := e.entry.CursorRow, e.entry.CursorColumn
+	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
 	if e.link != nil && e.link.provider != nil {
 		rng, ok := e.link.provider.IsNavigable(row, col)
 		if !ok || rng.IsEmpty() {

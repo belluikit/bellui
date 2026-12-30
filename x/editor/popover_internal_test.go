@@ -3,12 +3,12 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // renderedPopoverEditor returns an editor laid out in a window so that row and
@@ -184,8 +184,8 @@ func TestPopover_ShowAndDismiss(t *testing.T) {
 	if !e.popoverVisible() {
 		t.Fatal("popoverVisible should be true after show")
 	}
-	if len(e.floatLayer.Objects) != 1 {
-		t.Fatalf("float layer should hold 1 object, got %d", len(e.floatLayer.Objects))
+	if len(e.floatLayer.Objects()) != 1 {
+		t.Fatalf("float layer should hold 1 object, got %d", len(e.floatLayer.Objects()))
 	}
 
 	dismissed := false
@@ -194,8 +194,8 @@ func TestPopover_ShowAndDismiss(t *testing.T) {
 	if e.popoverVisible() {
 		t.Error("popoverVisible should be false after dismiss")
 	}
-	if len(e.floatLayer.Objects) != 0 {
-		t.Errorf("float layer should be empty after dismiss, got %d", len(e.floatLayer.Objects))
+	if len(e.floatLayer.Objects()) != 0 {
+		t.Errorf("float layer should be empty after dismiss, got %d", len(e.floatLayer.Objects()))
 	}
 	if !dismissed {
 		t.Error("onDismiss should have fired")

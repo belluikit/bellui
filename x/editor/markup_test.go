@@ -3,10 +3,10 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // TestNaturalRichSize_RecoversWidthUnderWordWrap guards the hover/signature card
@@ -17,7 +17,7 @@ import (
 func TestNaturalRichSize_RecoversWidthUnderWordWrap(t *testing.T) {
 	test.NewTempApp(t)
 	rt := widget.NewRichTextFromMarkdown("the quick brown fox jumps over the lazy dog")
-	rt.Wrapping = bellui.TextWrapWord
+	rt.SetWrapping(bellui.TextWrapWord)
 
 	natural := naturalRichSize(rt)
 	if natural.Width <= 0 {
@@ -29,8 +29,8 @@ func TestNaturalRichSize_RecoversWidthUnderWordWrap(t *testing.T) {
 		t.Errorf("naturalRichSize width %v should exceed wrap-word MinSize width %v", natural.Width, wrapped)
 	}
 	// Wrapping must be left as the caller set it.
-	if rt.Wrapping != bellui.TextWrapWord {
-		t.Errorf("Wrapping = %v, want TextWrapWord (restored)", rt.Wrapping)
+	if rt.Wrapping() != bellui.TextWrapWord {
+		t.Errorf("Wrapping = %v, want TextWrapWord (restored)", rt.Wrapping())
 	}
 }
 
@@ -43,11 +43,11 @@ func TestNaturalRichSize_RenderedAndWrapped(t *testing.T) {
 	const content = "the quick brown fox jumps over the lazy dog"
 
 	ref := widget.NewRichTextFromMarkdown(content)
-	ref.Wrapping = bellui.TextWrapOff
+	ref.SetWrapping(bellui.TextWrapOff)
 	wantWidth := ref.MinSize().Width
 
 	rt := widget.NewRichTextFromMarkdown(content)
-	rt.Wrapping = bellui.TextWrapWord
+	rt.SetWrapping(bellui.TextWrapWord)
 	test.TempWidgetRenderer(t, rt)  // realize the renderer (rendered state)
 	rt.Resize(geo.NewSize(40, 200)) // force wrapping into many narrow rows
 
@@ -55,7 +55,7 @@ func TestNaturalRichSize_RenderedAndWrapped(t *testing.T) {
 	if got.Width < wantWidth {
 		t.Errorf("naturalRichSize width %v should recover natural width %v even when rendered+wrapped", got.Width, wantWidth)
 	}
-	if rt.Wrapping != bellui.TextWrapWord {
-		t.Errorf("Wrapping = %v, want TextWrapWord (restored)", rt.Wrapping)
+	if rt.Wrapping() != bellui.TextWrapWord {
+		t.Errorf("Wrapping = %v, want TextWrapWord (restored)", rt.Wrapping())
 	}
 }

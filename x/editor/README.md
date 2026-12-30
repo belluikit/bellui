@@ -8,8 +8,8 @@ x/editor provides pluggable syntax highlighting, a customizable gutter (line num
 
 ```go
 import (
-    "github.com/belluikit/bellui/x/editor"
-    "github.com/belluikit/bellui/x/editor/highlight/starlark"
+    "github.com/belluikit/bellui/x/editor/v2"
+    "github.com/belluikit/bellui/x/editor/v2/highlight/starlark"
 )
 
 editor := editor.NewEditor()

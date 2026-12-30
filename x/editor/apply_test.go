@@ -3,10 +3,10 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // TestApplyGutter_AfterRender exercises the #281 re-apply path: installing,
@@ -23,7 +23,7 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 	if e.gutterW == nil {
 		t.Fatal("default line-number gutter was not applied at first render")
 	}
-	if got := len(e.hbox.Objects); got != 2 {
+	if got := len(e.hbox.Objects()); got != 2 {
 		t.Fatalf("hbox holds %d objects, want 2 (gutter + center)", got)
 	}
 
@@ -33,10 +33,10 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 	if e.gutterW != nil {
 		t.Error("ApplyGutter(nil) left a gutter widget installed")
 	}
-	if e.entry.SuppressGutter {
+	if e.entry.SuppressGutter() {
 		t.Error("entry's built-in gutter still suppressed after removing the gutter")
 	}
-	if got := len(e.hbox.Objects); got != 1 {
+	if got := len(e.hbox.Objects()); got != 1 {
 		t.Errorf("hbox holds %d objects after removal, want 1 (center)", got)
 	}
 
@@ -51,10 +51,10 @@ func TestApplyGutter_AfterRender(t *testing.T) {
 	if e.gutterW.provider != GutterProvider(comp) {
 		t.Error("gutter widget does not capture the newly assigned provider")
 	}
-	if !e.entry.SuppressGutter {
+	if !e.entry.SuppressGutter() {
 		t.Error("entry's built-in gutter not suppressed after installing a gutter")
 	}
-	if got := len(e.hbox.Objects); got != 2 {
+	if got := len(e.hbox.Objects()); got != 2 {
 		t.Fatalf("hbox holds %d objects after install, want 2 (gutter + center)", got)
 	}
 
@@ -121,12 +121,12 @@ func TestApplyDecorators_AfterRender(t *testing.T) {
 
 	// The rebuilt overlay must actually be in the layout — the center stack the
 	// hbox holds — or it would never paint.
-	center, ok := e.hbox.Objects[len(e.hbox.Objects)-1].(*bellui.Container)
+	center, ok := e.hbox.Objects()[len(e.hbox.Objects())-1].(*bellui.Container)
 	if !ok {
 		t.Fatal("expected the hbox's last object to be the center stack container")
 	}
 	found := false
-	for _, o := range center.Objects {
+	for _, o := range center.Objects() {
 		if o == core.CanvasObject(e.decOverlay) {
 			found = true
 			break
@@ -156,7 +156,7 @@ func TestApplyGutter_BeforeRender(t *testing.T) {
 	if e.gutterW == nil || e.gutterW.provider != GutterProvider(ln) {
 		t.Error("gutter not installed after pre-render ApplyGutter + show")
 	}
-	if got := len(e.hbox.Objects); got != 2 {
+	if got := len(e.hbox.Objects()); got != 2 {
 		t.Errorf("hbox holds %d objects, want 2", got)
 	}
 	// The pre-render ApplyDecorators is equally harmless: CreateRenderer built

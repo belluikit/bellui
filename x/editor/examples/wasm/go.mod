@@ -2,13 +2,13 @@
 // stack without adding those deps to the x/editor library's go.mod.
 // The replace points at the x/editor module root, so it always builds against
 // the working-tree editor, not a published version.
-module github.com/belluikit/bellui/x/editor/examples/wasm
+module github.com/belluikit/bellui/x/editor/v2/examples/wasm
 
 go 1.26.2
 
 require (
-	github.com/belluikit/bellui v1.20.0
-	github.com/belluikit/bellui/x/editor v0.0.0
+	github.com/belluikit/bellui/v2 v2.0.0-20261230100959-344bdc367aea
+	github.com/belluikit/bellui/x/editor/v2 v2.0.0
 )
 
 require (
@@ -16,10 +16,10 @@ require (
 	github.com/belluikit/fsnotify v1.10.2 // indirect
 	github.com/belluikit/gl-js v0.2.1 // indirect
 	github.com/belluikit/glfw v1.14.0 // indirect
-	github.com/belluikit/glfw-js v1.0.4 // indirect
+	github.com/belluikit/glfw-js v1.1.1 // indirect
 	github.com/belluikit/systray v1.12.2 // indirect
 	github.com/belluikit/typesetting v0.5.0 // indirect
-	github.com/belluikit/webgpu v1.2.5 // indirect
+	github.com/belluikit/webgpu v1.2.7 // indirect
 	github.com/belluikit/webgpu/libs-android v0.0.0-20261213033234-95c5194a77d8 // indirect
 	github.com/belluikit/webgpu/libs-darwin v0.0.0-20261111082641-092cb90d718e // indirect
 	github.com/belluikit/webgpu/libs-ios v0.0.0-20261111082643-f4adf07a4281 // indirect
@@ -47,4 +47,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 )
 
-replace github.com/belluikit/bellui/x/editor => ../..
+replace github.com/belluikit/bellui/x/editor/v2 => ../..

@@ -1,6 +1,6 @@
 package editor
 
-import "github.com/belluikit/bellui/widget"
+import "github.com/belluikit/bellui/v2/widget"
 
 // RedactionMode selects whether redacted spans are hidden behind opaque bars or
 // shown in the clear.
@@ -157,7 +157,7 @@ func (c *redactionController) allow(sel widget.TextRange) bool {
 // change, after anchor-tracking has shifted the spans themselves (pre-rebrand tracker #130), so the
 // caret-bar offsets always match the spans' current homes.
 func (c *redactionController) reconcile() {
-	c.e.entry.ProtectedRanges = c.protectedRanges()
+	c.e.entry.SetProtectedRanges(c.protectedRanges())
 }
 
 // protectedRanges derives the fork's CaretOpaque ranges for the masked spans

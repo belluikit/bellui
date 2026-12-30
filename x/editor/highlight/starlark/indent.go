@@ -3,7 +3,7 @@ package starlark
 import (
 	"strings"
 
-	"github.com/belluikit/bellui/x/editor"
+	"github.com/belluikit/bellui/x/editor/v2"
 )
 
 // indentProvider implements [editor.IndentProvider] with Starlark/Python indent

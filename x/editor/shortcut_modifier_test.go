@@ -3,10 +3,10 @@ package editor
 import (
 	"testing"
 
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/test"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/test"
 )
 
 // The editor's own shortcuts — save, run, find, find next/previous — use the
@@ -42,7 +42,7 @@ func TestShortcutsUsePrimaryModifier(t *testing.T) {
 	if !e.findVisible {
 		t.Fatal("primary+F did not open the find bar")
 	}
-	e.find.entry.Text = "alpha"
+	e.find.entry.SetTextSilently("alpha")
 	e.find.updateMatches()
 	if e.searchSpans.Active != 0 {
 		t.Fatalf("active match = %d after search, want 0", e.searchSpans.Active)

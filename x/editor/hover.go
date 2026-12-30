@@ -6,16 +6,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // HoverContent is what a [HoverProvider] returns for a document position. A
@@ -271,7 +271,7 @@ func (h *hoverController) triggerAt(pos geo.Position) {
 // invokeAtCursor shows the card for the symbol at the cursor (the keyboard
 // path — see [Editor.ShowHoverAtCursor]).
 func (h *hoverController) invokeAtCursor() {
-	h.triggerAtRowCol(h.e.entry.CursorRow, h.e.entry.CursorColumn, true)
+	h.triggerAtRowCol(h.e.entry.CursorRow(), h.e.entry.CursorColumn(), true)
 }
 
 // triggerAtRowCol gathers the diagnostics and the host provider's content for
@@ -302,8 +302,7 @@ func (h *hoverController) triggerAtRowCol(row, col int, keyboard bool) {
 	}
 
 	h.ensureUI()
-	h.rich.Segments = segs
-	h.rich.Refresh()
+	h.rich.SetSegments(segs)
 	h.resize()
 
 	// The card keeps showing while the pointer stays within this range.
@@ -417,7 +416,7 @@ func (h *hoverController) ensureUI() {
 		return
 	}
 	h.rich = widget.NewRichTextFromMarkdown("")
-	h.rich.Wrapping = bellui.TextWrapWord
+	h.rich.SetWrapping(bellui.TextWrapWord)
 	h.sizer = &fixedSizeLayout{}
 	// Wrap the markdown in a vertical scroll (so a tall card scrolls instead of
 	// being clipped) inside a Hoverable card wrapper. Being the topmost Hoverable
@@ -570,3 +569,5 @@ func (hoverCapLayout) Layout(objs []core.CanvasObject, size geo.Size) {
 }
 
 func (hoverCapLayout) MinSize([]core.CanvasObject) geo.Size { return geo.Size{} }
+
+func (hoverCapLayout) HeightForWidth([]core.CanvasObject, float32) float32 { return 0 }

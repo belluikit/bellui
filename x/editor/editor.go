@@ -6,16 +6,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/container"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/layout"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/container"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/layout"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // Editor is a composable code editor widget for Bellui applications.
@@ -224,11 +224,11 @@ func NewEditor() *Editor {
 
 	// Editor entry.
 	e.entry = newEditorEntry()
-	e.entry.TextStyle = bellui.TextStyle{Monospace: true}
+	e.entry.SetTextStyle(bellui.TextStyle{Monospace: true})
 	e.entry.SetMinRowsVisible(20)
-	e.entry.KeepSelectionVisible = true
+	e.entry.SetKeepSelectionVisible(true)
 
-	e.entry.OnChanged = func(s string) {
+	e.entry.SetOnChanged(func(s string) {
 		e.syncExternalWidgets()
 		e.updateAutoGrow(s)
 		// Anchor-track (pre-rebrand tracker #130): shift protected/redaction/fold ranges through the
@@ -258,12 +258,14 @@ func NewEditor() *Editor {
 		if e.OnChanged != nil && !e.suppressChange {
 			e.OnChanged(s)
 		}
-	}
+	})
 
-	e.entry.OnCursorChanged = func() {
-		// Deferred-sync pump (pre-rebrand tracker #129): fires after every edit (the fork calls this
-		// from every content refresh), so flagged edits and row changes
-		// materialize here.
+	// Deferred-sync pump (pre-rebrand tracker #129): flagged edits and row changes
+	// materialize here. The entry reports the caret only when it moves, and deleting
+	// forward or cutting can leave it where it is. So this also runs after each key,
+	// rune and shortcut, the menu's too.
+	e.entry.onEdited = e.consumeDeferredSync
+	e.entry.SetOnCursorChanged(func() {
 		e.consumeDeferredSync()
 		// Dismiss a keyboard-invoked hover card when the cursor moves off its
 		// symbol (the pointer-move dismiss does not apply to the keyboard path).
@@ -271,12 +273,12 @@ func NewEditor() *Editor {
 			e.hover.dismiss()
 		}
 		if e.OnCursorChanged != nil {
-			e.OnCursorChanged(e.entry.CursorRow, e.entry.CursorColumn)
+			e.OnCursorChanged(e.entry.CursorRow(), e.entry.CursorColumn())
 		}
-	}
+	})
 
 	// Sync gutter and decorator overlay with the entry's scroll offset.
-	e.entry.OnScrolled = func(pos geo.Position) {
+	e.entry.SetOnScrolled(func(pos geo.Position) {
 		e.scrollX, e.scrollY = pos.X, pos.Y
 		if e.gutterW != nil {
 			e.gutterW.scrollY = pos.Y
@@ -286,7 +288,7 @@ func NewEditor() *Editor {
 		}
 		e.syncExternalWidgets()
 		e.repositionPopover()
-	}
+	})
 
 	// Float layer hosts anchored popovers (completion, hover, signature help)
 	// over the text. Its layout hook re-anchors the active popover on resize.
@@ -372,7 +374,7 @@ func NewEditor() *Editor {
 	// protected-range hit reports its callback first) to keep edits off a masked
 	// span's edges — the CaretOpaque field alone permits boundary inserts (pre-rebrand tracker #108).
 	e.protected = newProtectedController(e)
-	e.entry.BeforeChange = func(sel widget.TextRange, _ string) bool {
+	e.entry.SetBeforeChange(func(sel widget.TextRange, _ string) bool {
 		if !e.protected.allow(sel) {
 			return false
 		}
@@ -383,7 +385,7 @@ func NewEditor() *Editor {
 		// feature needs it (pre-rebrand tracker #129). No-op with DeferTextSync off.
 		e.noteDeferredEdit()
 		return true
-	}
+	})
 
 	// Redaction controller (inert until SetRedactions adds spans). It owns the
 	// Entry's CaretOpaque ProtectedRanges and draws the opaque masking bars.
@@ -401,7 +403,7 @@ func NewEditor() *Editor {
 	// Highlighter via the fork's pull-based StyleOverlayForRow, so wiring it
 	// unconditionally costs nothing until tokens exist.
 	e.semantic = newSemanticOverlay()
-	e.entry.StyleOverlayForRow = e.semantic.runsForRow
+	e.entry.SetStyleOverlayForRow(e.semantic.runsForRow)
 
 	// Completion controller (inert until SetCompletionProvider installs one).
 	e.completion = newCompletionController(e)
@@ -514,7 +516,7 @@ func (e *Editor) CreateRenderer() core.WidgetRenderer {
 		e.entry.SetMinRowsVisible(e.MinRows)
 	}
 	e.installKeyMapShortcuts()
-	e.entry.DeferTextSync = e.DeferTextSync
+	e.entry.SetDeferTextSync(e.DeferTextSync)
 	e.applyHighlighter()
 	e.applyGutter()
 	e.applyDecorators()
@@ -653,6 +655,7 @@ func (e *Editor) SetText(s string) {
 	e.suppressChange = true
 	e.entry.SetText(s)
 	e.suppressChange = false
+	e.noteSynced()
 	e.updateAutoGrow(s)
 	e.syncExternalWidgets()
 }
@@ -687,13 +690,12 @@ func (e *Editor) updateAutoGrow(s string) {
 
 // CursorPos returns the current cursor position (0-based row, column).
 func (e *Editor) CursorPos() (row, col int) {
-	return e.entry.CursorRow, e.entry.CursorColumn
+	return e.entry.CursorRow(), e.entry.CursorColumn()
 }
 
 // SetCursorPos moves the cursor to the given position (0-based).
 func (e *Editor) SetCursorPos(row, col int) {
-	e.entry.CursorRow = row
-	e.entry.CursorColumn = col
+	e.entry.SetCursorRowColumn(row, col)
 }
 
 // SelectedText returns the currently selected text, or empty string. A
@@ -707,10 +709,8 @@ func (e *Editor) SelectedText() string {
 func (e *Editor) ShowFind() {
 	if !e.findVisible {
 		e.findVisible = true
-		e.root.Objects = []core.CanvasObject{e.code}
-		e.root.Add(e.find.Content())
-		e.root.Layout = layout.NewBorderLayout(e.find.Content(), nil, nil, nil)
-		e.root.Refresh()
+		e.root.SetObjects(e.code, e.find.Content())
+		e.root.SetLayout(layout.NewBorderLayout(e.find.Content(), nil, nil, nil))
 	}
 	c := bellui.CurrentApp().Driver().CanvasForObject(e.entry)
 	if e.disabled {
@@ -725,9 +725,8 @@ func (e *Editor) HideFind() {
 		return
 	}
 	e.findVisible = false
-	e.root.Objects = []core.CanvasObject{e.code}
-	e.root.Layout = layout.NewBorderLayout(nil, nil, nil, nil)
-	e.root.Refresh()
+	e.root.SetObjects(e.code)
+	e.root.SetLayout(layout.NewBorderLayout(nil, nil, nil, nil))
 	e.find.ClearLabel()
 
 	// Clear span-level match highlights.
@@ -776,7 +775,7 @@ func (e *Editor) Focus() {
 // editor refuses selection and copy too, and Enable returns to the read-only
 // state last set.
 func (e *Editor) SetReadOnly(ro bool) {
-	e.entry.ReadOnly = ro
+	e.entry.SetReadOnly(ro)
 }
 
 // applyHighlighter wires the Highlighter to the Entry's LineHighlighter.
@@ -784,11 +783,11 @@ func (e *Editor) applyHighlighter() {
 	// A disabled editor draws its text in the disabled colour, which the
 	// highlighter's runs would paint over (see applyLook).
 	if e.Highlighter == nil || e.disabled {
-		e.entry.LineHighlighter = nil
+		e.entry.SetLineHighlighter(nil)
 		return
 	}
 	h := e.Highlighter
-	e.entry.LineHighlighter = func(line string, state int) ([]widget.StyleRun, int) {
+	e.entry.SetLineHighlighter(func(line string, state int) ([]widget.StyleRun, int) {
 		runs, newState := h.Highlight(line, state)
 		// Convert editor.StyleRun to widget.StyleRun.
 		// Resolve ColorName to a direct ForegroundColor via themeColor(),
@@ -816,7 +815,7 @@ func (e *Editor) applyHighlighter() {
 			}
 		}
 		return wRuns, newState
-	}
+	})
 }
 
 // applyGutter configures the gutter widget from the Gutter field.
@@ -824,12 +823,12 @@ func (e *Editor) applyHighlighter() {
 func (e *Editor) applyGutter() {
 	if e.Gutter == nil {
 		e.gutterW = nil
-		e.entry.SuppressGutter = false
+		e.entry.SetSuppressGutter(false)
 		e.rebuildHbox()
 		return
 	}
 
-	e.entry.SuppressGutter = true
+	e.entry.SetSuppressGutter(true)
 	e.gutterW = newGutterWidget(e.Gutter)
 	e.gutterW.disabled = e.disabled
 	// Seed the fresh widget with the editor's last known scroll offset: a
@@ -915,17 +914,17 @@ func (e *Editor) rebuildHbox() {
 		// Clipping inside padding ensures line numbers at negative Y
 		// or beyond the viewport height are hidden.
 		clipped := container.NewScroll(e.gutterW)
-		clipped.Direction = container.ScrollNone
+		clipped.SetDirection(container.ScrollNone)
 		pad := theme.InputBorderSize()
 		paddedGutter := container.New(
 			layout.NewCustomPaddedLayout(pad, pad, 0, 0),
 			clipped,
 		)
-		e.hbox.Objects = []core.CanvasObject{paddedGutter, center}
-		e.hbox.Layout = layout.NewBorderLayout(nil, nil, paddedGutter, nil)
+		e.hbox.SetObjects(paddedGutter, center)
+		e.hbox.SetLayout(layout.NewBorderLayout(nil, nil, paddedGutter, nil))
 	} else {
-		e.hbox.Objects = []core.CanvasObject{center}
-		e.hbox.Layout = layout.NewBorderLayout(nil, nil, nil, nil)
+		e.hbox.SetObjects(center)
+		e.hbox.SetLayout(layout.NewBorderLayout(nil, nil, nil, nil))
 	}
 }
 
@@ -1161,8 +1160,7 @@ func (e *Editor) refreshFloatLayer() {
 	for _, p := range e.activePopovers {
 		objs = append(objs, p.obj)
 	}
-	e.floatLayer.Objects = objs
-	e.floatLayer.Refresh()
+	e.floatLayer.SetObjects(objs...)
 }
 
 // popoverShown reports whether p is currently in the active set.
@@ -1407,13 +1405,15 @@ type editorEntry struct {
 	// onRune observes a typed rune after the Entry has inserted it — the seam
 	// for electric-character reindent (pre-rebrand tracker #136), which must see the post-insert line.
 	onRune func(rune)
+	// onEdited runs after a key, rune or shortcut that may have edited the text.
+	onEdited func()
 	// onFocusLost fires when the Entry loses keyboard focus.
 	onFocusLost func()
 }
 
 func newEditorEntry() *editorEntry {
 	e := &editorEntry{}
-	e.MultiLine = true
+	e.SetMultiLine(true)
 	e.ExtendBaseWidget(e)
 	return e
 }
@@ -1435,6 +1435,7 @@ func (e *editorEntry) TypedKey(ev *event.KeyEvent) {
 		return
 	}
 	e.Entry.TypedKey(ev)
+	e.onEdited()
 }
 
 func (e *editorEntry) TypedShortcut(s core.Shortcut) {
@@ -1445,6 +1446,7 @@ func (e *editorEntry) TypedShortcut(s core.Shortcut) {
 		return
 	}
 	e.Entry.TypedShortcut(s)
+	e.onEdited()
 }
 
 // TypedRune lets the Entry insert the rune first, then reports it to onRune so
@@ -1456,6 +1458,7 @@ func (e *editorEntry) TypedRune(r rune) {
 		return
 	}
 	e.Entry.TypedRune(r)
+	e.onEdited()
 	if e.onRune != nil {
 		e.onRune(r)
 	}

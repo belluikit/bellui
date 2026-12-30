@@ -3,15 +3,15 @@ package editor
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/canvas"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/driver/desktop"
-	"github.com/belluikit/bellui/driver/mobile"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/theme"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/canvas"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/driver/desktop"
+	"github.com/belluikit/bellui/v2/driver/mobile"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/theme"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // A disabled Editor is visible but inert (#1216, the owner's definition on
@@ -86,7 +86,7 @@ func (e *Editor) Disable() {
 	e.find.setDisabled(true)
 	// Without a focus the Entry draws its selection only because the editor
 	// keeps it visible; a disabled editor's text is not selected.
-	e.entry.KeepSelectionVisible = false
+	e.entry.SetKeepSelectionVisible(false)
 	e.applyLook()
 	e.shield.Show()
 }
@@ -99,7 +99,7 @@ func (e *Editor) Enable() {
 	e.disabled = false
 
 	e.shield.Hide()
-	e.entry.KeepSelectionVisible = true
+	e.entry.SetKeepSelectionVisible(true)
 	e.find.setDisabled(false)
 	e.entry.Enable()
 	e.applyLook()
@@ -119,9 +119,9 @@ func (e *Editor) Disabled() bool {
 // draws in the disabled look too (#1232); see dimObjects for which parts.
 func (e *Editor) applyLook() {
 	if e.disabled {
-		e.entry.StyleOverlayForRow = nil
+		e.entry.SetStyleOverlayForRow(nil)
 	} else {
-		e.entry.StyleOverlayForRow = e.semantic.runsForRow
+		e.entry.SetStyleOverlayForRow(e.semantic.runsForRow)
 	}
 	e.applyHighlighter()
 	e.entry.Refresh()
@@ -165,15 +165,18 @@ func dimObjects(objs []core.CanvasObject) {
 	for _, o := range objs {
 		switch o := o.(type) {
 		case *canvas.Text:
-			o.Color = theme.Color(theme.ColorNameDisabled)
+			o.SetColor(theme.Color(theme.ColorNameDisabled))
 		case *canvas.Rectangle:
-			o.FillColor, o.StrokeColor = dimColor(o.FillColor), dimColor(o.StrokeColor)
+			o.SetFillColor(dimColor(o.FillColor()))
+			o.SetStrokeColor(dimColor(o.StrokeColor()))
 		case *canvas.Circle:
-			o.FillColor, o.StrokeColor = dimColor(o.FillColor), dimColor(o.StrokeColor)
+			o.SetFillColor(dimColor(o.FillColor()))
+			o.SetStrokeColor(dimColor(o.StrokeColor()))
 		case *canvas.Polygon:
-			o.FillColor, o.StrokeColor = dimColor(o.FillColor), dimColor(o.StrokeColor)
+			o.SetFillColor(dimColor(o.FillColor()))
+			o.SetStrokeColor(dimColor(o.StrokeColor()))
 		case *canvas.Line:
-			o.StrokeColor = dimColor(o.StrokeColor)
+			o.SetStrokeColor(dimColor(o.StrokeColor()))
 		}
 	}
 }

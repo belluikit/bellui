@@ -5,13 +5,13 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/core"
-	"github.com/belluikit/bellui/data/model"
-	"github.com/belluikit/bellui/event"
-	"github.com/belluikit/bellui/geo"
-	"github.com/belluikit/bellui/lang"
-	"github.com/belluikit/bellui/widget"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/core"
+	"github.com/belluikit/bellui/v2/data/model"
+	"github.com/belluikit/bellui/v2/event"
+	"github.com/belluikit/bellui/v2/geo"
+	"github.com/belluikit/bellui/v2/lang"
+	"github.com/belluikit/bellui/v2/widget"
 )
 
 // CompletionKind classifies a completion item so a host can render an icon or
@@ -257,7 +257,7 @@ func (c *completionController) onTextChanged() {
 		// completion with an empty prefix, anchored at the cursor. The signature
 		// card, if any, shows alongside (pre-rebrand tracker #79). Otherwise an empty prefix dismisses.
 		if c.isTriggerChar(c.e.charBeforeCursor()) {
-			c.query(c.e.entry.CursorRow, c.e.entry.CursorColumn, CompletionTriggerCharacter)
+			c.query(c.e.entry.CursorRow(), c.e.entry.CursorColumn(), CompletionTriggerCharacter)
 			return
 		}
 		c.dismiss()
@@ -283,7 +283,7 @@ func (c *completionController) invoke() {
 // query asks the provider for candidates at the cursor and shows the results
 // filtered by the current identifier prefix.
 func (c *completionController) query(startRow, startCol int, trigger CompletionTrigger) {
-	row, col := c.e.entry.CursorRow, c.e.entry.CursorColumn
+	row, col := c.e.entry.CursorRow(), c.e.entry.CursorColumn()
 	items, err := c.provider.Complete(context.Background(), row, col, trigger)
 	if err != nil || len(items) == 0 {
 		c.dismiss()
@@ -339,7 +339,7 @@ func (c *completionController) show() {
 	if c.e.MaxCompletionRows > 0 {
 		limit = c.e.MaxCompletionRows
 	}
-	c.popup.MaxVisibleRows = limit
+	c.popup.SetMaxVisibleRows(limit)
 
 	// SetItems keeps an in-range selection; an empty set first forces the
 	// selection back to the top for the refreshed list, matching a fresh show.
@@ -353,10 +353,10 @@ func (c *completionController) show() {
 	// OnSelected fires.
 	shown := append([]CompletionItem(nil), c.shown...)
 	row, col := c.anchorRow, c.anchorCol
-	c.popup.OnSelected = func(i int, _ widget.CompletionItem) {
+	c.popup.SetOnSelected(func(i int, _ widget.CompletionItem) {
 		c.selected = i
 		c.acceptItem(shown, i, row, col)
-	}
+	})
 
 	// Size before placing: the flip decision needs the popup's final height, and
 	// a live SetItems changes it (ShowAtCaret did the same resize internally).
@@ -438,10 +438,10 @@ func (c *completionController) ensureUI() bool {
 	// The Entry keeps keyboard focus (pre-rebrand tracker #442): caret, focus-loss logic and
 	// window shortcuts survive the popup; the editor's onKey dispatcher offers
 	// keys through HandleKey instead.
-	p.KeepHostFocus = true
+	p.SetKeepHostFocus(true)
 	// OnSelected is (re)wired per show — it captures that show's items and
 	// anchor (see show).
-	p.OnMoved = c.onPopupMoved
+	p.SetOnMoved(c.onPopupMoved)
 	c.popup = p
 	return true
 }
@@ -501,7 +501,7 @@ func (c *completionController) acceptItem(items []CompletionItem, i, anchorRow, 
 	if rng.IsEmpty() {
 		rng = TextRange{
 			StartRow: anchorRow, StartCol: anchorCol,
-			EndRow: c.e.entry.CursorRow, EndCol: c.e.entry.CursorColumn,
+			EndRow: c.e.entry.CursorRow(), EndCol: c.e.entry.CursorColumn(),
 		}
 	}
 	insert := it.InsertText
@@ -563,6 +563,11 @@ func (l *fixedSizeLayout) MinSize(_ []core.CanvasObject) geo.Size {
 	return l.size
 }
 
+// HeightForWidth implements [core.Layout]. The size is fixed, whatever the width.
+func (l *fixedSizeLayout) HeightForWidth(_ []core.CanvasObject, _ float32) float32 {
+	return l.size.Height
+}
+
 func (l *fixedSizeLayout) Layout(objs []core.CanvasObject, s geo.Size) {
 	for _, o := range objs {
 		o.Resize(s)
@@ -579,7 +584,7 @@ func isIdentRune(r rune) bool {
 // half-open range [start, cursor) on the cursor's row. The prefix is empty when
 // the character before the cursor is not an identifier character.
 func (e *Editor) wordBeforeCursor() (prefix string, startRow, startCol, endRow, endCol int) {
-	row, col := e.entry.CursorRow, e.entry.CursorColumn
+	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
 	line, ok := lineOf(e.docText(), row)
 	if !ok {
 		return "", row, col, row, col
@@ -599,7 +604,7 @@ func (e *Editor) wordBeforeCursor() (prefix string, startRow, startCol, endRow, 
 // cursor is at the start of a line or out of range. Used to detect signature
 // trigger characters like "(" and ",".
 func (e *Editor) charBeforeCursor() rune {
-	row, col := e.entry.CursorRow, e.entry.CursorColumn
+	row, col := e.entry.CursorRow(), e.entry.CursorColumn()
 	line, ok := lineOf(e.docText(), row)
 	if !ok {
 		return 0

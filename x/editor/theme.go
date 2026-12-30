@@ -3,8 +3,8 @@ package editor
 import (
 	"image/color"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 )
 
 // Syntax color name constants for use in [StyleRun.ColorName].

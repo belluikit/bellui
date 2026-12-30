@@ -1633,6 +1633,7 @@ func (c *Canvas) updateLayout(objToLayout core.CanvasObject) {
 	case core.Widget:
 		renderer := cache.Renderer(cont)
 		renderer.Layout(cont.Size())
+		tree.Mark(cont) // the layout may have changed its children
 	}
 }
 

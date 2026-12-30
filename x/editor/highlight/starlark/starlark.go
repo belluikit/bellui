@@ -11,11 +11,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/belluikit/bellui"
-	"github.com/belluikit/bellui/theme"
+	"github.com/belluikit/bellui/v2"
+	"github.com/belluikit/bellui/v2/theme"
 
-	"github.com/belluikit/bellui/x/editor"
-	"github.com/belluikit/bellui/x/editor/internal/linecomment"
+	"github.com/belluikit/bellui/x/editor/v2"
+	"github.com/belluikit/bellui/x/editor/v2/internal/linecomment"
 )
 
 // Lexer states for multi-line string tracking.

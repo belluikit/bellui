@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/belluikit/bellui"
+	"github.com/belluikit/bellui/v2"
 )
 
 // Strings and comment text take their direction from their own letters, so
