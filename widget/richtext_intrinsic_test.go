@@ -194,7 +194,7 @@ func TestRichText_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 
 	texts := richTextRenderTexts(rt)
 	assert.Len(t, texts, 1)
-	assert.Equal(t, content, texts[0].Text,
+	assert.Equal(t, content, texts[0].Text(),
 		"text sized to its own intrinsic width must not be truncated")
 }
 
@@ -216,6 +216,6 @@ func TestLabel_IntrinsicSize_EllipsisRoundTrip(t *testing.T) {
 
 	texts := richTextRenderTexts(l.provider)
 	assert.Len(t, texts, 1)
-	assert.Equal(t, content, texts[0].Text,
+	assert.Equal(t, content, texts[0].Text(),
 		"label text sized to its own intrinsic width must not show an ellipsis")
 }

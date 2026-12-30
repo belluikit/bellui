@@ -67,7 +67,7 @@ func raster(pos geo.Position, size geo.Size, at func(x, y float64) (color.NRGBA,
 	})
 	r.Move(pos)
 	r.Resize(size)
-	r.ScaleMode = canvas.ImageScalePixels
+	r.SetScaleMode(canvas.ImageScalePixels)
 	return r
 }
 

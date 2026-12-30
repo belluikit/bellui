@@ -19,12 +19,12 @@ var _ core.CanvasObject = (*Line)(nil)
 // an inverse slope (i.e. slope up vs down).
 type Line struct {
 	node      tree.Node
-	Position1 geo.Position // The current top-left position of the Line
-	Position2 geo.Position // The current bottom-right position of the Line
+	position1 geo.Position // where it starts
+	position2 geo.Position // where it ends
 	hidden    bool         // Is this Line currently hidden
 
-	StrokeColor color.Color // The line stroke color
-	StrokeWidth float32     // The stroke width of the line
+	strokeColor color.Color
+	strokeWidth float32
 
 	transform geo.Matrix
 }
@@ -37,8 +37,8 @@ func (l *Line) Size() geo.Size {
 
 func (l *Line) size() geo.Size {
 	return geo.NewSize(
-		float32(math.Abs(float64(l.Position2.X)-float64(l.Position1.X))),
-		float32(math.Abs(float64(l.Position2.Y)-float64(l.Position1.Y))),
+		float32(math.Abs(float64(l.position2.X)-float64(l.position1.X))),
+		float32(math.Abs(float64(l.position2.Y)-float64(l.position1.Y))),
 	)
 }
 
@@ -49,15 +49,15 @@ func (l *Line) Resize(size geo.Size) {
 		return
 	}
 
-	if l.Position1.X <= l.Position2.X {
-		l.Position2.X = l.Position1.X + size.Width
+	if l.position1.X <= l.position2.X {
+		l.position2.X = l.position1.X + size.Width
 	} else {
-		l.Position1.X = l.Position2.X + size.Width
+		l.position1.X = l.position2.X + size.Width
 	}
-	if l.Position1.Y <= l.Position2.Y {
-		l.Position2.Y = l.Position1.Y + size.Height
+	if l.position1.Y <= l.position2.Y {
+		l.position2.Y = l.position1.Y + size.Height
 	} else {
-		l.Position1.Y = l.Position2.Y + size.Height
+		l.position1.Y = l.position2.Y + size.Height
 	}
 	redraw(l)
 }
@@ -69,7 +69,7 @@ func (l *Line) Position() geo.Position {
 }
 
 func (l *Line) topLeft() geo.Position {
-	return geo.NewPos(geo.Min(l.Position1.X, l.Position2.X), geo.Min(l.Position1.Y, l.Position2.Y))
+	return geo.NewPos(geo.Min(l.position1.X, l.position2.X), geo.Min(l.position1.Y, l.position2.Y))
 }
 
 // Move the line object to a new position, relative to its parent / canvas
@@ -83,8 +83,8 @@ func (l *Line) Move(pos geo.Position) {
 	deltaX := pos.X - oldPos.X
 	deltaY := pos.Y - oldPos.Y
 
-	l.Position1 = l.Position1.AddXY(deltaX, deltaY)
-	l.Position2 = l.Position2.AddXY(deltaX, deltaY)
+	l.position1 = l.position1.AddXY(deltaX, deltaY)
+	l.position2 = l.position2.AddXY(deltaX, deltaY)
 	repaint(l)
 }
 
@@ -160,8 +160,8 @@ func (l *Line) Refresh() {
 // NewLine returns a new Line instance
 func NewLine(color color.Color) *Line {
 	return &Line{
-		StrokeColor: color,
-		StrokeWidth: 1,
+		strokeColor: color,
+		strokeWidth: 1,
 	}
 }
 
@@ -169,3 +169,83 @@ func NewLine(color color.Color) *Line {
 func (l *Line) TreeNode() *tree.Node { return &l.node }
 
 func (l *Line) noteDrawn(core.CanvasObject) { l.node.Drawn(l) }
+
+// StrokeColor is the colour of the line.
+//
+// Since: 2.0
+func (l *Line) StrokeColor() color.Color {
+	own.Check()
+	return l.strokeColor
+}
+
+// SetStrokeColor changes [Line.StrokeColor] and draws the shape again.
+//
+// Since: 2.0
+func (l *Line) SetStrokeColor(strokeColor color.Color) {
+	own.Check()
+	was := l.strokeColor
+	l.strokeColor = strokeColor
+	if !sameColor(was, strokeColor) {
+		changed(&l.node, l)
+	}
+}
+
+// StrokeWidth is how wide the line is drawn.
+//
+// Since: 2.0
+func (l *Line) StrokeWidth() float32 {
+	own.Check()
+	return l.strokeWidth
+}
+
+// SetStrokeWidth changes [Line.StrokeWidth] and draws the shape again.
+//
+// Since: 2.0
+func (l *Line) SetStrokeWidth(strokeWidth float32) {
+	own.Check()
+	if l.strokeWidth == strokeWidth {
+		return
+	}
+	l.strokeWidth = strokeWidth
+	changed(&l.node, l)
+}
+
+// Position1 is where the line starts.
+//
+// Since: 2.0
+func (l *Line) Position1() geo.Position {
+	own.Check()
+	return l.position1
+}
+
+// SetPosition1 changes [Line.Position1] and draws the shape again.
+//
+// Since: 2.0
+func (l *Line) SetPosition1(pos geo.Position) {
+	own.Check()
+	if l.position1 == pos {
+		return
+	}
+	l.position1 = pos
+	changed(&l.node, l)
+}
+
+// Position2 is where the line ends.
+//
+// Since: 2.0
+func (l *Line) Position2() geo.Position {
+	own.Check()
+	return l.position2
+}
+
+// SetPosition2 changes [Line.Position2] and draws the shape again.
+//
+// Since: 2.0
+func (l *Line) SetPosition2(pos geo.Position) {
+	own.Check()
+	if l.position2 == pos {
+		return
+	}
+	l.position2 = pos
+	changed(&l.node, l)
+}

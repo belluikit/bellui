@@ -49,7 +49,7 @@ func TestDatePicker_WideCardIsCentredAtItsOwnSize(t *testing.T) {
 			inside("next month", r.nextBtn)
 			inside("month button", r.monthBtn)
 			for _, h := range r.dayHeaders {
-				inside("day header "+h.Text, h)
+				inside("day header "+h.Text(), h)
 			}
 			for _, c := range r.dayCells {
 				inside("day cell", c)

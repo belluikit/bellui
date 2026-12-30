@@ -107,6 +107,23 @@ var converted = []any{
 	widget.Snackbar{},
 	widget.ToolbarAction{},
 	widget.TwoStateToolbarAction{},
+	canvas.Arc{},
+	canvas.BackdropBlur{},
+	canvas.BoxShadow{},
+	canvas.Circle{},
+	canvas.Image{},
+	canvas.Line{},
+	canvas.LinearGradient{},
+	canvas.Path{},
+	canvas.Polygon{},
+	canvas.RadialGradient{},
+	canvas.Raster{},
+	canvas.Rectangle{},
+	canvas.Ripple{},
+	canvas.Scene3D{},
+	canvas.StyledText{},
+	canvas.Text{},
+	canvas.TextOnPath{},
 }
 
 func TestAccessors_NoExportedFields(t *testing.T) {

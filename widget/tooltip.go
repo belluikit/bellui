@@ -43,7 +43,7 @@ func (t *Tooltip) ToolTip() string { return t.text }
 // the driver-level tooltip controller.
 func newToolTipBubble(th bellui.Theme, v bellui.ThemeVariant, text string) core.CanvasObject {
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameForeground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 
 	// RichText gives multiline support with an explicit inverted colour.
 	fg := NewRichText(&TextSegment{

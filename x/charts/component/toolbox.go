@@ -85,12 +85,12 @@ func RenderToolbox(cfg *ToolboxConfig, x, y float32, resolver *style.Resolver) (
 	addButton := func(label, action string) {
 		w := toolboxButtonWidth(label, btnW)
 		bg := canvas.NewRectangle(bgColor)
-		bg.CornerRadius = 3
+		bg.SetCornerRadius(3)
 		bg.Move(geo.NewPos(currentX, y))
 		bg.Resize(geo.NewSize(w, btnH))
 		txt := canvas.NewText(label, textColor)
-		txt.TextSize = resolver.ButtonTextSize()
-		txt.Alignment = bellui.TextAlignCenter
+		txt.SetTextSize(resolver.ButtonTextSize())
+		txt.SetAlignment(bellui.TextAlignCenter)
 		txt.Move(geo.NewPos(currentX, y+3))
 		txt.Resize(geo.NewSize(w, btnH-3))
 		objects = append(objects, bg, txt)
@@ -183,12 +183,12 @@ func RenderDrawingTools(cfg *ToolboxConfig, active interact.DrawingToolMode, x, 
 			bgColor, textColor = resolver.AccentColor(), activeButtonTextColor
 		}
 		bg := canvas.NewRectangle(bgColor)
-		bg.CornerRadius = 3
+		bg.SetCornerRadius(3)
 		bg.Move(b.Rect.Pos)
 		bg.Resize(b.Rect.Size)
 		txt := canvas.NewText(labels[i], textColor)
-		txt.TextSize = resolver.ButtonTextSize()
-		txt.Alignment = bellui.TextAlignCenter
+		txt.SetTextSize(resolver.ButtonTextSize())
+		txt.SetAlignment(bellui.TextAlignCenter)
 		txt.Move(geo.NewPos(b.Rect.Pos.X, b.Rect.Pos.Y+3))
 		txt.Resize(geo.NewSize(b.Rect.Size.Width, b.Rect.Size.Height-3))
 		objects = append(objects, bg, txt)

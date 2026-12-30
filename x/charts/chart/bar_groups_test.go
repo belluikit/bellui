@@ -42,7 +42,7 @@ func drawnBars(c *Chart, objs []core.CanvasObject, col color.Color) (bars []coor
 	plot := c.renderSnap.plotRect
 	for _, o := range objs {
 		rect, ok := o.(*canvas.Rectangle)
-		if ok && rect.FillColor == col && rect.Position().Y+rect.Size().Height <= plot.Y+plot.H+0.5 {
+		if ok && rect.FillColor() == col && rect.Position().Y+rect.Size().Height <= plot.Y+plot.H+0.5 {
 			bars = append(bars, coord.Rect{X: rect.Position().X, Y: rect.Position().Y, W: rect.Size().Width, H: rect.Size().Height})
 		}
 	}

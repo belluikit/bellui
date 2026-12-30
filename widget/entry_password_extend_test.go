@@ -35,12 +35,12 @@ func TestEntry_Password_Extended_CreateRenderer(t *testing.T) {
 	test.Type(entry, "Pass")
 	tree.CatchUpAll()
 	texts := test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
-	assert.Equal(t, passwordChar+passwordChar+passwordChar+passwordChar, texts[0].(*canvas.Text).Text)
+	assert.Equal(t, passwordChar+passwordChar+passwordChar+passwordChar, texts[0].(*canvas.Text).Text())
 	assert.NotNil(t, entry.ActionItem)
 	test.Tap(entry.ActionItem.(*passwordRevealer))
 
 	texts = test.TempWidgetRenderer(t, p).(*textRenderer).Objects()
-	assert.Equal(t, "Pass", texts[0].(*canvas.Text).Text)
+	assert.Equal(t, "Pass", texts[0].(*canvas.Text).Text())
 	assert.Equal(t, entry, w.Canvas().Focused())
 }
 

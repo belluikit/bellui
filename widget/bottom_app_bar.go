@@ -186,7 +186,7 @@ func (r *bottomAppBarRenderer) Refresh() {
 	r.updateActions()
 	th := r.bar.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
 	r.bg.Refresh()
 	r.Layout(r.bar.Size())
 	canvas.Refresh(r.bar.super())

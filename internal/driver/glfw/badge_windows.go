@@ -138,10 +138,10 @@ func renderBadgeImage(count int) *image.NRGBA {
 		label = "99+"
 	}
 	txt := canvas.NewText(label, color.NRGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF})
-	txt.TextStyle = bellui.TextStyle{Bold: true}
-	txt.TextSize = 18
+	txt.SetTextStyle(bellui.TextStyle{Bold: true})
+	txt.SetTextSize(18)
 	if len(label) >= 3 {
-		txt.TextSize = 13
+		txt.SetTextSize(13)
 	}
 	txt.Resize(txt.MinSize())
 	textImg := software.Render(txt, bellui.CurrentApp().Settings().Theme())

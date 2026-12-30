@@ -11,7 +11,7 @@ import (
 
 func tagText(objs []core.CanvasObject, s string) *canvas.Text {
 	for _, o := range objs {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text == s {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() == s {
 			return txt
 		}
 	}

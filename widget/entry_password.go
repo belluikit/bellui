@@ -173,13 +173,13 @@ func (r *passwordRevealerRenderer) MinSize() geo.Size {
 func (r *passwordRevealerRenderer) Refresh() {
 	th := r.entry.Theme()
 	if !r.entry.Password {
-		r.icon.Resource = th.Icon(theme.IconNameVisibility)
+		r.icon.SetResource(th.Icon(theme.IconNameVisibility))
 	} else {
-		r.icon.Resource = th.Icon(theme.IconNameVisibilityOff)
+		r.icon.SetResource(th.Icon(theme.IconNameVisibilityOff))
 	}
 
 	if r.entry.Disabled() {
-		r.icon.Resource = theme.NewDisabledResource(r.icon.Resource)
+		r.icon.SetResource(theme.NewDisabledResource(r.icon.Resource()))
 	}
 	r.icon.Refresh()
 }

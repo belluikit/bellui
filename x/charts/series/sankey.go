@@ -79,19 +79,19 @@ func (r *sankeyRenderer) Render(ctx RenderContext) []core.CanvasObject {
 	for i, n := range ss.Nodes {
 		p := nodes[i]
 		rect := canvas.NewRectangle(nodeColor(i))
-		rect.CornerRadius = 2
+		rect.SetCornerRadius(2)
 		rect.Move(geo.NewPos(p.x, p.y))
 		rect.Resize(geo.NewSize(sankeyNodeWidth, p.h))
 		objects = append(objects, rect)
 
 		if n.Name != "" {
 			label := canvas.NewText(n.Name, backgroundLabelColor(ctx, color.NRGBA{R: 220, G: 220, B: 220, A: 255}))
-			label.TextSize = 10
+			label.SetTextSize(10)
 			labelW := float32(len(n.Name))*6 + 4
 			if p.x < ctx.Viewport.X+ctx.Viewport.W/2 {
 				label.Move(geo.NewPos(p.x+sankeyNodeWidth+4, p.y+p.h/2-6))
 			} else {
-				label.Alignment = bellui.TextAlignTrailing
+				label.SetAlignment(bellui.TextAlignTrailing)
 				label.Move(geo.NewPos(p.x-labelW-4, p.y+p.h/2-6))
 			}
 			label.Resize(geo.NewSize(labelW, 12))

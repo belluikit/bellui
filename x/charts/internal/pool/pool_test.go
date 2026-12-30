@@ -91,11 +91,11 @@ func TestText_NewAndReuse(t *testing.T) {
 	if t2 != t1 {
 		t.Error("expected reused Text pointer after Reset, got a new one")
 	}
-	if t2.Text != "world" {
-		t.Errorf("reused Text.Text = %q, want %q", t2.Text, "world")
+	if t2.Text() != "world" {
+		t.Errorf("reused Text.Text = %q, want %q", t2.Text(), "world")
 	}
-	if t2.TextSize != 12 {
-		t.Errorf("reused Text.TextSize = %v, want 12", t2.TextSize)
+	if t2.TextSize() != 12 {
+		t.Errorf("reused Text.TextSize = %v, want 12", t2.TextSize())
 	}
 }
 
@@ -168,12 +168,12 @@ func TestConcurrent(t *testing.T) {
 func TestPolygon_NewAndReuse(t *testing.T) {
 	p := New()
 	first := p.Polygon(geo.NewPos(20, 20), 10, 3, color.White)
-	if first.Sides != 3 || first.Position() != geo.NewPos(15, 15) || first.Size() != geo.NewSize(10, 10) {
-		t.Fatalf("Polygon = %d sides at %v size %v, want 3 at (15,15) size 10x10", first.Sides, first.Position(), first.Size())
+	if first.Sides() != 3 || first.Position() != geo.NewPos(15, 15) || first.Size() != geo.NewSize(10, 10) {
+		t.Fatalf("Polygon = %d sides at %v size %v, want 3 at (15,15) size 10x10", first.Sides(), first.Position(), first.Size())
 	}
-	first.StrokeColor = color.Black
-	first.StrokeWidth = 2
-	first.Angle = 30
+	first.SetStrokeColor(color.Black)
+	first.SetStrokeWidth(2)
+	first.SetAngle(30)
 	first.Hide()
 
 	p.Reset()
@@ -181,11 +181,11 @@ func TestPolygon_NewAndReuse(t *testing.T) {
 	if again != first {
 		t.Fatal("Polygon after Reset did not reuse the pooled object")
 	}
-	if again.Sides != 4 || again.FillColor != color.Black || again.Position() != geo.NewPos(46, 46) || again.Size() != geo.NewSize(8, 8) {
-		t.Errorf("reused Polygon = %d sides, fill %v, at %v size %v", again.Sides, again.FillColor, again.Position(), again.Size())
+	if again.Sides() != 4 || again.FillColor() != color.Black || again.Position() != geo.NewPos(46, 46) || again.Size() != geo.NewSize(8, 8) {
+		t.Errorf("reused Polygon = %d sides, fill %v, at %v size %v", again.Sides(), again.FillColor(), again.Position(), again.Size())
 	}
-	if again.StrokeColor != nil || again.StrokeWidth != 0 || again.Angle != 0 || !again.Visible() {
-		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor, again.StrokeWidth, again.Angle, !again.Visible())
+	if again.StrokeColor() != nil || again.StrokeWidth() != 0 || again.Angle() != 0 || !again.Visible() {
+		t.Errorf("reused Polygon kept stroke %v/%v, angle %v, hidden %v", again.StrokeColor(), again.StrokeWidth(), again.Angle(), !again.Visible())
 	}
 }
 
@@ -195,14 +195,14 @@ func TestPolygon_NewAndReuse(t *testing.T) {
 func TestText_ReuseClearsStyle(t *testing.T) {
 	p := New()
 	first := p.Text("a", color.White, 10)
-	first.Alignment = bellui.TextAlignTrailing
-	first.TextStyle = bellui.TextStyle{Bold: true, Direction: bellui.TextDirectionLTR}
+	first.SetAlignment(bellui.TextAlignTrailing)
+	first.SetTextStyle(bellui.TextStyle{Bold: true, Direction: bellui.TextDirectionLTR})
 	p.Reset()
 	again := p.Text("b", color.White, 10)
 	if again != first {
 		t.Fatal("the pool did not reuse its text")
 	}
-	if again.Alignment != bellui.TextAlignLeading || again.TextStyle != (bellui.TextStyle{}) {
-		t.Errorf("reused text kept alignment %v and style %+v", again.Alignment, again.TextStyle)
+	if again.Alignment() != bellui.TextAlignLeading || again.TextStyle() != (bellui.TextStyle{}) {
+		t.Errorf("reused text kept alignment %v and style %+v", again.Alignment(), again.TextStyle())
 	}
 }

@@ -88,16 +88,16 @@ func (r *line3DRenderer) Render(ctx RenderContext) []core.CanvasObject {
 
 	scene := canvas.NewScene3D()
 	if ls.Camera != nil {
-		scene.Camera = *ls.Camera
+		scene.SetCamera(*ls.Camera)
 	} else {
-		scene.Camera = canvas.Camera3D{
+		scene.SetCamera(canvas.Camera3D{
 			Position: canvas.Vec3{X: 8, Y: 6, Z: 10},
 			Target:   canvas.Vec3{X: 2, Y: 1, Z: 1},
 			Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
 			FOV:      35,
 			Near:     0.1,
 			Far:      200,
-		}
+		})
 	}
 
 	radius := ResolveFloat32(ls.LineWidth, DefaultLine3DWidth)

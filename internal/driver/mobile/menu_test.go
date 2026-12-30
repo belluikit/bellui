@@ -100,7 +100,7 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 	parentItem := rootOverlay.(*internalWidget.OverlayContainer).Content.(*widget.PopUpMenu).Items()[0]
 	parentDetails := test.WidgetRenderer(parentItem.(core.Widget))
 	text := parentDetails.Objects()[2].(*belluicanvas.Text)
-	assert.Equal(t, "Parent", text.Text)
+	assert.Equal(t, "Parent", text.Text())
 
 	test.Tap(parentItem.(event.Tappable))
 	assert.NotNil(t, c.menu) // still visible
@@ -112,7 +112,7 @@ func TestMobileCanvas_MenuChild(t *testing.T) {
 
 	childDetails := test.WidgetRenderer(childMenu.Items()[0].(core.Widget))
 	text = childDetails.Objects()[2].(*belluicanvas.Text)
-	assert.Equal(t, "One", text.Text)
+	assert.Equal(t, "One", text.Text())
 }
 
 func dummyWin(d *driver, title string) *window {

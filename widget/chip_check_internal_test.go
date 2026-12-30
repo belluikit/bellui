@@ -67,7 +67,7 @@ func TestFilterChip_CheckMarkDisabled(t *testing.T) {
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	r.Refresh()
 	assert.True(t, r.check.Visible())
-	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource.Name())
+	assert.Equal(t, theme.NewDisabledResource(theme.ConfirmIcon()).Name(), r.check.Resource().Name())
 }
 
 // Under RTL the mark leads from the right, as the rest of the row mirrors.
@@ -122,7 +122,7 @@ func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	r := test.TempWidgetRenderer(t, c).(*chipRenderer)
 	require.NotNil(t, r.cross)
 	assert.False(t, r.cross.Visible())
-	assert.False(t, r.label.TextStyle.Strikethrough)
+	assert.False(t, r.label.TextStyle().Strikethrough)
 	withIcon := c.MinSize()
 
 	c.excluded = true
@@ -130,13 +130,13 @@ func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	assert.True(t, r.cross.Visible(), "excluded: a cross")
 	assert.False(t, r.check.Visible())
 	assert.False(t, r.icon.Visible(), "the icon gives way to the cross")
-	assert.True(t, r.label.TextStyle.Strikethrough, "the label is struck through")
+	assert.True(t, r.label.TextStyle().Strikethrough, "the label is struck through")
 	assert.InDelta(t, withIcon.Width, c.MinSize().Width, 0.01)
 
 	// Disabled, the cross and the strike stay: only the colours dim.
 	c.Disable()
 	assert.True(t, r.cross.Visible())
-	assert.True(t, r.label.TextStyle.Strikethrough)
+	assert.True(t, r.label.TextStyle().Strikethrough)
 	c.Enable()
 
 	// Selected wins over excluded.
@@ -144,7 +144,7 @@ func TestFilterChip_CrossWhileExcluded(t *testing.T) {
 	c.Refresh()
 	assert.False(t, r.cross.Visible())
 	assert.True(t, r.check.Visible())
-	assert.False(t, r.label.TextStyle.Strikethrough)
+	assert.False(t, r.label.TextStyle().Strikethrough)
 
 	c.selected, c.excluded, c.icon = false, true, nil
 	plain := NewFilterChip("Pop", nil)

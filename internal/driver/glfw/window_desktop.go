@@ -584,7 +584,7 @@ func (w *window) SetIcon(icon bellui.Resource) {
 
 		var img image.Image
 		if svg.IsResourceSVG(w.icon) {
-			img = painter.PaintImage(&canvas.Image{Resource: w.icon}, nil, windowIconSize, windowIconSize)
+			img = painter.PaintImage(canvas.NewImageFromResource(w.icon), nil, windowIconSize, windowIconSize)
 		} else {
 			pix, err := colorprofile.Decode(w.icon.Content())
 			if err != nil {

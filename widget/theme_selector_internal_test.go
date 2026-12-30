@@ -154,9 +154,9 @@ func TestThemeSelector_SwatchRing(t *testing.T) {
 	for _, s := range r.swatches {
 		sr := test.TempWidgetRenderer(t, s).(*themeSwatchRenderer)
 		if s.name == sel.selection.Primary {
-			assert.Equal(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor)
+			assert.Equal(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor())
 		} else {
-			assert.NotEqual(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor)
+			assert.NotEqual(t, internaltheme.PrimaryColorNamed(s.name), sr.ring.StrokeColor())
 		}
 	}
 }

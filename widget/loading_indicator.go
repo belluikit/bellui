@@ -124,9 +124,9 @@ func (r *loadingRenderer) syncShape() {
 			rect = canvas.NewRectangle(nil)
 			r.shape = rect
 		}
-		rect.CornerRadius = 8
+		rect.SetCornerRadius(8)
 		if r.indicator.shape == LoadingShapeText {
-			rect.CornerRadius = 4
+			rect.SetCornerRadius(4)
 		}
 	}
 	r.SetObjects([]core.CanvasObject{r.shape})
@@ -152,10 +152,10 @@ func (r *loadingRenderer) updateOpacity() {
 
 	switch s := r.shape.(type) {
 	case *canvas.Circle:
-		s.FillColor = c
+		s.SetFillColor(c)
 		s.Refresh()
 	case *canvas.Rectangle:
-		s.FillColor = c
+		s.SetFillColor(c)
 		s.Refresh()
 	}
 }

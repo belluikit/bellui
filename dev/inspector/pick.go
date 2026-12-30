@@ -21,8 +21,8 @@ var (
 // newHighlight returns a stroke-only rectangle used as a bounds marker overlay.
 func newHighlight() *canvas.Rectangle {
 	r := canvas.NewRectangle(highlightFill)
-	r.StrokeColor = highlightStroke
-	r.StrokeWidth = 2
+	r.SetStrokeColor(highlightStroke)
+	r.SetStrokeWidth(2)
 	r.Hide()
 	return r
 }

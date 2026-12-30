@@ -40,12 +40,12 @@ func (i *iconRenderer) Refresh() {
 		return
 	}
 
-	i.raster.Resource = i.image.drawn()
+	i.raster.SetResource(i.image.drawn())
 	i.image.cachedRes = i.image.resource
 	i.image.cachedColor = i.image.color
 
 	if i.image.resource == nil {
-		i.raster.Image = nil // reset the internal caching too...
+		i.raster.SetImage(nil) // reset the internal caching too...
 	}
 
 	i.raster.Refresh()
@@ -98,7 +98,7 @@ func (i *Icon) CreateRenderer() core.WidgetRenderer {
 	i.ExtendBaseWidget(i)
 
 	img := canvas.NewImageFromResource(i.drawn())
-	img.FillMode = canvas.ImageFillContain
+	img.SetFillMode(canvas.ImageFillContain)
 
 	r := &iconRenderer{image: i, raster: img}
 	r.SetObjects([]core.CanvasObject{img})

@@ -60,9 +60,9 @@ func lookOfCanvas(t *testing.T, c *DAGCanvas) canvasLook {
 	er := test.TempWidgetRenderer(t, c.edges["e1"]).(*edgeRenderer)
 	require.NotEmpty(t, er.lines)
 	return canvasLook{
-		title:          nr.titleText.Color,
-		port:           pr.circle.StrokeColor,
-		edge:           er.lines[0].StrokeColor,
+		title:          nr.titleText.Color(),
+		port:           pr.circle.StrokeColor(),
+		edge:           er.lines[0].StrokeColor(),
 		handleShown:    nw.handles[0].Visible(),
 		connectorShown: nw.connector.Visible(),
 	}

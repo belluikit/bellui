@@ -43,11 +43,11 @@ func describeObjects(objs []core.CanvasObject) string {
 	for _, o := range objs {
 		switch v := o.(type) {
 		case *canvas.Line:
-			fmt.Fprintf(&b, "line %s %s %s %s\n", pos(v.Position1), pos(v.Position2), col(v.StrokeColor), num(v.StrokeWidth))
+			fmt.Fprintf(&b, "line %s %s %s %s\n", pos(v.Position1()), pos(v.Position2()), col(v.StrokeColor()), num(v.StrokeWidth()))
 		case *canvas.Text:
-			fmt.Fprintf(&b, "text %q %s %s %s %s %d\n", v.Text, pos(v.Position()), size(v.Size()), col(v.Color), num(v.TextSize), v.Alignment)
+			fmt.Fprintf(&b, "text %q %s %s %s %s %d\n", v.Text(), pos(v.Position()), size(v.Size()), col(v.Color()), num(v.TextSize()), v.Alignment())
 		case *canvas.Rectangle:
-			fmt.Fprintf(&b, "rect %s %s %s %s %s\n", pos(v.Position()), size(v.Size()), col(v.FillColor), col(v.StrokeColor), num(v.StrokeWidth))
+			fmt.Fprintf(&b, "rect %s %s %s %s %s\n", pos(v.Position()), size(v.Size()), col(v.FillColor()), col(v.StrokeColor()), num(v.StrokeWidth()))
 		default:
 			fmt.Fprintf(&b, "%T %s %s %v\n", o, pos(o.Position()), size(o.Size()), o.Visible())
 		}

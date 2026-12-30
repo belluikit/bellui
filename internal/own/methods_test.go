@@ -6,6 +6,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -93,6 +94,42 @@ func TestCheck_IsInEveryAccessor(t *testing.T) {
 		}
 		assert.Greater(t, pairs, 5, "%s has fewer accessors than it should: they moved", file)
 	}
+}
+
+// So do the setters and getters of every canvas shape (#2209), and what adds to one.
+func TestCheck_IsInEveryAccessorOfAShape(t *testing.T) {
+	files, err := filepath.Glob("../../canvas/*.go")
+	require.NoError(t, err)
+	builds := []string{"MoveTo", "LineTo", "QuadTo", "CubicTo", "Close", "Reset", "AddMesh"}
+	setters := map[string]int{}
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+		require.NoError(t, err)
+		bodies := map[string]*ast.BlockStmt{}
+		for _, d := range parsed.Decls {
+			if f, ok := d.(*ast.FuncDecl); ok && f.Recv != nil {
+				if star, ok := f.Recv.List[0].Type.(*ast.StarExpr); ok {
+					bodies[star.X.(*ast.Ident).Name+"."+f.Name.Name] = f.Body
+				}
+			}
+		}
+		for name, body := range bodies {
+			shape, method, _ := strings.Cut(name, ".")
+			getter, isSetter := strings.CutPrefix(method, "Set")
+			if getter == "MinSize" || !isSetter && !slices.Contains(builds, method) {
+				continue // MinSize goes on to that of baseObject
+			}
+			setters[shape]++
+			assert.True(t, startsWithCheck(body), "(*%s).%s does not call own.Check first", shape, method)
+			if b := bodies[shape+"."+getter]; isSetter && b != nil {
+				assert.True(t, startsWithCheck(b), "(*%s).%s does not call own.Check first", shape, getter)
+			}
+		}
+	}
+	assert.Len(t, setters, 18, "the 17 shapes and baseObject: %v", setters)
 }
 
 func startsWithCheck(body *ast.BlockStmt) bool {

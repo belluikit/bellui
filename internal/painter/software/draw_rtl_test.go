@@ -45,7 +45,7 @@ func TestDrawText_LeadingAlignmentRTL(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	c := test.NewCanvas()
 	c.SetContent(txt)
@@ -82,7 +82,7 @@ func TestDrawText_LeadingAlignmentContainerScope(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	// A per-container RTL scope around the slack-width text; the global stays LTR.
 	scope := container.NewDirectionScope(txt, bellui.DirectionRTL)
@@ -114,7 +114,7 @@ func TestDrawText_LeadingAlignmentCanvasScope(t *testing.T) {
 	t.Cleanup(func() { bellui.SetLayoutDirection(bellui.DirectionAuto) })
 
 	txt := canvas.NewText("A", color.Black)
-	txt.Alignment = bellui.TextAlignLeading
+	txt.SetAlignment(bellui.TextAlignLeading)
 
 	c := test.NewCanvas()
 	c.SetContent(txt)

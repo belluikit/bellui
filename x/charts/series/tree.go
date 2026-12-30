@@ -3,6 +3,8 @@ package series
 import (
 	"image/color"
 
+	"github.com/belluikit/bellui/v2"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -104,12 +106,11 @@ func (r *treeRenderer) layout(node TreeNode, level, maxDepth, totalLeaves int, l
 
 		// Draw edges to children
 		for _, cp := range childPositions {
-			edge := &canvas.Line{
-				Position1:   geo.NewPos(px, py),
-				Position2:   cp,
-				StrokeColor: color.NRGBA{R: 120, G: 120, B: 120, A: 150},
-				StrokeWidth: 1,
-			}
+			edge := bellui.With(canvas.NewLine(color.NRGBA{R: 120, G: 120, B: 120, A: 150}), func(l *canvas.Line) {
+				l.SetPosition1(geo.NewPos(px, py))
+				l.SetPosition2(cp)
+				l.SetStrokeWidth(1)
+			})
 			*objects = append(*objects, edge)
 		}
 	}
@@ -120,14 +121,14 @@ func (r *treeRenderer) layout(node TreeNode, level, maxDepth, totalLeaves int, l
 		c = node.Color
 	}
 	circle := canvas.NewCircle(c)
-	circle.Position1 = geo.NewPos(px-nodeSize, py-nodeSize)
-	circle.Position2 = geo.NewPos(px+nodeSize, py+nodeSize)
+	circle.SetPosition1(geo.NewPos(px-nodeSize, py-nodeSize))
+	circle.SetPosition2(geo.NewPos(px+nodeSize, py+nodeSize))
 	*objects = append(*objects, circle)
 
 	// Label
 	if node.Name != "" {
 		label := canvas.NewText(node.Name, labelColor)
-		label.TextSize = 9
+		label.SetTextSize(9)
 		labelW := float32(len(node.Name))*6 + 4
 		label.Move(geo.NewPos(px-labelW/2, py+nodeSize+1))
 		label.Resize(geo.NewSize(labelW, 11))

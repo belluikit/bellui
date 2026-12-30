@@ -193,7 +193,7 @@ func TestRoundedClipAfterPathFill(t *testing.T) {
 			p.LineTo(0, clipDim)
 			p.Close()
 		})
-		path.FillColor = green
+		path.SetFillColor(green)
 		o.drawPath(path, geo.Position{}, geo.NewSquareSize(clipDim))
 		assert.True(t, o.dev.StencilZero(), "a path fill wrote the depth bits")
 
@@ -298,7 +298,7 @@ func TestRoundedClipSurvivesPathOps(t *testing.T) {
 	for name, op := range map[string]func(o *offscreenPainter){
 		"path fill": func(o *offscreenPainter) {
 			path := square()
-			path.FillColor = green
+			path.SetFillColor(green)
 			o.drawPath(path, geo.NewPos(24, 24), geo.NewSquareSize(clipDim))
 		},
 		"path clip": func(o *offscreenPainter) {
@@ -347,14 +347,14 @@ func TestPathInsideRoundedClipIsCut(t *testing.T) {
 	for name, op := range map[string]func(o *offscreenPainter) color.NRGBA{
 		"path fill": func(o *offscreenPainter) color.NRGBA {
 			path := square()
-			path.FillColor = green
+			path.SetFillColor(green)
 			o.drawPath(path, geo.Position{}, geo.NewSquareSize(clipDim))
 			return green
 		},
 		"path fill, even-odd": func(o *offscreenPainter) color.NRGBA {
 			path := square()
-			path.FillColor = green
-			path.FillRule = canvas.FillRuleEvenOdd
+			path.SetFillColor(green)
+			path.SetFillRule(canvas.FillRuleEvenOdd)
 			o.drawPath(path, geo.Position{}, geo.NewSquareSize(clipDim))
 			return green
 		},
@@ -439,7 +439,7 @@ func TestDrawsInsidePathClipAreCut(t *testing.T) {
 		},
 		"path fill": func(o *offscreenPainter) color.NRGBA {
 			p := rect(0, clipDim)
-			p.FillColor = green
+			p.SetFillColor(green)
 			o.drawPath(p, geo.Position{}, geo.NewSquareSize(clipDim))
 			return green
 		},

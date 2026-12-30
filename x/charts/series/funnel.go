@@ -106,7 +106,7 @@ func (r *funnelRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		}
 
 		rect := canvas.NewRectangle(c)
-		rect.CornerRadius = 3
+		rect.SetCornerRadius(3)
 		rect.Move(geo.NewPos(centerX-w/2, currentY+gap/2))
 		rect.Resize(geo.NewSize(w, stageH-gap))
 		objects = append(objects, rect)
@@ -114,8 +114,8 @@ func (r *funnelRenderer) Render(ctx RenderContext) []core.CanvasObject {
 		// Label
 		if d.Name != "" {
 			label := canvas.NewText(d.Name, labelColorOn(c))
-			label.TextSize = 11
-			label.Alignment = bellui.TextAlignCenter
+			label.SetTextSize(11)
+			label.SetAlignment(bellui.TextAlignCenter)
 			label.Move(geo.NewPos(centerX-w/2, currentY+stageH/2-7))
 			label.Resize(geo.NewSize(w, 14))
 			objects = append(objects, label)

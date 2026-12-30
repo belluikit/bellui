@@ -21,7 +21,7 @@ import (
 func TestPictureIsAsWideAsItsHeightAsks(t *testing.T) {
 	picture := func(w, h int) image.Image { return image.NewRGBA(image.Rect(0, 0, w, h)) }
 	img := canvas.NewImageFromImage(picture(80, 40))
-	img.FillMode = canvas.ImageFillContain
+	img.SetFillMode(canvas.ImageFillContain)
 	below := widget.NewLabel("beside it")
 	w := createWindow("Picture")
 	defer w.Close()
@@ -43,7 +43,7 @@ func TestPictureIsAsWideAsItsHeightAsks(t *testing.T) {
 	w.Resize(geo.NewSize(600, 200))
 	settled(geo.NewSize(400, 200), "in a higher window")
 	runOnMain(func() {
-		img.Image = picture(40, 40)
+		img.SetImage(picture(40, 40))
 		img.Refresh()
 	})
 	settled(geo.NewSize(200, 200), "another shape")

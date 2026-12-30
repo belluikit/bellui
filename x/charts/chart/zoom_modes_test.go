@@ -31,7 +31,7 @@ func TestChart_WheelAndPinchZoomModes(t *testing.T) {
 		c := New(Option{})
 		c.is3D = true
 		c.scene3D = fynecanvas.NewScene3D()
-		c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera)
+		c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera())
 		d := c.orbitCam.Distance
 
 		if !c.TryScrolled(wheel(1)) || !near(c.orbitCam.Distance, d*0.9) {

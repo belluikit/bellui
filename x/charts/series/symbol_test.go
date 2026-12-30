@@ -23,11 +23,11 @@ func TestCreateSymbol_Circle(t *testing.T) {
 	if !ok {
 		t.Fatal("expected *canvas.Circle")
 	}
-	if circle.Position1.X != 95 || circle.Position1.Y != 95 {
-		t.Errorf("circle Position1 = %v, want (95, 95)", circle.Position1)
+	if circle.Position1().X != 95 || circle.Position1().Y != 95 {
+		t.Errorf("circle Position1 = %v, want (95, 95)", circle.Position1())
 	}
-	if circle.Position2.X != 105 || circle.Position2.Y != 105 {
-		t.Errorf("circle Position2 = %v, want (105, 105)", circle.Position2)
+	if circle.Position2().X != 105 || circle.Position2().Y != 105 {
+		t.Errorf("circle Position2 = %v, want (105, 105)", circle.Position2())
 	}
 }
 
@@ -61,8 +61,8 @@ func TestCreateSymbol_TriangleAndDiamondArePolygons(t *testing.T) {
 			if !ok {
 				t.Fatalf("symbol %d (pooled %v) is a %T, want *canvas.Polygon", tc.sym, p != nil, obj)
 			}
-			if poly.Sides != tc.sides || poly.Angle != 0 {
-				t.Errorf("symbol %d (pooled %v): %d sides at %v degrees, want %d at 0", tc.sym, p != nil, poly.Sides, poly.Angle, tc.sides)
+			if poly.Sides() != tc.sides || poly.Angle() != 0 {
+				t.Errorf("symbol %d (pooled %v): %d sides at %v degrees, want %d at 0", tc.sym, p != nil, poly.Sides(), poly.Angle(), tc.sides)
 			}
 			if poly.Position() != geo.NewPos(46, 46) || poly.Size() != geo.NewSize(8, 8) {
 				t.Errorf("symbol %d (pooled %v): at %v size %v, want the 8x8 box centred on (50,50)", tc.sym, p != nil, poly.Position(), poly.Size())

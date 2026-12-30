@@ -502,12 +502,12 @@ func (r *dividerRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	if r.divider.hovered {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
 	} else {
-		r.background.FillColor = th.Color(theme.ColorNameSeparator, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameSeparator, v))
 	}
 	r.background.Refresh()
-	r.foreground.FillColor = th.Color(theme.ColorNameForeground, v)
+	r.foreground.SetFillColor(th.Color(theme.ColorNameForeground, v))
 	r.foreground.Refresh()
 	r.Layout(r.divider.Size())
 }

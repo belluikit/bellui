@@ -9,6 +9,8 @@ import (
 	"math"
 	"slices"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/webgpu/wgpu"
 
 	"github.com/belluikit/bellui/v2"
@@ -35,7 +37,7 @@ func (p *painter) drawObject(o core.CanvasObject, pos geo.Position, frame geo.Si
 	case *canvas.Line:
 		p.drawLine(obj, pos, frame)
 	case *canvas.Image:
-		p.drawTexture(img2obj(obj), p.rasterizeImage, pos, obj.Size(), frame, obj.FillMode, float32(obj.Alpha()))
+		p.drawTexture(img2obj(obj), p.rasterizeImage, pos, obj.Size(), frame, obj.FillMode(), float32(obj.Alpha()))
 	case *canvas.Raster:
 		p.drawRaster(obj, pos, frame)
 	case *canvas.Rectangle:
@@ -266,11 +268,11 @@ func (p *painter) shapeQuad(o box, pos geo.Position, frame geo.Size, aspect floa
 // --- shape draw ops ---
 
 func (p *painter) drawRectangle(rect *canvas.Rectangle, pos geo.Position, frame geo.Size) {
-	trR := paint.GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	tlR := paint.GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	brR := paint.GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	blR := paint.GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	p.drawOblong(rect, rect.FillColor, rect.StrokeColor, rect.StrokeWidth, trR, tlR, brR, blR, rect.Aspect, pos, frame)
+	trR := paint.GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	tlR := paint.GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	brR := paint.GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	blR := paint.GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	p.drawOblong(rect, rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), trR, tlR, brR, blR, rect.Aspect(), pos, frame)
 }
 
 func (p *painter) drawOblong(obj box, fill, stroke color.Color, strokeWidth, trR, tlR, brR, blR, aspect float32, pos geo.Position, frame geo.Size) {
@@ -337,7 +339,7 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 	}
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
-	strokeWidthScaled := roundToPixel(circle.StrokeWidth*p.pixScale, 1.0)
+	strokeWidthScaled := roundToPixel(circle.StrokeWidth()*p.pixScale, 1.0)
 	rScaled := roundToPixel(radius*p.pixScale, 1.0)
 	u := RoundRectangleUniforms{
 		FrameSize:       [2]float32{fw, fh},
@@ -346,49 +348,49 @@ func (p *painter) drawCircle(circle *canvas.Circle, pos geo.Position, frame geo.
 		RectCoords:      [4]float32{x1, x2, y1, y2},
 		RectSizeHalf:    [2]float32{(x2 - x1 - strokeWidthScaled) * 0.5, (y2 - y1 - strokeWidthScaled) * 0.5},
 		Radius:          [4]float32{rScaled, rScaled, rScaled, rScaled},
-		FillColor:       p.fragColor(circle.FillColor),
-		StrokeColor:     p.fragColor(orTransparent(circle.StrokeColor)),
+		FillColor:       p.fragColor(circle.FillColor()),
+		StrokeColor:     p.fragColor(orTransparent(circle.StrokeColor())),
 		InvTransform:    p.invTransformStd140(pos, frame),
 	}
 	p.record("round_rectangle", points, 4, uniformBytes(&u), nil)
 }
 
 func (p *painter) drawPolygon(polygon *canvas.Polygon, pos geo.Position, frame geo.Size) {
-	if ((polygon.FillColor == color.Transparent || polygon.FillColor == nil) && (polygon.StrokeColor == color.Transparent || polygon.StrokeColor == nil || polygon.StrokeWidth == 0)) || polygon.Sides < 3 {
+	if ((polygon.FillColor() == color.Transparent || polygon.FillColor() == nil) && (polygon.StrokeColor() == color.Transparent || polygon.StrokeColor() == nil || polygon.StrokeWidth() == 0)) || polygon.Sides() < 3 {
 		return
 	}
 	size := polygon.Size()
 	bounds, points := p.shapeQuad(polygon, pos, frame, 0)
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
-	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius)
+	cornerRadius := geo.Min(paint.GetMaximumRadius(size), polygon.CornerRadius())
 	u := PolygonUniforms{
 		FrameSize:    [2]float32{fw, fh},
 		EdgeSoftness: roundToPixel(edgeSoftness*p.pixScale, 1.0),
 		OuterRadius:  roundToPixel(geo.Min(size.Width, size.Height)/2*p.pixScale, 1.0),
 		RectCoords:   [4]float32{x1, x2, y1, y2},
-		Angle:        polygon.Angle,
-		Sides:        float32(polygon.Sides),
+		Angle:        polygon.Angle(),
+		Sides:        float32(polygon.Sides()),
 		CornerRadius: roundToPixel(cornerRadius*p.pixScale, 1.0),
-		StrokeWidth:  roundToPixel(polygon.StrokeWidth*p.pixScale, 1.0),
-		FillColor:    p.fragColor(polygon.FillColor),
-		StrokeColor:  p.fragColor(orTransparent(polygon.StrokeColor)),
+		StrokeWidth:  roundToPixel(polygon.StrokeWidth()*p.pixScale, 1.0),
+		FillColor:    p.fragColor(polygon.FillColor()),
+		StrokeColor:  p.fragColor(orTransparent(polygon.StrokeColor())),
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
 	p.record("polygon", points, 4, uniformBytes(&u), nil)
 }
 
 func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
-	if ((arc.FillColor == color.Transparent || arc.FillColor == nil) && (arc.StrokeColor == color.Transparent || arc.StrokeColor == nil || arc.StrokeWidth == 0)) || arc.StartAngle == arc.EndAngle {
+	if ((arc.FillColor() == color.Transparent || arc.FillColor() == nil) && (arc.StrokeColor() == color.Transparent || arc.StrokeColor() == nil || arc.StrokeWidth() == 0)) || arc.StartAngle() == arc.EndAngle() {
 		return
 	}
 	bounds, points := p.shapeQuad(arc, pos, frame, 0)
 	fw, fh := p.scaleFrameSize(frame)
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 	outerRadius := geo.Min(arc.Size().Width, arc.Size().Height) / 2
-	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio))))
-	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle, arc.EndAngle)
-	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle-arc.StartAngle), arc.CornerRadius)
+	innerRadius := outerRadius * float32(math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio()))))
+	startAngle, endAngle := paint.NormalizeArcAngles(arc.StartAngle(), arc.EndAngle())
+	cornerRadius := geo.Min(paint.GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle()-arc.StartAngle()), arc.CornerRadius())
 	u := ArcUniforms{
 		FrameSize:    [2]float32{fw, fh},
 		EdgeSoftness: roundToPixel(edgeSoftness*p.pixScale, 1.0),
@@ -398,9 +400,9 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 		StartAngle:   startAngle,
 		EndAngle:     endAngle,
 		CornerRadius: roundToPixel(cornerRadius*p.pixScale, 1.0),
-		FillColor:    p.fragColor(arc.FillColor),
-		StrokeWidth:  roundToPixel(arc.StrokeWidth*p.pixScale, 1.0),
-		StrokeColor:  p.fragColor(orTransparent(arc.StrokeColor)),
+		FillColor:    p.fragColor(arc.FillColor()),
+		StrokeWidth:  roundToPixel(arc.StrokeWidth()*p.pixScale, 1.0),
+		StrokeColor:  p.fragColor(orTransparent(arc.StrokeColor())),
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
 	p.record("arc", points, 4, uniformBytes(&u), nil)
@@ -409,7 +411,7 @@ func (p *painter) drawArc(arc *canvas.Arc, pos geo.Position, frame geo.Size) {
 // drawRipple renders an MD3 radial touch ripple clipped to a rounded rect via
 // the ripple shader (premultiplied blend). Ports gl.drawRipple.
 func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.Size) {
-	if ripple.Opacity <= 0 || ripple.Radius <= 0 {
+	if ripple.Opacity() <= 0 || ripple.Radius() <= 0 {
 		return
 	}
 	bounds, points := p.shapeQuad(ripple, pos, frame, 0)
@@ -417,8 +419,8 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 	x1, x2, y1, y2 := p.scaleRectCoords(bounds[0], bounds[2], bounds[1], bounds[3])
 
 	// straight rgb from the ripple color, alpha from Opacity (with group opacity).
-	col := p.fragColor(ripple.Color)
-	col[3] = p.effectiveAlpha(ripple.Opacity)
+	col := p.fragColor(ripple.Color())
+	col[3] = p.effectiveAlpha(ripple.Opacity())
 
 	tr, br, tl, bl := paint.RippleCornerRadii(ripple, ripple.Size())
 	u := RippleUniforms{
@@ -433,8 +435,8 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 		RectCoords:   [4]float32{x1, x2, y1, y2},
 		RectSizeHalf: [2]float32{(x2 - x1) * 0.5, (y2 - y1) * 0.5},
 		// ripple center in framebuffer pixels (logical pos → top-down screen px).
-		RippleCenter: [2]float32{p.textureScale(pos.X + ripple.Center.X), fh - p.textureScale(pos.Y+ripple.Center.Y)},
-		RippleRadius: ripple.Radius * p.pixScale,
+		RippleCenter: [2]float32{p.textureScale(pos.X + ripple.Center().X), fh - p.textureScale(pos.Y+ripple.Center().Y)},
+		RippleRadius: ripple.Radius() * p.pixScale,
 		RippleColor:  col,
 		InvTransform: p.invTransformStd140(pos, frame),
 	}
@@ -442,11 +444,11 @@ func (p *painter) drawRipple(ripple *canvas.Ripple, pos geo.Position, frame geo.
 }
 
 func (p *painter) drawLine(line *canvas.Line, pos geo.Position, frame geo.Size) {
-	if line.StrokeColor == color.Transparent || line.StrokeColor == nil || line.StrokeWidth == 0 {
+	if line.StrokeColor() == color.Transparent || line.StrokeColor() == nil || line.StrokeWidth() == 0 {
 		return
 	}
-	points, halfWidth, feather := p.lineCoords(pos, line.Position1, line.Position2, line.StrokeWidth, 0.5, frame)
-	u := LineUniforms{Color: p.fragColor(line.StrokeColor), LineWidth: halfWidth, Feather: feather}
+	points, halfWidth, feather := p.lineCoords(pos, line.Position1(), line.Position2(), line.StrokeWidth(), 0.5, frame)
+	u := LineUniforms{Color: p.fragColor(line.StrokeColor()), LineWidth: halfWidth, Feather: feather}
 	p.record("line", points, 6, uniformBytes(&u), nil)
 }
 
@@ -505,8 +507,8 @@ func (p *painter) lineCoords(pos, pos1, pos2 geo.Position, lineWidth, feather fl
 // drawPath renders a canvas.Path: a stencil-based fill (winding / even-odd) and
 // an anti-aliased stroke, both via the path shader. Ports gl.drawPath.
 func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) {
-	hasFill := path.FillColor != nil && path.FillColor != color.Transparent
-	hasStroke := path.StrokeColor != nil && path.StrokeColor != color.Transparent && path.StrokeWidth > 0
+	hasFill := path.FillColor() != nil && path.FillColor() != color.Transparent
+	hasStroke := path.StrokeColor() != nil && path.StrokeColor() != color.Transparent && path.StrokeWidth() > 0
 	if !hasFill && !hasStroke {
 		return
 	}
@@ -528,11 +530,11 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 	}
 
 	if hasStroke {
-		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth, path.LineCap, path.LineJoin,
-			path.MiterLimit, path.DashPattern, path.DashOffset, fringeWidth)
+		strokeTris := paint.ExpandStrokeAA(subpaths, path.StrokeWidth(), path.LineCap(), path.LineJoin(),
+			path.MiterLimit(), shapes.List[float32](path), path.DashOffset(), fringeWidth)
 		if len(strokeTris) >= 9 {
 			verts := p.pathVertsToNDCWithAlpha(strokeTris, pos, frame)
-			c := p.fragColor(path.StrokeColor)
+			c := p.fragColor(path.StrokeColor())
 			u := PathUniforms{FillColor: c}
 			p.record("path", verts, len(verts)/3, uniformBytes(&u), nil)
 		}
@@ -549,7 +551,7 @@ func (p *painter) drawPath(path *canvas.Path, pos geo.Position, frame geo.Size) 
 func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subpaths [][]geo.Position, fringeWidth float32, pos geo.Position, frame geo.Size) {
 	// Pass 1: winding / even-odd into the winding bits, color masked off.
 	p.clearStencilBits(StencilClearWinding)
-	ref, mode := p.clipRef(path.FillRule != canvas.FillRuleEvenOdd)
+	ref, mode := p.clipRef(path.FillRule() != canvas.FillRuleEvenOdd)
 	p.dev.SetStencilRef(ref)
 	p.stencilMode = mode
 	fan := p.pathFanToNDC(fanTris, pos, frame)
@@ -559,7 +561,7 @@ func (p *painter) drawPathFillStencil(path *canvas.Path, fanTris []float32, subp
 	// Pass 2: bounding-box quad where the winding is non-zero, color on.
 	p.dev.SetStencilRef(0)
 	p.stencilMode = StencilTestNotEqual
-	c := p.fragColor(path.FillColor)
+	c := p.fragColor(path.FillColor())
 	fu := PathUniforms{FillColor: c}
 	minX, minY, maxX, maxY := path.Bounds()
 	quad := [...]float32{
@@ -651,7 +653,7 @@ func (p *painter) alignedTextPos(pos geo.Position, align bellui.TextAlign, size,
 }
 
 func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) {
-	if text.Text == "" || text.Text == " " {
+	if text.Text() == "" || text.Text() == " " {
 		return
 	}
 	size := text.MinSize()
@@ -659,7 +661,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 	if p.batchText(text, pos, frame) {
 		return
 	}
-	if text.SubPixel {
+	if text.SubPixel() {
 		size.Width += paint.VectorPad(text)
 	} else {
 		size.Width = roundToPixel(size.Width, p.pixScale)
@@ -670,7 +672,7 @@ func (p *painter) drawText(text *canvas.Text, pos geo.Position, frame geo.Size) 
 }
 
 func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame geo.Size) {
-	if len(st.Runs) == 0 {
+	if len(shapes.List[canvas.TextRun](st)) == 0 {
 		return
 	}
 	size := st.MinSize()
@@ -685,7 +687,7 @@ func (p *painter) drawStyledText(st *canvas.StyledText, pos geo.Position, frame 
 // op: the shared painter.DrawTextOnPath does the layout and rasterisation, so
 // both painters and the software one produce the same image (#210).
 func (p *painter) drawTextOnPath(top *canvas.TextOnPath, pos geo.Position, frame geo.Size) {
-	if top.Text == "" || len(top.Elements()) == 0 {
+	if top.Text() == "" || len(top.Elements()) == 0 {
 		return
 	}
 	size := top.Size()
@@ -711,8 +713,8 @@ func (p *painter) drawTexture(o core.CanvasObject, raster func(core.CanvasObject
 		if aspect == 0 {
 			aspect = 1
 		}
-		if im.CornerRadius > 0 {
-			cornerRadius = im.CornerRadius
+		if im.CornerRadius() > 0 {
+			cornerRadius = im.CornerRadius()
 		}
 	}
 	points, insets := p.rectCoords(size, pos, frame, fill, aspect, 0)
@@ -830,7 +832,7 @@ func rectInnerCoords(size geo.Size, pos geo.Position, fill canvas.ImageFill, asp
 
 func (p *painter) rasterizeText(o core.CanvasObject) image.Image {
 	text := o.(*canvas.Text)
-	clr := text.Color
+	clr := text.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -841,14 +843,14 @@ func (p *painter) rasterizeText(o core.CanvasObject) image.Image {
 		return nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	face := paint.CachedFontFace(text.TextStyle, text.FontSource, text)
-	paint.DrawString(img, text.Text, clr, face.Fonts, text.TextSize, p.pixScale, text.TextStyle)
+	face := paint.CachedFontFace(text.TextStyle(), text.FontSource(), text)
+	paint.DrawString(img, text.Text(), clr, face.Fonts, text.TextSize(), p.pixScale, text.TextStyle())
 	return img
 }
 
 func (p *painter) rasterizeStyledText(o core.CanvasObject) image.Image {
 	st := o.(*canvas.StyledText)
-	clr := st.Color
+	clr := st.Color()
 	if clr == nil {
 		clr = theme.Color(theme.ColorNameForeground)
 	}
@@ -859,7 +861,7 @@ func (p *painter) rasterizeStyledText(o core.CanvasObject) image.Image {
 		return nil
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	paint.DrawStyledRuns(img, st.Runs, clr, st.TextSize, p.pixScale)
+	paint.DrawStyledRuns(img, shapes.List[canvas.TextRun](st), clr, st.TextSize(), p.pixScale)
 	return img
 }
 
@@ -884,7 +886,7 @@ func (p *painter) rasterizeImage(o core.CanvasObject) image.Image {
 // drawRaster draws a raster, first refreshing the cached texture in place when
 // the raster is streaming (ports the GL painter's drawRaster).
 func (p *painter) drawRaster(rast *canvas.Raster, pos geo.Position, frame geo.Size) {
-	if rast.Streaming {
+	if rast.Streaming() {
 		p.updateStreamingTexture(rast)
 	}
 	p.drawTexture(rast, p.rasterizeRaster, pos, rast.Size(), frame, canvas.ImageFillStretch, float32(rast.Alpha()))
@@ -902,7 +904,7 @@ func (p *painter) rasterizeRaster(o core.CanvasObject) image.Image {
 func (p *painter) rasterizeLinearGradient(o core.CanvasObject) image.Image {
 	g := o.(*canvas.LinearGradient)
 	w, h := g.Size().Width, g.Size().Height
-	switch a := g.Angle; {
+	switch a := g.Angle(); {
 	case a == 90 || a == 270:
 		h = 1
 	case a == 0 || a == 180:

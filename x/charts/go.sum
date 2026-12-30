@@ -2,8 +2,8 @@ github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY=
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
-github.com/belluikit/bellui/v2 v2.0.0-20261230014025-a2546f798c2d h1:c4oCbXzWONifGbxi3I8Kao8TG3h6y8EDPnVDifmD1F8=
-github.com/belluikit/bellui/v2 v2.0.0-20261230014025-a2546f798c2d/go.mod h1:N+tFpRN7F9+YEGYIsTWJfpBrGMLS/ygkGQdZQpgsl2M=
+github.com/belluikit/bellui/v2 v2.0.0-20261230030225-01ec863d2ad3 h1:va9+w/qZPZ37UkdW9EYS31mxC0haqXYPVDho5fU34qg=
+github.com/belluikit/bellui/v2 v2.0.0-20261230030225-01ec863d2ad3/go.mod h1:N+tFpRN7F9+YEGYIsTWJfpBrGMLS/ygkGQdZQpgsl2M=
 github.com/belluikit/fsnotify v1.10.2 h1:Kbop0VxWluUIAKunk+4op1v0KCkHfAFnAGAmVrD3Lc8=
 github.com/belluikit/fsnotify v1.10.2/go.mod h1:Zn9GYvdu+eJ1E+cDTkxZNY53ykn9kVXly2SAPLfPpLk=
 github.com/belluikit/gl-js v0.2.1 h1:DWtRW7ztetpAfztJ3msW9YWFWVaydmMlfT2sa6GrAEY=

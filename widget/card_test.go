@@ -134,8 +134,8 @@ func TestCard_Refresh(t *testing.T) {
 
 func newContentRect() *canvas.Rectangle {
 	rect := canvas.NewRectangle(color.Gray{0x66})
-	rect.StrokeColor = color.Black
-	rect.StrokeWidth = 2
+	rect.SetStrokeColor(color.Black)
+	rect.SetStrokeWidth(2)
 	rect.SetMinSize(geo.NewSize(10, 10))
 
 	return rect

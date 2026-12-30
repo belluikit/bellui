@@ -30,7 +30,7 @@ func redRects(c *Chart, r *chartRenderer) (bars []coord.Rect) {
 	legend := c.renderSnap.legendLayout
 	for _, o := range r.objects {
 		rect, ok := o.(*canvas.Rectangle)
-		if !ok || rect.FillColor != barRed || rect.Size().Width <= 0 || rect.Size().Height <= 0 {
+		if !ok || rect.FillColor() != barRed || rect.Size().Width <= 0 || rect.Size().Height <= 0 {
 			continue
 		}
 		mid := rect.Position().Add(geo.NewPos(rect.Size().Width/2, rect.Size().Height/2))

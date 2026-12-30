@@ -150,8 +150,8 @@ func (s *Select) CreateRenderer() core.WidgetRenderer {
 	ripple := internalWidget.AttachPress(&s.pressTarget, s.pressShape)
 	objects := []core.CanvasObject{background, ripple, txtProv, icon}
 	r := &selectRenderer{icon, txtProv, background, objects, s}
-	background.FillColor = r.bgColor(th, v)
-	background.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	background.SetFillColor(r.bgColor(th, v))
+	background.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 	r.updateIcon(th)
 	r.updateLabel()
 	return r
@@ -606,15 +606,15 @@ func (s *selectRenderer) Refresh() {
 	s.updateLabel()
 	s.updateIcon(th)
 	bgColor := s.bgColor(th, v)
-	s.background.FillColor = bgColor
-	s.background.CornerRadius = buttonRadius(th)
+	s.background.SetFillColor(bgColor)
+	s.background.SetCornerRadius(buttonRadius(th))
 
 	if style == internaltheme.RenderStyleModern {
-		s.background.StrokeWidth = 1
-		s.background.StrokeColor = lightenColor(bgColor, 0.15)
+		s.background.SetStrokeWidth(1)
+		s.background.SetStrokeColor(lightenColor(bgColor, 0.15))
 	} else {
-		s.background.StrokeWidth = 0
-		s.background.StrokeColor = color.Transparent
+		s.background.SetStrokeWidth(0)
+		s.background.SetStrokeColor(color.Transparent)
 	}
 
 	s.Layout(s.combo.Size())

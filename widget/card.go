@@ -168,8 +168,8 @@ func (c *Card) CreateRenderer() core.WidgetRenderer {
 
 	header := canvas.NewText(c.title, th.Color(theme.ColorNameForeground, v))
 	// MD3 Title Medium: a card's title should not compete with the page's (#494).
-	header.TextStyle = theme.TypographyTitleMedium
-	subHeader := canvas.NewText(c.subtitle, header.Color)
+	header.SetTextStyle(theme.TypographyTitleMedium)
+	subHeader := canvas.NewText(c.subtitle, header.Color())
 
 	// Always create the background rect; show/hide based on render style.
 	bg := canvas.NewRectangle(color.Transparent)
@@ -229,7 +229,7 @@ type cardRenderer struct {
 // Card content is clipped to the card's rounded corners.
 func (c *cardRenderer) RoundedClipCornerRadius() float32 {
 	if c.bg != nil {
-		return c.bg.CornerRadius
+		return c.bg.CornerRadius()
 	}
 	return 0
 }
@@ -357,9 +357,9 @@ func (c *cardRenderer) sizeFor(content func(core.CanvasObject) geo.Size) geo.Siz
 }
 
 func (c *cardRenderer) Refresh() {
-	c.header.Text = c.card.title
+	c.header.SetText(c.card.title)
 	c.header.Refresh()
-	c.subHeader.Text = c.card.subtitle
+	c.subHeader.SetText(c.card.subtitle)
 	c.subHeader.Refresh()
 
 	objects := []core.CanvasObject{c.bg, c.header, c.subHeader}
@@ -386,46 +386,46 @@ func (c *cardRenderer) applyTheme() {
 
 	if c.bg != nil {
 		radius := th.Size(theme.SizeNameCardRadius)
-		c.bg.CornerRadius = radius
+		c.bg.SetCornerRadius(radius)
 
 		switch c.card.style {
 		case CardStyleFilled:
-			c.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerHighest, v)
-			c.bg.StrokeWidth = 0
-			c.bg.StrokeColor = color.Transparent
+			c.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerHighest, v))
+			c.bg.SetStrokeWidth(0)
+			c.bg.SetStrokeColor(color.Transparent)
 			c.bg.Show()
 			c.bg.Refresh()
 		case CardStyleOutlined:
-			c.bg.FillColor = th.Color(theme.ColorNameSurface, v)
-			c.bg.StrokeWidth = 1
-			c.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
+			c.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
+			c.bg.SetStrokeWidth(1)
+			c.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
 			c.bg.Show()
 			c.bg.Refresh()
 		default: // CardStyleElevated
 			if style == internaltheme.RenderStyleModern {
-				c.bg.FillColor = th.Color(theme.ColorNameCardBackground, v)
-				c.bg.StrokeWidth = 1
-				c.bg.StrokeColor = th.Color(theme.ColorNameSeparator, v)
+				c.bg.SetFillColor(th.Color(theme.ColorNameCardBackground, v))
+				c.bg.SetStrokeWidth(1)
+				c.bg.SetStrokeColor(th.Color(theme.ColorNameSeparator, v))
 				c.bg.Show()
 				c.bg.Refresh()
 			} else {
 				// The shadow is filled, so without a surface over it the
 				// card's interior shows the shadow itself.
-				c.bg.FillColor = th.Color(theme.ColorNameSurface, v)
-				c.bg.StrokeWidth = 0
-				c.bg.StrokeColor = color.Transparent
+				c.bg.SetFillColor(th.Color(theme.ColorNameSurface, v))
+				c.bg.SetStrokeWidth(0)
+				c.bg.SetStrokeColor(color.Transparent)
 				c.bg.Show()
 				c.bg.Refresh()
 			}
 		}
 	}
 	if c.header != nil {
-		c.header.TextSize = th.Size(theme.SizeNameTitleMedium)
-		c.header.Color = th.Color(theme.ColorNameForeground, v)
+		c.header.SetTextSize(th.Size(theme.SizeNameTitleMedium))
+		c.header.SetColor(th.Color(theme.ColorNameForeground, v))
 	}
 	if c.subHeader != nil {
-		c.subHeader.TextSize = th.Size(theme.SizeNameText)
-		c.subHeader.Color = th.Color(theme.ColorNameForeground, v)
+		c.subHeader.SetTextSize(th.Size(theme.SizeNameText))
+		c.subHeader.SetColor(th.Color(theme.ColorNameForeground, v))
 	}
 	if c.card.content != nil {
 		c.card.content.Refresh()

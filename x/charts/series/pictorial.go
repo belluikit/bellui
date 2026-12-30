@@ -108,12 +108,12 @@ func (r *pictorialRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			switch ps.Symbol {
 			case SymbolCircle:
 				circle := canvas.NewCircle(fillColor)
-				circle.Position1 = place.pos(cx-half, sy)
-				circle.Position2 = place.pos(cx+half, sy+symSize)
+				circle.SetPosition1(place.pos(cx-half, sy))
+				circle.SetPosition2(place.pos(cx+half, sy+symSize))
 				objects = append(objects, circle)
 			default:
 				rect := canvas.NewRectangle(fillColor)
-				rect.CornerRadius = 2
+				rect.SetCornerRadius(2)
 				rect.Move(place.pos(cx-categoryW*0.3, sy))
 				rect.Resize(place.size(categoryW*0.6, symSize))
 				objects = append(objects, rect)

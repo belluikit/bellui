@@ -481,7 +481,8 @@ func (r *chipRenderer) syncParts() {
 	c := r.chip
 	part := func(img **canvas.Image, needed, shown bool) {
 		if *img == nil && needed {
-			*img = &canvas.Image{FillMode: canvas.ImageFillContain}
+			*img = &canvas.Image{}
+			(*img).SetFillMode(canvas.ImageFillContain)
 		}
 		if *img != nil {
 			internalWidget.ShowIf(*img, shown)
@@ -600,12 +601,14 @@ func (r *chipRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	r.syncParts()
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeSmall) // MD3: small shape for chips
-	r.label.Text = r.chip.text
-	r.label.TextSize = th.Size(theme.SizeNameLabelLarge)
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeSmall)) // MD3: small shape for chips
+	r.label.SetText(r.chip.text)
+	r.label.SetTextSize(th.Size(theme.SizeNameLabelLarge))
 	// Struck through while excluded, so the state does not rest on colour
 	// alone (#1383).
-	r.label.TextStyle.Strikethrough = r.crossed()
+	style := r.label.TextStyle()
+	style.Strikethrough = r.crossed()
+	r.label.SetTextStyle(style)
 
 	if r.chip.Disabled() {
 		r.refreshDisabled(th, v)
@@ -617,27 +620,27 @@ func (r *chipRenderer) Refresh() {
 		if r.chip.hovered {
 			bgColor = blendColor(bgColor, theme.StateLayerHover(th.Color(theme.ColorNameOnSecondaryContainer, v)))
 		}
-		r.bg.FillColor = bgColor
-		r.bg.StrokeWidth = 0
-		r.label.Color = th.Color(theme.ColorNameOnSecondaryContainer, v)
+		r.bg.SetFillColor(bgColor)
+		r.bg.SetStrokeWidth(0)
+		r.label.SetColor(th.Color(theme.ColorNameOnSecondaryContainer, v))
 	} else if r.crossed() {
 		// BellUI's own look: MD3 has no excluded filter chip. An
 		// error-coloured outline and cross around the struck-through label.
 		errColor := th.Color(theme.ColorNameError, v)
-		r.bg.FillColor = color.Transparent
+		r.bg.SetFillColor(color.Transparent)
 		if r.chip.hovered {
-			r.bg.FillColor = theme.StateLayerHover(errColor)
+			r.bg.SetFillColor(theme.StateLayerHover(errColor))
 		}
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = errColor
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(errColor)
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 	} else {
-		r.bg.FillColor = color.Transparent
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = th.Color(theme.ColorNameOutline, v)
-		r.label.Color = th.Color(theme.ColorNameOnSurface, v)
+		r.bg.SetFillColor(color.Transparent)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(th.Color(theme.ColorNameOutline, v))
+		r.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
 		if r.chip.hovered {
-			r.bg.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+			r.bg.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 		}
 	}
 
@@ -659,14 +662,14 @@ func (r *chipRenderer) Refresh() {
 func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 	container := th.Color(theme.ColorNameDisabledButton, v)
 	if r.chip.style == ChipStyleFilter && r.chip.selected {
-		r.bg.FillColor = container
-		r.bg.StrokeWidth = 0
+		r.bg.SetFillColor(container)
+		r.bg.SetStrokeWidth(0)
 	} else {
-		r.bg.FillColor = color.Transparent
-		r.bg.StrokeWidth = 1
-		r.bg.StrokeColor = container
+		r.bg.SetFillColor(color.Transparent)
+		r.bg.SetStrokeWidth(1)
+		r.bg.SetStrokeColor(container)
 	}
-	r.label.Color = th.Color(theme.ColorNameDisabled, v)
+	r.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	r.bg.Refresh()
 	r.label.Refresh()
 
@@ -682,7 +685,7 @@ func (r *chipRenderer) refreshDisabled(th bellui.Theme, v bellui.ThemeVariant) {
 // showPart draws img, a part of the chip or nil, as res, unless it is hidden.
 func showPart(img *canvas.Image, res bellui.Resource) {
 	if img != nil && img.Visible() {
-		img.Resource = res
+		img.SetResource(res)
 		img.Refresh()
 	}
 }

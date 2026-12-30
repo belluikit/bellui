@@ -558,8 +558,8 @@ func TestEntry_Tab(t *testing.T) {
 	_ = e.Theme()
 	r := cache.Renderer(e.textProvider()).(*textRenderer)
 	assert.Len(t, r.Objects(), 3)
-	assert.Equal(t, "a", r.Objects()[0].(*canvas.Text).Text)
-	assert.Equal(t, "\tb", r.Objects()[1].(*canvas.Text).Text)
+	assert.Equal(t, "a", r.Objects()[0].(*canvas.Text).Text())
+	assert.Equal(t, "\tb", r.Objects()[1].(*canvas.Text).Text())
 
 	w := test.NewTempWindow(t, e)
 	w.Resize(geo.NewSize(86, 86))

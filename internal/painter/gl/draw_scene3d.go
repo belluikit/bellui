@@ -5,6 +5,8 @@ package gl
 import (
 	"image/color"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -27,7 +29,7 @@ func (p *painter) drawScene3D(scene *canvas.Scene3D, pos geo.Position, frame geo
 		}
 
 		// Build expanded vertex buffer from all meshes.
-		verts := buildScene3DVerts(scene, scene.Camera.Position, scene.BackfaceCulling)
+		verts := buildScene3DVerts(scene, scene.Camera().Position, scene.BackfaceCulling())
 		if len(verts) == 0 {
 			// No geometry — render background only via software fallback.
 			rendered := scene.Render(pixW, pixH)
@@ -73,8 +75,8 @@ func (p *painter) drawScene3D(scene *canvas.Scene3D, pos geo.Position, frame geo
 		p.ctx.Enable(depthTest)
 
 		// Clear with background color.
-		if scene.Background != nil {
-			r, g, b, a := scene.Background.RGBA()
+		if scene.Background() != nil {
+			r, g, b, a := scene.Background().RGBA()
 			p.ctx.ClearColor(float32(r)/65535, float32(g)/65535, float32(b)/65535, float32(a)/65535)
 		} else {
 			p.ctx.ClearColor(0, 0, 0, 0)
@@ -100,14 +102,14 @@ func (p *painter) drawScene3D(scene *canvas.Scene3D, pos geo.Position, frame geo
 		// 1/5/9/13) so the FBO content comes out pre-flipped and displays
 		// right-side up. Winding is irrelevant: face culling happens CPU-side
 		// in buildScene3DVerts and GL cull is never enabled here.
-		mvp := computeScene3DMVP(scene.Camera, pixW, pixH)
+		mvp := computeScene3DMVP(scene.Camera(), pixW, pixH)
 		mvp[1], mvp[5], mvp[9], mvp[13] = -mvp[1], -mvp[5], -mvp[9], -mvp[13]
 		p.SetUniformMatrix4fv(program, "mvp", mvp)
 
 		// Upload lighting.
 		light := canvas.DefaultLight()
-		if len(scene.Lights) > 0 {
-			light = scene.Lights[0]
+		if len(scene.Lights()) > 0 {
+			light = scene.Lights()[0]
 		}
 		dir := light.Direction.Normalize()
 		p.SetUniform3f(program, "light_dir", dir.X, dir.Y, dir.Z)
@@ -151,8 +153,9 @@ func (p *painter) drawScene3D(scene *canvas.Scene3D, pos geo.Position, frame geo
 func buildScene3DVerts(scene *canvas.Scene3D, camPos canvas.Vec3, backfaceCulling bool) []float32 {
 	// Count total faces for pre-allocation.
 	totalFaces := 0
-	for i := range scene.Meshes {
-		totalFaces += len(scene.Meshes[i].Faces)
+	meshes := shapes.List[canvas.Mesh3D](scene)
+	for i := range meshes {
+		totalFaces += len(meshes[i].Faces)
 	}
 	if totalFaces == 0 {
 		return nil
@@ -161,8 +164,8 @@ func buildScene3DVerts(scene *canvas.Scene3D, camPos canvas.Vec3, backfaceCullin
 	// 3 vertices per face, 10 floats per vertex.
 	verts := make([]float32, 0, totalFaces*30)
 
-	for mi := range scene.Meshes {
-		mesh := &scene.Meshes[mi]
+	for mi := range meshes {
+		mesh := &meshes[mi]
 		for fi, face := range mesh.Faces {
 			if face.A >= len(mesh.Vertices) || face.B >= len(mesh.Vertices) || face.C >= len(mesh.Vertices) {
 				continue

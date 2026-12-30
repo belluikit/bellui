@@ -39,7 +39,7 @@ func TestPathInsideRoundedClipDraws(t *testing.T) {
 	}{
 		{"path fill", func() core.CanvasObject {
 			p := big()
-			p.FillColor = color.NRGBA{R: 255, A: 255}
+			p.SetFillColor(color.NRGBA{R: 255, A: 255})
 			p.Resize(geo.NewSize(200, 200))
 			return p
 		}},

@@ -99,7 +99,7 @@ func (b *dragBox) DragEnd() { b.started = false }
 // core.CanvasObject the toolkit software-renders to the native drag image.
 func dragGhost() core.CanvasObject {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameSecondary))
-	bg.CornerRadius = 8
+	bg.SetCornerRadius(8)
 	bg.Resize(geo.NewSize(120, 40))
 	txt := canvas.NewText("  dragging  ", theme.Color(theme.ColorNameForegroundOnPrimary))
 	txt.Move(geo.NewPos(8, 10))
@@ -110,9 +110,9 @@ func dragGhost() core.CanvasObject {
 
 func (b *dragBox) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNamePrimary))
-	bg.CornerRadius = 12
+	bg.SetCornerRadius(12)
 	label := canvas.NewText("  drag me out  ", theme.Color(theme.ColorNameForegroundOnPrimary))
-	label.Alignment = bellui.TextAlignCenter
+	label.SetAlignment(bellui.TextAlignCenter)
 	return &dragBoxRenderer{bg: bg, label: label, objects: []core.CanvasObject{bg, label}}
 }
 

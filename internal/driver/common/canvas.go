@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/container"
@@ -197,18 +199,18 @@ func (c *Canvas) DrawDebugOverlay(obj core.CanvasObject, pos geo.Position, size 
 	switch obj.(type) {
 	case core.Widget:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0xcc, G: 0x33, B: 0x33, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 
-		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor)
-		t.TextSize = 10
+		t := canvas.NewText(reflect.ValueOf(obj).Elem().Type().Name(), r.StrokeColor())
+		t.SetTextSize(10)
 		c.Painter().Paint(t, pos.AddXY(2, 2), size)
 	case *bellui.Container:
 		r := canvas.NewRectangle(color.Transparent)
-		r.StrokeColor = color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff}
-		r.StrokeWidth = 1
+		r.SetStrokeColor(color.NRGBA{R: 0x33, G: 0x33, B: 0xcc, A: 0xff})
+		r.SetStrokeWidth(1)
 		r.Resize(obj.Size())
 		c.Painter().Paint(r, pos, size)
 	}
@@ -478,6 +480,7 @@ func (c *Canvas) FreeDirtyTextures() uint64 {
 	c.dirtyRegion.Reset()
 	var inSight uint64
 	for object := c.refreshQueue.Out(); object != nil; object = c.refreshQueue.Out() {
+		shapes.Taken(object)
 		c.freeObject(object)
 		if !c.isOffscreen(object) {
 			inSight++
@@ -843,7 +846,7 @@ func (c *Canvas) Refresh(obj core.CanvasObject) {
 		// refresh made stale.
 		return
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // MarkMinSizeDirty records that obj may report a different min size, so the
@@ -1038,7 +1041,7 @@ func (c *Canvas) SetDirection(d bellui.Direction) {
 			}()
 		}
 	}
-	async.EnsureMain(c.SetDirty)
+	async.EnsureMainOn(c, (*Canvas).SetDirty)
 }
 
 // SetContentTreeAndFocusMgr sets content tree and focus manager.
@@ -1306,8 +1309,12 @@ func (c *Canvas) focusManager() *app.FocusManager {
 func (c *Canvas) freeObject(object core.CanvasObject) {
 	// Streaming rasters keep their GPU texture alive for in-place updates; the
 	// GL and WebGPU painters both refresh it from drawRaster (#34).
-	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming {
-		return
+	if rast, ok := object.(*canvas.Raster); ok && rast.Streaming() {
+		stream := shapes.StreamOf(rast)
+		if !stream.Remake {
+			return
+		}
+		stream.Remake = false
 	}
 	// Image.Refresh will trigger a refresh specific to the object,
 	// while recursing on parent widget would just lead to a double texture upload.

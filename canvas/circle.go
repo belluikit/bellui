@@ -17,20 +17,20 @@ var _ core.CanvasObject = (*Circle)(nil)
 // Circle describes a colored circle primitive in a Bellui canvas
 type Circle struct {
 	node      tree.Node
-	Position1 geo.Position // The current top-left position of the Circle
-	Position2 geo.Position // The current bottomright position of the Circle
+	position1 geo.Position // top left
+	position2 geo.Position // bottom right
 	hidden    bool         // Is this circle currently hidden
 
-	FillColor   color.Color // The circle fill color
-	StrokeColor color.Color // The circle stroke color
-	StrokeWidth float32     // The stroke width of the circle
+	fillColor   color.Color
+	strokeColor color.Color
+	strokeWidth float32
 
 	transform geo.Matrix
 }
 
 // NewCircle returns a new Circle instance
 func NewCircle(color color.Color) *Circle {
-	return &Circle{FillColor: color}
+	return &Circle{fillColor: color}
 }
 
 // Hide will set this circle to not be visible
@@ -59,13 +59,13 @@ func (c *Circle) HeightForWidth(float32) float32 { return c.MinSize().Height }
 // Move the circle object to a new position, relative to its parent / canvas
 func (c *Circle) Move(pos geo.Position) {
 	own.Check()
-	if c.Position1 == pos {
+	if c.position1 == pos {
 		return
 	}
 
 	size := c.size()
-	c.Position1 = pos
-	c.Position2 = c.Position1.Add(size)
+	c.position1 = pos
+	c.position2 = c.position1.Add(size)
 
 	repaint(c)
 }
@@ -73,7 +73,7 @@ func (c *Circle) Move(pos geo.Position) {
 // Position gets the current top-left position of this circle object, relative to its parent / canvas
 func (c *Circle) Position() geo.Position {
 	own.Check()
-	return c.Position1
+	return c.position1
 }
 
 // Refresh causes this object to be redrawn with its configured state.
@@ -89,7 +89,7 @@ func (c *Circle) Resize(size geo.Size) {
 		return
 	}
 
-	c.Position2 = c.Position1.Add(size)
+	c.position2 = c.position1.Add(size)
 
 	redraw(c)
 }
@@ -115,8 +115,8 @@ func (c *Circle) Size() geo.Size {
 
 func (c *Circle) size() geo.Size {
 	return geo.NewSize(
-		float32(math.Abs(float64(c.Position2.X)-float64(c.Position1.X))),
-		float32(math.Abs(float64(c.Position2.Y)-float64(c.Position1.Y))),
+		float32(math.Abs(float64(c.position2.X)-float64(c.position1.X))),
+		float32(math.Abs(float64(c.position2.Y)-float64(c.position1.Y))),
 	)
 }
 
@@ -152,3 +152,103 @@ func (c *Circle) Visible() bool {
 func (c *Circle) TreeNode() *tree.Node { return &c.node }
 
 func (c *Circle) noteDrawn(core.CanvasObject) { c.node.Drawn(c) }
+
+// FillColor is the colour inside the circle. Nil fills nothing.
+//
+// Since: 2.0
+func (c *Circle) FillColor() color.Color {
+	own.Check()
+	return c.fillColor
+}
+
+// SetFillColor changes [Circle.FillColor] and draws the shape again.
+//
+// Since: 2.0
+func (c *Circle) SetFillColor(fillColor color.Color) {
+	own.Check()
+	was := c.fillColor
+	c.fillColor = fillColor
+	if !sameColor(was, fillColor) {
+		changed(&c.node, c)
+	}
+}
+
+// StrokeColor is the colour of the line around the circle.
+//
+// Since: 2.0
+func (c *Circle) StrokeColor() color.Color {
+	own.Check()
+	return c.strokeColor
+}
+
+// SetStrokeColor changes [Circle.StrokeColor] and draws the shape again.
+//
+// Since: 2.0
+func (c *Circle) SetStrokeColor(strokeColor color.Color) {
+	own.Check()
+	was := c.strokeColor
+	c.strokeColor = strokeColor
+	if !sameColor(was, strokeColor) {
+		changed(&c.node, c)
+	}
+}
+
+// StrokeWidth is how wide the line around the circle is.
+//
+// Since: 2.0
+func (c *Circle) StrokeWidth() float32 {
+	own.Check()
+	return c.strokeWidth
+}
+
+// SetStrokeWidth changes [Circle.StrokeWidth] and draws the shape again.
+//
+// Since: 2.0
+func (c *Circle) SetStrokeWidth(strokeWidth float32) {
+	own.Check()
+	if c.strokeWidth == strokeWidth {
+		return
+	}
+	c.strokeWidth = strokeWidth
+	changed(&c.node, c)
+}
+
+// Position1 is the top left of the box the circle is in.
+//
+// Since: 2.0
+func (c *Circle) Position1() geo.Position {
+	own.Check()
+	return c.position1
+}
+
+// SetPosition1 changes [Circle.Position1] and draws the shape again.
+//
+// Since: 2.0
+func (c *Circle) SetPosition1(pos geo.Position) {
+	own.Check()
+	if c.position1 == pos {
+		return
+	}
+	c.position1 = pos
+	changed(&c.node, c)
+}
+
+// Position2 is the bottom right of the box the circle is in.
+//
+// Since: 2.0
+func (c *Circle) Position2() geo.Position {
+	own.Check()
+	return c.position2
+}
+
+// SetPosition2 changes [Circle.Position2] and draws the shape again.
+//
+// Since: 2.0
+func (c *Circle) SetPosition2(pos geo.Position) {
+	own.Check()
+	if c.position2 == pos {
+		return
+	}
+	c.position2 = pos
+	changed(&c.node, c)
+}

@@ -228,6 +228,6 @@ func TestBlockLazy_SizeInAThemeOverride(t *testing.T) {
 
 	want := test.NewTheme().Size(theme.SizeNameText)
 	shown := rt.blocks[0].segs[0].(*TextSegment)
-	assert.Equal(t, want, rt.cachedSegmentVisual(shown, 0).(*canvas.Text).TextSize)
+	assert.Equal(t, want, rt.cachedSegmentVisual(shown, 0).(*canvas.Text).TextSize())
 	assert.Equal(t, want, rt.blocks[len(rt.blocks)-2].segs[0].(*TextSegment).size(), "one not scrolled to yet")
 }

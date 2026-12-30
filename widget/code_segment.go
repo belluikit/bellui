@@ -110,8 +110,8 @@ func (r *richCodeBlockRenderer) buildObjects() {
 			}
 			col := syntaxColor(tok.kind, variant)
 			txt := canvas.NewText(tok.text, col)
-			txt.TextSize = textSize
-			txt.TextStyle = monoStyle
+			txt.SetTextSize(textSize)
+			txt.SetTextStyle(monoStyle)
 			sz := bellui.MeasureText(tok.text, textSize, monoStyle)
 			txt.Move(geo.NewPos(x, y))
 			txt.Resize(sz)

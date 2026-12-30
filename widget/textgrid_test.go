@@ -217,10 +217,10 @@ func TestTextGrid_SetText_Overflow(t *testing.T) {
 	row0 := content.visible[0].(*textGridRow)
 	row1 := content.visible[1].(*textGridRow)
 	row2 := content.visible[2].(*textGridRow)
-	assert.Equal(t, "H", row0.objects[1].(*canvas.Text).Text)
-	assert.Equal(t, "g", row0.objects[28].(*canvas.Text).Text)
-	assert.Equal(t, "t", row1.objects[1].(*canvas.Text).Text)
-	assert.Equal(t, " ", row2.objects[1].(*canvas.Text).Text)
+	assert.Equal(t, "H", row0.objects[1].(*canvas.Text).Text())
+	assert.Equal(t, "g", row0.objects[28].(*canvas.Text).Text())
+	assert.Equal(t, "t", row1.objects[1].(*canvas.Text).Text())
+	assert.Equal(t, " ", row2.objects[1].(*canvas.Text).Text())
 
 	grid.SetText("Replace")
 	grid.Refresh()
@@ -229,9 +229,9 @@ func TestTextGrid_SetText_Overflow(t *testing.T) {
 	assert.Equal(t, 2, len(content.visible))
 	assert.Len(t, grid.rows[0].Cells, 7)
 
-	assert.Equal(t, "R", row0.objects[1].(*canvas.Text).Text)
-	assert.Equal(t, " ", row0.objects[28].(*canvas.Text).Text)
-	assert.Equal(t, " ", row1.objects[1].(*canvas.Text).Text)
+	assert.Equal(t, "R", row0.objects[1].(*canvas.Text).Text())
+	assert.Equal(t, " ", row0.objects[28].(*canvas.Text).Text())
+	assert.Equal(t, " ", row1.objects[1].(*canvas.Text).Text())
 }
 
 func TestTextGrid_SetRowStyle(t *testing.T) {
@@ -427,7 +427,7 @@ func assertGridContent(t *testing.T, g *TextGrid, expected string) {
 			rend2 := test.TempWidgetRenderer(t, row).(*textGridRowRenderer)
 
 			_, fg := rendererCell(rend2, x)
-			assert.Equal(t, string(r), string([]rune(fg.Text)[0]))
+			assert.Equal(t, string(r), string([]rune(fg.Text())[0]))
 			x++
 		}
 	}
@@ -448,19 +448,19 @@ func assertGridStyle(t *testing.T, g *TextGrid, content string, expectedStyles m
 			bg, fg := rendererCell(rend2, x)
 
 			if r == ' ' {
-				assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color)
-				assert.Equal(t, color.Transparent, bg.FillColor)
+				assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color())
+				assert.Equal(t, color.Transparent, bg.FillColor())
 			} else if expected != nil {
 				if expected.TextColor() == nil {
-					assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color)
+					assert.Equal(t, theme.Color(theme.ColorNameForeground), fg.Color())
 				} else {
-					assert.Equal(t, expected.TextColor(), fg.Color)
+					assert.Equal(t, expected.TextColor(), fg.Color())
 				}
 
 				if expected.BackgroundColor() == nil {
-					assert.Equal(t, color.Transparent, bg.FillColor)
+					assert.Equal(t, color.Transparent, bg.FillColor())
 				} else {
-					assert.Equal(t, expected.BackgroundColor(), bg.FillColor)
+					assert.Equal(t, expected.BackgroundColor(), bg.FillColor())
 				}
 			}
 
@@ -469,7 +469,7 @@ func assertGridStyle(t *testing.T, g *TextGrid, content string, expectedStyles m
 				style = expected.Style()
 			}
 			style.Monospace = true
-			assert.Equal(t, style, fg.TextStyle)
+			assert.Equal(t, style, fg.TextStyle())
 			x++
 		}
 	}

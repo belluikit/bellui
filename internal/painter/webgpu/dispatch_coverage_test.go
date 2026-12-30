@@ -19,7 +19,7 @@ func newPathText(s string) *canvas.TextOnPath {
 		pt.MoveTo(10, 60)
 		pt.QuadTo(90, 0, 170, 60)
 	})
-	top.TextSize = 14
+	top.SetTextSize(14)
 	top.Resize(top.MinSize())
 	return top
 }

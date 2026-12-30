@@ -142,7 +142,7 @@ func TestEntry_Virtual_WindowContentCorrect(t *testing.T) {
 	for k := 0; k < len(r.origObjs); k += 5 {
 		txt, ok := r.origObjs[k].(*canvas.Text)
 		require.True(t, ok)
-		assert.Equal(t, fmt.Sprintf("line %d", e.text.winStart+k), txt.Text)
+		assert.Equal(t, fmt.Sprintf("line %d", e.text.winStart+k), txt.Text())
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
 	"github.com/belluikit/bellui/v2/internal/own"
+	"github.com/belluikit/bellui/v2/internal/shapes"
 	"github.com/belluikit/bellui/v2/internal/ycbcr"
 )
 
@@ -18,44 +19,11 @@ var _ core.CanvasObject = (*Raster)(nil)
 type Raster struct {
 	baseObject
 
-	// Render the raster image from code
-	Generator func(w, h int) image.Image
-
-	// Set a translucency value > 0.0 to fade the raster
-	Translucency float64
-	// Specify the type of scaling interpolation applied to the raster if it is not full-size
-	// Since: 1.0
-	ScaleMode ImageScale
-
-	// Streaming enables in-place texture updates.
-	// When true, Refresh() reuses the existing GPU texture — uploading only the
-	// new pixels — instead of deleting and recreating it on every frame. Ideal
-	// for video playback. Honoured by the GL and WebGPU painters; the software
-	// painter re-draws the current pixels each paint, so Streaming is a no-op
-	// there rather than a behaviour change.
-	Streaming bool
-
-	// StreamPix holds raw premultiplied-RGBA pixel data set via SetPixels.
-	// Read by the painter; do not set directly — use SetPixels.
-	StreamPix []byte
-	// StreamPixW and StreamPixH are the dimensions of StreamPix data.
-	StreamPixW, StreamPixH int
-
-	// StreamTexW and StreamTexH track the allocated GL texture dimensions.
-	// Managed by the painter to detect size changes.
-	StreamTexW, StreamTexH int
-
-	// StreamYCbCr holds a video frame set via SetYCbCr, with the colour
-	// matrix and range it was encoded with. Read by the painter; do not set
-	// directly — use SetYCbCr.
-	//
-	// Experimental: see SetYCbCr.
-	StreamYCbCr *image.YCbCr
-	// StreamMatrix is StreamYCbCr's colour matrix.
-	StreamMatrix YCbCrMatrix
-	// StreamFullRange is true when StreamYCbCr uses every byte value, and
-	// false for the limited ("TV") range most video uses.
-	StreamFullRange bool
+	generator    func(w, h int) image.Image
+	translucency float64
+	scaleMode    ImageScale
+	streaming    bool
+	stream       shapes.Stream // from SetPixels or SetYCbCr
 }
 
 // YCbCrMatrix is the colour matrix a Y'CbCr video frame was encoded with.
@@ -73,9 +41,9 @@ const (
 )
 
 // Alpha is a convenience function that returns the alpha value for a raster
-// based on its Translucency value. The result is 1.0 - Translucency.
+// based on its translucency. The result is 1.0 - [Raster.Translucency].
 func (r *Raster) Alpha() float64 {
-	return 1.0 - r.Translucency
+	return 1.0 - r.translucency
 }
 
 // Hide will set this raster to not be visible
@@ -115,19 +83,18 @@ func (r *Raster) Refresh() {
 // SetPixels updates the raster's pixel data directly with raw RGBA bytes.
 // The provided data must be premultiplied RGBA with 4 bytes per pixel, and
 // width*height*4 must equal len(pix). This is the fastest path for
-// video frame updates when Streaming is true. It automatically calls
-// Refresh to trigger a repaint.
+// video frame updates when [Raster.Streaming] is true. The raster is drawn
+// again, also for the same slice, whose bytes may be others by now.
 //
-// A raster driven purely by SetPixels needs no Generator: every painter reads
+// A raster driven purely by SetPixels needs no generator: every painter reads
 // the supplied pixels in preference to it. Until the first SetPixels call such
 // a raster simply has no content and draws nothing.
 func (r *Raster) SetPixels(pix []byte, width, height int) {
 	own.Check()
-	r.StreamPix = pix
-	r.StreamPixW = width
-	r.StreamPixH = height
-	r.StreamYCbCr = nil
-	Refresh(r)
+	s := &r.stream
+	s.Pix, s.W, s.H = pix, width, height
+	s.YCbCr = nil
+	changed(&r.node, r)
 }
 
 // SetYCbCr updates the raster's content with a video frame as it was decoded:
@@ -137,7 +104,7 @@ func (r *Raster) SetPixels(pix []byte, width, height int) {
 // on the processor. The GL and software painters convert on the processor, by
 // the same matrix and range. Any subsample ratio
 // image.YCbCr has is drawn. It replaces anything set by SetPixels, and
-// automatically calls Refresh to trigger a repaint.
+// the raster is drawn again.
 //
 // The raster keeps img, not a copy: do not write to it until a later
 // SetYCbCr or SetPixels call has replaced it. A video surface alternates
@@ -148,42 +115,38 @@ func (r *Raster) SetPixels(pix []byte, width, height int) {
 // stable alternative is SetPixels with RGBA converted on the processor.
 func (r *Raster) SetYCbCr(img *image.YCbCr, matrix YCbCrMatrix, fullRange bool) {
 	own.Check()
-	r.StreamYCbCr = img
-	r.StreamMatrix = matrix
-	r.StreamFullRange = fullRange
-	r.StreamPix = nil
-	r.StreamPixW, r.StreamPixH = 0, 0
-	Refresh(r)
+	s := &r.stream
+	s.YCbCr, s.Matrix, s.FullRange = img, int(matrix), fullRange
+	s.Pix, s.W, s.H = nil, 0, 0
+	changed(&r.node, r)
 }
 
 // PixelImage returns the raster's current content at the requested size: the
 // data supplied by [Raster.SetPixels] or [Raster.SetYCbCr] when there is any
 // (a Y'CbCr frame converted to RGBA by its own colour matrix and range),
-// otherwise the output of Generator. It returns nil when the raster has neither, so painters can
-// skip an empty raster instead of dereferencing a nil Generator.
+// otherwise the output of the generator. It returns nil when the raster has neither, so painters can
+// skip an empty raster instead of calling a nil generator.
 //
 // The pixel data is copied, so the caller may keep the result after the next
-// SetPixels call. Painters with an in-place upload path should read StreamPix
-// directly rather than pay for that copy every frame.
+// SetPixels call.
 //
 // Since: 1.0
 func (r *Raster) PixelImage(w, h int) image.Image {
 	own.Check()
-	pix, pixW, pixH := r.StreamPix, r.StreamPixW, r.StreamPixH
+	pix, pixW, pixH := r.stream.Pix, r.stream.W, r.stream.H
 	if pixW > 0 && pixH > 0 && len(pix) >= pixW*pixH*4 {
 		img := image.NewRGBA(image.Rect(0, 0, pixW, pixH))
 		copy(img.Pix, pix)
 		return img
 	}
-	if yuv := r.StreamYCbCr; yuv != nil && !yuv.Rect.Empty() {
-		img := ycbcr.ToRGBA(yuv, int(r.StreamMatrix), r.StreamFullRange)
-		return img
+	if yuv := r.stream.YCbCr; yuv != nil && !yuv.Rect.Empty() {
+		return ycbcr.ToRGBA(yuv, r.stream.Matrix, r.stream.FullRange)
 	}
 
-	if r.Generator == nil {
+	if r.generator == nil {
 		return nil
 	}
-	return r.Generator(w, h)
+	return r.generator(w, h)
 }
 
 // NewRaster returns a new Image instance that is rendered dynamically using
@@ -191,7 +154,7 @@ func (r *Raster) PixelImage(w, h int) image.Image {
 // Images returned from this method should draw dynamically to fill the width
 // and height parameters passed to pixelColor.
 func NewRaster(generate func(w, h int) image.Image) *Raster {
-	return &Raster{Generator: generate}
+	return &Raster{generator: generate}
 }
 
 type pixelRaster struct {
@@ -207,7 +170,7 @@ type pixelRaster struct {
 func NewRasterWithPixels(pixelColor func(x, y, w, h int) color.Color) *Raster {
 	pix := &pixelRaster{}
 	pix.r = &Raster{
-		Generator: func(w, h int) image.Image {
+		generator: func(w, h int) image.Image {
 			if pix.img == nil || pix.img.Bounds().Size().X != w || pix.img.Bounds().Size().Y != h {
 				// raster first pixel, figure out color type
 				var dst draw.Image
@@ -261,7 +224,7 @@ type subImg interface {
 // If smaller than the target space, the image will be padded with zero-pixels to the target size.
 func NewRasterFromImage(img image.Image) *Raster {
 	return &Raster{
-		Generator: func(w int, h int) image.Image {
+		generator: func(w int, h int) image.Image {
 			bounds := img.Bounds()
 
 			rect := image.Rect(0, 0, w, h)
@@ -318,4 +281,91 @@ func NewRasterFromImage(img image.Image) *Raster {
 			return dst
 		},
 	}
+}
+
+// Generator is the function that makes the picture, at the size in pixels it is
+// drawn at. What [Raster.SetPixels] or [Raster.SetYCbCr] gave is drawn in place
+// of it.
+//
+// Since: 2.0
+func (r *Raster) Generator() func(w, h int) image.Image {
+	own.Check()
+	return r.generator
+}
+
+// SetGenerator changes [Raster.Generator] and draws the shape again. It does so
+// also for the same function, as functions cannot be compared.
+//
+// Since: 2.0
+func (r *Raster) SetGenerator(generate func(w, h int) image.Image) {
+	own.Check()
+	if r.generator == nil && generate == nil {
+		return
+	}
+	r.generator = generate
+	changed(&r.node, r)
+}
+
+// Translucency is how much of what is under the raster shows through, from 0 to
+// 1.
+//
+// Since: 2.0
+func (r *Raster) Translucency() float64 {
+	own.Check()
+	return r.translucency
+}
+
+// SetTranslucency changes [Raster.Translucency] and draws the shape again.
+//
+// Since: 2.0
+func (r *Raster) SetTranslucency(translucency float64) {
+	own.Check()
+	if r.translucency == translucency {
+		return
+	}
+	r.translucency = translucency
+	changed(&r.node, r)
+}
+
+// ScaleMode is how a picture of another size than the raster is scaled.
+//
+// Since: 2.0
+func (r *Raster) ScaleMode() ImageScale {
+	own.Check()
+	return r.scaleMode
+}
+
+// SetScaleMode changes [Raster.ScaleMode] and draws the shape again.
+//
+// Since: 2.0
+func (r *Raster) SetScaleMode(mode ImageScale) {
+	own.Check()
+	if r.scaleMode == mode {
+		return
+	}
+	r.scaleMode = mode
+	r.stream.Remake = r.streaming
+	changed(&r.node, r)
+}
+
+// Streaming is whether each new picture is put into the texture of the last one.
+// That saves making a texture for each frame, as of a video. The software
+// painter, which has no textures, draws the same either way.
+//
+// Since: 2.0
+func (r *Raster) Streaming() bool {
+	own.Check()
+	return r.streaming
+}
+
+// SetStreaming changes [Raster.Streaming] and draws the shape again.
+//
+// Since: 2.0
+func (r *Raster) SetStreaming(streaming bool) {
+	own.Check()
+	if r.streaming == streaming {
+		return
+	}
+	r.streaming = streaming
+	changed(&r.node, r)
 }

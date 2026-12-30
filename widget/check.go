@@ -353,7 +353,7 @@ func (c *Check) CreateRenderer() core.WidgetRenderer {
 	icon := canvas.NewImageFromResource(th.Icon(theme.IconNameCheckButton))
 
 	text := canvas.NewText(c.text, th.Color(theme.ColorNameForeground, v))
-	text.Alignment = bellui.TextAlignLeading
+	text.SetAlignment(bellui.TextAlignLeading)
 
 	focusIndicator := canvas.NewCircle(th.Color(theme.ColorNameBackground, v))
 	ripple := widget.AttachPress(&c.pressTarget, c.pressShape)
@@ -525,10 +525,10 @@ func (c *checkRenderer) Layout(size geo.Size) {
 
 // applyTheme updates this Check to the current theme
 func (c *checkRenderer) applyTheme(th bellui.Theme, v bellui.ThemeVariant) {
-	c.label.Color = th.Color(theme.ColorNameOnSurface, v)
-	c.label.TextSize = th.Size(theme.SizeNameText)
+	c.label.SetColor(th.Color(theme.ColorNameOnSurface, v))
+	c.label.SetTextSize(th.Size(theme.SizeNameText))
 	if c.check.Disabled() {
-		c.label.Color = th.Color(theme.ColorNameDisabled, v)
+		c.label.SetColor(th.Color(theme.ColorNameDisabled, v))
 	}
 }
 
@@ -545,7 +545,7 @@ func (c *checkRenderer) Refresh() {
 
 // must be called while holding c.check.propertyLock for reading
 func (c *checkRenderer) updateLabel() {
-	c.label.Text = c.check.text
+	c.label.SetText(c.check.text)
 }
 
 // must be called while holding c.check.propertyLock for reading
@@ -572,9 +572,9 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 		res.ColorName = theme.ColorNameDisabled
 		bgRes.ColorName = theme.ColorNameBackground
 	}
-	c.icon.Resource = res
+	c.icon.SetResource(res)
 	c.icon.Refresh()
-	c.bg.Resource = bgRes
+	c.bg.SetResource(bgRes)
 	if marked {
 		c.bg.Show()
 	} else {
@@ -586,13 +586,13 @@ func (c *checkRenderer) updateResource(th bellui.Theme) {
 // must be called while holding c.check.propertyLock for reading
 func (c *checkRenderer) updateFocusIndicator(th bellui.Theme, v bellui.ThemeVariant) {
 	if c.check.Disabled() {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	} else if c.check.focused {
-		c.focusIndicator.FillColor = theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerFocus(th.Color(theme.ColorNamePrimary, v)))
 	} else if c.check.hovered {
-		c.focusIndicator.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
+		c.focusIndicator.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
 	} else {
-		c.focusIndicator.FillColor = color.Transparent
+		c.focusIndicator.SetFillColor(color.Transparent)
 	}
 }
 

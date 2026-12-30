@@ -101,14 +101,14 @@ func newDateYearCell(onTap func(int)) *dateYearCell {
 	c := &dateYearCell{onTap: onTap}
 	c.bg = &canvas.Rectangle{}
 	c.label = canvas.NewText("", color.White)
-	c.label.Alignment = bellui.TextAlignCenter
+	c.label.SetAlignment(bellui.TextAlignCenter)
 	c.ExtendBaseWidget(c)
 	return c
 }
 
 func (c *dateYearCell) setYear(y int) {
 	c.year = y
-	c.label.Text = strconv.Itoa(y)
+	c.label.SetText(strconv.Itoa(y))
 }
 
 func (c *dateYearCell) CreateRenderer() core.WidgetRenderer {
@@ -145,8 +145,8 @@ func (c *dateYearCell) pressShape() (internalWidget.PressShape, bool) {
 	return internalWidget.PressShape{
 		Pos:          c.bg.Position(),
 		Size:         c.bg.Size(),
-		CornerRadius: c.bg.CornerRadius,
-		Content:      c.label.Color,
+		CornerRadius: c.bg.CornerRadius(),
+		Content:      c.label.Color(),
 		FromCenter:   true,
 	}, true
 }
@@ -155,7 +155,7 @@ func (c *dateYearCell) pressShape() (internalWidget.PressShape, bool) {
 func (c *dateYearCell) AccessibleRole() core.AccessibleRole { return core.RoleButton }
 
 // AccessibleLabel returns the year.
-func (c *dateYearCell) AccessibleLabel() string { return c.label.Text }
+func (c *dateYearCell) AccessibleLabel() string { return c.label.Text() }
 
 // AccessibleState reports whether this is the year shown, and the cursor.
 func (c *dateYearCell) AccessibleState() core.AccessibleState {
@@ -194,7 +194,7 @@ func (r *dateYearCellRenderer) Layout(size geo.Size) {
 	w := geo.Min(size.Width-8, yearChipWidth)
 	r.cell.bg.Move(geo.NewPos((size.Width-w)/2, 4))
 	r.cell.bg.Resize(geo.NewSize(w, h))
-	r.cell.bg.CornerRadius = h / 2
+	r.cell.bg.SetCornerRadius(h / 2)
 
 	labelH := r.cell.label.MinSize().Height
 	r.cell.label.Move(geo.NewPos(0, (size.Height-labelH)/2))
@@ -211,22 +211,22 @@ func (r *dateYearCellRenderer) Refresh() {
 func styleYearCell(c *dateYearCell, th bellui.Theme, v bellui.ThemeVariant, thisYear bool) {
 	switch {
 	case c.selected:
-		c.bg.FillColor = th.Color(theme.ColorNamePrimary, v)
-		c.bg.StrokeWidth = 0
-		c.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, v)
+		c.bg.SetFillColor(th.Color(theme.ColorNamePrimary, v))
+		c.bg.SetStrokeWidth(0)
+		c.label.SetColor(th.Color(theme.ColorNameForegroundOnPrimary, v))
 	case thisYear:
-		c.bg.FillColor = color.Transparent
-		c.bg.StrokeWidth = 1
-		c.bg.StrokeColor = th.Color(theme.ColorNamePrimary, v)
-		c.label.Color = th.Color(theme.ColorNamePrimary, v)
+		c.bg.SetFillColor(color.Transparent)
+		c.bg.SetStrokeWidth(1)
+		c.bg.SetStrokeColor(th.Color(theme.ColorNamePrimary, v))
+		c.label.SetColor(th.Color(theme.ColorNamePrimary, v))
 	default:
-		c.bg.FillColor = color.Transparent
-		c.bg.StrokeWidth = 0
-		c.label.Color = th.Color(theme.ColorNameOnSurfaceVariant, v)
+		c.bg.SetFillColor(color.Transparent)
+		c.bg.SetStrokeWidth(0)
+		c.label.SetColor(th.Color(theme.ColorNameOnSurfaceVariant, v))
 	}
 	if c.focused {
-		c.bg.StrokeWidth = 2
-		c.bg.StrokeColor = th.Color(theme.ColorNameFocus, v)
+		c.bg.SetStrokeWidth(2)
+		c.bg.SetStrokeColor(th.Color(theme.ColorNameFocus, v))
 	}
 }
 

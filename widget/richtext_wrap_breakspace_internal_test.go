@@ -32,15 +32,15 @@ func row0GlyphsEnd(t *testing.T, rt *RichText) float32 {
 		if tx.Position().Y != y0 {
 			continue
 		}
-		trimmed := strings.TrimRight(tx.Text, " ")
+		trimmed := strings.TrimRight(tx.Text(), " ")
 		if trimmed == "" {
 			continue
 		}
-		full := bellui.MeasureText(tx.Text, tx.TextSize, tx.TextStyle).Width
-		glyphs := bellui.MeasureText(trimmed, tx.TextSize, tx.TextStyle).Width
+		full := bellui.MeasureText(tx.Text(), tx.TextSize(), tx.TextStyle()).Width
+		glyphs := bellui.MeasureText(trimmed, tx.TextSize(), tx.TextStyle()).Width
 		x := tx.Position().X
 		var e float32
-		switch tx.Alignment {
+		switch tx.Alignment() {
 		case bellui.TextAlignTrailing:
 			e = x + tx.Size().Width - (full - glyphs)
 		case bellui.TextAlignCenter:

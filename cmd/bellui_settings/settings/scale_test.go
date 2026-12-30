@@ -37,8 +37,8 @@ func TestMakeScalePreviews(t *testing.T) {
 	previews := s.makeScalePreviews(1.0)
 
 	assert.Equal(t, 5, len(previews))
-	assert.Equal(t, theme.TextSize(), previews[2].(*canvas.Text).TextSize)
+	assert.Equal(t, theme.TextSize(), previews[2].(*canvas.Text).TextSize())
 
 	s.appliedScale(1.5)
-	assert.Equal(t, theme.TextSize()/1.5, previews[2].(*canvas.Text).TextSize)
+	assert.Equal(t, theme.TextSize()/1.5, previews[2].(*canvas.Text).TextSize())
 }

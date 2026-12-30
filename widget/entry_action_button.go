@@ -53,7 +53,7 @@ func (b *entryActionButton) CreateRenderer() core.WidgetRenderer {
 	b.ExtendBaseWidget(b)
 	layer := canvas.NewRectangle(color.Transparent)
 	icon := canvas.NewImageFromResource(nil)
-	icon.FillMode = canvas.ImageFillContain
+	icon.SetFillMode(canvas.ImageFillContain)
 	ripple := internalwidget.AttachPress(&b.pressTarget, b.pressShape)
 	r := &entryActionButtonRenderer{
 		BaseRenderer: internalwidget.NewBaseRenderer([]core.CanvasObject{layer, ripple, icon}),
@@ -191,7 +191,7 @@ func (r *entryActionButtonRenderer) Layout(size geo.Size) {
 	pos, circle := circleIn(size)
 	r.layer.Move(pos)
 	r.layer.Resize(circle)
-	r.layer.CornerRadius = circle.Width / 2
+	r.layer.SetCornerRadius(circle.Width / 2)
 	iconSize := r.button.Theme().Size(theme.SizeNameInlineIcon)
 	r.icon.Resize(geo.NewSquareSize(iconSize))
 	r.icon.Move(geo.NewPos((size.Width-iconSize)/2, (size.Height-iconSize)/2))
@@ -205,24 +205,24 @@ func (r *entryActionButtonRenderer) MinSize() geo.Size {
 
 func (r *entryActionButtonRenderer) Refresh() {
 	b := r.button
-	r.layer.FillColor = color.Transparent
+	r.layer.SetFillColor(color.Transparent)
 	if !b.Disabled() {
 		switch {
 		case b.focused:
-			r.layer.FillColor = theme.StateLayerFocus(b.contentColor())
+			r.layer.SetFillColor(theme.StateLayerFocus(b.contentColor()))
 		case b.hovered:
-			r.layer.FillColor = theme.StateLayerHover(b.contentColor())
+			r.layer.SetFillColor(theme.StateLayerHover(b.contentColor()))
 		}
 	}
 	r.layer.Refresh()
 
-	r.icon.Resource = nil
+	r.icon.SetResource(nil)
 	if b.icon != nil {
 		name := theme.ColorNameOnSurfaceVariant
 		if b.Disabled() {
 			name = theme.ColorNameDisabled
 		}
-		r.icon.Resource = theme.NewColoredResource(b.icon, name)
+		r.icon.SetResource(theme.NewColoredResource(b.icon, name))
 	}
 	r.icon.Refresh()
 	r.Layout(b.Size())

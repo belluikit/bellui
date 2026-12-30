@@ -29,9 +29,9 @@ func assertIndicatorShape(t *testing.T, item pressEvents, t0 *widget.PressTarget
 	r := widget.PressFeedbackOf(t0).Ripple
 	assert.Equal(t, indicator.Position(), r.Position(), "the pressed state is not on the indicator")
 	assert.Equal(t, indicator.Size(), r.Size())
-	assert.Equal(t, radius, r.CornerRadius)
-	assert.Equal(t, geo.NewPos(5, 6), r.Center, "the ripple does not start at the press")
-	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color)
+	assert.Equal(t, radius, r.CornerRadius())
+	assert.Equal(t, geo.NewPos(5, 6), r.Center(), "the ripple does not start at the press")
+	assertSameRGB(t, test.Theme().Color(want, bellui.CurrentApp().Settings().ThemeVariant()), r.Color())
 }
 
 func TestNavigationBarItem_PressFeedback(t *testing.T) {
@@ -43,7 +43,7 @@ func TestNavigationBarItem_PressFeedback(t *testing.T) {
 		item := items[i]
 		assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 		ind := cache.Renderer(item).(*navBarItemRenderer).indicator
-		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius(), want)
 	}
 	assertTapFromCode(t, &items[1].pressTarget, func() { items[1].PerformAccessibleAction("select") })
 }
@@ -57,7 +57,7 @@ func TestNavigationRailItem_PressFeedback(t *testing.T) {
 		item := items[i]
 		assertPressCycle(t, item, &item.pressTarget, item.HoverOut)
 		ind := cache.Renderer(item).(*navRailItemRenderer).indicator
-		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, ind, ind.CornerRadius(), want)
 	}
 	assertTapFromCode(t, &items[1].pressTarget, func() { items[1].PerformAccessibleAction("select") })
 }
@@ -83,6 +83,6 @@ func TestNavigationDrawerItem_PressFeedback(t *testing.T) {
 		// The whole item is its indicator.
 		bounds := canvas.NewRectangle(nil)
 		bounds.Resize(item.Size())
-		assertIndicatorShape(t, item, &item.pressTarget, bounds, item.bg.CornerRadius, want)
+		assertIndicatorShape(t, item, &item.pressTarget, bounds, item.bg.CornerRadius(), want)
 	}
 }

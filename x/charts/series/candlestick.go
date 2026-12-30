@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/core"
 	"github.com/belluikit/bellui/v2/geo"
@@ -172,12 +174,11 @@ func (r *candlestickRenderer) Render(ctx RenderContext) []core.CanvasObject {
 			if wick[0] >= bodyLo && wick[0] <= bodyHi {
 				continue
 			}
-			objects = append(objects, &canvas.Line{
-				Position1:   place.pos(cx, wick[0]),
-				Position2:   place.pos(cx, wick[1]),
-				StrokeColor: c,
-				StrokeWidth: wickWidth,
-			})
+			objects = append(objects, bellui.With(canvas.NewLine(c), func(l *canvas.Line) {
+				l.SetPosition1(place.pos(cx, wick[0]))
+				l.SetPosition2(place.pos(cx, wick[1]))
+				l.SetStrokeWidth(wickWidth)
+			}))
 		}
 
 		// Animation

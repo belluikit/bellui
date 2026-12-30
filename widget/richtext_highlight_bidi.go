@@ -159,7 +159,7 @@ func (r *textRenderer) runFragments(run StyleRun, p runPiece, txt *canvas.Text, 
 			col = c
 		}
 	}
-	style := txt.TextStyle
+	style := txt.TextStyle()
 	fragStyle := style
 	fragStyle.Direction = p.dir
 	if run.Italic {
@@ -173,7 +173,7 @@ func (r *textRenderer) runFragments(run StyleRun, p runPiece, txt *canvas.Text, 
 	// monospace code-editor use case bold and italic share glyph advance, so
 	// this is exact; for proportional fonts sub-line weight assumes equal
 	// advance.
-	size, _ := bellui.MeasureTextFull(p.text, textSize, style, txt.FontSource)
+	size, _ := bellui.MeasureTextFull(p.text, textSize, style, txt.FontSource())
 	pos := txt.Position()
 	x, w, h := pos.X+p.x, p.w, size.Height
 
@@ -186,9 +186,9 @@ func (r *textRenderer) runFragments(run StyleRun, p runPiece, txt *canvas.Text, 
 		out = append(out, bg)
 	}
 	frag := canvas.NewText(p.text, col)
-	frag.TextSize = textSize
-	frag.TextStyle = fragStyle
-	frag.FontSource = txt.FontSource
+	frag.SetTextSize(textSize)
+	frag.SetTextStyle(fragStyle)
+	frag.SetFontSource(txt.FontSource())
 	frag.Move(geo.NewPos(x, pos.Y))
 	frag.Resize(geo.NewSize(w, h))
 	out = append(out, frag)

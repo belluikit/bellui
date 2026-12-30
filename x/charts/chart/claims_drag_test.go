@@ -38,7 +38,7 @@ func TestChart_ClaimsDragMatchesWhatItActsOn(t *testing.T) {
 		{"3d", func(c *Chart) {
 			c.is3D = true
 			c.scene3D = fynecanvas.NewScene3D()
-			c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera)
+			c.orbitCam = fynecanvas.NewOrbitCamera(c.scene3D.Camera())
 		}},
 	}
 	// Straight along each axis: a zoomed chart's pan would also follow the

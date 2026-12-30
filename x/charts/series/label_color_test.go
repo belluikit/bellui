@@ -13,7 +13,7 @@ func textColors(objs []any) map[string]color.Color {
 	m := map[string]color.Color{}
 	for _, o := range objs {
 		if t, ok := o.(*canvas.Text); ok {
-			m[t.Text] = t.Color
+			m[t.Text()] = t.Color()
 		}
 	}
 	return m

@@ -146,10 +146,10 @@ func (si *ScrollIndicator) CreateRenderer() core.WidgetRenderer {
 	si.attach() // re-attach after a previous Destroy (e.g. hide/show cycle)
 
 	bg := canvas.NewRectangle(color.Transparent)
-	bg.CornerRadius = 4
+	bg.SetCornerRadius(4)
 
 	viewport := canvas.NewRectangle(color.Transparent)
-	viewport.CornerRadius = 3
+	viewport.SetCornerRadius(3)
 
 	r := &scrollIndicatorRenderer{
 		si:       si,
@@ -226,13 +226,13 @@ func (r *scrollIndicatorRenderer) Refresh() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bgColor := th.Color(theme.ColorNameOverlayBackground, v)
-	r.bg.FillColor = withAlpha(bgColor, 160)
-	r.bg.StrokeColor = withAlpha(th.Color(theme.ColorNameSeparator, v), 100)
-	r.bg.StrokeWidth = 1
+	r.bg.SetFillColor(withAlpha(bgColor, 160))
+	r.bg.SetStrokeColor(withAlpha(th.Color(theme.ColorNameSeparator, v), 100))
+	r.bg.SetStrokeWidth(1)
 	r.bg.Refresh()
 
 	vpColor := th.Color(theme.ColorNamePrimary, v)
-	r.viewport.FillColor = withAlpha(vpColor, 140)
+	r.viewport.SetFillColor(withAlpha(vpColor, 140))
 	r.viewport.Refresh()
 
 	r.positionIndicator(r.si.Size())

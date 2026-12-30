@@ -187,11 +187,11 @@ func TestImageSegment_InMemorySourceRenders(t *testing.T) {
 	test.NewTempApp(t)
 	seg := &ImageSegment{Image: testImage()}
 	vis := seg.Visual().(*richImage)
-	assert.NotNil(t, vis.img.Image, "in-memory image.Image is used directly")
-	assert.Nil(t, vis.img.Resource)
+	assert.NotNil(t, vis.img.Image(), "in-memory image.Image is used directly")
+	assert.Nil(t, vis.img.Resource())
 
 	res := bellui.NewStaticResource("x.png", []byte{0x89, 'P', 'N', 'G'})
 	seg2 := &ImageSegment{Resource: res}
 	vis2 := seg2.Visual().(*richImage)
-	assert.Equal(t, res, vis2.img.Resource)
+	assert.Equal(t, res, vis2.img.Resource())
 }

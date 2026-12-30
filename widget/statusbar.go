@@ -131,7 +131,7 @@ func (s *StatusBarLabel) StatusBarObject() core.CanvasObject {
 	}
 	if s.icon != nil {
 		s.image = canvas.NewImageFromResource(s.icon)
-		s.image.FillMode = canvas.ImageFillContain
+		s.image.SetFillMode(canvas.ImageFillContain)
 		s.image.SetMinSize(geo.NewSquareSize(theme.Size(theme.SizeNameCaptionText) + 2))
 		// Border (not HBox) so the label receives the section's remaining
 		// width — a truncating label's MinSize width is ~0, and an HBox

@@ -270,7 +270,7 @@ func composite(frame *image.RGBA, serial uint64) {
 	fmt.Printf("  frame %d: %dx%d\n", serial, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	raster := canvas.NewRaster(nil)
-	raster.Streaming = true
+	raster.SetStreaming(true)
 	raster.SetPixels(frame.Pix, frame.Bounds().Dx(), frame.Bounds().Dy())
 
 	badge := canvas.NewRectangle(overlayColor)

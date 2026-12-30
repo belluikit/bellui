@@ -394,6 +394,6 @@ func (r *entrySelectionHandleRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *entrySelectionHandleRenderer) Refresh() {
-	r.dot.FillColor = r.handle.owner.host.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant())
+	r.dot.SetFillColor(r.handle.owner.host.Theme().Color(theme.ColorNamePrimary, bellui.CurrentApp().Settings().ThemeVariant()))
 	r.dot.Refresh()
 }

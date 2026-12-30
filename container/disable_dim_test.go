@@ -148,7 +148,7 @@ func TestDisabledContainer_OwnLooksNotDimmedTwice(t *testing.T) {
 		}
 		var day core.CanvasObject
 		driver.WalkVisibleObjectTree(o, func(c core.CanvasObject, _, _ geo.Position, _ geo.Size) bool {
-			if tx, ok := c.(*canvas.Text); ok && tx.Text == "15" {
+			if tx, ok := c.(*canvas.Text); ok && tx.Text() == "15" {
 				day = c
 				return true
 			}

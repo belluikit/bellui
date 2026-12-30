@@ -193,8 +193,10 @@ func (t *TopAppBar) CreateRenderer() core.WidgetRenderer {
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	divider := canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
 	title := canvas.NewText(t.title, th.Color(theme.ColorNameOnSurface, v))
-	title.TextSize = th.Size(theme.SizeNameTitleLarge)
-	title.TextStyle.Bold = true
+	title.SetTextSize(th.Size(theme.SizeNameTitleLarge))
+	style := title.TextStyle()
+	style.Bold = true
+	title.SetTextStyle(style)
 
 	objects := []core.CanvasObject{bg, divider, title}
 
@@ -283,7 +285,7 @@ func (r *topAppBarRenderer) Layout(size geo.Size) {
 	if len(buttons) > 0 {
 		end = buttons[0].Position().X - padding*0.5
 	}
-	r.title.TextSize = th.Size(theme.SizeNameTitleLarge)
+	r.title.SetTextSize(th.Size(theme.SizeNameTitleLarge))
 	r.layoutTitle(x, end-x, size.Height)
 
 	// Under a right-to-left layout, reflect every child horizontally so the
@@ -392,8 +394,8 @@ func (r *topAppBarRenderer) showOverflow() {
 // bar's, such as an Arabic title in a first-strong direction scope in an
 // English bar, sits at the room's far end, where it starts (#1735).
 func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
-	shown := r.title.Text
-	r.title.Text = r.bar.title
+	shown := r.title.Text()
+	r.title.SetText(r.bar.title)
 	if r.title.MinSize().Width > room {
 		runes := []rune(r.bar.title)
 		keep := 0
@@ -404,20 +406,20 @@ func (r *topAppBarRenderer) layoutTitle(x, room, height float32) {
 		// The shaper's measure and MinSize can disagree by a fraction of a
 		// pixel, so trust MinSize, and shorten until it fits.
 		for ; keep >= 0; keep-- {
-			r.title.Text = string(runes[:keep]) + "…"
+			r.title.SetText(string(runes[:keep]) + "…")
 			if r.title.MinSize().Width <= room {
 				break
 			}
 		}
 		if keep < 0 {
-			r.title.Text = "" // not even the ellipsis fits
+			r.title.SetText("") // not even the ellipsis fits
 		}
 	}
-	if r.title.Text != shown {
+	if r.title.Text() != shown {
 		r.title.Refresh()
 	}
 	titleSize := r.title.MinSize()
-	if textdir.RTL(r.title.TextStyle.Direction, r.title.Text) != lang.IsRTLDirection() {
+	if textdir.RTL(r.title.TextStyle().Direction, r.title.Text()) != lang.IsRTLDirection() {
 		x += max(room-titleSize.Width, 0)
 	}
 	r.title.Move(geo.NewPos(x, (height-titleSize.Height)/2))
@@ -428,15 +430,15 @@ func (r *topAppBarRenderer) Refresh() {
 	th := r.bar.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.bg.Refresh()
 
-	r.divider.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+	r.divider.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 	r.divider.Refresh()
 
 	// Layout below sets the title's text: the whole title, or as much of it as
 	// fits (#1454).
-	r.title.Color = th.Color(theme.ColorNameOnSurface, v) // also while disabled (#1251)
+	r.title.SetColor(th.Color(theme.ColorNameOnSurface, v)) // also while disabled (#1251)
 	r.title.Refresh()
 
 	// Dynamically add/remove the navigation button.

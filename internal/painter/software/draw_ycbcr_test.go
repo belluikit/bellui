@@ -25,7 +25,7 @@ func TestPainter_paintYCbCrRasterDrawsTheColourBars(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			w := len(tc.bars) * barW
 			obj := canvas.NewRaster(nil)
-			obj.Streaming = true
+			obj.SetStreaming(true)
 			obj.SetYCbCr(ycbcrtest.Frame(tc.bars, barW, h), tc.matrix, false)
 
 			c := test.NewCanvas()

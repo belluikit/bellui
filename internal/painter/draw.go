@@ -5,6 +5,8 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/belluikit/bellui/v2/internal/shapes"
+
 	"github.com/belluikit/bellui/v2/canvas"
 	"github.com/belluikit/bellui/v2/geo"
 
@@ -32,9 +34,9 @@ func DrawArc(arc *canvas.Arc, vectorPad float32, scale func(float32) float32) *i
 	centerY := float64(height) / 2
 
 	outerRadius := geo.Min(size.Width, size.Height) / 2
-	innerRadius := float32(float64(outerRadius) * math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio))))
-	cornerRadius := geo.Min(GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle-arc.StartAngle), arc.CornerRadius)
-	startAngle, endAngle := NormalizeArcAngles(arc.StartAngle, arc.EndAngle)
+	innerRadius := float32(float64(outerRadius) * math.Min(1.0, math.Max(0.0, float64(arc.CutoutRatio()))))
+	cornerRadius := geo.Min(GetMaximumRadiusArc(outerRadius, innerRadius, arc.EndAngle()-arc.StartAngle()), arc.CornerRadius())
+	startAngle, endAngle := NormalizeArcAngles(arc.StartAngle(), arc.EndAngle())
 
 	// convert to radians
 	startRad := float64(startAngle * math.Pi / 180.0)
@@ -55,18 +57,18 @@ func DrawArc(arc *canvas.Arc, vectorPad float32, scale func(float32) float32) *i
 	outerRadius = scale(outerRadius)
 	innerRadius = scale(innerRadius)
 
-	if arc.FillColor != nil {
+	if arc.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(arc.FillColor)
+		filler.SetColor(arc.FillColor())
 		// rasterx.AddArc is not used because it does not support rounded corners
 		drawRoundArc(filler, centerX, centerY, float64(outerRadius), float64(innerRadius), startRad, sweep, float64(cornerRadius))
 		filler.Draw()
 	}
 
-	stroke := float64(scale(arc.StrokeWidth))
-	if arc.StrokeColor != nil && stroke > 0 {
+	stroke := float64(scale(arc.StrokeWidth()))
+	if arc.StrokeColor() != nil && stroke > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(arc.StrokeColor)
+		dasher.SetColor(arc.StrokeColor())
 		dasher.SetStroke(fixed.Int26_6(stroke*64), 0, nil, nil, nil, 0, nil, 0)
 		// rasterx.AddArc is not used because it does not support rounded corners
 		drawRoundArc(dasher, centerX, centerY, float64(outerRadius), float64(innerRadius), startRad, sweep, float64(cornerRadius))
@@ -85,20 +87,20 @@ func DrawCircle(circle *canvas.Circle, vectorPad float32, scale func(float32) fl
 
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
-	stroke := scale(circle.StrokeWidth)
+	stroke := scale(circle.StrokeWidth())
 
 	raw := image.NewRGBA(image.Rect(0, 0, width, height))
 	scanner := rasterx.NewScannerGV(int(size.Width), int(size.Height), raw, raw.Bounds())
 
-	if circle.FillColor != nil {
+	if circle.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(circle.FillColor)
+		filler.SetColor(circle.FillColor())
 		rasterx.AddCircle(float64(width/2), float64(height/2), float64(scale(radius)), filler)
 		filler.Draw()
 	}
 
 	dasher := rasterx.NewDasher(width, height, scanner)
-	dasher.SetColor(circle.StrokeColor)
+	dasher.SetColor(circle.StrokeColor())
 	dasher.SetStroke(fixed.Int26_6(float64(stroke)*64), 0, nil, nil, nil, 0, nil, 0)
 	rasterx.AddCircle(float64(width/2), float64(height/2), float64(scale(radius)), dasher)
 	dasher.Draw()
@@ -110,11 +112,11 @@ func DrawCircle(circle *canvas.Circle, vectorPad float32, scale func(float32) fl
 // The bounds of the output image will be increased by vectorPad to allow for stroke overflow at the edges.
 // The scale function is used to understand how many pixels are required per unit of size.
 func DrawLine(line *canvas.Line, vectorPad float32, scale func(float32) float32) *image.RGBA {
-	col := line.StrokeColor
+	col := line.StrokeColor()
 	size := line.Size()
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
-	stroke := scale(line.StrokeWidth)
+	stroke := scale(line.StrokeWidth())
 	if stroke < 1 { // software painter doesn't fade lines to compensate
 		stroke = 1
 	}
@@ -125,8 +127,8 @@ func DrawLine(line *canvas.Line, vectorPad float32, scale func(float32) float32)
 	dasher.SetColor(col)
 	dasher.SetStroke(fixed.Int26_6(float64(stroke)*64), 0, nil, nil, nil, 0, nil, 0)
 	position := line.Position()
-	p1x, p1y := scale(line.Position1.X-position.X+vectorPad), scale(line.Position1.Y-position.Y+vectorPad)
-	p2x, p2y := scale(line.Position2.X-position.X+vectorPad), scale(line.Position2.Y-position.Y+vectorPad)
+	p1x, p1y := scale(line.Position1().X-position.X+vectorPad), scale(line.Position1().Y-position.Y+vectorPad)
+	p2x, p2y := scale(line.Position2().X-position.X+vectorPad), scale(line.Position2().Y-position.Y+vectorPad)
 
 	if stroke <= 1.5 { // adjust to support 1px
 		if p1x == p2x {
@@ -156,24 +158,24 @@ func DrawPolygon(polygon *canvas.Polygon, vectorPad float32, scale func(float32)
 	width := int(scale(size.Width + vectorPad*2))
 	height := int(scale(size.Height + vectorPad*2))
 	outerRadius := scale(geo.Min(size.Width, size.Height) / 2)
-	cornerRadius := scale(geo.Min(GetMaximumRadius(size), polygon.CornerRadius))
-	sides := int(polygon.Sides)
-	angle := polygon.Angle
+	cornerRadius := scale(geo.Min(GetMaximumRadius(size), polygon.CornerRadius()))
+	sides := int(polygon.Sides())
+	angle := polygon.Angle()
 
 	raw := image.NewRGBA(image.Rect(0, 0, width, height))
 	scanner := rasterx.NewScannerGV(int(size.Width), int(size.Height), raw, raw.Bounds())
 
-	if polygon.FillColor != nil {
+	if polygon.FillColor() != nil {
 		filler := rasterx.NewFiller(width, height, scanner)
-		filler.SetColor(polygon.FillColor)
+		filler.SetColor(polygon.FillColor())
 		drawRegularPolygon(float64(width/2), float64(height/2), float64(outerRadius), float64(cornerRadius), float64(angle), int(sides), filler)
 		filler.Draw()
 	}
 
-	if polygon.StrokeColor != nil && polygon.StrokeWidth > 0 {
+	if polygon.StrokeColor() != nil && polygon.StrokeWidth() > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(polygon.StrokeColor)
-		dasher.SetStroke(fixed.Int26_6(float64(scale(polygon.StrokeWidth))*64), 0, nil, nil, nil, 0, nil, 0)
+		dasher.SetColor(polygon.StrokeColor())
+		dasher.SetStroke(fixed.Int26_6(float64(scale(polygon.StrokeWidth()))*64), 0, nil, nil, nil, 0, nil, 0)
 		drawRegularPolygon(float64(width/2), float64(height/2), float64(outerRadius), float64(cornerRadius), float64(angle), int(sides), dasher)
 		dasher.Draw()
 	}
@@ -185,11 +187,11 @@ func DrawPolygon(polygon *canvas.Polygon, vectorPad float32, scale func(float32)
 // The bounds of the output image will be increased by vectorPad to allow for stroke overflow at the edges.
 // The scale function is used to understand how many pixels are required per unit of size.
 func DrawRectangle(rect *canvas.Rectangle, rWidth, rHeight, vectorPad float32, scale func(float32) float32) *image.RGBA {
-	topRightRadius := GetCornerRadius(rect.TopRightCornerRadius, rect.CornerRadius)
-	topLeftRadius := GetCornerRadius(rect.TopLeftCornerRadius, rect.CornerRadius)
-	bottomRightRadius := GetCornerRadius(rect.BottomRightCornerRadius, rect.CornerRadius)
-	bottomLeftRadius := GetCornerRadius(rect.BottomLeftCornerRadius, rect.CornerRadius)
-	return drawOblong(rect.FillColor, rect.StrokeColor, rect.StrokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad, scale)
+	topRightRadius := GetCornerRadius(rect.TopRightCornerRadius(), rect.CornerRadius())
+	topLeftRadius := GetCornerRadius(rect.TopLeftCornerRadius(), rect.CornerRadius())
+	bottomRightRadius := GetCornerRadius(rect.BottomRightCornerRadius(), rect.CornerRadius())
+	bottomLeftRadius := GetCornerRadius(rect.BottomLeftCornerRadius(), rect.CornerRadius())
+	return drawOblong(rect.FillColor(), rect.StrokeColor(), rect.StrokeWidth(), topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad, scale)
 }
 
 func drawOblong(fill, strokeCol color.Color, strokeWidth, topRightRadius, topLeftRadius, bottomRightRadius, bottomLeftRadius, rWidth, rHeight, vectorPad float32, scale func(float32) float32) *image.RGBA {
@@ -626,10 +628,10 @@ func GetCornerRadius(perCornerRadius, baseCornerRadius float32) float32 {
 // bottom-right, top-left, bottom-left. Each corner falls back to CornerRadius
 // and is kept within the size as a rectangle's is.
 func RippleCornerRadii(ripple *canvas.Ripple, size geo.Size) (tr, br, tl, bl float32) {
-	tr = GetCornerRadius(ripple.TopRightCornerRadius, ripple.CornerRadius)
-	tl = GetCornerRadius(ripple.TopLeftCornerRadius, ripple.CornerRadius)
-	br = GetCornerRadius(ripple.BottomRightCornerRadius, ripple.CornerRadius)
-	bl = GetCornerRadius(ripple.BottomLeftCornerRadius, ripple.CornerRadius)
+	tr = GetCornerRadius(ripple.TopRightCornerRadius(), ripple.CornerRadius())
+	tl = GetCornerRadius(ripple.TopLeftCornerRadius(), ripple.CornerRadius())
+	br = GetCornerRadius(ripple.BottomRightCornerRadius(), ripple.CornerRadius())
+	bl = GetCornerRadius(ripple.BottomLeftCornerRadius(), ripple.CornerRadius())
 	return GetMaximumCornerRadius(tr, tl, br, size),
 		GetMaximumCornerRadius(br, bl, tr, size),
 		GetMaximumCornerRadius(tl, tr, bl, size),
@@ -715,24 +717,24 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 	padY := scale(vectorPad) - scale(origin.Y)
 
 	// Fill.
-	if path.FillColor != nil {
-		if path.FillRule == canvas.FillRuleEvenOdd {
-			drawPathFillEvenOdd(raw, width, height, path.FillColor, elements, padX, padY, scale)
+	if path.FillColor() != nil {
+		if path.FillRule() == canvas.FillRuleEvenOdd {
+			drawPathFillEvenOdd(raw, width, height, path.FillColor(), elements, padX, padY, scale)
 		} else {
 			filler := rasterx.NewFiller(width, height, scanner)
-			filler.SetColor(path.FillColor)
+			filler.SetColor(path.FillColor())
 			tracePath(filler, elements, padX, padY, scale)
 			filler.Draw()
 		}
 	}
 
 	// Stroke.
-	if path.StrokeColor != nil && path.StrokeWidth > 0 {
+	if path.StrokeColor() != nil && path.StrokeWidth() > 0 {
 		dasher := rasterx.NewDasher(width, height, scanner)
-		dasher.SetColor(path.StrokeColor)
+		dasher.SetColor(path.StrokeColor())
 
 		capFunc := rasterx.ButtCap
-		switch path.LineCap {
+		switch path.LineCap() {
 		case canvas.LineCapRound:
 			capFunc = rasterx.RoundCap
 		case canvas.LineCapSquare:
@@ -741,7 +743,7 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 
 		var joinMode rasterx.JoinMode
 		var gapFunc rasterx.GapFunc
-		switch path.LineJoin {
+		switch path.LineJoin() {
 		case canvas.LineJoinRound:
 			joinMode = rasterx.Round
 			gapFunc = rasterx.RoundGap
@@ -753,21 +755,21 @@ func DrawPath(path *canvas.Path, vectorPad float32, scale func(float32) float32)
 			gapFunc = nil
 		}
 
-		miterLimit := path.MiterLimit
+		miterLimit := path.MiterLimit()
 		if miterLimit <= 0 {
 			miterLimit = 4
 		}
 
 		var dashes []float64
-		for _, d := range path.DashPattern {
+		for _, d := range shapes.List[float32](path) {
 			dashes = append(dashes, float64(scale(d)))
 		}
 
 		dasher.SetStroke(
-			fixed.Int26_6(float64(scale(path.StrokeWidth))*64),
+			fixed.Int26_6(float64(scale(path.StrokeWidth()))*64),
 			fixed.Int26_6(float64(scale(miterLimit))*64),
 			capFunc, capFunc, gapFunc, joinMode,
-			dashes, float64(scale(path.DashOffset)),
+			dashes, float64(scale(path.DashOffset())),
 		)
 
 		tracePath(dasher, elements, padX, padY, scale)

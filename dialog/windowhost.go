@@ -275,6 +275,6 @@ func (r *modalScrimRenderer) Objects() []core.CanvasObject {
 }
 
 func (r *modalScrimRenderer) Refresh() {
-	r.rect.FillColor = r.scrim.scrimColor()
+	r.rect.SetFillColor(r.scrim.scrimColor())
 	r.rect.Refresh()
 }

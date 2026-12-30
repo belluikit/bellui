@@ -52,8 +52,8 @@ func TestDatePicker_Disable(t *testing.T) {
 	assert.True(t, r.nextBtn.Disabled(), "the next-month button stayed enabled")
 	assert.True(t, r.monthBtn.Disabled(), "the month and year button stayed enabled")
 	day20 := dayCellFor(t, dp, 20)
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), day20.label.Color, "a day is not drawn disabled")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), dayCellFor(t, dp, 15).bg.FillColor,
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), day20.label.Color(), "a day is not drawn disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), dayCellFor(t, dp, 15).bg.FillColor(),
 		"the selected day is not filled with the disabled container colour")
 	assert.True(t, day20.AccessibleState()&core.StateDisabled != 0, "a day does not report disabled")
 
@@ -85,7 +85,7 @@ func TestDatePicker_Disable(t *testing.T) {
 	tree.CatchUpAll()
 	assert.False(t, r.nextBtn.Disabled(), "Enable left the next-month button disabled")
 	assert.False(t, r.monthBtn.Disabled(), "Enable left the month and year button disabled")
-	assert.Equal(t, pickerColor(theme.ColorNamePrimary), dayCellFor(t, dp, 15).bg.FillColor, "Enable left the selection disabled")
+	assert.Equal(t, pickerColor(theme.ColorNamePrimary), dayCellFor(t, dp, 15).bg.FillColor(), "Enable left the selection disabled")
 	test.Tap(dayCellFor(t, dp, 20))
 	assert.Equal(t, 1, changed, "a tap on a day of an enabled picker did not fire OnChanged")
 	test.Tap(r.nextBtn)
@@ -115,11 +115,11 @@ func TestTimePicker_Disable(t *testing.T) {
 	r := test.TempWidgetRenderer(t, tp).(*timePickerRenderer)
 
 	require.True(t, tp.Disabled())
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.hourBtn.label.Color, "hour is not drawn disabled")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.minuteBtn.label.Color, "minute is not drawn disabled")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), r.hourBtn.bg.FillColor, "the selected field is not filled disabled")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), r.selectedBg.FillColor, "the dial selection is not filled disabled")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.selectorArm.StrokeColor, "the dial arm is not drawn disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.hourBtn.label.Color(), "hour is not drawn disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.minuteBtn.label.Color(), "minute is not drawn disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), r.hourBtn.bg.FillColor(), "the selected field is not filled disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabledButton), r.selectedBg.FillColor(), "the dial selection is not filled disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.selectorArm.StrokeColor(), "the dial arm is not drawn disabled")
 	assert.True(t, r.hourBtn.AccessibleState()&core.StateDisabled != 0, "the hour field does not report disabled")
 
 	// The dial at 3 o'clock, in the picker's and the canvas's coordinates.
@@ -156,8 +156,8 @@ func TestTimePicker_Disable(t *testing.T) {
 
 	tp.Enable()
 	tree.CatchUpAll()
-	assert.Equal(t, pickerColor(theme.ColorNameOnPrimaryContainer), r.hourBtn.label.Color, "Enable left the hour disabled")
-	assert.Equal(t, pickerColor(theme.ColorNamePrimary), r.selectedBg.FillColor, "Enable left the dial selection disabled")
+	assert.Equal(t, pickerColor(theme.ColorNameOnPrimaryContainer), r.hourBtn.label.Color(), "Enable left the hour disabled")
+	assert.Equal(t, pickerColor(theme.ColorNamePrimary), r.selectedBg.FillColor(), "Enable left the dial selection disabled")
 	test.TapAt(tp, dial3)
 	assert.Equal(t, 1, changed, "a dial tap on an enabled picker did not fire OnChanged")
 	assert.Equal(t, 3, tp.hour)
@@ -178,7 +178,7 @@ func TestTimePicker_Disable(t *testing.T) {
 	tp.Disable()
 	assert.Nil(t, c.Focused(), "the disabled picker kept the focus")
 	assert.False(t, tp.hasPartial, "Disable kept a half-typed digit")
-	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.hourBtn.label.Color)
+	assert.Equal(t, pickerColor(theme.ColorNameDisabled), r.hourBtn.label.Color())
 }
 
 func TestDateTimePicker_Disable(t *testing.T) {
@@ -199,7 +199,7 @@ func TestDateTimePicker_Disable(t *testing.T) {
 	assert.True(t, dt.tabs.Disabled(), "the tabs built after Disable stayed enabled")
 	segs := test.TempWidgetRenderer(t, dt.tabs).(*segButtonRenderer).segments
 	require.Len(t, segs, 2)
-	segLabel := func(i int) any { return test.TempWidgetRenderer(t, segs[i]).(*segmentRenderer).label.Color }
+	segLabel := func(i int) any { return test.TempWidgetRenderer(t, segs[i]).(*segmentRenderer).label.Color() }
 	assert.Equal(t, pickerColor(theme.ColorNameDisabled), segLabel(1), "a tab is not drawn disabled")
 	dr := test.TempWidgetRenderer(t, dt.datePicker).(*datePickerRenderer)
 	assert.True(t, dr.monthBtn.Disabled(), "the date page is not drawn disabled")

@@ -37,12 +37,12 @@ func TestNewImageFromURI_HTTP(t *testing.T) {
 	url, _ := storage.ParseURI(ts.URL)
 	img := canvas.NewImageFromURI(url)
 	assert.NotNil(t, img)
-	assert.Equal(t, "", img.File)
-	assert.NotNil(t, img.Resource)
-	assert.Equal(t, url.Authority(), img.Resource.Name())
-	assert.Equal(t, f, img.Resource.Content())
+	assert.Equal(t, "", img.File())
+	assert.NotNil(t, img.Resource())
+	assert.Equal(t, url.Authority(), img.Resource().Name())
+	assert.Equal(t, f, img.Resource().Content())
 
-	img.FillMode = canvas.ImageFillOriginal
+	img.SetFillMode(canvas.ImageFillOriginal)
 
 	size := img.MinSize()
 	assert.Equal(t, float32(512), size.Width)

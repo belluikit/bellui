@@ -165,7 +165,7 @@ func TestHiddenTabShownAgainIsNotStale(t *testing.T) {
 	c.CheckDirtyAndClear()
 	p.freed = nil
 
-	glow.FillColor = color.Black
+	glow.SetFillColor(color.Black)
 	c.Refresh(glow)
 	require.False(t, c.IsDirty())
 
@@ -275,16 +275,16 @@ func TestInSightOnReturnBeforeWalk(t *testing.T) {
 	// tick is a consumer on its own clock: it applies its value only in sight.
 	tick := func(value color.Color) {
 		if c.InSight(glow) {
-			glow.FillColor = value
+			glow.SetFillColor(value)
 		}
 	}
 
 	hideTab()
 	tick(color.Black)
-	require.Equal(t, color.White, glow.FillColor, "applied out of sight")
+	require.Equal(t, color.White, glow.FillColor(), "applied out of sight")
 	tabs.SelectIndex(0)
 	tick(color.Black) // the tick before the frame that draws the tab
-	assert.Equal(t, color.Black, glow.FillColor, "the first frame back draws the value from when the tab was hidden")
+	assert.Equal(t, color.Black, glow.FillColor(), "the first frame back draws the value from when the tab was hidden")
 	c.Refresh(tabs)
 	c.EnsureMinSize()
 	assert.True(t, c.InSight(glow), "in sight after the walk")

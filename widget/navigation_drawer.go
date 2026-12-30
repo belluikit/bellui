@@ -786,9 +786,9 @@ func newDrawerItemWidget(d *NavigationDrawer, item *NavigationDrawerItem, index 
 		label: canvas.NewText("", color.Transparent),
 		onTap: func() { d.pick(index) },
 	}
-	w.bg.CornerRadius = 28
-	w.icon.FillMode = canvas.ImageFillContain
-	w.label.TextSize = 14
+	w.bg.SetCornerRadius(28)
+	w.icon.SetFillMode(canvas.ImageFillContain)
+	w.label.SetTextSize(14)
 	w.look()
 	w.icon.Resize(geo.NewSize(24, 24))
 	w.ExtendBaseWidget(w)
@@ -806,23 +806,25 @@ func (w *drawerItemWidget) look() {
 	if w.selected {
 		fg, bg = theme.ColorNameOnSecondaryContainer, th.Color(theme.ColorNameSecondaryContainer, v)
 	}
-	w.bg.FillColor = bg
-	w.label.Text = w.item.Label
-	w.label.Color = th.Color(fg, v)
-	w.label.TextStyle.Bold = w.selected
+	w.bg.SetFillColor(bg)
+	w.label.SetText(w.item.Label)
+	w.label.SetColor(th.Color(fg, v))
+	style := w.label.TextStyle()
+	style.Bold = w.selected
+	w.label.SetTextStyle(style)
 
 	// An item with no icon is a label alone, starting where the icon would
 	// (#1179). The icon is drawn again only for another picture or color.
-	if sameResource(w.iconOf, w.item.Icon) && w.iconColor == w.label.Color {
+	if sameResource(w.iconOf, w.item.Icon) && w.iconColor == w.label.Color() {
 		return
 	}
-	w.iconOf, w.iconColor = w.item.Icon, w.label.Color
+	w.iconOf, w.iconColor = w.item.Icon, w.label.Color()
 	if w.item.Icon == nil {
-		w.icon.Resource = nil
+		w.icon.SetResource(nil)
 		w.icon.Hide()
 		return
 	}
-	w.icon.Resource = theme.NewColoredResource(w.item.Icon, fg)
+	w.icon.SetResource(theme.NewColoredResource(w.item.Icon, fg))
 	w.icon.Show()
 	w.icon.Refresh()
 }
@@ -854,8 +856,8 @@ func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
 	}
 	return internalWidget.PressShape{
 		Size:         w.Size(),
-		CornerRadius: w.bg.CornerRadius,
-		Content:      w.label.Color,
+		CornerRadius: w.bg.CornerRadius(),
+		Content:      w.label.Color(),
 	}, true
 }
 
@@ -864,7 +866,7 @@ func (w *drawerItemWidget) pressShape() (internalWidget.PressShape, bool) {
 func (w *drawerItemWidget) AccessibleRole() core.AccessibleRole { return core.RoleMenuItem }
 
 // AccessibleLabel returns the destination's label.
-func (w *drawerItemWidget) AccessibleLabel() string { return w.label.Text }
+func (w *drawerItemWidget) AccessibleLabel() string { return w.label.Text() }
 
 // AccessibleState reports whether the destination is selected, and whether
 // its drawer is disabled.

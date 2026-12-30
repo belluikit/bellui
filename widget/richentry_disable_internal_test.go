@@ -62,12 +62,12 @@ func TestRichEntry_Disable(t *testing.T) {
 		require.NotEmpty(t, texts, "the provider drew no text, so the check would prove nothing")
 		for _, txt := range texts {
 			name := want[1]
-			if txt.Text == "hello" {
+			if txt.Text() == "hello" {
 				name = want[0]
 			}
-			assert.Equal(t, th.Color(name, v), txt.Color, "colour of %q", txt.Text)
+			assert.Equal(t, th.Color(name, v), txt.Color(), "colour of %q", txt.Text())
 		}
-		assert.Equal(t, border, r.border.StrokeColor, "border colour")
+		assert.Equal(t, border, r.border.StrokeColor(), "border colour")
 		// The document keeps its own colours: only the drawn copies are dimmed.
 		assert.Equal(t, theme.ColorNamePrimary, e.doc.segments()[0].(*TextSegment).Style.ColorName)
 	}
@@ -178,7 +178,7 @@ func renderedTexts(o core.CanvasObject) []*canvas.Text {
 	walk = func(o core.CanvasObject) {
 		switch x := o.(type) {
 		case *canvas.Text:
-			if x.Visible() && strings.TrimSpace(x.Text) != "" {
+			if x.Visible() && strings.TrimSpace(x.Text()) != "" {
 				out = append(out, x)
 			}
 		case *bellui.Container:
@@ -245,7 +245,7 @@ func TestRichEntry_DisableDimsImages(t *testing.T) {
 		imgs := renderedImages(&e.provider)
 		require.Len(t, imgs, 2, "the provider did not draw both images, so the check would prove nothing")
 		for _, img := range imgs {
-			assert.InDelta(t, want, img.Translucency, 1e-9, "translucency of %v", img.Resource)
+			assert.InDelta(t, want, img.Translucency(), 1e-9, "translucency of %v", img.Resource())
 		}
 	}
 	dimmed := 1 - disabledImageOpacity

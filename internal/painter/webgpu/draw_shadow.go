@@ -3,6 +3,7 @@
 package webgpu
 
 import (
+	"github.com/belluikit/bellui/v2"
 	"github.com/belluikit/webgpu/wgpu"
 
 	"github.com/belluikit/bellui/v2/canvas"
@@ -51,12 +52,12 @@ type shadowEntry struct {
 // shadow, on screen or not, and past ~680 shadows exhausted Metal's command
 // buffers (#434).
 func (p *painter) drawBoxShadow(shadow *canvas.BoxShadow, pos geo.Position, frame geo.Size) {
-	if shadow.BlurRadius <= 0 {
+	if shadow.BlurRadius() <= 0 {
 		return
 	}
 
 	// Shadow area = widget size + blur spread padding on each side.
-	spread := shadow.BlurRadius * 2
+	spread := shadow.BlurRadius() * 2
 	shadowW := shadow.Size().Width + spread*2
 	shadowH := shadow.Size().Height + spread*2
 
@@ -66,7 +67,7 @@ func (p *painter) drawBoxShadow(shadow *canvas.BoxShadow, pos geo.Position, fram
 		return
 	}
 
-	shadowPos := geo.NewPos(pos.X+shadow.OffsetX-spread, pos.Y+shadow.OffsetY-spread)
+	shadowPos := geo.NewPos(pos.X+shadow.OffsetX()-spread, pos.Y+shadow.OffsetY()-spread)
 	if p.dev.Culls(int(p.textureScale(shadowPos.X)), int(p.textureScale(shadowPos.Y)), texW, texH) {
 		return
 	}
@@ -107,7 +108,9 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 
 	// Render the solid rounded rect into the (transparent) shape target.
 	p.dev.PushOffscreenTarget(shapeTex, texW, texH, wgpu.Color{})
-	shadowRect := &canvas.Rectangle{FillColor: shadow.Color, CornerRadius: shadow.CornerRadius}
+	shadowRect := bellui.With(canvas.NewRectangle(shadow.Color()), func(r *canvas.Rectangle) {
+		r.SetCornerRadius(shadow.CornerRadius())
+	})
 	shadowRect.Resize(shadow.Size())
 	fboFrame := geo.NewSize(shadowW, shadowH)
 	p.drawRectangle(shadowRect, geo.NewPos(spread, spread), fboFrame)
@@ -115,7 +118,7 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 
 	// Separably blur the shape. The texture may come back smaller than the
 	// shape's; it is drawn stretched to the shadow's size.
-	blurred := p.blurTexture(shapeTex.View(), texW, texH, paint.BlurSigma(shadow.BlurRadius)*p.pixScale)
+	blurred := p.blurTexture(shapeTex.View(), texW, texH, paint.BlurSigma(shadow.BlurRadius())*p.pixScale)
 	p.dev.ReleaseTextureAfterFrame(shapeTex)
 	if blurred == nil {
 		return nil
@@ -131,12 +134,12 @@ func (p *painter) shadowTexture(shadow *canvas.BoxShadow, spread, shadowW, shado
 // painter would render it now.
 func (p *painter) shadowKeyFor(shadow *canvas.BoxShadow) shadowKey {
 	var r, g, b, a uint32
-	if shadow.Color != nil {
-		r, g, b, a = shadow.Color.RGBA()
+	if shadow.Color() != nil {
+		r, g, b, a = shadow.Color().RGBA()
 	}
 	return shadowKey{
 		r: r, g: g, b: b, a: a,
-		corner: shadow.CornerRadius, blur: shadow.BlurRadius,
+		corner: shadow.CornerRadius(), blur: shadow.BlurRadius(),
 		width: shadow.Size().Width, height: shadow.Size().Height,
 		pixScale: p.pixScale, opacity: p.groupOpacity,
 	}
@@ -162,7 +165,7 @@ func (p *painter) evictShadows() {
 // drawn back (frosted glass). Ports gl.drawBackdropBlur. GPU-readback-heavy, like
 // the GL path.
 func (p *painter) drawBackdropBlur(blur *canvas.BackdropBlur, pos geo.Position, frame geo.Size) {
-	if blur.BlurRadius <= 0 {
+	if blur.BlurRadius() <= 0 {
 		return
 	}
 
@@ -181,7 +184,7 @@ func (p *painter) drawBackdropBlur(blur *canvas.BackdropBlur, pos geo.Position, 
 		return
 	}
 
-	blurred := p.blurTexture(captured.View(), capW, capH, paint.BlurSigma(blur.BlurRadius)*p.pixScale)
+	blurred := p.blurTexture(captured.View(), capW, capH, paint.BlurSigma(blur.BlurRadius())*p.pixScale)
 	p.dev.ReleaseTextureAfterFrame(captured)
 	if blurred == nil {
 		return

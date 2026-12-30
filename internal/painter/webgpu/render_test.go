@@ -671,27 +671,27 @@ func TestScene3DRenderReadback(t *testing.T) {
 	// Camera at the origin looking down -Z. The red triangle (z=-0.6) is just
 	// beyond the near plane (0.5); the blue one (z=-5) is far. Both project large
 	// enough to cover the center. Ambient 1 → unlit color (pure red / blue).
-	scene := &canvas.Scene3D{
-		Camera: canvas.Camera3D{
-			Position: canvas.Vec3{X: 0, Y: 0, Z: 0},
-			Target:   canvas.Vec3{X: 0, Y: 0, Z: -1},
-			Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
-			FOV:      90, Near: 0.5, Far: 1000,
+	scene := &canvas.Scene3D{}
+	scene.SetCamera(canvas.Camera3D{
+		Position: canvas.Vec3{X: 0, Y: 0, Z: 0},
+		Target:   canvas.Vec3{X: 0, Y: 0, Z: -1},
+		Up:       canvas.Vec3{X: 0, Y: 1, Z: 0},
+		FOV:      90, Near: 0.5, Far: 1000,
+	})
+	scene.SetLights([]canvas.Light3D{{Direction: canvas.Vec3{X: 0, Y: 0, Z: -1}, Color: color.White, Ambient: 1}})
+	scene.SetMeshes([]canvas.Mesh3D{{
+		Vertices: []canvas.Vec3{
+			{X: -2, Y: -2, Z: -0.6}, {X: 2, Y: -2, Z: -0.6}, {X: 0, Y: 3, Z: -0.6}, // near
+			{X: -2, Y: -2, Z: -5}, {X: 2, Y: -2, Z: -5}, {X: 0, Y: 3, Z: -5}, // far
 		},
-		Lights: []canvas.Light3D{{Direction: canvas.Vec3{X: 0, Y: 0, Z: -1}, Color: color.White, Ambient: 1}},
-		Meshes: []canvas.Mesh3D{{
-			Vertices: []canvas.Vec3{
-				{X: -2, Y: -2, Z: -0.6}, {X: 2, Y: -2, Z: -0.6}, {X: 0, Y: 3, Z: -0.6}, // near
-				{X: -2, Y: -2, Z: -5}, {X: 2, Y: -2, Z: -5}, {X: 0, Y: 3, Z: -5}, // far
-			},
-			Faces: []canvas.Face{{A: 0, B: 1, C: 2}, {A: 3, B: 4, C: 5}}, // near first, far second
-			FaceColors: []color.Color{
-				color.NRGBA{R: 255, G: 0, B: 0, A: 255},
-				color.NRGBA{R: 0, G: 0, B: 255, A: 255},
-			},
-		}},
-	}
-	verts := buildScene3DVerts(scene, scene.Camera.Position, false)
+		Faces: []canvas.Face{{A: 0, B: 1, C: 2}, {A: 3, B: 4, C: 5}}, // near first, far second
+		FaceColors: []color.Color{
+			color.NRGBA{R: 255, G: 0, B: 0, A: 255},
+			color.NRGBA{R: 0, G: 0, B: 255, A: 255},
+		},
+	}})
+
+	verts := buildScene3DVerts(scene, scene.Camera().Position, false)
 	if len(verts) != 60 {
 		t.Fatalf("verts = %d floats, want 60 (2 faces)", len(verts))
 	}

@@ -58,7 +58,7 @@ func TestNavigationDrawer_CaptionsAreSized(t *testing.T) {
 	rows := drawerRows(t, d)
 	require.Len(t, rows, 2)
 	for _, row := range rows {
-		assert.Equal(t, row.label.MinSize(), row.label.Size(), row.label.Text)
+		assert.Equal(t, row.label.MinSize(), row.label.Size(), row.label.Text())
 	}
 }
 
@@ -86,8 +86,8 @@ func TestNavigationDrawer_ItemWithoutIcon(t *testing.T) {
 	assert.True(t, rows[0].icon.Visible())
 	assert.Equal(t, float32(52), rows[0].label.Position().X)
 	for _, row := range rows[1:] {
-		assert.False(t, row.icon.Visible(), row.label.Text)
-		assert.Equal(t, float32(16), row.label.Position().X, row.label.Text)
+		assert.False(t, row.icon.Visible(), row.label.Text())
+		assert.Equal(t, float32(16), row.label.Position().X, row.label.Text())
 	}
 }
 

@@ -72,6 +72,10 @@ type Node struct {
 	measured bool   // see Measured
 }
 
+// Object returns the object n is the node of, or nil while nobody has put it
+// anywhere or asked about it.
+func (n *Node) Object() core.CanvasObject { return n.obj }
+
 type refreshing struct {
 	n *Node
 	// top says something under n is out of date. n lays that out, so it is

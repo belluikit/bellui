@@ -91,7 +91,7 @@ func titleText(t *testing.T, title *widget.Label) (*canvas.Text, float32) {
 	t.Helper()
 	rt := test.TempWidgetRenderer(t, title).Objects()[0].(*widget.RichText)
 	for _, o := range test.TempWidgetRenderer(t, rt).Objects() {
-		if txt, ok := o.(*canvas.Text); ok && txt.Text != "" {
+		if txt, ok := o.(*canvas.Text); ok && txt.Text() != "" {
 			return txt, title.Position().X + rt.Position().X + txt.Position().X
 		}
 	}

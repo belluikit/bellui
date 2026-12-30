@@ -37,17 +37,17 @@ func TestText_MinSizeMemo(t *testing.T) {
 
 	// Content change on the same object (mutate-then-measure, no Refresh
 	// needed): the guard forces a re-measure, never serving the old size.
-	txt.Text = "hi"
+	txt.SetText("hi")
 	s2 := txt.MinSize()
 	assert.Less(t, s2.Width, s1.Width, "shorter text must measure narrower")
 
 	// Size change re-measures too.
-	txt.TextSize *= 2
+	txt.SetTextSize(txt.TextSize() * 2)
 	s3 := txt.MinSize()
 	assert.Greater(t, s3.Height, s2.Height)
 
 	// Style change re-measures.
-	txt.TextStyle = bellui.TextStyle{Bold: true}
+	txt.SetTextStyle(bellui.TextStyle{Bold: true})
 	s4 := txt.MinSize()
 	entry4, _, _ := canvas.TextMeasureMemoForTest(txt)
 	assert.NotEqual(t, entry1, entry4)

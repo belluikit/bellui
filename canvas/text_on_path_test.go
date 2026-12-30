@@ -134,7 +134,7 @@ func TestTextOnPath_BaselineShift(t *testing.T) {
 		p.MoveTo(0, 40)
 		p.LineTo(200, 40)
 	})
-	top.BaselineShift = -10
+	top.SetBaselineShift(-10)
 
 	w := test.NewWindow(top)
 	defer w.Close()
@@ -151,7 +151,7 @@ func TestTextOnPath_Offset(t *testing.T) {
 		p.MoveTo(0, 20)
 		p.LineTo(300, 20)
 	})
-	top.Offset = 50
+	top.SetOffset(50)
 
 	w := test.NewWindow(top)
 	defer w.Close()

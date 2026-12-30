@@ -48,7 +48,7 @@ func lowestXText(t *testing.T, c *Chart, name string) float32 {
 			continue
 		}
 		for _, s := range append([]string{name}, bottomRoomTimes...) {
-			if s != "" && txt.Text == s {
+			if s != "" && txt.Text() == s {
 				low = max(low, txt.Position().Y+txt.Size().Height)
 				found++
 			}

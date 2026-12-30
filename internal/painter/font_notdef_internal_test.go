@@ -164,7 +164,7 @@ func TestDrawTextOnPath_MissingGlyphsDrawInsideTheirAdvance(t *testing.T) {
 		p.MoveTo(0, 0)
 		p.LineTo(400, 0)
 	})
-	top.TextSize = 40
+	top.SetTextSize(40)
 	img := DrawTextOnPath(top, 1)
 	require.NotNil(t, img)
 	total, _ := MeasureString(fonts, s, 40, bellui.TextStyle{})

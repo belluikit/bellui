@@ -261,8 +261,8 @@ func (p *painter) drawInitFailure() {
 
 	if p.initFailureText == nil {
 		t := canvas.NewText("Graphics unavailable — try updating your graphics drivers", theme.Color(theme.ColorNameError))
-		t.Alignment = bellui.TextAlignCenter
-		t.TextSize = theme.Size(theme.SizeNameText)
+		t.SetAlignment(bellui.TextAlignCenter)
+		t.SetTextSize(theme.Size(theme.SizeNameText))
 		p.initFailureText = t
 	}
 	p.initFailureText.Resize(size)
@@ -533,7 +533,7 @@ func (p *painter) drawStencilRect(pos geo.Position, size geo.Size, radius float3
 	r := p.stencilRect // reused: drawRectangle reads only its geometry (#1831)
 	r.Resize(size)
 	r.Move(pos)
-	r.CornerRadius = radius
+	r.SetCornerRadius(radius)
 	p.drawRectangle(r, pos, p.targetFrame())
 	p.currentTransform = prev
 	p.ctx.ColorMask(true, true, true, true)

@@ -27,7 +27,7 @@ func TestColorButton_PressFeedback(t *testing.T) {
 	b.TouchDown(&mobile.TouchEvent{PointEvent: event.PointEvent{Position: geo.NewPos(4, 6)}})
 	assert.True(t, press.Pressed(), "no pressed state while the finger is down")
 	assert.Equal(t, b.Size(), press.Ripple.Size())
-	assert.Equal(t, geo.NewPos(4, 6), press.Ripple.Center)
+	assert.Equal(t, geo.NewPos(4, 6), press.Ripple.Center())
 	b.TouchUp(&mobile.TouchEvent{})
 	assert.False(t, press.Pressed())
 

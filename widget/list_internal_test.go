@@ -191,7 +191,7 @@ func TestList_Hover(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		assert.False(t, children[i].(*listItem).background.Visible())
 		children[i].(*listItem).HoverIn(&event.HoverEvent{})
-		assert.Equal(t, children[i].(*listItem).background.FillColor, hoverColor)
+		assert.Equal(t, children[i].(*listItem).background.FillColor(), hoverColor)
 		children[i].(*listItem).HoverOut()
 		assert.False(t, children[i].(*listItem).background.Visible())
 	}
@@ -306,12 +306,12 @@ func TestList_Selection(t *testing.T) {
 
 	assert.False(t, children[0].(*listItem).background.Visible())
 	children[0].(*listItem).Tapped(&event.PointEvent{})
-	assert.Equal(t, children[0].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, children[0].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[0].(*listItem).background.Visible())
 	assert.Len(t, list.selected, 1)
 	assert.Equal(t, 0, list.selected[0])
 	children[1].(*listItem).Tapped(&event.PointEvent{})
-	assert.Equal(t, children[1].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, children[1].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[1].(*listItem).background.Visible())
 	assert.Len(t, list.selected, 1)
 	assert.Equal(t, 1, list.selected[0])
@@ -353,7 +353,7 @@ func TestList_Select(t *testing.T) {
 	assert.Equal(t, expectedOffset50, int(list.offsetY))
 	lo := list.scroller.Content.(*bellui.Container).Layout().(*listLayout)
 	visible50, _ := lo.searchVisible(lo.visible, 50)
-	assert.Equal(t, visible50.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible50.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible50.background.Visible())
 
 	list.Select(5)
@@ -361,7 +361,7 @@ func TestList_Select(t *testing.T) {
 	expectedOffset5 := int(yForItem(5))
 	assert.Equal(t, expectedOffset5, int(list.offsetY))
 	visible5, _ := lo.searchVisible(lo.visible, 5)
-	assert.Equal(t, visible5.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible5.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible5.background.Visible())
 
 	list.Select(6)
@@ -370,7 +370,7 @@ func TestList_Select(t *testing.T) {
 	visible5, _ = lo.searchVisible(lo.visible, 5)
 	visible6, _ := lo.searchVisible(lo.visible, 6)
 	assert.False(t, visible5.background.Visible())
-	assert.Equal(t, visible6.background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, visible6.background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, visible6.background.Visible())
 }
 
@@ -383,7 +383,7 @@ func TestList_Unselect(t *testing.T) {
 
 	list.Select(10)
 	children := list.scroller.Content.(*bellui.Container).Layout().(*listLayout).children
-	assert.Equal(t, children[10].(*listItem).background.FillColor, theme.Color(theme.ColorNameSelection))
+	assert.Equal(t, children[10].(*listItem).background.FillColor(), theme.Color(theme.ColorNameSelection))
 	assert.True(t, children[10].(*listItem).background.Visible())
 
 	list.Unselect(10)

@@ -604,14 +604,14 @@ func (fp *FontPicker) syncPreview() {
 			if i == fontPickerMaxLines-1 && len(lines) > fontPickerMaxLines {
 				text += "..."
 			}
-			t.Text = text
+			t.SetText(text)
 		} else {
-			t.Text = ""
+			t.SetText("")
 		}
-		t.TextSize = textSize
-		t.TextStyle = style
-		t.Color = fg
-		t.FontSource = fp.currentFontResource()
+		t.SetTextSize(textSize)
+		t.SetTextStyle(style)
+		t.SetColor(fg)
+		t.SetFontSource(fp.currentFontResource())
 		t.Refresh()
 	}
 }

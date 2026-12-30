@@ -31,10 +31,10 @@ func sameObject(a, b core.CanvasObject) bool {
 // is nil.
 func setColoredIcon(img *canvas.Image, icon bellui.Resource, color bellui.ThemeColorName) {
 	if icon == nil {
-		img.Resource = nil
-		img.Image = nil // what it drew before
+		img.SetResource(nil)
+		img.SetImage(nil) // what it drew before
 	} else {
-		img.Resource = theme.NewColoredResource(icon, color)
+		img.SetResource(theme.NewColoredResource(icon, color))
 	}
 	img.Refresh()
 }

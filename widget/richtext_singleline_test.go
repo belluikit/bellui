@@ -48,6 +48,6 @@ func TestRichTextSingleLineShowsTheTextAsTheRuneConversionDoes(t *testing.T) {
 		if !assert.Len(t, texts, 1, "text %q", text) {
 			continue
 		}
-		assert.Equal(t, string([]rune(text)), texts[0].(*canvas.Text).Text, "text %q", text)
+		assert.Equal(t, string([]rune(text)), texts[0].(*canvas.Text).Text(), "text %q", text)
 	}
 }

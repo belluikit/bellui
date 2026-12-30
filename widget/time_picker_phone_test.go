@@ -80,7 +80,7 @@ func TestTimePicker_12HourHeaderInsideMinSize(t *testing.T) {
 			for _, o := range r.Objects() {
 				if b, ok := o.(*timePickerButton); ok && b.Visible() {
 					assert.LessOrEqual(t, b.Position().X+b.Size().Width, sz.Width-margin,
-						"the %q box overruns the picker's padding", b.label.Text)
+						"the %q box overruns the picker's padding", b.label.Text())
 				}
 			}
 		})

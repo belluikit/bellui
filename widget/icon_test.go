@@ -155,7 +155,7 @@ func TestIcon_ColorLeavesNonSVGAlone(t *testing.T) {
 	icon.Refresh()
 
 	raster := test.WidgetRenderer(icon).Objects()[0].(*canvas.Image)
-	if raster.Resource != png {
-		t.Errorf("drew %v, want the PNG resource unchanged", raster.Resource.Name())
+	if raster.Resource() != png {
+		t.Errorf("drew %v, want the PNG resource unchanged", raster.Resource().Name())
 	}
 }

@@ -98,10 +98,10 @@ func (p *infProgressRenderer) Refresh() {
 	cornerRadius := th.Size(theme.SizeNameInputRadius)
 	primaryColor := th.Color(theme.ColorNamePrimary, v)
 
-	p.background.FillColor = progressBlendColor(primaryColor)
-	p.background.CornerRadius = cornerRadius
-	p.bar.FillColor = primaryColor
-	p.bar.CornerRadius = cornerRadius
+	p.background.SetFillColor(progressBlendColor(primaryColor))
+	p.background.SetCornerRadius(cornerRadius)
+	p.bar.SetFillColor(primaryColor)
+	p.bar.SetCornerRadius(cornerRadius)
 	p.background.Refresh()
 	p.bar.Refresh()
 	canvas.Refresh(p.progress.super())
@@ -209,16 +209,12 @@ func (p *ProgressBarInfinite) CreateRenderer() core.WidgetRenderer {
 	cornerRadius := th.Size(theme.SizeNameInputRadius)
 
 	render := &infProgressRenderer{
-		background: canvas.Rectangle{
-			FillColor:    progressBlendColor(primaryColor),
-			CornerRadius: cornerRadius,
-		},
-		bar: canvas.Rectangle{
-			FillColor:    primaryColor,
-			CornerRadius: cornerRadius,
-		},
 		progress: p,
 	}
+	render.background.SetFillColor(progressBlendColor(primaryColor))
+	render.background.SetCornerRadius(cornerRadius)
+	render.bar.SetFillColor(primaryColor)
+	render.bar.SetCornerRadius(cornerRadius)
 
 	render.SetObjects([]core.CanvasObject{&render.background, &render.bar})
 

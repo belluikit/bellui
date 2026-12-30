@@ -97,7 +97,7 @@ func clipBars(objects []core.CanvasObject, vp coord.Rect) []core.CanvasObject {
 // clipLineX cuts l to the band minX..maxX and reports whether any of it is
 // left.
 func clipLineX(l *canvas.Line, minX, maxX, slack float32) bool {
-	p1, p2 := l.Position1, l.Position2
+	p1, p2 := l.Position1(), l.Position2()
 	if p1.X > p2.X {
 		p1, p2 = p2, p1
 	}
@@ -117,6 +117,7 @@ func clipLineX(l *canvas.Line, minX, maxX, slack float32) bool {
 	if p2.X > maxX+slack {
 		p2 = at(maxX)
 	}
-	l.Position1, l.Position2 = p1, p2
+	l.SetPosition1(p1)
+	l.SetPosition2(p2)
 	return true
 }

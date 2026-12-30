@@ -40,7 +40,7 @@ func (p *paletteItem) DragEnd()                 {}
 func (p *paletteItem) DragImage() core.CanvasObject {
 	g := canvas.NewRectangle(color.NRGBA{R: 0x3f, G: 0x6f, B: 0xff, A: 0xaa})
 	g.SetMinSize(geo.NewSize(120, 60))
-	g.CornerRadius = 8
+	g.SetCornerRadius(8)
 	return g
 }
 

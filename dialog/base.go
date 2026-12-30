@@ -253,7 +253,7 @@ func (d *dialog) create(buttons core.CanvasObject) {
 
 	var image core.CanvasObject
 	if d.icon != nil {
-		image = &canvas.Image{Resource: d.icon}
+		image = canvas.NewImageFromResource(d.icon)
 	} else {
 		image = &layout.Spacer{}
 	}
@@ -354,7 +354,7 @@ func (d *dialog) setIcon(icon bellui.Resource) {
 		d.refreshHost()
 		return
 	}
-	kids.SetAt(d.body, 0, &canvas.Image{Resource: icon})
+	kids.SetAt(d.body, 0, canvas.NewImageFromResource(icon))
 	d.refreshHost()
 }
 
@@ -414,7 +414,7 @@ func (renderer *themedBackgroundRenderer) Objects() []core.CanvasObject {
 func (renderer *themedBackgroundRenderer) Refresh() {
 	r, g, b, _ := col.ToNRGBA(renderer.of.color())
 	bg := &color.NRGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 230}
-	renderer.rect.FillColor = bg
+	renderer.rect.SetFillColor(bg)
 }
 
 // ===============================================================

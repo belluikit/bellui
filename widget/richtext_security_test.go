@@ -27,8 +27,8 @@ func TestRichText_AllowRemoteContentGate(t *testing.T) {
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
 		assert.False(t, seg.allowRemote)
-		assert.Empty(t, vis.img.File, "must not reference a file when not allowed")
-		assert.NotNil(t, vis.img.Resource, "should fall back to placeholder resource")
+		assert.Empty(t, vis.img.File(), "must not reference a file when not allowed")
+		assert.NotNil(t, vis.img.Resource(), "should fall back to placeholder resource")
 	})
 
 	t.Run("loaded when opted in", func(t *testing.T) {
@@ -37,7 +37,7 @@ func TestRichText_AllowRemoteContentGate(t *testing.T) {
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
 		assert.True(t, seg.allowRemote)
-		assert.Equal(t, "/tmp/bellui-security-test.png", vis.img.File)
+		assert.Equal(t, "/tmp/bellui-security-test.png", vis.img.File())
 	})
 
 	t.Run("nil source renders placeholder", func(t *testing.T) {
@@ -45,8 +45,8 @@ func TestRichText_AllowRemoteContentGate(t *testing.T) {
 		rt := &RichText{segments: []RichTextSegment{seg}, allowRemoteContent: true}
 
 		vis := rt.cachedSegmentVisual(seg, 0).(*richImage)
-		assert.Empty(t, vis.img.File)
-		assert.NotNil(t, vis.img.Resource)
+		assert.Empty(t, vis.img.File())
+		assert.NotNil(t, vis.img.Resource())
 	})
 }
 

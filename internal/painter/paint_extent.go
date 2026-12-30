@@ -24,15 +24,15 @@ func PaintExtent(obj core.CanvasObject) (geo.Position, geo.Size) {
 	var off geo.Position
 	switch o := obj.(type) {
 	case *canvas.BoxShadow:
-		if o.BlurRadius > 0 {
-			spread := o.BlurRadius * 2 // as the painters pad it
-			return geo.NewPos(o.OffsetX-spread, o.OffsetY-spread), geo.NewSize(s.Width+2*spread, s.Height+2*spread)
+		if o.BlurRadius() > 0 {
+			spread := o.BlurRadius() * 2 // as the painters pad it
+			return geo.NewPos(o.OffsetX()-spread, o.OffsetY()-spread), geo.NewSize(s.Width+2*spread, s.Height+2*spread)
 		}
 		return off, s
 	case *canvas.Text:
-		off, s = textExtent(s, o.MinSize(), o.Alignment)
+		off, s = textExtent(s, o.MinSize(), o.Alignment())
 	case *canvas.StyledText:
-		off, s = textExtent(s, o.MinSize(), o.Alignment)
+		off, s = textExtent(s, o.MinSize(), o.Alignment())
 	case *canvas.TextOnPath:
 		if s.IsZero() {
 			s = o.MinSize()

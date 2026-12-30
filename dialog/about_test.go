@@ -146,7 +146,7 @@ func TestAboutContent_ParallaxUnderlay(t *testing.T) {
 	}
 	require.NotNil(t, underlay, "icon builds the parallax underlay")
 	require.NotNil(t, contentScroll)
-	assert.Greater(t, underlay.Translucency, 0.9, "underlay is almost transparent")
+	assert.Greater(t, underlay.Translucency(), 0.9, "underlay is almost transparent")
 
 	// Scrolling the content drifts the underlay upward at a fraction of the
 	// offset.

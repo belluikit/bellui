@@ -856,19 +856,19 @@ func (r *textRenderer) denseIncrRowObjects(bounds []rowBoundary, lo, hi int, buf
 
 			if i == 0 {
 				if len(bound.segments) == 1 {
-					txt.Text = string(runes[begin:end])
+					txt.SetText(string(runes[begin:end]))
 				} else {
-					txt.Text = string(runes[begin:])
+					txt.SetText(string(runes[begin:]))
 				}
 			} else if i == len(bound.segments)-1 && len(bound.segments) > 1 {
-				txt.Text = string(runes[:end])
+				txt.SetText(string(runes[:end]))
 			}
 			if concealed(seg) {
 				// One dot per character of this row's part only (#1950).
-				txt.Text = strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text))
+				txt.SetText(strings.Repeat(passwordChar, utf8.RuneCountInString(txt.Text())))
 			}
 			if bound.ellipsis && i == len(bound.segments)-1 {
-				txt.Text = txt.Text + "…"
+				txt.SetText(txt.Text() + "…")
 			}
 			buf = append(buf, txt)
 		}

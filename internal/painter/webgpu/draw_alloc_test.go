@@ -39,15 +39,15 @@ func TestDrawsDoNotAllocate(t *testing.T) {
 			rect := canvas.NewRectangle(clipRed)
 			rect.Resize(geo.NewSize(20, 10))
 			rounded := canvas.NewRectangle(clipRed)
-			rounded.CornerRadius = 4
-			rounded.StrokeColor = color.White
-			rounded.StrokeWidth = 2
+			rounded.SetCornerRadius(4)
+			rounded.SetStrokeColor(color.White)
+			rounded.SetStrokeWidth(2)
 			rounded.Resize(geo.NewSize(20, 10))
 			circle := canvas.NewCircle(clipRed)
 			circle.Resize(geo.NewSquareSize(10))
 			line := canvas.NewLine(clipRed)
-			line.Position2 = geo.NewPos(20, 20)
-			line.StrokeWidth = 2
+			line.SetPosition2(geo.NewPos(20, 20))
+			line.SetStrokeWidth(2)
 
 			var allocs float64
 			o.frame(t, func() {

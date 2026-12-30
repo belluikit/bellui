@@ -37,7 +37,9 @@ func TestCachedFontFace(t *testing.T) {
 
 	// check the wide symbol rune
 	symbol := canvas.NewText("⌘", color.Black)
-	symbol.TextStyle.Symbol = true
+	style := symbol.TextStyle()
+	style.Symbol = true
+	symbol.SetTextStyle(style)
 	assert.True(t, symbol.MinSize().Width > 10)
 }
 

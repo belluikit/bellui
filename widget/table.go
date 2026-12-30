@@ -1750,9 +1750,9 @@ func (c *tableCells) CreateRenderer() core.WidgetRenderer {
 	th := c.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	marker := canvas.NewRectangle(th.Color(theme.ColorNameSecondaryContainer, v))
-	marker.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	marker.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	hover := canvas.NewRectangle(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
-	hover.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	hover.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 
 	r := &tableCellsRenderer{
 		cells:   c,
@@ -1996,11 +1996,11 @@ func (r *tableCellsRenderer) refreshForID(toDraw TableCellID) {
 	}
 
 	r.moveIndicators()
-	r.marker.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
-	r.marker.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	r.marker.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
+	r.marker.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	r.marker.Refresh()
-	r.hover.FillColor = theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v))
-	r.hover.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	r.hover.SetFillColor(theme.StateLayerHover(th.Color(theme.ColorNameOnSurface, v)))
+	r.hover.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	r.hover.Refresh()
 }
 
@@ -2316,19 +2316,19 @@ func (r *tableCellsRenderer) refreshHeaders(visibleRowHeights, visibleColWidths 
 	r.cells.t.left.Content.Refresh()
 
 	widget.ShowIf(r.headColBG, r.cells.t.showHeaderColumn)
-	r.headColBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.headColBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.headColBG.Move(geo.Position{}) // mirrored below under RTL, so placed afresh
 	r.headColBG.Resize(geo.NewSize(colWidth, r.cells.t.Size().Height))
 
 	widget.ShowIf(r.headColStickyBG, r.cells.t.showHeaderColumn)
-	r.headColStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.headColStickyBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.headColStickyBG.Move(geo.Position{})
 	r.headColStickyBG.Resize(geo.NewSize(colWidth, r.cells.t.stuckHeight+rowHeight))
 	widget.ShowIf(r.headRowBG, r.cells.t.showHeaderRow)
-	r.headRowBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.headRowBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.headRowBG.Resize(geo.NewSize(r.cells.t.Size().Width, rowHeight))
 	widget.ShowIf(r.headRowStickyBG, r.cells.t.showHeaderRow)
-	r.headRowStickyBG.FillColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
+	r.headRowStickyBG.SetFillColor(th.Color(theme.ColorNameSurfaceContainerLow, v))
 	r.headRowStickyBG.Move(geo.Position{})
 	r.headRowStickyBG.Resize(geo.NewSize(r.cells.t.stuckWidth+colWidth, rowHeight))
 	kids.Set(r.cells.t.corner.Content.(*bellui.Container), corner)

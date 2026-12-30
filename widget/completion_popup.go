@@ -684,7 +684,7 @@ func (p *CompletionPopup) showDetail(row int) {
 	th := p.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameInverseSurface, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 	fg := NewRichText(&TextSegment{Text: detail, Style: RichTextStyle{
 		ColorName: theme.ColorNameInverseOnSurface,
 		SizeName:  theme.SizeNameCaptionText,
@@ -844,14 +844,14 @@ func (p *CompletionPopup) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameSurfaceContainerMedium, v))
-	bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
-	bg.StrokeWidth = 1
+	bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
+	bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
+	bg.SetStrokeWidth(1)
 	sel := canvas.NewRectangle(color.Transparent)
-	sel.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
+	sel.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
 
 	bar := canvas.NewRectangle(th.Color(theme.ColorNameScrollBar, v))
-	bar.CornerRadius = th.Size(theme.SizeNameScrollBarSmall) / 2
+	bar.SetCornerRadius(th.Size(theme.SizeNameScrollBarSmall) / 2)
 
 	if p.docRich == nil {
 		p.docRich = NewRichText()
@@ -902,8 +902,8 @@ func (r *completionPopupRenderer) rebuild() {
 	r.divider = nil
 	if p.title != "" {
 		t := canvas.NewText(p.title, th.Color(theme.ColorNameOnSurfaceVariant, v))
-		t.TextSize = th.Size(theme.SizeNameText)
-		t.TextStyle = bellui.TextStyle{Bold: true}
+		t.SetTextSize(th.Size(theme.SizeNameText))
+		t.SetTextStyle(bellui.TextStyle{Bold: true})
 		r.title = t
 		r.divider = canvas.NewRectangle(th.Color(theme.ColorNameOutlineVariant, v))
 		r.objects = append(r.objects, t, r.divider)
@@ -913,16 +913,16 @@ func (r *completionPopupRenderer) rebuild() {
 	for i, item := range p.items {
 		row := completionRow{}
 		row.text = canvas.NewText(item.Text, textCol)
-		row.text.TextSize = th.Size(theme.SizeNameText)
+		row.text.SetTextSize(th.Size(theme.SizeNameText))
 		r.objects = append(r.objects, row.text)
 		if item.Icon != nil {
 			row.icon = canvas.NewImageFromResource(item.Icon)
-			row.icon.FillMode = canvas.ImageFillContain
+			row.icon.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.icon)
 		}
 		if item.Detail != "" {
 			row.info = canvas.NewImageFromResource(theme.InfoIcon())
-			row.info.FillMode = canvas.ImageFillContain
+			row.info.SetFillMode(canvas.ImageFillContain)
 			r.objects = append(r.objects, row.info)
 		}
 		r.rows[i] = row
@@ -991,7 +991,7 @@ func (r *completionPopupRenderer) Layout(size geo.Size) {
 			row.icon.Move(geo.NewPos(leadX, iconY))
 		}
 		if rtl {
-			tw := bellui.MeasureText(row.text.Text, m.textSize, bellui.TextStyle{}).Width
+			tw := bellui.MeasureText(row.text.Text(), m.textSize, bellui.TextStyle{}).Width
 			tx := listX0 + listW - m.pad - tw
 			if row.icon != nil {
 				tx = leadX - m.gap - tw
@@ -1124,21 +1124,21 @@ func (r *completionPopupRenderer) Refresh() {
 	}
 	r.refreshDoc()
 
-	r.bg.FillColor = th.Color(theme.ColorNameSurfaceContainerMedium, v)
-	r.bg.StrokeColor = th.Color(theme.ColorNameOutlineVariant, v)
-	r.bg.CornerRadius = th.Size(theme.SizeNameShapeExtraSmall)
-	r.sel.FillColor = th.Color(theme.ColorNameSecondaryContainer, v)
-	r.bar.FillColor = th.Color(theme.ColorNameScrollBar, v)
-	r.bar.CornerRadius = th.Size(theme.SizeNameScrollBarSmall) / 2
-	r.docDivider.FillColor = th.Color(theme.ColorNameOutlineVariant, v)
+	r.bg.SetFillColor(th.Color(theme.ColorNameSurfaceContainerMedium, v))
+	r.bg.SetStrokeColor(th.Color(theme.ColorNameOutlineVariant, v))
+	r.bg.SetCornerRadius(th.Size(theme.SizeNameShapeExtraSmall))
+	r.sel.SetFillColor(th.Color(theme.ColorNameSecondaryContainer, v))
+	r.bar.SetFillColor(th.Color(theme.ColorNameScrollBar, v))
+	r.bar.SetCornerRadius(th.Size(theme.SizeNameScrollBarSmall) / 2)
+	r.docDivider.SetFillColor(th.Color(theme.ColorNameOutlineVariant, v))
 
 	onSurface := th.Color(theme.ColorNameOnSurface, v)
 	onSelected := th.Color(theme.ColorNameOnSecondaryContainer, v)
 	for i, row := range r.rows {
 		if i == p.selected {
-			row.text.Color = onSelected
+			row.text.SetColor(onSelected)
 		} else {
-			row.text.Color = onSurface
+			row.text.SetColor(onSurface)
 		}
 		row.text.Refresh()
 	}

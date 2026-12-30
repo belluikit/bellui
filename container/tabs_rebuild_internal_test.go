@@ -54,23 +54,23 @@ func TestAppTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	r := cache.Renderer(tabs).(*appTabsRenderer)
 	button := r.bar.Objects()[0].(*bellui.Container).Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon
-	res := icon.Resource
+	res := icon.Resource()
 
 	for range 3 {
 		r.Layout(tabs.Size())
 	}
-	assert.Same(t, res, icon.Resource)
+	assert.Same(t, res, icon.Resource())
 
 	// An explicit Refresh still restyles every button: ThemeOverride relies
 	// on it to apply a new theme to the subtree.
 	tabs.Refresh()
 	test.Frame(w.Canvas())
-	assert.NotSame(t, res, icon.Resource)
+	assert.NotSame(t, res, icon.Resource())
 
 	// A change still reaches the button, without an explicit Refresh.
 	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
-	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
+	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text())
 }
 
 // With tabs in the overflow menu, a Layout at the same size shows and hides
@@ -117,17 +117,17 @@ func TestDocTabs_LayoutRefreshesNoUnchangedButton(t *testing.T) {
 	objects := append([]core.CanvasObject(nil), buttons.Objects()...)
 	button := buttons.Objects()[0].(*tabButton)
 	icon := cache.Renderer(button).(*tabButtonRenderer).icon
-	res := icon.Resource
+	res := icon.Resource()
 	epoch := tree.Remeasures()
 
 	for range 3 {
 		r.Layout(tabs.Size())
 	}
-	assert.Same(t, res, icon.Resource)
+	assert.Same(t, res, icon.Resource())
 	assert.Equal(t, objects, buttons.Objects())
 	assert.Equal(t, epoch, tree.Remeasures())
 
 	tabs.items[0].Text = "Uno"
 	r.Layout(tabs.Size())
-	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text)
+	assert.Equal(t, "Uno", cache.Renderer(button).(*tabButtonRenderer).label.Text())
 }

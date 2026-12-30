@@ -45,7 +45,7 @@ func TestCapture_RendersRefreshedBoundary(t *testing.T) {
 		c.paint(c.Size())      // renders the boundary; it is clean from here
 		p.calls = nil
 
-		content.FillColor = color.Black
+		content.SetFillColor(color.Black)
 		c.Refresh(content) // what content.Refresh() does once content is on a canvas
 		c.Capture()
 		calls = p.calls

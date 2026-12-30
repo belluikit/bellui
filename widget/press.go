@@ -83,7 +83,7 @@ func navIndicatorPressShape(th bellui.Theme, indicator *canvas.Rectangle, select
 	return widget.PressShape{
 		Pos:          indicator.Position(),
 		Size:         indicator.Size(),
-		CornerRadius: indicator.CornerRadius,
+		CornerRadius: indicator.CornerRadius(),
 		Content:      th.Color(content, bellui.CurrentApp().Settings().ThemeVariant()),
 	}
 }

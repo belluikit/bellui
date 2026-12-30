@@ -67,10 +67,10 @@ func TestRadioGroup_DisableWhenSelected(t *testing.T) {
 	radio := NewRadioGroup([]string{"Hi"}, nil)
 	radio.SetSelected("Hi")
 	render := radioGroupTestItemRenderer(t, radio, 0)
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "primary_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "primary_"))
 
 	radio.Disable()
-	assert.True(t, strings.HasPrefix(render.icon.Resource.Name(), "disabled_"))
+	assert.True(t, strings.HasPrefix(render.icon.Resource().Name(), "disabled_"))
 }
 
 func TestRadioGroup_DisableWhenNotSelected(t *testing.T) {
@@ -78,7 +78,7 @@ func TestRadioGroup_DisableWhenNotSelected(t *testing.T) {
 	render := radioGroupTestItemRenderer(t, radio, 0)
 
 	radio.Disable()
-	resName := render.over.Resource.Name()
+	resName := render.over.Resource().Name()
 	assert.True(t, strings.HasPrefix(resName, "disabled_"))
 }
 
@@ -240,16 +240,16 @@ func TestRadioGroup_Hovered(t *testing.T) {
 			render2 := radioGroupTestItemRenderer(t, radio, 1)
 
 			assert.False(t, item1.hovered)
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			radio.SetSelected("Hi")
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			radio.SetSelected("Another")
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			item1.HoverIn(&event.HoverEvent{
 				PointEvent: event.PointEvent{
@@ -257,13 +257,13 @@ func TestRadioGroup_Hovered(t *testing.T) {
 				},
 			})
 			assert.True(t, item1.hovered)
-			assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, theme.StateLayerHover(theme.Color(theme.ColorNameOnSurface)), render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 
 			item1.HoverOut()
 			assert.False(t, item1.hovered)
-			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor)
-			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor)
+			assert.Equal(t, color.Transparent, render1.focusIndicator.FillColor())
+			assert.Equal(t, color.Transparent, render2.focusIndicator.FillColor())
 		})
 	}
 }
@@ -299,11 +299,11 @@ func TestRadioGroupRenderer_ApplyTheme(t *testing.T) {
 	radio := NewRadioGroup([]string{"Test"}, func(string) {})
 	render := radioGroupTestItemRenderer(t, radio, 0)
 
-	textSize := render.label.TextSize
+	textSize := render.label.TextSize()
 	customTextSize := textSize
 	test.WithTestTheme(t, func() {
 		render.Refresh()
-		customTextSize = render.label.TextSize
+		customTextSize = render.label.TextSize()
 	})
 
 	assert.NotEqual(t, textSize, customTextSize)

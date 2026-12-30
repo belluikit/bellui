@@ -1282,7 +1282,7 @@ func (c *Chart) resolveZoom(x float32, s zoomStep) scrollResult {
 	// 3D orbit zoom — update camera on existing Scene3D, no full rebuild
 	if c.is3D && c.orbitCam != nil && c.scene3D != nil {
 		c.orbitCam.Zoom(s.camera)
-		c.scene3D.Camera = c.orbitCam.Camera(c.scene3D.Camera.FOV, c.scene3D.Camera.Near, c.scene3D.Camera.Far)
+		c.scene3D.SetCamera(c.orbitCam.Camera(c.scene3D.Camera().FOV, c.scene3D.Camera().Near, c.scene3D.Camera().Far))
 		return scrollResult{kind: "3d", scene: c.scene3D}
 	}
 
@@ -1402,7 +1402,7 @@ func (c *Chart) resolveDrag(e *event.DragEvent) dragResult {
 	if c.is3D && c.orbitCam != nil && c.scene3D != nil {
 		sensitivity := float32(0.01)
 		c.orbitCam.Rotate(-e.Dragged.DX*sensitivity, e.Dragged.DY*sensitivity)
-		c.scene3D.Camera = c.orbitCam.Camera(c.scene3D.Camera.FOV, c.scene3D.Camera.Near, c.scene3D.Camera.Far)
+		c.scene3D.SetCamera(c.orbitCam.Camera(c.scene3D.Camera().FOV, c.scene3D.Camera().Near, c.scene3D.Camera().Far))
 		return dragResult{kind: "3d", scene: c.scene3D}
 	}
 
@@ -1509,8 +1509,8 @@ func renderBrushOverlay(state *interact.BrushState) []core.CanvasObject {
 	fill.Resize(size)
 
 	border := fynecanvas.NewRectangle(color.Transparent)
-	border.StrokeColor = color.NRGBA{R: 91, G: 143, B: 249, A: 180}
-	border.StrokeWidth = 1
+	border.SetStrokeColor(color.NRGBA{R: 91, G: 143, B: 249, A: 180})
+	border.SetStrokeWidth(1)
 	border.Move(pos)
 	border.Resize(size)
 

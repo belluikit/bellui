@@ -1341,7 +1341,7 @@ func (n *treeNode) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	background := canvas.NewRectangle(th.Color(theme.ColorNameHover, v))
-	background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	background.Hide()
 	r := &treeNodeRenderer{
 		BaseRenderer: widget.BaseRenderer{},
@@ -1593,15 +1593,15 @@ func (r *treeNodeRenderer) partialRefresh() {
 	if disabled {
 		r.treeNode.hovered = false
 	}
-	r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
+	r.background.SetCornerRadius(th.Size(theme.SizeNameSelectionRadius))
 	if len(r.treeNode.tree.selected) > 0 && r.treeNode.uid == r.treeNode.tree.selected[0] {
-		r.background.FillColor = th.Color(theme.ColorNameSelection, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameSelection, v))
 		if disabled {
-			r.background.FillColor = th.Color(theme.ColorNameDisabledButton, v)
+			r.background.SetFillColor(th.Color(theme.ColorNameDisabledButton, v))
 		}
 		r.background.Show()
 	} else if !disabled && (r.treeNode.hovered || (r.treeNode.tree.focused && r.treeNode.tree.currentFocus == r.treeNode.uid)) {
-		r.background.FillColor = th.Color(theme.ColorNameHover, v)
+		r.background.SetFillColor(th.Color(theme.ColorNameHover, v))
 		r.background.Show()
 	} else {
 		r.background.Hide()

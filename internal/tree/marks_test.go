@@ -188,7 +188,7 @@ func TestMarks_SettersNeedNoRefresh(t *testing.T) {
 	tree.CatchUpAll()
 	var look func(o core.CanvasObject)
 	look = func(o core.CanvasObject) {
-		if x, ok := o.(*canvas.Text); ok && x.Text == "after" {
+		if x, ok := o.(*canvas.Text); ok && x.Text() == "after" {
 			found = true
 		}
 		if w, ok := o.(core.Widget); ok {

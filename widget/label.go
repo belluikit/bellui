@@ -592,10 +592,10 @@ func (l *Label) showTooltip() {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	bg := canvas.NewRectangle(th.Color(theme.ColorNameForeground, v))
-	bg.CornerRadius = th.Size(theme.SizeNameInputRadius)
+	bg.SetCornerRadius(th.Size(theme.SizeNameInputRadius))
 	fg := canvas.NewText(l.text, th.Color(theme.ColorNameBackground, v))
-	fg.TextSize = th.Size(theme.SizeNameCaptionText)
-	fg.TextStyle = l.textStyle
+	fg.SetTextSize(th.Size(theme.SizeNameCaptionText))
+	fg.SetTextStyle(l.textStyle)
 
 	pad := th.Size(theme.SizeNamePadding)
 	content := bellui.NewContainer(&tooltipContentLayout{padding: pad}, bg, fg)

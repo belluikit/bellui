@@ -37,6 +37,16 @@ func EnsureNotMain(fn func()) {
 	go fn()
 }
 
+// EnsureMainOn is [EnsureMain] for a method of v, such as (*T).Method. It makes
+// no closure on the main goroutine, for what runs thousands of times a frame.
+func EnsureMainOn[T any](v T, method func(T)) {
+	if build.MigratedToBelluiDo() || IsMainGoroutine() {
+		method(v)
+		return
+	}
+	EnsureMain(func() { method(v) })
+}
+
 // EnsureMain is part of our thread transition and makes sure that the passed function runs on main.
 // If the context is main or the transition has been disabled this will blindly run.
 // Otherwise, an error will be logged and the function will be called on the main goroutine.

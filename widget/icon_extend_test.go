@@ -25,5 +25,5 @@ func TestIcon_Extended_SetResource(t *testing.T) {
 
 	objs := cache.Renderer(icon).Objects()
 	assert.Len(t, objs, 1)
-	assert.Equal(t, theme.ComputerIcon(), objs[0].(*canvas.Image).Resource)
+	assert.Equal(t, theme.ComputerIcon(), objs[0].(*canvas.Image).Resource())
 }

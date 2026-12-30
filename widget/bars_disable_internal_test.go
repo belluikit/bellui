@@ -80,11 +80,11 @@ func navItemLook(t *testing.T, indicator *canvas.Rectangle, icon *canvas.Image, 
 			fill = th.Color(theme.ColorNameDisabledButton, v)
 		}
 	}
-	res, ok := icon.Resource.(*theme.ThemedResource)
+	res, ok := icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok, "the icon is not a themed resource")
 	assert.Equal(t, iconName, res.ColorName, "icon colour (selected %v, disabled %v)", selected, disabled)
-	assert.Equal(t, th.Color(labelName, v), label.Color, "label colour (selected %v, disabled %v)", selected, disabled)
-	assert.Equal(t, fill, indicator.FillColor, "indicator fill (selected %v, disabled %v)", selected, disabled)
+	assert.Equal(t, th.Color(labelName, v), label.Color(), "label colour (selected %v, disabled %v)", selected, disabled)
+	assert.Equal(t, fill, indicator.FillColor(), "indicator fill (selected %v, disabled %v)", selected, disabled)
 }
 
 func TestNavigationBar_Disable(t *testing.T) {
@@ -196,11 +196,11 @@ func TestNavigationRail_Disable(t *testing.T) {
 func iconButtonLook(t *testing.T, btn *IconButton, disabled bool) {
 	t.Helper()
 	r := cache.Renderer(btn).(*iconButtonRenderer)
-	res, ok := r.icon.Resource.(*theme.ThemedResource)
+	res, ok := r.icon.Resource().(*theme.ThemedResource)
 	require.True(t, ok)
 	if disabled {
 		assert.Equal(t, theme.ColorNameDisabled, res.ColorName, "a disabled bar's button keeps its colour")
-		assert.Equal(t, color.Transparent, r.bg.FillColor, "a disabled bar's button keeps a fill or hover layer")
+		assert.Equal(t, color.Transparent, r.bg.FillColor(), "a disabled bar's button keeps a fill or hover layer")
 		assert.True(t, btn.Disabled())
 	} else {
 		assert.Equal(t, theme.ColorNameOnSurfaceVariant, res.ColorName)
@@ -227,7 +227,7 @@ func TestTopAppBar_Disable(t *testing.T) {
 		test.Frame(c)
 		// The title takes no input and keeps its colour while the bar is
 		// disabled; only the controls look disabled (#1251).
-		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color,
+		assert.Equal(t, test.Theme().Color(theme.ColorNameOnSurface, bellui.CurrentApp().Settings().ThemeVariant()), r.title.Color(),
 			"title colour (disabled %v)", disabled)
 		for _, btn := range buttons() {
 			iconButtonLook(t, btn, disabled)
@@ -286,15 +286,15 @@ func TestBottomAppBar_Disable(t *testing.T) {
 	fabLook := func(disabled bool) {
 		t.Helper()
 		fr := cache.Renderer(fab).(*fabRenderer)
-		res, ok := fr.icon.Resource.(*theme.ThemedResource)
+		res, ok := fr.icon.Resource().(*theme.ThemedResource)
 		require.True(t, ok)
 		v := bellui.CurrentApp().Settings().ThemeVariant()
 		if disabled {
 			assert.Equal(t, theme.ColorNameDisabled, res.ColorName, "FAB icon colour")
-			assert.Equal(t, test.Theme().Color(theme.ColorNameDisabledButton, v), fr.bg.FillColor, "FAB container colour")
+			assert.Equal(t, test.Theme().Color(theme.ColorNameDisabledButton, v), fr.bg.FillColor(), "FAB container colour")
 		} else {
 			assert.Equal(t, theme.ColorNameOnPrimaryContainer, res.ColorName, "FAB icon colour")
-			assert.Equal(t, test.Theme().Color(theme.ColorNamePrimaryContainer, v), fr.bg.FillColor, "FAB container colour")
+			assert.Equal(t, test.Theme().Color(theme.ColorNamePrimaryContainer, v), fr.bg.FillColor(), "FAB container colour")
 		}
 	}
 	look := func(disabled bool) {

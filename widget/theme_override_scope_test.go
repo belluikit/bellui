@@ -72,7 +72,7 @@ func wrongColorSeparators(o core.CanvasObject) (wrong, total int) {
 			}
 			total++
 			bar := cache.Renderer(c).Objects()[0].(*canvas.Rectangle)
-			if bar.FillColor != color.Color(overrideColor) {
+			if bar.FillColor() != color.Color(overrideColor) {
 				wrong++
 			}
 		case core.Widget:

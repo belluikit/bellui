@@ -33,7 +33,7 @@ func rowTexts(t *testing.T, rt *RichText) []*canvas.Text {
 	}
 	var out []*canvas.Text
 	for _, o := range objs {
-		if tx, ok := o.(*canvas.Text); ok && tx.Visible() && strings.TrimSpace(tx.Text) != "" {
+		if tx, ok := o.(*canvas.Text); ok && tx.Visible() && strings.TrimSpace(tx.Text()) != "" {
 			out = append(out, tx)
 		}
 	}
@@ -77,7 +77,7 @@ func TestRichText_CaretsFollowRowAlignmentAndIndent(t *testing.T) {
 			size := rt.Theme().Size(theme.SizeNameText)
 			for _, col := range []int{0, 5} {
 				caret := rt.lineSizeToColumn(col, 0, size, pad, true).Width + rt.selection.alignOffsetX(0)
-				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+				want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 				assert.InDelta(t, want, caret, 0.05, "%s: caret at column %d", where, col)
 			}
 			w.Close()
@@ -106,7 +106,7 @@ func TestRichEntry_CaretFollowsRowAlignmentAndIndent(t *testing.T) {
 		border := e.Theme().Size(theme.SizeNameInputBorder)
 		for col := 0; col <= 5; col++ {
 			pos, _ := e.caretRectAt(0, col, false)
-			want := texts[0].Position().X + bellui.MeasureText(texts[0].Text[:col], texts[0].TextSize, texts[0].TextStyle).Width
+			want := texts[0].Position().X + bellui.MeasureText(texts[0].Text()[:col], texts[0].TextSize(), texts[0].TextStyle()).Width
 			assert.InDelta(t, want, pos.X+border/2, 0.05, "%s: caret at column %d", st.name, col)
 
 			// A point just right of the caret resolves to the same column.
@@ -148,9 +148,9 @@ func TestRichText_LazyBlockquoteWrapsAndDrawsAtItsIndent(t *testing.T) {
 			require.Greater(t, len(lr), 1, "the text must wrap")
 			require.True(t, slices.Equal(dr, lr), "width %v: lazy rows %q, dense rows %q", width, lr, dr)
 			for _, tx := range rowTexts(t, lazy) {
-				require.InDelta(t, pad+indent, tx.Position().X, 0.01, "width %v: row %q", width, tx.Text)
-				end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text, " "), tx.TextSize, tx.TextStyle).Width
-				require.LessOrEqual(t, end, lazy.Size().Width-pad+0.5, "width %v: row %q ends past the right edge", width, tx.Text)
+				require.InDelta(t, pad+indent, tx.Position().X, 0.01, "width %v: row %q", width, tx.Text())
+				end := tx.Position().X + bellui.MeasureText(strings.TrimRight(tx.Text(), " "), tx.TextSize(), tx.TextStyle()).Width
+				require.LessOrEqual(t, end, lazy.Size().Width-pad+0.5, "width %v: row %q ends past the right edge", width, tx.Text())
 			}
 		}
 		lw.Close()
