@@ -57,11 +57,11 @@ func (o *opener) show(what string) {
 	case "toast":
 		widget.ShowToast("Saved to the list", c)
 	case "snackbar":
-		widget.NewSnackbar("One file deleted", "Undo", func() { o.picked = "undo" }).Show(c)
+		widget.NewSnackbar("One file deleted", "Undo", func() { o.picked = "undo" }).ShowOn(c)
 	case "bottom", "bottom-modal":
 		s := widget.NewBottomSheet(o.content())
-		s.Modal = what == "bottom-modal"
-		s.Show(c)
+		s.SetModal(what == "bottom-modal")
+		s.ShowOn(c)
 	case "list":
 		rows := container.NewVBox()
 		for i := range 40 {
@@ -72,12 +72,12 @@ func (o *opener) show(what string) {
 		widget.ShowModalPopUp(o.list, c)
 	case "side":
 		s := widget.NewSideSheet(o.content())
-		s.Modal = true
-		s.Show(c)
+		s.SetModal(true)
+		s.ShowOn(c)
 	case "drawer":
 		d := widget.NewNavigationDrawer([]*widget.NavigationDrawerItem{{Label: "First"}, {Label: "Second"}}, nil)
-		d.Modal = true
-		d.Show(c)
+		d.SetModal(true)
+		d.ShowOn(c)
 	case "menu":
 		more := bellui.NewMenuItem("More", nil)
 		more.ChildMenu = bellui.NewMenu("", bellui.NewMenuItem("Deep", func() { o.picked = "deep" }), bellui.NewMenuItem("Other", nil))

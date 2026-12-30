@@ -55,7 +55,7 @@ func (c pageCanvas) onPage(t *testing.T) (pos geo.Position, size geo.Size) {
 // timer would close it in the middle of a later test.
 func showSnackbar(t *testing.T, c core.Canvas) {
 	s := NewSnackbar("Deleted", "", nil)
-	s.Show(c)
+	s.ShowOn(c)
 	t.Cleanup(s.Hide)
 }
 
@@ -83,14 +83,14 @@ func TestPopUps_UseThePageAroundTheirCanvas(t *testing.T) {
 			assert.InDelta(t, 400, pos.Y+size.Height/2, 8)
 		}},
 		"bottom sheet":       {func(_ *testing.T, c pageCanvas) { NewBottomSheet(label()).ShowInPlace(c) }, bottom},
-		"modal bottom sheet": {func(_ *testing.T, c pageCanvas) { s := NewBottomSheet(label()); s.Modal = true; s.ShowInPlace(c) }, bottom},
+		"modal bottom sheet": {func(_ *testing.T, c pageCanvas) { s := NewBottomSheet(label()); s.modal = true; s.ShowInPlace(c) }, bottom},
 		"side sheet": {func(_ *testing.T, c pageCanvas) { NewSideSheet(label()).ShowInPlace(c) }, func(t *testing.T, pos geo.Position, size geo.Size) {
 			assert.Equal(t, geo.NewPos(600, 0), pos)
 			assert.Equal(t, geo.NewSize(400, 800), size)
 		}},
 		"drawer": {func(_ *testing.T, c pageCanvas) {
 			d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "First"}}, nil)
-			d.Modal = true
+			d.modal = true
 			d.ShowInPlace(c)
 		}, func(t *testing.T, pos geo.Position, size geo.Size) {
 			assert.Equal(t, geo.Position{}, pos)
@@ -122,7 +122,7 @@ func TestPopUp_ScrimCoversThePage(t *testing.T) {
 	assert.Equal(t, *c.room, geo.Rectangle{Pos: under.Position(), Size: under.Size()})
 
 	d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "First"}}, nil)
-	d.Modal, d.Top = true, 60
+	d.modal, d.top = true, 60
 	d.ShowInPlace(c)
 	assert.True(t, d.popUp.PassesInputThroughAt(geo.NewPos(0, -500+59)), "above the drawer's top")
 	assert.False(t, d.popUp.PassesInputThroughAt(geo.NewPos(0, -500+61)))

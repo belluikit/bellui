@@ -25,10 +25,10 @@ func showDrawer(t *testing.T, dir bellui.Direction) (*NavigationDrawer, []*drawe
 		{Label: "الإعدادات", Icon: theme.SettingsIcon()},
 	}
 	d := NewNavigationDrawer(items, nil)
-	d.Direction = dir
+	d.direction = dir
 	w := test.NewTempWindow(t, NewLabel("content"))
 	w.Resize(geo.NewSize(400, 600))
-	d.Show(w.Canvas())
+	d.ShowOn(w.Canvas())
 	rows := drawerRows(t, d)
 	require.Len(t, rows, 2)
 	return d, rows
@@ -46,7 +46,7 @@ func TestNavigationDrawer_DirectionFirstStrong(t *testing.T) {
 	// The canvas forgets the popup's direction when the drawer closes; the
 	// next Show applies it again.
 	d.Hide()
-	d.Show(d.canvas)
+	d.ShowOn(d.canvas)
 	for _, row := range drawerRows(t, d) {
 		assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(row.label), "shown again: "+row.label.Text)
 	}

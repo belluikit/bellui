@@ -21,7 +21,7 @@ func TestFABMenu_New(t *testing.T) {
 	}
 	menu := widget.NewFABMenu(theme.ContentAddIcon(), items)
 	assert.NotNil(t, menu)
-	assert.Len(t, menu.Items, 2)
+	assert.Len(t, menu.Items(), 2)
 	assert.False(t, menu.IsOpen())
 }
 
@@ -49,7 +49,7 @@ func showFABMenuAt(t *testing.T, pos geo.Position) (geo.Position, geo.Size, core
 		{Label: "Photo", Icon: theme.FileImageIcon()},
 		{Label: "Voice memo", Icon: theme.MediaRecordIcon()},
 	})
-	menu.Show(c, pos)
+	menu.ShowOn(c, pos)
 	t.Cleanup(menu.Hide)
 	pop, ok := c.Overlays().Top().(*widget.PopUp)
 	require.True(t, ok, "the menu is the top overlay")

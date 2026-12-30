@@ -14,8 +14,8 @@ func TestBottomSheet_New(t *testing.T) {
 	label := widget.NewLabel("Content")
 	sheet := widget.NewBottomSheet(label)
 	assert.NotNil(t, sheet)
-	assert.Equal(t, label, sheet.Content)
-	assert.False(t, sheet.Modal)
+	assert.Equal(t, label, sheet.Content())
+	assert.False(t, sheet.Modal())
 }
 
 func TestBottomSheet_Show(t *testing.T) {
@@ -25,7 +25,7 @@ func TestBottomSheet_Show(t *testing.T) {
 	w.Resize(geo.NewSize(400, 600))
 
 	sheet := widget.NewBottomSheet(widget.NewLabel("Hello"))
-	assert.NotPanics(t, func() { sheet.Show(w.Canvas()) })
+	assert.NotPanics(t, func() { sheet.ShowOn(w.Canvas()) })
 	sheet.Hide()
 }
 

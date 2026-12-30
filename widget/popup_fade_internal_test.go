@@ -69,8 +69,8 @@ func TestPopUp_FadeEndKeepsOverlaysAddedDuringIt(t *testing.T) {
 func TestPopUp_PassThroughFadeRemovesOnlyItself(t *testing.T) {
 	c := holdAnimations(t)
 	s := NewSnackbar("Saved", "", nil)
-	s.Duration = time.Minute
-	s.Show(c)
+	s.duration = time.Minute
+	s.ShowOn(c)
 	snack := s.popUp
 	dialog := NewModalPopUp(NewLabel("Opened while it showed"), c)
 	dialog.Show()

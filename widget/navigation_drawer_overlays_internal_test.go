@@ -36,7 +36,7 @@ func TestNavigationDrawer_ClosingKeepsOverlaysOpenedMeanwhile(t *testing.T) {
 	open := func(t *testing.T) (*NavigationDrawer, *PopUp, core.Canvas) {
 		c := holdAnimations(t)
 		d := NewNavigationDrawer([]*NavigationDrawerItem{{Label: "Home", Icon: theme.HomeIcon()}}, nil)
-		d.Show(c)
+		d.ShowOn(c)
 		d.slide.Tick(1)
 		return d, d.popUp, c
 	}
@@ -63,8 +63,8 @@ func TestNavigationDrawer_ClosingKeepsOverlaysOpenedMeanwhile(t *testing.T) {
 	t.Run("a second drawer shown during the slide stays", func(t *testing.T) {
 		d, p, c := open(t)
 		d.Hide()
-		second := NewNavigationDrawer(d.Items, nil)
-		second.Show(c)
+		second := NewNavigationDrawer(d.items, nil)
+		second.ShowOn(c)
 		endDrawerClose(t, d, p)
 		assert.Equal(t, []core.CanvasObject{second.popUp}, c.Overlays().List())
 	})
@@ -74,7 +74,7 @@ func TestNavigationDrawer_ClosingKeepsOverlaysOpenedMeanwhile(t *testing.T) {
 		d, p, c := open(t)
 		d.Hide()
 		during := overlay(c, "Opened during the slide")
-		d.Show(c)
+		d.ShowOn(c)
 		p.hideAnim.Tick(1)
 		assert.Equal(t, []core.CanvasObject{during, d.popUp}, c.Overlays().List())
 	})
@@ -82,7 +82,7 @@ func TestNavigationDrawer_ClosingKeepsOverlaysOpenedMeanwhile(t *testing.T) {
 	t.Run("opened by OnOpenChanged stays", func(t *testing.T) {
 		d, p, c := open(t)
 		var opened *PopUp
-		d.OnOpenChanged = func(bool) { opened = overlay(c, "Opened on close") }
+		d.onOpenChanged = func(bool) { opened = overlay(c, "Opened on close") }
 		d.Hide()
 		endDrawerClose(t, d, p)
 		assert.Equal(t, []core.CanvasObject{opened}, c.Overlays().List())
@@ -99,7 +99,7 @@ func TestNavigationDrawer_ClosingKeepsOverlaysOpenedMeanwhile(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			d, p, c := open(t)
 			var opened *PopUp
-			d.OnChanged = func(int) { handler(d, func() { opened = overlay(c, "Opened by the tap") }) }
+			d.onChanged = func(int) { handler(d, func() { opened = overlay(c, "Opened by the tap") }) }
 			drawerRows(t, d)[0].Tapped(&event.PointEvent{})
 			endDrawerClose(t, d, p)
 			assert.Equal(t, []core.CanvasObject{opened}, c.Overlays().List())
@@ -122,11 +122,11 @@ func TestNavigationDrawer_DestinationOpensOverlayWithoutAnimations(t *testing.T)
 		opened = NewModalPopUp(NewLabel("Opened by the tap"), c)
 		opened.Show()
 	})
-	d.Show(c)
+	d.ShowOn(c)
 	drawerRows(t, d)[0].Tapped(&event.PointEvent{})
 	assert.Equal(t, []core.CanvasObject{opened}, c.Overlays().List())
 
-	d.Show(c)
+	d.ShowOn(c)
 	above := NewModalPopUp(NewLabel("Above the drawer"), c)
 	above.Show()
 	d.Hide()

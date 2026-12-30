@@ -13,7 +13,7 @@ var fallbackDimmed = map[string]bool{
 	"SwipeArea":         true,
 	"WheelPicker":       true,
 	"ToolbarAction":     true, // not drawn: its button is, and Button draws its look
-	"NavigationDrawer":  true, // not drawn: its rows and header box are (#1277)
+	"NavigationDrawer":  true, // not drawn in place: its rows and header box are (#1277)
 	"drawerItemWidget":  true, // a destination, dimmed whole with its pill (#1277)
 }
 

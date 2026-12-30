@@ -55,10 +55,15 @@ func TestSnackbar_AnnouncesOnShow(t *testing.T) {
 	defer remove()
 
 	s := widget.NewSnackbar("message sent", "Undo", func() {})
-	s.Show(w.Canvas())
+	s.ShowOn(w.Canvas())
 	defer s.Hide()
 
 	// Only the message text is announced, politely; the action button stays
 	// an ordinary tree node.
 	assert.Equal(t, []announcement{{"message sent", false}}, got)
+
+	s.SetText("message sent twice")
+	assert.Equal(t, []announcement{{"message sent", false}, {"message sent twice", false}}, got, "a new text is read out")
+	s.SetText("message sent twice")
+	assert.Len(t, got, 2)
 }

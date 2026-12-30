@@ -46,8 +46,8 @@ func TestBottomSheet_ContentKeepsClearOfTheBottomInset(t *testing.T) {
 
 			button := NewButton("Last row", nil)
 			sheet := NewBottomSheet(button)
-			sheet.Modal = modal
-			sheet.Show(c)
+			sheet.modal = modal
+			sheet.ShowOn(c)
 			defer sheet.Hide()
 
 			top := bellui.CurrentApp().Driver().AbsolutePositionForObject(button).Y
@@ -72,8 +72,8 @@ func TestBottomSheet_FollowsTheCanvas(t *testing.T) {
 			c := &insetCanvas{Canvas: w.Canvas(), top: 24, bottom: 48}
 			button := NewButton("Last row", nil)
 			sheet := NewBottomSheet(button)
-			sheet.Modal = modal
-			sheet.Show(c)
+			sheet.modal = modal
+			sheet.ShowOn(c)
 			defer sheet.Hide()
 			at := func() (left, bottom float32) {
 				pos := bellui.CurrentApp().Driver().AbsolutePositionForObject(button)
@@ -110,7 +110,7 @@ func TestBottomSheet_TallerThanTheCanvas(t *testing.T) {
 	w.Resize(geo.NewSize(400, 100))
 	c := &insetCanvas{Canvas: w.Canvas(), bottom: 80}
 	sheet := NewBottomSheet(NewButton("Row", nil))
-	sheet.Show(c)
+	sheet.ShowOn(c)
 	defer sheet.Hide()
 	top, bottom, _ := popUpBox(t, sheet.popUp)
 	assert.Equal(t, float32(0), top)
@@ -129,7 +129,7 @@ func TestBottomSheet_InsetChangesWhileSlidingIn(t *testing.T) {
 	c := &insetCanvas{Canvas: w.Canvas(), bottom: 48}
 
 	sheet := NewBottomSheet(NewButton("Row", nil))
-	sheet.Show(c)
+	sheet.ShowOn(c)
 	defer sheet.Hide()
 	slide := sheet.slide
 	require.NotNil(t, slide)
@@ -160,8 +160,8 @@ func TestBottomSheet_SizedForAWrappedLabel(t *testing.T) {
 			oneLine := why.MinSize().Height
 			last := NewButton("Play it", nil)
 			sheet := NewBottomSheet(bellui.NewContainer(layout.NewVBoxLayout(), NewLabel("Listen together?"), why, last))
-			sheet.Modal = modal
-			sheet.Show(c)
+			sheet.modal = modal
+			sheet.ShowOn(c)
 			defer sheet.Hide()
 
 			require.Greater(t, why.Size().Height, oneLine, "the label doesn't take two lines at the sheet's width")

@@ -45,18 +45,19 @@ type PopUp struct {
 	passThrough       bool    // when true, input outside the content passes to the UI beneath (pre-rebrand tracker #569)
 	coverTop          float32 // how far below the top of its room the scrim and input barrier begin; above it the UI beneath gets input (a drawer below a header, #1171)
 	overlayShown      bool
-	bgColor           color.Color // custom background color; nil = use overlay background
-	noPadding         bool        // when true, skip inner padding (used for tooltips)
-	edgeToEdge        bool        // the host places it against the canvas's edges, under the system bars, and slides it in from beyond them (a drawer, a bottom sheet): the layout keeps its size to the canvas and its position as set (#2003)
-	noDismissOnTap    bool        // when true, outside taps don't dismiss (for snackbars)
-	isHiding          bool        // true during hide animation — absorb taps, don't act
+	bgColor           color.Color           // custom background color; nil = use bgName
+	bgName            bellui.ThemeColorName // the background's role in the theme; none = SurfaceContainerLow
+	noPadding         bool                  // when true, skip inner padding (used for tooltips)
+	edgeToEdge        bool                  // the host places it against the canvas's edges, under the system bars, and slides it in from beyond them (a drawer, a bottom sheet): the layout keeps its size to the canvas and its position as set (#2003)
+	noDismissOnTap    bool                  // when true, outside taps don't dismiss (for snackbars)
+	isHiding          bool                  // true during hide animation — absorb taps, don't act
 	showAnim          *bellui.Animation
 	hideAnim          *bellui.Animation
 	hidingAbove       []core.CanvasObject // overlays above this one when it began to close; they go when it goes
 	aboveNoted        bool                // hidingAbove is set for the close in progress (noteAbove)
 	opacity           float32             // 0.0–1.0 for animation; 1.0 when fully visible
-	// onRefresh, when set, runs first in each Refresh, before the content is
-	// laid out. Every driver tells an open pop-up its canvas was resized by
+	// onRefresh, when set, runs first in each refresh and layout, before the
+	// content is laid out. Every driver tells an open pop-up its canvas was resized by
 	// refreshing it, so a host that places the pop-up from the canvas's
 	// geometry, as a navigation drawer does, places it again here (#1467). It
 	// sets the fields it changes directly: Move and Resize would refresh again.
@@ -194,6 +195,48 @@ func (p *PopUp) removeNow() {
 	}
 	p.noteAbove()
 	p.finishHide()
+}
+
+// showing reports whether the pop-up is on its canvas, and not on its way off it.
+// p may be nil.
+func (p *PopUp) showing() bool { return p != nil && p.overlayShown && !p.isHiding }
+
+// setModal makes the pop-up a modal one, or not, also while it is open. Another
+// renderer draws the other kind, so the pop-up lets go of the one it has.
+func (p *PopUp) setModal(modal bool) {
+	if p.modal == modal {
+		return
+	}
+	p.modal = modal
+	cache.DestroyRenderer(p)
+	p.Refresh()
+}
+
+// orEmpty is o, or an empty container when there is none.
+func orEmpty(o core.CanvasObject) core.CanvasObject {
+	if o == nil {
+		return bellui.NewContainer(nil)
+	}
+	return o
+}
+
+// overlayRenderer is the renderer of a widget that is shown over a canvas, by a
+// pop-up. Where the widget is put it takes no room and draws nothing.
+type overlayRenderer struct{ widget.BaseRenderer }
+
+func (overlayRenderer) Layout(geo.Size)   {}
+func (overlayRenderer) MinSize() geo.Size { return geo.Size{} }
+func (overlayRenderer) Refresh()          {}
+
+// background is the color of the surface under the content.
+func (p *PopUp) background(th bellui.Theme, v bellui.ThemeVariant) color.Color {
+	switch {
+	case p.bgColor != nil:
+		return p.bgColor
+	case p.bgName != "":
+		return th.Color(p.bgName, v)
+	}
+	return th.Color(theme.ColorNameSurfaceContainerLow, v)
 }
 
 func (p *PopUp) finishHide() {
@@ -534,11 +577,7 @@ func (p *PopUp) CreateRenderer() core.WidgetRenderer {
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	p.ExtendBaseWidget(p)
-	bgCol := th.Color(theme.ColorNameSurfaceContainerLow, v)
-	if p.bgColor != nil {
-		bgCol = p.bgColor
-	}
-	background := canvas.NewRectangle(bgCol)
+	background := canvas.NewRectangle(p.background(th, v))
 	background.CornerRadius = th.Size(theme.SizeNameShapeLarge)
 	if p.modal {
 		underlay := canvas.NewRectangle(th.Color(theme.ColorNameScrim, v))
@@ -659,6 +698,14 @@ func (r *popUpBaseRenderer) syncContent(s *widget.ShadowingRenderer, behind ...c
 	return true
 }
 
+// placedByHost lets the host of the pop-up place it. A canvas lays the pop-up out
+// without a refresh when what it shows needs another size.
+func (r *popUpBaseRenderer) placedByHost() {
+	if r.popUp.onRefresh != nil {
+		r.popUp.onRefresh()
+	}
+}
+
 func (r *popUpBaseRenderer) padding() geo.Size {
 	if r.popUp.noPadding {
 		return geo.NewSquareSize(0)
@@ -693,6 +740,7 @@ type popUpRenderer struct {
 }
 
 func (r *popUpRenderer) Layout(_ geo.Size) {
+	r.placedByHost()
 	areaPos, area := r.popUp.canvas.InteractiveArea()
 	r.areaPos, r.areaSize = areaPos, area
 	pad := r.padding()
@@ -733,17 +781,10 @@ func (r *popUpRenderer) MinSize() geo.Size {
 }
 
 func (r *popUpRenderer) Refresh() {
-	if r.popUp.onRefresh != nil {
-		r.popUp.onRefresh()
-	}
+	r.placedByHost()
 	th := r.popUp.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
-	var bgColor color.Color
-	if r.popUp.bgColor != nil {
-		bgColor = r.popUp.bgColor
-	} else {
-		bgColor = th.Color(theme.ColorNameSurfaceContainerLow, v)
-	}
+	bgColor := r.popUp.background(th, v)
 	// Apply popup opacity for entrance/exit animation.
 	if r.popUp.opacity < 1 && r.popUp.opacity >= 0 {
 		nr, ng, nb, na := col.ToNRGBA(bgColor)
@@ -794,6 +835,7 @@ type modalPopUpRenderer struct {
 //
 // On a web page all of that is the page in view, not the canvas (#2129).
 func (r *modalPopUpRenderer) Layout(geo.Size) {
+	r.placedByHost()
 	room := r.popUp.room()
 	canvasSize := room.Size
 	// The scrim covers the canvas from the pop-up's cover top down: all of
@@ -854,15 +896,13 @@ func (r *modalPopUpRenderer) MinSize() geo.Size {
 }
 
 func (r *modalPopUpRenderer) Refresh() {
-	if r.popUp.onRefresh != nil {
-		r.popUp.onRefresh()
-	}
+	r.placedByHost()
 	th := r.popUp.Theme()
 	v := bellui.CurrentApp().Settings().ThemeVariant()
 
 	// Apply popup opacity for entrance/exit animation.
 	scrimColor := th.Color(theme.ColorNameScrim, v)
-	bgColor := th.Color(theme.ColorNameSurfaceContainerLow, v)
+	bgColor := r.popUp.background(th, v)
 	if r.popUp.opacity < 1 && r.popUp.opacity >= 0 {
 		sr, sg, sb, sa := col.ToNRGBA(scrimColor)
 		scrimColor = color.NRGBA{R: uint8(sr), G: uint8(sg), B: uint8(sb), A: uint8(float32(sa) * r.popUp.opacity)}

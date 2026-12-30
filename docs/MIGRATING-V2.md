@@ -52,6 +52,11 @@ And the bars, cards and small widgets: `Accordion`, `AuthButton`, `Badge`,
 `SwipeArea`, `Toolbar` and `TopAppBar`. See
 [Bars, cards, forms and small widgets](#bars-cards-forms-and-small-widgets).
 
+And what is shown over a canvas: `BottomSheet`, `SideSheet`, `NavigationDrawer`,
+`Snackbar` and `FABMenu`. See
+[Sheets, drawers, snackbars and FAB menus](#sheets-drawers-snackbars-and-fab-menus).
+The toolbar's `ToolbarAction` and `TwoStateToolbarAction` too.
+
 - **No `Refresh()` after a setter.** It draws the widget before the next frame.
   Setting the value it has already does nothing.
 - **The compiler misses a read without its `()` where any type is accepted.**
@@ -307,3 +312,35 @@ a struct.
   don't call what it returns without a check.
 - **A `Toast` that is showing takes a new text, importance or duration at once.** The
   duration counts from when it was shown.
+
+## Sheets, drawers, snackbars and FAB menus
+
+`BottomSheet`, `SideSheet`, `NavigationDrawer`, `Snackbar` and `FABMenu` are widgets
+now. Every widget has a `Show()`, so the one that takes a canvas is `ShowOn`.
+
+| v1 | v2 |
+|---|---|
+| `sheet.Show(canvas)` | `sheet.ShowOn(canvas)` |
+| `fabMenu.Show(canvas, pos)` | `fabMenu.ShowOn(canvas, pos)` |
+| `sheet.Content = content`, then `sheet.Show(canvas)` again | `sheet.SetContent(content)` |
+| `sheet.Modal = true` | `sheet.SetModal(true)` |
+| `drawer.Selected = 2` | `drawer.SetSelectedSilently(2)`, or `SetSelected(2)` to have it reported |
+| `drawer.OnChanged = f` | `drawer.SetOnChanged(f)`, or `drawer.AddChangedListener(f)` beside it |
+| `drawer.OnOpenChanged = f` | `drawer.SetOnOpenChanged(f)`, or `drawer.AddOpenChangedListener(f)` beside it |
+| `snackbar.OnAction = f` | `snackbar.SetOnAction(f)`, or `snackbar.AddActionListener(f)` beside it |
+| `action.Icon = icon`, then `toolbar.Refresh()` | `action.SetIcon(icon)` |
+| `action.OnActivated = f`, then `toolbar.Refresh()` | `action.SetOnActivated(f)`, or `action.AddActivatedListener(f)` beside it |
+
+- **`ShowInPlace(canvas)`, `Toggle(canvas)`, the constructors and `ShowSnackbar` and
+  the like are as they were.**
+- **`Show()` shows it again on the last canvas**, and does nothing before the first
+  `ShowOn`. A snackbar that is showing starts again. `Visible()` says whether it is
+  open.
+- **A setter changes one that is open**, before the next frame. In v1 it took another
+  `Show`. So don't set the items of an open drawer that should show them the next
+  time only.
+- **A changed `NavigationDrawerItem` or `FABMenuItem` needs a `Refresh()`** of the
+  drawer or menu, as those are plain data.
+- **The duration of a snackbar counts from when it was shown**, also when it is set
+  while it is showing. Its action runs the handler that was set at the press.
+- They are not placed in a layout. One that is put in a container takes no room there.

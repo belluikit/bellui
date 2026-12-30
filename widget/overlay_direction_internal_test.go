@@ -39,7 +39,7 @@ func sheetRow() (core.CanvasObject, *Icon, *Label) {
 }
 
 type sheet interface {
-	Show(core.Canvas)
+	ShowOn(core.Canvas)
 	Hide()
 }
 
@@ -47,12 +47,12 @@ func TestSheets_Direction(t *testing.T) {
 	kinds := map[string]func(core.CanvasObject, bellui.Direction) sheet{
 		"bottom": func(c core.CanvasObject, dir bellui.Direction) sheet {
 			s := NewBottomSheet(c)
-			s.Direction = dir
+			s.direction = dir
 			return s
 		},
 		"side": func(c core.CanvasObject, dir bellui.Direction) sheet {
 			s := NewSideSheet(c)
-			s.Direction = dir
+			s.direction = dir
 			return s
 		},
 	}
@@ -62,26 +62,26 @@ func TestSheets_Direction(t *testing.T) {
 
 			content, icon, label := sheetRow()
 			s := newSheet(content, bellui.DirectionRTL)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.DirectionRTL, driver.ResolvedDirectionOf(label))
 			assert.Greater(t, icon.Position().X, label.Position().X, "the icon leads on the right")
 			s.Hide()
 
 			content, _, label = sheetRow()
 			s = newSheet(content, bellui.TextDirectionFirstStrong)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(label))
 			assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(label), "a text direction leaves layout as it is")
 			// The canvas forgets the pop-up's direction when the sheet
 			// closes; the next Show applies it again.
 			s.Hide()
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.TextDirectionFirstStrong, driver.TextDirectionOf(label), "shown again")
 			s.Hide()
 
 			content, icon, label = sheetRow()
 			s = newSheet(content, bellui.DirectionAuto)
-			s.Show(c)
+			s.ShowOn(c)
 			assert.Equal(t, bellui.DirectionAuto, driver.TextDirectionOf(label))
 			assert.Equal(t, bellui.DirectionLTR, driver.ResolvedDirectionOf(label))
 			assert.Less(t, icon.Position().X, label.Position().X, "the icon leads on the left")
