@@ -111,10 +111,9 @@ func TestPressKey_SpaceActivatesAButton(t *testing.T) {
 		activated = append(activated, o)
 	}
 	t.Cleanup(func() { core.OnActivation = nil })
+	test.PressKey(c, event.KeyA, 0)
+	assert.Empty(t, activated, "another key activates nothing")
 	test.PressKey(c, event.KeySpace, 0)
 	assert.Equal(t, 1, taps)
 	assert.Equal(t, []core.CanvasObject{b}, activated)
-
-	test.PressKey(c, event.KeyA, 0)
-	assert.Len(t, activated, 1, "another key activates nothing")
 }

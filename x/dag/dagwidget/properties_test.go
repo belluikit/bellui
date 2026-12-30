@@ -648,3 +648,22 @@ func TestPropertiesPanelSnapsBackWhenTheCanvasTurnsReadOnly(t *testing.T) {
 	f.c.Capabilities.Annotations = false
 	tryEveryField(t, f, "annotation", false, annotationStored(f))
 }
+
+// The panel opens with a node's stored values, and its name in bold.
+func TestPropertiesPanel_ShowsAStoredBool(t *testing.T) {
+	test.NewTempApp(t)
+	reg := dag.NewRegistry()
+	reg.MustRegister(&dag.Component{ID: "step", Name: "Step", Category: "Steps", Properties: []dag.PropertyDef{
+		{Key: "on", Label: "On", Kind: dag.PropertyBool},
+	}})
+	p := NewPropertiesPanel(reg, nil)
+	for _, on := range []bool{true, false} {
+		p.SetNode(&dag.Node{ID: "n", Label: "N", TypeTag: "step", Metadata: []byte(fmt.Sprintf(`{"on":%t}`, on))})
+		if check := p.form.Items()[0].Widget.(*widget.Check); check.Checked() != on {
+			t.Errorf("the check shows %t, the node has %t", check.Checked(), on)
+		}
+	}
+	if !p.header.TextStyle().Bold {
+		t.Error("the name isn't bold")
+	}
+}
